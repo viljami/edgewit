@@ -9,7 +9,7 @@ use axum::{
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
-use edgewit_core::search::validate::java_name;
+use edgewit_core::error::java_name;
 use serde_json::{Map, Value};
 
 use crate::{filter_path::rewritten, params};

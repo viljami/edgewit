@@ -2,14 +2,10 @@
 
 use serde_json::Value;
 
-use super::{Context, shard_error, text};
+use super::{Context, text};
 use crate::{
-    aggs::zone::Zone,
-    date_math,
-    error::{ErrorKind, IndexError},
-    fields,
-    mapping::FieldType,
-    moment::Unit,
+    aggs::zone::Zone, date_math, error::IndexError, fields, mapping::FieldType, moment::Unit,
+    search::uncreated,
 };
 
 /// A query value as the column of the date field `field` holds it.
@@ -20,14 +16,8 @@ pub(super) fn date(
     round_up: bool,
 ) -> Result<i64, IndexError> {
     let format = fields::date_format(field);
-    dated(ctx.now, field, format, value, (round_up, &Zone::UTC)).map_err(|error| {
-        // The root cause of a text that is no date is the parser's own error.
-        if error.kind == ErrorKind::ParseException {
-            error
-        } else {
-            shard_error(ctx, format!("failed to create query: {}", error.reason))
-        }
-    })
+    dated(ctx.now, field, format, value, (round_up, &Zone::UTC))
+        .map_err(|error| uncreated::by(ctx, error))
 }
 
 /// As [`date`], for a value in `format`; a partial date stands for its end when the first of the last is true, and is in

@@ -141,16 +141,7 @@ fn date(field: &FieldType, value: &Value) -> Option<IndexError> {
     if let Some(moment) = date_format::moment(format, value) {
         return moment.in_nanos().err();
     }
-    let (_, format) = date_format::split_locale(format);
-    let why = format!(
-        "failed to parse date field [{}] with format [{format}]",
-        preview(value)
-    );
-    let cause = IndexError::of_kind(
-        ErrorKind::DateTimeParseException,
-        "Failed to parse with all enclosed parsers",
-    );
-    Some(IndexError::illegal_argument(why).with_caused_by(cause))
+    Some(date_format::unreadable(&preview(value), format))
 }
 
 /// Checks one `geo_point`, with OpenSearch's error and its cause.

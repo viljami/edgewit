@@ -22,8 +22,9 @@ use crate::{
     search::{
         bm25::f32_of,
         column::{Columns, Num},
-        compile::{Context, shard_error, text},
+        compile::{Context, text},
         slice::murmur3,
+        uncreated,
     },
 };
 
@@ -115,7 +116,7 @@ impl Random {
     ///
     /// OpenSearch's `query_shard_exception` for a field that is not mapped or has no values to read.
     pub fn on(&self, ctx: &Context<'_>) -> Result<OnShard, IndexError> {
-        let failed = |why: &str| shard_error(ctx, format!("failed to create query: {why}"));
+        let failed = |why: &str| uncreated::refused(ctx, why);
         let by = match (self.seed, self.field.as_deref()) {
             (None, _) => {
                 let mut bases = HashMap::new();

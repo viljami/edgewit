@@ -164,15 +164,6 @@ impl OpenSearchError {
             .is_some_and(|detail| detail.cause.is_none() && detail.caused_by.is_some())
     }
 
-    /// The error as the cause of a failed search. OpenSearch shows Lucene's own errors as their own cause.
-    fn caused(&self) -> Value {
-        let mut shown = self.cause();
-        if matches!(self.kind, "too_many_clauses" | "too_many_nested_clauses") {
-            shown.insert("caused_by".into(), self.cause().into());
-        }
-        shown.into()
-    }
-
     /// The error's own fields, as `error` (without `root_cause`) and each `_bulk` item error show them.
     #[must_use]
     pub(crate) fn cause(&self) -> Map<String, Value> {
@@ -246,7 +237,6 @@ impl OpenSearchError {
                 None => json!({"shard": -1, "index": null, "reason": inner.cause()}),
             };
             cause.insert("failed_shards".into(), json!([shard]));
-            cause.insert("caused_by".into(), inner.caused());
         } else if self.has_cause_alone() {
             // The shards answered, and putting their answers together failed.
             cause.insert("phase".into(), "fetch".into());
@@ -271,10 +261,8 @@ impl OpenSearchError {
             error.extend(cause);
             return json!({ "error": error, "status": self.status.as_u16() });
         }
-        let mut root_cause = match self.inner() {
-            Some(inner) => inner.cause(),
-            None => cause.clone(),
-        };
+        let innermost = std::iter::successors(self.inner(), |error| error.inner()).last();
+        let mut root_cause = innermost.map_or_else(|| cause.clone(), Self::cause);
         // As in OpenSearch: only the error itself names its cause.
         root_cause.remove("caused_by");
         root_cause.remove("suppressed");
@@ -316,11 +304,12 @@ impl From<IndexError> for OpenSearchError {
         let status = status::of(&error);
         let position = error.position().map(|pos| (pos.line, pos.col));
         let metadata = error.metadata().to_vec();
+        let failure = error.failed_for();
         let (cause, caused_by, suppressed) =
             error.detail.map_or((None, None, Vec::new()), |detail| {
                 (
                     detail.cause.map(Self::from),
-                    detail.caused_by.map(Self::from),
+                    detail.caused_by.or(failure).map(Self::from),
                     detail.suppressed.into_iter().map(Self::from).collect(),
                 )
             });

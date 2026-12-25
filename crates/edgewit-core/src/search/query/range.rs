@@ -4,7 +4,7 @@ use std::ops::Bound;
 
 use serde_json::Value;
 
-use super::{Query, boost, object, single_field, unsupported};
+use super::{Query, boost, single_field, unsupported};
 use crate::{
     aggs::zone::Zone,
     date_format::check_given,
@@ -58,7 +58,11 @@ impl Range {
 /// OpenSearch's for an unknown parameter and for a bad value.
 pub(super) fn range(body: &Node) -> Result<Query, IndexError> {
     let field = single_field("range", body)?;
-    let params = object("range", &field.value)?;
+    let params = match &field.value.kind {
+        Kind::Object(params) => params,
+        Kind::Null => return Err(IndexError::illegal_argument("field name is null or empty")),
+        _ => return Err(unsupported("range", field)),
+    };
     let mut range = Range {
         field: field.name.clone(),
         boost: 1.0,

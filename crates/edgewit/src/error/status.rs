@@ -32,6 +32,8 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::ClassCastException
         | ErrorKind::MustacheException
         | ErrorKind::IndexOutOfBoundsException
+        | ErrorKind::ArrayIndexOutOfBoundsException
+        | ErrorKind::SyntaxException
         | ErrorKind::NullPointerException
         | ErrorKind::InvalidShapeException
         | ErrorKind::UnsupportedOperationException

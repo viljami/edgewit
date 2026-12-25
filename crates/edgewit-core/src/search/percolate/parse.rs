@@ -60,7 +60,6 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             }
         }
     }
-    let field = field.ok_or_else(|| IndexError::illegal_argument("Required [field]"))?;
     given.sort_unstable();
     given.dedup();
     match given.as_slice() {
@@ -85,6 +84,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             )));
         }
     }
+    let field = field.ok_or_else(|| IndexError::illegal_argument("Required [field]"))?;
     if documents.is_empty() {
         return Err(IndexError::of(
             ErrorKind::ActionRequestValidationException,

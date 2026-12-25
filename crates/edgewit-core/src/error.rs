@@ -3,6 +3,7 @@
 
 use crate::json_tree::Pos;
 
+pub use java::{is_of_opensearch, java_name};
 pub use kind::ErrorKind;
 pub use resource::ResourceType;
 
@@ -467,6 +468,7 @@ impl From<std::io::Error> for IndexError {
 
 mod carried;
 mod document;
+mod java;
 mod kind;
 mod resource;
 mod search;

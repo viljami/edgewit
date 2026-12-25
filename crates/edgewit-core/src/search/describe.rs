@@ -32,7 +32,7 @@ mod columns;
 mod full_text;
 mod multi;
 pub mod places;
-mod points;
+pub(super) mod points;
 mod presence;
 mod range;
 mod ranges;

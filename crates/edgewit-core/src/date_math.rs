@@ -63,57 +63,74 @@ pub fn moment(
         return instant(expr, if round_up { Fill::End } else { Fill::Start });
     };
     moved(anchor, math, round_up, zone)
-        .ok_or_else(|| IndexError::parse(format!("operator not supported for date math [{math}]")))
 }
 
 /// OpenSearch's error for a date that does not parse in `format`.
 #[must_use]
 pub fn unparsable(text: &str, format: &str) -> IndexError {
-    let (_, format) = date_format::split_locale(format);
-    let reason = format!("failed to parse date field [{text}] with format [{format}]");
-    IndexError::parse(format!("{reason}: [{reason}]"))
+    if text.is_empty() {
+        return IndexError::parse("cannot parse empty date");
+    }
+    let cause = date_format::unreadable(text, format);
+    let reason = format!("{0}: [{0}]", cause.reason);
+    IndexError::parse(reason).with_caused_by(cause)
 }
 
 /// The instant `time` after the operations `math` (`+1d`, `/M`) on its local time in `zone`; `None` when one does not
 /// parse.
 #[must_use]
 pub fn apply(time: i64, math: &str, round_up: bool, zone: &Zone) -> Option<i64> {
-    moved(Moment::at(time), math, round_up, zone).map(|moment| moment.millis)
+    moved(Moment::at(time), math, round_up, zone)
+        .ok()
+        .map(|moment| moment.millis)
 }
 
-/// As [`apply`], to the nanosecond.
-fn moved(moment: Moment, math: &str, round_up: bool, zone: &Zone) -> Option<Moment> {
+/// As [`apply`], to the nanosecond, with OpenSearch's error for operations that do not parse.
+fn moved(moment: Moment, math: &str, round_up: bool, zone: &Zone) -> Result<Moment, IndexError> {
+    let truncated = || IndexError::parse(format!("truncated date math [{math}]"));
     let Moment {
         millis: mut time,
         mut nanos,
     } = moment;
     let mut rest = math;
     while let Some(op) = rest.chars().next() {
-        rest = &rest[1..];
-        if op == '/' {
-            let unit = rest.chars().next()?;
-            rest = &rest[1..];
-            time = round(time, unit, round_up, zone)?;
-            nanos = if round_up { LAST_NANO } else { 0 };
-            continue;
-        }
         let sign = match op {
-            '+' => 1,
+            '/' | '+' => 1,
             '-' => -1,
-            _ => return None,
+            _ => {
+                let why = format!("operator not supported for date math [{math}]");
+                return Err(IndexError::parse(why));
+            }
         };
+        rest = &rest[1..];
         let digits = rest.chars().take_while(char::is_ascii_digit).count();
-        let amount: i64 = if digits == 0 {
+        let (written, after) = rest.split_at(digits);
+        let unit = after.chars().next().ok_or_else(truncated)?;
+        let amount: i32 = if written.is_empty() {
             1
         } else {
-            rest[..digits].parse().ok()?
+            written
+                .parse()
+                .map_err(|_| IndexError::number_format(written))?
         };
-        rest = &rest[digits..];
-        let unit = rest.chars().next()?;
-        rest = &rest[1..];
-        time = add(time, sign * amount, unit, zone)?;
+        rest = &after[unit.len_utf8()..];
+        let after = if op != '/' {
+            add(time, sign * i64::from(amount), unit, zone)
+        } else if amount == 1 {
+            nanos = if round_up { LAST_NANO } else { 0 };
+            round(time, unit, round_up, zone)
+        } else {
+            return Err(IndexError::parse(format!(
+                "rounding `/` can only be used on single unit types [{math}]"
+            )));
+        };
+        time = after.ok_or_else(|| {
+            IndexError::parse(format!(
+                "unit [{unit}] not supported for date math [{math}]"
+            ))
+        })?;
     }
-    Some(Moment {
+    Ok(Moment {
         millis: time,
         nanos,
     })

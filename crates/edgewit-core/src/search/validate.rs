@@ -7,9 +7,9 @@ use super::{
     describe::{describe, expanded},
     filtered,
     nested::Nesting,
-    now,
+    now, uncreated,
 };
-use crate::error::IndexError;
+use crate::error::{ErrorKind, IndexError};
 
 /// One shard's answer: the query as Lucene shows it, or why it does not build there.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,6 +49,10 @@ pub fn validate(
         };
         let result =
             compile::compile(query, &ctx).map(|_| describe(&expanded(query, &ctx), &meta.mappings));
+        let result = result.map_err(|error| match error.kind {
+            ErrorKind::QueryShardException => error,
+            _ => uncreated::by(&ctx, error),
+        });
         checked.push(Checked {
             index: meta.name.clone(),
             uuid: meta.uuid.clone(),
@@ -59,24 +63,14 @@ pub fn validate(
     checked
 }
 
-/// OpenSearch's Java name of an error type: `query_shard_exception` is `QueryShardException`.
+/// An error of a body that does not parse as `_validate/query?explain=true` shows it: with all its causes, and under a
+/// `ParsingException[Failed to parse]` when the query's parser has not given it itself.
 #[must_use]
-pub fn java_name(kind: &str) -> String {
-    kind.split('_')
-        .map(|part| {
-            let mut chars = part.chars();
-            chars.next().map_or_else(String::new, |first| {
-                first.to_uppercase().chain(chars).collect()
-            })
-        })
-        .collect()
+pub fn unparsed(error: IndexError) -> String {
+    if error.kind == ErrorKind::ParsingException {
+        return error.detailed();
+    }
+    IndexError::of(ErrorKind::ParsingException, "Failed to parse")
+        .with_caused_by(error)
+        .detailed()
 }
-
-/// An error as `_validate/query?explain=true` shows it: `ParsingException[reason]`.
-#[must_use]
-pub fn shown(error: &IndexError) -> String {
-    format!("{}[{}]", java_name(error.kind.as_str()), error.reason)
-}
-
-#[cfg(test)]
-mod tests;

@@ -123,7 +123,7 @@ fn within(grid: Grid, precision: i64) -> Result<u8, IndexError> {
 
 /// How many letters a geohash needs for a cell of the size `distance`, such as `10km`.
 fn letters(distance: &str) -> Result<u8, IndexError> {
-    let metres = geo::metres(distance).ok_or_else(|| IndexError::number_format(distance))?;
+    let metres = geo::distance::metres(distance)?;
     let letters = i64::try_from(hash::length_for(metres)).unwrap_or(i64::MAX);
     within(Grid::Geohash, letters).map_err(|cause| {
         IndexError::illegal_argument(format!("precision too high [{distance}]"))

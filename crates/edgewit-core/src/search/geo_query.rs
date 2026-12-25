@@ -56,7 +56,10 @@ pub fn bounding_box(body: &Node) -> Result<Query, IndexError> {
             let place = point(NAME, corner)?;
             sides.corner(&corner.name, &corner.value.to_value(), place);
         } else {
-            return Err(unexpected(NAME, corner));
+            return Err(IndexError::parse(format!(
+                "failed to parse [{NAME}] query. [failed to parse bounding box. unexpected field [{}]]",
+                corner.name
+            )));
         }
     }
     let bounds = sides.bounds().ok_or_else(|| {
@@ -102,7 +105,7 @@ fn empty_box(top: f64, left: f64, bottom: f64, right: f64) -> Option<String> {
 /// OpenSearch's `parsing_exception` for a missing field or distance, an unknown parameter or a bad point.
 pub fn distance(body: &Node) -> Result<Query, IndexError> {
     const NAME: &str = "geo_distance";
-    let (mut field, mut weight, mut metres) = (None, 1.0, None);
+    let (mut field, mut weight, mut metres, mut unit) = (None, 1.0, None, 1.0);
     for param in object(NAME, body)? {
         match param.name.as_str() {
             "boost" => weight = boost(NAME, &param.value)?,
@@ -112,7 +115,17 @@ pub fn distance(body: &Node) -> Result<Query, IndexError> {
                     Kind::Number(number) => number.to_string(),
                     _ => return Err(malformed(NAME, param)),
                 };
-                metres = Some(geo::metres(&text).ok_or_else(|| malformed(NAME, param))?);
+                if text.is_empty() {
+                    let why = "distance must not be null or empty";
+                    return Err(IndexError::illegal_argument(why));
+                }
+                metres = Some(text);
+            }
+            "unit" => {
+                let name = param.value.as_text();
+                unit = geo::distance::unit(&name).ok_or_else(|| {
+                    IndexError::illegal_argument(format!("No distance unit match [{name}]"))
+                })?;
             }
             "distance_type" => {}
             name if COMMON.contains(&name) => {}
@@ -126,11 +139,14 @@ pub fn distance(body: &Node) -> Result<Query, IndexError> {
             body.pos,
         )
     })?;
-    let metres = metres.ok_or_else(|| IndexError::illegal_argument("distance must not be null"))?;
+    let metres = metres.ok_or_else(|| {
+        IndexError::parsing("geo_distance requires 'distance' to be specified", body.end)
+    })?;
+    let metres = geo::distance::metres_in(&metres, unit)?;
     Ok(Query::Geo {
         field: field.name.clone(),
         shape: Shape::Circle {
-            centre: point(NAME, field)?,
+            centre: centre(field)?,
             metres,
         },
         boost: weight,
@@ -187,6 +203,33 @@ fn cell(value: &Value) -> Option<Shape> {
         grid,
         precision,
         cell,
+    })
+}
+
+/// The centre of a `geo_distance`, whose errors OpenSearch does not wrap.
+fn centre(field: &Field) -> Result<Point, IndexError> {
+    let value = field.value.to_value();
+    if value.as_array().is_some_and(|items| items.len() < 2) {
+        let why = "[geo_point] field type should have at least two dimensions";
+        return Err(IndexError::parse(why));
+    }
+    let texts = ["lat", "lon"].map(|name| value[name].as_str());
+    if let Some(text) = texts
+        .into_iter()
+        .flatten()
+        .find(|text| text.parse::<f64>().is_err())
+    {
+        return Err(IndexError::number_format(text));
+    }
+    geo::parse(&value, &field.name).map_err(|refusal| match refusal {
+        geo::Refusal::Malformed(why) if why.starts_with("unsupported symbol") => {
+            IndexError::parse(why.clone()).with_caused_by(IndexError::illegal_argument(why))
+        }
+        geo::Refusal::Malformed(why) => IndexError::parse(why),
+        geo::Refusal::OutOfRange(why) => IndexError::parsing(
+            format!("failed to parse [geo_distance] query. {why}"),
+            field.value.pos,
+        ),
     })
 }
 

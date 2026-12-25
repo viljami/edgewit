@@ -6,7 +6,7 @@ use serde_json::Value;
 use tantivy::Searcher;
 
 use crate::{
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     fields, json_tree,
     mapping::Mappings,
     search::{
@@ -16,6 +16,7 @@ use crate::{
         query::{self, Query},
         query_string,
         related::Side,
+        uncreated,
     },
     store::{SchemaFields, memory},
 };
@@ -48,18 +49,9 @@ pub fn check(on: &Place<'_>, mappings: &Mappings, value: &Value) -> Result<(), I
         ));
     }
     let query = aliased::query(&query, mappings, Some(ctx.names));
-    compile::compile(&query, ctx).map(drop).map_err(bare)
-}
-
-/// `why` as OpenSearch gives it for a query that no search asks: without `failed to create query`.
-fn bare(why: IndexError) -> IndexError {
-    match why.reason.strip_prefix("failed to create query: ") {
-        Some(reason) if reason.starts_with("For input string") => {
-            IndexError::of(ErrorKind::NumberFormatException, reason)
-        }
-        Some(reason) => IndexError::illegal_argument(reason),
-        None => why,
-    }
+    compile::compile(&query, ctx)
+        .map(drop)
+        .map_err(uncreated::bare)
 }
 
 /// The name of the first query on parents or children that `query` asks, where OpenSearch looks for one.

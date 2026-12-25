@@ -6,8 +6,8 @@
 use serde_json::{Value, json};
 
 use crate::{
+    error::java_name,
     mapping::FieldType,
-    search::validate::java_name,
     sql::{Failure, SqlError, kind::Kind, rows::Column},
 };
 

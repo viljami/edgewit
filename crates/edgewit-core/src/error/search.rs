@@ -1,6 +1,6 @@
 //! The errors of a search past one of the node's limits.
 
-use super::{Detail, ErrorKind, IndexError};
+use super::{Detail, ErrorKind, IndexError, is_of_opensearch};
 use crate::aggs::script::Script;
 
 impl IndexError {
@@ -67,6 +67,25 @@ impl IndexError {
             .with_metadata("script", script.source.clone())
             .with_metadata("lang", script.lang.name())
             .with_caused_by(Self::of_kind(kind, reason))
+    }
+
+    /// What a search failed for on its shard, as OpenSearch gives it in the `caused_by` of the whole search: the root
+    /// cause, or for an exception that is not one of its own, that one as the cause of a copy of it.
+    #[must_use]
+    pub fn failed_for(&self) -> Option<Self> {
+        if self.kind != ErrorKind::SearchPhaseExecutionException {
+            return None;
+        }
+        let root = std::iter::successors(self.root_below(), |error| error.root_below()).last()?;
+        if is_of_opensearch(root.kind) {
+            return Some(root.clone());
+        }
+        Some(Self::of_kind(root.kind, root.reason.as_str()).with_caused_by(root.clone()))
+    }
+
+    /// The error of OpenSearch's own that this one wraps.
+    fn root_below(&self) -> Option<&Self> {
+        self.detail.as_deref()?.cause.as_ref()
     }
 
     /// Why a search failed: the reason of what a `search_phase_execution_exception` wraps, or its own.

@@ -13,9 +13,10 @@ use crate::{
     mapping::{FieldType, words::STARTS},
     search::{
         bm25::spans::Placed,
-        compile::{Compiled, Context, access::searched, keyword_term, shard_error, text},
+        compile::{self, Compiled, Context, access::searched, keyword_term, text},
         spans::{self, Part},
         text::{doc_freq, text_term},
+        uncreated,
     },
 };
 
@@ -59,7 +60,7 @@ fn field_of(part: &Part<Placed>) -> Option<&str> {
 /// `rule` with the terms to look for; `None` for a gap by itself, which is nowhere.
 fn part(ctx: &Context<'_>, rule: &Rule) -> Result<Option<Part<Placed>>, IndexError> {
     const APART: &str = "Clauses must have same field.";
-    let failed = |why: &str| shard_error(ctx, format!("failed to create query: {why}"));
+    let failed = |why: &str| uncreated::refused(ctx, why);
     // Only a clause of `span_near` is a gap.
     let one = |rule: &Rule| Ok::<_, IndexError>(part(ctx, rule)?.unwrap_or(Part::Any(Vec::new())));
     let two = |rules: &[Rule; 2], why: &str| {
@@ -106,7 +107,7 @@ fn near(
     field: &str,
     in_order: bool,
 ) -> Result<Vec<Part<Placed>>, IndexError> {
-    let failed = |why: &str| shard_error(ctx, format!("failed to create query: {why}"));
+    let failed = |why: &str| uncreated::refused(ctx, why);
     let mut parts = Vec::with_capacity(clauses.len());
     for clause in clauses {
         let is_in_field = clause.field() == field;
@@ -133,10 +134,9 @@ fn near(
 
 fn term(ctx: &Context<'_>, path: &str, value: &Value) -> Result<Part<Placed>, IndexError> {
     let no_term = |kind: &str| {
-        let why = format!(
-            "failed to create query: Cannot extract a term from a query on [{path}] which is of type [{kind}]"
-        );
-        Err(shard_error(ctx, why))
+        let why =
+            format!("Cannot extract a term from a query on [{path}] which is of type [{kind}]");
+        Err(uncreated::refused(ctx, why))
     };
     if fields::is_metadata(path) {
         return no_term(path);
@@ -158,7 +158,11 @@ fn term(ctx: &Context<'_>, path: &str, value: &Value) -> Result<Part<Placed>, In
             check_places(ctx, path, &keyword_term(ctx, path, &word), &word)?;
             Ok(Part::Any(Vec::new()))
         }
-        Some(field) => no_term(field.name()),
+        Some(field) => {
+            // A value that the field does not take is refused first.
+            compile::term(ctx, path, value, 1.0)?;
+            no_term(field.name())
+        }
     }
 }
 

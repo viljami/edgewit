@@ -27,7 +27,7 @@ pub(super) fn read(shape: &Map<String, Value>) -> Result<Geometry, IndexError> {
     let geometries = shape.get("geometries").map(geometries).transpose()?;
     let radius = shape.get("radius").map(word).transpose()?;
     let radius = radius
-        .map(|text| geo::metres(&text).ok_or_else(|| IndexError::number_format(&text)))
+        .map(|text| geo::distance::metres(&text))
         .transpose()?;
     // A query's areas are read the same way, whatever their orientation.
     if let Some(given) = shape.get("orientation") {

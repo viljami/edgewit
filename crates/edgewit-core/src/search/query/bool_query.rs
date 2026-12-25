@@ -4,8 +4,9 @@ use serde_json::Value;
 
 use super::{Bool, Query, boost, object};
 use crate::{
-    error::IndexError,
-    json_tree::{Kind, Node},
+    error::{ErrorKind, IndexError},
+    json_tree::{Kind, Node, Pos},
+    search::params,
     suggest,
 };
 
@@ -36,22 +37,44 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
                 return Err(suggest::unknown_field("bool", field));
             }
         };
+        if let Kind::String(_) | Kind::Number(_) | Kind::Bool(_) = field.value.kind {
+            return Err(params::refused("bool", field));
+        }
         let items = match &field.value.kind {
-            Kind::Array(items) => items.iter().collect(),
-            _ => vec![&field.value],
+            Kind::Null => &[],
+            Kind::Array(items) => items.as_slice(),
+            _ => std::slice::from_ref(&field.value),
         };
-        for item in items {
-            let clause = super::parse(item).map_err(|err| {
-                let pos = err.position().unwrap_or(item.pos);
+        for (at, item) in items.iter().enumerate() {
+            let after = items.get(at + 1).map_or(field.value.end, |next| next.pos);
+            clauses.push(clause(item, after).map_err(|err| {
+                let pos = err.position().unwrap_or(match item.fields() {
+                    Some([]) => item.end,
+                    _ => item.pos,
+                });
                 IndexError::x_content(
                     pos,
                     "bool",
                     &format!("failed to parse field [{}]", field.name),
                     Some(err),
                 )
-            })?;
-            clauses.push(clause);
+            })?);
         }
     }
     Ok(Query::Bool(query))
+}
+
+/// The clause that `item` of a list is. OpenSearch refuses one that is no object at the token `after` it.
+fn clause(item: &Node, after: Pos) -> Result<Query, IndexError> {
+    match item.kind {
+        Kind::Object(_) => super::parse(item),
+        Kind::Array(_) => Err(IndexError::of(
+            ErrorKind::IllegalStateException,
+            "expected value but got [START_ARRAY]",
+        )),
+        _ => Err(IndexError::parsing(
+            "[_na] query malformed, must start with start_object",
+            after,
+        )),
+    }
 }

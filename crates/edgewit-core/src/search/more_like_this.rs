@@ -5,13 +5,14 @@
 use tantivy::query::EmptyQuery;
 
 use super::{
-    compile::{self, Compiled, Context, shard_error},
+    compile::{self, Compiled, Context},
     minimum, outside,
     query::{Bool, Query},
+    uncreated,
 };
 use crate::{
     analysis::Analyzer,
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     fields,
     mapping::{FieldType, Mappings},
 };
@@ -87,7 +88,7 @@ pub fn compile(ctx: &Context<'_>, query: &MoreLikeThis) -> Result<Compiled, Inde
 ///
 /// As [`compile`].
 pub fn rewrite(ctx: &Context<'_>, query: &MoreLikeThis) -> Result<Query, IndexError> {
-    let failed = |why: &str| shard_error(ctx, format!("failed to create query: {why}"));
+    let failed = |why: &str| uncreated::refused(ctx, why);
     let fields = searched(ctx, query).map_err(|why| failed(&why))?;
     let Some(first) = fields.first() else {
         return Ok(Query::MatchNone);
@@ -230,8 +231,7 @@ fn together(mut clauses: Vec<Query>, query: &MoreLikeThis) -> Result<Option<Quer
     if query.limits.words != EVERY_WORD {
         clauses.truncate(CLAUSES);
     }
-    let least = minimum::parse(minimum, clauses.len())
-        .map_err(|why| IndexError::of(ErrorKind::NumberFormatException, why))?;
+    let least = minimum::parse(minimum, clauses.len())?;
     Ok(match clauses.len() {
         0 => None,
         1 if least <= 1 => clauses.pop(),

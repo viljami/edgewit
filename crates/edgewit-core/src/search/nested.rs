@@ -9,16 +9,17 @@ use tantivy::{DocAddress, DocId, DocSet, Score, Searcher, TERMINATED, query::Ena
 
 use super::{
     boolean::scores,
-    compile::{Compiled, Context, shard_error},
+    compile::{Compiled, Context},
     full_text::text,
     knn::Near,
     named,
     query::{self, Query, boost, unsupported},
+    uncreated,
 };
 use crate::{
     error::IndexError,
     fields,
-    json_tree::Node,
+    json_tree::{Kind, Node},
     mapping::{FieldType, Mappings},
 };
 use inner_hits::InnerHits;
@@ -187,8 +188,9 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     for param in params {
         match param.name.as_str() {
             "path" => path = Some(text(&param.value)),
+            "query" if param.value.kind == Kind::Null => {}
             "query" => {
-                let (query, found) = named::collecting(|| query::parse(&param.value));
+                let (query, found) = named::collecting(|| query::inner("nested", param));
                 inner = Some(query?);
                 named = found;
             }
@@ -276,7 +278,7 @@ pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError
 /// Whether the index has the `nested` field of `query`; not having it is an error unless it is `ignore_unmapped`.
 pub(super) fn is_mapped(ctx: &Context<'_>, query: &Nested) -> Result<bool, IndexError> {
     let path = &query.path;
-    let refused = |why: String| shard_error(ctx, format!("failed to create query: [nested] {why}"));
+    let refused = |why: String| uncreated::state(ctx, format!("[nested] {why}"));
     match fields::lookup(ctx.mappings, path) {
         Some(FieldType::Object(_)) if ctx.mappings.is_nested(path) => {}
         Some(FieldType::Object(_)) => {

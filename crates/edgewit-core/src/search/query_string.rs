@@ -16,8 +16,14 @@ use super::{
     refused::Refused,
     rewrite::Method,
     simple_query_string::{flags::Flags, syntax as simple},
+    uncreated,
 };
-use crate::{aggs::zone::Zone, error::IndexError, json_tree::Node as JsonNode, mapping::Mappings};
+use crate::{
+    aggs::zone::Zone,
+    error::{ErrorKind, IndexError},
+    json_tree::Node as JsonNode,
+    mapping::Mappings,
+};
 
 pub mod ast;
 mod comparison;
@@ -29,6 +35,9 @@ pub mod syntax;
 use expand::Expander;
 use gone::Gone;
 use syntax::{IsGone, Node, Occur, Operator};
+
+/// Why a pattern cannot start with a wildcard when `allow_leading_wildcard` is `false`.
+const LEADING_WILDCARD: &str = "'*' or '?' not allowed as first character in WildcardQuery";
 
 /// A `query_string` query.
 #[derive(Debug, Clone, PartialEq)]
@@ -241,22 +250,29 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
     Ok(expanded)
 }
 
+/// The error for the text of a `query_string` that cannot be read. OpenSearch gives its parser's reason as the cause:
+/// Edgewit gives it where the words are the same, and adds the reasons for its own refusals.
+fn unparsed(ctx: &Context<'_>, text: &str, why: String) -> IndexError {
+    let reason = format!("Failed to parse query [{text}]");
+    if why.contains("by Edgewit") {
+        return shard_error(ctx, format!("{reason}: {why}"));
+    }
+    let error = shard_error(ctx, reason);
+    if why != LEADING_WILDCARD {
+        return error;
+    }
+    let syntax = |why: String| IndexError::of(ErrorKind::SyntaxException, why);
+    let cause = syntax(format!("Cannot parse '{text}': {why}")).with_caused_by(syntax(why));
+    error.with_caused_by(cause)
+}
+
 /// [`expand`] for what the objects of `nested` fields may match.
 ///
 /// # Errors
 ///
 /// Those of [`expand`].
 pub fn expand_inside(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexError> {
-    // OpenSearch puts the parser's reason in a `caused_by` that Edgewit does not show, so only Edgewit's own refusals
-    // add theirs to OpenSearch's reason.
-    let failed = |why: String| {
-        let reason = if why.contains("by Edgewit") {
-            format!("Failed to parse query [{}]: {why}", query.query)
-        } else {
-            format!("Failed to parse query [{}]", query.query)
-        };
-        shard_error(ctx, reason)
-    };
+    let failed = |why: String| unparsed(ctx, &query.query, why);
     let kind = if query.simple.is_some() {
         "simple_query_string"
     } else {
@@ -276,7 +292,7 @@ pub fn expand_inside(ctx: &Context<'_>, query: &QueryString) -> Result<Query, In
         runs: &|query| compile(query, ctx).is_ok(),
     };
     let clauses = clauses(&expander).map_err(|why| match query.simple {
-        Some(_) => shard_error(ctx, format!("failed to create query: {why}")),
+        Some(_) => uncreated::refused(ctx, why),
         None => failed(why),
     })?;
     let widest = ast::widest(&clauses);

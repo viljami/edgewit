@@ -128,9 +128,14 @@ pub struct Bool {
 /// `illegal_argument_exception`.
 pub fn parse(node: &Node) -> Result<Query, IndexError> {
     let Some(fields) = node.fields() else {
+        // OpenSearch looks one token further.
+        let pos = match &node.kind {
+            Kind::Array(items) => items.first().map_or(node.end, |item| item.pos),
+            _ => node.pos,
+        };
         return Err(IndexError::parsing(
             "[_na] query malformed, must start with start_object",
-            node.pos,
+            pos,
         ));
     };
     let Some(first) = fields.first() else {
@@ -154,8 +159,19 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
     Ok(query)
 }
 
+/// The query that `param` of a `query` is, which takes no text or number for one.
+pub(super) fn inner(query: &str, param: &Field) -> Result<Query, IndexError> {
+    match param.value.kind {
+        Kind::Object(_) | Kind::Array(_) | Kind::Null => parse(&param.value),
+        _ => Err(unsupported(query, param)),
+    }
+}
+
 fn clause(clause: &Field) -> Result<Query, IndexError> {
     let body = &clause.value;
+    if body.fields().is_none() {
+        return object(&clause.name, body).map(|_| Query::MatchNone);
+    }
     match clause.name.as_str() {
         "match_all" => match_all(body),
         "match_none" => super::match_none::parse(body),
@@ -226,8 +242,12 @@ pub(super) fn object<'a>(query: &str, body: &'a Node) -> Result<&'a [Field], Ind
 
 /// The error of a `query` with an object parser, which it wraps.
 fn unknown_field(query: &str, field: &Field) -> IndexError {
-    let cause = suggest::unknown_field(query, field);
-    IndexError::parsing(cause.reason.clone(), field.pos).with_caused_by(cause)
+    wrapped(suggest::unknown_field(query, field), &field.value)
+}
+
+/// The error of an object parser at `node`, as the queries give it that pass it on.
+fn wrapped(cause: IndexError, node: &Node) -> IndexError {
+    IndexError::parsing(cause.reason.clone(), node.pos).with_caused_by(cause)
 }
 
 pub(super) fn unsupported(query: &str, field: &Field) -> IndexError {
@@ -254,12 +274,14 @@ pub(super) fn boost(query: &str, node: &Node) -> Result<f32, IndexError> {
         .ok_or_else(|| IndexError::number_format(&super::compile::text(&node.to_value())))
         .and_then(|boost| not_negative(query, boost));
     // These three are read by a parser that names the field.
-    let names_field = matches!(query, "bool" | "ids" | "match_all");
     let boost = boost.map_err(|err| {
-        if names_field {
+        let failed = |err| {
             IndexError::x_content(node.pos, query, "failed to parse field [boost]", Some(err))
-        } else {
-            err
+        };
+        match query {
+            "bool" => failed(err),
+            "ids" | "match_all" => wrapped(failed(err), node),
+            _ => err,
         }
     })?;
     if boost.is_finite() {
@@ -299,18 +321,6 @@ pub(super) fn float(query: &str, param: &Field) -> Result<f32, IndexError> {
     }
 }
 
-/// The one query of `node`: a query, or a list whose last one OpenSearch takes.
-pub(super) fn one_of(node: &Node) -> Result<Option<Query>, IndexError> {
-    match &node.kind {
-        Kind::Array(items) => Ok(items
-            .iter()
-            .map(parse)
-            .collect::<Result<Vec<_>, _>>()?
-            .pop()),
-        _ => parse(node).map(Some),
-    }
-}
-
 /// The nearest `f32`, as Java's `floatValue` reads a boost.
 fn to_f32(number: f64) -> f32 {
     number.to_string().parse().unwrap_or(f32::MAX)
@@ -340,7 +350,7 @@ pub(super) fn single_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field,
                 "[{query}] query doesn't support multiple fields, found [{}] and [{}]",
                 field.name, second.name
             ),
-            second.pos,
+            second.value.pos,
         ));
     }
     Ok(field)
@@ -364,6 +374,9 @@ fn term(body: &Node) -> Result<Query, IndexError> {
                 }
             }
             value.ok_or_else(|| IndexError::illegal_argument("value cannot be null"))?
+        }
+        None if field.value.kind == Kind::Null => {
+            return Err(IndexError::illegal_argument("field name is null or empty"));
         }
         None => field.value.to_value(),
     };
@@ -403,6 +416,9 @@ fn ids(body: &Node) -> Result<Query, IndexError> {
             }
             ("boost", _) => boost_value = boost("ids", &param.value)?,
             ("_name", _) => {}
+            ("values", _) => {
+                return Err(wrapped(super::params::refused("ids", param), &param.value));
+            }
             _ => return Err(unknown_field("ids", param)),
         }
     }

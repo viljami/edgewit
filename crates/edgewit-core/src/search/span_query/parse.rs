@@ -61,7 +61,7 @@ fn span(owner: &str, node: &Node) -> Result<Rule, IndexError> {
         }
         _ => Err(IndexError::parsing(
             format!("{owner} must be of type span query"),
-            node.pos,
+            node.end,
         )),
     }
 }
@@ -129,13 +129,13 @@ fn multi(body: &Node) -> Parsed {
         let found = Like::of(query::parse(&param.value)?);
         like = Some(found.ok_or_else(|| {
             let what = format!("[{NAME}] [match] must be of type multi term query");
-            IndexError::parsing(what, param.value.pos)
+            IndexError::parsing(what, param.value.end)
         })?);
         Ok(true)
     })?;
     let missing = || {
         let what = format!("[{NAME}] must have [match] multi term query clause");
-        IndexError::parsing(what, body.pos)
+        IndexError::parsing(what, body.end)
     };
     Ok((Rule::Like(like.ok_or_else(missing)?), boost))
 }
@@ -160,7 +160,7 @@ fn clauses(
 fn some(name: &str, found: Vec<Rule>, body: &Node) -> Result<Vec<Rule>, IndexError> {
     if found.is_empty() {
         let what = format!("{name} must include [clauses]");
-        return Err(IndexError::parsing(what, body.pos));
+        return Err(IndexError::parsing(what, body.end));
     }
     Ok(found)
 }
@@ -258,7 +258,7 @@ fn not(body: &Node) -> Parsed {
     })?;
     let without = |clause: &str| {
         let what = format!("{NAME} must have [{clause}] span query clause");
-        IndexError::parsing(what, body.pos)
+        IndexError::parsing(what, body.end)
     };
     let include = include.ok_or_else(|| without("include"))?;
     let exclude = exclude.ok_or_else(|| without("exclude"))?;
@@ -287,7 +287,7 @@ fn first(body: &Node) -> Parsed {
         }
         Ok(is_end)
     })?;
-    let without = |what: &str| IndexError::parsing(format!("{NAME} must have {what}"), body.pos);
+    let without = |what: &str| IndexError::parsing(format!("{NAME} must have {what}"), body.end);
     let rule = Box::new(rule.ok_or_else(|| without("[match] span query clause"))?);
     let end = end.ok_or_else(|| without("[end] set for it"))?;
     if end < 0 {
@@ -305,7 +305,7 @@ fn two(name: &str, body: &Node) -> Parsed {
     })?;
     let without = |clause: &str| {
         if name == "span_within" {
-            return IndexError::parsing(format!("{name} must include [{clause}]"), body.pos);
+            return IndexError::parsing(format!("{name} must include [{clause}]"), body.end);
         }
         IndexError::illegal_argument(format!("inner clause [{clause}] cannot be null."))
     };
@@ -338,7 +338,7 @@ fn mask(body: &Node) -> Parsed {
         }
         Ok(true)
     })?;
-    let without = |what: &str| IndexError::parsing(format!("{NAME} must have {what}"), body.pos);
+    let without = |what: &str| IndexError::parsing(format!("{NAME} must have {what}"), body.end);
     let rule = rule.ok_or_else(|| without("[query] span query clause"))?;
     let field = field.ok_or_else(|| without("[field] set for it"))?;
     Ok((Rule::Mask { rule, field }, boost))

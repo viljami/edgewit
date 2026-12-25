@@ -18,6 +18,7 @@ use tantivy::{
 use super::{
     column::{ColumnQuery, Num, Test, among::Among},
     query::Query,
+    uncreated,
 };
 use crate::{
     error::{ErrorKind, IndexError},
@@ -35,8 +36,10 @@ pub(super) type Compiled = Box<dyn TantivyQuery>;
 /// OpenSearch's shard-level errors: `query_shard_exception` for a value its field cannot hold, `parse_exception`
 /// for a date that does not parse.
 pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError> {
-    let rewritten =
-        super::metadata::rewritten(ctx.names, query).map_err(|reason| shard_error(ctx, reason))?;
+    let rewritten = super::metadata::rewritten(ctx.names, query).map_err(|why| match why.kind {
+        ErrorKind::QueryShardException => shard_error(ctx, why.reason),
+        _ => uncreated::by(ctx, why),
+    })?;
     if let Some(query) = rewritten {
         return compile(&query, ctx);
     }
@@ -149,11 +152,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
 fn check_boosts(ctx: &Context<'_>, fields: &[(String, f32)]) -> Result<(), IndexError> {
     let mut boosts = fields.iter().filter_map(|(name, _)| name.split_once('^'));
     match boosts.next() {
-        Some((_, boost)) => {
-            let reason = IndexError::number_format(boost).reason;
-            let reason = format!("failed to create query: {reason}");
-            Err(shard_error(ctx, reason))
-        }
+        Some((_, boost)) => Err(uncreated::by(ctx, IndexError::number_format(boost))),
         None => Ok(()),
     }
 }
@@ -235,10 +234,10 @@ fn boolean_value(ctx: &Context<'_>, value: &Value) -> Result<bool, IndexError> {
     match fields::coerce(&FieldType::Boolean, value) {
         // An empty text is `false` in a document only.
         Some(Indexed::Bool(flag)) if value.as_str() != Some("") => Ok(flag),
-        _ => Err(shard_error(
+        _ => Err(uncreated::refused(
             ctx,
             format!(
-                "failed to create query: Can't parse boolean value [{}], expected [true] or [false]",
+                "Can't parse boolean value [{}], expected [true] or [false]",
                 text(value)
             ),
         )),
@@ -356,10 +355,8 @@ fn not_exact(ctx: &Context<'_>, path: &str, field: &FieldType) -> IndexError {
     let why = match field {
         FieldType::Binary(_) => "Binary fields do not support searching".to_owned(),
         FieldType::RankFeature | FieldType::RankFeatures => {
-            format!(
-                "failed to create query: Queries on [{}] fields are not supported",
-                field.name()
-            )
+            let why = format!("Queries on [{}] fields are not supported", field.name());
+            return uncreated::refused(ctx, why);
         }
         FieldType::Percolator => {
             "Percolator fields are not searchable directly, use a percolate query instead"
@@ -377,12 +374,9 @@ fn not_exact(ctx: &Context<'_>, path: &str, field: &FieldType) -> IndexError {
 
 /// OpenSearch's error for a query value that is no address.
 fn not_an_ip(ctx: &Context<'_>, value: &Value) -> IndexError {
-    shard_error(
+    uncreated::refused(
         ctx,
-        format!(
-            "failed to create query: '{}' is not an IP string literal.",
-            text(value)
-        ),
+        format!("'{}' is not an IP string literal.", text(value)),
     )
 }
 

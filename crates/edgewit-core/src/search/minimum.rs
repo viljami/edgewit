@@ -1,8 +1,8 @@
 //! `minimum_should_match`: how many clauses of several must match.
 //! <https://docs.opensearch.org/3.10/query-dsl/minimum-should-match/>
 
-use super::compile::{Context, shard_error};
-use crate::error::IndexError;
+use super::{compile::Context, uncreated};
+use crate::error::{ErrorKind, IndexError};
 
 /// How many of `count` clauses must match by `spec`, as OpenSearch's `Queries.calculateMinShouldMatch`: a whole number or a
 /// percentage, a negative one counting down from all; or several of these, each for more clauses than the number before
@@ -11,7 +11,7 @@ use crate::error::IndexError;
 /// # Errors
 ///
 /// Java's words for a number that is none.
-pub fn parse(spec: &str, count: usize) -> Result<usize, String> {
+pub fn parse(spec: &str, count: usize) -> Result<usize, IndexError> {
     let count = i32::try_from(count).unwrap_or(i32::MAX);
     let spec = spec.trim();
     let least = if spec.contains('<') {
@@ -28,7 +28,7 @@ pub fn parse(spec: &str, count: usize) -> Result<usize, String> {
 ///
 /// OpenSearch's `query_shard_exception` for a number that is none.
 pub fn required(ctx: &Context<'_>, spec: &str, count: usize) -> Result<usize, IndexError> {
-    parse(spec, count).map_err(|why| shard_error(ctx, format!("failed to create query: {why}")))
+    parse(spec, count).map_err(|why| uncreated::by(ctx, why))
 }
 
 /// Whether one clause of `count` is enough by `spec`; not when it cannot be read, so that it is refused where it stands.
@@ -44,7 +44,7 @@ pub fn minimum_should_match(spec: &str, count: usize) -> usize {
 }
 
 /// The last condition of `spec` that `count` is over; every clause must match below the first.
-fn conditional(spec: &str, count: i32) -> Result<i32, String> {
+fn conditional(spec: &str, count: i32) -> Result<i32, IndexError> {
     let parts: Vec<&str> = spec.split('<').map(str::trim).collect();
     let mut least = count;
     for condition in parts.join("<").split(' ') {
@@ -53,13 +53,16 @@ fn conditional(spec: &str, count: i32) -> Result<i32, String> {
             break;
         }
         let part = parts.next().filter(|part| !part.is_empty());
-        let part = part.ok_or("Index 1 out of bounds for length 1")?;
+        let part = part.ok_or_else(|| {
+            let why = "Index 1 out of bounds for length 1";
+            IndexError::of(ErrorKind::ArrayIndexOutOfBoundsException, why)
+        })?;
         least = simple(part, count)?;
     }
     Ok(least)
 }
 
-fn simple(spec: &str, count: i32) -> Result<i32, String> {
+fn simple(spec: &str, count: i32) -> Result<i32, IndexError> {
     let (part, number) = if spec.contains('%') {
         // The last character is the sign, or what is left is no number.
         let mut digits = spec.chars();
@@ -80,9 +83,8 @@ fn simple(spec: &str, count: i32) -> Result<i32, String> {
     Ok(least.max(0))
 }
 
-fn whole(text: &str) -> Result<i32, String> {
-    text.parse()
-        .map_err(|_| format!("For input string: \"{text}\""))
+fn whole(text: &str) -> Result<i32, IndexError> {
+    text.parse().map_err(|_| IndexError::number_format(text))
 }
 
 #[cfg(test)]

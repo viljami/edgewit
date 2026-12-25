@@ -9,12 +9,12 @@ use super::{
     compile::{
         Compiled, Context,
         access::{no_phrases, no_positions},
-        shard_error,
     },
     full_text::{no_null, one_field, slop, text},
     places::{Place, Places},
     query::{Query, boost, unsupported},
     text::lenient,
+    uncreated,
 };
 use crate::{
     error::IndexError,
@@ -101,10 +101,10 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
             return Err(no_positions(ctx, &query.field));
         }
         Some(other) => {
-            return Err(shard_error(
+            return Err(uncreated::refused(
                 ctx,
                 format!(
-                    "failed to create query: Can only use phrase prefix queries on text fields - not on [{}] which is of type [{}]",
+                    "Can only use phrase prefix queries on text fields - not on [{}] which is of type [{}]",
                     query.field,
                     fields::metadata(&query.field)
                         .unwrap_or_else(|| ctx.mappings.type_name(&query.field, other))

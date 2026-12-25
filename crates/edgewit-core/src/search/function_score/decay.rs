@@ -19,7 +19,8 @@ use crate::{
     search::{
         bm25::f32_of,
         column::Columns,
-        compile::{Context, shard_error, text},
+        compile::{Context, text},
+        uncreated,
     },
     units::time_value,
 };
@@ -238,7 +239,7 @@ impl Decay {
                         "both [scale] and [origin] must be set for numeric fields.",
                     ));
                 };
-                let number = |value| double(value).map_err(|error| failed(ctx, &error.reason));
+                let number = |value| double(value).map_err(|error| uncreated::by(ctx, error));
                 let offset = params.offset.map(number).transpose()?;
                 (
                     Origin::Number(number(origin)?),
@@ -302,7 +303,7 @@ impl Decay {
 
 /// The refusal of a query that cannot be built on the shard.
 fn failed(ctx: &Context<'_>, why: &str) -> IndexError {
-    shard_error(ctx, format!("failed to create query: {why}"))
+    uncreated::refused(ctx, why)
 }
 
 /// The origin, scale and offset of a date field, in milliseconds.
@@ -314,7 +315,8 @@ fn since(
     let origin = match params.origin {
         Some(origin) => {
             let format = fields::date_format(field);
-            date_math::resolve(&text(origin), format, ctx.now, false, &Zone::UTC)?
+            date_math::resolve(&text(origin), format, ctx.now, false, &Zone::UTC)
+                .map_err(|error| uncreated::by(ctx, error))?
         }
         None => ctx.now,
     };
@@ -322,7 +324,7 @@ fn since(
         let name = format!("DecayFunctionParser.{name}");
         match time_value(&name, &text(value)) {
             Ok(span) => Ok(span.map_or(-1.0, |span| span.as_secs_f64() * 1000.0)),
-            Err(error) => Err(failed(ctx, &error.reason)),
+            Err(error) => Err(uncreated::by(ctx, error)),
         }
     };
     let scale = params
@@ -355,7 +357,7 @@ fn from_place(params: &Params<'_>, field: &str) -> Result<(Origin, f64, f64), In
     };
     let metres = |value: &Value| {
         let text = text(value);
-        geo::metres(&text).ok_or_else(|| IndexError::number_format(&text))
+        geo::distance::metres(&text)
     };
     let offset = params.offset.map(metres).transpose()?;
     Ok((Origin::Place(origin), metres(scale)?, offset.unwrap_or(0.0)))

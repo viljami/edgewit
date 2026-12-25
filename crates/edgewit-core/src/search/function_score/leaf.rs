@@ -14,7 +14,8 @@ use crate::{
     moment::Unit,
     search::{
         column::{Columns, Num, objects::Objects},
-        compile::{Context, shard_error},
+        compile::Context,
+        uncreated,
     },
 };
 
@@ -24,7 +25,7 @@ use crate::{
 ///
 /// OpenSearch's `query_shard_exception` for any other field.
 pub fn numeric(ctx: &Context<'_>, field: &str) -> Result<(), IndexError> {
-    let failed = |why: &str| shard_error(ctx, format!("failed to create query: {why}"));
+    let failed = |why: &str| uncreated::refused(ctx, why);
     let kind =
         fields::with_doc_values(ctx.mappings, field).map_err(|error| failed(&error.reason))?;
     match kind {

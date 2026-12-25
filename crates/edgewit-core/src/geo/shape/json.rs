@@ -36,7 +36,7 @@ pub(super) fn read(shape: &Map<String, Value>, how: Reading) -> Result<Geometry,
     .transpose()
     .map_err(|cause| in_field("geometries", cause))?;
     let radius = text("radius")?
-        .map(|text| geo::metres(text).ok_or_else(|| IndexError::number_format(text)))
+        .map(geo::distance::metres)
         .transpose()
         .map_err(|cause| in_field("radius", cause))?;
     let given = Given {
