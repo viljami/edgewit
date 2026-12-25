@@ -47,6 +47,9 @@ pub enum ErrorKind {
     MustacheException,
     /// Java errors as the cause of another one.
     IndexOutOfBoundsException,
+    ArrayIndexOutOfBoundsException,
+    /// Lucene's error for the syntax of a `query_string`.
+    SyntaxException,
     ArithmeticException,
     ClassCastException,
     NullPointerException,
@@ -177,7 +180,7 @@ impl ErrorKind {
             Self::InvalidIndexNameException => "invalid_index_name_exception",
             Self::MapperParsingException => "mapper_parsing_exception",
             Self::MapperException => "mapper_exception",
-            Self::ParseException => "parse_exception",
+            Self::ParseException | Self::SyntaxException => "parse_exception",
             Self::ResourceAlreadyExistsException => "resource_already_exists_exception",
             Self::SettingsException => "settings_exception",
             Self::StrictDynamicMappingException => "strict_dynamic_mapping_exception",
@@ -208,6 +211,7 @@ impl ErrorKind {
             Self::ScriptException => "script_exception",
             Self::MustacheException => "mustache_exception",
             Self::IndexOutOfBoundsException => "index_out_of_bounds_exception",
+            Self::ArrayIndexOutOfBoundsException => "array_index_out_of_bounds_exception",
             Self::ArithmeticException => "arithmetic_exception",
             Self::TooComplexToDeterminizeException => "too_complex_to_determinize_exception",
             Self::ClassCastException => "class_cast_exception",

@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use crate::search::validate::java_name;
+use crate::error::java_name;
 
 pub mod catalog;
 pub mod cursor;

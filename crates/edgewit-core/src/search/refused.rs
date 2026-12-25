@@ -3,8 +3,9 @@
 use tantivy::query::EmptyQuery;
 
 use super::{
-    compile::{Compiled, Context, shard_error},
+    compile::{Compiled, Context},
     query::Query,
+    uncreated,
 };
 use crate::{error::IndexError, fields};
 
@@ -38,10 +39,7 @@ pub fn compile(ctx: &Context<'_>, query: &Refused) -> Result<Compiled, IndexErro
     });
     if is_known {
         let reason = &query.reason;
-        return Err(shard_error(
-            ctx,
-            format!("failed to create query: {reason}"),
-        ));
+        return Err(uncreated::refused(ctx, reason));
     }
     Ok(Box::new(EmptyQuery))
 }

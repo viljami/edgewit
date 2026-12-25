@@ -10,11 +10,11 @@ use super::{
     bm25::f32_of,
     boolean::align,
     compile::{self, Compiled, Context},
-    query::{self, Query, float, object, one_of, unsupported},
+    query::{self, Query, float, object, unsupported},
 };
 use crate::{
     error::IndexError,
-    json_tree::{Kind, Node},
+    json_tree::{Field, Kind, Node},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -39,8 +39,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             continue;
         }
         match param.name.as_str() {
-            "positive" => positive = one_of(&param.value)?,
-            "negative" => negative = one_of(&param.value)?,
+            "positive" => positive = clause(param)?,
+            "negative" => negative = clause(param)?,
             "negative_boost" => negative_boost = float(NAME, param)?,
             "boost" => boost = query::boost(NAME, &param.value)?,
             "_name" => {}
@@ -67,6 +67,25 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         negative_boost,
         boost,
     })))
+}
+
+/// The query, or the last of a list, that `param` is.
+fn clause(param: &Field) -> Result<Option<Query>, IndexError> {
+    let items = match &param.value.kind {
+        Kind::Array(items) => items.as_slice(),
+        _ => std::slice::from_ref(&param.value),
+    };
+    let mut clause = None;
+    for item in items {
+        if !matches!(item.kind, Kind::Object(_)) {
+            return Err(IndexError::parsing(
+                format!("[boosting] query does not support [{}]", param.name),
+                item.pos,
+            ));
+        }
+        clause = Some(query::parse(item)?);
+    }
+    Ok(clause)
 }
 
 /// `query` on a shard.

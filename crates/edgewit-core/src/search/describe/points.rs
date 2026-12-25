@@ -162,7 +162,7 @@ impl Point {
 }
 
 /// `[a 0 0 1]`: bytes as Lucene shows them.
-pub(super) fn bytes(bytes: &[u8]) -> String {
+pub(in crate::search) fn bytes(bytes: &[u8]) -> String {
     let each: Vec<String> = bytes.iter().map(|byte| format!("{byte:x}")).collect();
     format!("[{}]", each.join(" "))
 }
@@ -370,7 +370,9 @@ pub(super) fn term(mappings: &Mappings, path: &str, value: &Value) -> Option<Str
         Point::outermost(field)?;
     }
     if is_whole(field) && fraction(value).is_some() {
-        let shown = text(value);
+        let shown = value
+            .as_str()
+            .map_or_else(|| value.to_string(), |text| bytes(text.as_bytes()));
         return Some(format!(
             "MatchNoDocsQuery(\"Value [{shown}] has a decimal part\")"
         ));

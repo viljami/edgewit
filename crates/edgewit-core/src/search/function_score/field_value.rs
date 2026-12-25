@@ -17,6 +17,7 @@ use crate::{
         compile::{Context, text},
         describe::java_float,
         query::float,
+        uncreated,
     },
 };
 
@@ -166,13 +167,12 @@ impl FieldValue {
         if is_mapped {
             numeric(ctx, &self.field)?;
         } else if self.missing.is_none() {
-            return Err(IndexError::of(
-                ErrorKind::RefusedException,
-                format!(
-                    "Unable to find a field mapper for field [{}]. No 'missing' value defined.",
-                    self.field
-                ),
-            ));
+            let why = format!(
+                "Unable to find a field mapper for field [{}]. No 'missing' value defined.",
+                self.field
+            );
+            let cause = IndexError::of(ErrorKind::RefusedException, why);
+            return Err(uncreated::by(ctx, cause));
         }
         Ok(OnShard {
             function: self.clone(),

@@ -27,7 +27,7 @@ use super::{
     query::{Query, Range, boost, unsupported},
     refused::Refused,
     rewrite::{self, Method},
-    runs,
+    runs, uncreated,
 };
 use crate::stop::Pace;
 use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
@@ -186,7 +186,7 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
         return starts::compile(ctx, query, (&path, method));
     }
     let matcher = Matcher::new(&normalized::pattern(ctx.mappings, query))
-        .map_err(|reason| shard_error(ctx, format!("failed to create query: {reason}")))?;
+        .map_err(|reason| uncreated::refused(ctx, reason))?;
     // A keyword's column can stand in for its postings when a pattern matches many documents.
     let column = (field == ctx.schema.fields).then(|| query.field.clone());
     let scan = TermScan::new(field, &query.field, matcher, column);

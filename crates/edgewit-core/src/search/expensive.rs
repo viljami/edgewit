@@ -5,12 +5,13 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::{
-    compile::{Context, shard_error},
+    compile::Context,
     fuzzy::Fuzzy,
     limits,
     query::Query,
     runs,
     term_pattern::{self, Kind, TermPattern},
+    uncreated,
 };
 use crate::{
     error::{ErrorKind, IndexError},
@@ -104,7 +105,7 @@ fn refused(ctx: &Context<'_>, what: &str) -> IndexError {
         "{what} cannot be executed when 'search.allow_expensive_queries' is set to false.{hint}"
     );
     let cause = IndexError::of(ErrorKind::Exception, reason.clone());
-    shard_error(ctx, format!("failed to create query: {reason}")).with_caused_by(cause)
+    uncreated::by(ctx, cause)
 }
 
 #[cfg(test)]

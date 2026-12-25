@@ -11,7 +11,7 @@ use std::borrow::Cow;
 use serde_json::Value;
 
 use crate::{
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     java_time::{Locale, Parsed, Pattern, PatternError, Read},
     moment::Moment,
 };
@@ -78,6 +78,22 @@ pub fn check_given(format: &str) -> Result<(), IndexError> {
             "date format [{format}] is not supported by Edgewit"
         )),
     })
+}
+
+/// OpenSearch's error for a `text` that is no date in `format`.
+///
+/// Java says at which character a `format` of one pattern stops, which Edgewit leaves out.
+#[must_use]
+pub fn unreadable(text: &str, format: &str) -> IndexError {
+    let (_, format) = split_locale(format);
+    let error = IndexError::illegal_argument(format!(
+        "failed to parse date field [{text}] with format [{format}]"
+    ));
+    if !format.contains("||") && epoch_unit(format).is_none() {
+        return error;
+    }
+    let why = "Failed to parse with all enclosed parsers";
+    error.with_caused_by(IndexError::of(ErrorKind::DateTimeParseException, why))
 }
 
 /// `format` with the names of the locale `tag`, as [`crate::java_time::tag`] shows it.

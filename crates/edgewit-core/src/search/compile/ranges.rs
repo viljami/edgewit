@@ -6,13 +6,13 @@ use std::ops::Bound;
 use serde_json::Value;
 use tantivy::query::EmptyQuery;
 
-use super::{Compiled, Context, constant, dated, range::bounds, shard_error, text};
+use super::{Compiled, Context, constant, dated, range::bounds, text};
 use crate::{
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     fields::{self, Indexed},
     mapping::{FieldType, exact},
     ranges::{End, address, past_the_last},
-    search::{query::Range, ranges::RangesQuery},
+    search::{query::Range, ranges::RangesQuery, uncreated},
 };
 
 /// The first and the last value of `range` for a field whose ranges have ends of the type `of`, with `now` in epoch
@@ -84,12 +84,7 @@ pub fn around(path: &str, value: &Value, boost: f32) -> Range {
 ///
 /// OpenSearch's `query_shard_exception` for bounds that the field does not read.
 pub fn between(ctx: &Context<'_>, of: &FieldType, range: &Range) -> Result<Compiled, IndexError> {
-    let [low, high] = ends(ctx.now, of, range).map_err(|why| {
-        if why.kind == ErrorKind::ParseException {
-            return why;
-        }
-        shard_error(ctx, format!("failed to create query: {}", why.reason)).with_caused_by(why)
-    })?;
+    let [low, high] = ends(ctx.now, of, range).map_err(|why| uncreated::by(ctx, why))?;
     let (low, high) = (low.code(), high.code());
     if low > high {
         return Ok(Box::new(EmptyQuery));

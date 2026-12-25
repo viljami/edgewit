@@ -21,7 +21,7 @@ use super::{
 };
 use crate::{
     error::IndexError,
-    fields, java_hash,
+    fields, java_hash, java_number,
     json_tree::{Kind, Node},
     mapping::Mappings,
 };
@@ -201,9 +201,7 @@ pub(super) fn weighted(query: &str, names: Vec<String>) -> Result<Vec<(String, f
     for name in names {
         let before = |name: &str| fields.iter().position(|(other, _)| other == name);
         let (name, at, weight) = if let Some((name, weight)) = name.rsplit_once('^') {
-            let weight = weight
-                .parse()
-                .map_err(|_| IndexError::number_format(weight))?;
+            let weight = weight.parse().map_err(|_| java_number::refusal(weight))?;
             (name.to_owned(), before(name), not_negative(query, weight)?)
         } else {
             let at = before(&name);

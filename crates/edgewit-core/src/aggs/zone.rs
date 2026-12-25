@@ -54,8 +54,10 @@ impl Zone {
     ///
     /// `illegal_argument_exception` with Java's reason when `id` names no zone.
     pub fn of_query(id: &str) -> Result<Self, IndexError> {
-        Self::parse(id)
-            .ok_or_else(|| IndexError::illegal_argument(format!("java.time.{}", java_reason(id))))
+        Self::parse(id).ok_or_else(|| {
+            let why = IndexError::illegal_argument(format!("java.time.{}", java_reason(id)));
+            why.with_caused_by(java_error(id))
+        })
     }
 
     /// The `time_zone` that `field` gives an aggregation of type `agg`: a zone's id, or a number of hours from UTC.
@@ -72,16 +74,7 @@ impl Zone {
             }
             _ => return Err(body::mistyped(agg, field)),
         };
-        Self::parse(&id).ok_or_else(|| {
-            let reason = java_reason(&id);
-            let (class, why) = reason.split_once(": ").unwrap_or(("", &reason));
-            let kind = if class.ends_with("RulesException") {
-                ErrorKind::ZoneRulesException
-            } else {
-                ErrorKind::DateTimeException
-            };
-            body::refused(agg, field, field.value.pos, IndexError::of(kind, why))
-        })
+        Self::parse(&id).ok_or_else(|| body::refused(agg, field, field.value.pos, java_error(&id)))
     }
 
     /// The offset from UTC, in milliseconds, at the instant `utc`.
@@ -146,6 +139,18 @@ impl Zone {
 }
 
 /// The exception `java.time.ZoneId.of` throws for an `id` that names no zone.
+fn java_error(id: &str) -> IndexError {
+    let reason = java_reason(id);
+    let (class, why) = reason.split_once(": ").unwrap_or(("", &reason));
+    let kind = if class.ends_with("RulesException") {
+        ErrorKind::ZoneRulesException
+    } else {
+        ErrorKind::DateTimeException
+    };
+    IndexError::of(kind, why)
+}
+
+/// That exception as Java shows it, without the package that it is in.
 fn java_reason(id: &str) -> String {
     let hours = id
         .strip_prefix(['+', '-'])

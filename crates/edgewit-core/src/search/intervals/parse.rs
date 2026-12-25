@@ -52,7 +52,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     let Some((_, rule)) = found else {
         return Err(IndexError::parsing(
             "Missing intervals from interval query definition",
-            body.pos,
+            body.end,
         ));
     };
     Ok(Query::Intervals(Intervals {

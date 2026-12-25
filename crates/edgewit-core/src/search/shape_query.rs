@@ -9,6 +9,7 @@ use tantivy::query::{BooleanQuery, ConstScoreQuery, EmptyQuery, Occur};
 use super::{
     column::{ColumnQuery, Test},
     compile::{Compiled, Context, shard_error},
+    uncreated,
 };
 use crate::{
     error::IndexError,
@@ -158,7 +159,7 @@ pub fn meeting(path: &str, shape: &geo::Shape) -> Compiled {
 
 /// The error of OpenSearch for a query it cannot make.
 fn failed(ctx: &Context<'_>, cause: IndexError) -> IndexError {
-    shard_error(ctx, format!("failed to create query: {}", cause.reason)).with_caused_by(cause)
+    uncreated::by(ctx, cause)
 }
 
 fn shapes(

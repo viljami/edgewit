@@ -9,9 +9,10 @@ use tantivy::{
 use super::{
     bm25::f32_of,
     boolean::align,
-    compile::{Compiled, Context, shard_error},
+    compile::{Compiled, Context},
     describe::java_float,
     query::{self, Query as Parsed, float, object, unsupported},
+    uncreated,
 };
 use crate::stop::Pace;
 use crate::{
@@ -37,6 +38,9 @@ pub fn parse(body: &Node) -> Result<Parsed, IndexError> {
                     // OpenSearch reads an empty list as a query, and refuses it.
                     _ => std::slice::from_ref(&param.value),
                 };
+                if let Kind::String(_) | Kind::Number(_) | Kind::Bool(_) = param.value.kind {
+                    return Err(unsupported(NAME, param));
+                }
                 for item in items {
                     queries.push(query::parse(item)?);
                 }
@@ -72,9 +76,9 @@ pub fn compile(
     boost: f32,
 ) -> Result<Compiled, IndexError> {
     if !(0.0..=1.0).contains(&tie_breaker) {
-        return Err(shard_error(
+        return Err(uncreated::refused(
             ctx,
-            "failed to create query: tieBreakerMultiplier must be in [0, 1]".to_owned(),
+            "tieBreakerMultiplier must be in [0, 1]".to_owned(),
         ));
     }
     Ok(Box::new(DisMax {

@@ -230,6 +230,16 @@ pub(super) fn one_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field, In
             second.value.pos,
         ));
     }
+    if body.fields().is_some_and(<[Field]>::is_empty) {
+        return Err(match query {
+            "match" => IndexError::parsing("No text specified for text query", body.end),
+            "match_phrase" | "match_phrase_prefix" | "match_bool_prefix" => {
+                IndexError::illegal_argument(format!("[{query}] requires fieldName"))
+            }
+            "fuzzy" => IndexError::illegal_argument("field name cannot be null or empty"),
+            _ => IndexError::illegal_argument("field name is null or empty"),
+        });
+    }
     single_field(query, body)
 }
 

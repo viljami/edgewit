@@ -7,6 +7,7 @@ use crate::{
     mapping::FieldType,
     search::{
         query::Query,
+        query_string::LEADING_WILDCARD,
         runs,
         term_pattern::{Kind, TermPattern},
     },
@@ -21,7 +22,7 @@ impl Expander<'_> {
         boost: f32,
     ) -> Result<Query, String> {
         if !self.query.allow_leading_wildcard && pattern.starts_with(['*', '?']) {
-            return Err("'*' or '?' not allowed as first character in WildcardQuery".to_owned());
+            return Err(LEADING_WILDCARD.to_owned());
         }
         Ok(self.terms(field, Kind::Wildcard, pattern, boost))
     }

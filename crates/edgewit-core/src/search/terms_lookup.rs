@@ -41,7 +41,7 @@ pub fn terms(body: &Node) -> Result<Query, IndexError> {
                 if found.is_some() {
                     return Err(IndexError::parsing(
                         "[terms] query does not support multiple fields",
-                        field.pos,
+                        field.value.pos,
                     ));
                 }
                 let values = items.iter().map(Node::to_value).collect();
@@ -62,8 +62,8 @@ pub fn terms(body: &Node) -> Result<Query, IndexError> {
     }
     let (field, values) = found.ok_or_else(|| {
         IndexError::parsing(
-            "[terms] query requires a field with an array of values",
-            body.pos,
+            "[terms] query requires a field name, followed by array of terms or a document lookup specification",
+            body.end,
         )
     })?;
     // A lookup that finds nothing matches nothing, whatever the field is.

@@ -17,6 +17,7 @@ use super::{
     query::{Query, boost, unsupported},
     refused::Refused,
     rewrite::{self, Method},
+    uncreated,
 };
 use crate::{
     analysis::Analyzer,
@@ -192,7 +193,7 @@ fn targets<'q>(
 }
 
 fn failed(ctx: &Context<'_>, reason: &str) -> IndexError {
-    shard_error(ctx, format!("failed to create query: {reason}"))
+    uncreated::refused(ctx, reason)
 }
 
 /// The rule for the terms of `query`, and how they are scored.

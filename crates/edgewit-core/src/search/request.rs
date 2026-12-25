@@ -187,7 +187,7 @@ fn read(
     let node = parse(&text).map_err(|err| not_json(&err))?;
     if node.fields().is_none() {
         return Err(IndexError::parsing(
-            format!("Unknown key for a {} in [null].", node.token()),
+            format!("Expected [START_OBJECT] but found [{}]", node.token()),
             node.pos,
         ));
     }
@@ -216,6 +216,26 @@ fn not_json(error: &str) -> IndexError {
     )
 }
 
+/// Refuses `script_fields`, unless it names none.
+fn no_scripts(field: &Field) -> Result<(), IndexError> {
+    match field.value.fields() {
+        Some([]) => Ok(()),
+        Some(_) => Err(IndexError::parsing(
+            "[script_fields] is not supported: Edgewit runs no scripts",
+            field.pos,
+        )),
+        None => Err(unknown_key(field)),
+    }
+}
+
+/// The `query` of a search.
+fn query_of(field: &Field) -> Result<Query, IndexError> {
+    if field.value.fields().is_none() {
+        return Err(unknown_key(field));
+    }
+    query::parse(&field.value)
+}
+
 /// Parses a `_search` body (`None`: no body) with the URL's `from` and `size`, which the body overrides.
 ///
 /// # Errors
@@ -234,7 +254,7 @@ pub fn search(
         match field.name.as_str() {
             "query" => {
                 queried = true;
-                request.query = request.named.parsing(|| query::parse(&field.value))?;
+                request.query = request.named.parsing(|| query_of(field))?;
             }
             "from" => from = Some(integer(field)?),
             "size" => size = Some(integer(field)?),
@@ -255,16 +275,7 @@ pub fn search(
                 request.hit_meta.no_stored_fields = no_stored_fields(&names)?;
                 source_stored = names.iter().any(|name| name == "_source");
             }
-            "script_fields" => match field.value.fields() {
-                Some([]) => {}
-                Some(_) => {
-                    return Err(IndexError::parsing(
-                        "[script_fields] is not supported: Edgewit runs no scripts",
-                        field.pos,
-                    ));
-                }
-                None => return Err(unknown_key(field)),
-            },
+            "script_fields" => no_scripts(field)?,
             "highlight" => request.highlight = Some(super::highlight::parse(field)?),
             "fields" => request.fields = super::fetch_fields::parse(field)?,
             "docvalue_fields" => request.docvalue_fields = super::fetch_fields::parse(field)?,

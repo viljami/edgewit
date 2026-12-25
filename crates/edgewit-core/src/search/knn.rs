@@ -6,10 +6,11 @@ use num_traits::AsPrimitive;
 use tantivy::{DocAddress, query::BooleanQuery};
 
 use super::{
-    compile::{Compiled, Context, shard_error},
+    compile::{Compiled, Context},
     gathered::Gathering,
     nested::{self, Nesting},
     query::Query,
+    uncreated,
 };
 use crate::{
     error::IndexError,
@@ -78,7 +79,7 @@ pub enum Limit {
 pub fn compile(ctx: &Context<'_>, query: &Knn) -> Result<Compiled, IndexError> {
     let mut found = Gathering::new(ctx.searcher, "the nearest vectors");
     let path = query.field.as_str();
-    let refused = |why: String| shard_error(ctx, format!("failed to create query: {why}"));
+    let refused = |why: String| uncreated::refused(ctx, why);
     let field = match fields::lookup(ctx.mappings, path) {
         Some(FieldType::Knn(field)) => field,
         None if query.ignore_unmapped => return Ok(Box::new(found.finish()?)),
