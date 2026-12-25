@@ -1,0 +1,28 @@
+---
+source: crates/edgewit-e2e/tests/compat/index_sort.rs
+expression: "unnamed(&json!(answers), &name)"
+---
+[
+  "illegal_argument_exception: composable template [INDEX] template after composition is invalid <- illegal_argument_exception: index.sort.field:[n] index.sort.order:[asc, desc], size mismatch",
+  "illegal_argument_exception: unknown index sort field:[zz]",
+  [
+    "index.sort.field",
+    "n",
+    null
+  ],
+  [
+    "index.sort.order",
+    null,
+    []
+  ],
+  [
+    "index.sort.mode",
+    null,
+    []
+  ],
+  [
+    "index.sort.missing",
+    null,
+    []
+  ]
+]

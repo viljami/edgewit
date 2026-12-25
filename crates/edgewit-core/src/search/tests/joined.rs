@@ -28,6 +28,27 @@ fn child(name: &str, parent: &str) -> Value {
     json!({"name": name, "parent": parent})
 }
 
+/// The scores that OpenSearch 3.10.1 gives the same documents.
+#[rstest]
+#[case::parent(json!({"term": {"j": "q"}}), 2, 0.213_638_01)]
+#[case::boosted_child(json!({"term": {"j": {"value": "a", "boost": 2}}}), 1, 0.891_662_96)]
+fn a_relation_is_scored_as_a_word(#[case] query: Value, #[case] hits: usize, #[case] score: f64) {
+    let items = empty();
+    let documents = [
+        json!({"j": "q"}),
+        json!({"j": "q"}),
+        json!({"j": child("a", "0")}),
+        json!({}),
+    ];
+    for (id, document) in documents.iter().enumerate() {
+        items.put(&id.to_string(), document);
+    }
+    items.engine.refresh("items").unwrap();
+    let found = items.search(&json!({ "query": query })).unwrap();
+    let scores: Vec<&Value> = found.hits.iter().map(|hit| &hit["_score"]).collect();
+    assert_eq!(scores, vec![&json!(score); hits]);
+}
+
 /// Two questions with answers and a vote, each kind in a segment of its own, the children first.
 #[fixture]
 fn posts() -> Items {

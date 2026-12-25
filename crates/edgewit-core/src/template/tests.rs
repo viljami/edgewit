@@ -1,3 +1,4 @@
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Templates, merge, parse};
@@ -101,4 +102,14 @@ fn dynamic_templates_are_merged_by_name() {
         merged["mappings"]["dynamic_templates"],
         json!([named("a", "a2"), named("b", "b"), named("c", "c")])
     );
+}
+
+#[rstest]
+#[case::analyzer(json!({"analysis.analyzer.a.type": "x"}), "Unknown analyzer type [x] for [a]")]
+#[case::order(json!({"sort.field": "n", "sort.order": "asc,desc"}), "index.sort.field:[n] index.sort.order:[asc, desc], size mismatch")]
+#[case::similarity(json!({"similarity.s.type": "x"}), "Unknown Similarity type [x] for [s]")]
+fn settings_that_no_index_can_have(#[case] settings: Value, #[case] reason: &str) {
+    let template = template(&json!({"index_patterns": ["a"], "template": {"settings": settings}}));
+    let error = super::body::check_analyzers(&template).unwrap_err();
+    assert_eq!(error.reason, reason);
 }

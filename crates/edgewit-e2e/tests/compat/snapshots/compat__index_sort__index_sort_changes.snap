@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/index_sort.rs
+expression: "unnamed(&json!(answers), &index)"
+---
+[
+  [
+    400,
+    "illegal_argument_exception",
+    "Can't update non dynamic settings [[index.sort.field]]"
+  ],
+  [
+    400,
+    "action_request_validation_exception",
+    "Validation Failed: 1: can't override index sort when resizing an index;"
+  ],
+  {
+    "field": "l",
+    "order": "desc"
+  },
+  [
+    "23",
+    "22",
+    "21"
+  ],
+  [
+    400,
+    "settings_exception",
+    "final INDEX setting [index.sort.field], not updateable"
+  ]
+]

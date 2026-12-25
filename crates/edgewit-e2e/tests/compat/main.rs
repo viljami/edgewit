@@ -117,6 +117,7 @@ mod index_blocks;
 mod index_names;
 mod index_options;
 mod index_settings_common;
+mod index_sort;
 mod indexing_pressure;
 mod indices;
 mod ingest;
