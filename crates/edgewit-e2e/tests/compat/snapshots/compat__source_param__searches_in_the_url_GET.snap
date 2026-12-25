@@ -1,0 +1,178 @@
+---
+source: crates/edgewit-e2e/tests/compat/source_param.rs
+expression: found
+---
+[
+  [
+    "GET /{index}/_search {\"query\": {\"match_all\": {}}} &source_content_type=application/json ",
+    200,
+    {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "{index}",
+            "_score": 1.0,
+            "_source": {
+              "a": "b c"
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    }
+  ],
+  [
+    "GET /{index}/_count {\"query\": {\"match_all\": {}}} &source_content_type=application/json ",
+    200,
+    {
+      "count": 1
+    }
+  ],
+  [
+    "GET /{index}/_validate/query {\"query\": {\"match_all\": {}}} &source_content_type=application/json ",
+    200,
+    {
+      "valid": true
+    }
+  ],
+  [
+    "GET /{index}/_explain/1 {\"query\": {\"match\": {\"a\": \"b\"}}} &source_content_type=application/json ",
+    200,
+    {
+      "_id": "1",
+      "_index": "{index}",
+      "explanation": {
+        "description": "weight(a:b in 0) [PerFieldSimilarity], result of:",
+        "details": [
+          {
+            "description": "score(freq=1.0), computed as boost * idf * tf from:",
+            "details": [
+              {
+                "description": "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
+                "details": [
+                  {
+                    "description": "n, number of documents containing term",
+                    "details": [],
+                    "value": 1
+                  },
+                  {
+                    "description": "N, total number of documents with field",
+                    "details": [],
+                    "value": 1
+                  }
+                ],
+                "value": 0.2876821
+              },
+              {
+                "description": "tf, computed as freq / (freq + k1 * (1 - b + b * dl / avgdl)) from:",
+                "details": [
+                  {
+                    "description": "freq, occurrences of term within document",
+                    "details": [],
+                    "value": 1.0
+                  },
+                  {
+                    "description": "k1, term saturation parameter",
+                    "details": [],
+                    "value": 1.2
+                  },
+                  {
+                    "description": "b, length normalization parameter",
+                    "details": [],
+                    "value": 0.75
+                  },
+                  {
+                    "description": "dl, length of field",
+                    "details": [],
+                    "value": 2.0
+                  },
+                  {
+                    "description": "avgdl, average length of field",
+                    "details": [],
+                    "value": 2.0
+                  }
+                ],
+                "value": 0.45454544
+              }
+            ],
+            "value": 0.13076457
+          }
+        ],
+        "value": 0.13076457
+      },
+      "matched": true
+    }
+  ],
+  [
+    "GET /{index}/_mget {\"ids\": [\"1\"]} &source_content_type=application/json ",
+    200,
+    {
+      "docs": [
+        {
+          "_id": "1",
+          "_index": "{index}",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_source": {
+            "a": "b c"
+          },
+          "_version": 1,
+          "found": true
+        }
+      ]
+    }
+  ],
+  [
+    "GET /_analyze {\"text\": \"a b\"} &source_content_type=application/json ",
+    200,
+    {
+      "tokens": [
+        {
+          "end_offset": 1,
+          "position": 0,
+          "start_offset": 0,
+          "token": "a",
+          "type": "<ALPHANUM>"
+        },
+        {
+          "end_offset": 3,
+          "position": 1,
+          "start_offset": 2,
+          "token": "b",
+          "type": "<ALPHANUM>"
+        }
+      ]
+    }
+  ],
+  [
+    "GET /_render/template {\"source\": {\"size\": 1}} &source_content_type=application/json ",
+    200,
+    {
+      "template_output": {
+        "size": 1
+      }
+    }
+  ],
+  [
+    "GET /{index}/_search/template {\"source\": {\"size\": 0}} &source_content_type=application/json ",
+    200,
+    {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "status": 200,
+      "timed_out": false
+    }
+  ]
+]

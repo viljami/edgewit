@@ -26,14 +26,14 @@ fn mappings() -> Value {
 #[case::unknown(&["nope", "TITLE"], &[])]
 #[case::all_is_no_field(&["_all"], &[])]
 fn fields_match_by_their_full_name(#[case] patterns: &[&str], #[case] expected: &[&str]) {
-    let found = matching(&mappings(), patterns);
+    let found = matching(&mappings(), patterns, None);
 
     assert_eq!(found.keys().collect::<Vec<_>>(), expected);
 }
 
 #[test]
 fn a_field_is_shown_under_the_last_part_of_its_name() {
-    let found = matching(&mappings(), &["title.raw"]);
+    let found = matching(&mappings(), &["title.raw"], None);
 
     assert_eq!(
         Value::Object(found),
@@ -43,7 +43,7 @@ fn a_field_is_shown_under_the_last_part_of_its_name() {
 
 #[test]
 fn a_metadata_field_shows_what_the_index_sets_of_it() {
-    let found = matching(&mappings(), &["_*"]);
+    let found = matching(&mappings(), &["_*"], None);
 
     assert_eq!(found.len(), METADATA.len());
     assert_eq!(
@@ -55,5 +55,5 @@ fn a_metadata_field_shows_what_the_index_sets_of_it() {
 
 #[test]
 fn an_index_without_a_mapping_has_no_fields() {
-    assert!(matching(&json!({}), &["*"]).is_empty());
+    assert!(matching(&json!({}), &["*"], None).is_empty());
 }

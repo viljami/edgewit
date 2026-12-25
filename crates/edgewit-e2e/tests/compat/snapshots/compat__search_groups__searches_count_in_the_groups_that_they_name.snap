@@ -1,0 +1,41 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_groups.rs
+expression: out
+---
+[
+  {
+    "_all": {
+      "first": 1,
+      "second": 1,
+      "shop": 3,
+      "site": 1
+    }
+  },
+  {
+    "shop": {
+      "shop": 3
+    }
+  },
+  {
+    "s*": {
+      "second": 1,
+      "shop": 3,
+      "site": 1
+    }
+  },
+  {
+    "none": "no groups"
+  },
+  {
+    "first,none,si*": {
+      "first": 1,
+      "site": 1
+    }
+  },
+  {
+    "none,_all": "no groups"
+  },
+  {
+    "": "no groups"
+  }
+]

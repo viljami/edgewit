@@ -87,6 +87,75 @@ async fn fields_by_pattern() {
     assert_json_snapshot!(steps);
 }
 
+/// Every type with the parameters that it leaves at their defaults, and fields that set some.
+#[tokio::test]
+async fn fields_with_their_defaults() {
+    let types = [
+        "keyword",
+        "text",
+        "long",
+        "integer",
+        "short",
+        "byte",
+        "double",
+        "float",
+        "half_float",
+        "unsigned_long",
+        "boolean",
+        "date",
+        "date_nanos",
+        "ip",
+        "geo_point",
+        "geo_shape",
+        "binary",
+        "wildcard",
+        "rank_feature",
+        "rank_features",
+        "search_as_you_type",
+        "flat_object",
+        "match_only_text",
+        "integer_range",
+        "long_range",
+        "float_range",
+        "double_range",
+        "date_range",
+        "ip_range",
+        "completion",
+    ];
+    let mut properties: serde_json::Map<String, Value> = types
+        .into_iter()
+        .map(|kind| (kind.to_owned(), json!({ "type": kind })))
+        .collect();
+    let more = json!({
+        "english": {"type": "text", "analyzer": "english", "fields": {
+            "raw": {"type": "keyword", "ignore_above": 5, "null_value": "x"},
+            "simple": {"type": "text", "search_analyzer": "simple"},
+        }},
+        "stored": {"type": "text", "norms": false, "store": true, "boost": 2, "fielddata": true, "search_quote_analyzer": "simple",
+            "analyzer": "standard", "search_analyzer": "standard"},
+        "scaled": {"type": "scaled_float", "scaling_factor": 10, "coerce": true},
+        "day": {"type": "date", "format": "yyyy-MM-dd", "locale": "fr", "ignore_malformed": false},
+        "words": {"type": "token_count", "analyzer": "standard"},
+        "always": {"type": "constant_keyword", "value": "a"},
+        "other": {"type": "alias", "path": "day"},
+        "family": {"type": "join", "relations": {"parent": "child"}},
+        "lines": {"type": "nested", "properties": {"n": {"type": "integer", "index": false}}},
+    });
+    properties.extend(more.as_object().unwrap().clone());
+    let index = json!({
+        "settings": {"index.mapping.ignore_malformed": true, "index.mapping.coerce": false},
+        "mappings": {"properties": properties},
+    });
+    let mut log = Transcript::create("field-mapping", &index).await;
+    log.send(
+        "GET",
+        "/{index}/_mapping/field/*?include_defaults=true",
+        None,
+    )
+    .await;
+    assert_json_snapshot!(log.finish().await);
+}
+
 #[tokio::test]
 async fn an_index_without_a_mapping_has_no_fields() {
     let mut log = Transcript::create("field-mapping", &json!({})).await;
