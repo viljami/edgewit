@@ -28,6 +28,13 @@ fn conditions() -> Vec<Value> {
         json!({"simple_query_string": {"query": "red + oak", "fields": ["items.x"]}}),
         json!({"dis_max": {"queries": [{"term": {"items.k": "red"}}, {"match": {"items.x": "red"}}], "tie_breaker": 0.5}}),
         json!({"match_none": {}}),
+        json!({"prefix": {"items.x": {"value": "r", "boost": 2}}}),
+        json!({"wildcard": {"items.x": "*d*"}}),
+        json!({"match_phrase_prefix": {"items.x": "ro"}}),
+        json!({"fuzzy": {"items.x": "red"}}),
+        json!({"fuzzy": {"items.x": {"value": "red", "rewrite": "constant_score"}}}),
+        json!({"match": {"items.x": {"query": "red lamb", "fuzziness": 1}}}),
+        json!({"boosting": {"positive": {"match": {"items.x": "red"}}, "negative": {"prefix": {"items.k": "r"}}, "negative_boost": 0.3, "boost": 2}}),
     ]
 }
 

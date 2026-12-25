@@ -6,11 +6,24 @@ use serde_json::{Value, json};
 
 use super::{
     Index,
-    by_object::{Dice, told},
+    by_object::{Dice, found, told},
     columns::some,
     index,
 };
-use crate::restrict::Restriction;
+/// Columns find and score for `query` what reading the objects does, to the last digits.
+pub(super) fn same(index: &Index, query: &Value) {
+    // Its score, by a query that is left to `_source`.
+    let read = json!({"function_score": {"query": query, "min_score": 0}});
+    assert_eq!(told(index, &read), None);
+    let told = found(index, query, "sum");
+    let read = found(index, &read, "sum");
+    assert_eq!(told.len(), read.len());
+    for ((id, score), (other, expected)) in told.iter().zip(&read) {
+        assert_eq!(id, other);
+        let difference = (score - expected).abs();
+        assert!(difference <= expected * 2.5e-7, "{score} is not {expected}");
+    }
+}
 
 /// Objects with no value of a field, one or two; one document has more than are told apart by bits.
 #[fixture]
@@ -48,6 +61,18 @@ fn random() -> Index {
 #[case::text(json!({"query_string": {"query": "c.k:r* AND NOT c.p:>2"}}))]
 #[case::words(json!({"simple_query_string": {"query": "red | oak", "fields": ["c.x"]}}))]
 #[case::none(json!({"match_none": {}}))]
+#[case::nothing(json!({"ids": {"values": []}}))]
+#[case::words_of_a_text(json!({"prefix": {"c.x": {"value": "r", "boost": 2}}}))]
+#[case::words_like(json!({"wildcard": {"c.x": "*e*d"}}))]
+#[case::no_word(json!({"regexp": {"c.x": "z.*"}}))]
+#[case::phrase_of_a_text(json!({"match_phrase_prefix": {"c.x": "r"}}))]
+#[case::near_a_word_leniently(json!({"match": {"c.x": {"query": "red", "fuzziness": 1, "lenient": true}}}))]
+#[case::nearest_words(json!({"fuzzy": {"c.x": {"value": "red", "boost": 2}}}))]
+#[case::nearest_words_alike(json!({"fuzzy": {"c.x": {"value": "red", "rewrite": "constant_score"}}}))]
+#[case::near_a_word(json!({"constant_score": {"filter": {"fuzzy": {"c.x": "rod"}}}}))]
+#[case::phrase_with_a_boost(json!({"match_phrase": {"c.k": {"query": "oak", "boost": 2}}}))]
+#[case::phrase_of_no_number(json!({"multi_match": {"query": "red", "type": "phrase", "fields": ["c.p"], "lenient": true}}))]
+#[case::lowered(json!({"boosting": {"positive": {"match": {"c.x": "red"}}, "negative": {"prefix": {"c.k": "r"}}, "negative_boost": 0.3, "boost": 2}}))]
 #[case::best(json!({"dis_max": {"queries": [{"term": {"c.k": "red"}}, {"match": {"c.x": "red"}}, {"range": {"c.p": {"gte": 2, "boost": 3}}}], "tie_breaker": 0.3, "boost": 2}}))]
 fn columns_tell_what_reading_does(
     random: Index,
@@ -59,11 +84,7 @@ fn columns_tell_what_reading_does(
         "alone" => query,
         _ => json!({"bool": {"should": [query, {"bool": {"must": others}}]}}),
     };
-    let nested = json!({"path": "c", "query": query, "score_mode": "sum"});
-    let body = json!({"query": {"nested": nested}, "size": 300, "sort": ["_score", {"n": "asc"}]});
-    let reading = Restriction::new(Vec::new(), &[vec!["*".to_owned()]]);
-    let hits = random.search(&body, Restriction::default()).hits;
-    assert_eq!(hits, random.search(&body, reading).hits);
+    same(&random, &query);
     // The document with the most objects is the only one that may be read.
     assert!(told(&random, &query).unwrap().1 <= 1);
 }
@@ -90,7 +111,8 @@ fn no_source_is_read(#[case] query: Value, #[case] expected: (usize, usize)) {
 
 /// What columns do not tell is read.
 #[rstest]
-#[case::words_of_a_text(json!({"prefix": {"c.x": "r"}}))]
+#[case::no_number(json!({"match": {"c.p": "red"}}))]
+#[case::ids(json!({"ids": {"values": ["1"]}}))]
 #[case::the_first_words(json!({"prefix": {"c.k": {"value": "r", "rewrite": "top_terms_1"}}}))]
 #[case::no_analyzer(json!({"multi_match": {"query": "red", "fields": ["c.k"], "analyzer": "none"}}))]
 #[case::no_pattern(json!({"regexp": {"c.k": "r["}}))]

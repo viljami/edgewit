@@ -117,7 +117,7 @@ fn scored(index: &Index, query: &Value, dfs: bool) -> Vec<(String, f64)> {
 }
 
 /// The ids and scores of `query` on each object, joined as `mode` says.
-fn found(index: &Index, query: &Value, mode: &str) -> Vec<(String, f64)> {
+pub(super) fn found(index: &Index, query: &Value, mode: &str) -> Vec<(String, f64)> {
     let nested = json!({"nested": {"path": "c", "score_mode": mode, "query": query}});
     scored(index, &nested, true)
 }
@@ -167,7 +167,7 @@ fn positions_tell_what_objects_do(
     for _ in 0..80 {
         let query = query(&mut dice);
         // Its score, by a query that is left to `_source`.
-        let read = json!({"function_score": {"query": query}});
+        let read = json!({"function_score": {"query": query, "min_score": 0}});
         let told = found(&texts, &query, mode);
         let read = found(&texts, &read, mode);
         assert_eq!(told.len(), read.len(), "{query}");
@@ -191,7 +191,7 @@ fn positions_tell_what_objects_do(
 #[case::both(json!({"must": [{"match": {"c.x": "red oak"}}], "should": [{"term": {"c.x": "desk"}}, {"term": {"c.x": "lamp"}}]}))]
 fn sums_are_rounded_alike(texts: Index, #[case] bool: Value) {
     let query = json!({ "bool": bool });
-    let read = json!({"function_score": {"query": query}});
+    let read = json!({"function_score": {"query": query, "min_score": 0}});
     let told = found(&texts, &query, "sum");
     assert!(told.len() > 5, "{told:?}");
     assert_eq!(told, found(&texts, &read, "sum"));
@@ -199,6 +199,15 @@ fn sums_are_rounded_alike(texts: Index, #[case] bool: Value) {
 
 /// How many documents `query` finds from columns alone, and of how many it must read the objects.
 pub(super) fn told(index: &Index, query: &Value) -> Option<(usize, usize)> {
+    asked(index, query, false)
+}
+
+/// [`told`] of a query whose scores count.
+pub(super) fn scores_from_columns(index: &Index, query: &Value) -> Option<(usize, usize)> {
+    asked(index, query, true)
+}
+
+fn asked(index: &Index, query: &Value, is_scored: bool) -> Option<(usize, usize)> {
     let node =
         json_tree::parse(&json!({"query": {"nested": {"path": "c", "query": query}}}).to_string());
     let request = request::search(Some(&node.unwrap()), None, None).unwrap();
@@ -210,7 +219,7 @@ pub(super) fn told(index: &Index, query: &Value) -> Option<(usize, usize)> {
     let (meta, shard) = &targets[0];
     let searcher = shard.searcher();
     let ctx = Context::of((meta, shard), &searcher, 0);
-    let plan = aligned::plan(&ctx, nested, false)?;
+    let plan = aligned::plan(&ctx, nested, is_scored)?;
     let parents = objects::parents(&ctx, nested).unwrap();
     let told = plan.answer(&ctx, nested, &parents).unwrap();
     Some((told.matches.len(), told.unread.len()))
