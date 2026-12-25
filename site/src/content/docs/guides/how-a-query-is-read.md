@@ -33,6 +33,22 @@ With `title` analyzed as English, `price` a `scaled_float` with a factor of 100 
 Numbers and dates are shown twice or three times, as `indexQuery`, `dvQuery` and `Approximate`: ways to find the same
 documents. The bounds are the part to read.
 
+## A query that is refused
+
+`_validate/query` also says what is wrong with a query, without running it:
+
+```sh
+curl 'localhost:9200/shop/_validate/query?explain=true&filter_path=explanations.error' \
+  -H 'Content-Type: application/json' -d '{"query": {"range": {"sold": {"gte": "now-1q"}}}}'
+```
+
+```json
+{"explanations":[{"error":"[shop/pcLD1tlJpNuty1qOqo76Sg] QueryShardException[failed to create query: unit [q] not supported for date math [-1q]]; nested: OpenSearchParseException[unit [q] not supported for date math [-1q]];; OpenSearchParseException[unit [q] not supported for date math [-1q]]"}]}
+```
+
+Read it from the end: the last part is the cause. A search with this query is a 400, and `error.root_cause` has the same
+reason. The texts are those of OpenSearch 3.10.1 since vNEXT, so a client or a script that looks for one finds it.
+
 ## One document
 
 `_explain` says why a document does not match, or how it got its score:
