@@ -19,6 +19,7 @@ use crate::{
 mod by_object;
 mod columns;
 mod functions;
+mod inside;
 mod patterns;
 
 struct Index {
@@ -39,6 +40,10 @@ fn index(docs: &[Value]) -> Index {
             "k": {"type": "keyword"}, "p": {"type": "long"}, "x": {"type": "text"},
             "once": {"type": "text", "index_options": "docs"}, "counted": {"type": "text", "index_options": "freqs"},
             "d": {"type": "date"}, "g": {"type": "geo_point"},
+            "in": {"type": "nested", "properties": {
+                "k": {"type": "keyword"}, "p": {"type": "long"}, "x": {"type": "text"},
+                "last": {"type": "nested", "properties": {"p": {"type": "long"}}},
+            }},
         }},
     }}))
     .unwrap();

@@ -67,7 +67,10 @@ fn mappings() -> Value {
             "stored": {"type": "keyword", "index": false}, "short": {"type": "keyword", "ignore_above": 2},
             "from": {"type": "keyword", "copy_to": "c.to"}, "to": {"type": "keyword"},
             "o": {"properties": {"q": {"type": "integer"}}},
-            "in": {"type": "nested", "properties": {"v": {"type": "long"}}},
+            "in": {"type": "nested", "properties": {
+                "v": {"type": "long"}, "t": {"type": "keyword"},
+                "last": {"type": "nested", "properties": {"w": {"type": "long"}}},
+            }},
         }},
     }})
 }
@@ -75,7 +78,11 @@ fn mappings() -> Value {
 fn document(dice: &mut Dice, number: usize) -> Value {
     let count = if number == 9 { 70 } else { dice.roll(5) };
     let objects = (0..count).map(|_| {
-        let inner: Vec<Value> = (0..dice.roll(3)).map(|v| json!({ "v": v })).collect();
+        let inner = (0..dice.roll(4)).map(|_| {
+            let last: Vec<Value> = (0..dice.roll(3)).map(|w| json!({ "w": w })).collect();
+            json!({"v": dice.some(|n| json!(n)), "t": format!("t{}", dice.roll(4)), "last": last})
+        });
+        let inner: Vec<Value> = inner.collect();
         json!({
             "id": dice.roll(100), "every": format!("e{}", dice.roll(6)),
             "k": dice.some(|n| json!(format!("k{n}"))), "p": dice.some(|n| json!(n)),
@@ -202,8 +209,6 @@ fn columns_tell_what_objects_have(random: Index, #[case] inside: Value) {
 /// What the columns do not have is read from each document.
 #[rstest]
 #[case::field_outside(json!({"a": {"max": {"field": "n"}}}))]
-#[case::deeper_objects(json!({"a": {"nested": {"path": "c.in"}, "aggs": {"b": {"sum": {"field": "c.in.v"}}}}}))]
-#[case::deeper_alone(json!({"a": {"nested": {"path": "c.in"}}}))]
 #[case::deeper_field(json!({"a": {"sum": {"field": "c.in.v"}}}))]
 #[case::words(json!({"a": {"filter": {"match": {"c.x": "w1 w2"}}}}))]
 #[case::back_with_words(json!({"a": {"filter": {"term": {"c.x": "w1"}}, "aggs": {"b": {"reverse_nested": {}}}}}))]
@@ -214,18 +219,45 @@ fn other_objects_are_read(random: Index, #[case] inside: Value) {
     assert_eq!(random.kept(&aggs), [false; 3]);
 }
 
-/// Objects in objects are counted through the document, whatever is around them.
+/// From the documents to objects in objects, from these to those in them, and back to any of them (ADR 0281).
 #[rstest]
-fn objects_in_objects_are_told_from_the_document(random: Index) {
-    let sums = json!({"a": {"sum": {"field": "c.in.v"}}, "b": {"terms": {"field": "c.in.v"}, "aggs": {"c": {"reverse_nested": {}}}}});
-    let aggs = json!({"in": {"nested": {"path": "c.in"}, "aggs": sums}});
+#[case::direct("c.in", json!({"a": {"sum": {"field": "c.in.v"}}, "b": {"terms": {"field": "c.in.v"}, "aggs": {"c": {"reverse_nested": {}}}}}))]
+#[case::to_the_last("c.in.last", json!({"a": {"stats": {"field": "c.in.last.w"}}}))]
+#[case::on("c", json!({"a": {"nested": {"path": "c.in"}, "aggs": {"b": {"sum": {"field": "c.in.v"}}}}}))]
+#[case::on_from_buckets("c", json!({"a": {"terms": {"field": "c.k"}, "aggs": {"b": {"nested": {"path": "c.in"}, "aggs": {"d": {"terms": {"field": "c.in.t"}, "aggs": {"e": {"avg": {"field": "c.in.v"}}}}}}}}}))]
+#[case::on_from_a_filter("c", json!({"a": {"filter": {"range": {"c.p": {"gte": 5}}}, "aggs": {"b": {"nested": {"path": "c.in"}, "aggs": {"d": {"filter": {"term": {"c.in.t": "t1"}}, "aggs": {"e": {"max": {"field": "c.in.v"}}}}}}}}}))]
+#[case::over_one("c", json!({"a": {"nested": {"path": "c.in.last"}, "aggs": {"b": {"terms": {"field": "c.in.last.w"}}}}}))]
+#[case::twice("c", json!({"a": {"nested": {"path": "c.in"}, "aggs": {"b": {"nested": {"path": "c.in.last"}, "aggs": {"d": {"terms": {"field": "c.in.last.w"}, "aggs": {"e": {"reverse_nested": {"path": "c.in"}, "aggs": {"f": {"terms": {"field": "c.in.t"}}}}}}}}}}}))]
+#[case::back_to_the_first("c.in", json!({"a": {"terms": {"field": "c.in.t"}, "aggs": {"b": {"reverse_nested": {"path": "c"}, "aggs": {"d": {"max": {"field": "c.id"}}}}}}}))]
+#[case::back_over_one("c.in.last", json!({"a": {"terms": {"field": "c.in.last.w"}, "aggs": {"b": {"reverse_nested": {"path": "c"}, "aggs": {"d": {"terms": {"field": "c.every"}}}}}}}))]
+#[case::back_to_documents("c", json!({"a": {"nested": {"path": "c.in"}, "aggs": {"b": {"terms": {"field": "c.in.t"}, "aggs": {"d": {"reverse_nested": {}, "aggs": {"e": {"terms": {"field": "tag"}}}}}}}}}))]
+#[case::back_and_there("c.in", json!({"a": {"reverse_nested": {"path": "c"}, "aggs": {"b": {"nested": {"path": "c.in"}, "aggs": {"d": {"value_count": {"field": "c.in.v"}}}}}}}))]
+#[case::nowhere("c", json!({"a": {"nested": {"path": "c.none"}, "aggs": {"b": {"max": {"field": "c.none.v"}}}}}))]
+fn columns_lead_from_objects_to_objects(random: Index, #[case] path: &str, #[case] inside: Value) {
+    let nested = json!({"nested": {"path": path}, "aggs": inside});
+    for aggs in [
+        json!({"in": nested}),
+        json!({"of": {"terms": {"field": "tag"}, "aggs": {"in": nested}}}),
+    ] {
+        let told = random.found(&aggs, Restriction::default());
+        assert_eq!(told, random.found(&aggs, reading()), "{aggs}");
+    }
+    assert_eq!(random.kept(&json!({"in": nested})), [true; 3]);
+}
+
+/// What is asked of the objects inside, or of those around, may take `_source`.
+#[rstest]
+#[case::inside("c", json!({"a": {"nested": {"path": "c.in"}, "aggs": {"b": {"max": {"field": "c.id"}}}}}))]
+#[case::around("c.in", json!({"a": {"reverse_nested": {"path": "c"}, "aggs": {"b": {"filter": {"match": {"c.x": "w1 w2"}}}}}}))]
+fn objects_that_columns_cannot_tell_of_are_read(
+    random: Index,
+    #[case] path: &str,
+    #[case] inside: Value,
+) {
+    let aggs = json!({"in": {"nested": {"path": path}, "aggs": inside}});
     let told = random.found(&aggs, Restriction::default());
     assert_eq!(told, random.found(&aggs, reading()));
-    assert_eq!(random.kept(&aggs), [true; 3]);
-    let halfway = json!({"in": {"nested": {"path": "c.in"}, "aggs": {"a": {"reverse_nested": {"path": "c"}, "aggs": {"b": {"max": {"field": "c.id"}}}}}}});
-    let told = random.found(&halfway, Restriction::default());
-    assert_eq!(told, random.found(&halfway, reading()));
-    assert_eq!(random.kept(&halfway), [false; 3]);
+    assert_eq!(random.kept(&aggs), [false; 3]);
 }
 
 /// A document whose values do not say which object they are in, in one segment of two.

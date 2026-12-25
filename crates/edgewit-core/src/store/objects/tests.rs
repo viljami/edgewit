@@ -44,7 +44,10 @@ fn columns(document: &Value) -> Value {
 #[case::some_without(json!({"c": [{"p": 1}, {}, {"p": [2, 3]}, {}]}), json!({"c#o": 4, "c.in#o": 0, "c.p#v": [1, 0, 2, 0]}))]
 #[case::last_without(json!({"c": [{"p": 1}, {}]}), json!({"c#o": 2, "c.in#o": 0, "c.p#v": [1, 0]}))]
 #[case::deeper(json!({"c": [{"in": [{"v": 1}, {"v": 2}]}, {"p": 1, "in": {"v": [3, 4]}}]}),
-    json!({"c#o": 2, "c.in#o": 3, "c.p#v": [0, 1], "c.in.v#v": [1, 1, 2]}))]
+    json!({"c#o": 2, "c.in#o": 3, "c.p#v": [0, 1], "c.in#v": [2, 1], "c.in.v#v": [1, 1, 2]}))]
+#[case::one_inside_each(json!({"c": [{"in": {"v": 1}}, {"in": {"v": 1}}]}), json!({"c#o": 2, "c.in#o": 2, "c.in#v": [1, 1]}))]
+#[case::none_in_the_last(json!({"c": [{"in": {}}, {}]}), json!({"c#o": 2, "c.in#o": 1, "c.in#v": [1, 0]}))]
+#[case::inside_none(json!({"c": [{"in": {}}, {}], "c.in": {}}), json!({"c#o": 2, "c.in#o": 2, "c.in#v": [1, 0, 0]}))]
 #[case::outside(json!({"c": [{"p": 1}], "c.p": 2}), json!({"c#o": 1, "c.in#o": 0, "c.p#v": [1, 0]}))]
 #[case::nothing_but_outside(json!({"c.p": 2}), json!({"c#o": 0, "c.in#o": 0, "c.p#v": [0]}))]
 #[case::other_columns(json!({"c": [{"x": "a"}, {"r": {"gte": 1}}]}), json!({"c#o": 2, "c.in#o": 0}))]
