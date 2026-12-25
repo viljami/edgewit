@@ -209,6 +209,7 @@ fn columns_tell_what_objects_have(random: Index, #[case] inside: Value) {
 /// What the columns do not have is read from each document.
 #[rstest]
 #[case::field_outside(json!({"a": {"max": {"field": "n"}}}))]
+#[case::documents_elsewhere(json!({"a": {"children": {"type": "other"}}}))]
 #[case::deeper_field(json!({"a": {"sum": {"field": "c.in.v"}}}))]
 #[case::words(json!({"a": {"filter": {"match": {"c.x": "w1 w2"}}}}))]
 #[case::back_with_words(json!({"a": {"filter": {"term": {"c.x": "w1"}}, "aggs": {"b": {"reverse_nested": {}}}}}))]
