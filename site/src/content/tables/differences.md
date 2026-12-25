@@ -79,7 +79,7 @@
 
 | Cluster settings | change the cluster's behavior | a [common subset](../../guides/configuration/#cluster-settings) works, `cluster.blocks.*`, `action.destructive_requires_name`, `cluster.max_shards_per_node` and the two `cluster.routing.*.enable` settings since 6.0.0; any other is refused, `indices.recovery.max_bytes_per_sec` too. In a cluster, transient settings outlive a restart of all nodes; a restore past the shard limit there answers `i_o_exception`; and `POST /_aliases` on a read-only cluster answers without the indices' names |
 
-| `search.allow_expensive_queries: false` | refuses an alias with an expensive filter; an aggregation's filter is a 500 | refuses the searches through that alias; an aggregation's filter is a 400 (vNEXT) |
+| `search.allow_expensive_queries: false` | refuses an alias with an expensive filter; an aggregation's filter is a 500 | refuses the searches through that alias; an aggregation's filter is a 400 (19.6.0) |
 
 | Index blocks | `index.blocks.*`; a write block makes `_delete_by_query` and `_update_by_query` list each document under `failures` | the same blocks and errors (7.9.0), but these two requests answer with one error; the flood-stage block `read_only_allow_delete` also lets deletes of documents and changes of metadata through |
 | `_clone`, `_split`, `_shrink` | link the source's files into the new index; to shrink, one node needs a copy of every shard | copy the documents (7.9.0), so `_version` starts at 1 and there are no `index.resize.source.*` settings; the shards may be on any node; a source with a `read` block is refused, and a missing one is a 404 instead of a 500 |
