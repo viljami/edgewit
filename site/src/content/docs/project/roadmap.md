@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Text inside `nested` objects, faster.** A `nested` query for text that may match 42,526 of 200,000 documents takes 3.2
-   seconds, because the objects are read from `_source`. The same query without text takes 44 ms (13.0.0).
+1. **Wide searches over parents and children, faster.** A `has_child` query takes 5 ms when 800 children match, and 207 ms
+   when all of them do, where OpenSearch takes 20: Edgewit looks up the parent of each child by its text.
 
 ## Later, if you need it
 
