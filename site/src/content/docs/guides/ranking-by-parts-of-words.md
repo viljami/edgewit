@@ -18,7 +18,7 @@ curl -X POST 'localhost:9200/_bulk?refresh=true' -H 'content-type: application/x
 '
 ```
 
-`rewrite` ranks by the words that the prefix stands for (vNEXT):
+`rewrite` ranks by the words that the prefix stands for (18.0.0):
 
 ```json
 POST /shop/_search

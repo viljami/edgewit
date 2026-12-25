@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [18.0.0](https://github.com/viljami/edgewit/compare/v17.1.0...v18.0.0) - 2026-12-25
+
+### Added
+
+- [**breaking**] every rewrite method, and 1M is no length of time
+
+### Fixed
+
+- [**breaking**] composite reads after as its sources do, and orders dates as dates
+
 ## [17.1.0](https://github.com/viljami/edgewit/compare/v17.0.1...v17.1.0) - 2026-12-25
 
 ### Added

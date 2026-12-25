@@ -63,7 +63,7 @@ or the OpenSearch Docker image's environment variables.
   `field_value_factor`, `random_score`, `gauss`, `exp`, `linear`; 7.9.0); [`rank_feature`](../../guides/mappings/#numbers-to-rank-by) with `saturation`, `log`, `sigmoid` and `linear` (14.6.0); [`distance_feature`](../../guides/newest-and-nearest/) (17.1.0); [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`, and with [`include_in_parent` and `include_in_root`](../../guides/mappings/#fields-of-objects-outside-of-nested) in the mapping (15.0.0); [`has_child`, `has_parent` and `parent_id`](../../guides/parents-and-children/) (14.9.0); [`percolate`](../../guides/saved-searches/) (14.13.0); and `terms_set`, whose documents say themselves how many of the terms they need (14.7.0).
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` and, since 10.0.0, `geo_shape` fields; [`geo_shape`](../../guides/mappings/#shapes-on-the-map)
   in every relation, with `indexed_shape`, and `geo_polygon` (10.0.0).
-- **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), with every [`rewrite` method](../../guides/ranking-by-parts-of-words/) (vNEXT), BM25-scored as OpenSearch scores
+- **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), with every [`rewrite` method](../../guides/ranking-by-parts-of-words/) (18.0.0), BM25-scored as OpenSearch scores
   them, `match_phrase_prefix` (on `text` fields only since 7.0.0), with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and 35 language analyzers (see
   [Mappings](../../guides/mappings/#searching-in-your-language)), or [your own](../../guides/custom-analyzers/) (7.7.0), with [synonyms](../../guides/custom-analyzers/#synonyms) and n-grams (7.10.0). `fuzziness`, `prefix_length`,
   `max_expansions` and `fuzzy_transpositions` find misspelled words in `match`, `multi_match` and `match_bool_prefix` (3.55.0).
@@ -100,7 +100,7 @@ or the OpenSearch Docker image's environment variables.
 
 Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar_interval` or the older
 `interval`; both with `hard_bounds`, `order` and `offset`, and on fields of ranges, since 14.0.0), `range`, `date_range`, `filters`, `filter`, `global` and `missing` (7.13.0), `composite` (`terms`, `histogram` and
-`date_histogram` sources, paged with `after`, whose values are read and refused as in OpenSearch since vNEXT; also under `filter` and `nested`, 7.13.0), `multi_terms` (at any level,
+`date_histogram` sources, paged with `after`, whose values are read and refused as in OpenSearch since 18.0.0; also under `filter` and `nested`, 7.13.0), `multi_terms` (at any level,
 7.13.0), `nested` and `reverse_nested` (5.0.0; without `top_hits` inside), [`children` and `parent`](../../guides/parents-and-children/#count-over-both) (14.9.0), and since 13.0.0 `ip_range`, `geo_distance`,
 `geohash_grid`, `geotile_grid`, `rare_terms`, `adjacency_matrix`, `auto_date_histogram`, `variable_width_histogram`, `significant_terms`, `significant_text`,
 `sampler` and `diversified_sampler` (see [Aggregations](../../guides/aggregations/)). `terms` takes `include` and `exclude` as a

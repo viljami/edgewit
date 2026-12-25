@@ -90,7 +90,7 @@
 
 | `fuzziness` | each word finds the terms near it, scored with the largest document frequency among them | the same terms and scores (3.55.0); a term that two words of one query find at different distances scores with each word's own frequency, where OpenSearch's choice changes when it restarts |
 
-| [`rewrite`](../../guides/ranking-by-parts-of-words/) | `top_terms_0` fails with a 500 when a word matches | finds nothing (vNEXT) |
+| [`rewrite`](../../guides/ranking-by-parts-of-words/) | `top_terms_0` fails with a 500 when a word matches | finds nothing (18.0.0) |
 
 | `intervals` | a `match` whose text has no words fails the shard inside `all_of`; an alias finds nothing; filters may be a `script` | such a `match` finds nothing; an alias finds what its field finds; a `script` is a 400 (15.4.0) |
 
@@ -192,7 +192,7 @@
 
 | `hard_bounds` with only `min` or only `max` in `date_histogram` | a 500 when the query finds every document | works (14.0.0) |
 
-| `composite` pages of days | a page after the last day is a 500; with `order: desc` the second page starts with the first days again; with a `format` such as `yyyy` the pages never end | an empty page after the last day; the days before; after all days of that year (vNEXT) |
+| `composite` pages of days | a page after the last day is a 500; with `order: desc` the second page starts with the first days again; with a `format` such as `yyyy` the pages never end | an empty page after the last day; the days before; after all days of that year (18.0.0) |
 
 | `bucket_sort` in a keyed aggregation | the buckets of the JSON object in the order of the sort | in the order of their keys; `from` and `size` cut as in OpenSearch (7.13.0) |
 
