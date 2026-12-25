@@ -135,6 +135,7 @@ export default defineConfig({
 						{ label: 'Upgrading to 16.0', slug: 'project/upgrading-to-16' },
 						{ label: 'Upgrading to 17.0', slug: 'project/upgrading-to-17' },
 						{ label: 'Upgrading to 18.0', slug: 'project/upgrading-to-18' },
+						{ label: 'Upgrading to 20.0', slug: 'project/upgrading-to-20' },
 						{ label: 'Upgrading to 19.0', slug: 'project/upgrading-to-19' },
 						{ label: 'Support and security', slug: 'project/support' },
 						{ label: 'Contributing and discussion', slug: 'project/contributing' },
