@@ -159,7 +159,7 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::DisMax { .. } | Query::MultiMatch(_) => "DisjunctionMaxQuery",
         Query::CombinedWord(_) => "CombinedFieldQuery",
         Query::Blended(_) => "BlendedTermQuery",
-        Query::MatchNone => "MatchNoDocsQuery",
+        Query::MatchNone | Query::Refused(_) => "MatchNoDocsQuery",
         Query::Boosting(_) | Query::FunctionScore(_) => "FunctionScoreQuery",
         Query::Places(_) | Query::Intervals(_) => "IntervalQuery",
         Query::Spans(_) | Query::Span(_) => "SpanQuery",

@@ -60,11 +60,13 @@ pub mod query;
 pub mod query_string;
 pub mod ranges;
 pub mod rank_feature;
+pub mod refused;
 pub mod related;
 
 mod render_hit;
 pub mod request;
 pub mod rescore;
+pub mod rewrite;
 pub mod runs;
 pub mod script_score;
 pub mod shape_query;

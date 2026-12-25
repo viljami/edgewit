@@ -341,6 +341,7 @@ fn starting_with(field: &str, start: String, boost: f32) -> TermPattern {
         field: field.to_owned(),
         value: start,
         case_insensitive: false,
+        rewrite: None,
         boost,
     }
 }

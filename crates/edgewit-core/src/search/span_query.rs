@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::{
     fuzzy::Fuzzy,
     query::{Query, Range},
+    refused::Refused,
     term_pattern::TermPattern,
 };
 pub mod compile;
@@ -61,6 +62,8 @@ pub enum Like {
     Pattern(TermPattern),
     Fuzzy(Fuzzy),
     Range(Range),
+    /// One whose `rewrite` is no method.
+    Refused(Refused),
 }
 
 impl Like {
@@ -69,6 +72,7 @@ impl Like {
             Query::TermPattern(query) if !query.is_term() => Some(Self::Pattern(query)),
             Query::Fuzzy(query) => Some(Self::Fuzzy(query)),
             Query::Range(query) => Some(Self::Range(query)),
+            Query::Refused(query) => Some(Self::Refused(query)),
             _ => None,
         }
     }
@@ -80,6 +84,7 @@ impl Like {
             Self::Pattern(query) => Query::TermPattern(query.clone()),
             Self::Fuzzy(query) => Query::Fuzzy(query.clone()),
             Self::Range(query) => Query::Range(query.clone()),
+            Self::Refused(query) => Query::Refused(query.clone()),
         }
     }
 
@@ -90,6 +95,7 @@ impl Like {
             Self::Pattern(query) => &query.field,
             Self::Fuzzy(query) => query.fields.first().map_or("", |(field, _)| field),
             Self::Range(query) => &query.field,
+            Self::Refused(query) => query.field.as_deref().unwrap_or_default(),
         }
     }
 
@@ -98,6 +104,7 @@ impl Like {
             Self::Pattern(query) => Some(&mut query.field),
             Self::Fuzzy(query) => query.fields.first_mut().map(|(field, _)| field),
             Self::Range(query) => Some(&mut query.field),
+            Self::Refused(query) => query.field.as_mut(),
         }
     }
 }

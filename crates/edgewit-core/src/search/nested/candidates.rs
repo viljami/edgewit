@@ -185,15 +185,16 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Knn(_)
         | Query::ScriptScore(_)
         | Query::DistanceFeature(_)
-        | Query::TermPattern(_)
         | Query::ConstantScore { .. }
         | Query::AllFields(_)
         | Query::Percolate(_)
+        | Query::Refused(_)
         | Query::MatchNone => false,
         Query::Term { field, .. } | Query::TermsSet(TermsSet { field, .. }) => {
             is_weighed_field(mappings, field)
         }
         Query::RankFeature(query) => query.has_mean(),
+        Query::TermPattern(query) => query.rewrite.is_some_and(|method| !method.is_constant()),
         // One value of a flag is a `term`.
         Query::Terms { field, .. } => {
             matches!(fields::lookup(mappings, field), Some(FieldType::Boolean))
@@ -253,6 +254,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::Percolate(query) => vec![&query.field],
         Query::RankFeature(query) => vec![&query.field],
         Query::DistanceFeature(query) => vec![&query.field],
+        Query::Refused(query) => query.field.iter().map(String::as_str).collect(),
         Query::Knn(query) => {
             // Any other filter is for documents.
             let mut fields = match query.filter.as_deref() {

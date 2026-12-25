@@ -1,22 +1,22 @@
 //! `prefix`, `wildcard` (spec §5 M8, ADR 0011) and `regexp` (ADR 0079): the terms of a `keyword` or `text` field that
-//! start with a prefix or match a pattern or a regular expression, scored with a constant `boost`, as OpenSearch's
-//! default `constant_score` rewrite does. The value is not analyzed: on `text` it matches the indexed tokens as they
+//! start with a prefix or match a pattern or a regular expression, scored with a constant `boost` unless `rewrite` says
+//! otherwise ([`rewrite`]). The value is not analyzed: on `text` it matches the indexed tokens as they
 //! are.
 //! <https://docs.opensearch.org/3.10/query-dsl/term/prefix/>
 //! <https://docs.opensearch.org/3.10/query-dsl/term/wildcard/>
 //! <https://docs.opensearch.org/3.10/query-dsl/term/regexp/>
 
-use std::sync::Arc;
+use std::{collections::BTreeSet, sync::Arc};
 
 use serde_json::Value;
 use tantivy::{
-    BitSet, DocId, Score, SegmentReader, Term,
+    BitSet, DocId, Score, SegmentReader, TantivyError, Term,
     postings::TermInfo,
     query::{
         BitSetDocSet, ConstScoreQuery, ConstScorer, EmptyQuery, EnableScoring, Explanation,
         Query as TantivyQuery, Scorer, Weight,
     },
-    schema::{Field, IndexRecordOption},
+    schema::{Field, IndexRecordOption, Type},
 };
 
 use super::{
@@ -25,6 +25,8 @@ use super::{
     full_text::{flag, one_field, text},
     limits, lucene_regex, normalized,
     query::{Query, Range, boost, unsupported},
+    refused::Refused,
+    rewrite::{self, Method},
     runs,
 };
 use crate::stop::Pace;
@@ -67,6 +69,8 @@ pub struct TermPattern {
     /// The term, the prefix, or the pattern: `*` any run of characters, `?` one, `\` makes the next one literal.
     pub value: String,
     pub case_insensitive: bool,
+    /// How the terms it finds are scored: the boost alone unless given.
+    pub rewrite: Option<Method>,
     pub boost: f32,
 }
 
@@ -74,8 +78,7 @@ pub struct TermPattern {
 ///
 /// # Errors
 ///
-/// OpenSearch's errors for several fields, an unknown parameter or a missing value; Edgewit's own for a scoring
-/// `rewrite`, which it does not have.
+/// OpenSearch's errors for several fields, an unknown parameter or a missing value.
 pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
     let name = kind.name();
     let field = one_field(name, body)?;
@@ -84,9 +87,10 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
         field: field.name.clone(),
         value: String::new(),
         case_insensitive: false,
+        rewrite: None,
         boost: 1.0,
     };
-    let mut value = None;
+    let (mut value, mut bad_rewrite) = (None, None);
     match field.value.fields() {
         Some(params) => {
             for param in params {
@@ -99,7 +103,11 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
                     ("case_insensitive", _) => {
                         parsed.case_insensitive = flag(node)?;
                     }
-                    ("rewrite", _) => rewrite(name, node)?,
+                    ("rewrite", _) if node.to_value().is_null() => {}
+                    ("rewrite", _) => match Method::parse(&text(node)) {
+                        Ok(method) => parsed.rewrite = Some(method),
+                        Err(reason) => bad_rewrite = Some(reason),
+                    },
                     ("flags", Kind::Regexp(_)) => {
                         let flags = lucene_regex::parse_flags(&text(node))
                             .map_err(IndexError::illegal_argument)?;
@@ -120,18 +128,10 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
         None => value = (!field.value.to_value().is_null()).then(|| text(&field.value)),
     }
     parsed.value = value.ok_or_else(|| IndexError::illegal_argument("value cannot be null"))?;
-    Ok(Query::TermPattern(parsed))
-}
-
-/// The `rewrite` methods that score with a constant, which is all Edgewit does.
-fn rewrite(query: &str, node: &Node) -> Result<(), IndexError> {
-    match text(node).as_str() {
-        "constant_score" | "constant_score_boolean" | "constant_score_blended" => Ok(()),
-        other => Err(IndexError::parsing(
-            format!("[{query}] query rewrite [{other}] is not supported by Edgewit"),
-            node.pos,
-        )),
-    }
+    Ok(match bad_rewrite {
+        Some(reason) => Refused::query(Some(&parsed.field), reason),
+        None => Query::TermPattern(parsed),
+    })
 }
 
 /// `query` on a shard.
@@ -180,12 +180,62 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
         }
     };
     super::compile::access::searched(ctx, &query.field)?;
+    if let Some(method) = each_term(ctx, query).filter(|method| !method.is_constant())
+        && let Some(path) = starts::path(ctx, query)
+    {
+        return starts::compile(ctx, query, (&path, method));
+    }
     let matcher = Matcher::new(&normalized::pattern(ctx.mappings, query))
         .map_err(|reason| shard_error(ctx, format!("failed to create query: {reason}")))?;
     // A keyword's column can stand in for its postings when a pattern matches many documents.
     let column = (field == ctx.schema.fields).then(|| query.field.clone());
     let scan = TermScan::new(field, &query.field, matcher, column);
+    if let Some(method) = each_term(ctx, query) {
+        let found = scan.terms(ctx, method)?;
+        if !method.is_constant() {
+            let terms = found.into_iter().map(|term| (term, query.boost));
+            return rewrite::scored(ctx, (field, &query.field), terms.collect(), method);
+        }
+    }
     Ok(Box::new(ConstScoreQuery::new(Box::new(scan), query.boost)))
+}
+
+/// The method of `query` when each term it finds is a clause of its own; `None` where a document scores the boost, however
+/// many terms there are: by default, and where OpenSearch reads no terms.
+fn each_term(ctx: &Context<'_>, query: &TermPattern) -> Option<Method> {
+    let (mappings, path) = (ctx.mappings, query.field.as_str());
+    let is_constant = fields::lookup(mappings, path)
+        .is_some_and(|field| mappings.constant(field, path).is_some());
+    let has_terms = mappings.is_indexed(path) && !mappings.is_wildcard(path) && !is_constant;
+    query
+        .rewrite
+        .filter(|method| has_terms && method.sought().is_some())
+}
+
+/// The clauses that the terms of `query` are on a shard, as the text of each; `None` when it is one clause.
+///
+/// # Errors
+///
+/// Those of [`compile`].
+pub fn clauses(ctx: &Context<'_>, query: &TermPattern) -> Result<Option<Vec<Term>>, IndexError> {
+    let Some(method) = each_term(ctx, query) else {
+        return Ok(None);
+    };
+    let field = match fields::lookup(ctx.mappings, &query.field) {
+        Some(FieldType::Keyword) => ctx.schema.fields,
+        Some(FieldType::Text(_)) => ctx.schema.text,
+        _ => return Ok(None),
+    };
+    if runs::starting(ctx.mappings, query).is_some() || starts::path(ctx, query).is_some() {
+        return Ok(None);
+    }
+    // One that is no pattern is refused when it is compiled.
+    let Ok(matcher) = Matcher::new(&normalized::pattern(ctx.mappings, query)) else {
+        return Ok(None);
+    };
+    TermScan::new(field, &query.field, matcher, None)
+        .terms(ctx, method)
+        .map(Some)
 }
 
 /// The documents with a term of the field at `path` that starts with `prefix`.
@@ -238,6 +288,47 @@ impl TermScan {
             matcher,
             column,
         }
+    }
+
+    /// The matching terms that `method` keeps, in order.
+    fn terms(&self, ctx: &Context<'_>, method: Method) -> Result<Vec<Term>, IndexError> {
+        let io = |error: TantivyError| shard_error(ctx, error.to_string());
+        let most = method.sought().unwrap_or(usize::MAX);
+        let mut found = BTreeSet::new();
+        let mut pace = Pace::default();
+        for reader in ctx.searcher.segment_readers() {
+            let index = reader.inverted_index(self.field).map_err(io)?;
+            let mut start = self.base.clone();
+            start.extend_from_slice(self.matcher.first());
+            let stream = index.terms().range().ge(&start).into_stream();
+            let mut stream = stream.map_err(|error| io(error.into()))?;
+            // Terms come in order, so no segment has a smaller one after its first `most`.
+            let mut left = most;
+            while left > 0 && !pace.late() && stream.advance() {
+                let Some(term) = stream.key().strip_prefix(&self.base[..]) else {
+                    break;
+                };
+                if self.matcher.is_past(term) {
+                    break;
+                }
+                if self.matcher.matches_bytes(term) {
+                    left -= 1;
+                    found.insert(stream.key().to_vec());
+                }
+            }
+            while found.len() > most {
+                found.pop_last();
+            }
+        }
+        method.check(found.len())?;
+        let mut terms = Vec::with_capacity(found.len());
+        for bytes in found {
+            let mut term = Term::from_field_json_path(self.field, "", false);
+            term.clear_with_type(Type::Json);
+            term.append_bytes(&bytes);
+            terms.push(term);
+        }
+        Ok(terms)
     }
 
     /// The documents with a matching term: through the keyword column when the terms cover many documents, else
@@ -361,6 +452,7 @@ impl Weight for TermScan {
 }
 
 mod matcher;
+mod starts;
 
 pub use matcher::Matcher;
 

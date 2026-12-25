@@ -280,7 +280,7 @@ fn time_value(key: &str, value: &Value) -> Result<String, IndexError> {
     let text = value
         .as_str()
         .map_or_else(|| value.to_string(), str::to_owned);
-    units::time_ms(&text).map(|_| text.clone()).ok_or_else(|| {
+    units::given_ms(&text).map(|_| text.clone()).ok_or_else(|| {
         IndexError::illegal_argument(format!(
             "failed to parse setting [{key}] with value [{text}] as a time value: unit is missing or unrecognized"
         ))

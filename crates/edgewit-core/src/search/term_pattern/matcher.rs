@@ -115,6 +115,18 @@ impl Matcher {
         }
     }
 
+    /// The terms that are `start` and one more letter.
+    pub(super) fn one_longer(start: &str) -> Self {
+        let letters = start.chars().map(Piece::Char);
+        Self {
+            test: Test::Glob {
+                pieces: letters.chain([Piece::One]).collect(),
+                case_insensitive: false,
+            },
+            prefix: start.to_owned(),
+        }
+    }
+
     /// The terms between two texts, compared by bytes as OpenSearch compares terms.
     #[must_use]
     pub fn between(lower: Bound<String>, upper: Bound<String>) -> Self {

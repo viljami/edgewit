@@ -147,7 +147,7 @@ fn parse_condition(field: &Field) -> Result<Condition, IndexError> {
     };
     match field.name.as_str() {
         "max_age" => {
-            let ms = units::time_ms(&text).ok_or_else(|| {
+            let ms = units::given_ms(&text).ok_or_else(|| {
                 bad(format!(
                     "failed to parse setting [max_age] with value [{text}] as a time value: unit is missing or \
                      unrecognized"

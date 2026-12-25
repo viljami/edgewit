@@ -88,6 +88,7 @@ fn of_like(mappings: &Mappings, like: &Like) -> Part<Placed> {
             query.value_on(mappings, &field),
             Near::of(query),
         )),
+        Like::Refused(_) => None,
     };
     Part::Any(
         word.map(|word| Part::Word((field, word)))

@@ -1,22 +1,22 @@
 //! `fuzzy` and the `term~2` of `query_string` (ADR 0080): the terms of a `keyword` or `text` field within an edit
-//! distance of a term, scored as Lucene's default rewrite does: the best `max_expansions` terms by similarity, each a
-//! BM25 term query boosted by its similarity, all with the largest document frequency among them.
+//! distance of a term, scored as [`rewrite`] says, by default the best
+//! `max_expansions` terms by similarity, each a BM25 term query boosted by its similarity, all with the largest document
+//! frequency among them.
 //! <https://docs.opensearch.org/3.10/query-dsl/term/fuzzy/>
 
 use tantivy::{
-    Searcher, Term,
+    Term,
     query::{ConstScoreQuery, EmptyQuery, TermSetQuery},
 };
 
 use super::{
-    bm25::{Clause, TextQuery},
     column::among::Among,
     compile::{Compiled, Context, shard_error},
     dis_max::DisMax,
     full_text::{one_field, text},
     query::{Query, boost, unsupported},
-    statistics::Key,
-    text::{doc_freq, stats_of},
+    refused::Refused,
+    rewrite::{self, Method},
 };
 use crate::{
     analysis::Analyzer,
@@ -32,7 +32,7 @@ mod options;
 mod params;
 pub mod terms;
 
-pub use options::{Fuzziness, Options, Rewrite};
+pub use options::{Fuzziness, Options};
 pub use params::Params;
 pub use terms::{Rule, edits};
 
@@ -79,8 +79,7 @@ impl Fuzzy {
 ///
 /// # Errors
 ///
-/// OpenSearch's errors for several fields, an unknown parameter, a missing value or an invalid fuzziness; Edgewit's
-/// own for a scoring `rewrite` it does not have.
+/// OpenSearch's errors for several fields, an unknown parameter, a missing value or an invalid fuzziness.
 pub fn parse(body: &Node) -> Result<Query, IndexError> {
     let field = one_field("fuzzy", body)?;
     let mut parsed = Fuzzy {
@@ -92,20 +91,24 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         tie_breaker: 0.0,
         boost: 1.0,
     };
-    let mut value = None;
+    let (mut value, mut bad_rewrite) = (None, None);
     match field.value.fields() {
         Some(params) => {
             for param in params {
                 let node = &param.value;
                 match param.name.as_str() {
-                    "value" if node.to_value().is_null() => {
+                    name @ ("value" | "rewrite") if node.to_value().is_null() => {
                         return Err(IndexError::parsing(
-                            "[fuzzy] unexpected token [VALUE_NULL] after [value]",
+                            format!("[fuzzy] unexpected token [VALUE_NULL] after [{name}]"),
                             node.pos,
                         ));
                     }
                     "value" => value = Some(text(node)),
                     "boost" => parsed.boost = boost("fuzzy", node)?,
+                    "rewrite" => match Method::parse(&text(node)) {
+                        Ok(method) => parsed.options.rewrite = Some(method),
+                        Err(reason) => bad_rewrite = Some(reason),
+                    },
                     "_name" => {}
                     name => {
                         if !parsed.options.set("fuzzy", name, node)? {
@@ -122,7 +125,10 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     }
     parsed.value =
         value.ok_or_else(|| IndexError::illegal_argument("query value cannot be null"))?;
-    Ok(Query::Fuzzy(parsed))
+    Ok(match bad_rewrite {
+        Some(reason) => Refused::query(Some(&field.name), reason),
+        None => Query::Fuzzy(parsed),
+    })
 }
 
 /// A field a fuzzy term is searched in on a shard.
@@ -130,8 +136,8 @@ struct Target<'q> {
     field: Field,
     path: &'q str,
     value: String,
-    /// The most terms to find; `None` for all of them, which score the same.
-    size: Option<usize>,
+    /// How the terms it finds are scored.
+    method: Method,
     boost: f32,
 }
 
@@ -139,7 +145,7 @@ struct Target<'q> {
 fn targets<'q>(
     ctx: &Context<'_>,
     query: &'q Fuzzy,
-    size: Option<usize>,
+    method: Method,
 ) -> Result<Vec<Target<'q>>, IndexError> {
     let mut targets = Vec::new();
     for (path, weight) in &query.fields {
@@ -153,7 +159,7 @@ fn targets<'q>(
                     ctx,
                     &format!(
                         "Can only use fuzzy queries on keyword and text fields - not on [{path}] which is of type [{}]",
-                        other.name()
+                        ctx.mappings.type_name(path, other)
                     ),
                 ));
             }
@@ -166,7 +172,11 @@ fn targets<'q>(
             field,
             path,
             // Lucene scans the doc values of a field without an index, and scores every match the same.
-            size: size.filter(|_| ctx.mappings.is_indexed(path)),
+            method: if ctx.mappings.is_indexed(path) {
+                method
+            } else {
+                Method::Constant
+            },
             value: query.value_on(ctx.mappings, path),
             boost: query.boost * weight,
         });
@@ -178,12 +188,12 @@ fn failed(ctx: &Context<'_>, reason: &str) -> IndexError {
     shard_error(ctx, format!("failed to create query: {reason}"))
 }
 
-/// The rule for the terms of `query`, and the most of them.
-fn rule(ctx: &Context<'_>, query: &Fuzzy) -> Result<(Rule, Option<usize>), IndexError> {
+/// The rule for the terms of `query`, and how they are scored.
+fn rule(ctx: &Context<'_>, query: &Fuzzy) -> Result<(Rule, Method), IndexError> {
     let options = query.options;
     let prefix_length = usize::try_from(options.prefix_length)
         .map_err(|_| failed(ctx, "prefixLength cannot be negative."))?;
-    let max_expansions = usize::try_from(options.max_expansions)
+    let max_expansions = u32::try_from(options.max_expansions)
         .ok()
         .filter(|size| *size > 0)
         .ok_or_else(|| failed(ctx, "maxExpansions must be positive."))?;
@@ -192,7 +202,7 @@ fn rule(ctx: &Context<'_>, query: &Fuzzy) -> Result<(Rule, Option<usize>), Index
         prefix_length,
         transpositions: options.transpositions,
     };
-    Ok((rule, options.terms(max_expansions)))
+    Ok((rule, options.method(max_expansions)))
 }
 
 /// `query` on a shard.
@@ -202,8 +212,8 @@ fn rule(ctx: &Context<'_>, query: &Fuzzy) -> Result<(Rule, Option<usize>), Index
 /// OpenSearch's `query_shard_exception` for a field that is neither `keyword` nor `text`, a negative prefix length
 /// or no expansions.
 pub fn compile(ctx: &Context<'_>, query: &Fuzzy) -> Result<Compiled, IndexError> {
-    let (rule, size) = rule(ctx, query)?;
-    let mut compiled = targets(ctx, query, size)?
+    let (rule, method) = rule(ctx, query)?;
+    let mut compiled = targets(ctx, query, method)?
         .iter()
         .map(|target| target.compile(ctx, rule))
         .collect::<Result<Vec<_>, _>>()?;
@@ -229,11 +239,11 @@ pub fn clauses(
     query: &Fuzzy,
     find: bool,
 ) -> Result<Vec<(String, String)>, IndexError> {
-    let (rule, size) = rule(ctx, query)?;
+    let (rule, method) = rule(ctx, query)?;
     let mut clauses = Vec::new();
-    for target in targets(ctx, query, size)? {
+    for target in targets(ctx, query, method)? {
         let path = target.path.to_owned();
-        match target.size {
+        match target.method.sought() {
             Some(_) if find => {
                 let found = target.find(ctx, rule)?;
                 clauses.extend(found.into_iter().map(|term| (path.clone(), term.text)));
@@ -245,6 +255,24 @@ pub fn clauses(
         }
     }
     Ok(clauses)
+}
+
+/// The words that `query` finds on a shard, however they are scored: all of them, unless its `rewrite` keeps the best.
+///
+/// # Errors
+///
+/// Those of [`compile`], and Lucene's for more words than a `bool` may hold.
+pub fn words(ctx: &Context<'_>, query: &Fuzzy) -> Result<Vec<String>, IndexError> {
+    let (rule, method) = rule(ctx, query)?;
+    let mut words = Vec::new();
+    for mut target in targets(ctx, query, method)? {
+        if target.method.is_constant() {
+            target.method = Method::Boolean;
+        }
+        let found = target.find(ctx, rule)?;
+        words.extend(found.into_iter().map(|term| term.text));
+    }
+    Ok(words)
 }
 
 /// The two kinds of field a fuzzy term reaches.
@@ -281,8 +309,10 @@ impl Target<'_> {
         } else {
             terms::From::Column(self.path)
         };
-        terms::expand(ctx.searcher, from, &self.value, rule, self.size)
-            .map_err(|error| shard_error(ctx, error.to_string()))
+        let found = terms::expand(ctx.searcher, from, &self.value, rule, self.method.sought())
+            .map_err(|error| shard_error(ctx, error.to_string()))?;
+        self.method.check(found.len())?;
+        Ok(found)
     }
 
     fn compile(&self, ctx: &Context<'_>, rule: Rule) -> Result<Compiled, IndexError> {
@@ -299,83 +329,18 @@ impl Target<'_> {
             };
             return Ok(Box::new(ConstScoreQuery::new(Box::new(among), boost)));
         }
-        if self.size.is_none() {
+        if self.method.is_constant() {
             let terms = found.iter().map(|term| term_of(&term.text));
             return Ok(Box::new(ConstScoreQuery::new(
                 Box::new(TermSetQuery::new(terms)),
                 boost,
             )));
         }
-        // Lucene's `BlendedTermQuery`: every term scores with the largest document frequency among them.
-        let terms: Vec<(Term, f32)> = found
+        let terms = found
             .iter()
-            .map(|term| (term_of(&term.text), boost * term.weight()))
-            .collect();
-        let max_doc_freq = terms
-            .iter()
-            .map(|(term, _)| doc_freq(ctx, term))
-            .max()
-            .unwrap_or(0);
-        Ok(match self.field {
-            Field::Text => {
-                let stats = stats_of(ctx, path);
-                let idf = stats.idf(max_doc_freq);
-                let clauses = terms
-                    .into_iter()
-                    .map(|(term, boost)| Clause {
-                        others: Vec::new(),
-                        terms: vec![(term, 0)],
-                        boost,
-                        idf,
-                        doc_freqs: vec![max_doc_freq],
-                        slop: 0,
-                    })
-                    .collect();
-                Box::new(TextQuery {
-                    field,
-                    path: path.to_owned(),
-                    clauses,
-                    minimum: 1,
-                    boost: 1.0,
-                    stats,
-                })
-            }
-            Field::Keyword => {
-                let base = term_of("");
-                let stats = keyword_stats(ctx, field, base.serialized_value_bytes(), path)
-                    .map_err(|error| shard_error(ctx, error.to_string()))?;
-                let idf = stats.idf(max_doc_freq);
-                Box::new(keyword::KeywordTerms {
-                    field,
-                    terms: terms
-                        .into_iter()
-                        .map(|(term, boost)| (term, boost * idf))
-                        .collect(),
-                    norm_inverse: keyword::KeywordTerms::norm_inverse(stats),
-                })
-            }
-        })
+            .map(|term| (term_of(&term.text), boost * term.weight()));
+        rewrite::scored(ctx, (field, path), terms.collect(), self.method)
     }
-}
-
-/// A keyword path's statistics: this shard's, or with `dfs_query_then_fetch` every shard's summed.
-fn keyword_stats(
-    ctx: &Context<'_>,
-    field: tantivy::schema::Field,
-    base: &[u8],
-    path: &str,
-) -> tantivy::Result<super::bm25::Stats> {
-    let read = |searcher: &Searcher| {
-        let stats = keyword::stats(searcher, field, base, path)?;
-        Ok::<_, tantivy::TantivyError>([stats.doc_count, stats.sum_total_term_freq, 0])
-    };
-    let [doc_count, sum_total_term_freq, _] =
-        ctx.counted(|| Key::Keyword(path.to_owned()), read)?;
-    Ok(super::bm25::Stats {
-        weighing: ctx.mappings.weighing(path),
-        doc_count,
-        sum_total_term_freq,
-    })
 }
 
 #[cfg(test)]

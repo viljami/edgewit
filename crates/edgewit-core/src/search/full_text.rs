@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::{
     fuzzy,
     query::{Query, boost, single_field, unsupported},
+    refused::Refused,
 };
 use crate::{
     error::IndexError,
@@ -82,14 +83,14 @@ impl Match {
 /// OpenSearch's `parsing_exception` for an unknown parameter or a missing query text, `illegal_argument_exception`
 /// for an unknown operator or a fuzzy parameter that is out of range.
 pub fn match_query(body: &Node) -> Result<Query, IndexError> {
-    let parsed = match_params(body, false)?;
+    let (parsed, bad_rewrite) = match_params(body, false)?;
     if parsed.query.is_null() {
         return Err(IndexError::parsing(
             "No text specified for text query",
             body.end,
         ));
     }
-    Ok(Query::Match(parsed))
+    Ok(unless_refused(parsed, bad_rewrite))
 }
 
 /// Parses `{"match_bool_prefix": {"field": "text"}}` and its long form.
@@ -104,17 +105,26 @@ pub fn match_bool_prefix(body: &Node) -> Result<Query, IndexError> {
             "[match_bool_prefix] requires fieldName",
         ));
     }
-    let parsed = match_params(body, true)?;
+    let (parsed, bad_rewrite) = match_params(body, true)?;
     if parsed.query.is_null() {
         return Err(IndexError::illegal_argument(
             "[match_bool_prefix] requires query value",
         ));
     }
-    Ok(Query::Match(parsed))
+    Ok(unless_refused(parsed, bad_rewrite))
 }
 
-/// The field and parameters of a `match`, or of a `match_bool_prefix` when `last_is_prefix`.
-fn match_params(body: &Node, last_is_prefix: bool) -> Result<Match, IndexError> {
+/// `query`, unless its `fuzzy_rewrite` is no method.
+fn unless_refused(query: Match, bad_rewrite: Option<String>) -> Query {
+    match bad_rewrite {
+        Some(reason) => Refused::query(None, reason),
+        None => Query::Match(query),
+    }
+}
+
+/// The field and parameters of a `match`, or of a `match_bool_prefix` when `last_is_prefix`, and why its `fuzzy_rewrite` is
+/// no method.
+fn match_params(body: &Node, last_is_prefix: bool) -> Result<(Match, Option<String>), IndexError> {
     let mut parsed = Match::new("", Value::Null);
     parsed.last_is_prefix = last_is_prefix;
     let name = parsed.name();
@@ -122,7 +132,7 @@ fn match_params(body: &Node, last_is_prefix: bool) -> Result<Match, IndexError> 
     parsed.field.clone_from(&field.name);
     let Some(params) = field.value.fields() else {
         parsed.query = field.value.to_value();
-        return Ok(parsed);
+        return Ok((parsed, None));
     };
     let mut fuzzy = fuzzy::Params::default();
     for param in params {
@@ -143,8 +153,9 @@ fn match_params(body: &Node, last_is_prefix: bool) -> Result<Match, IndexError> 
             _ => return Err(unsupported(name, param)),
         }
     }
+    let bad_rewrite = fuzzy.refused();
     parsed.fuzzy = fuzzy.finish(name)?;
-    Ok(parsed)
+    Ok((parsed, bad_rewrite))
 }
 
 /// A `match_phrase` query.
