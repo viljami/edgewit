@@ -370,6 +370,25 @@ pub fn as_bool(ctx: &Context<'_>, query: &MultiMatch) -> Option<Bool> {
     })
 }
 
+/// `query` as the queries it stands for, or `None` when it has an error.
+pub(super) fn as_queries(ctx: &Context<'_>, query: &MultiMatch) -> Option<Query> {
+    if let Some(name) = &query.analyzer {
+        super::text::named_analyzer(ctx, "multi_match", "analyzer", name).ok()?;
+    }
+    if let Some(summed) = as_bool(ctx, query) {
+        return Some(Query::Bool(summed));
+    }
+    let mut queries = queries(ctx.mappings, query);
+    if queries.len() <= 1 {
+        return Some(queries.pop().unwrap_or(Query::MatchNone));
+    }
+    Some(Query::DisMax {
+        queries,
+        tie_breaker: query.tie_breaker.unwrap_or(0.0),
+        boost: 1.0,
+    })
+}
+
 /// The queries `query` takes the best of, one per resolved field, or one for all of `cross_fields`.
 pub(super) fn queries(mappings: &Mappings, query: &MultiMatch) -> Vec<Query> {
     if query.kind == Type::CrossFields {

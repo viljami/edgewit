@@ -8,6 +8,7 @@ use crate::{
     search::{
         bm25::f32_of,
         compile::Context,
+        dis_max::best,
         nested::{Nested, candidates},
         query::{Bool, Query},
     },
@@ -21,6 +22,8 @@ pub enum Worth {
     /// A `bool`: the scores of its `must` clauses, and of the `should` clauses that match, each with the place of its
     /// check.
     Sum(Vec<Self>, Vec<(usize, Self)>),
+    /// A `dis_max`: the best of its queries, each with the place of its check, and so much of the others.
+    Best(Vec<(usize, Self)>, Score),
 }
 
 impl Worth {
@@ -42,6 +45,11 @@ impl Worth {
                 // Two sums, rounded each, as `boolean` adds them.
                 sum(&mut must.iter()) + sum(&mut should.map(|(_, clause)| clause))
             }
+            Self::Best(queries, tie_breaker) => {
+                let met = queries.iter().filter(|(check, _)| is_met(*check));
+                let scores = met.map(|(_, query)| query.score(is_met, of_text));
+                best(scores, f64::from(*tie_breaker))
+            }
         }
     }
 }
@@ -61,6 +69,20 @@ impl Reading<'_> {
     pub fn worth(&mut self, query: &Query, boost: Score) -> Option<Worth> {
         if let Query::Bool(bool) = query {
             return self.sum(bool, boost * bool.boost);
+        }
+        if let Query::DisMax {
+            queries,
+            tie_breaker,
+            boost: own,
+        } = query
+        {
+            let mut parts = Vec::with_capacity(queries.len());
+            for query in queries {
+                let check = check(self.ctx, &self.nested.path, query, self.known)?;
+                self.checks.push(check);
+                parts.push((self.checks.len() - 1, self.worth(query, boost * own)?));
+            }
+            return Some(Worth::Best(parts, *tie_breaker));
         }
         if texts::field(self.ctx, query).is_some() {
             let text = self.known.texts.place(self.ctx, query)?;
@@ -144,6 +166,8 @@ fn same(mappings: &Mappings, query: &Query) -> Option<Score> {
             (!candidates::is_weighed(mappings, query)).then_some(*boost)
         }
         Query::Range(range) => Some(range.boost),
+        Query::TermPattern(pattern) => Some(pattern.boost),
+        Query::MatchNone | Query::Ids { .. } => Some(0.0),
         _ => None,
     }
 }

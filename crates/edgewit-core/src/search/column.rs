@@ -174,7 +174,7 @@ fn float_range(lower: &Bound<Num>, upper: &Bound<Num>) -> Option<RangeInclusive<
 pub struct Columns {
     numbers: Vec<NumColumn>,
     bools: Vec<Column<bool>>,
-    text: Option<Keywords>,
+    pub(super) text: Option<Keywords>,
     /// Masks the texts (see [`cover`]).
     cover: Option<Box<cover::Cover>>,
 }

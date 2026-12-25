@@ -238,6 +238,16 @@ pub fn clauses(ctx: &Context<'_>, query: &TermPattern) -> Result<Option<Vec<Term
         .map(Some)
 }
 
+/// What finds the keywords that `query` looks for in a `keyword` field; `None` when only some of them count, or when it
+/// has an error.
+pub(super) fn matcher(ctx: &Context<'_>, query: &TermPattern) -> Option<Matcher> {
+    super::compile::access::searched(ctx, &query.field).ok()?;
+    if each_term(ctx, query).is_some() {
+        return None;
+    }
+    Matcher::new(&normalized::pattern(ctx.mappings, query)).ok()
+}
+
 /// The documents with a term of the field at `path` that starts with `prefix`.
 #[must_use]
 pub fn starting(ctx: &Context<'_>, path: &str, prefix: &str) -> Compiled {
@@ -392,24 +402,16 @@ impl TermScan {
         let Some(text) = columns.only_text() else {
             return Ok(None);
         };
-        let first = self.matcher.first();
-        let mut stream = text.dictionary().range().ge(first).into_stream()?;
         let mut ords = Ords::default();
         let mut few = Vec::new();
         let mut matched = 0_usize;
-        let mut pace = Pace::default();
-        while !pace.late() && stream.advance() {
-            if self.matcher.is_past(stream.key()) {
-                break;
+        self.matcher.each(text, |keyword, ord| {
+            ords.insert(ord);
+            matched += 1;
+            if matched <= FEW_TERMS {
+                few.push(keyword.to_vec());
             }
-            if self.matcher.matches_bytes(stream.key()) {
-                ords.insert(stream.term_ord());
-                matched += 1;
-                if matched <= FEW_TERMS {
-                    few.push(stream.key().to_vec());
-                }
-            }
-        }
+        })?;
         if matched <= FEW_TERMS {
             let index = reader.inverted_index(self.field)?;
             let mut terms = Vec::with_capacity(few.len());

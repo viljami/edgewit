@@ -2,7 +2,11 @@
 
 use std::ops::{Bound, RangeBounds};
 
-use super::{super::lucene_regex::Regex, Kind, TermPattern};
+use super::{
+    super::{column::Keywords, lucene_regex::Regex},
+    Kind, TermPattern,
+};
+use crate::stop::Pace;
 
 /// One element of a wildcard pattern.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,6 +101,29 @@ impl Matcher {
             },
         };
         Ok(Self { test, prefix })
+    }
+
+    /// Calls `visit` with each keyword of `column` that it finds, and its number there.
+    ///
+    /// # Errors
+    ///
+    /// Any failure to read them.
+    pub fn each(
+        &self,
+        column: &Keywords,
+        mut visit: impl FnMut(&[u8], u64),
+    ) -> tantivy::Result<()> {
+        let mut stream = column.dictionary().range().ge(self.first()).into_stream()?;
+        let mut pace = Pace::default();
+        while !pace.late() && stream.advance() {
+            if self.is_past(stream.key()) {
+                break;
+            }
+            if self.matches_bytes(stream.key()) {
+                visit(stream.key(), stream.term_ord());
+            }
+        }
+        Ok(())
     }
 
     /// The terms that start with `prefix`.

@@ -8,7 +8,7 @@ use tantivy::{DocAddress, DocId, Searcher, TantivyDocument, schema::Value as _};
 
 use super::{
     Nested, Nesting, candidates, is_under, levels,
-    weighed::{counts_all, tell_words},
+    weighed::{self, counts_all},
 };
 use crate::{
     breaker::{self, Charge, Held},
@@ -139,17 +139,20 @@ pub fn each(
     visit: &mut dyn FnMut(&Context<'_>, &Objects) -> Result<(), IndexError>,
 ) -> Result<(), IndexError> {
     let near = Near::new(ctx, Found::default());
+    let (is_weighed, tell_words) = if read.scored {
+        weighed::words(ctx, read.query)
+    } else {
+        (false, false)
+    };
     let ctx = &Context {
         nesting: Nesting {
             near: ctx.nesting.near.or(Some(&near)),
-            counts_objects: read.scored && tell_words(ctx, read.query),
+            counts_objects: tell_words,
             ..ctx.nesting
         },
         ..*ctx
     };
-    let inner = &read.query.query;
-    let weighed = (read.scored && candidates::is_weighed(ctx.mappings, inner))
-        || candidates::counts_words(inner);
+    let weighed = is_weighed || candidates::counts_words(&read.query.query);
     let batch = |ctx| {
         // A saved query is read from the object that has it.
         let kept = read.shown.is_some() || candidates::has_nested(&read.query.query);
