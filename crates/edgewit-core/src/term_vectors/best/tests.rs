@@ -77,6 +77,27 @@ fn a_word_with_the_same_score_does_not_take_a_place() {
     );
 }
 
+/// `b` counts 5 times and is in 9 of 99 documents, `a` counts once and is in one.
+#[test]
+fn a_word_counts_as_often_as_its_text_says() {
+    let word = |times| {
+        vec![Place {
+            position: 0,
+            start: 0,
+            end: 0,
+            times,
+            payload: None,
+        }]
+    };
+    let words = BTreeMap::from([("a".to_owned(), word(1)), ("b".to_owned(), word(5))]);
+    let documents = |word: &str| Ok(if word == "a" { 1 } else { 9 });
+
+    let found = SHOWN.best(&words, Some(99), documents).unwrap();
+
+    assert_eq!(found["a"].to_bits(), idf(1, 99).to_bits());
+    assert_eq!(found["b"].to_bits(), (5.0 * idf(9, 99)).to_bits());
+}
+
 #[test]
 fn a_score_is_how_often_times_how_rare() {
     assert!((idf(1, 4) - 1.916_290_8).abs() < f32::EPSILON);

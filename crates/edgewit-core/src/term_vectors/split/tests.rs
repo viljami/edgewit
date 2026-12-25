@@ -2,7 +2,7 @@ use rstest::rstest;
 use serde_json::json;
 
 use super::*;
-use crate::analysis::registry::Analyzers;
+use crate::analysis::{definitions::Definitions, differences::Differences, registry::Analyzers};
 
 /// The places of `words` as `word@position:start-end`, in the order of the words.
 fn shown(words: BTreeMap<String, Vec<Place>>) -> Vec<String> {
@@ -74,6 +74,29 @@ fn another_analyzer_takes_the_place_of_the_own(#[case] name: &str, #[case] expec
     let split = Split::of(&mappings, "english", Some(&name.to_owned()));
 
     assert_eq!(shown(split.words(&owned(&["The Fox"]))), expected);
+}
+
+/// The reason is the cause of OpenSearch's error.
+#[test]
+fn a_text_that_a_filter_refuses() {
+    let mut definitions = Definitions::default();
+    definitions.set("analyzer.a.tokenizer", &json!("whitespace"));
+    definitions.set("analyzer.a.filter", &json!("delimited_payload"));
+    let analyzers = Analyzers::build(&definitions, Differences::ANY).unwrap();
+    let split = Split::Analyzed(analyzers.analyzer("a").unwrap());
+
+    assert_eq!(split.check(&owned(&["a|1", "b"])), Ok(()));
+    let error = split.check(&owned(&["a|1", "b|x"])).unwrap_err();
+
+    assert_eq!(
+        (error.kind, error.reason.as_str()),
+        (
+            ErrorKind::Exception,
+            "failed to execute term vector request"
+        )
+    );
+    let cause = error.detail.unwrap().caused_by.unwrap();
+    assert_eq!(cause.reason, "For input string: \"x\"");
 }
 
 #[test]

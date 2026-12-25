@@ -62,6 +62,15 @@ fn starts_are_of_each_length(#[case] min: usize, #[case] max: usize, #[case] exp
     assert!(starts.iter().all(|start| start.position == 4));
 }
 
+/// The index has each start once for each place of a word, however often the word counts.
+#[test]
+fn a_start_counts_once() {
+    let mut word = tokens(&[("quiz", 0, 1)]);
+    word[0].frequency = 3;
+    let starts = Kept::Starts { min: 1, max: 2 }.of(word, 1);
+    assert!(starts.iter().all(|start| start.frequency == 1));
+}
+
 /// Characters are counted, not bytes.
 #[test]
 fn starts_end_between_characters() {
