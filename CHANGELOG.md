@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.3.0](https://github.com/viljami/edgewit/compare/v19.2.0...v19.3.0) - 2026-12-25
+
+### Added
+
+- _rank_eval, how well searches rank rated documents
+
 ## [19.2.0](https://github.com/viljami/edgewit/compare/v19.1.0...v19.2.0) - 2026-12-25
 
 ### Added
