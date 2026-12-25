@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The last analysis parts.** The filters for payloads: `delimited_payload`, `delimited_term_freq` and `type_as_payload`.
+1. **The last analysis part.** The filter `concatenate_graph`, which puts the ways through a text on one line each.
 
 ## Smaller steps
 
