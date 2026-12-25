@@ -22,6 +22,7 @@ mod flatten;
 pub mod grams;
 pub mod growth;
 pub mod letters;
+mod min_hash;
 mod multiplexer;
 pub mod normalization;
 pub mod parts;
@@ -142,6 +143,8 @@ pub enum Filter {
     Parts(Box<Parts>),
     /// `word_delimiter_graph`.
     PartsGraph(Box<Parts>),
+    /// `min_hash`: see [`min_hash`].
+    MinHash(min_hash::MinHash),
     Synonyms(Box<Synonyms>),
     /// `flatten_graph`.
     Flatten,
@@ -210,6 +213,7 @@ impl Filter {
             }
             Self::Parts(parts) => parts::plain::apply(tokens, parts),
             Self::PartsGraph(parts) => parts::graph::apply(tokens, parts),
+            Self::MinHash(hashes) => hashes.apply(tokens),
             Self::Synonyms(synonyms) => synonyms.apply(tokens),
             Self::Flatten => flatten::apply(tokens),
             Self::Several(chains) => multiplexer::apply(tokens, chains),
@@ -302,6 +306,7 @@ impl Filter {
                 | Self::Compound(_)
                 | Self::Parts(_)
                 | Self::PartsGraph(_)
+                | Self::MinHash(_)
                 | Self::Synonyms(_)
                 | Self::Several(_)
         )

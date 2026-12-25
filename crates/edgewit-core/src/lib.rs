@@ -43,6 +43,7 @@ pub mod json_tree;
 pub mod mapping;
 pub mod matches;
 pub mod moment;
+mod murmur;
 pub mod mustache;
 pub mod name;
 pub mod ppl;

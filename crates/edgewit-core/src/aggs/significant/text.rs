@@ -15,7 +15,6 @@ use tantivy::{
 use super::Found;
 use crate::{
     aggs::{
-        distinct::murmur3,
         objects::Source,
         plan::Plan,
         reader::Reader,
@@ -28,6 +27,7 @@ use crate::{
     error::IndexError,
     fields,
     mapping::{FieldType, Mappings},
+    murmur::murmur3,
     search::{compile::Context, text as words},
 };
 
@@ -110,7 +110,7 @@ impl Copies {
         let ends: Vec<bool> = tokens
             .iter()
             .map(|token| {
-                let [byte, ..] = murmur3(token.text.as_bytes()).to_le_bytes();
+                let [byte, ..] = murmur3(token.text.as_bytes()).0.to_le_bytes();
                 if self.last.len() == COPIED {
                     self.last.remove(0);
                 }

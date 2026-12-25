@@ -122,6 +122,7 @@ impl Filter {
                     ..tokens.times(1, 4)
                 })
             }
+            Self::MinHash(hashes) => spent(hashes.most()),
             Self::Synonyms(synonyms) => spent(tokens.and(synonyms.most(tokens.count))),
             Self::Several(chains) => {
                 let nothing = Size {
