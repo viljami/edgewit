@@ -21,7 +21,7 @@ use crate::{
     fields::lookup,
     mapping::{FieldType, Mappings},
     search::{
-        column,
+        column::{self, Columns},
         nested::{
             aligned::{objects::Asked, told_objects},
             levels,
@@ -153,15 +153,19 @@ impl Shard<'_> {
             return Ok(None);
         };
         let is_lost = Cell::new(false);
+        let is_there =
+            |field: &str| documents.mappings.nested_scope(field) == Some(level.path.as_str());
         let columns = |plan: &Plan| {
+            if !plan.path.is_empty() && !is_there(&plan.path) {
+                return Ok(Columns::default());
+            }
             let columns = plan.columns(self.segment)?;
             let columns = objects.columns(self.segment, &plan.path, columns)?;
             is_lost.set(is_lost.get() || columns.is_none());
             Ok(columns.unwrap_or_default())
         };
         let mut subs = Reader::open_on(&agg.subs, &plan.subs, &columns, level.ordinal)?;
-        let is_open =
-            !is_lost.get() && self.finish(&agg.subs, &plan.subs, &mut subs, level, &objects)?;
+        let is_open = !is_lost.get() && self.finish(&agg.subs, &plan.subs, &mut subs, level)?;
         Ok(is_open.then_some(subs))
     }
 
@@ -173,13 +177,8 @@ impl Shard<'_> {
         plans: &[Plan],
         readers: &mut [Reader],
         level: &Arc<Level>,
-        objects: &column::objects::Objects,
     ) -> tantivy::Result<bool> {
         let documents = self.source.documents();
-        let columns = |field: &str| {
-            let columns = column::Columns::open(self.segment, field)?;
-            objects.columns(self.segment, field, columns)
-        };
         for ((agg, plan), reader) in aggs.iter().zip(plans).zip(readers) {
             if is_nested(&agg.kind) {
                 let Some(target) = &plan.target else {
@@ -196,12 +195,13 @@ impl Shard<'_> {
                 continue;
             }
             for query in filter::queries(agg) {
-                let Some(asked) = Asked::of(&documents, &level.path, query, columns)? else {
+                let asked = Asked::of(&documents, &level.path, query, self.segment);
+                let Some(asked) = asked? else {
                     return Ok(false);
                 };
                 reader.matching.push(Matching::Objects(asked));
             }
-            if !self.finish(&agg.subs, &plan.subs, &mut reader.subs, level, objects)? {
+            if !self.finish(&agg.subs, &plan.subs, &mut reader.subs, level)? {
                 return Ok(false);
             }
         }
@@ -254,14 +254,14 @@ impl Shard<'_> {
     }
 }
 
-/// Whether `aggs`, on the objects at `path`, read nothing but the columns of fields of theirs. Those that lead elsewhere are
-/// asked there.
+/// Whether `aggs`, on the objects at `path`, read nothing but the columns of fields, of which theirs have values there. Those
+/// that lead elsewhere are asked there.
 fn can_read(aggs: &[Agg], plans: &[Plan], mappings: &Mappings, path: &str) -> bool {
     aggs.iter().zip(plans).all(|(agg, plan)| {
         let field = &*plan.path;
-        let is_own = field.is_empty()
-            || mappings.nested_scope(field) == Some(path) && has_values(mappings, field);
-        is_own
+        let is_told = mappings.nested_scope(field) == Some(path)
+            || !mappings.holds(path, field) && !field.starts_with('_');
+        (field.is_empty() || is_told && has_values(mappings, field))
             && match &agg.kind {
                 AggKind::Nested(_) | AggKind::ReverseNested(_) => true,
                 AggKind::Joined(_) => false,

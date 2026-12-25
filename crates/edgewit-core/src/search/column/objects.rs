@@ -145,6 +145,20 @@ impl Objects {
         self.starts[doc]..self.starts[doc + 1]
     }
 
+    /// The most that a document has.
+    #[must_use]
+    pub fn most(&self) -> usize {
+        let counts = self.starts.windows(2).map(|of| (of[1] - of[0]) as usize);
+        counts.max().unwrap_or_default()
+    }
+
+    /// The document that `object` is in.
+    #[must_use]
+    pub fn document(&self, object: DocId) -> DocId {
+        let after = self.starts.partition_point(|start| *start <= object);
+        DocId::try_from(after - 1).unwrap_or_default()
+    }
+
     /// The documents that `objects`, in order, are in: in order too, each once.
     #[must_use]
     pub fn around(&self, objects: &[DocId]) -> Vec<DocId> {
