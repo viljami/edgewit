@@ -125,16 +125,30 @@ fn remove_index_deletes_and_gives_back_the_index() {
 }
 
 #[rstest]
-#[case::alias_of_an_index(json!({"remove_index": {"index": "a", "alias": "x"}}), "[remove_index] unknown field [alias]")]
-#[case::aliases_of_an_index(json!({"remove_index": {"index": "a", "aliases": ["x"]}}), "[remove_index] unknown field [aliases]")]
-#[case::must_exist_on_add(json!({"add": {"index": "a", "alias": "x", "must_exist": true}}), "[add] unknown field [must_exist]")]
-#[case::setting_on_remove(json!({"remove": {"index": "a", "alias": "x", "routing": "1"}}), "[remove] unknown field [routing]")]
-fn a_key_of_another_action_is_refused(#[case] action: Value, #[case] reason: &str) {
+#[case::alias_of_an_index(json!({"remove_index": {"alias": "x"}}), "[alias] is unsupported for [REMOVE_INDEX]")]
+#[case::aliases_of_an_index(json!({"remove_index": {"aliases": "x"}}), "[aliases] is unsupported for [REMOVE_INDEX]")]
+#[case::must_exist_on_add(json!({"add": {"must_exist": true}}), "[1:21] [add] unknown field [must_exist]")]
+#[case::setting_on_remove(json!({"remove": {"routing": "1"}}), "[1:24] [remove] unknown field [routing]")]
+#[case::near(json!({"remove": {"indx": "a"}}), "[1:24] [remove] unknown field [indx] did you mean [index]?")]
+#[case::near_on_an_index(json!({"remove_index": {"indx": "a"}}), "[1:30] [remove_index] unknown field [indx] did you mean [index]?")]
+#[case::unknown(json!({"ad": {}}), "[1:14] [alias_action] unknown field [ad] did you mean [add]?")]
+#[case::no_object(json!({"add": []}), "[1:20] [alias_action] add doesn't support values of type: START_ARRAY")]
+fn a_part_that_an_action_does_not_have_is_refused(#[case] action: Value, #[case] reason: &str) {
     let body = json!({"actions": [action]}).to_string();
 
     let error = parse_actions(body.as_bytes()).expect_err("refused");
 
-    assert_eq!(error.reason, reason);
+    let whole = "[aliases] failed to parse field [actions]";
+    assert!(error.reason.ends_with(whole), "{}", error.reason);
+    assert_eq!(innermost(&error).reason, reason);
+}
+
+fn innermost(error: &IndexError) -> &IndexError {
+    let cause = error
+        .detail
+        .as_ref()
+        .and_then(|detail| detail.caused_by.as_ref());
+    cause.map_or(error, |cause| innermost(cause))
 }
 
 #[test]

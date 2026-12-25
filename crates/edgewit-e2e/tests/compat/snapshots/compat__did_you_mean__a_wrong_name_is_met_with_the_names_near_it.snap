@@ -1,0 +1,249 @@
+---
+source: crates/edgewit-e2e/tests/compat/did_you_mean.rs
+expression: "lines.join(\"\\n\")"
+---
+POST /P-1/_search {"query":{"mtach":{}}}
+  400 Bad Request parsing_exception: unknown query [mtach] did you mean [match]?
+    <- named_object_not_found_exception: [1:19] unknown field [mtach]
+  root parsing_exception: unknown query [mtach] did you mean [match]?
+POST /P-1/_search {"query":{"trem":{}}}
+  400 Bad Request parsing_exception: unknown query [trem]
+    <- named_object_not_found_exception: [1:18] unknown field [trem]
+  root parsing_exception: unknown query [trem]
+POST /P-1/_search {"query":{"terms_st":{}}}
+  400 Bad Request parsing_exception: unknown query [terms_st] did you mean any of [terms_set, terms]?
+    <- named_object_not_found_exception: [1:22] unknown field [terms_st]
+  root parsing_exception: unknown query [terms_st] did you mean any of [terms_set, terms]?
+POST /P-1/_search {"query":{"match_al":{}}}
+  400 Bad Request parsing_exception: unknown query [match_al] did you mean any of [match_all, match, match_none, match_phrase]?
+    <- named_object_not_found_exception: [1:22] unknown field [match_al]
+  root parsing_exception: unknown query [match_al] did you mean any of [match_all, match, match_none, match_phrase]?
+POST /P-1/_search {"query":{"foo":{}}}
+  400 Bad Request parsing_exception: unknown query [foo]
+    <- named_object_not_found_exception: [1:17] unknown field [foo]
+  root parsing_exception: unknown query [foo]
+POST /P-1/_search {"query":{"macth_phrase":{}}}
+  400 Bad Request parsing_exception: unknown query [macth_phrase] did you mean any of [match_phrase, match_phrase_prefix]?
+    <- named_object_not_found_exception: [1:26] unknown field [macth_phrase]
+  root parsing_exception: unknown query [macth_phrase] did you mean any of [match_phrase, match_phrase_prefix]?
+POST /P-1/_search {"query":{"span_nea":{}}}
+  400 Bad Request parsing_exception: unknown query [span_nea] did you mean any of [span_near, span_not, span_term, span_gap, span_or]?
+    <- named_object_not_found_exception: [1:22] unknown field [span_nea]
+  root parsing_exception: unknown query [span_nea] did you mean any of [span_near, span_not, span_term, span_gap, span_or]?
+POST /P-1/_search {"query":{"nest":{}}}
+  400 Bad Request parsing_exception: unknown query [nest] did you mean [nested]?
+    <- named_object_not_found_exception: [1:18] unknown field [nest]
+  root parsing_exception: unknown query [nest] did you mean [nested]?
+POST /P-1/_search {"query":{"simple_query":{}}}
+  400 Bad Request parsing_exception: unknown query [simple_query] did you mean [simple_query_string]?
+    <- named_object_not_found_exception: [1:26] unknown field [simple_query]
+  root parsing_exception: unknown query [simple_query] did you mean [simple_query_string]?
+POST /P-1/_search {"query":{"MATCH":{}}}
+  400 Bad Request parsing_exception: unknown query [MATCH]
+    <- named_object_not_found_exception: [1:19] unknown field [MATCH]
+  root parsing_exception: unknown query [MATCH]
+POST /P-1/_search {"query":{"bool":{"filter":{"mtach":{"t":"a"}}}}}
+  400 Bad Request x_content_parse_exception: [1:37] [bool] failed to parse field [filter]
+    <- parsing_exception: unknown query [mtach] did you mean [match]?
+    <- named_object_not_found_exception: [1:37] unknown field [mtach]
+  root parsing_exception: unknown query [mtach] did you mean [match]?
+POST /P-1/_search {"query":{"function_score":{"functions":[{"field_value_facto":{}}]}}}
+  400 Bad Request parsing_exception: unknown query [function_score] did you mean any of [random_score, script_score]?
+    <- named_object_not_found_exception: [1:63] unknown field [field_value_facto]
+  root parsing_exception: unknown query [function_score] did you mean any of [random_score, script_score]?
+POST /P-1/_search {"query":{"bool":{"shoud":[]}}}
+  400 Bad Request x_content_parse_exception: [1:19] [bool] unknown field [shoud] did you mean [should]?
+  root x_content_parse_exception: [1:19] [bool] unknown field [shoud] did you mean [should]?
+POST /P-1/_search {"query":{"ids":{"value":["1"]}}}
+  400 Bad Request parsing_exception: [1:18] [ids] unknown field [value] did you mean [values]?
+    <- x_content_parse_exception: [1:18] [ids] unknown field [value] did you mean [values]?
+  root parsing_exception: [1:18] [ids] unknown field [value] did you mean [values]?
+POST /P-1/_search {"query":{"match_all":{"bost":1}}}
+  400 Bad Request parsing_exception: [1:24] [match_all] unknown field [bost] did you mean [boost]?
+    <- x_content_parse_exception: [1:24] [match_all] unknown field [bost] did you mean [boost]?
+  root parsing_exception: [1:24] [match_all] unknown field [bost] did you mean [boost]?
+POST /P-1/_search {"query":{"script_score":{"scrip":{}}}}
+  400 Bad Request x_content_parse_exception: [1:27] [script_score] unknown field [scrip] did you mean [script]?
+  root x_content_parse_exception: [1:27] [script_score] unknown field [scrip] did you mean [script]?
+POST /P-1/_search {"query":{"distance_feature":{"feild":"d"}}}
+  400 Bad Request x_content_parse_exception: [1:31] [distance_feature] unknown field [feild] did you mean [field]?
+  root x_content_parse_exception: [1:31] [distance_feature] unknown field [feild] did you mean [field]?
+POST /P-1/_search {"query":{"rank_feature":{"feild":"d"}}}
+  400 Bad Request x_content_parse_exception: [1:27] [feature] unknown field [feild] did you mean [field]?
+  root x_content_parse_exception: [1:27] [feature] unknown field [feild] did you mean [field]?
+POST /P-1/_search {"query":{"intervals":{"t":{"match":{"qery":"a"}}}}}
+  400 Bad Request x_content_parse_exception: [1:38] [match] unknown field [qery] did you mean [query]?
+  root x_content_parse_exception: [1:38] [match] unknown field [qery] did you mean [query]?
+POST /P-1/_search {"query":{"combined_fields":{"feilds":["t"]}}}
+  400 Bad Request x_content_parse_exception: [1:30] [combined_fields] unknown field [feilds] did you mean [fields]?
+  root x_content_parse_exception: [1:30] [combined_fields] unknown field [feilds] did you mean [fields]?
+POST /P-1/_search {"query":{"percolate":{"feild":"q"}}}
+  400 Bad Request x_content_parse_exception: [1:24] [percolate] unknown field [feild] did you mean [field]?
+  root x_content_parse_exception: [1:24] [percolate] unknown field [feild] did you mean [field]?
+POST /P-1/_search {"query":{"terms":{"n":{"indx":"a","id":"1","path":"n"}}}}
+  400 Bad Request x_content_parse_exception: [1:25] [terms_lookup] unknown field [indx] did you mean [index]?
+  root x_content_parse_exception: [1:25] [terms_lookup] unknown field [indx] did you mean [index]?
+POST /P-1/_search {"aggs":{"a":{"trems":{}}}}
+  400 Bad Request parsing_exception: Unknown aggregation type [trems] did you mean [terms]?
+    <- named_object_not_found_exception: [1:23] unknown field [trems]
+  root parsing_exception: Unknown aggregation type [trems] did you mean [terms]?
+POST /P-1/_search {"aggs":{"a":{"sm":{}}}}
+  400 Bad Request parsing_exception: Unknown aggregation type [sm] did you mean [sum]?
+    <- named_object_not_found_exception: [1:20] unknown field [sm]
+  root parsing_exception: Unknown aggregation type [sm] did you mean [sum]?
+POST /P-1/_search {"aggs":{"a":{"data_histogram":{}}}}
+  400 Bad Request parsing_exception: Unknown aggregation type [data_histogram] did you mean any of [date_histogram, auto_date_histogram, histogram]?
+    <- named_object_not_found_exception: [1:32] unknown field [data_histogram]
+  root parsing_exception: Unknown aggregation type [data_histogram] did you mean any of [date_histogram, auto_date_histogram, histogram]?
+POST /P-1/_search {"aggs":{"a":{"max_buckt":{}}}}
+  400 Bad Request parsing_exception: Unknown aggregation type [max_buckt] did you mean any of [max_bucket, min_bucket, avg_bucket, sum_bucket, stats_bucket]?
+    <- named_object_not_found_exception: [1:27] unknown field [max_buckt]
+  root parsing_exception: Unknown aggregation type [max_buckt] did you mean any of [max_bucket, min_bucket, avg_bucket, sum_bucket, stats_bucket]?
+POST /P-1/_search {"aggs":{"a":{"foo":{}}}}
+  400 Bad Request parsing_exception: Unknown aggregation type [foo]
+    <- named_object_not_found_exception: [1:21] unknown field [foo]
+  root parsing_exception: Unknown aggregation type [foo]
+POST /P-1/_search {"aggs":{"a":{"terms":{"feild":"n"}}}}
+  400 Bad Request x_content_parse_exception: [1:24] [terms] unknown field [feild] did you mean [field]?
+  root x_content_parse_exception: [1:24] [terms] unknown field [feild] did you mean [field]?
+POST /P-1/_search {"aggs":{"a":{"avg":{"feild":"n"}}}}
+  400 Bad Request x_content_parse_exception: [1:22] [avg] unknown field [feild] did you mean [field]?
+  root x_content_parse_exception: [1:22] [avg] unknown field [feild] did you mean [field]?
+POST /P-1/_search {"aggs":{"a":{"histogram":{"field":"n","intervl":1}}}}
+  400 Bad Request x_content_parse_exception: [1:40] [histogram] unknown field [intervl] did you mean [interval]?
+  root x_content_parse_exception: [1:40] [histogram] unknown field [intervl] did you mean [interval]?
+POST /P-1/_search {"aggs":{"a":{"date_histogram":{"field":"d","calendar_intervl":"day"}}}}
+  400 Bad Request x_content_parse_exception: [1:45] [date_histogram] unknown field [calendar_intervl] did you mean any of [calendar_interval, fixed_interval]?
+  root x_content_parse_exception: [1:45] [date_histogram] unknown field [calendar_intervl] did you mean any of [calendar_interval, fixed_interval]?
+POST /P-1/_search {"aggs":{"a":{"range":{"field":"n","rangs":[]}}}}
+  400 Bad Request x_content_parse_exception: [1:36] [range] unknown field [rangs] did you mean [ranges]?
+  root x_content_parse_exception: [1:36] [range] unknown field [rangs] did you mean [ranges]?
+POST /P-1/_search {"aggs":{"a":{"cardinality":{"field":"n","precision_treshold":1}}}}
+  400 Bad Request x_content_parse_exception: [1:42] [cardinality] unknown field [precision_treshold] did you mean [precision_threshold]?
+  root x_content_parse_exception: [1:42] [cardinality] unknown field [precision_treshold] did you mean [precision_threshold]?
+POST /P-1/_search {"aggs":{"a":{"percentiles":{"field":"n","percent":[1]}}}}
+  400 Bad Request x_content_parse_exception: [1:42] [percentiles] unknown field [percent] did you mean [percents]?
+  root x_content_parse_exception: [1:42] [percentiles] unknown field [percent] did you mean [percents]?
+POST /P-1/_search {"aggs":{"a":{"composite":{"source":[]}}}}
+  400 Bad Request x_content_parse_exception: [1:28] [composite] unknown field [source] did you mean [sources]?
+  root x_content_parse_exception: [1:28] [composite] unknown field [source] did you mean [sources]?
+POST /P-1/_search {"aggs":{"a":{"geotile_grid":{"field":"p","precison":1}}}}
+  400 Bad Request x_content_parse_exception: [1:43] [geotile_grid] unknown field [precison] did you mean [precision]?
+  root x_content_parse_exception: [1:43] [geotile_grid] unknown field [precison] did you mean [precision]?
+POST /P-1/_search {"aggs":{"a":{"moving_fn":{"buckets_pth":"a"}}}}
+  400 Bad Request x_content_parse_exception: [1:28] [moving_fn] unknown field [buckets_pth] did you mean [buckets_path]?
+  root x_content_parse_exception: [1:28] [moving_fn] unknown field [buckets_pth] did you mean [buckets_path]?
+POST /P-1/_search {"aggs":{"a":{"composite":{"sources":[{"s":{"terms":{"feild":"n"}}}]}}}}
+  400 Bad Request x_content_parse_exception: [1:62] [composite] failed to parse field [sources]
+    <- x_content_parse_exception: [1:54] [terms] unknown field [feild] did you mean [field]?
+  root x_content_parse_exception: [1:54] [terms] unknown field [feild] did you mean [field]?
+POST /P-1/_search {"aggs":{"a":{"composite":{"sources":[{"s":{"terms":{"field":"n","min_doc_cont":1}}}]}}}}
+  400 Bad Request x_content_parse_exception: [1:81] [composite] failed to parse field [sources]
+    <- x_content_parse_exception: [1:66] [terms] unknown field [min_doc_cont]
+  root x_content_parse_exception: [1:66] [terms] unknown field [min_doc_cont]
+POST /P-1/_search {"highlight":{"feilds":{}}}
+  400 Bad Request x_content_parse_exception: [1:15] [highlight] unknown field [feilds] did you mean [fields]?
+  root x_content_parse_exception: [1:15] [highlight] unknown field [feilds] did you mean [fields]?
+POST /P-1/_search {"highlight":{"fields":{"t":{"fragment_siz":1}}}}
+  400 Bad Request x_content_parse_exception: [1:45] [highlight] failed to parse field [fields]
+    <- x_content_parse_exception: [1:45] [fields] failed to parse field [t]
+    <- x_content_parse_exception: [1:30] [highlight_field] unknown field [fragment_siz] did you mean any of [fragment_size, fragment_offset, fragmenter]?
+  root x_content_parse_exception: [1:30] [highlight_field] unknown field [fragment_siz] did you mean any of [fragment_size, fragment_offset, fragmenter]?
+POST /P-1/_search {"collapse":{"feild":"n"}}
+  400 Bad Request x_content_parse_exception: [1:14] [collapse] unknown field [feild] did you mean [field]?
+  root x_content_parse_exception: [1:14] [collapse] unknown field [feild] did you mean [field]?
+POST /P-1/_search {"rescore":{"query":{"rescor_query":{}}}}
+  400 Bad Request x_content_parse_exception: [1:22] [query] unknown field [rescor_query] did you mean any of [rescore_query, rescore_query_weight]?
+  root x_content_parse_exception: [1:22] [query] unknown field [rescor_query] did you mean any of [rescore_query, rescore_query_weight]?
+POST /P-1/_search {"sort":[{"n":{"ordr":"asc"}}]}
+  400 Bad Request x_content_parse_exception: [1:16] [field_sort] unknown field [ordr] did you mean [order]?
+  root x_content_parse_exception: [1:16] [field_sort] unknown field [ordr] did you mean [order]?
+POST /P-1/_search {"slice":{"idd":0,"max":2}}
+  400 Bad Request x_content_parse_exception: [1:11] [slice] unknown field [idd] did you mean [id]?
+  root x_content_parse_exception: [1:11] [slice] unknown field [idd] did you mean [id]?
+POST /P-1/_search {"suggest":{"s":{"prefix":"a","completion":{"feild":"t"}}}}
+  400 Bad Request x_content_parse_exception: [1:45] [completion] unknown field [feild] did you mean [field]?
+  root x_content_parse_exception: [1:45] [completion] unknown field [feild] did you mean [field]?
+GET /P-1/_search?pretyy 
+  400 Bad Request illegal_argument_exception: request [/P-1/_search] contains unrecognized parameter: [pretyy] -> did you mean [pretty]?
+  root illegal_argument_exception: request [/P-1/_search] contains unrecognized parameter: [pretyy] -> did you mean [pretty]?
+GET /P-1/_search?szie=1 
+  400 Bad Request illegal_argument_exception: request [/P-1/_search] contains unrecognized parameter: [szie]
+  root illegal_argument_exception: request [/P-1/_search] contains unrecognized parameter: [szie]
+GET /P-1/_search?sort_by=n 
+  400 Bad Request illegal_argument_exception: request [/P-1/_search] contains unrecognized parameter: [sort_by] -> did you mean [sort]?
+  root illegal_argument_exception: request [/P-1/_search] contains unrecognized parameter: [sort_by] -> did you mean [sort]?
+GET /P-1/_search?ignore_unavailble=true 
+  400 Bad Request illegal_argument_exception: request [/P-1/_search] contains unrecognized parameter: [ignore_unavailble] -> did you mean [ignore_unavailable]?
+  root illegal_argument_exception: request [/P-1/_search] contains unrecognized parameter: [ignore_unavailble] -> did you mean [ignore_unavailable]?
+GET /P-1/_search?foo=1 
+  400 Bad Request illegal_argument_exception: request [/P-1/_search] contains unrecognized parameter: [foo]
+  root illegal_argument_exception: request [/P-1/_search] contains unrecognized parameter: [foo]
+GET /P-1/_search?szie=1&rout=2 
+  400 Bad Request illegal_argument_exception: request [/P-1/_search] contains unrecognized parameters: [rout] -> did you mean [routing]?, [szie]
+  root illegal_argument_exception: request [/P-1/_search] contains unrecognized parameters: [rout] -> did you mean [routing]?, [szie]
+GET /_cluster/health?wait_for_statu=green 
+  400 Bad Request illegal_argument_exception: request [/_cluster/health] contains unrecognized parameter: [wait_for_statu] -> did you mean any of [wait_for_status, wait_for_events, wait_for_nodes]?
+  root illegal_argument_exception: request [/_cluster/health] contains unrecognized parameter: [wait_for_statu] -> did you mean any of [wait_for_status, wait_for_events, wait_for_nodes]?
+PUT /P-1/_doc/1?refrsh=true {}
+  400 Bad Request illegal_argument_exception: request [/P-1/_doc/1] contains unrecognized parameter: [refrsh] -> did you mean [refresh]?
+  root illegal_argument_exception: request [/P-1/_doc/1] contains unrecognized parameter: [refrsh] -> did you mean [refresh]?
+GET /P-1?humn 
+  400 Bad Request illegal_argument_exception: request [/P-1] contains unrecognized parameter: [humn] -> did you mean [human]?
+  root illegal_argument_exception: request [/P-1] contains unrecognized parameter: [humn] -> did you mean [human]?
+DELETE /P-1?timeot=1s 
+  400 Bad Request illegal_argument_exception: request [/P-1] contains unrecognized parameter: [timeot] -> did you mean [timeout]?
+  root illegal_argument_exception: request [/P-1] contains unrecognized parameter: [timeot] -> did you mean [timeout]?
+PUT /P-2 {"settings":{"number_of_shard":1}}
+  400 Bad Request settings_exception: unknown setting [index.number_of_shard] did you mean [index.number_of_shards]?
+  root settings_exception: unknown setting [index.number_of_shard] did you mean [index.number_of_shards]?
+PUT /P-2 {"settings":{"index.refresh_intervl":"1s"}}
+  400 Bad Request settings_exception: unknown setting [index.refresh_intervl] did you mean [index.refresh_interval]?
+  root settings_exception: unknown setting [index.refresh_intervl] did you mean [index.refresh_interval]?
+PUT /P-1/_settings {"index":{"number_of_replica":0}}
+  400 Bad Request settings_exception: unknown setting [index.number_of_replica] did you mean any of [index.number_of_replicas, index.number_of_search_replicas]?
+  root settings_exception: unknown setting [index.number_of_replica] did you mean any of [index.number_of_replicas, index.number_of_search_replicas]?
+PUT /P-2 {"settings":{"nothing_like_it":1}}
+  400 Bad Request settings_exception: unknown setting [index.nothing_like_it] please check that any required plugins are installed, or check the breaking changes documentation for removed settings
+  root settings_exception: unknown setting [index.nothing_like_it] please check that any required plugins are installed, or check the breaking changes documentation for removed settings
+POST /_aliases {"actions":[{"add":{"index":"i","alias":"a"}},{"ad":{}}]}
+  400 Bad Request x_content_parse_exception: [1:53] [aliases] failed to parse field [actions]
+    <- x_content_parse_exception: [1:48] [alias_action] unknown field [ad] did you mean [add]?
+  root x_content_parse_exception: [1:48] [alias_action] unknown field [ad] did you mean [add]?
+POST /_aliases {"actions":[{"add":{"idx":"i"}}]}
+  400 Bad Request x_content_parse_exception: [1:27] [aliases] failed to parse field [actions]
+    <- x_content_parse_exception: [1:27] [alias_action] failed to parse field [add]
+    <- x_content_parse_exception: [1:21] [add] unknown field [idx] did you mean [index]?
+  root x_content_parse_exception: [1:21] [add] unknown field [idx] did you mean [index]?
+POST /_aliases {"actions":{"remov":{}}}
+  400 Bad Request x_content_parse_exception: [1:21] [aliases] failed to parse field [actions]
+    <- x_content_parse_exception: [1:13] [alias_action] unknown field [remov] did you mean [remove]?
+  root x_content_parse_exception: [1:13] [alias_action] unknown field [remov] did you mean [remove]?
+POST /_aliases {"action":[]}
+  400 Bad Request x_content_parse_exception: [1:2] [aliases] unknown field [action] did you mean [actions]?
+  root x_content_parse_exception: [1:2] [aliases] unknown field [action] did you mean [actions]?
+POST /_aliases {"actions":[{"add":[]}]}
+  400 Bad Request x_content_parse_exception: [1:20] [aliases] failed to parse field [actions]
+    <- x_content_parse_exception: [1:20] [alias_action] add doesn't support values of type: START_ARRAY
+  root x_content_parse_exception: [1:20] [alias_action] add doesn't support values of type: START_ARRAY
+PUT /_index_template/P-t {"index_pattern":["x"]}
+  400 Bad Request x_content_parse_exception: [1:2] [index_template] unknown field [index_pattern] did you mean [index_patterns]?
+  root x_content_parse_exception: [1:2] [index_template] unknown field [index_pattern] did you mean [index_patterns]?
+PUT /_component_template/P-t {"templat":{}}
+  400 Bad Request x_content_parse_exception: [1:2] [component_template] unknown field [templat] did you mean [template]?
+  root x_content_parse_exception: [1:2] [component_template] unknown field [templat] did you mean [template]?
+POST /_analyze {"txt":"a"}
+  400 Bad Request x_content_parse_exception: [1:2] [analyze_request] unknown field [txt] did you mean [text]?
+  root x_content_parse_exception: [1:2] [analyze_request] unknown field [txt] did you mean [text]?
+POST /_reindex {"sourc":{}}
+  400 Bad Request x_content_parse_exception: [1:2] [reindex] unknown field [sourc] did you mean [source]?
+  root x_content_parse_exception: [1:2] [reindex] unknown field [sourc] did you mean [source]?
+POST /_reindex {"src":{}}
+  400 Bad Request x_content_parse_exception: [1:2] [reindex] unknown field [src]
+  root x_content_parse_exception: [1:2] [reindex] unknown field [src]
+POST /P-1/_update/1 {"dco":{}}
+  400 Bad Request x_content_parse_exception: [1:2] [UpdateRequest] unknown field [dco]
+  root x_content_parse_exception: [1:2] [UpdateRequest] unknown field [dco]
+POST /P-1/_rollover {"condition":{}}
+  400 Bad Request x_content_parse_exception: [1:2] [rollover] unknown field [condition] did you mean [conditions]?
+  root x_content_parse_exception: [1:2] [rollover] unknown field [condition] did you mean [conditions]?
