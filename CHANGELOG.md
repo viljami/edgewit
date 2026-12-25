@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.13.1](https://github.com/viljami/edgewit/compare/v19.13.0...v19.13.1) - 2026-12-25
+
+### Changed
+
+- wide searches over parents and children join by number
+
 ## [19.13.0](https://github.com/viljami/edgewit/compare/v19.12.0...v19.13.0) - 2026-12-25
 
 ### Added
