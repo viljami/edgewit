@@ -5,12 +5,13 @@ use serde_json::{Value, json};
 
 use super::Size;
 use crate::analysis::{
-    chain::Chain, definitions::Definitions, differences::Differences, filter::Filter,
-    registry::Analyzers, token::Token,
+    chain::Chain, definitions::Definitions, dictionaries::tests::folder, differences::Differences,
+    filter::Filter, registry::Analyzers, token::Token,
 };
 
 /// The filter of `settings`, in a chain after a tokenizer of words between spaces, or for `cjk_bigram` the usual one.
 fn chain(settings: &Value) -> Chain {
+    folder();
     let mut definitions = Definitions::default();
     let is_cjk = settings["type"] == "cjk_bigram";
     let tokenizer = if is_cjk { "standard" } else { "whitespace" };
@@ -55,6 +56,8 @@ fn size(tokens: &[Token]) -> Size {
     "a-b-c-1-2-d"
 )]
 #[case::min_hash(json!({"type": "min_hash", "hash_count": 3, "bucket_count": 2, "hash_set_size": 2}), "a b c d e f g h i j k l m n o p")]
+#[case::hunspell(json!({"type": "hunspell", "locale": "large"}), "a b a")]
+#[case::hunspell_of_a_long_stem(json!({"type": "hunspell", "locale": "long"}), "a a a")]
 #[case::synonyms(json!({"type": "synonym", "synonyms": ["a => bcdef ghi, xyzxyzxyzxyz"]}), "a a a")]
 #[case::synonyms_as_a_graph(json!({"type": "synonym_graph", "synonyms": ["a => bcdef ghi, xyzxyzxyzxyz"]}), "a a a")]
 #[case::stems(json!({"type": "stemmer_override", "rules": ["a => abcdefgh"]}), "a a a")]

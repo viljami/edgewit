@@ -229,13 +229,17 @@ fn a_node_with_data_encrypts_it_at_the_first_start_with_a_key(place: Place) {
 
 /// People put them there themselves, before and after the first start.
 #[rstest]
-fn the_databases_of_the_geoip_processor_stay_as_they_are(place: Place) {
-    fs::create_dir_all(place.at("data/ingest-geoip")).expect("create a directory");
-    fs::write(place.at("data/ingest-geoip/a.mmdb"), "a database").expect("write a database");
+#[case::databases_of_the_geoip_processor("ingest-geoip", "a.mmdb")]
+#[case::dictionaries_of_analyzers("analysis/hunspell/en", "en.dic")]
+fn files_of_people_stay_as_they_are(place: Place, #[case] folder: &str, #[case] file: &str) {
+    let folder = format!("data/{folder}");
+    fs::create_dir_all(place.at(&folder)).expect("create a directory");
+    fs::write(place.at(&format!("{folder}/{file}")), "a file").expect("write a file");
 
     drop(start(place.command(Some("key"))));
 
-    assert_eq!(place.holding("a database"), ["ingest-geoip/a.mmdb"]);
+    let path = format!("{folder}/{file}");
+    assert_eq!(place.holding("a file"), [path.trim_start_matches("data/")]);
 }
 
 #[rstest]

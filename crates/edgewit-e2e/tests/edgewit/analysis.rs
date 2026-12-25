@@ -12,8 +12,8 @@ use crate::{
 /// Each definition OpenSearch takes and Edgewit does not is refused by name, never accepted and ignored.
 #[rstest]
 #[case::filter(
-    json!({"filter": {"f": {"type": "hunspell", "locale": "en_US"}}}),
-    "filter [hunspell] is not supported by Edgewit: see the compatibility page"
+    json!({"filter": {"f": {"type": "delimited_payload"}}}),
+    "filter [delimited_payload] is not supported by Edgewit: see the compatibility page"
 )]
 #[case::file(
     json!({"filter": {"f": {"type": "stop", "stopwords_path": "stop.txt"}}}),
