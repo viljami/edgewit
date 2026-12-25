@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.2.0](https://github.com/viljami/edgewit/compare/v19.1.0...v19.2.0) - 2026-12-25
+
+### Added
+
+- queries as Lucene shows them
+
+### Fixed
+
+- reasons of _explain without the boost, as OpenSearch gives them
+
 ## [19.1.0](https://github.com/viljami/edgewit/compare/v19.0.0...v19.1.0) - 2026-12-25
 
 ### Added
