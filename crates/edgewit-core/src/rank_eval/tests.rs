@@ -169,3 +169,40 @@ fn the_mean_is_compensated() {
     let mean = super::mean(details.as_object().unwrap());
     assert_eq!(mean, json!(0.6 / 3.0));
 }
+
+/// The least that each number may be, and the parts of a template that say nothing about its text.
+#[rstest]
+#[case::one_search_at_once(
+    r#"{"requests":[{"id":"a","ratings":[],"request":{}}],"metric":{"precision":{}},"max_concurrent_searches":1}"#
+)]
+#[case::no_documents(
+    r#"{"requests":[{"id":"a","ratings":[],"request":{}}],"metric":{"dcg":{"k":0}}}"#
+)]
+#[case::every_document_is_relevant(
+    r#"{"requests":[{"id":"a","ratings":[],"request":{}}],"metric":{"recall":{"relevant_rating_threshold":0}}}"#
+)]
+#[case::template_with_options(
+    r#"{"templates":[{"id":"t","template":{"source":"{}","options":{},"params":{"x":1}}}],"requests":[{"id":"a","ratings":[],"template_id":"t","params":{"w":1}}],"metric":{"precision":{}}}"#
+)]
+fn a_request_at_its_edges_searches(#[case] body: &str) {
+    assert!(evaluation(body).is_ok(), "{body}");
+}
+
+/// The first hit has the rating 3, the second none.
+#[rstest]
+#[case::unlabeled_counts(r#"{"precision":{}}"#, 0.5)]
+#[case::unlabeled_left_out(r#"{"precision":{"ignore_unlabeled":true}}"#, 1.0)]
+#[case::gain(r#"{"dcg":{}}"#, 7.0)]
+#[case::gain_of_the_unrated(r#"{"dcg":{"unknown_doc_rating":1}}"#, 7.0 + 1.0 / 3_f64.log2())]
+#[case::expected(r#"{"expected_reciprocal_rank":{"maximum_relevance":3}}"#, 0.875)]
+fn a_metric_reads_its_parameters(#[case] metric: &str, #[case] expected: f64) {
+    let rated = r#"{"_index":"i","_id":"1","rating":3}"#;
+    let body = format!(
+        r#"{{"requests":[{{"id":"a","ratings":[{rated}],"request":{{}}}}],"metric":{metric}}}"#
+    );
+    let answer = evaluation(&body)
+        .unwrap()
+        .answer(&[hits(&["1", "2"])], |error| shown(error).into());
+    let score = answer["metric_score"].as_f64().unwrap();
+    assert!((score - expected).abs() < 1e-12, "{score}");
+}
