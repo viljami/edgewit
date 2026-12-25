@@ -9,8 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Every query on `nested` objects, faster.** `function_score`, and `prefix` or `match_phrase_prefix` on text, still read the
-   objects from `_source`: 1 to 3 seconds for the 1,000,899 objects of 200,000 documents. OpenSearch takes up to 130 ms.
+1. **Lists of objects in lists, faster.** A query or an aggregation on `nested` objects inside `nested` objects, such as the parts
+   of the items of an order, still reads both from `_source`.
 
 ## Later, if you need it
 
