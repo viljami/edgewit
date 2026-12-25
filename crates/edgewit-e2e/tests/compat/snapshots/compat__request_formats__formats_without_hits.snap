@@ -1,0 +1,9 @@
+---
+source: crates/edgewit-e2e/tests/compat/request_formats.rs
+expression: out
+---
+[
+  0,
+  0,
+  1
+]

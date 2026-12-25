@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/request_formats.rs
+expression: "shown(\"fields\", &fields, &formats).await"
+---
+[
+  "l in [0.0]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [l] of type [long] doesn't support formats.\\\"\"",
+  "l in [wkt]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [l] of type [long] doesn't support formats.\\\"\"",
+  "l in [geojson]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [l] of type [long] doesn't support formats.\\\"\"",
+  "words in [0.0]: [\"3.0\"]",
+  "words in [wkt]: [\"wkt3\"]",
+  "words in [geojson]: [\"geojson3\"]",
+  "k in [0.0]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [k] of type [keyword] doesn't support formats.\\\"\"",
+  "k in [wkt]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [k] of type [keyword] doesn't support formats.\\\"\"",
+  "k in [geojson]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [k] of type [keyword] doesn't support formats.\\\"\"",
+  "b in [0.0]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [b] of type [boolean] doesn't support formats.\\\"\"",
+  "b in [wkt]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [b] of type [boolean] doesn't support formats.\\\"\"",
+  "b in [geojson]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [b] of type [boolean] doesn't support formats.\\\"\"",
+  "ip in [0.0]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [ip] of type [ip] doesn't support formats.\\\"\"",
+  "ip in [wkt]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [ip] of type [ip] doesn't support formats.\\\"\"",
+  "ip in [geojson]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [ip] of type [ip] doesn't support formats.\\\"\"",
+  "bytes in [0.0]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [bytes] doesn't support formats.\\\"\"",
+  "bytes in [wkt]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [bytes] doesn't support formats.\\\"\"",
+  "bytes in [geojson]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [bytes] doesn't support formats.\\\"\"",
+  "point in [0.0]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Unrecognized geometry format [0.0].\\\"\"",
+  "point in [wkt]: [\"POINT (2.0 1.0)\"]",
+  "point in [geojson]: [{\"coordinates\":[2.0,1.0],\"type\":\"Point\"}]",
+  "none in [0.0]: 1",
+  "none in [wkt]: 1",
+  "none in [geojson]: 1"
+]

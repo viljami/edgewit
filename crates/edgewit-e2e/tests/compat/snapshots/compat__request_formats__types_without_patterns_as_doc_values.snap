@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/request_formats.rs
+expression: "shown(\"docvalue_fields\", &fields, &[\"0.00\"]).await"
+---
+[
+  "k in [0.00]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [k] of type [keyword] does not support custom formats\\\"\"",
+  "b in [0.00]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [b] of type [boolean] does not support custom formats\\\"\"",
+  "ip in [0.00]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [ip] of type [ip] does not support custom formats\\\"\"",
+  "point in [0.00]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [point] of type [geo_point] does not support custom formats\\\"\"",
+  "_doc_count in [0.00]: \"400 Bad Request \\\"illegal_argument_exception\\\": \\\"Field [_doc_count] of type [_doc_count] does not support custom formats\\\"\"",
+  "none in [0.00]: 1"
+]

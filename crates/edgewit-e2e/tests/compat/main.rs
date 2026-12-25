@@ -188,6 +188,7 @@ mod refused_values;
 mod regexp;
 mod reindex;
 mod remote_store;
+mod request_formats;
 mod rescore;
 mod resize;
 mod resize_refusals;
