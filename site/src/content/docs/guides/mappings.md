@@ -856,7 +856,7 @@ GET /orders/_search
 ```
 
 This finds orders with a red item that has an oak part, and gives the average weight of the parts of each color. On 625,018
-parts in 249,924 items, such a query takes 13 to 67 ms and such an aggregation 20 to 40, where 19.15 took 0.4 to 6.5
+parts in 249,924 items, such a query takes 13 to 67 ms and such an aggregation 20 to 40, where 19.16 took 0.4 to 6.5
 seconds (vNEXT). Orders written before that need `POST /orders/_update_by_query`.
 
 Objects that change on their own, such as the offers of a product, are better off as
