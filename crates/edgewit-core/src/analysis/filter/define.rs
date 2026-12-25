@@ -7,6 +7,7 @@ use super::{
     cjk::Bigrams,
     compound::Compound,
     grams::Grams,
+    min_hash::MinHash,
     normalization::Normalization,
     parts::Parts,
     shingle::Shingles,
@@ -25,14 +26,13 @@ use crate::{
 };
 
 /// OpenSearch's token filters that Edgewit does not have.
-const OPENSEARCH_ONLY: [&str; 9] = [
+const OPENSEARCH_ONLY: [&str; 8] = [
     "concatenate_graph",
     "condition",
     "delimited_payload",
     "delimited_term_freq",
     "hunspell",
     "hyphenation_decompounder",
-    "min_hash",
     "predicate_token_filter",
     "type_as_payload",
 ];
@@ -160,6 +160,7 @@ impl Filter {
             "common_grams" => common(params)?,
             "word_delimiter" => Self::Parts(Box::new(Parts::define(params, false)?)),
             "word_delimiter_graph" => Self::PartsGraph(Box::new(Parts::define(params, true)?)),
+            "min_hash" => Self::MinHash(MinHash::define(params)?),
             "flatten_graph" => Self::Flatten,
             "standard" => {
                 return Err(Refusal::on_use(
@@ -195,7 +196,7 @@ impl Filter {
 }
 
 /// `value`, which must be 1 or more; `what` is Lucene's name for it.
-fn positive(value: i32, what: &str) -> Result<usize, Refusal> {
+pub(super) fn positive(value: i32, what: &str) -> Result<usize, Refusal> {
     usize::try_from(value)
         .ok()
         .filter(|value| *value > 0)
