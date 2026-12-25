@@ -35,7 +35,7 @@ pub(super) fn shown(
             );
         }
         // The cell with the most places first, and of two with as many the one with the larger number.
-        AggKind::Grid(cells) => {
+        AggKind::Grid(cells) if !cells.is_source => {
             let order = [
                 Order::Count { ascending: false },
                 Order::Key { ascending: false },

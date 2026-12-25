@@ -78,11 +78,15 @@ impl<'a> Levels<'a> {
     }
 
     /// The value of source `depth` in a row with `key`, as [`after::read`] gives it: a date as its milliseconds, an
-    /// address as its bytes.
+    /// address as its bytes, a tile as its number.
     fn value(&self, depth: usize, key: &Key) -> Value {
         let (spec, plan) = self.levels[depth];
         if let (Typed::Ip, Key::Text(text)) = (&plan.typed, key) {
             return Value::String(text.to_string());
+        }
+        // A tile stands by its number, not by its name.
+        if let (AggKind::Grid(_), Key::Long(cell)) = (&spec.kind, key) {
+            return Value::from(*cell);
         }
         let (value, text) = shown_key(&spec.kind, plan, key);
         match (&spec.kind, &plan.typed) {

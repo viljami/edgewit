@@ -28,7 +28,8 @@ impl Place {
     pub fn read(&self, values: &mut Vec<Val>) {
         values.retain_mut(|value| {
             let Val::Point(point) = &*value else {
-                return false;
+                // What stands for no value in a `composite` stays so.
+                return matches!(value, Val::Nothing);
             };
             *value = match self {
                 Self::Distance(distance) => Val::Float(distance.to(point)),

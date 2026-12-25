@@ -8,6 +8,7 @@ use crate::{
     aggs::{request::AggKind, values::Typed, zone::Zone},
     date_math,
     error::{ErrorKind, IndexError},
+    geo::cell::Grid,
     java_number,
     mapping::java_class,
     search::sort::{text_of, unsigned_key},
@@ -28,6 +29,8 @@ pub fn read(spec: &SourceSpec, typed: &Typed, value: &Value) -> Result<Value, In
             None => long(value),
         },
         AggKind::Histogram { .. } => double(value),
+        AggKind::Grid(_) if value.is_number() => long(value),
+        AggKind::Grid(_) => tile(&text_of(value)),
         _ => match typed {
             Typed::Bool => match text_of(value).as_str() {
                 "true" => Ok(true.into()),
@@ -58,6 +61,15 @@ fn date(text: &str, typed: &Typed, format: &str, zone: &Zone) -> Result<Value, I
         return Err(IndexError::parse("could not read the current timestamp"));
     }
     date_math::resolve(text, format, 0, false, zone).map(Value::from)
+}
+
+/// The number of the tile `text`.
+fn tile(text: &str) -> Result<Value, IndexError> {
+    Grid::tile(text).map(Value::from).ok_or_else(|| {
+        IndexError::illegal_argument(format!(
+            "Invalid geotile_grid hash string of {text}. Must be three integers in a form \"zoom/x/y\"."
+        ))
+    })
 }
 
 /// Java's `Long.parseLong`, or the whole number below what `Double.parseDouble` reads.

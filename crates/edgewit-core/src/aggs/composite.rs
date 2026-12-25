@@ -1,5 +1,5 @@
 //! The `composite` aggregation (ADR 0035): buckets keyed by the values of several sources (`terms`, `histogram`,
-//! `date_histogram`), ordered by those keys and paged with `after`. The engine never sees it as one: [`expand`] turns
+//! `date_histogram`, `geotile_grid`), ordered by those keys and paged with `after`. The engine never sees it as one: [`expand`] turns
 //! it into a chain of its sources' own aggregations, one inside the other with the composite's sub-aggregations at
 //! the bottom, and [`collapse`] turns the chain's buckets back into the composite's, sorted and paged.
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/composite/>

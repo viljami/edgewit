@@ -48,6 +48,20 @@ impl Grid {
         }
     }
 
+    /// The number of the tile `zoom/x/y`, whether or not there is one.
+    #[must_use]
+    pub fn tile(name: &str) -> Option<i64> {
+        let mut parts = name
+            .split('/')
+            .map(|part| part.parse::<i32>().map(i64::from));
+        let mut part = || parts.next()?.ok();
+        let (zoom, x, y) = (part()?, part()?, part()?);
+        parts
+            .next()
+            .is_none()
+            .then_some(zoom << (2 * COLUMN) | x << COLUMN | y)
+    }
+
     /// The precision and the number of the cell called `name`.
     #[must_use]
     pub fn named(self, name: &str) -> Option<(u8, i64)> {
