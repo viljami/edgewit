@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.14.0](https://github.com/viljami/edgewit/compare/v19.13.1...v19.14.0) - 2026-12-25
+
+### Added
+
+- text in nested objects scores as in OpenSearch on large shards
+
 ## [19.13.1](https://github.com/viljami/edgewit/compare/v19.13.0...v19.13.1) - 2026-12-25
 
 ### Changed
