@@ -812,7 +812,7 @@ Text is as quick to find with `match`, `match_phrase` and `term`, however many t
 up to nine items, a word in an item with a `range` beside it finds 66,916 orders in 0.1 seconds, where 19.11 took 4.8. That
 holds for orders written since 19.13.0. `POST /orders/_update_by_query` writes the older ones again.
 
-Items are scored as OpenSearch scores them, by how many items have a word (vNEXT). On a shard of more than 10,000 orders, this
+Items are scored as OpenSearch scores them, by how many items have a word (19.14.0). On a shard of more than 10,000 orders, this
 needs all of them written since 19.13; else a word counts once for each order.
 
 For other queries and orders, Edgewit reads the items from `_source`. A `filter` beside the `nested` query leaves fewer
