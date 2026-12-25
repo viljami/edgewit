@@ -194,6 +194,8 @@
 
 | `hard_bounds` with only `min` or only `max` in `date_histogram` | a 500 when the query finds every document | works (14.0.0) |
 
+| `geotile_grid` in a `composite` | a document with two places in one tile counts twice in it | counts once (vNEXT) |
+
 | `composite` pages of days | a page after the last day is a 500; with `order: desc` the second page starts with the first days again; with a `format` such as `yyyy` the pages never end | an empty page after the last day; the days before; after all days of that year (18.0.0) |
 
 | `bucket_sort` in a keyed aggregation | the buckets of the JSON object in the order of the sort | in the order of their keys; `from` and `size` cut as in OpenSearch (7.13.0) |

@@ -129,6 +129,27 @@ All four work on fields of single values too.
 "bottom_right": "60,25"}`. `geohash_grid` names its cells by geohash, with a `precision` of 1 to 12 letters or a size
 such as `"10km"`.
 
+### Every tile, in pages
+
+A map of a whole country has more tiles than one answer should hold. As a source of a `composite`, `geotile_grid` gives
+them in pages, here with the pages that people saw in each:
+
+```json
+{"size": 0, "aggs": {"map": {"composite": {"size": 3, "sources": [
+  {"tile": {"geotile_grid": {"field": "at", "precision": 7}}},
+  {"page": {"terms": {"field": "page"}}}
+]}}}}
+```
+
+| `key` | `doc_count` |
+|---|---|
+| `{"tile": "7/71/36", "page": "/cart"}` | 1 |
+| `{"tile": "7/72/36", "page": "/"}` | 1 |
+| `{"tile": "7/72/37", "page": "/"}` | 2 |
+
+The answer ends with `"after_key": {"tile": "7/72/37", "page": "/"}`. Send it back as `after` for the next
+page, until no buckets come. `missing_bucket` counts the documents without a place under `null`.
+
 ## Rings around a place
 
 ```json
