@@ -11,6 +11,7 @@ use crate::{
         compile::text,
         query::{self, Query, not_negative, object},
     },
+    suggest,
 };
 
 const NAME: &str = "script_score";
@@ -36,9 +37,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "min_score" => min_score = Some(float(param)?),
             "boost" => boost = float(param)?,
             "_name" => {}
-            name => {
-                let why = format!("unknown field [{name}]");
-                return Err(IndexError::x_content(param.pos, NAME, &why, None));
+            _ => {
+                return Err(suggest::unknown_field(NAME, param));
             }
         }
     }
@@ -87,9 +87,8 @@ fn script(param: &Field) -> Result<Script, IndexError> {
             }
             ("params", Value::Object(params)) => script.params = params,
             ("options" | "params", _) => {}
-            (name, _) => {
-                let why = format!("unknown field [{name}]");
-                let cause = IndexError::x_content(field.pos, "script", &why, None);
+            (_, _) => {
+                let cause = suggest::unknown_field("script", field);
                 return Err(wrapped(param, field.pos, cause));
             }
         }

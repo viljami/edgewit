@@ -15,7 +15,7 @@ use crate::{
     json_tree::{self, Field, Kind},
     routing::Placement,
     settings::{FOLLOWER_OF, IndexSettings, Level},
-    snapshot,
+    snapshot, suggest,
     template::body::flatten,
     units,
 };
@@ -167,9 +167,8 @@ impl Request {
                 let what = format!("{name} doesn't support values of type: {}", value.token());
                 return Err(IndexError::x_content(value.pos, PARSER, &what, None));
             }
-            (name, _) => {
-                let what = format!("unknown field [{name}]");
-                return Err(IndexError::x_content(field.pos, PARSER, &what, None));
+            (_, _) => {
+                return Err(suggest::unknown_field(PARSER, field));
             }
         }
         Ok(())

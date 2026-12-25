@@ -15,9 +15,9 @@ use super::{
     sort::{Key, SortField},
 };
 use crate::{
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     json_tree::{Field, Kind, Node},
-    stop,
+    stop, suggest,
 };
 
 /// How many hits are scored again when the request does not say.
@@ -116,11 +116,7 @@ fn one(node: &Node) -> Result<Rescore, IndexError> {
             }
             Kind::Object(params) if name == PARSER => rescore = Some(by_query(params)?),
             Kind::Object(_) => {
-                let pos = field.value.pos;
-                return Err(IndexError::of(
-                    ErrorKind::NamedObjectNotFoundException,
-                    format!("[{}:{}] unknown field [{name}]", pos.line, pos.col),
-                ));
+                return Err(suggest::not_found(name, field.value.pos));
             }
             _ if name == "window_size" => window = whole(field)?,
             _ => {
@@ -181,9 +177,8 @@ fn by_query(params: &[Field]) -> Result<Rescore, IndexError> {
                 );
                 return Err(IndexError::x_content(field.value.pos, PARSER, &what, None));
             }
-            (name, _) => {
-                let what = format!("unknown field [{name}]");
-                return Err(IndexError::x_content(field.pos, PARSER, &what, None));
+            (_, _) => {
+                return Err(suggest::unknown_field(PARSER, field));
             }
         }
     }

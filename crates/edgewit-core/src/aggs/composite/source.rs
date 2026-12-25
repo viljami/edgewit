@@ -12,6 +12,7 @@ use crate::{
     },
     error::IndexError,
     json_tree::{Field, Kind, Node},
+    suggest,
 };
 
 /// One source: its name, its aggregation, and the order of its values.
@@ -188,7 +189,8 @@ pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
                     .map_err(|cause| body::invalid_in("composite", sources, field, cause))?;
             }
             (name, _) if !takes(kind_name, name) => {
-                let cause = body::unknown(kind_name, field);
+                let fields = suggest::known::source(kind_name);
+                let cause = suggest::unknown_among(kind_name, field, &fields);
                 return Err(body::invalid_in("composite", sources, field, cause));
             }
             _ => kept.push(field.clone()),

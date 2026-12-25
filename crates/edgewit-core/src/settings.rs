@@ -13,6 +13,7 @@ use crate::{
     },
     error::IndexError,
     mapping::{FieldType, Mappings},
+    suggest,
 };
 use time::{positive_time, refresh_interval, time_value};
 
@@ -332,7 +333,7 @@ impl IndexSettings {
                     || self.lenient.set(key, value)? => {}
             // [`analysis`] has these as they were given.
             (key, _) if key.starts_with(definitions::PREFIX) => {}
-            _ => return Err(unknown(key)),
+            _ => return Err(suggest::unknown_setting(key)),
         }
         Ok(())
     }
@@ -354,13 +355,6 @@ fn allocation_filter(key: &str) -> Option<&str> {
     let rest = key.strip_prefix(ROUTING_ALLOCATION)?;
     let (group, attribute) = rest.split_once('.')?;
     (["require", "include", "exclude"].contains(&group) && !attribute.is_empty()).then_some(rest)
-}
-
-fn unknown(key: &str) -> IndexError {
-    IndexError::settings(format!(
-        "unknown setting [{key}] please check that any required plugins are installed, or check the breaking \
-         changes documentation for removed settings"
-    ))
 }
 
 /// `value`'s settings with `index.`-prefixed keys; `None` for a JSON `null`.

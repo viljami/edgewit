@@ -11,6 +11,7 @@ use crate::{
     create_body::CreateBody,
     error::{ErrorKind, IndexError},
     json_tree::{self, Field, Kind, Node},
+    suggest,
 };
 
 /// Parses a template body for template `name`, and checks that its `template` is a create body Edgewit accepts.
@@ -92,12 +93,7 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
 }
 
 fn unknown(field: &Field) -> IndexError {
-    IndexError::x_content(
-        field.pos,
-        "index_template",
-        &format!("unknown field [{}]", field.name),
-        None,
-    )
+    suggest::unknown_field("index_template", field)
 }
 
 /// Reads `template`'s settings, mappings and aliases, and checks them as a create body; [`check_mappings`] and
@@ -117,12 +113,7 @@ pub(super) fn set_template(template: &mut IndexTemplate, node: &Node) -> Result<
                 template.aliases = Some(shown.collect());
             }
             _ => {
-                return Err(IndexError::x_content(
-                    field.pos,
-                    "template",
-                    &format!("unknown field [{}]", field.name),
-                    None,
-                ));
+                return Err(suggest::unknown_field("template", field));
             }
         }
     }

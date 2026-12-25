@@ -26,7 +26,7 @@ use super::{
     request::{SearchRequest, unknown_key},
 };
 use crate::{
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     json_tree::{Field, Kind, Node},
 };
 
@@ -190,13 +190,7 @@ fn suggester(field: &Field) -> Result<(Shape, Suggester), IndexError> {
             let (shape, completion) = completion::parse(params)?;
             Ok((shape, Suggester::Completion(Box::new(completion))))
         }
-        other => Err(IndexError::of(
-            ErrorKind::NamedObjectNotFoundException,
-            format!(
-                "[{}:{}] unknown field [{other}]",
-                node.pos.line, node.pos.col
-            ),
-        )),
+        other => Err(crate::suggest::not_found(other, node.pos)),
     }
 }
 

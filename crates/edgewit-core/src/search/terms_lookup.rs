@@ -11,6 +11,7 @@ use super::{
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind, Node},
+    suggest,
 };
 
 /// What OpenSearch's parser of the lookup calls itself.
@@ -151,9 +152,8 @@ impl Lookup {
                     by_query = Some(param.value.to_value());
                 }
                 FOUND | REFUSED => {}
-                name => {
-                    let what = format!("unknown field [{name}]");
-                    return Err(IndexError::x_content(param.pos, PARSER, &what, None));
+                _ => {
+                    return Err(suggest::unknown_field(PARSER, param));
                 }
             }
         }

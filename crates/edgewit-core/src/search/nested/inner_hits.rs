@@ -26,6 +26,7 @@ use crate::{
         request::{self, SearchRequest},
         sort::{Documents, SegmentKeys, SortField, SortKind, pick, score_value},
     },
+    suggest,
 };
 
 mod related;
@@ -92,9 +93,8 @@ pub fn parse(node: &Node) -> Result<InnerHits, IndexError> {
                     )));
                 }
             }
-            key => {
-                let what = format!("unknown field [{key}]");
-                return Err(IndexError::x_content(field.pos, "inner_hits", &what, None));
+            _ => {
+                return Err(suggest::unknown_field("inner_hits", field));
             }
         }
     }

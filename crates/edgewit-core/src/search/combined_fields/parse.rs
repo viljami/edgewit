@@ -6,9 +6,10 @@ use crate::{
     json_tree::{Field, Kind, Node},
     search::{
         full_text::Operator,
-        params::{self, failed, refused, required, string, unknown},
+        params::{self, failed, refused, required, string},
         query::{self, Query},
     },
+    suggest,
 };
 
 const NAME: &str = "combined_fields";
@@ -50,7 +51,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "_name" => {
                 string(NAME, param)?;
             }
-            _ => return Err(unknown(NAME, param)),
+            _ => return Err(suggest::unknown_field(NAME, param)),
         }
     }
     parsed.query = required(text, "query")?;

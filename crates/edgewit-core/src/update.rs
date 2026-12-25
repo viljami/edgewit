@@ -14,6 +14,7 @@ use crate::{
     if_match::{self, IfMatch},
     shard::Change,
     store::StoredDoc,
+    suggest,
 };
 
 /// A parsed update request.
@@ -119,8 +120,9 @@ impl UpdateRequest {
                     return Err(IndexError::of(
                         ErrorKind::XContentParseException,
                         format!(
-                            "[{}] [UpdateRequest] unknown field [{key}]",
-                            at(key_offset(body, offset_in(body, raw)))
+                            "[{}] [UpdateRequest] unknown field [{key}]{}",
+                            at(key_offset(body, offset_in(body, raw))),
+                            suggest::did_you_mean(&key, &suggest::known::object("UpdateRequest"))
                         ),
                     ));
                 }

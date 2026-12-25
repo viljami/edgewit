@@ -1,0 +1,7 @@
+all_of filter intervals max_gaps mode ordered
+any_of filter intervals
+fuzzy analyzer fuzziness prefix_length term transpositions use_field
+match analyzer filter max_gaps mode ordered query use_field
+prefix analyzer prefix use_field
+regexp case_insensitive flags flags_value max_expansions pattern use_field
+wildcard analyzer max_expansions pattern use_field

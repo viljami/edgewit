@@ -8,6 +8,7 @@ use crate::{
     aggs::render::java_double,
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind, Node},
+    suggest,
 };
 
 pub use range::Range;
@@ -204,9 +205,11 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "geo_distance" => super::geo_query::distance(body),
         "geo_shape" => super::shape_query::parse(body),
         "geo_polygon" => super::shape_query::parse_polygon(body),
-        name => Err(IndexError::parsing(
-            format!("unknown query [{name}]"),
+        name => Err(suggest::unregistered(
+            "unknown query",
+            name,
             body.pos,
+            &suggest::known::queries(),
         )),
     }
 }
@@ -219,6 +222,12 @@ pub(super) fn object<'a>(query: &str, body: &'a Node) -> Result<&'a [Field], Ind
             body.pos,
         )
     })
+}
+
+/// The error of a `query` with an object parser, which it wraps.
+fn unknown_field(query: &str, field: &Field) -> IndexError {
+    let cause = suggest::unknown_field(query, field);
+    IndexError::parsing(cause.reason.clone(), field.pos).with_caused_by(cause)
 }
 
 pub(super) fn unsupported(query: &str, field: &Field) -> IndexError {
@@ -313,7 +322,7 @@ fn match_all(body: &Node) -> Result<Query, IndexError> {
         match field.name.as_str() {
             "boost" => boost_value = boost("match_all", &field.value)?,
             "_name" => {}
-            _ => return Err(unsupported("match_all", field)),
+            _ => return Err(unknown_field("match_all", field)),
         }
     }
     Ok(Query::MatchAll { boost: boost_value })
@@ -394,7 +403,7 @@ fn ids(body: &Node) -> Result<Query, IndexError> {
             }
             ("boost", _) => boost_value = boost("ids", &param.value)?,
             ("_name", _) => {}
-            _ => return Err(unsupported("ids", param)),
+            _ => return Err(unknown_field("ids", param)),
         }
     }
     Ok(Query::Ids {

@@ -12,7 +12,7 @@ use crate::{
     engine::Engine,
     error::IndexError,
     json_tree::{self, Field, Kind},
-    units,
+    suggest, units,
 };
 
 /// One rollover condition as given, and its threshold.
@@ -108,13 +108,8 @@ pub fn parse(body: &[u8]) -> Result<Request, IndexError> {
                     .create_body
                     .insert(field.name.clone(), field.value.to_value());
             }
-            name => {
-                return Err(IndexError::x_content(
-                    field.pos,
-                    "rollover",
-                    &format!("unknown field [{name}]"),
-                    None,
-                ));
+            _ => {
+                return Err(suggest::unknown_field("rollover", field));
             }
         }
     }

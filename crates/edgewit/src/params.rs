@@ -4,6 +4,7 @@ use axum::http::Uri;
 use edgewit_core::{
     catalog::{States, as_sent},
     error::IndexError,
+    suggest::did_you_mean,
     units,
 };
 
@@ -11,6 +12,9 @@ use crate::error::OpenSearchError;
 
 /// Accepted on every route.
 const GLOBAL: &[&str] = &["pretty"];
+
+/// Taken off the request before it comes to its route.
+const TAKEN: &[&str] = &["error_trace", "filter_path", "human"];
 
 /// Which indices a wildcard reaches ([`crate::wildcards`]).
 pub(crate) const EXPAND_WILDCARDS: &str = "expand_wildcards";
@@ -99,7 +103,14 @@ pub fn check(
     unknown.sort_unstable();
     unknown.dedup();
     let plural = if unknown.len() > 1 { "s" } else { "" };
-    let names: Vec<String> = unknown.iter().map(|name| format!("[{name}]")).collect();
+    let known = [GLOBAL, TAKEN, allowed].concat();
+    let names: Vec<String> = unknown
+        .iter()
+        .map(|name| match did_you_mean(name, &known).as_str() {
+            "" => format!("[{name}]"),
+            hint => format!("[{name}] ->{hint}"),
+        })
+        .collect();
     Err(OpenSearchError::illegal_argument(format!(
         "request [{}] contains unrecognized parameter{plural}: {}",
         as_sent(uri.path()),

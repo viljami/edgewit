@@ -91,11 +91,6 @@ pub fn failed(rule: &str, param: &Field, why: IndexError) -> IndexError {
     IndexError::x_content(param.value.pos, rule, &what, Some(why))
 }
 
-pub fn unknown(rule: &str, param: &Field) -> IndexError {
-    let what = format!("unknown field [{}]", param.name);
-    IndexError::x_content(param.pos, rule, &what, None)
-}
-
 /// The value of a parameter that `rule` cannot do without.
 pub fn required<T>(value: Option<T>, name: &str) -> Result<T, IndexError> {
     value.ok_or_else(|| IndexError::illegal_argument(format!("Required [{name}]")))

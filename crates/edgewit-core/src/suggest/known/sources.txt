@@ -1,0 +1,4 @@
+date_histogram calendar_interval field fixed_interval format interval missing_bucket missing_order offset order script time_zone value_type
+geotile_grid bounds field missing_bucket missing_order order precision script value_type
+histogram field interval missing_bucket missing_order order script value_type
+terms field missing_bucket missing_order order script value_type

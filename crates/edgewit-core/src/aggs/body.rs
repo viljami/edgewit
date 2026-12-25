@@ -13,6 +13,7 @@ use crate::{
     error::IndexError,
     geo::cell::Grid,
     json_tree::{Field, Kind, Node, Pos},
+    suggest::{self, known},
 };
 
 /// The body of an aggregation of type `name`, `called` so in the request.
@@ -26,7 +27,7 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
             let token = node.token();
             format!("Expected [START_OBJECT] under [{name}], but got a [{token}] in [{called}]")
         } else {
-            format!("Unknown aggregation type [{name}]")
+            return Err(unknown_type(name, node.pos));
         };
         return Err(IndexError::parsing(why, node.pos));
     };
@@ -87,9 +88,8 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
             }
             None => match super::digests::parse(name, called, &rest)? {
                 Some(kind) => kind,
-                None => super::points::parse(name, &rest)?.ok_or_else(|| {
-                    IndexError::parsing(format!("Unknown aggregation type [{name}]"), node.pos)
-                })?,
+                None => super::points::parse(name, &rest)?
+                    .ok_or_else(|| unknown_type(name, node.pos))?,
             },
         },
     };
@@ -172,13 +172,21 @@ pub(super) fn only(agg: &str, fields: &[&Field], allowed: &[&str]) -> Result<(),
     }
 }
 
-pub(super) fn unknown(agg: &str, field: &Field) -> IndexError {
-    IndexError::x_content(
-        field.pos,
-        agg,
-        &format!("unknown field [{}]", field.name),
-        None,
+fn unknown_type(name: &str, pos: Pos) -> IndexError {
+    suggest::unregistered(
+        "Unknown aggregation type",
+        name,
+        pos,
+        &known::aggregations(),
     )
+}
+
+pub(super) fn unknown(agg: &str, field: &Field) -> IndexError {
+    let known = known::aggregation(agg);
+    if known.is_empty() {
+        return suggest::unknown_field(agg, field);
+    }
+    suggest::unknown_among(agg, field, &known)
 }
 
 pub(super) fn invalid(agg: &str, field: &Field) -> IndexError {

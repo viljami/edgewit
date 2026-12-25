@@ -13,7 +13,7 @@ use super::{
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{self, Field, Kind},
-    stop,
+    stop, suggest,
 };
 
 /// The keys of a search body that the hits inside a group take.
@@ -41,12 +41,7 @@ pub struct Collapse {
 }
 
 fn unknown(field: &Field) -> IndexError {
-    IndexError::x_content(
-        field.pos,
-        "collapse",
-        &format!("unknown field [{}]", field.name),
-        None,
-    )
+    suggest::unknown_field("collapse", field)
 }
 
 /// Parses the body's `collapse`.
@@ -90,12 +85,7 @@ fn inner_hits(node: &json_tree::Node) -> Result<(String, SearchRequest), IndexEr
             "name" => name = part.value.as_str().map(str::to_owned),
             key if KEYS.contains(&key) => rest.push(part.clone()),
             _ => {
-                return Err(IndexError::x_content(
-                    part.pos,
-                    "inner_hits",
-                    &format!("unknown field [{}]", part.name),
-                    None,
-                ));
+                return Err(suggest::unknown_field("inner_hits", part));
             }
         }
     }

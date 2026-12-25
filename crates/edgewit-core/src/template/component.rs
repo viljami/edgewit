@@ -9,6 +9,7 @@ use super::{IndexTemplate, Templates, body};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{self, Field},
+    suggest,
 };
 
 /// Parses a component template body for template `name`.
@@ -62,12 +63,7 @@ pub fn parse(name: &str, body: &[u8]) -> Result<IndexTemplate, IndexError> {
 }
 
 fn unknown(field: &Field) -> IndexError {
-    IndexError::x_content(
-        field.pos,
-        "component_template",
-        &format!("unknown field [{}]", field.name),
-        None,
-    )
+    suggest::unknown_field("component_template", field)
 }
 
 /// A component template as `GET /_component_template` shows it: `template` always, then `version` and `_meta`.

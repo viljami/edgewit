@@ -3,8 +3,9 @@
 use edgewit_core::{
     bulk,
     error::{ErrorKind, IndexError},
+    json_tree::{self, Node},
     reindex::{Request, Routing},
-    search,
+    search, suggest,
 };
 use serde_json::{Map, Value};
 
@@ -21,6 +22,7 @@ pub(super) enum Copy {
 
 /// The request from the URL parameters and the body.
 pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, OpenSearchError> {
+    let text = body;
     let body: Map<String, Value> = match serde_json::from_slice(body) {
         Ok(Value::Object(body)) => body,
         _ => return Err(IndexError::parse("request body is required").into()),
@@ -37,7 +39,7 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
             "max_docs" | "size" => max_docs = Some(value.clone()),
             "conflicts" => proceed = conflicts(value)?,
             "script" => return Err(no_scripts()),
-            other => return Err(unknown(other)),
+            other => return Err(unknown_part(text, other)),
         }
     }
     let mut errors = Vec::new();
@@ -289,6 +291,19 @@ fn number(value: &Value) -> Result<i64, OpenSearchError> {
 fn no_scripts() -> OpenSearchError {
     OpenSearchError::illegal_argument(
         "[script] is not supported by Edgewit: there is no scripting language",
+    )
+}
+
+/// OpenSearch's error for the part `name` of the request `body`.
+fn unknown_part(body: &[u8], name: &str) -> OpenSearchError {
+    let tree = str::from_utf8(body)
+        .ok()
+        .and_then(|text| json_tree::parse(text).ok());
+    let mut fields = tree.as_ref().and_then(Node::fields).into_iter().flatten();
+    let field = fields.find(|field| field.name == name);
+    field.map_or_else(
+        || unknown(name),
+        |field| suggest::unknown_field("reindex", field).into(),
     )
 }
 

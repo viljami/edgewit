@@ -6,6 +6,7 @@ use super::{Bool, Query, boost, object};
 use crate::{
     error::IndexError,
     json_tree::{Kind, Node},
+    suggest,
 };
 
 pub fn parse(body: &Node) -> Result<Query, IndexError> {
@@ -31,13 +32,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
                 continue;
             }
             "_name" | "adjust_pure_negative" => continue,
-            name => {
-                return Err(IndexError::x_content(
-                    field.pos,
-                    "bool",
-                    &format!("unknown field [{name}]"),
-                    None,
-                ));
+            _ => {
+                return Err(suggest::unknown_field("bool", field));
             }
         };
         let items = match &field.value.kind {
