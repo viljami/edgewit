@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.11.0](https://github.com/viljami/edgewit/compare/v19.10.0...v19.11.0) - 2026-12-25
+
+### Added
+
+- index.similarity, your own formula for scores
+
 ## [19.10.0](https://github.com/viljami/edgewit/compare/v19.9.0...v19.10.0) - 2026-12-25
 
 ### Added
