@@ -39,9 +39,8 @@ Milestone 2 of the debugging APIs (3.6.0) delivers both:
 ## Consequences
 
 - **Documented divergences:** the `valid: false` error strings carry OpenSearch's first exception but not its nested
-  causes and Java stack text; `rewrite=true` is accepted and shows the same as without it; queries whose Lucene form
-  Edgewit does not reproduce (`multi_match`, a `query_string` inside other queries, `match_phrase_prefix`, geo) are
-  shown by their OpenSearch name; inside a `bool`, clauses other than text show Edgewit's own short descriptions; and
+  causes and Java stack text; queries whose Lucene form Edgewit does not reproduce (a `query_string` inside other
+  queries, geo) are shown by their OpenSearch name (ADR 0261 has the others); inside a `bool`, clauses other than text show Edgewit's own short descriptions; and
   `in <doc>` is the document's number in Edgewit's segment, which may differ from Lucene's.
 - **Not supported:** `_explain`'s `routing`,
   `stored_fields` and `_source` parameters. (Both were refused in a cluster until ADR 0091.)
