@@ -16,6 +16,8 @@ use crate::{
     shard::Change,
 };
 
+mod by_object;
+
 struct Index {
     _dir: tempfile::TempDir,
     engine: Engine,
@@ -32,6 +34,7 @@ fn index(docs: &[Value]) -> Index {
         "n": {"type": "long"},
         "c": {"type": "nested", "properties": {
             "k": {"type": "keyword"}, "p": {"type": "long"}, "x": {"type": "text"},
+            "once": {"type": "text", "index_options": "docs"}, "counted": {"type": "text", "index_options": "freqs"},
         }},
     }}))
     .unwrap();
