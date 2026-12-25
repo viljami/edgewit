@@ -22,6 +22,8 @@ use cell::Grid;
 use distance::Distance;
 use shape::area::Area;
 
+use crate::java_number;
+
 /// The Earth's mean radius in metres, as OpenSearch's `GeoUtils.EARTH_MEAN_RADIUS`.
 pub(crate) const EARTH_RADIUS: f64 = 6_371_008.771_4;
 /// How many steps Lucene's doc values have for a coordinate.
@@ -299,11 +301,7 @@ pub fn metres(text: &str) -> Option<f64> {
         .iter()
         .find_map(|(unit, scale)| text.strip_suffix(unit).map(|number| (number, *scale)))
         .unwrap_or((text.strip_suffix("meters").unwrap_or(text), 1.0));
-    number
-        .trim()
-        .parse::<f64>()
-        .ok()
-        .map(|number| number * scale)
+    java_number::parse_double(number).map(|number| number * scale)
 }
 
 #[cfg(test)]

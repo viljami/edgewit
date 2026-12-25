@@ -105,7 +105,12 @@ fn items(
                 raw
             };
             let (own, raw) = piped::take(raw);
-            let parsed = piped::parse(&raw)?;
+            let parsed = match piped::parse(&raw) {
+                Err(error) if error.is_of_read() => {
+                    return Ok(Err(OpenSearchError::from(error).body()));
+                }
+                parsed => parsed?,
+            };
             let dfs = search_type(header.search_type.as_deref().or(every))?;
             let is_on_some = header.names_indices || default.is_some();
             let asked = Asked {

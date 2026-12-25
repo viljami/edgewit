@@ -5,6 +5,7 @@
 use axum::body::Bytes;
 use edgewit_core::{
     engine::Engine,
+    error::IndexError,
     ingest::java,
     search::request::{self, SearchRequest},
     search_pipeline::{AD_HOC, NONE, Pipeline, State},
@@ -82,9 +83,9 @@ impl Piped {
 /// # Errors
 ///
 /// OpenSearch's 400 for a body that is no search.
-pub(crate) fn parse(body: &Bytes) -> Result<SearchRequest, OpenSearchError> {
+pub(crate) fn parse(body: &Bytes) -> Result<SearchRequest, IndexError> {
     let node = request::body(body)?;
-    Ok(request::search(node.as_ref(), None, None)?)
+    request::search(node.as_ref(), None, None)
 }
 
 /// What `body` has as its `search_pipeline`, and the rest of it. A value that OpenSearch's parser refuses stays there.

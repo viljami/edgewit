@@ -184,6 +184,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Shape(_)
         | Query::Knn(_)
         | Query::ScriptScore(_)
+        | Query::DistanceFeature(_)
         | Query::TermPattern(_)
         | Query::ConstantScore { .. }
         | Query::AllFields(_)
@@ -251,6 +252,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::Shape(query) => vec![&query.field],
         Query::Percolate(query) => vec![&query.field],
         Query::RankFeature(query) => vec![&query.field],
+        Query::DistanceFeature(query) => vec![&query.field],
         Query::Knn(query) => {
             // Any other filter is for documents.
             let mut fields = match query.filter.as_deref() {

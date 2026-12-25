@@ -84,6 +84,7 @@ pub enum Query {
     Knn(super::knn::Knn),
     /// Documents with a number to score by.
     RankFeature(super::rank_feature::RankFeature),
+    DistanceFeature(super::distance_feature::DistanceFeature),
     /// Documents whose children or whose parent match a query.
     Related(super::related::Related),
     /// The children of one document.
@@ -159,7 +160,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "boosting" => super::boosting::parse(body),
         "function_score" => super::function_score::parse(body),
         "term" => term(body),
-        "terms" => terms(body),
+        "terms" => super::terms_lookup::terms(body),
         "terms_set" => super::covering::parse(body),
         "range" => range(body),
         "exists" => super::exists::parse(body),
@@ -184,6 +185,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "nested" => super::nested::parse(body),
         "knn" => super::knn::parse(body),
         "rank_feature" => super::rank_feature::parse(body),
+        "distance_feature" => super::distance_feature::parse(body),
         "has_child" => super::related::has_child(body),
         "has_parent" => super::related::has_parent(body),
         "parent_id" => super::related::parent_id(body),
@@ -368,41 +370,6 @@ fn term(body: &Node) -> Result<Query, IndexError> {
     Ok(Query::Term {
         field: field.name.clone(),
         value,
-        boost: boost_value,
-    })
-}
-
-fn terms(body: &Node) -> Result<Query, IndexError> {
-    let mut boost_value = 1.0;
-    let mut found = None;
-    for field in object("terms", body)? {
-        match (field.name.as_str(), &field.value.kind) {
-            ("boost", _) => boost_value = boost("terms", &field.value)?,
-            ("_name", _) => {}
-            (_, Kind::Array(items)) => {
-                if found.is_some() {
-                    return Err(IndexError::parsing(
-                        "[terms] query does not support multiple fields",
-                        field.pos,
-                    ));
-                }
-                found = Some((
-                    field.name.clone(),
-                    items.iter().map(Node::to_value).collect(),
-                ));
-            }
-            _ => return Err(unsupported("terms", field)),
-        }
-    }
-    let (field, values) = found.ok_or_else(|| {
-        IndexError::parsing(
-            "[terms] query requires a field with an array of values",
-            body.pos,
-        )
-    })?;
-    Ok(Query::Terms {
-        field,
-        values,
         boost: boost_value,
     })
 }

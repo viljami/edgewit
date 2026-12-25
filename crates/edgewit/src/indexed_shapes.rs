@@ -1,5 +1,5 @@
 //! `indexed_shape` (ADR 0199), a `geo_shape` query whose shape is in a document, and `percolate` with the `id` of a document
-//! (ADR 0240), and the documents in a `more_like_this` ([`liked`]). A document is read before the search runs, by a `GET` of its own that goes the way of any other:
+//! (ADR 0240), the documents in a `more_like_this` ([`liked`]), and those with the values of a `terms` query ([`looked_up`]). A document is read before the search runs, by a `GET` of its own that goes the way of any other:
 //! whichever node has the document, and only as far as the caller may read it. What was found then goes with the request.
 
 use std::sync::Arc;
@@ -23,6 +23,7 @@ use tower::ServiceExt;
 use crate::{limits::is_too_large, sm_jobs::encode};
 
 mod liked;
+mod looked_up;
 
 /// `router` behind this module. It goes outside users and roles, which check each `GET` too.
 pub fn layer(router: Router) -> Router {
@@ -109,9 +110,14 @@ fn named_by(header: &str) -> Option<String> {
 async fn fill(reads: &Router, parts: &Parts, target: &str, text: &str) -> Result<String, Response> {
     let mut found = Vec::new();
     for place in indexed::places(text) {
-        let shape = match place.words() {
-            Some(request) => liked::read(reads, parts, (&place, request), target).await?,
-            None => read(reads, parts, &place).await?,
+        let looked_up = match place.values() {
+            Some(lookup) => looked_up::read(reads, parts, lookup).await?,
+            None => None,
+        };
+        let shape = match (looked_up, place.words()) {
+            (Some(values), _) => values,
+            (None, Some(request)) => liked::read(reads, parts, (&place, request), target).await?,
+            (None, None) => read(reads, parts, &place).await?,
         };
         found.push((place, shape));
     }
@@ -123,9 +129,16 @@ async fn read(
     parts: &Parts,
     place: &Place,
 ) -> Result<Result<Value, IndexError>, Response> {
+    if place.values().is_some() && place.id.is_empty() {
+        return Ok(Err(IndexError::validation("id is missing")));
+    }
     let mut uri = format!("/{}/_doc/{}", encode(&place.index), encode(&place.id));
+    let mut params = Vec::new();
     if let Some(routing) = &place.routing {
-        uri = format!("{uri}?routing={}", encode(routing));
+        params.push(format!("routing={}", encode(routing)));
+    }
+    if !params.is_empty() {
+        uri = format!("{uri}?{}", params.join("&"));
     }
     let mut request = Request::new(Body::empty());
     *request.method_mut() = Method::GET;
@@ -145,7 +158,7 @@ async fn read(
         .and_then(|body| serde_json::from_slice(&body).ok())
         .unwrap_or_default();
     if let Some(error) = answer.get("error") {
-        return Ok(Err(refusal(error, place)));
+        return Ok(Err(refused_by(error, &place.index)));
     }
     Ok(place.found_in(&answer))
 }
@@ -164,11 +177,13 @@ fn without_body(headers: &HeaderMap) -> HeaderMap {
     headers
 }
 
-/// The `error` that reading the document at `place` was answered with.
-fn refusal(error: &Value, place: &Place) -> IndexError {
-    let part = |name: &str| error.get(name).and_then(Value::as_str).unwrap_or_default();
+/// The `error` that reading `index` was answered with.
+fn refused_by(error: &Value, index: &str) -> IndexError {
+    let root = error["root_cause"].get(0).unwrap_or(error);
+    let part = |name: &str| root.get(name).and_then(Value::as_str).unwrap_or_default();
     match part("type") {
-        "index_not_found_exception" => IndexError::not_found(&place.index),
+        "index_not_found_exception" => IndexError::not_found(index),
+        "index_closed_exception" => IndexError::of(ErrorKind::IndexClosedException, part("reason")),
         "security_exception" => IndexError::of(ErrorKind::SecurityException, part("reason")),
         _ => IndexError::illegal_argument(part("reason")),
     }

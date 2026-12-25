@@ -39,6 +39,9 @@ pub struct Detail {
     pub caused_by: Option<IndexError>,
     /// The errors this one stands for, which OpenSearch shows as `suppressed`.
     pub suppressed: Vec<IndexError>,
+    /// Whether it comes from a document that a query names, and not from the query: OpenSearch reads the document once
+    /// the whole request is parsed, so that no parser wraps the error.
+    pub is_of_read: bool,
 }
 
 impl IndexError {
@@ -276,6 +279,7 @@ impl IndexError {
             format!("[{}:{}] [{parser}] {what}", pos.line, pos.col),
         );
         match cause {
+            Some(cause) if cause.is_of_read() => cause,
             // A plain Java exception to OpenSearch, which does not look into it for the root cause.
             Some(cause) if cause.kind.is_plain() => error.with_caused_by(cause),
             cause => Self {
@@ -294,6 +298,20 @@ impl IndexError {
                 ..error
             },
         }
+    }
+
+    /// This error, as one that reading a document gave.
+    #[must_use]
+    pub fn of_read(mut self) -> Self {
+        self.detail.get_or_insert_with(Box::default).is_of_read = true;
+        self
+    }
+
+    /// Whether reading a document gave it, which a query names.
+    #[must_use]
+    pub fn is_of_read(&self) -> bool {
+        let detail = self.detail.as_ref();
+        detail.is_some_and(|detail| detail.is_of_read)
     }
 
     /// A search failure that no shard owns, such as a scroll that expired: `search_phase_execution_exception` "all

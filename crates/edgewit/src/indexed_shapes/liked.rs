@@ -78,15 +78,7 @@ async fn having(
     let uri = format!("/{}/_search?ignore_unavailable=true", targets.join(","));
     let query =
         json!({"size": INDICES, "_source": false, "query": {"ids": {"values": [place.id]}}});
-    let mut parts = parts.clone();
-    parts.method = Method::POST;
-    parts.uri = uri.parse().unwrap_or_default();
-    parts.headers.remove(header::CONTENT_LENGTH);
-    parts.headers.remove(header::TRANSFER_ENCODING);
-    let json = HeaderValue::from_static("application/json");
-    parts.headers.insert(header::CONTENT_TYPE, json);
-    let body = Body::from(query.to_string());
-    let answer = answered(reads, Sent::from_parts(parts, body)).await?;
+    let answer = answered(reads, post(parts, &uri, &query)).await?;
     let hits = answer["hits"]["hits"].as_array().into_iter().flatten();
     let mut indices: Vec<String> = hits
         .filter_map(|hit| Some(hit["_index"].as_str()?.to_owned()))
@@ -95,8 +87,20 @@ async fn having(
     Ok(indices)
 }
 
+/// A `POST` of `body` to `uri` by the caller of `parts`.
+pub fn post(parts: &Parts, uri: &str, body: &Value) -> Sent {
+    let mut parts = parts.clone();
+    parts.method = Method::POST;
+    parts.uri = uri.parse().unwrap_or_default();
+    parts.headers.remove(header::CONTENT_LENGTH);
+    parts.headers.remove(header::TRANSFER_ENCODING);
+    let json = HeaderValue::from_static("application/json");
+    parts.headers.insert(header::CONTENT_TYPE, json);
+    Sent::from_parts(parts, Body::from(body.to_string()))
+}
+
 /// The answer to `request`; an `Err` for a caller who is not known.
-async fn answered(reads: &Router, request: Sent) -> Result<Value, Response> {
+pub async fn answered(reads: &Router, request: Sent) -> Result<Value, Response> {
     let answer = match reads.clone().oneshot(request).await {
         Ok(answer) => answer,
         Err(never) => match never {},

@@ -10,7 +10,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     search::{self, validate::shown},
 };
 use serde_json::{Map, Value, json};
@@ -187,6 +187,15 @@ async fn answer(
             );
         }
         Ok((_, query)) => query,
+        // A document that the query names is in an index that is not there.
+        Err(error)
+            if matches!(
+                error.kind,
+                ErrorKind::IndexNotFoundException | ErrorKind::IndexClosedException
+            ) =>
+        {
+            return Err(OpenSearchError::from(error).into());
+        }
         Err(error) if explain => {
             let answer = json!({"valid": false, "error": shown(&error)});
             return Ok(render::json(&answer, pretty));
