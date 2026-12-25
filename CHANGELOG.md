@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.16.0](https://github.com/viljami/edgewit/compare/v19.15.0...v19.16.0) - 2026-12-25
+
+### Added
+
+- function_score, boosting and patterns on text from the columns and positions of nested objects
+- patterns and query_string on the columns of nested objects
+- nested queries on the columns of objects
+
 ## [19.15.0](https://github.com/viljami/edgewit/compare/v19.14.0...v19.15.0) - 2026-12-25
 
 ### Added
