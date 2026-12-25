@@ -70,7 +70,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Filters on letters | `lowercase` (also `greek`, `irish`, `turkish`), `uppercase`, `asciifolding`, `scandinavian_folding`, `decimal_digit`, `cjk_width`, `trim`, `truncate`, `reverse`, `pattern_replace`, `elision`, `apostrophe`, `classic`, and the `*_normalization` of 9 languages |
 | Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, [`min_hash`](../similar-documents/#near-copies) (19.7.0), `cjk_bigram` (`ignored_scripts` and `output_unigrams` in 10.0.0) |
 | Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, [`dictionary_decompounder`](#compound-words) (10.0.0), with `flatten_graph` and `remove_duplicates` to tidy up after them |
-| Stemmers | `stemmer` with every language of OpenSearch (all since 10.0.0), `snowball`, `porter_stem`, `kstem` (10.0.0), `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, and `dutch_stem`, `french_stem`, `german_stem`, `russian_stem` (10.0.0), [`hunspell`](#dictionaries) (vNEXT), with `keyword_marker` and `stemmer_override` for the words they get wrong |
+| Stemmers | `stemmer` with every language of OpenSearch (all since 10.0.0), `snowball`, `porter_stem`, `kstem` (10.0.0), `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, and `dutch_stem`, `french_stem`, `german_stem`, `russian_stem` (10.0.0), [`hunspell`](#dictionaries) (19.8.0), with `keyword_marker` and `stemmer_override` for the words they get wrong |
 | Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, the 35 languages with `stopwords` and `stem_exclusion`, and `snowball` with `language` and `stopwords` (12.2.0) |
 
 `stopwords` takes your own words, and lists by name such as `_finnish_`. A long list can be in [a file](#words-from-files).
@@ -101,7 +101,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_analyze -H 'content-ty
 
 ## Words from files
 
-Since vNEXT. A list that is too long for the settings, or that several indices share, can be in a file:
+Since 19.8.0. A list that is too long for the settings, or that several indices share, can be in a file:
 
 1. **Put the file into `analysis` in the data directory**, one word or rule per line, in UTF-8. A line that starts with `#` is
    a comment:
@@ -144,7 +144,7 @@ Since vNEXT. A list that is too long for the settings, or that several indices s
 
 ## Dictionaries
 
-Since vNEXT. Rules cannot know that the plural of `pies`, Polish for dog, is `psy`, and no `language` above is Polish. The
+Since 19.8.0. Rules cannot know that the plural of `pies`, Polish for dog, is `psy`, and no `language` above is Polish. The
 filter `hunspell` looks words up in the dictionaries that LibreOffice and Firefox check spelling with. [LibreOffice's
 collection](https://github.com/LibreOffice/dictionaries) has dozens of languages.
 
