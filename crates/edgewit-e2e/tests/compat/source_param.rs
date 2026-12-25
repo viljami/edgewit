@@ -57,10 +57,10 @@ const ALL: &str = r#"{"query": {"match_all": {}}}"#;
 const WORD: &str = r#"{"query": {"match": {"a": "b"}}}"#;
 
 #[rstest]
-#[case::get("GET")]
-#[case::post("POST")]
+#[case::get("searches_with_get", "GET")]
+#[case::post("searches_with_post", "POST")]
 #[tokio::test]
-async fn searches_in_the_url(#[case] method: &str) {
+async fn searches_in_the_url(#[case] name: &str, #[case] method: &str) {
     let found = answers(&[
         (method, "/{index}/_search", ALL, JSON, None),
         (method, "/{index}/_count", ALL, JSON, None),
@@ -84,7 +84,7 @@ async fn searches_in_the_url(#[case] method: &str) {
         ),
     ])
     .await;
-    assert_json_snapshot!(format!("searches_in_the_url_{method}"), found);
+    assert_json_snapshot!(name, found);
 }
 
 #[tokio::test]
