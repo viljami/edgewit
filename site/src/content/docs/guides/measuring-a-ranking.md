@@ -3,7 +3,7 @@ title: Measuring a ranking
 description: Rate a few results by hand, and let _rank_eval tell with one number whether a changed query ranks better. A worked example in Edgewit, from 0.55 to 0.96.
 ---
 
-You raise the weight of the title, and one search looks better. What of the others? `_rank_eval` (since vNEXT) runs a list
+You raise the weight of the title, and one search looks better. What of the others? `_rank_eval` (since 19.3.0) runs a list
 of searches, compares their hits with the ratings that you gave, and answers with one number for all.
 
 ## Rate what people look for
