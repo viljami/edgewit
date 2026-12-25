@@ -59,6 +59,7 @@ mod composite_missing;
 mod composite_tiles;
 mod compound_queries;
 mod compound_queries_shown;
+mod concatenate_graph;
 mod create_body;
 mod dashboards;
 mod dashboards_objects;

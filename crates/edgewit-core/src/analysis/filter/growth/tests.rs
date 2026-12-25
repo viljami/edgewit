@@ -65,6 +65,8 @@ fn size(tokens: &[Token]) -> Size {
 #[case::replacement(json!({"type": "pattern_replace", "pattern": "a", "replacement": "xyzxyz"}), "aaa a")]
 #[case::fingerprint(json!({"type": "fingerprint", "separator": "+"}), "a b c d e f")]
 #[case::characters_and_pairs(json!({"type": "cjk_bigram", "output_unigrams": true}), "日本語カタカナ a")]
+#[case::concatenated(json!({"type": "concatenate_graph"}), "a b c d e f g h")]
+#[case::concatenated_with_separators_inside(json!({"type": "concatenate_graph", "token_separator": "a"}), "aaaaaa aaaaaa")]
 #[case::compound(json!({"type": "dictionary_decompounder", "word_list": ["日", "日日", "日日日"], "min_subword_size": 1}), "日日日日日日日日日日")]
 #[case::hyphenated(json!({"type": "hyphenation_decompounder", "word_list": ["日", "日日", "日日日"], "min_subword_size": 1, "hyphenation_patterns_path": "growth.xml"}), "日日日日日日日日日日")]
 #[case::folded(json!({"type": "asciifolding", "preserve_original": true}), "ﬃ Æ é")]
