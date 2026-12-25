@@ -153,6 +153,13 @@ impl Shared {
             "ignore_unmapped" if is_value(param) => self.ignore_unmapped = flag(param)?,
             "boost" if is_value(param) => self.boost = boost(self.name, &param.value)?,
             "_name" if is_value(param) => {}
+            "query" => {
+                return Err(query::unsupported_at(
+                    self.name,
+                    param,
+                    query::one_further(&param.value),
+                ));
+            }
             _ => return Err(unsupported(self.name, param)),
         }
         Ok(())

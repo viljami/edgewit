@@ -100,6 +100,7 @@ fn each<'a>(
 
 fn term(body: &Node) -> Parsed {
     const NAME: &str = "span_term";
+    query::no_list(NAME, body)?;
     let field = query::single_field(NAME, body)?;
     let mut value = None;
     let mut boost = 1.0;

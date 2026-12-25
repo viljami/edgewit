@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use super::{
     FieldType, Mappings, Options, Properties, SearchedBy, Skips, Unindexed,
+    given::named_flag,
     templates::{self, DynamicTemplate},
 };
 use crate::{
@@ -186,12 +187,10 @@ pub(crate) fn parse_dynamic(value: &Value) -> Result<Dynamic, IndexError> {
     let text = value
         .as_str()
         .map_or_else(|| value.to_string(), str::to_owned);
-    Dynamic::named(&text).ok_or_else(|| {
-        IndexError::mapper_parsing(format!(
-            "Edgewit supports [dynamic] [strict], [false], [true], [strict_allow_templates] or \
-             [false_allow_templates], got [{text}]"
-        ))
-    })
+    match Dynamic::named(&text) {
+        Some(dynamic) => Ok(dynamic),
+        None => named_flag("dynamic.dynamic", value).map(|_| Dynamic::True),
+    }
 }
 
 /// How `dynamic` maps a new field: the detection settings and the dynamic templates (ADR 0078), each `None` until
@@ -224,8 +223,8 @@ impl Detection {
     /// `mapper_parsing_exception` for an `epoch_` format, and Edgewit's for a format it does not read.
     pub(super) fn set(&mut self, key: &str, value: &Value) -> Result<bool, IndexError> {
         match key {
-            "date_detection" => self.date_detection = Some(boolean(key, value)?),
-            "numeric_detection" => self.numeric_detection = Some(boolean(key, value)?),
+            "date_detection" => self.date_detection = Some(named_flag(key, value)?),
+            "numeric_detection" => self.numeric_detection = Some(named_flag(key, value)?),
             "dynamic_date_formats" | "date_formats" => {
                 self.dynamic_date_formats = Some(date_formats(value)?);
             }
@@ -297,18 +296,6 @@ impl Detection {
             || DEFAULT_DATE_FORMATS.to_vec(),
             |formats| formats.iter().map(String::as_str).collect(),
         )
-    }
-}
-
-/// A boolean as OpenSearch's `nodeBooleanValue` reads it: `true`, `false`, or those as strings.
-fn boolean(key: &str, value: &Value) -> Result<bool, IndexError> {
-    match value {
-        Value::Bool(flag) => Ok(*flag),
-        Value::String(text) if text == "true" => Ok(true),
-        Value::String(text) if text == "false" => Ok(false),
-        _ => Err(IndexError::illegal_argument(format!(
-            "Could not convert [{key}] to boolean"
-        ))),
     }
 }
 

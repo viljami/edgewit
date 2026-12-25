@@ -102,6 +102,14 @@ pub(super) fn null(param: &str, name: &str, kind: &str) -> IndexError {
 }
 
 /// A flag, as OpenSearch reads one.
+/// [`flag`] of the setting `key`, which OpenSearch names in its error.
+pub(super) fn named_flag(key: &str, value: &Value) -> Result<bool, IndexError> {
+    flag(value).map_err(|why| {
+        IndexError::illegal_argument(format!("Could not convert [{key}] to boolean"))
+            .with_caused_by(why)
+    })
+}
+
 pub(super) fn flag(value: &Value) -> Result<bool, IndexError> {
     let given = params::text(value);
     given.parse().map_err(|_| {

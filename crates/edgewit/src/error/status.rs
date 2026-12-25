@@ -68,6 +68,7 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::SettingsException
         | ErrorKind::StrictDynamicMappingException
         | ErrorKind::ActionRequestValidationException
+        | ErrorKind::QueryValidationException
         | ErrorKind::ValidationException
         | ErrorKind::XContentParseException
         | ErrorKind::NamedObjectNotFoundException

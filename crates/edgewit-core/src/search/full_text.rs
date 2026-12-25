@@ -5,8 +5,8 @@
 use serde_json::Value;
 
 use super::{
-    fuzzy,
-    query::{Query, boost, single_field, unsupported},
+    fuzzy, params,
+    query::{Query, boost, float, single_field, unsupported},
     refused::Refused,
 };
 use crate::{
@@ -131,7 +131,7 @@ fn match_params(body: &Node, last_is_prefix: bool) -> Result<(Match, Option<Stri
     let field = one_field(name, body)?;
     parsed.field.clone_from(&field.name);
     let Some(params) = field.value.fields() else {
-        parsed.query = field.value.to_value();
+        parsed.query = short(&field.value)?;
         return Ok((parsed, None));
     };
     let mut fuzzy = fuzzy::Params::default();
@@ -147,9 +147,9 @@ fn match_params(body: &Node, last_is_prefix: bool) -> Result<(Match, Option<Stri
             _ if fuzzy.set(name, param)? => {}
             _ if last_is_prefix => return Err(unsupported(name, param)),
             "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
-            "lenient" => parsed.lenient = value.to_value() == Value::Bool(true),
+            "lenient" => parsed.lenient = flag(value)?,
             "auto_generate_synonyms_phrase_query" => parsed.long_synonyms = long_synonyms(value)?,
-            "cutoff_frequency" => {}
+            "cutoff_frequency" => drop(float(name, param)?),
             _ => return Err(unsupported(name, param)),
         }
     }
@@ -196,7 +196,7 @@ pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
     match field.value.fields() {
         Some(params) => {
             for param in params {
-                let value = no_null("match_phrase", param)?;
+                let value = scalar("match_phrase", param)?;
                 match param.name.as_str() {
                     "query" => parsed.query = value.to_value(),
                     "slop" => parsed.slop = slop("match_phrase", value)?,
@@ -208,7 +208,7 @@ pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
                 }
             }
         }
-        None => parsed.query = field.value.to_value(),
+        None => parsed.query = short(&field.value)?,
     }
     if parsed.query.is_null() {
         return Err(IndexError::illegal_argument(
@@ -221,6 +221,13 @@ pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
 /// The one field of a full-text query. OpenSearch's parser reads a second field's value before refusing it, so it
 /// reports that value's position.
 pub(super) fn one_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field, IndexError> {
+    if let Some([Field { value, .. }, _, ..]) = body.fields()
+        && let Kind::Array(_) = value.kind
+        && query != "fuzzy"
+    {
+        // A list is refused before a second field.
+        params::text(value)?;
+    }
     if let Some([first, second, ..]) = body.fields() {
         return Err(IndexError::parsing(
             format!(
@@ -243,6 +250,14 @@ pub(super) fn one_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field, In
     single_field(query, body)
 }
 
+/// The value of a field that stands for the whole query on it, which is no list; `null` for none.
+pub(super) fn short(node: &Node) -> Result<Value, IndexError> {
+    if node.kind != Kind::Null {
+        params::text(node)?;
+    }
+    Ok(node.to_value())
+}
+
 /// A parameter's value, which OpenSearch's full-text parsers refuse to be `null`.
 pub(super) fn no_null<'a>(query: &str, param: &'a Field) -> Result<&'a Node, IndexError> {
     if matches!(param.value.kind, Kind::Null) {
@@ -258,7 +273,7 @@ pub(super) fn no_null<'a>(query: &str, param: &'a Field) -> Result<&'a Node, Ind
 }
 
 /// As [`no_null`], for a parser that takes no list or object either.
-fn scalar<'a>(query: &str, param: &'a Field) -> Result<&'a Node, IndexError> {
+pub(super) fn scalar<'a>(query: &str, param: &'a Field) -> Result<&'a Node, IndexError> {
     if matches!(param.value.kind, Kind::Array(_) | Kind::Object(_)) {
         return Err(IndexError::parsing(
             format!(
@@ -330,14 +345,12 @@ pub(super) fn long_synonyms(node: &Node) -> Result<LongSynonyms, IndexError> {
     })
 }
 
-/// `true` or `false`, as a boolean or a string.
+/// `true` or `false`, as a boolean or a string; an empty string is `false`.
 pub(super) fn flag(node: &Node) -> Result<bool, IndexError> {
     match text(node).as_str() {
         "true" => Ok(true),
-        "false" => Ok(false),
-        other => Err(IndexError::illegal_argument(format!(
-            "Failed to parse value [{other}] as only [true] or [false] are allowed."
-        ))),
+        "false" | "" => Ok(false),
+        other => Err(params::not_a_flag(other)),
     }
 }
 

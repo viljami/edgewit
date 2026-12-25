@@ -1,7 +1,6 @@
 //! `_rank_eval` (ADR 0262): how well searches rank the documents that people have rated.
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/rank-eval/>
 
-mod build;
 mod metric;
 mod parse;
 mod template;

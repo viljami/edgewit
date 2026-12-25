@@ -53,7 +53,7 @@ pub(super) fn parse_field(
 ) -> Result<FieldType, IndexError> {
     let params = value.as_object().ok_or_else(|| {
         IndexError::mapper_parsing(format!(
-            "Expected map for property [fields] on field [{name}] but got [{value}]"
+            "Expected map for property [fields] on field [{name}] but got a class java.lang.String"
         ))
     })?;
     if let Some(kind) = params.get("type")

@@ -12,6 +12,9 @@ use crate::{
     settings::IndexSettings,
 };
 
+/// What OpenSearch says before the reason that it cannot read the mappings of an index.
+pub(crate) const MAPPING: &str = "Failed to parse mapping [_doc]: ";
+
 /// What a create body defines. An absent key is its default.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CreateBody {
@@ -50,30 +53,24 @@ impl CreateBody {
         parsed.mappings.order = parsed.settings.order()?;
         parsed.mappings.similarities = parsed.settings.similarities()?;
         parsed.mappings.bind(&analyzers).map_err(|err| {
-            const PREFIX: &str = "Failed to parse mapping [_doc]: ";
             let cause = err.clone();
             match err.kind {
-                ErrorKind::IllegalArgumentException => err.wrapped(PREFIX).with_caused_by(cause),
+                ErrorKind::IllegalArgumentException => err.wrapped(MAPPING).with_caused_by(cause),
                 ErrorKind::MapperException => {
-                    IndexError::mapper_parsing(format!("{PREFIX}{}", err.reason))
+                    IndexError::mapper_parsing(format!("{MAPPING}{}", err.reason))
                         .with_caused_by(cause.clone())
                         .rooted_in(cause)
                 }
                 // Of a context whose field is not mapped.
                 ErrorKind::ParseException => err,
-                _ => err.wrapped(PREFIX),
+                _ => err.wrapped(MAPPING),
             }
         })?;
         Ok(parsed)
     }
 
-    /// [`CreateBody::read`] without looking for the analyzers that the mappings name, for an index template: a component
-    /// template may define them.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`CreateBody::read`], but for the ones about analyzers.
-    pub fn read_parts(body: &[u8]) -> Result<Self, IndexError> {
+    /// The parts of a create body, each read by itself.
+    fn read_parts(body: &[u8]) -> Result<Self, IndexError> {
         if body.iter().all(u8::is_ascii_whitespace) {
             return Ok(Self::default());
         }
@@ -85,10 +82,17 @@ impl CreateBody {
         let mut parsed = Self::default();
         for (key, value) in &body {
             match key.as_str() {
+                "settings" | "mappings" if !value.is_object() => {
+                    return Err(IndexError::parse(format!("key [{key}] must be an object")));
+                }
                 "settings" => parsed.settings = IndexSettings::parse(value)?,
+                "mappings" if is_typed(value) => {
+                    return Err(IndexError::illegal_argument(
+                        "The mapping definition cannot be nested under a type",
+                    ));
+                }
                 "mappings" => {
-                    parsed.mappings = Mappings::parse(value)
-                        .map_err(|err| err.wrapped("Failed to parse mapping [_doc]: "))?;
+                    parsed.mappings = Mappings::parse(value).map_err(|err| err.wrapped(MAPPING))?;
                 }
                 "aliases" => parsed.aliases = alias::parse_map(value)?,
                 _ => {
@@ -101,6 +105,12 @@ impl CreateBody {
         parsed.settings.check_mappings(&parsed.mappings)?;
         Ok(parsed)
     }
+}
+
+/// Whether `mappings` are those of a type, as before OpenSearch.
+fn is_typed(mappings: &Value) -> bool {
+    let root = mappings.as_object();
+    root.is_some_and(|root| root.len() == 1 && root.contains_key("_doc"))
 }
 
 /// Raises the mapping limits of the create body `body` to what its mappings need. For an index that exists elsewhere

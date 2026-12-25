@@ -37,5 +37,25 @@ pub fn entries(map: &Map<String, Value>) -> Vec<(&str, &Value)> {
     entries
 }
 
+/// `value` as Java's `toString` writes the maps and lists that it reads JSON into: `{unmatch=b, mapping={type=keyword}}`.
+#[must_use]
+pub fn shown(value: &Value) -> String {
+    match value {
+        Value::Object(map) => {
+            let entries = entries(map).into_iter();
+            let entries: Vec<String> = entries
+                .map(|(key, value)| format!("{key}={}", shown(value)))
+                .collect();
+            format!("{{{}}}", entries.join(", "))
+        }
+        Value::Array(items) => {
+            let entries: Vec<String> = items.iter().map(shown).collect();
+            format!("[{}]", entries.join(", "))
+        }
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests;

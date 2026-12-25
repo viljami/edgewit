@@ -7,10 +7,10 @@ use tantivy::query::{AllQuery, ConstScoreQuery, EmptyQuery};
 
 use super::{
     compile::{
-        Compiled, Context,
+        self, Compiled, Context,
         access::{no_phrases, no_positions},
     },
-    full_text::{no_null, one_field, slop, text},
+    full_text::{one_field, scalar, short, slop, text},
     places::{Place, Places},
     query::{Query, boost, unsupported},
     text::lenient,
@@ -60,26 +60,26 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         boost: 1.0,
     };
     let mut query = None;
-    match field.value.fields() {
-        Some(params) => {
-            for param in params {
-                let value = no_null("match_phrase_prefix", param)?;
-                match param.name.as_str() {
-                    "query" => query = Some(text(value)),
-                    "slop" => parsed.slop = slop("match_phrase_prefix", value)?,
-                    "max_expansions" => {
-                        parsed.max_expansions = text(value)
-                            .parse()
-                            .map_err(|_| IndexError::number_format(&text(value)))?;
-                    }
-                    "analyzer" => parsed.analyzer = Some(text(value)),
-                    "boost" => parsed.boost = boost("match_phrase_prefix", value)?,
-                    "_name" | "zero_terms_query" => {}
-                    _ => return Err(unsupported("match_phrase_prefix", param)),
+    if let Some(params) = field.value.fields() {
+        for param in params {
+            let value = scalar("match_phrase_prefix", param)?;
+            match param.name.as_str() {
+                "query" => query = Some(text(value)),
+                "slop" => parsed.slop = slop("match_phrase_prefix", value)?,
+                "max_expansions" => {
+                    parsed.max_expansions = text(value)
+                        .parse()
+                        .map_err(|_| IndexError::number_format(&text(value)))?;
                 }
+                "analyzer" => parsed.analyzer = Some(text(value)),
+                "boost" => parsed.boost = boost("match_phrase_prefix", value)?,
+                "_name" | "zero_terms_query" => {}
+                _ => return Err(unsupported("match_phrase_prefix", param)),
             }
         }
-        None => query = Some(text(&field.value)),
+    } else {
+        let value = short(&field.value)?;
+        query = (!value.is_null()).then(|| compile::text(&value));
     }
     parsed.query = query.ok_or_else(|| {
         IndexError::illegal_argument("[match_phrase_prefix] requires query value")

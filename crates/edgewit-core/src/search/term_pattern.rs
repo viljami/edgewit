@@ -23,14 +23,19 @@ use super::{
     column::{self, Columns, Ords, Test},
     compile::{Compiled, Context, shard_error},
     full_text::{flag, one_field, text},
-    limits, lucene_regex, normalized,
+    limits, lucene_regex, normalized, params,
     query::{Query, Range, boost, unsupported},
     refused::Refused,
     rewrite::{self, Method},
     runs, uncreated,
 };
 use crate::stop::Pace;
-use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
+use crate::{
+    error::IndexError,
+    fields,
+    json_tree::{self, Node},
+    mapping::FieldType,
+};
 
 /// Which query; a regular expression has its syntax flags ([`lucene_regex`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -97,7 +102,7 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
                 let node = &param.value;
                 match (param.name.as_str(), kind) {
                     ("value", _) | ("wildcard", Kind::Wildcard) => {
-                        value = (!node.to_value().is_null()).then(|| text(node));
+                        value = pattern(kind, node)?;
                     }
                     ("boost", _) => parsed.boost = boost(name, node)?,
                     ("case_insensitive", _) => {
@@ -114,24 +119,37 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
                         parsed.kind = Kind::Regexp(flags);
                     }
                     ("flags_value", Kind::Regexp(_)) => {
-                        let flags = node
-                            .to_value()
-                            .as_u64()
-                            .and_then(|flags| u32::try_from(flags).ok());
-                        parsed.kind = Kind::Regexp(flags.unwrap_or(lucene_regex::ALL));
+                        let flags: i32 = params::number(node)?;
+                        parsed.kind = Kind::Regexp(flags.cast_unsigned());
                     }
-                    ("max_determinized_states", Kind::Regexp(_)) | ("_name", _) => {}
+                    ("max_determinized_states", Kind::Regexp(_)) => {
+                        let states: i32 = params::number(node)?;
+                        if states < 0 {
+                            return Err(IndexError::illegal_argument(format!(
+                                "[{name}] max_determinized_states cannot be negative but was [{states}]"
+                            )));
+                        }
+                    }
+                    ("_name", _) => {}
                     _ => return Err(unsupported(name, param)),
                 }
             }
         }
-        None => value = (!field.value.to_value().is_null()).then(|| text(&field.value)),
+        None => value = pattern(kind, &field.value)?,
     }
     parsed.value = value.ok_or_else(|| IndexError::illegal_argument("value cannot be null"))?;
     Ok(match bad_rewrite {
         Some(reason) => Refused::query(Some(&parsed.field), reason),
         None => Query::TermPattern(parsed),
     })
+}
+
+/// The value or pattern in `node`; `None` for a `null`, which `wildcard` does not take.
+fn pattern(kind: Kind, node: &Node) -> Result<Option<String>, IndexError> {
+    if node.kind == json_tree::Kind::Null && kind != Kind::Wildcard {
+        return Ok(None);
+    }
+    params::text(node).map(Some)
 }
 
 /// `query` on a shard.

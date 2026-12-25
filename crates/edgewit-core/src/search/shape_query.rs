@@ -56,7 +56,7 @@ pub enum Wanted {
     Corners(Arc<Vec<Point>>, Validation),
 }
 
-/// What `geo_polygon` does with corners that are out of range.
+/// What a query on places does with those that are out of range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Validation {
     /// Refuse them.
