@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.7.0](https://github.com/viljami/edgewit/compare/v19.6.0...v19.7.0) - 2026-12-25
+
+### Added
+
+- the min_hash token filter
+
 ## [19.6.0](https://github.com/viljami/edgewit/compare/v19.5.0...v19.6.0) - 2026-12-25
 
 ### Added
