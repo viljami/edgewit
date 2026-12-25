@@ -47,7 +47,6 @@ fn reads_boost_and_case() {
 #[case::no_value(Kind::Prefix, json!({"k": {"boost": 1}}), ErrorKind::IllegalArgumentException, "value cannot be null")]
 #[case::unknown(Kind::Wildcard, json!({"k": {"value": "x", "bogus": 1}}), ErrorKind::ParsingException, "[wildcard] query does not support [bogus]")]
 #[case::wildcard_key_on_prefix(Kind::Prefix, json!({"k": {"wildcard": "x"}}), ErrorKind::ParsingException, "[prefix] query does not support [wildcard]")]
-#[case::scoring_rewrite(Kind::Prefix, json!({"k": {"value": "x", "rewrite": "top_terms_2"}}), ErrorKind::ParsingException, "[prefix] query rewrite [top_terms_2] is not supported by Edgewit")]
 #[case::unknown_flag(Kind::Regexp(lucene_regex::ALL), json!({"k": {"value": "x", "flags": "BOGUS"}}), ErrorKind::IllegalArgumentException, "Unknown regexp flag [BOGUS]")]
 #[case::flags_on_wildcard(Kind::Wildcard, json!({"k": {"value": "x", "flags": "ALL"}}), ErrorKind::ParsingException, "[wildcard] query does not support [flags]")]
 #[case::two_fields(Kind::Prefix, json!({"k": "x", "l": "y"}), ErrorKind::ParsingException, "[prefix] query doesn't support multiple fields, found [k] and [l]")]

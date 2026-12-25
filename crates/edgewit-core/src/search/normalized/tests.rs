@@ -41,6 +41,7 @@ fn a_pattern_is_normalized(
         field: field.to_owned(),
         value: value.to_owned(),
         case_insensitive: false,
+        rewrite: None,
         boost: 2.0,
     };
 

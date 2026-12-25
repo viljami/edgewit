@@ -120,6 +120,7 @@ fn a_disabled_policy_has_no_enabled_time() {
 #[case::zero_min(json!({"deletion": {"schedule": {"cron": {"expression": "0 8 * * *"}}, "condition": {"max_count": 2, "min_count": 0}}, "snapshot_config": {"repository": "r"}}), "min_count should be bigger than 0.")]
 #[case::max_not_above_min(json!({"deletion": {"schedule": {"cron": {"expression": "0 8 * * *"}}, "condition": {"max_count": 2, "min_count": 2}}, "snapshot_config": {"repository": "r"}}), "max_count should be bigger than min_count.")]
 #[case::bad_age(json!({"deletion": {"schedule": {"cron": {"expression": "0 8 * * *"}}, "condition": {"max_age": "7"}}, "snapshot_config": {"repository": "r"}}), "failed to parse setting [max_age] with value [7] as a time value: unit is missing or unrecognized")]
+#[case::a_month_as_age(json!({"deletion": {"schedule": {"cron": {"expression": "0 8 * * *"}}, "condition": {"max_age": "1M"}}, "snapshot_config": {"repository": "r"}}), "failed to parse setting [max_age] with value [1M] as a time value: unit is missing or unrecognized")]
 #[case::never_runs(json!({"creation": {"schedule": {"cron": {"expression": "0 0 30 2 *"}}}, "snapshot_config": {"repository": "r"}}), "Next execution time from the creation schedule is null, please provide a valid cron expression.")]
 fn a_malformed_policy_is_refused(#[case] body: Value, #[case] reason: &str) {
     assert_eq!(Policy::parse("p", &body, NOW).unwrap_err().reason, reason);

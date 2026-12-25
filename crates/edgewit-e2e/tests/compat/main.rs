@@ -190,6 +190,7 @@ mod remote_store;
 mod rescore;
 mod resize;
 mod resize_refusals;
+mod rewrite;
 mod rollover;
 mod rollup_api;
 mod root;

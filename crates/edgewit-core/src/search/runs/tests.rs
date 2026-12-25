@@ -59,6 +59,7 @@ fn pattern(field: &str, kind: Kind, value: &str) -> TermPattern {
         kind,
         value: value.to_owned(),
         case_insensitive: false,
+        rewrite: None,
         boost: 3.0,
     }
 }

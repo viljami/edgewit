@@ -205,3 +205,27 @@ async fn reads_take_the_cluster_manager_timeout(#[case] path: &str) {
         ]
     );
 }
+
+/// `M` is a month where a calendar is meant, so no length of time.
+#[rstest]
+#[case::scroll("/{name}/_search?scroll=1M", "{}", "scroll")]
+#[case::timeout("/{name}/_search", r#"{"timeout": "1M"}"#, "timeout")]
+#[case::keep_alive("/{name}/_search/point_in_time?keep_alive=1M", "", "keep_alive")]
+#[tokio::test]
+async fn a_month_is_no_time(#[case] path: &str, #[case] body: &str, #[case] parameter: &str) {
+    let name = unique_name("a-month");
+    put_green(&format!("/{name}")).await;
+    let path = path.replace("{name}", &name);
+    let body = Some(body).filter(|body| !body.is_empty());
+    let (status, refused) = crate::call::call("POST", &path, body).await;
+    let minute = path.replace("1M", "1m");
+    let body = body.map(|body| body.replace("1M", "1m"));
+    let (taken, _) = crate::call::call("POST", &minute, body.as_deref()).await;
+
+    delete_index_quietly(&name).await;
+    assert_eq!((status.as_u16(), taken.as_u16()), (400, 200));
+    let reason = format!(
+        "failed to parse setting [{parameter}] with value [1M] as a time value: unit is missing or unrecognized"
+    );
+    assert_eq!(refused["error"]["reason"], reason);
+}
