@@ -13,7 +13,8 @@ Since ADR 0277 the objects of a `nested` field are numbered through a segment, a
 - **A `nested` query inside another is a plan of its own** on the inner objects: which of them match, then which of the outer ones have one of these. Its scores are joined by `score_mode`, and serve the outer query like those of any clause.
 - **Aggregations and sorts take the same steps,** down to the parts, back to the items, and on to the documents.
 - **Positions tell the texts of the innermost objects apart,** as ADR 0274 did for objects that have none around them. Their words are counted over the whole shard, so scores are those of OpenSearch on large shards too.
-- **`_source` is still read, as before,** where a document was written before this version, has more than 64 objects of a field, or gives one by a dotted name outside of the object around it; for users who do not see every field; and for a `filter` aggregation whose query has a `nested` query or text in it.
+- **`_source` is still read, as before,** where a document was written before this version, has more than 64 objects of a field, or gives one by a dotted name outside of the object around it; for users with hidden or masked fields; and for a `filter` aggregation whose query has a `nested` query or text in it.
+- **A role that only leaves out documents** gets the columns too. Until 19.16.0 its searches on `nested` objects always read `_source`.
 
 ## How it was compared
 
