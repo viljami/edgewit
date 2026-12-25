@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::{Query, boost, object, single_field, unsupported};
 use crate::{
     aggs::zone::Zone,
+    date_format::check_given,
     error::IndexError,
     json_tree::{Field, Kind, Node},
     ranges::Relation,
@@ -75,7 +76,10 @@ pub(super) fn range(body: &Node) -> Result<Query, IndexError> {
             "gte" | "from" => range.gte = value(),
             "lt" => range.lt = value(),
             "lte" | "to" => range.lte = value(),
-            "format" => range.format = param.value.as_str().map(str::to_owned),
+            "format" => {
+                range.format = param.value.as_str().map(str::to_owned);
+                range.format.as_deref().map_or(Ok(()), check_given)?;
+            }
             "boost" => range.boost = boost("range", &param.value)?,
             "time_zone" => {
                 let id = full_text::no_null("range", param)?;

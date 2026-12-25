@@ -11,6 +11,7 @@ use std::borrow::Cow;
 use serde_json::Value;
 
 use crate::{
+    error::IndexError,
     java_time::{Locale, Parsed, Pattern, PatternError, Read},
     moment::Moment,
 };
@@ -53,6 +54,30 @@ pub fn check(format: &str) -> Result<(), FormatError> {
         })?;
     }
     Ok(())
+}
+
+/// Checks a `format` that a search gives.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for one that is not valid, and one that names Edgewit for one that it does not read.
+pub fn check_given(format: &str) -> Result<(), IndexError> {
+    check(format).map_err(|error| match error {
+        FormatError::Invalid(reason) => {
+            let cause = reason.starts_with("Invalid format: ").then(|| {
+                let (_, cause) = reason.rsplit_once("]: ").unwrap_or_default();
+                IndexError::illegal_argument(cause)
+            });
+            let error = IndexError::illegal_argument(reason);
+            match cause {
+                Some(cause) => error.with_caused_by(cause),
+                None => error,
+            }
+        }
+        FormatError::Unsupported => IndexError::illegal_argument(format!(
+            "date format [{format}] is not supported by Edgewit"
+        )),
+    })
 }
 
 /// `format` with the names of the locale `tag`, as [`crate::java_time::tag`] shows it.

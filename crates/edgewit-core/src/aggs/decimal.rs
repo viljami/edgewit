@@ -114,11 +114,27 @@ impl Decimal {
         } else {
             self.digits(magnitude)
         };
-        match (value.is_sign_negative(), &self.negative) {
+        self.signed(value.is_sign_negative(), &digits)
+    }
+
+    /// `digits` between the prefix and the suffix that a number of the sign has.
+    fn signed(&self, is_negative: bool, digits: &str) -> String {
+        match (is_negative, &self.negative) {
             (true, Some((prefix, suffix))) => format!("{prefix}{digits}{suffix}"),
             (true, None) => format!("-{}{digits}{}", self.prefix, self.suffix),
             _ => format!("{}{digits}{}", self.prefix, self.suffix),
         }
+    }
+
+    /// As [`Self::show`], with every digit of a number that an `f64` does not hold.
+    #[must_use]
+    pub fn show_whole(&self, value: i64) -> String {
+        if self.exponent.is_some() {
+            return self.show(to_f64(value));
+        }
+        let times = u128::from(to_i64(self.multiplier).unsigned_abs());
+        let digits = self.laid_out(&(u128::from(value.unsigned_abs()) * times).to_string());
+        self.signed(value < 0, &digits)
     }
 
     fn digits(&self, magnitude: f64) -> String {
@@ -171,13 +187,18 @@ impl Decimal {
 
     /// `magnitude` without an exponent. Both Java and Rust round the double's exact value, half to even.
     fn plain(&self, magnitude: f64) -> String {
-        let (least, most) = self.fraction;
-        let text = match most {
+        let text = match self.fraction.1 {
             usize::MAX => magnitude.to_string(),
-            _ => format!("{magnitude:.most$}"),
+            most => format!("{magnitude:.most$}"),
         };
-        let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
-        let mut fraction = fraction.to_owned();
+        self.laid_out(&text)
+    }
+
+    /// The digits of `text`, a number with all the digits after its point that may show, in the groups of the pattern.
+    fn laid_out(&self, text: &str) -> String {
+        let least = self.fraction.0;
+        let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+        let mut fraction = format!("{fraction:0<least$}");
         while fraction.len() > least && fraction.ends_with('0') {
             fraction.pop();
         }

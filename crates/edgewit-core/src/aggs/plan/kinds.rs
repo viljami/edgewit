@@ -6,6 +6,7 @@ use crate::{
         request::{Agg, AggKind, Metric},
         values::Typed,
     },
+    date_format::check_given,
     error::{ErrorKind, IndexError},
     mapping::{DEFAULT_DATE_FORMAT, FieldType},
 };
@@ -170,7 +171,7 @@ fn not_a_number(path: &str, kind: &str) -> IndexError {
 ///
 /// # Errors
 ///
-/// OpenSearch's `illegal_argument_exception` for a type without formats and for a malformed pattern.
+/// OpenSearch's `illegal_argument_exception` for a type without formats and for a malformed pattern, of numbers or dates.
 pub fn decimal(
     agg: &Agg,
     path: &str,
@@ -189,13 +190,17 @@ pub fn decimal(
         | Typed::Range => Err(IndexError::illegal_argument(format!(
             "Field [{path}] of type [{kind}] does not support custom formats"
         ))),
-        Typed::Date(_) if !matches!(agg.kind, AggKind::WeightedAvg(_)) => Ok(None),
+        Typed::Date(_) if !matches!(agg.kind, AggKind::WeightedAvg(_)) => {
+            check_given(format).map(|()| None)
+        }
         _ if matches!(
             agg.kind,
-            AggKind::DateHistogram { .. } | AggKind::Range { dates: Some(_), .. }
+            AggKind::DateHistogram { .. }
+                | AggKind::AutoDates(_)
+                | AggKind::Range { dates: Some(_), .. }
         ) =>
         {
-            Ok(None)
+            check_given(format).map(|()| None)
         }
         // OpenSearch does not read the format of a field it has no mapping for.
         Typed::Unmapped => Ok(Decimal::parse(format).ok()),
