@@ -18,10 +18,10 @@ use crate::{
 };
 
 /// Numbers that look random and are the same each time.
-struct Dice(u64);
+pub(super) struct Dice(pub(super) u64);
 
 impl Dice {
-    fn roll(&mut self, sides: usize) -> usize {
+    pub(super) fn roll(&mut self, sides: usize) -> usize {
         self.0 = self
             .0
             .wrapping_mul(6_364_136_223_846_793_005)
@@ -198,7 +198,7 @@ fn sums_are_rounded_alike(texts: Index, #[case] bool: Value) {
 }
 
 /// How many documents `query` finds from columns alone, and of how many it must read the objects.
-fn told(index: &Index, query: &Value) -> Option<(usize, usize)> {
+pub(super) fn told(index: &Index, query: &Value) -> Option<(usize, usize)> {
     let node =
         json_tree::parse(&json!({"query": {"nested": {"path": "c", "query": query}}}).to_string());
     let request = request::search(Some(&node.unwrap()), None, None).unwrap();
