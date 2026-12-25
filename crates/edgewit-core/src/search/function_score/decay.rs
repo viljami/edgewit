@@ -1,10 +1,10 @@
 //! `gauss`, `exp` and `linear`: a score that falls with the distance of a number, a date or a place from an origin.
 
 use serde_json::Value;
-use tantivy::{DocId, SegmentReader, query::Explanation};
+use tantivy::{DocId, query::Explanation};
 
 use super::{
-    leaf::{Numbers, numeric},
+    leaf::{Numbers, Values, numeric},
     parse::double,
 };
 use crate::{
@@ -362,12 +362,12 @@ fn from_place(params: &Params<'_>, field: &str) -> Result<(Origin, f64, f64), In
 }
 
 impl OnShard {
-    pub fn open(&self, reader: &SegmentReader) -> tantivy::Result<OnSegment> {
+    pub fn open(&self, values: &Values<'_>) -> tantivy::Result<Option<OnSegment>> {
         Ok(match self.origin {
             Origin::Number(_) => {
-                OnSegment::Numbers(Numbers::open(reader, &self.column, self.dates)?)
+                Numbers::open(values, &self.column, self.dates)?.map(OnSegment::Numbers)
             }
-            Origin::Place(_) => OnSegment::Places(Columns::open(reader, &self.column)?),
+            Origin::Place(_) => values.open(&self.column)?.map(OnSegment::Places),
         })
     }
 

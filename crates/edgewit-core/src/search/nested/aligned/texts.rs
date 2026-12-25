@@ -13,7 +13,9 @@ use crate::{
         compile::{Compiled, Context, compile},
         full_text::Match,
         nested::Nesting,
+        places::{Place, Places},
         query::Query,
+        rewrite::Method,
         text,
     },
 };
@@ -24,6 +26,13 @@ pub fn field<'a>(ctx: &Context<'_>, query: &'a Query) -> Option<&'a str> {
         Query::Term { field, .. } => field,
         Query::Match(query) => &query.field,
         Query::MatchPhrase(query) => &query.field,
+        Query::PhrasePrefix(query) => &query.field,
+        Query::Places(query) => &query.field,
+        Query::Fuzzy(query) => match query.fields.as_slice() {
+            // Its words score.
+            [(field, _)] if !query.options.rewrite.is_some_and(Method::is_constant) => field,
+            _ => return None,
+        },
         _ => return None,
     };
     let mapped = fields::lookup(ctx.mappings, field);
@@ -52,6 +61,27 @@ impl Texts {
             return Some(known);
         }
         let compiled = compile(query, &on_objects(ctx)).ok()?;
+        self.add(of, &compiled)
+    }
+
+    /// The place of a query for any of `words` of the field at `path`, which `query` stands for.
+    pub fn place_any(
+        &mut self,
+        ctx: &Context<'_>,
+        query: &Query,
+        path: &str,
+        words: Vec<String>,
+    ) -> Option<usize> {
+        let of = (std::ptr::from_ref(query), 0);
+        let place = Place { words, position: 0 };
+        let any = Query::Places(Places {
+            field: path.to_owned(),
+            places: vec![place],
+            slop: 0,
+            max_expansions: None,
+            boost: 1.0,
+        });
+        let compiled = compile(&any, &on_objects(ctx)).ok()?;
         self.add(of, &compiled)
     }
 
@@ -100,7 +130,7 @@ impl Texts {
 }
 
 /// `ctx` for what an object may match.
-fn on_objects<'a>(ctx: &Context<'a>) -> Context<'a> {
+pub fn on_objects<'a>(ctx: &Context<'a>) -> Context<'a> {
     Context {
         nesting: Nesting {
             candidates: true,

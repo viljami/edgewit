@@ -2,7 +2,12 @@
 
 use tantivy::DocId;
 
-use super::{Known, Resolved, check, plain::plain, resolved};
+use super::{
+    Resolved,
+    check::{Known, check},
+    plain::plain,
+    resolved,
+};
 use crate::search::{column::Columns, compile::Context, query::Query};
 
 /// The query on the objects of a segment.

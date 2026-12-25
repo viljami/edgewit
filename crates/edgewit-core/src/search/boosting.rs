@@ -137,8 +137,8 @@ impl DemotedWeight {
         Ok(Lowered {
             positive: self.positive.scorer(reader, 1.0)?,
             negative: self.negative.scorer(reader, 1.0)?,
-            negative_boost: f64::from(self.negative_boost),
-            boost: f64::from(boost * self.boost),
+            negative_boost: self.negative_boost,
+            boost: boost * self.boost,
         })
     }
 }
@@ -147,8 +147,8 @@ impl DemotedWeight {
 struct Lowered {
     positive: Box<dyn Scorer>,
     negative: Box<dyn Scorer>,
-    negative_boost: f64,
-    boost: f64,
+    negative_boost: Score,
+    boost: Score,
 }
 
 impl DocSet for Lowered {
@@ -173,13 +173,16 @@ impl Scorer for Lowered {
     /// As Lucene's `FunctionScoreQuery`: the positive query's own score, then the factors in `f64`.
     fn score(&mut self) -> Score {
         let doc = self.positive.doc();
-        let factor = if align(self.negative.as_mut(), doc) == doc {
-            self.negative_boost
-        } else {
-            1.0
-        };
-        f32_of(f64::from(self.positive.score()) * factor * self.boost)
+        let is_lowered = align(self.negative.as_mut(), doc) == doc;
+        let by = is_lowered.then_some(self.negative_boost);
+        lowered(self.positive.score(), by, self.boost)
     }
+}
+
+/// `score`, multiplied with what lowers it and with `boost`.
+pub fn lowered(score: Score, by: Option<Score>, boost: Score) -> Score {
+    let by = by.map_or(1.0, f64::from);
+    f32_of(f64::from(score) * by * f64::from(boost))
 }
 
 impl Weight for DemotedWeight {
