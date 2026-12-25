@@ -44,6 +44,27 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
         server.post("/orders/_search").json(&body)
     };
 
+    // How many objects each document has is kept once a search asked (ADR 0277).
+    let inside = json!({"k": {"terms": {"field": "items.k", "size": 1000}}});
+    let of_items = |inside: &Value| {
+        let aggs = json!({"in": {"nested": {"path": "items"}, "aggs": inside}});
+        let body = json!({"size": 0, "aggs": aggs});
+        server.post("/orders/_search").json(&body)
+    };
+    let answer = of_items(&inside).await;
+    answer.assert_status_ok();
+    let answer = answer.json::<Value>();
+    assert_eq!(answer["aggregations"]["in"]["doc_count"], 5000, "{answer}");
+    let used = || async {
+        let stats = server.get("/_nodes/stats/breaker").await.json::<Value>();
+        let mut nodes = stats["nodes"].as_object().expect("nodes").values();
+        let node = nodes.next().expect("this node");
+        let used = &node["breakers"]["request"]["estimated_size_in_bytes"];
+        used.as_u64().expect("bytes")
+    };
+    let kept = used().await;
+    assert!((500 * 4..10_000).contains(&kept), "{kept}");
+
     let refused = search(json!({"match_all": {}})).await;
     refused.assert_status(StatusCode::TOO_MANY_REQUESTS);
     let error = refused.json::<Value>();
@@ -55,11 +76,10 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
         "{error}"
     );
 
-    let aggs = json!({"in": {"nested": {"path": "items"}, "aggs": {"k": {"terms": {"field": "items.k"}}}}});
-    let refused = server
-        .post("/orders/_search")
-        .json(&json!({"size": 0, "aggs": aggs}))
-        .await;
+    // No object has a field outside of them, which only reading them tells.
+    let mut inside = inside;
+    inside["n"] = json!({"max": {"field": "n"}});
+    let refused = of_items(&inside).await;
     refused.assert_status(StatusCode::TOO_MANY_REQUESTS);
     let error = refused.json::<Value>();
     let cause = &error["error"]["root_cause"][0];
@@ -72,13 +92,5 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
         answer.assert_status_ok();
         assert_eq!(answer.json::<Value>()["hits"]["total"]["value"], total);
     }
-    let stats = server.get("/_nodes/stats/breaker").await.json::<Value>();
-    let node = stats["nodes"]
-        .as_object()
-        .and_then(|nodes| nodes.values().next())
-        .expect("this node");
-    assert_eq!(
-        node["breakers"]["request"]["estimated_size_in_bytes"], 0,
-        "the memory is given back: {stats}"
-    );
+    assert_eq!(used().await, kept, "the memory is given back");
 }
