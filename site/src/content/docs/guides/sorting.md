@@ -129,7 +129,7 @@ time to fill.
 - `track_total_hits: true` counts every match, so the search reads them all.
 
 A sort by one number or date is fast without this: the search skips blocks of documents that cannot be among the first.
-`index.sort` came in vNEXT.
+`index.sort` came in 19.12.0.
 
 ## What differs from OpenSearch
 

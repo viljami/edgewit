@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [19.12.0](https://github.com/viljami/edgewit/compare/v19.11.0...v19.12.0) - 2026-12-25
+
+### Added
+
+- index.sort, an index that keeps its documents in order
+
 ## [19.11.0](https://github.com/viljami/edgewit/compare/v19.10.0...v19.11.0) - 2026-12-25
 
 ### Added
