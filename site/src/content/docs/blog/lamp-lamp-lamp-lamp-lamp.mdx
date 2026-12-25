@@ -1,0 +1,46 @@
+---
+title: 'Lamp lamp lamp lamp lamp'
+description: 'index.similarity: set k1 and b of BM25, or score with another of the formulas that OpenSearch has.'
+date: 2026-12-26T08:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'One seller writes the word five times and passes a real desk lamp. Two numbers put that right.'
+---
+
+A marketplace has a desk lamp for sale, and an oak desk lamp with a dimmer. It also has *Lamp lamp lamp lamp lamp*.
+
+Type `desk lamp`, and the third one is second. The oak lamp, which has both words, comes after it.
+
+BM25, the formula behind the scores, does what it was made for. It was made for articles, where a word that comes back is what
+the article is about, and where a long text mentions many things in passing. In a title of two words, neither is true.
+
+## Two numbers
+
+`k1` says how much a word gains when it comes back. `b` says how much a long text loses. OpenSearch and Edgewit start with 1.2
+and 0.75. Here is `desk lamp` before and after:
+
+| Title | 1.2 and 0.75 | 0.3 and 0.3 |
+|---|---|---|
+| Desk lamp | 0.59 | 0.85 |
+| Lamp lamp lamp lamp lamp | 0.41 | 0.50 |
+| Oak desk lamp with a dimmer | 0.37 | 0.79 |
+
+The seller of five lamps is now last. The change is one setting:
+
+```json
+{ "index.similarity.default": { "type": "BM25", "k1": 0.3, "b": 0.3 } }
+```
+
+Close the index, send it, open the index. The documents stay as they are, because the index keeps how often a word is there and
+how long the text is, and the formula reads both when you search.
+
+## The other formulas
+
+OpenSearch has eight more types, some with a dozen variants: divergence from randomness, information-based models, independence,
+two language models, and so on. All but the one that runs a script are in Edgewit now. We gave both servers random formulas, documents and
+queries, and compared the scores to the last digit. A `float` has about seven.
+
+Do you need them? Probably not. You need `k1` and `b`, and a way to know that your change helped:
+[`_rank_eval`](../../guides/measuring-a-ranking/) counts how many good answers are on top, before and after.
+
+- [Your own formula](../../guides/mappings/#your-own-formula)

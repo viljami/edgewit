@@ -584,7 +584,7 @@ parameters change that, with the scores of OpenSearch (12.0.0):
 |---|---|---|
 | `"norms": false` | the length of the text does not count | tags, titles and names, where longer is not worse |
 | `"index_options": "docs"` | how often a word occurs does not count either; phrases are refused | lists of words |
-| `"similarity": "boolean"` | each word that is found counts 1, or its boost | filters that need no ranking |
+| `"similarity": "boolean"` | each word that is found counts 1, or its boost; or the name of [your own formula](#your-own-formula) | filters that need no ranking |
 | `"boost": 2` | a match on the field counts twice as much | a title next to a body |
 | `"index_phrases": true` | each pair of neighbouring words is indexed as one word more, so an exact phrase reads one list of documents in place of two | phrases of frequent words |
 | `"index_prefixes": {}` | the first 2 to 5 letters of each word are indexed too (`min_chars`, `max_chars`), so `prefix` reads one word in place of all that begin so | search as you type |
@@ -608,6 +608,70 @@ The answer counts `brown`, `fox`, `quick` and `the` once each. To count whole te
 first search on, up to a quarter of `indices.breaker.request.limit`.
 
 `boost`, `fielddata` and `norms: false` can be set on a field that exists. The others are fixed once the field is mapped.
+
+### Your own formula
+
+A seller names a product *Lamp lamp lamp lamp lamp*, and in a search for `desk lamp` it comes before *Oak desk lamp with a
+dimmer*. Two numbers of BM25, the formula behind the scores, decide that:
+
+- `k1` (1.2): how much a word gains when it is there again. With 0, once is as good as five times.
+- `b` (0.75): how much a long text loses. With 0, the length does not count.
+
+`index.similarity` sets them (vNEXT):
+
+```sh
+curl -X PUT localhost:9200/products -H 'content-type: application/json' -d '
+{ "settings": { "similarity": { "default": { "type": "BM25", "k1": 0.3, "b": 0.3 } } },
+  "mappings": { "properties": { "title": { "type": "text" } } } }'
+curl -X POST 'localhost:9200/products/_bulk?refresh=true' -H 'content-type: application/x-ndjson' -d '
+{ "index": { "_id": "1" } }
+{ "title": "Lamp lamp lamp lamp lamp" }
+{ "index": { "_id": "2" } }
+{ "title": "Desk lamp" }
+{ "index": { "_id": "3" } }
+{ "title": "Oak desk lamp with a dimmer" }
+{ "index": { "_id": "4" } }
+{ "title": "Oak desk" }
+{ "index": { "_id": "5" } }
+{ "title": "Floor cushion" }
+'
+curl 'localhost:9200/products/_search?q=title:(desk+lamp)&filter_path=hits.hits._id,hits.hits._score'
+```
+
+| `desk lamp` finds | `k1` 1.2, `b` 0.75 | `k1` 0.3, `b` 0.3 |
+|---|---|---|
+| Desk lamp | 0.59 | 0.85 |
+| Oak desk lamp with a dimmer | 0.37, third | 0.79, second |
+| Lamp lamp lamp lamp lamp | 0.41, second | 0.50, third |
+| Oak desk | 0.29 | 0.43 |
+
+`default` is for every `text` field without a `similarity`. Give a definition another name, and a field can take it with
+`"similarity": "<name>"`.
+
+To try other numbers on an index that you have, close it, change the setting, and open it again. Nothing is indexed anew:
+
+```sh
+curl -X POST localhost:9200/products/_close
+curl -X PUT localhost:9200/products/_settings -H 'content-type: application/json' -d '
+{ "index.similarity.default.k1": 0 }'
+curl -X POST localhost:9200/products/_open
+```
+
+[`_rank_eval`](../measuring-a-ranking/) tells you whether the new order is better.
+
+| `type` | Settings |
+|---|---|
+| `BM25` | `k1`, `b`; `discount_overlaps: false` counts synonyms in the length of a text |
+| `boolean` | none |
+| `DFR` | `basic_model` `g`, `if`, `in` or `ine`; `after_effect` `b` or `l`; `normalization` |
+| `IB` | `distribution` `ll` or `spl`; `lambda` `df` or `ttf`; `normalization` |
+| `DFI` | `independence_measure` `standardized`, `saturated` or `chisquared` |
+| `LMDirichlet` | `mu` (2000) |
+| `LMJelinekMercer` | `lambda` (0.1) |
+| `LegacyBM25` | those of `BM25`, with scores `k1` + 1 times as high |
+
+`normalization` is `no`, `h1`, `h2`, `h3` or `z`. All but the two BM25s and `boolean` score every document that matches, which takes
+longer for frequent words. `scripted` is refused: Edgewit runs no Painless.
 
 ## Fields you do not search
 
