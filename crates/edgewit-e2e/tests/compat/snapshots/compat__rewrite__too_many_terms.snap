@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/rewrite.rs
+expression: all
+---
+{
+  "{bool:{should:[{prefix:{t:{rewrite:constant_score,value:do0}}},{prefix:{t:{rewrite:constant_score,value:do10}}}]}}": "0: 2.0",
+  "{bool:{should:[{prefix:{t:{rewrite:constant_score_blended,value:do0}}},{prefix:{t:{rewrite:constant_score_blended,value:do10}}}]}}": "0: 2.0",
+  "{bool:{should:[{prefix:{t:{rewrite:constant_score_boolean,value:do0}}},{prefix:{t:{rewrite:constant_score_boolean,value:do10}}}]}}": "0: 2.0",
+  "{bool:{should:[{prefix:{t:{rewrite:scoring_boolean,value:do0}}},{prefix:{t:{rewrite:scoring_boolean,value:do10}}}]}}": "400 Bad Request search_phase_execution_exception too_many_clauses maxClauseCount is set to 1024",
+  "{bool:{should:[{prefix:{t:{rewrite:top_terms_1,value:do0}}},{prefix:{t:{rewrite:top_terms_1,value:do10}}}]}}": "0: 0.26587993",
+  "{bool:{should:[{prefix:{t:{rewrite:top_terms_100,value:do0}}},{prefix:{t:{rewrite:top_terms_100,value:do10}}}]}}": "0: 16.617496",
+  "{bool:{should:[{prefix:{t:{rewrite:top_terms_2,value:do0}}},{prefix:{t:{rewrite:top_terms_2,value:do10}}}]}}": "0: 0.53175986",
+  "{bool:{should:[{prefix:{t:{rewrite:top_terms_blended_freqs_2,value:do0}}},{prefix:{t:{rewrite:top_terms_blended_freqs_2,value:do10}}}]}}": "0: 0.53175986",
+  "{bool:{should:[{prefix:{t:{rewrite:top_terms_boost_2,value:do0}}},{prefix:{t:{rewrite:top_terms_boost_2,value:do10}}}]}}": "0: 4.0",
+  "{bool:{should:[{prefix:{t:{rewrite:top_terms_boost_5000,value:do0}}},{prefix:{t:{rewrite:top_terms_boost_5000,value:do10}}}]}}": "400 Bad Request search_phase_execution_exception too_many_clauses maxClauseCount is set to 1024",
+  "{prefix:{t:{rewrite:constant_score,value:do}}}": "0: 1.0",
+  "{prefix:{t:{rewrite:constant_score_blended,value:do}}}": "0: 1.0",
+  "{prefix:{t:{rewrite:constant_score_boolean,value:do}}}": "400 Bad Request search_phase_execution_exception too_many_clauses maxClauseCount is set to 1024",
+  "{prefix:{t:{rewrite:scoring_boolean,value:do}}}": "400 Bad Request search_phase_execution_exception too_many_clauses maxClauseCount is set to 1024",
+  "{prefix:{t:{rewrite:top_terms_1,value:do}}}": "0: 0.13293996",
+  "{prefix:{t:{rewrite:top_terms_100,value:do}}}": "0: 13.293997",
+  "{prefix:{t:{rewrite:top_terms_2,value:do}}}": "0: 0.26587993",
+  "{prefix:{t:{rewrite:top_terms_blended_freqs_2,value:do}}}": "0: 0.26587993",
+  "{prefix:{t:{rewrite:top_terms_boost_2,value:do}}}": "0: 2.0",
+  "{prefix:{t:{rewrite:top_terms_boost_5000,value:do}}}": "0: 1024.0"
+}

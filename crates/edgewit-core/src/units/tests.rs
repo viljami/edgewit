@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{bytes, bytes_text, time_ms};
+use super::{bytes, bytes_text, given_ms, time_ms};
 
 #[rstest]
 #[case::days("30d", Some(2_592_000_000))]
@@ -13,6 +13,17 @@ use super::{bytes, bytes_text, time_ms};
 #[case::empty("", None)]
 fn time_values(#[case] text: &str, #[case] expected: Option<u64>) {
     assert_eq!(time_ms(text), expected);
+}
+
+#[rstest]
+#[case::a_minute("1m", Some(60_000))]
+#[case::a_month("1M", None)]
+#[case::a_month_and_a_space("1M ", None)]
+#[case::milliseconds("1Ms", Some(1))]
+#[case::a_day("1D", Some(86_400_000))]
+#[case::a_word("x", None)]
+fn times_of_a_request(#[case] text: &str, #[case] expected: Option<u64>) {
+    assert_eq!(given_ms(text), expected);
 }
 
 #[rstest]

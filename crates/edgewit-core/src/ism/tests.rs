@@ -113,6 +113,10 @@ fn a_snapshot_action_is_parsed_and_rendered() {
     json!([{"name": "hot", "actions": [{"rollover": {"min_size": "lots"}}]}]),
     "failed to parse setting [min_size] with value [lots] as a size in bytes: unit is missing or unrecognized"
 )]
+#[case::a_month_as_age(
+    json!([{"name": "hot", "actions": [{"rollover": {"min_index_age": "1M"}}]}]),
+    "failed to parse setting [min_index_age] with value [1M] as a time value: unit is missing or unrecognized"
+)]
 #[case::unknown_state_field(json!([{"name": "hot", "x": 1}]), "Invalid field: [x] found in State.")]
 fn refused_policies(#[case] states: serde_json::Value, #[case] reason: &str) {
     let body = json!({"policy": {"description": "d", "default_state": "hot", "states": states}});

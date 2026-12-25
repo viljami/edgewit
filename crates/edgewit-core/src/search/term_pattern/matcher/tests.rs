@@ -9,6 +9,7 @@ fn pattern(kind: Kind, value: &str, case_insensitive: bool) -> Matcher {
         field: "f".to_owned(),
         value: value.to_owned(),
         case_insensitive,
+        rewrite: None,
         boost: 1.0,
     })
     .unwrap()

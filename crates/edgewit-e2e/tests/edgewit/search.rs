@@ -115,34 +115,6 @@ async fn aggregations_span_an_index_expression() {
     }
 }
 
-/// Edgewit has no scoring `rewrite` (ADR 0011); a query that asks for one is refused with a message that says so.
-#[tokio::test]
-async fn match_refuses_what_edgewit_does_not_have() {
-    let index = unique_name("search-match-unsupported");
-    let mapping = json!({"mappings": {"properties": {"t": {"type": "text"}}}});
-    assert_eq!(
-        put_index(&index, Some(&mapping)).await.status(),
-        StatusCode::OK
-    );
-    let path = format!("/{index}/_search");
-
-    for (query, reason) in [
-        (
-            json!({"match": {"t": {"query": "fox", "fuzziness": "AUTO", "fuzzy_rewrite": "top_terms_2"}}}),
-            "[match] query rewrite [top_terms_2] is not supported by Edgewit",
-        ),
-        (
-            json!({"prefix": {"t": {"value": "fo", "rewrite": "top_terms_2"}}}),
-            "[prefix] query rewrite [top_terms_2] is not supported by Edgewit",
-        ),
-    ] {
-        let (status, body) = send(Method::POST, &path, json!({"query": query}).to_string()).await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-        assert_eq!(body["error"]["reason"], reason);
-    }
-    delete_index_quietly(&index).await;
-}
-
 /// `offsets` of `highlight`, which OpenSearch does not have (ADR 0181), on a hit, its inner hits and `top_hits`.
 #[tokio::test]
 async fn hits_show_where_the_highlighted_words_stand() {
