@@ -33,6 +33,8 @@ pub(super) enum Kind {
     Memory,
 }
 
+/// Whether queries run that read every word of a field, join documents or run a script (ADR 0265).
+pub(super) const ALLOW_EXPENSIVE: &str = "search.allow_expensive_queries";
 /// The most clauses one `bool` query may have.
 pub(super) const MAX_CLAUSES: &str = "indices.query.bool.max_clause_count";
 
@@ -104,6 +106,7 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (limit::CLUSTER, Kind::Int(-1), "-1"),
     (REQUEST_LIMIT, Kind::Memory, "60%"),
     (MAX_CLAUSES, Kind::Int(1), "1024"),
+    (ALLOW_EXPENSIVE, Kind::Bool, "true"),
     (timeout::DEFAULT, Kind::Time, "-1"),
     ("search.max_buckets", Kind::Int(0), "65535"),
     (pool::QUEUE_SIZE, Kind::Int(i32::MIN), "1000"),

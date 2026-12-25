@@ -25,7 +25,7 @@ use crate::{
     error::IndexError,
     restrict,
     search::{
-        compile::Context,
+        compile::{Context, Place},
         knn::{Found, Near},
         nested::{Nesting, candidates, levels, objects::Objects},
     },
@@ -77,20 +77,11 @@ impl Source {
 
     /// For queries on the shard's documents.
     fn documents(&self) -> Context<'_> {
+        let on = (&self.searcher, self.schema);
         Context {
-            mappings: &self.meta.mappings,
-            searcher: &self.searcher,
-            schema: self.schema,
-            now: self.now,
             role: self.meta.role(),
             shard: self.shard,
-            index: &self.meta.name,
-            uuid: &self.meta.uuid,
-            names: crate::search::metadata::Names::of(&self.meta),
-            limits: &self.meta.settings.limits,
-            peers: crate::search::statistics::Peers::default(),
-            profile: None,
-            nesting: Nesting::default(),
+            ..Place::of(&self.meta).context(&self.meta.mappings, on, self.now)
         }
     }
 

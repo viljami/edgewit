@@ -40,6 +40,7 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
     if let Some(query) = rewritten {
         return compile(&query, ctx);
     }
+    super::expensive::check(ctx, query)?;
     match ctx.profile {
         Some(profile) => profile.compile(query, ctx),
         None => untimed(query, ctx),

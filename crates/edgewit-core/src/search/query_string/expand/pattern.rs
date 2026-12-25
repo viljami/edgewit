@@ -54,18 +54,14 @@ impl Expander<'_> {
                     rewrite: self.query.rewrite,
                     boost: boost * weight,
                 };
-                let start = runs::open_ended(pattern.clone());
+                let start = runs::open_ended(pattern);
                 // Without a method OpenSearch weighs the start of a word here.
                 let found = match (&self.query.simple, self.query.rewrite) {
                     (None, None) => runs::weighed(self.mappings, &start),
                     _ => runs::starting(self.mappings, &start),
                 };
                 // OpenSearch asks for the start of a word as `prefix` does.
-                let pattern = match pattern.rewrite {
-                    Some(_) => start,
-                    None => pattern,
-                };
-                found.unwrap_or(Query::TermPattern(pattern))
+                found.unwrap_or(Query::TermPattern(start))
             })
             .collect();
         self.best_of(patterns)

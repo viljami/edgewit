@@ -151,6 +151,13 @@ fn targets<'q>(
     for (path, weight) in &query.fields {
         let field = match fields::lookup(ctx.mappings, path) {
             None => continue,
+            Some(_)
+                if query.lenient
+                    && !ctx.allows_expensive
+                    && super::expensive::reads_words(ctx, path) =>
+            {
+                continue;
+            }
             Some(FieldType::Keyword) => Field::Keyword,
             Some(FieldType::Text(_)) => Field::Text,
             Some(_) if query.lenient => continue,

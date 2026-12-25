@@ -9,7 +9,7 @@ use crate::{
     mapping::{FieldType, Mappings},
     search::{
         compile::{self, Context, access::searched, keyword_term, shard_error},
-        fuzzy,
+        expensive, fuzzy,
         limits::max_clauses,
         normalized, places,
         rewrite::Method,
@@ -40,6 +40,10 @@ impl Like {
 /// OpenSearch's for a field whose values are no words, and Lucene's for too many of them.
 pub fn of(ctx: &Context<'_>, like: &Like) -> Result<Vec<String>, IndexError> {
     let path = like.field();
+    let is_prefix = matches!(like, Like::Pattern(query) if query.kind == Kind::Prefix);
+    if !is_prefix {
+        expensive::check(ctx, &like.query())?;
+    }
     let mapped = searched(ctx, path)?;
     let failed = |why: &str| shard_error(ctx, format!("failed to create query: {why}"));
     let matcher = match (like, mapped) {

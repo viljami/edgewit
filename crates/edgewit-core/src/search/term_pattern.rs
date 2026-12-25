@@ -452,7 +452,7 @@ impl Weight for TermScan {
 }
 
 mod matcher;
-mod starts;
+pub(super) mod starts;
 
 pub use matcher::Matcher;
 
