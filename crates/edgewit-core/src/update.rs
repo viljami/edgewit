@@ -12,6 +12,8 @@ use crate::{
     document::{self, Routed, Rules},
     error::{ErrorKind, IndexError},
     if_match::{self, IfMatch},
+    json_tree,
+    search::source::SourceFilter,
     shard::Change,
     store::StoredDoc,
     suggest,
@@ -26,6 +28,16 @@ pub struct UpdateRequest {
     pub detect_noop: bool,
     /// The version of the document the update was made from (ADR 0105).
     pub if_match: IfMatch,
+    /// What to show of the document that the update leaves; nothing without one.
+    pub source: Option<SourceFilter>,
+}
+
+/// What an update is given outside of its body: in the URL, or on the action line of a `_bulk`.
+#[derive(Debug, Clone, Default)]
+pub struct Given {
+    pub if_match: IfMatch,
+    pub retry_on_conflict: i64,
+    pub source: Option<SourceFilter>,
 }
 
 impl UpdateRequest {
@@ -38,21 +50,17 @@ impl UpdateRequest {
     /// `action_request_validation_exception` without `doc`, and `illegal_argument_exception` for `script`, which
     /// Edgewit does not support (spec §5).
     pub fn parse(body: &str) -> Result<Self, IndexError> {
-        Self::parse_with(body, IfMatch::default(), 0)
+        Self::parse_with(body, Given::default())
     }
 
-    /// [`UpdateRequest::parse`] with the condition given outside the body, which the body's own replaces field by
-    /// field, and `retry_on_conflict`. Edgewit runs a document's updates one after the other, so no retry is ever
+    /// [`UpdateRequest::parse`] with what is `given` outside the body. The body's own `_source` replaces the given one,
+    /// and its condition the given one field by field. Edgewit runs a document's updates one after the other, so no retry is ever
     /// needed; a conditional update that asks for them is refused as in OpenSearch.
     ///
     /// # Errors
     ///
     /// Those of [`UpdateRequest::parse`], and of a condition that is incomplete or not allowed here.
-    pub fn parse_with(
-        body: &str,
-        if_match: IfMatch,
-        retry_on_conflict: i64,
-    ) -> Result<Self, IndexError> {
+    pub fn parse_with(body: &str, given: Given) -> Result<Self, IndexError> {
         if body.is_empty() {
             return Err(IndexError::parse("request body is required"));
         }
@@ -65,7 +73,8 @@ impl UpdateRequest {
         let Fields(fields) = serde_json::from_str(body).map_err(json_error)?;
         let mut request = Self {
             detect_noop: true,
-            if_match,
+            if_match: given.if_match,
+            source: given.source,
             ..Self::default()
         };
         let mut script = false;
@@ -114,6 +123,10 @@ impl UpdateRequest {
                         })
                         .map_err(|cause| not_parsed().with_caused_by(cause))?;
                 }
+                "_source" => match &value {
+                    Value::Null | Value::Number(_) => return Err(wrong_type()),
+                    _ => request.source = Some(source(body)?),
+                },
                 // Refused once the whole body parses, as OpenSearch reports parse errors first.
                 "script" => script = true,
                 _ => {
@@ -133,7 +146,7 @@ impl UpdateRequest {
                 "Edgewit does not support scripts: update with [doc] instead of [script]",
             ));
         }
-        request.validate(retry_on_conflict)?;
+        request.validate(given.retry_on_conflict)?;
         Ok(request)
     }
 
@@ -214,6 +227,22 @@ impl UpdateRequest {
     }
 }
 
+/// The `_source` of an update's `body`.
+fn source(body: &str) -> Result<SourceFilter, IndexError> {
+    let body =
+        json_tree::parse(body).map_err(|why| IndexError::of(ErrorKind::JsonParseException, why))?;
+    let fields = body.fields().unwrap_or_default();
+    let field = fields.iter().rfind(|field| field.name == "_source");
+    let filter = field.map(|field| {
+        SourceFilter::parse(field).map_err(|why| {
+            let at = why.position().unwrap_or(field.value.end);
+            let what = "failed to parse field [_source]";
+            IndexError::x_content(at, "UpdateRequest", what, Some(why))
+        })
+    });
+    filter.unwrap_or_else(|| Ok(SourceFilter::default()))
+}
+
 /// Merges `doc` into `target` as OpenSearch does: objects merge key by key, anything else replaces.
 fn merge(target: &mut Map<String, Value>, doc: Map<String, Value>) {
     for (key, value) in doc {
@@ -289,6 +318,10 @@ impl<'de: 'a, 'a> Deserialize<'de> for Fields<'a> {
         deserializer.deserialize_map(FieldsVisitor)
     }
 }
+
+mod seen;
+
+pub use seen::Seen;
 
 #[cfg(test)]
 mod tests;

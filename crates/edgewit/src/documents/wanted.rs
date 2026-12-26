@@ -102,6 +102,18 @@ pub(crate) fn check_preference(query: &[(String, String)]) -> Result<(), IndexEr
     Preference::parse(query).map(drop)
 }
 
+/// The `_source` filter of the URL, if it has one.
+///
+/// # Errors
+///
+/// Those of [`url_source`].
+pub(crate) fn given_source(query: &[(String, String)]) -> Result<Option<SourceFilter>, IndexError> {
+    let is_given = SOURCE
+        .iter()
+        .any(|name| params::last(query, name).is_some());
+    is_given.then(|| url_source(query)).transpose()
+}
+
 /// The `_source` filter the URL asks for.
 ///
 /// # Errors

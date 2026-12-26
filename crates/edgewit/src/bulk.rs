@@ -26,7 +26,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     active_shards::ActiveShards,
-    documents::{INDEX_PARAMS, Refresh},
+    documents::{INDEX_PARAMS, Refresh, wanted},
     error::OpenSearchError,
     indices::{blocking, reject_path},
     ingest::{
@@ -183,7 +183,8 @@ pub(crate) fn check(
     if let Some(index) = index {
         reject_path(method, uri.path(), index)?;
     }
-    params::check(uri, query, INDEX_PARAMS)?;
+    params::check(uri, query, &[INDEX_PARAMS, &wanted::SOURCE].concat())?;
+    wanted::given_source(query).map_err(OpenSearchError::from)?;
     Refresh::parse(query)?;
     ActiveShards::parse(query)?;
     render::is_pretty(query)?;
@@ -211,7 +212,9 @@ async fn run(
         active,
         replay,
     };
-    let parser = Parser::new(index).with_routing(crate::documents::read::routing(query));
+    let parser = Parser::new(index)
+        .with_routing(crate::documents::read::routing(query))
+        .with_source(wanted::given_source(query).map_err(OpenSearchError::from)?);
     let (items, ingest_took) = read(&writer, parser, body).await?;
     let errors = items.iter().any(has_failed);
     let millis = |elapsed: Duration| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
@@ -414,6 +417,9 @@ pub(crate) fn render_item(item: Item, refresh: Refresh) -> Value {
             fields.insert("_primary_term".into(), written.primary_term.into());
             if refresh == Refresh::Yes && written.outcome != Outcome::Noop {
                 fields.insert("forced_refresh".into(), true.into());
+            }
+            if let Some(seen) = &item.seen {
+                fields.insert("get".into(), seen.get(&written));
             }
             match written.outcome {
                 Outcome::Created => StatusCode::CREATED,
