@@ -39,7 +39,7 @@ fn parsed(body: &Value) -> Result<SearchRequest, IndexError> {
     let pipeline = pipeline.map(|pipeline| Pipeline::parse("p", &pipeline));
     let pipeline = pipeline.transpose()?;
     if let Some(pipeline) = &pipeline {
-        pipeline.before(body.as_object_mut().unwrap(), &mut State::default())?;
+        pipeline.before(body.as_object_mut().unwrap(), &mut State::default(), 0)?;
     }
     let node = json_tree::parse(&body.to_string()).unwrap();
     let mut request = request::search(Some(&node), None, None)?;
