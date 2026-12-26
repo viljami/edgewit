@@ -59,6 +59,16 @@ fn a_transform_is_shown_with_its_defaults() {
     );
 }
 
+#[rstest]
+#[case::plain(json!({"match_all": {}}), json!({"match_all": {"boost": 1.0}}))]
+#[case::boosted(json!({"match_all": {"boost": 2.0}}), json!({"match_all": {"boost": 2.0}}))]
+#[case::another(json!({"term": {"a": 1}}), json!({"term": {"a": 1}}))]
+fn a_query_for_everything_shows_its_boost(#[case] query: Value, #[case] shown: Value) {
+    let definition = parsed(&json!({"data_selection_query": query}));
+
+    assert_eq!(definition.query, shown);
+}
+
 #[test]
 fn what_is_shown_can_be_read_again() {
     let changes = json!({
