@@ -172,6 +172,7 @@ const NODE_ATTR: &str = "node.attr.";
 
 /// The numeric and boolean keys; every other key in `KEYS` is a string or a path.
 const TOML_TYPED_KEYS: &[&str] = &[
+    "ml.model_memory_mb",
     "writer_memory_mb",
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",

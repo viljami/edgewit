@@ -20,8 +20,14 @@ pub const AUTO_DEPLOY: &str = "plugins.ml_commons.model_auto_deploy.enable";
 /// Whether models may be called over the network at all.
 pub const REMOTE: &str = "plugins.ml_commons.remote_inference.enabled";
 
-/// Settings that OpenSearch's guides change, and that mean nothing here: every node calls models, and no model takes
-/// memory of the node.
+/// Whether a request may say where a model is fetched from, and which addresses it may name.
+pub const VIA_URL: &str = "plugins.ml_commons.allow_registering_model_via_url";
+pub const TRUSTED_URL: &str = "plugins.ml_commons.trusted_url_regex";
+pub const DEFAULT_TRUSTED_URL: &str =
+    r"^(https?|ftp|file)://[-a-zA-Z0-9+&@#/%?=~_|!:,.;]*[-a-zA-Z0-9+&@#/%=~_|]";
+
+/// Settings that OpenSearch's guides change, and that mean nothing here: every node calls and runs models, and
+/// `ml.model_memory_mb` limits their memory.
 pub const ML_NODES: &str = "plugins.ml_commons.only_run_on_ml_node";
 pub const MEMORY: &str = "plugins.ml_commons.native_memory_threshold";
 

@@ -1,5 +1,8 @@
 //! Everything that is kept: connectors, models, groups and tasks, and the rules between them.
 
+pub mod local;
+mod tasks;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -20,9 +23,6 @@ pub const MODELS: &str = ".plugins-ml-model";
 pub const GROUPS: &str = ".plugins-ml-model-group";
 pub const TASKS: &str = ".plugins-ml-task";
 
-/// The most tasks that are kept; the oldest goes first.
-const MAX_TASKS: usize = 200;
-
 /// Makes a new id.
 pub type NewId<'a> = &'a dyn Fn() -> Result<String, Refusal>;
 
@@ -42,6 +42,14 @@ pub struct At<'a> {
     pub now: i64,
     pub node: &'a str,
     pub new_id: NewId<'a>,
+}
+
+/// What answers a call.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Called<'a> {
+    Connector(&'a Connector),
+    /// The model itself, which runs inside Edgewit.
+    Model(&'a Model),
 }
 
 /// Checks where a connector sends requests to.
@@ -75,14 +83,17 @@ fn id_for<T>(
     let Some(wanted) = wanted else {
         return new_id();
     };
-    id::check(what, &wanted)?;
-    if table.get(&wanted).is_some() {
-        return Err(Refusal::status(
-            409,
-            format!("{what} id '{wanted}' already exists"),
-        ));
-    }
+    check_id(what, &wanted, table)?;
     Ok(wanted)
+}
+
+fn check_id<T>(what: &str, wanted: &str, table: &Table<T>) -> Result<(), Refusal> {
+    id::check(what, wanted)?;
+    if table.get(wanted).is_none() {
+        return Ok(());
+    }
+    let reason = format!("{what} id '{wanted}' already exists");
+    Err(Refusal::status(409, reason))
 }
 
 impl Registry {
@@ -251,17 +262,33 @@ impl Registry {
     ) -> Result<Value, Refusal> {
         let wanted = Registration::read(body)?;
         self.check_source(&wanted.source, trust)?;
+        let id = self.add(wanted, deploy, at)?;
+        let task = self.note(tasks::REGISTER, &id, at)?;
+        Ok(json!({"task_id": task, "status": "CREATED", "model_id": id}))
+    }
+
+    /// Refuses a model when there are too many, its id is taken, or its group is not there.
+    fn check_registration(&self, wanted: &Registration) -> Result<(), Refusal> {
         check_room(&self.models, "models")?;
+        if let Some(id) = &wanted.id {
+            check_id("model", id, &self.models)?;
+        }
+        match &wanted.group {
+            Some(id) if self.groups.get(id).is_none() => Err(Refusal::new(
+                500,
+                "m_l_resource_not_found_exception",
+                format!("Model Group Response is empty for {id}"),
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    /// Keeps the model `wanted`, and gives its id.
+    fn add(&mut self, wanted: Registration, deploy: bool, at: At) -> Result<String, Refusal> {
+        self.check_registration(&wanted)?;
         let id = id_for("model", wanted.id.clone(), &self.models, at.new_id)?;
         let group_id = match &wanted.group {
-            Some(id) if self.groups.get(id).is_some() => id.clone(),
-            Some(id) => {
-                return Err(Refusal::new(
-                    500,
-                    "m_l_resource_not_found_exception",
-                    format!("Model Group Response is empty for {id}"),
-                ));
-            }
+            Some(id) => id.clone(),
             None => self.group_named(&wanted, at)?,
         };
         let version = self.next_version(&group_id, at.now)?;
@@ -270,8 +297,7 @@ impl Registry {
             model.deploy(at.node, at.now);
         }
         self.models.put(&id, model);
-        let task = self.note("REGISTER_MODEL", &id, at)?;
-        Ok(json!({"task_id": task, "status": "CREATED", "model_id": id}))
+        Ok(id)
     }
 
     fn check_source(&self, source: &Source, trust: Trust) -> Result<(), Refusal> {
@@ -280,8 +306,8 @@ impl Registry {
                 404,
                 format!("Failed to find connector:{id}"),
             )),
-            Source::ConnectorId(_) => Ok(()),
             Source::Connector(connector) => trust(connector),
+            Source::ConnectorId(_) | Source::Content(_) => Ok(()),
         }
     }
 
@@ -309,32 +335,6 @@ impl Registry {
         Ok(version)
     }
 
-    /// Keeps a completed task, and gives its id.
-    fn note(&mut self, kind: &str, model: &str, at: At) -> Result<String, Refusal> {
-        let id = (at.new_id)()?;
-        let task = Task {
-            model_id: model.to_owned(),
-            task_type: kind.to_owned(),
-            function_name: "REMOTE".to_owned(),
-            worker_node: vec![at.node.to_owned()],
-            create_time: at.now,
-            is_async: kind == "DEPLOY_MODEL",
-        };
-        self.tasks.put(&id, task);
-        while self.tasks.entries.len() > MAX_TASKS {
-            let oldest = self
-                .tasks
-                .entries
-                .iter()
-                .min_by_key(|(_, kept)| kept.seq_no);
-            let Some(oldest) = oldest.map(|(id, _)| id.clone()) else {
-                break;
-            };
-            self.tasks.entries.remove(&oldest);
-        }
-        Ok(id)
-    }
-
     /// The model `id`.
     ///
     /// # Errors
@@ -358,18 +358,19 @@ impl Registry {
         })
     }
 
-    /// The connector of the model `id`, and refuses a call that may not be. `auto` says whether a call deploys the
+    /// What answers the calls of the model `id`, and refuses a call that may not be. `auto` says whether a call deploys the
     /// models that say nothing about it.
     ///
     /// # Errors
     ///
     /// The model or its connector is not there, or it may not be called.
-    pub fn called(&self, id: &str, auto: bool) -> Result<&Connector, Refusal> {
+    pub fn called(&self, id: &str, auto: bool) -> Result<Called<'_>, Refusal> {
         let model = self.model(id)?;
         model.check_call(id, auto)?;
         match &model.source {
-            Source::ConnectorId(id) => self.connector(id),
-            Source::Connector(connector) => Ok(connector),
+            Source::ConnectorId(id) => self.connector(id).map(Called::Connector),
+            Source::Connector(connector) => Ok(Called::Connector(connector)),
+            Source::Content(_) => Ok(Called::Model(model)),
         }
     }
 
@@ -414,8 +415,8 @@ impl Registry {
         let mut model = self.model(id)?.clone();
         model.deploy(at.node, at.now);
         self.models.put(id, model);
-        let task = self.note("DEPLOY_MODEL", id, at)?;
-        Ok(json!({"task_id": task, "task_type": "DEPLOY_MODEL", "status": "COMPLETED"}))
+        let task = self.note(tasks::DEPLOY, id, at)?;
+        Ok(json!({"task_id": task, "task_type": tasks::DEPLOY, "status": "COMPLETED"}))
     }
 
     /// Undeploys the model `id`.
@@ -474,21 +475,6 @@ impl Registry {
             ));
         }
         Ok(self.models.remove(MODELS, id))
-    }
-
-    /// The task `id`.
-    ///
-    /// # Errors
-    ///
-    /// It is not there.
-    pub fn task(&self, id: &str) -> Result<&Task, Refusal> {
-        let task = self.tasks.get(id);
-        task.ok_or_else(|| Refusal::status(404, "Failed to find task"))
-    }
-
-    /// Removes the task `id`.
-    pub fn delete_task(&mut self, id: &str) -> Value {
-        self.tasks.remove(TASKS, id)
     }
 }
 

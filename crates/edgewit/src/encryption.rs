@@ -153,6 +153,7 @@ fn plain_dirs(config: &Config) -> Vec<(&'static str, PathBuf)> {
     let databases = databases.unwrap_or_else(|| config.data_dir.join(geo::DIR));
     dirs.push(("ingest.geoip.database_path", databases));
     dirs.push(("path.analysis", config.analysis_dir()));
+    dirs.push(("data_dir", config.data_dir.join(crate::ml::local::DIR)));
     dirs
 }
 

@@ -69,7 +69,8 @@ pub fn data_type(path: &str) -> &'static str {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Output {
     pub tensors: Vec<Tensor>,
-    pub status: u16,
+    /// The status of a model server's answer.
+    pub status: Option<u16>,
 }
 
 /// The answer of `_predict`.
@@ -80,7 +81,9 @@ pub fn answer(outputs: &[Output]) -> Value {
         if !output.tensors.is_empty() {
             result.insert("output".to_owned(), json!(output.tensors));
         }
-        result.insert("status_code".to_owned(), json!(output.status));
+        if let Some(status) = output.status {
+            result.insert("status_code".to_owned(), json!(status));
+        }
         Value::Object(result)
     });
     json!({"inference_results": results.collect::<Vec<_>>()})

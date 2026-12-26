@@ -8,6 +8,10 @@ use std::{
     sync::{Arc, PoisonError},
 };
 
+use axum::{
+    http::{Method, StatusCode},
+    response::IntoResponse as _,
+};
 use edgewit_core::{atomic_file, id};
 use edgewit_ml::{
     Refusal,
@@ -15,7 +19,8 @@ use edgewit_ml::{
 };
 
 use crate::{
-    error::OpenSearchError, indices::blocking, security::audit::now_millis, state::AppState,
+    cluster::route::changing, error::OpenSearchError, indices::blocking,
+    security::audit::now_millis, state::AppState,
 };
 
 /// The file, below `data_dir`.
@@ -45,7 +50,46 @@ pub fn load(data_dir: &Path) -> io::Result<Registry> {
 /// The file cannot be read.
 pub(super) async fn read(state: &AppState) -> Result<Registry, OpenSearchError> {
     let node = Arc::clone(&state.node);
-    blocking(move || Ok(load(&node.data_dir)?)).await
+    blocking(move || {
+        let mut registry = load(&node.data_dir)?;
+        registry.end_lost(&node.id, &node.ml.local.running(), now_millis());
+        Ok(registry)
+    })
+    .await
+}
+
+/// [`change`] for work that no request waits for. In a cluster it is made as the cluster manager makes the changes of
+/// requests, and published.
+///
+/// # Errors
+///
+/// Those of `edit`, or this node is no longer the cluster manager.
+pub(super) async fn change_later<T: Send + 'static>(
+    state: &AppState,
+    edit: impl FnOnce(&mut Registry, At) -> Result<T, Refusal> + Send + 'static,
+) -> Result<T, OpenSearchError> {
+    let Some(cluster) = &state.cluster else {
+        return change(state, edit).await;
+    };
+    let mut made = None;
+    let change = async {
+        let done = change(state, edit).await;
+        let status = done
+            .as_ref()
+            .err()
+            .map_or(StatusCode::OK, OpenSearchError::status);
+        made = Some(done);
+        status.into_response()
+    };
+    let request = (&Method::POST, "/_plugins/_ml/models/_register");
+    let published = changing(cluster, &state.engine, &state.node, request, change).await;
+    match made {
+        Some(Ok(_)) if !published.status().is_success() => {}
+        Some(done) => return done,
+        None => {}
+    }
+    let refusal = Refusal::status(503, "the cluster did not take the change");
+    Err(refusal.into())
 }
 
 /// Applies `edit`, stores what it makes, and answers what it says.
@@ -63,6 +107,7 @@ pub(super) async fn change<T: Send + 'static>(
         let _file = file.unwrap_or_else(PoisonError::into_inner);
         let mut registry = load(&node.data_dir)?;
         let before = bytes_of(&registry)?;
+        registry.end_lost(&node.id, &node.ml.local.running(), now_millis());
         let new_id = || id::generate().map_err(|err| Refusal::status(500, err.to_string()));
         let at = At {
             now: now_millis(),
@@ -81,6 +126,7 @@ pub(super) async fn change<T: Send + 'static>(
         }
         let (dir, name) = FILE.split_once('/').unwrap_or(("", FILE));
         crate::security::store::write_private(&node.data_dir.join(dir), name, &bytes)?;
+        node.ml.local.keep(&registry);
         Ok(answer)
     })
     .await?;

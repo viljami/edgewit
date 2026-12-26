@@ -244,7 +244,10 @@ impl Plan {
                 vec![Tensor::response(found.unwrap_or(answer))]
             }
         };
-        Ok(Output { tensors, status })
+        Ok(Output {
+            tensors,
+            status: Some(status),
+        })
     }
 }
 

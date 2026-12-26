@@ -8,10 +8,11 @@ use axum::{
 };
 use edgewit_ml::{model::Model, registry};
 
-use super::{Params, Searched, checked, parse, store, trust};
+use super::{Params, Searched, checked, local::jobs, parse, store, trust};
 use crate::{error::OpenSearchError, params, render, state::AppState};
 
-/// Handles `POST /_plugins/_ml/models/_register`: registers a model behind a connector, and deploys it with `deploy`.
+/// Handles `POST /_plugins/_ml/models/_register`: registers a model behind a connector, or one that runs inside Edgewit,
+/// and deploys it with `deploy`.
 ///
 /// # Errors
 ///
@@ -20,7 +21,7 @@ use crate::{error::OpenSearchError, params, render, state::AppState};
     post,
     path = "/_plugins/_ml/models/_register",
     responses(
-        (status = 200, description = "Its `model_id`, and the task that is done."),
+        (status = 200, description = "Its `model_id`, and the task that is done. A model that runs inside Edgewit gets its id when the task is completed."),
         (status = 400, description = "It cannot be used."),
         (status = 404, description = "Its connector is not there.")
     )
@@ -34,6 +35,10 @@ pub async fn register(
     let pretty = checked(&uri, &query, &["deploy"])?;
     let deploy = params::boolean(&query, "deploy")?.unwrap_or(false);
     let body = parse(&body, "request body is required")?;
+    if jobs::is_local(&body) {
+        let answer = jobs::register(&state, &body, deploy).await?;
+        return Ok(render::json(&answer, pretty));
+    }
     let trust = trust(&state);
     let answer = store::change(&state, move |registry, at| {
         registry.register(&body, deploy, at, &trust)
@@ -123,6 +128,7 @@ pub async fn delete(
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
     let answer = store::change(&state, move |registry, _| registry.delete_model(&id)).await?;
+    tokio::spawn(async move { jobs::tidy(&state).await });
     Ok(render::json(&answer, pretty))
 }
 
@@ -136,7 +142,7 @@ pub async fn delete(
     path = "/_plugins/_ml/models/{id}/_deploy",
     params(("id" = String, Path, description = "The model.")),
     responses(
-        (status = 200, description = "The task that is done."),
+        (status = 200, description = "The task, which is done for a model behind a connector."),
         (status = 404, description = "No such model.")
     )
 )]
@@ -147,7 +153,11 @@ pub async fn deploy(
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
-    let answer = store::change(&state, move |registry, at| registry.deploy(&id, at)).await?;
+    let answer = if jobs::runs_here(&state, &id).await? {
+        jobs::deploy(&state, id).await?
+    } else {
+        store::change(&state, move |registry, at| registry.deploy(&id, at)).await?
+    };
     Ok(render::json(&answer, pretty))
 }
 
