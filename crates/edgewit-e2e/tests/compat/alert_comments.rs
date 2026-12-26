@@ -6,18 +6,13 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
+    alerting::created,
     call::{call, ok},
     index::{delete_index_quietly, put_index, unique_name},
 };
 
 const MONITORS: &str = "/_plugins/_alerting/monitors";
 const COMMENTS: &str = "/_plugins/_alerting/comments";
-
-async fn created(path: &str, body: &Value) -> Value {
-    let (status, answer) = call("POST", path, Some(&body.to_string())).await;
-    assert_eq!(status, StatusCode::CREATED, "{answer}");
-    answer
-}
 
 /// An index, a monitor of it that always fires, and its alert.
 async fn alarmed() -> (String, String, String) {
@@ -38,7 +33,7 @@ async fn alarmed() -> (String, String, String) {
             "actions": [],
         }}],
     });
-    let made = created(MONITORS, &monitor).await;
+    let made = created("POST", MONITORS, &monitor).await;
     let monitor = made["_id"].as_str().unwrap().to_owned();
     ok("POST", &format!("{MONITORS}/{monitor}/_execute"), None).await;
     let alerts = ok(
@@ -55,8 +50,13 @@ async fn alarmed() -> (String, String, String) {
 async fn a_comment_is_written_changed_found_and_deleted() {
     let (index, monitor, alert) = alarmed().await;
     let on_alert = format!("{COMMENTS}/{alert}");
-    let made = created(&on_alert, &json!({"content": "disk is full", "more": 1})).await;
-    let other = created(&on_alert, &json!({"content": "  "})).await;
+    let made = created(
+        "POST",
+        &on_alert,
+        &json!({"content": "disk is full", "more": 1}),
+    )
+    .await;
+    let other = created("POST", &on_alert, &json!({"content": "  "})).await;
     let id = made["_id"].as_str().unwrap();
     let one = format!("{COMMENTS}/{id}");
     let change = json!({"content": "disk was full"}).to_string();

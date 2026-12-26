@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
 use crate::{
+    alerting::created,
     call::{call, ok},
     index::{delete_index_quietly, put_index, unique_name},
 };
@@ -36,12 +37,6 @@ fn monitor(indices: &Value, condition: &str) -> Value {
             "actions": [],
         }}],
     })
-}
-
-async fn created(method: &str, path: &str, body: &Value) -> Value {
-    let (status, answer) = call(method, path, Some(&body.to_string())).await;
-    assert_eq!(status, StatusCode::CREATED, "{answer}");
-    answer
 }
 
 async fn fresh_index() -> String {

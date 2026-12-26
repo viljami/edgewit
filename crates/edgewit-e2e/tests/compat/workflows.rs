@@ -7,18 +7,13 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
+    alerting::created,
     call::{call, ok},
     index::{delete_index_quietly, put_index, unique_name},
 };
 
 const MONITORS: &str = "/_plugins/_alerting/monitors";
 const WORKFLOWS: &str = "/_plugins/_alerting/workflows";
-
-async fn created(method: &str, path: &str, body: &Value) -> Value {
-    let (status, answer) = call(method, path, Some(&body.to_string())).await;
-    assert_eq!(status, StatusCode::CREATED, "{answer}");
-    answer
-}
 
 fn id(made: &Value) -> String {
     made["_id"].as_str().unwrap().to_owned()

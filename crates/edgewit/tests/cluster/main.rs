@@ -10,6 +10,7 @@ mod async_search;
 mod auto_create;
 mod awareness;
 mod balance;
+mod best_objects;
 mod buckets;
 mod bulk_refusals;
 mod busy;

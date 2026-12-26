@@ -108,10 +108,6 @@ fn queries_objects_and_empty_terms_inside_a_sample() {
     json!({"o": {"nested": {"path": "hops"}, "aggs": {"f": {"filter": {"match_all": {}}, "aggs": {"x": {"sampler": {}, "aggs": {"n": {"max": {"field": "hops.ip"}}}}}}}}}),
     "[sampler] under [nested] is not supported by Edgewit"
 )]
-#[case::the_hits_of_a_sample(
-    json!({"s": {"diversified_sampler": {"field": "ok"}, "aggs": {"t": {"terms": {"field": "tag"}, "aggs": {"h": {"top_hits": {}}}}}}}),
-    "[top_hits] under [diversified_sampler] is not supported by Edgewit"
-)]
 #[case::words_of_a_number(
     json!({"x": {"significant_text": {"field": "n"}}}),
     "Field [n] has no analyzer, but SignificantText requires an analyzed field"

@@ -74,10 +74,11 @@ pub async fn documents_are_changed(list: &str) {
     none(&others);
 }
 
-/// Runs each aggregation of `list` on its documents, in an index whose name starts with `name`.
+/// Runs each aggregation of `list` on its documents, in an index whose name starts with `name` (in the list: `items`).
 pub async fn aggregations_answer(list: &str, name: &str) {
-    let list: Value = serde_json::from_str(list).unwrap();
     let name = unique_name(name);
+    let list = list.replace(r#""_index": "items""#, &format!(r#""_index": "{name}""#));
+    let list: Value = serde_json::from_str(&list).unwrap();
     let body = json!({"settings": {"number_of_shards": 1}, "mappings": list["mappings"]});
     put_index(&name, Some(&body)).await;
     for (id, document) in list["documents"].as_array().unwrap().iter().enumerate() {
@@ -89,7 +90,11 @@ pub async fn aggregations_answer(list: &str, name: &str) {
     let mut others = Vec::new();
     for case in list["answers"].as_array().unwrap() {
         let (agg, expected) = (&case[0], &case[1]);
-        let body = json!({"size": 0, "aggs": {"a": agg}}).to_string();
+        let mut body = json!({"size": 0, "aggs": {"a": agg}});
+        if let Some(query) = list.get("query") {
+            body["query"] = query.clone();
+        }
+        let body = body.to_string();
         let (_, answer) = call("POST", &format!("/{name}/_search"), Some(&body)).await;
         let found = answer.get("error").map_or_else(
             || answer["aggregations"]["a"].clone(),
