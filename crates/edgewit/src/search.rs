@@ -8,7 +8,7 @@ use std::sync::Arc;
 use axum::{
     Extension,
     body::Bytes,
-    extract::{Path, Query, State},
+    extract::{FromRef as _, Path, Query, State},
     http::{Method, Uri},
     response::Response,
 };
@@ -22,7 +22,6 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     cluster::{Cluster, ccs},
-    contexts::Contexts,
     error::OpenSearchError,
     preference::{Only, Preference},
     security::{
@@ -109,9 +108,7 @@ pub async fn post(
     body: Bytes,
 ) -> Result<Response, Response> {
     run_search(
-        state.engine,
-        state.contexts,
-        state.cluster,
+        &state,
         Request {
             method: Method::POST,
             index,
@@ -146,9 +143,7 @@ pub async fn get(
     body: Bytes,
 ) -> Result<Response, Response> {
     run_search(
-        state.engine,
-        state.contexts,
-        state.cluster,
+        &state,
         Request {
             method: Method::GET,
             index,
@@ -167,17 +162,8 @@ fn shards(count: usize) -> Value {
     json!({"total": count, "successful": count, "skipped": 0, "failed": 0})
 }
 
-async fn run_search(
-    engine: Arc<Engine>,
-    contexts: Arc<Contexts>,
-    cluster: Option<Arc<Cluster>>,
-    request: Request,
-) -> Result<Response, Response> {
-    let held = scroll::Holders {
-        contexts,
-        engine,
-        cluster,
-    };
+async fn run_search(state: &AppState, request: Request) -> Result<Response, Response> {
+    let held = scroll::Holders::from_ref(state);
     let (prepared, shown) = Prepared::new(held, request, &[])?;
     let body = prepared.run().await?;
     Ok(shown.render(body))

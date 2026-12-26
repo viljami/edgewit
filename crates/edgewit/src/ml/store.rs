@@ -51,6 +51,9 @@ pub fn load(data_dir: &Path) -> io::Result<Registry> {
 pub(super) async fn read(state: &AppState) -> Result<Registry, OpenSearchError> {
     let node = Arc::clone(&state.node);
     blocking(move || {
+        // A task that ends in between would look like one that nobody works on.
+        let file = node.ml.file.lock();
+        let _file = file.unwrap_or_else(PoisonError::into_inner);
         let mut registry = load(&node.data_dir)?;
         registry.end_lost(&node.id, &node.ml.local.running(), now_millis());
         Ok(registry)

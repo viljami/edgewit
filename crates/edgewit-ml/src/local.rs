@@ -8,8 +8,52 @@ use crate::{
     fields::{Fields, object, text},
 };
 
-/// The function of these models, the only one so far.
-pub const TEXT_EMBEDDING: &str = "TEXT_EMBEDDING";
+/// What such a model does.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Function {
+    /// It turns a text into a vector.
+    #[default]
+    TextEmbedding,
+    /// It says how well a text answers a question.
+    TextSimilarity,
+}
+
+impl Function {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::TextEmbedding => "TEXT_EMBEDDING",
+            Self::TextSimilarity => "TEXT_SIMILARITY",
+        }
+    }
+
+    /// The function called `name`, in capitals.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        [Self::TextEmbedding, Self::TextSimilarity]
+            .into_iter()
+            .find(|function| function.name() == name)
+    }
+
+    /// Refuses a call that names another `algorithm`. One that names none is for `remote`.
+    ///
+    /// # Errors
+    ///
+    /// It is another one.
+    pub fn check(self, algorithm: &str) -> Result<(), Refusal> {
+        let is_known = [self.name(), "remote"]
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(algorithm));
+        if is_known {
+            return Ok(());
+        }
+        Err(Refusal::bad(format!(
+            "The model runs [{}], not [{algorithm}]",
+            self.name().to_lowercase()
+        )))
+    }
+}
 
 /// How many bytes of a model OpenSearch keeps in one document, by which it counts them.
 const CHUNK: u64 = 10_000_000;
@@ -33,6 +77,9 @@ impl Format {
 /// The archive that a model is in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Content {
+    /// Models that were registered before there were others are of the first one.
+    #[serde(default)]
+    pub function: Function,
     pub model_format: Format,
     /// The version that a request gives it, which is part of the address of a pretrained model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -48,12 +95,12 @@ pub struct Content {
 }
 
 impl Content {
-    /// The content that `fields`, a request to register a model, names.
+    /// The content for `function` that `fields`, a request to register a model, names.
     ///
     /// # Errors
     ///
     /// It has no format or one that is not known, or is a pretrained model without a version.
-    pub(crate) fn read(fields: &Fields) -> Result<Self, Refusal> {
+    pub(crate) fn read(fields: &Fields, function: Function) -> Result<Self, Refusal> {
         let named = text(fields, "model_format")?;
         let format = match named.map(|name| name.to_uppercase()).as_deref() {
             None => return Err(Refusal::bad("model format is null")),
@@ -62,6 +109,7 @@ impl Content {
             Some(_) => return Err(Refusal::bad("Wrong model format")),
         };
         let content = Self {
+            function,
             model_format: format,
             version: text(fields, "version")?,
             url: text(fields, "url")?,
@@ -111,7 +159,7 @@ impl Content {
     pub(crate) fn show(&self, shown: &mut Map<String, Value>) {
         let size = self.model_content_size_in_bytes;
         shown.extend([
-            ("algorithm".to_owned(), json!(TEXT_EMBEDDING)),
+            ("algorithm".to_owned(), json!(self.function)),
             ("model_format".to_owned(), json!(self.model_format)),
             ("model_content_size_in_bytes".to_owned(), json!(size)),
             (
@@ -123,19 +171,24 @@ impl Content {
     }
 }
 
-/// The configuration of a model that runs inside Edgewit, which has to say what its vectors are.
+/// The configuration of a model that runs inside Edgewit. One for vectors has to say what those are.
 ///
 /// # Errors
 ///
 /// Something is missing.
-pub(crate) fn config(value: &Value) -> Result<Map<String, Value>, Refusal> {
+pub(crate) fn config(value: &Value, function: Function) -> Result<Map<String, Value>, Refusal> {
     let mut config = object(value, "model_config")?.clone();
-    for (name, what) in [
+    let needed = [
         ("model_type", "model type"),
         ("embedding_dimension", "embedding dimension"),
         ("framework_type", "framework type"),
-    ] {
-        if config.get(name).is_none_or(Value::is_null) {
+    ];
+    let count = match function {
+        Function::TextEmbedding => needed.len(),
+        Function::TextSimilarity => 1,
+    };
+    for (name, what) in &needed[..count] {
+        if config.get(*name).is_none_or(Value::is_null) {
             return Err(Refusal::bad(format!("{what} is null")));
         }
     }

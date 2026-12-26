@@ -24,6 +24,7 @@ pub mod distance_feature;
 pub mod exists;
 pub mod expensive;
 pub mod explain;
+mod ext;
 pub mod fetch_fields;
 mod finish;
 pub mod full_text;

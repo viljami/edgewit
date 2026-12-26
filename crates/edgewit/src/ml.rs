@@ -1,8 +1,9 @@
 //! Connectors and models (ADR 0340, 0342): `_plugins/_ml`, as the ML Commons plugin of OpenSearch answers it. What they are
 //! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`],
-//! [`tasks`], [`predict`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]) and the
+//! [`tasks`], [`predict`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]) and the
 //! models that run inside Edgewit ([`local`]).
 
+pub(crate) mod asked;
 pub mod connectors;
 pub mod groups;
 pub mod local;

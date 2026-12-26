@@ -12,24 +12,6 @@ use crate::{
 /// The name that OpenSearch gives the vector of a text.
 const NAME: &str = "sentence_embedding";
 
-/// Refuses a call that names an `algorithm` which these models do not have. One that names none is for `remote`.
-///
-/// # Errors
-///
-/// It is another one.
-pub fn check(algorithm: &str) -> Result<(), Refusal> {
-    let known = ["text_embedding", "remote"];
-    if known
-        .iter()
-        .any(|name| name.eq_ignore_ascii_case(algorithm))
-    {
-        return Ok(());
-    }
-    Err(Refusal::bad(format!(
-        "The model runs [text_embedding], not [{algorithm}]"
-    )))
-}
-
 /// What a text is, for the models that treat questions and documents differently.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -115,11 +97,7 @@ impl Call {
     /// The part of the answer for one text with `vector`.
     #[must_use]
     pub fn output(&self, vector: &[f32]) -> Output {
-        let mut tensor = Tensor::numbers(
-            NAME,
-            "FLOAT32",
-            vector.iter().copied().map(number).collect(),
-        );
+        let mut tensor = Tensor::floats(NAME, vector);
         if !self.has_numbers {
             tensor.data = None;
         }
@@ -132,14 +110,6 @@ impl Call {
             status: None,
         }
     }
-}
-
-/// `number` with as few digits as it takes to tell it from others of its size.
-fn number(number: f32) -> Value {
-    number
-        .to_string()
-        .parse::<f64>()
-        .map_or(Value::Null, Value::from)
 }
 
 fn kind(fields: &Fields) -> Result<Option<Kind>, Refusal> {

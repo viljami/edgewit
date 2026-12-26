@@ -18,6 +18,7 @@ pub mod post;
 pub mod pre;
 pub mod predict;
 pub mod registry;
+pub mod similarity;
 pub mod table;
 pub mod task;
 pub mod template;
