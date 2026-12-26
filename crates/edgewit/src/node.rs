@@ -52,6 +52,8 @@ pub struct Node {
     pub alerting: Arc<crate::alerting::Alerting>,
     /// What the runs of index transforms (ADR 0321) keep.
     pub transforms: Arc<crate::transforms::Transforms>,
+    /// What the anomaly detectors (ADR 0346) know.
+    pub detectors: Arc<crate::detectors::Detectors>,
     /// The clusters `_reindex` may read from (ADR 0136).
     pub remotes: Arc<crate::reindex::remote::Remotes>,
     /// The cluster settings `PUT /_cluster/settings` keeps.
@@ -99,6 +101,7 @@ impl Default for Node {
             ml: Arc::default(),
             alerting: Arc::default(),
             transforms: Arc::default(),
+            detectors: Arc::new(crate::detectors::Detectors::new()),
             remotes: Arc::default(),
             settings: Arc::default(),
             pipelines: Arc::default(),
@@ -158,6 +161,7 @@ impl Node {
             ml: Arc::new(crate::ml::Ml::new(&config.ml).map_err(io::Error::other)?),
             alerting: Arc::default(),
             transforms: Arc::default(),
+            detectors: Arc::new(crate::detectors::Detectors::new()),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,
             ),

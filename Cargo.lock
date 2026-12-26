@@ -878,6 +878,7 @@ dependencies = [
  "edgewit-cluster",
  "edgewit-core",
  "edgewit-crypto",
+ "edgewit-detector",
  "edgewit-encoder",
  "edgewit-find",
  "edgewit-metrics",
@@ -1020,6 +1021,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-detector"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "edgewit-core",
+ "edgewit-forest",
+ "num-traits",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "edgewit-e2e"
 version = "22.11.0"
 dependencies = [
@@ -1060,6 +1074,14 @@ version = "22.11.0"
 dependencies = [
  "rstest",
  "serde_json",
+]
+
+[[package]]
+name = "edgewit-forest"
+version = "0.0.0"
+dependencies = [
+ "num-traits",
+ "serde",
 ]
 
 [[package]]
@@ -1201,7 +1223,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-wordpiece"
-version = "0.0.0"
+version = "22.10.0"
 dependencies = [
  "flate2",
  "regex-syntax",

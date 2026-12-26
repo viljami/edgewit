@@ -3,6 +3,12 @@
 /// `MurmurHash3` x64 128 with seed 0, in two halves.
 #[must_use]
 pub fn murmur3(bytes: &[u8]) -> (u64, u64) {
+    seeded(bytes, 0)
+}
+
+/// [`murmur3`] with `seed`.
+#[must_use]
+pub fn seeded(bytes: &[u8], seed: u64) -> (u64, u64) {
     const C1: u64 = 0x87c3_7b91_1142_53d5;
     const C2: u64 = 0x4cf5_ad43_2745_937f;
     let word = |chunk: &[u8]| {
@@ -13,7 +19,7 @@ pub fn murmur3(bytes: &[u8]) -> (u64, u64) {
     };
     let mix1 = |k: u64| k.wrapping_mul(C1).rotate_left(31).wrapping_mul(C2);
     let mix2 = |k: u64| k.wrapping_mul(C2).rotate_left(33).wrapping_mul(C1);
-    let (mut h1, mut h2) = (0_u64, 0_u64);
+    let (mut h1, mut h2) = (seed, seed);
     let mut blocks = bytes.chunks_exact(16);
     for block in &mut blocks {
         h1 ^= mix1(word(&block[..8]));

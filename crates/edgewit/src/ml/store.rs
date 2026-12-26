@@ -8,10 +8,6 @@ use std::{
     sync::{Arc, PoisonError},
 };
 
-use axum::{
-    http::{Method, StatusCode},
-    response::IntoResponse as _,
-};
 use edgewit_core::{atomic_file, id};
 use edgewit_ml::{
     Refusal,
@@ -19,7 +15,7 @@ use edgewit_ml::{
 };
 
 use crate::{
-    cluster::route::changing, error::OpenSearchError, indices::blocking,
+    cluster::route::changing_state, error::OpenSearchError, indices::blocking,
     security::audit::now_millis, state::AppState,
 };
 
@@ -71,28 +67,7 @@ pub(super) async fn change_later<T: Send + 'static>(
     state: &AppState,
     edit: impl FnOnce(&mut Registry, At) -> Result<T, Refusal> + Send + 'static,
 ) -> Result<T, OpenSearchError> {
-    let Some(cluster) = &state.cluster else {
-        return change(state, edit).await;
-    };
-    let mut made = None;
-    let change = async {
-        let done = change(state, edit).await;
-        let status = done
-            .as_ref()
-            .err()
-            .map_or(StatusCode::OK, OpenSearchError::status);
-        made = Some(done);
-        status.into_response()
-    };
-    let request = (&Method::POST, "/_plugins/_ml/models/_register");
-    let published = changing(cluster, &state.engine, &state.node, request, change).await;
-    match made {
-        Some(Ok(_)) if !published.status().is_success() => {}
-        Some(done) => return done,
-        None => {}
-    }
-    let refusal = Refusal::status(503, "the cluster did not take the change");
-    Err(refusal.into())
+    changing_state(state, "/_plugins/_ml/models/_register", change(state, edit)).await
 }
 
 /// Applies `edit`, stores what it makes, and answers what it says.

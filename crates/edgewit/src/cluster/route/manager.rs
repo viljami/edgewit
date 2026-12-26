@@ -12,6 +12,7 @@ use axum::{
 };
 use edgewit_cluster::ClusterState;
 use edgewit_core::engine::Engine;
+use edgewit_notifications::Refusal;
 use tokio::time::Instant;
 
 use super::{Context, FORWARD_TIMEOUT, Kind, STATE_VERSION, classify, run_here, send, unavailable};
@@ -20,6 +21,7 @@ use crate::{
     error::OpenSearchError,
     manager_timeout::ManagerTimeout,
     node::Node,
+    state::AppState,
 };
 
 /// How often a waiting request looks for a cluster manager.
@@ -135,6 +137,45 @@ pub(crate) async fn changing(
     };
     let published = async { publish(cluster, engine, node, change.await, before).await };
     crate::cluster::tasks::as_task(published).await
+}
+
+/// Makes the `change`, for a request to `path` that does not hold the metadata lock or for none. In a cluster it is made
+/// as [`changing`] makes it, and published.
+///
+/// # Errors
+///
+/// Those of `change`, or this node is no longer the cluster manager.
+pub(crate) async fn changing_state<T>(
+    state: &AppState,
+    path: &str,
+    change: impl Future<Output = Result<T, OpenSearchError>>,
+) -> Result<T, OpenSearchError> {
+    let Some(cluster) = &state.cluster else {
+        return change.await;
+    };
+    let mut made = None;
+    let change = async {
+        let done = change.await;
+        let status = done
+            .as_ref()
+            .err()
+            .map_or(StatusCode::OK, OpenSearchError::status);
+        made = Some(done);
+        status.into_response()
+    };
+    let request = (&Method::POST, path);
+    let published = changing(cluster, &state.engine, &state.node, request, change).await;
+    match made {
+        Some(Ok(_)) if !published.status().is_success() => {}
+        Some(done) => return done,
+        None => {}
+    }
+    Err(Refusal {
+        status: 503,
+        kind: "status_exception",
+        reason: "the cluster did not take the change".into(),
+    }
+    .into())
 }
 
 /// Publishes the change that `response` says was made, or puts the metadata back to `before` when it is the cluster's

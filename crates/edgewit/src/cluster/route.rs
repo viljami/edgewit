@@ -27,7 +27,7 @@ mod manager;
 mod sum;
 use document::{auto_id, document};
 pub use escape::{percent_decode, rewritten, routing};
-pub(crate) use manager::changing;
+pub(crate) use manager::{changing, changing_state};
 pub(super) use manager::{metadata, metadata_now};
 pub use sum::sum_into;
 
@@ -192,6 +192,7 @@ fn classify_plugin(method: &Method, segments: &[&str], write: bool) -> Kind {
         ["_alerting", "monitors", "_search"]
         | ["_ml", .., "_predict" | "_search"]
         | ["_ml", "_predict", ..] => Kind::Local,
+        ["_anomaly_detection", rest @ ..] => detection(rest, write),
         ["_replication", _, "_start"] if write => Kind::RemoteMetadata,
         ["_transform"] | ["_transform", "_preview"] if method == Method::POST => Kind::Search,
         [
@@ -207,6 +208,19 @@ fn classify_plugin(method: &Method, segments: &[&str], write: bool) -> Kind {
         ["_sql"] | ["_sql", "close"] => Kind::Sql,
         ["_ppl"] => Kind::Search,
         ["_asynchronous_search", rest @ ..] => asynchronous(rest),
+        _ => Kind::Local,
+    }
+}
+
+/// What a request for `/_plugins/_anomaly_detection` and the segments `rest` is.
+fn detection(rest: &[&str], write: bool) -> Kind {
+    match rest {
+        // The manager has the models of the detectors.
+        ["stats", ..] | ["detectors", _, "_profile", ..] => Kind::Manager,
+        ["detectors", "_validate" | "results", ..]
+        | ["detectors", .., "_preview" | "_search" | "_topAnomalies"] => Kind::Local,
+        // The documents of a new one are searched before it is written.
+        _ if write => Kind::RemoteMetadata,
         _ => Kind::Local,
     }
 }

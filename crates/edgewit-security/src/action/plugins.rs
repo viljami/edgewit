@@ -9,6 +9,7 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_rollup", "jobs", rest @ ..] => rollups(method, rest),
         ["_transform", rest @ ..] => transforms(method, rest),
         ["_sm", "policies", rest @ ..] => snapshot_management(method, rest),
+        ["_anomaly_detection", rest @ ..] => anomaly_detection(method, rest),
         ["_alerting", rest @ ..] => alerting(method, rest),
         ["_notifications", rest @ ..] => notifications(method, rest),
         ["_ml", rest @ ..] => ml(method, rest),
@@ -73,6 +74,33 @@ fn transforms(method: &str, rest: &[&str]) -> Access {
         ([_, "_start"], _) => "cluster:admin/opendistro/transform/start",
         ([_, "_stop"], _) => "cluster:admin/opendistro/transform/stop",
         ([_, "_explain"], _) => "cluster:admin/opendistro/transform/explain",
+        _ => UNCLASSIFIED,
+    };
+    cluster(&[action])
+}
+
+fn anomaly_detection(method: &str, rest: &[&str]) -> Access {
+    let action = match (rest, method) {
+        (["stats", ..] | [_, "stats", ..], _) => "cluster:admin/opendistro/ad/detector/stats",
+        (["detectors", rest @ ..], method) => match (rest, method) {
+            ([], "POST") | ([_], "PUT") => "cluster:admin/opendistro/ad/detector/write",
+            (["count" | "match"], _) => "cluster:admin/opendistro/ad/detector/info",
+            (["_search"], _) => "cluster:admin/opendistro/ad/detector/search",
+            (["_validate", ..], _) => "cluster:admin/opendistro/ad/detector/validate",
+            (["_preview"] | [_, "_preview"], _) => "cluster:admin/opendistro/ad/detector/preview",
+            (["tasks", "_search"], _) => "cluster:admin/opendistro/ad/tasks/search",
+            (["results"], "DELETE") => "cluster:admin/opendistro/ad/results/delete",
+            (["results", "_search", ..], _) => "cluster:admin/opendistro/ad/result/search",
+            ([_, "results", "_topAnomalies"], _) => {
+                "cluster:admin/opendistro/ad/result/topAnomalies"
+            }
+            ([_, "_start" | "_stop"], _) => "cluster:admin/opendistro/ad/detector/jobmanagement",
+            ([_, "_profile", ..], _) | ([_], "GET" | "HEAD") => {
+                "cluster:admin/opendistro/ad/detectors/get"
+            }
+            ([_], "DELETE") => "cluster:admin/opendistro/ad/detector/delete",
+            _ => UNCLASSIFIED,
+        },
         _ => UNCLASSIFIED,
     };
     cluster(&[action])

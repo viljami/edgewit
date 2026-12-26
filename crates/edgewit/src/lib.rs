@@ -23,6 +23,7 @@ pub mod data_streams;
 pub mod decommission;
 mod definition_routes;
 pub mod delete_by_query;
+pub mod detectors;
 mod documented;
 pub mod documents;
 pub mod encryption;
@@ -344,7 +345,7 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    let router = decommission::routes(weighted::routes(router));
+    let router = detectors::routes(decommission::routes(weighted::routes(router)));
     cat::routes::routes(ml::routes(transforms::routes(alerting::routes(
         notifications::routes(forward::routes(ccr::routes(router))),
     ))))
