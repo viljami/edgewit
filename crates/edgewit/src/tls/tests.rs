@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use super::acceptor;
+use super::{acceptor, check_clients, from_config};
+use crate::config::{ClientAuth, Tls};
 
 /// A self-signed certificate for `localhost` and its key, written as PEM files in `dir`.
 fn write_pair(dir: &Path) -> (std::path::PathBuf, std::path::PathBuf) {
@@ -52,4 +53,44 @@ fn a_key_of_another_certificate_is_refused_without_quoting_it() {
         "{err}"
     );
     assert!(!err.contains("PRIVATE KEY"), "{err}");
+}
+
+#[test]
+fn a_file_of_authorities_is_checked_at_the_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let (cert, key) = write_pair(dir.path());
+    let tls = |ca: &Path| Tls {
+        cert_file: Some(cert.clone()),
+        key_file: Some(key.clone()),
+        client_ca_file: Some(ca.to_owned()),
+        client_auth: ClientAuth::Optional,
+    };
+    assert!(from_config(&tls(&cert)).unwrap().is_some());
+    let err = from_config(&tls(&key)).err().unwrap();
+    assert!(err.starts_with("tls.client_ca_file"), "{err}");
+}
+
+#[test]
+fn a_domain_for_client_certificates_needs_their_authorities() {
+    let authc = |domain: &str| {
+        let text = format!(
+            "_meta: {{type: config, config_version: 2}}\nconfig: {{dynamic: {{authc: {{c: {{{domain}}}}}}}}}"
+        );
+        edgewit_security::authc::parse(&text, Path::new("/"), &|_| None).unwrap()
+    };
+    let clients =
+        authc("http_authenticator: {type: clientcert}, authentication_backend: {type: noop}");
+    let passwords = authc("http_authenticator: {type: basic}");
+    let with = Tls {
+        client_ca_file: Some("/ca.pem".into()),
+        ..Tls::default()
+    };
+    let without = Tls::default();
+    let err = check_clients(&without, &clients).unwrap_err();
+    assert_eq!(
+        err,
+        "config.yml: authc.c: clientcert needs tls.client_ca_file"
+    );
+    assert_eq!(check_clients(&with, &clients), Ok(()));
+    assert_eq!(check_clients(&without, &passwords), Ok(()));
 }

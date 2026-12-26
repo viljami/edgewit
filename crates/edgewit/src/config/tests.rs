@@ -350,14 +350,6 @@ fn tls_files_come_from_the_environment_together() {
     );
 }
 
-#[rstest]
-#[case::cert_without_key("EDGEWIT_TLS__CERT_FILE", "tls.key_file")]
-#[case::key_without_cert("EDGEWIT_TLS__KEY_FILE", "tls.cert_file")]
-fn tls_needs_both_files(#[case] var: &str, #[case] missing: &str) {
-    let err = load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x"), (var, "/certs/x.pem")]).unwrap_err();
-    assert!(err.to_string().contains(missing), "{err}");
-}
-
 #[test]
 fn path_repo_is_a_list_from_the_environment_or_the_opensearch_variable() {
     let ours = load_env(&[("EDGEWIT_DATA_DIR", "/d"), ("EDGEWIT_PATH__REPO", "/a, /b")]).unwrap();

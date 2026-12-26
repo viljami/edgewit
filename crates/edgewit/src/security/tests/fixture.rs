@@ -7,8 +7,9 @@ use axum::{
     middleware,
 };
 use axum_test::TestServer;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use edgewit_core::{catalog::Catalog, engine::Engine};
-use edgewit_security::{Security, apitoken, authc};
+use edgewit_security::{Security, apitoken, authc, certificate::Certificate};
 use tempfile::TempDir;
 
 use super::{HASH, MAPPING, ROLES, Settings, USERS};
@@ -18,6 +19,9 @@ use crate::security::{Layer, audit::Auditor, protect, store, tokens::Tokens};
 /// without it comes from an unknown client.
 pub const PEER: &str = "x-test-peer";
 
+/// The header with the certificate (DER in base64) that the client showed, as the connection has it in the server.
+pub const CERTIFICATE: &str = "x-test-certificate";
+
 async fn connected(mut request: Request) -> Request {
     let peer = request.headers().get(PEER).map(|value| {
         let text = value.to_str().expect("peer");
@@ -25,6 +29,13 @@ async fn connected(mut request: Request) -> Request {
     });
     if let Some(peer) = peer {
         request.extensions_mut().insert(ConnectInfo(peer));
+    }
+    let certificate = request.headers().get(CERTIFICATE).map(|value| {
+        let der = STANDARD.decode(value).expect("base64");
+        Certificate::new(&[der]).expect("a certificate")
+    });
+    if let Some(certificate) = certificate {
+        request.extensions_mut().insert(Arc::new(certificate));
     }
     request
 }

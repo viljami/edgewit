@@ -98,6 +98,20 @@ fn a_proxy_signs_users_in(#[case] kind: &str, #[case] more: &str) {
     assert!(parsed(SHIPPED).expect("the shipped file").xff.is_none());
 }
 
+#[test]
+fn a_client_certificate_signs_users_in() {
+    let file = |setting: &str| {
+        parsed(&format!(
+            "config: {{dynamic: {{authc: {{c: {{http_authenticator: {{type: clientcert, config: {{{setting}: cn}}}}, \
+             authentication_backend: {{type: noop}}}}}}}}}}"
+        ))
+    };
+    let authc = file("username_attribute").expect("a client certificate");
+    assert!(matches!(authc.domains[0].method, Method::ClientCert(_)));
+    let refusal = file("name_attribute").expect_err("no such setting");
+    assert!(refusal.contains("name_attribute"), "{refusal}");
+}
+
 #[rstest]
 #[case::proxy_without_addresses(
     "{authc: {p: {http_authenticator: {type: proxy, config: {user_header: x}}, authentication_backend: {type: noop}}}}",
