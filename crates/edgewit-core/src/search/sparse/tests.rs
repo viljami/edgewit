@@ -73,6 +73,7 @@ fn a_query_names_a_field() {
 #[case::no_filter(r#"{"f": {"method_parameters": {"filter": null}}}"#, 44)]
 #[case::filter_before_another(r#"{"f": {"method_parameters": {"filter": null, "k": 1}}}"#, 46)]
 #[case::nothing_to_find(r#"{"f": {}}"#, 9)]
+#[case::a_text(r#"{"f": "x"}"#, 11)]
 fn a_refusal_has_a_place(#[case] body: &str, #[case] column: usize) {
     let refused = parse(&json_tree::parse(body).unwrap()).unwrap_err();
     assert_eq!(refused.place().map(|pos| pos.col), Some(column));

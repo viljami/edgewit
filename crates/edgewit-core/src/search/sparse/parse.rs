@@ -34,21 +34,26 @@ struct Read {
 pub fn parse(body: &Node) -> Result<Query, IndexError> {
     let fields = object(NAME, body)?;
     let mut read = Read::default();
-    let name = match fields {
+    let field = match fields {
         [] => return Err(several(NAME, "null", body.end)),
         [field, rest @ ..] => {
             read.field(&field.value, rest)?;
             if let (Kind::Object(_), [second, ..]) = (&field.value.kind, rest) {
                 return Err(several(&field.name, &second.name, second.pos));
             }
-            &field.name
+            field
         }
     };
+    // Passing over a text, OpenSearch reads on to the end of the clause around the query.
+    let mut end = body.end;
+    if !matches!(field.value.kind, Kind::Object(_)) {
+        end.col += 1;
+    }
     Ok(Query::Sparse(Box::new(Sparse {
-        field: name.clone(),
+        field: field.name.clone(),
         boost: read.boost.unwrap_or(1.0),
         is_filtered: read.is_filtered,
-        tokens: read.sought().map_err(|error| error.read_at(body.end))?,
+        tokens: read.sought().map_err(|error| error.read_at(end))?,
     })))
 }
 

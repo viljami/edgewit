@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use crate::{
-    call::{call, ok},
+    call::call,
     index::{delete_index_quietly, put_index, unique_name},
 };
 
@@ -40,12 +40,9 @@ async fn items_are_read_as_listed() {
     });
     put_index(&name, Some(&json!({"mappings": {"properties": fields}}))).await;
     let document = json!({"n": 1, "k": "x", "o": {"n": 1}}).to_string();
-    ok(
-        "PUT",
-        &format!("/{name}/_doc/1?refresh=true"),
-        Some(&document),
-    )
-    .await;
+    let path = format!("/{name}/_doc/1?refresh=true");
+    let (status, answer) = call("PUT", &path, Some(&document)).await;
+    assert_eq!(status, 201, "{answer}");
     let list: Vec<[String; 2]> = serde_json::from_str(LIST).unwrap();
     let mut others = Vec::new();
     for [body, expected] in &list {
