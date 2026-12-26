@@ -137,14 +137,18 @@ fn check_format(
         FieldType::Binary(_) | FieldType::RankFeatures | FieldType::Percolator if !docvalues => {
             " doesn't support formats.".to_owned()
         }
-        FieldType::GeoShape(_) | FieldType::Binary(_) => return Ok(()),
+        FieldType::GeoShape(_) | FieldType::XyShape(_) | FieldType::Binary(_) => return Ok(()),
         FieldType::Range(ends) if Unit::of(ends).is_some() => return check_given(format),
         field if Unit::of(field).is_some() => return check_given(format),
         field if docvalues && is_number(field) || is_count(mappings, &target) => {
             return Decimal::parse(format).map(|_| ());
         }
-        FieldType::GeoPoint if !docvalues && matches!(format, "geojson" | "wkt") => return Ok(()),
-        FieldType::GeoPoint if !docvalues => {
+        FieldType::GeoPoint | FieldType::XyPoint
+            if !docvalues && matches!(format, "geojson" | "wkt") =>
+        {
+            return Ok(());
+        }
+        FieldType::GeoPoint | FieldType::XyPoint if !docvalues => {
             return Err(IndexError::illegal_argument(format!(
                 "Unrecognized geometry format [{format}]."
             )));

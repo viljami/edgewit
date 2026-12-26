@@ -359,6 +359,8 @@ fn holds_values(field: &FieldType) -> bool {
             | FieldType::Percolator
             | FieldType::GeoPoint
             | FieldType::GeoShape(_)
+            | FieldType::XyPoint
+            | FieldType::XyShape(_)
             | FieldType::Object(_)
     )
 }

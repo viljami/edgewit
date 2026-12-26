@@ -4,13 +4,14 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Indexable, Piece, decode, degrees, spot, spot_up};
-use crate::geo::shape::{Geometry, Path, Place, Reading, read};
+use crate::geo::shape::{Geometry, Path, Place, Reading, Surface, read};
 
 fn cut(shape: &Value, right: bool) -> Vec<Piece> {
     let how = Reading {
         right,
         coerce: false,
         ignore_z: true,
+        on: Surface::Globe,
     };
     let shape = Indexable::of(&read(shape, how).unwrap(), right).unwrap();
     let pieces = decode(&shape.code);
@@ -160,6 +161,7 @@ fn a_code_that_ends_early_keeps_the_pieces_before() {
             right: true,
             coerce: false,
             ignore_z: true,
+            on: Surface::Globe,
         },
     );
     let code = Indexable::of(&shape.unwrap(), true).unwrap().code;
@@ -188,6 +190,7 @@ fn a_bad_area_is_refused(#[case] shape: Value, #[case] reason: &str) {
         right: true,
         coerce: false,
         ignore_z: true,
+        on: Surface::Globe,
     };
     let error = Indexable::of(&read(&shape, how).unwrap(), true).unwrap_err();
     assert_eq!(error.reason, reason);

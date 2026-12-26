@@ -8,7 +8,7 @@ use crate::{
     error::IndexError,
     geo::{
         self, Point, Refusal,
-        shape::{area::Area, query::ring_of},
+        shape::{Surface, area::Area, query::ring_of},
     },
     json_tree::{Field, Kind, Node},
     search::{
@@ -70,6 +70,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         wanted: Wanted::Corners(Arc::new(points), validation),
         boost: weight,
         ignore_unmapped,
+        on: Surface::Globe,
     }))
 }
 

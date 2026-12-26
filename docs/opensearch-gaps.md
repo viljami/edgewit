@@ -21,7 +21,7 @@ refused. Done in 3.4.0, milestone 2 (ADR 0043): `grok` and `_ingest/processor/gr
 (ADR 0153, ADR 0154): `user_agent` and `geoip`. Done in 7.13.0 (ADR 0157): pipelines that move a
 document in a cluster. Edgewit's own since 9.0.0 (ADR 0184): `split_document`.
 Done in 22.6.0 (ADR 0297): `hierarchical_routing`, `acl_routing`, `temporal_routing`, with their search processors, and
-`split_to_fields`.
+`split_to_fields`. Done in vNEXT (ADR 0299): `geojson-feature`.
 
 ## 3. Index operations
 
@@ -47,10 +47,11 @@ Still missing:
 
 | Missing | Note |
 |---|---|
+| Field types `derived`, `semantic`, `sparse_vector` and `star_tree` | `xy_point` and `xy_shape` are done (vNEXT, ADR 0298) |
 | Zone ids and localized offsets in date patterns | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075), `locale` since 13.0.0 (ADR 0223) |
 | The filters `condition` and `predicate_token_filter`, and `type: scripted` in `index.similarity`, which need Painless | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155); every stemmer and `dictionary_decompounder` in 10.0.0 (ADR 0201); `min_hash` in 19.7.0 (ADR 0266), `hunspell` (ADR 0267) and word lists from files (ADR 0268) in 19.8.0, `hyphenation_decompounder` (ADR 0269) in 19.9.0, `delimited_payload`, `delimited_term_freq` and `type_as_payload` (ADR 0270) and `concatenate_graph` (ADR 0271) in 19.10.0 |
 | Queries: `script_score` with `painless` | `hybrid` is done (22.5.0, ADR 0296), `neural` in 22.7.0 (ADR 0341), `rank_feature` is done (14.6.0, ADR 0233), `percolate` in 14.13.0 (ADR 0240), `intervals` in 15.4.0 (ADR 0245), `span_*` in 16.1.0 (ADR 0246), `more_like_this` in 16.3.0 (ADR 0249), `distance_feature` and `terms` with values from documents in 17.1.0 (ADR 0251). `knn`, and `script_score` with `knn_score`, are done (12.1.0, ADR 0187) |
-| Aggregations: `scripted_metric` | `composite` has `missing_bucket` and `missing_order` since 15.2.0 (ADR 0244), `geotile_grid` as a source since 19.4.0 (ADR 0263), and orders addresses as numbers (ADR 0242). `children` and `parent` are done (14.9.0, ADR 0232) |
+| Aggregations: `scripted_metric` | `geohex_grid` is done (vNEXT, ADR 0299). `composite` has `missing_bucket` and `missing_order` since 15.2.0 (ADR 0244), `geotile_grid` as a source since 19.4.0 (ADR 0263), and orders addresses as numbers (ADR 0242). `children` and `parent` are done (14.9.0, ADR 0232) |
 | `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
 | Search body: `_script` in `sort`, `ext` for other plugins than `rerank` | Refused with a 400. `profile` is done (ADR 0183); `nested` and `_geo_distance` in `sort`, `terms_set` and `collate` in 14.7.0 (ADR 0230) |
 | Painless and every `script` | A non-goal; pipeline aggregations take arithmetic, comparisons, `if` and `Math` |

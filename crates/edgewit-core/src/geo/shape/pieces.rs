@@ -1,11 +1,12 @@
 //! What the index holds of a shape (ADR 0199): its points, the segments of its lines, and the triangles its areas are cut
 //! into, as Lucene's `LatLonShape` has them. A coordinate is one of 2^32 steps.
 
-use super::{Geometry, Path, in_range, rings};
+use super::{Geometry, Path, Reading, Surface, in_range, rings};
 use crate::error::IndexError;
 
 mod code;
 mod crossing;
+mod plane;
 mod triangles;
 
 pub use code::decode;
@@ -65,29 +66,51 @@ pub struct Indexable {
 }
 
 impl Indexable {
+    /// Cuts `shape`, read as `how` says.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`of`](Self::of) and [`on_plane`](Self::on_plane).
+    pub fn on(shape: &Geometry, how: Reading) -> Result<Self, IndexError> {
+        match how.on {
+            Surface::Globe => Self::of(shape, how.right),
+            Surface::Plane => Self::on_plane(shape),
+        }
+    }
+
     /// Cuts `shape`; `right` is whether the outer edges of its areas go counterclockwise.
     ///
     /// # Errors
     ///
     /// OpenSearch's cause for a shape it cannot index, and an area with too many corners.
     pub fn of(shape: &Geometry, right: bool) -> Result<Self, IndexError> {
-        if work(shape) > CORNERS * CORNERS {
-            return Err(IndexError::illegal_argument(format!(
-                "The areas of a shape can have {CORNERS} corners, or more when they are many small ones"
-            )));
-        }
+        check_work(shape)?;
         let mut pieces = Vec::new();
         cut(shape, right, &mut pieces)?;
+        Ok(Self::with(&pieces))
+    }
+
+    fn with(pieces: &[Piece]) -> Self {
         let mut bounds = [i32::MAX, i32::MIN, i32::MAX, i32::MIN];
         for [x, y] in pieces.iter().flat_map(Piece::corners).copied() {
             let [west, east, south, north] = bounds;
             bounds = [west.min(x), east.max(x), south.min(y), north.max(y)];
         }
-        Ok(Self {
-            code: code::encode(&pieces),
+        Self {
+            code: code::encode(pieces),
             bounds,
-        })
+        }
     }
+}
+
+/// Refuses a shape that would take too long to cut.
+fn check_work(shape: &Geometry) -> Result<(), IndexError> {
+    if work(shape) <= CORNERS * CORNERS {
+        return Ok(());
+    }
+    Err(IndexError::illegal_argument(format!(
+        "The areas of a shape can have {CORNERS} corners, or more when they are many small ones"
+    )))
 }
 
 /// How long it takes at worst to cut the areas of `shape`: that grows with the square of an area's corners.

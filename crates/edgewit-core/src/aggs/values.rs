@@ -76,6 +76,8 @@ impl Typed {
                 | FieldType::RankFeature
                 | FieldType::RankFeatures
                 | FieldType::Percolator
+                | FieldType::XyPoint
+                | FieldType::XyShape(_)
                 | FieldType::Knn(_)
                 | FieldType::Alias(_)
                 | FieldType::Multi(_),

@@ -4,10 +4,10 @@ use serde_json::{Map, Value};
 
 use super::{
     FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, join,
-    malformed, multi, nesting, normalizer, options, parse_properties, scaled, text, token_count,
-    types, typing, wildcard,
+    malformed, multi, nesting, normalizer, options, parse_properties, plane, scaled, text,
+    token_count, types, typing, wildcard,
 };
-use crate::{analysis::params, error::IndexError};
+use crate::{analysis::params, error::IndexError, geo::shape::Surface};
 
 /// The type that `params` give the field at `path`, without its other parameters.
 fn field_type(
@@ -105,7 +105,7 @@ pub(super) fn parse_field(
             ));
         }
         if !known {
-            if let FieldType::GeoPoint = field {
+            if let FieldType::GeoPoint | FieldType::XyPoint = field {
                 let given = Map::from_iter([(param.clone(), value.clone())]);
                 return Err(options::unsupported(name, &given, &[]));
             }
@@ -146,6 +146,12 @@ fn set_param(
         ("type", _) => true,
         _ if token_count::is_marked(options, path) => {
             token_count::set(options, path, name, param, value)?
+        }
+        (_, field) if plane::is_passed(field, param) => {
+            if value.is_null() {
+                return Err(given::null(param, name, field.name()));
+            }
+            true
         }
         (_, field) if feature::is_feature(field) => {
             feature::set(options, path, (name, field), param, value)?
@@ -192,8 +198,12 @@ fn set_param(
         (_, FieldType::Binary(_)) => binary::set(options, path, param, value)?,
         (_, FieldType::Completion(field)) => field.set(param, value, path)?,
         (_, FieldType::GeoShape(field)) => field
-            .set(options, (name, path), param, value)
+            .set(options, (name, path), param, value, Surface::Globe)
             .map(|()| true)?,
+        (_, FieldType::XyShape(field)) => field
+            .set(options, (name, path), param, value, Surface::Plane)
+            .map(|()| true)?,
+        (_, FieldType::XyPoint) => plane::set(options, (name, path), param, value)?,
         (_, FieldType::Keyword) if wildcard::is_marked(options, path) => {
             wildcard::set(options, path, name, param, value)?
         }

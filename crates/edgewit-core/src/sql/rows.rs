@@ -291,6 +291,8 @@ pub fn field_cell(kind: &FieldType, value: &Value) -> Value {
         | FieldType::RankFeatures
         | FieldType::Percolator
         | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
         | FieldType::Range(_)
         | FieldType::Completion(_)
         | FieldType::Knn(_)

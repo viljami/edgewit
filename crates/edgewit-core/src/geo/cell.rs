@@ -1,6 +1,9 @@
-//! The cells of the two grids that aggregations put places in: geohashes and the tiles of web maps. A cell is a number,
-//! the one OpenSearch orders its buckets by.
+//! The cells of the grids that aggregations put places in: geohashes, the tiles of web maps and the hexagons of H3. A cell
+//! is a number, the one OpenSearch orders its buckets by.
 
+use std::str::FromStr;
+
+use h3o::{CellIndex, LatLng, Resolution};
 use num_traits::AsPrimitive;
 
 use super::{Point, hash};
@@ -13,10 +16,13 @@ pub enum Grid {
     Geohash,
     /// `zoom/x/y`, on the Mercator projection.
     Tile,
+    /// A hexagon, or one of the twelve pentagons between them.
+    Hexagon,
 }
 
 impl Grid {
-    /// The cell that `point` is in: a geohash of `precision` letters, or a tile at the zoom `precision`.
+    /// The cell that `point` is in: a geohash of `precision` letters, a tile at the zoom `precision`, or a
+    /// hexagon of that resolution.
     #[must_use]
     pub fn cell(self, point: &Point, precision: u8) -> i64 {
         match self {
@@ -33,6 +39,9 @@ impl Grid {
                 let x = clamped((point.lon + 180.0) / 360.0 * tiles);
                 i64::from(precision) << (2 * COLUMN) | x << COLUMN | clamped(down * tiles)
             }
+            Self::Hexagon => {
+                hexagon(point, precision).map_or(0, |cell| u64::from(cell).cast_signed())
+            }
         }
     }
 
@@ -45,6 +54,7 @@ impl Grid {
                 let part = |bits: u32| cell >> bits & ((1 << COLUMN) - 1);
                 format!("{}/{}/{}", cell >> (2 * COLUMN), part(COLUMN), part(0))
             }
+            Self::Hexagon => format!("{cell:x}"),
         }
     }
 
@@ -81,8 +91,18 @@ impl Grid {
                 let precision = u8::try_from(zoom).ok().filter(|zoom| *zoom <= 29)?;
                 Some((precision, zoom << (2 * COLUMN) | x << COLUMN | y))
             }
+            Self::Hexagon => {
+                let cell = CellIndex::from_str(name).ok()?;
+                Some((cell.resolution().into(), u64::from(cell).cast_signed()))
+            }
         }
     }
+}
+
+/// The hexagon around a point; none for a resolution that there is not.
+fn hexagon(point: &Point, resolution: u8) -> Option<CellIndex> {
+    let place = LatLng::new(point.lat, point.lon).ok()?;
+    Some(place.to_cell(Resolution::try_from(resolution).ok()?))
 }
 
 #[cfg(test)]

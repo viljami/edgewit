@@ -183,6 +183,8 @@ fn kind_of(field: &FieldType) -> Option<SortKind> {
         FieldType::Float | FieldType::HalfFloat => SortKind::Float,
         FieldType::GeoPoint
         | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
         | FieldType::Range(_)
         | FieldType::Text(_)
         | FieldType::Object(_)

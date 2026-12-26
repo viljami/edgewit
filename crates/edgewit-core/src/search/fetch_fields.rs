@@ -16,9 +16,9 @@ use crate::{
     document::preview,
     error::IndexError,
     fields::{self, Indexed, SOURCE, VERSION},
-    geo::shape,
+    geo::shape::{self, Reading, Surface, plane::point},
     json_tree::{Field, Kind},
-    mapping::{FieldType, Mappings, ShapeField},
+    mapping::{FieldType, Mappings},
     moment::{Moment, Unit},
     ranges,
     search::column::Num,
@@ -272,7 +272,18 @@ fn given(
                     .collect(),
             )
         }
-        FieldType::GeoShape(field) => Some(shapes(mappings, source, target, (field, format))?),
+        FieldType::GeoShape(field) => {
+            let how = field.reading(Surface::Globe);
+            Some(shapes(mappings, source, target, (how, format))?)
+        }
+        FieldType::XyShape(field) => {
+            let how = field.reading(Surface::Plane);
+            Some(shapes(mappings, source, target, (how, format))?)
+        }
+        FieldType::XyPoint => {
+            let given = as_given(mappings, source, target);
+            Some(point::shown(&given.into(), format == Some("wkt")))
+        }
         _ => None,
     })
 }
@@ -314,12 +325,12 @@ fn shapes(
     mappings: &Mappings,
     source: &str,
     path: &str,
-    (field, format): (&ShapeField, Option<&str>),
+    (how, format): (Reading, Option<&str>),
 ) -> Result<Vec<Value>, IndexError> {
     let given = as_given(mappings, source, path);
     let given = given.iter().filter(|value| !value.is_null());
     given
-        .map(|value| shape::shown(value, format, field.reading()))
+        .map(|value| shape::shown(value, format, how))
         .collect()
 }
 

@@ -231,10 +231,10 @@ pub fn date_format(field: &FieldType) -> &str {
     }
 }
 
-/// Whether `value` is one `geo_point` written as an array of numbers (`[lon, lat]`), not an array of points.
+/// Whether `value` is one `geo_point` or `xy_point` written as an array of numbers, not an array of points.
 #[must_use]
 pub fn is_coordinates(field: &FieldType, value: &Value) -> bool {
-    matches!(field, FieldType::GeoPoint)
+    matches!(field, FieldType::GeoPoint | FieldType::XyPoint)
         && value
             .as_array()
             .and_then(|items| items.first())

@@ -1,7 +1,7 @@
 //! A part of a query's shape, and how a piece of a document lies to it, with the arithmetic of Lucene's `Polygon2D`,
-//! `Line2D`, `Rectangle2D`, `Circle2D` and `Point2D`: on a flat map in degrees, edges included.
+//! `Line2D`, `Rectangle2D`, `Circle2D` and `Point2D`: on a flat map, of degrees or of any numbers, edges included.
 
-use super::pieces::{Piece, degrees};
+use super::{Surface, pieces::Piece};
 use crate::geo::Point;
 
 mod edges;
@@ -22,6 +22,11 @@ pub enum Area {
         centre: Point,
         metres: f64,
     },
+    /// A circle on a flat map.
+    Disc {
+        centre: Spot,
+        radius: f64,
+    },
 }
 
 /// How a piece of a document may have a part of a query in it.
@@ -38,7 +43,7 @@ pub enum Holds {
 /// West, east, south and north.
 type Bounds = [f64; 4];
 
-/// The corners of a piece in degrees, and which sides are edges.
+/// The corners of a piece, and which sides are edges.
 #[derive(Debug, Clone)]
 pub struct Flat {
     corners: Vec<Spot>,
@@ -62,14 +67,19 @@ fn is_apart(a: &Bounds, b: &Bounds) -> bool {
 
 impl Flat {
     #[must_use]
-    pub fn of(piece: &Piece) -> Self {
+    pub fn of(piece: &Piece, on: Surface) -> Self {
         let edges = match piece {
             Piece::Point(_) => Vec::new(),
             Piece::Segment(_) => vec![true],
             Piece::Triangle(_, sides) => sides.to_vec(),
         };
         Self {
-            corners: piece.corners().iter().copied().map(degrees).collect(),
+            corners: piece
+                .corners()
+                .iter()
+                .copied()
+                .map(|spot| on.place(spot))
+                .collect(),
             edges,
         }
     }
@@ -125,6 +135,10 @@ impl Area {
             Self::Line(edges) | Self::Polygon(edges, _) => edges.bounds(),
             Self::Box(sides) => *sides,
             Self::Circle { centre, metres } => around(centre, *metres),
+            Self::Disc {
+                centre: [x, y],
+                radius,
+            } => [x - radius, x + radius, y - radius, y + radius],
         }
     }
 
@@ -146,6 +160,13 @@ impl Area {
                     lon: spot[0],
                 }) <= *metres
             }
+            Self::Disc {
+                centre: [x, y],
+                radius,
+            } => {
+                let [along, up] = [x - spot[0], y - spot[1]];
+                along * along + up * up <= radius * radius
+            }
         }
     }
 
@@ -166,6 +187,9 @@ impl Area {
                 nearest(side, [centre.lon + turn, centre.lat])
                     .is_some_and(|spot| self.contains(spot))
             }),
+            Self::Disc { centre, .. } => {
+                nearest(side, *centre).is_some_and(|spot| self.contains(spot))
+            }
         }
     }
 
@@ -176,6 +200,7 @@ impl Area {
             Self::Line(edges) | Self::Polygon(edges, _) => edges.first(),
             Self::Box([west, _, south, _]) => [*west, *south],
             Self::Circle { centre, .. } => [centre.lon, centre.lat],
+            Self::Disc { centre, .. } => *centre,
         }
     }
 
@@ -207,7 +232,7 @@ impl Area {
         let has_corners = || piece.corners.iter().all(|spot| self.contains(*spot));
         match self {
             Self::Line(_) | Self::Point(_) => piece.corners.len() == 1 && has_corners(),
-            Self::Box(_) | Self::Circle { .. } => has_corners(),
+            Self::Box(_) | Self::Circle { .. } | Self::Disc { .. } => has_corners(),
             Self::Polygon(edge, holes) => {
                 has_corners() && edge.cover(piece) && !holes.iter().any(|hole| hole.touch(piece))
             }

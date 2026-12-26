@@ -3,7 +3,7 @@
 use serde_json::{Map, Value};
 
 use super::{Geometry, Path, Place, coordinates::Coordinates, json, read_query};
-use crate::{error::IndexError, geo};
+use crate::{aggs::render::java_double, error::IndexError, geo};
 
 /// Reads a shape.
 ///
@@ -29,6 +29,12 @@ pub(super) fn read(shape: &Map<String, Value>) -> Result<Geometry, IndexError> {
     let radius = radius
         .map(|text| geo::distance::metres(&text))
         .transpose()?;
+    if let Some(radius) = radius.filter(|radius| *radius < 0.0) {
+        return Err(IndexError::illegal_argument(format!(
+            "Circle radius [{}] cannot be negative",
+            java_double(radius)
+        )));
+    }
     // A query's areas are read the same way, whatever their orientation.
     if let Some(given) = shape.get("orientation") {
         json::orientation(&word(given)?)?;

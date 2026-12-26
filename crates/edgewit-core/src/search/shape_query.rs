@@ -18,9 +18,9 @@ use crate::{
         self, Point,
         bounds::Bounds,
         shape::{
-            Geometry,
+            Geometry, Surface,
             area::Area,
-            query::{Relation, boxed, parts},
+            query::{Relation, boxed, parts, plane_parts},
         },
     },
     mapping::FieldType,
@@ -29,22 +29,36 @@ use crate::{
 
 pub mod indexed;
 mod parse;
+mod plane;
 mod polygon;
 mod scan;
 
-pub use parse::parse;
+pub use parse::{parse, parse_plane};
 pub use polygon::parse as parse_polygon;
 
 use scan::ShapesQuery;
 
-/// A parsed `geo_shape` or `geo_polygon` query.
+/// A parsed `geo_shape`, `xy_shape` or `geo_polygon` query.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapeQuery {
     pub field: String,
     pub wanted: Wanted,
     pub boost: f32,
+    /// Which of `geo_shape` and `xy_shape` it is.
+    pub on: Surface,
     /// Whether an index without the field has no match, instead of failing the query.
     pub ignore_unmapped: bool,
+}
+
+impl ShapeQuery {
+    /// The name of the query, but for `geo_polygon`.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        match self.on {
+            Surface::Globe => "geo_shape",
+            Surface::Plane => "xy_shape",
+        }
+    }
 }
 
 /// What a document must have.
@@ -90,10 +104,24 @@ pub fn compile(ctx: &Context<'_>, query: &ShapeQuery) -> Result<Compiled, IndexE
                 format!("failed to find geo_point field [{path}]"),
             ));
         }
-        (Wanted::Shape(shape, relation), Some(FieldType::GeoShape(_))) => {
+        (Wanted::Shape(shape, relation), Some(FieldType::GeoShape(_)))
+            if query.on == Surface::Globe =>
+        {
             shapes(ctx, path, shape, *relation)?
         }
-        (Wanted::Shape(shape, relation), Some(FieldType::GeoPoint)) => {
+        (Wanted::Shape(shape, relation), Some(FieldType::XyShape(_)))
+            if query.on == Surface::Plane =>
+        {
+            plane::shapes(ctx, path, shape, *relation)?
+        }
+        (Wanted::Shape(shape, relation), Some(FieldType::XyPoint))
+            if query.on == Surface::Plane =>
+        {
+            plane::points(ctx, path, shape, *relation)?
+        }
+        (Wanted::Shape(shape, relation), Some(FieldType::GeoPoint))
+            if query.on == Surface::Globe =>
+        {
             if *relation != Relation::Intersects {
                 return Err(shard_error(
                     ctx,
@@ -109,8 +137,9 @@ pub fn compile(ctx: &Context<'_>, query: &ShapeQuery) -> Result<Compiled, IndexE
             return Err(shard_error(
                 ctx,
                 format!(
-                    "Field [{path}] is of unsupported type [{}] for [geo_shape] query",
-                    ctx.mappings.type_name(path, other)
+                    "Field [{path}] is of unsupported type [{}] for [{}] query",
+                    fields::mapped_name(ctx.mappings, path, other),
+                    query.name()
                 ),
             ));
         }
@@ -154,7 +183,12 @@ pub fn meeting(path: &str, shape: &geo::Shape) -> Compiled {
         // Those of buckets, which only points have.
         geo::Shape::Ring { .. } | geo::Shape::Cell { .. } => Vec::new(),
     };
-    Box::new(ShapesQuery::new(path, parts, Relation::Intersects))
+    Box::new(ShapesQuery::new(
+        path,
+        parts,
+        Relation::Intersects,
+        Surface::Globe,
+    ))
 }
 
 /// The error of OpenSearch for a query it cannot make.
@@ -177,7 +211,12 @@ fn shapes(
             ),
         ));
     }
-    Ok(Box::new(ShapesQuery::new(path, parts, relation)))
+    Ok(Box::new(ShapesQuery::new(
+        path,
+        parts,
+        relation,
+        Surface::Globe,
+    )))
 }
 
 /// The documents with a point in `shape`; in each of the shapes of a collection.

@@ -38,9 +38,7 @@ impl Expander<'_> {
         boost: f32,
     ) -> Query {
         let patterns = self
-            .weighted(field, |kind| {
-                !matches!(kind, FieldType::GeoPoint | FieldType::GeoShape(_))
-            })
+            .weighted(field, |kind| !kind.is_place())
             .into_iter()
             .map(|(name, weight)| {
                 let value = match fields::lookup(self.mappings, &name) {

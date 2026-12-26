@@ -354,6 +354,7 @@ fn ring(value: &Value) -> Option<Shape> {
 fn cell(value: &Value) -> Option<Shape> {
     let grid = match value["grid"].as_str()? {
         "geohash_grid" => Grid::Geohash,
+        "geohex_grid" => Grid::Hexagon,
         _ => Grid::Tile,
     };
     let (precision, cell) = grid.named(value["key"].as_str()?)?;

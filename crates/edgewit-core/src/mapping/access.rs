@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::{
     FieldType, MappingUpdate, Mappings, constant, feature, given as shared, malformed, normalizer,
-    shape, token_count, wildcard, words,
+    plane, shape, token_count, wildcard, words,
 };
 use crate::{error::IndexError, fields};
 
@@ -88,6 +88,11 @@ impl Mappings {
             if let (Some(FieldType::GeoShape(_)), FieldType::GeoShape(_)) = (given, field) {
                 shape::unchanged(&self.options, &update.options, &path)?;
                 shared::reset(&mut self.options, &path);
+                continue;
+            }
+            if given.is_some_and(|given| given.name() == field.name()) && plane::is_on(field) {
+                shape::unchanged(&self.options, &update.options, &path)?;
+                plane::reset(&mut self.options, &path);
                 continue;
             }
             let mut fixed: Vec<(&str, String, String)> = Vec::new();

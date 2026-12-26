@@ -129,6 +129,24 @@ All four work on fields of single values too.
 "bottom_right": "60,25"}`. `geohash_grid` names its cells by geohash, with a `precision` of 1 to 12 letters or a size
 such as `"10km"`.
 
+A square tile near Helsinki covers a quarter of the ground that one on the equator does. The hexagons of `geohex_grid`
+(vNEXT) shrink to half at most, wherever they are, and each has its six neighbours at about the same distance. `precision` goes from 0,
+with 4,357,000 km² each on average, over 5, the default, with 253 km², to 15, with 0.9 m². The key is the cell's address in
+[H3](https://h3geo.org), which map libraries draw:
+
+```json
+{"aggs": {"cells": {"geohex_grid": {"field": "at", "precision": 5}}}}
+```
+
+| `key` | `doc_count` |
+|---|---|
+| `851126d3fffffff` | 3 |
+| `85112497fffffff` | 1 |
+| `85089d07fffffff` | 1 |
+| `8508996bfffffff` | 1 |
+
+`size`, `bounds` and aggregations inside work as with the tiles.
+
 ### Every tile, in pages
 
 A map of a whole country has more tiles than one answer should hold. As a source of a `composite`, `geotile_grid` gives

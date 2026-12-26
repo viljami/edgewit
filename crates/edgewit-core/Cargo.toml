@@ -39,6 +39,8 @@ sha2 = "0.10.9"
 sha3 = "0.10.9"
 maxminddb = "0.34"
 earcut = "0.4.12"
+# The hexagons of `geohex_grid` (ADR 0299).
+h3o = "0.12"
 # Java's StrictMath, for distances equal to the last digit (ADR 0228).
 libm = "0.2.16"
 # Dictionaries for the `hunspell` token filter (ADR 0267).

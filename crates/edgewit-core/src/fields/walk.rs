@@ -131,7 +131,10 @@ impl<'a> Found<'a> {
 
     /// Adds what the index has of a `null`.
     fn null(&mut self, field: &FieldType, path: &str) {
-        let is_shown = !matches!(field, FieldType::GeoPoint | FieldType::ScaledFloat(_));
+        let is_shown = !matches!(
+            field,
+            FieldType::GeoPoint | FieldType::XyPoint | FieldType::ScaledFloat(_)
+        );
         if (self.reads == Reads::Index || is_shown)
             && let Some(value) = self.mappings.null_value(path)
             && let Some(indexed) = coerce(field, value)
@@ -252,15 +255,16 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
             out.values
                 .extend(vector.map(|vector| (path.to_owned(), vector)));
         }
-        // One bad point leaves out all of the field's points, as in OpenSearch.
-        _ if matches!(field, FieldType::GeoPoint) => {
+        // One bad point leaves out those before it, as in OpenSearch, which goes on behind it.
+        _ if matches!(field, FieldType::GeoPoint | FieldType::XyPoint) => {
             let mut points = Vec::new();
-            if read_points(field, value, &mut points) {
-                let points = points.into_iter().map(|point| (path.to_owned(), point));
-                out.values.extend(points);
-            } else {
+            let is_empty = value.as_array().is_some_and(Vec::is_empty);
+            let has_none = is_empty && matches!(field, FieldType::XyPoint);
+            if !read_points(field, value, &mut points) || has_none {
                 out.malformed.push(path.to_owned());
             }
+            let points = points.into_iter().map(|point| (path.to_owned(), point));
+            out.values.extend(points);
         }
         Value::Array(items) => {
             for item in items {
@@ -353,16 +357,37 @@ fn sub_fields(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>)
     }
 }
 
-/// Adds the points of a `geo_point` field's `value` to `out`; `false` when one is no point.
+/// Adds the points of a `geo_point` or an `xy_point` field's `value` to `out`; `false` when one is no point, which takes away those before it.
 pub(super) fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexed>) -> bool {
     match value {
         Value::Null => true,
         Value::Array(items) if !is_coordinates(field, value) => {
-            // One `null` among others is no point.
-            let mut items = items.iter();
-            items.all(|item| !item.is_null() && read_points(field, item, out))
+            let mut are_points = true;
+            for item in items {
+                // One `null` among others is no point.
+                if item.is_null() {
+                    out.clear();
+                    are_points = false;
+                } else {
+                    are_points &= read_points(field, item, out);
+                }
+            }
+            are_points
         }
-        _ => coerce(field, value).map(|point| out.push(point)).is_some(),
+        // The altitude ends a point, and what follows it is none.
+        Value::Array(items) if items.len() > 3 => {
+            out.extend(coerce(field, &items[..3].into()));
+            false
+        }
+        _ => {
+            let point = coerce(field, value);
+            if point.is_none() {
+                out.clear();
+            }
+            let is_point = point.is_some();
+            out.extend(point);
+            is_point
+        }
     }
 }
 
@@ -371,7 +396,7 @@ pub(super) fn read_points(field: &FieldType, value: &Value, out: &mut Vec<Indexe
 fn is_malformed(field: &FieldType, value: &Value) -> bool {
     match field {
         FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::Ip => !value.is_object(),
-        FieldType::GeoShape(_) => true,
+        FieldType::GeoShape(_) | FieldType::XyShape(_) => true,
         FieldType::ScaledFloat(_) => false,
         FieldType::UnsignedLong if value.is_number() => false,
         _ => is_number(field) && !value.is_object() && value != "",

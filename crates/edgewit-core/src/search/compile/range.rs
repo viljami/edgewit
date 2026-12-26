@@ -89,6 +89,8 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         FieldType::Object(_) => return Ok(Box::new(EmptyQuery)),
         FieldType::GeoPoint
         | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
         | FieldType::Completion(_)
         | FieldType::Binary(_)
         | FieldType::RankFeature

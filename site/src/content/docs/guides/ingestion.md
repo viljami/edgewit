@@ -295,13 +295,13 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_doc?pipeline=log
 Try a pipeline on sample documents first with `POST /_ingest/pipeline/logs/_simulate` (add `?verbose=true` to see
 each processor's output). `index.final_pipeline` runs after the others and may not move a document to another index.
 
-Edgewit runs 40 processors:
+Edgewit runs 41 processors:
 
 | For | Processors |
 |---|---|
 | Fields | `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `dot_expander` |
 | Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `split_to_fields`, `join`, `sort`, `gsub`, `date`, `html_strip` |
-| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip` |
+| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `geojson-feature` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name`, `hierarchical_routing`, `acl_routing`, `temporal_routing` |
 | Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (22.7.0) |
 | Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
@@ -324,6 +324,22 @@ With security on, a pipeline moves a document only to an index its user may writ
 A pipeline may set `_index`, `_id` and `_routing`, which `date_index_name` does for daily indices. In a cluster the node you
 write to runs the pipelines and then sends the document to its shard, so spread your writes over the nodes. This needs
 7.13.0 on every node: with an older one in the cluster, a pipeline that sets `_index` or `_id` is a 400.
+
+### Features of a map
+
+Map tools write places as GeoJSON features, with what is known of a place under `properties`. `geojson-feature` (vNEXT) makes
+the properties fields of the document and puts the geometry into the field you name, such as a `geo_shape`:
+
+```json
+{ "geojson-feature": { "field": "area" } }
+```
+
+| | Document |
+|---|---|
+| Sent | `{"type": "Feature", "properties": {"name": "Harbour"}, "geometry": {"type": "Point", "coordinates": [24.96, 60.16]}}` |
+| Indexed | `{"name": "Harbour", "area": {"type": "Point", "coordinates": [24.96, 60.16]}}` |
+
+It takes one feature per document. For a file with a `FeatureCollection`, send its features one by one with `_bulk`.
 
 ### One document into many
 

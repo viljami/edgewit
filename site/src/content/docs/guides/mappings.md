@@ -214,6 +214,28 @@ GET /vans/_search
 - Every match scores 0, as in OpenSearch, unless the query has a `boost`.
 - The caller needs the right to read the document of an `indexed_shape`, and sees no more of it than elsewhere.
 
+## Places on a floor plan
+
+`geo_point` and `geo_shape` know only the Earth, whose longitude ends at 180. For a warehouse, a game board or a drawing, use
+`xy_point` and `xy_shape` (vNEXT), whose coordinates are plain numbers in any unit:
+
+```json
+PUT /robots
+{ "mappings": { "properties": { "at": { "type": "xy_point" } } } }
+
+PUT /robots/_doc/r2?refresh=true
+{ "at": { "x": 1250, "y": 480.5 } }
+
+GET /robots/_search
+{ "query": { "xy_shape": { "at": { "shape": "POLYGON ((1000 0, 2000 0, 2000 900, 1000 900, 1000 0))" } } } }
+```
+
+- A point can also be `[1250, 480.5]`, `"1250,480.5"`, WKT or GeoJSON, and a field can have a list of them.
+- An `xy_shape` holds lines and areas. The `xy_shape` query takes the four relations of the table above on one, and an
+  `indexed_shape`. On an `xy_point` it takes areas, and `intersects` only.
+- A circle's `radius` is in the units of the map: `"radius": "5"`.
+- Numbers keep about seven digits: 16,777,217 becomes 16,777,216.
+
 ## Opening hours, bookings and other ranges
 
 A field can hold a range instead of one value: `integer_range`, `long_range`, `float_range`, `double_range`, `date_range` or
@@ -551,7 +573,7 @@ GET /products/_search
 
 - A sub-field reads the value as it was sent, and its value must fit too, unless it has `ignore_malformed`.
 - A `geo_point` gives its geohash, so a `prefix` query on `place.hash` finds what is near. A `completion` field gives its texts, and
-  a `geo_shape` nothing.
+  a `geo_shape`, an `xy_point` and an `xy_shape` nothing.
 - You can add a sub-field later. Documents that are there have it once they are written again, for example with
   `_update_by_query`.
 - In a cluster, upgrade every node first: an older release cannot read such a mapping.

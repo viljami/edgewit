@@ -1,6 +1,7 @@
-//! `geohash_grid` and `geotile_grid`: buckets of places by the cell of a grid they are in.
+//! `geohash_grid`, `geotile_grid` and `geohex_grid`: buckets of places by the cell of a grid they are in.
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/geohash-grid/>
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/geotile-grid/>
+//! <https://docs.opensearch.org/3.10/aggregations/bucket/geohex-grid/>
 
 use serde_json::Value;
 
@@ -40,11 +41,12 @@ impl Cells {
         match self.grid {
             Grid::Geohash => "geohash_grid",
             Grid::Tile => "geotile_grid",
+            Grid::Hexagon => "geohex_grid",
         }
     }
 }
 
-/// The parameters in `fields` of the aggregation `called` so, a `geohash_grid` or a `geotile_grid`.
+/// The parameters in `fields` of the aggregation `called` so, a grid.
 ///
 /// # Errors
 ///
@@ -53,7 +55,7 @@ pub(super) fn parse(grid: Grid, called: &str, fields: &[&Field]) -> Result<AggKi
     let mut cells = Cells {
         grid,
         precision: match grid {
-            Grid::Geohash => 5,
+            Grid::Geohash | Grid::Hexagon => 5,
             Grid::Tile => 7,
         },
         size: SIZE,
@@ -107,16 +109,18 @@ pub(super) fn whole(field: &Field) -> Option<Result<i64, IndexError>> {
 }
 
 fn within(grid: Grid, precision: i64) -> Result<u8, IndexError> {
-    let (known, name, least, most) = match grid {
-        Grid::Geohash => (1..=12, "geohash aggregation", 1, 12),
-        Grid::Tile => (0..=29, "geotile_grid", 0, 29),
+    let (known, name, end) = match grid {
+        Grid::Geohash => (1..=12, "geohash aggregation precision", ""),
+        Grid::Tile => (0..=29, "geotile_grid precision", ""),
+        Grid::Hexagon => (0..=15, "precision", " "),
     };
     u8::try_from(precision)
         .ok()
         .filter(|precision| known.contains(precision))
         .ok_or_else(|| {
+            let (least, most) = known.into_inner();
             IndexError::illegal_argument(format!(
-                "Invalid {name} precision of {precision}. Must be between {least} and {most}."
+                "Invalid {name} of {precision}{end}. Must be between {least} and {most}."
             ))
         })
 }

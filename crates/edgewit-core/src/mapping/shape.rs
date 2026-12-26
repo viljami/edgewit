@@ -1,11 +1,15 @@
-//! The parameters of a `geo_shape` field (ADR 0199).
+//! The parameters of a `geo_shape` field (ADR 0199), and of an `xy_shape` one (ADR 0298).
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/geo-shape/>
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{given, malformed, options::Options};
-use crate::{analysis::params, error::IndexError, geo::shape::Reading};
+use crate::{
+    analysis::params,
+    error::IndexError,
+    geo::shape::{Reading, Surface},
+};
 
 pub(super) const SHAPE: &str = "geo_shape";
 
@@ -36,13 +40,15 @@ impl ShapeField {
     ///
     /// # Errors
     ///
-    /// OpenSearch's for a bad value, and for a parameter that it does not have; Edgewit's for one of [`GRID`].
+    /// OpenSearch's for a bad value, and for a parameter that it does not have; Edgewit's for one of [`GRID`], which a field
+    /// on a flat map passes over, as OpenSearch does.
     pub(super) fn set(
         &mut self,
         options: &mut Options,
         (name, path): (&str, &str),
         param: &str,
         value: &Value,
+        on: Surface,
     ) -> Result<(), IndexError> {
         let mut keep = |unless: Option<bool>| -> Result<(), IndexError> {
             let flag = flag(name, param, value)?;
@@ -57,12 +63,13 @@ impl ShapeField {
             "coerce" => self.coerce = Some(flag(name, param, value)?),
             "ignore_z_value" => self.ignore_z = Some(flag(name, param, value)?),
             malformed::PARAM => keep(None)?,
-            "doc_values" => keep(Some(true))?,
+            "doc_values" => keep(Some(on == Surface::Globe))?,
             "store" => keep(Some(false))?,
             // It is always indexed, in OpenSearch too.
             "index" => {
                 flag(name, param, value)?;
             }
+            _ if GRID.contains(&param) && on == Surface::Plane => {}
             _ if GRID.contains(&param) => {
                 return Err(IndexError::mapper_parsing(format!(
                     "parameter [{param}] of type [{SHAPE}] on field [{name}] is not supported by Edgewit"
@@ -86,8 +93,8 @@ impl ShapeField {
         self.ignore_z = added.ignore_z.or(self.ignore_z);
     }
 
-    pub(super) fn render(&self) -> Value {
-        let mut out = json!({ "type": SHAPE });
+    pub(super) fn render(&self, kind: &str) -> Value {
+        let mut out = json!({ "type": kind });
         if let Some(right) = self.right {
             out["orientation"] = if right { "RIGHT" } else { "LEFT" }.into();
         }
@@ -101,8 +108,9 @@ impl ShapeField {
     }
 
     #[must_use]
-    pub fn reading(&self) -> Reading {
+    pub fn reading(&self, on: Surface) -> Reading {
         Reading {
+            on,
             right: self.right.unwrap_or(true),
             coerce: self.coerce.unwrap_or(false),
             ignore_z: self.ignore_z.unwrap_or(true),

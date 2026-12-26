@@ -22,6 +22,7 @@ mod objects;
 mod pages;
 mod percolator;
 mod places;
+mod plane;
 mod query_settings;
 mod quoted;
 mod range_fields;
