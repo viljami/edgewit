@@ -22,7 +22,8 @@ pub fn validate(name: &str) -> Result<(), IndexError> {
 }
 
 /// The first rule `name` breaks, in OpenSearch's words.
-pub(crate) fn broken_rule(name: &str) -> Option<String> {
+#[must_use]
+pub fn broken_rule(name: &str) -> Option<String> {
     Some(if name.contains(INVALID_CHARS) {
         format!("must not contain the following characters {INVALID_CHARS_LIST}")
     } else if name.contains('#') {

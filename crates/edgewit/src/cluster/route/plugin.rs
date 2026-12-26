@@ -20,8 +20,8 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         // A model is called from the node that is asked.
         ["_alerting", "monitors", "_search"]
         | ["_ml", .., "_predict" | "_search"]
-        // Conversations are documents, which find their node themselves.
-        | ["_ml", "_predict" | "memory" | "tools", ..]
+        // Conversations and what agents remember are documents, which find their node themselves.
+        | ["_ml", "_predict" | "memory" | "memory_containers" | "tools", ..]
         | ["_ml", "mcp"] => Kind::Local,
         ["_anomaly_detection", rest @ ..] => detection(rest, write),
         ["_search_relevance", "experiments", "schedule", ..] | ["_replication", _, "_start"]
