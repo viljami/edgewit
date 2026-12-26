@@ -81,6 +81,7 @@ mod synonyms;
 mod tasks;
 mod term_vectors;
 mod tls;
+mod transforms;
 mod transport;
 mod weighted;
 mod whole_results;
