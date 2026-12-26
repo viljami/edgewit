@@ -49,7 +49,7 @@ deleted, but flash memory keeps deleted blocks for a while: for data that must n
 [restore a snapshot](../backups/).
 
 **Keys of models, monitors and notification channels** that were there before the first start with a key stayed readable until they were
-changed, in releases before vNEXT. If you turned encryption on in such a release, save them again once.
+changed, in releases before 22.7.0. If you turned encryption on in such a release, save them again once.
 
 **A link in the data directory,** such as `indices` that leads to a larger disk, is followed. Before 10.0.0, the first start with a
 key left the files behind it readable, and their indices could not be searched any more. If that happened to you, start once with
