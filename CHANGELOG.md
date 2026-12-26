@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.10.0](https://github.com/viljami/edgewit/compare/v22.9.0...v22.10.0) - 2026-12-26
+
+### Added
+
+- `ml_inference` processors for documents, searches and answers
+
 ## [22.9.0](https://github.com/viljami/edgewit/compare/v22.8.0...v22.9.0) - 2026-12-26
 
 ### Added
