@@ -335,7 +335,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `search.max_buckets` | `65535` | The most buckets in one answer |
 | `search.default_search_timeout` | `-1` (none) | The `timeout` of searches that give none |
 | `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn |
-| `plugins.alerting.*` | see the guide | [Comments on alerts](../alerting/#write-down-what-you-tried) (vNEXT) |
+| `plugins.alerting.*` | see the guide | [Comments on alerts](../alerting/#write-down-what-you-tried) (23.5.0) |
 | `plugins.asynchronous_search.*` | see the guide | The limits of [searches that go on without their client](../long-searches/#limits) (22.3.0) |
 | `cluster.routing.allocation.disk.watermark.low`, `high`, `flood_stage` | `85%`, `90%`, `95%` | When a disk gets no new copies, gives copies away, and turns its indices read-only |
 | `cluster.routing.allocation.disk.threshold_enabled` | `true` | Whether the watermarks apply |
@@ -360,10 +360,10 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `plugins.ml_commons.model_auto_deploy.enable` | `true` | Whether models over the network can be called without deploying them first (22.0.0) |
 | `plugins.ml_commons.allow_registering_model_via_url` | `false` | Whether [models of your own](../models-inside-edgewit/#on-a-machine-without-internet) can be registered (22.7.0) |
 | `plugins.ml_commons.trusted_url_regex` | any web address or file | The addresses that they may come from, as a regular expression (22.7.0) |
-| `plugins.ml_commons.agent_framework_enabled` | `true` | Whether there are [agents](../agents/) and their tools (vNEXT) |
-| `plugins.ml_commons.agentic_memory_enabled` | `true` | Whether there are [containers for the memory of agents](../agent-memory/) (vNEXT) |
-| `plugins.ml_commons.mcp_server_enabled` | `false` | Whether there is an [MCP server](../mcp-server/) (vNEXT) |
-| `plugins.ml_commons.memory_feature_enabled`, `plugins.ml_commons.rag_pipeline_feature_enabled` | `true` | Whether there are [conversations, and answers from documents](../answers-from-documents/) (vNEXT) |
+| `plugins.ml_commons.agent_framework_enabled` | `true` | Whether there are [agents](../agents/) and their tools (23.5.0) |
+| `plugins.ml_commons.agentic_memory_enabled` | `true` | Whether there are [containers for the memory of agents](../agent-memory/) (23.5.0) |
+| `plugins.ml_commons.mcp_server_enabled` | `false` | Whether there is an [MCP server](../mcp-server/) (23.5.0) |
+| `plugins.ml_commons.memory_feature_enabled`, `plugins.ml_commons.rag_pipeline_feature_enabled` | `true` | Whether there are [conversations, and answers from documents](../answers-from-documents/) (23.5.0) |
 | `plugins.ml_commons.remote_inference.enabled` | `true` | Whether models are called at all (22.0.0) |
 | `cluster.remote.<alias>.*` | none | Remote clusters for [cross-cluster search and replication](../remote-clusters/) |
 

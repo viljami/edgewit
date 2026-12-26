@@ -5,7 +5,7 @@ description: Have a language model answer a question out of what a search found,
 
 "Why does the pump stop?" A search finds the page of the manual. A language model reads the page and says it in one sentence:
 "Below 1 bar the pump stops by itself [2]." OpenSearch calls this conversational search, others call it retrieval-augmented
-generation, RAG. In Edgewit it works since vNEXT with the same requests.
+generation, RAG. In Edgewit it works since 23.5.0 with the same requests.
 
 The model reads what the search found and nothing else of yours. So the answer is as good as the hits:
 [search by meaning](../semantic-search/) and [reranking](../reranking/) help here twice.

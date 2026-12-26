@@ -6,7 +6,7 @@ description: Keep what matters out of long conversations. A language model finds
 An assistant that knows a customer for a year cannot read a year of messages before each answer. It needs what came out of them: this
 one has two pumps of type B, wants short answers, and moved to Tampere in May. A **memory container** keeps that. You send it what was
 said, a language model takes the facts out, and compares them with those that it knows already: new ones are added, others change or go.
-Containers work since vNEXT with the same requests as in OpenSearch.
+Containers work since 23.5.0 with the same requests as in OpenSearch.
 
 ## Two models
 

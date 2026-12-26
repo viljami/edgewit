@@ -56,7 +56,7 @@ Without `dryrun`, messages are sent and alerts are opened.
 | `query_level_monitor` | The result of a search | `query_level_trigger`: one alert |
 | `bucket_level_monitor` | The buckets of an aggregation, all pages of a `composite` too | `bucket_level_trigger`: one alert for each bucket, such as each host |
 | `cluster_metrics_monitor` | `_cluster/health`, `_cluster/stats`, `_cluster/settings` or `_nodes/stats` | `query_level_trigger` |
-| `doc_level_monitor` (vNEXT) | Each document written since the last run | `document_level_trigger`: one alert for each document |
+| `doc_level_monitor` (23.5.0) | Each document written since the last run | `document_level_trigger`: one alert for each document |
 
 A `schedule` is a `period` or a `cron` expression with a `timezone`:
 `{"cron": {"expression": "0 9 * * 1-5", "timezone": "Europe/Helsinki"}}`.

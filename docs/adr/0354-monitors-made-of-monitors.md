@@ -37,7 +37,7 @@ runs them. Both are OpenSearch's rules, checked while the metadata is locked.
 
 **The alert indices of older versions get the new fields** at the first run that writes to them.
 
-**It needs every node.** Writing a workflow is a 400 until every node runs Edgewit vNEXT or later.
+**It needs every node.** Writing a workflow is a 400 until every node runs Edgewit 23.5.0 or later.
 
 ## Differences from OpenSearch
 

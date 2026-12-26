@@ -3,7 +3,7 @@ title: MCP server
 description: Let Claude, an editor or any other assistant search your indices over the Model Context Protocol, with the rights of a user of yours.
 ---
 
-Assistants learn to use other programs over the Model Context Protocol, MCP. Edgewit speaks it since vNEXT, with OpenSearch's API: the
+Assistants learn to use other programs over the Model Context Protocol, MCP. Edgewit speaks it since 23.5.0, with OpenSearch's API: the
 [tools of agents](../agents/#the-tools) become tools of the assistant. "Look into our repair log, which pump broke most often?" then works in the
 window where you already write.
 

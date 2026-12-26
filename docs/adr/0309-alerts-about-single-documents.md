@@ -43,7 +43,7 @@ conditions of ADR 0195. Queries that cannot be parsed are refused for the same r
 documents hidden from that user are never matched.
 
 **It needs every node.** An older node could not read such a monitor from the metadata, so writing one is a 400 until every
-node runs Edgewit vNEXT or later.
+node runs Edgewit 23.5.0 or later.
 
 ## Differences from OpenSearch
 
