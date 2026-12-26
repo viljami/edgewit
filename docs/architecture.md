@@ -533,6 +533,10 @@ use it, `kind` and `index` name its indices and write their mappings. `entry` re
 with requests to the node's own API: `add` keeps something, `learn` goes on after the answer. `ml::narrow` holds a search to documents
 that its user may see, for containers and conversations.
 
+Memories run out (ADR 0370) by the rules in `retention`: `expiry` writes the queries for what is too old or too many, and `report` is what
+goes or would go. `ml::containers::retention` serves `_retention/_dry_run` and `_retention/_execute`; its `sweep` walks through one container,
+counting or deleting, and its `job` does that for all of them on the cluster manager (`Source::start_jobs`).
+
 ## Decisions
 
 Each decision is a file in [`docs/adr/`](adr/), named after its number and subject. `grep -h '^# ' docs/adr/*.md` lists
