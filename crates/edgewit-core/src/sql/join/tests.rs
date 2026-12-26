@@ -124,6 +124,8 @@ fn a_join_keeps_the_rows_that_it_says(#[case] join: &str, #[case] expected: Valu
 #[case::commas_and_where("emp e, dep d WHERE e.dept = d.code", json!(3))]
 #[case::less("emp e JOIN dep d ON e.pay < d.budget", json!(5))]
 #[case::computed("emp e JOIN dep d ON upper(e.dept) = d.name", json!(3))]
+#[case::two_fields_of_one_table("emp e JOIN dep d ON d.name = upper(d.code)", json!(15))]
+#[case::two_fields_of_the_table_before("emp e JOIN dep d ON e.name = lower(e.name)", json!(20))]
 #[case::two_keys("emp e JOIN dep d ON e.dept = d.code AND e.pay = d.budget", json!(1))]
 #[case::a_key_and_more("emp e JOIN dep d ON e.dept = d.code AND e.pay > d.budget", json!(1))]
 #[case::three_tables("emp e JOIN dep d ON e.dept = d.code JOIN job j ON j.who = e.name", json!(3))]
