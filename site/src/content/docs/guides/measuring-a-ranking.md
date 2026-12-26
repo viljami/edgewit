@@ -94,4 +94,4 @@ what the user may see, so two users can get two scores.
 
 ## More searches than you can rate
 
-[Search experiments](../search-experiments/) take the searches from what people type and the ratings from what they click (vNEXT).
+[Search experiments](../search-experiments/) take the searches from what people type and the ratings from what they click (23.3.0).

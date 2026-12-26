@@ -6,7 +6,7 @@ description: Keep what people search and click, turn the clicks into ratings, an
 You change how a shop searches, and the search you try looks better. Is it better for the other nine that people type most?
 Edgewit keeps what people search and click, makes ratings of it, and runs an experiment on them. The APIs are those of OpenSearch's
 [User Behavior Insights](https://docs.opensearch.org/3.10/search-plugins/ubi/index/) and
-[Search Relevance Workbench](https://docs.opensearch.org/3.10/search-plugins/search-relevance/using-search-relevance-workbench/), since vNEXT.
+[Search Relevance Workbench](https://docs.opensearch.org/3.10/search-plugins/search-relevance/using-search-relevance-workbench/), since 23.3.0.
 
 If you have a handful of searches and rate their hits by hand, [`_rank_eval`](../measuring-a-ranking/) is the shorter way.
 
