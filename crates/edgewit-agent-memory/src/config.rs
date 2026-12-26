@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::{
     kind::Kind,
     read::{map, number},
+    retention::{POLICY, Policy},
     strategy::{Strategy, merge},
 };
 
@@ -88,6 +89,8 @@ pub struct Config {
     pub no_sessions: bool,
     /// Whether the indices belong to the node, which looks after who may read them.
     pub system: bool,
+    /// How long its memories stay.
+    pub retention: Policy,
 }
 
 /// What a change of a configuration says of the model that finds memories.
@@ -157,7 +160,6 @@ impl Config {
         let fields = fields.transpose()?.unwrap_or(&none);
         let strategies = list(fields, "strategies")?.unwrap_or_default().iter();
         let strategies = strategies.map(Strategy::read).collect::<Result<_, _>>()?;
-        retention(fields)?;
         let embedding = Asked::read(fields)?.embedding()?;
         let system = flag(fields, "use_system_index")?.unwrap_or(true);
         let prefix = text(fields, "index_prefix")?.filter(|prefix| !prefix.trim().is_empty());
@@ -177,6 +179,7 @@ impl Config {
             no_history: flag(fields, "disable_history")?.unwrap_or_default(),
             no_sessions: flag(fields, "disable_session")?.unwrap_or_default(),
             system,
+            retention: Policy::read(fields)?,
         })
     }
 
@@ -210,6 +213,9 @@ impl Config {
         put("disable_history", self.no_history.into());
         put("disable_session", self.no_sessions.into());
         put("use_system_index", self.system.into());
+        if let Some(rules) = self.retention.show() {
+            put(POLICY, rules);
+        }
         shown.into()
     }
 
@@ -245,7 +251,7 @@ impl Config {
     /// Something in it cannot be used, or not with what is there.
     pub fn update(&mut self, value: &Value, random: &dyn Fn() -> String) -> Result<(), Refusal> {
         let fields = object(value, "configuration")?;
-        retention(fields)?;
+        let retention = Policy::read(fields)?;
         let strategies = list(fields, "strategies")?.unwrap_or_default().iter();
         let strategies = strategies.map(Strategy::read).collect::<Result<_, _>>()?;
         self.change_embedding(&Asked::read(fields)?)?;
@@ -258,6 +264,7 @@ impl Config {
             self.facts = facts.or(self.facts);
         }
         merge(&mut self.strategies, strategies, random)?;
+        self.retention.change(retention);
         self.check()
     }
 
@@ -316,47 +323,6 @@ fn facts(fields: &Fields) -> Result<Option<i64>, Refusal> {
         return Err(Refusal::bad("Maximum infer size cannot exceed 10"));
     }
     Ok(facts)
-}
-
-/// Refuses rules about how long memories stay, as OpenSearch does until a cluster turns them on, which Edgewit's cannot.
-fn retention(fields: &Fields) -> Result<(), Refusal> {
-    let rules = map(fields, "retention_policy")?.unwrap_or_default();
-    for (name, rule) in &rules {
-        if name == Kind::Working.name() {
-            return Err(Refusal::bad(
-                "Working memory retention cannot be configured directly. Working memory is deleted when its parent session expires. To control message lifetime, configure retention on \"sessions\" instead.",
-            ));
-        }
-        let kind =
-            Kind::find(name).ok_or_else(|| Refusal::bad(format!("unknown memory type: {name}")))?;
-        let rule = object(rule, "retention_policy")?;
-        for limit in ["retention_days", "max_count"] {
-            let is_wrong = number(rule, limit)?.is_some_and(|limit| limit < 1);
-            if is_wrong {
-                let reason = format!("{limit} must be a positive integer or null");
-                return Err(Refusal::bad(reason));
-            }
-        }
-        if kind == Kind::History && number(rule, "retention_days")?.is_some() {
-            return Err(Refusal::bad(
-                "retention_days is not supported for history memory type",
-            ));
-        }
-    }
-    if rules.is_empty() {
-        return Ok(());
-    }
-    Err(no_retention("retention_policy"))
-}
-
-/// Why the field `name`, which is about how long memories stay, cannot be set.
-pub(crate) fn no_retention(name: &str) -> Refusal {
-    Refusal::status(
-        403,
-        format!(
-            "Cannot set {name}: the memory retention feature is not enabled. To enable it, please update the cluster setting plugins.ml_commons.memory.retention_enabled"
-        ),
-    )
 }
 
 #[cfg(test)]

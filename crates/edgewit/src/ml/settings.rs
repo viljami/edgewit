@@ -27,6 +27,22 @@ pub const GENERATED: &str = "plugins.ml_commons.rag_pipeline_feature_enabled";
 /// Whether the cluster has containers for the memory of agents (ADR 0353).
 pub const AGENT_MEMORY: &str = "plugins.ml_commons.agentic_memory_enabled";
 
+/// Whether memories in containers run out (ADR 0370), and the hours between two runs, with the seconds that a run rests after
+/// each container that it removed something from.
+pub const RETENTION: &str = "plugins.ml_commons.memory.retention_enabled";
+pub const RETENTION_HOURS: &str = "plugins.ml_commons.memory.retention_job_interval_hours";
+pub const RETENTION_REST: &str = "plugins.ml_commons.memory.retention_job_throttle_seconds";
+
+/// After how many days words go whose conversation is gone, and those in containers without conversations.
+pub const ORPHAN_DAYS: &str = "plugins.ml_commons.memory.orphan_ttl_days";
+pub const WORDS_DAYS: &str = "plugins.ml_commons.memory.working_memory_ttl_days";
+
+/// The limits for containers without rules of their own.
+pub const SESSION_DAYS: &str = "plugins.ml_commons.memory.default_session_retention_days";
+pub const MOST_SESSIONS: &str = "plugins.ml_commons.memory.default_session_max_count";
+pub const MOST_FACTS: &str = "plugins.ml_commons.memory.default_long_term_max_count";
+pub const MOST_HISTORY: &str = "plugins.ml_commons.memory.default_history_max_count";
+
 /// Whether the cluster has agents (ADR 0351).
 pub const AGENTS: &str = "plugins.ml_commons.agent_framework_enabled";
 
