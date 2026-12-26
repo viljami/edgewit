@@ -2,6 +2,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/multi-get/>
 
 use reqwest::StatusCode;
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
@@ -146,4 +147,42 @@ async fn mget_refuses_a_request_with_nothing_to_get_or_no_index() {
             "failed to parse multi get request. unknown field [foo]".to_owned()
         )
     );
+}
+
+/// Names are read as texts, also from numbers, flags and lists; `null` is none.
+#[rstest]
+#[case::numbers(json!({"_index": 1, "_id": 1}), "1", "no such index [1]")]
+#[case::no_names(json!({"_index": "", "_id": "1"}), "", "no such index []")]
+#[case::list(json!({"_index": ["<index>"], "_id": ["2", 1], "routing": null}), "<index>", "")]
+#[case::flag(json!({"_index": "<index>", "_id": true}), "<index>", "")]
+#[case::nothing(json!({"_index": "<index>", "_id": ""}), "<index>", "Ids can't be empty")]
+#[case::path(json!({"_index": null, "_id": "1"}), "<index>", "")]
+#[tokio::test]
+async fn names_are_texts(#[case] doc: Value, #[case] index: &str, #[case] reason: &str) {
+    let name = index_with_two_documents("mget-names").await;
+    let body = json!({"docs": [doc]}).to_string().replace("<index>", &name);
+    let answer = ok("POST", &format!("/{name}/_mget"), Some(&body)).await;
+    delete_index_quietly(&name).await;
+    let item = &answer["docs"][0];
+    assert_eq!(item["_index"], index.replace("<index>", &name));
+    assert_eq!(item["error"]["reason"].as_str().unwrap_or_default(), reason);
+    let is_there = doc["_id"] != true && reason.is_empty();
+    assert_eq!(item["found"] == true, is_there, "{answer}");
+}
+
+#[rstest]
+#[case::both(json!({"docs": [{}]}), "1: index is missing for doc 0;2: id is missing for doc 0;")]
+#[case::null(json!({"docs": [{"_index": null, "_id": "1"}]}), "1: index is missing for doc 0;")]
+#[case::each(
+    json!({"docs": [{"_index": "a"}, {"_id": "1"}]}),
+    "1: id is missing for doc 0;2: index is missing for doc 1;"
+)]
+#[tokio::test]
+async fn every_name_that_is_missing_is_told(#[case] body: Value, #[case] missing: &str) {
+    let (status, kind, reason) = refused("POST", "/_mget", Some(&body.to_string())).await;
+    assert_eq!(
+        (status, kind.as_str()),
+        (400, "action_request_validation_exception")
+    );
+    assert_eq!(reason, format!("Validation Failed: {missing}"));
 }

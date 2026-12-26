@@ -90,8 +90,8 @@ fn deep_dotted_name_expands_every_level() {
     "unknown parameter [properties] on mapper [f] of type [long]"
 )]
 #[case::pattern_letter_edgewit_lacks(
-    json!({"properties": {"d": {"type": "date", "format": "epoch_millis||yyyy QQQ"}}}),
-    "date format [epoch_millis||yyyy QQQ] on field [d] is not supported by Edgewit"
+    json!({"properties": {"d": {"type": "date", "format": "epoch_millis||yyyy B"}}}),
+    "date format [epoch_millis||yyyy B] on field [d] is not supported by Edgewit"
 )]
 #[case::format_on_keyword(
     json!({"properties": {"k": {"type": "keyword", "format": "epoch_millis"}}}),
@@ -374,7 +374,7 @@ fn detection_settings_are_read_as_opensearch_reads_them(
 #[case::not_boolean(json!({"numeric_detection": "yes"}), ErrorKind::IllegalArgumentException, "Could not convert [numeric_detection] to boolean")]
 #[case::epoch(json!({"dynamic_date_formats": ["epoch_millis"]}), ErrorKind::MapperParsingException, "Epoch [epoch_millis] is not supported as dynamic date format")]
 #[case::invalid(json!({"dynamic_date_formats": ["yyyy-bb"]}), ErrorKind::IllegalArgumentException, "Invalid format: [yyyy-bb]: Unknown pattern letter: b")]
-#[case::unsupported(json!({"dynamic_date_formats": ["yyyy QQQ"]}), ErrorKind::MapperParsingException, "dynamic date format [yyyy QQQ] is not supported by Edgewit")]
+#[case::unsupported(json!({"dynamic_date_formats": ["yyyy B"]}), ErrorKind::MapperParsingException, "dynamic date format [yyyy B] is not supported by Edgewit")]
 fn bad_detection_settings_are_refused(
     #[case] given: Value,
     #[case] kind: ErrorKind,

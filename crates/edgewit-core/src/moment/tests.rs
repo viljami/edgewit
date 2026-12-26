@@ -69,13 +69,19 @@ fn as_java_shows_an_instant(#[case] moment: Moment, #[case] text: &str) {
 #[case("yyyy.SSSSSS", "2020.123456")]
 fn formats_write_the_digits_they_have(#[case] format: &str, #[case] text: &str) {
     let moment = at(1_580_725_230_123, 456_789);
-    assert_eq!(render_moment(format, moment, 0), text);
+    assert_eq!(render_moment(format, moment, &Zone::UTC), text);
 }
 
 #[test]
 fn epochs_have_no_leading_zeros() {
-    assert_eq!(render_moment("epoch_micros", at(0, 500_000), 0), "500");
-    assert_eq!(render_moment("epoch_millis", at(0, 500_000), 0), "0.5");
+    assert_eq!(
+        render_moment("epoch_micros", at(0, 500_000), &Zone::UTC),
+        "500"
+    );
+    assert_eq!(
+        render_moment("epoch_millis", at(0, 500_000), &Zone::UTC),
+        "0.5"
+    );
 }
 
 #[rstest]

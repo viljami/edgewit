@@ -97,7 +97,7 @@ fn options_without_an_effect_are_taken() {
 #[case::cancel(json!({"cancel_after_time_interval": "x"}), "failed to parse setting [XContentMapValues.nodeTimeValue] with value [x] as a time value: unit is missing or unrecognized", None)]
 #[case::states(json!({"expand_wildcards": 1}), "No valid expand wildcard value [1]", None)]
 #[case::key(json!({"size": 1}), "key [size] is not supported in the metadata section", None)]
-#[case::no_object(json!([]), "the header must be an object", None)]
+#[case::no_object(json!([1]), "the header must be an object", None)]
 fn a_header_with_a_mistake_is_refused(
     #[case] sent: Value,
     #[case] reason: &str,

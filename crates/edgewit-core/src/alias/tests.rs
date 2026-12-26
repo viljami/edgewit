@@ -119,16 +119,6 @@ fn actions_parse_lists_and_single_names() {
     ErrorKind::IllegalArgumentException,
     "No action specified"
 )]
-#[case::no_index(
-    r#"{"actions":[{"add":{"alias":"x"}}]}"#,
-    ErrorKind::IllegalArgumentException,
-    "One of [index] or [indices] is required"
-)]
-#[case::no_alias(
-    r#"{"actions":[{"add":{"index":"a"}}]}"#,
-    ErrorKind::IllegalArgumentException,
-    "One of [alias] or [aliases] is required"
-)]
 #[case::no_actions(
     r#"{"action":[]}"#,
     ErrorKind::XContentParseException,

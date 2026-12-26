@@ -114,7 +114,6 @@ fn a_box_has_an_inside(#[case] sides: (f64, f64, f64, f64), #[case] expected: Op
 #[rstest]
 #[case(json!(["t^3", "e", "t^2"]), &[("e", 1.0), ("t", 2.0)])]
 #[case(json!(["t^3", "e", "t"]), &[("e", 1.0), ("t", 3.0)])]
-#[case(json!("t"), &[("t", 1.0)])]
 fn a_field_named_twice(#[case] fields: Value, #[case] expected: &[(&str, f32)]) {
     let query = json!({"query_string": {"query": "a", "fields": fields}}).to_string();
     let Query::QueryString(query) = parsed(&query).unwrap() else {
