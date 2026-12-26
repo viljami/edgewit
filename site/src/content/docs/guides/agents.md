@@ -5,7 +5,7 @@ description: Give a language model your searches as tools. It looks at the indic
 
 "Which pump broke most often this year, and what does its manual say about that?" No single search answers this. Somebody has to look at
 the repairs, count, and then open the right manual. An agent does it: a language model that has your searches as tools, and uses one after
-another until it can answer. Agents work since vNEXT with the same requests as in OpenSearch.
+another until it can answer. Agents work since 23.5.0 with the same requests as in OpenSearch.
 
 ## A model that calls tools
 

@@ -33,7 +33,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Security, on by default:** HTTPS, users, roles, sign-in with OpenID Connect, SAML, JSON Web Tokens, LDAP or Active Directory, Kerberos, a client certificate, a proxy, anonymous access where you allow it, document- and field-level security,
   field masking, API keys, audit logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
 - **[Alerting](https://viljami.github.io/edgewit/guides/alerting/):** monitors that search on a schedule and tell you when something is wrong, about each
-  document that matches a rule, or only when several of them agree (vNEXT), with the API of OpenSearch's plugin.
+  document that matches a rule, or only when several of them agree (23.5.0), with the API of OpenSearch's plugin.
 - **[Notifications](https://viljami.github.io/edgewit/guides/notifications/):** messages to Slack, Microsoft Teams, Amazon Chime, webhooks and email, with the API
   of OpenSearch's plugin (10.0.0).
 - **[Anomaly detection](https://viljami.github.io/edgewit/guides/anomaly-detection/):** detectors learn what is usual in your measurements and
@@ -52,13 +52,13 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **[Ask a model anything](https://viljami.github.io/edgewit/guides/ask-a-model/):** the `ml_inference` processors send documents, searches and hits to any
   model, to tag, translate, rewrite or sum up (22.10.0).
 - **[Answers from your documents](https://viljami.github.io/edgewit/guides/answers-from-documents/):** a language model answers a question out of
-  the hits, says which ones, and remembers the conversation (vNEXT).
+  the hits, says which ones, and remembers the conversation (23.5.0).
 - **[Agents](https://viljami.github.io/edgewit/guides/agents/):** a language model looks at your indices, searches as often as it needs to, or
-  plans the steps first, and answers, with the rights of the user who asks (vNEXT).
+  plans the steps first, and answers, with the rights of the user who asks (23.5.0).
 - **[Memory for agents](https://viljami.github.io/edgewit/guides/agent-memory/):** a language model keeps the facts out of what is said, changes
-  them when they change, and finds them again by what they mean (vNEXT).
+  them when they change, and finds them again by what they mean (23.5.0).
 - **[MCP server](https://viljami.github.io/edgewit/guides/mcp-server/):** Claude, an editor or any other assistant that speaks the Model Context
-  Protocol uses your searches as tools (vNEXT).
+  Protocol uses your searches as tools (23.5.0).
 - **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small models for embeddings, rankings and words run on the machine itself, without a
   network or a GPU (22.7.0).
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
