@@ -249,6 +249,14 @@ dropped). `edgewit`'s `main` runs it every `retention.check_interval_secs`. `cra
 `search::prepared::Prepared` as `_search`, runs it in a task and waits for it; dropping the task stops the search.
 `cluster::async_search` sends a request to the node that the id names, and `cluster::stats` fans the stats out.
 
+## Index transforms (ADR 0321)
+
+`crates/edgewit-transform` knows what a transform is, when it is due, what it searches and which documents it makes of
+the answers; it has no IO. `crates/edgewit::transforms` serves `_plugins/_transform` (`api`, `listed`), keeps the
+transforms and how far they are in `<data_dir>/_transform/transforms.json` (`store`), and starts those that are due on the
+cluster manager (`job`). A run (`run`) sends searches and `_bulk` requests through the node's own API as the user who wrote
+the transform (`internal::as_user`, as a run of a monitor does).
+
 ## Index rollups (ADR 0013)
 
 `edgewit-core::rollup` parses and renders jobs; `rollup::jobs` keeps them and their state in `rollups.json`
