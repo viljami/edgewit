@@ -15,9 +15,28 @@ use super::reaches_out;
 #[case::looked_up_terms(
     json!({"query": {"bool": {"must": [{"terms": {"a": {"index": "secret", "id": "1", "path": "p"}}}]}}}), true
 )]
+#[case::terms_of_the_hits_of_a_query(
+    json!({"query": {"terms": {"a": {"index": "secret", "path": "p", "query": {"match_all": {}}}}}}), true
+)]
+#[case::a_shape_of_the_index_shapes(
+    json!({"query": {"geo_shape": {"at": {"indexed_shape": {"id": "1"}}}}}), true
+)]
 #[case::a_document_that_others_are_like(
     json!({"query": {"more_like_this": {"like": [{"_index": "secret", "_id": "1"}]}}}), true
 )]
+#[case::a_document_without_an_index(
+    json!({"query": {"more_like_this": {"fields": ["a"], "like": {"_id": "1"}}}}), true
+)]
+#[case::a_document_that_none_is_like(
+    json!({"query": {"more_like_this": {"like": "pump", "unlike": ["valve", {"_id": "1"}]}}}), true
+)]
+#[case::texts_that_others_are_like(
+    json!({"query": {"more_like_this": {"like": ["pump", "valve"], "unlike": "fan"}}}), false
+)]
+#[case::a_query_that_asks_a_model(
+    json!({"query": {"neural": {"v": {"query_text": "pump", "model_id": "m"}}}}), true
+)]
+#[case::a_query_in_base64(json!({"query": {"wrapper": {"query": "e30="}}}), true)]
 #[case::a_pipeline(json!({"search_pipeline": {"response_processors": []}}), true)]
 fn a_search_that_reads_more_than_its_indices(#[case] search: Value, #[case] does: bool) {
     assert_eq!(reaches_out(&search), does);
