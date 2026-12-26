@@ -50,6 +50,7 @@ impl CreateBody {
         parsed.mappings.skips = parsed.settings.lenient.skips();
         parsed.mappings.check_copies()?;
         parsed.mappings.knn = parsed.settings.knn();
+        parsed.mappings.unmapped.is_text = parsed.settings.maps_unmapped();
         parsed.mappings.order = parsed.settings.order()?;
         parsed.mappings.similarities = parsed.settings.similarities()?;
         parsed.mappings.bind(&analyzers).map_err(|err| {

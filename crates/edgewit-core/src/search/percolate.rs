@@ -106,6 +106,7 @@ fn tried(
     Ok(found)
 }
 
+mod as_text;
 mod check;
 mod documents;
 mod parse;

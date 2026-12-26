@@ -10,6 +10,7 @@ use crate::{analysis::run, error::IndexError};
 
 const LENIENT: &str = "index.query_string.lenient";
 const ALLOW_UNMAPPED: &str = "index.query.parse.allow_unmapped_fields";
+const UNMAPPED_AS_TEXT: &str = "index.percolator.map_unmapped_fields_as_text";
 const NESTED_DEPTH: &str = "index.query.max_nested_depth";
 const TOKENS: &str = "index.analyze.max_token_count";
 const ACTIVE_SHARDS: &str = "index.write.wait_for_active_shards";
@@ -17,12 +18,13 @@ const ACTIVE_SHARDS: &str = "index.write.wait_for_active_shards";
 const MAPPER_DYNAMIC: &str = "index.mapper.dynamic";
 
 /// The settings and OpenSearch's defaults.
-pub(super) const DEFAULTS: [(&str, &str); 6] = [
+pub(super) const DEFAULTS: [(&str, &str); 7] = [
     (TOKENS, "10000"),
     (MAPPER_DYNAMIC, "true"),
     (NESTED_DEPTH, "20"),
     (ALLOW_UNMAPPED, "true"),
     (LENIENT, "false"),
+    (UNMAPPED_AS_TEXT, "false"),
     (ACTIVE_SHARDS, "1"),
 ];
 
@@ -52,6 +54,12 @@ impl IndexSettings {
             allows_unmapped: self.given(ALLOW_UNMAPPED) != Some("false"),
             nested_depth: self.number(NESTED_DEPTH, 20),
         }
+    }
+
+    /// Whether the queries of a `percolator` field may name fields that the index does not have (ADR 0291).
+    #[must_use]
+    pub fn maps_unmapped(&self) -> bool {
+        self.given(UNMAPPED_AS_TEXT) == Some("true")
     }
 
     /// The most words that `_analyze` makes.
@@ -117,7 +125,7 @@ pub(super) fn is_known(key: &str) -> bool {
 
 /// Whether `key` changes only while the index is closed.
 pub(super) fn is_static(key: &str) -> bool {
-    [LENIENT, ALLOW_UNMAPPED].contains(&key)
+    [LENIENT, ALLOW_UNMAPPED, UNMAPPED_AS_TEXT].contains(&key)
 }
 
 /// Checks `value` as OpenSearch does.

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    FieldType, Mappings, Options, Properties, SearchedBy, Skips, Unindexed,
+    FieldType, Mappings, Options, Properties, SearchedBy, Skips, Unindexed, Unmapped,
     given::named_flag,
     templates::{self, DynamicTemplate},
 };
@@ -38,6 +38,7 @@ impl Default for Mappings {
             similarities: Arc::default(),
             skips: Skips::default(),
             knn: SearchedBy::default(),
+            unmapped: Unmapped::default(),
             restricted: None,
         }
     }

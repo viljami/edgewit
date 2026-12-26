@@ -115,8 +115,15 @@ pub fn metadata(path: &str) -> Option<&'static str> {
 
 /// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`] that
 /// the user may read, `_id`, `_index` or `_seq_no`. An alias is the field it stands for, and a `flat_object`, or any path inside one, a `keyword`.
+/// With [`Mappings::for_saved`], any other path is `text`.
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
+    mapped(mappings, path).or_else(|| mappings.unmapped_field())
+}
+
+/// As [`lookup`], for the fields that the index has.
+#[must_use]
+pub fn mapped<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
     if let Some(name) = metadata(path) {
         // It names fields, also those that the user may not see.
         let hidden = name == IGNORED && mappings.hides_fields();

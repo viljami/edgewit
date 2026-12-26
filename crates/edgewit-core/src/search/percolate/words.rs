@@ -2,6 +2,7 @@
 //! may match: some word of a list, which finds the query, and every word of another, as numbers in a column, which spares
 //! reading it. What a document must match besides is left to the trial.
 
+use super::as_text;
 use crate::{
     fields::{self, Indexed},
     json_tree,
@@ -97,6 +98,9 @@ pub fn words_of(value: &serde_json::Value, mappings: &Mappings) -> (Vec<String>,
     let Some(query) = query else {
         return (Need::Unknown.into_words(), Vec::new());
     };
+    let query = as_text::besides(&query, mappings).unwrap_or(query);
+    let taken = mappings.for_saved();
+    let mappings = taken.as_ref().unwrap_or(mappings);
     let query = aliased::query(&query, mappings, None);
     let mut all: Vec<i64> = every(&query, mappings)
         .iter()
