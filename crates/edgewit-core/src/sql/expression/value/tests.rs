@@ -4,7 +4,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::Val;
-use crate::{mapping::FieldType, sql::kind::Kind};
+use crate::{breaker, mapping::FieldType, sql::kind::Kind};
 
 #[rstest]
 #[case::a_timestamp(Kind::TIMESTAMP, json!("2024-01-31 10:15:30.5"), json!("2024-01-31 10:15:30.5"))]
@@ -35,4 +35,12 @@ fn a_real_that_is_no_number_is_null() {
         [f64::NAN, f64::INFINITY, 1.5].map(Val::real),
         [Val::Null, Val::Null, Val::Real(1.5)]
     );
+}
+
+#[rstest]
+#[case::a_number(Val::Whole(1), 0)]
+#[case::a_text(Val::from("abc"), 3)]
+#[case::a_list(Val::Other(json!([1])), breaker::size_of(&json!([1])))]
+fn a_value_has_a_size(#[case] value: Val, #[case] expected: usize) {
+    assert_eq!(value.size(), expected);
 }

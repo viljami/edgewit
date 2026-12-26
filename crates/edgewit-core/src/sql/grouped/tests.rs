@@ -1,8 +1,9 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Grouping, Groups, hits::Hits};
+use super::{GROUP, Grouping, Groups, Tally, hits::Hits, part};
 use crate::{
+    breaker,
     mapping::Mappings,
     sql::{
         SqlError,
@@ -121,4 +122,40 @@ fn columns_are_named_and_typed() {
             json!({"name": "avg(f)", "type": "double"}),
         ]
     );
+}
+
+/// Each group counts its keys and tallies once, and each value that an aggregate keeps for it.
+#[test]
+fn groups_tell_what_they_keep() {
+    let (select, mappings) = (
+        select_of("SELECT k, count(DISTINCT n) FROM a GROUP BY k"),
+        mappings(),
+    );
+    let context = Context::new(Dialect::Sql);
+    let grouping = Grouping::of_index(&select, &mappings, Dialect::Sql)
+        .unwrap_or_else(|error| panic!("{error:?}"));
+    let mut groups = Groups::default();
+    let mut add = |k: &str, n: i64| {
+        let before = groups.kept.rest;
+        let added = grouping.add(&mut groups, &context, &|name| match name {
+            "k" => json!(k),
+            _ => json!(n),
+        });
+        assert_eq!(added, Ok(()));
+        groups.kept.rest - before
+    };
+
+    let value = 48 + 1;
+    let group = GROUP + r#"["a"]"#.len() + breaker::size_of(&json!(["a"])) + size_of::<Tally>();
+    assert_eq!(add("a", 1), group + value);
+    assert_eq!(add("a", 2), value);
+    assert_eq!(add("a", 2), 0);
+    assert_eq!(add("b", 2), group + value);
+}
+
+#[rstest]
+#[case::sql(Dialect::Sql, "GROUP BY")]
+#[case::ppl(Dialect::Ppl, "stats")]
+fn a_refusal_names_the_part_of_the_statement(#[case] dialect: Dialect, #[case] expected: &str) {
+    assert_eq!(part(dialect), expected);
 }
