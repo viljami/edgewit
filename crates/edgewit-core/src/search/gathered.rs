@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use tantivy::{
-    DocAddress, DocId, DocSet, Score, Searcher, SegmentReader, TantivyError,
+    DocAddress, DocId, DocSet, Score, Searcher, SegmentOrdinal, SegmentReader, TantivyError,
     index::SegmentId,
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
 };
@@ -23,6 +23,7 @@ pub struct Gathering {
     by: &'static str,
     ids: Option<String>,
     unboosted: bool,
+    constant: bool,
     segments: Vec<(SegmentId, Matches)>,
     charge: Charge,
 }
@@ -35,6 +36,8 @@ pub struct Gathered {
     ids: Option<String>,
     /// Whether boosts leave the scores as they are.
     unboosted: bool,
+    /// Whether all have the same score.
+    pub constant: bool,
     /// The documents of each segment, in order.
     segments: Vec<(SegmentId, Arc<Matches>)>,
     /// The memory they take.
@@ -50,6 +53,7 @@ impl Gathering {
             by,
             ids: None,
             unboosted: false,
+            constant: false,
             segments: segments
                 .map(|reader| (reader.segment_id(), Vec::new()))
                 .collect(),
@@ -71,14 +75,26 @@ impl Gathering {
         self
     }
 
+    /// For documents that all have the same score, when they are `constant`.
+    #[must_use]
+    pub const fn constant(mut self, constant: bool) -> Self {
+        self.constant = constant;
+        self
+    }
+
     /// Adds a document. Those of a segment come in order, or [`Self::sort`] puts them there.
     pub fn add(&mut self, at: DocAddress, score: Score) {
-        if let Some((_, docs)) = self.segments.get_mut(at.segment_ord as usize)
+        self.extend(at.segment_ord, std::iter::once((at.doc_id, score)));
+    }
+
+    /// Adds documents of a segment, as [`Self::add`] does.
+    pub fn extend(&mut self, segment: SegmentOrdinal, found: impl Iterator<Item = (DocId, Score)>) {
+        if let Some((_, docs)) = self.segments.get_mut(segment as usize)
             && !breaker::tripped()
         {
-            // Once more for the scorer that reads them.
-            breaker::grew(2 * size_of::<(DocId, Score)>());
-            docs.push((at.doc_id, score));
+            let held = docs.capacity();
+            docs.extend(found);
+            breaker::grew((docs.capacity() - held) * size_of::<(DocId, Score)>());
         }
     }
 
@@ -101,6 +117,7 @@ impl Gathering {
             by: self.by,
             ids: self.ids,
             unboosted: self.unboosted,
+            constant: self.constant,
             segments: segments.map(|(id, docs)| (id, Arc::new(docs))).collect(),
             _held: Arc::new(self.charge.keep()),
         })
@@ -118,10 +135,8 @@ impl Weight for Gathered {
         let segment = reader.segment_id();
         let boost = if self.unboosted { 1.0 } else { boost };
         let docs = self.segments.iter().find(|(id, _)| *id == segment);
-        let docs = docs.into_iter().flat_map(|(_, docs)| docs.iter());
-        Ok(Box::new(Scored::new(
-            docs.map(|(doc, score)| (*doc, score * boost)).collect(),
-        )))
+        let docs = docs.map(|(_, docs)| Arc::clone(docs)).unwrap_or_default();
+        Ok(Box::new(Scored::shared(docs, boost)))
     }
 
     fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {

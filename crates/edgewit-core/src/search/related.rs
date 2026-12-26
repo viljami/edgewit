@@ -3,8 +3,10 @@
 //! ids of the documents that match the inner query are read first, and then the documents of the other side with these ids.
 //! <https://docs.opensearch.org/3.10/query-dsl/joining/index/>
 
+use std::ops::RangeInclusive;
+
 use tantivy::{
-    DocAddress, DocId, DocSet, Score, TERMINATED, TantivyError,
+    COLLECT_BLOCK_BUFFER_LEN, DocId, DocSet, Score, TERMINATED, TantivyError,
     query::{BooleanQuery, EmptyQuery, EnableScoring, Occur, Query as TantivyQuery, TermSetQuery},
 };
 
@@ -17,7 +19,7 @@ use super::{
 };
 use crate::{breaker, error::IndexError, mapping::Join, stop::Pace};
 use ids::Ids;
-use tally::Tally;
+use tally::Tallies;
 
 pub mod describe;
 pub mod ids;
@@ -26,10 +28,6 @@ mod tally;
 
 pub use parse::{has_child, has_parent, parent_id};
 
-/// Up to this many ids are looked up one by one, or one for [`SPARSE`] documents if that is more. Else all documents of the
-/// other side are read.
-const FEW: u64 = 1024;
-const SPARSE: u64 = 128;
 /// How many matches are read at a time.
 const BLOCK: usize = 1 << 16;
 
@@ -87,9 +85,15 @@ impl Related {
         }
     }
 
-    /// The inner query for the documents of its relation alone, those that the user's role shows.
+    /// The inner query for the documents of its relation alone, those that the user's role shows. When it `is_unscored`,
+    /// nobody reads its scores.
     #[must_use]
-    pub fn on_own(&self, ctx: &Context<'_>, field: &str, parent: &str) -> Query {
+    pub fn on_own(
+        &self,
+        ctx: &Context<'_>,
+        (field, parent): (&str, &str),
+        is_unscored: bool,
+    ) -> Query {
         let relation = match self.side {
             Side::Children { .. } => &*self.relation,
             Side::Parent | Side::ParentOf => parent,
@@ -99,8 +103,13 @@ impl Related {
             value: relation.into(),
             boost: 1.0,
         };
+        // Every document needs no clause of its own where nobody reads its score.
+        let is_needed = !is_unscored || !matches!(*self.query, Query::MatchAll { .. });
         Query::Bool(Bool {
-            must: vec![(*self.query).clone()],
+            must: is_needed
+                .then(|| (*self.query).clone())
+                .into_iter()
+                .collect(),
             filter: [own].into_iter().chain(ctx.role.cloned()).collect(),
             boost: 1.0,
             ..Bool::default()
@@ -119,14 +128,13 @@ impl Related {
         }
     }
 
-    /// Whether relatives are found of an id that `count` documents with it match. None are of one that none match, even with
-    /// `min_children: 0`: the numbers of all ids of the shard include those.
-    fn takes(&self, count: u32) -> bool {
-        count > 0
-            && match self.side {
-                Side::Children { least, most } => (least..=most).contains(&count),
-                Side::Parent | Side::ParentOf => true,
-            }
+    /// How many documents of an id must match for its relatives to be found: one at least, even with `min_children: 0`,
+    /// as an id that none match may have a number too.
+    fn counts(&self) -> RangeInclusive<u32> {
+        match self.side {
+            Side::Children { least, most } => least.max(1)..=most,
+            Side::Parent | Side::ParentOf => 1..=u32::MAX,
+        }
     }
 }
 
@@ -166,27 +174,24 @@ pub fn compile(ctx: &Context<'_>, query: &Related) -> Result<Compiled, IndexErro
     if ctx.nesting.scope().is_some() || ctx.mappings.hides(&path) {
         return Ok(Box::new(EmptyQuery));
     }
-    let inner = query.on_own(ctx, join.field, parent);
+    let is_unscored = ctx.nesting.is_unscored() || query.score_mode == ScoreMode::None;
+    let inner = query.on_own(ctx, (join.field, parent), is_unscored);
     let (ids, tallies) = tallies(ctx, &inner, query.score_mode, &path)?;
-    let taken = tallies.iter().map(|tally| {
-        query
-            .takes(tally.count)
-            .then(|| tally.score(query.score_mode) * query.boost)
-    });
-    let taken: Vec<Option<Score>> = taken.collect();
+    let counts = query.counts();
+    let score = |number| Some(tallies.score(number, &counts)? * query.boost);
     let found = query.found(&join, parent);
-    let is_taken = |number: usize| taken.get(number).is_some_and(Option::is_some);
-    let others = others(ctx, (join.field, &path), &found, &ids, &is_taken);
-    let mut documents = Gathering::new(ctx.searcher, name).joined(&path);
-    each(ctx, &others, false, &mut |segment, matches| {
+    let others = others(ctx, (join.field, &path), &found, &ids, &|number| {
+        score(number).is_some()
+    })?;
+    let mut documents = Gathering::new(ctx.searcher, name)
+        .joined(&path)
+        .constant(is_unscored);
+    each(ctx, &others, false, &mut |segment, docs, _| {
         let reader = ctx.searcher.segment_reader(segment);
-        let docs = matches.iter().map(|(doc, _)| *doc);
         let numbers = ids.known((segment, reader), &path, docs)?;
-        for ((doc, _), number) in matches.iter().zip(numbers) {
-            if let Some(score) = number.and_then(|number| *taken.get(number)?) {
-                documents.add(DocAddress::new(segment, *doc), score);
-            }
-        }
+        let numbers = docs.iter().zip(numbers);
+        let taken = numbers.filter_map(|(doc, number)| Some((*doc, score(number?)?)));
+        documents.extend(segment, taken);
         Ok(())
     })?;
     Ok(Box::new(documents.finish()?))
@@ -198,7 +203,7 @@ fn tallies(
     query: &Query,
     mode: ScoreMode,
     path: &str,
-) -> Result<(Ids, Vec<Tally>), IndexError> {
+) -> Result<(Ids, Tallies), IndexError> {
     let scored = !ctx.nesting.is_unscored() && mode != ScoreMode::None;
     let nesting = Nesting::default();
     let inner = &Context {
@@ -207,49 +212,49 @@ fn tallies(
         ..*ctx
     };
     let compiled = super::clauses::compile(query, inner)?;
-    let mut tallies: Vec<Tally> = Vec::new();
-    let mut tally = |ids: &mut Ids, segment, matches: &[(DocId, Score)]| {
+    let mut tallies = Tallies::new(if scored { mode } else { ScoreMode::None });
+    let mut tally = |ids: &mut Ids, segment, docs: &[DocId], scores: &[Score]| {
         let reader = ctx.searcher.segment_reader(segment);
-        let docs = matches.iter().map(|(doc, _)| *doc);
         let numbers = ids.numbered((segment, reader), path, docs)?;
-        breaker::grew((ids.len() - tallies.len()) * size_of::<Tally>());
-        tallies.resize(ids.len(), Tally::default());
-        for ((_, score), number) in matches.iter().zip(numbers) {
-            if let Some(tally) = number.and_then(|number| tallies.get_mut(number)) {
-                tally.add(*score);
+        tallies.grow(ids.len());
+        let mut each = scores.iter().copied();
+        for number in numbers {
+            let score = each.next();
+            if let Some(number) = number {
+                tallies.add(number, score);
             }
         }
         Ok::<_, IndexError>(())
     };
     // The first matches wait until there are enough of them to tell which numbers are worth it.
     let enough = Ids::worth_all(ctx.searcher, path)?;
-    let mut waiting: Vec<(u32, Vec<(DocId, Score)>)> = Vec::new();
+    let mut waiting: Vec<(u32, Vec<DocId>, Vec<Score>)> = Vec::new();
     let mut count = 0;
     let mut all = None;
-    each(inner, &*compiled, scored, &mut |segment, matches| {
-        count += matches.len();
+    each(inner, &*compiled, scored, &mut |segment, docs, scores| {
+        count += docs.len();
         if count < enough {
-            breaker::grew(size_of_val(matches));
-            waiting.push((segment, matches.to_vec()));
+            breaker::grew(size_of_val(docs) + size_of_val(scores));
+            waiting.push((segment, docs.to_vec(), scores.to_vec()));
             return Ok(());
         }
         let ids = match &mut all {
             Some(ids) => ids,
             None => all.insert(Ids::of(ctx.searcher, path, count)?),
         };
-        for (segment, matches) in waiting.drain(..) {
-            tally(ids, segment, &matches)?;
+        for (segment, docs, scores) in waiting.drain(..) {
+            tally(ids, segment, &docs, &scores)?;
         }
-        tally(ids, segment, matches)
+        tally(ids, segment, docs, scores)
     })?;
     let mut ids = all.map_or_else(|| Ids::of(ctx.searcher, path, count), Ok)?;
-    for (segment, matches) in waiting {
-        tally(&mut ids, segment, &matches)?;
+    for (segment, docs, scores) in waiting {
+        tally(&mut ids, segment, &docs, &scores)?;
     }
     Ok((ids, tallies))
 }
 
-/// The documents of `relation` that may have one of `ids` at `path`, and that the user's role shows.
+/// The documents of `relation` whose id at `path` may be one of `ids` that `is_taken`, and that the user's role shows.
 ///
 /// # Errors
 ///
@@ -258,9 +263,9 @@ pub fn with_ids(
     ctx: &Context<'_>,
     at: (&str, &str),
     relation: &str,
-    ids: &Ids,
+    (ids, is_taken): (&Ids, &dyn Fn(u32) -> bool),
 ) -> Result<BooleanQuery, IndexError> {
-    let others = others(ctx, at, &[relation.to_owned()], ids, &|_| true);
+    let others = others(ctx, at, &[relation.to_owned()], ids, is_taken)?;
     let mut clauses: Vec<(Occur, Compiled)> = vec![(Occur::Must, Box::new(others))];
     if let Some(role) = ctx.role {
         clauses.push((Occur::Must, compile_one(role, ctx)?));
@@ -274,24 +279,24 @@ fn others(
     (field, path): (&str, &str),
     found: &[String],
     ids: &Ids,
-    is_taken: &dyn Fn(usize) -> bool,
-) -> BooleanQuery {
-    let set = |path: &str, texts: &mut dyn Iterator<Item = &str>| {
-        let terms: Vec<_> = texts.map(|text| keyword_term(ctx, path, text)).collect();
+    is_taken: &dyn Fn(u32) -> bool,
+) -> Result<BooleanQuery, IndexError> {
+    let set = |path: &str, texts: &[String]| {
+        let terms: Vec<_> = texts
+            .iter()
+            .map(|text| keyword_term(ctx, path, text))
+            .collect();
         (Occur::Must, Box::new(TermSetQuery::new(terms)) as Compiled)
     };
-    let mut clauses = vec![set(field, &mut found.iter().map(String::as_str))];
-    if let Ids::Met(ids) = ids
-        && ids.len() as u64 <= FEW.max(ctx.searcher.num_docs() / SPARSE)
-    {
-        let few = ids.iter().filter(|(_, number)| is_taken(**number));
-        clauses.push(set(path, &mut few.map(|(id, _)| &**id)));
+    let mut clauses = vec![set(field, found)];
+    if let Some(few) = ids.few(ctx.searcher, path, is_taken)? {
+        clauses.push(set(path, &few));
     }
-    BooleanQuery::new(clauses)
+    Ok(BooleanQuery::new(clauses))
 }
 
-/// What [`each`] calls with a segment's number and a block of its matches.
-pub type Read<'a> = dyn FnMut(u32, &[(DocId, Score)]) -> Result<(), IndexError> + 'a;
+/// What [`each`] calls with a segment's number and a block of its matches: the documents, and their scores if they have any.
+pub type Read<'a> = dyn FnMut(u32, &[DocId], &[Score]) -> Result<(), IndexError> + 'a;
 
 /// Calls `read` with the matches of `query` in each segment, in order and a block at a time.
 ///
@@ -301,11 +306,11 @@ pub type Read<'a> = dyn FnMut(u32, &[(DocId, Score)]) -> Result<(), IndexError> 
 pub fn each(
     ctx: &Context<'_>,
     query: &dyn TantivyQuery,
-    scored: bool,
+    with_scores: bool,
     read: &mut Read<'_>,
 ) -> Result<(), IndexError> {
     let io = |err: TantivyError| IndexError::from(std::io::Error::other(err));
-    let scoring = if scored {
+    let scoring = if with_scores {
         EnableScoring::enabled_from_searcher(ctx.searcher)
     } else {
         EnableScoring::disabled_from_searcher(ctx.searcher)
@@ -314,22 +319,33 @@ pub fn each(
     let weight = query.weight(scoring).map_err(io)?;
     for (segment, reader) in (0..).zip(ctx.searcher.segment_readers()) {
         let mut found = weight.scorer(reader, 1.0).map_err(io)?;
-        let mut matches = Vec::new();
-        let mut doc = found.doc();
-        while doc != TERMINATED && !pace.late() {
-            if reader
-                .alive_bitset()
-                .is_none_or(|alive| alive.is_alive(doc))
-            {
-                matches.push((doc, if scored { found.score() } else { 1.0 }));
+        let alive = reader.alive_bitset();
+        let is_alive = |doc| alive.is_none_or(|alive| alive.is_alive(doc));
+        let mut docs = Vec::new();
+        let mut scores = Vec::new();
+        let mut some = [0; COLLECT_BLOCK_BUFFER_LEN];
+        while found.doc() != TERMINATED && !pace.late() {
+            if with_scores {
+                let doc = found.doc();
+                if is_alive(doc) {
+                    docs.push(doc);
+                    scores.push(found.score());
+                }
+                found.advance();
+            } else {
+                let count = found.fill_buffer(&mut some);
+                match alive {
+                    None => docs.extend_from_slice(&some[..count]),
+                    Some(_) => docs.extend(some[..count].iter().filter(|doc| is_alive(**doc))),
+                }
             }
-            doc = found.advance();
-            if matches.len() == BLOCK {
-                read(segment, &matches)?;
-                matches.clear();
+            if docs.len() >= BLOCK {
+                read(segment, &docs, &scores)?;
+                docs.clear();
+                scores.clear();
             }
         }
-        read(segment, &matches)?;
+        read(segment, &docs, &scores)?;
     }
     Ok(())
 }

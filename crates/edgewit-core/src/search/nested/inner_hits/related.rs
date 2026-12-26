@@ -83,7 +83,7 @@ fn own(
         }
     };
     Ok(Some(Query::Bool(Bool {
-        must: vec![related.on_own(ctx, join.field, parent)],
+        must: vec![related.on_own(ctx, (join.field, parent), false)],
         filter: vec![relative],
         boost: 1.0,
         ..Bool::default()
