@@ -200,7 +200,7 @@ fn folded(constant: [u8; 5]) -> [u8; BLOCK] {
             let turned = byte / constant.len() * 13;
             let bits = constant.len() * 8;
             (0..8).fold(0, |value, at| {
-                let from = (byte % constant.len() * 8 + at + bits * 13 - turned) % bits;
+                let from = byte % constant.len() * 8 + at + bits * 13 - turned;
                 value << 1 | bit(from)
             })
         })
