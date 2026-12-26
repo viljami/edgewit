@@ -10,7 +10,7 @@ on the [releases page](../releases/).
 ## Next
 
 1. **The last index settings.** `index.routing.allocation.enable` and a few others are refused as unknown. A definition copied from OpenSearch should work as it is.
-2. **Agents** that use searches as tools, to answer questions that take more than one search.
+2. **Agents that remember and plan.** [Agents](../../guides/agents/) that search are there.
 
 ## Later, if you need it
 

@@ -4506,6 +4506,167 @@
         "summary": "Handles `POST /_plugins/_ml/_predict/{algorithm}/{id}`: calls a model with the input of `algorithm`, such as `text_embedding`."
       }
     },
+    "/_plugins/_ml/agents/_register": {
+      "post": {
+        "description": "# Errors\n\n400 for an agent that cannot be used, or whose id is taken.",
+        "operationId": "register",
+        "responses": {
+          "200": {
+            "description": "Its `agent_id`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/agents/_register`: makes an agent."
+      }
+    },
+    "/_plugins/_ml/agents/_search": {
+      "get": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
+        "operationId": "search",
+        "responses": {
+          "200": {
+            "description": "The agents that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/agents/_search`: searches the agents."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
+        "operationId": "search_post",
+        "responses": {
+          "200": {
+            "description": "The agents that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/agents/_search`: the search of `GET`."
+      }
+    },
+    "/_plugins/_ml/agents/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is gone."
+          },
+          "404": {
+            "description": "No such agent."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_ml/agents/{id}`: removes an agent."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The agent."
+          },
+          "404": {
+            "description": "No such agent."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/agents/{id}`: the agent."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a change that cannot be used, 404 without the agent.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It was changed."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such agent."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_ml/agents/{id}`: changes an agent."
+      }
+    },
+    "/_plugins/_ml/agents/{id}/_execute": {
+      "post": {
+        "description": "# Errors\n\n400 for a request that the agent cannot answer, 404 without it, and what its tools and its model answer when they fail.",
+        "operationId": "agent",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to answer at once, with a task.",
+            "in": "query",
+            "name": "async",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the agent answers, or its `task_id`."
+          },
+          "400": {
+            "description": "It cannot be answered."
+          },
+          "404": {
+            "description": "No such agent."
+          },
+          "500": {
+            "description": "The model or a tool failed."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/agents/{id}/_execute`: runs an agent. With `async=true` it goes on after the answer, which has\nthe `task_id` of the task that will have the answer of the agent."
+      }
+    },
     "/_plugins/_ml/connectors/_create": {
       "post": {
         "description": "# Errors\n\n400 for a connector that cannot be used, or a URL that the cluster does not trust.",
@@ -4624,6 +4785,102 @@
           }
         },
         "summary": "Handles `PUT /_plugins/_ml/connectors/{id}`: changes a connector, also for the models that use it."
+      }
+    },
+    "/_plugins/_ml/mcp": {
+      "get": {
+        "operationId": "listen",
+        "responses": {
+          "405": {
+            "description": "The server only answers."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/mcp`: 405, because the server never begins to talk by itself."
+      },
+      "post": {
+        "description": "# Errors\n\n500 while the server is off. All other errors are in the answer, as the protocol has them.",
+        "operationId": "message",
+        "responses": {
+          "200": {
+            "description": "The answer, as JSON-RPC."
+          },
+          "202": {
+            "description": "The message needs none."
+          },
+          "500": {
+            "description": "The server is off."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/mcp`: answers a message of the Model Context Protocol."
+      }
+    },
+    "/_plugins/_ml/mcp/tools/_list": {
+      "get": {
+        "description": "# Errors\n\n500 while the server is off.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "The `tools`."
+          },
+          "500": {
+            "description": "The server is off."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/mcp/tools/_list`: the tools that are served."
+      }
+    },
+    "/_plugins/_ml/mcp/tools/_register": {
+      "post": {
+        "description": "# Errors\n\n400 for a tool that cannot be used, or whose name is taken.",
+        "operationId": "register",
+        "responses": {
+          "200": {
+            "description": "They are served."
+          },
+          "400": {
+            "description": "One of them cannot be used."
+          },
+          "500": {
+            "description": "The server is off."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/mcp/tools/_register`: serves more tools."
+      }
+    },
+    "/_plugins/_ml/mcp/tools/_remove": {
+      "post": {
+        "description": "# Errors\n\n500 for a tool that is not served.",
+        "operationId": "remove",
+        "responses": {
+          "200": {
+            "description": "They are gone."
+          },
+          "400": {
+            "description": "The body has no names."
+          },
+          "500": {
+            "description": "The server is off, or one of the tools is not there."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/mcp/tools/_remove`: serves tools no longer. The body is a list of their names."
+      }
+    },
+    "/_plugins/_ml/mcp/tools/_update": {
+      "post": {
+        "description": "# Errors\n\n400 for a change that cannot be used, 500 for a tool that is not served.",
+        "operationId": "update",
+        "responses": {
+          "200": {
+            "description": "They were changed."
+          },
+          "400": {
+            "description": "A change cannot be used."
+          },
+          "500": {
+            "description": "The server is off, or one of the tools is not there."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/mcp/tools/_update`: changes tools that are served."
       }
     },
     "/_plugins/_ml/memory": {
@@ -5448,6 +5705,73 @@
           }
         },
         "summary": "Handles `GET /_plugins/_ml/tasks/{id}`: the task."
+      }
+    },
+    "/_plugins/_ml/tools": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that there is not.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The tools that agents can have."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/tools`: the tools."
+      }
+    },
+    "/_plugins/_ml/tools/_execute/{name}": {
+      "post": {
+        "description": "# Errors\n\n400 for a tool that there is not, or a request that it cannot answer.",
+        "operationId": "tool",
+        "parameters": [
+          {
+            "description": "The type of the tool.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the tool answers."
+          },
+          "400": {
+            "description": "It cannot be answered."
+          },
+          "500": {
+            "description": "It failed."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/tools/_execute/{name}`: runs a tool without an agent."
+      }
+    },
+    "/_plugins/_ml/tools/{name}": {
+      "get": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "one",
+        "parameters": [
+          {
+            "description": "The type of the tool.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tool."
+          },
+          "404": {
+            "description": "No such tool."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/tools/{name}`: a tool."
       }
     },
     "/_plugins/_notifications/channels": {
