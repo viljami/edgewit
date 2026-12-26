@@ -20,6 +20,7 @@ mod frames;
 mod late;
 mod many_values;
 mod samples;
+pub(super) mod visits;
 mod widths;
 
 const MEMORY: usize = 15 << 20;
