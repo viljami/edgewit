@@ -17,7 +17,7 @@ use crate::{
         ingest::{Pipelines, Ran, Spent},
         route::Context,
     },
-    documents::if_match,
+    documents::{self, op_type},
     error::OpenSearchError,
     ingest::apply::ROOM,
 };
@@ -183,16 +183,19 @@ fn place(
         index,
         id,
         routing,
+        if_match,
         ..
     } = operation;
     let mut line: Map<String, Value> =
         serde_json::from_slice(action).map_err(|err| IndexError::parse(err.to_string()))?;
-    let mut meta = match line.remove(kind.as_str()) {
-        Some(Value::Object(meta)) => meta,
+    // An `index` with the `op_type` `create` is one that creates.
+    let mut meta = match std::mem::take(&mut line).into_iter().next() {
+        Some((_, Value::Object(meta))) => meta,
         _ => Map::new(),
     };
+    meta.remove(op_type::PARAM);
     if !named {
-        for condition in if_match::PARAMS {
+        for condition in documents::if_match::PARAMS {
             meta.remove(*condition);
         }
     }
@@ -213,7 +216,7 @@ fn place(
         routing,
     };
     let shard = shard_of(&context.engine, &target);
-    let creates = (kind != Action::Delete && shard.is_none())
+    let creates = (kind != Action::Delete && shard.is_none() && !if_match.alias_only)
         .then(|| target.name.clone())
         .filter(|index| wanted(&context.engine, &context.node.settings, index));
     Ok(Operation {

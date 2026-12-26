@@ -101,9 +101,29 @@ impl Batch {
         }
     }
 
+    /// Fails the operations that must go through an alias, and do not (ADR 0303).
+    fn check_aliases(&mut self, engine: &Engine) {
+        // As in OpenSearch, a delete goes through any name.
+        let is_asked = |operation: &Operation| {
+            operation.if_match.alias_only && operation.action != Action::Delete
+        };
+        if !self.write.iter().any(|(_, operation)| is_asked(operation)) {
+            return;
+        }
+        let catalog = engine.catalog();
+        for (place, operation) in std::mem::take(&mut self.write) {
+            let checked = operation.if_match.check_alias(catalog, &operation.index);
+            match checked.err().filter(|_| is_asked(&operation)) {
+                None => self.write.push((place, operation)),
+                Some(error) => self.done.push((place, Done::failed(operation, error))),
+            }
+        }
+    }
+
     /// Creates the missing indices the operations ask for (ADR 0124). The operations on one that is refused fail,
     /// deletes included, as in OpenSearch; deletes alone ask for no index.
     pub(crate) fn create_missing(&mut self, engine: &Engine, auto_create: &AutoCreate) {
+        self.check_aliases(engine);
         let asked: BTreeSet<&str> = self
             .write
             .iter()
@@ -130,9 +150,9 @@ impl Batch {
 
 /// Refuses a `condition` on a document that was split: it is about a document that is not written.
 pub(crate) fn unconditional(condition: IfMatch) -> Result<(), IndexError> {
-    if condition.is_conditional() {
+    if condition.is_conditional() || condition.version.is_given() {
         return Err(IndexError::illegal_argument(
-            "a document written with [if_seq_no] and [if_primary_term] cannot be split",
+            "a document written with [if_seq_no] and [if_primary_term], or with a [version], cannot be split",
         ));
     }
     Ok(())

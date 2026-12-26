@@ -96,7 +96,8 @@ fn numbered(field: char, least: usize, most: usize) -> Item {
         _ => Sign::Never,
     };
     Item::Number(Number {
-        field,
+        // The built-in formats count years through, without an era.
+        field: if field == 'y' { 'u' } else { field },
         least,
         most,
         sign,

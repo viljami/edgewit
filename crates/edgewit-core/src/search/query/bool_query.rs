@@ -6,7 +6,7 @@ use super::{Bool, Query, boost, object};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Kind, Node, Pos},
-    search::{neural_sparse::NAME, params},
+    search::{given, neural_sparse::NAME, params},
     suggest,
 };
 
@@ -21,6 +21,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "should" => &mut query.should,
             "must_not" | "mustNot" => &mut query.must_not,
             "filter" => &mut query.filter,
+            "minimum_should_match" if field.value.kind == Kind::Null => continue,
             "minimum_should_match" => {
                 query.minimum_should_match = Some(match field.value.to_value() {
                     Value::String(text) => text,
@@ -32,7 +33,11 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
                 query.boost = boost("bool", &field.value)?;
                 continue;
             }
-            "_name" | "adjust_pure_negative" => continue,
+            "adjust_pure_negative" => {
+                given::flag(&field.value).map_err(|why| params::failed("bool", field, why))?;
+                continue;
+            }
+            "_name" => continue,
             _ => {
                 return Err(suggest::unknown_field("bool", field));
             }

@@ -49,7 +49,7 @@ pub fn moment(
             .map(|read| Moment {
                 millis: match read.parsed {
                     Parsed::Offset(at, _) => at,
-                    Parsed::Local(local) | Parsed::Instant(local) => zone.instant(local, 0),
+                    Parsed::Local(local) | Parsed::Instant(local) => zone.instant(local, Some(0)),
                 },
                 nanos: read.nanos,
             })
@@ -150,7 +150,7 @@ fn add(time: i64, amount: i64, unit: char, zone: &Zone) -> Option<i64> {
         'y' => add_months(local, amount * 12),
         _ => return None,
     };
-    Some(zone.instant(moved, offset))
+    Some(zone.instant(moved, Some(offset)))
 }
 
 /// `time` moved by `months`, keeping the time of day and clamping the day to the new month's length.
@@ -185,7 +185,7 @@ fn round(time: i64, unit: char, round_up: bool, zone: &Zone) -> Option<i64> {
         's' => local - local.rem_euclid(1000),
         _ => return None,
     };
-    let start = zone.instant(start, offset);
+    let start = zone.instant(start, Some(offset));
     if round_up {
         return Some(add(start, 1, unit, zone)? - 1);
     }

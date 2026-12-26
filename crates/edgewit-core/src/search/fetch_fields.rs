@@ -10,7 +10,7 @@ use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use serde_json::{Map, Value};
 
 use crate::{
-    aggs::{decimal::Decimal, render::java_double},
+    aggs::{decimal::Decimal, render::java_double, zone::Zone},
     catalog::glob_matches,
     date_format, date_render, decimal,
     document::preview,
@@ -365,7 +365,7 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         Indexed::Nanos(nanos) => Value::String(date_render::render_moment(
             &date_format::for_field(format, fields::date_format(field)),
             Unit::Nanos.moment(*nanos),
-            0,
+            &Zone::UTC,
         )),
     }
 }

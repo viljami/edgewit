@@ -16,16 +16,21 @@ use super::{
 };
 use crate::{
     aggs::{self, Agg},
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     json_tree::{self, Field, Kind, Node},
-    units,
 };
 
 /// `track_total_hits` when the request does not set it.
 const DEFAULT_TRACK_TOTAL_HITS: u64 = 10_000;
 
+mod own;
 mod sort;
 
+use own::{
+    count_of, names, no_derived, no_scripts, no_stored_fields, not_negative, stats, timeout,
+    tracked,
+};
+pub(super) use own::{flag, one_value};
 pub use sort::{Among, Away, Missing, NumericType, SortMode, SortSpec, Validation, is_default};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -225,22 +230,7 @@ fn not_json(error: &str) -> IndexError {
     } else {
         ""
     };
-    IndexError::of(
-        crate::error::ErrorKind::JsonParseException,
-        format!("{what}{error}"),
-    )
-}
-
-/// Refuses `script_fields`, unless it names none.
-fn no_scripts(field: &Field) -> Result<(), IndexError> {
-    match field.value.fields() {
-        Some([]) => Ok(()),
-        Some(_) => Err(IndexError::parsing(
-            "[script_fields] is not supported: Edgewit runs no scripts",
-            field.pos,
-        )),
-        None => Err(unknown_key(field)),
-    }
+    IndexError::of(ErrorKind::JsonParseException, format!("{what}{error}"))
 }
 
 /// The `query` of a search.
@@ -262,7 +252,12 @@ pub fn search(
     size: Option<i64>,
 ) -> Result<SearchRequest, IndexError> {
     let mut request = SearchRequest::default();
-    let (mut from, mut size) = (from, size);
+    if let Some(from) = from {
+        request.from = not_negative("from", from)?;
+    }
+    if let Some(size) = size {
+        request.size = not_negative("size", size)?;
+    }
     let (mut source_given, mut stored_fields, mut queried) = (false, false, false);
     let mut source_stored = false;
     for field in body.and_then(Node::fields).unwrap_or_default() {
@@ -271,10 +266,14 @@ pub fn search(
                 queried = true;
                 (request.query, request.hybrid) = request.named.parsing(|| query_of(field))?;
             }
-            "from" => from = Some(integer(field)?),
-            "size" => size = Some(integer(field)?),
+            "from" => request.from = count_of(field)?,
+            "size" => request.size = count_of(field)?,
             "sort" => request.sort = sort::parse(field)?,
             "search_after" => match &field.value.kind {
+                Kind::Array(items) if items.is_empty() => {
+                    let why = "Values must contains at least one value.";
+                    return Err(IndexError::illegal_argument(why));
+                }
                 Kind::Array(items) => {
                     request.search_after = Some(items.iter().map(Node::to_value).collect());
                 }
@@ -286,27 +285,26 @@ pub fn search(
             }
             "stored_fields" => {
                 stored_fields = true;
-                let names = names(field);
+                let names = names(field)?;
                 request.hit_meta.no_stored_fields = no_stored_fields(&names)?;
                 source_stored = names.iter().any(|name| name == "_source");
             }
             "script_fields" => no_scripts(field)?,
+            "derived" => no_derived(field)?,
+            "verbose_pipeline" => {
+                if flag(field)? {
+                    return Err(unknown_key(field));
+                }
+            }
             "highlight" => request.highlight = Some(super::highlight::parse(field)?),
             "fields" => request.fields = super::fetch_fields::parse(field)?,
             "docvalue_fields" => request.docvalue_fields = super::fetch_fields::parse(field)?,
-            "track_total_hits" => {
-                request.track_total_hits = match &field.value.kind {
-                    Kind::Bool(true) => Some(u64::MAX),
-                    Kind::Bool(false) => None,
-                    // Below zero, OpenSearch counts nothing.
-                    _ => u64::try_from(integer(field)?).ok(),
-                };
-            }
-            "track_scores" => request.track_scores = matches!(field.value.kind, Kind::Bool(true)),
+            "track_total_hits" => request.track_total_hits = tracked(field)?,
+            "track_scores" => request.track_scores = flag(field)?,
             "aggs" | "aggregations" => {
                 let mut parsed = aggs::parse(field)?;
                 aggs::pipeline::arrange(&mut parsed)?;
-                request.aggs = Some(aggs::composite::expand(parsed));
+                request.aggs = (!parsed.is_empty()).then(|| aggs::composite::expand(parsed));
             }
             "collapse" => request.collapse = Some(super::collapse::parse(field)?),
             "rescore" => {
@@ -315,10 +313,8 @@ pub fn search(
             "suggest" => request.suggest = Some(super::suggest::parse(field)?),
             "profile" => request.profile = Profile::parse(field)?,
             "slice" => request.slice = Some(super::slice::parse(field)?),
-            "version" => request.hit_meta.version = matches!(field.value.kind, Kind::Bool(true)),
-            "seq_no_primary_term" => {
-                request.hit_meta.seq_no_primary_term = matches!(field.value.kind, Kind::Bool(true));
-            }
+            "version" => request.hit_meta.version = flag(field)?,
+            "seq_no_primary_term" => request.hit_meta.seq_no_primary_term = flag(field)?,
             "stats" => request.stats = stats(field)?,
             "timeout" => request.timeout = Some(timeout(field)?),
             "explain" => request.explain = Explain::parse(field)?,
@@ -338,20 +334,6 @@ pub fn search(
         request.source.enabled = true;
     } else if stored_fields && !source_given || request.hit_meta.no_stored_fields {
         request.source.enabled = false;
-    }
-    if let Some(from) = from {
-        request.from = u64::try_from(from).map_err(|_| {
-            IndexError::illegal_argument(format!(
-                "[from] parameter cannot be negative, found [{from}]"
-            ))
-        })?;
-    }
-    if let Some(size) = size {
-        request.size = u64::try_from(size).map_err(|_| {
-            IndexError::illegal_argument(format!(
-                "[size] parameter cannot be negative, found [{size}]"
-            ))
-        })?;
     }
     Ok(request)
 }
@@ -383,41 +365,6 @@ pub fn only_query(key: &str, body: Option<&Node>) -> Result<Option<Query>, Index
     Ok(query)
 }
 
-/// The groups in `field`, a list of texts.
-fn stats(field: &Field) -> Result<Arc<[String]>, IndexError> {
-    let Kind::Array(items) = &field.value.kind else {
-        return Err(unknown_key(field));
-    };
-    let name = |item: &Node| {
-        if let Kind::String(name) = &item.kind {
-            return Ok(name.clone());
-        }
-        let found = item.token();
-        let reason = format!("Expected [VALUE_STRING] in [stats] but found [{found}]");
-        Err(IndexError::parsing(reason, item.pos))
-    };
-    items.iter().map(name).collect()
-}
-
-/// The names in `field`, one or a list.
-fn names(field: &Field) -> Vec<Value> {
-    match field.value.to_value() {
-        Value::Array(items) => items,
-        one => vec![one],
-    }
-}
-
-/// Whether `stored_fields` is `_none_`, alone.
-fn no_stored_fields(names: &[Value]) -> Result<bool, IndexError> {
-    let none = names.iter().any(|name| name == "_none_");
-    if none && names.len() > 1 {
-        return Err(IndexError::illegal_argument(
-            "cannot combine _none_ with other fields",
-        ));
-    }
-    Ok(none)
-}
-
 pub(super) fn unknown_key(field: &Field) -> IndexError {
     IndexError::parsing(
         format!(
@@ -427,41 +374,6 @@ pub(super) fn unknown_key(field: &Field) -> IndexError {
         ),
         field.value.pos,
     )
-}
-
-/// A whole number, or a string holding one.
-fn integer(field: &Field) -> Result<i64, IndexError> {
-    let number = match &field.value.kind {
-        Kind::Number(number) => number.as_i64(),
-        Kind::String(text) => text.parse().ok(),
-        _ => None,
-    };
-    number.ok_or_else(|| unknown_key(field))
-}
-
-/// `true` or `false`, or a text that says so.
-pub(super) fn flag(field: &Field) -> Result<bool, IndexError> {
-    match &field.value.kind {
-        Kind::Bool(flag) => Ok(*flag),
-        Kind::String(text) => match text.as_str() {
-            "true" => Ok(true),
-            "false" => Ok(false),
-            _ => Err(IndexError::illegal_argument(format!(
-                "Failed to parse value [{text}] as only [true] or [false] are allowed."
-            ))),
-        },
-        _ => Err(unknown_key(field)),
-    }
-}
-
-/// A time value, for which a number or boolean is read as its text.
-fn timeout(field: &Field) -> Result<Duration, IndexError> {
-    let text = match &field.value.kind {
-        Kind::Null | Kind::Object(_) | Kind::Array(_) => return Err(unknown_key(field)),
-        Kind::String(text) => text.clone(),
-        _ => field.value.to_value().to_string(),
-    };
-    Ok(units::time_value(&field.name, &text)?.unwrap_or(Duration::MAX))
 }
 
 #[cfg(test)]

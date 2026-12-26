@@ -14,6 +14,8 @@ use crate::{
 pub use range::Range;
 use range::range;
 
+use super::given;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Query {
     MatchAll {
@@ -157,7 +159,10 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         super::neural_sparse::NAME => node.end,
         _ => first.value.end,
     };
-    let query = clause(first).map_err(|error| error.read_until(end))?;
+    let query = shape::misplaced(first)
+        .map_or_else(|| clause(first), Err)
+        .and_then(|query| unnamed::refused(first).map_or(Ok(query), Err))
+        .map_err(|error| error.read_until(end))?;
     super::named::note(first, &query);
     Ok(query)
 }
@@ -274,15 +279,7 @@ pub(super) fn unsupported_at(query: &str, field: &Field, pos: Pos) -> IndexError
 /// Java's `number_format_exception` for another value, and OpenSearch's `illegal_argument_exception` for one below 0 and
 /// `query_shard_exception` for one without an end.
 pub(super) fn boost(query: &str, node: &Node) -> Result<f32, IndexError> {
-    let number = match &node.kind {
-        Kind::Number(number) => number.as_f64(),
-        Kind::String(text) => text.trim().parse().ok(),
-        _ => None,
-    };
-    let boost = number
-        .map(to_f32)
-        .ok_or_else(|| IndexError::number_format(&super::compile::text(&node.to_value())))
-        .and_then(|boost| not_negative(query, boost));
+    let boost = given::float(node).and_then(|boost| not_negative(query, boost));
     // These three are read by a parser that names the field.
     let boost = boost.map_err(|err| {
         let failed = |err| {
@@ -320,20 +317,8 @@ pub(super) fn not_negative(query: &str, boost: f32) -> Result<f32, IndexError> {
 pub(super) fn float(query: &str, param: &Field) -> Result<f32, IndexError> {
     match &param.value.kind {
         Kind::Array(_) | Kind::Object(_) => Err(unsupported(query, param)),
-        kind => {
-            let text = super::compile::text(&param.value.to_value());
-            let number = match kind {
-                Kind::Number(_) | Kind::String(_) => text.trim().parse().ok(),
-                _ => None,
-            };
-            number.ok_or_else(|| IndexError::number_format(&text))
-        }
+        _ => given::float(&param.value),
     }
-}
-
-/// The nearest `f32`, as Java's `floatValue` reads a boost.
-fn to_f32(number: f64) -> f32 {
-    number.to_string().parse().unwrap_or(f32::MAX)
 }
 
 fn match_all(body: &Node) -> Result<Query, IndexError> {
@@ -490,5 +475,7 @@ fn ids(body: &Node) -> Result<Query, IndexError> {
 
 mod bool_query;
 mod range;
+mod shape;
 #[cfg(test)]
 mod tests;
+mod unnamed;

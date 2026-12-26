@@ -26,7 +26,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     active_shards::ActiveShards,
-    documents::{INDEX_PARAMS, Refresh, wanted},
+    documents::{INDEX_PARAMS, Refresh, if_match, wanted},
     error::OpenSearchError,
     indices::{blocking, reject_path},
     ingest::{
@@ -185,10 +185,17 @@ pub(crate) fn check(
     }
     params::check(uri, query, &[INDEX_PARAMS, &wanted::SOURCE].concat())?;
     wanted::given_source(query).map_err(OpenSearchError::from)?;
+    alias_only(query)?;
     Refresh::parse(query)?;
     ActiveShards::parse(query)?;
     render::is_pretty(query)?;
     Ok(())
+}
+
+/// `require_alias`, for the actions that say nothing of it.
+pub(crate) fn alias_only(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
+    let given = params::boolean(query, if_match::REQUIRE_ALIAS)?;
+    Ok(given.unwrap_or_default())
 }
 
 async fn run(
@@ -214,6 +221,7 @@ async fn run(
     };
     let parser = Parser::new(index)
         .with_routing(crate::documents::read::routing(query))
+        .with_alias_only(alias_only(query)?)
         .with_source(wanted::given_source(query).map_err(OpenSearchError::from)?);
     let (items, ingest_took) = read(&writer, parser, body).await?;
     let errors = items.iter().any(has_failed);

@@ -106,7 +106,7 @@ impl Step for DateIndexName {
                 "the date pattern [{format}] is not supported by Edgewit"
             ))
         })?;
-        let date = date_render::render_moment(&format, moment, offset);
+        let date = date_render::render_moment(&format, moment, &Zone::Fixed(offset));
         let name = format!(
             "<{prefix}{{{date}||/{rounding}{{{format}|{}}}}}>",
             self.zone_id

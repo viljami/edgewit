@@ -13,7 +13,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     if_match::{self, IfMatch},
     json_tree,
-    search::source::SourceFilter,
+    search::{params::not_a_flag, source::SourceFilter},
     shard::Change,
     store::StoredDoc,
     suggest,
@@ -38,6 +38,15 @@ pub struct Given {
     pub if_match: IfMatch,
     pub retry_on_conflict: i64,
     pub source: Option<SourceFilter>,
+}
+
+/// What `body` starts with when it is a list or a single value instead of an object.
+fn no_object(body: &str) -> Option<&'static str> {
+    if body.trim_start().starts_with('{') {
+        return None;
+    }
+    let value: Value = serde_json::from_str(body).ok()?;
+    Some(crate::bulk::token(&value))
 }
 
 impl UpdateRequest {
@@ -70,6 +79,10 @@ impl UpdateRequest {
                 format!("failed to parse the update request: {err}"),
             )
         };
+        if let Some(token) = no_object(body) {
+            let why = format!("[1:1] [UpdateRequest] Expected START_OBJECT but was: {token}");
+            return Err(IndexError::of(ErrorKind::XContentParseException, why));
+        }
         let Fields(fields) = serde_json::from_str(body).map_err(json_error)?;
         let mut request = Self {
             detect_noop: true,
@@ -104,12 +117,16 @@ impl UpdateRequest {
             match key.as_str() {
                 "doc" => request.doc = Some(object(value).ok_or_else(wrong_type)?),
                 "upsert" => request.upsert = Some(object(value).ok_or_else(wrong_type)?),
-                "doc_as_upsert" | "detect_noop" => {
-                    let flag = boolean(&value).ok_or_else(not_parsed)?;
-                    if key == "doc_as_upsert" {
-                        request.doc_as_upsert = flag;
-                    } else {
-                        request.detect_noop = flag;
+                "doc_as_upsert" | "detect_noop" | "scripted_upsert" => {
+                    let flag = boolean(&value).ok_or_else(|| match &value {
+                        Value::String(text) => not_parsed().with_caused_by(not_a_flag(text)),
+                        _ => not_parsed(),
+                    })?;
+                    match key.as_str() {
+                        "doc_as_upsert" => request.doc_as_upsert = flag,
+                        "detect_noop" => request.detect_noop = flag,
+                        // It tells how a script runs, and there is none.
+                        _ => {}
                     }
                 }
                 "if_seq_no" | "if_primary_term" => {

@@ -113,7 +113,7 @@ impl IndexRequest {
             id::check(id)?;
         }
         let creates = asked.mode == Mode::Create || self.id.is_none();
-        asked.condition.validate(creates)?;
+        asked.condition.validate(creates, self.id.is_some())?;
         let write = Write {
             index: &self.index,
             id: self.id.as_deref(),
@@ -143,6 +143,7 @@ impl IndexRequest {
             }
             None => id::document()?,
         };
+        asked.condition.check_alias(engine.catalog(), &index)?;
         ingest.auto_create.ensure(engine, &index)?;
         Ok(Ready::Write {
             index,
@@ -166,7 +167,7 @@ fn split(parts: Vec<Ingested>, asked: &Asked) -> Result<Batch, IndexError> {
         payload: Payload::Source(String::new()),
         pipeline: None,
         routing: None,
-        if_match: IfMatch::default(),
+        if_match: asked.condition.unnamed(),
     };
     let mut batch = Batch::default();
     batch.add(0, whole, Prepared::Split(parts));

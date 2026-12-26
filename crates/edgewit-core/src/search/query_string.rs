@@ -7,9 +7,9 @@ use super::{
     aliased,
     compile::{Context, compile, shard_error},
     full_text::{LongSynonyms, flag, no_null, text},
-    fuzzy, limits,
+    fuzzy, given, limits,
     multi_match::{self, Type},
-    outside, params,
+    outside,
     query::{Query, boost, object, unsupported},
     refused::{Refused, Why},
     rewrite::Method,
@@ -137,7 +137,10 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
                 parsed.fields = multi_match::field_list("query_string", value)?;
                 parsed.listed = true;
             }
-            "default_operator" => parsed.default_operator = operator(&text(value))?,
+            "default_operator" => {
+                parsed.default_operator =
+                    operator(&text(value)).map_err(|error| error.read_at(value.pos))?;
+            }
             "analyzer" => parsed.analyzer = Some(text(value)),
             "quote_analyzer" => parsed.quoted.analyzer = Some(text(value)),
             "lenient" => parsed.lenient = Some(flag(value)?),
@@ -146,7 +149,7 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             }
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
             "type" => parsed.kind = multi_match::kind(value)?,
-            "tie_breaker" => parsed.tie_breaker = text(value).parse().ok(),
+            "tie_breaker" => parsed.tie_breaker = Some(given::float(value)?),
             "phrase_slop" => parsed.phrase_slop = super::full_text::slop("query_string", value)?,
             "auto_generate_synonyms_phrase_query" => {
                 parsed.long_synonyms = super::full_text::long_synonyms(value)?;
@@ -160,7 +163,7 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
                 parsed.fuzzy.set("query_string", name, value)?;
             }
             "analyze_wildcard" | "enable_position_increments" => drop(flag(value)?),
-            "max_determinized_states" => drop(params::number::<i32>(value)?),
+            "max_determinized_states" => most_states(value)?,
             "quote_field_suffix" => {
                 parsed.quoted.field_suffix = Some(only_text("query_string", param)?);
             }
@@ -168,7 +171,7 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             "rewrite" => rewrite = Some(Method::parse(&text(value))),
             "fuzzy_rewrite" => fuzzy_rewrite = Some(Method::parse(&text(value))),
             "escape" => is_escaped = flag(value)?,
-            "time_zone" => parsed.zone = Some(Zone::of_query(&text(value))?),
+            "time_zone" => parsed.zone = Some(Zone::parsed(&text(value))?),
             _ => return Err(unsupported("query_string", param)),
         }
     }
@@ -191,6 +194,9 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             parsed.rewrite = rewrite;
         }
         (Err(reason), _) | (_, Err(reason)) => return Ok(Refused::query(None, reason)),
+    }
+    if let Some(reason) = multi_match::too_high(parsed.tie_breaker) {
+        return Ok(Refused::query(None, reason));
     }
     Ok(Query::QueryString(parsed))
 }
@@ -362,6 +368,17 @@ pub fn outline(mappings: &Mappings, query: &QueryString) -> Option<Query> {
     let mut outline = expander.group(&clauses, None, 1.0).ok()?;
     aliased::rename(&mut outline, mappings, None);
     Some(outline)
+}
+
+/// Checks `max_determinized_states`, which Edgewit needs no limit for.
+fn most_states(node: &JsonNode) -> Result<(), IndexError> {
+    let most = given::int(node)?;
+    if most < 0 {
+        return Err(IndexError::illegal_argument(format!(
+            "[query_string] max_determinized_states cannot be negative but was [{most}]"
+        )));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

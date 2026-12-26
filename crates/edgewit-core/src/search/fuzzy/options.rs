@@ -128,9 +128,13 @@ impl Options {
             "fuzziness" if matches!(node.kind, Kind::Bool(_)) => {
                 return Err(IndexError::illegal_argument(
                     "Can't parse fuzziness on token: [VALUE_BOOLEAN]",
-                ));
+                )
+                .read_at(node.pos));
             }
-            "fuzziness" => self.fuzziness = Fuzziness::parse(&text(node))?,
+            "fuzziness" => {
+                self.fuzziness =
+                    Fuzziness::parse(&text(node)).map_err(|error| error.read_at(node.pos))?;
+            }
             "prefix_length" => self.prefix_length = whole(query, name, node)?,
             "max_expansions" => self.max_expansions = whole(query, name, node)?,
             "transpositions" => self.transpositions = flag(node)?,

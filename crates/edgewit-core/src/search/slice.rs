@@ -16,12 +16,14 @@ use tantivy::{
 use super::{
     column::{Columns, Num},
     compile::{Compiled, Context},
+    given, params,
+    request::unknown_key,
 };
 use crate::stop::Pace;
 use crate::{
     error::IndexError,
     fields::{self, ID},
-    json_tree::{Field as JsonField, Kind},
+    json_tree::Field as JsonField,
     mapping::FieldType,
     suggest,
 };
@@ -43,35 +45,18 @@ pub struct Slice {
 ///
 /// OpenSearch's `x_content_parse_exception` for an unknown key or a bad `id`, `max` or `field`.
 pub fn parse(node: &JsonField) -> Result<Slice, IndexError> {
-    let Some(params) = node.value.fields() else {
-        return Err(IndexError::parsing(
-            format!(
-                "[slice] {} doesn't support values of type: {}",
-                node.name,
-                node.value.token()
-            ),
-            node.value.pos,
-        ));
+    let Some(values) = node.value.fields() else {
+        return Err(unknown_key(node));
     };
     let mut slice = Slice {
         id: -1,
         max: -1,
         field: ID.to_owned(),
     };
-    let failed = |param: &JsonField, reason: &str| {
-        let mut error = IndexError::x_content(
-            param.value.pos,
-            "slice",
-            &format!("failed to parse field [{}]", param.name),
-            None,
-        );
-        error.detail = Some(Box::new(crate::error::Detail {
-            caused_by: Some(IndexError::illegal_argument(reason)),
-            ..crate::error::Detail::default()
-        }));
-        error
+    let failed = |param: &JsonField, why: &str| {
+        params::failed("slice", param, IndexError::illegal_argument(why))
     };
-    for param in params {
+    for param in values {
         match param.name.as_str() {
             "id" => {
                 slice.id = number(param)?;
@@ -109,19 +94,11 @@ pub fn parse(node: &JsonField) -> Result<Slice, IndexError> {
     Ok(slice)
 }
 
+/// The number of `param`, without what is after its point.
 fn number(param: &JsonField) -> Result<i64, IndexError> {
-    let value = match &param.value.kind {
-        Kind::String(text) => text.parse().ok(),
-        _ => param.value.to_value().as_i64(),
-    };
-    value.ok_or_else(|| {
-        IndexError::x_content(
-            param.value.pos,
-            "slice",
-            &format!("failed to parse field [{}]", param.name),
-            None,
-        )
-    })
+    given::int(&param.value)
+        .map(i64::from)
+        .map_err(|why| params::failed("slice", param, why))
 }
 
 /// `query` limited to the documents of `slice` on shard `shard` of an index of `shards` shards.

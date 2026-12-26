@@ -15,6 +15,7 @@ use axum::{
 use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
+    if_version::IfVersion,
     progress::Progress,
     reindex::{self, Applied},
     resize::{Action, Request},
@@ -229,6 +230,7 @@ fn copy(
         create: true,
         pipeline: None,
         routing: reindex::Routing::Keep,
+        versions: IfVersion::default(),
     };
     let mut write = |operations| -> Result<Vec<Applied>, IndexError> {
         crate::reindex::write(engine, None, operations, false, None)

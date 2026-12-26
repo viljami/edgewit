@@ -7,7 +7,7 @@ use axum::{
     body::Bytes,
     http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header},
 };
-use edgewit_core::java_time::Pattern;
+use edgewit_core::{aggs::zone::Zone, java_time::Pattern};
 use edgewit_ml::{
     Refusal,
     client::ClientConfig,
@@ -216,7 +216,7 @@ fn sign(
     body: &[u8],
 ) -> Result<(), Refusal> {
     let date = Pattern::new(DATE)
-        .map(|pattern| pattern.format(now_millis(), 0))
+        .map(|pattern| pattern.format(now_millis(), &Zone::UTC))
         .unwrap_or_default();
     let payload_hash = sha256_hex(body);
     let mut signed = vec![

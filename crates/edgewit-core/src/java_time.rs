@@ -1,21 +1,26 @@
 //! Java `DateTimeFormatter` patterns, as OpenSearch reads and writes dates with them: in a date field's `format`, a
 //! query's or aggregation's `format`, and the ingest `date` and `date_index_name` processors.
 //!
-//! Letters: `y` and `u` (year; `yy` is 2000–2099), `M` (`MM`, or `MMM` for `Jan`), `d`, `D` (day of year), `H`, `h`
-//! with `a` (`AM`/`PM`), `m`, `s`, `S` to `SSSSSSSSS`, `E` (`Mon`), `Z` (`+0200`; `ZZZZZ` is `Z` or `+02:00`), `X` to
-//! `XXX` (`Z`, `+02`, `+0200` or `+02:00`) and `x` to `xxx` (the same without `Z`); quoted text and `[optional]`
-//! sections; `YYYY`, `w` and `e` (a week's year, the week and the weekday). A single letter reads a number of any width
-//! and a doubled one exactly two digits, as Java does; a run of digits shared by adjacent numbers leaves the
-//! fixed-width ones theirs (`yyyyMMdd`).
+//! Letters: `G` (era), `u` and `y` (year, and year of the era; `yy` is 2000–2099), `Q` and `q` (quarter), `M` and `L`
+//! (month), `d`, `D` (day of the year), `g` (modified Julian day), `E`, `e` and `c` (weekday), `F` (which such weekday
+//! of the month), `Y`, `w` and `W` (a week's year, and its number in the year and the month), `a`, `H`, `h`, `k` and `K`
+//! (hours), `m`, `s`, `S` (fraction), `A`, `n` and `N` (milliseconds of the day, nanoseconds of the second and the day),
+//! `Z`, `X`, `x` and `O` (offsets), `VV` and `z` (zones), `p` (padding), quoted text and `[optional]` sections. A single
+//! letter reads a number of any width and a doubled one exactly two digits, as Java does; a run of digits shared by
+//! adjacent numbers leaves the fixed-width ones theirs (`yyyyMMdd`). `B`, `v` and `zzzz` are not read.
 //!
 //! The names of months, weekdays and day halves, which must match their case, and the first day of a week are those of
 //! a [`Locale`]. OpenSearch uses the root unless a date field or an ingest processor names another.
 //! <https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/format/DateTimeFormatter.html>
 
+mod fields;
+mod letters;
 mod locale;
+mod offset;
 mod read;
 mod resolve;
 mod write;
+mod zone_name;
 
 pub use locale::{Locale, language_tag, tag};
 pub(crate) use read::Read;
@@ -24,26 +29,30 @@ pub(crate) use write::iso;
 /// The most digits of a number of any width, as in Java.
 const MOST_DIGITS: usize = 19;
 
-/// The letters Java knows and Edgewit does not read: a pattern with one is valid, but not supported.
-const UNSUPPORTED_LETTERS: &str = "GQqLWckKFBgnNAVvzOp";
-
 /// One piece of a pattern.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Item {
     Number(Number),
-    /// `yy`: the last two digits of a year from 2000 on.
-    ShortYear,
+    /// `yy`: the last two digits of a year from 2000 on, of the letter `y` or `u`, or `x` for a week's year.
+    ShortYear(char),
     /// The digits after the point, from `least` to `most` of them.
     Fraction {
         least: usize,
         most: usize,
     },
-    /// The name of a month (`M`) or a weekday (`E`), as this many letters ask it.
+    /// The name of an era (`G`), a quarter (`Q`, `q`), a month (`M`, `L`) or a weekday (`E`, `c`), as this many letters
+    /// ask it.
     Name(char, usize),
     /// `AM` or `PM`.
     Half,
-    /// An offset as `Z`, `X` or `x` write it, this many times.
+    /// An offset as `Z`, `X`, `x` or `O` write it, this many times.
     Offset(char, usize),
+    /// A zone by its id, such as `Europe/Helsinki`.
+    ZoneId,
+    /// A zone by its id or its short name, such as `EST`.
+    ZoneName,
+    /// The next piece, with spaces before it up to this width.
+    Padded(usize, Box<Item>),
     /// A zone at the end of a built-in format.
     Zone(ZoneForm),
     Text(String),
@@ -53,8 +62,8 @@ pub(crate) enum Item {
     Optional(Vec<Item>),
 }
 
-/// A number from `least` to `most` digits wide. `field` is the pattern letter of what it counts; `x`, `w` and `e` are
-/// the week's year, the week and the weekday.
+/// A number from `least` to `most` digits wide. `field` is the letter of what it counts, as [`fields::Fields`] keeps
+/// it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Number {
     pub field: char,
@@ -164,6 +173,7 @@ impl Pattern {
     pub fn compile(pattern: &str, locale: Locale) -> Result<Self, PatternError> {
         let mut stack: Vec<Vec<Item>> = vec![Vec::new()];
         let mut chars = pattern.chars().peekable();
+        let mut padding = None;
         while let Some(ch) = chars.next() {
             let item = match ch {
                 '\'' => Item::Text(quoted(&mut chars, pattern)?),
@@ -190,9 +200,28 @@ impl Pattern {
                         chars.next();
                         width += 1;
                     }
-                    field(ch, width)?
+                    if ch == 'p' {
+                        if !chars.peek().is_some_and(char::is_ascii_alphabetic) {
+                            return Err(PatternError::Invalid(format!(
+                                "Pad letter 'p' must be followed by valid pad pattern: {pattern}"
+                            )));
+                        }
+                        padding = Some(width);
+                        continue;
+                    }
+                    match letters::field(ch, width)? {
+                        // Java knows them in every language.
+                        Item::ZoneName if !zone_name::has_names(locale) => {
+                            return Err(PatternError::Unsupported);
+                        }
+                        item => item,
+                    }
                 }
                 ch => Item::Text(ch.to_string()),
+            };
+            let item = match padding.take() {
+                Some(width) => Item::Padded(width, Box::new(item)),
+                None => item,
             };
             push(stack.last_mut().unwrap_or(&mut Vec::new()), item);
         }
@@ -247,72 +276,6 @@ fn quoted(
             Some(ch) => text.push(ch),
         }
     }
-}
-
-/// The field for `width` times `letter`, or Java's refusal.
-fn field(letter: char, width: usize) -> Result<Item, PatternError> {
-    let most = match letter {
-        'y' | 'u' | 'Y' => usize::MAX,
-        'd' | 'H' | 'h' | 'm' | 's' | 'w' => 2,
-        'a' => 1,
-        'D' => 3,
-        'S' => {
-            if width > 9 {
-                return Err(PatternError::Invalid(format!(
-                    "Minimum width must be from 0 to 9 inclusive but was {width}"
-                )));
-            }
-            9
-        }
-        'M' | 'E' | 'Z' | 'X' | 'x' | 'e' => 5,
-        letter if UNSUPPORTED_LETTERS.contains(letter) => return Err(PatternError::Unsupported),
-        letter => {
-            return Err(PatternError::Invalid(format!(
-                "Unknown pattern letter: {letter}"
-            )));
-        }
-    };
-    if width > most {
-        return Err(PatternError::Invalid(format!(
-            "Too many pattern letters: {letter}"
-        )));
-    }
-    // Narrow names, offsets with seconds or a `GMT` prefix, and the short forms of a week's year and weekday.
-    let unsupported = match letter {
-        'M' | 'E' => width == 5,
-        'Z' => width == 4,
-        'X' | 'x' => width >= 4,
-        'Y' => width < 4,
-        'e' => width > 1,
-        _ => false,
-    };
-    if unsupported {
-        return Err(PatternError::Unsupported);
-    }
-    let number = |least, most, sign| {
-        Item::Number(Number {
-            field: if letter == 'Y' { 'x' } else { letter },
-            least,
-            most,
-            sign,
-        })
-    };
-    Ok(match (letter, width) {
-        ('y' | 'u', 2) => Item::ShortYear,
-        ('y' | 'u' | 'Y', 4..) => number(width, MOST_DIGITS.max(width), Sign::PastLeast),
-        ('S', _) => Item::Fraction {
-            least: width,
-            most: width,
-        },
-        ('M' | 'E', 3..) | ('E', _) => Item::Name(letter, width),
-        ('a', _) => Item::Half,
-        ('Z' | 'X' | 'x', _) => Item::Offset(letter, width),
-        ('D', 2..) => number(width, 3, Sign::Never),
-        ('w', 1) => number(1, 2, Sign::Never),
-        ('e', _) => number(1, 1, Sign::Never),
-        ('y' | 'u', _) | (_, 1) => number(width, MOST_DIGITS, Sign::Minus),
-        _ => number(width, width, Sign::Never),
-    })
 }
 
 #[cfg(test)]

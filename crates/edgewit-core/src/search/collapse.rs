@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use super::{
     Target, fetch_fields,
     query::{Bool, Query},
-    request::SearchRequest,
+    request::{SearchRequest, unknown_key},
 };
 use crate::{
     error::{ErrorKind, IndexError},
@@ -52,7 +52,10 @@ pub fn parse(field: &Field) -> Result<Collapse, IndexError> {
         field: String::new(),
         inner_hits: Vec::new(),
     };
-    for part in field.value.fields().unwrap_or_default() {
+    let Some(parts) = field.value.fields() else {
+        return Err(unknown_key(field));
+    };
+    for part in parts {
         match part.name.as_str() {
             "field" => part
                 .value

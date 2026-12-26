@@ -25,6 +25,7 @@ use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
+    if_version::NOT_INTERNAL,
     shard::{Outcome, Write},
     store::StoredDoc,
     update::{Given, Seen, UpdateRequest},
@@ -60,13 +61,17 @@ pub async fn update(
         WRITE_PARAMS,
         &wanted::SOURCE,
         if_match::PARAMS,
-        &[if_match::RETRY],
+        &[if_match::RETRY, if_match::REQUIRE_ALIAS],
     ]
     .concat();
     params::check(&uri, &query, &accepted)?;
     let pretty = render::is_pretty(&query)?;
     let source = wanted::given_source(&query).map_err(OpenSearchError::from)?;
     let condition = if_match::parse(&query)?;
+    let versioned = ["version", "version_type"].map(|name| params::last(&query, name).is_some());
+    if versioned.contains(&true) {
+        return Err(OpenSearchError::from(IndexError::validation(NOT_INTERNAL)).into());
+    }
     let retries = if_match::retries(&query)?;
     let refresh = Refresh::parse(&query)?;
     let active = ActiveShards::parse(&query)?;
@@ -88,6 +93,7 @@ pub async fn update(
             },
         )?;
         let seen = Seen::by(&request);
+        condition.check_alias(engine.catalog(), &index)?;
         auto_create.ensure_for_update(&engine, &index)?;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         check_write(&meta, &index, Op::Change)?;

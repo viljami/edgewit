@@ -54,6 +54,12 @@ pub fn read(line: &str, default: &str) -> Result<Header, IndexError> {
         serde_json::from_str(line)
             .map_err(|err| IndexError::parse(format!("Failed to parse header: {err}")))?
     };
+    let header = match header {
+        // OpenSearch passes over them.
+        Value::Null => json!({}),
+        Value::Array(items) if items.is_empty() => json!({}),
+        other => other,
+    };
     let Some(header) = header.as_object() else {
         return Err(IndexError::illegal_argument("the header must be an object"));
     };
