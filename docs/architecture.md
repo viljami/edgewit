@@ -261,6 +261,16 @@ transforms and how far they are in `<data_dir>/_transform/transforms.json` (`sto
 cluster manager (`job`). A run (`run`) sends searches and `_bulk` requests through the node's own API as the user who wrote
 the transform (`internal::as_user`, as a run of a monitor does).
 
+## Anomaly detection (ADR 0346)
+
+`crates/edgewit-forest` is a random cut forest that says how odd each row of numbers is, equal to the Java library of
+OpenSearch; it knows nothing of documents. `crates/edgewit-detector` knows what a detector is, what it searches, which rows
+the answers are and what a result looks like; neither has IO. `crates/edgewit::detectors` serves
+`_plugins/_anomaly_detection` and keeps detectors, jobs and tasks in `<data_dir>/_anomaly_detection/detectors.json`
+(`store`). On the cluster manager, `job` starts what is due: `live` for one that watches, with its models in memory and
+now and then in the index `.opendistro-anomaly-checkpoints`, and `past` for a look at old documents. `access` sends their
+requests through the node's own API, as the user who wrote the detector.
+
 ## Index rollups (ADR 0013)
 
 `edgewit-core::rollup` parses and renders jobs; `rollup::jobs` keeps them and their state in `rollups.json`
