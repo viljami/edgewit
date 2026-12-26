@@ -149,6 +149,31 @@ async fn a_password_works_when_a_domain_takes_it(
     answer.assert_status(expected);
 }
 
+/// The names of API keys are not for the identity provider to give. Later domains are neither tried nor asked for.
+#[rstest]
+#[case::does_not_ask(TOKENS, None, "Authentication finally failed")]
+#[case::asks(ASKS, Some(r#"Bearer realm="OpenSearch Security""#), "")]
+#[tokio::test]
+async fn a_token_cannot_claim_a_reserved_name(
+    #[case] domain: &str,
+    #[case] challenge: Option<&str>,
+    #[case] body: &str,
+) {
+    let fixture = server_with(
+        "{anonymous_auth_enabled: true}",
+        &format!("{domain}, {BASIC}"),
+    );
+    let claimed = token(&json!({"sub": "token:x", "roles": "admin"}), SECRET);
+    let request = with_token(fixture.server.get("/"), &claimed);
+    let refused = request.add_header("x-token", claimed).await;
+    let expected = (
+        StatusCode::UNAUTHORIZED,
+        challenge.map(str::to_owned),
+        body.to_owned(),
+    );
+    assert_eq!(asked(&refused), expected);
+}
+
 /// The tokens of many users may expire behind the one address of Dashboards.
 #[tokio::test]
 async fn refused_tokens_do_not_lock_an_address_out() {

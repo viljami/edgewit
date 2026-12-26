@@ -85,7 +85,28 @@ fn anonymous_requests_are_for_the_file_to_allow(#[case] http: &str, #[case] expe
 }
 
 #[rstest]
-#[case::proxies("{http: {xff: {enabled: true}}}", "http.xff.enabled is not supported")]
+#[case::proxy("proxy", "")]
+#[case::extended("extended-proxy", ", attr_header_prefix: x-ext-")]
+fn a_proxy_signs_users_in(#[case] kind: &str, #[case] more: &str) {
+    let authc = parsed(&format!(
+        "config: {{dynamic: {{http: {{xff: {{enabled: true}}}}, authc: {{p: {{http_authenticator: {{type: {kind}, \
+         config: {{user_header: x-user{more}}}}}, authentication_backend: {{type: noop}}}}}}}}}}"
+    ))
+    .expect("a proxy");
+    assert!(authc.xff.is_some());
+    assert!(matches!(authc.domains[0].method, Method::Proxy(_)));
+    assert!(parsed(SHIPPED).expect("the shipped file").xff.is_none());
+}
+
+#[rstest]
+#[case::proxy_without_addresses(
+    "{authc: {p: {http_authenticator: {type: proxy, config: {user_header: x}}, authentication_backend: {type: noop}}}}",
+    "authc.p: a proxy needs http.xff.enabled"
+)]
+#[case::addresses(
+    "{http: {xff: {enabled: true, internalProxies: '('}}}",
+    "http.xff.internalProxies: "
+)]
 #[case::off("{disable_rest_auth: true}", "disable_rest_auth is not supported")]
 #[case::none("{authc: {}}", "no authentication domain in authc is on")]
 #[case::kerberos(
