@@ -6,7 +6,7 @@ description: Keep one document for each customer, sensor or day, written once or
 A transform groups the documents of an index and writes one document for each group into another index: the sales of each
 customer, the last reading of each sensor, the errors of each day. The other index is small, and any search works on it.
 The API is that of [OpenSearch's index transforms](https://docs.opensearch.org/3.10/im-plugin/index-transforms/index/),
-since vNEXT.
+since 22.5.0.
 
 ## Try it first
 
