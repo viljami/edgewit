@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [20.2.0](https://github.com/viljami/edgewit/compare/v20.1.1...v20.2.0) - 2026-12-26
+
+### Added
+
+- index settings that say how an index is asked
+
 ## [20.1.1](https://github.com/viljami/edgewit/compare/v20.1.0...v20.1.1) - 2026-12-26
 
 ### Fixed
