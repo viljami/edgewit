@@ -272,7 +272,14 @@ impl SegmentAggregating {
 pub struct Many(SegmentAggregating);
 
 impl Many {
-    /// Adds `docs`, in order, to `states`, those of one bucket. No query scored them.
+    /// Runs the queries inside on `docs`, all that [`Self::add_to`] takes next. A query only goes forward: each call has
+    /// later documents than the one before.
+    pub fn mark(&mut self, docs: &[DocId]) {
+        filter::mark(&self.0.aggs, &mut self.0.readers, docs);
+    }
+
+    /// Adds `docs`, in order and some of the last that were marked, to `states`, those of one bucket. No query scored
+    /// them.
     ///
     /// # Errors
     ///
@@ -294,7 +301,7 @@ impl Many {
                 docs,
                 scored: scored.as_ref(),
             };
-            block.collect(&mut open.readers, states)?;
+            block.add(&mut open.readers, states)?;
             open.charge.check("aggregations")?;
         }
         Ok(())
@@ -312,8 +319,13 @@ struct Block<'a> {
 
 impl Block<'_> {
     fn collect(&self, readers: &mut [Reader], states: &mut [State]) -> Result<(), IndexError> {
+        filter::mark(self.aggs, readers, self.docs);
+        self.add(readers, states)
+    }
+
+    /// Adds the documents, which the queries of `readers` have been run on, to `states`.
+    fn add(&self, readers: &mut [Reader], states: &mut [State]) -> Result<(), IndexError> {
         let (aggs, plans, docs) = (self.aggs, self.plans, self.docs);
-        filter::mark(aggs, readers, docs);
         if stop::late() {
             return Ok(());
         }

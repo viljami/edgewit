@@ -284,6 +284,8 @@ fn lead(
             Some((open, inside)) if open == segment => at.insert((open, inside)),
             _ => at.insert((segment, inside.many(segment, reader)?)),
         };
+        // Once for all buckets, which have documents of the whole block in turn.
+        inside.mark(docs);
         for (place, bucket) in (0..).zip(&mut buckets) {
             let docs = led.of(place);
             if !docs.is_empty() {
