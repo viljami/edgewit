@@ -128,7 +128,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | `hierarchical_routing_search`, `acl_routing_search`, `temporal_routing_search` | [Search only the shards](#ask-only-the-shards-that-know) of what the query asks for |
 | `neural_query_enricher` | Names the model for [`neural` queries](../semantic-search/#leave-the-model-out-of-the-query) and [`neural_sparse` queries](../sparse-search/) that do not: `default_model_id`, or for each field in `neural_field_default_id` (22.7.0) |
 | `neural_sparse_two_phase_processor` | Finds hits by the strong words of a `neural_sparse` query and [scores only the best by all](../sparse-search/#two-phases) (22.9.0) |
-| `ml_inference` | Has [a model change or write the search](../ask-a-model/#before-a-search) (vNEXT) |
+| `ml_inference` | Has [a model change or write the search](../ask-a-model/#before-a-search) (22.10.0) |
 
 | Between the shards and the answer | |
 |---|---|
@@ -142,7 +142,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | `collapse` | Keeps the first hit for each value of `field` |
 | `sort` | Puts the list in `field` in order: `"order": "asc"` or `"desc"` |
 | `rerank` | Sorts the hits by the scores of [a model that reads them](../reranking/), or by a number that they have (22.7.0) |
-| `ml_inference` | Shows with the hits [what a model says of them](../ask-a-model/#after-a-search) (vNEXT) |
+| `ml_inference` | Shows with the hits [what a model says of them](../ask-a-model/#after-a-search) (22.10.0) |
 | `split` | Cuts the text in `field` into a list, at each match of the regular expression `separator` |
 
 `sort` and `split` write to `target_field` when it is given. All but `rerank` and `ml_inference` change `_source` and `fields`, and read a field by its whole
