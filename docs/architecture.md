@@ -494,6 +494,13 @@ another answer (`Makes`), and for `search_pipeline::request::two_phase`, whose n
 `ingest::processor`, `search_pipeline::request` and `search_pipeline::response`. `Pipeline::before` stops at one that waits, as `after`
 does, and `search::piped` goes on there. For such a search `neural_queries::resolved` asks for its `neural` queries after that.
 
+**Learning to rank (ADR 0347).** `edgewit-ltr` knows the elements of a feature store (`element`, `feature`, `set`, `model`), the
+expressions of derived features (`expression`), the `normalizer`s and the `ranker`s, without IO. In `edgewit-core`, `search::ltr` has
+the queries: `stored` is `sltr`, `inline` is `ltr`, and both become `ranked`, which scores all features of a document and then asks the
+ranker; `logging` shows those scores, and `explorer` and `term_stat` count `words`. In `crates/edgewit`, `ltr` serves `/_ltr` with
+ordinary requests to the node's own API (`internal`), and `indexed_shapes` reads the element of an `sltr` query, as the node itself,
+and puts it into the query before the shards see it.
+
 ## Decisions
 
 Each decision is a file in [`docs/adr/`](adr/), named after its number and subject. `grep -h '^# ' docs/adr/*.md` lists
