@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::{Json, Router, extract::State, http::HeaderMap, http::Method, routing::post};
 use axum_test::TestServer;
-use edgewit::node::Node;
+use edgewit::{config, ml::Ml, node::Node};
 use edgewit_core::{catalog::Catalog, engine::Engine};
 use rstest::fixture;
 use serde_json::{Value, json};
@@ -39,11 +39,16 @@ async fn embeddings(
 }
 
 pub fn serve(data: &TempDir) -> TestServer {
+    serve_with(data, &config::ml::Ml::default())
+}
+
+pub fn serve_with(data: &TempDir, config: &config::ml::Ml) -> TestServer {
     let catalog = Catalog::open(data.path()).expect("a catalog");
     let engine = Engine::new(Arc::new(catalog), data.path(), 15 << 20);
     engine.recover().expect("recover");
     let node = Node {
         data_dir: data.path().to_owned(),
+        ml: Arc::new(Ml::new(config).expect("settings that work")),
         ..Node::default()
     };
     let engine = Arc::new(engine);

@@ -19,15 +19,15 @@ fn an_answer_has_the_parts_of_each_request() {
     let outputs = [
         Output {
             tensors: vec![numbers, Tensor::response(json!({"a": 1}))],
-            status: 200,
+            status: Some(200),
         },
         Output {
             tensors: vec![Tensor::response(json!("text"))],
-            status: 201,
+            status: Some(201),
         },
         Output {
             tensors: Vec::new(),
-            status: 200,
+            status: Some(200),
         },
     ];
     let expected = json!({"inference_results": [

@@ -71,14 +71,33 @@ fn a_model_shows_where_it_runs() {
 #[rstest]
 #[case::no_name(json!({"name": null, "function_name": null}), "model name is null")]
 #[case::no_format(json!({"function_name": null}), "model format is null")]
-#[case::pretrained(
+#[case::unknown_format(json!({"function_name": "text_embedding", "model_format": "h5"}), "Wrong model format")]
+#[case::no_version(
     json!({"function_name": null, "model_format": "ONNX"}),
-    "Edgewit has no pretrained models and runs none of its own: use [function_name] [remote] with a connector"
+    "A model without [url] is a pretrained one, which needs its [version]"
+)]
+#[case::no_config(
+    json!({"function_name": null, "model_format": "ONNX", "url": "https://x/m.zip"}),
+    "model config is null"
+)]
+#[case::no_dimension_inside(
+    json!({"function_name": null, "model_format": "ONNX", "url": "https://x/m.zip", "connector_id": null,
+        "model_config": {"model_type": "bert", "framework_type": "sentence_transformers"}}),
+    "embedding dimension is null"
+)]
+#[case::no_framework_inside(
+    json!({"function_name": null, "model_format": "ONNX", "url": "https://x/m.zip", "connector_id": null,
+        "model_config": {"model_type": "bert", "embedding_dimension": 3}}),
+    "framework type is null"
+)]
+#[case::a_connector_too(
+    json!({"function_name": null, "model_format": "ONNX", "version": "1"}),
+    "A connector or connector_id can only be used with function_name [REMOTE], but this request uses [TEXT_EMBEDDING]."
 )]
 #[case::unknown_function(json!({"function_name": "zork"}), "Wrong function name")]
 #[case::local_function(
     json!({"function_name": "kmeans"}),
-    "[function_name] KMEANS is not supported by Edgewit, which runs models with [remote]"
+    "[function_name] KMEANS is not supported by Edgewit"
 )]
 #[case::no_connector(
     json!({"connector_id": null}),

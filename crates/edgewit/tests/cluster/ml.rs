@@ -148,3 +148,50 @@ async fn documents_are_embedded_and_found_on_every_node() {
         }
     }
 }
+
+/// Each node fetches its own copy of a model that runs inside Edgewit, and says the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_model_inside_edgewit_runs_on_every_node() {
+    let archives = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../edgewit-encoder/tests/files"
+    );
+    let vars = [
+        ("EDGEWIT_ML__MODEL_MEMORY_MB", "1"),
+        ("EDGEWIT_ML__MODEL_PATH", archives),
+    ];
+    let vars = vars.map(|(name, value)| (name.to_owned(), value.to_owned()));
+    let cluster = Cluster::start_with(|_| vars.to_vec()).await;
+    let follower = cluster.follower().await;
+    let done = async |at, method, path: &str, body: Value| {
+        let (status, answer) = cluster
+            .call(at, method, path, Some(&body.to_string()))
+            .await;
+        assert!(status.is_success(), "{path}: {answer}");
+        answer
+    };
+    let settings = json!({"persistent": {
+        "plugins.ml_commons.allow_registering_model_via_url": true,
+        "plugins.ml_commons.trusted_url_regex": "^file://",
+    }});
+    done(follower, Method::PUT, "/_cluster/settings", settings).await;
+    let model = json!({"name": "m", "model_id": "m", "version": "1", "model_format": "ONNX",
+        "url": format!("file://{archives}/bert-onnx.zip"),
+        "model_config": {"model_type": "bert", "embedding_dimension": 8, "framework_type": "huggingface_transformers"}});
+    let register = "/_plugins/_ml/models/_register?deploy=true";
+    done(follower, Method::POST, register, model).await;
+    let one = "/_plugins/_ml/models/m";
+    let mut vectors = Vec::new();
+    for at in 0..cluster.nodes.len() {
+        cluster
+            .wait(at, one, |found| found["model_state"] == "DEPLOYED")
+            .await;
+        let texts = json!({"text_docs": ["motor too hot"]});
+        let answer = done(at, Method::POST, &format!("{one}/_predict"), texts).await;
+        vectors.push(answer["inference_results"][0]["output"][0]["data"].clone());
+        let files = cluster.nodes[at].data_dir.join("_ml/models");
+        assert_eq!(files.read_dir().expect("files").count(), 1);
+    }
+    assert_eq!(vectors[0].as_array().map(Vec::len), Some(8));
+    assert!(vectors.iter().all(|vector| *vector == vectors[0]));
+}

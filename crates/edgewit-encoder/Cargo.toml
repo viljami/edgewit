@@ -21,3 +21,6 @@ unicode-normalization = "0.1"
 unicode-segmentation = "1.14"
 zip = { version = "9.7.3", default-features = false, features = ["deflate"] }
 
+[dev-dependencies]
+rstest = "0.26"
+tempfile = "3.27.0"
