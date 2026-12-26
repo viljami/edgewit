@@ -1,6 +1,7 @@
 //! The errors of plugins: refusals of those whose logic lives in a crate of its own, and sidecars that do not answer.
 
 use axum::http::StatusCode;
+use edgewit_core::{error::IndexError, search::neural};
 use edgewit_notifications::Refusal;
 
 use super::{Detail, OpenSearchError};
@@ -81,5 +82,12 @@ impl From<edgewit_ml::Refusal> for OpenSearchError {
             }),
             ..Self::illegal_argument(refusal.reason)
         }
+    }
+}
+
+/// A refusal as the failure of a part of the engine that waited for it, such as an ingest processor that asked a model.
+impl From<OpenSearchError> for IndexError {
+    fn from(refusal: OpenSearchError) -> Self {
+        neural::refusal(refusal.kind, &refusal.reason, refusal.status.as_u16())
     }
 }

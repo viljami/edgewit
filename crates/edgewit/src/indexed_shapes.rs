@@ -73,7 +73,7 @@ async fn take(State(reads): State<Arc<Router>>, request: Request, next: Next) ->
 }
 
 /// Whether a request to `path` has a query in its body.
-fn has_query(path: &str) -> bool {
+pub(crate) fn has_query(path: &str) -> bool {
     let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
     matches!(
         segments.as_slice(),
@@ -91,7 +91,7 @@ fn has_query(path: &str) -> bool {
 }
 
 /// The indices that a request to `path` is for; empty for all.
-fn target(path: &str) -> String {
+pub(crate) fn target(path: &str) -> String {
     let first = path.trim_matches('/').split('/').next().unwrap_or_default();
     if first.starts_with('_') && first != "_all" {
         return String::new();
@@ -100,7 +100,7 @@ fn target(path: &str) -> String {
 }
 
 /// The indices that `header`, a line of a `_msearch`, names.
-fn named_by(header: &str) -> Option<String> {
+pub(crate) fn named_by(header: &str) -> Option<String> {
     let header: Value = serde_json::from_str(header).ok()?;
     match header.get("index")? {
         Value::Array(names) => {

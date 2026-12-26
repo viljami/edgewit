@@ -3,7 +3,7 @@
 //! `index.final_pipeline`, as OpenSearch's `IngestService` resolves them. `_none` names no pipeline. Date math in an
 //! `_index` the first pipeline sets is resolved before the final pipeline is looked up (ADR 0043).
 
-use std::{sync::Arc, time::Instant};
+use std::sync::Arc;
 
 use edgewit_core::{
     engine::Engine,
@@ -11,16 +11,15 @@ use edgewit_core::{
     ingest::{
         Pipeline,
         document::Document,
+        models::Models,
         processor::{Env, Flow},
+        timestamp,
     },
     settings::IndexSettings,
 };
 use serde_json::Value;
 
-use super::{
-    Ingest, Stage,
-    batch::{Batch, Done},
-};
+use super::{Ingest, Stage, models::Indices};
 use crate::security::bodies;
 
 /// What a write does after its pipelines.
@@ -59,6 +58,12 @@ pub struct Write<'a> {
     pub pipeline: Option<&'a str>,
 }
 
+/// What the pipelines of a write leave, and whether any ran.
+pub(super) type Ran = (Prepared, bool);
+
+/// How often a document may wait for models: a pipeline that asks more models one after the other than this is refused.
+pub(super) const ROUNDS: usize = 100;
+
 impl Ingest {
     /// Runs the pipelines of `write`; also whether any ran. A split takes its bytes from `room`.
     ///
@@ -71,10 +76,54 @@ impl Ingest {
         engine: &Engine,
         write: Write<'_>,
         room: &mut usize,
-    ) -> Result<(Prepared, bool), IndexError> {
-        if self.stage == Stage::Done {
-            return Ok((unchanged(write), false));
+    ) -> Result<Ran, IndexError> {
+        let mut models = Models::default();
+        let mut at = None;
+        for _ in 0..ROUNDS {
+            if let Some(ran) = self.attempt(engine, write, room, (&mut models, &mut at)) {
+                return ran;
+            }
+            self.models.ask(&mut models, self.caller.as_deref());
         }
+        Err(too_many_rounds())
+    }
+
+    /// [`Ingest::prepare`] with what `models` say; `None` when it asks more of them, and is to run again. `at` keeps when
+    /// the document came.
+    pub(super) fn attempt(
+        &self,
+        engine: &Engine,
+        write: Write<'_>,
+        room: &mut usize,
+        (models, at): (&mut Models, &mut Option<String>),
+    ) -> Option<Result<Ran, IndexError>> {
+        if self.stage == Stage::Done {
+            return Some(Ok((unchanged(write), false)));
+        }
+        let ran = self.run(engine, write, *room, (models, at));
+        if models.take_wait() {
+            return None;
+        }
+        Some(ran.and_then(|(prepared, taken)| {
+            let Some(taken) = taken else {
+                return Ok((prepared, false));
+            };
+            *room -= taken;
+            if let Some(held) = &self.held {
+                held.add(u64::try_from(taken).unwrap_or(u64::MAX))?;
+            }
+            Ok((prepared, true))
+        }))
+    }
+
+    /// What the pipelines of `write` leave, and the bytes that it was split into when any ran.
+    fn run(
+        &self,
+        engine: &Engine,
+        write: Write<'_>,
+        room: usize,
+        (models, at): (&mut Models, &mut Option<String>),
+    ) -> Result<(Prepared, Option<usize>), IndexError> {
         let settings = settings_for(engine, write.index);
         let first = match write.pipeline {
             Some(named) => Some(named.to_owned()),
@@ -85,14 +134,17 @@ impl Ingest {
         .filter(|id| id != "_none");
         let last = final_pipeline(settings.as_ref());
         if first.is_none() && last.is_none() {
-            return Ok((unchanged(write), false));
+            return Ok((unchanged(write), None));
         }
         let lookup = |id: &str| self.pipelines.pipeline(id).ok().flatten();
         let mut env = Env::new(&lookup);
         let free = self.held.as_ref().map_or(usize::MAX, |held| held.free());
-        env.room.bytes = env.room.bytes.min(*room).min(free);
+        env.room.bytes = env.room.bytes.min(room).min(free);
+        env.models = Some(models);
+        let indices = Indices(engine);
+        env.target = Some(&indices);
         let before = env.room.bytes;
-        let mut docs = Docs::Whole(document(write)?);
+        let mut docs = Docs::Whole(document(write, at.get_or_insert_with(timestamp))?);
         if let Some(id) = &first {
             docs = docs.each(|doc| run(&lookup, id, doc, &mut env))?;
         }
@@ -120,10 +172,6 @@ impl Ingest {
             Ok(flow)
         })?;
         let taken = before - env.room.bytes;
-        *room -= taken;
-        if let Some(held) = &self.held {
-            held.add(u64::try_from(taken).unwrap_or(u64::MAX))?;
-        }
         let prepared = match docs {
             Docs::Whole(doc) => Prepared::Write(self.ingested(engine, write, doc)?),
             Docs::Split(docs) if !docs.is_empty() => {
@@ -137,7 +185,7 @@ impl Ingest {
             },
             Docs::Dropped(mut doc) => dropped(&mut doc, write),
         };
-        Ok((prepared, true))
+        Ok((prepared, Some(taken)))
     }
 
     /// What `write` writes for `doc`, one that its pipelines left.
@@ -184,66 +232,12 @@ impl Ingest {
             source: Value::Object(doc.into_ctx()).to_string(),
         })
     }
+}
 
-    /// Runs [`Ingest::prepare`] on each `index` and `create` of `operations`. Returns the operations to write, and
-    /// the items of those that failed or were dropped, by position; the time the pipelines took when any ran.
-    #[must_use]
-    pub fn operations(
-        &self,
-        engine: &Engine,
-        operations: Vec<edgewit_core::bulk::Operation>,
-        requested: Option<&str>,
-    ) -> Batch {
-        self.operations_in(engine, operations, requested, &mut ROOM.clone())
-    }
-
-    /// As [`Ingest::operations`], for a part of a request whose documents may still be split into `room` bytes.
-    pub(crate) fn operations_in(
-        &self,
-        engine: &Engine,
-        operations: Vec<edgewit_core::bulk::Operation>,
-        requested: Option<&str>,
-        room: &mut usize,
-    ) -> Batch {
-        use edgewit_core::bulk::{Action, Payload};
-        let started = Instant::now();
-        let mut batch = Batch::default();
-        let mut ran = false;
-        for (position, mut operation) in operations.into_iter().enumerate() {
-            let source = match &mut operation.payload {
-                Payload::Source(source)
-                    if matches!(operation.action, Action::Index | Action::Create) =>
-                {
-                    std::mem::take(source)
-                }
-                _ => {
-                    batch.write.push(((position, 0), operation));
-                    continue;
-                }
-            };
-            let write = Write {
-                index: &operation.index,
-                id: operation.id.as_deref(),
-                routing: operation.routing.as_deref(),
-                source: &source,
-                pipeline: operation.pipeline.as_deref().or(requested),
-            };
-            match self.prepare(engine, write, room) {
-                Ok((prepared, any)) => {
-                    ran |= any;
-                    batch.add(position, operation, prepared);
-                }
-                Err(error) => {
-                    ran = true;
-                    batch
-                        .done
-                        .push(((position, 0), Done::failed(operation, error)));
-                }
-            }
-        }
-        batch.took = ran.then(|| started.elapsed());
-        batch
-    }
+pub(super) fn too_many_rounds() -> IndexError {
+    IndexError::illegal_argument(format!(
+        "an ingest pipeline cannot ask models more than {ROUNDS} times one after the other"
+    ))
 }
 
 /// Runs the stored pipeline `id` on `doc`.
@@ -269,7 +263,7 @@ fn unchanged(write: Write<'_>) -> Prepared {
 }
 
 /// The document `write` gives its pipelines.
-fn document(write: Write<'_>) -> Result<Document, IndexError> {
+fn document(write: Write<'_>, timestamp: &str) -> Result<Document, IndexError> {
     let Ok(Value::Object(source)) = serde_json::from_str::<Value>(write.source) else {
         return Err(IndexError::parse(
             "the document source must be a JSON object to run an ingest pipeline",
@@ -282,7 +276,7 @@ fn document(write: Write<'_>) -> Result<Document, IndexError> {
             ("_id", write.id.map(str::to_owned)),
             ("_routing", write.routing.map(str::to_owned)),
         ],
-        edgewit_core::ingest::timestamp(),
+        timestamp.to_owned(),
     ))
 }
 
@@ -359,7 +353,7 @@ fn final_pipeline(settings: Option<&IndexSettings>) -> Option<String> {
 
 /// The settings of index `name` (an index or an alias), or those a new index of that name would get from its
 /// templates.
-fn settings_for(engine: &Engine, name: &str) -> Option<IndexSettings> {
+pub(super) fn settings_for(engine: &Engine, name: &str) -> Option<IndexSettings> {
     match engine.index(name) {
         Ok(meta) => Some(meta.settings),
         Err(_) => engine
