@@ -93,6 +93,7 @@ export default defineConfig({
 						{ label: 'Aggregations', slug: 'guides/aggregations' },
 						{ label: 'How a query is read', slug: 'guides/how-a-query-is-read' },
 						{ label: 'Measuring a ranking', slug: 'guides/measuring-a-ranking' },
+						{ label: 'Search experiments', slug: 'guides/search-experiments' },
 						{ label: 'Slow searches', slug: 'guides/slow-searches' },
 						{ label: 'Searches that take a while', slug: 'guides/long-searches' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },

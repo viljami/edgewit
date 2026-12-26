@@ -1,0 +1,69 @@
+---
+title: 'Two thousand visitors say which search is better'
+description: 'Edgewit keeps what people search and click, turns the clicks into ratings, and measures two searches with them. The better one of ours went from 0.35 to 0.74.'
+date: 2026-12-28T08:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'You fixed the search for “pump”. Now what about the other nine?'
+---
+
+You fixed the search for `pump`. You added a boost, looked at the first page, and it was good. Then somebody types `gasket`.
+
+Checking by eye works for one search. For ten you need ratings, and nobody in the shop has time to rate three hundred hits. But
+people rate them all day long: they click.
+
+## The first hit always wins
+
+Counting clicks alone would be a mistake. The first hit gets clicked because it is the first, so a search that puts covers at the top
+would learn that people love covers.
+
+So Edgewit counts for each place how often people click there, whatever stands in it. A document is good when it gets more clicks than
+is usual in its place. 1 is usual, 2 is twice as many.
+
+We let 2,000 made-up visitors loose on our made-up shop of 520 articles. Each typed a word, read down until bored, and
+clicked mostly on articles of the right kind that were in stock. These did best for `pump`:
+
+| Rating | Title | In the plain search at |
+|---|---|---|
+| 1.87 | Delt 20 industrial pump with quick mount and long life | 7 |
+| 1.75 | Hald pump 18 | 20 |
+| 1.50 | Ekko 92 industrial pump with quick mount and long life | 21 |
+
+Few people ever scrolled down to them. Those who did, clicked.
+
+## Ten searches, two ways
+
+Then we took the ten most common words, and two ways to search. One looks for the words in title and text. The other also gives points
+when the *kind* of the article is the word.
+
+```json
+PUT _plugins/_search_relevance/experiments
+{
+  "type": "POINTWISE_EVALUATION", "size": 10,
+  "querySetId": "…", "searchConfigurationList": ["…"], "judgmentList": ["…"]
+}
+```
+
+NDCG goes from 0 for useless to 1 for the best order there is:
+
+| Search | Words only | Words and kind |
+|---|---|---|
+| pump | 0.58 | 0.89 |
+| valve | 0.31 | 0.91 |
+| filter | 0.48 | 0.85 |
+| hose | 0.46 | 0.48 |
+| motor | 0.17 | 0.59 |
+| **mean of ten** | **0.35** | **0.74** |
+
+Better for all ten, and now we know that `hose` is where to look next: it hardly moved.
+
+Our visitors were a program that likes pumps, so do not expect such a jump from yours. The point is that nobody rated a single hit by hand.
+
+## What it takes
+
+A search gets one more line, `"ext": {"ubi": {"user_query": "pump"}}`, and your page writes a small document for each click. The rest
+is counting, and Edgewit does it next to the data. No clicks leave the building.
+
+These are OpenSearch's User Behavior Insights and Search Relevance Workbench, with the same indices and the same numbers. The
+[guide](../../guides/search-experiments/) goes through it step by step. The same clicks can also
+[train a model](../../guides/learning-to-rank/) that orders the hits.

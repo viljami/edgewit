@@ -108,7 +108,7 @@ curl localhost:9200/shop/_search -H 'content-type: application/json' -d '{
 ```
 
 `active_features` uses only some of the features. `_explain` and `"explain": true` show what each feature scored.
-To know whether it got better, [measure the ranking](../measuring-a-ranking/) before and after.
+To know whether it got better, [measure the ranking](../search-experiments/) before and after.
 
 ## Features about words
 
