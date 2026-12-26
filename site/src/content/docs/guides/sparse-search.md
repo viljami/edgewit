@@ -13,7 +13,7 @@ others that could be. Each has a weight:
 { "leaking": 2.1, "pump": 1.9, "leak": 1.6, "water": 0.8, "broken": 0.4 }
 ```
 
-A question gets words too. A document scores the sum over the words that both have, weight times weight. In Edgewit (vNEXT) that is
+A question gets words too. A document scores the sum over the words that both have, weight times weight. In Edgewit (22.9.0) that is
 the query `neural_sparse`, as in OpenSearch.
 
 ## Find the words while documents come in
