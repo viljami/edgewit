@@ -217,6 +217,7 @@ mod root;
 mod routing;
 mod routing_aliases;
 mod routing_partitions;
+mod routing_processors;
 mod routing_queries;
 mod routing_writes;
 mod sampler_aggs;

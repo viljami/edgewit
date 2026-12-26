@@ -9,7 +9,7 @@ use crate::error::ErrorKind;
 fn changed(body: &Value) -> Result<Value, IndexError> {
     let mut search = json!({"size": 1}).as_object().unwrap().clone();
     let pipeline = Pipeline::parse("p", body)?;
-    pipeline.before(&mut search, &mut State::new())?;
+    pipeline.before(&mut search, &mut State::default())?;
     Ok(Value::Object(search))
 }
 
@@ -43,7 +43,9 @@ fn a_failure_is_ignored_when_the_processor_says_so() {
         ]});
         let mut answer = json!({"hits": {"hits": [{"_id": "1", "_source": {"a": 1}}]}});
         let pipeline = Pipeline::parse("p", &body).unwrap();
-        pipeline.after(&mut answer, &State::new()).map(|()| answer)
+        pipeline
+            .after(&mut answer, &State::default())
+            .map(|()| answer)
     };
     let renamed = json!({"hits": {"hits": [{"_id": "1", "_source": {"b": 1}}]}});
     assert_eq!(answer(true).unwrap(), renamed);
