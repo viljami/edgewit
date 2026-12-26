@@ -9,8 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The last index settings.** `index.routing.allocation.enable`, `index.percolator.map_unmapped_fields_as_text` and a few
-   others are refused as unknown. A definition copied from OpenSearch should work as it is.
+1. **The last index settings.** `index.routing.allocation.enable` and a few others are refused as unknown. A definition copied from OpenSearch should work as it is.
 
 ## Later, if you need it
 

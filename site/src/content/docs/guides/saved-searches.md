@@ -26,6 +26,22 @@ curl -X POST 'localhost:9200/searches/_bulk?refresh=true' -H 'content-type: appl
 The mapping names the fields of the flats beside the field of the searches: a query on a field that it does not have is refused when it is
 saved, so a typing error shows at once.
 
+## Searches for fields that nobody has mapped
+
+When people may search for anything, a refusal is the wrong answer. Create the index with
+`"settings": {"index.percolator.map_unmapped_fields_as_text": true}` (vNEXT), and a query on an unknown field is saved as one on `text`:
+
+```json
+PUT /searches/_doc/4
+{"user": "ben", "search": {"match": {"heating": "geothermal"}}}
+```
+
+It finds a flat with `"heating": "Geothermal, own well"`. The flat is read as if it were indexed, so its strings have words and its numbers
+do not, and with `dynamic: false` it has only the mapped fields.
+
+Use `match` or `match_phrase` on such fields. A `term`, `terms`, `prefix`, `wildcard`, `fuzzy` or `range` finds nothing there by itself, as in
+OpenSearch; map the field when you need one.
+
 ## Ask with a document
 
 ```json
