@@ -13,6 +13,8 @@ What we build is in `docs/spec.md`.
 | `edgewit-objectstore` | Snapshot repositories in object stores (ADR 0068 to 0071): `s3`, `azure` and `gcs` with signed requests, behind `edgewit-core`'s `snapshot::store`. |
 | `edgewit-metrics` | Metrics as clients send them, and the document of each data point (ADRs 0175, 0190): `wire` reads protobuf where it is, `otlp` OpenTelemetry's requests in protobuf and JSON, `remote_write` Prometheus's, `document` has the fields. No HTTP. |
 | `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
+| `edgewit-ml` | Connectors and models as OpenSearch's ML Commons plugin has them (ADR 0340): their configuration, the requests a model server gets, and what its answers mean. No HTTP. |
+| `edgewit-find` | Searches over a list of documents in memory, for the plugins' `_search` (ADR 0340). |
 | `edgewit-sidecar` | **Example, not a workspace member** (ADR 0030): binary `edgewit-sidecar` streams NATS JetStream (`nats`) or Apache Iggy (`iggy`) into `_bulk`, acknowledging each message after Edgewit did. Not built by CI, not in the image. |
 | `edgewit-security` | Users, roles, role mappings and action groups as OpenSearch's security plugin has them (ADR 0032): the YAML files, privileges, passwords, which permission each endpoint needs, and the security REST API's resources. No HTTP. |
 | `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
@@ -421,6 +423,16 @@ The binary's global allocator is mimalloc 3 (`main.rs`, ADR 0029), which reads t
 exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → in a cluster, `cluster::launch::launch`, which first moves a single node's indices aside (`cluster::import::prepare`; errors: stderr, exit 1) → `protect` loads the security files and creates the first `admin` (no user at all: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
 recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh, retention, rollup, ISM and snapshot management schedulers → serve → after serving stops,
 `Engine::commit_all` (spec §3 D7).
+
+## Models over the network (ADR 0340)
+
+`crates/edgewit-ml` has the rules of `_plugins/_ml` without HTTP: `registry::Registry` (connectors, models, groups, tasks and what
+one allows of another), `connector`, `template` (filling in `${parameters.…}` and `${credential.…}`), `predict::plan` (the requests of a
+call) and `Plan::read` (its answers as `tensor::Output`s, through `pre`, `post` and `jsonpath`). `crates/edgewit::ml` serves it:
+`store` keeps the `Registry` in `_ml/ml.json` (one of `cluster::sync::FILES`), `settings` checks URLs against the trusted ones,
+`send` calls the servers through `notifications::connect::Connector` and `outbound::exchange`, which notifications use too, and
+`predict::outputs` is what other parts of the node call. `crates/edgewit-find` searches documents in memory for `_ml` and
+`_alerting`.
 
 ## Decisions
 
