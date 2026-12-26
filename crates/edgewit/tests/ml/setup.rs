@@ -38,6 +38,20 @@ async fn embeddings(
     Json(json!({"data": data.collect::<Vec<Value>>()}))
 }
 
+/// Scores each text by its length, the last one first.
+async fn scores(
+    State(heard): State<Heard>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let texts = body["documents"].as_array().cloned().unwrap_or_default();
+    heard.lock().expect("a lock").push((headers, body));
+    let results = texts.iter().enumerate().rev().map(|(index, text)| {
+        json!({"index": index, "relevance_score": text.as_str().map_or(0, str::len)})
+    });
+    Json(json!({"results": results.collect::<Vec<Value>>()}))
+}
+
 pub fn serve(data: &TempDir) -> TestServer {
     serve_with(data, &config::ml::Ml::default())
 }
@@ -62,6 +76,7 @@ pub async fn app() -> App {
     let heard = Heard::default();
     let models = Router::new()
         .route("/embeddings", post(embeddings))
+        .route("/rerank", post(scores))
         .with_state(Arc::clone(&heard));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await

@@ -1,13 +1,24 @@
 use rstest::rstest;
 
 use super::*;
+use crate::{ingest::models::Models, search_pipeline::State};
+
+/// Changes `answer` by `step`, for a search without a body.
+fn run(step: &dyn Step, answer: &mut Value) -> Result<(), IndexError> {
+    let mut context = Context {
+        state: &State::default(),
+        search: &Map::new(),
+        models: &mut Models::default(),
+    };
+    step.run(answer, &mut context)
+}
 
 /// The `hits` after the processor `kind`.
 fn after(kind: &str, options: &Value, hits: &Value) -> Result<Value, IndexError> {
     let mut config = Config::new(kind, None, options.as_object().unwrap().clone());
     let step = parse(&mut config)?;
     let mut answer = json!({"hits": {"hits": hits}});
-    step.run(&mut answer, &State::default())?;
+    run(step.as_ref(), &mut answer)?;
     Ok(answer["hits"]["hits"].take())
 }
 
@@ -67,7 +78,7 @@ fn a_profile_that_was_asked_for_stays() {
     );
     let step = parse(&mut config).unwrap();
     let mut answer = json!({"hits": {"hits": [1, 2]}, "profile": {"shards": [3]}});
-    step.run(&mut answer, &State::default()).unwrap();
+    run(step.as_ref(), &mut answer).unwrap();
     assert_eq!(
         answer,
         json!({"hits": {"hits": [1]}, "profile": {"shards": [3]}})

@@ -439,3 +439,49 @@ async fn questions_and_documents_can_differ(#[future(awt)] node: App) {
         .await;
     assert_eq!(status, 400, "it has to be said which: {answer}");
 }
+
+/// The model that ranks has what `PyTorch` says to the same texts as its scores.
+#[rstest]
+#[tokio::test]
+async fn a_model_ranks_the_hits_of_a_search(#[future(awt)] node: App) {
+    let ranker = json!({
+        "function_name": "TEXT_SIMILARITY",
+        "model_config": {"model_type": "bert", "framework_type": "huggingface_transformers"},
+    });
+    node.registered("ranker-bert-onnx", &ranker).await;
+    node.deployed("ranker-bert-onnx").await;
+    let answers = std::fs::read_to_string(archives().join("rankers.json")).expect("answers");
+    let answers: Value = serde_json::from_str(&answers).expect("answers");
+    let question = &answers["bert"][0]["pair"][0];
+    let score = |at: usize| answers["bert"][at]["scores"][0].as_f64().expect("a score");
+    let texts = [0, 1].map(|at| answers["bert"][at]["pair"][1].clone());
+    for (id, text) in texts.iter().enumerate() {
+        let request = format!("PUT /texts/_doc/{id}?refresh=true");
+        node.call(&request, Some(json!({"t": text}))).await;
+    }
+    let rerank = json!({
+        "ml_opensearch": {"model_id": "ranker-bert-onnx"}, "context": {"document_fields": ["t"]},
+    });
+    let search = json!({
+        "sort": [{"t.keyword": "desc"}],
+        "search_pipeline": {"response_processors": [{"rerank": rerank}]},
+        "ext": {"rerank": {"query_context": {"query_text": question}}},
+    });
+    let answer = node.done("POST /texts/_search", search).await;
+    let hits = [0, 1].map(|at| &answer["hits"]["hits"][at]);
+    assert_eq!(hits.map(|hit| &hit["_id"]), ["0", "1"], "{answer}");
+    let scores = json!(hits.map(|hit| &hit["_score"]));
+    assert_near(&scores, &[score(0), score(1)]);
+
+    let body = json!({"query_text": question, "text_docs": texts});
+    let request = "POST /_plugins/_ml/_predict/text_similarity/ranker-bert-onnx";
+    let said = node.done(request, body).await;
+    let said = [0, 1].map(|at| &said["inference_results"][at]["output"][0]["data"][0]);
+    assert_near(&json!(said), &[score(0), score(1)]);
+
+    let embed = json!({"text_docs": ["motor"]});
+    let request = "POST /_plugins/_ml/_predict/text_embedding/ranker-bert-onnx";
+    let (status, answer) = node.call(request, Some(embed)).await;
+    let expected = "The model runs [text_similarity], not [text_embedding]";
+    assert_eq!((status, reason(&answer)), (400, expected));
+}

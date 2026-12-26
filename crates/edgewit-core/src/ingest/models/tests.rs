@@ -8,6 +8,7 @@ use super::*;
 fn request(model: &str, texts: &[&str]) -> Request {
     Request {
         model: model.to_owned(),
+        question: None,
         texts: texts.iter().map(|text| (*text).to_owned()).collect(),
     }
 }
@@ -37,6 +38,27 @@ fn only_what_is_missing_is_asked_and_each_model_apart() {
     models.vectors("other", &["a"], 1).unwrap();
     let asked = models.requests();
     assert_eq!(asked, [request("m", &["b"]), request("other", &["a"])]);
+}
+
+#[test]
+fn the_scores_for_a_question_are_neither_those_for_another_nor_vectors() {
+    let mut models = Models::default();
+    let asked = |question: &str| Request {
+        question: Some(question.to_owned()),
+        ..request("m", &["a"])
+    };
+    assert_eq!(models.scores("m", "q", &["a"]).unwrap(), None);
+    assert_eq!(models.scores("m", "r", &["a"]).unwrap(), None);
+    assert_eq!(models.vectors("m", &["a"], 1).unwrap(), None);
+    let requests = models.requests();
+    assert_eq!(requests, [asked("q"), asked("r"), request("m", &["a"])]);
+    models.answer(asked("q"), Ok(vec![json!(0.5)]));
+    assert_eq!(
+        models.scores("m", "q", &["a"]).unwrap(),
+        Some(vec![json!(0.5)])
+    );
+    assert_eq!(models.scores("m", "r", &["a"]).unwrap(), None);
+    assert_eq!(models.vectors("m", &["a"], 1).unwrap(), None);
 }
 
 #[rstest]
@@ -74,7 +96,7 @@ fn an_answer_has_a_vector_for_each_text() {
     let mut models = Models::default();
     models.answer(request("m", &["a", "b"]), Ok(vec![json!([1])]));
     let refused = models.vectors("m", &["a"], 1).unwrap_err();
-    assert_eq!(refused.reason, "the model [m] gave 1 vectors for 2 texts");
+    assert_eq!(refused.reason, "the model [m] gave 1 answers for 2 texts");
 }
 
 #[test]

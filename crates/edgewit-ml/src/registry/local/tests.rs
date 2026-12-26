@@ -156,3 +156,30 @@ fn an_answer_names_the_task() {
     let expected = json!({"task_id": "t", "task_type": "DEPLOY_MODEL", "status": "CREATED"});
     assert_eq!(begun("t", true), expected);
 }
+
+#[test]
+fn a_task_says_what_the_model_does() {
+    let mut app = App {
+        registry: Registry::default(),
+        count: Cell::new(0),
+    };
+    let wanted = || {
+        let body = json!({"name": "m", "function_name": "text_similarity", "model_id": "m", "model_format": "ONNX",
+            "url": "https://x/m.zip", "model_config": {"model_type": "bert"}});
+        Registration::read(&body).unwrap()
+    };
+    let register = app
+        .run(|registry, at| registry.accept(&wanted(), at))
+        .unwrap();
+    app.run(|registry, at| registry.registered(&register, wanted(), at))
+        .unwrap();
+    let deploy = app
+        .run(|registry, at| registry.begin_deploy("m", at))
+        .unwrap();
+    for task in [register, deploy] {
+        assert_eq!(
+            app.registry.task(&task).unwrap().function_name,
+            "TEXT_SIMILARITY"
+        );
+    }
+}

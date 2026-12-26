@@ -37,16 +37,21 @@ fn lists_that_are_null_or_empty_change_nothing() {
 
 #[test]
 fn a_failure_is_ignored_when_the_processor_says_so() {
-    let answer = |ignored: bool| {
+    let answer = |ignored: bool| -> Result<Value, IndexError> {
         let body = json!({"response_processors": [
             {"truncate_hits": {"ignore_failure": ignored}},
             {"rename_field": {"field": "a", "target_field": "b"}},
         ]});
         let mut answer = json!({"hits": {"hits": [{"_id": "1", "_source": {"a": 1}}]}});
         let pipeline = Pipeline::parse("p", &body).unwrap();
-        pipeline
-            .after(&mut answer, &State::default())
-            .map(|()| answer)
+        let mut context = Context {
+            state: &State::default(),
+            search: &Map::new(),
+            models: &mut Models::default(),
+        };
+        let waits = pipeline.after(&mut answer, &mut context, 0)?;
+        assert_eq!(waits, None);
+        Ok(answer)
     };
     let renamed = json!({"hits": {"hits": [{"_id": "1", "_source": {"b": 1}}]}});
     assert_eq!(answer(true).unwrap(), renamed);
@@ -57,6 +62,32 @@ fn a_failure_is_ignored_when_the_processor_says_so() {
 }
 
 #[test]
+fn an_answer_waits_at_the_processor_that_asks_a_model_and_goes_on_there() {
+    let rerank = json!({"rerank": {
+        "ml_opensearch": {"model_id": "m"}, "context": {"document_fields": ["b"]},
+    }});
+    let rename = |field: &str, target: &str| json!({"rename_field": {"field": field, "target_field": target}});
+    let body = json!({"response_processors": [rename("a", "b"), rerank, rename("b", "c")]});
+    let pipeline = Pipeline::parse("p", &body).unwrap();
+    let search = json!({"ext": {"rerank": {"query_context": {"query_text": "q"}}}});
+    let mut context = Context {
+        state: &State::default(),
+        search: search.as_object().unwrap(),
+        models: &mut Models::default(),
+    };
+    let mut answer = json!({"hits": {"hits": [{"_id": "1", "_source": {"a": "x"}}]}});
+    let waits = pipeline.after(&mut answer, &mut context, 0).unwrap();
+    assert_eq!(waits, Some(1));
+    assert_eq!(answer["hits"]["hits"][0]["_source"], json!({"b": "x"}));
+    let [request] = context.models.requests().try_into().unwrap();
+    context.models.answer(request, Ok(vec![json!(0.5)]));
+    let waits = pipeline.after(&mut answer, &mut context, 1).unwrap();
+    assert_eq!(waits, None);
+    let hit = json!({"_id": "1", "_score": 0.5, "_source": {"c": "x"}});
+    assert_eq!(answer["hits"]["hits"], json!([hit]));
+}
+
+#[test]
 fn a_processor_of_another_kind_or_with_options_that_are_no_map_is_refused() {
     let refused = |body: Value| Pipeline::parse("p", &body).unwrap_err();
     let unmapped = refused(json!({"request_processors": [{"oversample": 3}]}));
@@ -64,7 +95,7 @@ fn a_processor_of_another_kind_or_with_options_that_are_no_map_is_refused() {
     assert!(unmapped.reason.contains("[oversample] isn't a map"));
     for (list, kind) in [
         ("request_processors", "script"),
-        ("response_processors", "rerank"),
+        ("response_processors", "zork"),
         ("phase_results_processors", "oversample"),
     ] {
         let refused = refused(json!({list: [{kind: {}}]}));

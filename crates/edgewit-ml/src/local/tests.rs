@@ -133,3 +133,44 @@ fn a_model_inside_edgewit_is_deployed_before_it_is_called() {
     assert_eq!(model.check_call("m", true), Err(refused));
     assert_eq!(model.show()["model_state"], "DEPLOY_FAILED");
 }
+
+#[rstest]
+#[case::vectors(Function::TextEmbedding, "text_embedding", "text_similarity")]
+#[case::comparisons(Function::TextSimilarity, "text_similarity", "text_embedding")]
+fn a_model_does_one_thing(#[case] function: Function, #[case] own: &str, #[case] other: &str) {
+    assert_eq!(Function::named(function.name()), Some(function));
+    assert_eq!(function.name(), own.to_uppercase());
+    assert_eq!(function.check(own), Ok(()));
+    assert_eq!(function.check("REMOTE"), Ok(()));
+    let refused = Refusal::bad(format!("The model runs [{own}], not [{other}]"));
+    assert_eq!(function.check(other), Err(refused));
+}
+
+#[test]
+fn a_model_that_compares_texts_has_no_vectors_to_describe() {
+    let wanted = json!({"function_name": "text_similarity", "url": "https://x/m.zip", "model_config": {"model_type": "bert"}});
+    let wanted = read(&wanted);
+    assert_eq!(content(&wanted).function, Function::TextSimilarity);
+    let model = Model::new(wanted, "g".to_owned(), 1, 10);
+    assert_eq!(model.show()["algorithm"], "TEXT_SIMILARITY");
+    let refused = body(
+        &json!({"function_name": "text_similarity", "url": "https://x/m.zip", "model_config": {}}),
+    );
+    let refused = Registration::read(&refused).unwrap_err();
+    assert_eq!(refused.reason, "model type is null");
+}
+
+#[test]
+fn a_repository_says_that_a_pretrained_model_compares_texts() {
+    let mut wanted = read(&json!({}));
+    let said =
+        json!({"model_task_type": "text_similarity", "model_config": {"model_type": "bert"}});
+    wanted.complete(&said, String::new()).unwrap();
+    assert_eq!(content(&wanted).function, Function::TextSimilarity);
+}
+
+#[test]
+fn a_model_that_was_kept_before_there_were_functions_makes_vectors() {
+    let kept: Content = serde_json::from_value(json!({"model_format": "ONNX"})).unwrap();
+    assert_eq!(kept.function, Function::TextEmbedding);
+}

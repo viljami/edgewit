@@ -96,7 +96,7 @@ fn a_model_may_have_no_kinds_of_texts() {
     let kinds = "embeddings.token_type_embeddings.weight";
     weights.put(kinds.to_owned(), numbers(&[0, 8]));
     let network = Network::read(&mut weights, "", &Config::default()).unwrap();
-    assert!(network.kind.is_none());
+    assert!(network.kinds.is_none());
 }
 
 #[test]
@@ -156,7 +156,11 @@ fn far_pieces_share_a_row(#[case] distance: usize, #[case] row: usize) {
 fn a_model_says_how_much_it_takes() {
     let config = Config::read(&json!({})).unwrap();
     let bert = Network::read(&mut weights("bert-onnx.zip"), "", &config).unwrap();
-    assert_eq!((bert.width(), bert.most(), bert.vocabulary()), (8, 20, 31));
+    assert_eq!((bert.width(), bert.most()), (8, 20));
+    assert!(bert.takes(&[30; 20]));
+    for other in [&[31][..], &[0; 21], &[]] {
+        assert!(!bert.takes(other), "{other:?}");
+    }
     let roberta = Network::read(&mut weights("roberta-onnx.zip"), "", &config).unwrap();
     assert_eq!(roberta.most(), 20);
 }
