@@ -126,3 +126,28 @@ fn a_pipeline_reads_the_buckets_that_are_shown() {
     assert_eq!(found, expected);
     assert_eq!(found["x"]["buckets"][0]["number"]["value"], 3.0);
 }
+
+/// The buckets that are not shown count in `sum_other_doc_count`.
+#[test]
+fn the_others_are_counted() {
+    let visits = visits();
+    let shown = |size: u32| {
+        let inner = json!({"y": {"terms": {"field": "k", "size": size}}});
+        let asked = json!({"x": {"terms": {"field": "g"}, "aggs": inner}});
+        let answer = visits.aggregate("one", &asked);
+        let buckets = answer["x"]["buckets"].as_array().unwrap().clone();
+        let counts = buckets.into_iter().map(|bucket| {
+            let inner = &bucket["y"];
+            let counts = inner["buckets"].as_array().unwrap().iter();
+            let counts: Vec<u64> = counts.map(|b| b["doc_count"].as_u64().unwrap()).collect();
+            (counts, inner["sum_other_doc_count"].as_u64().unwrap())
+        });
+        counts.collect::<Vec<_>>()
+    };
+
+    for ((few, others), (all, none)) in shown(2).into_iter().zip(shown(100)) {
+        assert_eq!((few.len(), none), (2, 0));
+        assert_eq!(others, all[2..].iter().sum::<u64>());
+        assert!(others > 0);
+    }
+}
