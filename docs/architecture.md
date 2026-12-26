@@ -241,6 +241,13 @@ with retention (`Shard::expire` → `Store::expire`: count, one `delete_query`, 
 dropped). `edgewit`'s `main` runs it every `retention.check_interval_secs`. `crates/edgewit::settings` serves
 `GET`/`PUT /{index}/_settings`; `settings::Update` parses the body and `IndexSettings::update` applies it.
 
+## Asynchronous search (ADR 0320)
+
+`crates/edgewit::async_search` keeps the searches that run in memory (`AsyncSearches`) and their results in
+`<data_dir>/async_searches` (`kept`); `api` serves `_plugins/_asynchronous_search`. A submit makes the same
+`search::prepared::Prepared` as `_search`, runs it in a task and waits for it; dropping the task stops the search.
+`cluster::async_search` sends a request to the node that the id names, and `cluster::stats` fans the stats out.
+
 ## Index rollups (ADR 0013)
 
 `edgewit-core::rollup` parses and renders jobs; `rollup::jobs` keeps them and their state in `rollups.json`
