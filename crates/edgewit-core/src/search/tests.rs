@@ -22,6 +22,7 @@ mod pages;
 mod percolator;
 mod places;
 mod query_settings;
+mod quoted;
 mod range_fields;
 pub mod recorded;
 mod refused;

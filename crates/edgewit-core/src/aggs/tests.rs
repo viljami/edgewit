@@ -20,6 +20,7 @@ mod frames;
 mod late;
 mod many_values;
 mod samples;
+mod value_types;
 pub(super) mod visits;
 mod widths;
 

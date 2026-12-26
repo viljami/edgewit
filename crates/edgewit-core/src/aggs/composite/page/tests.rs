@@ -197,14 +197,7 @@ fn multi_terms_shows_the_first_buckets_and_counts_the_rest(
     let expected: Vec<Value> = expected
         .iter()
         .take(size)
-        .map(|pair| {
-            // `multi_terms` shows a boolean as text.
-            let key = pair.key.clone().map(|value| match value {
-                Value::Bool(on) => Value::from(on.to_string()),
-                other => other,
-            });
-            json!([key, pair.count, f64_of(pair.sum)])
-        })
+        .map(|pair| json!([pair.key, pair.count, f64_of(pair.sum)]))
         .collect();
 
     let found = indices.aggregate(&json!({
