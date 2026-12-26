@@ -29,7 +29,11 @@ pub(super) fn condition(
         AggKind::Adjacency(matrix) => return Some(matrix.query(bucket.get("key")?.as_str()?)),
         _ => {}
     }
-    let dsl = condition_dsl(agg, bucket, length)?;
+    query(&condition_dsl(agg, bucket, length)?)
+}
+
+/// The query that `dsl` says.
+pub(super) fn query(dsl: &Value) -> Option<Query> {
     let node = json_tree::parse(&dsl.to_string()).ok()?;
     search::query::parse(&node).ok()
 }

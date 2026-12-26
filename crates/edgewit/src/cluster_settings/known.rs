@@ -12,7 +12,7 @@ use crate::{
     guards, memory,
     ml::settings as ml,
     relevance::settings as relevance,
-    search::{pool, timeout},
+    search::{cancel, phases, pool, timeout},
 };
 
 /// How a setting's value is checked.
@@ -118,6 +118,8 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (MAX_CLAUSES, Kind::Int(1), "1024"),
     (ALLOW_EXPENSIVE, Kind::Bool, "true"),
     (timeout::DEFAULT, Kind::Time, "-1"),
+    (cancel::DEFAULT, Kind::Time, "-1"),
+    (phases::DEFAULT, Kind::Bool, "false"),
     ("search.max_buckets", Kind::Int(0), "65535"),
     (pool::QUEUE_SIZE, Kind::Int(i32::MIN), "1000"),
     (relevance::ENABLED, Kind::Bool, "true"),

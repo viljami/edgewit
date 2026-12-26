@@ -3,9 +3,12 @@
 //! the bucket's key as a filter), so it sorts, pages and filters `_source` as `_search` does.
 //! <https://docs.opensearch.org/3.10/aggregations/metric/top-hits/>
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
-use self::condition::condition;
+use self::{
+    condition::{condition, query},
+    scope::Scope,
+};
 use super::{
     filters::Filters,
     request::{Agg, AggKind},
@@ -14,16 +17,16 @@ use crate::{
     breaker::{self, Charge},
     error::IndexError,
     json_tree::{Kind, Node},
-    search::{
-        self, Target,
-        query::{Bool, Query},
-        request::{SearchRequest, is_default},
-    },
+    search::{self, Target, query::Query, request::SearchRequest},
     stop,
 };
 
 mod condition;
+pub mod objects;
+pub mod picked;
 mod related;
+mod run;
+pub mod scope;
 pub use condition::{condition_dsl, length};
 
 /// OpenSearch's default `size` for `top_hits`.
@@ -92,9 +95,15 @@ pub fn strip(aggs: &[Agg]) -> Vec<Agg> {
     let mut aggs: Vec<Agg> = aggs
         .iter()
         .filter(|agg| !is_deferred(agg))
-        .map(|agg| Agg {
-            subs: strip(&agg.subs),
-            ..agg.clone()
+        .map(|agg| {
+            let mut subs = strip(&agg.subs);
+            if matches!(agg.kind, AggKind::Sampler(_)) && has_deferred(&agg.subs) {
+                subs.push(picked::agg());
+            }
+            Agg {
+                subs,
+                ..agg.clone()
+            }
         })
         .collect();
     aggs.sort_by_key(|agg| match agg.kind {
@@ -119,7 +128,7 @@ pub fn fill(
     charge: &Charge,
 ) -> Result<(), IndexError> {
     if has_deferred(aggs) {
-        fill_level(targets, base, &[], aggs, rendered, charge)?;
+        fill_level(targets, base, &Scope::default(), aggs, rendered, charge)?;
     }
     Ok(())
 }
@@ -127,14 +136,19 @@ pub fn fill(
 fn fill_level(
     targets: &[Target],
     base: &SearchRequest,
-    filters: &[Query],
+    scope: &Scope<Query>,
     aggs: &[Agg],
     rendered: &mut Map<String, Value>,
     charge: &Charge,
 ) -> Result<(), IndexError> {
     for agg in aggs {
         if let AggKind::TopHits(request) = &agg.kind {
-            let shown = run(targets, base, filters, request)?;
+            let shown = if scope.levels().is_empty() {
+                run::documents(targets, base, scope, request)?
+            } else {
+                let count = rendered.get("doc_count").cloned().unwrap_or_default();
+                run::objects(targets, base, scope, request, &count)?
+            };
             breaker::grew(breaker::size_of(&shown));
             charge.check(&agg.name)?;
             rendered.insert(agg.name.clone(), shown);
@@ -150,28 +164,46 @@ fn fill_level(
                 ..SearchRequest::default()
             };
             if let Some(Value::Object(bucket)) = rendered.get_mut(&agg.name) {
-                fill_level(targets, &every, &[], &agg.subs, bucket, charge)?;
+                fill_level(
+                    targets,
+                    &every,
+                    &Scope::default(),
+                    &agg.subs,
+                    bucket,
+                    charge,
+                )?;
             }
             continue;
         }
         if let AggKind::Joined(joined) = &agg.kind {
             let related = SearchRequest {
-                query: joined.query(related::matches(base, scoped(base, filters))),
+                query: joined.query(related::matches(base, run::scoped(base, scope))),
                 filters: related::roles(targets),
                 ..SearchRequest::default()
             };
             if let Some(Value::Object(bucket)) = rendered.get_mut(&agg.name) {
-                fill_level(targets, &related, &[], &agg.subs, bucket, charge)?;
+                fill_level(
+                    targets,
+                    &related,
+                    &Scope::default(),
+                    &agg.subs,
+                    bucket,
+                    charge,
+                )?;
             }
             continue;
         }
         if agg.kind.is_single() {
-            if let (Some(condition), Some(Value::Object(bucket))) = (
-                condition(agg, 0, &Value::Null, None),
-                rendered.get_mut(&agg.name),
-            ) {
-                let mut inner = filters.to_vec();
-                inner.push(condition);
+            let inner = scope.to(&agg.kind).or_else(|| {
+                let picked = rendered.get_mut(&agg.name).and_then(picked::take);
+                let condition = match picked {
+                    Some(picked) => query(&picked),
+                    None => condition(agg, 0, &Value::Null, None),
+                };
+                Some(scope.with(condition?))
+            });
+            if let (Some(inner), Some(Value::Object(bucket))) = (inner, rendered.get_mut(&agg.name))
+            {
                 fill_level(targets, base, &inner, &agg.subs, bucket, charge)?;
             }
             continue;
@@ -197,8 +229,7 @@ fn fill_level(
             let Some(condition) = condition(agg, place, bucket, length.as_deref()) else {
                 continue;
             };
-            let mut inner = filters.to_vec();
-            inner.push(condition);
+            let inner = scope.with(condition);
             if let Value::Object(bucket) = bucket {
                 fill_level(targets, base, &inner, &agg.subs, bucket, charge)?;
             }
@@ -231,55 +262,4 @@ pub fn in_order<'a>(filters: &Filters, buckets: &'a mut Map<String, Value>) -> V
         .collect();
     placed.sort_by_key(|(place, _)| *place);
     placed.into_iter().map(|(_, bucket)| bucket).collect()
-}
-
-fn run(
-    targets: &[Target],
-    base: &SearchRequest,
-    filters: &[Query],
-    request: &SearchRequest,
-) -> Result<Value, IndexError> {
-    let is_default = is_default(&request.sort);
-    let request = SearchRequest {
-        query: scoped(base, filters),
-        filters: base.filters.clone(),
-        narrow: base.narrow.of_bucket(),
-        rescore: if is_default {
-            base.rescore.clone()
-        } else {
-            Vec::new()
-        },
-        track_total_hits: Some(u64::MAX),
-        aggs: None,
-        named: base.named.clone(),
-        explain: request.explain.part_of(base),
-        ..request.clone()
-    };
-    let mut result = search::search(targets, &request)?;
-    if !is_default && !request.track_scores {
-        for hit in &mut result.hits {
-            hit["_score"] = Value::Null;
-        }
-        result.max_score = None;
-    }
-    let (total, _) = result.total.unwrap_or_default();
-    Ok(json!({"hits": {
-        "total": {"value": total, "relation": "eq"},
-        "max_score": result.max_score.unwrap_or(Value::Null),
-        "hits": result.hits,
-    }}))
-}
-
-/// `base`'s query, limited to the documents that match every one of `filters`.
-fn scoped(base: &SearchRequest, filters: &[Query]) -> Query {
-    if filters.is_empty() {
-        base.query.clone()
-    } else {
-        Query::Bool(Bool {
-            must: vec![base.query.clone()],
-            filter: filters.to_vec(),
-            boost: 1.0,
-            ..Bool::default()
-        })
-    }
 }

@@ -4,7 +4,10 @@
 //! field-level security, as `_search` does.
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/multi-search/>
 
-use std::{sync::Arc, time::Instant};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use axum::{
     Extension,
@@ -17,7 +20,7 @@ use edgewit_core::{
     breaker::{self, Held},
     engine::Engine,
     error::IndexError,
-    search,
+    search, stop,
 };
 use edgewit_security::Subject;
 use serde_json::{Value, json};
@@ -31,7 +34,7 @@ use crate::{
     preference::{Only, Preference},
     render,
     search::{
-        Searched, accepted, answer, options,
+        Searched, accepted, answer, cancel, options, phases,
         piped::{self, Asked, Piped},
         search_type, searching, timeout,
     },
@@ -66,6 +69,10 @@ struct Item {
     routing: Option<String>,
     /// The header's index options.
     options: Vec<(String, String)>,
+    /// How long it may take before it fails.
+    limit: Option<Duration>,
+    /// Whether its answer says how long each phase took.
+    phases: bool,
 }
 
 /// The header and body pairs of a request; a header without a body is dropped, as OpenSearch does.
@@ -173,6 +180,8 @@ async fn item(
         raw,
         routing,
         options: header.options,
+        limit: header.limit,
+        phases: header.phases,
         piped,
         noted,
     }))
@@ -236,7 +245,7 @@ async fn run(
                 };
                 let index = match options::available(&engine, &item.options, &item.index) {
                     Ok(Some(index)) => index,
-                    Ok(None) => return kept(options::nothing(), one, &mut held),
+                    Ok(None) => return kept(options::nothing(), (one, item.phases), &mut held),
                     Err(refused) => return refused.body(),
                 };
                 let searched = Searched {
@@ -247,12 +256,22 @@ async fn run(
                         ..Only::default()
                     },
                 };
-                match answer(&engine, &searched, &mut item.parsed, &item.raw) {
+                let (found, stopped) = stop::within(item.limit, || {
+                    answer(&engine, &searched, &mut item.parsed, &item.raw)
+                });
+                // Its own `timeout` may have stopped it before.
+                let expired = item
+                    .limit
+                    .filter(|limit| stopped && one.elapsed() >= *limit);
+                if let Some(limit) = expired {
+                    return OpenSearchError::from(cancel::expired(limit, &index)).body();
+                }
+                match found {
                     Ok(answer) => {
                         let done = (item.piped.as_ref(), item.noted.take());
                         let by = (&engine, &node, reader.subject());
                         match handle.block_on(finished(answer, done, by)) {
-                            Ok(answer) => kept(answer, one, &mut held),
+                            Ok(answer) => kept(answer, (one, item.phases), &mut held),
                             Err(refused) => refused,
                         }
                     }
@@ -275,10 +294,11 @@ async fn one_of(
     item: Item,
     held: &mut Vec<Held>,
 ) -> Value {
-    let started = Instant::now();
+    let started = (Instant::now(), item.phases);
     let answer = if ccs::names_remote(cluster, &item.index) {
         let ask = ccs::ask(&item.index, &item.raw, item.parsed.dfs);
-        ccs::search(cluster, engine, ask, item.parsed, reader.user()).await
+        let search = ccs::search(cluster, engine, ask, item.parsed, reader.user());
+        cancel::within(item.limit, &item.index, Box::pin(search)).await
     } else {
         let index = match options::available(engine, &item.options, &item.index) {
             Ok(Some(index)) => index,
@@ -290,7 +310,8 @@ async fn one_of(
             ..Preference::default()
         };
         let at = (cluster, engine, reader);
-        crate::cluster::search::answer(at, &index, item.parsed, &item.raw, preference).await
+        let search = crate::cluster::search::answer(at, &index, item.parsed, &item.raw, preference);
+        cancel::within(item.limit, &index, Box::pin(search)).await
     };
     match answer {
         Ok(answer) => {
@@ -322,9 +343,12 @@ async fn finished(
     Ok(answer)
 }
 
-/// The `answer` of a search that started at `started`, which counts in `held` until all are sent; the refusal when there
+/// The `answer` of a search that started at `started`, with its phases if they are asked for, which counts in `held` until all are sent; the refusal when there
 /// is no memory for it. The search itself no longer counts.
-fn kept(mut answer: Value, started: Instant, held: &mut Vec<Held>) -> Value {
+fn kept(mut answer: Value, (started, has_phases): (Instant, bool), held: &mut Vec<Held>) -> Value {
+    if has_phases {
+        phases::show(&mut answer, started.elapsed());
+    }
     match breaker::hold(breaker::size_sent(&answer), "msearch") {
         Ok(own) => {
             held.push(own);

@@ -312,15 +312,18 @@ pub(crate) fn render_result(result: search::SearchResult) -> Value {
 
 pub(crate) mod accepted;
 pub mod all;
+pub(crate) mod cancel;
 pub mod count;
 pub mod explain;
 mod in_body;
 pub(crate) mod options;
+pub(crate) mod phases;
 pub(crate) mod piped;
 pub mod pit;
 pub mod pool;
 pub(crate) mod prepared;
 pub mod scroll;
+mod suggest_url;
 pub(crate) mod timeout;
 mod url_query;
 pub mod validate;
