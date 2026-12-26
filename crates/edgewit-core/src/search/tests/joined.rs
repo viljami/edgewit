@@ -127,6 +127,21 @@ fn scores_add_up_over_segments(#[case] mode: &str, #[case] expected: f64) {
     assert_eq!(found.hits[0]["_score"], json!(expected / 2.0));
 }
 
+/// `match_all` gives each child its boost, which counts only where the scores do.
+#[rstest]
+#[case::sum("sum", 6.0)]
+#[case::max("max", 3.0)]
+#[case::none("none", 1.0)]
+fn every_child_has_the_same_score(posts: Items, #[case] mode: &str, #[case] expected: f64) {
+    let every = json!({"match_all": {"boost": 3}});
+    let query =
+        json!({"has_child": {"type": "a", "query": every, "score_mode": mode, "min_children": 2}});
+
+    let found = posts.search(&json!({"query": query})).unwrap();
+
+    assert_eq!(found.hits[0]["_score"], json!(expected));
+}
+
 #[rstest]
 fn deleted_children_do_not_count(posts: Items) {
     let (_, shard) = posts.engine.index_for("items", "a3").unwrap();

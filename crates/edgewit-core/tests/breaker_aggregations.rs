@@ -112,10 +112,16 @@ fn every_aggregation_counts_what_it_keeps() {
         // With 8 for each of the field's 180 points, which are read once for all buckets.
         ("geo_bounds", json!({"geo_bounds": {"field": "point"}}), 92),
         ("percentiles", json!({"percentiles": {"field": "n"}}), 200),
+        // Counted by number until its one bucket is made.
+        ("terms", json!({"terms": {"field": "k"}}), 140),
         // With 20 for each of the field's 300 texts, which are read once for all buckets.
-        ("terms", json!({"terms": {"field": "k"}}), 728),
+        (
+            "terms with a missing value",
+            json!({"terms": {"field": "k", "missing": "none"}}),
+            728,
+        ),
         // Read from columns, so without the objects themselves.
-        ("nested", nested, 888),
+        ("nested", nested, 920),
     ] {
         let grown = collected(inner) - least_of_all;
         assert_eq!(grown / documents, expected, "{name}");
