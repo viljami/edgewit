@@ -13,7 +13,12 @@ use axum::{
 };
 use edgewit_core::{
     engine::Engine,
-    ism::{ActionKind, Policy, indices},
+    ism::{
+        ActionKind, Policy,
+        change::{Request, start_state},
+        indices,
+        run::simulate,
+    },
     search::{now, request},
 };
 use edgewit_transform::definition::Definition;
@@ -74,6 +79,11 @@ pub async fn put_policy(
 /// The policy that `body` describes, its transforms checked.
 fn read(id: &str, body: &[u8]) -> Result<Policy, OpenSearchError> {
     let mut policy = Policy::parse(id, body, now())?;
+    complete_all(&mut policy)?;
+    Ok(policy)
+}
+
+fn complete_all(policy: &mut Policy) -> Result<(), OpenSearchError> {
     let actions = policy
         .states
         .iter_mut()
@@ -83,7 +93,7 @@ fn read(id: &str, body: &[u8]) -> Result<Policy, OpenSearchError> {
             complete(transform)?;
         }
     }
-    Ok(policy)
+    Ok(())
 }
 
 /// Checks the job of a transform action, and writes it as OpenSearch shows it.
@@ -240,6 +250,86 @@ pub async fn remove(
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
         indices::remove(&engine, &index).map(|changed| changed.render())
+    })
+    .await
+}
+
+/// Handles `POST /_plugins/_ism/change_policy/{index}`: gives the indices another policy, or the newest version of
+/// theirs. Its jobs then have the permissions of who asks for the change.
+///
+/// # Errors
+///
+/// 404 `status_exception` for a missing policy, 400 for a body that the plugin refuses.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_ism/change_policy/{index}",
+    params(("index" = String, Path, description = "Indices, aliases or globs.")),
+    responses((status = 200, description = "What changed.", content_type = "application/json"))
+)]
+pub async fn change_policy(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    caller: Option<Extension<Caller>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    let user = caller.map(|caller| json!(caller.0.0.user));
+    answer(&uri, &query, &[], move || {
+        let request = Request::parse(&body, user)?;
+        indices::change_policy(&engine, &index, &request).map(|changed| changed.render())
+    })
+    .await
+}
+
+/// Handles `POST /_plugins/_ism/retry/{index}`: lets policies that have failed go on.
+///
+/// # Errors
+///
+/// 404 `index_not_found_exception` for a missing concrete index.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_ism/retry/{index}",
+    params(("index" = String, Path, description = "Indices, aliases or globs.")),
+    responses((status = 200, description = "What changed.", content_type = "application/json"))
+)]
+pub async fn retry(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    answer(&uri, &query, &[], move || {
+        let state = start_state(&body)?;
+        indices::retry(&engine, &index, state.as_deref()).map(|changed| changed.render())
+    })
+    .await
+}
+
+/// Handles `POST /_plugins/_ism/simulate`: what a stored policy, or the one in the body, would do next with indices.
+///
+/// # Errors
+///
+/// 400 for a refused policy, and unless there is exactly one policy and an index; 404 for a missing policy.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_ism/simulate",
+    responses((status = 200, description = "The state, action and transitions of each index.", content_type = "application/json"))
+)]
+pub async fn simulate(
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    let at = now();
+    let mut request = simulate::Request::parse(&body, at).map_err(OpenSearchError::from)?;
+    if let Some(policy) = &mut request.policy {
+        complete_all(policy)?;
+    }
+    answer(&uri, &query, &[], move || {
+        simulate::simulate(&engine, &request, at)
     })
     .await
 }

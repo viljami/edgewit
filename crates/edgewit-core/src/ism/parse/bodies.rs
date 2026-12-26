@@ -19,7 +19,7 @@ use crate::{
 
 type Fields<'a> = Result<&'a [Field], IndexError>;
 
-pub(super) fn misplaced(expected: &str, node: &Node) -> IndexError {
+pub(in crate::ism) fn misplaced(expected: &str, node: &Node) -> IndexError {
     let found = node.token();
     let what =
         format!("Failed to parse object: expecting token of type [{expected}] but found [{found}]");
@@ -100,31 +100,40 @@ pub(super) fn allocation(body: &Node) -> Result<ActionKind, IndexError> {
 }
 
 pub(super) fn notification(body: &Node) -> Result<ActionKind, IndexError> {
-    const NO_MUSTACHE: &str = "Notification message template must be a mustache script";
+    message(body, "NotificationAction", "Notification").map(ActionKind::Notification)
+}
+
+/// A message, whose errors name `class` and call it `name`.
+pub(super) fn message(body: &Node, class: &str, name: &str) -> Result<Notification, IndexError> {
+    let no_mustache = format!("{name} message template must be a mustache script");
     let (mut channel, mut destination, mut template) = (None, None, None);
     for field in object(body)? {
+        let value = &field.value;
+        let is_null = matches!(value.kind, Kind::Null) && class == "ErrorNotification";
         match field.name.as_str() {
-            "channel" => channel = Some(read_channel(&field.value)?),
-            "destination" => destination = Some(read_destination(&field.value)?),
-            "message_template" => template = Some(read_template(&field.value, NO_MUSTACHE)?),
-            key => return Err(invalid_field(key, "NotificationAction")),
+            "channel" | "destination" if is_null => {}
+            "channel" => channel = Some(read_channel(value)?),
+            "destination" => destination = Some(read_destination(value)?),
+            "message_template" => template = Some(read_template(value, &no_mustache)?),
+            key => return Err(invalid_field(key, class)),
         }
     }
-    let template =
-        template.ok_or_else(|| invalid("NotificationAction message template is null"))?;
+    let no_template = || invalid(format!("{class} message template is null"));
+    let template = template.ok_or_else(no_template)?;
     let to = match (channel, destination) {
         (Some(_), Some(_)) => {
-            let many = "Notification can only contain a single destination or channel";
-            return Err(invalid(many));
+            return Err(invalid(format!(
+                "{name} can only contain a single destination or channel"
+            )));
         }
         (None, None) => {
-            return Err(invalid(
-                "Notification must contain a destination or channel",
-            ));
+            return Err(invalid(format!(
+                "{name} must contain a destination or channel"
+            )));
         }
         (Some(to), None) | (None, Some(to)) => to,
     };
-    Ok(ActionKind::Notification(Notification { to, template }))
+    Ok(Notification { to, template })
 }
 
 fn unexpected(key: &str, of: &str) -> IndexError {

@@ -264,6 +264,33 @@ impl Store {
         })
     }
 
+    /// Changes the entry of each of `indices` as `act` does, which answers whether it did, or why it cannot.
+    ///
+    /// # Errors
+    ///
+    /// `i_o_exception`.
+    pub(super) fn update(
+        &self,
+        indices: &[IndexMeta],
+        mut act: impl FnMut(Option<&mut Managed>) -> Result<bool, &'static str>,
+    ) -> Result<Changed, IndexError> {
+        self.change(|registry| {
+            let mut changed = Changed::default();
+            for meta in indices {
+                let managed = registry.managed.get_mut(&meta.name);
+                match act(managed.filter(|managed| managed.uuid == meta.uuid)) {
+                    Ok(true) => changed.updated += 1,
+                    Ok(false) => {}
+                    Err(why) => {
+                        let (name, uuid) = (meta.name.clone(), meta.uuid.clone());
+                        changed.failed.push((name, uuid, why.to_owned()));
+                    }
+                }
+            }
+            Ok(changed)
+        })
+    }
+
     /// Takes `indices` out of ISM.
     ///
     /// # Errors

@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Run, TRANSITION_STEP, count_failure, message, millis};
+use super::{Run, TRANSITION_STEP, change, count_failure, facts::Facts, message};
 use crate::{
     catalog::IndexMeta,
     error::IndexError,
@@ -35,9 +35,15 @@ pub(super) fn run(
         managed.info = message(&format!("Policy has completed. [index={name}]"));
         return Ok(());
     }
-    let (docs, bytes) = if !state.transitions.iter().any(Transition::counts) {
-        (0, 0)
-    } else if meta.closed {
+    if managed
+        .step
+        .as_ref()
+        .is_none_or(|step| step.name != TRANSITION_STEP)
+    {
+        managed.consumed_retries = 0;
+    }
+    managed.action = Some(change::transition(managed, now_ms));
+    if meta.closed && state.transitions.iter().any(Transition::counts) {
         managed.step = Some(Step {
             name: TRANSITION_STEP.to_owned(),
             start_time: now_ms,
@@ -47,35 +53,26 @@ pub(super) fn run(
         managed.info.insert("cause".to_owned(), "closed".into());
         count_failure(managed, Retry::default().count);
         return Ok(());
-    } else {
-        let (_, docs, bytes) = engine.stats_of(name)?;
-        (docs, bytes)
-    };
-    let age = now_ms.saturating_sub(i64::try_from(meta.creation_date).unwrap_or(i64::MAX));
-    let since_rollover = managed.rollover_time.map(|at| now_ms.saturating_sub(at));
+    }
+    let facts = Facts::of(engine, meta, managed, state, now_ms)?;
     let mut shown = Map::new();
     let mut met = |condition: &Condition| -> Result<bool, IndexError> {
-        Ok(match condition {
-            Condition::Always => true,
-            Condition::MinIndexAge(text) => age >= millis(text),
-            Condition::MinDocCount(min) => docs >= *min,
-            Condition::MinSize(text) => bytes >= units::bytes(text).unwrap_or(u64::MAX),
-            Condition::MinRolloverAge(text) => {
-                since_rollover.is_some_and(|since| since >= millis(text))
-            }
-            Condition::MaxTotalSize(text) | Condition::MinFreeDisk(text) => {
-                let usage = run.usage()?;
-                let found = if matches!(condition, Condition::MaxTotalSize(_)) {
-                    usage.over_total(&managed.policy_id, &meta.uuid, text)
-                } else {
-                    usage.short_of_free(&managed.policy_id, &meta.uuid, text)
-                };
-                let current = found.current.map(units::bytes_text);
-                let current = json!({"condition": text, "current": current});
-                shown.insert(condition.budget().unwrap_or_default().to_owned(), current);
-                found.met
-            }
-        })
+        if let Some(judged) = facts.judge(condition) {
+            return Ok(judged.met);
+        }
+        let usage = run.usage()?;
+        let (of, uuid) = (&managed.policy_id, &meta.uuid);
+        let (text, found) = match condition {
+            Condition::MaxTotalSize(text) => (text, usage.over_total(of, uuid, text)),
+            Condition::MinFreeDisk(text) => (text, usage.short_of_free(of, uuid, text)),
+            _ => return Ok(false),
+        };
+        if let Some((name, _)) = condition.since() {
+            let current = found.current.map(units::bytes_text);
+            let current = json!({"condition": text, "current": current});
+            shown.insert(name.to_owned(), current);
+        }
+        Ok(found.met)
     };
     let mut chosen = None;
     for transition in &state.transitions {
@@ -84,9 +81,22 @@ pub(super) fn run(
             break;
         }
     }
-    let (text, status) = match chosen {
-        Some(transition) => (
-            format!("Transitioning to {} [index={name}]", transition.state_name),
+    let next = chosen.map(|transition| transition.state_name.clone());
+    conclude(managed, name, next, shown, now_ms);
+    Ok(())
+}
+
+/// Notes the state to enter `next`, or that the index waits on, and what the conditions `shown` found.
+fn conclude(
+    managed: &mut Managed,
+    name: &str,
+    next: Option<String>,
+    shown: Map<String, Value>,
+    now_ms: i64,
+) {
+    let (text, status) = match &next {
+        Some(next) => (
+            format!("Transitioning to {next} [index={name}]"),
             "completed",
         ),
         None => (
@@ -100,13 +110,12 @@ pub(super) fn run(
             .info
             .insert("conditions".to_owned(), Value::Object(shown));
     }
-    managed.transition_to = chosen.map(|transition| transition.state_name.clone());
+    managed.transition_to = next;
     managed.step = Some(Step {
         name: TRANSITION_STEP.to_owned(),
         start_time: now_ms,
         status: status.to_owned(),
     });
-    Ok(())
 }
 
 #[cfg(test)]

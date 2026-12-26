@@ -15,6 +15,9 @@ const STEP: &str = "attempt_notification";
 /// The title of every message, which is a mail's subject.
 const TITLE: &str = "Index Management-ISM-Notification Action";
 
+/// The title of a message about an error.
+const ERROR_TITLE: &str = "Index Management-ISM-Error Notification";
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Notification {
     pub to: Target,
@@ -41,6 +44,22 @@ impl Notification {
         }
         body
     }
+}
+
+/// Tells who wants to know that the policy of the index `name` has failed.
+///
+/// # Errors
+///
+/// Why the message was not sent, for the log of the node.
+pub(super) fn tell(name: &str, managed: &Managed, channels: &dyn Channels) -> Result<(), String> {
+    let policy = managed.policy.as_ref();
+    let Some(told) = policy.and_then(|policy| policy.error_notification.as_ref()) else {
+        return Ok(());
+    };
+    let text = told.template.text(managed.explain(name, false));
+    text.map_err(|why| why.reason)
+        .and_then(|text| channels.notify(&told.to, ERROR_TITLE, &text))
+        .map_err(|why| format!("index [{name}]: the error notification was not sent: {why}"))
 }
 
 /// Sends the message about the index `name`. A failure is tried again on the next runs, up to `retries` times.

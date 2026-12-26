@@ -3,7 +3,11 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{managed::unmanaged, store::Changed};
+use super::{
+    change,
+    managed::{Managed, unmanaged},
+    store::Changed,
+};
 use crate::{
     catalog::IndexMeta,
     engine::Engine,
@@ -36,6 +40,49 @@ pub fn add(engine: &Engine, expr: &str, body: &[u8]) -> Result<Changed, IndexErr
         Err(err) => return Err(err),
     };
     engine.ism().add(&metas(engine, &names), policy_id)
+}
+
+/// The indices that `expr` names, for a request that needs one.
+fn some(engine: &Engine, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
+    let found = metas(engine, &engine.catalog().resolve(expr)?);
+    if found.is_empty() {
+        return Err(IndexError::validation("no documents to get"));
+    }
+    Ok(found)
+}
+
+/// `POST /_plugins/_ism/change_policy/{index}`.
+///
+/// # Errors
+///
+/// 404 `status_exception` for a missing policy, 404 `index_not_found_exception` for a missing concrete index, 400
+/// `action_request_validation_exception` for a pattern without an index, `i_o_exception`.
+pub fn change_policy(
+    engine: &Engine,
+    expr: &str,
+    request: &change::Request,
+) -> Result<Changed, IndexError> {
+    engine.check_ism("[_plugins/_ism/change_policy]")?;
+    let id = &request.change.policy_id;
+    let indices = some(engine, expr)?;
+    let (policy, _) = engine.ism().policy(id)?.ok_or_else(|| {
+        let why = format!("Could not find policy={id}");
+        IndexError::of(ErrorKind::StatusException, why)
+    })?;
+    let note = |managed: Option<&mut Managed>| request.note(&policy, managed);
+    engine.ism().update(&indices, note)
+}
+
+/// `POST /_plugins/_ism/retry/{index}`: lets failed policies go on, from the start of `state` if one is given.
+///
+/// # Errors
+///
+/// 404 `index_not_found_exception` for a missing concrete index, 400 `action_request_validation_exception` for a
+/// pattern without an index, `i_o_exception`.
+pub fn retry(engine: &Engine, expr: &str, state: Option<&str>) -> Result<Changed, IndexError> {
+    engine.check_ism("[_plugins/_ism/retry]")?;
+    let retry = |managed: Option<&mut Managed>| change::retry(managed, state);
+    engine.ism().update(&some(engine, expr)?, retry)
 }
 
 /// `POST /_plugins/_ism/remove/{index}`.
