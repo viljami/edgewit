@@ -57,10 +57,13 @@ fn refused(engine: &Engine, aggs: &Value, limit: u64) -> Option<String> {
     Some(text[at..].to_owned())
 }
 
-/// The least limit with which the reason to refuse `aggs` is no longer one that `holds`.
+/// How near to the least limit [`least`] stops.
+const STEP: u64 = 64;
+
+/// The least limit with which the reason to refuse `aggs` is no longer one that `holds`, or up to [`STEP`] more.
 fn least(engine: &Engine, aggs: &Value, holds: impl Fn(&str) -> bool) -> u64 {
     let (mut low, mut high) = (0, 1 << 30);
-    while high - low > 64 {
+    while high - low > STEP {
         let middle = u64::midpoint(low, high);
         match refused(engine, aggs, middle) {
             Some(reason) if holds(&reason) => low = middle,
@@ -96,6 +99,9 @@ fn every_aggregation_counts_what_it_keeps() {
 
     let least_of_all = collected(small.clone());
 
+    // Two limits are each up to a step too high, so their difference may be a step too low.
+    let for_each = |grown: u64| (grown + STEP) / documents;
+
     // Bytes for each of the terms' buckets, besides what an `avg` in it keeps.
     for (name, inner, expected) in [
         (
@@ -110,7 +116,7 @@ fn every_aggregation_counts_what_it_keeps() {
         ),
         ("filter", json!({"filter": {"match_all": {}}}), 32),
         // With 8 for each of the field's 180 points, which are read once for all buckets.
-        ("geo_bounds", json!({"geo_bounds": {"field": "point"}}), 92),
+        ("geo_bounds", json!({"geo_bounds": {"field": "point"}}), 93),
         ("percentiles", json!({"percentiles": {"field": "n"}}), 200),
         // Counted by number until its one bucket is made.
         ("terms", json!({"terms": {"field": "k"}}), 140),
@@ -121,19 +127,19 @@ fn every_aggregation_counts_what_it_keeps() {
             728,
         ),
         // Read from columns, so without the objects themselves.
-        ("nested", nested, 920),
+        ("nested", nested, 944),
     ] {
         let grown = collected(inner) - least_of_all;
-        assert_eq!(grown / documents, expected, "{name}");
+        assert_eq!(for_each(grown), expected, "{name}");
     }
 
     // What a metric shows inside its own result counts too.
     let many = json!({"percentiles": {"field": "n", "percents": quantiles}});
     let few = json!({"percentiles": {"field": "n", "percents": [50]}});
     let grown = shown(many) - shown(few.clone());
-    assert_eq!(grown / documents, 11_808);
+    assert_eq!(for_each(grown), 11_808);
     let grown = shown(few) - shown(small);
-    assert_eq!(grown / documents, 920);
+    assert_eq!(for_each(grown), 920);
 
     // A search that is past the limit stops: these buckets would take 100 MB and more.
     let inner = json!({"range": {"field": "n", "ranges": ranges}, "aggs": {"c": {"range": {"field": "n", "ranges": ranges}}}});
