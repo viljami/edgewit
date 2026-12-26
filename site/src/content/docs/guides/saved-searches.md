@@ -29,7 +29,7 @@ saved, so a typing error shows at once.
 ## Searches for fields that nobody has mapped
 
 When people may search for anything, a refusal is the wrong answer. Create the index with
-`"settings": {"index.percolator.map_unmapped_fields_as_text": true}` (vNEXT), and a query on an unknown field is saved as one on `text`:
+`"settings": {"index.percolator.map_unmapped_fields_as_text": true}` (20.3.0), and a query on an unknown field is saved as one on `text`:
 
 ```json
 PUT /searches/_doc/4
