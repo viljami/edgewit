@@ -1,0 +1,64 @@
+---
+title: 'The forklift has no longitude'
+description: Edgewit has fields for flat maps, xy_point and xy_shape, a processor that makes GeoJSON features and hexagon buckets, so every place type of OpenSearch works.
+date: 2026-12-26T14:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: Three forklifts, a warehouse of 50 by 12 metres and a cold room shaped like an L. Which truck is inside?
+---
+
+A warehouse is 50 metres long and 12 wide. Its cold room is an L in the far corner, and three forklifts report where
+they are, in metres from the door:
+
+| Truck | `x` | `y` |
+|---|---|---|
+| A | 12.5 | 3 |
+| B | 44 | 10 |
+| C | 35 | 9 |
+
+Which one is in the cold? Degrees on a globe are of no use here. Since vNEXT an index keeps places on a flat map, in any
+unit: `xy_point` for the trucks, `xy_shape` for the rooms.
+
+```sh
+curl -XPUT localhost:9200/hall -H 'content-type: application/json' -d '{"mappings":{"properties":{
+  "truck":{"type":"keyword"}, "at":{"type":"xy_point"},
+  "name":{"type":"keyword"},  "zone":{"type":"xy_shape"}}}}'
+
+curl -XPOST 'localhost:9200/hall/_bulk?refresh=true' -H 'content-type: application/x-ndjson' --data-binary '
+{"index":{"_id":"cold-room"}}
+{"name":"cold room","zone":"POLYGON ((30 0, 50 0, 50 12, 40 12, 40 6, 30 6, 30 0))"}
+{"index":{"_id":"1"}}
+{"truck":"A","at":{"x":12.5,"y":3}}
+{"index":{"_id":"2"}}
+{"truck":"B","at":{"x":44,"y":10}}
+{"index":{"_id":"3"}}
+{"truck":"C","at":{"x":35,"y":9}}
+'
+```
+
+The query takes the room by its name in the index:
+
+```json
+{"query": {"xy_shape": {"at": {
+  "indexed_shape": {"index": "hall", "id": "cold-room", "path": "zone"}}}}}
+```
+
+One hit, truck B. Truck C, 9 metres up, stands in the corner that the L leaves out. A box around the room would have
+counted it too.
+
+## Rooms from a map tool
+
+Map tools hand out rooms, streets and harbours as GeoJSON features. The processor `geojson-feature` reads them: it turns a feature that comes in into a document, with the shape in one field and each property in its own. [The ingestion guide](../../guides/ingestion/) has a pipeline to copy.
+
+## Out of the door
+
+Outside, places have a longitude again. `geohex_grid` counts them in hexagons, whose six neighbours are all about equally
+far away. At precision 5 a hexagon covers 253 km² on average; at 15, the finest, 0.9 m², less than a pallet.
+
+```json
+{"aggs": {"cells": {"geohex_grid": {"field": "at", "precision": 5}}}}
+```
+
+That completes the places of OpenSearch: `geo_point`, `geo_shape`, `xy_point` and `xy_shape` as fields, and geohashes,
+tiles and hexagons as buckets. Edgewit's answers were held against those of OpenSearch 3.10.1, 391 for flat maps alone.
+[The mappings guide](../../guides/mappings/#places-on-a-floor-plan) has the other shapes and relations.

@@ -193,7 +193,7 @@
 
 | Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (7.13.0); anything else is a 400 |
 
-| `rare_terms`, `geohash_grid` and `geotile_grid` | approximate: a filter may miss a rare value, and `shard_size` cells of each shard are added up | exact; `precision` of `rare_terms` and `shard_size` have no effect (13.0.0) |
+| `rare_terms`, `geohash_grid`, `geotile_grid` and `geohex_grid` | approximate: a filter may miss a rare value, and `shard_size` cells of each shard are added up | exact; `precision` of `rare_terms` and `shard_size` have no effect (13.0.0) |
 
 | `variable_width_histogram` | puts metrics into the wrong buckets when a shard's first numbers are not sorted | the metrics of a bucket are those of its documents; `top_hits` inside is a 400 (13.0.0) |
 
@@ -208,6 +208,7 @@
 | `hard_bounds` with only `min` or only `max` in `date_histogram` | a 500 when the query finds every document | works (14.0.0) |
 
 | `value_type: string` on dates, booleans, places and ranges | a 500 without a reason for dates, booleans and any `format`; the stored bytes as keys for places and ranges | a 400 that names the field (21.0.0) |
+| `bucket_sort` in a `geohex_grid` | has no effect | sorts and cuts the buckets, as in the other grids (vNEXT) |
 | `geotile_grid` in a `composite` | a document with two places in one tile counts twice in it | counts once (19.4.0) |
 
 | `composite` pages of days | a page after the last day is a 500; with `order: desc` the second page starts with the first days again; with a `format` such as `yyyy` the pages never end | an empty page after the last day; the days before; after all days of that year (18.0.0) |
@@ -231,7 +232,7 @@
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 
 | One document into many | a pipeline gives one document for each it gets | the [`split_document`](../../guides/ingestion/#one-document-into-many) processor (9.0.0). OpenSearch refuses a pipeline that has it |
-| Ingest pipelines | every processor, `script` and `if` | 38 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
+| Ingest pipelines | every processor, `script` and `if` | 39 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
 | `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (7.3.0) |
 
