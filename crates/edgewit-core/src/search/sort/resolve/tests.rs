@@ -12,6 +12,7 @@ fn sorted_on(spec: &SortSpec) -> Result<SortField, IndexError> {
     }}))
     .unwrap();
     let on = On {
+        allows_unmapped: true,
         mappings: &mappings,
         index: "i",
         uuid: "u",

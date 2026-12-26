@@ -1,0 +1,127 @@
+[
+  [
+    "index.query_string.lenient",
+    "zz",
+    "illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "index.query_string.lenient",
+    "true",
+    ""
+  ],
+  [
+    "index.query_string.lenient",
+    "",
+    "illegal_argument_exception Failed to parse value [] as only [true] or [false] are allowed."
+  ],
+  [
+    "index.query.parse.allow_unmapped_fields",
+    "zz",
+    "illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "index.query.parse.allow_unmapped_fields",
+    "true",
+    ""
+  ],
+  [
+    "index.query.parse.allow_unmapped_fields",
+    "",
+    "illegal_argument_exception Failed to parse value [] as only [true] or [false] are allowed."
+  ],
+  [
+    "index.query.max_nested_depth",
+    "zz",
+    "illegal_argument_exception Failed to parse value [zz] for setting [index.query.max_nested_depth] <- number_format_exception For input string: \"zz\""
+  ],
+  [
+    "index.query.max_nested_depth",
+    "-2",
+    "illegal_argument_exception Failed to parse value [-2] for setting [index.query.max_nested_depth] must be >= 1"
+  ],
+  [
+    "index.query.max_nested_depth",
+    "1",
+    ""
+  ],
+  [
+    "index.query.max_nested_depth",
+    "",
+    "illegal_argument_exception Failed to parse value [] for setting [index.query.max_nested_depth] <- number_format_exception For input string: \"\""
+  ],
+  [
+    "index.query.max_nested_depth",
+    "2147483647",
+    ""
+  ],
+  [
+    "index.analyze.max_token_count",
+    "zz",
+    "illegal_argument_exception Failed to parse value [zz] for setting [index.analyze.max_token_count] <- number_format_exception For input string: \"zz\""
+  ],
+  [
+    "index.analyze.max_token_count",
+    "-2",
+    "illegal_argument_exception Failed to parse value [-2] for setting [index.analyze.max_token_count] must be >= 1"
+  ],
+  [
+    "index.analyze.max_token_count",
+    "1",
+    ""
+  ],
+  [
+    "index.analyze.max_token_count",
+    "",
+    "illegal_argument_exception Failed to parse value [] for setting [index.analyze.max_token_count] <- number_format_exception For input string: \"\""
+  ],
+  [
+    "index.analyze.max_token_count",
+    "2147483647",
+    ""
+  ],
+  [
+    "index.write.wait_for_active_shards",
+    "zz",
+    "illegal_argument_exception cannot parse ActiveShardCount[zz] <- number_format_exception For input string: \"zz\""
+  ],
+  [
+    "index.write.wait_for_active_shards",
+    "-2",
+    "illegal_argument_exception shard count cannot be a negative value"
+  ],
+  [
+    "index.write.wait_for_active_shards",
+    "0",
+    ""
+  ],
+  [
+    "index.write.wait_for_active_shards",
+    "1",
+    ""
+  ],
+  [
+    "index.write.wait_for_active_shards",
+    "",
+    "illegal_argument_exception cannot parse ActiveShardCount[] <- number_format_exception For input string: \"\""
+  ],
+  [
+    "index.write.wait_for_active_shards",
+    "2147483647",
+    "illegal_argument_exception invalid index.write.wait_for_active_shards[2147483647]: cannot be greater than number of shard copies [1]"
+  ],
+  [
+    "index.mapper.dynamic",
+    "zz",
+    "illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "index.mapper.dynamic",
+    "true",
+    ""
+  ],
+  [
+    "index.mapper.dynamic",
+    "",
+    "illegal_argument_exception Failed to parse value [] as only [true] or [false] are allowed."
+  ]
+]

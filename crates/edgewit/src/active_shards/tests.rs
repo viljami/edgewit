@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
-use edgewit_core::{catalog::Catalog, engine::Engine, error::ErrorKind};
+use edgewit_core::{catalog::Catalog, engine::Engine, error::ErrorKind, settings::IndexSettings};
 use rstest::rstest;
+use serde_json::json;
 
 use super::*;
 
@@ -26,8 +27,8 @@ fn shard(replicas: u32) -> (tempfile::TempDir, IndexMeta, Arc<Shard>) {
 }
 
 #[rstest]
-#[case::default(&[], Wanted::Count(1))]
-#[case::index_setting(&[("wait_for_active_shards", "index-setting")], Wanted::Count(1))]
+#[case::default(&[], Wanted::Setting)]
+#[case::index_setting(&[("wait_for_active_shards", "index-setting")], Wanted::Setting)]
 #[case::all(&[("wait_for_active_shards", "all")], Wanted::All)]
 #[case::upper_all(&[("wait_for_active_shards", "ALL")], Wanted::All)]
 #[case::none(&[("wait_for_active_shards", "0")], Wanted::Count(0))]
@@ -82,4 +83,19 @@ fn missing_copies_fail_once_the_timeout_passes(#[case] wanted: &str, #[case] exp
         error.reason,
         format!("[logs][0] Not enough active copies to meet {expected}. Timeout: [0]")
     );
+}
+
+/// A write that does not say how many copies it waits for asks the index.
+#[rstest]
+#[case::the_primary("1", true)]
+#[case::two("2", false)]
+#[case::all("all", false)]
+fn the_index_says_how_many(#[case] setting: &str, #[case] is_enough: bool) {
+    let (_dir, mut meta, shard) = shard(1);
+    let settings = json!({"number_of_replicas": 1, "write.wait_for_active_shards": setting});
+    meta.settings = IndexSettings::parse(&settings).unwrap();
+
+    let active = ActiveShards::parse(&query(&[("timeout", "0")])).unwrap();
+
+    assert_eq!(active.wait(&meta, &shard).is_ok(), is_enough);
 }

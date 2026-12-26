@@ -1,0 +1,129 @@
+{
+  "mappings": {"properties": {"n": {"type": "integer"}, "t": {"type": "text"}, "other": {"type": "alias", "path": "n"}, "o": {"properties": {"k": {"type": "keyword"}}}, "a": {"type": "nested", "properties": {"k": {"type": "keyword"}, "b": {"type": "nested", "properties": {"k": {"type": "keyword"}}}}}}},
+  "document": {"n": 1, "t": "x y", "o": {"k": "v"}, "a": [{"k": "v", "b": [{"k": "v"}]}]},
+  "groups": [
+    {
+      "settings": {"index.query.parse.allow_unmapped_fields": false},
+      "searches": [
+        ["{\"query\": {\"term\": {\"zz\": 1}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"terms\": {\"zz\": [1]}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"range\": {\"zz\": {\"gte\": 1}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"exists\": {\"field\": \"zz\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"exists\": {\"field\": \"z*\"}}}", "finds 0"],
+        ["{\"query\": {\"exists\": {\"field\": \"o\"}}}", "finds 1"],
+        ["{\"query\": {\"prefix\": {\"zz\": \"a\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"wildcard\": {\"zz\": \"a\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"regexp\": {\"zz\": \"a\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"fuzzy\": {\"zz\": \"a\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"match\": {\"zz\": \"a\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"match\": {\"o\": \"a\"}}}", "query_shard_exception No field mapping can be found for the field with name [o]"],
+        ["{\"query\": {\"match\": {\"other\": \"1\"}}}", "finds 1"],
+        ["{\"query\": {\"match_phrase\": {\"zz\": \"a\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"match_phrase_prefix\": {\"zz\": \"a\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"match_bool_prefix\": {\"zz\": \"a b\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"multi_match\": {\"query\": \"a\", \"fields\": [\"zz\", \"t\"]}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"multi_match\": {\"query\": \"a\", \"fields\": [\"zz\"], \"lenient\": true}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"multi_match\": {\"query\": \"x\", \"fields\": [\"z*\", \"t\"]}}}", "finds 1"],
+        ["{\"query\": {\"combined_fields\": {\"query\": \"a\", \"fields\": [\"zz\"]}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"more_like_this\": {\"fields\": [\"zz\"], \"like\": \"a\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"query_string\": {\"query\": \"zz:a\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"query_string\": {\"query\": \"zz:a\", \"lenient\": true}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"query_string\": {\"query\": \"_exists_:zz\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"query_string\": {\"query\": \"a\", \"fields\": [\"zz\"]}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"query_string\": {\"query\": \"x\"}}}", "finds 1"],
+        ["{\"query\": {\"simple_query_string\": {\"query\": \"a\", \"fields\": [\"zz\"]}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"intervals\": {\"zz\": {\"match\": {\"query\": \"a\"}}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"span_term\": {\"zz\": \"a\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"span_near\": {\"clauses\": [{\"span_term\": {\"t\": \"x\"}}, {\"span_term\": {\"zz\": \"b\"}}]}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"terms_set\": {\"zz\": {\"terms\": [\"a\"], \"minimum_should_match_field\": \"n\"}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"distance_feature\": {\"field\": \"zz\", \"origin\": \"now\", \"pivot\": \"1d\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"rank_feature\": {\"field\": \"zz\"}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"geo_distance\": {\"zz\": [1, 2], \"distance\": \"1km\", \"ignore_unmapped\": true}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"geo_shape\": {\"zz\": {\"shape\": {\"type\": \"point\", \"coordinates\": [1, 2]}}, \"ignore_unmapped\": true}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"nested\": {\"path\": \"zz\", \"query\": {\"match_all\": {}}, \"ignore_unmapped\": true}}}", "finds 0"],
+        ["{\"query\": {\"nested\": {\"path\": \"a\", \"query\": {\"term\": {\"a.zz\": 1}}}}}", "query_shard_exception No field mapping can be found for the field with name [a.zz]"],
+        ["{\"query\": {\"nested\": {\"path\": \"a\", \"query\": {\"term\": {\"a.k\": \"v\"}}}}}", "finds 1"],
+        ["{\"query\": {\"bool\": {\"must\": {\"term\": {\"n\": 1}}, \"must_not\": {\"term\": {\"zz\": 1}}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"constant_score\": {\"filter\": {\"term\": {\"zz\": 1}}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"function_score\": {\"functions\": [{\"gauss\": {\"zz\": {\"origin\": 1, \"scale\": 1}}}]}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"function_score\": {\"functions\": [{\"filter\": {\"term\": {\"zz\": 1}}, \"weight\": 2}]}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"query\": {\"term\": {\"_id\": \"1\"}}}", "finds 1"],
+        ["{\"query\": {\"term\": {\"_foo\": \"1\"}}}", "query_shard_exception No field mapping can be found for the field with name [_foo]"],
+        ["{\"post_filter\": {\"term\": {\"zz\": 1}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"rescore\": {\"query\": {\"rescore_query\": {\"term\": {\"zz\": 1}}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"sort\": [\"zz\"]}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"sort\": [\"_doc\", \"_score\", \"n\"]}", "finds 1"],
+        ["{\"sort\": [{\"zz\": {\"unmapped_type\": \"long\"}}]}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"sort\": [{\"_geo_distance\": {\"zz\": [1, 2], \"ignore_unmapped\": true}}]}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"collapse\": {\"field\": \"zz\"}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"fields\": [\"zz\"]}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"fields\": [\"z*\"]}", "finds 1"],
+        ["{\"docvalue_fields\": [\"zz\"]}", "finds 1"],
+        ["{\"highlight\": {\"fields\": {\"zz\": {}}}}", "finds 1"],
+        ["{\"aggs\": {\"x\": {\"terms\": {\"field\": \"zz\"}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"aggs\": {\"x\": {\"terms\": {\"field\": \"zz\", \"missing\": \"a\"}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"aggs\": {\"x\": {\"avg\": {\"field\": \"zz\"}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"aggs\": {\"x\": {\"missing\": {\"field\": \"zz\"}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"aggs\": {\"x\": {\"filter\": {\"term\": {\"zz\": 1}}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"aggs\": {\"x\": {\"composite\": {\"sources\": [{\"n\": {\"terms\": {\"field\": \"n\"}}}, {\"z\": {\"terms\": {\"field\": \"zz\"}}}]}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"aggs\": {\"x\": {\"weighted_avg\": {\"value\": {\"field\": \"n\"}, \"weight\": {\"field\": \"zz\"}}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"aggs\": {\"x\": {\"multi_terms\": {\"terms\": [{\"field\": \"n\"}, {\"field\": \"zz\"}]}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"aggs\": {\"x\": {\"terms\": {\"field\": \"n\"}, \"aggs\": {\"y\": {\"max\": {\"field\": \"zz\"}}}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"aggs\": {\"x\": {\"terms\": {\"field\": \"n\"}, \"aggs\": {\"y\": {\"top_hits\": {\"sort\": [\"zz\"]}}}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"aggs\": {\"x\": {\"nested\": {\"path\": \"a\"}, \"aggs\": {\"y\": {\"terms\": {\"field\": \"a.k\"}}}}}}", "finds 1"],
+        ["{\"aggs\": {\"x\": {\"nested\": {\"path\": \"zz\"}}}}", "finds 1"]
+      ]
+    },
+    {
+      "settings": {"index.query_string.lenient": true},
+      "searches": [
+        ["{\"query\": {\"query_string\": {\"query\": \"n:abc\"}}}", "finds 0"],
+        ["{\"query\": {\"query_string\": {\"query\": \"n:abc OR t:x\"}}}", "finds 1"],
+        ["{\"query\": {\"query_string\": {\"query\": \"abc\", \"fields\": [\"n\", \"t\"]}}}", "finds 0"],
+        ["{\"query\": {\"query_string\": {\"query\": \"n:abc\", \"lenient\": false}}}", "query_shard_exception failed to create query: For input string: \"abc\" <- number_format_exception For input string: \"abc\""],
+        ["{\"query\": {\"simple_query_string\": {\"query\": \"abc\", \"fields\": [\"n\"]}}}", "query_shard_exception failed to create query: For input string: \"abc\" <- number_format_exception For input string: \"abc\""],
+        ["{\"query\": {\"match\": {\"n\": \"abc\"}}}", "query_shard_exception failed to create query: For input string: \"abc\" <- number_format_exception For input string: \"abc\""]
+      ]
+    },
+    {
+      "settings": {"index.query_string.lenient": false},
+      "searches": [
+        ["{\"query\": {\"query_string\": {\"query\": \"n:abc\"}}}", "finds 0"],
+        ["{\"query\": {\"query_string\": {\"query\": \"n:abc OR t:x\"}}}", "finds 1"],
+        ["{\"query\": {\"query_string\": {\"query\": \"abc\", \"fields\": [\"n\", \"t\"]}}}", "query_shard_exception failed to create query: For input string: \"abc\" <- number_format_exception For input string: \"abc\""],
+        ["{\"query\": {\"query_string\": {\"query\": \"n:abc\", \"lenient\": false}}}", "query_shard_exception failed to create query: For input string: \"abc\" <- number_format_exception For input string: \"abc\""],
+        ["{\"query\": {\"simple_query_string\": {\"query\": \"abc\", \"fields\": [\"n\"]}}}", "query_shard_exception failed to create query: For input string: \"abc\" <- number_format_exception For input string: \"abc\""],
+        ["{\"query\": {\"match\": {\"n\": \"abc\"}}}", "query_shard_exception failed to create query: For input string: \"abc\" <- number_format_exception For input string: \"abc\""]
+      ]
+    },
+    {
+      "settings": {"index.query.max_nested_depth": 1},
+      "searches": [
+        ["{\"query\": {\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}}", "finds 1"],
+        ["{\"query\": {\"nested\": {\"path\": \"a\", \"query\": {\"bool\": {\"filter\": [{\"exists\": {\"field\": \"a.k\"}}, {\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}]}}}}}", "query_shard_exception failed to create query: The depth of Nested Query is [2] has exceeded the allowed maximum of [1]. This maximum can be set by changing the [index.query.max_nested_depth] index level setting. <- illegal_argument_exception The depth of Nested Query is [2] has exceeded the allowed maximum of [1]. This maximum can be set by changing the [index.query.max_nested_depth] index level setting."],
+        ["{\"query\": {\"bool\": {\"must\": [{\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}], \"should\": [{\"nested\": {\"path\": \"a\", \"query\": {\"bool\": {\"filter\": [{\"exists\": {\"field\": \"a.k\"}}, {\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}]}}}}]}}}", "query_shard_exception failed to create query: The depth of Nested Query is [2] has exceeded the allowed maximum of [1]. This maximum can be set by changing the [index.query.max_nested_depth] index level setting. <- illegal_argument_exception The depth of Nested Query is [2] has exceeded the allowed maximum of [1]. This maximum can be set by changing the [index.query.max_nested_depth] index level setting."],
+        ["{\"query\": {\"bool\": {\"must\": [{\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}, {\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}]}}}", "finds 1"],
+        ["{\"aggs\": {\"f\": {\"filter\": {\"nested\": {\"path\": \"a\", \"query\": {\"bool\": {\"filter\": [{\"exists\": {\"field\": \"a.k\"}}, {\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}]}}}}}}}", "illegal_argument_exception The depth of Nested Query is [2] has exceeded the allowed maximum of [1]. This maximum can be set by changing the [index.query.max_nested_depth] index level setting."]
+      ]
+    },
+    {
+      "settings": {"index.query.max_nested_depth": 2},
+      "searches": [
+        ["{\"query\": {\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}}", "finds 1"],
+        ["{\"query\": {\"nested\": {\"path\": \"a\", \"query\": {\"bool\": {\"filter\": [{\"exists\": {\"field\": \"a.k\"}}, {\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}]}}}}}", "finds 1"],
+        ["{\"query\": {\"bool\": {\"must\": [{\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}], \"should\": [{\"nested\": {\"path\": \"a\", \"query\": {\"bool\": {\"filter\": [{\"exists\": {\"field\": \"a.k\"}}, {\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}]}}}}]}}}", "finds 1"],
+        ["{\"query\": {\"bool\": {\"must\": [{\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}, {\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}]}}}", "finds 1"],
+        ["{\"aggs\": {\"f\": {\"filter\": {\"nested\": {\"path\": \"a\", \"query\": {\"bool\": {\"filter\": [{\"exists\": {\"field\": \"a.k\"}}, {\"nested\": {\"path\": \"a.b\", \"query\": {\"term\": {\"a.b.k\": \"v\"}}}}]}}}}}}}", "finds 1"],
+        ["{\"aggs\": {\"a\": {\"nested\": {\"path\": \"a\"}, \"aggs\": {\"f\": {\"filter\": {\"nested\": {\"path\": \"a.b\", \"query\": {\"exists\": {\"field\": \"a.b.k\"}}}}}}}}}", "finds 1"]
+      ]
+    },
+    {
+      "settings": {"index.max_terms_count": 1},
+      "searches": [
+        ["{\"aggs\": {\"f\": {\"filter\": {\"terms\": {\"n\": [1, 2]}}}}}", "illegal_argument_exception The number of terms [2] used in the Terms Query request has exceeded the allowed maximum of [1]. This maximum can be set by changing the [index.max_terms_count] index level setting."],
+        ["{\"aggs\": {\"f\": {\"filters\": {\"filters\": [{\"match\": {\"n\": \"abc\"}}]}}}}", "number_format_exception For input string: \"abc\""],
+        ["{\"aggs\": {\"f\": {\"filter\": {\"nested\": {\"path\": \"zz\", \"query\": {\"match_all\": {}}}}}}}", "illegal_state_exception [nested] failed to find nested object under path [zz]"]
+      ]
+    }
+  ]
+}

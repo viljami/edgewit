@@ -1,5 +1,5 @@
 //! The settings that tune how OpenSearch stores, merges, caches and recovers an index: they are checked, stored and
-//! shown, but tune nothing in Edgewit. Beside them the settings of the slow logs, which do work.
+//! shown, but tune nothing in Edgewit. Beside them the settings of the slow logs and of queries, which do work.
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/index-settings/>
 
 use rstest::rstest;
@@ -14,6 +14,7 @@ use crate::{
 /// A value for each setting that is not its default.
 const GIVEN: &[(&str, &str)] = &[
     ("index.allocation.max_retries", "1"),
+    ("index.analyze.max_token_count", "5"),
     ("index.auto_force_merge.enabled", "true"),
     ("index.bulk.adaptive_shard_selection.enabled", "false"),
     ("index.check_pending_flush.enabled", "true"),
@@ -31,6 +32,7 @@ const GIVEN: &[(&str, &str)] = &[
     ("index.indexing.slowlog.threshold.index.trace", "13s"),
     ("index.indexing.slowlog.threshold.index.warn", "14s"),
     ("index.load_fixed_bitset_filters_eagerly", "true"),
+    ("index.mapper.dynamic", "false"),
     ("index.merge.log_byte_size_policy.max_merge_segment", "5mb"),
     (
         "index.merge.log_byte_size_policy.max_merge_segment_forced_merge",
@@ -62,6 +64,9 @@ const GIVEN: &[(&str, &str)] = &[
     ),
     ("index.periodic_flush_interval", "5s"),
     ("index.queries.cache.enabled", "true"),
+    ("index.query.max_nested_depth", "5"),
+    ("index.query.parse.allow_unmapped_fields", "false"),
+    ("index.query_string.lenient", "true"),
     ("index.requests.cache.enable", "true"),
     ("index.search.concurrent.max_slice_count", "1"),
     ("index.search.concurrent_segment_search.enabled", "true"),
@@ -91,6 +96,7 @@ const GIVEN: &[(&str, &str)] = &[
     ("index.unreferenced_file_cleanup.enabled", "true"),
     ("index.use_compound_file", "true"),
     ("index.warmer.enabled", "true"),
+    ("index.write.wait_for_active_shards", "0"),
 ];
 
 /// Their defaults depend on the processors of OpenSearch's machine.
@@ -113,6 +119,7 @@ fn told(answer: &Value) -> String {
 #[rstest]
 #[case::storage(include_str!("../../../edgewit-core/src/settings/storage/tests/values.json"))]
 #[case::slow_logs(include_str!("../../../edgewit-core/src/settings/slow_logs/tests/values.json"))]
+#[case::queries(include_str!("../../../edgewit-core/src/settings/queries/tests/values.json"))]
 #[tokio::test]
 async fn values_are_checked(#[case] values: &str) {
     let path = format!("/_component_template/{}", unique_name("storage-values"));

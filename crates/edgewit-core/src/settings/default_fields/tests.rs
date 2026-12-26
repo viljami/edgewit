@@ -32,7 +32,12 @@ fn every_field_unless_said() {
     assert_eq!(IndexSettings::default().default_fields(), None);
 }
 
-/// Only this setting is a list.
+#[test]
+fn store_settings_are_lists() {
+    assert_eq!(shown("index.store.preload", "[\"nvd\"]"), json!(["nvd"]));
+}
+
+/// Only some settings are lists.
 #[test]
 fn another_setting_stays_a_text() {
     assert_eq!(shown("index.search.default_pipeline", "[1]"), "[1]");

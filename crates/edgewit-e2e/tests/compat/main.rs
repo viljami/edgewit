@@ -184,6 +184,7 @@ mod ql_functions;
 mod queries_shown;
 mod query_boosts;
 mod query_limits;
+mod query_settings;
 mod query_string;
 mod query_string_letters;
 mod query_string_stop_words;
