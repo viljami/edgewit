@@ -35,6 +35,7 @@ fn domain(config: &Value) -> Result<ClientCert, String> {
     json!({"username_attribute": "san:uniformresourceidentifier:spiffe://*"}),
     "spiffe://example.com/ann"
 )]
+#[case::ends_with_a_slash(json!({"username_attribute": "san:uniformresourceidentifier:x*/"}), WHOLE)]
 #[case::ip(json!({"username_attribute": "san:ipaddress"}), "10.1.2.3")]
 fn a_certificate_names_its_user(#[case] config: Value, #[case] name: &str) {
     let user = domain(&config).unwrap().user(&of("ann", NAMES)).unwrap();

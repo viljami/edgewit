@@ -25,6 +25,7 @@ fn a_keytab_holds_the_keys_of_services() {
     let keys = read(&file(&[
         &entry(3, 18, 32, &[]),
         &hole,
+        &[0; 4],
         &entry(3, 23, 16, &[]),
         &entry(44, 17, 16, &[0, 0, 1, 44]),
         &entry(5, 20, 32, &[0, 0, 0, 0]),
