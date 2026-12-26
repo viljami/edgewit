@@ -44,7 +44,7 @@ service and OpenSearch: the first makes `input` from the texts, the second takes
 | `connector.pre_process.openai.embedding`, `connector.post_process.openai.embedding` | OpenAI, and the many servers with its API |
 | `connector.pre_process.cohere.embedding`, `connector.post_process.cohere.embedding` | Cohere, and Cohere's models at Amazon Bedrock |
 | `connector.pre_process.bedrock.embedding`, `connector.post_process.bedrock.embedding` | Titan at Amazon Bedrock |
-| `connector.pre_process.cohere.rerank`, `connector.post_process.cohere.rerank` | Scores of Cohere's reranker |
+| `connector.pre_process.cohere.rerank`, `connector.post_process.cohere.rerank` | Scores of Cohere's reranker, to [rank hits](../reranking/) |
 
 Without them, the call sends what `request_body` says and gives back what the server answers.
 
