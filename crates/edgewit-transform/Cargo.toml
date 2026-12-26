@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-transform"
 description = "Index transforms as OpenSearch's index management plugin models them: their definitions, schedules, searches and documents, without HTTP, searches of their own or a clock (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
