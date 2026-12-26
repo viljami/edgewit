@@ -13,7 +13,9 @@ use edgewit_detector::{
 use serde_json::{Value, json};
 
 use super::{Params, Who, access::Access, checked, parse, store, user};
-use crate::{error::OpenSearchError, params, render, sm_jobs::encode, state::AppState};
+use crate::{
+    error::OpenSearchError, internal, node::Node, params, render, sm_jobs::encode, state::AppState,
+};
 
 /// Handles `GET /_plugins/_anomaly_detection/detectors/results/_search`: searches the results.
 ///
@@ -33,7 +35,7 @@ pub async fn search(
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
     let access = Access::of(&state.engine, &state.node, None).map_err(OpenSearchError::from)?;
-    let answer = access.results(&with_numbers(&body)?).await;
+    let answer = access.results(&with_numbers(&state.node, &body)?).await;
     Ok(render::json(
         &answer.map_err(OpenSearchError::from)?,
         pretty,
@@ -97,7 +99,11 @@ pub async fn search_own(
         index.split(',').map(encode).collect::<Vec<_>>().join(",")
     );
     let answer = access
-        .ask(Method::POST, &path, Some(&with_numbers(&body)?))
+        .ask(
+            Method::POST,
+            &path,
+            Some(&with_numbers(&state.node, &body)?),
+        )
         .await;
     Ok(render::json(
         &answer.map_err(OpenSearchError::from)?,
@@ -131,8 +137,9 @@ pub async fn search_own_post(
 }
 
 /// The search `body`, whose hits show their versions as OpenSearch has it here.
-fn with_numbers(body: &[u8]) -> Result<Value, OpenSearchError> {
+fn with_numbers(node: &Node, body: &[u8]) -> Result<Value, OpenSearchError> {
     let mut body = parse(body)?;
+    internal::check_reach(node, &body)?;
     body["version"] = json!(true);
     body["seq_no_primary_term"] = json!(true);
     Ok(body)
@@ -160,6 +167,7 @@ pub async fn delete(
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
     let body = parse(&body)?;
+    internal::check_reach(&state.node, &body)?;
     if body["query"].is_null() {
         return Err(OpenSearchError::illegal_argument("query is missing").into());
     }
