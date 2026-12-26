@@ -38,7 +38,7 @@ running device, and someone who changes the disk and gives it back.
   encrypted, so a start that was stopped goes on at the next. A link that Edgewit writes through, such as from `indices` to a
   larger disk, is followed. Until it is done, the node does not listen.
 - **Some files stay plain:** `node.json`, so an older release still reads the version and stops, `encryption.json`, snapshot
-  repositories, which other nodes read, the databases of the `geoip` processor, and whatever else
+  repositories, which other nodes read, the databases of the `geoip` processor, the files of models (ADR 0342), and whatever else
   people keep at the top of `data_dir`, such as certificates: Edgewit seals only what it made, and names the rest in a warning.
 - **Edgewit refuses to start** on encrypted data without the key or with another one, with a key file inside `data_dir`, and when
   `encryption.json` is gone. It never makes a new data key beside encrypted files.

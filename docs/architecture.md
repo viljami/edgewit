@@ -14,6 +14,7 @@ What we build is in `docs/spec.md`.
 | `edgewit-metrics` | Metrics as clients send them, and the document of each data point (ADRs 0175, 0190): `wire` reads protobuf where it is, `otlp` OpenTelemetry's requests in protobuf and JSON, `remote_write` Prometheus's, `document` has the fields. No HTTP. |
 | `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
 | `edgewit-ml` | Connectors and models as OpenSearch's ML Commons plugin has them (ADR 0340): their configuration, the requests a model server gets, and what its answers mean. No HTTP. |
+| `edgewit-encoder` | Runs small embedding models (BERT and its relatives) on the processor (ADR 0342): reads archives with ONNX or TorchScript weights, cuts texts, computes vectors. |
 | `edgewit-find` | Searches over a list of documents in memory, for the plugins' `_search` (ADR 0340). |
 | `edgewit-sidecar` | **Example, not a workspace member** (ADR 0030): binary `edgewit-sidecar` streams NATS JetStream (`nats`) or Apache Iggy (`iggy`) into `_bulk`, acknowledging each message after Edgewit did. Not built by CI, not in the image. |
 | `edgewit-security` | Users, roles, role mappings and action groups as OpenSearch's security plugin has them (ADR 0032): the YAML files, privileges, passwords, which permission each endpoint needs, and the security REST API's resources. No HTTP. |
@@ -456,6 +457,13 @@ the fields that a `field_map` names; `chunker` cuts. A processor asks `ingest::m
 down the questions. In `crates/edgewit`, `ingest::apply` runs a document until nothing is asked any more, `ingest::several` does so
 for the operations of a `_bulk` together, and `ingest::models::Asker` asks. `neural_queries::layer`, outside users and roles, finds
 the `neural` queries of a request (`search::neural::each`), asks `_predict` and puts `knn` queries in their place.
+
+**Models inside Edgewit (ADR 0342).** `edgewit-encoder` turns a text into a vector: `package::unpack` takes the two files out of an
+archive, `weights` reads the numbers (`onnx` through `protobuf`, `torch` through `pickle`), `tokenizer` cuts, `network` computes and
+`pooling` makes one vector. In `crates/edgewit`, `ml::local::Local` keeps the models in memory within `ml.model_memory_mb`, loads
+one when it is first called, and gives texts their turns; `local::jobs` registers and deploys beside the requests and writes what
+became of it into the task; `local::files` has the files of this node, `local::download` fetches them from checked addresses. A
+background task frees what the cluster no longer has.
 
 ## Decisions
 
