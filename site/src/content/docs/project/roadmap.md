@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Memories that run out.** [Containers for the memory of agents](../../guides/agent-memory/) keep everything until you remove it. In OpenSearch 3.10 they can also have a `retention_policy`.
+What was planned here is done. The next plans come from what people need, so this is a good time to say what you miss.
 
 ## Later, if you need it
 

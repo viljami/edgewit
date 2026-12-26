@@ -177,6 +177,7 @@
 | `/_ltr/…`, `/_plugins/_ltr/stats` | [Learning to rank](../../guides/learning-to-rank/): feature stores with features, sets and models, for the queries `sltr`, `ltr`, `match_explorer` and `term_stat` (23.2.0) |
 | `/_plugins/_ml/agents/…`, `/_plugins/_ml/tools/…` | [Agents](../../guides/agents/) and their tools: make, change, search, remove and run them (23.5.0) |
 | `/_plugins/_ml/memory_containers/…` | [The memory of agents](../../guides/agent-memory/): containers, what is said, the facts out of it, and searches for them (23.5.0) |
+| `POST /_plugins/_ml/memory_containers/_retention/…`, `…/{id}/_retention/_dry_run` | [Memories that run out](../../guides/agent-memory/#memories-that-run-out): what would go, and a run now (vNEXT) |
 | `/_plugins/_ml/mcp`, `/_plugins/_ml/mcp/tools/…` | [The MCP server](../../guides/mcp-server/), and the tools that it lends to other programs (23.5.0) |
 | `/_plugins/_ml/memory/…` | [Conversations](../../guides/answers-from-documents/#a-conversation) and their messages: begin, list, change, search, remove (23.5.0) |
 | `/_plugins/_search_relevance/…`, `/_plugins/ubi/initialize` | [Search experiments](../../guides/search-experiments/): query sets, search configurations, judgments by hand, from clicks and by a language model, experiments that compare or measure searches, their schedules, and `stats` (23.3.0) |
