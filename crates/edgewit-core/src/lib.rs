@@ -44,7 +44,7 @@ pub mod kept_order;
 pub mod mapping;
 pub mod matches;
 pub mod moment;
-mod murmur;
+pub mod murmur;
 pub mod mustache;
 pub mod name;
 mod object_shape;

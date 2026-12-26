@@ -50,6 +50,8 @@ pub struct Node {
     pub ml: Arc<crate::ml::Ml>,
     /// What the runs of monitors (ADR 0195) keep.
     pub alerting: Arc<crate::alerting::Alerting>,
+    /// What the runs of index transforms (ADR 0321) keep.
+    pub transforms: Arc<crate::transforms::Transforms>,
     /// The clusters `_reindex` may read from (ADR 0136).
     pub remotes: Arc<crate::reindex::remote::Remotes>,
     /// The cluster settings `PUT /_cluster/settings` keeps.
@@ -96,6 +98,7 @@ impl Default for Node {
             notifier: Arc::default(),
             ml: Arc::default(),
             alerting: Arc::default(),
+            transforms: Arc::default(),
             remotes: Arc::default(),
             settings: Arc::default(),
             pipelines: Arc::default(),
@@ -154,6 +157,7 @@ impl Node {
             ),
             ml: Arc::new(crate::ml::Ml::new(&config.ml).map_err(io::Error::other)?),
             alerting: Arc::default(),
+            transforms: Arc::default(),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,
             ),

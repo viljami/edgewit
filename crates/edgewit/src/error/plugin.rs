@@ -34,6 +34,16 @@ impl From<Refusal> for OpenSearchError {
     }
 }
 
+impl From<edgewit_transform::Refusal> for OpenSearchError {
+    fn from(refusal: edgewit_transform::Refusal) -> Self {
+        Self::from(Refusal {
+            status: refusal.status,
+            kind: refusal.kind,
+            reason: refusal.reason,
+        })
+    }
+}
+
 impl From<edgewit_alerting::Refusal> for OpenSearchError {
     fn from(refusal: edgewit_alerting::Refusal) -> Self {
         let cause = Self {
