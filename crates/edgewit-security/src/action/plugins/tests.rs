@@ -34,3 +34,100 @@ fn learning_to_rank_needs_permissions(
 ) {
     assert_eq!(classify(method, path), expected);
 }
+
+#[rstest]
+#[case::queryset_all("GET", "query_sets", "queryset/get")]
+#[case::queryset_one("GET", "query_sets/x", "queryset/get")]
+#[case::queryset_one_head("HEAD", "query_sets/x", "queryset/get")]
+#[case::queryset_search("GET", "query_sets/_search", "queryset/search")]
+#[case::queryset_search_post("POST", "query_sets/_search", "queryset/search")]
+#[case::queryset_delete("DELETE", "query_sets/x", "queryset/delete")]
+#[case::queryset_put("PUT", "query_sets", "queryset/put")]
+#[case::queryset_sample("POST", "query_sets", "queryset/create")]
+#[case::search_configuration_all("GET", "search_configurations", "search_configuration/get")]
+#[case::search_configuration_one("GET", "search_configurations/x", "search_configuration/get")]
+#[case::search_configuration_one_head(
+    "HEAD",
+    "search_configurations/x",
+    "search_configuration/get"
+)]
+#[case::search_configuration_search(
+    "GET",
+    "search_configurations/_search",
+    "search_configuration/search"
+)]
+#[case::search_configuration_search_post(
+    "POST",
+    "search_configurations/_search",
+    "search_configuration/search"
+)]
+#[case::search_configuration_delete(
+    "DELETE",
+    "search_configurations/x",
+    "search_configuration/delete"
+)]
+#[case::search_configuration_put("PUT", "search_configurations", "search_configuration/create")]
+#[case::judgment_all("GET", "judgments", "judgment/get")]
+#[case::judgment_one("GET", "judgments/x", "judgment/get")]
+#[case::judgment_one_head("HEAD", "judgments/x", "judgment/get")]
+#[case::judgment_search("GET", "judgments/_search", "judgment/search")]
+#[case::judgment_search_post("POST", "judgments/_search", "judgment/search")]
+#[case::judgment_delete("DELETE", "judgments/x", "judgment/delete")]
+#[case::judgment_put("PUT", "judgments", "judgment/create")]
+#[case::experiment_all("GET", "experiments", "experiment/get")]
+#[case::experiment_one("GET", "experiments/x", "experiment/get")]
+#[case::experiment_one_head("HEAD", "experiments/x", "experiment/get")]
+#[case::experiment_search("GET", "experiments/_search", "experiment/search")]
+#[case::experiment_search_post("POST", "experiments/_search", "experiment/search")]
+#[case::experiment_delete("DELETE", "experiments/x", "experiment/delete")]
+#[case::experiment_put("PUT", "experiments", "experiment/create")]
+#[case::experiment_patch("PATCH", "experiments/x", "experiment/patch")]
+#[case::experiment_validate("GET", "experiments/x/validate", "experiment/validate")]
+#[case::judgment_correct("PUT", "judgments/x", "judgment/update_ratings")]
+#[case::judgment_retry("POST", "judgments/x/_retry", "judgment/retry")]
+#[case::schedule_put("POST", "experiments/schedule", "scheduledexperiment/create")]
+#[case::schedule_all("GET", "experiments/schedule", "scheduledexperiment/get")]
+#[case::schedule_one("GET", "experiments/schedule/x", "scheduledexperiment/get")]
+#[case::schedule_one_head("HEAD", "experiments/schedule/x", "scheduledexperiment/get")]
+#[case::schedule_delete("DELETE", "experiments/schedule/x", "scheduledexperiment/delete")]
+fn search_relevance_needs_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] action: &str,
+) {
+    let expected = format!("cluster:admin/opensearch/search_relevance/{action}");
+    let path = format!("/_plugins/_search_relevance/{path}");
+    let Access::Check(needed) = classify(method, &path) else {
+        panic!("{path} needs no permission");
+    };
+    assert_eq!(needed.cluster, [expected]);
+}
+
+#[rstest]
+#[case::all("stats")]
+#[case::one("stats/experiment_executions")]
+#[case::of_a_node("n1/stats/experiment_executions")]
+fn the_numbers_of_search_relevance_have_a_permission(#[case] path: &str) {
+    let path = format!("/_plugins/_search_relevance/{path}");
+    let expected = cluster(&["cluster:admin/search_relevance_stats_action"]);
+    assert_eq!(classify("GET", &path), expected);
+}
+
+#[rstest]
+#[case::method("PATCH", "query_sets")]
+#[case::path("GET", "nothing")]
+fn unknown_requests_of_search_relevance_are_not_classified(
+    #[case] method: &str,
+    #[case] path: &str,
+) {
+    let path = format!("/_plugins/_search_relevance/{path}");
+    assert_eq!(classify(method, &path), cluster(&[super::UNCLASSIFIED]));
+}
+
+#[test]
+fn the_indices_of_user_behavior_need_the_right_to_make_them() {
+    assert_eq!(
+        classify("POST", "/_plugins/ubi/initialize"),
+        index("indices:admin/create", "ubi_queries,ubi_events", false)
+    );
+}

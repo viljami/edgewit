@@ -1,0 +1,27 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_relevance/written.rs
+expression: "one(\"/judgments\", &id).await"
+---
+{
+  "id": "[its id]",
+  "judgmentRatings": [
+    {
+      "query": "hat",
+      "ratings": [
+        {
+          "docId": "1",
+          "rating": "1.0"
+        },
+        {
+          "docId": "3",
+          "rating": "0.5"
+        }
+      ]
+    }
+  ],
+  "metadata": {},
+  "name": "by hand",
+  "status": "COMPLETED",
+  "timestamp": "[time]",
+  "type": "IMPORT_JUDGMENT"
+}

@@ -1,0 +1,13 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_relevance/written.rs
+expression: document
+---
+{
+  "description": "",
+  "id": "[its id]",
+  "index": null,
+  "name": "search",
+  "query": "{}",
+  "searchPipeline": "",
+  "timestamp": "[time]"
+}

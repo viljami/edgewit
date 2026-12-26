@@ -1,0 +1,8 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_relevance/written.rs
+expression: "[&judgment[\"status\"], &json!(why)]"
+---
+[
+  "ERROR",
+  "rating 'x' for queryText hat must be a valid float"
+]
