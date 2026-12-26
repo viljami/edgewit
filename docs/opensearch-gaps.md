@@ -75,7 +75,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | `_update_by_query` for a user whose roles hide or mask fields | Refused with a 403, because OpenSearch's loses the hidden values; point in time, `_reindex` and `_delete_by_query` apply the roles, and `_update_by_query` applies `dls` (15.1.0, ADR 0243) |
 | `plugins.security.dfm_empty_overrides_all`, `plugins.security.dls.write_blocked` | OpenSearch's defaults (`false`) only |
 | Changing Dashboards multitenancy through the REST API | Tenants and saved objects per tenant are in (3.45.0, ADR 0091); `PUT api/tenancy/config` is refused, as the settings come from `security.dashboards.*`; `preferred_tenants` and `sign_in_options` are always empty |
-| LDAP, Active Directory, OIDC, SAML, JWT, proxy and client-certificate authentication | Basic with internal users only |
+| Proxy, client-certificate, Kerberos and anonymous authentication | JSON Web Tokens are in (9.0.0, ADR 0172), and so are OpenID Connect (10.0.0, ADR 0173), LDAP and Active Directory (10.0.0, ADR 0192) and SAML (10.0.0, ADR 0193). A domain of `config.yml` that asks for another way stops the start |
 | On-behalf-of tokens | API keys are in (3.45.0, ADR 0089), in a cluster too (3.45.0, ADR 0099) |
 | `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in 3.45.0, and `COMPLIANCE_EXTERNAL_CONFIG` in 10.0.0 (ADR 0076) |
 | `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/migrate`, `api/validate` | 404 like any unknown path |
