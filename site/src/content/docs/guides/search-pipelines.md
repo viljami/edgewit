@@ -4,7 +4,7 @@ description: Change every search of an index on the server. Add a filter, rename
 ---
 
 A search pipeline sits between an application and its indices. It changes a search before it runs, and the answer before it is
-sent. Since 14.3.0, Edgewit has OpenSearch's pipelines with seven of its processors.
+sent. Edgewit has OpenSearch's pipelines with nine of its processors.
 
 ## Hide what is discontinued
 
@@ -51,12 +51,49 @@ curl -X PUT 'localhost:9200/_search/pipeline/brands' -H 'Content-Type: applicati
 
 A search with `"size": 10` now reads 50 hits and shows at most 10, each of another brand.
 
+## Join the scores of a `hybrid`
+
+A [`hybrid` query](../vector-search/#words-and-meaning-in-one-search) finds hits by words and by meaning. Their scores have
+different scales, so a pipeline makes them comparable first (since vNEXT):
+
+```sh
+curl -X PUT 'localhost:9200/_search/pipeline/joined' -H 'Content-Type: application/json' -d '{
+  "phase_results_processors": [ { "normalization-processor": {
+    "normalization": { "technique": "min_max" },
+    "combination": { "technique": "arithmetic_mean", "parameters": { "weights": [0.3, 0.7] } }
+  } } ]
+}'
+```
+
+| `normalization` | A score becomes |
+|---|---|
+| `min_max` (default) | Its place between the worst and the best of its query, 0.001 to 1. `lower_bounds` and `upper_bounds` set the ends yourself |
+| `l2` | Its share of the length of all scores of its query |
+| `z_score` | How many standard deviations it is above the mean. Joined by `arithmetic_mean` alone |
+| `rrf` | 1 / (`rank_constant` + rank), with 60 as the constant |
+
+`combination` joins them by `arithmetic_mean` (default), `geometric_mean` or `harmonic_mean`. A hit that one query misses has 0
+there: that lowers the arithmetic mean, and the other two leave it out.
+
+When only the order of each query counts, take `score-ranker-processor`. It adds up 1 / (60 + rank), so no scale matters:
+
+```json
+{ "phase_results_processors": [ { "score-ranker-processor": { "combination": { "technique": "rrf" } } } ] }
+```
+
+Without a pipeline, a `hybrid` is joined by `min_max` and `arithmetic_mean`, every query counting the same.
+
 ## The processors
 
 | Before the search | |
 |---|---|
 | `filter_query` | Finds only what its `query` finds too. Scores stay |
 | `oversample` | Asks for `sample_factor` times as many hits, rounded up |
+
+| Between the shards and the answer | |
+|---|---|
+| `normalization-processor` | Makes the scores of a `hybrid` comparable and joins them |
+| `score-ranker-processor` | Joins the hits of a `hybrid` by their ranks |
 
 | On the answer | |
 |---|---|
