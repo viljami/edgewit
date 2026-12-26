@@ -186,8 +186,14 @@ fn classify_plugin(method: &Method, segments: &[&str], write: bool) -> Kind {
         // The manager runs the monitors, so runs and changes of the alerts keep out of each other's way there.
         ["_alerting", "stats"]
         | ["_alerting", "monitors", "_execute"]
-        | ["_alerting", "monitors", _, "_execute"]
-        | ["_alerting", "monitors", _, "_acknowledge", "alerts"] => Kind::Manager,
+        | ["_alerting", "monitors" | "workflows", _, "_execute"]
+        | [
+            "_alerting",
+            "monitors" | "workflows",
+            _,
+            "_acknowledge",
+            "alerts",
+        ] => Kind::Manager,
         // A model is called from the node that is asked.
         ["_alerting", "monitors", "_search"]
         | ["_ml", .., "_predict" | "_search"]
@@ -204,7 +210,7 @@ fn classify_plugin(method: &Method, segments: &[&str], write: bool) -> Kind {
             ..,
         ]
         | ["_notifications", "configs", ..]
-        | ["_alerting", "monitors", ..]
+        | ["_alerting", "monitors" | "workflows", ..]
             if write =>
         {
             Kind::Metadata
