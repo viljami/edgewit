@@ -23,8 +23,8 @@ use crate::{
         named::Named,
         query::Query,
         related::Related,
-        request::{self, SearchRequest},
-        sort::{Documents, SegmentKeys, SortField, SortKind, pick, score_value},
+        request::{self, SearchRequest, is_default},
+        sort::{Documents, SegmentKeys, SortField, pick, score_value},
     },
     suggest,
 };
@@ -41,8 +41,6 @@ const KEYS: &[&str] = &[
     "size",
     "sort",
     "_source",
-    "docvalue_fields",
-    "fields",
     "stored_fields",
     "highlight",
     "track_scores",
@@ -85,6 +83,7 @@ pub fn parse(node: &Node) -> Result<InnerHits, IndexError> {
             "name" => name = field.value.as_str().map(str::to_owned),
             // The query's own parameter decides.
             "ignore_unmapped" => {}
+            "fields" | "docvalue_fields" => body.push(fetch_fields::of_object(field)?),
             key if KEYS.contains(&key) => body.push(field.clone()),
             key if UNSUPPORTED.contains(&key) => {
                 if !matches!(&field.value.kind, Kind::Bool(false)) {
@@ -285,21 +284,23 @@ fn of(
 /// The object an `inner_hits` name stands for: `hits`, the page of the objects `found`.
 fn response(request: &SearchRequest, found: &[(DocId, Score)], hits: &[Value]) -> Value {
     let best = found.iter().map(|(_, score)| *score).reduce(f32::max);
-    let max_score = match best {
-        Some(_) if request.size == 0 => None,
-        // As OpenSearch answers.
-        Some(_) if is_field_sorted(request) => request.track_scores.then_some(0.0),
-        best => best,
-    };
     json!({"hits": {
         "total": {"value": found.len(), "relation": "eq"},
-        "max_score": max_score.map(score_value),
+        "max_score": max_score(request, best.map(score_value)),
         "hits": hits,
     }})
 }
 
-fn is_field_sorted(request: &SearchRequest) -> bool {
-    !request.sort.is_empty() && request.sort.iter().all(|spec| spec.field != "_score")
+/// What OpenSearch shows as the best score of the inner hits that `request` asks for, when it is `best`.
+fn max_score(request: &SearchRequest, best: Option<Value>) -> Option<Value> {
+    let best = best.filter(|_| request.size > 0)?;
+    if is_default(&request.sort) {
+        return Some(best);
+    }
+    let has_scores = request.sort.iter().any(|spec| spec.field == "_score");
+    request
+        .track_scores
+        .then(|| if has_scores { best } else { json!(0.0) })
 }
 
 /// The inner hits of one document.
@@ -382,7 +383,7 @@ impl Page<'_> {
         out.insert("_index".into(), meta.name.clone().into());
         out.insert("_id".into(), self.objects.id(object).into());
         out.insert("_nested".into(), self.place(object));
-        let score = (!is_field_sorted(request)).then(|| score_value(hit.score));
+        let score = is_default(&request.sort).then(|| score_value(hit.score));
         out.insert("_score".into(), score.into());
         // As the document would show it with nothing else in it, which is what the paths of filters are for.
         let path = &self.nested.path;
@@ -417,7 +418,7 @@ impl Page<'_> {
         if let Some(marker) = marker {
             marker.mark((&alone, object), &mut out)?;
         }
-        if !request.sort.is_empty() && !matches!(fields, [only] if only.kind == SortKind::Score) {
+        if !is_default(&request.sort) {
             let sort = fields.iter().zip(&hit.keys);
             out.insert(
                 "sort".into(),

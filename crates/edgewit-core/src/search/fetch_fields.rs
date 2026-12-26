@@ -17,7 +17,6 @@ use crate::{
     error::IndexError,
     fields::{self, Indexed, SOURCE, VERSION},
     geo::shape::{self, Reading, Surface, plane::point},
-    json_tree::{Field, Kind},
     mapping::{FieldType, Mappings},
     moment::{Moment, Unit},
     ranges,
@@ -27,64 +26,7 @@ use crate::{
 };
 
 use chosen::{Chosen, is_count, is_number, resolve};
-
-/// One requested field or pattern, and the format its dates show in.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FieldSpec {
-    pub field: String,
-    pub format: Option<String>,
-}
-
-/// Parses `fields` or `docvalue_fields`: an array of names or patterns, or of `{"field", "format"}` objects.
-///
-/// # Errors
-///
-/// OpenSearch's `parsing_exception` for any other shape.
-pub fn parse(field: &Field) -> Result<Vec<FieldSpec>, IndexError> {
-    let shape = || {
-        IndexError::parsing(
-            format!(
-                "[{}] Expected an array of field names or objects",
-                field.name
-            ),
-            field.value.pos,
-        )
-    };
-    let Kind::Array(items) = &field.value.kind else {
-        return Err(shape());
-    };
-    items
-        .iter()
-        .map(|item| match &item.kind {
-            Kind::String(name) => Ok(FieldSpec {
-                field: name.clone(),
-                format: None,
-            }),
-            Kind::Object(parts) => {
-                let mut spec = FieldSpec {
-                    field: String::new(),
-                    format: None,
-                };
-                for part in parts {
-                    match (part.name.as_str(), part.value.as_str()) {
-                        ("field", Some(name)) => name.clone_into(&mut spec.field),
-                        ("format", Some(format)) if format != "use_field_mapping" => {
-                            spec.format = Some(format.to_owned());
-                        }
-                        ("format", Some(_)) | ("include_unmapped", None) => {}
-                        _ => return Err(shape()),
-                    }
-                }
-                if spec.field.is_empty() {
-                    Err(shape())
-                } else {
-                    Ok(spec)
-                }
-            }
-            _ => Err(shape()),
-        })
-        .collect()
-}
+pub use spec::{FieldSpec, of_object, parse};
 
 /// The `fields` of one hit, from its id and its `_source` text; empty when nothing matched. It is an object at `scope`, or
 /// a document when that is empty, whose doc values are its own.
@@ -429,6 +371,7 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
 }
 
 mod chosen;
+mod spec;
 
 #[cfg(test)]
 mod tests;

@@ -31,6 +31,8 @@ pub struct IndexError {
 pub struct Detail {
     /// Where in the request body a parse error is (`line`, `col`), as OpenSearch reports it.
     pub position: Option<Pos>,
+    /// Where the reader was when a plain error came up, which only a parser around it shows.
+    pub reader: Option<Pos>,
     /// The error this one wraps, shown in full as the root cause: a search's shard failure, or the parse error under
     /// an `x_content_parse_exception`.
     pub cause: Option<IndexError>,
@@ -278,7 +280,7 @@ impl IndexError {
         match cause {
             Some(cause) if cause.is_of_read() => cause,
             // A plain Java exception to OpenSearch, which does not look into it for the root cause.
-            Some(cause) if cause.kind.is_plain() => error.with_caused_by(cause),
+            Some(cause) if cause.kind.is_plain() => error.with_caused_by(cause).read_at(pos),
             cause => Self {
                 detail: cause.map(|cause| {
                     // The innermost parser that failed is the root cause.
@@ -293,7 +295,8 @@ impl IndexError {
                     })
                 }),
                 ..error
-            },
+            }
+            .read_at(pos),
         }
     }
 
@@ -380,22 +383,6 @@ impl IndexError {
     #[must_use]
     pub fn metadata(&self) -> &[(&'static str, String)] {
         self.detail.as_ref().map_or(&[], |detail| &detail.metadata)
-    }
-
-    /// Where in the request body this error is, if it says.
-    #[must_use]
-    pub fn position(&self) -> Option<Pos> {
-        self.detail.as_ref().and_then(|detail| detail.position)
-    }
-
-    /// Where in the request body this error or the one that caused it is, if either says.
-    #[must_use]
-    pub fn place(&self) -> Option<Pos> {
-        let cause = self
-            .detail
-            .as_ref()
-            .and_then(|detail| detail.caused_by.as_ref());
-        self.position().or_else(|| cause?.place())
     }
 
     /// OpenSearch's `unavailable_shards_exception`: shard `number` of `index` has no live node (ADR 0022).
@@ -486,6 +473,7 @@ mod carried;
 mod document;
 mod java;
 mod kind;
+mod place;
 mod resource;
 mod search;
 #[cfg(test)]

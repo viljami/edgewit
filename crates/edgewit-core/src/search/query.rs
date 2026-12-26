@@ -138,7 +138,8 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
             "query malformed, empty clause found at [{}:{}]",
             node.pos.line,
             node.pos.col + 1
-        )));
+        ))
+        .read_at(node.end));
     };
     if let Some(second) = fields.get(1) {
         return Err(IndexError::parsing(
@@ -149,7 +150,8 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
             second.pos,
         ));
     }
-    let query = clause(first)?;
+    // Most of OpenSearch's queries check what they were given once they are read.
+    let query = clause(first).map_err(|error| error.read_until(first.value.end))?;
     super::named::note(first, &query);
     Ok(query)
 }

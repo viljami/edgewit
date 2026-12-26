@@ -31,6 +31,19 @@ impl Default for Zone {
 impl Zone {
     pub const UTC: Self = Self::Fixed(0);
 
+    /// What [`Zone::parse`] reads as this zone.
+    #[must_use]
+    pub fn id(&self) -> String {
+        match self {
+            Self::Fixed(millis) => {
+                let minutes = millis.abs() / 60_000;
+                let sign = if *millis < 0 { '-' } else { '+' };
+                format!("{sign}{:02}:{:02}", minutes / 60, minutes % 60)
+            }
+            Self::Named(zone) => zone.iana_name().unwrap_or("UTC").to_owned(),
+        }
+    }
+
     /// Reads a zone id as `java.time.ZoneId.of` does; `None` when it names no zone.
     #[must_use]
     pub fn parse(id: &str) -> Option<Self> {

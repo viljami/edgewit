@@ -130,7 +130,7 @@ impl Given {
                 let query = query::parse(&entry.value);
                 let query = query.map_err(|why| {
                     let what = "failed to parse field [highlight_query]";
-                    let at = super::place(&why, &entry.value);
+                    let at = why.place().unwrap_or(super::stop(&entry.value));
                     IndexError::x_content(at, parser, what, Some(why))
                 })?;
                 self.query = Some(Box::new(query));
