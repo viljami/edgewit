@@ -1,13 +1,15 @@
 //! An expression typed on the fields of an index: which signature each function meets, what its arguments are turned
 //! into, and the errors of one given arguments it does not take.
 
+use std::{collections::HashSet, sync::Arc};
+
 use serde_json::Value;
 
 use super::{
-    Arith, Case, Dialect, Expr, Join, Step, Unit,
+    Arith, Case, Dialect, Expr, Join, Key, Step, Unit,
     conditions::Pattern,
     convert,
-    eval::Bad,
+    eval::{Bad, Context},
     signature::{COMPARED, Function, NUMBER, NUMBERS, Run, resolve},
     value::Val,
 };
@@ -37,6 +39,8 @@ pub(super) enum Node {
     IsNull(Box<Bound>),
     /// Whether any of them holds, as an `IN` asks.
     Any(Vec<Bound>),
+    /// Whether the value is one of many constants, and whether `NULL` is one of them.
+    Among(Box<Bound>, Arc<HashSet<Key>>, bool),
     Like(Box<Bound>, Box<Bound>),
     Regexp(Box<Bound>, Pattern),
     Case(Vec<(Bound, Bound)>, Box<Bound>),
@@ -48,6 +52,9 @@ pub(super) enum Node {
     Call(Run, Vec<Bound>),
     Span(Box<Bound>, Step),
 }
+
+/// How many constants of an `IN` are compared one by one.
+const FEW: usize = 16;
 
 /// The type of a field, or the error of one there is not.
 pub type Fields<'a> = &'a dyn Fn(&str) -> Result<Kind, SqlError>;
@@ -136,7 +143,8 @@ impl Binder<'_> {
             Expr::In(value, list) => {
                 let value = self.bind(value)?;
                 let each = |item: &Expr| self.compare(Op::Eq, value.clone(), self.bind(item)?);
-                truth(Node::Any(list.iter().map(each).collect::<Result<_, _>>()?))
+                let any = list.iter().map(each).collect::<Result<Vec<_>, _>>()?;
+                truth(self.among(&any)?.unwrap_or(Node::Any(any)))
             }
             Expr::Between(value, low, high) => {
                 let value = self.bind(value)?;
@@ -170,6 +178,10 @@ impl Binder<'_> {
                 self.call(name, args)?
             }
             Expr::Span(inner, step) => self.span(self.bind(inner)?, step)?,
+            // Answered before the statement that it stands in is bound.
+            Expr::Select(_) | Expr::InSelect(..) | Expr::Exists(_) => {
+                return Err(SqlError::semantic("A subquery cannot stand here"));
+            }
             Expr::Aggregate(aggregate) => {
                 let name = aggregate.function.name();
                 return Err(self.wrong(format!("can't evaluate on aggregator: {name}")));
@@ -185,6 +197,38 @@ impl Binder<'_> {
             (Some(left), Some(right)) => truth(Node::Compare(op, Box::new(left), Box::new(right))),
             _ => Bound::null(),
         })
+    }
+
+    /// The comparisons `any` of one value with more than [`FEW`] constants as one look among them; `None` where they are
+    /// fewer, or not of one type.
+    fn among(&self, any: &[Bound]) -> Result<Option<Node>, SqlError> {
+        if any.len() <= FEW {
+            return Ok(None);
+        }
+        let context = Context::new(self.dialect);
+        let (mut keys, mut has_null) = (HashSet::new(), false);
+        let mut value: Option<&Bound> = None;
+        for one in any {
+            let Node::Compare(Op::Eq, left, right) = &one.node else {
+                return Ok(None);
+            };
+            let is_constant = match &right.node {
+                Node::Constant(_) => true,
+                Node::Cast(inner) => matches!(inner.node, Node::Constant(_)),
+                _ => false,
+            };
+            if !is_constant || value.is_some_and(|value| value.kind != left.kind) {
+                return Ok(None);
+            }
+            value = Some(left);
+            match right.key(&context, &|_| Value::Null)? {
+                Some(key) => {
+                    keys.insert(key);
+                }
+                None => has_null = true,
+            }
+        }
+        Ok(value.map(|value| Node::Among(Box::new(value.clone()), Arc::new(keys), has_null)))
     }
 
     fn regexp(&self, value: &Expr, pattern: &Expr) -> Result<Bound, SqlError> {

@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use super::parser::Op;
+use super::parser::{Op, Select};
 
 mod aggregate;
 mod bind;
@@ -109,6 +109,12 @@ pub enum Expr {
     Span(Box<Expr>, Step),
     /// An aggregate of the rows of a group.
     Aggregate(Box<Aggregate>),
+    /// `(SELECT ...)`: the one value that it answers.
+    Select(Box<Select>),
+    /// `a IN (SELECT ...)`.
+    InSelect(Box<Expr>, Box<Select>),
+    /// `EXISTS (SELECT ...)`.
+    Exists(Box<Select>),
 }
 
 /// `CASE [operand] WHEN condition THEN value ... [ELSE otherwise] END`.

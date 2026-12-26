@@ -6,8 +6,9 @@ impl Expr {
     /// The expressions right under this one, in the order written.
     pub(super) fn inner(&self) -> Vec<&Self> {
         match self {
-            Self::Field(_) | Self::Literal(_) => Vec::new(),
-            Self::Negate(inner)
+            Self::Field(_) | Self::Literal(_) | Self::Select(_) | Self::Exists(_) => Vec::new(),
+            Self::InSelect(inner, _)
+            | Self::Negate(inner)
             | Self::Not(inner)
             | Self::IsNull(inner)
             | Self::Cast(inner, _)
@@ -70,6 +71,17 @@ impl Expr {
         matches!(self, Self::Aggregate(_)) || self.inner().into_iter().any(Self::has_aggregate)
     }
 
+    /// Adds the parts that are answered by a `SELECT` to `found`, and none that stands in another of them.
+    pub fn subqueries<'a>(&'a self, found: &mut Vec<&'a Self>) {
+        if matches!(self, Self::Select(_) | Self::InSelect(..) | Self::Exists(_)) {
+            found.push(self);
+            return;
+        }
+        for inner in self.inner() {
+            inner.subqueries(found);
+        }
+    }
+
     /// The expression with what `other` gives for a part in the place of that part, from the outside in.
     #[must_use]
     pub fn replaced(&self, other: &dyn Fn(&Self) -> Option<Self>) -> Self {
@@ -80,7 +92,8 @@ impl Expr {
         let boxed = |inner: &Self| Box::new(each(inner));
         let all = |list: &[Self]| list.iter().map(each).collect();
         match self {
-            Self::Field(_) | Self::Literal(_) => self.clone(),
+            Self::Field(_) | Self::Literal(_) | Self::Select(_) | Self::Exists(_) => self.clone(),
+            Self::InSelect(inner, select) => Self::InSelect(boxed(inner), select.clone()),
             Self::Negate(inner) => Self::Negate(boxed(inner)),
             Self::Not(inner) => Self::Not(boxed(inner)),
             Self::IsNull(inner) => Self::IsNull(boxed(inner)),
