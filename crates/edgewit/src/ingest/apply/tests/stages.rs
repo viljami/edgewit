@@ -19,6 +19,7 @@ use crate::{
     ingest::{
         Ingest, Stage,
         apply::{Ingested, Prepared, ROOM, Write},
+        models::Asker,
     },
     pressure::{Held, Pressure},
 };
@@ -39,6 +40,7 @@ fn ingest(stage: Stage, processors: &Value) -> (Ingest, Engine, TempDir) {
         auto_create: AutoCreate::coordinating(&Arc::default()),
         caller: None,
         held: None,
+        models: Asker(Arc::default()),
     };
     (ingest, engine, dir)
 }

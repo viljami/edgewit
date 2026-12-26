@@ -1,5 +1,6 @@
 //! What a pipeline is made of. The compat tests (`search_pipelines.rs`) have what OpenSearch refuses, word for word.
 
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::*;
@@ -69,4 +70,42 @@ fn a_processor_of_another_kind_or_with_options_that_are_no_map_is_refused() {
         let refused = refused(json!({list: [{kind: {}}]}));
         assert_eq!(refused.reason, format!("Invalid processor type {kind}"));
     }
+}
+
+/// The model for a query of `v`, from the `neural_query_enricher`s with `options`.
+fn model(options: &[Value]) -> Result<Option<String>, String> {
+    let enrichers: Vec<Value> = options
+        .iter()
+        .map(|options| json!({"neural_query_enricher": options}))
+        .collect();
+    let pipeline = Pipeline::parse("p", &json!({"request_processors": enrichers}));
+    let model = pipeline.and_then(|pipeline| pipeline.model_for("v"));
+    model.map_err(|error| error.reason)
+}
+
+#[rstest]
+#[case::none(&[], Ok(None))]
+#[case::for_all(&[json!({"default_model_id": "m"})], Ok(Some("m")))]
+#[case::for_the_field(&[json!({"default_model_id": "m", "neural_field_default_id": {"v": "n"}})], Ok(Some("n")))]
+#[case::for_another_field(&[json!({"default_model_id": "m", "neural_field_default_id": {"w": "n"}})], Ok(Some("m")))]
+#[case::the_first(&[json!({"default_model_id": "m"}), json!({"default_model_id": "n"})], Ok(Some("m")))]
+#[case::not_for_the_field(&[json!({"neural_field_default_id": {"w": "n"}})], Err("model id must be provided in neural query or a default model id must be set in search request processor"))]
+#[case::ignored(&[json!({"neural_field_default_id": {"w": "n"}, "ignore_failure": true})], Ok(None))]
+#[case::nothing(&[json!({})], Err("model Id or neural info map either of them should be provided"))]
+#[case::wrong(&[json!({"default_model_id": 5})], Err("[default_model_id] property isn't a string, but of type [java.lang.Integer]"))]
+fn a_pipeline_gives_neural_queries_their_model(
+    #[case] options: &[Value],
+    #[case] expected: Result<Option<&str>, &str>,
+) {
+    let expected = expected
+        .map(|model| model.map(str::to_owned))
+        .map_err(str::to_owned);
+    assert_eq!(model(options), expected);
+}
+
+#[test]
+fn an_enricher_leaves_the_search_as_it_is() {
+    let body =
+        json!({"request_processors": [{"neural_query_enricher": {"default_model_id": "m"}}]});
+    assert_eq!(changed(&body).unwrap(), json!({"size": 1}));
 }
