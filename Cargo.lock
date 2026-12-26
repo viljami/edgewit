@@ -1103,6 +1103,7 @@ name = "edgewit-ltr"
 version = "0.0.0"
 dependencies = [
  "num-traits",
+ "rstest",
  "serde_json",
 ]
 

@@ -1,0 +1,34 @@
+---
+source: crates/edgewit-e2e/tests/compat/learning_to_rank.rs
+expression: shown
+---
+{
+  "again": [
+    [
+      "2",
+      0.6525
+    ],
+    [
+      "1",
+      0.5602
+    ]
+  ],
+  "all": [
+    [
+      "2",
+      0.6006
+    ],
+    [
+      "3",
+      0.5613
+    ],
+    [
+      "1",
+      0.5458
+    ],
+    [
+      "4",
+      0.531
+    ]
+  ]
+}

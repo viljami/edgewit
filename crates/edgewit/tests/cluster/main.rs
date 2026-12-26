@@ -41,6 +41,7 @@ mod inactive;
 mod index_blocks;
 mod ism_actions;
 mod joined;
+mod learning_to_rank;
 mod metrics;
 mod ml;
 mod narrowing;
