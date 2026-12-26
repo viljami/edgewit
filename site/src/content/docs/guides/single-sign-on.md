@@ -9,7 +9,7 @@ OpenSearch's own `config.yml`, so a file you have works here too (9.0.0).
 | Way to sign in | `http_authenticator` | `authentication_backend` |
 |---|---|---|
 | User name and password in Edgewit | `basic` | `intern` |
-| [OpenID Connect](#openid-connect): Keycloak, Entra ID, Okta (10.0.0) | `openid` | `noop` |
+| [OpenID Connect](#openid-connect): Keycloak, Entra ID, Okta, also with [OpenSearch Dashboards](#sign-in-to-opensearch-dashboards) (10.0.0) | `openid` | `noop` |
 | [SAML](#saml): ADFS, Okta, Entra ID, Keycloak, with OpenSearch Dashboards (10.0.0) | `saml` | `noop` |
 | [JSON Web Token](#json-web-tokens) with a key you copy | `jwt` | `noop` |
 | [LDAP or Active Directory](#ldap-and-active-directory): the password they have there (10.0.0) | `basic` | `ldap` |
@@ -94,6 +94,84 @@ A client gets a token from the provider and sends it as `Authorization: Bearer`.
   first token comes, and has none after a restart until the provider answers.
 - **A key that the provider takes back** stops working within an hour. A new key works at once.
 - **`http://` works, but don't use it.** Whoever can change the answer on the way decides who signs in.
+
+### Sign in to OpenSearch Dashboards
+
+Dashboards sends the browser to your provider, and passes the user's token on to Edgewit with every request. This setup was
+tried with OpenSearch Dashboards 3.10 and Keycloak 26.8.
+
+**At the provider,** register a confidential client `opensearch-dashboards`:
+
+- **Address after signing in:** `https://dashboards.example.com/auth/openid/login`, and `https://dashboards.example.com` after signing out. In
+  Keycloak, put `https://dashboards.example.com/*` in both fields.
+- **Roles in the ID token:** that is the token Dashboards sends. Keycloak puts roles only in the access token: add a mapper
+  of the type *User Realm Role* to the client, with the claim name `roles`, *Multivalued* and *Add to ID token* on.
+
+**In `config.yml`** of Edgewit, the audience is the client. The server of Dashboards signs in with a password, so keep that domain
+too:
+
+```yaml
+    authc:
+      company:
+        order: 0
+        http_authenticator:
+          type: openid
+          challenge: false
+          config:
+            openid_connect_url: https://id.example.com/realms/shop/.well-known/openid-configuration
+            subject_key: preferred_username
+            roles_key: roles
+            required_audience: opensearch-dashboards
+        authentication_backend:
+          type: noop
+      passwords:
+        order: 1
+        http_authenticator:
+          type: basic
+          challenge: true
+        authentication_backend:
+          type: intern
+```
+
+**The user of the Dashboards server** and the roles of your users, here everyone with the role `logs-team` at the provider. Users
+need `kibana_user` to open Dashboards, and a role of their own for the data ([`logs_reader`](../users-and-roles/#set-it-up)):
+
+```sh
+api=https://edgewit.example.com:9200/_plugins/_security/api
+curl -u "admin:$EDGEWIT_PASSWORD" -H 'Content-Type: application/json' -X PUT $api/internalusers/kibanaserver \
+  -d "{\"password\": \"$DASHBOARDS_PASSWORD\"}"
+curl -u "admin:$EDGEWIT_PASSWORD" -H 'Content-Type: application/json' -X PUT $api/rolesmapping/kibana_server \
+  -d '{"users": ["kibanaserver"]}'
+curl -u "admin:$EDGEWIT_PASSWORD" -H 'Content-Type: application/json' -X PUT $api/rolesmapping/kibana_user \
+  -d '{"backend_roles": ["logs-team"]}'
+curl -u "admin:$EDGEWIT_PASSWORD" -H 'Content-Type: application/json' -X PUT $api/rolesmapping/logs_reader \
+  -d '{"backend_roles": ["logs-team"]}'
+```
+
+A `PUT` replaces a mapping: name everyone who already has the role too.
+
+**In `opensearch_dashboards.yml`,** with the secrets in the environment of Dashboards:
+
+```yaml
+opensearch.hosts: [https://edgewit.example.com:9200]
+opensearch.username: kibanaserver
+opensearch.password: ${DASHBOARDS_PASSWORD}
+opensearch.requestHeadersAllowlist: [authorization, securitytenant]
+opensearch_security.auth.type: openid
+opensearch_security.openid.connect_url: https://id.example.com/realms/shop/.well-known/openid-configuration
+opensearch_security.openid.client_id: opensearch-dashboards
+opensearch_security.openid.client_secret: ${OPENID_CLIENT_SECRET}
+opensearch_security.openid.base_redirect_url: https://dashboards.example.com
+opensearch_security.openid.scope: openid profile email
+opensearch_security.cookie.secure: true
+```
+
+- **Users stay signed in** when a token expires: Dashboards gets a new one from the provider. Signing out ends the session at the
+  provider too.
+- **"Missing role" after signing in** means that no role is mapped to the user. The provider's roles are not in the ID token, or
+  `kibana_user` is not mapped to them.
+- **A page with only `"statusCode":401`** after signing in means that Edgewit refuses the token. With `EDGEWIT_LOG__LEVEL=debug`, its log says
+  why, such as `the token is refused: its audience (aud) is not required_audience`.
 
 ## SAML
 

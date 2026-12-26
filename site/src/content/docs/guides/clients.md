@@ -137,7 +137,8 @@ Edgewit accepts it. Other tools (Logstash, Data Prepper) should work for the API
 
 ## OpenSearch Dashboards
 
-[OpenSearch Dashboards](https://docs.opensearch.org/3.10/dashboards/) 3.10 runs on Edgewit. This is the setup CI tests:
+[OpenSearch Dashboards](https://docs.opensearch.org/3.10/dashboards/) 3.10 runs on Edgewit. To have users sign in, set it up with
+[OpenID Connect](../single-sign-on/#sign-in-to-opensearch-dashboards) or [SAML](../single-sign-on/#saml). This is the setup CI tests:
 Dashboards without its security plugin, on an Edgewit started with `DISABLE_SECURITY_PLUGIN=true` on a network nothing
 else reaches:
 
