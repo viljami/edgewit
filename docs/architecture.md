@@ -188,7 +188,8 @@ as a `_search` or `_msearch`. `rank_eval` does the same for `_rank_eval` (ADR 02
 `edgewit_core::rank_eval`; `sent_on` has what the two share.
 
 `search_pipeline` has the processors of search pipelines (ADR 0228), `request` and `response`, and `store` keeps the pipelines. In
-`crates/edgewit`, `search::piped` runs one around a search, on the body as JSON and on the rendered answer.
+`crates/edgewit`, `search::piped` runs one around a search, on the body as JSON and on the rendered answer. `Pipeline::model_for` says
+which model `neural_query_enricher` gives a `neural` query.
 
 `term_vectors` lists the words of a document (ADR 0227): `request` reads what is asked, `values` finds the values of a field, `split`
 analyzes them, and `best` keeps the words that `filter` wants. In `crates/edgewit`, `term_vectors::layer` sends each of several
@@ -447,8 +448,14 @@ one allows of another), `connector`, `template` (filling in `${parameters.…}` 
 call) and `Plan::read` (its answers as `tensor::Output`s, through `pre`, `post` and `jsonpath`). `crates/edgewit::ml` serves it:
 `store` keeps the `Registry` in `_ml/ml.json` (one of `cluster::sync::FILES`), `settings` checks URLs against the trusted ones,
 `send` calls the servers through `notifications::connect::Connector` and `outbound::exchange`, which notifications use too, and
-`predict::outputs` is what other parts of the node call. `crates/edgewit-find` searches documents in memory for `_ml` and
+`predict::ask` is what other parts of the node call. `crates/edgewit-find` searches documents in memory for `_ml` and
 `_alerting`.
+
+**Vectors in writes and searches (ADR 0341).** The ingest processors `text_embedding` and `text_chunking` share `processor::texts`,
+the fields that a `field_map` names; `chunker` cuts. A processor asks `ingest::models::Models`, which knows the answers or writes
+down the questions. In `crates/edgewit`, `ingest::apply` runs a document until nothing is asked any more, `ingest::several` does so
+for the operations of a `_bulk` together, and `ingest::models::Asker` asks. `neural_queries::layer`, outside users and roles, finds
+the `neural` queries of a request (`search::neural::each`), asks `_predict` and puts `knn` queries in their place.
 
 ## Decisions
 
