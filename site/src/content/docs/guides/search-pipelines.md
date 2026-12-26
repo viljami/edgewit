@@ -54,7 +54,7 @@ A search with `"size": 10` now reads 50 hits and shows at most 10, each of anoth
 ## Join the scores of a `hybrid`
 
 A [`hybrid` query](../vector-search/#words-and-meaning-in-one-search) finds hits by words and by meaning. Their scores have
-different scales, so a pipeline makes them comparable first (since vNEXT):
+different scales, so a pipeline makes them comparable first (since 22.5.0):
 
 ```sh
 curl -X PUT 'localhost:9200/_search/pipeline/joined' -H 'Content-Type: application/json' -d '{

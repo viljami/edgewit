@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.5.0](https://github.com/viljami/edgewit/compare/v22.4.0...v22.5.0) - 2026-12-26
+
+### Added
+
+- index transforms ([#747](https://github.com/viljami/edgewit/pull/747))
+- hybrid queries join words and meaning in one ranking ([#745](https://github.com/viljami/edgewit/pull/745))
+
 ## [22.4.0](https://github.com/viljami/edgewit/compare/v22.3.0...v22.4.0) - 2026-12-26
 
 ### Added

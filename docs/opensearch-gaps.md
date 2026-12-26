@@ -47,7 +47,7 @@ Still missing:
 |---|---|
 | Zone ids and localized offsets in date patterns | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075), `locale` since 13.0.0 (ADR 0223) |
 | The filters `condition` and `predicate_token_filter`, and `type: scripted` in `index.similarity`, which need Painless | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155); every stemmer and `dictionary_decompounder` in 10.0.0 (ADR 0201); `min_hash` in 19.7.0 (ADR 0266), `hunspell` (ADR 0267) and word lists from files (ADR 0268) in 19.8.0, `hyphenation_decompounder` (ADR 0269) in 19.9.0, `delimited_payload`, `delimited_term_freq` and `type_as_payload` (ADR 0270) and `concatenate_graph` (ADR 0271) in 19.10.0 |
-| Queries: `script_score` with `painless`, `neural` | `hybrid` is done (vNEXT, ADR 0296), `rank_feature` is done (14.6.0, ADR 0233), `percolate` in 14.13.0 (ADR 0240), `intervals` in 15.4.0 (ADR 0245), `span_*` in 16.1.0 (ADR 0246), `more_like_this` in 16.3.0 (ADR 0249), `distance_feature` and `terms` with values from documents in 17.1.0 (ADR 0251). `knn`, and `script_score` with `knn_score`, are done (12.1.0, ADR 0187) |
+| Queries: `script_score` with `painless`, `neural` | `hybrid` is done (22.5.0, ADR 0296), `rank_feature` is done (14.6.0, ADR 0233), `percolate` in 14.13.0 (ADR 0240), `intervals` in 15.4.0 (ADR 0245), `span_*` in 16.1.0 (ADR 0246), `more_like_this` in 16.3.0 (ADR 0249), `distance_feature` and `terms` with values from documents in 17.1.0 (ADR 0251). `knn`, and `script_score` with `knn_score`, are done (12.1.0, ADR 0187) |
 | Aggregations: `scripted_metric` | `composite` has `missing_bucket` and `missing_order` since 15.2.0 (ADR 0244), `geotile_grid` as a source since 19.4.0 (ADR 0263), and orders addresses as numbers (ADR 0242). `children` and `parent` are done (14.9.0, ADR 0232) |
 | `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
 | Search body: `ext`, `_script` in `sort` | Refused with a 400. `profile` is done (ADR 0183); `nested` and `_geo_distance` in `sort`, `terms_set` and `collate` in 14.7.0 (ADR 0230) |
@@ -62,7 +62,7 @@ Still missing:
 | Anomaly detection, neural search, learning to rank; of ML Commons, models that run in the node, batches, streams, agents, memory and tools | `_plugins/_anomaly_detection`, `_plugins/_ml/agents`, `…/memory`, `_ltr` | Models behind a connector are there since 22.0.0 (ADR 0340) |
 | k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models`, `_plugins/_knn/stats`, `warmup`, `clear_cache` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187); nothing needs warming up |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
-| Observability, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (vNEXT, ADR 0321), without `scripted_metric` |
+| Observability, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric` |
 
 ## 6. Security (after M19)
 
