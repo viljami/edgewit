@@ -83,3 +83,17 @@ fn a_user_reads_as_opensearch_writes_it_in_errors() {
         "User [name=kirk, backend_roles=[captain, starfleet], requestedTenant=null]"
     );
 }
+
+/// Those of API keys and plugins, which nobody else may claim.
+#[rstest::rstest]
+#[case("token:x", true)]
+#[case("plugin:x", true)]
+#[case("tokens", false)]
+#[case("ann", false)]
+fn some_names_are_reserved(#[case] name: &str, #[case] expected: bool) {
+    let user = User {
+        name: name.to_owned(),
+        ..User::anonymous()
+    };
+    assert_eq!(user.is_reserved(), expected);
+}
