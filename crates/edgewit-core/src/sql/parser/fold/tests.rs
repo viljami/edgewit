@@ -50,6 +50,7 @@ fn meaning(mut select: Select) -> (Select, Vec<crate::sql::expression::Expr>) {
 )]
 #[case::two("SELECT x.k FROM (SELECT t.a AS k FROM (SELECT a FROM ex) t) x", "SELECT a FROM ex", &["k"])]
 #[case::in_an_object("SELECT o.x FROM (SELECT p AS o FROM ex) t", "SELECT p.x FROM ex", &["o.x"])]
+#[case::in_an_object_of_two("SELECT o.x FROM (SELECT o FROM (SELECT o FROM ex) t) u", "SELECT o.x FROM ex", &["o.x"])]
 #[case::a_name_as_written("SELECT `a * 2` FROM (SELECT a * 2 FROM ex) t", "SELECT a * 2 FROM ex", &["a * 2"])]
 fn a_select_of_a_select_is_one(#[case] sql: &str, #[case] same: &str, #[case] columns: &[&str]) {
     let select = select_of(sql);
