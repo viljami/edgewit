@@ -118,7 +118,7 @@
 
 | `GET`, `POST [/{index}]/_mget` | Multi-get, with the same parameters |
 
-| `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0); `_source` answers with the document (vNEXT) |
+| `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0); `_source` answers with the document (22.2.0) |
 
 | `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0). A document written since the last refresh is a version conflict, here and in `_update_by_query` (15.1.0) |
 
@@ -136,7 +136,7 @@
 
 | `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `include_global_state`, `index_settings` and `ignore_index_settings`; with `"storage_type": "remote_snapshot"` the index is [searched from the snapshot](../../guides/backups/#search-a-snapshot-without-restoring-it) (7.13.0) |
 
-| `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0); an `update` with `_source` answers with its document (vNEXT) |
+| `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0); an `update` with `_source` answers with its document (22.2.0) |
 
 | `POST [/{index}]/_otlp/v1/metrics` | [OpenTelemetry metrics](../../guides/metrics/), a document for each data point (10.0.0). Not in OpenSearch |
 
