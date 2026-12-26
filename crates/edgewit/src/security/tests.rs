@@ -448,6 +448,7 @@ mod api_keys;
 mod async_search;
 mod audit;
 mod changes;
+mod client_cert;
 mod compliance;
 mod config_changes;
 mod external_config;
