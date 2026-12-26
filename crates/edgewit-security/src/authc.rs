@@ -7,6 +7,7 @@
 mod env;
 mod jwt;
 pub mod ldap;
+mod proxy;
 pub mod saml;
 mod source;
 
@@ -19,6 +20,7 @@ pub use self::{
     env::Variables,
     jwt::Jwt,
     ldap::Ldap,
+    proxy::{Proxy, Xff},
     saml::Saml,
     source::{Address, KeySource, Tls},
 };
@@ -44,6 +46,8 @@ pub enum Method {
     Saml(Box<Saml>),
     /// HTTP Basic with the name and password of a user in a directory.
     Ldap(Box<Ldap>),
+    /// A proxy in front of Edgewit that names the user in headers.
+    Proxy(Box<Proxy>),
 }
 
 /// The domains to try, in order.
@@ -54,6 +58,8 @@ pub struct Authc {
     pub roles: Vec<(String, ldap::Roles)>,
     /// Whether a request without credentials runs as [`crate::user::User::anonymous`] (`http.anonymous_auth_enabled`).
     pub anonymous: bool,
+    /// How to find the client behind a proxy (`http.xff`), when that is on.
+    pub xff: Option<Xff>,
     /// The sections of the file that Edgewit reads from its own settings instead.
     pub unread: Vec<String>,
 }
@@ -68,6 +74,7 @@ impl Default for Authc {
             }],
             roles: Vec::new(),
             anonymous: false,
+            xff: None,
             unread: Vec::new(),
         }
     }
@@ -99,13 +106,7 @@ struct Dynamic {
 #[serde(default)]
 struct Http {
     anonymous_auth_enabled: bool,
-    xff: Xff,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Xff {
-    enabled: bool,
+    xff: Map<String, Value>,
 }
 
 #[derive(Deserialize)]
@@ -184,24 +185,32 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
     let File { config } =
         serde_json::from_value(value).map_err(|err| refused(format!("config: {err}")))?;
     let dynamic = config.dynamic;
-    for (is_on, what) in [
-        (dynamic.http.xff.enabled, "http.xff.enabled"),
-        (dynamic.disable_rest_auth, "disable_rest_auth"),
-    ] {
-        if is_on {
-            return Err(refused(format!("{what} is not supported: set it to false")));
-        }
+    if dynamic.disable_rest_auth {
+        return Err(refused(
+            "disable_rest_auth is not supported: set it to false".to_owned(),
+        ));
     }
+    // One that is off may say anything, as a domain may.
+    let xff = dynamic.http.xff;
+    let xff = match xff.get("enabled") {
+        Some(Value::Bool(true)) => Some(Xff::new(xff).map_err(refused)?),
+        _ => None,
+    };
 
     let mut domains = Vec::new();
     for (name, value) in dynamic.authc.into_iter().filter(is_on) {
         let refused = |why: String| refused(format!("authc.{name}: {why}"));
         let file: DomainFile = section(value, variables).map_err(refused)?;
         if file.http_enabled {
-            domains.push((
-                file.order,
-                domain(name.clone(), file, dir).map_err(refused)?,
-            ));
+            let order = file.order;
+            let domain = domain(name.clone(), file, dir).map_err(refused)?;
+            if matches!(domain.method, Method::Proxy(_)) && xff.is_none() {
+                return Err(refused(
+                    "a proxy needs http.xff.enabled, and its address in http.xff.internalProxies"
+                        .to_owned(),
+                ));
+            }
+            domains.push((order, domain));
         }
     }
     if domains.is_empty() {
@@ -235,6 +244,7 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
         domains: domains.into_iter().map(|(_, domain)| domain).collect(),
         roles,
         anonymous: dynamic.http.anonymous_auth_enabled,
+        xff,
         unread: dynamic.others.into_iter().map(|(name, _)| name).collect(),
     })
 }
@@ -267,6 +277,10 @@ fn domain(name: String, file: DomainFile, dir: &Path) -> Result<Domain, String> 
             kind == "openid",
             config.unwrap_or_default(),
             dir,
+        )?)),
+        ("proxy" | "extended-proxy", "noop") => Method::Proxy(Box::new(Proxy::new(
+            kind == "extended-proxy",
+            config.unwrap_or_default(),
         )?)),
         ("saml", "noop") => Method::Saml(Box::new(Saml::new(config.unwrap_or_default(), dir)?)),
         _ => {
