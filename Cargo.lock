@@ -1117,6 +1117,7 @@ dependencies = [
  "base64 0.22.1",
  "edgewit-core",
  "jiff",
+ "rstest",
  "serde",
  "serde_json",
 ]
