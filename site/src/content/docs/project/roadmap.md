@@ -9,8 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Alerts about single documents.** Monitors that tell about each log line that matches, and monitors that run others in order.
-2. **Answers from your documents,** with the sources they come from, and agents that use searches as tools.
+1. **Answers from your documents,** with the sources they come from, and agents that use searches as tools.
 
 ## Later, if you need it
 
