@@ -91,3 +91,7 @@ A search that fails has its error under `failures`, and the mean is that of the 
 
 The user needs `indices:data/read/rank_eval` on the indices, and what a [`_msearch`](../users-and-roles/) needs. The searches find
 what the user may see, so two users can get two scores.
+
+## More searches than you can rate
+
+[Search experiments](../search-experiments/) take the searches from what people type and the ratings from what they click (vNEXT).
