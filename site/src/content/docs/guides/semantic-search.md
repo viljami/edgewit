@@ -67,13 +67,13 @@ curl localhost:9200/notes/_search -H 'Content-Type: application/json' -d '{
 ```
 
 `neural` is a [`knn` query](../vector-search/) for the vector of `query_text`, so it takes the same options: `k` (default 10), or
-`max_distance` or `min_score` in its place, a `filter` that chooses what to search, `boost`, and `rescore`. It can go into a `bool`
-beside a `match`, so that the words count too:
+`max_distance` or `min_score` in its place, a `filter` that chooses what to search, `boost`, and `rescore`. In a
+[`hybrid` query](../vector-search/#words-and-meaning-in-one-search) beside a `match`, the words count too:
 
 ```json
-{ "query": { "bool": { "should": [
+{ "query": { "hybrid": { "queries": [
   { "match": { "note": "engine is overheating" } },
-  { "neural": { "note_vector": { "query_text": "engine is overheating", "model_id": "embedder", "k": 50, "boost": 5 } } }
+  { "neural": { "note_vector": { "query_text": "engine is overheating", "model_id": "embedder", "k": 50 } } }
 ] } } }
 ```
 
@@ -146,5 +146,5 @@ the index.
   document is on another node.
 - The vectors take disk and each search reads them: see [how large vectors are](../vector-search/).
 - `neural` does not work in the filter of an alias, in a [saved search](../saved-searches/) or in `filter_query`.
-- Sparse vectors (`neural_sparse`, `sparse_encoding`), `semantic` fields and `hybrid` queries are not there yet. The
+- Sparse vectors (`neural_sparse`, `sparse_encoding`) and `semantic` fields are not there yet. The
   [roadmap](../../project/roadmap/) says what comes next.
