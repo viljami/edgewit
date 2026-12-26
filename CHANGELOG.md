@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [21.0.0](https://github.com/viljami/edgewit/compare/v20.3.0...v21.0.0) - 2026-12-26
+
+### Added
+
+- [**breaking**] parameters that passed without effect work or are refused
+
+### Fixed
+
+- two first writes at once no longer refuse one of them
+
 ## [20.3.0](https://github.com/viljami/edgewit/compare/v20.2.1...v20.3.0) - 2026-12-26
 
 ### Added
