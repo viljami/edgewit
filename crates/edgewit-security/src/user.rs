@@ -37,6 +37,17 @@ impl User {
         }
     }
 
+    /// Who sends a request without credentials, where that is allowed.
+    #[must_use]
+    pub fn anonymous() -> Self {
+        Self {
+            name: "opendistro_security_anonymous".to_owned(),
+            backend_roles: vec!["opendistro_security_anonymous_backendrole".to_owned()],
+            attributes: BTreeMap::new(),
+            security_roles: Vec::new(),
+        }
+    }
+
     /// The user's attributes under the names OpenSearch lists them by and roles use them by: `attr.internal.<name>` for
     /// an internal user's, `attr.jwt.<claim>` for those of a token, `attr.ldap.<name>` for those of a directory.
     pub fn named_attributes(&self) -> impl Iterator<Item = (String, &str)> {
