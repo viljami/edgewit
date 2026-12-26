@@ -98,6 +98,53 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::transform_list(Method::GET, "/_plugins/_transform", Kind::Local)]
 #[case::transform_preview(Method::POST, "/_plugins/_transform/_preview", Kind::Search)]
 #[case::transform_preview_at_root(Method::POST, "/_plugins/_transform", Kind::Search)]
+#[case::detector_create(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors",
+    Kind::RemoteMetadata
+)]
+#[case::detector_replace(
+    Method::PUT,
+    "/_plugins/_anomaly_detection/detectors/d",
+    Kind::RemoteMetadata
+)]
+#[case::detector_start(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/d/_start",
+    Kind::RemoteMetadata
+)]
+#[case::detector_get(Method::GET, "/_plugins/_anomaly_detection/detectors/d", Kind::Local)]
+#[case::detector_search(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/_search",
+    Kind::Local
+)]
+#[case::detector_validate(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/_validate/model",
+    Kind::Local
+)]
+#[case::detector_preview(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/d/_preview",
+    Kind::Local
+)]
+#[case::detector_top(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/d/results/_topAnomalies",
+    Kind::Local
+)]
+#[case::detector_results_delete(
+    Method::DELETE,
+    "/_plugins/_anomaly_detection/detectors/results",
+    Kind::Local
+)]
+#[case::detector_profile(
+    Method::GET,
+    "/_plugins/_anomaly_detection/detectors/d/_profile",
+    Kind::Manager
+)]
+#[case::detector_stats(Method::GET, "/_plugins/_anomaly_detection/stats", Kind::Manager)]
 #[case::monitor_search(Method::POST, "/_plugins/_alerting/monitors/_search", Kind::Local)]
 #[case::monitor_put(Method::PUT, "/_plugins/_alerting/monitors/m", Kind::Metadata)]
 #[case::monitor_get(Method::GET, "/_plugins/_alerting/monitors/m", Kind::Local)]

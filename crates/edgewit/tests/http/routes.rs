@@ -137,6 +137,68 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ),
     ("/_plugins/_alerting/monitors/{id}/_execute", &["post"]),
     ("/_plugins/_alerting/stats", &["get"]),
+    ("/_plugins/_anomaly_detection/detectors", &["post"]),
+    ("/_plugins/_anomaly_detection/detectors/_preview", &["post"]),
+    (
+        "/_plugins/_anomaly_detection/detectors/_search",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/_validate",
+        &["post"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/_validate/{types}",
+        &["post"],
+    ),
+    ("/_plugins/_anomaly_detection/detectors/count", &["get"]),
+    ("/_plugins/_anomaly_detection/detectors/match", &["get"]),
+    (
+        "/_plugins/_anomaly_detection/detectors/results",
+        &["delete"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/results/_search",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/results/_search/{index}",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/tasks/_search",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/{id}",
+        &["delete", "get", "put"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/{id}/_preview",
+        &["post"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/{id}/_profile",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/{id}/_profile/{types}",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/{id}/_start",
+        &["post"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/{id}/_stop",
+        &["post"],
+    ),
+    (
+        "/_plugins/_anomaly_detection/detectors/{id}/results/_topAnomalies",
+        &["get", "post"],
+    ),
+    ("/_plugins/_anomaly_detection/stats", &["get"]),
+    ("/_plugins/_anomaly_detection/stats/{stats}", &["get"]),
     ("/_plugins/_asynchronous_search", &["post"]),
     (
         "/_plugins/_asynchronous_search/_nodes/{node_id}/stats",
