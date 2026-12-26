@@ -43,13 +43,11 @@ commit_parsers = [
 
 [[package]]
 name = "edgewit-agent-memory"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-agents"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit"
@@ -60,6 +58,8 @@ git_release_name = "v{{ version }}"
 changelog_update = true
 changelog_path = "CHANGELOG.md"
 changelog_include = [
+  "edgewit-agent-memory",
+  "edgewit-agents",
   "edgewit-alerting",
   "edgewit-cluster",
   "edgewit-core",
