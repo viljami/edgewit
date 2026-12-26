@@ -19,6 +19,8 @@ curl 'localhost:9200/shop/_search?filter_path=profile' -H 'content-type: applica
 }'
 ```
 
+A search that is slow because it reads a lot can [run while you do something else](../long-searches/).
+
 ## The query
 
 `profile.shards[].searches[].query` is a tree of the clauses. Without the `breakdown`, this one reads:

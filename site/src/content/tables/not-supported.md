@@ -37,4 +37,4 @@
 
 | Alerting | `doc_level_monitor`, PPL and composite monitors, findings, comments, destinations, script `params`; the other [monitors](../../guides/alerting/) work |
 | ML Commons | models that run in the node, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute`, agents, memory and tools; [models over the network](../../guides/models/) work |
-| Other plugins | anomaly detection, the models and statistics of k-NN, transforms, asynchronous search |
+| Other plugins | anomaly detection, the models and statistics of k-NN, transforms |
