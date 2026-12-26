@@ -1,0 +1,182 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_relevance/experiments.rs
+expression: "shown(&all, &names)"
+---
+{
+  "experiment": {
+    "id": "[the experiment]",
+    "inputSignature": null,
+    "isScheduled": false,
+    "judgmentList": [
+      "[the judgment]"
+    ],
+    "name": "POINTWISE_EVALUATION",
+    "querySetId": "[the query set]",
+    "results": [
+      {
+        "evaluationId": "[uuid]",
+        "queryText": "hat",
+        "searchConfigurationId": "[the plain search]"
+      },
+      {
+        "evaluationId": "[uuid]",
+        "queryText": "red shoe",
+        "searchConfigurationId": "[the plain search]"
+      },
+      {
+        "evaluationId": null,
+        "queryText": "zzz",
+        "searchConfigurationId": "[the plain search]"
+      }
+    ],
+    "scheduledExperimentJobId": null,
+    "searchConfigurationList": [
+      "[the plain search]"
+    ],
+    "size": 3,
+    "status": "COMPLETED",
+    "timestamp": "[time]",
+    "type": "POINTWISE_EVALUATION"
+  },
+  "results": [
+    {
+      "documentIds": [
+        "3",
+        "4"
+      ],
+      "experimentId": "[the experiment]",
+      "experimentVariantId": "[uuid]",
+      "id": "[uuid]",
+      "judgmentIds": [
+        "[the judgment]"
+      ],
+      "metrics": [
+        {
+          "metric": "Coverage@3",
+          "value": 0.5
+        },
+        {
+          "metric": "Precision@3",
+          "value": 0.5
+        },
+        {
+          "metric": "Recall@3",
+          "value": 1.0
+        },
+        {
+          "metric": "MAP@3",
+          "value": 0.5
+        },
+        {
+          "metric": "MRR",
+          "value": 0.5
+        },
+        {
+          "metric": "DCG@3",
+          "value": 4.42
+        },
+        {
+          "metric": "NDCG@3",
+          "value": 0.63
+        }
+      ],
+      "searchConfigurationId": "[the plain search]",
+      "searchText": "hat",
+      "timestamp": "[time]",
+      "took": "[time]"
+    },
+    {
+      "documentIds": [
+        "1",
+        "2",
+        "3"
+      ],
+      "experimentId": "[the experiment]",
+      "experimentVariantId": "[uuid]",
+      "id": "[uuid]",
+      "judgmentIds": [
+        "[the judgment]"
+      ],
+      "metrics": [
+        {
+          "metric": "Coverage@3",
+          "value": 0.67
+        },
+        {
+          "metric": "Precision@3",
+          "value": 0.33
+        },
+        {
+          "metric": "Recall@3",
+          "value": 1.0
+        },
+        {
+          "metric": "MAP@3",
+          "value": 1.0
+        },
+        {
+          "metric": "MRR",
+          "value": 1.0
+        },
+        {
+          "metric": "DCG@3",
+          "value": 1.21
+        },
+        {
+          "metric": "NDCG@3",
+          "value": 0.93
+        }
+      ],
+      "searchConfigurationId": "[the plain search]",
+      "searchText": "red shoe",
+      "timestamp": "[time]",
+      "took": "[time]"
+    }
+  ],
+  "variants": [
+    {
+      "experimentId": "[the experiment]",
+      "id": "[uuid]",
+      "parameters": {
+        "searchConfigId": "[the plain search]",
+        "searchPipeline": ""
+      },
+      "results": {
+        "details": "no search hits found",
+        "evaluationResultId": "[uuid]",
+        "took": "[time]"
+      },
+      "status": "COMPLETED",
+      "timestamp": "[time]",
+      "type": "POINTWISE_EVALUATION"
+    },
+    {
+      "experimentId": "[the experiment]",
+      "id": "[uuid]",
+      "parameters": {
+        "searchConfigId": "[the plain search]",
+        "searchPipeline": ""
+      },
+      "results": {
+        "evaluationResultId": "[uuid]"
+      },
+      "status": "COMPLETED",
+      "timestamp": "[time]",
+      "type": "POINTWISE_EVALUATION"
+    },
+    {
+      "experimentId": "[the experiment]",
+      "id": "[uuid]",
+      "parameters": {
+        "searchConfigId": "[the plain search]",
+        "searchPipeline": ""
+      },
+      "results": {
+        "evaluationResultId": "[uuid]"
+      },
+      "status": "COMPLETED",
+      "timestamp": "[time]",
+      "type": "POINTWISE_EVALUATION"
+    }
+  ]
+}

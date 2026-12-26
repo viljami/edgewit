@@ -5610,6 +5610,501 @@
         "summary": "Handles `POST /_plugins/_rollup/jobs/{id}/_stop`: disables the job."
       }
     },
+    "/_plugins/_search_relevance/experiments": {
+      "put": {
+        "description": "# Errors\n\n400 for an experiment that cannot be used, or that names something that is not there.",
+        "operationId": "create",
+        "responses": {
+          "200": {
+            "description": "The `experiment_id`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_search_relevance/experiments`: searches for each query of a query set with one or two search\nconfigurations, in the background, and measures the hits.",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/experiments/schedule": {
+      "get": {
+        "description": "# Errors\n\n400 for a sort that cannot be used.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "They are the hits of a search."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_search_relevance/experiments/schedule`: all schedules, the newest first.",
+        "tags": [
+          "schedules"
+        ]
+      },
+      "post": {
+        "description": "# Errors\n\n400 for an expression that cannot be used, 404 for an experiment that is not there.",
+        "operationId": "create",
+        "responses": {
+          "200": {
+            "description": "The `job_id`, which is the id of the experiment."
+          },
+          "400": {
+            "description": "The expression cannot be used."
+          },
+          "404": {
+            "description": "No such experiment."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_search_relevance/experiments/schedule`: runs an experiment again whenever a cron expression\nsays so.",
+        "tags": [
+          "schedules"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/experiments/schedule/{id}": {
+      "delete": {
+        "description": "# Errors\n\nThose of the index.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The experiment.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is gone."
+          },
+          "404": {
+            "description": "The experiment has none."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_search_relevance/experiments/schedule/{id}`: the experiment does not run again on its own.",
+        "tags": [
+          "schedules"
+        ]
+      },
+      "get": {
+        "description": "# Errors\n\n404 when the experiment has none.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The experiment.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is the only hit of a search."
+          },
+          "404": {
+            "description": "The experiment has none."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_search_relevance/experiments/schedule/{id}`.",
+        "tags": [
+          "schedules"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/experiments/{id}": {
+      "patch": {
+        "description": "# Errors\n\n400 without either, 404 for an experiment that is not there, and 409 for one that runs.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The experiment.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is changed."
+          },
+          "400": {
+            "description": "There is nothing to change."
+          },
+          "404": {
+            "description": "No such experiment."
+          },
+          "409": {
+            "description": "It runs."
+          }
+        },
+        "summary": "Handles `PATCH /_plugins/_search_relevance/experiments/{id}`: changes the `name` or the `description`.",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/experiments/{id}/validate": {
+      "get": {
+        "description": "# Errors\n\n404 for an experiment that is not there.",
+        "operationId": "validate",
+        "parameters": [
+          {
+            "description": "The experiment.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The `status`, `VALID`, `DRIFTED` or `UNAVAILABLE`, and the `drifted_inputs`."
+          },
+          "404": {
+            "description": "No such experiment."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_search_relevance/experiments/{id}/validate`: whether what the experiment used is still the\nsame.",
+        "tags": [
+          "experiments"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/judgments": {
+      "put": {
+        "description": "# Errors\n\n400 for a judgment that cannot be used. Ratings that cannot be used give the judgment the status `ERROR`.",
+        "operationId": "create",
+        "responses": {
+          "200": {
+            "description": "The `judgment_id`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_search_relevance/judgments`: keeps the ratings in the body, or those that clicks give, which\nare counted in the background.",
+        "tags": [
+          "judgments"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/judgments/{id}": {
+      "put": {
+        "description": "# Errors\n\n400 for ratings that cannot be used, 404 for a judgment or a query that is not there, 409 while the model rates.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The judgment.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ratings are corrected."
+          },
+          "400": {
+            "description": "They cannot be used."
+          },
+          "404": {
+            "description": "No such judgment or query."
+          },
+          "409": {
+            "description": "The model still rates."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_search_relevance/judgments/{id}`: corrects ratings of a language model, or adds those that it\ndid not give.",
+        "tags": [
+          "corrected"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/judgments/{id}/_retry": {
+      "post": {
+        "description": "# Errors\n\n400 when nothing failed, 404 for a judgment that is not there, 409 while the model rates.",
+        "operationId": "retry",
+        "parameters": [
+          {
+            "description": "The judgment.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It begins."
+          },
+          "400": {
+            "description": "Nothing failed."
+          },
+          "404": {
+            "description": "No such judgment."
+          },
+          "409": {
+            "description": "The model still rates."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_search_relevance/judgments/{id}/_retry`: has the model rate the documents again that it\nfailed on, in the background.",
+        "tags": [
+          "corrected"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/query_sets": {
+      "post": {
+        "description": "# Errors\n\n400 for a `sampling` that is none, 403 for a sample that is too large, and 409 without the index of the searches.",
+        "operationId": "sample",
+        "responses": {
+          "200": {
+            "description": "The `query_set_id`."
+          },
+          "400": {
+            "description": "The `sampling` is none of `pptss`, `random` and `topn`."
+          },
+          "403": {
+            "description": "The sample is too large."
+          },
+          "409": {
+            "description": "The index of the searches is not there."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_search_relevance/query_sets`: keeps a sample of what people searched, as User Behavior\nInsights know it.",
+        "tags": [
+          "query_sets"
+        ]
+      },
+      "put": {
+        "description": "# Errors\n\n400 for queries that cannot be used, and 403 for more than `plugins.search_relevance.query_set.maximum`.",
+        "operationId": "create",
+        "responses": {
+          "200": {
+            "description": "The `query_set_id`."
+          },
+          "400": {
+            "description": "The queries cannot be used."
+          },
+          "403": {
+            "description": "There are too many."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_search_relevance/query_sets`: keeps the queries in the body.",
+        "tags": [
+          "query_sets"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/search_configurations": {
+      "put": {
+        "description": "# Errors\n\n400 for one that cannot be used.",
+        "operationId": "create",
+        "responses": {
+          "200": {
+            "description": "The `search_configuration_id`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_search_relevance/search_configurations`: keeps the `query`, a search as text, for an `index`.",
+        "tags": [
+          "configurations"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a number that there is not, 403 when they are turned off.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The numbers."
+          },
+          "400": {
+            "description": "There is no such number."
+          },
+          "403": {
+            "description": "They are turned off."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_search_relevance/stats`: how often this node made judgments and ran experiments. After\nanother `/` come the names of the numbers to show.",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/{things}": {
+      "get": {
+        "description": "# Errors\n\n400 for a sort that cannot be used.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "`query_sets`, `search_configurations`, `judgments` or `experiments`.",
+            "in": "path",
+            "name": "things",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "They are the hits of a search."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_search_relevance/{things}`: all of them, the newest first. The body can have a `size` and a\n`sort`.",
+        "tags": [
+          "listed"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/{things}/_search": {
+      "get": {
+        "description": "# Errors\n\nThose of a search.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "description": "`query_sets`, `search_configurations`, `judgments` or `experiments`.",
+            "in": "path",
+            "name": "things",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the search found."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_search_relevance/{things}/_search`: a search of them. The results of experiments, which can be\nlong, are only there when the `_source` says so.",
+        "tags": [
+          "listed"
+        ]
+      },
+      "post": {
+        "description": "# Errors\n\nThose of a search.",
+        "operationId": "search_post",
+        "parameters": [
+          {
+            "description": "`query_sets`, `search_configurations`, `judgments` or `experiments`.",
+            "in": "path",
+            "name": "things",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the search found."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_search_relevance/{things}/_search`: the search of `GET`.",
+        "tags": [
+          "listed"
+        ]
+      }
+    },
+    "/_plugins/_search_relevance/{things}/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 when it is not there, 409 while an experiment uses it.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "`query_sets`, `search_configurations`, `judgments` or `experiments`.",
+            "in": "path",
+            "name": "things",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is gone."
+          },
+          "404": {
+            "description": "It was not there."
+          },
+          "409": {
+            "description": "An experiment uses it."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_search_relevance/{things}/{id}`. With an experiment go its results.",
+        "tags": [
+          "listed"
+        ]
+      },
+      "get": {
+        "description": "# Errors\n\n404 when it is not there.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "`query_sets`, `search_configurations`, `judgments` or `experiments`.",
+            "in": "path",
+            "name": "things",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Its id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is the only hit of a search."
+          },
+          "404": {
+            "description": "It is not there."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_search_relevance/{things}/{id}`.",
+        "tags": [
+          "listed"
+        ]
+      }
+    },
     "/_plugins/_sm/policies": {
       "get": {
         "description": "# Errors\n\n400 for an unknown parameter.",
@@ -6102,6 +6597,18 @@
           }
         },
         "summary": "Handles `POST /_plugins/_transform/{id}/_stop`: turns the transform off. A run ends soon, and goes on from there\nafter `_start`."
+      }
+    },
+    "/_plugins/ubi/initialize": {
+      "post": {
+        "description": "# Errors\n\n400 for an unknown parameter, and those of making an index.",
+        "operationId": "initialize",
+        "responses": {
+          "200": {
+            "description": "The indices are there."
+          }
+        },
+        "summary": "Handles `POST /_plugins/ubi/initialize`: makes the indices `ubi_queries` and `ubi_events` unless they are there."
       }
     },
     "/_prometheus/api/v1/write": {

@@ -243,6 +243,7 @@ mod search_body_keys;
 mod search_groups;
 mod search_pipelines;
 mod search_queue;
+mod search_relevance;
 mod search_replicas;
 mod search_templates;
 mod search_timeout;

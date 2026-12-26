@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-ltr"
 description = "Learning to rank as OpenSearch's plugin has it: features, sets of features, and the models that turn their scores into one, without searching anything (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

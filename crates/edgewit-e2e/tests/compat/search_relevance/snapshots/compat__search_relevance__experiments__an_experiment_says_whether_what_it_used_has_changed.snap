@@ -1,0 +1,18 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_relevance/experiments.rs
+expression: "[before, after]"
+---
+[
+  {
+    "drifted_inputs": [],
+    "message": "Experiment inputs match the stored execution fingerprint.",
+    "status": "VALID"
+  },
+  {
+    "drifted_inputs": [
+      "query_set"
+    ],
+    "message": "QuerySet has changed since execution.",
+    "status": "DRIFTED"
+  }
+]

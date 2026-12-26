@@ -37,6 +37,7 @@ use crate::{
     },
     security::{Caller, restrictions::Reader},
     state::AppState,
+    ubi::{self, Noted},
 };
 
 pub(crate) mod header;
@@ -59,6 +60,8 @@ struct Item {
     raw: Bytes,
     /// Its search pipeline.
     piped: Option<Piped>,
+    /// What it says about its user.
+    noted: Option<Noted>,
     /// The header's custom `routing`: only its shards are searched.
     routing: Option<String>,
     /// The header's index options.
@@ -133,12 +136,13 @@ async fn item(
         raw
     };
     let (own, raw) = piped::take(raw);
-    let parsed = match piped::parse(&raw) {
+    let mut parsed = match piped::parse(&raw) {
         Err(error) if error.is_of_read() => {
             return Ok(Err(OpenSearchError::from(error).body()));
         }
         parsed => parsed?,
     };
+    let (noted, raw) = ubi::take(&mut parsed, raw);
     let of_all = params::last(query, "search_type");
     let dfs = search_type(header.search_type.as_deref().or(of_all))?;
     let is_on_some = header.names_indices || default.is_some();
@@ -170,6 +174,7 @@ async fn item(
         routing,
         options: header.options,
         piped,
+        noted,
     }))
 }
 
@@ -244,8 +249,9 @@ async fn run(
                 };
                 match answer(&engine, &searched, &mut item.parsed, &item.raw) {
                     Ok(answer) => {
-                        let by = (&*node, reader.subject());
-                        match handle.block_on(finished(answer, item.piped.as_ref(), by)) {
+                        let done = (item.piped.as_ref(), item.noted.take());
+                        let by = (&engine, &node, reader.subject());
+                        match handle.block_on(finished(answer, done, by)) {
                             Ok(answer) => kept(answer, one, &mut held),
                             Err(refused) => refused,
                         }
@@ -264,7 +270,7 @@ async fn run(
 
 /// The answer of the search `item` in a cluster.
 async fn one_of(
-    (cluster, engine, node): (&Arc<Cluster>, &Arc<Engine>, &Node),
+    (cluster, engine, node): (&Arc<Cluster>, &Arc<Engine>, &Arc<Node>),
     reader: &Reader,
     item: Item,
     held: &mut Vec<Held>,
@@ -288,8 +294,8 @@ async fn one_of(
     };
     match answer {
         Ok(answer) => {
-            let by = (node, reader.subject());
-            match finished(answer, item.piped.as_ref(), by).await {
+            let done = (item.piped.as_ref(), item.noted);
+            match finished(answer, done, (engine, node, reader.subject())).await {
                 Ok(answer) => kept(answer, started, held),
                 Err(refused) => refused,
             }
@@ -298,15 +304,20 @@ async fn one_of(
     }
 }
 
-/// The `answer` of a search after its pipeline, whose models `by` asks; the refusal when that fails.
+/// The `answer` of a search after its pipeline, whose models `by` asks, when it is noted for its user; the refusal when
+/// that fails.
 async fn finished(
     mut answer: Value,
-    piped: Option<&Piped>,
-    by: (&Node, Option<&Subject>),
+    (piped, noted): (Option<&Piped>, Option<Noted>),
+    (engine, node, subject): (&Arc<Engine>, &Arc<Node>, Option<&Subject>),
 ) -> Result<Value, Value> {
     if let Some(piped) = piped {
-        let done = piped.finish(&mut answer, by).await;
+        let done = piped.finish(&mut answer, (node, subject)).await;
         done.map_err(OpenSearchError::body)?;
+    }
+    if let Some(noted) = noted {
+        let kept = noted.keep(engine, node, &answer);
+        kept.map_err(OpenSearchError::body)?;
     }
     Ok(answer)
 }

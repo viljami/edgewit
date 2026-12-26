@@ -400,8 +400,26 @@ fn every_documented_endpoint_has_a_permission() {
     let document = crate::documented_routes().into_openapi();
     let placeholder = regex::Regex::new(r"\{[^}]+\}").expect("regex");
     let mut unclassified = Vec::new();
-    for (path, item) in &document.paths.paths {
-        let concrete = placeholder.replace_all(path, "x");
+    // `{things}` stands for one of four words, each with actions of its own.
+    let things = [
+        "query_sets",
+        "search_configurations",
+        "judgments",
+        "experiments",
+    ];
+    let paths = document.paths.paths.iter().flat_map(|(path, item)| {
+        let count = if path.contains("{things}") {
+            things.len()
+        } else {
+            1
+        };
+        things
+            .iter()
+            .take(count)
+            .map(move |thing| (path.replace("{things}", thing), item))
+    });
+    for (path, item) in paths {
+        let concrete = placeholder.replace_all(&path, "x");
         let methods = [
             ("GET", item.get.is_some()),
             ("PUT", item.put.is_some()),

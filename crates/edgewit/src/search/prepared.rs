@@ -16,8 +16,13 @@ use super::{
     search_type, timeout, whole,
 };
 use crate::{
-    cluster::ccs, error::OpenSearchError, indices::reject_path, params, preference::Preference,
+    cluster::ccs,
+    error::OpenSearchError,
+    indices::reject_path,
+    params,
+    preference::Preference,
     render,
+    ubi::{self, Noted},
 };
 
 /// The point in time a search reads: its id and the keep-alive to renew it to.
@@ -29,6 +34,7 @@ pub(crate) struct Prepared {
     request: Request,
     parsed: SearchRequest,
     piped: Option<Piped>,
+    noted: Option<Noted>,
     pit: Option<Pit>,
     preference: Preference,
     started: Instant,
@@ -76,7 +82,7 @@ impl Prepared {
         let pretty = render::is_pretty(&request.query)?;
         let mut preference = Preference::parse(&request.query).map_err(OpenSearchError::from)?;
         let dfs = search_type(params::last(&request.query, "search_type"))?;
-        let (piped, mut parsed) = pipeline(&held, &mut request).await?;
+        let (noted, piped, mut parsed) = pipeline(&held, &mut request).await?;
         if let Some(piped) = &piped {
             preference.routing = piped.routing();
         }
@@ -100,6 +106,7 @@ impl Prepared {
             request,
             parsed,
             piped,
+            noted,
             pit,
             preference,
             started,
@@ -130,8 +137,9 @@ impl Prepared {
     /// # Errors
     ///
     /// Those of the search: a missing index, a query that does not fit the mapping.
-    pub async fn run(self) -> Result<Value, Response> {
+    pub async fn run(mut self) -> Result<Value, Response> {
         let (whole, started) = (self.parsed.whole, self.started);
+        let (noted, engine) = (self.noted.take(), Arc::clone(&self.held.engine));
         let (node, reader) = (Arc::clone(&self.held.node), self.request.reader.clone());
         let (piped, answer) = Box::pin(self.answer()).await;
         let mut body = answer?;
@@ -140,6 +148,10 @@ impl Prepared {
         }
         if let Some(piped) = &piped {
             piped.finish(&mut body, (&node, reader.subject())).await?;
+        }
+        if let Some(noted) = noted {
+            let id = noted.keep(&engine, &node, &body)?;
+            ubi::show(&mut body, &id);
         }
         body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
         Ok(body)
@@ -198,11 +210,11 @@ async fn search(
     run(&engine, cluster.as_ref(), parsed, sent).await
 }
 
-/// The pipeline of `request` and the search it makes, which `request` then has as its body.
+/// What `request` says about its user, its pipeline and the search it makes, which `request` then has as its body.
 async fn pipeline(
     held: &Holders,
     request: &mut Request,
-) -> Result<(Option<Piped>, SearchRequest), OpenSearchError> {
+) -> Result<(Option<Noted>, Option<Piped>, SearchRequest), OpenSearchError> {
     let (own, body) = piped::take(std::mem::take(&mut request.body));
     let asked = Asked {
         named: params::last(&request.query, "search_pipeline"),
@@ -210,10 +222,11 @@ async fn pipeline(
         index: (!request.indexless).then_some(request.index.as_str()),
         routing: params::last(&request.query, "routing").map(str::to_owned),
     };
-    let parsed = piped::parse(&body)?;
+    let mut parsed = piped::parse(&body)?;
+    let (noted, body) = ubi::take(&mut parsed, body);
     let by = (&*held.node, request.reader.subject());
     let (piped, parsed, body) =
         Box::pin(Piped::prepare(by, &held.engine, asked, (parsed, body))).await?;
     request.body = body;
-    Ok((piped, parsed))
+    Ok((noted, piped, parsed))
 }

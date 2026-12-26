@@ -10,6 +10,7 @@ use crate::{
     error::OpenSearchError,
     guards, memory,
     ml::settings as ml,
+    relevance::settings as relevance,
     search::{pool, timeout},
 };
 
@@ -118,6 +119,12 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (timeout::DEFAULT, Kind::Time, "-1"),
     ("search.max_buckets", Kind::Int(0), "65535"),
     (pool::QUEUE_SIZE, Kind::Int(i32::MIN), "1000"),
+    (relevance::ENABLED, Kind::Bool, "true"),
+    (relevance::SCHEDULES, Kind::Bool, "true"),
+    (relevance::SCHEDULE_TIMEOUT, Kind::Time, "60m"),
+    (relevance::SCHEDULE_INTERVAL, Kind::Time, "1s"),
+    (relevance::STATS, Kind::Bool, "true"),
+    (relevance::MOST_QUERIES, Kind::Int(i32::MIN), "1000"),
     (ml::TRUSTED, Kind::Expressions, ml::DEFAULT_TRUSTED),
     (ml::PRIVATE, Kind::Bool, "false"),
     (ml::AUTO_DEPLOY, Kind::Bool, "true"),

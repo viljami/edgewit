@@ -501,6 +501,16 @@ ranker; `logging` shows those scores, and `explorer` and `term_stat` count `word
 ordinary requests to the node's own API (`internal`), and `indexed_shapes` reads the element of an `sltr` query, as the node itself,
 and puts it into the query before the shards see it.
 
+**Measuring search quality (ADR 0348).** `edgewit-relevance` counts, without IO: `sample`s of queries, ratings from `clicks`, the
+`metrics` of hits, the `likeness` of two lists, the `variants` of a hybrid search and the `signature` of what an experiment used. In
+`crates/edgewit`, `relevance` serves `/_plugins/_search_relevance`; its `store` asks the node's own API (`internal`) twice over: as the
+node for the indices of the plugin, and as the user for what experiments search. `run` does an experiment in a task of its own.
+For ratings by a language model (ADR 0349), the crate writes the `prompt`, reads the `answer` and puts what was `rated` together, and
+`relevance::models` asks `_plugins/_ml` as the user. `schedules` keeps when experiments run in a file that the cluster shares, `job` runs
+them on the cluster manager, and `stats` counts.
+`edgewit-core` reads `ext.ubi` (`search::ubi`), and `ubi` in `crates/edgewit` takes it out of the search before other nodes see it and
+writes the document when the answer is there, for `_search` and `_msearch`.
+
 ## Decisions
 
 Each decision is a file in [`docs/adr/`](adr/), named after its number and subject. `grep -h '^# ' docs/adr/*.md` lists

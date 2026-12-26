@@ -270,6 +270,41 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_plugins/_rollup/jobs/{id}/_explain", &["get"]),
     ("/_plugins/_rollup/jobs/{id}/_start", &["post"]),
     ("/_plugins/_rollup/jobs/{id}/_stop", &["post"]),
+    ("/_plugins/_search_relevance/experiments", &["put"]),
+    (
+        "/_plugins/_search_relevance/experiments/schedule",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_search_relevance/experiments/schedule/{id}",
+        &["delete", "get"],
+    ),
+    ("/_plugins/_search_relevance/experiments/{id}", &["patch"]),
+    (
+        "/_plugins/_search_relevance/experiments/{id}/validate",
+        &["get"],
+    ),
+    ("/_plugins/_search_relevance/judgments", &["put"]),
+    ("/_plugins/_search_relevance/judgments/{id}", &["put"]),
+    (
+        "/_plugins/_search_relevance/judgments/{id}/_retry",
+        &["post"],
+    ),
+    ("/_plugins/_search_relevance/query_sets", &["post", "put"]),
+    (
+        "/_plugins/_search_relevance/search_configurations",
+        &["put"],
+    ),
+    ("/_plugins/_search_relevance/stats", &["get"]),
+    ("/_plugins/_search_relevance/{things}", &["get"]),
+    (
+        "/_plugins/_search_relevance/{things}/_search",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_search_relevance/{things}/{id}",
+        &["delete", "get"],
+    ),
     ("/_plugins/_sm/policies", &["get"]),
     ("/_plugins/_sm/policies/{names}/_explain", &["get"]),
     (
@@ -286,6 +321,7 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_plugins/_transform/{id}/_explain", &["get"]),
     ("/_plugins/_transform/{id}/_start", &["post"]),
     ("/_plugins/_transform/{id}/_stop", &["post"]),
+    ("/_plugins/ubi/initialize", &["post"]),
     ("/_prometheus/api/v1/write", &["post"]),
     ("/_prometheus/metrics", &["get"]),
     ("/_rank_eval", &["get", "post"]),

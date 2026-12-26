@@ -59,6 +59,7 @@ changelog_include = [
   "edgewit-find",
   "edgewit-forest",
   "edgewit-hunspell",
+  "edgewit-ltr",
   "edgewit-metrics",
   "edgewit-ml",
   "edgewit-notifications",
@@ -123,8 +124,7 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-ltr"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-metrics"
@@ -141,6 +141,11 @@ version_group = "edgewit"
 [[package]]
 name = "edgewit-objectstore"
 version_group = "edgewit"
+
+[[package]]
+name = "edgewit-relevance"
+release = false
+git_only = false
 
 [[package]]
 name = "edgewit-security"
