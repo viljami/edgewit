@@ -8,7 +8,7 @@ use super::*;
 fn output(tensors: Vec<Tensor>) -> Output {
     Output {
         tensors,
-        status: 200,
+        status: Some(200),
     }
 }
 

@@ -55,6 +55,26 @@ fn every_file_but_the_plain_ones_is_sealed_once() {
     assert_eq!(seal_all(dir.path(), &except, &vault).unwrap(), 0);
 }
 
+/// Keys of models and addresses of webhooks among them.
+#[test]
+fn what_plugins_keep_is_sealed_too() {
+    let (dir, vault) = (tempfile::tempdir().unwrap(), vault());
+    let names = [
+        "_alerting/monitors.json",
+        "_ml/ml.json",
+        "_notifications/channels.json",
+        "_security/users.json",
+        "async_searches/a",
+    ];
+    for name in names {
+        let path = dir.path().join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "test-token").unwrap();
+    }
+    assert_eq!(seal_all(dir.path(), &[], &vault).unwrap(), 5);
+    assert_eq!(foreign(dir.path(), &[]).unwrap(), [""; 0]);
+}
+
 /// `indices` is often a link to a larger disk. What the start leaves plain there, nobody seals later, and what it leaves
 /// sealed when encryption is turned off, nobody can read any more.
 #[test]

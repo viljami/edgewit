@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use rstest::rstest;
 
-use super::*;
+use super::{tasks::MAX_TASKS, *};
 
 /// A registry, and ids that count up.
 #[derive(Default)]
@@ -289,7 +289,10 @@ fn a_model_is_deployed_and_undeployed() {
         (&task["task_type"], &task["is_async"]),
         (&json!("DEPLOY_MODEL"), &json!(true))
     );
-    assert_eq!(app.registry.called("m1", false).unwrap().name, "c");
+    let Called::Connector(connector) = app.registry.called("m1", false).unwrap() else {
+        panic!("not a connector");
+    };
+    assert_eq!(connector.name, "c");
     let reason = "Model cannot be deleted in deploying or deployed state. Try undeploy model first then delete";
     assert_eq!(
         app.registry.delete_model("m1"),

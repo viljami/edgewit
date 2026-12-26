@@ -292,6 +292,7 @@ async fn a_server_with_tls_needs_a_known_authority(#[case] known: bool) {
     let ml = Ml::new(&config::ml::Ml {
         ca_file: known.then_some(cert),
         host_deny_list: Vec::new(),
+        ..config::ml::Ml::default()
     })
     .expect("a connector");
     let settings = Store::default();

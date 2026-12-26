@@ -26,3 +26,28 @@ fn a_network_that_is_none_stops_the_start() {
     assert!(error.contains(reason) && error.contains("lists hosts, addresses, and networks"));
     assert!(!error.contains("notifications"), "{error}");
 }
+
+#[test]
+fn models_run_inside_edgewit_only_when_they_are_given_memory() {
+    let config = from_env("db.example").expect("a valid config").ml;
+    let repository = "https://artifacts.opensearch.org/models/ml-models";
+    assert_eq!(
+        (config.model_memory_mb, config.model_repository.as_str()),
+        (0, repository)
+    );
+    assert_eq!(config.model_path, None);
+
+    let vars = [
+        ("EDGEWIT_DATA_DIR", "/data"),
+        ("EDGEWIT_ML__MODEL_MEMORY_MB", "512"),
+        ("EDGEWIT_ML__MODEL_PATH", "/models"),
+        ("EDGEWIT_ML__MODEL_REPOSITORY", "https://models.example"),
+    ];
+    let env = vars.map(|(name, value)| (name.to_owned(), value.to_owned()));
+    let config = load(Vec::new(), env).expect("a valid config").ml;
+    assert_eq!(
+        (config.model_memory_mb, config.model_repository.as_str()),
+        (512, "https://models.example")
+    );
+    assert_eq!(config.model_path, Some("/models".into()));
+}
