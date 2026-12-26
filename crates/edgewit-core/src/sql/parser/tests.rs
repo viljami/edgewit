@@ -283,6 +283,16 @@ fn catalog_statements_are_read(
 #[case::a_join("SELECT * FROM a x JOIN b ON x.i = b.i, c", &["a", "b", "c"])]
 #[case::a_select("SELECT * FROM (SELECT i FROM a) t", &["a"])]
 #[case::groups_in_a_join("SELECT * FROM a JOIN (SELECT i FROM (SELECT i FROM b LIMIT 1) t GROUP BY i) u", &["a", "b"])]
+#[case::in_a_column("SELECT (SELECT max(i) FROM a) AS m, 1", &["a"])]
+#[case::in_a_condition("SELECT i FROM a WHERE NOT (i > 1 AND i IN (SELECT i FROM b))", &["a", "b"])]
+#[case::whether_rows_exist("SELECT i FROM a WHERE EXISTS (SELECT * FROM b JOIN c)", &["a", "b", "c"])]
+#[case::in_an_in("SELECT i FROM a WHERE (SELECT i FROM b) IN (SELECT i FROM c)", &["a", "c", "b"])]
+#[case::in_the_on("SELECT * FROM a JOIN b ON a.i = (SELECT max(i) FROM c)", &["a", "b", "c"])]
+#[case::in_the_having("SELECT count(*) FROM a HAVING count(*) > (SELECT count(*) FROM b)", &["a", "b"])]
+#[case::in_the_groups("SELECT count(*) FROM a GROUP BY i + (SELECT max(i) FROM b)", &["a", "b"])]
+#[case::in_the_order("SELECT i FROM a ORDER BY i - (SELECT max(i) FROM b)", &["a", "b"])]
+#[case::in_a_subquery("SELECT i FROM a WHERE i IN (SELECT i FROM b WHERE i IN (SELECT i FROM c))", &["a", "b", "c"])]
+#[case::in_the_from("SELECT i FROM (SELECT i FROM a WHERE i IN (SELECT i FROM b)) AS t", &["a", "b"])]
 fn a_statement_names_every_index(#[case] sql: &str, #[case] expected: &[&str]) {
     let indices = parse(sql).map(|statement| statement.indices());
 
@@ -290,4 +300,36 @@ fn a_statement_names_every_index(#[case] sql: &str, #[case] expected: &[&str]) {
         indices,
         Ok(expected.iter().map(|name| field(name)).collect())
     );
+}
+
+/// Every place that may hold a subquery takes its answer.
+#[test]
+fn an_answer_goes_in_the_place_of_its_subquery() {
+    let of = |part: &str| {
+        select(&format!(
+            "SELECT i + {part} AS x FROM a JOIN b ON a.i = {part} WHERE a.i < {part} GROUP BY i + {part} \
+             HAVING max(i) > {part} ORDER BY i - {part}"
+        ))
+    };
+    let answered = of("(SELECT 7)").map(|select| {
+        select.replaced(&|part| matches!(part, Expr::Select(_)).then(|| value(json!(7))))
+    });
+
+    let named = |found: Result<Select, SqlError>| {
+        found.map(|mut select| {
+            // As written, the subquery too.
+            if let Columns::Named(columns) = &mut select.columns {
+                for column in columns {
+                    if let Item::Expression(expression) = &mut column.item {
+                        expression.name = String::new();
+                    }
+                }
+            }
+            for order in &mut select.order {
+                order.field = String::new();
+            }
+            select
+        })
+    };
+    assert_eq!(named(answered), named(of("7")));
 }

@@ -129,9 +129,9 @@ async fn groups_by_expressions_count_all_shards() {
     }
 }
 
-/// Each table of a join is read from the shards of every node, and leaves no scroll.
+/// Each table of a join and each subquery is read from the shards of every node, and leaves no scroll.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_join_reads_all_shards_of_its_tables() {
+async fn joins_and_subqueries_read_all_shards() {
     let cluster = many_logs().await;
     for at in 0..cluster.nodes.len() {
         for (query, expected) in [
@@ -146,6 +146,10 @@ async fn a_join_reads_all_shards_of_its_tables() {
             (
                 "SELECT t.tag, max(b.n) FROM (SELECT tag, max(n) AS m FROM logs GROUP BY tag) AS t JOIN logs b ON b.n = t.m - 1 GROUP BY t.tag",
                 json!([["t", 2_498], ["t0", 8], ["t1", 6], ["t2", 7]]),
+            ),
+            (
+                "SELECT n FROM logs WHERE n > (SELECT avg(n) FROM logs) AND n IN (SELECT n * 1000 FROM logs) ORDER BY n",
+                json!([[2_000]]),
             ),
         ] {
             let found = rows(&cluster, at, "_sql", query).await;

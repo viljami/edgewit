@@ -123,6 +123,11 @@ async fn a_join_answers_the_rows_that_match() {
             ),
             json!([["cat"]]),
         ),
+        // OpenSearch joins the values of an `IN` too.
+        (
+            format!("SELECT e.name FROM {emp} e WHERE e.dept IN (SELECT d.code FROM {dep} d)"),
+            json!([["ann"], ["bob"], ["cat"]]),
+        ),
     ];
     let found = answers(&cases).await;
     delete_index_quietly(&emp).await;

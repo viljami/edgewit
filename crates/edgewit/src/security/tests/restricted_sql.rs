@@ -27,6 +27,27 @@ use super::{as_user, restricted::people};
     "SELECT p.owner FROM people p, (SELECT k FROM secrets LIMIT 1) AS s",
     StatusCode::FORBIDDEN
 )]
+#[case::index_of_a_condition(
+    "SELECT * FROM people WHERE owner IN (SELECT k FROM secrets)",
+    StatusCode::FORBIDDEN
+)]
+#[case::whether_there_is_one(
+    "SELECT * FROM people WHERE EXISTS (SELECT * FROM secrets)",
+    StatusCode::FORBIDDEN
+)]
+#[case::index_of_a_value("SELECT (SELECT count(*) FROM secrets) AS n", StatusCode::FORBIDDEN)]
+#[case::index_in_the_value_of_an_in(
+    "SELECT * FROM people WHERE (SELECT max(k) FROM secrets) IN (SELECT owner FROM people)",
+    StatusCode::FORBIDDEN
+)]
+#[case::hidden_in_a_subquery(
+    "SELECT * FROM people WHERE owner IN (SELECT ssn FROM people)",
+    StatusCode::BAD_REQUEST
+)]
+#[case::own_in_a_subquery(
+    "SELECT * FROM people WHERE owner IN (SELECT owner FROM people)",
+    StatusCode::OK
+)]
 #[tokio::test]
 async fn sql_reads_only_own_documents_without_hidden_fields(
     #[case] statement: &str,
@@ -53,6 +74,7 @@ async fn sql_reads_only_own_documents_without_hidden_fields(
 #[rstest]
 #[case::grouped("SELECT owner, count(*) FROM people GROUP BY owner", StatusCode::OK, json!([["kirk", 2]]))]
 #[case::counted("SELECT count(*) FROM people", StatusCode::OK, json!([[2]]))]
+#[case::counted_in_a_subquery("SELECT (SELECT count(*) FROM people) AS n", StatusCode::OK, json!([[2]]))]
 #[case::describe("DESCRIBE TABLES LIKE people", StatusCode::FORBIDDEN, Value::Null)]
 #[tokio::test]
 async fn sql_groups_only_own_documents_and_needs_mappings_to_describe(

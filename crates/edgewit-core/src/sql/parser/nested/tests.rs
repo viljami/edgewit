@@ -14,7 +14,15 @@ use crate::sql::{
     "SELECT * FROM (SELECT a FROM ex LIMIT 1 a) t",
     SqlError::parser("a", 41)
 )]
-#[case::no_place_for_one("SELECT a FROM ex ORDER BY (SELECT 1)", SqlError::parser("SELECT", 33))]
+#[case::no_place_for_one(
+    "SELECT a FROM ex ORDER BY upper(SELECT 1)",
+    SqlError::parser("SELECT", 38)
+)]
+#[case::an_expression_after_it(
+    "SELECT a FROM ex WHERE a IN (SELECT 1, 2 b c)",
+    SqlError::parser("c", 44)
+)]
+#[case::more_beside_it("SELECT a FROM ex WHERE a = ((SELECT 1) 2)", SqlError::parser("2", 40))]
 fn a_mistake_in_parentheses_is_named(#[case] sql: &str, #[case] expected: SqlError) {
     assert_eq!(parse(sql), Err(expected));
 }

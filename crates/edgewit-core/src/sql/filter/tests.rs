@@ -183,3 +183,16 @@ fn no_condition_matches_every_document() {
 fn an_unknown_field_is_refused(#[case] condition: &str) {
     assert_eq!(sql(condition), Err(SqlError::unknown_field("zz")));
 }
+
+/// Each date is a clause of its own, and a query takes only so many.
+#[test]
+fn many_dates_are_compared_on_the_rows() {
+    let of = |count: usize| {
+        sql(&format!(
+            "ts IN ({})",
+            vec!["'2024-01-31'"; count].join(", ")
+        ))
+    };
+    assert_eq!(of(500).map(|filter| filter.rest.len()), Ok(0));
+    assert_eq!(of(501).map(|filter| filter.rest.len()), Ok(1));
+}
