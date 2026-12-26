@@ -175,7 +175,7 @@ Four views come from within 50 km of Helsinki, two from between 50 and 200 km.
 ## Numbers as text, and fields that are not there
 
 `value_type` says what the values are. With `string`, `terms` counts numbers by their text, so `include` can be a
-pattern (since vNEXT):
+pattern (since 21.0.0):
 
 ```json
 {"aggs": {"errors": {"terms": {"field": "status", "value_type": "string", "include": "[45].*"}}}}
