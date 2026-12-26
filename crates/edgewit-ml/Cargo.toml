@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-ml"
 description = "Connectors and models as OpenSearch's ML Commons plugin models them: their configuration, the requests that a model server gets, and what its answers mean, without HTTP (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

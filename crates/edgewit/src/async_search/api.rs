@@ -9,7 +9,7 @@ use std::{
 use axum::{
     Extension,
     body::{Bytes, to_bytes},
-    extract::{Path, Query, State},
+    extract::{FromRef as _, Path, Query, State},
     http::{Method, Uri},
     response::Response,
 };
@@ -189,11 +189,7 @@ async fn start(state: AppState, request: Request) -> Result<Response, Response> 
     let node = Arc::clone(&state.node);
     let query = request.query.clone();
     let owner = Owner::new(request.reader.user());
-    let held = Holders {
-        contexts: state.contexts,
-        engine: state.engine,
-        cluster: state.cluster,
-    };
+    let held = Holders::from_ref(&state);
     let (search, shown) = Prepared::new(held, request, &[WAIT, KEEP_ALIVE, KEEP])?;
     let asked = Asked::read(&query, &search)?;
     limits::check(&node.settings, limits::KEEP_ALIVE, asked.keep_alive)?;

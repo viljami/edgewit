@@ -295,7 +295,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_doc?pipeline=log
 Try a pipeline on sample documents first with `POST /_ingest/pipeline/logs/_simulate` (add `?verbose=true` to see
 each processor's output). `index.final_pipeline` runs after the others and may not move a document to another index.
 
-Edgewit runs 39 processors:
+Edgewit runs 41 processors:
 
 | For | Processors |
 |---|---|
@@ -303,6 +303,7 @@ Edgewit runs 39 processors:
 | Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `split_to_fields`, `join`, `sort`, `gsub`, `date`, `html_strip` |
 | Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `geojson-feature` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name`, `hierarchical_routing`, `acl_routing`, `temporal_routing` |
+| Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (vNEXT) |
 | Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
 
 `date` reads every [format of a date field](../mappings/#date-formats). The names of months are `Jan` to `Dec`, for `MMMM` too, unless `locale` names

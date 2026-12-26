@@ -199,6 +199,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "match_phrase_prefix" => super::phrase_prefix::parse(body),
         "nested" => super::nested::parse(body),
         "knn" => super::knn::parse(body),
+        super::neural::NAME => super::neural::parse(body),
         "rank_feature" => super::rank_feature::parse(body),
         "distance_feature" => super::distance_feature::parse(body),
         "has_child" => super::related::has_child(body),

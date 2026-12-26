@@ -129,6 +129,7 @@ pub(super) async fn search_in(
         contexts,
         engine,
         cluster,
+        ..
     }: Holders,
     (id, keep): (String, Option<String>),
     mut parsed: SearchRequest,

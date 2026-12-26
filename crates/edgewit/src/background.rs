@@ -21,6 +21,7 @@ pub fn spawn(
         cluster,
     ));
     tokio::spawn(edgewit::async_search::sweeper(Arc::clone(node)));
+    tokio::spawn(edgewit::ml::local::cleaner(Arc::clone(node)));
     if !clustered {
         tokio::spawn(rollup_scheduler(Arc::clone(engine), Arc::clone(node)));
     }

@@ -1,0 +1,152 @@
+---
+title: Search by meaning
+description: Let Edgewit make the vectors, of documents while they come in and of each question, with the text_embedding processor and the neural query.
+---
+
+A search for "engine is overheating" should find the note "Motor too hot to touch after an hour". No word is the same, so it
+takes a model: one that turns texts into vectors, close to each other when they mean the same.
+
+Edgewit (vNEXT) asks the model for you, when a document comes in and when somebody searches. The parts are those of
+OpenSearch's neural search plugin. You need a model: [one that runs inside Edgewit](../models-inside-edgewit/), or [one that it calls](../models/); here its id is `embedder`, and its
+vectors have 384 numbers.
+
+## Make vectors while documents come in
+
+A pipeline with `text_embedding` puts the vector of one field into another:
+
+```sh
+curl -X PUT localhost:9200/_ingest/pipeline/embed -H 'Content-Type: application/json' -d '{
+  "processors": [
+    { "text_embedding": { "model_id": "embedder", "field_map": { "note": "note_vector" }, "batch_size": 32 } }
+  ]
+}'
+curl -X PUT localhost:9200/notes -H 'Content-Type: application/json' -d '{
+  "settings": { "index.knn": true, "index.default_pipeline": "embed" },
+  "mappings": { "properties": {
+    "note": { "type": "text" },
+    "note_vector": { "type": "knn_vector", "dimension": 384, "space_type": "cosinesimil" }
+  } }
+}'
+curl -X POST 'localhost:9200/notes/_bulk?refresh=true' -H 'Content-Type: application/x-ndjson' -d '
+{"index": {"_id": "1"}}
+{"note": "Motor too hot to touch after an hour"}
+{"index": {"_id": "2"}}
+{"note": "Smoke alarm battery is low"}
+'
+```
+
+`dimension` has to be the length of the model's vectors.
+
+| Option | What it does |
+|---|---|
+| `model_id` | The model |
+| `field_map` | Which field gets the vector of which: `{"note": "note_vector"}`. For a field in an object, write `{"machine": {"note": "vector"}}`: the vector goes into the object |
+| `batch_size` | How many documents go into one request to the model. Default: 1 |
+| `skip_existing` | `true` keeps the vector of a text that the stored document already has. Default: `false` |
+
+**Set `batch_size`.** Edgewit sends the texts of a `_bulk` to the model together, up to eight requests at a time, but with the
+default each request has one document. 1,000 short notes and a model server that takes 100 ms for an answer:
+
+| `batch_size` | Requests | The `_bulk` took |
+|---|---|---|
+| 1 | 1,000 | 14.6 s |
+| 32 | 32 | 1.4 s |
+
+When the model cannot be reached or refuses a text, that document fails, with the model's error, and the others are written.
+`on_failure` or `ignore_failure` in the processor writes it without a vector instead.
+
+## Ask in words
+
+```sh
+curl localhost:9200/notes/_search -H 'Content-Type: application/json' -d '{
+  "_source": ["note"],
+  "query": { "neural": { "note_vector": {
+    "query_text": "engine is overheating", "model_id": "embedder", "k": 5
+  } } }
+}'
+```
+
+`neural` is a [`knn` query](../vector-search/) for the vector of `query_text`, so it takes the same options: `k` (default 10), or
+`max_distance` or `min_score` in its place, a `filter` that chooses what to search, `boost`, and `rescore`. In a
+[`hybrid` query](../vector-search/#words-and-meaning-in-one-search) beside a `match`, the words count too:
+
+```json
+{ "query": { "hybrid": { "queries": [
+  { "match": { "note": "engine is overheating" } },
+  { "neural": { "note_vector": { "query_text": "engine is overheating", "model_id": "embedder", "k": 50 } } }
+] } } }
+```
+
+To put the best of the hits first, let [a ranking model read them](../reranking/).
+
+A model for texts and pictures takes a picture in `query_image`, as base64, alone or with a text.
+
+### Leave the model out of the query
+
+A [search pipeline](../search-pipelines/) can name the model, so that an application does not have to know it:
+
+```sh
+curl -X PUT localhost:9200/_search/pipeline/meaning -H 'Content-Type: application/json' -d '{
+  "request_processors": [ { "neural_query_enricher": { "default_model_id": "embedder" } } ]
+}'
+curl -X PUT localhost:9200/notes/_settings -H 'Content-Type: application/json' -d '{
+  "index.search.default_pipeline": "meaning"
+}'
+```
+
+`neural_field_default_id` names a model for each field: `{"note_vector": "embedder"}`. The question needs the model that made the
+vectors of the field. When you change to another one, embed all documents again, for example with `_reindex` into a new index.
+
+## Long texts
+
+A model reads only so many words, and one vector for a whole manual says little. `text_chunking` cuts a text into parts, and
+`text_embedding` then embeds each:
+
+```json
+{
+  "processors": [
+    { "text_chunking": {
+      "algorithm": { "fixed_token_length": { "token_limit": 200, "overlap_rate": 0.2 } },
+      "field_map": { "manual": "parts" }
+    } },
+    { "text_embedding": { "model_id": "embedder", "field_map": { "parts": "part_vectors" }, "batch_size": 8 } }
+  ]
+}
+```
+
+The vectors of a list are objects with the field `knn`, so map them as `nested`:
+
+```json
+{ "part_vectors": { "type": "nested", "properties": { "knn": { "type": "knn_vector", "dimension": 384 } } } }
+```
+
+and search them there. A document is found by its nearest part:
+
+```json
+{ "query": { "nested": { "path": "part_vectors", "query": {
+  "neural": { "part_vectors.knn": { "query_text": "how to change the filter", "model_id": "embedder", "k": 5 } }
+} } } }
+```
+
+| `algorithm` | Cuts | Options |
+|---|---|---|
+| `fixed_token_length` | after a number of words | `token_limit` (384), `overlap_rate` (0 to 0.5), `tokenizer` (`standard`, `letter`, `lowercase`, `whitespace`, `uax_url_email`, `classic`, `thai`) |
+| `fixed_char_length` | after a number of characters | `char_limit` (2048), `overlap_rate` |
+| `delimiter` | after each `delimiter` | `delimiter` (an empty line) |
+
+A document gets at most `max_chunk_limit` parts, 100 unless you say otherwise; the last part has the rest. `-1` is no limit.
+
+## Who may do what
+
+A user whose writes or searches ask a model needs `cluster:admin/opensearch/ml/predict` on the cluster, besides the permissions for
+the index.
+
+## Limits
+
+- **`_update` does not run pipelines.** After a partial update of the text, the old vector stays. Write the whole document instead.
+- `skip_existing` looks for the stored document on the node that runs the pipeline. In a cluster it asks the model again when the
+  document is on another node.
+- The vectors take disk and each search reads them: see [how large vectors are](../vector-search/).
+- `neural` does not work in the filter of an alias, in a [saved search](../saved-searches/) or in `filter_query`.
+- Sparse vectors (`neural_sparse`, `sparse_encoding`) and `semantic` fields are not there yet. The
+  [roadmap](../../project/roadmap/) says what comes next.

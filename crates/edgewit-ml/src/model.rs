@@ -1,4 +1,4 @@
-//! Models: a name and a version for what a connector reaches.
+//! Models: a name and a version for what a connector reaches, or for content that Edgewit runs itself.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -7,12 +7,13 @@ use crate::{
     Refusal,
     connector::Connector,
     fields::{Fields, flag, object, text, unsupported},
+    local::{self, Content, Function},
 };
 
 /// What would change the answers of a model or who gets them, and is not followed.
 const UNSUPPORTED: &[&str] = &["guardrails", "rate_limiter", "interface", "is_hidden"];
 
-/// The functions that a model with content of its own has; Edgewit has no such models.
+/// The functions of models with content of their own that Edgewit does not run.
 const LOCAL: &[&str] = &[
     "KMEANS",
     "LINEAR_REGRESSION",
@@ -20,16 +21,15 @@ const LOCAL: &[&str] = &[
     "QUESTION_ANSWERING",
     "SPARSE_ENCODING",
     "SPARSE_TOKENIZE",
-    "TEXT_EMBEDDING",
-    "TEXT_SIMILARITY",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum State {
     Registered,
     Deployed,
     Undeployed,
+    DeployFailed,
 }
 
 /// A model as it is kept.
@@ -69,6 +69,8 @@ pub enum Source {
     ConnectorId(String),
     /// One of its own.
     Connector(Box<Connector>),
+    /// The model itself, which runs inside Edgewit.
+    Content(Box<Content>),
 }
 
 /// A request to register a model.
@@ -90,49 +92,38 @@ impl Registration {
     ///
     /// # Errors
     ///
-    /// Something is missing or cannot be used, or it is a model with content of its own.
+    /// Something is missing or cannot be used, or it is a kind of model that Edgewit does not run.
     pub fn read(body: &Value) -> Result<Self, Refusal> {
         let fields = object(body, "model")?;
         let function = text(fields, "function_name")?.map(|name| name.to_uppercase());
-        let is_remote = function.as_deref() == Some("REMOTE");
-        if let Some(other) = function.as_deref().filter(|_| !is_remote) {
-            return Err(Refusal::bad(if LOCAL.contains(&other) {
-                format!(
-                    "[function_name] {other} is not supported by Edgewit, which runs models with [remote]"
-                )
+        let function = function.as_deref().unwrap_or(Function::default().name());
+        let own = Function::named(function);
+        if own.is_none() && function != "REMOTE" {
+            return Err(Refusal::bad(if LOCAL.contains(&function) {
+                format!("[function_name] {function} is not supported by Edgewit")
             } else {
                 "Wrong function name".to_owned()
             }));
         }
         let name = text(fields, "name")?.ok_or_else(|| Refusal::bad("model name is null"))?;
-        if !is_remote {
-            return Err(Refusal::bad(
-                if fields.get("model_format").is_none_or(Value::is_null) {
-                    "model format is null"
-                } else {
-                    "Edgewit has no pretrained models and runs none of its own: use [function_name] [remote] with a \
-                     connector"
-                },
-            ));
-        }
         unsupported(fields, UNSUPPORTED)?;
-        let source = match (text(fields, "connector_id")?, fields.get("connector")) {
-            (Some(id), _) => Source::ConnectorId(id),
-            (None, Some(connector)) if !connector.is_null() => {
-                Source::Connector(Box::new(Connector::read(connector)?))
-            }
-            _ => {
-                return Err(Refusal::bad(
-                    "You must provide connector content when creating a remote model without connector id!",
-                ));
-            }
+        let source = match own {
+            None => connected(fields)?,
+            Some(own) => Source::Content(Box::new(Content::read(fields, own)?)),
         };
+        let is_there = |name: &str| fields.get(name).is_some_and(|value| !value.is_null());
+        if own.is_some() && (is_there("connector") || is_there("connector_id")) {
+            return Err(Refusal::bad(format!(
+                "A connector or connector_id can only be used with function_name [REMOTE], but this request uses \
+                 [{function}]."
+            )));
+        }
         Ok(Self {
             id: text(fields, "model_id")?,
             group: text(fields, "model_group_id")?,
             name,
             description: text(fields, "description")?,
-            config: config(fields, None)?,
+            config: config(fields, None, &source)?,
             auto_deploy: auto_deploy(fields)?,
             is_enabled: flag(fields, "is_enabled")?,
             source,
@@ -140,16 +131,67 @@ impl Registration {
     }
 }
 
-/// `model_config`, laid over `known`.
+impl Registration {
+    /// Takes what a repository says about the pretrained model that is wanted, whose archive is at `url`.
+    ///
+    /// # Errors
+    ///
+    /// It is a kind of model that Edgewit does not run, or something is missing.
+    pub fn complete(&mut self, said: &Value, url: String) -> Result<(), Refusal> {
+        let fields = object(said, "config.json")?;
+        let function = match text(fields, "function_name")? {
+            Some(function) => Some(function),
+            None => text(fields, "model_task_type")?,
+        };
+        let name = function.unwrap_or_default().to_uppercase();
+        let function = Function::named(&name).ok_or_else(|| {
+            Refusal::bad(format!(
+                "[function_name] {name} is not supported by Edgewit"
+            ))
+        })?;
+        if let Source::Content(content) = &mut self.source {
+            content.function = function;
+        }
+        self.config = config(fields, None, &self.source)?;
+        if self.config.is_none() {
+            return Err(Refusal::bad("model config is null"));
+        }
+        let Source::Content(content) = &mut self.source else {
+            return Ok(());
+        };
+        content.url = Some(url);
+        content.model_content_hash_value = text(fields, "model_content_hash_value")?;
+        Ok(())
+    }
+}
+
+/// The connector that `fields` name or describe.
+fn connected(fields: &Fields) -> Result<Source, Refusal> {
+    match (text(fields, "connector_id")?, fields.get("connector")) {
+        (Some(id), _) => Ok(Source::ConnectorId(id)),
+        (None, Some(connector)) if !connector.is_null() => {
+            Ok(Source::Connector(Box::new(Connector::read(connector)?)))
+        }
+        _ => Err(Refusal::bad(
+            "You must provide connector content when creating a remote model without connector id!",
+        )),
+    }
+}
+
+/// `model_config` of a model from `source`, laid over `known`.
 fn config(
     fields: &Fields,
     known: Option<&Map<String, Value>>,
+    source: &Source,
 ) -> Result<Option<Map<String, Value>>, Refusal> {
     let Some(value) = fields.get("model_config").filter(|value| !value.is_null()) else {
         return Ok(known.cloned());
     };
     let mut config = known.cloned().unwrap_or_default();
     config.extend(object(value, "model_config")?.clone());
+    if let Source::Content(content) = source {
+        return local::config(&Value::Object(config), content.function).map(Some);
+    }
     let has = |name: &str| config.get(name).is_some_and(|value| !value.is_null());
     if !has("model_type") {
         return Err(Refusal::bad("model type is null"));
@@ -246,6 +288,12 @@ impl Model {
                     "This remote does not have a connector_id field, maybe it uses an internal connector.",
                 ));
             }
+            (Source::Content(_), ..) => {
+                return Err(Refusal::status(
+                    400,
+                    "This model has no connector: it runs inside Edgewit",
+                ));
+            }
             (Source::ConnectorId(id), None, Some(_)) => {
                 return Err(Refusal::status(
                     400,
@@ -259,7 +307,7 @@ impl Model {
         if let Some(description) = text(fields, "description")? {
             self.description = Some(description);
         }
-        self.model_config = config(fields, self.model_config.as_ref())?;
+        self.model_config = config(fields, self.model_config.as_ref(), &self.source)?;
         self.is_enabled = flag(fields, "is_enabled")?.or(self.is_enabled);
         self.auto_deploy = auto_deploy(fields)?.or(self.auto_deploy);
         self.last_updated_time = now;
@@ -295,7 +343,13 @@ impl Model {
         if self.is_enabled == Some(false) {
             return Err(Refusal::status(403, "Model is disabled."));
         }
-        if self.model_state != State::Deployed && !self.auto_deploy.unwrap_or(auto) {
+        let is_deployed = self.model_state == State::Deployed;
+        if matches!(self.source, Source::Content(_)) && !is_deployed {
+            return Err(Refusal::bad(
+                "Model not ready yet. Please deploy the model first.",
+            ));
+        }
+        if !is_deployed && !self.auto_deploy.unwrap_or(auto) {
             return Err(Refusal::bad(format!(
                 "Auto deployment disabled for this model, please deploy model first Model ID: {id}"
             )));
@@ -330,6 +384,11 @@ impl Model {
         if let Some(fields) = shown.as_object_mut() {
             fields.remove("nodes");
             fields.remove("auto_deploy");
+            if let Source::Content(content) = &self.source {
+                fields.remove("content");
+                content.show(fields);
+                fields.insert("last_registered_time".to_owned(), json!(self.created_time));
+            }
         }
         shown
     }

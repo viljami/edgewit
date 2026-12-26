@@ -27,7 +27,17 @@ const AT_ONCE: usize = 256;
 pub const PLAIN: &[&str] = &["node.json", super::keyring::FILE];
 
 /// The directories Edgewit makes at the top of `data_dir`. Beside them it keeps `.json` files there, and nothing else.
-const OWN: &[&str] = &["_security", "cluster", "import", "indices", "searchable"];
+const OWN: &[&str] = &[
+    "_alerting",
+    "_ml",
+    "_notifications",
+    "_security",
+    "async_searches",
+    "cluster",
+    "import",
+    "indices",
+    "searchable",
+];
 
 /// The end of the name of a sealed copy that has not replaced its file yet.
 const COPY: &str = ".sealing";

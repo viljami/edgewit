@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::{Json, Router, extract::State, http::HeaderMap, http::Method, routing::post};
 use axum_test::TestServer;
-use edgewit::node::Node;
+use edgewit::{config, ml::Ml, node::Node};
 use edgewit_core::{catalog::Catalog, engine::Engine};
 use rstest::fixture;
 use serde_json::{Value, json};
@@ -38,14 +38,36 @@ async fn embeddings(
     Json(json!({"data": data.collect::<Vec<Value>>()}))
 }
 
+/// Scores each text by its length, the last one first.
+async fn scores(
+    State(heard): State<Heard>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let texts = body["documents"].as_array().cloned().unwrap_or_default();
+    heard.lock().expect("a lock").push((headers, body));
+    let results = texts.iter().enumerate().rev().map(|(index, text)| {
+        json!({"index": index, "relevance_score": text.as_str().map_or(0, str::len)})
+    });
+    Json(json!({"results": results.collect::<Vec<Value>>()}))
+}
+
 pub fn serve(data: &TempDir) -> TestServer {
+    serve_with(data, &config::ml::Ml::default())
+}
+
+pub fn serve_with(data: &TempDir, config: &config::ml::Ml) -> TestServer {
     let catalog = Catalog::open(data.path()).expect("a catalog");
     let engine = Engine::new(Arc::new(catalog), data.path(), 15 << 20);
+    engine.recover().expect("recover");
     let node = Node {
         data_dir: data.path().to_owned(),
+        ml: Arc::new(Ml::new(config).expect("settings that work")),
         ..Node::default()
     };
-    TestServer::new(edgewit::app_with(Arc::new(engine), Arc::new(node)))
+    let engine = Arc::new(engine);
+    let app = edgewit::app_with(Arc::clone(&engine), Arc::new(node));
+    TestServer::new(edgewit::neural_queries::layer(app, engine))
 }
 
 /// A node that trusts the model server.
@@ -54,6 +76,7 @@ pub async fn app() -> App {
     let heard = Heard::default();
     let models = Router::new()
         .route("/embeddings", post(embeddings))
+        .route("/rerank", post(scores))
         .with_state(Arc::clone(&heard));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await

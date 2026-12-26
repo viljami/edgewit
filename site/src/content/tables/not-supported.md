@@ -1,13 +1,13 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `script_score` with `painless`, `neural`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
+| Queries | `script_score` with `painless`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
 
 | Search body | `ext`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
 
 | Search URL | `suggest_field`, `phase_took`, `cancel_after_time_interval`, `verbose_pipeline` |
 
-| [Search pipelines](../../guides/search-pipelines/) | `script`, processors that ask a model (`rerank`, `ml_inference`), counts in `_nodes/stats` |
+| [Search pipelines](../../guides/search-pipelines/) | `script`, `ml_inference`, `retrieval_augmented_generation`, counts in `_nodes/stats` |
 
 | Bucket aggregations | `script` in `diversified_sampler`; `significant_terms`, `significant_text` and samplers under `nested`; `top_hits` in a sampler; `geohash_grid` and `geotile_grid` on a `geo_shape` |
 
@@ -36,5 +36,7 @@
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
 | Alerting | `doc_level_monitor`, PPL and composite monitors, findings, comments, destinations, script `params`; the other [monitors](../../guides/alerting/) work |
-| ML Commons | models that run in the node, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute`, agents, memory and tools; [models over the network](../../guides/models/) work |
+| Neural search | the processors `text_image_embedding` and `sparse_encoding`, `semantic` fields; [search by meaning](../../guides/semantic-search/) works |
+
+| ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), uploads in chunks, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute`, agents, memory and tools; [models over the network](../../guides/models/) work |
 | Other plugins | anomaly detection, the models and statistics of k-NN; the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |

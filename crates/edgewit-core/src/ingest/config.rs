@@ -8,7 +8,7 @@ use super::{
     java,
     mustache::{Template, ValueSource},
 };
-use crate::error::IndexError;
+use crate::error::{ErrorKind, IndexError};
 
 /// The options of one processor.
 #[derive(Debug)]
@@ -62,6 +62,16 @@ impl Config {
             error = error.with_metadata("processor_tag", tag);
         }
         error
+    }
+
+    /// The error for a refusal of the processor itself, `reason`, which OpenSearch wraps as one that it did not expect.
+    #[must_use]
+    pub fn failure(&self, reason: &str) -> IndexError {
+        let error = IndexError::of(
+            ErrorKind::Exception,
+            format!("java.lang.IllegalArgumentException: {reason}"),
+        );
+        self.wrap(error.with_caused_by(IndexError::illegal_argument(reason)))
     }
 
     fn missing(&self, name: &str) -> IndexError {
@@ -220,6 +230,15 @@ impl Config {
             Some(Value::Object(map)) => Ok(Some(map)),
             Some(other) => Err(self.wrong(name, "a map", &other)),
         }
+    }
+
+    /// The required option `name` as a map of strings.
+    ///
+    /// # Errors
+    ///
+    /// A missing option, or one that is not a map.
+    pub fn map(&mut self, name: &str) -> Result<Map<String, Value>, IndexError> {
+        self.opt_map(name)?.ok_or_else(|| self.missing(name))
     }
 
     /// The option `name` as Java's `Integer.parseInt` reads its text, `default` when it is missing.

@@ -1,9 +1,12 @@
-//! Connectors and models (ADR 0340): `_plugins/_ml`, as the ML Commons plugin of OpenSearch answers it. What they are
+//! Connectors and models (ADR 0340, 0342): `_plugins/_ml`, as the ML Commons plugin of OpenSearch answers it. What they are
 //! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`],
-//! [`tasks`], [`predict`]), the file ([`store`]), the cluster settings ([`settings`]) and the calls ([`send`]).
+//! [`tasks`], [`predict`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]) and the
+//! models that run inside Edgewit ([`local`]).
 
+pub(crate) mod asked;
 pub mod connectors;
 pub mod groups;
+pub mod local;
 pub mod models;
 pub mod predict;
 pub mod send;
@@ -38,6 +41,7 @@ pub struct Ml {
     /// Held while the file is read and replaced.
     file: Mutex<()>,
     trusted: settings::Trusted,
+    local: local::Local,
 }
 
 impl Ml {
@@ -51,6 +55,7 @@ impl Ml {
             connect::Connector::of("ml", &config.host_deny_list, config.ca_file.as_ref())?;
         Ok(Self {
             connections,
+            local: local::Local::new(config),
             ..Self::default()
         })
     }

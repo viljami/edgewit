@@ -1,4 +1,5 @@
-//! The processors that change a search before it runs: `filter_query`, `oversample`, and those that choose its shards.
+//! The processors that change a search before it runs: `filter_query`, `oversample`, `neural_query_enricher`, and those
+//! that choose its shards.
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/filter-query-processor/>
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/oversample-processor/>
 
@@ -28,6 +29,11 @@ pub trait Step: Debug + Send + Sync {
     ///
     /// The change is not possible.
     fn run(&self, body: &mut Map<String, Value>, state: &mut State) -> Result<(), IndexError>;
+
+    /// The models that it gives `neural` queries which name none (ADR 0341).
+    fn models(&self) -> Option<&DefaultModels> {
+        None
+    }
 }
 
 /// The step of the processor type `config.kind()`, from its own options.
@@ -64,7 +70,44 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
                 keeps: original_size(prefix.as_deref()),
             }))
         }
+        "neural_query_enricher" => {
+            let every = config.opt_string("default_model_id")?;
+            let by_field = config.opt_map("neural_field_default_id")?;
+            if every.is_none() && by_field.is_none() {
+                return Err(IndexError::illegal_argument(
+                    "model Id or neural info map either of them should be provided",
+                ));
+            }
+            let by_field = by_field.unwrap_or_default();
+            Ok(Box::new(DefaultModels { every, by_field }))
+        }
         _ => routing::parse(config)?.ok_or_else(|| unknown(config.kind())),
+    }
+}
+
+/// The models of `neural` queries that name none. The server asks a model before the search runs, so these are read then
+/// ([`super::Pipeline::model_for`]), and nothing is left to do when the step's turn comes.
+#[derive(Debug)]
+pub struct DefaultModels {
+    every: Option<String>,
+    by_field: Map<String, Value>,
+}
+
+impl DefaultModels {
+    /// The model for queries of `field`.
+    pub(super) fn of(&self, field: &str) -> Option<String> {
+        let own = self.by_field.get(field).map(java::to_string);
+        own.or_else(|| self.every.clone())
+    }
+}
+
+impl Step for DefaultModels {
+    fn run(&self, _: &mut Map<String, Value>, _: &mut State) -> Result<(), IndexError> {
+        Ok(())
+    }
+
+    fn models(&self) -> Option<&DefaultModels> {
+        Some(self)
     }
 }
 

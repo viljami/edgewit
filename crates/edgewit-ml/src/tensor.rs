@@ -39,6 +39,14 @@ impl Tensor {
         }
     }
 
+    /// What a model inside Edgewit makes, each number with as few digits as it takes to tell it from others of its size.
+    #[must_use]
+    pub fn floats(name: &str, numbers: &[f32]) -> Self {
+        let written = numbers.iter().map(|number| number.to_string().parse());
+        let numbers = written.map(|number: Result<f64, _>| number.map_or(Value::Null, Value::from));
+        Self::numbers(name, "FLOAT32", numbers.collect())
+    }
+
     /// The answer of a server as it is: an object, or anything else as its `response`.
     #[must_use]
     pub fn response(value: Value) -> Self {
@@ -69,7 +77,8 @@ pub fn data_type(path: &str) -> &'static str {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Output {
     pub tensors: Vec<Tensor>,
-    pub status: u16,
+    /// The status of a model server's answer.
+    pub status: Option<u16>,
 }
 
 /// The answer of `_predict`.
@@ -80,7 +89,9 @@ pub fn answer(outputs: &[Output]) -> Value {
         if !output.tensors.is_empty() {
             result.insert("output".to_owned(), json!(output.tensors));
         }
-        result.insert("status_code".to_owned(), json!(output.status));
+        if let Some(status) = output.status {
+            result.insert("status_code".to_owned(), json!(status));
+        }
         Value::Object(result)
     });
     json!({"inference_results": results.collect::<Vec<_>>()})

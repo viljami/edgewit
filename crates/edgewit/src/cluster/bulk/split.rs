@@ -30,6 +30,73 @@ pub(super) struct Split {
     pub ingest_took: Option<Duration>,
 }
 
+/// How many operations have their pipelines run together, and how large they are: a model is asked for several documents
+/// at once.
+const GROUP: usize = 500;
+const GROUP_BYTES: usize = 5 << 20;
+
+/// An operation as its lines say it.
+struct Read<'a> {
+    operation: bulk::Operation,
+    action: &'a [u8],
+    /// Whether it has an id of its own.
+    named: bool,
+    source: Bytes,
+}
+
+/// A body on its way to a [`Split`].
+struct Run<'a> {
+    context: &'a Context,
+    pipelines: Option<&'a Pipelines>,
+    spent: Spent,
+    operations: Vec<Operation>,
+    several: BTreeSet<usize>,
+    /// The place of the next operation in the body.
+    position: usize,
+}
+
+impl Run<'_> {
+    /// Adds the operations of `group`, after their pipelines.
+    fn group(&mut self, group: Vec<Read<'_>>) -> Result<(), OpenSearchError> {
+        let mut lines = Vec::with_capacity(group.len());
+        let mut operations = Vec::with_capacity(group.len());
+        for read in group {
+            lines.push(((read.action, read.named), read.source));
+            operations.push(read.operation);
+        }
+        let ran = match self.pipelines {
+            Some(pipelines) => pipelines.run(self.context, operations, &mut self.spent),
+            None => operations
+                .into_iter()
+                .map(|operation| Ran::Write(Box::new(operation), None))
+                .collect(),
+        };
+        for (ran, (line, source)) in ran.into_iter().zip(lines) {
+            let place = |part, source| place(self.context, part, line, source);
+            let placed = match ran {
+                Ran::Write(operation, changed) => {
+                    vec![place(*operation, changed.map_or(source, Bytes::from))?]
+                }
+                Ran::Ended(item) => vec![Operation::ended(item)],
+                Ran::Split(parts) => {
+                    self.several.insert(self.position);
+                    let parts = parts.into_iter().map(|part| match part {
+                        Ok((part, source)) => place(part, source.into()),
+                        Err(item) => Ok(Operation::ended(item)),
+                    });
+                    parts.collect::<Result<_, _>>()?
+                }
+            };
+            let position = self.position;
+            let placed = placed.into_iter();
+            self.operations
+                .extend(placed.map(|placed| Operation { position, ..placed }));
+            self.position += 1;
+        }
+        Ok(())
+    }
+}
+
 /// The operations of `body` with their shards, after their pipelines when `pipelines` runs them here.
 ///
 /// # Errors
@@ -44,12 +111,18 @@ pub(super) fn split(
     let mut lines = body.split(|byte| *byte == b'\n');
     // What follows the last newline.
     let rest = lines.next_back().unwrap_or_default();
-    let mut operations = Vec::new();
-    let mut spent = Spent {
-        took: None,
-        room: ROOM,
+    let mut run = Run {
+        context,
+        pipelines,
+        spent: Spent {
+            took: None,
+            room: ROOM,
+        },
+        operations: Vec::new(),
+        several: BTreeSet::new(),
+        position: 0,
     };
-    let (mut position, mut several) = (0, BTreeSet::new());
+    let (mut group, mut bytes) = (Vec::new(), 0);
     let mut action: &[u8] = &[];
     for line in lines {
         let waited = parser.is_waiting();
@@ -70,32 +143,25 @@ pub(super) fn split(
         };
         // A generated id has no version to compare with.
         let named = operation.id.is_some();
-        let ran = match pipelines {
-            Some(pipelines) => pipelines.run(context, operation, &mut spent),
-            None => Ran::Write(Box::new(operation), None),
-        };
-        let place = |part, source| place(context, part, (action, named), source);
-        let placed = match ran {
-            Ran::Write(operation, changed) => {
-                vec![place(*operation, changed.map_or(source, Bytes::from))?]
-            }
-            Ran::Ended(item) => vec![Operation::ended(item)],
-            Ran::Split(parts) => {
-                several.insert(position);
-                let parts = parts.into_iter().map(|part| match part {
-                    Ok((part, source)) => place(part, source.into()),
-                    Err(item) => Ok(Operation::ended(item)),
-                });
-                parts.collect::<Result<_, _>>()?
-            }
-        };
-        operations.extend(
-            placed
-                .into_iter()
-                .map(|placed| Operation { position, ..placed }),
-        );
-        position += 1;
+        bytes += source.len();
+        group.push(Read {
+            operation,
+            action,
+            named,
+            source,
+        });
+        if group.len() == GROUP || bytes > GROUP_BYTES {
+            run.group(std::mem::take(&mut group))?;
+            bytes = 0;
+        }
     }
+    run.group(group)?;
+    let Run {
+        operations,
+        several,
+        spent,
+        ..
+    } = run;
     ended(body.is_empty(), !rest.is_empty(), operations.is_empty())?;
     Ok(Split {
         operations,

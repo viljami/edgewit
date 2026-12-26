@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     error::IndexError,
-    ingest::{config::Config, java},
+    ingest::{config::Config, java, models::Models},
     search::hybrid::Fusion,
 };
 
@@ -42,6 +42,17 @@ impl State {
             ..Self::default()
         }
     }
+}
+
+/// What the processors of an answer know besides it.
+#[derive(Debug)]
+pub struct Context<'a> {
+    /// What the request processors left.
+    pub state: &'a State,
+    /// The body of the search, as they left it.
+    pub search: &'a Map<String, Value>,
+    /// What models said to the processors, and what those still want to know.
+    pub models: &'a mut Models,
 }
 
 /// The name `prefix` gives `original_size` in the [`State`].
@@ -123,17 +134,50 @@ impl Pipeline {
         Ok(())
     }
 
-    /// Changes `answer`, that of a search whose request processors left `state`.
+    /// The model for a `neural` query of `field` that names none; `None` when no processor gives models.
+    ///
+    /// # Errors
+    ///
+    /// None of the processors that give models has one for `field`.
+    pub fn model_for(&self, field: &str) -> Result<Option<String>, IndexError> {
+        let mut givers = self
+            .request
+            .iter()
+            .filter(|processor| !processor.ignore_failure);
+        let mut models = self
+            .request
+            .iter()
+            .filter_map(|processor| processor.step.models());
+        match models.find_map(|models| models.of(field)) {
+            None if givers.any(|giver| giver.step.models().is_some()) => {
+                Err(IndexError::illegal_argument(
+                    "model id must be provided in neural query or a default model id must be set in search request processor",
+                ))
+            }
+            found => Ok(found),
+        }
+    }
+
+    /// Changes `answer`, that of a search, by the response processors from the one at `from` on. `Some` says which one
+    /// waits for models: it left the answer alone, and wants to run again once they were asked.
     ///
     /// # Errors
     ///
     /// The failure of a processor without `ignore_failure`.
-    pub fn after(&self, answer: &mut Value, state: &State) -> Result<(), IndexError> {
-        for processor in &self.response {
-            let ran = processor.step.run(answer, state);
+    pub fn after(
+        &self,
+        answer: &mut Value,
+        context: &mut Context<'_>,
+        from: usize,
+    ) -> Result<Option<usize>, IndexError> {
+        for (at, processor) in self.response.iter().enumerate().skip(from) {
+            let ran = processor.step.run(answer, context);
             ran.or_else(|failure| processor.failed(failure))?;
+            if context.models.take_wait() {
+                return Ok(Some(at));
+            }
         }
-        Ok(())
+        Ok(None)
     }
 }
 

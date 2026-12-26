@@ -7,29 +7,71 @@ use axum::{
     response::Response,
 };
 use edgewit_ml::{
+    embedding::Call,
     pre::Input,
-    predict::input,
+    predict::{self, input},
+    registry::{Called, Registry},
+    similarity,
     tensor::{self, Output},
 };
 
-use super::{Params, checked, parse, settings, store};
-use crate::{error::OpenSearchError, render, state::AppState};
+use serde_json::Value;
 
-/// What the model `id` says to `input`.
+use super::{
+    Params, checked,
+    local::{self, Work},
+    parse, settings, store,
+};
+use crate::{error::OpenSearchError, node::Node, render, state::AppState};
+
+/// What a model is asked: by a request, whose body is read as the model takes it, or for the vectors of texts,
+/// or for how well they answer a question.
+#[derive(Debug)]
+pub enum Question<'a> {
+    Body { algorithm: &'a str, body: &'a [u8] },
+    Vectors(Call),
+    Scores(similarity::Call),
+}
+
+/// What the model `id` of `registry` says to `question`.
 ///
 /// # Errors
 ///
 /// The model is not there or may not be called, or its server refuses the call.
-pub async fn outputs(
-    state: &AppState,
+pub async fn ask(
+    node: &Node,
+    registry: &Registry,
     id: &str,
-    input: impl FnOnce() -> Result<Input, OpenSearchError>,
+    question: Question<'_>,
 ) -> Result<Vec<Output>, OpenSearchError> {
-    let node = &state.node;
-    let registry = store::read(state).await?;
-    let connector = registry.called(id, node.settings.is_on(settings::AUTO_DEPLOY))?;
-    let input = input()?;
-    Ok(node.ml.call(&node.settings, connector, &input).await?)
+    let called = registry.called(id, node.settings.is_on(settings::AUTO_DEPLOY))?;
+    let read = |body| parse(body, "request body is required");
+    Ok(match called {
+        Called::Connector(connector) => {
+            let input = match question {
+                Question::Body { algorithm, body } => input(algorithm, &read(body)?)?,
+                Question::Vectors(call) => {
+                    Input::Docs(call.texts.into_iter().map(Value::from).collect())
+                }
+                Question::Scores(call) => predict::similarity(call.query, call.texts),
+            };
+            node.ml.call(&node.settings, connector, &input).await?
+        }
+        Called::Model(model) => {
+            let function = local::content(model)?.0.function;
+            function.check(match &question {
+                Question::Body { algorithm, .. } => algorithm,
+                Question::Vectors(_) => "text_embedding",
+                Question::Scores(_) => "text_similarity",
+            })?;
+            let work = match question {
+                Question::Body { body, .. } => Work::read(function, &read(body)?)?,
+                Question::Vectors(call) => Work::Embed(call),
+                Question::Scores(call) => Work::Compare(call),
+            };
+            node.ml.local.call(node, id, model, work).await?
+        }
+    })
 }
 
 async fn answered(
@@ -40,8 +82,9 @@ async fn answered(
     body: &[u8],
 ) -> Result<Response, Response> {
     let pretty = checked(uri, query, &[])?;
-    let read = || Ok(input(algorithm, &parse(body, "request body is required")?)?);
-    let outputs = outputs(state, id, read).await?;
+    let registry = store::read(state).await?;
+    let question = Question::Body { algorithm, body };
+    let outputs = ask(&state.node, &registry, id, question).await?;
     Ok(render::json(&tensor::answer(&outputs), pretty))
 }
 

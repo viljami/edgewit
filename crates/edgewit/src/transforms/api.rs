@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::{
     Extension,
     body::Bytes,
-    extract::{Path, Query, State},
+    extract::{FromRef as _, Path, Query, State},
     http::{HeaderValue, Method, StatusCode, Uri, header},
     response::Response,
 };
@@ -354,11 +354,7 @@ pub async fn preview_at_root(
         user: user_name(caller),
         reader: Reader::new(caller),
     };
-    let held = Holders {
-        contexts: state.contexts,
-        engine: state.engine,
-        cluster: state.cluster,
-    };
+    let held = Holders::from_ref(&state);
     let (search, _) = Prepared::new(held, request, &[])?;
     let mut answer = Box::pin(search.run()).await?;
     let (buckets, _) = page::buckets(&mut answer);

@@ -314,6 +314,7 @@ pub fn search(
             "stats" => request.stats = stats(field)?,
             "timeout" => request.timeout = Some(timeout(field)?),
             "explain" => request.explain = Explain::parse(field)?,
+            "ext" => super::ext::check(field)?,
             "include_named_queries_score" => request.named.scored = flag(field)?,
             _ => {
                 let narrow = &mut request.narrow;

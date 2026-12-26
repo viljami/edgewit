@@ -1,4 +1,4 @@
-//! The API of the tasks: `_plugins/_ml/tasks`. Each is done when its request is answered.
+//! The API of the tasks: `_plugins/_ml/tasks`. Those of models that run inside Edgewit take a while.
 
 use axum::{
     body::Bytes,

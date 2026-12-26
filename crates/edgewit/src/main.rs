@@ -130,7 +130,7 @@ async fn serve() -> ExitCode {
     tracing::info!("listening on {}{https}", config.bind);
     let cluster = cluster.map(|context| Arc::clone(&context.cluster));
     background::spawn(&engine, &node, &config, cluster);
-    let app = with_requests_read(app, &config, &node);
+    let app = with_requests_read(app, &config, &node, &engine);
     edgewit::serve_limited(
         listener,
         app,
@@ -240,9 +240,11 @@ fn with_requests_read(
     app: axum::Router,
     config: &edgewit::config::Config,
     node: &edgewit::node::Node,
+    engine: &Arc<Engine>,
 ) -> axum::Router {
-    // Outside users and roles, which check the documents it reads.
+    // Outside users and roles, which check the documents and the models that these ask.
     let app = edgewit::indexed_shapes::layer(app);
+    let app = edgewit::neural_queries::layer(app, Arc::clone(engine));
     let app = edgewit::spellings::layer(edgewit::wildcards::layer(app));
     let app = edgewit::search_templates::layer(app);
     let app = edgewit::rank_eval::layer(app);

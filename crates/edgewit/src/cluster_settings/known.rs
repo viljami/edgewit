@@ -122,6 +122,8 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (ml::PRIVATE, Kind::Bool, "false"),
     (ml::AUTO_DEPLOY, Kind::Bool, "true"),
     (ml::REMOTE, Kind::Bool, "true"),
+    (ml::VIA_URL, Kind::Bool, "false"),
+    (ml::TRUSTED_URL, Kind::Text, ml::DEFAULT_TRUSTED_URL),
     (ml::ML_NODES, Kind::Bool, "true"),
     (ml::MEMORY, Kind::Int(0), "90"),
     (ml::MODEL_ACCESS, Kind::Off, "false"),
