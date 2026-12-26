@@ -26,7 +26,7 @@ use crate::{
 };
 
 /// OpenSearch's default for `index.analyze.max_token_count`.
-const MAX_TOKENS: usize = 10_000;
+pub const MAX_TOKENS: usize = 10_000;
 
 /// The analysis an `_analyze` request runs.
 #[derive(Debug)]
@@ -68,13 +68,16 @@ pub fn analyze(request: &Request, mappings: Option<&Mappings>) -> Result<Value, 
     } else {
         0
     };
-    let made: usize = texts.iter().map(|text| text.stages[last].list.len()).sum();
-    if made > MAX_TOKENS {
+    // With `explain`, no filter may make more either.
+    let made =
+        |stage: usize| -> usize { texts.iter().map(|text| text.stages[stage].list.len()).sum() };
+    if (0..=last).any(|stage| made(stage) > request.max_tokens) {
         return Err(IndexError::of(
             ErrorKind::IllegalStateException,
             format!(
-                "The number of tokens produced by calling _analyze has exceeded the allowed maximum of [{MAX_TOKENS}]. \
-                 This limit can be set by changing the [index.analyze.max_token_count] index level setting."
+                "The number of tokens produced by calling _analyze has exceeded the allowed maximum of [{}]. \
+                 This limit can be set by changing the [index.analyze.max_token_count] index level setting.",
+                request.max_tokens
             ),
         ));
     }

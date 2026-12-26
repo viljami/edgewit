@@ -96,7 +96,7 @@ impl Source {
                 objects, searcher, ..
             }) => Context {
                 searcher,
-                nesting: Nesting::on(objects, near),
+                nesting: Nesting::on(objects, near, level.depth()),
                 ..documents
             },
             _ => documents,
@@ -139,6 +139,12 @@ enum Objects {
 }
 
 impl Level {
+    /// How many `nested` aggregations it is in.
+    fn depth(&self) -> usize {
+        let inside = self.inside.as_ref();
+        inside.map_or(0, |inside| 1 + inside.outer.depth())
+    }
+
     /// The documents of a segment.
     #[must_use]
     pub fn root(segment: &SegmentReader, ordinal: SegmentOrdinal) -> Self {

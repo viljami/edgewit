@@ -19,6 +19,7 @@ use super::{
     rescore, slice,
     sort::{Documents, Key, SortField, pick},
     statistics::Peers,
+    unmapped,
 };
 use crate::{
     aggs::{
@@ -72,6 +73,7 @@ pub(super) fn collect_target(
         ..Context::of((meta, shard), &searcher, plan.now)
     };
     limits::check_windows(request, &ctx)?;
+    unmapped::check(&ctx, request, aggs)?;
     rescore::check(&request.rescore, &request.sort, &ctx)?;
     let groups = groups(request, meta)?;
     let narrow = &request.narrow;
@@ -91,14 +93,13 @@ pub(super) fn collect_target(
     };
     let place = (shard.number(), meta.settings.number_of_shards);
     let query = slice::restrict(query, request.slice.as_ref(), &ctx, place)?;
-    let bases = shard.bases(&searcher)?;
+    let bases = Arc::new(shard.bases(&searcher)?);
     // A total of collected documents has them all.
     let uncounted = if gate.as_ref().is_some_and(|gate| !gate.counted) {
         0
     } else {
         hit_count::uncounted(&effective, ctx.mappings, &searcher)
     };
-    let bases = Arc::new(bases);
     let fields = Arc::new(pick(&ctx, plan.fields, Documents::Matching(&effective))?);
     let collector = TopHits {
         fields: Arc::clone(&fields),

@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{
     IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat,
-    joined, lenient, sorted, storage, without_effect,
+    joined, lenient, queries, sorted, storage, without_effect,
 };
 use crate::{analysis::definitions, error::IndexError, mapping::Mappings, similarity};
 
@@ -96,6 +96,7 @@ impl IndexSettings {
                     || (!closed
                         && (lenient::has(key)
                             || storage::is_static(key)
+                            || queries::is_static(key)
                             || key.starts_with(definitions::PREFIX)
                             || key.starts_with(similarity::PREFIX)
                             || key.starts_with(sorted::PREFIX)))
@@ -121,6 +122,7 @@ impl IndexSettings {
         }
         self.expand_replicas();
         self.check_search_replicas()?;
+        self.check_active_copies()?;
         self.check_mappings(mappings)
     }
 }

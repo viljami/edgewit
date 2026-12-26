@@ -282,6 +282,16 @@ fn unparsed(ctx: &Context<'_>, text: &str, why: String) -> IndexError {
 ///
 /// Those of [`expand`].
 pub fn expand_inside(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexError> {
+    let lenient;
+    let query = if ctx.rules.lenient && query.lenient.is_none() && query.simple.is_none() {
+        lenient = QueryString {
+            lenient: Some(true),
+            ..query.clone()
+        };
+        &lenient
+    } else {
+        query
+    };
     let failed = |why: String| unparsed(ctx, &query.query, why);
     let kind = if query.simple.is_some() {
         "simple_query_string"

@@ -33,6 +33,7 @@ use crate::{
         compile::Context,
         nested::aligned::objects::Asked,
         query::{self, Query},
+        uncreated,
     },
     stop,
 };
@@ -120,7 +121,8 @@ pub fn compile(aggs: &[Agg], ctx: &Context<'_>) -> Result<Vec<Box<dyn Weight>>, 
     let mut weights = Vec::new();
     for agg in aggs {
         for query in queries(agg) {
-            let weight = clauses::compile(query, &ctx.unscored())?
+            let weight = clauses::compile(query, &ctx.unscored())
+                .map_err(uncreated::bare)?
                 .weight(EnableScoring::disabled_from_searcher(ctx.searcher))
                 .map_err(std::io::Error::other)?;
             weights.push(weight);

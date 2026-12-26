@@ -63,7 +63,8 @@ pub mod ranges;
 pub mod rank_feature;
 pub mod refused;
 pub mod related;
-mod uncreated;
+pub(crate) mod uncreated;
+pub(crate) mod unmapped;
 mod unreadable;
 
 mod render_hit;

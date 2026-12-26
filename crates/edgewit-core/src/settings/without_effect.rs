@@ -2,13 +2,14 @@
 //! checked and refused as OpenSearch does, stored, and shown again. None of them can change an answer: they tune how
 //! OpenSearch stores its files, or when. [`HIDDEN`] (ADR 0110), [`ROUTING_SHARDS`] (ADR 0097) and
 //! [`SEARCH_PIPELINE`] (ADR 0228) are kept with them, and do have an effect; so are those of vectors ([`knn`]),
-//! those of files and merges ([`storage`]), of the slow logs ([`slow_logs`]), and [`DEFAULT_FIELD`] and [`HIGHLIGHTED`] (ADR 0237).
+//! those of files and merges ([`storage`]), of the slow logs ([`slow_logs`]), of queries
+//! ([`queries`]), and [`DEFAULT_FIELD`] and [`HIGHLIGHTED`] (ADR 0237).
 
 use std::time::Duration;
 
 use super::{
-    IndexSettings, at_least, boolean, default_fields::DEFAULT_FIELD, knn, slow_logs, storage,
-    time::time_at_least,
+    IndexSettings, at_least, boolean, default_fields::DEFAULT_FIELD, knn, queries, slow_logs,
+    storage, time::time_at_least,
 };
 use crate::error::IndexError;
 
@@ -66,6 +67,7 @@ pub(super) fn is_known(key: &str) -> bool {
         || knn::is_known(key)
         || storage::is_known(key)
         || slow_logs::is_known(key)
+        || queries::is_known(key)
         || [
             DURABILITY,
             SYNC_INTERVAL,
@@ -109,6 +111,7 @@ pub(super) fn check(key: &str, value: &str) -> Result<(), IndexError> {
         key if knn::is_known(key) => knn::check(key, value),
         key if storage::is_known(key) => storage::check(key, value),
         key if slow_logs::is_known(key) => slow_logs::check(key, value),
+        key if queries::is_known(key) => queries::check(key, value),
         APPEND_ONLY if boolean(value)? => Err(IndexError::illegal_argument(format!(
             "[{APPEND_ONLY}] is not supported by Edgewit"
         ))),
