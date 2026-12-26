@@ -73,10 +73,18 @@ config:
 }
 
 #[rstest]
-#[case::anonymous(
-    "{http: {anonymous_auth_enabled: true}}",
-    "http.anonymous_auth_enabled is not supported"
-)]
+#[case::on("{anonymous_auth_enabled: true}", true)]
+#[case::off("{anonymous_auth_enabled: false}", false)]
+#[case::unset("{}", false)]
+fn anonymous_requests_are_for_the_file_to_allow(#[case] http: &str, #[case] expected: bool) {
+    let authc = parsed(&format!(
+        "config: {{dynamic: {{http: {http}, authc: {{b: {{http_authenticator: {{type: basic}}}}}}}}}}"
+    ));
+    assert_eq!(authc.expect("a domain").anonymous, expected);
+    assert!(!Authc::default().anonymous);
+}
+
+#[rstest]
 #[case::proxies("{http: {xff: {enabled: true}}}", "http.xff.enabled is not supported")]
 #[case::off("{disable_rest_auth: true}", "disable_rest_auth is not supported")]
 #[case::none("{authc: {}}", "no authentication domain in authc is on")]
