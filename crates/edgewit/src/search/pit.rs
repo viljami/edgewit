@@ -157,6 +157,7 @@ pub(super) async fn search_in(
     let (targets, filters) = shown.map_err(OpenSearchError::from)?;
     restrictions::refuse_unsafe(targets.iter().map(|(meta, _)| meta), raw)
         .map_err(OpenSearchError::from)?;
+    parsed.asked = super::asked(&targets, raw);
     super::searching(move || {
         parsed.filters = filters;
         parsed.narrow.resolve(engine.catalog())?;

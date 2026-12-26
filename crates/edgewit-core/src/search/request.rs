@@ -80,6 +80,8 @@ pub struct SearchRequest {
     pub whole: bool,
     /// `typed_keys`; not part of the body.
     pub names: super::typed_keys::Names,
+    /// What a slow log says of it, when an index has one; not part of the body.
+    pub asked: Option<Arc<crate::slow_log::searches::Asked>>,
 }
 
 /// What the hits of a search are a page of.
@@ -133,6 +135,7 @@ impl Default for SearchRequest {
             paging: Paging::Search,
             whole: false,
             names: super::typed_keys::Names::Plain,
+            asked: None,
         }
     }
 }

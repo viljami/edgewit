@@ -34,7 +34,7 @@ templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_sh
 |---|---|
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
 | `_cat/pit_segments`, `_script_language`, `_script_context` | Occasional |
-| Index settings: `index.gc_deletes`, `index.routing.allocation.enable`, `index.shard.check_on_startup`, `index.merge.policy`, `index.soft_deletes.enabled`, `index.search.slowlog.threshold.*` | Refused with a 400, `unknown setting` |
+| Index settings: `index.routing.allocation.enable`, `index.query_string.lenient`, `index.analyze.max_token_count`, `index.write.wait_for_active_shards` | Refused with a 400, `unknown setting` |
 | ISM actions `allocation`, `shrink`, `alias`, `notification`, `rollup` and `transform`, and the change-policy API | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152) |
 
 ## 4. Mappings and queries
@@ -87,7 +87,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 
 These are validated, kept and shown, and change nothing. A client that relies on one gets no protection from it:
 
-- Index settings: the ones of ADR 0104, such as `index.codec`.
+- Index settings: the ones of ADR 0104 and ADR 0285, such as `index.codec` and `index.merge.policy.max_merged_segment`.
 
 ## 8. Order
 

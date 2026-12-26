@@ -56,7 +56,7 @@ pub(super) fn as_given(value: &str) -> Value {
 /// The setting `key` as `GET /{index}/_settings` shows it: a list as it was given.
 #[must_use]
 pub fn shown(key: &str, value: &str) -> Value {
-    if key == DEFAULT_FIELD || key.starts_with(sorted::PREFIX) {
+    if key == DEFAULT_FIELD || key.starts_with(sorted::PREFIX) || key.starts_with("index.store.") {
         as_given(value)
     } else {
         value.into()

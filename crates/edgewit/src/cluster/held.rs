@@ -12,7 +12,7 @@ use std::{
 use axum::{
     body::Bytes,
     extract::State,
-    http::{HeaderMap, Method, StatusCode},
+    http::{Method, StatusCode},
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::Member;
@@ -123,7 +123,7 @@ pub async fn send(
         .map_err(refused)?
     } else {
         let body = postcard::to_allocvec(&ask).map_err(|err| failed(500, err.to_string()))?;
-        let headers = HeaderMap::new();
+        let headers = crate::opaque_id::headers();
         let reply = cluster.client.send(
             &member.transport,
             Method::POST,
@@ -349,6 +349,7 @@ fn phase(
     let body = request::body_from_node(&search.body)?;
     let mut parsed = request::search(body.as_ref(), search.from, search.size)?;
     parsed.filters.clone_from(&context.filters);
+    parsed.asked = crate::search::asked(&context.targets, &search.body);
     parsed.narrow.resolve(engine.catalog())?;
     if context.scroll.is_some() {
         crate::search::scroll::tie_break(&mut parsed);

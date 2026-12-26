@@ -361,7 +361,7 @@ async fn ask_node(
     } else {
         let (path, body) = secured::encode(request, identity, phase);
         let body = body.map_err(|err| failed(500, err.to_string()))?;
-        let headers = axum::http::HeaderMap::new();
+        let headers = crate::opaque_id::headers();
         let reply = cluster.client.send(
             &member.transport,
             axum::http::Method::POST,
@@ -454,6 +454,7 @@ fn run_shards(
             return Ok((ShardAnswer::Count(count), false));
         }
         let mut parsed = search::request::search(body.as_ref(), request.from, request.size)?;
+        parsed.asked = crate::search::asked(&targets, &request.body);
         parsed.dfs = request.dfs;
         parsed.filters = filters;
         parsed.narrow.resolve(engine.catalog())?;

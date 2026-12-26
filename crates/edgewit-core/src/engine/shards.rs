@@ -84,11 +84,13 @@ impl Engine {
         let key = (meta.uuid.clone(), number);
         if let Some(shard) = self.read_shards().get(&key) {
             shard.use_mappings(&meta.mappings);
+            shard.use_slow_log(meta);
             return Ok(Arc::clone(shard));
         }
         let _gate = self.gates.of(&meta.uuid);
         if let Some(shard) = self.read_shards().get(&key) {
             shard.use_mappings(&meta.mappings);
+            shard.use_slow_log(meta);
             return Ok(Arc::clone(shard));
         }
         if !held(self) {
@@ -122,6 +124,7 @@ impl Engine {
         if meta.settings.segment_replication && !self.is_local(&meta.uuid, number) {
             shard.follow(true)?;
         }
+        shard.use_slow_log(meta);
         self.write_shards().insert(key, Arc::clone(&shard));
         Ok(shard)
     }
