@@ -114,8 +114,8 @@ edgewit --config edgewit.toml
 | `path.analysis` | `EDGEWIT_PATH__ANALYSIS` or `path.analysis` | `<data_dir>/analysis` | Directory of the files that analyzers read: [lists of words and rules](../custom-analyzers/#words-from-files), and [Hunspell dictionaries](../custom-analyzers/#dictionaries) in `hunspell/<locale>/` (19.8.0) |
 | `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories `fs` snapshot repositories may live in; none until set |
 | `forward.targets.<name>.url`, `.username`, `.password`, `.password_file`, `.ca_file` | `EDGEWIT_FORWARD__TARGETS__<NAME>__URL`, … | none | The OpenSearch clusters that [forwarding rules](../forwarding/) may send to (6.1.0) |
-| `ml.host_deny_list` | `EDGEWIT_ML__HOST_DENY_LIST` (comma list) | empty | Hosts, addresses and networks at which no [model](../models/) is called (vNEXT) |
-| `ml.ca_file` | `EDGEWIT_ML__CA_FILE` | none | PEM file of authorities that calls of models trust besides the system's (vNEXT) |
+| `ml.host_deny_list` | `EDGEWIT_ML__HOST_DENY_LIST` (comma list) | empty | Hosts, addresses and networks at which no [model](../models/) is called (22.0.0) |
+| `ml.ca_file` | `EDGEWIT_ML__CA_FILE` | none | PEM file of authorities that calls of models trust besides the system's (22.0.0) |
 | `notifications.email.<name>.host`, `.username`, `.password`, `.password_file` | `EDGEWIT_NOTIFICATIONS__EMAIL__<NAME>__HOST`, … | none | The login at the mail server `host`, which sends [notifications](../notifications/) (10.0.0; `host` is needed since 11.0.0) |
 | `notifications.host_deny_list` | `EDGEWIT_NOTIFICATIONS__HOST_DENY_LIST` (comma list) or `opensearch.notifications.core.http.host_deny_list` | empty | Hosts, addresses and networks that get no notification (10.0.0) |
 | `notifications.ca_file` | `EDGEWIT_NOTIFICATIONS__CA_FILE` | none | PEM file of authorities that notifications trust besides the system's (10.0.0) |
@@ -348,10 +348,10 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.blocks.read_only_allow_delete` | `false` | Refuses every change but deleting an index |
 | `action.destructive_requires_name` | `false` | Refuses to delete, close or open indices by wildcard or `_all` |
 | `cluster.max_shards_per_node` | `1000` | The most shard copies of open indices, for each data node |
-| `plugins.ml_commons.trusted_connector_endpoints_regex` | the services OpenSearch trusts | The URLs of [models](../models/#a-model-server-of-your-own), as regular expressions (vNEXT) |
-| `plugins.ml_commons.connector.private_ip_enabled` | `false` | Whether models are called in private networks (vNEXT) |
-| `plugins.ml_commons.model_auto_deploy.enable` | `true` | Whether models can be called without deploying them first (vNEXT) |
-| `plugins.ml_commons.remote_inference.enabled` | `true` | Whether models are called at all (vNEXT) |
+| `plugins.ml_commons.trusted_connector_endpoints_regex` | the services OpenSearch trusts | The URLs of [models](../models/#a-model-server-of-your-own), as regular expressions (22.0.0) |
+| `plugins.ml_commons.connector.private_ip_enabled` | `false` | Whether models are called in private networks (22.0.0) |
+| `plugins.ml_commons.model_auto_deploy.enable` | `true` | Whether models can be called without deploying them first (22.0.0) |
+| `plugins.ml_commons.remote_inference.enabled` | `true` | Whether models are called at all (22.0.0) |
 | `cluster.remote.<alias>.*` | none | Remote clusters for [cross-cluster search and replication](../remote-clusters/) |
 
 Any other setting is refused with a 400. So is `indices.recovery.max_bytes_per_sec`: a shard's writes wait while its

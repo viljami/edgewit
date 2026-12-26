@@ -19,7 +19,7 @@ curl 'localhost:9200/notes/_search?filter_path=hits.hits.highlight' -H 'content-
 {"hits": {"hits": [{"highlight": {"text": ["The red <em>fox</em>", "A <em>fox</em> and a goose"]}}]}}
 ```
 
-Edgewit shows the fragments that OpenSearch shows (vNEXT): whole sentences, and of a long text the ones that fit the search best.
+Edgewit shows the fragments that OpenSearch shows (22.0.0): whole sentences, and of a long text the ones that fit the search best.
 
 | Option | Default | What it does |
 |---|---|---|
