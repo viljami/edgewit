@@ -158,7 +158,7 @@ What helps:
 
 ## Words and meaning in one search
 
-"Pump leaks code E47" should find the note with the code, and also the puddle that nobody gave a code. Since vNEXT, `hybrid`
+"Pump leaks code E47" should find the note with the code, and also the puddle that nobody gave a code. Since 22.5.0, `hybrid`
 runs both searches and joins their scores:
 
 ```sh
