@@ -136,3 +136,8 @@ git_only = false
 name = "edgewit-testkit-ports"
 release = false
 git_only = false
+
+[[package]]
+name = "edgewit-testkit-kerberos"
+release = false
+git_only = false
