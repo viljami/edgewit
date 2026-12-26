@@ -1097,7 +1097,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-kerberos"
-version = "21.0.0"
+version = "21.1.0"
 dependencies = [
  "aes",
  "ring",
