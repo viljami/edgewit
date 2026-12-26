@@ -517,6 +517,14 @@ the model is told, and its `provider` how the server wants it and where its answ
 wishes, the ones about conversations with `ml::memory`, which keeps them in two hidden indices with requests to the node's own API
 (`internal`) and serves `_plugins/_ml/memory`.
 
+**Agents (ADR 0351).** `edgewit-agents` has no IO: `catalog` lists the tools, `interface` says how a model is told about them and where its
+answer calls one, `prompt` writes what the model reads, `chat` goes from an answer to the next call or to the end, `plan` from a step to a new plan, and `search`, `texts`
+and `output` read a tool's parameters and write what it found. `edgewit-ml` keeps the agents (`agent`, `registry::agents`). In
+`crates/edgewit`, `ml::agents::run` goes through the tools, `plan` lets another agent do each step, `tools` runs each as the user who asks, with requests to the node's own API,
+`talk` keeps the conversation (`ml::memory::chat`), and `execute` answers at once or leaves the answer in a task.
+The MCP server (ADR 0352) lends the same tools to other programs: `edgewit_agents::mcp` reads and writes its messages, `edgewit-ml` keeps
+what is served (`served`), and `ml::agents::server` answers.
+
 ## Decisions
 
 Each decision is a file in [`docs/adr/`](adr/), named after its number and subject. `grep -h '^# ' docs/adr/*.md` lists
