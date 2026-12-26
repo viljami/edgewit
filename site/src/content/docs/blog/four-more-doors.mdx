@@ -1,0 +1,75 @@
+---
+title: 'Four more doors, one of them without a key'
+description: 'Client certificates, Kerberos, proxies and anonymous access: Edgewit now knows every way to sign in that the config.yml of OpenSearch has.'
+date: 2026-12-26T11:00:00+02:00
+authors: edgewit
+tags: [release, security]
+excerpt: 'A log shipper has nobody to type a password for it. So the password ends up in a file, next to the certificate that already says who the shipper is.'
+---
+
+A log shipper has nobody to type a password for it. So the password ends up in a file, next to the certificate that already
+says who the shipper is.
+
+Edgewit now takes the certificate. It takes Kerberos tickets too, the word of a proxy, and, if you want, requests from nobody
+in particular. With [OpenID Connect, SAML, JSON Web Tokens and LDAP](../one-password-less/), that is every way to sign in that
+OpenSearch's `config.yml` has.
+
+| Who comes in | What they show |
+|---|---|
+| Services, devices and log shippers | A client certificate |
+| People on a computer of the company | A Kerberos ticket, from Active Directory or MIT Kerberos |
+| Everybody behind oauth2-proxy or an ingress controller | A header that only your proxy may set |
+| Readers of a public status page | Nothing |
+
+## All at once
+
+One `config.yml` can have several of them. This one asks for a certificate, then a ticket, then a password, and lets everybody else in as
+a guest:
+
+```yaml
+_meta: {type: config, config_version: 2}
+config:
+  dynamic:
+    http: {anonymous_auth_enabled: true}
+    authc:
+      machines:
+        order: 0
+        http_authenticator: {type: clientcert, challenge: false, config: {username_attribute: cn, roles_attribute: ou}}
+        authentication_backend: {type: noop}
+      company:
+        order: 1
+        http_authenticator: {type: kerberos, challenge: false}
+        authentication_backend: {type: noop}
+      passwords:
+        order: 2
+        http_authenticator: {type: basic, challenge: true}
+        authentication_backend: {type: intern}
+```
+
+We asked `GET /_plugins/_security/authinfo` who we are, in five ways:
+
+| curl | Edgewit says |
+|---|---|
+| `--cert ann.pem --key ann.key` | `ann`, with the backend roles `dev` and `ops` from the certificate |
+| `--negotiate -u :` after `kinit ann` | `ann` |
+| `-u admin:…` | `admin` |
+| nothing | `opendistro_security_anonymous` |
+| `-u admin:wrong` | 401 |
+
+The guest gets a 403 for everything until you map a role to it.
+
+## Compared with OpenSearch
+
+We gave eight certificates to OpenSearch 3.10.1 and to Edgewit, with four configurations each. Then we signed in to both with tickets of
+an MIT Kerberos server, with all four AES ciphers. The names were the same, with two exceptions:
+
+- **Names that begin with `token:`** are refused, because API keys have such names here.
+- **A Kerberos name with an `@` in it,** `we\@ird`, stays whole. OpenSearch makes `we\` of it.
+
+## What is left out
+
+- **RC4 and DES** in Kerberos. Accounts in old directories may need a new password to get AES keys.
+- **Revocation lists** of certificates. To lock a certificate out before it expires, name it in `skip_users`.
+- **Active Directory** gives out Kerberos tickets that should work the same, but we have tried MIT Kerberos only. Tell us how it goes.
+
+[Certificates, Kerberos and proxies](../../guides/more-ways-to-sign-in/) has the settings of each.

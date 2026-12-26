@@ -14,6 +14,8 @@ OpenSearch's own `config.yml`, so a file you have works here too (9.0.0).
 | [JSON Web Token](#json-web-tokens) with a key you copy | `jwt` | `noop` |
 | [LDAP or Active Directory](#ldap-and-active-directory): the password they have there (10.0.0) | `basic` | `ldap` |
 
+[Client certificates, Kerberos, proxies and requests without credentials](../more-ways-to-sign-in/) have a guide of their own.
+
 What an identity may do still comes from [roles and role mappings](../users-and-roles/).
 
 ## Set it up
@@ -56,8 +58,7 @@ config:
 
 Keep the `passwords` domain. The admin user is your way in when the identity provider is down.
 
-If the file asks for something Edgewit does not have, such as Kerberos, client certificates or anonymous access, Edgewit
-does not start and says which domain it is. Set `http_enabled: false` on it.
+If the file asks for something Edgewit does not have, Edgewit does not start and says which domain it is. Set `http_enabled: false` on it.
 
 ## OpenID Connect
 
