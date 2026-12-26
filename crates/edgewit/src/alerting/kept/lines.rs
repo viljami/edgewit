@@ -1,0 +1,127 @@
+//! What a run leaves behind, written with one `_bulk`: alerts, findings, and how far it looked.
+
+use std::collections::BTreeMap;
+
+use axum::{Router, http::Method};
+use edgewit_alerting::{
+    alert::{self, Alert, OPEN},
+    documents::{
+        finding::{self, Finding},
+        position::{self, Positions},
+    },
+};
+use edgewit_core::engine::Engine;
+use serde_json::{Value, json};
+
+use super::history_at;
+use crate::internal::{Failed, send};
+
+/// The lines of the `_bulk`, and the indices they need with their settings and mappings.
+#[derive(Default)]
+pub struct Lines {
+    text: String,
+    indices: BTreeMap<String, Value>,
+}
+
+impl Lines {
+    /// The alerts `after` that were not `before`; those that are over move into the history.
+    pub fn alerts(&mut self, before: &[Alert], after: &[Alert], now: i64) -> Result<(), Failed> {
+        for alert in after.iter().filter(|alert| !before.contains(alert)) {
+            let mut index = OPEN.to_owned();
+            if alert.is_over() {
+                self.remove(OPEN, &alert.id);
+                index = history_at(alert::HISTORY, now);
+            }
+            let document = serde_json::to_value(alert).map_err(Failed::without_answer)?;
+            self.put(&index, alert::index, &alert.id, &document);
+        }
+        Ok(())
+    }
+
+    pub fn findings(&mut self, findings: &[Finding], now: i64) {
+        let index = history_at(finding::HISTORY, now);
+        for finding in findings {
+            self.put(&index, finding::index, &finding.id, &finding.body);
+        }
+    }
+
+    /// How far the monitor `id` looked.
+    pub fn positions(&mut self, id: &str, positions: &Positions) {
+        self.put(
+            position::INDEX,
+            position::index,
+            &Positions::id(id),
+            &positions.render(id),
+        );
+    }
+
+    /// Forgets how far the monitor `id` looked.
+    pub fn no_positions(&mut self, id: &str) {
+        self.remove(position::INDEX, &Positions::id(id));
+    }
+
+    fn put(&mut self, index: &str, definition: fn() -> Value, id: &str, document: &Value) {
+        if !self.indices.contains_key(index) {
+            self.indices.insert(index.to_owned(), definition());
+        }
+        self.line(&json!({"index": {"_index": index, "_id": id}}));
+        self.line(document);
+    }
+
+    fn remove(&mut self, index: &str, id: &str) {
+        self.line(&json!({"delete": {"_index": index, "_id": id}}));
+    }
+
+    fn line(&mut self, value: &Value) {
+        self.text.push_str(&value.to_string());
+        self.text.push('\n');
+    }
+
+    /// Writes them, and makes the indices that are not there.
+    ///
+    /// # Errors
+    ///
+    /// An index cannot be made, or a document not be written.
+    pub async fn write(self, api: &Router, engine: &Engine) -> Result<(), Failed> {
+        if self.text.is_empty() {
+            return Ok(());
+        }
+        for (name, definition) in &self.indices {
+            create(api, engine, name, definition).await?;
+        }
+        let path = "/_bulk?refresh=true";
+        let lines = Value::String(self.text);
+        let answer = send(api.clone(), Method::POST, path, Some(&lines)).await?;
+        let items = answer["items"].as_array().into_iter().flatten();
+        let mut errors = items.filter_map(|item| item["index"]["error"]["reason"].as_str());
+        errors
+            .next()
+            .map_or(Ok(()), |error| Err(Failed::without_answer(error)))
+    }
+}
+
+/// Makes the index `name` unless it is there, with all its fields.
+pub async fn create(
+    api: &Router,
+    engine: &Engine,
+    name: &str,
+    definition: &Value,
+) -> Result<(), Failed> {
+    if let Some(index) = engine.catalog().get(name) {
+        // One from before there were workflows.
+        let ours = &definition["mappings"]["properties"];
+        let theirs = &index.mappings.render()["properties"];
+        let lacks = |field: &str| ours.get(field).is_some() && theirs.get(field).is_none();
+        if lacks("workflow_id") {
+            let path = format!("/{name}/_mapping");
+            let added = json!({"properties": ours});
+            send(api.clone(), Method::PUT, &path, Some(&added)).await?;
+        }
+        return Ok(());
+    }
+    let path = format!("/{name}");
+    match send(api.clone(), Method::PUT, &path, Some(definition)).await {
+        Err(failed) if !failed.reason.contains("already exists") => Err(failed),
+        _ => Ok(()),
+    }
+}

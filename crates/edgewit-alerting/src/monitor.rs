@@ -4,6 +4,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     Refusal,
+    documents::Documents,
     fields::{Fields, flag, list, object, text},
     schedule::Schedule,
     template::{LONGEST, Template},
@@ -11,7 +12,7 @@ use crate::{
 };
 
 /// OpenSearch's limits for one monitor.
-const MAX_TRIGGERS: usize = 10;
+pub const MAX_TRIGGERS: usize = 10;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Monitor {
@@ -33,12 +34,14 @@ pub enum Kind {
     Query,
     Bucket,
     Cluster,
+    Document,
 }
 
 const KINDS: &[(&str, Kind)] = &[
     ("query_level_monitor", Kind::Query),
     ("bucket_level_monitor", Kind::Bucket),
     ("cluster_metrics_monitor", Kind::Cluster),
+    ("doc_level_monitor", Kind::Document),
 ];
 
 /// The APIs that a cluster metrics monitor can look at.
@@ -61,6 +64,7 @@ pub enum Input {
         name: &'static str,
         path: &'static str,
     },
+    Documents(Documents),
 }
 
 impl Kind {
@@ -96,8 +100,12 @@ impl Monitor {
             .iter()
             .map(|trigger| Trigger::parse(trigger, make_id))
             .collect::<Result<Vec<_>, _>>()?;
-        let fits =
-            |trigger: &Trigger| matches!(trigger.when, When::Buckets(_)) == (kind == Kind::Bucket);
+        let fits = |trigger: &Trigger| match trigger.when {
+            When::Results { .. } => matches!(kind, Kind::Query | Kind::Cluster),
+            When::Buckets(_) => kind == Kind::Bucket,
+            When::Documents { .. } => kind == Kind::Document,
+            When::Monitors { .. } => false,
+        };
         if let Some(trigger) = triggers.iter().find(|trigger| !fits(trigger)) {
             return Err(Refusal::bad(format!(
                 "Incompatible trigger [{}] for monitor type [{}]",
@@ -115,7 +123,7 @@ impl Monitor {
             kind,
             enabled: flag(fields, "enabled")?.unwrap_or(true).then_some(now),
             schedule,
-            input: input(fields, kind)?,
+            input: input(fields, kind, make_id)?,
             triggers,
             updated: now,
             metadata: fields
@@ -168,6 +176,12 @@ impl Monitor {
         monitor
     }
 
+    /// The indices that it looks at.
+    #[must_use]
+    pub fn indices(&self) -> &[String] {
+        self.input.as_ref().map_or(&[], Input::indices)
+    }
+
     /// The aggregations whose buckets its triggers look at.
     pub fn parents(&self) -> impl Iterator<Item = &str> {
         let mut parents: Vec<&str> = self
@@ -175,12 +189,20 @@ impl Monitor {
             .iter()
             .filter_map(|trigger| match &trigger.when {
                 When::Buckets(selector) => Some(selector.parent.as_str()),
-                When::Results { .. } => None,
+                When::Results { .. } | When::Documents { .. } | When::Monitors { .. } => None,
             })
             .collect();
         parents.sort_unstable();
         parents.dedup();
         parents.into_iter()
+    }
+
+    /// Whether a message shows documents: `ctx.alerts.sample_documents`.
+    #[must_use]
+    pub fn shows_documents(&self) -> bool {
+        let shows = |template: &Template| template.source.contains("sample_documents");
+        let mut actions = self.triggers.iter().flat_map(|trigger| &trigger.actions);
+        actions.any(|action| shows(&action.message) || action.subject.as_ref().is_some_and(shows))
     }
 
     /// What messages can say about the monitor: `ctx.monitor`.
@@ -212,10 +234,23 @@ fn kind(fields: &Fields) -> Result<Kind, Refusal> {
     })
 }
 
-fn input(fields: &Fields, kind: Kind) -> Result<Option<Input>, Refusal> {
+fn input(
+    fields: &Fields,
+    kind: Kind,
+    make_id: &mut dyn FnMut() -> String,
+) -> Result<Option<Input>, Refusal> {
     let inputs = list(fields, "inputs")?;
     if inputs.len() > 1 {
         return Err(Refusal::bad("Monitors can only have 1 search input."));
+    }
+    if kind == Kind::Document {
+        let input = inputs
+            .first()
+            .and_then(|input| input.get("doc_level_input"));
+        let input = input
+            .ok_or_else(|| Refusal::bad("A doc_level_monitor needs a [doc_level_input] input"))?;
+        let input = Documents::parse(object(input, "doc_level_input")?, make_id)?;
+        return Ok(Some(Input::Documents(input)));
     }
     let Some(input) = inputs.first() else {
         return Ok(None);
@@ -291,6 +326,16 @@ fn api_of(uri: &Fields) -> Result<Input, Refusal> {
 }
 
 impl Input {
+    /// The indices that it looks at.
+    #[must_use]
+    pub fn indices(&self) -> &[String] {
+        match self {
+            Self::Search { indices, .. } => indices,
+            Self::Documents(input) => &input.indices,
+            Self::Api { .. } => &[],
+        }
+    }
+
     fn render(&self) -> Value {
         match self {
             Self::Search { indices, query, .. } => {
@@ -303,6 +348,7 @@ impl Input {
                 "url": format!("http://localhost:9200/{path}"),
                 "clusters": [],
             }}),
+            Self::Documents(input) => input.render(),
         }
     }
 }

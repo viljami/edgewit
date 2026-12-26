@@ -168,6 +168,16 @@ fn new_ism_actions_need_every_node(
 }
 
 #[rstest]
+#[case::an_older_node((23, 3), Some("a thing needs every node of the cluster to run Edgewit 23.4 or later"))]
+#[case::new_nodes_only((23, 4), None)]
+fn a_thing_needs_every_node(#[case] version: (u64, u64), #[case] refused: Option<&str>) {
+    let dir = tempfile::tempdir().unwrap();
+    let checked = engine(dir.path(), version).check_since("a thing", (23, 4));
+    let reason = checked.err().map(|error| error.reason);
+    assert_eq!(reason.as_deref(), refused);
+}
+
+#[rstest]
 #[case::budget((7, 13), json!({"max_total_size": "1gb"}), Some("the ISM condition [max_total_size] needs every node of the cluster to run Edgewit 7.14 or later"))]
 #[case::free_space((7, 13), json!({"min_free_disk": "5%"}), Some("the ISM condition [min_free_disk] needs every node of the cluster to run Edgewit 7.14 or later"))]
 #[case::an_old_condition((7, 13), json!({"min_size": "1gb"}), None)]

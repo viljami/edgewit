@@ -1,4 +1,4 @@
-//! Which permission the endpoints of learning to rank need.
+//! Which permissions the endpoints of plugins need.
 
 use rstest::rstest;
 
@@ -130,6 +130,47 @@ fn the_indices_of_user_behavior_need_the_right_to_make_them() {
         classify("POST", "/_plugins/ubi/initialize"),
         index("indices:admin/create", "ubi_queries,ubi_events", false)
     );
+}
+
+#[rstest]
+#[case::monitor_create("POST", "monitors", "opendistro/alerting/monitor/write")]
+#[case::monitor_replace("PUT", "monitors/a", "opendistro/alerting/monitor/write")]
+#[case::monitor_get("GET", "monitors/a", "opendistro/alerting/monitor/get")]
+#[case::monitor_search("GET", "monitors/_search", "opendistro/alerting/monitor/search")]
+#[case::monitor_search_with_body("POST", "monitors/_search", "opendistro/alerting/monitor/search")]
+#[case::monitor_delete("DELETE", "monitors/a", "opendistro/alerting/monitor/delete")]
+#[case::monitor_run("POST", "monitors/a/_execute", "opendistro/alerting/monitor/execute")]
+#[case::monitor_try("POST", "monitors/_execute", "opendistro/alerting/monitor/execute")]
+#[case::monitor_findings("GET", "findings/_search", "opensearch/alerting/findings/get")]
+#[case::monitor_alerts("GET", "monitors/alerts", "opendistro/alerting/alerts/get")]
+#[case::monitor_acknowledge(
+    "POST",
+    "monitors/a/_acknowledge/alerts",
+    "opendistro/alerting/alerts/ack"
+)]
+#[case::monitor_stats("GET", "stats", "opendistro/_scheduled_jobs/stats")]
+#[case::workflow_make("POST", "workflows", "opensearch/alerting/workflow/write")]
+#[case::workflow_replace("PUT", "workflows/a", "opensearch/alerting/workflow/write")]
+#[case::workflow_get("GET", "workflows/a", "opensearch/alerting/workflow/get")]
+#[case::workflow_delete("DELETE", "workflows/a", "opensearch/alerting/workflow/delete")]
+#[case::workflow_run("POST", "workflows/a/_execute", "opensearch/alerting/workflow/execute")]
+#[case::workflow_alerts("GET", "workflows/alerts", "opensearch/alerting/workflow_alerts/get")]
+#[case::workflow_acknowledge(
+    "POST",
+    "workflows/a/_acknowledge/alerts",
+    "opendistro/alerting/chained_alerts/ack"
+)]
+#[case::comment_write("POST", "comments/a", "opensearch/alerting/comments/write")]
+#[case::comment_change("PUT", "comments/a", "opensearch/alerting/comments/write")]
+#[case::comment_delete("DELETE", "comments/a", "opensearch/alerting/comments/delete")]
+#[case::comment_search("GET", "comments/_search", "opensearch/alerting/comments/search")]
+#[case::comment_search_with_body("POST", "comments/_search", "opensearch/alerting/comments/search")]
+fn alerting_needs_permissions(#[case] method: &str, #[case] path: &str, #[case] action: &str) {
+    let path = format!("/_plugins/_alerting/{path}");
+    let Access::Check(needed) = classify(method, &path) else {
+        panic!("{path} needs no permission");
+    };
+    assert_eq!(needed.cluster, [format!("cluster:admin/{action}")]);
 }
 
 #[rstest]

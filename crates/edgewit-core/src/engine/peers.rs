@@ -270,7 +270,15 @@ impl Engine {
     ///
     /// `illegal_argument_exception` while an older node is in the cluster.
     pub fn check_ism(&self, what: &str) -> Result<(), IndexError> {
-        let since = ism::condition::SINCE;
+        self.check_since(what, ism::condition::SINCE)
+    }
+
+    /// Checks that every node of the cluster is of release `since` or later, which `what` needs.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` while an older node is in the cluster.
+    pub fn check_since(&self, what: &str, since: (u64, u64)) -> Result<(), IndexError> {
         if self.peers().is_some_and(|peers| !peers.all_have(since)) {
             return Err(too_old(what, since));
         }

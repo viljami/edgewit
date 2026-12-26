@@ -9,8 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **Alerts about single documents.** Monitors that tell about each log line that matches, and monitors that run others in order.
-2. **Memories that run out.** [Containers for the memory of agents](../../guides/agent-memory/) keep everything until you remove it. In OpenSearch 3.10 they can also have a `retention_policy`.
+1. **Memories that run out.** [Containers for the memory of agents](../../guides/agent-memory/) keep everything until you remove it. In OpenSearch 3.10 they can also have a `retention_policy`.
 
 ## Later, if you need it
 

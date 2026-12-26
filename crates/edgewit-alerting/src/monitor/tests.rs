@@ -14,6 +14,41 @@ fn trigger(id: &str) -> Value {
     }})
 }
 
+/// One with the message `says`.
+fn documents_trigger(says: &str) -> Value {
+    json!({"document_level_trigger": {
+        "id": "d1",
+        "name": "west",
+        "severity": "1",
+        "condition": {"script": {"source": "query[name=west]", "lang": "painless"}},
+        "actions": [{
+            "id": "a1",
+            "name": "tell",
+            "destination_id": "c1",
+            "message_template": {"source": says, "lang": "mustache"},
+            "throttle_enabled": false,
+        }],
+    }})
+}
+
+/// Documents are only read for messages that show them.
+#[rstest]
+#[case::no_message(json!({"triggers": []}), false)]
+#[case::one_without_documents(json!({"triggers": [trigger("t1")]}), false)]
+#[case::one_with_documents(json!({
+    "monitor_type": "doc_level_monitor",
+    "inputs": [{"doc_level_input": {"indices": ["logs"]}}],
+    "triggers": [documents_trigger("{{#ctx.alerts}}{{#sample_documents}}x{{/sample_documents}}{{/ctx.alerts}}")],
+}), true)]
+#[case::one_with_their_ids(json!({
+    "monitor_type": "doc_level_monitor",
+    "inputs": [{"doc_level_input": {"indices": ["logs"]}}],
+    "triggers": [documents_trigger("{{#ctx.alerts}}{{related_doc_ids}}{{/ctx.alerts}}")],
+}), false)]
+fn a_monitor_knows_whether_it_shows_documents(#[case] more: Value, #[case] expected: bool) {
+    assert_eq!(parse(&monitor(&more)).unwrap().shows_documents(), expected);
+}
+
 fn monitor(more: &Value) -> Value {
     let mut monitor = json!({
         "type": "monitor",
@@ -36,6 +71,11 @@ fn parse(value: &Value) -> Result<Monitor, Refusal> {
 
 #[rstest]
 #[case::a_search(json!({}))]
+#[case::over_documents(json!({
+    "monitor_type": "doc_level_monitor",
+    "inputs": [{"doc_level_input": {"description": "d", "indices": ["logs"], "queries": [], "fan_out_enabled": true}}],
+    "triggers": [documents_trigger("a")],
+}))]
 #[case::for_dashboards(json!({"ui_metadata": {"search": {"searchType": "query"}}}))]
 #[case::over_buckets(json!({"monitor_type": "bucket_level_monitor", "triggers": []}))]
 #[case::an_api(json!({"monitor_type": "cluster_metrics_monitor", "inputs": [{"uri": {
@@ -95,9 +135,9 @@ fn a_monitor_stays_on_since_when_it_was_turned_on(
     "Failed to parse value [x] as only [true] or [false] are allowed."
 )]
 #[case::kind(
-    json!({"monitor_type": "doc_level_monitor"}),
-    "Monitor type [doc_level_monitor] is not supported by Edgewit: use query_level_monitor, bucket_level_monitor, \
-     cluster_metrics_monitor"
+    json!({"monitor_type": "ppl_monitor"}),
+    "Monitor type [ppl_monitor] is not supported by Edgewit: use query_level_monitor, bucket_level_monitor, \
+     cluster_metrics_monitor, doc_level_monitor"
 )]
 #[case::two_inputs(json!({"inputs": [{}, {}]}), "Monitors can only have 1 search input.")]
 #[case::other_input(
@@ -129,6 +169,18 @@ fn a_monitor_stays_on_since_when_it_was_turned_on(
 #[case::api_with_params(
     json!({"inputs": [{"uri": {"path": "_cluster/health", "path_params": "logs"}}]}),
     "[path_params] of a uri input is not supported by Edgewit"
+)]
+#[case::document_monitor_with_a_search(
+    json!({"monitor_type": "doc_level_monitor", "triggers": []}),
+    "A doc_level_monitor needs a [doc_level_input] input"
+)]
+#[case::document_monitor_with_another_trigger(
+    json!({"monitor_type": "doc_level_monitor"}),
+    "Incompatible trigger [t1] for monitor type [doc_level_monitor]"
+)]
+#[case::trigger_of_documents(
+    json!({"triggers": [documents_trigger("a")]}),
+    "Incompatible trigger [d1] for monitor type [query_level_monitor]"
 )]
 #[case::trigger_of_another_kind(
     json!({"monitor_type": "bucket_level_monitor"}),
@@ -190,4 +242,40 @@ fn a_search_that_is_no_json_says_so() {
             .unwrap_err()
             .starts_with("the query is no JSON: ")
     );
+}
+
+#[rstest]
+#[case::search(json!({}), &["logs"])]
+#[case::documents(
+    json!({"monitor_type": "doc_level_monitor", "triggers": [], "inputs": [{"doc_level_input": {"indices": ["a", "b"]}}]}),
+    &["a", "b"]
+)]
+#[case::api(
+    json!({"monitor_type": "cluster_metrics_monitor", "inputs": [{"uri": {"path": "_cluster/health"}}]}),
+    &[]
+)]
+fn a_monitor_names_its_indices(#[case] more: Value, #[case] expected: &[&str]) {
+    let monitor = parse(&monitor(&more)).unwrap();
+    assert_eq!(monitor.indices(), expected);
+}
+
+#[test]
+fn a_monitor_names_each_aggregation_of_its_triggers_once() {
+    let over = |id: &str, parent: &str| {
+        json!({"bucket_level_trigger": {
+            "id": id,
+            "name": id,
+            "severity": "1",
+            "condition": {
+                "buckets_path": {"n": "_count"},
+                "parent_bucket_path": parent,
+                "script": {"source": "params.n > 0"},
+            },
+            "actions": [],
+        }})
+    };
+    let triggers = [over("1", "hosts"), over("2", "areas"), over("3", "hosts")];
+    let more = json!({"monitor_type": "bucket_level_monitor", "triggers": triggers});
+    let monitor = parse(&monitor(&more)).unwrap();
+    assert_eq!(monitor.parents().collect::<Vec<_>>(), ["areas", "hosts"]);
 }

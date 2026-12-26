@@ -164,11 +164,23 @@ pub(crate) async fn send_with(
     if status.is_success() {
         return Ok(answer);
     }
-    let reason = answer["error"]["reason"].as_str().map(str::to_owned);
     Err(Failed {
         status: status.as_u16(),
-        reason: reason.unwrap_or_else(|| String::from_utf8_lossy(&bytes).into_owned()),
+        reason: reason_of(&answer).map_or_else(
+            || String::from_utf8_lossy(&bytes).into_owned(),
+            str::to_owned,
+        ),
     })
+}
+
+/// Why a request failed, by the error that it was answered. That all shards failed does not say it, their first error does.
+fn reason_of(answer: &Value) -> Option<&str> {
+    let error = &answer["error"];
+    let reason = error["reason"].as_str()?;
+    let first = error["root_cause"][0]["reason"].as_str();
+    first
+        .filter(|_| reason == "all shards failed")
+        .or(Some(reason))
 }
 
 /// Sends a request to `router`; its status and its JSON, whether it failed or not.

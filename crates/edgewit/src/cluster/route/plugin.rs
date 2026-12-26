@@ -10,11 +10,11 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         ["_replication", "autofollow_stats" | "follower_stats"] if method == Method::GET => {
             Kind::Manager
         }
-        // The manager runs the monitors, so runs and changes of the alerts keep out of each other's way there.
+        // The manager runs the monitors and workflows, so runs and changes of the alerts keep out of each other's way there.
         ["_alerting", "stats"]
-        | ["_alerting", "monitors", "_execute"]
-        | ["_alerting", "monitors", _, "_execute"]
-        | ["_alerting", "monitors", _, "_acknowledge", "alerts"]
+        | ["_alerting", "monitors" | "workflows", "_execute"]
+        | ["_alerting", "monitors" | "workflows", _, "_execute"]
+        | ["_alerting", "monitors" | "workflows", _, "_acknowledge", "alerts"]
         // It keeps the tasks of the agents that nobody waits for.
         | ["_ml", "agents", _, "_execute"] => Kind::Manager,
         // A model is called from the node that is asked.
@@ -35,7 +35,7 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
             ..,
         ]
         | ["_notifications", "configs", ..]
-        | ["_alerting", "monitors", ..]
+        | ["_alerting", "monitors" | "workflows", ..]
             if write =>
         {
             Kind::Metadata

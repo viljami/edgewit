@@ -3,6 +3,7 @@
 use std::{collections::HashMap, sync::PoisonError};
 
 use axum::{
+    Router,
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
@@ -59,17 +60,25 @@ pub async fn list(
     let pretty = render::is_pretty(&query)?;
     let body = find::alerts(&query).map_err(OpenSearchError::from)?;
     let api = state.node.alerting.api()?;
-    let found = kept::find(&api, &body).await.map_err(refused)?;
+    let (alerts, total) = found(&api, &body).await?;
+    let answer = json!({"alerts": alerts, "totalAlerts": total});
+    Ok(render::json(&answer, pretty))
+}
+
+/// The alerts that the search `body` finds, as the API shows them, and how many there are.
+pub(super) async fn found(
+    api: &Router,
+    body: &Value,
+) -> Result<(Vec<Value>, u64), OpenSearchError> {
+    let found = kept::find(api, body).await.map_err(refused)?;
     let hits = found["hits"]["hits"].as_array().into_iter().flatten();
     let alerts = hits.map(|hit| {
         let mut alert = hit["_source"].clone();
         alert["version"] = hit["_version"].clone();
         alert
     });
-    let alerts: Vec<Value> = alerts.collect();
     let total = found["hits"]["total"]["value"].as_u64().unwrap_or(0);
-    let answer = json!({"alerts": alerts, "totalAlerts": total});
-    Ok(render::json(&answer, pretty))
+    Ok((alerts.collect(), total))
 }
 
 /// Handles `POST /_plugins/_alerting/monitors/{id}/_acknowledge/alerts`: somebody takes care of the alerts, so nothing
@@ -96,24 +105,44 @@ pub async fn acknowledge(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &["refresh"])?;
     let pretty = render::is_pretty(&query)?;
-    let body = parse(&body)?;
+    let named = named(&body)?;
+    let answer = take_care(&state, &id, ("monitor_id", &named)).await?;
+    Ok(render::json(&answer, pretty))
+}
+
+/// The ids of the alerts in `body`, each once.
+pub(super) fn named(body: &[u8]) -> Result<Vec<String>, OpenSearchError> {
+    let body = parse(body)?;
     let named = body["alerts"].as_array().into_iter().flatten();
-    let mut named: Vec<&str> = named.filter_map(Value::as_str).collect();
+    let named = named.filter_map(Value::as_str).map(str::to_owned);
+    let mut named: Vec<String> = named.collect();
     named.sort_unstable();
     named.dedup();
     if named.is_empty() {
         let reason = "You must provide at least one alert id.";
-        return Err(OpenSearchError::illegal_argument(reason).into());
+        return Err(OpenSearchError::illegal_argument(reason));
     }
+    Ok(named)
+}
+
+/// Acknowledges the alerts that are `named`, whose `field` is `id`, and answers which were.
+pub(super) async fn take_care(
+    state: &AppState,
+    id: &str,
+    (field, named): (&str, &[String]),
+) -> Result<Value, OpenSearchError> {
+    let named: Vec<&str> = named.iter().map(String::as_str).collect();
     let api = state.node.alerting.api()?;
-    let busy = state.node.alerting.busy(&id);
+    let busy = state.node.alerting.busy(id);
     let _busy = busy.lock().await;
-    let before = kept::open(&api, &id).await.map_err(refused)?;
+    let before = kept::named(&api, id, (field, &named))
+        .await
+        .map_err(refused)?;
     let now = now_millis();
     let (after, answer) = acknowledged(&before, &named, now);
     let saved = kept::save(&api, &state.engine, (&before, &after), now).await;
     saved.map_err(refused)?;
-    Ok(render::json(&answer, pretty))
+    Ok(answer)
 }
 
 /// `alerts` after somebody acknowledged those `named`, and the answer that says which were.

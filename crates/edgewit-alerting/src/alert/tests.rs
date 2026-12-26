@@ -142,3 +142,18 @@ fn alerts_are_kept_in_hidden_indices_that_can_be_searched_by_their_fields() {
     assert_eq!(index["settings"]["index"]["hidden"], true);
     assert_eq!(index["mappings"]["properties"]["state"]["type"], "keyword");
 }
+
+/// A later run may complete the others; nothing looks at the same document twice.
+#[rstest]
+#[case::acknowledged_about_a_document(State::Acknowledged, &["1|logs"], true)]
+#[case::acknowledged(State::Acknowledged, &[], false)]
+#[case::open_about_a_document(State::Active, &["1|logs"], false)]
+fn an_acknowledged_alert_is_over_when_it_is_about_a_document(
+    #[case] state: State,
+    #[case] documents: &[&str],
+    #[case] expected: bool,
+) {
+    let mut alert = in_state(state);
+    alert.related_doc_ids = documents.iter().map(ToString::to_string).collect();
+    assert_eq!(alert.is_over(), expected);
+}

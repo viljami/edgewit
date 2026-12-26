@@ -3,7 +3,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::reaches_out;
+use super::{reaches_out, reason_of};
 
 #[rstest]
 #[case::nothing(json!({}), false)]
@@ -40,4 +40,18 @@ use super::reaches_out;
 #[case::a_pipeline(json!({"search_pipeline": {"response_processors": []}}), true)]
 fn a_search_that_reads_more_than_its_indices(#[case] search: Value, #[case] does: bool) {
     assert_eq!(reaches_out(&search), does);
+}
+
+#[rstest]
+#[case::its_own(json!({"error": {"reason": "closed", "root_cause": [{"reason": "x"}]}}), Some("closed"))]
+#[case::of_the_first_shard(
+    json!({"error": {"reason": "all shards failed", "root_cause": [{"reason": "Failed to parse query [a:(]"}]}}),
+    Some("Failed to parse query [a:(]")
+)]
+#[case::of_no_shard(
+    json!({"error": {"reason": "all shards failed", "root_cause": []}}), Some("all shards failed")
+)]
+#[case::none(json!({"error": "x"}), None)]
+fn a_failed_request_says_why(#[case] answer: Value, #[case] reason: Option<&str>) {
+    assert_eq!(reason_of(&answer), reason);
 }

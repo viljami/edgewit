@@ -5,6 +5,7 @@ use edgewit_core::{error::IndexError, java_number, units};
 
 use super::lookup::MAX_SHARDS;
 use crate::{
+    alerting::comments,
     async_search::limits,
     auto_create,
     error::OpenSearchError,
@@ -140,6 +141,10 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (ml::MEMORY, Kind::Int(0), "90"),
     (ml::MODEL_ACCESS, Kind::Off, "false"),
     (ml::CONNECTOR_ACCESS, Kind::Off, "false"),
+    (comments::ENABLED, Kind::Bool, "true"),
+    (comments::LONGEST, Kind::Int(0), "2000"),
+    (comments::MOST, Kind::Int(0), "500"),
+    (comments::SHOWN, Kind::Int(0), "3"),
     (limits::KEEP_ALIVE, Kind::Length, "5d"),
     (limits::RUNNING_TIME, Kind::Length, "12h"),
     (limits::WAIT, Kind::Length, "1m"),
