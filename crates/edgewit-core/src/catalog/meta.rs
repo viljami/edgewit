@@ -76,6 +76,7 @@ impl IndexMeta {
     fn define(&mut self) -> Result<(), IndexError> {
         self.mappings.order = self.settings.order()?;
         self.mappings.similarities = self.settings.similarities()?;
+        self.mappings.unmapped.is_text = self.settings.maps_unmapped();
         Ok(())
     }
 

@@ -39,11 +39,18 @@ pub fn check(on: &Place<'_>, mappings: &Mappings, value: &Value) -> Result<(), I
     let Some((searcher, schema)) = &*NOTHING else {
         return Ok(());
     };
-    let ctx = &on.context(mappings, (searcher, *schema), search::now());
-    if let Some(field) = unmapped::first(&query, mappings) {
+    let taken = mappings.for_saved();
+    let ctx = &on.context(
+        taken.as_ref().unwrap_or(mappings),
+        (searcher, *schema),
+        search::now(),
+    );
+    if taken.is_none()
+        && let Some(field) = unmapped::first(&query, mappings)
+    {
         return Err(unmapped::refused(ctx, &field));
     }
-    let query = aliased::query(&query, mappings, Some(ctx.names));
+    let query = aliased::query(&query, ctx.mappings, Some(ctx.names));
     compile::compile(&query, ctx)
         .map(drop)
         .map_err(uncreated::bare)

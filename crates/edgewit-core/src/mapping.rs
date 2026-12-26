@@ -32,6 +32,7 @@ pub use root::{Detection, Dynamic, Restricted};
 pub use shape::ShapeField;
 pub use templates::DynamicTemplate;
 pub use text::{Seeks, TextField};
+pub use unmapped::Unmapped;
 pub(crate) use values::{exact, uncoerced};
 
 /// OpenSearch's date format when a date field gives none; GET does not show it.
@@ -83,6 +84,9 @@ pub struct Mappings {
     /// What searches its vectors, which its settings keep (`index.knn`).
     #[serde(skip)]
     pub knn: SearchedBy,
+    /// What a saved query takes a field for that they do not have, which its settings keep.
+    #[serde(skip)]
+    pub unmapped: Unmapped,
     /// What a search of a restricted user leaves out of them. Never stored.
     #[serde(skip)]
     pub restricted: Option<Restricted>,
@@ -376,6 +380,7 @@ mod text;
 mod token_count;
 mod types;
 pub mod typing;
+mod unmapped;
 mod values;
 mod wildcard;
 pub mod words;

@@ -162,7 +162,7 @@ impl FieldValue {
     /// OpenSearch's `exception` for a field the index does not have, without a `missing`, and `query_shard_exception` for
     /// one without numbers.
     pub fn on(&self, ctx: &Context<'_>) -> Result<OnShard, IndexError> {
-        let field = fields::lookup(ctx.mappings, &self.field);
+        let field = fields::mapped(ctx.mappings, &self.field);
         let is_mapped = field.is_some();
         if is_mapped {
             numeric(ctx, &self.field)?;

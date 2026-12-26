@@ -53,7 +53,7 @@ pub fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
     if in_every_document(path) {
         return constant(Box::new(AllQuery), boost);
     }
-    if !path.contains('*') && fields::lookup(ctx.mappings, path).is_none() {
+    if !path.contains('*') && fields::mapped(ctx.mappings, path).is_none() {
         return Box::new(EmptyQuery);
     }
     any_of(ctx, leaves(ctx.mappings, path), boost)
