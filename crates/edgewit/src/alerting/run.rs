@@ -3,10 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
-use axum::{
-    Router,
-    http::{Extensions, Method},
-};
+use axum::{Router, http::Method};
 use edgewit_alerting::{
     alert::{Alert, State},
     monitor::{Input, Kind, Monitor, body},
@@ -25,9 +22,9 @@ use super::{
 use crate::{
     forward::run::Source,
     indices::blocking,
-    internal::{Failed, send_with},
+    internal::{Failed, as_user, send_with},
     node::Node,
-    security::{self, RunAs, audit::now_millis},
+    security::audit::now_millis,
     sm_jobs::encode,
 };
 
@@ -299,21 +296,7 @@ impl Run<'_> {
 
     /// Sends a request to the API with the permissions of the monitor's user.
     async fn ask(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Value, Failed> {
-        let mut extensions = Extensions::new();
-        let forwarder = &self.node.forwarder;
-        let mut api = self.api.clone();
-        if forwarder.secured {
-            let layer = forwarder.security.get();
-            let layer = layer.ok_or_else(|| Failed::without_answer("security is not ready"))?;
-            let user = self.user.cloned().ok_or_else(|| {
-                Failed::without_answer(
-                    "the monitor was written while security was off: write it again",
-                )
-            })?;
-            let subject = layer.security.subject(&layer.security.config(), user, None);
-            extensions.insert(RunAs(Arc::new(subject)));
-            api = security::protect(api, Arc::clone(layer));
-        }
+        let (api, extensions) = as_user(self.node, self.api, self.user, "monitor")?;
         send_with(api, method, path, body, extensions).await
     }
 

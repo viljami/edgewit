@@ -1,0 +1,24 @@
+[package]
+name = "edgewit-transform"
+description = "Index transforms as OpenSearch's index management plugin models them: their definitions, schedules, searches and documents, without HTTP, searches of their own or a clock (library)."
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Cron expressions, date formats, and the hash of the ids.
+edgewit-core = { path = "../edgewit-core" }
+# Already in the tree: the ids of documents.
+base64 = "0.22"
+# Time zones. Already in the tree through edgewit-core.
+jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+rstest = "0.26"

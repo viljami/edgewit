@@ -1,12 +1,20 @@
 //! Requests of the node to an API of its own, so that its jobs do what a client's requests would.
 
+use std::sync::Arc;
+
 use axum::{
     BoxError, Router,
     body::{Body, to_bytes},
     http::{Extensions, Method, Request, header},
 };
+use edgewit_security::user::User;
 use serde_json::Value;
 use tower::ServiceExt as _;
+
+use crate::{
+    node::Node,
+    security::{self, RunAs},
+};
 
 /// A request that failed: its status and the reason of its error.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,6 +31,34 @@ impl Failed {
             reason: reason.into().to_string(),
         }
     }
+}
+
+/// `api`, which asks nobody to sign in, with the permissions that `user` has now, and what a request to it needs for
+/// that. With security off, `api` as it is. `what` names what the user wrote, when nobody did.
+pub(crate) fn as_user(
+    node: &Node,
+    api: &Router,
+    user: Option<&User>,
+    what: &str,
+) -> Result<(Router, Extensions), Failed> {
+    let mut extensions = Extensions::new();
+    let forwarder = &node.forwarder;
+    if !forwarder.secured {
+        return Ok((api.clone(), extensions));
+    }
+    let layer = forwarder.security.get();
+    let layer = layer.ok_or_else(|| Failed::without_answer("security is not ready"))?;
+    let user = user.cloned().ok_or_else(|| {
+        Failed::without_answer(format!(
+            "the {what} was written while security was off: write it again"
+        ))
+    })?;
+    let subject = layer.security.subject(&layer.security.config(), user, None);
+    extensions.insert(RunAs(Arc::new(subject)));
+    Ok((
+        security::protect(api.clone(), Arc::clone(layer)),
+        extensions,
+    ))
 }
 
 /// Sends a request to `router` and reads its JSON answer. A text is sent as it is, such as the lines of a `_bulk`.

@@ -7,6 +7,7 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
     match path {
         ["_ism", rest @ ..] => ism(method, rest),
         ["_rollup", "jobs", rest @ ..] => rollups(method, rest),
+        ["_transform", rest @ ..] => transforms(method, rest),
         ["_sm", "policies", rest @ ..] => snapshot_management(method, rest),
         ["_alerting", rest @ ..] => alerting(method, rest),
         ["_notifications", rest @ ..] => notifications(method, rest),
@@ -57,6 +58,21 @@ fn rollups(method: &str, rest: &[&str]) -> Access {
         ([_, "_start"], _) => "cluster:admin/opendistro/rollup/start",
         ([_, "_stop"], _) => "cluster:admin/opendistro/rollup/stop",
         ([_, "_explain"], _) => "cluster:admin/opendistro/rollup/explain",
+        _ => UNCLASSIFIED,
+    };
+    cluster(&[action])
+}
+
+fn transforms(method: &str, rest: &[&str]) -> Access {
+    let action = match (rest, method) {
+        ([], "GET" | "HEAD") => "cluster:admin/opendistro/transform/get_transforms",
+        ([] | ["_preview"], "POST") => "cluster:admin/opendistro/transform/preview",
+        ([_], "GET" | "HEAD") => "cluster:admin/opendistro/transform/get",
+        ([_], "DELETE") => "cluster:admin/opendistro/transform/delete",
+        ([] | [_], _) => "cluster:admin/opendistro/transform/index",
+        ([_, "_start"], _) => "cluster:admin/opendistro/transform/start",
+        ([_, "_stop"], _) => "cluster:admin/opendistro/transform/stop",
+        ([_, "_explain"], _) => "cluster:admin/opendistro/transform/explain",
         _ => UNCLASSIFIED,
     };
     cluster(&[action])

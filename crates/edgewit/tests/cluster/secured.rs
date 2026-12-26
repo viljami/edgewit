@@ -44,7 +44,7 @@ moves:
     - index_patterns: ["inbox", "open-*"]
       allowed_actions: [crud, create_index]
 watches:
-  cluster_permissions: ["cluster:admin/opendistro/alerting/*"]
+  cluster_permissions: ["cluster:admin/opendistro/alerting/*", "cluster:admin/opendistro/transform/*"]
 forwards:
   cluster_permissions: ["cluster:admin/edgewit/forward/*"]
   index_permissions:
@@ -52,7 +52,7 @@ forwards:
       allowed_actions: [read]
 "#;
 
-const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\nforwards:\n  users: [kirk, uhura]\nwatches:\n  users: [kirk, uhura]\nmoves:\n  users: [uhura]\ntidies:\n  users: [scotty]\n";
+const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\nforwards:\n  users: [kirk, uhura]\nwatches:\n  users: [kirk, uhura, scotty]\nmoves:\n  users: [uhura]\ntidies:\n  users: [scotty]\n";
 
 pub fn login(user: &str) -> HeaderValue {
     let encoded = STANDARD.encode(format!("{user}:test-password"));

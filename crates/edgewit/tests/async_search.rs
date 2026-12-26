@@ -180,13 +180,18 @@ async fn a_result_is_read_after_a_restart() {
             "logs",
             "keep_on_completion=true&wait_for_completion_timeout=10s",
         ),
-        "{}",
+        r#"{"aggs": {"n#most": {"max": {"field": "n"}}}}"#,
     )
     .await
     .json();
     assert_eq!(answer["state"], "PERSISTING", "{answer}");
     until(&server, "persisted", 1).await;
     drop(server);
+    // The name has no type in front: the search did not ask for `typed_keys`.
+    assert_eq!(
+        answer["response"]["aggregations"]["n#most"]["value"], 1.0,
+        "{answer}"
+    );
 
     let read: Value = node(&data).get(&path(&answer)).await.json();
 

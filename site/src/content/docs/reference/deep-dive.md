@@ -47,7 +47,7 @@ Quickwit on the same data.
   analyzers](../../guides/custom-analyzers/), 13 bucket, 15 metric and 15 pipeline aggregations, scroll and point in time.
 - **[SQL and PPL](../../guides/sql/)**, with joins and subqueries in SQL.
 - **Ingest pipelines** with 31 processors, `grok` and `dissect` among them.
-- **Lifecycle:** Index State Management, index rollups, data retention, and scheduled
+- **Lifecycle:** Index State Management, index rollups, [transforms](../../guides/transforms/), data retention, and scheduled
   [snapshots](../../guides/backups/) to a directory, S3, Azure or Google Cloud.
 - **[Clusters](../../guides/clustering/):** Raft-elected manager, replicas and failover, disk watermarks, zones, and
   [search and replication between clusters](../../guides/remote-clusters/).
