@@ -1,0 +1,125 @@
+//! The cluster settings of the ML Commons plugin that Edgewit has: `plugins.ml_commons.*`.
+
+use std::sync::{Mutex, PoisonError};
+
+use edgewit_ml::Refusal;
+use regex::RegexSet;
+use serde_json::Value;
+
+use crate::{cluster_settings::Store, error::OpenSearchError};
+
+/// The URLs that connectors may have, as regular expressions.
+pub const TRUSTED: &str = "plugins.ml_commons.trusted_connector_endpoints_regex";
+
+/// Whether models may be called in private networks.
+pub const PRIVATE: &str = "plugins.ml_commons.connector.private_ip_enabled";
+
+/// Whether a call deploys a model that is not deployed.
+pub const AUTO_DEPLOY: &str = "plugins.ml_commons.model_auto_deploy.enable";
+
+/// Whether models may be called over the network at all.
+pub const REMOTE: &str = "plugins.ml_commons.remote_inference.enabled";
+
+/// Settings that OpenSearch's guides change, and that mean nothing here: every node calls models, and no model takes
+/// memory of the node.
+pub const ML_NODES: &str = "plugins.ml_commons.only_run_on_ml_node";
+pub const MEMORY: &str = "plugins.ml_commons.native_memory_threshold";
+
+/// Settings that would limit who gets at a connector or a model. They cannot be turned on.
+pub const MODEL_ACCESS: &str = "plugins.ml_commons.model_access_control_enabled";
+pub const CONNECTOR_ACCESS: &str = "plugins.ml_commons.connector_access_control_enabled";
+
+/// What OpenSearch trusts from the start, as JSON.
+pub const DEFAULT_TRUSTED: &str = r#"[
+"^https://runtime\\.sagemaker\\.[a-z]{2,4}-[a-z]+(-[a-z]+)?-[0-9]+\\.amazonaws\\.com/.*$",
+"^https://api\\.sagemaker\\.[a-z]{2,4}-[a-z]+(-[a-z]+)?-[0-9]+\\.amazonaws\\.com/.*$",
+"^https://api\\.openai\\.com/.*$",
+"^https://api\\.cohere\\.ai/.*$",
+"^https://api\\.deepseek\\.com/.*$",
+"^https://generativelanguage\\.googleapis\\.com/.*$",
+"^https://([a-z0-9][a-z0-9-]*-)?aiplatform\\.googleapis\\.com/.*$",
+"^https://bedrock-runtime\\.[a-z]{2,4}-[a-z]+(-[a-z]+)?-[0-9]+\\.amazonaws\\.com/.*$",
+"^https://bedrock-agent-runtime\\.[a-z]{2,4}-[a-z]+(-[a-z]+)?-[0-9]+\\.amazonaws\\.com/.*$",
+"^https://bedrock\\.[a-z]{2,4}-[a-z]+(-[a-z]+)?-[0-9]+\\.amazonaws\\.com/.*$",
+"^https://textract\\.[a-z]{2,4}-[a-z]+(-[a-z]+)?-[0-9]+\\.amazonaws\\.com$",
+"^https://comprehend\\.[a-z]{2,4}-[a-z]+(-[a-z]+)?-[0-9]+\\.amazonaws\\.com$",
+"^https://rekognition(-fips)?\\.[a-z]{2,4}-[a-z]+(-[a-z]+)?-[0-9]+\\.amazonaws\\.com$"
+]"#;
+
+/// The most bytes that all expressions together take once they are read.
+const MAX_BYTES: usize = 10 * 1024 * 1024;
+
+/// The expressions in `value`: a list, or a text with commas between them.
+fn listed(value: &Value) -> Vec<String> {
+    match value {
+        Value::Array(entries) => entries
+            .iter()
+            .map(|entry| {
+                entry
+                    .as_str()
+                    .map_or_else(|| entry.to_string(), str::to_owned)
+            })
+            .collect(),
+        Value::String(text) => text
+            .split(',')
+            .map(|entry| entry.trim().to_owned())
+            .filter(|entry| !entry.is_empty())
+            .collect(),
+        other => vec![other.to_string()],
+    }
+}
+
+/// The expressions of `entries`, each of which has to fit all of a URL.
+fn compiled(entries: &[String]) -> Result<RegexSet, regex::Error> {
+    let whole = entries.iter().map(|entry| format!("^(?:{entry})$"));
+    regex::RegexSetBuilder::new(whole)
+        .size_limit(MAX_BYTES)
+        .build()
+}
+
+/// `value` of the setting `name` as it is kept: a list of regular expressions.
+///
+/// # Errors
+///
+/// One of them cannot be read.
+pub fn check(name: &str, value: &Value) -> Result<Value, OpenSearchError> {
+    let entries = listed(value);
+    compiled(&entries).map_err(|err| {
+        OpenSearchError::illegal_argument(format!(
+            "Failed to parse value {value} for setting [{name}]: {err}"
+        ))
+    })?;
+    Ok(Value::from(entries))
+}
+
+/// The expressions that are in force, kept while the setting stays as it is.
+#[derive(Debug, Default)]
+pub struct Trusted(Mutex<Option<(String, RegexSet)>>);
+
+impl Trusted {
+    /// Refuses `url` unless the cluster trusts it.
+    ///
+    /// # Errors
+    ///
+    /// No expression fits it.
+    pub fn check(&self, settings: &Store, url: &str) -> Result<(), Refusal> {
+        let written = settings
+            .get(TRUSTED)
+            .unwrap_or_else(|| DEFAULT_TRUSTED.to_owned());
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if kept.as_ref().is_none_or(|(known, _)| *known != written) {
+            let entries = serde_json::from_str(&written).map(|value| listed(&value));
+            let set = compiled(&entries.unwrap_or_default());
+            *kept = set.ok().map(|set| (written, set));
+        }
+        if kept.as_ref().is_some_and(|(_, set)| set.is_match(url)) {
+            return Ok(());
+        }
+        Err(Refusal::bad(
+            "Connector URL is not matching the trusted connector endpoint regex",
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests;

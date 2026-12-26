@@ -833,7 +833,9 @@ dependencies = [
  "edgewit-cluster",
  "edgewit-core",
  "edgewit-crypto",
+ "edgewit-find",
  "edgewit-metrics",
+ "edgewit-ml",
  "edgewit-notifications",
  "edgewit-objectstore",
  "edgewit-security",
@@ -984,6 +986,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-find"
+version = "0.0.0"
+dependencies = [
+ "rstest",
+ "serde_json",
+]
+
+[[package]]
 name = "edgewit-hunspell"
 version = "20.3.0"
 dependencies = [
@@ -1002,6 +1012,15 @@ dependencies = [
  "serde",
  "serde_json",
  "snap",
+]
+
+[[package]]
+name = "edgewit-ml"
+version = "0.0.0"
+dependencies = [
+ "rstest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

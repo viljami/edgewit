@@ -2,10 +2,6 @@
 
 use std::time::Duration;
 
-use axum::{
-    body::Bytes,
-    http::{HeaderName, HeaderValue, Request, header},
-};
 use edgewit_core::{id, java_time::Pattern};
 use edgewit_notifications::{
     channels::Channels,
@@ -14,25 +10,13 @@ use edgewit_notifications::{
     message::{self, Message},
     smtp::{Login, Session, start_tls},
 };
-use http_body_util::Full;
-use hyper::client::conn::http1;
-use hyper_util::rt::TokioIo;
 use tokio::time::timeout;
 
 use super::{Notifier, connect::Stream};
-use crate::security::audit::now_millis;
+use crate::{outbound::exchange, security::audit::now_millis};
 
 /// How long one message may take, with all its mails.
 const PATIENCE: Duration = Duration::from_secs(60);
-
-/// Headers that say where a request goes and where it ends, which are not the channel's to set.
-const OURS: [HeaderName; 5] = [
-    header::HOST,
-    header::CONTENT_LENGTH,
-    header::TRANSFER_ENCODING,
-    header::CONNECTION,
-    header::UPGRADE,
-];
 
 /// How mails write the time.
 const DATE: &str = "EEE, dd MMM yyyy HH:mm:ss '+0000'";
@@ -88,32 +72,8 @@ impl Notifier {
         } else {
             Box::new(stream)
         };
-        // Without the user and password that a URL can hold.
-        let named = url
-            .port()
-            .map_or_else(|| host.to_owned(), |port| format!("{host}:{port}"));
-        let path = url.path_and_query().map_or("/", |path| path.as_str());
-        let mut sent = Request::builder()
-            .method(request.method)
-            .uri(path)
-            .body(Full::new(Bytes::from(request.body)))
-            .map_err(|err| err.to_string())?;
-        let mut headers = request.headers;
-        for name in OURS {
-            headers.remove(name);
-        }
-        let named = HeaderValue::try_from(named).map_err(|err| err.to_string())?;
-        headers.insert(header::HOST, named);
-        *sent.headers_mut() = headers;
-        let (mut sender, connection) = http1::handshake(TokioIo::new(stream))
-            .await
-            .map_err(|err| err.to_string())?;
-        // Ends when the sender is dropped, or when the server closes the connection.
-        tokio::spawn(async move { drop(connection.await) });
-        let answer = sender
-            .send_request(sent)
-            .await
-            .map_err(|err| err.to_string())?;
+        let (method, headers) = (request.method, request.headers);
+        let answer = exchange(stream, url, method, headers, request.body.into()).await?;
         let status = answer.status();
         let text = status.canonical_reason().unwrap_or("");
         if status.is_success() {

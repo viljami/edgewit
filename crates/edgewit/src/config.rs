@@ -4,6 +4,7 @@ pub mod audit;
 pub mod cluster;
 mod env;
 pub mod forward;
+pub mod ml;
 pub mod notifications;
 pub mod paths;
 pub mod plugins;
@@ -58,6 +59,8 @@ const KEYS: &[&str] = &[
     "path.analysis",
     "path.repo",
     "ingest.geoip.database_path",
+    "ml.ca_file",
+    "ml.host_deny_list",
     "notifications.ca_file",
     "notifications.host_deny_list",
     "reindex.remote.allowlist",
@@ -151,6 +154,8 @@ pub struct Config {
     pub plugins: plugins::Plugins,
     #[serde(default)]
     pub forward: forward::Forward,
+    #[serde(default)]
+    pub ml: ml::Ml,
     #[serde(default)]
     pub notifications: notifications::Notifications,
     #[serde(default)]
@@ -344,6 +349,9 @@ pub fn load(
     }
     if let Some((key, reason)) = config.forward.check(&config.data_dir) {
         return Err(invalid(&table, &sources, &key, reason));
+    }
+    if let Some((key, reason)) = config.ml.check() {
+        return Err(invalid(&table, &sources, key, reason));
     }
     if let Some((key, reason)) = config.notifications.check(&config.data_dir) {
         return Err(invalid(&table, &sources, &key, reason));

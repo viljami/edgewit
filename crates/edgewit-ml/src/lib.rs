@@ -1,0 +1,61 @@
+//! Models that answer over the network, as OpenSearch's ML Commons plugin has them (ADR 0340), without a network: what
+//! connectors, models, their groups and their tasks are ([`connector`], [`model`], [`group`], [`task`]), how they are
+//! kept ([`registry`]), what a model server is asked ([`predict`], [`template`], [`pre`]) and what its answer means
+//! ([`post`], [`tensor`]).
+//! <https://docs.opensearch.org/3.10/ml-commons-plugin/api/index/>
+
+pub mod action;
+pub mod client;
+pub mod connector;
+mod fields;
+pub mod group;
+pub mod id;
+pub mod jsonpath;
+pub mod model;
+pub mod post;
+pub mod pre;
+pub mod predict;
+pub mod registry;
+pub mod table;
+pub mod task;
+pub mod template;
+pub mod tensor;
+
+/// Why a request is refused: the answer's status, and the type and reason of its error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub status: u16,
+    pub kind: &'static str,
+    pub reason: String,
+    /// The type and reason of what caused it.
+    pub cause: Option<(&'static str, String)>,
+}
+
+impl Refusal {
+    fn new(status: u16, kind: &'static str, reason: impl Into<String>) -> Self {
+        Self {
+            status,
+            kind,
+            reason: reason.into(),
+            cause: None,
+        }
+    }
+
+    /// A 400 for a body or a parameter that cannot be used.
+    #[must_use]
+    pub fn bad(reason: impl Into<String>) -> Self {
+        Self::new(400, "illegal_argument_exception", reason)
+    }
+
+    /// A 400 for a request without what it has to hold.
+    #[must_use]
+    pub fn parse(reason: impl Into<String>) -> Self {
+        Self::new(400, "parse_exception", reason)
+    }
+
+    /// What the plugin answers with a status of its own.
+    #[must_use]
+    pub fn status(status: u16, reason: impl Into<String>) -> Self {
+        Self::new(status, "status_exception", reason)
+    }
+}

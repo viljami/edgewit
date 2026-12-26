@@ -23,6 +23,10 @@ edgewit-cluster = { path = "../edgewit-cluster" }
 edgewit-core = { path = "../edgewit-core" }
 # Notification channels: their configuration, messages and mail (ADR 0194).
 edgewit-alerting = { path = "../edgewit-alerting" }
+# Searches over monitors, connectors and models (ADR 0340).
+edgewit-find = { path = "../edgewit-find" }
+# Connectors and models: what they are, and the requests and answers of a model server (ADR 0340).
+edgewit-ml = { path = "../edgewit-ml" }
 edgewit-notifications = { path = "../edgewit-notifications" }
 edgewit-metrics = { path = "../edgewit-metrics" }
 edgewit-objectstore = { path = "../edgewit-objectstore" }

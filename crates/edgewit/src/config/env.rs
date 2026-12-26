@@ -23,6 +23,7 @@ const LIST_KEYS: &[&str] = &[
     "discovery.seed_hosts",
     "cluster.initial_cluster_manager_nodes",
     "path.repo",
+    "ml.host_deny_list",
     "notifications.host_deny_list",
     "reindex.remote.allowlist",
     "reindex.ssl.certificate_authorities",

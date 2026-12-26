@@ -1,0 +1,178 @@
+//! Connectors and models (ADR 0340): `_plugins/_ml`, as the ML Commons plugin of OpenSearch answers it. What they are
+//! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`],
+//! [`tasks`], [`predict`]), the file ([`store`]), the cluster settings ([`settings`]) and the calls ([`send`]).
+
+pub mod connectors;
+pub mod groups;
+pub mod models;
+pub mod predict;
+pub mod send;
+pub mod settings;
+pub mod store;
+pub mod tasks;
+
+use std::sync::Mutex;
+
+use axum::{
+    body::Bytes,
+    http::{Method, Uri},
+    response::Response,
+};
+use edgewit_core::error::IndexError;
+use edgewit_find::{Entry, Finder};
+use edgewit_ml::{connector::Connector, table::Table};
+use serde_json::{Value, json};
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::{
+    config, documented, error::OpenSearchError, notifications::connect, params, render,
+    state::AppState,
+};
+
+type Params = Vec<(String, String)>;
+
+/// What calling models needs of the node.
+#[derive(Debug, Default)]
+pub struct Ml {
+    connections: connect::Connector,
+    /// Held while the file is read and replaced.
+    file: Mutex<()>,
+    trusted: settings::Trusted,
+}
+
+impl Ml {
+    /// What `config` describes.
+    ///
+    /// # Errors
+    ///
+    /// The authorities of `ca_file` cannot be read.
+    pub fn new(config: &config::ml::Ml) -> Result<Self, String> {
+        let connections =
+            connect::Connector::of("ml", &config.host_deny_list, config.ca_file.as_ref())?;
+        Ok(Self {
+            connections,
+            ..Self::default()
+        })
+    }
+}
+
+const SEARCHED: [Method; 2] = [Method::GET, Method::POST];
+const ONE: [Method; 3] = [Method::GET, Method::PUT, Method::DELETE];
+
+/// The routes.
+pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(&[Method::POST], routes!(connectors::create)))
+        .routes(documented(
+            &SEARCHED,
+            routes!(connectors::search, connectors::search_post),
+        ))
+        .routes(documented(
+            &ONE,
+            routes!(connectors::get, connectors::update, connectors::delete),
+        ))
+        .routes(documented(&[Method::POST], routes!(models::register)))
+        .routes(documented(
+            &SEARCHED,
+            routes!(models::search, models::search_post),
+        ))
+        .routes(documented(&[Method::POST], routes!(models::undeploy_many)))
+        .routes(documented(
+            &ONE,
+            routes!(models::get, models::update, models::delete),
+        ))
+        .routes(documented(&[Method::POST], routes!(models::deploy)))
+        .routes(documented(&[Method::POST], routes!(models::undeploy)))
+        .routes(documented(&[Method::POST], routes!(predict::model)))
+        .routes(documented(&[Method::POST], routes!(predict::algorithm)))
+        .routes(documented(&[Method::POST], routes!(groups::register)))
+        .routes(documented(
+            &SEARCHED,
+            routes!(groups::search, groups::search_post),
+        ))
+        .routes(documented(
+            &ONE,
+            routes!(groups::get, groups::update, groups::delete),
+        ))
+        .routes(documented(
+            &SEARCHED,
+            routes!(tasks::search, tasks::search_post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::DELETE],
+            routes!(tasks::get, tasks::delete),
+        ))
+}
+
+/// The JSON of a request's body; `missing` says what an empty one lacks.
+fn parse(body: &[u8], missing: &str) -> Result<Value, OpenSearchError> {
+    if body.is_empty() {
+        return Err(IndexError::parse(missing).into());
+    }
+    serde_json::from_slice(body)
+        .map_err(|err| IndexError::parse(format!("Failed to parse the request body: {err}")).into())
+}
+
+/// What a request of `query` may ask for, and whether its answer is pretty.
+fn checked(uri: &Uri, query: &Params, known: &[&str]) -> Result<bool, Response> {
+    params::check(uri, query, known)?;
+    render::is_pretty(query)
+}
+
+/// What is searched: the documents of one kind, with the index that OpenSearch has for them.
+struct Searched<'a, T> {
+    what: &'static str,
+    index: &'static str,
+    table: &'a Table<T>,
+    show: fn(&T) -> Value,
+}
+
+/// Answers a search over the documents of one kind.
+fn search<T>(
+    body: &Bytes,
+    searched: &Searched<T>,
+    pretty: bool,
+) -> Result<Response, OpenSearchError> {
+    let body = parse(body, "request body or source parameter is required")?;
+    let entries: Vec<Entry> = searched
+        .table
+        .iter()
+        .map(|(id, document)| Entry {
+            id: id.clone(),
+            source: (searched.show)(document),
+        })
+        .collect();
+    let finder = Finder {
+        what: searched.what,
+        prefix: "",
+        words: &["name", "description"],
+    };
+    let (total, page) = finder
+        .find(&body, &entries)
+        .map_err(OpenSearchError::illegal_argument)?;
+    let hits = page.into_iter().filter_map(|at| {
+        let entry = &entries[at];
+        let kept = searched.table.entries.get(&entry.id)?;
+        Some(json!({
+            "_index": searched.index,
+            "_id": entry.id,
+            "_version": kept.version,
+            "_seq_no": kept.seq_no,
+            "_primary_term": 1,
+            "_score": 1.0,
+            "_source": entry.source,
+        }))
+    });
+    let hits: Vec<Value> = hits.collect();
+    Ok(render::json(&edgewit_find::answer(total, &hits), pretty))
+}
+
+/// Checks that the cluster trusts every URL of `connector`.
+fn trust(state: &AppState) -> impl Fn(&Connector) -> Result<(), edgewit_ml::Refusal> + use<> {
+    let node = std::sync::Arc::clone(&state.node);
+    move |connector| {
+        let urls = connector.urls()?;
+        urls.iter()
+            .try_for_each(|url| node.ml.trusted.check(&node.settings, url))
+    }
+}
