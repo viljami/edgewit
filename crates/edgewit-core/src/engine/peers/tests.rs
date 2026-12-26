@@ -172,10 +172,10 @@ fn new_ism_actions_need_every_node(
 #[case::free_space((7, 13), json!({"min_free_disk": "5%"}), Some("the ISM condition [min_free_disk] needs every node of the cluster to run Edgewit 7.14 or later"))]
 #[case::an_old_condition((7, 13), json!({"min_size": "1gb"}), None)]
 #[case::new_nodes_only((7, 14), json!({"max_total_size": "1gb"}), None)]
-#[case::state_age((23, 2), json!({"min_state_age": "1d"}), Some("the ISM condition [min_state_age] needs every node of the cluster to run Edgewit 23.3 or later"))]
-#[case::alias((23, 2), json!({"no_alias": true}), Some("the ISM condition [no_alias] needs every node of the cluster to run Edgewit 23.3 or later"))]
-#[case::cron((23, 2), json!({"cron": {"cron": {"expression": "0 0 * * *", "timezone": "UTC"}}}), Some("the ISM condition [cron] needs every node of the cluster to run Edgewit 23.3 or later"))]
-#[case::alias_and_new_nodes((23, 3), json!({"no_alias": true}), None)]
+#[case::state_age((23, 3), json!({"min_state_age": "1d"}), Some("the ISM condition [min_state_age] needs every node of the cluster to run Edgewit 23.4 or later"))]
+#[case::alias((23, 3), json!({"no_alias": true}), Some("the ISM condition [no_alias] needs every node of the cluster to run Edgewit 23.4 or later"))]
+#[case::cron((23, 3), json!({"cron": {"cron": {"expression": "0 0 * * *", "timezone": "UTC"}}}), Some("the ISM condition [cron] needs every node of the cluster to run Edgewit 23.4 or later"))]
+#[case::alias_and_new_nodes((23, 4), json!({"no_alias": true}), None)]
 fn new_conditions_need_every_node(
     #[case] version: (u64, u64),
     #[case] conditions: Value,
@@ -271,7 +271,7 @@ fn a_keyword_without_an_index_has_terms_while_an_older_node_looks_for_them(
 /// An older node would drop both from what it writes.
 #[rstest]
 #[case::an_older_node((23, 1), true)]
-#[case::new_nodes_only((23, 3), false)]
+#[case::new_nodes_only((23, 4), false)]
 fn error_notifications_and_changes_of_policy_need_every_node(
     #[case] version: (u64, u64),
     #[case] refused: bool,
@@ -286,7 +286,7 @@ fn error_notifications_and_changes_of_policy_need_every_node(
     let policy = engine.check_policy(&policy);
     let request = engine.check_ism("[a]");
     for (result, what) in [(policy, "[error_notification]"), (request, "[a]")] {
-        let needs = "needs every node of the cluster to run Edgewit 23.3 or later";
+        let needs = "needs every node of the cluster to run Edgewit 23.4 or later";
         let expected = refused.then(|| format!("{what} {needs}"));
         assert_eq!(result.err().map(|error| error.reason), expected);
     }
