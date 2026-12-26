@@ -101,9 +101,7 @@ fn a_dry_run_keeps_nothing() {
 #[case::taken(json!({"connector_id": "c"}), Refusal::status(409, "connector id 'c' already exists"))]
 #[case::bad_id(
     json!({"connector_id": "-c"}),
-    Refusal::bad(
-        "connector id must contain only letters, digits, underscores, and hyphens, and must start with a letter or digit"
-    )
+    Refusal::bad("connector id must not start with '-'")
 )]
 #[case::not_trusted(connector("https://bad/"), Refusal::bad("not trusted"))]
 fn a_connector_that_cannot_be_kept_is_refused(#[case] changes: Value, #[case] refusal: Refusal) {

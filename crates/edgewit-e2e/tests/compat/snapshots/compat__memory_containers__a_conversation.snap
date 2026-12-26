@@ -1,0 +1,13 @@
+---
+source: crates/edgewit-e2e/tests/compat/memory_containers.rs
+expression: "plain(&shown, &id)"
+---
+{
+  "created_time": "[time]",
+  "last_updated_time": "[time]",
+  "memory_container_id": "[container]",
+  "namespace": {
+    "session_id": "s",
+    "user_id": "bob"
+  }
+}

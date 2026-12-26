@@ -245,6 +245,33 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_plugins/_ml/memory/{id}", &["delete", "get", "put"]),
     ("/_plugins/_ml/memory/{id}/_search", &["get", "post"]),
     ("/_plugins/_ml/memory/{id}/messages", &["get", "post"]),
+    ("/_plugins/_ml/memory_containers/_create", &["post"]),
+    ("/_plugins/_ml/memory_containers/_search", &["get", "post"]),
+    (
+        "/_plugins/_ml/memory_containers/{id}",
+        &["delete", "get", "put"],
+    ),
+    ("/_plugins/_ml/memory_containers/{id}/memories", &["post"]),
+    (
+        "/_plugins/_ml/memory_containers/{id}/memories/long-term/_hybrid_search",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_ml/memory_containers/{id}/memories/long-term/_semantic_search",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_ml/memory_containers/{id}/memories/{type}/_delete_by_query",
+        &["post"],
+    ),
+    (
+        "/_plugins/_ml/memory_containers/{id}/memories/{type}/_search",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_ml/memory_containers/{id}/memories/{type}/{memory_id}",
+        &["delete", "get", "put"],
+    ),
     ("/_plugins/_ml/model_groups/_register", &["post"]),
     ("/_plugins/_ml/model_groups/_search", &["get", "post"]),
     ("/_plugins/_ml/model_groups/{id}", &["delete", "get", "put"]),
