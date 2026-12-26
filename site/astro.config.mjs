@@ -80,6 +80,7 @@ export default defineConfig({
 						{ label: 'Words near each other', slug: 'guides/words-near-each-other' },
 						{ label: 'Search as you type', slug: 'guides/search-as-you-type' },
 						{ label: 'Vector search', slug: 'guides/vector-search' },
+						{ label: 'Models over the network', slug: 'guides/models' },
 						{ label: 'Highlighting', slug: 'guides/highlighting' },
 						{ label: 'The words of a document', slug: 'guides/words-of-a-document' },
 						{ label: 'Aggregations', slug: 'guides/aggregations' },

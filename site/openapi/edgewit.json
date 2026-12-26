@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "9.0.1"
+    "version": "20.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -207,6 +207,18 @@
           }
         },
         "summary": "Handles `POST /_cache/clear`."
+      }
+    },
+    "/_cat": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "The paths of the `_cat` APIs, one on each line."
+          }
+        },
+        "summary": "Handles `GET /_cat`."
       }
     },
     "/_cat/aliases": {
@@ -480,7 +492,7 @@
             "description": "How each shard recovered."
           }
         },
-        "summary": "Handles `GET /_cat/recovery`: each shard this node holds recovered from its own store."
+        "summary": "Handles `GET /_cat/recovery`: how each shard copy came to be where it is."
       }
     },
     "/_cat/recovery/{index}": {
@@ -661,6 +673,18 @@
         "summary": "Handles `GET /_cat/snapshots/{repository}`."
       }
     },
+    "/_cat/tasks": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column, or an invalid value.",
+        "operationId": "tasks",
+        "responses": {
+          "200": {
+            "description": "The running tasks, one row each."
+          }
+        },
+        "summary": "Handles `GET /_cat/tasks`."
+      }
+    },
     "/_cat/templates": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.",
@@ -708,6 +732,29 @@
         "summary": "Handles `GET /_cat/thread_pool`."
       }
     },
+    "/_cat/thread_pool/{thread_pools}": {
+      "get": {
+        "description": "# Errors\n\nAs [`thread_pool`].",
+        "operationId": "thread_pool_of",
+        "parameters": [
+          {
+            "description": "A comma list of names and `*` patterns.",
+            "in": "path",
+            "name": "thread_pools",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The thread pools of those names."
+          }
+        },
+        "summary": "Handles `GET /_cat/thread_pool/{thread_pools}`."
+      }
+    },
     "/_cluster/allocation/explain": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter, a body that does not parse, or nothing to explain; a 404 for a missing index.",
@@ -734,6 +781,94 @@
           }
         },
         "summary": "Handles `POST /_cluster/allocation/explain`, as [`explain`]."
+      }
+    },
+    "/_cluster/decommission/awareness": {
+      "delete": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "delete",
+        "responses": {
+          "200": {
+            "description": "No zone is out of service."
+          }
+        },
+        "summary": "Handles `DELETE /_cluster/decommission/awareness`: brings the nodes back."
+      }
+    },
+    "/_cluster/decommission/awareness/{attribute}/_status": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "status",
+        "parameters": [
+          {
+            "description": "An awareness attribute, such as `zone`.",
+            "in": "path",
+            "name": "attribute",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The value and its status; empty when none is out."
+          }
+        },
+        "summary": "Handles `GET /_cluster/decommission/awareness/{attribute}/_status`: the value that is out or on its way there, and\n`INIT`, `DRAINING` or `SUCCESSFUL`."
+      }
+    },
+    "/_cluster/decommission/awareness/{attribute}/{value}": {
+      "put": {
+        "description": "# Errors\n\n400 `decommissioning_failed_exception` for an attribute without forced values, a value whose weight is not 0, or\nwhile another is out.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "An awareness attribute, such as `zone`.",
+            "in": "path",
+            "name": "attribute",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The value whose nodes go.",
+            "in": "path",
+            "name": "value",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How long the nodes finish what they were asked (default `120s`).",
+            "in": "query",
+            "name": "delay_timeout",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether they go at once.",
+            "in": "query",
+            "name": "no_delay",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The nodes are on their way out."
+          },
+          "400": {
+            "description": "The zone still gets searches, or another one is out."
+          }
+        },
+        "summary": "Handles `PUT /_cluster/decommission/awareness/{attribute}/{value}`: takes the nodes with this value out of service.\nThe answer comes at once; `_status` tells how far it is."
       }
     },
     "/_cluster/health": {
@@ -805,6 +940,89 @@
           }
         },
         "summary": "Handles `POST /_cluster/reroute`."
+      }
+    },
+    "/_cluster/routing/awareness/weights": {
+      "delete": {
+        "description": "# Errors\n\nAs [`delete`].",
+        "operationId": "delete_any",
+        "responses": {
+          "200": {
+            "description": "The weights are gone."
+          }
+        },
+        "summary": "Handles `DELETE /_cluster/routing/awareness/weights`: [`delete`] whatever the attribute is."
+      }
+    },
+    "/_cluster/routing/awareness/{attribute}/weights": {
+      "delete": {
+        "description": "# Errors\n\n409 for a version that is not the current one, 404 `resource_not_found_exception` without weights for `attribute`.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "An awareness attribute, such as `zone`.",
+            "in": "path",
+            "name": "attribute",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The weights are gone."
+          },
+          "409": {
+            "description": "The weights have another version."
+          }
+        },
+        "summary": "Handles `DELETE /_cluster/routing/awareness/{attribute}/weights`: every node gets its share again."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for an attribute that is not in `cluster.routing.allocation.awareness.attributes`.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "An awareness attribute, such as `zone`.",
+            "in": "path",
+            "name": "attribute",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`weights` and their `_version`."
+          }
+        },
+        "summary": "Handles `GET /_cluster/routing/awareness/{attribute}/weights`: the weights as text, and their version."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a body without weights and version, or an attribute that is not in\n`cluster.routing.allocation.awareness.attributes`; 409 for a version that is not the current one, or a value without\na weight.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "An awareness attribute, such as `zone`.",
+            "in": "path",
+            "name": "attribute",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The weights are set."
+          },
+          "409": {
+            "description": "The weights have another version, or a value has no weight."
+          }
+        },
+        "summary": "Handles `PUT /_cluster/routing/awareness/{attribute}/weights`: the share of the searches each value of `attribute`\ngets."
       }
     },
     "/_cluster/settings": {
@@ -1030,7 +1248,7 @@
         "summary": "Handles `DELETE /_cluster/voting_config_exclusions`: excluded nodes that have left are removed from the cluster\nfor good; any still here vote again. With `wait_for_removal` (the default) it first waits for them to leave."
       },
       "post": {
-        "description": "# Errors\n\n400 when no node or an unknown node is named, when the exclusions would exceed 10 or leave no voter, or on a\nsingle node.",
+        "description": "# Errors\n\n400 when no node or an unknown node is named, when the exclusions would exceed 10 or leave voters most of which\nare away, or on a single node.",
         "operationId": "add",
         "parameters": [
           {
@@ -1676,6 +1894,73 @@
         "summary": "Handles `GET /_index_template`: every template."
       }
     },
+    "/_index_template/_simulate": {
+      "post": {
+        "description": "# Errors\n\nAs [`index`], and 400 without a body.",
+        "operationId": "given",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "As `_simulate_index`."
+          }
+        },
+        "summary": "Handles `POST /_index_template/_simulate`: what the template in the body gives."
+      }
+    },
+    "/_index_template/_simulate/{name}": {
+      "post": {
+        "description": "# Errors\n\nAs [`index`], and 400 for a template that is not stored.",
+        "operationId": "stored",
+        "parameters": [
+          {
+            "description": "The template's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "As `_simulate_index`."
+          }
+        },
+        "summary": "Handles `POST /_index_template/_simulate/{name}`: what the stored template gives, or the body's in\nits place."
+      }
+    },
+    "/_index_template/_simulate_index/{index}": {
+      "post": {
+        "description": "# Errors\n\n400 for a template that `PUT /_index_template` refuses.",
+        "operationId": "index",
+        "parameters": [
+          {
+            "description": "The name of an index, which need not exist.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`template`: the settings, mappings and aliases; `overlapping`: the other templates that match some of the same names. Empty when no template matches."
+          }
+        },
+        "summary": "Handles `POST /_index_template/_simulate_index/{index}`: what an index of this name would get, with the body's template\namong the others if there is one."
+      }
+    },
     "/_index_template/{name}": {
       "delete": {
         "description": "# Errors\n\n404 `index_template_missing_exception`.",
@@ -1970,6 +2255,32 @@
         "summary": "Handles `GET /_mapping`: every index's mappings."
       }
     },
+    "/_mapping/field/{fields}": {
+      "get": {
+        "description": "# Errors\n\nAs [`get`].",
+        "operationId": "get_all",
+        "parameters": [
+          {
+            "description": "A comma list of full field names or `*` wildcards.",
+            "in": "path",
+            "name": "fields",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each index's matching fields and their mappings."
+          }
+        },
+        "summary": "Handles `GET /_mapping/field/{fields}`: the matching fields of every index."
+      }
+    },
     "/_mget": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter, a body that is not JSON, no documents or a document without an index.",
@@ -2012,6 +2323,56 @@
           }
         },
         "summary": "Handles `POST /_msearch`."
+      }
+    },
+    "/_msearch/template": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /_msearch/template`.",
+        "operationId": "msearch_all_get",
+        "responses": {
+          "200": {
+            "description": "`responses`: each search's answer or error, with its `status`."
+          }
+        },
+        "summary": "Handles `GET /_msearch/template`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a request OpenSearch refuses whole. A template that fails has its error at its place in `responses`.",
+        "operationId": "msearch_all",
+        "responses": {
+          "200": {
+            "description": "`responses`: each search's answer or error, with its `status`."
+          }
+        },
+        "summary": "Handles `POST /_msearch/template`: runs the searches that several templates make."
+      }
+    },
+    "/_mtermvectors": {
+      "get": {
+        "description": "# Errors\n\n400 for a request OpenSearch refuses whole. A document that fails has its error at its place in `docs`.",
+        "operationId": "get_several",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`docs`: the words of each document, or its error."
+          }
+        },
+        "summary": "Handles `GET /_mtermvectors`: the words of several documents."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `GET /_mtermvectors`.",
+        "operationId": "post_several",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`docs`: the words of each document, or its error."
+          }
+        },
+        "summary": "Handles `POST /_mtermvectors`, the same as `GET`."
       }
     },
     "/_nodes": {
@@ -2771,6 +3132,587 @@
           }
         },
         "summary": "Handles `POST /_plugins/_ism/remove/{index}`: takes the indices out of ISM."
+      }
+    },
+    "/_plugins/_ml/_predict/{algorithm}/{id}": {
+      "post": {
+        "description": "# Errors\n\n400 for a call that cannot be made, 404 without the model, and the status of a model server that refuses.",
+        "operationId": "algorithm",
+        "parameters": [
+          {
+            "description": "What the model stands for.",
+            "in": "path",
+            "name": "algorithm",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the model says."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such model."
+          },
+          "500": {
+            "description": "The model server cannot be reached."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/_predict/{algorithm}/{id}`: calls a model with the input of `algorithm`, such as `text_embedding`."
+      }
+    },
+    "/_plugins/_ml/connectors/_create": {
+      "post": {
+        "description": "# Errors\n\n400 for a connector that cannot be used, or a URL that the cluster does not trust.",
+        "operationId": "create",
+        "responses": {
+          "200": {
+            "description": "Its `connector_id`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/connectors/_create`: makes a connector."
+      }
+    },
+    "/_plugins/_ml/connectors/_search": {
+      "get": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
+        "operationId": "search",
+        "responses": {
+          "200": {
+            "description": "The connectors that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/connectors/_search`: searches the connectors."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
+        "operationId": "search_post",
+        "responses": {
+          "200": {
+            "description": "The connectors that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/connectors/_search`: the search of `GET`."
+      }
+    },
+    "/_plugins/_ml/connectors/{id}": {
+      "delete": {
+        "description": "# Errors\n\n409 while a model uses it.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The connector.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is gone."
+          },
+          "409": {
+            "description": "A model uses it."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_ml/connectors/{id}`: removes a connector."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The connector.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The connector."
+          },
+          "404": {
+            "description": "No such connector."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/connectors/{id}`: the connector, without its credentials."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a change that cannot be used, 404 without the connector.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The connector.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It was changed."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such connector."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_ml/connectors/{id}`: changes a connector, also for the models that use it."
+      }
+    },
+    "/_plugins/_ml/model_groups/_register": {
+      "post": {
+        "description": "# Errors\n\n400 for a group that cannot be used, or whose name is taken.",
+        "operationId": "register",
+        "responses": {
+          "200": {
+            "description": "Its `model_group_id`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/model_groups/_register`: makes a model group."
+      }
+    },
+    "/_plugins/_ml/model_groups/_search": {
+      "get": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
+        "operationId": "search",
+        "responses": {
+          "200": {
+            "description": "The model groups that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/model_groups/_search`: searches the model groups."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
+        "operationId": "search_post",
+        "responses": {
+          "200": {
+            "description": "The model groups that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/model_groups/_search`: the search of `GET`."
+      }
+    },
+    "/_plugins/_ml/model_groups/{id}": {
+      "delete": {
+        "description": "# Errors\n\n409 while it has models.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The model group.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is gone."
+          },
+          "409": {
+            "description": "It has models."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_ml/model_groups/{id}`: removes a model group without models."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The model group.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model group."
+          },
+          "404": {
+            "description": "No such model group."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/model_groups/{id}`: the model group."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a change that cannot be used, 404 without the group.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The model group.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It was changed."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such model group."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_ml/model_groups/{id}`: changes a model group."
+      }
+    },
+    "/_plugins/_ml/models/_register": {
+      "post": {
+        "description": "# Errors\n\n400 for a model that cannot be used, 404 without its connector.",
+        "operationId": "register",
+        "responses": {
+          "200": {
+            "description": "Its `model_id`, and the task that is done."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "Its connector is not there."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/_register`: registers a model behind a connector, and deploys it with `deploy`."
+      }
+    },
+    "/_plugins/_ml/models/_search": {
+      "get": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
+        "operationId": "search",
+        "responses": {
+          "200": {
+            "description": "The models that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/models/_search`: searches the models."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
+        "operationId": "search_post",
+        "responses": {
+          "200": {
+            "description": "The models that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/_search`: the search of `GET`."
+      }
+    },
+    "/_plugins/_ml/models/_undeploy": {
+      "post": {
+        "description": "# Errors\n\n400 without models.",
+        "operationId": "undeploy_many",
+        "responses": {
+          "200": {
+            "description": "What became of each, by node."
+          },
+          "400": {
+            "description": "It names no model."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/_undeploy`: stops the calls of the models in `model_ids`."
+      }
+    },
+    "/_plugins/_ml/models/{id}": {
+      "delete": {
+        "description": "# Errors\n\n400 while it is deployed, 404 without it.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is gone."
+          },
+          "400": {
+            "description": "It is deployed."
+          },
+          "404": {
+            "description": "No such model."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_ml/models/{id}`: removes a model that is not deployed."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model."
+          },
+          "404": {
+            "description": "No such model."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/models/{id}`: the model."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a change that cannot be used, 404 without the model.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It was changed."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such model."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_ml/models/{id}`: changes a model."
+      }
+    },
+    "/_plugins/_ml/models/{id}/_deploy": {
+      "post": {
+        "description": "# Errors\n\n404 without the model.",
+        "operationId": "deploy",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task that is done."
+          },
+          "404": {
+            "description": "No such model."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/{id}/_deploy`: lets a model be called."
+      }
+    },
+    "/_plugins/_ml/models/{id}/_predict": {
+      "post": {
+        "description": "# Errors\n\n400 for a call that cannot be made, 404 without the model, and the status of a model server that refuses.",
+        "operationId": "model",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the model says."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such model."
+          },
+          "500": {
+            "description": "The model server cannot be reached."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/{id}/_predict`: calls a model."
+      }
+    },
+    "/_plugins/_ml/models/{id}/_undeploy": {
+      "post": {
+        "description": "# Errors\n\n404 without the model.",
+        "operationId": "undeploy",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What became of it, by node."
+          },
+          "404": {
+            "description": "No such model."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/{id}/_undeploy`: stops the calls of a model."
+      }
+    },
+    "/_plugins/_ml/tasks/_search": {
+      "get": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
+        "operationId": "search",
+        "responses": {
+          "200": {
+            "description": "The tasks that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/tasks/_search`: searches the tasks."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
+        "operationId": "search_post",
+        "responses": {
+          "200": {
+            "description": "The tasks that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/tasks/_search`: the search of `GET`."
+      }
+    },
+    "/_plugins/_ml/tasks/{id}": {
+      "delete": {
+        "description": "# Errors\n\nThe file cannot be written.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The task.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is gone."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_ml/tasks/{id}`: removes a task."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The task.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task."
+          },
+          "404": {
+            "description": "No such task."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/tasks/{id}`: the task."
       }
     },
     "/_plugins/_notifications/channels": {
@@ -3617,6 +4559,28 @@
         "summary": "Handles `GET /_prometheus/metrics`."
       }
     },
+    "/_rank_eval": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /_rank_eval`.",
+        "operationId": "every_get",
+        "responses": {
+          "200": {
+            "description": "`metric_score`, the mean of all requests; `details` of each and `failures`."
+          }
+        },
+        "summary": "Handles `GET /_rank_eval`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a request or a template OpenSearch refuses, 404 for a stored script that there is not. A search that fails has\nits error in `failures`.",
+        "operationId": "every",
+        "responses": {
+          "200": {
+            "description": "`metric_score`, the mean of all requests; `details` of each and `failures`."
+          }
+        },
+        "summary": "Handles `POST /_rank_eval`: measures how searches on every index rank rated documents."
+      }
+    },
     "/_recovery": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
@@ -3763,6 +4727,84 @@
         "summary": "Handles `GET /_remotestore/stats/{index}/{shard}`."
       }
     },
+    "/_render/template": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /_search/template`.",
+        "operationId": "render_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`template_output`: what the template writes."
+          }
+        },
+        "summary": "Handles `GET /_render/template`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `POST /_search/template`.",
+        "operationId": "render",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`template_output`: what the template writes."
+          }
+        },
+        "summary": "Handles `POST /_render/template`: the template with its values, as text and unchecked."
+      }
+    },
+    "/_render/template/{id}": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /_search/template`.",
+        "operationId": "render_stored_get",
+        "parameters": [
+          {
+            "description": "The id of a stored script.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`template_output`: what the template writes."
+          }
+        },
+        "summary": "Handles `GET /_render/template/{id}`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `POST /_search/template`.",
+        "operationId": "render_stored",
+        "parameters": [
+          {
+            "description": "The id of a stored script.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`template_output`: what the template writes."
+          }
+        },
+        "summary": "Handles `POST /_render/template/{id}`: the stored script `id` with the values of the body."
+      }
+    },
     "/_resolve/index/{name}": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter. A name that is neither an index, an alias nor a data stream is left out, as OpenSearch\ndoes, and `_all` is a name like any other.",
@@ -3789,6 +4831,178 @@
         "summary": "Handles `GET /_resolve/index/{name}`."
       }
     },
+    "/_scripts/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 `resource_not_found_exception` when there is none.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The script's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The script was deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_scripts/{id}`."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The script's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`script`: its `lang`, `source` and `options`."
+          },
+          "404": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`found` is `false`."
+          }
+        },
+        "summary": "Handles `GET /_scripts/{id}`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `PUT /_scripts/{id}`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The script's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The script was stored."
+          }
+        },
+        "summary": "Handles `POST /_scripts/{id}`, the same as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a refused body, a language that Edgewit does not run, or a template that does not parse.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The script's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The script was stored."
+          }
+        },
+        "summary": "Handles `PUT /_scripts/{id}`: stores a script, or replaces it. With `?context=template` the template must parse."
+      }
+    },
+    "/_scripts/{id}/{context}": {
+      "post": {
+        "description": "# Errors\n\nAs `PUT /_scripts/{id}`.",
+        "operationId": "post_for",
+        "parameters": [
+          {
+            "description": "The script's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "What the script is for: `template`.",
+            "in": "path",
+            "name": "context",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The script was stored."
+          }
+        },
+        "summary": "Handles `POST /_scripts/{id}/{context}`, the same as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\nAs `PUT /_scripts/{id}`.",
+        "operationId": "put_for",
+        "parameters": [
+          {
+            "description": "The script's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "What the script is for: `template`.",
+            "in": "path",
+            "name": "context",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The script was stored."
+          }
+        },
+        "summary": "Handles `PUT /_scripts/{id}/{context}`: stores a script that must do for `context`, `template` for a search template."
+      }
+    },
     "/_search": {
       "get": {
         "description": "# Errors\n\nThose of `POST /_search`.",
@@ -3811,9 +5025,104 @@
         "summary": "Handles `POST /_search`."
       }
     },
+    "/_search/pipeline": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Every pipeline by id."
+          }
+        },
+        "summary": "Handles `GET /_search/pipeline`: every pipeline."
+      }
+    },
+    "/_search/pipeline/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 `resource_not_found_exception` when nothing matches.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "A pipeline's id, or a `*` glob.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The pipelines were deleted."
+          }
+        },
+        "summary": "Handles `DELETE /_search/pipeline/{id}`: `id` is one id or a `*` glob."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Pipeline ids or `*` globs.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The pipelines by id."
+          },
+          "404": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "None matches."
+          }
+        },
+        "summary": "Handles `GET /_search/pipeline/{id}`: `id` is a comma list of ids and `*` globs. A missing id is left out; when none is\nfound the answer is a 404 with `{}`, as in OpenSearch."
+      },
+      "put": {
+        "description": "# Errors\n\nOpenSearch's `parse_exception` for a body it refuses, and a 400 for a processor that Edgewit does not have.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The pipeline's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The pipeline was stored."
+          }
+        },
+        "summary": "Handles `PUT /_search/pipeline/{id}`: creates or replaces the pipeline."
+      }
+    },
     "/_search/point_in_time": {
       "delete": {
-        "description": "# Errors\n\n400 when none is named or an id does not parse.",
+        "description": "# Errors\n\n400 when none is named or an id does not parse, 403 when the user may free points in time neither of the cluster\nnor of the indices of one of these.",
         "operationId": "delete",
         "responses": {
           "200": {
@@ -3940,6 +5249,86 @@
           }
         },
         "summary": "Handles `GET|POST /_search/scroll/{scroll_id}`, as `/_search/scroll`."
+      }
+    },
+    "/_search/template": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /_search/template`.",
+        "operationId": "search_all_get",
+        "responses": {
+          "200": {
+            "description": "The answer of the search, with its `status`."
+          }
+        },
+        "summary": "Handles `GET /_search/template`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a request or a template OpenSearch refuses, 404 for a stored script that there is not, 500 for a template that\nfails.",
+        "operationId": "search_all",
+        "responses": {
+          "200": {
+            "description": "The answer of the search, with its `status`."
+          }
+        },
+        "summary": "Handles `POST /_search/template`: runs the search that a template makes on every index."
+      }
+    },
+    "/_search_shards": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The copies a search reads."
+          }
+        },
+        "summary": "Handles `GET /_search_shards`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `GET`.",
+        "operationId": "post_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The copies a search reads."
+          }
+        },
+        "summary": "Handles `POST /_search_shards`, the same as `GET`."
+      }
+    },
+    "/_segments": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The segments of each shard copy."
+          }
+        },
+        "summary": "Handles `GET /_segments`."
+      }
+    },
+    "/_shard_stores": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The nodes with a copy of each shard."
+          }
+        },
+        "summary": "Handles `GET /_shard_stores`."
       }
     },
     "/_snapshot": {
@@ -5564,7 +6953,7 @@
     },
     "/{index}/_delete_by_query": {
       "post": {
-        "description": "# Errors\n\n400 for a bad parameter or body (the search errors included), 404 for a missing index, 409 when a document was\nalready gone and `conflicts` is not `proceed`, 503 during recovery.",
+        "description": "# Errors\n\n400 for a bad parameter or body (the search errors included), 404 for a missing index, 409 when a document changed\nor was gone when its delete came and `conflicts` is not `proceed`, 503 during recovery.",
         "operationId": "post",
         "parameters": [
           {
@@ -5643,7 +7032,7 @@
         "summary": "Handles `DELETE /{index}/_doc/{id}`. A missing document is a 404 with `result: not_found`, which still takes a\n`_seq_no`, as in OpenSearch."
       },
       "get": {
-        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index, 503 during recovery.",
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index, 409 for another `version`, 503 during recovery.",
         "operationId": "get",
         "parameters": [
           {
@@ -6028,6 +7417,44 @@
         "summary": "Handles `PUT /{index}/_mapping`: merges the body into every resolved index in one catalog commit, and answers\nonly after it. A refused body or any conflict changes nothing."
       }
     },
+    "/{index}/_mapping/field/{fields}": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, or a value that is no boolean; a 404 when a concrete\nname does not exist, and an empty one when no index matches.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "A comma list of index names, `*` wildcards or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of full field names or `*` wildcards.",
+            "in": "path",
+            "name": "fields",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each index's matching fields and their mappings."
+          },
+          "404": {
+            "description": "A concrete name does not exist, or no index matches."
+          }
+        },
+        "summary": "Handles `GET /{index}/_mapping/field/{fields}`."
+      }
+    },
     "/{index}/_mget": {
       "get": {
         "description": "# Errors\n\nAs `GET /_mget`.",
@@ -6114,6 +7541,100 @@
           }
         },
         "summary": "Handles `POST /{index}/_msearch`: `{index}` is the default for headers that name none."
+      }
+    },
+    "/{index}/_msearch/template": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /_msearch/template`.",
+        "operationId": "msearch_get",
+        "parameters": [
+          {
+            "description": "The default index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`responses`: each search's answer or error, with its `status`."
+          }
+        },
+        "summary": "Handles `GET /{index}/_msearch/template`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `POST /_msearch/template`.",
+        "operationId": "msearch",
+        "parameters": [
+          {
+            "description": "The default index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`responses`: each search's answer or error, with its `status`."
+          }
+        },
+        "summary": "Handles `POST /{index}/_msearch/template`: `{index}` is the default for headers that name none."
+      }
+    },
+    "/{index}/_mtermvectors": {
+      "get": {
+        "description": "# Errors\n\nAs `GET /_mtermvectors`.",
+        "operationId": "get_several_in",
+        "parameters": [
+          {
+            "description": "The index of the documents that name none.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`docs`: the words of each document, or its error."
+          }
+        },
+        "summary": "Handles `GET /{index}/_mtermvectors`: `{index}` is that of the documents that name none."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `GET /_mtermvectors`.",
+        "operationId": "post_several_in",
+        "parameters": [
+          {
+            "description": "The index of the documents that name none.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`docs`: the words of each document, or its error."
+          }
+        },
+        "summary": "Handles `POST /{index}/_mtermvectors`, the same as `GET`."
       }
     },
     "/{index}/_open": {
@@ -6215,6 +7736,50 @@
           }
         },
         "summary": "Handles `POST /{index}/_prometheus/api/v1/write`: stores the samples of a Prometheus in the index or data stream of\nthe path."
+      }
+    },
+    "/{index}/_rank_eval": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /_rank_eval`.",
+        "operationId": "some_get",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`metric_score`, the mean of all requests; `details` of each and `failures`."
+          }
+        },
+        "summary": "Handles `GET /{index}/_rank_eval`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `POST /_rank_eval`.",
+        "operationId": "some",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`metric_score`, the mean of all requests; `details` of each and `failures`."
+          }
+        },
+        "summary": "Handles `POST /{index}/_rank_eval`: measures how searches rank rated documents."
       }
     },
     "/{index}/_recovery": {
@@ -6392,6 +7957,126 @@
         "summary": "Handles `POST /{index}/_search/point_in_time?keep_alive=`."
       }
     },
+    "/{index}/_search/template": {
+      "get": {
+        "description": "# Errors\n\nAs `POST /_search/template`.",
+        "operationId": "search_get",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer of the search, with its `status`."
+          }
+        },
+        "summary": "Handles `GET /{index}/_search/template`, the same as `POST`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `POST /_search/template`.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer of the search, with its `status`."
+          }
+        },
+        "summary": "Handles `POST /{index}/_search/template`: runs the search that a template makes."
+      }
+    },
+    "/{index}/_search_shards": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The copies a search reads."
+          }
+        },
+        "summary": "Handles `GET /{index}/_search_shards`. A missing index is left out."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `GET`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The copies a search reads."
+          }
+        },
+        "summary": "Handles `POST /{index}/_search_shards`, the same as `GET`."
+      }
+    },
+    "/{index}/_segments": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value, a 404 for a missing index.",
+        "operationId": "some",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The segments of each shard copy."
+          }
+        },
+        "summary": "Handles `GET /{index}/_segments`."
+      }
+    },
     "/{index}/_settings": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter or a non-boolean `flat_settings`, `include_defaults` or `?pretty`; a 404 when a\nconcrete name does not exist.",
@@ -6483,6 +8168,32 @@
         "summary": "Handles `GET /{index}/_settings/{name}`: the settings whose full dotted names match `name`, a comma list of\nnames or `*` wildcards. An index with none of them is left out."
       }
     },
+    "/{index}/_shard_stores": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value, a 404 for a missing index.",
+        "operationId": "some",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The nodes with a copy of each shard."
+          }
+        },
+        "summary": "Handles `GET /{index}/_shard_stores`."
+      }
+    },
     "/{index}/_shrink/{target}": {
       "post": {
         "description": "# Errors\n\nThose of [`run`].",
@@ -6567,6 +8278,74 @@
           }
         },
         "summary": "Handles `POST` and `PUT /{index}/_shrink/{target}`: a copy with a factor of the shards, one by default."
+      }
+    },
+    "/{index}/_source/{id}": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index or document, 503 during recovery.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document as it was sent."
+          },
+          "404": {
+            "description": "No such document."
+          }
+        },
+        "summary": "Handles `GET /{index}/_source/{id}`."
+      },
+      "head": {
+        "description": "# Errors\n\nThe statuses of `GET`, without a body.",
+        "operationId": "head",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document exists."
+          },
+          "404": {
+            "description": "No such document or index."
+          }
+        },
+        "summary": "Handles `HEAD /{index}/_source/{id}`: 200 when the document exists, 404 when not; never a body."
       }
     },
     "/{index}/_split/{target}": {
@@ -6708,6 +8487,124 @@
           }
         },
         "summary": "Handles `GET /{index}/_stats/{metric}`."
+      }
+    },
+    "/{index}/_termvectors": {
+      "get": {
+        "description": "# Errors\n\nAs `GET /{index}/_termvectors/{id}`.",
+        "operationId": "get_named",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`term_vectors`: the words of each field."
+          }
+        },
+        "summary": "Handles `GET /{index}/_termvectors`: the words of the document that the body names or has."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `GET /{index}/_termvectors`.",
+        "operationId": "post_named",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`term_vectors`: the words of each field."
+          }
+        },
+        "summary": "Handles `POST /{index}/_termvectors`, the same as `GET`."
+      }
+    },
+    "/{index}/_termvectors/{id}": {
+      "get": {
+        "description": "# Errors\n\n400 for a request OpenSearch refuses, 404 for a missing index, 409 for another `version`.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`term_vectors`: the words of each field."
+          }
+        },
+        "summary": "Handles `GET /{index}/_termvectors/{id}`: the words of a document, and where they stand."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `GET /{index}/_termvectors/{id}`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`term_vectors`: the words of each field."
+          }
+        },
+        "summary": "Handles `POST /{index}/_termvectors/{id}`, the same as `GET`."
       }
     },
     "/{index}/_update/{id}": {
