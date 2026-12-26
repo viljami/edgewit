@@ -111,6 +111,7 @@ fn the_buckets_are_those_of_a_terms_with_something_inside(#[case] body: Value) {
         json!({"histogram": {"field": "n", "interval": 5}}),
         json!({"auto_date_histogram": {"field": "when", "buckets": 3}}),
         json!({"variable_width_histogram": {"field": "x", "buckets": 2}}),
+        json!({"variable_width_histogram": {"field": "n", "buckets": 2, "shard_size": 3, "initial_buffer": 5}}),
         json!({"filter": {"range": {"n": {"gte": 3}}}}),
         json!({"sampler": {"shard_size": 40}}),
         json!({"global": {}}),
