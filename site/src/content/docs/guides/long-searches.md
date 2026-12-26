@@ -3,7 +3,7 @@ title: Searches that take a while
 description: Start a search, get an id, and read the result later, with OpenSearch's asynchronous search API.
 ---
 
-A search that reads a year of data may take longer than a proxy or a browser waits. Since vNEXT you can start it, leave,
+A search that reads a year of data may take longer than a proxy or a browser waits. Since 22.3.0 you can start it, leave,
 and fetch the result later. The API is that of OpenSearch's asynchronous search plugin, so its clients work unchanged.
 
 ## Start a search

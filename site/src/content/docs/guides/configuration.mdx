@@ -330,7 +330,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `search.max_buckets` | `65535` | The most buckets in one answer |
 | `search.default_search_timeout` | `-1` (none) | The `timeout` of searches that give none |
 | `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn |
-| `plugins.asynchronous_search.*` | see the guide | The limits of [searches that go on without their client](../long-searches/#limits) (vNEXT) |
+| `plugins.asynchronous_search.*` | see the guide | The limits of [searches that go on without their client](../long-searches/#limits) (22.3.0) |
 | `cluster.routing.allocation.disk.watermark.low`, `high`, `flood_stage` | `85%`, `90%`, `95%` | When a disk gets no new copies, gives copies away, and turns its indices read-only |
 | `cluster.routing.allocation.disk.threshold_enabled` | `true` | Whether the watermarks apply |
 | `cluster.info.update.interval` | `30s` | How often disks are measured |
