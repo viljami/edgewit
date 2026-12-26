@@ -155,3 +155,37 @@ fn buckets_lead_to_many_relatives(#[case] segments: usize) {
     });
     assert_eq!(shown.collect::<Vec<_>>(), expected.collect::<Vec<_>>());
 }
+
+/// An id that no match has is not joined, though it has a number too.
+#[rstest]
+#[case::one_segment(1)]
+#[case::several_segments(4)]
+fn ids_without_a_match_have_no_relatives(#[case] segments: usize) {
+    let items = posts(segments);
+    let ids = |query: &Value| -> Vec<String> { scores(&items, query).into_keys().collect() };
+    let in_order = |mut ids: Vec<String>| {
+        ids.sort_unstable();
+        ids
+    };
+
+    let left_out = ["q0", "q1", "q2"];
+    let query = json!({"has_parent": {"parent_type": "q", "query": {
+        "bool": {"must_not": {"ids": {"values": left_out}}},
+    }}});
+    let answers = (0..ANSWERS).filter(|answer| (3..QUESTIONS).contains(&question(*answer)));
+    let expected = answers.map(|answer| format!("a{answer}")).collect();
+    assert_eq!(ids(&query), in_order(expected));
+
+    let mut made = vec![0; QUESTIONS];
+    for answer in (0..ANSWERS).filter(|answer| number(*answer) < 2) {
+        if let Some(count) = made.get_mut(question(answer)) {
+            *count += 1;
+        }
+    }
+    let query = json!({"has_child": {
+        "type": "a", "query": {"range": {"n": {"lt": 2}}}, "min_children": 0, "max_children": 1,
+    }});
+    let once = (0..QUESTIONS).filter(|at| made[*at] == 1);
+    let expected = once.map(|at| format!("q{at}")).collect();
+    assert_eq!(ids(&query), in_order(expected));
+}
