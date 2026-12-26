@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [20.2.1](https://github.com/viljami/edgewit/compare/v20.2.0...v20.2.1) - 2026-12-26
+
+### Changed
+
+- a terms inside another aggregation counts first
+- wide joins by counting, and matches with one score counted in blocks
+
+### Fixed
+
+- objects inside children and parent are read once for all buckets
+- queries inside children and parent see the documents of every bucket
+
 ## [20.2.0](https://github.com/viljami/edgewit/compare/v20.1.1...v20.2.0) - 2026-12-26
 
 ### Added
