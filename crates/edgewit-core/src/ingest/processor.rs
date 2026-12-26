@@ -10,6 +10,7 @@ mod csv;
 mod date;
 mod date_index;
 mod dissect;
+mod feature;
 mod fields;
 mod fingerprint;
 mod flow;
@@ -384,6 +385,7 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
         "remove_by_pattern" => fields::remove_by_pattern(config)?,
         "rename" => fields::rename(config)?,
         "copy" => fields::copy(config)?,
+        "geojson-feature" => feature::feature(config)?,
         "dot_expander" => fields::dot_expander(config)?,
         "lowercase" | "uppercase" | "trim" | "urldecode" => case::parse(config)?,
         "convert" => convert::convert(config)?,
@@ -433,7 +435,6 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
 
 /// Processor types OpenSearch 3.10 has that Edgewit does not run.
 const SUPPORTED_ELSEWHERE: &[&str] = &[
-    "geojson-feature",
     "ip2geo",
     "ml_inference",
     "sparse_encoding",

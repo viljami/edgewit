@@ -142,7 +142,8 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
             current.merge(added);
             Ok(())
         }
-        (FieldType::GeoShape(current), FieldType::GeoShape(added)) => {
+        (FieldType::GeoShape(current), FieldType::GeoShape(added))
+        | (FieldType::XyShape(current), FieldType::XyShape(added)) => {
             current.merge(added);
             Ok(())
         }

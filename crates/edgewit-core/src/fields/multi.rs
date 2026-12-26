@@ -12,7 +12,11 @@ use crate::{completion, geo, mapping::FieldType};
 #[must_use]
 pub(crate) fn seen<'a>(field: &FieldType, value: &'a Value) -> Option<Cow<'a, Value>> {
     let texts = match field {
-        FieldType::GeoShape(_) | FieldType::RankFeatures | FieldType::Percolator => return None,
+        FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
+        | FieldType::RankFeatures
+        | FieldType::Percolator => return None,
         FieldType::GeoPoint => {
             let mut points = Vec::new();
             if !read_points(field, value, &mut points) {

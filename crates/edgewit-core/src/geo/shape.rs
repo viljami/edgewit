@@ -13,6 +13,7 @@ pub mod area;
 mod coordinates;
 mod json;
 pub mod pieces;
+pub mod plane;
 pub mod query;
 mod query_json;
 mod rings;
@@ -21,7 +22,7 @@ mod write;
 
 pub use write::shown;
 
-/// A place in degrees: the longitude, the latitude, and a height that is only shown.
+/// A place in degrees, or on a flat map: the longitude, the latitude, and a height that is only shown.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Place {
     pub x: f64,
@@ -62,9 +63,31 @@ pub enum Geometry {
     Collection(Vec<Self>),
 }
 
+/// What the places of a shape are on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Surface {
+    /// The Earth, by longitude and latitude: `geo_shape`.
+    Globe,
+    /// A flat map, whose coordinates are any numbers: `xy_point` and `xy_shape`.
+    Plane,
+}
+
+impl Surface {
+    /// The place that an index has as `spot`.
+    #[must_use]
+    pub fn place(self, spot: pieces::Spot) -> [f64; 2] {
+        match self {
+            Self::Globe => pieces::degrees(spot),
+            Self::Plane => plane::place(spot),
+        }
+    }
+}
+
 /// How a field reads its shapes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reading {
+    /// What the places are on.
+    pub on: Surface,
     /// The outer edge of an area goes counterclockwise unless the shape says otherwise.
     pub right: bool,
     /// Whether to close a ring that is open.

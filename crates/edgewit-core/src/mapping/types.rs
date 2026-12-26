@@ -4,6 +4,7 @@ use super::{
     CompletionField, FieldType, Properties, TextField,
     flat::FLAT,
     match_only::MATCH_ONLY,
+    plane,
     shape::{SHAPE, ShapeField},
     typing,
     wildcard::WILDCARD,
@@ -12,14 +13,8 @@ use crate::{decimal::Factor, error::IndexError};
 
 /// OpenSearch 3.10's field types that Edgewit does not support.
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
-pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &[
-    "derived",
-    "semantic",
-    "sparse_vector",
-    "star_tree",
-    "xy_point",
-    "xy_shape",
-];
+pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] =
+    &["derived", "semantic", "sparse_vector", "star_tree"];
 
 impl FieldType {
     /// The type OpenSearch spells `name`; a date starts with the default format, an object without fields, and a
@@ -49,6 +44,8 @@ impl FieldType {
             "binary" => Self::Binary(false),
             FLAT => Self::FlatObject,
             SHAPE => Self::GeoShape(ShapeField::default()),
+            plane::POINT => Self::XyPoint,
+            plane::SHAPE => Self::XyShape(ShapeField::default()),
             "integer_range" => Self::Range(Box::new(Self::Integer)),
             "long_range" => Self::Range(Box::new(Self::Long)),
             "float_range" => Self::Range(Box::new(Self::Float)),
@@ -62,6 +59,15 @@ impl FieldType {
             "object" => Self::Object(Properties::new()),
             _ => return None,
         })
+    }
+
+    /// Whether it holds places, which only queries on places search.
+    #[must_use]
+    pub const fn is_place(&self) -> bool {
+        matches!(
+            self,
+            Self::GeoPoint | Self::GeoShape(_) | Self::XyPoint | Self::XyShape(_)
+        )
     }
 
     /// The type name as OpenSearch spells it.
@@ -90,6 +96,8 @@ impl FieldType {
             Self::Binary(_) => "binary",
             Self::FlatObject => FLAT,
             Self::GeoShape(_) => SHAPE,
+            Self::XyPoint => plane::POINT,
+            Self::XyShape(_) => plane::SHAPE,
             Self::RankFeature => "rank_feature",
             Self::RankFeatures => "rank_features",
             Self::Percolator => "percolator",

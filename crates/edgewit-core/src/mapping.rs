@@ -217,6 +217,10 @@ pub enum FieldType {
     FlatObject,
     /// Points, lines and areas on the map ([`crate::geo::shape`]).
     GeoShape(ShapeField),
+    /// A place on a flat map ([`crate::geo::shape::plane`]).
+    XyPoint,
+    /// Points, lines and areas on a flat map.
+    XyShape(ShapeField),
     /// Ranges, whose ends are of this type ([`crate::ranges`]).
     Range(Box<FieldType>),
     /// A number that a `rank_feature` query scores by ([`crate::features`]).
@@ -367,6 +371,7 @@ pub mod multi;
 mod nesting;
 mod normalizer;
 mod options;
+mod plane;
 mod relation;
 mod render;
 mod root;

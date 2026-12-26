@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::{
     error::{ErrorKind, IndexError},
-    geo::shape::{self, Geometry, Reading},
+    geo::shape::{self, Geometry, Reading, Surface},
     json_tree::{self, Field, Kind, Node, Pos},
     search::{
         compile::text,
@@ -344,6 +344,7 @@ pub(super) fn given(node: &Node) -> Result<Option<Geometry>, IndexError> {
         (Some(_), Some(found)) => {
             // As a field reads it.
             let how = Reading {
+                on: Surface::Globe,
                 right: true,
                 coerce: true,
                 ignore_z: true,

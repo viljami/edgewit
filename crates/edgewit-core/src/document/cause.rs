@@ -53,10 +53,14 @@ pub(crate) fn of_number_or_text(field: &FieldType, value: &Value) -> IndexError 
 }
 
 /// OpenSearch's error for a `value` that its JSON parser reads no number from.
-pub(super) fn no_number(value: &Value) -> IndexError {
+pub(crate) fn no_number(value: &Value) -> IndexError {
+    no_token(token(value))
+}
+
+/// As [`no_number`], for the `token` that the parser is at.
+pub(crate) fn no_token(token: &str) -> IndexError {
     coercion(format!(
-        "Current token ({}) not numeric, cannot use numeric value accessors",
-        token(value)
+        "Current token ({token}) not numeric, cannot use numeric value accessors"
     ))
 }
 

@@ -1,7 +1,7 @@
-//! What a `geo_shape` query compares the shapes of documents with.
+//! What a `geo_shape` or an `xy_shape` query compares the shapes of documents with.
 
 use super::{
-    Geometry, Path,
+    Geometry, Path, Surface,
     area::{Area, Flat, Holds},
     in_range,
     pieces::{Piece, degrees},
@@ -10,8 +10,10 @@ use super::{
 use crate::{error::IndexError, geo::Point};
 
 mod parts;
+mod plane;
 
 pub use parts::{boxed, parts, ring_of};
+pub use plane::plane_parts;
 
 /// How a document's shape lies to the query's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -50,7 +52,7 @@ impl Relation {
         }
     }
 
-    /// Whether a document whose pieces have these `bounds` (west, east, south and north, in degrees) may match, or, for
+    /// Whether a document whose pieces have these `bounds` (west, east, south and north) may match, or, for
     /// [`Disjoint`](Self::Disjoint), may not.
     #[must_use]
     pub fn may_hold(self, parts: &[Area], bounds: [f64; 4]) -> bool {
@@ -66,8 +68,8 @@ impl Relation {
 
     /// Whether the `pieces` of a document lie so to the `parts` of the query.
     #[must_use]
-    pub fn holds(self, parts: &[Area], pieces: &[Piece]) -> bool {
-        let pieces: Vec<Flat> = pieces.iter().map(Flat::of).collect();
+    pub fn holds(self, parts: &[Area], pieces: &[Piece], on: Surface) -> bool {
+        let pieces: Vec<Flat> = pieces.iter().map(|piece| Flat::of(piece, on)).collect();
         let meets = |piece: &Flat| parts.iter().any(|part| part.intersects(piece));
         match self {
             Self::Intersects => pieces.iter().any(meets),

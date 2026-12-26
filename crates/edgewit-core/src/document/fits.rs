@@ -43,7 +43,9 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         | FieldType::Knn(_)
         | FieldType::Alias(_)
         | FieldType::Range(_)
-        | FieldType::GeoShape(_) => false,
+        | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_) => false,
     }
 }
 

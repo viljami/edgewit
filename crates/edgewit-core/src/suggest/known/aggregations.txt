@@ -14,6 +14,7 @@ geo_bounds field missing valueType value_type wrap_longitude
 geo_centroid field missing script valueType value_type
 geo_distance center distance_type field keyed missing origin point por ranges script unit valueType value_type
 geohash_grid bounds field missing precision shard_size size valueType value_type
+geohex_grid bounds field missing precision shard_size size valueType value_type
 geotile_grid bounds field missing precision shard_size size valueType value_type
 histogram extended_bounds field format hard_bounds interval keyed min_doc_count missing offset order script valueType value_type
 ip_range field keyed missing ranges valueType value_type

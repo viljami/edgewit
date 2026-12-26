@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value};
 
-use super::{Geometry, Path, Place, Reading, coordinates::Coordinates};
+use super::{Geometry, Path, Place, Reading, Surface, coordinates::Coordinates};
 use crate::{
     error::{ErrorKind, IndexError},
     geo,
@@ -137,7 +137,8 @@ impl Given<'_> {
             ("radius", self.radius.is_some() && lower != "circle"),
         ])?;
         let how = Reading {
-            right: right.unwrap_or(true),
+            // The two types of fields have parsers of their own.
+            right: right.unwrap_or(how.right || how.on == Surface::Globe),
             ..how
         };
         Ok(match lower.as_str() {
@@ -228,10 +229,10 @@ impl Coordinates {
     fn polygon(&self, how: Reading) -> Result<Vec<Path>, IndexError> {
         let rings = self.each(|ring| {
             let mut ring = ring.line()?;
-            closed(&mut ring, how.coerce)?;
             if !how.right {
                 ring.reverse();
             }
+            closed(&mut ring, how.coerce)?;
             Ok(ring)
         })?;
         if rings.is_empty() {

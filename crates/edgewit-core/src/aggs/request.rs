@@ -100,7 +100,7 @@ pub enum AggKind {
     },
     IpRange(super::ip_range::IpRanges),
     GeoDistance(Box<super::geo_distance::Rings>),
-    /// `geohash_grid` or `geotile_grid`.
+    /// `geohash_grid`, `geotile_grid` or `geohex_grid`.
     Grid(super::grid::Cells),
     RareTerms(super::rare_terms::Rare),
     /// `significant_terms` or `significant_text`.

@@ -2,7 +2,10 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{DEFAULT_DATE_FORMAT, FieldType, Options, Properties, binary, given as shared, join};
+use super::{
+    DEFAULT_DATE_FORMAT, FieldType, Options, Properties, binary, given as shared, join, plane,
+    shape,
+};
 use crate::{date_format::split_locale, fields::date_format};
 
 /// `properties` as `GET` shows them, each field with its parameters from `options`; `prefix` is their parent's path
@@ -35,7 +38,8 @@ pub(super) fn render_properties(properties: &Properties, prefix: &str, options: 
                 }
                 FieldType::Alias(target) => json!({ "type": field.name(), "path": target }),
                 FieldType::Completion(field) => field.render(),
-                FieldType::GeoShape(field) => field.render(),
+                FieldType::GeoShape(field) => field.render(shape::SHAPE),
+                FieldType::XyShape(field) => field.render(plane::SHAPE),
                 FieldType::Knn(field) => field.render(),
                 leaf => json!({ "type": leaf.name() }),
             };

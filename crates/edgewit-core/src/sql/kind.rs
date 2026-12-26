@@ -72,6 +72,8 @@ impl Kind {
             FieldType::Ip => "IP",
             FieldType::GeoPoint => "GEO_POINT",
             FieldType::GeoShape(_) => "GEO_SHAPE",
+            FieldType::XyPoint => "XY_POINT",
+            FieldType::XyShape(_) => "XY_SHAPE",
             FieldType::Object(_) | FieldType::FlatObject => "STRUCT",
             FieldType::Binary(_) => "BINARY",
             FieldType::Knn(_) => "ARRAY",

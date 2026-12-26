@@ -10,6 +10,7 @@ use tantivy::{
 
 use crate::{
     geo::shape::{
+        Surface,
         area::Area,
         pieces::{self, Piece},
         query::Relation,
@@ -24,15 +25,17 @@ pub struct ShapesQuery {
     path: String,
     parts: Arc<[Area]>,
     relation: Relation,
+    on: Surface,
 }
 
 impl ShapesQuery {
     #[must_use]
-    pub fn new(path: &str, parts: Vec<Area>, relation: Relation) -> Self {
+    pub fn new(path: &str, parts: Vec<Area>, relation: Relation, on: Surface) -> Self {
         Self {
             path: path.to_owned(),
             parts: parts.into(),
             relation,
+            on,
         }
     }
 }
@@ -81,7 +84,7 @@ struct ShapeScan {
 }
 
 impl ShapeScan {
-    /// The box around the shapes of `doc`, in degrees; `None` without a shape.
+    /// The box around the shapes of `doc`; `None` without a shape.
     fn bounds(&self, doc: DocId) -> Option<[f64; 4]> {
         let mut out = [0; 4];
         for (index, column) in self.sides.iter().enumerate() {
@@ -95,10 +98,8 @@ impl ShapeScan {
             out[index] = i32::try_from(step?).ok()?;
         }
         let [west, east, south, north] = out;
-        let ([west, south], [east, north]) = (
-            pieces::degrees([west, south]),
-            pieces::degrees([east, north]),
-        );
+        let on = self.query.on;
+        let ([west, south], [east, north]) = (on.place([west, south]), on.place([east, north]));
         Some([west, east, south, north])
     }
 
@@ -107,14 +108,17 @@ impl ShapeScan {
             return false;
         };
         let ShapesQuery {
-            parts, relation, ..
+            parts,
+            relation,
+            on,
+            ..
         } = &self.query;
         if !relation.may_hold(parts, bounds) {
             return *relation == Relation::Disjoint && !parts.is_empty();
         }
         let texts = self.shapes.texts(doc);
         let pieces: Vec<Piece> = texts.iter().flat_map(|text| pieces::decode(text)).collect();
-        relation.holds(parts, &pieces)
+        relation.holds(parts, &pieces, *on)
     }
 
     /// Stands on the first match from `doc` on.

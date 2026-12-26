@@ -275,6 +275,8 @@ pub(super) fn term(
         FieldType::Ip => ip_term(ctx, path, value, boost)?,
         FieldType::GeoPoint
         | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
         | FieldType::Knn(_)
         | FieldType::Binary(_)
         | FieldType::RankFeature
@@ -411,6 +413,8 @@ fn terms(
         }
         FieldType::GeoPoint
         | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
         | FieldType::Knn(_)
         | FieldType::Binary(_)
         | FieldType::RankFeature

@@ -216,6 +216,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "geo_bounding_box" => super::geo_query::bounding_box(body),
         "geo_distance" => super::geo_query::distance(body),
         "geo_shape" => super::shape_query::parse(body),
+        "xy_shape" => super::shape_query::parse_plane(body),
         "geo_polygon" => super::shape_query::parse_polygon(body),
         name => Err(suggest::unregistered(
             "unknown query",

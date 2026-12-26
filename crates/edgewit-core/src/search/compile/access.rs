@@ -17,6 +17,8 @@ pub fn is_searchable(mappings: &Mappings, path: &str, field: &FieldType) -> bool
         FieldType::Object(_)
         | FieldType::GeoPoint
         | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
         | FieldType::Binary(_)
         | FieldType::Knn(_) => true,
         // OpenSearch does not look whether the runs of words are indexed, and finds nothing.
