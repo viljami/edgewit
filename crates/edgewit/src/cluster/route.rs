@@ -81,6 +81,10 @@ pub enum Kind {
     Snapshot,
     /// Runs on every node it selects.
     NodesStats,
+    /// One asynchronous search: on the node that has it (ADR 0320).
+    AsyncSearch {
+        id: String,
+    },
     /// `_snapshot/{repository}/_verify`: every live node checks the shared repository.
     Verify,
     /// A scroll or point in time: on the node holding it, on every node for `_all` (ADR 0094, ADR 0095).
@@ -127,6 +131,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             Kind::Metadata
         }
         ["_search", "scroll" | "point_in_time", ..] => Kind::Held,
+        [_, "_plugins", "_asynchronous_search"] => Kind::Search,
         ["_tasks", ..] | ["_cat", "tasks"] => Kind::Tasks,
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
@@ -197,6 +202,19 @@ fn classify_plugin(method: &Method, segments: &[&str], write: bool) -> Kind {
         }
         ["_sql"] | ["_sql", "close"] => Kind::Sql,
         ["_ppl"] => Kind::Search,
+        ["_asynchronous_search", rest @ ..] => asynchronous(rest),
+        _ => Kind::Local,
+    }
+}
+
+/// What a request for `/_plugins/_asynchronous_search` and the segments `rest` is.
+fn asynchronous(rest: &[&str]) -> Kind {
+    match rest {
+        [] => Kind::Search,
+        ["stats"] | ["_nodes", _, "stats"] => Kind::NodesStats,
+        [id] => Kind::AsyncSearch {
+            id: (*id).to_owned(),
+        },
         _ => Kind::Local,
     }
 }
@@ -262,6 +280,7 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
         Kind::Reindex => super::copy::reindex(context, request).await,
         Kind::Snapshot => super::copy::snapshot(context, request).await,
         Kind::NodesStats => super::stats::nodes(context, request).await,
+        Kind::AsyncSearch { id } => super::async_search::run(context, request, &id).await,
         Kind::Verify => super::verify::run(context, request).await,
         Kind::Held => super::held::route::run(context, request).await,
         Kind::Sql => super::held::route::sql(context, request).await,

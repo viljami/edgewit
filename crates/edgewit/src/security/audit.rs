@@ -425,6 +425,17 @@ pub fn carried<T>(call: impl FnOnce() -> T) -> impl FnOnce() -> T {
     }
 }
 
+/// [`carried`] for `work` that goes on in a task of its own.
+pub fn carried_on<F: Future>(work: F) -> impl Future<Output = F::Output> {
+    let scope = SCOPE.try_with(Arc::clone).ok();
+    async move {
+        match scope {
+            Some(scope) => SCOPE.scope(scope, work).await,
+            None => work.await,
+        }
+    }
+}
+
 /// Reads the body of a refused `request` for the event that records it, in the request that runs now.
 pub async fn keep_body(request: Request) {
     let Ok(scope) = SCOPE.try_with(Arc::clone) else {

@@ -1,5 +1,5 @@
-//! `_nodes/stats` in a cluster (ADR 0022): every node the request selects reports its own entry, and the
-//! coordinating node joins them. (`_stats` runs on every data node and its counts add up: see
+//! `_nodes/stats`, and the stats of asynchronous searches, in a cluster (ADR 0022): every node the request selects
+//! reports its own entry, and the coordinating node joins them. (`_stats` runs on every data node and its counts add up: see
 //! [`super::route::Kind::Broadcast`].)
 
 use std::sync::Arc;
@@ -14,14 +14,20 @@ use serde_json::Value;
 
 use super::route::{Context, forward, run_here, sum_into};
 
-/// Runs `_nodes[/{node_id}]/stats[/…]` on each node it selects.
+/// Where the stats of asynchronous searches are, by node.
+const ASYNC_SEARCH: &str = "/_plugins/_asynchronous_search/_nodes";
+
+/// Runs `_nodes[/{node_id}]/stats[/…]`, or `_plugins/_asynchronous_search[/_nodes/{node_id}]/stats`, on each node it
+/// selects.
 pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let path = parts.uri.path().trim_start_matches('/');
     let segments: Vec<&str> = path.split('/').collect();
-    let (filter, rest) = match segments.as_slice() {
-        ["_nodes", "stats", rest @ ..] => (None, rest),
-        ["_nodes", filter, "stats", rest @ ..] => (Some(*filter), rest),
+    let (base, filter, rest) = match segments.as_slice() {
+        ["_nodes", "stats", rest @ ..] => ("/_nodes", None, rest),
+        ["_nodes", filter, "stats", rest @ ..] => ("/_nodes", Some(*filter), rest),
+        ["_plugins", _, "stats"] => (ASYNC_SEARCH, None, [].as_slice()),
+        ["_plugins", _, "_nodes", filter, "stats"] => (ASYNC_SEARCH, Some(*filter), [].as_slice()),
         _ => return run_here(context, Request::from_parts(parts, body)).await,
     };
     let rest = rest
@@ -48,7 +54,7 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
     let answers = futures_util::future::join_all(selected.iter().map(|member| {
         let mut request = Request::new(Body::empty());
         *request.method_mut() = parts.method.clone();
-        *request.uri_mut() = format!("/_nodes/{}/stats{rest}{query}", member.id)
+        *request.uri_mut() = format!("{base}/{}/stats{rest}{query}", member.id)
             .parse()
             .unwrap_or_default();
         *request.headers_mut() = parts.headers.clone();

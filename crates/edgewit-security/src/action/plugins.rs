@@ -1,6 +1,6 @@
 //! The actions of the APIs that are plugins in OpenSearch, and of Edgewit's own forwarding.
 
-use super::{Access, UNCLASSIFIED, cluster, index};
+use super::{Access, Required, UNCLASSIFIED, cluster, index};
 
 /// The action of `/_plugins/` and then `path`.
 pub(super) fn action(method: &str, path: &[&str]) -> Access {
@@ -12,8 +12,26 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_notifications", rest @ ..] => notifications(method, rest),
         ["_ml", rest @ ..] => ml(method, rest),
         ["_replication", rest @ ..] => replication(rest),
+        ["_asynchronous_search"] => asynchronous_search("*"),
+        ["_asynchronous_search", rest @ ..] => cluster(&[match (method, rest) {
+            ("GET", ["stats"] | ["_nodes", _, "stats"]) => {
+                "cluster:admin/opendistro/asynchronous_search/stats"
+            }
+            ("GET", [_]) => "cluster:admin/opendistro/asynchronous_search/get",
+            ("DELETE", [_]) => "cluster:admin/opendistro/asynchronous_search/delete",
+            _ => UNCLASSIFIED,
+        }]),
         _ => cluster(&[UNCLASSIFIED]),
     }
+}
+
+/// A search of `target` in the background (ADR 0320): the user needs what the search needs, too.
+pub(super) fn asynchronous_search(target: &str) -> Access {
+    Access::Check(Required {
+        cluster: vec!["cluster:admin/opendistro/asynchronous_search/submit"],
+        indices: vec![("indices:data/read/search", target.to_owned())],
+        ..Required::default()
+    })
 }
 
 fn ism(method: &str, rest: &[&str]) -> Access {

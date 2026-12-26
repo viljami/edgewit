@@ -8,7 +8,16 @@ use axum::http::Uri;
 use serde::Deserialize;
 
 /// The `_plugins/<name>` paths Edgewit serves itself; no sidecar may take them.
-const BUILT_IN: &[&str] = &["_security", "_sql", "_ppl", "_ism", "_rollup", "_sm", "_ml"];
+const BUILT_IN: &[&str] = &[
+    "_security",
+    "_sql",
+    "_ppl",
+    "_ism",
+    "_rollup",
+    "_sm",
+    "_ml",
+    "_asynchronous_search",
+];
 
 /// `plugins.*`.
 #[derive(Debug, Deserialize)]

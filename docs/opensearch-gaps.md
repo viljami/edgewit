@@ -62,7 +62,7 @@ Still missing:
 | Anomaly detection, neural search, learning to rank; of ML Commons, models that run in the node, batches, streams, agents, memory and tools | `_plugins/_anomaly_detection`, `_plugins/_ml/agents`, `…/memory`, `_ltr` | Models behind a connector are there since 22.0.0 (ADR 0340) |
 | k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models`, `_plugins/_knn/stats`, `warmup`, `clear_cache` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187); nothing needs warming up |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
-| Observability, reporting, index transforms, async search | `_plugins/_transform`, `_plugins/_asynchronous_search` | Transforms overlap rollups |
+| Observability, reporting, index transforms | `_plugins/_transform` | Transforms overlap rollups. Asynchronous search is done (vNEXT, ADR 0320), without partial results |
 
 ## 6. Security (after M19)
 
