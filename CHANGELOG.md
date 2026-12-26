@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.0.0](https://github.com/viljami/edgewit/compare/v21.1.0...v22.0.0) - 2026-12-26
+
+### Added
+
+- connectors and models over the network
+- [**breaking**] highlight shows whole sentences, and its options work
+
 ## [21.1.0](https://github.com/viljami/edgewit/compare/v21.0.0...v21.1.0) - 2026-12-26
 
 ### Added
