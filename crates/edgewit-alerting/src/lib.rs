@@ -1,11 +1,14 @@
 //! Alerting as OpenSearch's plugin does it (ADR 0195): what a monitor is ([`monitor`]), when it runs ([`schedule`]),
-//! when its triggers fire ([`trigger`], [`run`]), what they say ([`template`]) and what becomes of an alert
-//! ([`alert`]). It does not search, send or keep anything, and it is told the time.
+//! when its triggers fire ([`trigger`], [`run`]), how it finds new documents ([`documents`]), what they say ([`template`]) what becomes of an alert
+//! ([`alert`]), and what people write about it ([`comment`]). It does not search, send or keep anything, and it is told the time.
 //! <https://docs.opensearch.org/3.10/observing-your-data/alerting/index/>
 
 pub mod action;
 pub mod alert;
 pub mod buckets;
+pub mod comment;
+pub mod condition;
+pub mod documents;
 mod fields;
 pub mod find;
 pub mod monitor;
@@ -13,6 +16,15 @@ pub mod run;
 pub mod schedule;
 pub mod template;
 pub mod trigger;
+pub mod workflow;
+
+/// `at`, in milliseconds since 1970, as messages show a time.
+fn time(at: i64) -> String {
+    edgewit_core::date_render::render("strict_date_time", at)
+}
+
+/// The one cause that OpenSearch names as a kind of its own, without a reason.
+pub const ILLEGAL_STATE: &str = "illegal_state_exception";
 
 /// A request that is refused: an `alerting_exception` with its status, its reason, and the Java exception that the
 /// plugin names as its cause.

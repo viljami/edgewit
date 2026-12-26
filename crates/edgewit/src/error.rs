@@ -183,6 +183,8 @@ impl OpenSearchError {
         cause.insert("type".into(), self.kind.into());
         let reason = match self.kind {
             NO_CLUSTER_MANAGER => Value::Null,
+            // Java's, when nobody gave it a message.
+            "illegal_state_exception" if self.reason.is_empty() => Value::Null,
             _ => self.reason.as_str().into(),
         };
         cause.insert("reason".into(), reason);

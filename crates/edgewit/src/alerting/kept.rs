@@ -1,14 +1,28 @@
 //! The alerts in their indices: those that are open in one, those that are over in one for each month.
 
+mod lines;
+
 use axum::{Router, http::Method};
 use edgewit_alerting::{
-    alert::{self, Alert, HISTORY, OPEN, State},
+    alert::{Alert, HISTORY, OPEN, State},
+    comment,
+    documents::{
+        finding,
+        position::{self, Positions},
+    },
     run::MAX_ALERTS,
+    trigger::Trigger,
 };
 use edgewit_core::{date_render, engine::Engine};
 use serde_json::{Value, json};
 
-use crate::internal::{Failed, send};
+pub use lines::{Lines, create};
+
+use super::store::Monitors;
+use crate::{
+    internal::{Failed, send},
+    sm_jobs::encode,
+};
 
 /// How long alerts are kept after they are over.
 const KEPT: i64 = 60 * 24 * 60 * 60 * 1000;
@@ -25,13 +39,61 @@ pub async fn open(api: &Router, id: &str) -> Result<Vec<Alert>, Failed> {
     read(api, &body).await
 }
 
-/// The open alerts whose monitor is none of `known`, at most [`MAX_ALERTS`] of them.
-pub async fn left_behind(api: &Router, known: &[&String]) -> Result<Vec<Alert>, Failed> {
-    let body = json!({
-        "query": {"bool": {"must_not": {"terms": {"monitor_id": known}}}},
-        "size": MAX_ALERTS,
-    });
-    read(api, &body).await
+/// Those that are `named` and whose `field` is `id`: of a monitor or a workflow.
+pub async fn named(
+    api: &Router,
+    id: &str,
+    (field, named): (&str, &[&str]),
+) -> Result<Vec<Alert>, Failed> {
+    let of_monitor = json!({"term": {field: id}});
+    let query = json!({"bool": {"filter": [of_monitor, {"terms": {"id": named}}]}});
+    read(api, &json!({"query": query, "size": MAX_ALERTS})).await
+}
+
+/// The open alerts of a document-level monitor that its next run may end: about failures, and of triggers that are none
+/// of `triggers`. There can be any number of the others.
+pub async fn passing(api: &Router, id: &str, triggers: &[&str]) -> Result<Vec<Alert>, Failed> {
+    let query = json!({"bool": {
+        "filter": {"term": {"monitor_id": id}},
+        "must_not": {"terms": {"trigger_id": triggers}},
+    }});
+    read(api, &json!({"query": query, "size": MAX_ALERTS})).await
+}
+
+/// How far the monitor `id` looked; `None` when nobody knows.
+pub async fn positions(api: &Router, id: &str) -> Result<Option<Positions>, Failed> {
+    let path = format!("/{}/_doc/{}", position::INDEX, encode(&Positions::id(id)));
+    match send(api.clone(), Method::GET, &path, None).await {
+        Ok(answer) => Ok(Some(Positions::read(&answer["_source"]))),
+        Err(failed) if failed.status == 404 => Ok(None),
+        Err(failed) => Err(failed),
+    }
+}
+
+/// The alerts of the workflow `id` that are not over.
+pub async fn of_workflow(api: &Router, id: &str) -> Result<Vec<Alert>, Failed> {
+    let query = json!({"bool": {"filter": [of_workflows(), {"term": {"workflow_id": id}}]}});
+    read(api, &json!({"query": query, "size": MAX_ALERTS})).await
+}
+
+/// The open alerts whose monitor or workflow is none of `known`, at most [`MAX_ALERTS`] of them.
+pub async fn left_behind(api: &Router, known: &Monitors) -> Result<Vec<Alert>, Failed> {
+    let monitors: Vec<&String> = known.monitors.keys().collect();
+    let workflows: Vec<&String> = known.workflows.keys().collect();
+    let of_none = json!({"bool": {
+        "must_not": [of_workflows(), {"terms": {"monitor_id": monitors}}],
+    }});
+    let of_no_workflow = json!({"bool": {
+        "filter": of_workflows(),
+        "must_not": {"terms": {"workflow_id": workflows}},
+    }});
+    let query = json!({"bool": {"should": [of_none, of_no_workflow]}});
+    read(api, &json!({"query": query, "size": MAX_ALERTS})).await
+}
+
+/// Finds the alerts of workflows, which have no monitor.
+fn of_workflows() -> Value {
+    json!({"term": {"monitor_id": ""}})
 }
 
 async fn read(api: &Router, body: &Value) -> Result<Vec<Alert>, Failed> {
@@ -49,72 +111,28 @@ pub async fn save(
     (before, after): (&[Alert], &[Alert]),
     now: i64,
 ) -> Result<(), Failed> {
-    let changed: Vec<&Alert> = after
-        .iter()
-        .filter(|alert| !before.contains(alert))
-        .collect();
-    if changed.is_empty() {
-        return Ok(());
-    }
-    let history = history_at(now);
-    let mut lines = String::new();
-    let mut line = |value: &Value| {
-        lines.push_str(&value.to_string());
-        lines.push('\n');
-    };
-    for alert in &changed {
-        let index = if alert.is_over() {
-            line(&json!({"delete": {"_index": OPEN, "_id": alert.id}}));
-            &history
-        } else {
-            OPEN
-        };
-        line(&json!({"index": {"_index": index, "_id": alert.id}}));
-        line(&serde_json::to_value(alert).map_err(Failed::without_answer)?);
-    }
-    create(api, engine, OPEN).await?;
-    if changed.iter().any(|alert| alert.is_over()) {
-        create(api, engine, &history).await?;
-    }
-    let path = "/_bulk?refresh=true";
-    let answer = send(api.clone(), Method::POST, path, Some(&Value::String(lines))).await?;
-    let items = answer["items"].as_array().into_iter().flatten();
-    let mut errors = items.filter_map(|item| item["index"]["error"]["reason"].as_str());
-    errors
-        .next()
-        .map_or(Ok(()), |error| Err(Failed::without_answer(error)))
+    let mut lines = Lines::default();
+    lines.alerts(before, after, now)?;
+    lines.write(api, engine).await
 }
 
-/// Makes the index `name` unless it is there.
-async fn create(api: &Router, engine: &Engine, name: &str) -> Result<(), Failed> {
-    if engine.catalog().get(name).is_some() {
-        return Ok(());
-    }
-    match send(
-        api.clone(),
-        Method::PUT,
-        &format!("/{name}"),
-        Some(&alert::index()),
-    )
-    .await
-    {
-        Err(failed) if !failed.reason.contains("already exists") => Err(failed),
-        _ => Ok(()),
-    }
+/// The index for what is over at `now`, or was found then, below the name `start`: one for each month, by its first day.
+pub fn history_at(start: &str, now: i64) -> String {
+    format!("{start}{}.01-1", date_render::render("yyyy.MM", now))
 }
 
-/// The index for alerts that are over at `now`: one for each month, by its first day.
-fn history_at(now: i64) -> String {
-    format!("{HISTORY}{}.01-1", date_render::render("yyyy.MM", now))
+/// The alerts of `open` whose trigger is none of `triggers` any more: they end.
+pub fn without_trigger(open: &[Alert], triggers: &[Trigger], now: i64) -> Vec<Alert> {
+    let is_gone = |alert: &&Alert| !triggers.iter().any(|one| one.id == alert.trigger_id);
+    let mut gone: Vec<Alert> = open.iter().filter(is_gone).cloned().collect();
+    for alert in &mut gone {
+        alert.ends(State::Deleted, now);
+    }
+    gone
 }
 
-/// Ends the alerts whose monitor is gone, and deletes the months whose alerts are older than [`KEPT`].
-pub async fn tidy(
-    api: &Router,
-    engine: &Engine,
-    known: &[&String],
-    now: i64,
-) -> Result<(), Failed> {
+/// Ends the alerts whose monitor is gone, and deletes the months whose alerts, findings and comments are older than [`KEPT`].
+pub async fn tidy(api: &Router, engine: &Engine, known: &Monitors, now: i64) -> Result<(), Failed> {
     let before = left_behind(api, known).await?;
     let mut after = before.clone();
     for alert in &mut after {
@@ -134,11 +152,15 @@ pub async fn tidy(
     Ok(())
 }
 
-/// Whether the index `name` has the alerts of a month that ended longer than [`KEPT`] before `now`.
+/// Whether the index `name` has the alerts, findings or comments of a month that ended longer than [`KEPT`] before `now`.
 fn is_old(name: &str, now: i64) -> bool {
-    // A month later than the oldest that is kept sorts after it.
-    let oldest = history_at(now - KEPT);
-    name.starts_with(HISTORY) && name.len() == oldest.len() && *name < *oldest
+    [HISTORY, finding::HISTORY, comment::HISTORY]
+        .into_iter()
+        .any(|start| {
+            // A month later than the oldest that is kept sorts after it.
+            let oldest = history_at(start, now - KEPT);
+            name.starts_with(start) && name.len() == oldest.len() && *name < *oldest
+        })
 }
 
 #[cfg(test)]

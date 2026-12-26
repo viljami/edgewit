@@ -166,6 +166,24 @@ fn alerting(method: &str, rest: &[&str]) -> Access {
             "cluster:admin/opendistro/alerting/monitor/write"
         }
         ("DELETE", ["monitors", _]) => "cluster:admin/opendistro/alerting/monitor/delete",
+        ("GET" | "POST", ["comments", "_search"]) => {
+            "cluster:admin/opensearch/alerting/comments/search"
+        }
+        ("POST" | "PUT", ["comments", _]) => "cluster:admin/opensearch/alerting/comments/write",
+        ("DELETE", ["comments", _]) => "cluster:admin/opensearch/alerting/comments/delete",
+        ("GET", ["workflows", "alerts"]) => "cluster:admin/opensearch/alerting/workflow_alerts/get",
+        ("POST", ["workflows", _, "_execute"]) => {
+            "cluster:admin/opensearch/alerting/workflow/execute"
+        }
+        ("POST", ["workflows", _, "_acknowledge", "alerts"]) => {
+            "cluster:admin/opendistro/alerting/chained_alerts/ack"
+        }
+        ("GET" | "HEAD", ["workflows", _]) => "cluster:admin/opensearch/alerting/workflow/get",
+        ("POST", ["workflows"]) | ("PUT", ["workflows", _]) => {
+            "cluster:admin/opensearch/alerting/workflow/write"
+        }
+        ("DELETE", ["workflows", _]) => "cluster:admin/opensearch/alerting/workflow/delete",
+        ("GET", ["findings", "_search"]) => "cluster:admin/opensearch/alerting/findings/get",
         ("GET", ["stats"]) => "cluster:admin/opendistro/_scheduled_jobs/stats",
         _ => UNCLASSIFIED,
     }])

@@ -1,5 +1,7 @@
 //! The API of the monitors: `_plugins/_alerting/monitors`.
 
+pub(super) mod checks;
+
 use axum::{
     Extension,
     body::Bytes,
@@ -8,11 +10,10 @@ use axum::{
     response::Response,
 };
 use edgewit_alerting::{
-    Refusal,
-    monitor::{Input, Monitor},
+    ILLEGAL_STATE, Refusal,
+    monitor::{Input, Kind, Monitor},
 };
 use edgewit_core::{
-    engine::Engine,
     error::{ErrorKind, IndexError},
     id,
 };
@@ -20,20 +21,19 @@ use edgewit_find::{Entry, Finder};
 use edgewit_security::user::User;
 use serde_json::{Value, json};
 
+use checks::{authorized, begin, requested};
+
 use super::{
     Params, parse,
-    run::Run,
+    run::On,
     store::{self, Monitors, Stored},
 };
 use crate::{
     error::OpenSearchError,
     params, render,
-    security::{Caller, audit::now_millis, on_behalf},
+    security::{Caller, audit::now_millis},
     state::AppState,
 };
-
-/// The permission a monitor's user needs on the indices it searches.
-const SEARCH: &str = "indices:data/read/search";
 
 /// The most monitors there can be, as in OpenSearch.
 const MAX_MONITORS: usize = 1000;
@@ -45,10 +45,10 @@ const INDEX: &str = ".opendistro-alerting-config";
 const MONITORS: Finder = Finder {
     what: "monitors",
     prefix: "monitor.",
-    words: &["name"],
+    words: &["name", "workflow.name"],
 };
 
-const WRITE_PARAMS: &[&str] = &["refresh", "if_seq_no", "if_primary_term"];
+pub(super) const WRITE_PARAMS: &[&str] = &["refresh", "if_seq_no", "if_primary_term"];
 
 /// Handles `POST /_plugins/_alerting/monitors`: makes a monitor.
 ///
@@ -74,13 +74,18 @@ pub async fn create(
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let (monitor, user) = requested(&state, caller, &body)?;
+    let id = id::generate().map_err(|err| refused(Refusal::status(500, err.to_string())))?;
+    // So that the job does not run it before it is known where that starts.
+    let busy = state.node.alerting.busy(&id);
+    let _busy = busy.lock().await;
+    checks::queries(&state, &monitor, user.as_ref()).await?;
+    begin(&state, &id, &monitor, &[]).await?;
     let answer = store::change(&state, move |monitors| {
         if monitors.monitors.len() >= MAX_MONITORS {
             return Err(Refusal::bad(format!(
                 "This request would create more than the allowed monitors [{MAX_MONITORS}]."
             )));
         }
-        let id = id::generate().map_err(|err| Refusal::status(500, err.to_string()))?;
         Ok(put(monitors, &id, 1, &monitor, user))
     })
     .await?;
@@ -119,6 +124,14 @@ pub async fn update(
         number(&query, "if_seq_no")?,
         number(&query, "if_primary_term")?,
     );
+    let busy = state.node.alerting.busy(&id);
+    let _busy = busy.lock().await;
+    if let Some(old) = store::read(&state).await?.monitors.get(&id) {
+        checks::queries(&state, &monitor, user.as_ref()).await?;
+        let old = Monitor::read(&old.monitor).ok().and_then(|old| old.input);
+        let before = old.as_ref().map_or(&[][..], Input::indices);
+        begin(&state, &id, &monitor, before).await?;
+    }
     let answer = store::change(&state, move |monitors| {
         let old = monitors.monitors.get(&id).ok_or_else(|| missing(&id))?;
         let is_same = expected.0.is_none_or(|seq_no| seq_no == old.seq_no)
@@ -164,6 +177,13 @@ pub async fn delete(
     let pretty = render::is_pretty(&query)?;
     let gone = id.clone();
     let removed = store::change(&state, move |monitors| {
+        if monitors.workflows_with(&gone).next().is_some() {
+            return Err(Refusal {
+                status: 403,
+                cause: ILLEGAL_STATE,
+                reason: "Monitor can't be deleted because it is a part of workflow(s)".to_owned(),
+            });
+        }
         let removed = monitors.monitors.remove(&gone);
         monitors.next += u64::from(removed.is_some());
         Ok(removed)
@@ -172,6 +192,9 @@ pub async fn delete(
     let removed = removed
         .ok_or_else(|| IndexError::of(ErrorKind::StatusException, missing(&id).reason))
         .map_err(OpenSearchError::from)?;
+    if removed.monitor["monitor_type"] == Kind::Document.name() {
+        checks::forget(&state, std::slice::from_ref(&id)).await?;
+    }
     let answer = json!({"_id": id, "_version": removed.version + 1});
     Ok(render::json(&answer, pretty))
 }
@@ -202,7 +225,9 @@ pub async fn get(
     let stored = monitors.monitors.get(&id);
     let stored = stored.ok_or_else(|| refused(Refusal::status(404, "Monitor not found.")))?;
     let mut answer = shown(&id, stored);
-    answer["associated_workflows"] = json!([]);
+    let workflows = monitors.workflows_with(&id);
+    let workflows = workflows.map(|(id, workflow)| json!({"id": id, "name": workflow.name}));
+    answer["associated_workflows"] = workflows.collect();
     Ok(render::json(&answer, pretty))
 }
 
@@ -252,20 +277,28 @@ pub async fn search(
     }
     let body = parse(&body)?;
     let monitors = store::read(&state).await?;
-    let entries: Vec<Entry> = monitors
-        .monitors
-        .iter()
-        .map(|(id, stored)| Entry {
-            id: id.clone(),
-            source: stored.monitor.clone(),
-        })
-        .collect();
+    let of_monitors = monitors.monitors.iter().map(|(id, stored)| Entry {
+        id: id.clone(),
+        source: stored.monitor.clone(),
+    });
+    // They are in the same index in OpenSearch, with `workflow.` before the names of their fields.
+    let of_workflows = monitors.workflows.iter().map(|(id, stored)| Entry {
+        id: id.clone(),
+        source: json!({"workflow": stored.monitor}),
+    });
+    let entries: Vec<Entry> = of_monitors.chain(of_workflows).collect();
     let (total, page) = MONITORS
         .find(&body, &entries)
         .map_err(|reason| refused(Refusal::bad(reason)))?;
     let hits = page.into_iter().filter_map(|at| {
         let id = &entries[at].id;
-        let mut hit = shown(id, monitors.monitors.get(id)?);
+        let mut hit = shown(
+            id,
+            monitors
+                .monitors
+                .get(id)
+                .or_else(|| monitors.workflows.get(id))?,
+        );
         let source = hit["monitor"].take();
         hit.as_object_mut()?.remove("monitor");
         hit["_index"] = json!(INDEX);
@@ -309,7 +342,7 @@ pub async fn execute(
         ))
     })?;
     let monitor = Monitor::read(&stored.monitor).map_err(refused)?;
-    let user = authorized(&state, caller, &monitor)?;
+    let user = authorized(&state, caller, [&monitor])?;
     let busy = state.node.alerting.busy(&id);
     let _busy = busy.lock().await;
     let stored = Some((id.as_str(), stored.version));
@@ -352,82 +385,19 @@ async fn run(
     let pretty = render::is_pretty(query)?;
     let end = number(query, "period_end")?.and_then(|end| i64::try_from(end).ok());
     let api = state.node.alerting.api()?;
-    let run = Run {
+    let on = On {
         node: &state.node,
         engine: &state.engine,
         api: &api,
-        id,
-        monitor,
         user,
         is_dry: params::boolean(query, "dryrun")?.unwrap_or(false),
     };
-    let answer = run.at(end.unwrap_or_else(now_millis)).await;
+    let answer = on
+        .monitor(id, monitor)
+        .at(end.unwrap_or_else(now_millis))
+        .await;
     let answer = answer.map_err(|failed| refused(Refusal::status(failed.status, failed.reason)))?;
     Ok(render::json(&answer, pretty))
-}
-
-/// The monitor in `body`, and the user it searches as.
-fn requested(
-    state: &AppState,
-    caller: Option<Extension<Caller>>,
-    body: &[u8],
-) -> Result<(Monitor, Option<User>), Response> {
-    let body = parse(body)?;
-    let mut without_id = None;
-    let monitor = Monitor::parse(&body, now_millis(), &mut || {
-        id::generate().unwrap_or_else(|err| {
-            without_id = Some(err.to_string());
-            String::new()
-        })
-    });
-    if let Some(reason) = without_id {
-        return Err(refused(Refusal::status(500, reason)).into());
-    }
-    let monitor = monitor.map_err(refused)?;
-    if let Some(Input::Search { indices, .. }) = &monitor.input {
-        check_indices(&state.engine, indices)?;
-    }
-    let user = authorized(state, caller, &monitor)?;
-    Ok((monitor, user))
-}
-
-/// Refuses names of indices that are not there. A pattern may match nothing yet, and another cluster is asked later.
-fn check_indices(engine: &Engine, indices: &[String]) -> Result<(), OpenSearchError> {
-    let is_here = |index: &&String| !index.contains(':') && !index.starts_with('<');
-    for index in indices.iter().filter(is_here) {
-        engine.catalog().resolve(index).map_err(|err| {
-            refused(Refusal {
-                status: 404,
-                cause: "org.opensearch.index.IndexNotFoundException",
-                reason: err.reason,
-            })
-        })?;
-    }
-    Ok(())
-}
-
-/// The caller, who has to be allowed to search what `monitor` does. None when security is off.
-fn authorized(
-    state: &AppState,
-    caller: Option<Extension<Caller>>,
-    monitor: &Monitor,
-) -> Result<Option<User>, OpenSearchError> {
-    let forwarder = &state.node.forwarder;
-    if !forwarder.secured {
-        return Ok(None);
-    }
-    let user = caller.map(|caller| caller.0.0.user.clone());
-    let (Some(layer), Some(user)) = (forwarder.security.get(), user) else {
-        return Err(OpenSearchError::security(
-            "a monitor needs the user who writes it, sign in",
-        ));
-    };
-    if let Some(Input::Search { indices, .. }) = &monitor.input {
-        for index in indices.iter().filter(|index| !index.contains(':')) {
-            on_behalf::allowed(layer, user.clone(), SEARCH, index)?;
-        }
-    }
-    Ok(Some(user))
 }
 
 /// Stores `monitor` as the `version` of `id`, and answers what the API shows.
@@ -469,7 +439,7 @@ fn refused(refusal: Refusal) -> OpenSearchError {
 }
 
 /// The parameter `name` as a whole number.
-fn number(query: &Params, name: &str) -> Result<Option<u64>, OpenSearchError> {
+pub(super) fn number(query: &Params, name: &str) -> Result<Option<u64>, OpenSearchError> {
     let parsed = params::last(query, name).map(|text| {
         text.parse().map_err(|_| {
             OpenSearchError::illegal_argument(format!(

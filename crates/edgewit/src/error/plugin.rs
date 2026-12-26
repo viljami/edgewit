@@ -1,6 +1,7 @@
 //! The errors of plugins: refusals of those whose logic lives in a crate of its own, and sidecars that do not answer.
 
 use axum::http::StatusCode;
+use edgewit_alerting::workflow;
 use edgewit_core::{error::IndexError, search::neural};
 use edgewit_notifications::Refusal;
 
@@ -22,6 +23,15 @@ impl OpenSearchError {
             shard: false,
             detail: None,
         }
+    }
+}
+
+impl OpenSearchError {
+    /// The error with another reason; its cause keeps its own.
+    #[must_use]
+    pub(crate) fn saying(mut self, reason: String) -> Self {
+        self.reason = reason;
+        self
     }
 }
 
@@ -69,9 +79,13 @@ impl From<Failed> for OpenSearchError {
 
 impl From<edgewit_alerting::Refusal> for OpenSearchError {
     fn from(refusal: edgewit_alerting::Refusal) -> Self {
+        let (kind, reason) = match refusal.cause {
+            edgewit_alerting::ILLEGAL_STATE => (refusal.cause, String::new()),
+            cause => ("exception", format!("{cause}: {}", refusal.reason)),
+        };
         let cause = Self {
-            kind: "exception",
-            ..Self::illegal_argument(format!("{}: {}", refusal.cause, refusal.reason))
+            kind,
+            ..Self::illegal_argument(reason)
         };
         Self {
             status: StatusCode::from_u16(refusal.status)
@@ -82,6 +96,16 @@ impl From<edgewit_alerting::Refusal> for OpenSearchError {
                 ..Detail::default()
             })),
             ..Self::illegal_argument(refusal.reason)
+        }
+    }
+}
+
+impl From<workflow::Refused> for OpenSearchError {
+    fn from(refused: workflow::Refused) -> Self {
+        match refused {
+            workflow::Refused::Argument(reason) => Self::illegal_argument(reason),
+            workflow::Refused::Validation(reason) => IndexError::validation(&reason).into(),
+            workflow::Refused::Alerting(refusal) => refusal.into(),
         }
     }
 }
