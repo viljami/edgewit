@@ -205,13 +205,13 @@ the ones in force.
 `codec`, `translog.durability`, `translog.sync_interval`, `priority` and
 `append_only.enabled: false` are accepted, checked and shown, and change nothing: templates written for OpenSearch
 apply as they are. So are the 62 settings that tune how OpenSearch stores, merges, caches and recovers its files, such as
-`gc_deletes`, `merge.policy.max_merged_segment`, `store.preload` and `translog.flush_threshold_size` (vNEXT). Any other
+`gc_deletes`, `merge.policy.max_merged_segment`, `store.preload` and `translog.flush_threshold_size` (20.1.0). Any other
 setting is refused with OpenSearch's `settings_exception`.
 
 ### Find slow searches and writes
 
 A slow log names the searches that take too long. Set how long that is, for the time to find the hits (`query`) and to
-read them (`fetch`) on one shard (vNEXT):
+read them (`fetch`) on one shard (20.1.0):
 
 ```sh
 curl -X PUT localhost:9200/logs/_settings -H 'Content-Type: application/json' -d '{
