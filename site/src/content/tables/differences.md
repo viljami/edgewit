@@ -74,7 +74,7 @@
 
 | A refresh that fails on a copy | in `_shards.failed`, with the failure's status; a failed primary counts its replicas as failed too | the same (7.2.1), but each copy is counted by its own result; copies on a node that does not answer fail with a 503 |
 
-| Shard balance | copies weighed in all and per index, with settings for the weights | the same weights at OpenSearch's defaults (7.9.0), one move at a time; `total_shards_per_node` limits what a node takes (7.9.0) but not a single node outside a cluster; no limits on primaries alone |
+| Shard balance | copies weighed in all and per index, with settings for the weights | the same weights at OpenSearch's defaults (7.9.0), one move at a time; `total_shards_per_node` limits what a node takes (7.9.0) but not a single node outside a cluster, and neither do `index.routing.allocation.enable` and `index.routing.rebalance.enable` (vNEXT) there; no limits on primaries alone |
 
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
 
