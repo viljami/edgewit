@@ -44,6 +44,8 @@ pub struct Reader {
     pub slots: Vec<(usize, i64)>,
     /// Documents counted per slot while a block is added, zero between blocks.
     pub tally: Vec<u64>,
+    /// A block's slots, when the values are only counted while the search runs ([`super::leaves`]).
+    pub leaves: Option<Vec<u32>>,
     /// Counts for the whole segment, when it has any ([`super::tally`]).
     pub whole: Option<Tally>,
     /// The slots a counted block reached, in the order it first reached them, each with a value in it.
@@ -139,6 +141,7 @@ impl Reader {
             values: Vec::new(),
             slots: Vec::new(),
             tally: Vec::new(),
+            leaves: None,
             whole: None,
             touched: Vec::new(),
             firsts: Vec::new(),
@@ -483,6 +486,7 @@ fn single<T: PartialOrd + Copy + std::fmt::Debug + Send + Sync + 'static>(
 }
 
 mod known;
+mod leaf;
 mod slotting;
 pub mod texts;
 

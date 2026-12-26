@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use tantivy::SegmentOrdinal;
 
-use super::{request::Agg, state::Bucket, values::Key};
+use super::{leaves::Leaves, request::Agg, state::Bucket, values::Key};
 use crate::breaker;
 
 /// Numbers whose slots would be more than this many have none, and a block is not counted per slot past it: both would
@@ -48,6 +48,12 @@ pub struct Keyed {
     /// The bucket in `buckets` of each slot seen, until `cache` takes over.
     #[serde(skip)]
     seen: HashMap<u32, u32>,
+    /// What waits to become buckets once the shard's search has run ([`super::leaves`]).
+    #[serde(skip)]
+    pub leaves: Leaves,
+    /// How many documents are in buckets that the shard left out, as they are not shown.
+    #[serde(skip)]
+    pub left_out: u64,
 }
 
 impl Keyed {
@@ -55,6 +61,19 @@ impl Keyed {
     pub fn bucket(&mut self, key: Key, make: impl FnOnce() -> Bucket) -> &mut Bucket {
         let position = self.position(key, make);
         &mut self.buckets[position]
+    }
+
+    /// Adds `made`, buckets of `agg` in key order, each key once.
+    pub(super) fn fill(&mut self, made: Vec<(Key, Bucket)>, agg: &Agg) {
+        if !self.is_empty() {
+            for (key, bucket) in made {
+                self.add(key, bucket, agg);
+            }
+            return;
+        }
+        let (keys, buckets): (Vec<Key>, Vec<Bucket>) = made.into_iter().unzip();
+        self.index = keys.into_iter().zip(0..).collect();
+        self.buckets = buckets;
     }
 
     /// Makes `bucket` one with that of `key`, or that of `key` when there is none yet.

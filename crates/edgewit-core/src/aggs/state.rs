@@ -261,7 +261,8 @@ impl State {
             (Self::Joined(found), Self::Joined(more)) => found.merge(more),
             (Self::Sample(sample), Self::Sample(more)) => sample.merge(*more, agg),
             (Self::Significant(found), Self::Significant(more)) => found.merge(*more, agg),
-            (Self::Buckets(buckets), Self::Buckets(more)) => {
+            (Self::Buckets(buckets), Self::Buckets(mut more)) => {
+                buckets.leaves.merge(std::mem::take(&mut more.leaves));
                 for (key, bucket) in more.into_sorted() {
                     if breaker::tripped() {
                         return;

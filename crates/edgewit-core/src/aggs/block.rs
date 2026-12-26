@@ -76,7 +76,7 @@ pub(super) fn keyed(
     buckets: &mut Keyed,
     docs: &[DocId],
 ) {
-    if super::tally::count(plan, reader, docs) {
+    if super::tally::count(plan, reader, docs) || super::leaves::collect(reader, buckets, docs) {
         return;
     }
     let mut rest = 0;
@@ -261,6 +261,13 @@ fn buckets_block(agg: &Agg, plan: &Plan, reader: &mut Reader, buckets: &mut Keye
                 .count += std::mem::take(&mut tally[slot]);
         }
         reader.tally = tally;
+    } else if super::leaves::read_each(&mut reader.subs, docs) {
+        // Everything inside only counts: each document goes to its bucket as it comes.
+        for (place, &(slot, raw)) in slots.iter().enumerate() {
+            let bucket = buckets.slot(segment, count, slot, || reader.key(agg, raw), make);
+            bucket.count += 1;
+            super::leaves::add_one(&reader.subs, &mut bucket.subs, place);
+        }
     } else if slots.is_sorted_by_key(|(slot, _)| *slot) {
         // Slots already in order, as when values rise with doc ids: each run of documents is a group as it stands.
         let mut start = 0;

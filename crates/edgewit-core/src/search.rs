@@ -251,6 +251,8 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
             target,
             place: target,
             peers: Peers::of(request, &searchers),
+            is_alone: targets.len() == 1
+                && !aggs::merges_buckets(engine_aggs.as_deref().unwrap_or_default()),
             charge: &charge,
             clocks: None,
         };

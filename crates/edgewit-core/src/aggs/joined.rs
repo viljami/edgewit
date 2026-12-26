@@ -10,7 +10,7 @@ use tantivy::{DocId, SegmentOrdinal, SegmentReader};
 use super::{
     Agg, Aggregating,
     finish::{Shard, finish},
-    nested,
+    leaves, nested,
     plan::Plan,
     reader::Reader,
     request::AggKind,
@@ -214,6 +214,9 @@ pub fn settle(
     for ((agg, plan), mut states) in aggs.iter().zip(plans).zip(each) {
         if matches!(agg.kind, AggKind::Joined(_)) {
             lead(agg, plan, &mut states, shard)?;
+            let buckets = states.iter_mut().flat_map(|state| state.buckets_mut());
+            let inside = buckets.map(|bucket| &mut *bucket.subs).collect();
+            leaves::settle(&agg.subs, &plan.subs, inside, shard)?;
             for state in states {
                 for bucket in state.buckets_mut() {
                     finish(&agg.subs, &plan.subs, &mut bucket.subs, shard)?;

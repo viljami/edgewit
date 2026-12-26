@@ -19,7 +19,7 @@ use super::{
     Agg,
     block::{self, BLOCK},
     clocks::{COLLECT, Clocks, OPEN},
-    filter, nested,
+    filter, leaves, nested,
     objects::{self, Level, Source},
     plan::Plan,
     reader::Reader,
@@ -348,6 +348,7 @@ impl Collector for Aggregating {
             let weights = self.weights.iter().skip(part.start).take(aggs.len());
             filter::open(aggs, &mut readers, &mut weights.flatten(), reader)?;
             tally::start(aggs, &mut readers);
+            leaves::start(aggs, plans, &mut readers);
             Ok::<_, tantivy::TantivyError>(readers)
         };
         let mut readers = match &self.clocks {
