@@ -1,0 +1,10 @@
+---
+source: crates/edgewit-e2e/tests/compat/agents.rs
+expression: one
+---
+{
+  "description": "Use this tool to run any model.",
+  "name": "MLModelTool",
+  "type": "MLModelTool",
+  "version": "undefined"
+}

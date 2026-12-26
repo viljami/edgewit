@@ -78,6 +78,46 @@ async fn chat(
     Json(json!({"choices": [{"message": answer}]}))
 }
 
+/// Answers an agent that plans, or one that uses tools: calls the tool that the question names, such as `CALL find {"a":1}`, and then says what it brought.
+async fn agent(
+    State(heard): State<Heard>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let messages = body["messages"].as_array().cloned().unwrap_or_default();
+    heard.lock().expect("a lock").push((headers, body));
+    let last = messages.last().cloned().unwrap_or_default();
+    let text = last["content"].as_str().unwrap_or_default();
+    if let Some((_, objective)) = text.split_once("Objective: ```") {
+        // It plans: the objective is the only step, and what comes of it the answer.
+        let (step, _) = objective.split_once("```").expect("an objective");
+        let result = text.split("<step-1-result>\n").nth(1);
+        let result = result
+            .and_then(|rest| rest.lines().next())
+            .unwrap_or_default();
+        let plan = json!({"steps": [step], "result": result}).to_string();
+        let message = json!({"role": "assistant", "content": plan});
+        let usage = json!({"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12});
+        return Json(json!({"choices": [{"message": message}], "usage": usage}));
+    }
+    let (message, end) = match text.strip_prefix("CALL ") {
+        Some(call) if last["role"] == "user" => {
+            let (name, input) = call.split_once(' ').unwrap_or((call, "{}"));
+            let call = json!({"id": "c1", "type": "function", "function": {"name": name, "arguments": input}});
+            (
+                json!({"role": "assistant", "content": null, "tool_calls": [call]}),
+                "tool_calls",
+            )
+        }
+        _ => (
+            json!({"role": "assistant", "content": format!("SAID {text}")}),
+            "stop",
+        ),
+    };
+    let usage = json!({"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12});
+    Json(json!({"choices": [{"message": message, "finish_reason": end}], "usage": usage}))
+}
+
 pub fn serve(data: &TempDir) -> TestServer {
     serve_with(data, &config::ml::Ml::default())
 }
@@ -113,6 +153,7 @@ pub async fn app() -> App {
         .route("/rerank", post(scores))
         .route("/echo", post(echo))
         .route("/chat", post(chat))
+        .route("/agent", post(agent))
         .with_state(Arc::clone(&heard));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await

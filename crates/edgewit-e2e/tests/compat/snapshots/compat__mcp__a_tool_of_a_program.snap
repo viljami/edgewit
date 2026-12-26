@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/mcp.rs
+expression: "find(&listed[\"result\"][\"tools\"], &name)"
+---
+{
+  "description": "finds",
+  "inputSchema": {
+    "properties": {
+      "input": {
+        "type": "object"
+      }
+    },
+    "type": "object"
+  },
+  "name": "[name]"
+}

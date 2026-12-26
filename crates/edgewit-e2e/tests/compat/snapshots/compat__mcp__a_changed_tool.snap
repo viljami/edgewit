@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/mcp.rs
+expression: kept(&name).await
+---
+{
+  "attributes": {
+    "input_schema": {
+      "properties": {
+        "input": {
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "create_time": "[time]",
+  "description": "finds",
+  "last_update_time": "[time]",
+  "name": "[name]",
+  "parameters": {
+    "index": "b",
+    "k": true,
+    "n": 1
+  },
+  "type": "SearchIndexTool"
+}

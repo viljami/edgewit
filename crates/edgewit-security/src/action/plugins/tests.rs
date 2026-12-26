@@ -153,3 +153,43 @@ fn conversations_need_permissions(
     let path = format!("/_plugins/_ml/memory{path}");
     assert_eq!(classify(method, &path), expected);
 }
+
+#[rstest]
+#[case::register(
+    "POST",
+    "agents/_register",
+    "cluster:admin/opensearch/ml/agents/register"
+)]
+#[case::search("GET", "agents/_search", "cluster:admin/opensearch/ml/agents/search")]
+#[case::one("GET", "agents/a", "cluster:admin/opensearch/ml/agents/get")]
+#[case::update("PUT", "agents/a", "cluster:admin/opensearch/ml/agents/update")]
+#[case::delete("DELETE", "agents/a", "cluster:admin/opensearch/ml/agents/delete")]
+#[case::run("POST", "agents/a/_execute", "cluster:admin/opensearch/ml/execute")]
+#[case::run_a_tool(
+    "POST",
+    "tools/_execute/ListIndexTool",
+    "cluster:admin/opensearch/ml/execute"
+)]
+#[case::tools("GET", "tools", "cluster:admin/opensearch/ml/tools/list")]
+#[case::tool("GET", "tools/ListIndexTool", "cluster:admin/opensearch/ml/tools/get")]
+#[case::serve("POST", "mcp", "cluster:admin/opensearch/ml/mcp/server")]
+#[case::served("GET", "mcp/tools/_list", "cluster:admin/opensearch/ml/mcp_tools/list")]
+#[case::serve_more(
+    "POST",
+    "mcp/tools/_register",
+    "cluster:admin/opensearch/ml/mcp_tools/register"
+)]
+#[case::serve_others(
+    "POST",
+    "mcp/tools/_update",
+    "cluster:admin/opensearch/ml/mcp_tools/update"
+)]
+#[case::serve_fewer(
+    "POST",
+    "mcp/tools/_remove",
+    "cluster:admin/opensearch/ml/mcp_tools/remove"
+)]
+fn agents_need_permissions(#[case] method: &str, #[case] path: &str, #[case] action: &'static str) {
+    let path = format!("/_plugins/_ml/{path}");
+    assert_eq!(classify(method, &path), cluster(&[action]));
+}
