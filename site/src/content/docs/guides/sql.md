@@ -129,7 +129,7 @@ document that the condition leaves; `sum(bytes) / 1024` does not. Groups come so
 
 Groups are put together in memory, all of them before a `LIMIT` picks some. They count towards `indices.breaker.request.limit`, 60% of the
 node's memory for [all searches together](../configuration/#limits-that-protect-a-node). A statement that passes it is a 429 `CircuitBreakingException`, and the node goes on
-(from vNEXT). Group by fewer fields, or put a condition before the groups.
+(from 21.1.0). Group by fewer fields, or put a condition before the groups.
 
 ## Mistakes answer with a reason
 
