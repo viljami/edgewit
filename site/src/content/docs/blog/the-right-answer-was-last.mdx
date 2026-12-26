@@ -36,10 +36,11 @@ This is the same search after a cross-encoder read the five notes:
 | -6.69 | How do I change the light above the water tank? |
 | -8.86 | Change log of the water report. |
 
-The model is `ms-marco-TinyBERT-L-2-v2`, a file of 18 MB. It ran inside Edgewit, on one core, without a network. @@LATENCY@@
+The model is `ms-marco-TinyBERT-L-2-v2`, a file of 18 MB. It ran inside Edgewit, without a network. On a server with four cores,
+a search with 20 hits took 0.5 ms before and 6.5 ms with the model; with 50 hits, 15 ms. Larger models judge better and take longer.
 
-Such a model cannot replace the search. It has to compute something for every pair of question and text, so a million notes would
-take hours. It does not have to: the search finds twenty candidates in a few milliseconds, and the model puts only those in order.
+Such a model cannot replace the search. It has to compute something for every pair of question and text: even this small one would need
+minutes for a million notes, for each question. So the search finds twenty candidates first, and the model puts only those in order.
 
 ## One step in a pipeline
 
@@ -73,6 +74,6 @@ your documents, such as stars or a price, `by_field` sorts the hits by that, wit
 
 The three searches of this month fit together. Words find the part number. Meaning finds the note in other words. A
 [`hybrid` query](../../guides/vector-search/#words-and-meaning-in-one-search) joins both, and the ranking model reads the best twenty and
-decides. All of it runs on a machine that fits in a cupboard.
+decides. All of it runs on one machine, and no text leaves it.
 
 The guide is [Rank with a model](../../guides/reranking/).

@@ -96,6 +96,11 @@ The values of `document_fields`, at most 50 fields, one after the other. A field
 shows in `fields` is taken from there, others from `_source`: a field that `_source` leaves out is empty for the model too. Models
 read a few hundred words of a text and leave out the rest.
 
+### How fast is it?
+
+With `ms-marco-TinyBERT-L-2-v2`, the smallest of these models, 20 short hits took 6 ms and 50 took 15 ms, on a server with four cores. The time
+grows with the number of hits, the length of the texts and the size of the model.
+
 ## Rank by a number
 
 `by_field` sorts by a number in the documents and needs no model:
