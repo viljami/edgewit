@@ -5,7 +5,8 @@ description: Keep embeddings in knn_vector fields and find the nearest ones with
 
 An embedding model turns a text or a picture into a list of numbers, a vector, so that things that mean the same get
 vectors close to each other. Edgewit keeps such vectors in `knn_vector` fields and finds the nearest ones with
-OpenSearch's `knn` query (12.1.0). You make the vectors yourself, with any model, for the documents and for the query.
+OpenSearch's `knn` query (12.1.0). You can make the vectors yourself, with any model, for the documents and for the
+query, or have [Edgewit ask a model](../semantic-search/) for both (vNEXT).
 
 ## Create an index
 
@@ -193,5 +194,5 @@ finds. A query that scores a document 0 does not find it, so a `bool` needs more
 
 Mappings and queries work unchanged. What tunes OpenSearch's graphs (`method`, `engine`,
 `method_parameters` and the settings `index.knn.*`) is checked and shown, and changes nothing, as there is no graph.
-`mode: on_disk`, `compression_level` from `8x` and `rescore.oversample_factor` work as above. Trained models (`model_id`, the method `ivf`) are refused, and `neural` queries are not there. In a
+`mode: on_disk`, `compression_level` from `8x` and `rescore.oversample_factor` work as above. Trained models (`model_id`, the method `ivf`) are refused. In a
 cluster, upgrade every node before you create an index with vectors: older ones cannot open it.

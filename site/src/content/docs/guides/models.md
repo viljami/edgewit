@@ -8,8 +8,8 @@ or a score for how well a text answers a question. Edgewit (22.0.0) asks models 
 a machine in your network. The API is that of OpenSearch's ML Commons plugin, so its requests and its connector blueprints
 work.
 
-Together with [vector search](../vector-search/) that is search by meaning: embed the texts, store the vectors, embed the
-question, and find the nearest.
+With a model for embeddings, Edgewit can [search by meaning](../semantic-search/): it makes the vectors of your documents while
+they come in, and that of each question.
 
 ## Say how the model is called
 
