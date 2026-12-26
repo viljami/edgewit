@@ -156,6 +156,31 @@ fn buckets_lead_to_many_relatives(#[case] segments: usize) {
     assert_eq!(shown.collect::<Vec<_>>(), expected.collect::<Vec<_>>());
 }
 
+/// The relatives of several buckets lie among each other, and a query only goes forward.
+#[rstest]
+#[case::one_segment(1)]
+#[case::several_segments(4)]
+fn queries_see_the_relatives_of_every_bucket(#[case] segments: usize) {
+    let items = posts(segments);
+    let some = json!({"some": {"filter": {"range": {"n": {"gte": 3}}}}});
+    let body = json!({"size": 0, "aggs": {"by": {
+        "terms": {"field": "n", "order": {"_key": "asc"}},
+        "aggs": {"down": {"children": {"type": "a"}, "aggs": some}},
+    }}});
+    let expected = (0..5).map(|n| {
+        let led = (0..ANSWERS)
+            .filter(|answer| question(*answer) < QUESTIONS && number(question(*answer)) == n);
+        led.filter(|answer| number(*answer) >= 3).count()
+    });
+
+    let shown = aggregated(&items, &body);
+
+    let buckets = shown["by"]["buckets"].as_array().unwrap().iter();
+    let counts = buckets.map(|bucket| bucket["down"]["some"]["doc_count"].clone());
+    let expected = expected.map(|count| json!(count));
+    assert_eq!(counts.collect::<Vec<_>>(), expected.collect::<Vec<_>>());
+}
+
 /// An id that no match has is not joined, though it has a number too.
 #[rstest]
 #[case::one_segment(1)]
