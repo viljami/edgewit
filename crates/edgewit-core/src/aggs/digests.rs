@@ -1,18 +1,23 @@
-//! The aggregations that sketch their values in a t-digest: `percentiles`, `percentile_ranks` and
-//! `median_absolute_deviation`.
+//! The aggregations that sketch their values in a t-digest: `percentiles`, `percentile_ranks` (or in a histogram,
+//! [`super::hdr`]) and `median_absolute_deviation`.
 //! <https://docs.opensearch.org/3.10/aggregations/metric/percentile/>
 //! <https://docs.opensearch.org/3.10/aggregations/metric/percentile-ranks/>
 //! <https://docs.opensearch.org/3.10/aggregations/metric/median-absolute-deviation/>
 
+use std::mem::discriminant;
+
 use super::{
-    body::{flag, invalid, invalid_in, number, unknown},
-    request::AggKind,
+    body::{flag, invalid, invalid_in, mistyped, number, unknown},
+    hdr::{self, Hdr},
+    request::{AggKind, Sketch},
     tdigest::{COMPRESSION, Digest, reduce},
     values::to_i64,
 };
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind},
+    search::given,
+    stop,
 };
 
 /// OpenSearch's default percents.
@@ -67,7 +72,7 @@ fn percentiles(
         PERCENTS.to_vec()
     };
     let mut keyed = true;
-    let mut compression = COMPRESSION;
+    let mut sketch = None;
     for field in fields {
         match field.name.as_str() {
             given if given == key => {
@@ -93,7 +98,15 @@ fn percentiles(
                 }
             }
             "keyed" => keyed = flag(name, field)?,
-            "tdigest" => compression = compressed(name, field)?,
+            "tdigest" | "hdr" => {
+                let asked = method(name, field)?;
+                let is_other = |other: &Sketch| discriminant(other) != discriminant(&asked);
+                if sketch.as_ref().is_some_and(is_other) {
+                    let why = "Only one percentiles method should be declared.";
+                    return Err(unbuilt(name, why.to_owned()));
+                }
+                sketch = Some(asked);
+            }
             _ => return Err(unknown(name, field)),
         }
     }
@@ -117,7 +130,7 @@ fn percentiles(
         of,
         is_ranks,
         keyed,
-        compression,
+        sketch: sketch.unwrap_or(Sketch::Digest(COMPRESSION)),
     })
 }
 
@@ -127,24 +140,75 @@ fn unbuilt(name: &str, why: String) -> IndexError {
         .with_caused_by(IndexError::illegal_argument(why))
 }
 
+/// What a `tdigest` or an `hdr` object asks for.
+fn method(agg: &str, field: &Field) -> Result<Sketch, IndexError> {
+    let name = field.name.as_str();
+    let mut sketch = match name {
+        "hdr" => Sketch::Hdr(hdr::DIGITS),
+        _ => Sketch::Digest(COMPRESSION),
+    };
+    for option in field.value.fields().ok_or_else(|| mistyped(agg, field))? {
+        let set = match (&mut sketch, option.name.as_str()) {
+            (Sketch::Digest(compression), "compression") => {
+                compressed(option).map(|asked| *compression = asked)
+            }
+            (Sketch::Hdr(digits), "number_of_significant_value_digits") => {
+                kept(option).map(|asked| *digits = asked)
+            }
+            _ => Err(unknown(name, option)),
+        };
+        set.map_err(|cause| invalid_in(agg, field, option, cause))?;
+    }
+    Ok(sketch)
+}
+
 /// The `compression` of a `tdigest` object.
-fn compressed(agg: &str, field: &Field) -> Result<f64, IndexError> {
-    let mut compression = COMPRESSION;
-    for option in field.value.fields().ok_or_else(|| invalid(agg, field))? {
-        if option.name != "compression" {
-            let cause = unknown("tdigest", option);
-            return Err(invalid_in(agg, field, option, cause));
-        }
-        compression = number("tdigest", option)?;
-        if compression < 0.0 {
-            let cause = IndexError::illegal_argument(format!(
-                "[compression] must be greater than or equal to 0. Found [{compression:?}]"
-            ));
-            let cause = invalid("tdigest", option).with_caused_by(cause);
-            return Err(invalid_in(agg, field, option, cause));
-        }
+fn compressed(option: &Field) -> Result<f64, IndexError> {
+    let compression = number("tdigest", option)?;
+    if compression < 0.0 {
+        let cause = IndexError::illegal_argument(format!(
+            "[compression] must be greater than or equal to 0. Found [{compression:?}]"
+        ));
+        return Err(invalid("tdigest", option).with_caused_by(cause));
     }
     Ok(compression)
+}
+
+/// The digits that an `hdr` object asks for.
+fn kept(option: &Field) -> Result<u8, IndexError> {
+    if !matches!(option.value.kind, Kind::Number(_) | Kind::String(_)) {
+        return Err(mistyped("hdr", option));
+    }
+    let digits = given::int(&option.value).and_then(|digits| {
+        let digits = u8::try_from(digits).ok();
+        let digits = digits.filter(|digits| *digits <= hdr::MOST_DIGITS);
+        digits.ok_or_else(|| {
+            let most = hdr::MOST_DIGITS;
+            let why = format!("[numberOfSignificantValueDigits] must be between 0 and {most}");
+            IndexError::illegal_argument(why)
+        })
+    });
+    digits.map_err(|cause| invalid("hdr", option).with_caused_by(cause))
+}
+
+/// Counts `value` in `histogram`, or fails the search for a negative one.
+pub(super) fn count(histogram: &mut Hdr, value: f64) {
+    if value < 0.0 {
+        stop::fail(IndexError::illegal_argument(format!(
+            "[hdr] cannot record the negative value [{value:?}], use [tdigest]"
+        )));
+    } else {
+        histogram.add(value);
+    }
+}
+
+/// What `percentiles` shows for the percent `of`, or `percentile_ranks` for the value; `NaN` without values.
+pub(super) fn counted(histogram: &Hdr, is_ranks: bool, of: f64) -> f64 {
+    if is_ranks {
+        histogram.rank(of)
+    } else {
+        histogram.value(of)
+    }
 }
 
 /// The percent of the values in `digest` below `value`, a half of those at it included.

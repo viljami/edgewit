@@ -9,7 +9,7 @@ use num_traits::AsPrimitive;
 use super::{Point, hash};
 
 /// How far the zoom of a tile is up in its number, and its column.
-const COLUMN: u32 = 29;
+pub(super) const COLUMN: u32 = 29;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grid {

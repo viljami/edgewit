@@ -6,12 +6,16 @@ use serde_json::{Map, Value, json};
 
 use super::{
     body::{flag, only},
+    kahan::Kahan,
     render::number,
     request::AggKind,
-    state::Kahan,
-    values::to_f64,
+    values::{Val, to_f64},
 };
-use crate::{error::IndexError, geo::Point, json_tree::Field};
+use crate::{
+    error::IndexError,
+    geo::{Point, shape::pieces},
+    json_tree::Field,
+};
 
 /// `geo_bounds` or `geo_centroid`, called `name`, with the parameters `fields` besides its field; `None` for another.
 ///
@@ -82,6 +86,24 @@ impl Points {
             &mut self.east
         };
         *side = (side.0.min(point.lon), side.1.max(point.lon));
+    }
+
+    /// Adds `value`, a point, or the pieces of a shape: two corners of the box around it.
+    pub fn see(&mut self, value: &Val) {
+        match value {
+            Val::Point(point) => self.add(point),
+            Val::Text(code) => {
+                let pieces = pieces::decode(code);
+                let Some([west, east, south, north]) = pieces::around(&pieces) else {
+                    return;
+                };
+                for corner in [[west, south], [east, north]] {
+                    let [lon, lat] = pieces::degrees(corner);
+                    self.add(&Point { lat, lon });
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Adds a shard's points: their mean times their number, as OpenSearch's reduce does.

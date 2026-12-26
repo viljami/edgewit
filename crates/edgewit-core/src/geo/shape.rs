@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::error::{ErrorKind, IndexError};
 
 pub mod area;
+pub mod cells;
 mod coordinates;
 mod json;
 pub mod pieces;

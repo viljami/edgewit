@@ -56,6 +56,21 @@ pub fn degrees(spot: Spot) -> [f64; 2] {
     [f64::from(spot[0]) * STEP[0], f64::from(spot[1]) * STEP[1]]
 }
 
+/// The box around `pieces`: west, east, south and north.
+#[must_use]
+pub fn around(pieces: &[Piece]) -> Option<[i32; 4]> {
+    let steps = |axis: usize| {
+        let spots = pieces.iter().flat_map(Piece::corners);
+        spots.map(move |spot| spot[axis])
+    };
+    Some([
+        steps(0).min()?,
+        steps(0).max()?,
+        steps(1).min()?,
+        steps(1).max()?,
+    ])
+}
+
 /// A shape as a shard indexes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Indexable {
@@ -91,14 +106,9 @@ impl Indexable {
     }
 
     fn with(pieces: &[Piece]) -> Self {
-        let mut bounds = [i32::MAX, i32::MIN, i32::MAX, i32::MIN];
-        for [x, y] in pieces.iter().flat_map(Piece::corners).copied() {
-            let [west, east, south, north] = bounds;
-            bounds = [west.min(x), east.max(x), south.min(y), north.max(y)];
-        }
         Self {
             code: code::encode(pieces),
-            bounds,
+            bounds: around(pieces).unwrap_or([i32::MAX, i32::MIN, i32::MAX, i32::MIN]),
         }
     }
 }

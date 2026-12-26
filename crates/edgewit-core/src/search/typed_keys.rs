@@ -8,7 +8,7 @@ use crate::{
     aggs::{
         Agg, composite,
         pipeline::{Kind, Sibling},
-        request::AggKind,
+        request::{AggKind, Sketch},
         values::Typed,
     },
     fields,
@@ -120,8 +120,14 @@ fn rename(results: &mut Map<String, Value>, name: &str, kind: &str) {
 fn kind<'a>(agg: &Agg, mappings: &(impl Iterator<Item = &'a Mappings> + Clone)) -> &'static str {
     let values = || Values::of(agg, mappings.clone());
     match &agg.kind {
-        AggKind::Percentiles { is_ranks: true, .. } => "tdigest_percentile_ranks",
-        AggKind::Percentiles { .. } => "tdigest_percentiles",
+        AggKind::Percentiles {
+            is_ranks, sketch, ..
+        } => match (sketch, is_ranks) {
+            (Sketch::Digest(_), true) => "tdigest_percentile_ranks",
+            (Sketch::Digest(_), false) => "tdigest_percentiles",
+            (Sketch::Hdr(_), true) => "hdr_percentile_ranks",
+            (Sketch::Hdr(_), false) => "hdr_percentiles",
+        },
         AggKind::Sampler(_) => "sampler",
         AggKind::Joined(joined) => joined.name(),
         AggKind::Terms { .. } => match values() {

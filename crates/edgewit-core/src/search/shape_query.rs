@@ -16,11 +16,11 @@ use crate::{
     fields,
     geo::{
         self, Point,
-        bounds::Bounds,
         shape::{
             Geometry, Surface,
             area::Area,
-            query::{Relation, boxed, parts, plane_parts},
+            cells::Cells,
+            query::{Relation, boxes, parts, plane_parts},
         },
     },
     mapping::FieldType,
@@ -156,32 +156,28 @@ pub fn compile(ctx: &Context<'_>, query: &ShapeQuery) -> Result<Compiled, IndexE
     Ok(Box::new(ConstScoreQuery::new(found, query.boost)))
 }
 
-/// The query for the documents whose shapes at `path` meet `shape`, that of a `geo_bounding_box` or a `geo_distance`.
+/// The query for the documents whose shapes at `path` meet `shape`, that of a `geo_bounding_box`, a `geo_distance` or a bucket.
 #[must_use]
 pub fn meeting(path: &str, shape: &geo::Shape) -> Compiled {
     let parts = match shape {
-        geo::Shape::Box(Bounds {
-            top,
-            left,
-            bottom,
-            right,
-        }) => {
-            if left > right {
-                vec![
-                    boxed(*left, 180.0, *bottom, *top),
-                    boxed(-180.0, *right, *bottom, *top),
-                ]
-            } else {
-                vec![boxed(*left, *right, *bottom, *top)]
-            }
-        }
+        geo::Shape::Box(bounds) => boxes(bounds),
         geo::Shape::Circle { centre, metres } => vec![Area::Circle {
             centre: *centre,
             metres: *metres,
         }],
         geo::Shape::Areas(areas) => areas.to_vec(),
-        // Those of buckets, which only points have.
-        geo::Shape::Ring { .. } | geo::Shape::Cell { .. } => Vec::new(),
+        geo::Shape::Cell {
+            bounds,
+            grid,
+            precision,
+            cell,
+        } => {
+            let (grid, precision) = (*grid, *precision);
+            let cells = Cells { grid, precision };
+            return Box::new(ShapesQuery::in_cell(path, cells, *cell, *bounds));
+        }
+        // That of a bucket which only points have.
+        geo::Shape::Ring { .. } => Vec::new(),
     };
     Box::new(ShapesQuery::new(
         path,

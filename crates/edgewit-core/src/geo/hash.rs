@@ -28,15 +28,45 @@ pub fn of(point: Point, length: usize) -> String {
 #[must_use]
 pub fn number(point: Point, length: u8) -> i64 {
     // 32 bits of each coordinate, as Lucene stores a point.
-    let place = |degrees: f64, range: f64| -> u64 {
+    let place = |degrees: f64, range: f64, bits: u32| -> i64 {
         let step = range / 4_294_967_296.0;
-        ((degrees / step).floor() + 2_147_483_648.0)
+        let place: i64 = ((degrees / step).floor() + 2_147_483_648.0)
             .clamp(0.0, 4_294_967_295.0)
-            .as_()
+            .as_();
+        place >> (32 - bits)
     };
-    let both = spread(place(point.lon, 360.0)) << 1 | spread(place(point.lat, 180.0));
-    let letters = both.checked_shr(64 - 5 * u32::from(length)).unwrap_or(0);
+    let (x_bits, y_bits) = bits(length.into());
+    let column = place(point.lon, 360.0, x_bits);
+    placed([column, place(point.lat, 180.0, y_bits)], length)
+}
+
+/// The number of the cell with a name of `length` letters in a column and a row, from the west and from the south.
+#[must_use]
+pub fn placed(place: [i64; 2], length: u8) -> i64 {
+    let [column, row] = place.map(|at| spread(at.cast_unsigned()));
+    // The first bit is one of the longitude.
+    let letters = if length.is_multiple_of(2) {
+        column << 1 | row
+    } else {
+        row << 1 | column
+    };
     (letters << 4 | u64::from(length)).cast_signed()
+}
+
+/// The column and the row of the cell `number`.
+#[must_use]
+pub fn place(number: i64) -> [i64; 2] {
+    let number = number.cast_unsigned();
+    let (letters, length) = (number >> 4, number & 15);
+    let of = |odd: u64| {
+        let bits = (0..32).map(|bit| (letters >> (2 * bit + odd) & 1) << bit);
+        bits.sum::<u64>().cast_signed()
+    };
+    if length.is_multiple_of(2) {
+        [of(1), of(0)]
+    } else {
+        [of(0), of(1)]
+    }
 }
 
 /// The 32 bits of `place` with a zero before each.
@@ -67,7 +97,7 @@ pub fn name(number: i64) -> String {
 /// The cells around the one named `hash`: up to eight, fewer at a pole.
 #[must_use]
 pub fn neighbours(hash: &str) -> Vec<String> {
-    let Some((x, y)) = place(hash) else {
+    let Some((x, y)) = spot(hash) else {
         return Vec::new();
     };
     let (x_bits, y_bits) = bits(hash.len());
@@ -115,7 +145,7 @@ pub fn diagonal(length: usize) -> f64 {
 }
 
 /// How many bits of the longitude and of the latitude a geohash has.
-fn bits(length: usize) -> (u32, u32) {
+pub(super) fn bits(length: usize) -> (u32, u32) {
     let bits = u32::try_from(length * 5).unwrap_or(u32::MAX);
     (bits.div_ceil(2), bits / 2)
 }
@@ -142,7 +172,7 @@ fn named(x: i64, y: i64, length: usize) -> String {
 }
 
 /// The column and the row of the cell named `hash`.
-fn place(hash: &str) -> Option<(i64, i64)> {
+fn spot(hash: &str) -> Option<(i64, i64)> {
     let (mut x, mut y, mut is_x) = (0, 0, true);
     for symbol in hash.bytes() {
         let index = BASE32.iter().position(|known| *known == symbol)?;

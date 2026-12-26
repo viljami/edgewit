@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 
 use self::{metric::Metric, template::Source};
 use crate::{
-    aggs::state::Kahan,
+    aggs::kahan::Kahan,
     error::IndexError,
     json_tree::{Field, Kind, Node, Pos},
     mustache::{Limits, Template},

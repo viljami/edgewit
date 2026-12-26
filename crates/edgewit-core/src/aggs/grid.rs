@@ -44,6 +44,12 @@ impl Cells {
             Grid::Hexagon => "geohex_grid",
         }
     }
+
+    /// Whether it counts shapes too.
+    #[must_use]
+    pub fn takes_shapes(&self) -> bool {
+        self.grid != Grid::Hexagon && !self.is_source
+    }
 }
 
 /// The parameters in `fields` of the aggregation `called` so, a grid.

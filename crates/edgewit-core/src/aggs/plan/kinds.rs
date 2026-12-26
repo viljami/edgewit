@@ -33,6 +33,8 @@ pub fn check(agg: &Agg, path: &str, kind: &str, typed: Typed) -> Result<Typed, I
             | AggKind::Grid(_),
             Typed::GeoPoint | Typed::Unmapped,
         ) => Typed::GeoPoint,
+        (AggKind::GeoBounds { .. }, Typed::Shape) => return Ok(Typed::Pieces),
+        (AggKind::Grid(cells), Typed::Shape) if cells.takes_shapes() => return Ok(Typed::Pieces),
         (AggKind::Sampler(_), typed)
             if !matches!(typed, Typed::Ip | Typed::GeoPoint | Typed::Shape) =>
         {

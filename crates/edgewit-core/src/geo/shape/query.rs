@@ -12,7 +12,7 @@ use crate::{error::IndexError, geo::Point};
 mod parts;
 mod plane;
 
-pub use parts::{boxed, parts, ring_of};
+pub use parts::{boxed, boxes, parts, ring_of};
 pub use plane::plane_parts;
 
 /// How a document's shape lies to the query's.
