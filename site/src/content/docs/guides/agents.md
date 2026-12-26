@@ -119,6 +119,8 @@ One tool with a fixed index and a fixed search is often better than a free one:
   "parameters": { "index": "manual", "embedding_field": "vector", "source_field": "[\"title\", \"text\"]", "model_id": "<a model for embeddings>", "doc_size": 3 } }
 ```
 
+What should outlast a conversation goes into a [memory container](../agent-memory/).
+
 ## In a fixed order
 
 When you know the steps, the model does not have to choose them. The type `flow` runs all tools one after another. What a tool found is

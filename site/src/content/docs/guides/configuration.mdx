@@ -360,6 +360,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `plugins.ml_commons.allow_registering_model_via_url` | `false` | Whether [models of your own](../models-inside-edgewit/#on-a-machine-without-internet) can be registered (22.7.0) |
 | `plugins.ml_commons.trusted_url_regex` | any web address or file | The addresses that they may come from, as a regular expression (22.7.0) |
 | `plugins.ml_commons.agent_framework_enabled` | `true` | Whether there are [agents](../agents/) and their tools (vNEXT) |
+| `plugins.ml_commons.agentic_memory_enabled` | `true` | Whether there are [containers for the memory of agents](../agent-memory/) (vNEXT) |
 | `plugins.ml_commons.mcp_server_enabled` | `false` | Whether there is an [MCP server](../mcp-server/) (vNEXT) |
 | `plugins.ml_commons.memory_feature_enabled`, `plugins.ml_commons.rag_pipeline_feature_enabled` | `true` | Whether there are [conversations, and answers from documents](../answers-from-documents/) (vNEXT) |
 | `plugins.ml_commons.remote_inference.enabled` | `true` | Whether models are called at all (22.0.0) |
