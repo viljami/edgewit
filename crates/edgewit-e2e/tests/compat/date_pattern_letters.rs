@@ -14,6 +14,9 @@ use crate::{
 const READ: &str = include_str!("../../../edgewit-core/src/java_time/read.json");
 const WRITTEN: &str = include_str!("../../../edgewit-core/src/java_time/write.json");
 
+/// The day of the texts that begin with `2024-27-6`, a week and a day in it.
+const WEEK: &str = "1720224000000";
+
 /// The place of `pattern` in `patterns`, where it is put when it is new.
 fn place(patterns: &mut Vec<String>, pattern: &str) -> usize {
     patterns
@@ -23,6 +26,15 @@ fn place(patterns: &mut Vec<String>, pattern: &str) -> usize {
             patterns.push(pattern.to_owned());
             patterns.len() - 1
         })
+}
+
+/// Whether `pattern` has the day of a week twice, as a number and as a name. Java resolves the fields in the order of their
+/// identity hashes, which each start of OpenSearch draws anew, so when the two differ it refuses the text or not by chance.
+fn is_drawn(pattern: &str) -> bool {
+    let named = ["E", "EEEEE", "eee", "eeeee", "ccc"];
+    let rest = pattern.strip_prefix("YYYY-ww-e ");
+    let day = rest.and_then(|rest| rest.rsplit(' ').next());
+    day.is_some_and(|day| named.contains(&day))
 }
 
 /// One field for each pattern, and one document for each text.
@@ -68,8 +80,10 @@ async fn every_letter_is_read() {
     for ((pattern, text, start, _), item) in cases.iter().zip(written["items"].as_array().unwrap())
     {
         let date = shown.get(item["index"]["_id"].as_str().unwrap());
-        if date.map(|date| date.as_str().unwrap().to_owned()) != start.map(|date| date.to_string())
-        {
+        let date = date.map(|date| date.as_str().unwrap().to_owned());
+        let is_same = date == start.map(|date| date.to_string());
+        let week = is_drawn(pattern) && date.as_deref().is_none_or(|date| date == WEEK);
+        if !is_same && !week {
             let _ = writeln!(others, "{pattern} | {text} | {date:?}, not {start:?}");
         }
     }
