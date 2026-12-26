@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.11.0](https://github.com/viljami/edgewit/compare/v22.10.0...v22.11.0) - 2026-12-26
+
+### Added
+
+- _field_caps with index_filter, and scores as OpenSearch shows them ([#762](https://github.com/viljami/edgewit/pull/762))
+
 ## [22.10.0](https://github.com/viljami/edgewit/compare/v22.9.0...v22.10.0) - 2026-12-26
 
 ### Added

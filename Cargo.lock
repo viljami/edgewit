@@ -868,7 +868,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "axum",
  "axum-test",
@@ -931,7 +931,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-alerting"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "edgewit-core",
  "jiff",
@@ -942,7 +942,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-bench"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "reqwest",
  "serde_json",
@@ -951,7 +951,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-cluster"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "bytes",
  "edgewit-core",
@@ -973,7 +973,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-core"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "base64 0.22.1",
  "crc32fast",
@@ -1012,7 +1012,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-crypto"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "ring",
  "rustls",
@@ -1021,7 +1021,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-e2e"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "chrono",
  "edgewit-testkit-ports",
@@ -1039,7 +1039,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-encoder"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-wordpiece",
@@ -1056,7 +1056,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-find"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "rstest",
  "serde_json",
@@ -1064,7 +1064,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-hunspell"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "encoding_rs",
  "rstest",
@@ -1073,7 +1073,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-metrics"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-core",
@@ -1085,7 +1085,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-ml"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "rstest",
  "serde",
@@ -1094,7 +1094,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-notifications"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "base64 0.22.1",
  "http",
@@ -1106,7 +1106,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-objectstore"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -1127,7 +1127,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-security"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -1161,7 +1161,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-mmdb"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "maxminddb",
  "serde_json",
@@ -1169,11 +1169,11 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-ports"
-version = "22.10.0"
+version = "22.11.0"
 
 [[package]]
 name = "edgewit-testkit-saml"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "base64 0.22.1",
  "rcgen",
@@ -1182,14 +1182,14 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-snapshot"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "insta",
 ]
 
 [[package]]
 name = "edgewit-transform"
-version = "22.10.0"
+version = "22.11.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-core",
