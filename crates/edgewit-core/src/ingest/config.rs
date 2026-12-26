@@ -35,6 +35,12 @@ impl Config {
         &self.kind
     }
 
+    /// The processor's `tag`.
+    #[must_use]
+    pub fn tag(&self) -> Option<&str> {
+        self.tag.as_deref()
+    }
+
     /// A `parse_exception` about the option `property`, or the processor as a whole.
     #[must_use]
     pub fn error(&self, property: Option<&str>, reason: impl Into<String>) -> IndexError {

@@ -24,7 +24,10 @@ use super::{
     varied::Clusters,
     weighted::Weighted,
 };
-use crate::{breaker, search::suggest};
+use crate::{
+    breaker,
+    search::{hybrid::gathered::Legs, suggest},
+};
 
 /// A sum with Kahan compensation, as OpenSearch's `CompensatedSum`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -90,6 +93,9 @@ pub enum State {
     Varied(Box<Clusters>),
     /// `significant_terms`.
     Significant(Box<significant::Found>),
+    /// No aggregation: what each query of a `hybrid` kept, which travels as [`State::Suggested`] does. Whatever travels
+    /// comes before the two that do not, or postcard counts the kinds differently on both sides.
+    Legs(Legs),
     /// A sampler while the search runs. What a shard sends is its bucket, as [`State::Ranges`].
     #[serde(skip)]
     Sample(Box<Sample>),
@@ -406,7 +412,8 @@ fn collect_one(
         | State::Varied(_)
         | State::Significant(_)
         | State::Sample(_)
-        | State::Joined(_) => {}
+        | State::Joined(_)
+        | State::Legs(_) => {}
         State::Weighted(weighted) => {
             if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
                 weights.read_values(plan, doc);

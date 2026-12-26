@@ -23,6 +23,7 @@ use tantivy::{
 use super::{
     collapse::groups::{Groups, SegmentGroups},
     column::Test,
+    hybrid::gathered::Legs,
     request::Missing,
     sort::{Key, SegmentKeys, SortField, SortKind},
 };
@@ -62,6 +63,8 @@ pub struct Collected {
     pub max_score: Option<Score>,
     /// Whether the shard stopped at `terminate_after`.
     pub stopped: bool,
+    /// For a `hybrid`, which of the hits each query keeps.
+    pub legs: Option<Legs>,
 }
 
 /// What a shard's collector keeps.

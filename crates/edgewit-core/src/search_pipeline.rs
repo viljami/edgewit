@@ -2,6 +2,7 @@
 //! is sent.
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/index/>
 
+mod phase;
 pub mod request;
 pub mod response;
 pub mod store;
@@ -13,6 +14,7 @@ use serde_json::{Map, Value};
 use crate::{
     error::IndexError,
     ingest::{config::Config, java},
+    search::hybrid::Fusion,
 };
 
 /// The id of a pipeline that a search has in its body.
@@ -43,6 +45,8 @@ struct Processor<S: ?Sized> {
 #[derive(Debug)]
 pub struct Pipeline {
     request: Vec<Processor<dyn request::Step>>,
+    /// What its phase results processors make of the scores of a `hybrid`.
+    pub fusion: Option<Fusion>,
     response: Vec<Processor<dyn response::Step>>,
 }
 
@@ -66,10 +70,7 @@ impl Pipeline {
             }
         }
         let request = processors(&mut map, "request_processors", request::parse)?;
-        let phases = map.remove("phase_results_processors");
-        if let Some((kind, _)) = named("phase_results_processors", phases.as_ref())?.first() {
-            return Err(unknown(kind));
-        }
+        let phases = processors(&mut map, "phase_results_processors", phase::parse)?;
         let response = processors(&mut map, "response_processors", response::parse)?;
         if !map.is_empty() {
             let names: Vec<&str> = map.keys().map(String::as_str).collect();
@@ -78,7 +79,13 @@ impl Pipeline {
                 names.join(", ")
             )));
         }
-        Ok(Self { request, response })
+        // The first joins the scores, and leaves nothing to join to those after it.
+        let fusion = phases.into_iter().next().map(|phase| *phase.step);
+        Ok(Self {
+            request,
+            fusion,
+            response,
+        })
     }
 
     /// Changes `body`, that of a search.

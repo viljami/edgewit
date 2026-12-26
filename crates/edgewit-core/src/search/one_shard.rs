@@ -12,7 +12,7 @@ use super::{
         gate::{Gate, is_counted},
     },
     compile::{Compiled, Context},
-    filtered, hit_count, limits,
+    filtered, hit_count, hybrid, limits,
     nested::inner_hits,
     query::Query,
     request::SearchRequest,
@@ -37,6 +37,7 @@ use crate::{
 };
 
 /// How one shard's hits are collected.
+#[derive(Clone, Copy)]
 pub(super) struct Plan<'a> {
     pub fields: &'a [SortField],
     pub keep: usize,
@@ -65,6 +66,9 @@ pub(super) fn collect_target(
     aggs: Option<&[aggs::Agg]>,
     plan: &Plan<'_>,
 ) -> Result<(Collected, Option<ShardAggs>), IndexError> {
+    if let Some(hybrid) = &request.hybrid {
+        return hybrid::gathered::collect(hybrid, (meta, shard), request, aggs, plan);
+    }
     aggs::composite::check_size(aggs.unwrap_or_default())?;
     aggs::terms::check(aggs.unwrap_or_default(), &meta.settings.limits)?;
     let named = aggs.map(|aggs| aliased::aggs(aggs, meta));

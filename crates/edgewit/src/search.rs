@@ -186,6 +186,7 @@ async fn run_search(
     let started = Instant::now();
     let (piped, mut parsed) = pipeline(&engine, &mut request)?;
     parsed.dfs = dfs;
+    search::hybrid::check(&parsed).map_err(OpenSearchError::from)?;
     parsed.names = params::boolean(&request.query, "typed_keys")?.into();
     parsed.whole = whole::asked(&request.query)?;
     let whole = parsed.whole;

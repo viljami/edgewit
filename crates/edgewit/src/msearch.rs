@@ -124,6 +124,9 @@ fn items(
             };
             parsed.names = names;
             parsed.dfs = dfs;
+            if let Err(refused) = search::hybrid::check(&parsed) {
+                return Ok(Err(OpenSearchError::from(refused).body()));
+            }
             let raw = timeout::or_default(&mut parsed, raw);
             Ok(Ok(Item {
                 index: header.index,

@@ -210,7 +210,7 @@ fn parse(
     let parsed = search::request::search(Some(&search_body), None, None)?;
     Ok(Request {
         rewrite,
-        query: parsed.query,
+        query: search::hybrid::scrolled(parsed)?,
         max_docs: max_docs.and_then(|max| u64::try_from(max).ok()),
         proceed,
     })

@@ -60,6 +60,16 @@ impl IndexError {
         }
     }
 
+    /// The `search_phase_execution_exception` of a search that failed for this reason once its shards had found their
+    /// hits, before any was shown.
+    #[must_use]
+    pub fn in_query_phase(self) -> Self {
+        Self {
+            reason: "The phase has failed".to_owned(),
+            ..self.in_reduce()
+        }
+    }
+
     /// OpenSearch's `script_exception` for an aggregation's `script` that stopped, with why.
     #[must_use]
     pub fn script(script: &Script, (kind, reason): (ErrorKind, &str)) -> Self {
