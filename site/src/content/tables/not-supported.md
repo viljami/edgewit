@@ -29,7 +29,7 @@
 
 | ISM | the actions `allocation`, `shrink`, `alias`, `notification`, `rollup`, `transform`, `search_only`, `stop_replication` and `convert_index_to_remote` |
 
-| SQL and PPL | `JOIN`, subqueries, window functions, full-text functions such as `match`; PPL commands not listed above |
+| SQL and PPL | Subqueries in conditions and columns, window functions, full-text functions such as `match`; PPL commands not listed above |
 
 | Security | Kerberos and client certificates for users; `api/securityconfig`, `allowlist`, `nodesdn`, `ssl`, `cache`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
 

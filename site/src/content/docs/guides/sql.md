@@ -32,6 +32,7 @@ curl 'localhost:9200/_plugins/_sql' -H 'Content-Type: application/json' -d '{
 - `?format=csv` and `?format=raw` answer with plain text.
 - `fetch_size` in the body pages the rows behind a `cursor`: send `{"cursor": "…"}` to the same address for the next page.
 - `GROUP BY` counts and sums: `SELECT host, avg(bytes) FROM requests GROUP BY host`. See [Groups](#groups).
+- `JOIN` puts the rows of several indices together. See [Joins](#joins).
 - `SHOW TABLES LIKE %` lists the indices, `DESCRIBE TABLES LIKE requests` the fields of one.
 
 ## Ask in PPL
@@ -131,6 +132,56 @@ Groups are put together in memory, all of them before a `LIMIT` picks some. They
 node's memory for [all searches together](../configuration/#limits-that-protect-a-node). A statement that passes it is a 429 `CircuitBreakingException`, and the node goes on
 (from 21.1.0). Group by fewer fields, or put a condition before the groups.
 
+## Joins
+
+*From vNEXT.* A `JOIN` puts the rows of two indices together, here each request with the team that owns its host:
+
+```sql
+SELECT h.team, count(*) AS failed, max(r.ts) AS last
+FROM hosts h
+JOIN requests r ON r.host = h.name
+WHERE r.status >= 500 AND h.region = 'eu'
+GROUP BY h.team
+ORDER BY failed DESC
+```
+
+| Join | Rows without a match |
+|---|---|
+| `JOIN`, `INNER JOIN` | left out |
+| `LEFT JOIN` | those of the tables before it stay, with `NULL` for the other's fields |
+| `RIGHT JOIN` | those of the table after it stay |
+| `FULL JOIN` | all stay |
+| `CROSS JOIN`, or a comma | there is no condition: every pair |
+
+This finds the hosts that never answered a request:
+
+```sql
+SELECT h.name FROM hosts h LEFT JOIN requests r ON r.host = h.name WHERE r.host IS NULL
+```
+
+- Join as many tables as you need, an index with itself too. `ON` takes any condition, `WHERE`, `GROUP BY` and `ORDER BY` the fields of all tables.
+- A field is `alias.field`. The name alone works where only one of the tables has it; otherwise the answer is a 400 that says the name is ambiguous.
+- **Put the smaller table first,** or the one with the narrower condition. Edgewit reads the tables in the order you write them, and asks the
+  next index only for the values that it found so far, up to 10,000 of them, where the `ON` is an `=` with a `keyword` or a whole number.
+- Without an `=`, every row is compared with every other. A thousand rows on each side are a million pairs.
+- The rows are joined in memory and count towards `indices.breaker.request.limit`, as groups do.
+
+OpenSearch 3.10 answers some joins otherwise than SQL says: `RIGHT` and `FULL JOIN` leave out the rows without a match, and a `WHERE`
+applies before a `LEFT JOIN`. Edgewit answers them as SQL says.
+
+## A `SELECT` from a `SELECT`
+
+*From vNEXT.* A `SELECT` in parentheses stands for a table, on its own or in a join:
+
+```sql
+SELECT t.host, t.errors, h.team
+FROM (SELECT host, count(*) AS errors FROM requests WHERE status >= 500 GROUP BY host) AS t
+JOIN hosts h ON h.name = t.host
+WHERE t.errors > 100
+```
+
+Give it an alias, and name its columns with `AS` to use them outside. The inner statement is not held to 10,000 rows, only to memory.
+
 ## Mistakes answer with a reason
 
 A function given the wrong thing says what it takes:
@@ -143,13 +194,14 @@ An empty value makes an empty result, a division by zero too.
 
 ## What does not work yet
 
-- `JOIN`, subqueries, window functions (`OVER`), and the functions of full-text search (`match`, `query_string`). A [search](../../reference/compatibility/) does
+- Subqueries in a condition (`IN (SELECT …)`) or as a column, `JOIN … USING`, window functions (`OVER`), and the functions of full-text search (`match`, `query_string`). A [search](../../reference/compatibility/) does
   the last.
-- Statements without `fetch_size` return up to 10,000 rows. Groups have no such limit but memory. A statement whose condition or order is computed ignores `fetch_size` and returns
+- Statements without `fetch_size` return up to 10,000 rows. Groups have no such limit but memory. A statement whose condition or order is computed, and one with a join, ignores `fetch_size` and returns
   its rows at once.
 
 With security on, a user needs `cluster:admin/opensearch/ql/sql/query` for SQL, `cluster:admin/opensearch/ppl` for PPL, and the right to
-search the index. Hidden documents and fields stay hidden. Three decision records list where answers differ from OpenSearch's: for
+search every index that the statement names. Hidden documents and fields stay hidden. Four decision records list where answers differ from OpenSearch's: for
 [functions](https://github.com/viljami/edgewit/blob/main/docs/adr/0236-expressions-in-sql-and-ppl.md),
-[conditions and orders](https://github.com/viljami/edgewit/blob/main/docs/adr/0238-expressions-in-conditions-and-orders.md) and
-[groups](https://github.com/viljami/edgewit/blob/main/docs/adr/0239-expressions-in-groups-and-aggregates.md).
+[conditions and orders](https://github.com/viljami/edgewit/blob/main/docs/adr/0238-expressions-in-conditions-and-orders.md),
+[groups](https://github.com/viljami/edgewit/blob/main/docs/adr/0239-expressions-in-groups-and-aggregates.md) and
+[joins](https://github.com/viljami/edgewit/blob/main/docs/adr/0331-sql-joins-and-subqueries-in-from.md).
