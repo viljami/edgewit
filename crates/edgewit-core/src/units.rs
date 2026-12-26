@@ -1,8 +1,10 @@
 //! OpenSearch's time and byte-size values (`TimeValue`, `ByteSizeValue`), as rollover conditions and ISM transitions
 //! take them.
 
+mod size;
 mod time;
 
+pub use size::byte_size;
 pub use time::time_value;
 
 /// A time value such as `30d`, `12h`, `5m`, `10s` or `100ms`, in milliseconds. Units are case-insensitive; a bare
@@ -83,6 +85,37 @@ pub fn bytes_text(bytes: u64) -> String {
         format!("{whole}{}", UNITS[unit])
     } else {
         format!("{whole}.{tenth}{}", UNITS[unit])
+    }
+}
+
+/// The units of time above a nanosecond, in nanoseconds, longest first.
+pub const TIME_UNITS: [(u64, &str); 6] = [
+    (86_400_000_000_000, "d"),
+    (3_600_000_000_000, "h"),
+    (60_000_000_000, "m"),
+    (1_000_000_000, "s"),
+    (1_000_000, "ms"),
+    (1000, "micros"),
+];
+
+/// A length of time as OpenSearch's `TimeValue` writes it: the largest unit it reaches, with one decimal when needed
+/// (`150ms`, `1.5s`, `247.9micros`).
+#[must_use]
+pub fn nanos_text(nanos: u64) -> String {
+    for (size, unit) in TIME_UNITS {
+        if nanos >= size {
+            let tenths = nanos / (size / 10);
+            return if tenths.is_multiple_of(10) {
+                format!("{}{unit}", tenths / 10)
+            } else {
+                format!("{}.{}{unit}", tenths / 10, tenths % 10)
+            };
+        }
+    }
+    if nanos == 0 {
+        "0s".to_owned()
+    } else {
+        format!("{nanos}nanos")
     }
 }
 

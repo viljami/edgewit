@@ -160,7 +160,7 @@ pub(crate) async fn start(
             &contexts,
             (owner, &reader),
             (&index, &preference.only()),
-            parsed,
+            (parsed, &raw),
             keep_alive,
         )
     })
@@ -175,12 +175,13 @@ fn open(
     contexts: &Contexts,
     (owner, reader): (Option<String>, &Reader),
     (index, only): (&str, &Only),
-    mut parsed: SearchRequest,
+    (mut parsed, raw): (SearchRequest, &[u8]),
     keep_alive: std::time::Duration,
 ) -> Result<Value, IndexError> {
     let (targets, filters) = restrictions::targets(engine, reader, index)?;
     let targets = only.keep(engine, index, targets);
     parsed.filters.clone_from(&filters);
+    parsed.asked = super::asked(&targets, raw);
     parsed.narrow.resolve(engine.catalog())?;
     let sorted = tie_break(&mut parsed);
     let mut context = Context::open(targets, filters, keep_alive, None);

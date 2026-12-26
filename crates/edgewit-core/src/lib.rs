@@ -68,6 +68,7 @@ pub mod searchable;
 pub mod settings;
 pub mod shard;
 pub mod similarity;
+pub mod slow_log;
 pub mod sm;
 pub mod snapshot;
 pub mod sql;

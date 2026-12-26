@@ -5,6 +5,7 @@
 //! serialized and each takes the next `_seq_no`. It is acknowledged only after its WAL record is fsynced (D1).
 //! Searches read the last commit through a [`View`] and never take that lock.
 
+mod applying;
 mod batch;
 pub mod counters;
 mod feed;
@@ -40,10 +41,10 @@ use batch::Batch;
 
 use crate::{
     error::IndexError,
-    fields,
     mapping::Mappings,
+    slow_log::{Line, writes::SlowWrites},
     store::{Store, StoredDoc, View},
-    wal::{Op, Record, Wal},
+    wal::{Record, Wal},
 };
 
 /// The WAL's directory inside a shard's directory.
@@ -73,6 +74,8 @@ pub struct Shard {
     order: Mutex<()>,
     /// Who sees this primary's writes (ADR 0076).
     watch: Option<watch::Watch>,
+    /// The index's slow log of writes, as its settings are now.
+    slow: Mutex<Option<Arc<SlowWrites>>>,
     /// Whom to ask for its primary term (ADR 0105).
     term: term::Term,
     /// Where a remote-backed index's primary uploads to (ADR 0142).
@@ -182,6 +185,7 @@ impl Shard {
             replication: None,
             order: Mutex::new(()),
             watch: None,
+            slow: Mutex::default(),
             term: term::Term::default(),
             remote: None,
             elsewhere: 0,
@@ -281,10 +285,10 @@ impl Shard {
     /// [`Shard::write_batch`] for writes that may carry a generated id (ADR 0083).
     pub fn write_all(&self, ops: Vec<Write<'_>>) -> Vec<Result<Written, IndexError>> {
         let started = Instant::now();
-        let mut seen = Vec::new();
+        let (mut seen, mut slow) = (Vec::new(), Vec::new());
         let (mut results, records) = match &self.replication {
             Some(replication) => self.exclusive(|| {
-                let (mut results, records) = self.write_locked(ops, &mut seen);
+                let (mut results, records) = self.write_locked(ops, &mut seen, &mut slow);
                 if !records.is_empty() {
                     let replicated =
                         replication
@@ -303,22 +307,24 @@ impl Shard {
                 }
                 (results, records)
             }),
-            None => self.write_locked(ops, &mut seen),
+            None => self.write_locked(ops, &mut seen, &mut slow),
         };
         self.log(&mut results, records);
         if let Some(watch) = &self.watch {
             watch.report(self.number, &seen, &results);
         }
+        slow.iter().for_each(Line::write);
         self.counters.writes(&results, started.elapsed());
         results
     }
 
     /// Writes `ops` under the shard lock; returns the results and the WAL records written, and puts the writes the
-    /// watcher wants in `seen`.
+    /// watcher wants in `seen`, and the lines for the slow log in `slow`.
     fn write_locked(
         &self,
         ops: Vec<Write<'_>>,
         seen: &mut Vec<watch::Seen>,
+        slow: &mut Vec<Line>,
     ) -> (Vec<Result<Written, IndexError>>, Vec<Record>) {
         let mut inner = self.lock();
         let ready = if inner.discarded {
@@ -341,8 +347,13 @@ impl Shard {
             ..Batch::default()
         };
         let mut results = Vec::with_capacity(ops.len());
+        let mut took = Vec::with_capacity(ops.len());
         for op in ops {
+            let started = Instant::now();
             results.push(inner.plan(&mut batch, op));
+            if took.len() < batch.records.len() {
+                took.push(started.elapsed());
+            }
         }
         if batch.records.is_empty() {
             return (results, Vec::new());
@@ -360,7 +371,9 @@ impl Shard {
         }
         inner.next_seq_no += batch.records.len() as u64;
         seen.extend(batch.seen.take().unwrap_or_default());
-        for (record, generated) in batch.records.iter().zip(&batch.generated) {
+        let slow_writes = self.slow_writes();
+        for ((record, generated), took) in batch.records.iter().zip(&batch.generated).zip(took) {
+            let started = Instant::now();
             if let Err(err) = inner.apply_as(record, *generated) {
                 let failed = IndexError::from(err);
                 for result in &mut results {
@@ -369,6 +382,8 @@ impl Shard {
                         *result = Err(failed.clone());
                     }
                 }
+            } else if let Some(log) = &slow_writes {
+                slow.extend(log.line(record, took + started.elapsed()));
             }
         }
         (results, batch.records)
@@ -418,81 +433,6 @@ impl Shard {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         inner.mappings = Arc::clone(&self.current_mappings());
         inner
-    }
-}
-
-impl Inner {
-    fn current(&self, id: &str) -> io::Result<Option<StoredDoc>> {
-        match self.live.get(id) {
-            Some(doc) => Ok(doc.clone()),
-            None => self.store.lookup(id),
-        }
-    }
-
-    /// The version of a recent delete of `id`, if it is younger than [`GC_DELETES`].
-    fn tombstone(&mut self, id: &str) -> Option<u64> {
-        self.tombstones
-            .retain(|_, (_, deleted)| deleted.elapsed() < GC_DELETES);
-        self.tombstones.get(id).map(|(version, _)| *version)
-    }
-
-    /// Applies an operation that is already in the WAL to tantivy and the live map.
-    fn apply(&mut self, record: &Record) -> io::Result<()> {
-        self.apply_as(record, false)
-    }
-
-    /// [`Inner::apply`]; a `generated` id adds its document without deleting an older one first (ADR 0083).
-    fn apply_as(&mut self, record: &Record, generated: bool) -> io::Result<()> {
-        match (&record.op, &record.source) {
-            (Op::Index, Some(source)) => {
-                let doc = StoredDoc {
-                    source: source.clone(),
-                    version: record.version,
-                    seq_no: record.seq_no,
-                    routing: record.routing.clone(),
-                };
-                let values = fields::indexed(&self.mappings, &record.id, source);
-                let indexed = if generated {
-                    self.store.add(&record.id, &doc, &values)
-                } else {
-                    self.store.put(&record.id, &doc, &values)
-                };
-                self.or_index_later(indexed);
-                self.tombstones.remove(&record.id);
-                self.live.insert(record.id.clone(), Some(doc));
-            }
-            (Op::Delete, _) => {
-                let removed = self.store.remove(&record.id);
-                self.or_index_later(removed);
-                self.history.record(record);
-                self.tombstones
-                    .insert(record.id.clone(), (record.version, Instant::now()));
-                self.live.insert(record.id.clone(), None);
-            }
-            (Op::Index, None) => {
-                return Err(io::Error::other(format!(
-                    "WAL record {} indexes [{}] without a source",
-                    record.seq_no, record.id
-                )));
-            }
-        }
-        Ok(())
-    }
-
-    /// Commits tantivy with the next `seq_no` as payload, forgets the live map and deletes the WAL it covered (D5).
-    /// Without writes since the last commit (an empty live map) there is nothing to do, nor on a replica that takes
-    /// its primary's segments, nor on a discarded copy, whose files are no longer its own.
-    fn commit(&mut self) -> io::Result<()> {
-        if self.live.is_empty() || self.follows || self.discarded {
-            return Ok(());
-        }
-        self.settle()?;
-        self.index_lost()?;
-        self.store.commit(self.next_seq_no)?;
-        self.history.save()?;
-        self.live.clear();
-        self.last_refresh = Instant::now();
-        self.wal.truncate()
     }
 }
 

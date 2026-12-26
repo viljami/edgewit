@@ -34,6 +34,7 @@ use crate::{
     catalog::IndexMeta,
     error::IndexError,
     shard::Shard,
+    slow_log::searches::Times,
     stop,
 };
 
@@ -208,6 +209,7 @@ fn placed(
     let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
     let searchers = statistics::searchers(targets, request);
     let mut markers = Markers::of(request);
+    let mut times = Times::new(targets, request);
     let mut partials = Vec::with_capacity(targets.len());
     for (target, (meta, shard)) in targets.iter().enumerate() {
         if target > 0 && stop::now() {
@@ -228,8 +230,11 @@ fn placed(
         };
         let started = std::time::Instant::now();
         let result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
-        shard.counters.query(started.elapsed(), &request.stats);
+        let took = started.elapsed();
+        shard.counters.query(took, &request.stats);
         let (collected, shard_aggs) = result.map_err(|err| err.on_shard(&meta.name))?;
+        times.searched(took, collected.total);
+        let fetching = std::time::Instant::now();
         let mut hits = collected.hits;
         best(&fields, &mut hits, keep);
         let mut shown = hits
@@ -238,6 +243,7 @@ fn placed(
             .collect::<Result<Vec<_>, IndexError>>()?;
         inner_hits::add(targets, &request.hits_query(), &hits, now, &mut shown)?;
         annotate::add(targets, request, &hits, now, &mut shown)?;
+        times.fetched(fetching.elapsed(), hits.iter().map(|hit| hit.target));
         let hits = hits
             .iter()
             .zip(shown)

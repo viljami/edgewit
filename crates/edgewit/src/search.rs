@@ -16,6 +16,7 @@ use edgewit_core::{
     engine::Engine,
     rollup::{self, Job},
     search,
+    slow_log::searches,
 };
 use serde_json::{Map, Value, json};
 
@@ -338,6 +339,7 @@ pub(crate) fn answer(
     restrictions::refuse_unsafe(targets.iter().map(|(meta, _)| meta), raw)?;
     let targets = searched.only.keep(engine, searched.index, targets);
     parsed.filters = filters;
+    parsed.asked = asked(&targets, raw);
     parsed.narrow.resolve(engine.catalog())?;
     let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
         engine
@@ -368,6 +370,11 @@ pub(crate) fn answer(
         result
     };
     Ok(render_result(result))
+}
+
+/// What the slow logs of `targets` say of the search for `body` that runs now, if one of their indices has one.
+pub(crate) fn asked(targets: &[search::Target], body: &[u8]) -> Option<Arc<searches::Asked>> {
+    searches::Asked::of(targets, body, crate::opaque_id::current())
 }
 
 /// A search's result as `_search` answers it, without `took`.

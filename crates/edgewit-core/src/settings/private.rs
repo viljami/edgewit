@@ -2,7 +2,12 @@
 
 /// Whether `key` is one of these settings.
 pub(super) fn is_known(key: &str) -> bool {
-    ["index.uuid", "index.history.uuid"].contains(&key)
+    [
+        "index.uuid",
+        "index.history.uuid",
+        "index.verified_before_close",
+    ]
+    .contains(&key)
 }
 
 /// OpenSearch's words for the setting `key` in a request.

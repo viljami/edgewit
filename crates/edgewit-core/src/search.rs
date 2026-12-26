@@ -119,6 +119,7 @@ use crate::{
     catalog::IndexMeta,
     error::{ErrorKind, IndexError},
     shard::Shard,
+    slow_log::searches::Times,
     stop,
 };
 
@@ -234,6 +235,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
     let mut aggregated = engine_aggs.as_deref().map(Reduction::new);
     let searchers = statistics::searchers(targets, request);
+    let mut times = Times::new(targets, request);
     for (target, (meta, shard)) in targets.iter().enumerate() {
         // The first shard always says how the values show, however late the search is.
         if target > 0 && stop::now() {
@@ -254,8 +256,10 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         let before = charge.held();
         let started = std::time::Instant::now();
         let shard_result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
-        shard.counters.query(started.elapsed(), &request.stats);
+        let took = started.elapsed();
+        shard.counters.query(took, &request.stats);
         let (collected, shard_aggs) = shard_result.map_err(|err| err.on_shard(&meta.name))?;
+        times.searched(took, collected.total);
         if let (Some(reduction), Some((plans, states))) = (&mut aggregated, shard_aggs) {
             if targets.len() == 1 {
                 reduction.only(plans, states);
@@ -281,6 +285,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         .into_iter()
         .skip(usize::try_from(request.from).unwrap_or(usize::MAX))
         .collect();
+    let fetching = std::time::Instant::now();
     let mut markers = Markers::of(request);
     let mut rendered = page
         .iter()
@@ -295,6 +300,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     inner_hits::add(targets, &request.hits_query(), &page, now, &mut rendered)?;
     annotate::add(targets, request, &page, now, &mut rendered)?;
     collapse::add_groups(targets, request, &mut rendered)?;
+    times.fetched(fetching.elapsed(), page.iter().map(|hit| hit.target));
     charge.check("inner_hits")?;
     let show_max = request.size > 0 && scoring;
     Ok(SearchResult {
