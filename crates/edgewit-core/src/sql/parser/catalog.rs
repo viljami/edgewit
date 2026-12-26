@@ -3,7 +3,7 @@
 use super::{Parser, Statement};
 use crate::sql::SqlError;
 
-impl Parser {
+impl Parser<'_> {
     /// The rest of `SHOW TABLES LIKE <pattern>`, or of `DESCRIBE`'s with `[COLUMNS LIKE <pattern>]`.
     pub(super) fn catalog(&mut self, describe: bool) -> Result<Statement, SqlError> {
         self.keyword("TABLES")?;

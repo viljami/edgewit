@@ -276,7 +276,7 @@ impl Reader<'_> {
                 }
                 Expr::Field(word)
             }
-            Token::Symbol(_) => return Err(at),
+            Token::Symbol(_) | Token::Select(_) => return Err(at),
         };
         self.at += 1;
         Ok(expr)

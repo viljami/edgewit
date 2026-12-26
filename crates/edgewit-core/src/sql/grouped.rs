@@ -265,15 +265,16 @@ impl Grouping {
                 .iter()
                 .map(|shown| shown.evaluate(context, &read))
                 .collect::<Result<Vec<_>, _>>()?;
-            let mut size = row.iter().map(breaker::size_of).sum();
+            let part = part(context.dialect);
             if self.distinct {
                 let text = Value::Array(row.clone()).to_string();
-                size += text.len();
+                kept.grew(text.len(), part, context.dialect)?;
                 if !seen.insert(text) {
                     continue;
                 }
             }
-            kept.grew(size, part(context.dialect), context.dialect)?;
+            let size = row.iter().map(breaker::size_of).sum();
+            kept.grew(size, part, context.dialect)?;
             let order = self
                 .order
                 .iter()
