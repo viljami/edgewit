@@ -1,0 +1,78 @@
+---
+title: 'The right answer was last'
+description: 'A search by words puts texts with the same words first, not the text that answers. Edgewit can now have a small model read the first hits together with the question, and put them in order.'
+date: 2026-12-26T18:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Five notes, one question: how often do I change the water filter? The search found the answer and put it in the last place.'
+---
+
+Five notes about a building, and one question: "how often do I change the water filter". This is what a search by words answers:
+
+| Score | Note |
+|---|---|
+| 2.23 | How do I change the light above the water tank? |
+| 0.81 | Do not wash the filter in hot water. |
+| 0.59 | Change log of the water report. |
+| 0.46 | Water filter: order a new water filter from the shop. The water filter costs 24 euros. |
+| 0.31 | Replace the filter of the pump every three months, or sooner when the water smells. |
+
+The search did nothing wrong. "How do I change the" is in the first note, word for word. The note that answers the question says
+"replace" and "every three months", so it is last.
+
+## Read the question and the text together
+
+A search by words compares words. [A search by meaning](../the-note-in-other-words/) compares two vectors, each made without knowing
+the other text. A third kind of model reads both at once: the question, then the text. It has one output, a number that says how
+well the one answers the other. It is called a cross-encoder, and it is what people do when they skim the first page of results.
+
+This is the same search after a cross-encoder read the five notes:
+
+| Score | Note |
+|---|---|
+| 7.39 | Replace the filter of the pump every three months, or sooner when the water smells. |
+| -4.90 | Water filter: order a new water filter from the shop. The water filter costs 24 euros. |
+| -5.43 | Do not wash the filter in hot water. |
+| -6.69 | How do I change the light above the water tank? |
+| -8.86 | Change log of the water report. |
+
+The model is `ms-marco-TinyBERT-L-2-v2`, a file of 18 MB. It ran inside Edgewit, on one core, without a network. @@LATENCY@@
+
+Such a model cannot replace the search. It has to compute something for every pair of question and text, so a million notes would
+take hours. It does not have to: the search finds twenty candidates in a few milliseconds, and the model puts only those in order.
+
+## One step in a pipeline
+
+```json
+PUT _search/pipeline/best-first
+{
+  "response_processors": [ { "rerank": {
+    "ml_opensearch": { "model_id": "ranker" },
+    "context": { "document_fields": ["text"] }
+  } } ]
+}
+```
+
+The search says what the question is, or where in the query it stands:
+
+```json
+POST notes/_search?search_pipeline=best-first
+{
+  "query": { "match": { "text": "how often do I change the water filter" } },
+  "ext": { "rerank": { "query_context": { "query_text_path": "query.match.text.query" } } }
+}
+```
+
+This is OpenSearch's `rerank` processor, with OpenSearch's model files. We sent 133 requests to OpenSearch 3.10.1 and to Edgewit and compared
+the answers. The models we checked against PyTorch: six kinds, and no score is off by more than 0.00001.
+
+A bigger model at a service works the same way, [through a connector](../../guides/models/). And when the better order is already a number in
+your documents, such as stars or a price, `by_field` sorts the hits by that, without any model.
+
+## Together
+
+The three searches of this month fit together. Words find the part number. Meaning finds the note in other words. A
+[`hybrid` query](../../guides/vector-search/#words-and-meaning-in-one-search) joins both, and the ranking model reads the best twenty and
+decides. All of it runs on a machine that fits in a cupboard.
+
+The guide is [Rank with a model](../../guides/reranking/).

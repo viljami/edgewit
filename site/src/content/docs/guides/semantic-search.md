@@ -77,6 +77,8 @@ curl localhost:9200/notes/_search -H 'Content-Type: application/json' -d '{
 ] } } }
 ```
 
+To put the best of the hits first, let [a ranking model read them](../reranking/).
+
 A model for texts and pictures takes a picture in `query_image`, as base64, alone or with a text.
 
 ### Leave the model out of the query

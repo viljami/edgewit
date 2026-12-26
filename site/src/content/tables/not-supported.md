@@ -7,7 +7,7 @@
 
 | Search URL | `suggest_field`, `phase_took`, `cancel_after_time_interval`, `verbose_pipeline` |
 
-| [Search pipelines](../../guides/search-pipelines/) | `script`, processors that ask a model (`rerank`, `ml_inference`), counts in `_nodes/stats` |
+| [Search pipelines](../../guides/search-pipelines/) | `script`, `ml_inference`, `retrieval_augmented_generation`, counts in `_nodes/stats` |
 
 | Bucket aggregations | `script` in `diversified_sampler`; `significant_terms`, `significant_text` and samplers under `nested`; `top_hits` in a sampler; `geohash_grid` and `geotile_grid` on a `geo_shape` |
 

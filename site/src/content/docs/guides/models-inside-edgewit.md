@@ -1,6 +1,6 @@
 ---
 title: Models inside Edgewit
-description: Run a small embedding model in Edgewit itself, for search by meaning on a machine without a network, a model server or a GPU.
+description: Run small models in Edgewit itself, for search by meaning and better rankings on a machine without a network, a model server or a GPU.
 ---
 
 [Search by meaning](../semantic-search/) needs a model that turns texts into vectors. Edgewit (vNEXT) can run one itself, on the
@@ -103,14 +103,17 @@ curl -X POST localhost:9200/_plugins/_ml/_predict/text_embedding/embedder -H 'Co
 
 The dimension of the `knn_vector` field has to be the model's.
 
+A model with `"function_name": "TEXT_SIMILARITY"` says how well a text answers a question, and
+[ranks the hits of a search](../reranking/).
+
 ## What the model needs to be
 
 | | Works | Refused |
 |---|---|---|
-| Kind | BERT, RoBERTa, DistilBERT, MPNet, ALBERT and models built like them, such as MiniLM | All others |
+| Kind | BERT, RoBERTa, DistilBERT, MPNet, ALBERT and models built like them, such as MiniLM; ELECTRA for ranking | All others |
 | Tokenizer | WordPiece and Unigram: most models, and those for many languages at once | BPE, such as that of `all-distilroberta-v1` |
 | Numbers | 32 bits | Quantized models and those with 16 bits |
-| Function | `TEXT_EMBEDDING` | `SPARSE_ENCODING`, `TEXT_SIMILARITY`, `QUESTION_ANSWERING` |
+| Function | `TEXT_EMBEDDING`, `TEXT_SIMILARITY` | `SPARSE_ENCODING`, `QUESTION_ANSWERING` |
 
 A model that wants a word before each text gets it, when you put `query_prefix` and `passage_prefix` into `model_config`: documents
 get the one, questions the other.

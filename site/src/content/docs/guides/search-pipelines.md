@@ -4,7 +4,7 @@ description: Change every search of an index on the server. Add a filter, rename
 ---
 
 A search pipeline sits between an application and its indices. It changes a search before it runs, and the answer before it is
-sent. Edgewit has OpenSearch's pipelines with thirteen of its processors.
+sent. Edgewit has OpenSearch's pipelines with fourteen of its processors.
 
 ## Hide what is discontinued
 
@@ -139,9 +139,10 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | `truncate_hits` | Keeps the first `target_size` hits; without it, as many as were asked for before `oversample` |
 | `collapse` | Keeps the first hit for each value of `field` |
 | `sort` | Puts the list in `field` in order: `"order": "asc"` or `"desc"` |
+| `rerank` | Sorts the hits by the scores of [a model that reads them](../reranking/), or by a number that they have (vNEXT) |
 | `split` | Cuts the text in `field` into a list, at each match of the regular expression `separator` |
 
-`sort` and `split` write to `target_field` when it is given. All five change `_source` and `fields`, and read a field by its whole
+`sort` and `split` write to `target_field` when it is given. All but `rerank` change `_source` and `fields`, and read a field by its whole
 name: `address.city` inside an object is not reached.
 
 Each processor takes a `tag`, a `description`, and `ignore_failure`: `true` goes on without the processor when it fails.
@@ -172,5 +173,5 @@ the pipeline sees only what the caller may see.
 
 ## Limits
 
-- `script` and the processors that ask a model about the hits, such as `rerank`, are refused when the pipeline is stored.
+- `script`, `ml_inference` and `retrieval_augmented_generation` are refused when the pipeline is stored.
 - **In a cluster,** upgrade every node before you store a pipeline.
