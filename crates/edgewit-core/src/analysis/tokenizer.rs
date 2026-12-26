@@ -12,6 +12,7 @@ use super::{
 use crate::error::IndexError;
 pub use boundaries::{HANGUL, HIRAGANA, IDEOGRAPHIC, KATAKANA};
 use classes::CharGroup;
+use edgewit_wordpiece::bert;
 use grams::{Grams, Paths};
 use pattern::{Pattern, Simple};
 use tables::{STANDARD, UAX_URL_EMAIL};
@@ -32,6 +33,9 @@ pub const MAX_TOKEN_LENGTH: usize = 255;
 const NON_JOINER: char = '\u{200C}';
 /// As many bytes as [`NON_JOINER`], so that the offsets stay.
 const SPACES: &str = "   ";
+
+/// The name of the tokenizer and of the analyzer that cut texts as BERT does.
+pub const BERT: &str = "bert-uncased";
 
 const WORD: &str = "word";
 const ALPHANUM: &str = "<ALPHANUM>";
@@ -63,6 +67,8 @@ pub enum Tokenizer {
     Classic(usize),
     /// `standard` with whole URLs and mail addresses.
     UrlEmail(usize),
+    /// The pieces that BERT knows, each with its weight (ADR 0344).
+    Bert,
 }
 
 impl Tokenizer {
@@ -105,6 +111,7 @@ impl Tokenizer {
             "thai" => Self::Thai,
             "classic" => Self::Classic(classic::length(params)?),
             "uax_url_email" => Self::UrlEmail(standard_length(params)?),
+            BERT => Self::Bert,
             "nGram" => return Err(renamed(kind, "ngram")),
             "edgeNGram" => return Err(renamed(kind, "edge_ngram")),
             _ => return Ok(None),
@@ -115,7 +122,9 @@ impl Tokenizer {
     #[must_use]
     pub fn reads(&self) -> Reads {
         match self {
-            Self::Keyword | Self::Pattern(_) | Self::Grams(_) | Self::Thai => Reads::All,
+            Self::Keyword | Self::Pattern(_) | Self::Grams(_) | Self::Thai | Self::Bert => {
+                Reads::All
+            }
             Self::Paths(paths) if paths.reverse() => Reads::All,
             Self::Paths(_) => Reads::Delimiter,
             Self::SimplePattern(pattern) if pattern.splits() => Reads::Delimiter,
@@ -138,7 +147,8 @@ impl Tokenizer {
             | Self::Pattern(_)
             | Self::SimplePattern(_)
             | Self::Paths(_)
-            | Self::Thai => bytes,
+            | Self::Thai
+            | Self::Bert => bytes,
         };
         units.saturating_mul(4).min(bytes)
     }
@@ -178,6 +188,12 @@ impl Tokenizer {
         !matches!(self, Self::CharGroup(_))
     }
 
+    /// Whether it sets payloads, which `_analyze` then shows.
+    #[must_use]
+    pub fn has_payloads(&self) -> bool {
+        matches!(self, Self::Bert)
+    }
+
     /// The tokens of `text`, at positions 0, 1, 2, ..., until `budget` is spent.
     pub fn tokenize(&self, text: &str, budget: &mut Budget) -> Vec<Token> {
         let spans = match self {
@@ -197,6 +213,7 @@ impl Tokenizer {
             Self::UrlEmail(max) => boundaries::spans(&UAX_URL_EMAIL, text, *max),
             Self::Classic(max) => return classic::tokens(text, *max),
             Self::Paths(paths) => return paths.tokens(text, budget),
+            Self::Bert => return pieces(text),
         };
         (0_u32..)
             .zip(spans)
@@ -217,6 +234,21 @@ impl Tokenizer {
             })
             .collect()
     }
+}
+
+/// The pieces of `text` that BERT knows. The payload of each is its weight.
+fn pieces(text: &str) -> Vec<Token> {
+    let pieces = (0_u32..).zip(bert::pieces(text));
+    pieces
+        .map(|(position, piece)| Token {
+            text: piece.text.to_owned(),
+            position,
+            start: piece.place.start,
+            end: piece.place.end,
+            payload: Some(Box::new(piece.weight.to_be_bytes())),
+            ..Token::default()
+        })
+        .collect()
 }
 
 /// OpenSearch's error for a name that it no longer takes.

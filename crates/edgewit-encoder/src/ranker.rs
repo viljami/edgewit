@@ -57,25 +57,13 @@ impl Ranker {
     ///
     /// It cannot be read, does not compare texts, is of a kind that Edgewit does not know, or is too large.
     pub fn load(dir: &Path, config: &Config, most: usize) -> Result<Self, Error> {
-        let Parts {
-            tokenizer,
-            network,
-            prefix,
-            mut weights,
-            bytes,
-        } = Parts::read(dir, config, most)?;
-        if !tokenizer.takes_pairs() {
+        let mut parts = Parts::read(dir, config, most)?;
+        if !parts.tokenizer.takes_pairs() {
             return Err(Error::tokenizer("it does not say how to join two texts"));
         }
-        // The head is beside the network: `bert.embeddings` and `classifier`.
-        let outside = prefix.strip_suffix('.').unwrap_or(&prefix);
-        let (outside, own) = outside
-            .rsplit_once('.')
-            .map_or(("", outside), |(outside, own)| {
-                (&prefix[..=outside.len()], own)
-            });
+        let (outside, own) = parts.beside();
         let named = |name: &str| match name.strip_prefix('^') {
-            Some(name) => format!("{prefix}{name}"),
+            Some(name) => format!("{}{name}", parts.prefix),
             None => format!("{outside}{name}"),
         };
         let head = HEADS.iter().find_map(|(first, bend, last)| {
@@ -85,25 +73,23 @@ impl Ranker {
                 None => first,
             };
             let (first, last) = (named(first), named(last));
-            let has = |name: &str| weights.has(&format!("{name}.weight"));
+            let has = |name: &str| parts.weights.has(&format!("{name}.weight"));
             (has(&first) && has(&last)).then_some((first, *bend, last))
         });
         let (first, bend, last) = head.ok_or_else(|| {
             Error::model("it has no [classifier]: it is no model that compares two texts")
         })?;
         let ranker = Self {
-            first: Linear::read(&mut weights, &first)?,
-            last: Linear::read(&mut weights, &last)?,
-            is_sigmoid: weights.head.is_sigmoid,
-            tokenizer,
-            network,
+            first: Linear::read(&mut parts.weights, &first)?,
+            last: Linear::read(&mut parts.weights, &last)?,
+            is_sigmoid: parts.weights.head.is_sigmoid,
+            tokenizer: parts.tokenizer,
+            network: parts.network,
             bend,
-            bytes,
+            bytes: parts.bytes,
         };
-        if ranker.first.inputs() != ranker.network.width()
-            || ranker.first.outputs() != ranker.last.inputs()
-        {
-            return Err(Error::model("the sizes of its parts do not fit together"));
+        if !ranker.first.joins(ranker.network.width(), &ranker.last) {
+            return Err(Error::misfit());
         }
         Ok(ranker)
     }

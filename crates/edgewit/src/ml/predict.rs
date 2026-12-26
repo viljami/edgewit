@@ -7,12 +7,13 @@ use axum::{
     response::Response,
 };
 use edgewit_ml::{
-    embedding::Call,
+    embedding,
     pre::Input,
     predict::{self, input},
     registry::{Called, Registry},
     similarity,
     tensor::{self, Output},
+    words,
 };
 
 use serde_json::Value;
@@ -25,11 +26,12 @@ use super::{
 use crate::{error::OpenSearchError, node::Node, render, state::AppState};
 
 /// What a model is asked: by a request, whose body is read as the model takes it, or for the vectors of texts,
-/// or for how well they answer a question.
+/// for the words that stand for them, or for how well they answer a question.
 #[derive(Debug)]
 pub enum Question<'a> {
     Body { algorithm: &'a str, body: &'a [u8] },
-    Vectors(Call),
+    Vectors(embedding::Call),
+    Words(words::Call),
     Scores(similarity::Call),
 }
 
@@ -50,8 +52,9 @@ pub async fn ask(
         Called::Connector(connector) => {
             let input = match question {
                 Question::Body { algorithm, body } => input(algorithm, &read(body)?)?,
-                Question::Vectors(call) => {
-                    Input::Docs(call.texts.into_iter().map(Value::from).collect())
+                Question::Vectors(embedding::Call { texts, .. })
+                | Question::Words(words::Call { texts, .. }) => {
+                    Input::Docs(texts.into_iter().map(Value::from).collect())
                 }
                 Question::Scores(call) => predict::similarity(call.query, call.texts),
             };
@@ -62,11 +65,13 @@ pub async fn ask(
             function.check(match &question {
                 Question::Body { algorithm, .. } => algorithm,
                 Question::Vectors(_) => "text_embedding",
+                Question::Words(_) => "sparse_encoding",
                 Question::Scores(_) => "text_similarity",
             })?;
             let work = match question {
                 Question::Body { body, .. } => Work::read(function, &read(body)?)?,
                 Question::Vectors(call) => Work::Embed(call),
+                Question::Words(call) => Work::Find(call),
                 Question::Scores(call) => Work::Compare(call),
             };
             node.ml.local.call(node, id, model, work).await?

@@ -8,7 +8,12 @@ use std::{
 };
 
 use edgewit_encoder::package;
-use edgewit_ml::{Refusal, local::Content, model::Source, registry::Registry};
+use edgewit_ml::{
+    Refusal,
+    local::{Content, Function},
+    model::Source,
+    registry::Registry,
+};
 
 use super::{Local, blocking, download::Address, unusable};
 use crate::{cluster_settings::Store, ml::settings, node::Node};
@@ -85,7 +90,8 @@ impl Local {
                 return Err(Refusal::bad("model content changed"));
             }
             let (from, to) = (archive.clone(), root.join(&hash));
-            blocking(move || unpack(&from, &to)).await??;
+            let needs_model = content.function != Function::SparseTokenize;
+            blocking(move || unpack(&from, &to, needs_model)).await??;
             content.model_content_size_in_bytes = size;
             content.model_content_hash_value = Some(hash);
             Ok(())
@@ -128,7 +134,7 @@ impl Local {
 }
 
 /// Unpacks the archive `from` into the directory `to`, which is there only when all of it is.
-fn unpack(from: &Path, to: &Path) -> Result<(), Refusal> {
+fn unpack(from: &Path, to: &Path, needs_model: bool) -> Result<(), Refusal> {
     if to.exists() {
         return Ok(());
     }
@@ -136,7 +142,7 @@ fn unpack(from: &Path, to: &Path) -> Result<(), Refusal> {
     let _ = fs::remove_dir_all(&part);
     fs::create_dir_all(&part).map_err(|err| broken(&err))?;
     let archive = File::open(from).map_err(|err| broken(&err))?;
-    package::unpack(archive, &part, MOST).map_err(|error| unusable(&error))?;
+    package::unpack(archive, &part, MOST, needs_model).map_err(|error| unusable(&error))?;
     fs::rename(&part, to).map_err(|err| broken(&err))
 }
 

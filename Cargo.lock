@@ -980,6 +980,7 @@ dependencies = [
  "earcut",
  "edgewit-hunspell",
  "edgewit-testkit-mmdb",
+ "edgewit-wordpiece",
  "encoding_rs",
  "fancy-regex",
  "flate2",
@@ -1040,9 +1041,9 @@ name = "edgewit-encoder"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "edgewit-wordpiece",
  "ndarray",
  "regex",
- "regex-syntax",
  "rstest",
  "serde",
  "serde_json",
@@ -1195,6 +1196,16 @@ dependencies = [
  "rstest",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "edgewit-wordpiece"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "regex-syntax",
+ "rstest",
+ "unicode-normalization",
 ]
 
 [[package]]

@@ -6,7 +6,7 @@ use super::{Bool, Query, boost, object};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Kind, Node, Pos},
-    search::params,
+    search::{neural_sparse::NAME, params},
     suggest,
 };
 
@@ -50,6 +50,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             clauses.push(clause(item, after).map_err(|err| {
                 let pos = err.place().unwrap_or(match item.fields() {
                     Some([]) => item.end,
+                    // OpenSearch looks one token further.
+                    Some([only]) if only.name == NAME => item.end,
                     _ => item.pos,
                 });
                 IndexError::x_content(

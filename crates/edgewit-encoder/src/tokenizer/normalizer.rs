@@ -1,13 +1,11 @@
 //! What happens to a text before it is cut into words.
 
+use edgewit_wordpiece::chars::{ACCENTS, CONTROL, MARKS, Set, is_ideograph};
 use regex::Regex;
 use serde::Deserialize;
 use unicode_normalization::UnicodeNormalization;
 
-use super::{
-    chars::{ACCENTS, CONTROL, MARKS, Set, is_ideograph},
-    precompiled::Precompiled,
-};
+use super::precompiled::Precompiled;
 use crate::Error;
 
 /// One step, as `tokenizer.json` writes it.

@@ -19,7 +19,7 @@ use super::{
 use crate::java_regex::JavaRegex;
 
 /// The names of the analyzers that are not for one language.
-const GENERAL: [&str; 8] = [
+const GENERAL: [&str; 9] = [
     "standard",
     "simple",
     "whitespace",
@@ -28,6 +28,7 @@ const GENERAL: [&str; 8] = [
     "pattern",
     "fingerprint",
     "snowball",
+    tokenizer::BERT,
 ];
 
 /// Every built-in analyzer with its defaults, by name.
@@ -82,6 +83,7 @@ pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Analyzer
             Vec::new(),
         ),
         "keyword" => (Tokenizer::Keyword, Vec::new()),
+        tokenizer::BERT => (Tokenizer::Bert, Vec::new()),
         "pattern" => {
             let pattern = params
                 .string("pattern")

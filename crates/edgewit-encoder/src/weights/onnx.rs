@@ -11,7 +11,7 @@ use std::{
 };
 
 use super::{
-    Activation, Budget, Tensor, Weights, floats,
+    Activation, Budget, Tensor, Weights, Words, floats,
     protobuf::{self, Message, Value},
 };
 use crate::Error;
@@ -109,6 +109,9 @@ impl Graph {
         }
         self.name_matrices();
         let mut before_root = None;
+        let mut words = Words::default();
+        // What is multiplied with a number.
+        let mut shares: HashMap<&str, f32> = HashMap::new();
         for node in &self.nodes {
             let weights = &mut self.weights;
             match node.kind.as_str() {
@@ -121,6 +124,22 @@ impl Graph {
                 // The head of a model that compares texts may have one too, which says nothing of the layers.
                 "Relu" => {
                     weights.activation.get_or_insert(Activation::Relu);
+                }
+                "Log" => words.logs += 1,
+                "Mul" => {
+                    let numbers = node.inputs.iter().map(|input| self.constants.get(input));
+                    for number in numbers.flatten() {
+                        if let Constant::Fraction(number) = number {
+                            shares.insert(&node.output, *number);
+                        }
+                    }
+                }
+                "Greater" => {
+                    let share = node
+                        .inputs
+                        .get(1)
+                        .and_then(|least| shares.get(least.as_str()));
+                    words.share = share.copied().unwrap_or(words.share);
                 }
                 "Sigmoid" => weights.head.is_sigmoid = true,
                 "LayerNormalization" => weights.epsilon = node.epsilon,
@@ -156,6 +175,7 @@ impl Graph {
                 _ => {}
             }
         }
+        self.weights.head.words = (words.logs > 0).then_some(words);
         self.weights
     }
 

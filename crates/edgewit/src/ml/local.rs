@@ -15,7 +15,9 @@ use std::{
 
 pub use files::DIR;
 
-use edgewit_encoder::{Encoder, Error, config::Config, ranker::Ranker};
+use edgewit_encoder::{
+    Encoder, Error, config::Config, lookup::Lookup, ranker::Ranker, sparse::Sparse,
+};
 use edgewit_ml::{
     Refusal, embedding,
     local::{Content, Function},
@@ -23,6 +25,7 @@ use edgewit_ml::{
     registry::Registry,
     similarity,
     tensor::Output,
+    words,
 };
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde_json::Value;
@@ -39,6 +42,7 @@ const CLEANING: Duration = Duration::from_secs(60);
 pub enum Work {
     Embed(embedding::Call),
     Compare(similarity::Call),
+    Find(words::Call),
 }
 
 impl Work {
@@ -51,6 +55,9 @@ impl Work {
         Ok(match function {
             Function::TextEmbedding => Self::Embed(embedding::Call::read(body)?),
             Function::TextSimilarity => Self::Compare(similarity::Call::read(body)?),
+            Function::SparseEncoding | Function::SparseTokenize => {
+                Self::Find(words::Call::read(body)?)
+            }
         })
     }
 }
@@ -60,6 +67,34 @@ impl Work {
 enum Runner {
     Encoder(Encoder),
     Ranker(Ranker),
+    Sparse(Sparse),
+    Lookup(Lookup),
+}
+
+/// What a model is asked about a text.
+#[derive(Debug)]
+enum Ask {
+    Vector,
+    /// How well it answers this question.
+    Score(String),
+    /// Its words, or their numbers.
+    Words {
+        is_by_id: bool,
+    },
+}
+
+impl Ask {
+    const fn is_by_id(&self) -> bool {
+        matches!(self, Self::Words { is_by_id: true })
+    }
+}
+
+/// What a model says of a text.
+#[derive(Debug)]
+enum Said {
+    Numbers(Vec<f32>),
+    /// Words, from a model that calls them so.
+    Words(&'static str, Vec<(String, f32)>),
 }
 
 impl Runner {
@@ -67,6 +102,8 @@ impl Runner {
         Ok(match function {
             Function::TextEmbedding => Self::Encoder(Encoder::load(dir, config, most)?),
             Function::TextSimilarity => Self::Ranker(Ranker::load(dir, config, most)?),
+            Function::SparseEncoding => Self::Sparse(Sparse::load(dir, config, most)?),
+            Function::SparseTokenize => Self::Lookup(Lookup::load(dir, most)?),
         })
     }
 
@@ -74,15 +111,24 @@ impl Runner {
         match self {
             Self::Encoder(encoder) => encoder.bytes,
             Self::Ranker(ranker) => ranker.bytes,
+            Self::Sparse(sparse) => sparse.bytes,
+            Self::Lookup(lookup) => lookup.bytes,
         }
     }
 
-    /// The numbers for `text`, which a ranker compares with `question`.
-    fn run(&self, question: &str, text: &str) -> Result<Vec<f32>, Error> {
-        match self {
-            Self::Encoder(encoder) => encoder.encode(text),
-            Self::Ranker(ranker) => ranker.score(question, text),
-        }
+    /// What it says of `text`. A model is asked for what it does ([`Work::read`], [`Function::check`]).
+    fn run(&self, ask: &Ask, text: &str) -> Result<Said, Error> {
+        Ok(match (self, ask) {
+            (Self::Encoder(encoder), _) => Said::Numbers(encoder.encode(text)?),
+            (Self::Ranker(ranker), Ask::Score(question)) => {
+                Said::Numbers(ranker.score(question, text)?)
+            }
+            (Self::Ranker(ranker), _) => Said::Numbers(ranker.score("", text)?),
+            (Self::Sparse(sparse), ask) => {
+                Said::Words("output", sparse.words(text, ask.is_by_id())?)
+            }
+            (Self::Lookup(lookup), ask) => Said::Words("", lookup.words(text, ask.is_by_id())),
+        })
     }
 }
 
@@ -256,32 +302,39 @@ impl Local {
         model: &Model,
         mut work: Work,
     ) -> Result<Vec<Output>, Refusal> {
-        let (question, texts) = match &mut work {
-            Work::Embed(call) => (String::new(), call.prefixed(model.model_config.as_ref())?),
+        let (ask, texts) = match &mut work {
+            Work::Embed(call) => (Ask::Vector, call.prefixed(model.model_config.as_ref())?),
             Work::Compare(call) => (
-                std::mem::take(&mut call.query),
+                Ask::Score(std::mem::take(&mut call.query)),
+                std::mem::take(&mut call.texts),
+            ),
+            Work::Find(call) => (
+                Ask::Words {
+                    is_by_id: call.is_by_id,
+                },
                 std::mem::take(&mut call.texts),
             ),
         };
-        let question: Arc<str> = question.into();
+        let ask = Arc::new(ask);
         let runner = self.runner(node, id, model).await?;
         let made = texts.into_iter().map(|text| {
-            let (runner, question) = (Arc::clone(&runner), Arc::clone(&question));
+            let (runner, ask) = (Arc::clone(&runner), Arc::clone(&ask));
             async move {
                 let _turn = self.turns.acquire().await;
-                let made = blocking(move || runner.run(&question, &text)).await?;
+                let made = blocking(move || runner.run(&ask, &text)).await?;
                 made.map_err(|error| unusable(&error))
             }
         });
-        let made: Vec<Vec<f32>> = stream::iter(made)
+        let made: Vec<Said> = stream::iter(made)
             .buffered(self.processors)
             .try_collect()
             .await?;
-        let output = |numbers: &Vec<f32>| match &work {
-            Work::Embed(call) => call.output(numbers),
-            Work::Compare(_) => similarity::output(numbers),
+        let output = |said| match (said, &work) {
+            (Said::Words(name, words), _) => words::output(name, words),
+            (Said::Numbers(numbers), Work::Embed(call)) => call.output(&numbers),
+            (Said::Numbers(numbers), _) => similarity::output(&numbers),
         };
-        Ok(made.iter().map(output).collect())
+        Ok(made.into_iter().map(output).collect())
     }
 }
 

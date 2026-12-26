@@ -186,6 +186,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Knn(_)
         | Query::ScriptScore(_)
         | Query::DistanceFeature(_)
+        | Query::NeuralSparse(_)
         | Query::ConstantScore { .. }
         | Query::AllFields(_)
         | Query::Percolate(_)
@@ -254,6 +255,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::Shape(query) => vec![&query.field],
         Query::Percolate(query) => vec![&query.field],
         Query::RankFeature(query) => vec![&query.field],
+        Query::NeuralSparse(query) => vec![&query.field],
         Query::DistanceFeature(query) => vec![&query.field],
         Query::Refused(query) => query.field.iter().map(String::as_str).collect(),
         Query::Knn(query) => {

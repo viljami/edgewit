@@ -225,12 +225,10 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
                 }
             });
         }
-        Value::Object(features) if matches!(field, FieldType::RankFeatures) => {
-            // A query takes what is after the last dot of its field for the name.
-            let named = features.iter().filter(|(name, _)| !name.contains('.'));
+        Value::Object(named) if matches!(field, FieldType::RankFeatures) => {
             for (name, value) in named {
                 feature(
-                    &format!("{path}.{name}"),
+                    &features::path(path, name),
                     out.mappings.is_inverse(path),
                     value,
                     out,

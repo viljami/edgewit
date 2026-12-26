@@ -1,12 +1,15 @@
-//! Small language models that turn texts into vectors, or say how well a text answers a question ([`ranker`]), on the processor of the node (ADR 0342): BERT and its relatives,
-//! from the files that OpenSearch uses. A model comes as an archive ([`package`]) with its [`tokenizer`] and its
+//! Small language models that turn texts into vectors, say how well a text answers a question ([`ranker`]), or find the
+//! words that stand for a text ([`sparse`]), on the processor of the node (ADR 0342): BERT and its relatives, from the files
+//! that OpenSearch uses. [`lookup`] finds words without a network. A model comes as an archive ([`package`]) with its [`tokenizer`] and its
 //! [`weights`]. The [`network`] gives a vector for each piece of a text, and [`pooling`] makes one of them.
 
 pub mod config;
+pub mod lookup;
 mod network;
 pub mod package;
 mod pooling;
 pub mod ranker;
+pub mod sparse;
 pub mod tokenizer;
 mod weights;
 
@@ -46,6 +49,14 @@ impl Error {
     fn unknown_pieces() -> Self {
         Self::tokenizer("it has pieces that the model does not know")
     }
+
+    fn no_words() -> Self {
+        Self::tokenizer("its pieces are no words: Edgewit finds words with a [WordPiece] tokenizer")
+    }
+
+    fn misfit() -> Self {
+        Self::model("the sizes of its parts do not fit together")
+    }
 }
 
 impl From<io::Error> for Error {
@@ -82,6 +93,17 @@ struct Parts {
 }
 
 impl Parts {
+    /// What the names of parts beside the network have before them: `bert.embeddings` is beside `classifier`. And what the
+    /// network itself is called.
+    fn beside(&self) -> (&str, &str) {
+        let outside = self.prefix.strip_suffix('.').unwrap_or(&self.prefix);
+        outside
+            .rsplit_once('.')
+            .map_or(("", outside), |(outside, own)| {
+                (&self.prefix[..=outside.len()], own)
+            })
+    }
+
     fn read(dir: &Path, config: &Config, most: usize) -> Result<Self, Error> {
         let tokenizer = Tokenizer::read(&std::fs::read(dir.join(package::TOKENIZER))?)?;
         let mut budget = Budget::new(most);
@@ -134,7 +156,7 @@ impl Encoder {
             .as_ref()
             .is_some_and(|(dense, _)| dense.inputs() != network.width())
         {
-            return Err(Error::model("the sizes of its parts do not fit together"));
+            return Err(Error::misfit());
         }
         // A script that makes one vector itself is not told how.
         let (pooling, is_normalized) = match &head.pooling {

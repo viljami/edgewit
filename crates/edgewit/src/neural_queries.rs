@@ -1,6 +1,9 @@
-//! `neural` queries (ADR 0341). The text of each goes to its model before the search runs, by a `_predict` of its own that
-//! goes the way of any other, so only as far as the caller may use models. A `knn` query with the vector then takes the place
-//! of the query. The search goes on with that, or with why there is no vector.
+//! `neural` and `neural_sparse` queries (ADR 0341, ADR 0344). The text of each goes to its model before the search runs, by a
+//! `_predict` of its own that goes the way of any other, so only as far as the caller may use models. A `knn` query with the
+//! vector then takes the place of a `neural` query, and a `neural_sparse` query gets its words. The search goes on with that,
+//! or with why there is none.
+
+mod asking;
 
 use std::sync::Arc;
 
@@ -12,15 +15,12 @@ use axum::{
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
-use edgewit_core::{
-    engine::Engine,
-    json_tree,
-    search::neural::{self, Neural},
-};
+use edgewit_core::{engine::Engine, search::neural};
 use futures_util::{StreamExt as _, stream};
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 use tower::ServiceExt;
 
+use self::asking::Asking;
 use crate::{
     error::OpenSearchError,
     indexed_shapes::{has_query, named_by, target},
@@ -31,8 +31,8 @@ use crate::{
     sm_jobs::encode,
 };
 
-/// What a body has that this module changes.
-const KEY: &[u8] = b"\"neural\"";
+/// What a body has that this module changes: the names of the queries start with this.
+const KEY: &[u8] = b"\"neural";
 
 /// How many models one search asks at once.
 const AT_ONCE: usize = 8;
@@ -40,7 +40,7 @@ const AT_ONCE: usize = 8;
 /// What `_predict` says of a model that is not there. A query names the model too.
 const NO_MODEL: &str = "Failed to find model";
 
-/// The vector that a model made, or the type of the error, its reason and its status.
+/// What a model made for a query, or the type of the error, its reason and its status.
 type Answer = Result<Value, (String, String, u16)>;
 
 struct Context {
@@ -82,10 +82,10 @@ async fn take(State(context): State<Arc<Context>>, request: Request, next: Next)
     }
 }
 
-/// The `neural` queries of one search, in the order in which [`neural::each`] finds them.
+/// The queries of one search that need a model, in the order in which [`neural::each`] finds them.
 struct Search {
     body: Value,
-    found: Vec<Result<Neural, OpenSearchError>>,
+    found: Vec<Result<Asking, OpenSearchError>>,
 }
 
 impl Search {
@@ -94,8 +94,7 @@ impl Search {
         let mut body: Value = serde_json::from_str(text).ok()?;
         let mut found = Vec::new();
         neural::each(&mut body, &mut |query| {
-            let node = json_tree::parse(&query[neural::NAME].to_string()).ok();
-            found.push(node.and_then(|node| Neural::read(&node).ok()));
+            found.push(Asking::read(query));
         });
         let found: Vec<_> = found
             .into_iter()
@@ -110,8 +109,8 @@ impl Search {
         let index = (!index.is_empty()).then_some(index);
         let mut pipeline = None;
         for found in &mut self.found {
-            let Ok(neural) = found else { continue };
-            if neural.model.is_none() {
+            let Ok(asking) = found else { continue };
+            if let Some(field) = asking.without_model() {
                 let asked = || Asked {
                     named,
                     own: own.clone().filter(|own| own.is_object() || own.is_string()),
@@ -120,19 +119,24 @@ impl Search {
                 };
                 let pipeline = pipeline.get_or_insert_with(|| asked().pipeline(engine));
                 let given = match pipeline {
-                    Ok(Some(pipeline)) => pipeline.model_for(&neural.field).map_err(Into::into),
+                    Ok(Some(pipeline)) => pipeline.model_for(field).map_err(Into::into),
                     Ok(None) => Ok(None),
-                    Err(refused) => Err(refused.clone()),
+                    // The search refuses it, as the pipeline of any other.
+                    Err(_) => return false,
                 };
-                match given {
-                    Ok(model) => neural.model = model,
-                    Err(refused) => {
-                        *found = Err(refused);
-                        continue;
-                    }
+                let given = given.and_then(|model| {
+                    let is_given = model.is_some();
+                    asking.set_model(model);
+                    // The search itself does not know of a model that its pipeline gave, so it would not refuse this.
+                    let checked = asking.check().map_err(OpenSearchError::from);
+                    if is_given { checked } else { Ok(()) }
+                });
+                if let Err(refused) = given {
+                    *found = Err(refused);
+                    continue;
                 }
             }
-            if neural.check().is_err() {
+            if asking.check().is_err() {
                 return false;
             }
         }
@@ -141,7 +145,7 @@ impl Search {
 }
 
 impl Context {
-    /// `text`, the body of the request of `parts`, with the vectors of its queries; the answer to a caller who is not known.
+    /// `text`, the body of the request of `parts`, with the answers of the models; the answer to a caller who is not known.
     async fn rewritten(&self, parts: &Parts, text: &str) -> Result<String, Response> {
         let query = sent_on::query(&parts.uri);
         let named = params::last(&query, "search_pipeline");
@@ -163,7 +167,7 @@ impl Context {
         Ok(lines.join("\n"))
     }
 
-    /// The search `text` with its vectors; `None` when it stays as it is.
+    /// The search `text` with the answers of the models; `None` when it stays as it is.
     async fn search(
         &self,
         parts: &Parts,
@@ -177,26 +181,27 @@ impl Context {
             return Ok(None);
         }
         // Each text once, however many queries have it.
-        let mut asked: Vec<Neural> = Vec::new();
-        for neural in search.found.iter().flatten() {
-            if !asked.iter().any(|other| is_same(other, neural)) {
-                asked.push(neural.clone());
+        let mut asked: Vec<Asking> = Vec::new();
+        for asking in search.found.iter().flatten() {
+            if asking.model().is_some() && !asked.iter().any(|other| other.is_same(asking)) {
+                asked.push(asking.clone());
             }
         }
-        let answers = asked.iter().map(|neural| {
-            let model = neural.model.clone().unwrap_or_default();
-            let call = call(parts, neural, &model);
-            vector(self.router.clone(), model, call)
-        });
+        if asked.is_empty() && search.found.iter().all(Result::is_ok) {
+            return Ok(None);
+        }
+        let answers = asked
+            .iter()
+            .map(|asking| said(self.router.clone(), parts, asking));
         let answers: Vec<_> = answers.collect();
         let answers: Vec<_> = stream::iter(answers).buffered(AT_ONCE).collect().await;
         let answers = answers.into_iter().collect::<Result<Vec<Answer>, _>>()?;
         let mut found = search.found.iter();
         neural::each(&mut search.body, &mut |query| match found.next() {
-            Some(Ok(neural)) => {
-                let at = asked.iter().position(|other| is_same(other, neural));
+            Some(Ok(asking)) => {
+                let at = asked.iter().position(|other| other.is_same(asking));
                 match at.map(|at| &answers[at]) {
-                    Some(Ok(vector)) => neural.nearest(query, vector.clone()),
+                    Some(Ok(answer)) => asking.answered(query, answer.clone()),
                     Some(Err((kind, reason, status))) => {
                         neural::refuse(query, (kind, reason, *status));
                     }
@@ -213,17 +218,11 @@ impl Context {
     }
 }
 
-/// The call of `model` with the text of `neural`, as the caller of `parts`.
-fn call(parts: &Parts, neural: &Neural, model: &str) -> Request {
-    let uri = format!("/_plugins/_ml/_predict/text_embedding/{}", encode(model));
-    // A text and its image are one input, in this order.
-    let docs = [
-        neural.text.clone().map(Value::from).or(Some(Value::Null)),
-        neural.image.clone().map(Value::from),
-    ];
-    let docs: Vec<Value> = docs.into_iter().flatten().collect();
-    let body = json!({"text_docs": docs, "return_number": true, "target_response": ["sentence_embedding"],
-        "parameters": {"content_type": "query"}});
+/// The call of the model of `asking`, as the caller of `parts`.
+fn call(parts: &Parts, asking: &Asking) -> Request {
+    let (algorithm, body) = asking.call();
+    let model = encode(asking.model().unwrap_or_default());
+    let uri = format!("/_plugins/_ml/_predict/{algorithm}/{model}");
     let mut parts = parts.clone();
     parts.method = Method::POST;
     parts.headers.insert(
@@ -233,16 +232,16 @@ fn call(parts: &Parts, neural: &Neural, model: &str) -> Request {
     sent_on::request(parts, &uri, Bytes::from(body.to_string()))
 }
 
-/// What `model` answers to `call`; the answer to a caller who is not known.
-async fn vector(router: Router, model: String, call: Request) -> Result<Answer, Response> {
-    let answer = match router.oneshot(call).await {
+/// What its model answers to `asking`; the answer to a caller who is not known.
+async fn said(router: Router, parts: &Parts, asking: &Asking) -> Result<Answer, Response> {
+    let answer = match router.oneshot(call(parts, asking)).await {
         Ok(answer) => answer,
         Err(never) => match never {},
     };
     let (parts, body) = answer.into_parts();
     let body = to_bytes(body, usize::MAX).await.unwrap_or_default();
-    let mut answer: Map<String, Value> = serde_json::from_slice(&body).unwrap_or_default();
-    let error = answer.get("error").unwrap_or(&Value::Null);
+    let mut answer: Value = serde_json::from_slice(&body).unwrap_or_default();
+    let error = &answer["error"];
     let part = |name: &str| error[name].as_str().unwrap_or_default();
     // The server of a model may answer 401 too, which is no word on the caller.
     if parts.status == StatusCode::UNAUTHORIZED && part("type") != "status_exception" {
@@ -251,6 +250,7 @@ async fn vector(router: Router, model: String, call: Request) -> Result<Answer, 
     if !error.is_null() {
         let mut reason = part("reason").to_owned();
         if parts.status == StatusCode::NOT_FOUND && reason == NO_MODEL {
+            let model = asking.model().unwrap_or_default();
             reason = format!("{NO_MODEL} with the provided model id: {model}");
         }
         return Ok(Err((
@@ -259,20 +259,7 @@ async fn vector(router: Router, model: String, call: Request) -> Result<Answer, 
             parts.status.as_u16(),
         )));
     }
-    let results = answer.get_mut("inference_results");
-    let first = results.and_then(|results| results.pointer_mut("/0/output/0/data"));
-    Ok(first.map(Value::take).filter(Value::is_array).ok_or_else(|| {
-            (
-                "illegal_state_exception".to_owned(),
-                "the model's answer has no vector: its connector needs a post_process_function that finds it".to_owned(),
-                StatusCode::INTERNAL_SERVER_ERROR.as_u16(),
-            )
-        }))
-}
-
-/// Whether a model says the same to both.
-fn is_same(one: &Neural, other: &Neural) -> bool {
-    (&one.model, &one.text, &one.image) == (&other.model, &other.text, &other.image)
+    Ok(asking.found(&mut answer))
 }
 
 #[cfg(test)]

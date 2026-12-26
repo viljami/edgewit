@@ -1,13 +1,14 @@
 //! A text as the numbers of the pieces that a model knows, by the `tokenizer.json` that Hugging Face's `tokenizers` writes
 //! for the model.
 
-mod chars;
 mod frame;
 mod normalizer;
 mod precompiled;
 mod unigram;
 mod wordpiece;
 mod words;
+
+use std::collections::HashMap;
 
 use serde::Deserialize;
 
@@ -59,6 +60,9 @@ struct Truncation {
 struct Added {
     id: u32,
     content: String,
+    /// Whether it is a mark, and no part of a text.
+    #[serde(default)]
+    special: bool,
 }
 
 #[derive(Debug)]
@@ -134,6 +138,25 @@ impl Tokenizer {
         ids.extend(self.pieces(text, self.most.saturating_sub(marks)));
         ids.extend(&self.frame.after);
         ids
+    }
+
+    /// The piece of each number, but for the marks: `None` when it cuts words in another way than BERT, whose pieces are
+    /// words by themselves.
+    #[must_use]
+    pub fn names(&self) -> Option<HashMap<u32, String>> {
+        let Pieces::WordPiece(pieces) = &self.pieces else {
+            return None;
+        };
+        let known = pieces.vocab.iter().map(|(piece, id)| (*id, piece.clone()));
+        let mut names: HashMap<u32, String> = known.collect();
+        for added in &self.added {
+            if added.special {
+                names.remove(&added.id);
+            } else {
+                names.insert(added.id, added.content.clone());
+            }
+        }
+        Some(names)
     }
 
     /// Whether it knows how to join two texts.

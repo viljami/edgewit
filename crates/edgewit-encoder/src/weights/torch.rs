@@ -1,6 +1,8 @@
 //! `TorchScript` files: a ZIP archive with a pickle of the model's parts, the numbers of each, and the code that uses them.
 //! The code is not run. The parts say what kind of model it is, and a few numbers are read out of the code.
 
+mod ends;
+
 use std::{
     borrow::Cow,
     fs::File,
@@ -9,8 +11,9 @@ use std::{
 
 use zip::ZipArchive;
 
+use self::ends::Least;
 use super::{
-    Activation, Budget, Dense, Tensor, Weights, floats,
+    Activation, Budget, Dense, Tensor, VOCABULARY, Weights, Words, floats,
     pickle::{self, Value},
 };
 use crate::Error;
@@ -21,7 +24,7 @@ const MOST: u64 = 64 << 20;
 type Archive = ZipArchive<BufReader<File>>;
 
 /// A list of numbers in the archive, and which of them a part uses.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 struct Stored {
     key: String,
     start: usize,
@@ -55,7 +58,14 @@ pub fn read(file: File, budget: &mut Budget) -> Result<Weights, Error> {
     let mut parts = Parts::default();
     parts.walk(&model, String::new())?;
     let mut weights = Weights::default();
+    let mut vocabulary = None;
     for (name, stored) in parts.tensors {
+        if name.ends_with(VOCABULARY) {
+            vocabulary = Some(stored.clone());
+        } else if vocabulary.as_ref() == Some(&stored) {
+            weights.tied.insert(name);
+            continue;
+        }
         let tensor = tensor(&mut archive, &root, &stored, budget)?;
         weights.put(name, tensor);
     }
@@ -68,6 +78,18 @@ pub fn read(file: File, budget: &mut Budget) -> Result<Weights, Error> {
     for name in codes {
         let code = String::from_utf8_lossy(&bytes(&mut archive, &name)?).into_owned();
         weights.read_code(&code);
+        if let Some((logs, least)) = ends::read(&code) {
+            let share = match least {
+                Least::None => Some(0.0),
+                Least::Share(share) => Some(share),
+                Least::Constant(at) => constant(&mut archive, &root, at)?,
+                Least::Other => None,
+            };
+            let share = share.ok_or_else(|| {
+                Error::model("its script drops words in a way that Edgewit does not know")
+            })?;
+            weights.head.words = Some(Words { logs, share });
+        }
     }
     for (place, class) in parts.classes {
         let kind = class.rsplit('.').next().unwrap_or_default();
@@ -97,6 +119,32 @@ fn bytes(archive: &mut Archive, name: &str) -> Result<Vec<u8>, Error> {
     let mut bytes = Vec::new();
     entry.take(MOST).read_to_end(&mut bytes)?;
     Ok(bytes)
+}
+
+/// The number that is the constant `at` of the code; nothing when it is something else.
+fn constant(archive: &mut Archive, root: &str, at: usize) -> Result<Option<f32>, Error> {
+    let constants = pickle::read(&bytes(archive, &format!("{root}constants.pkl"))?);
+    let read = || {
+        let Value::List(constants) = constants? else {
+            return None;
+        };
+        let Value::Made { of, .. } = constants.get(at)? else {
+            return None;
+        };
+        let (kind, _, stored) = place(of)?;
+        (stored.start == 0 && stored.shape.is_empty()).then_some((kind, stored.key))
+    };
+    let Some((kind, key)) = read() else {
+        return Ok(None);
+    };
+    let bytes = bytes(archive, &format!("{root}constants/{key}"))?;
+    let eight = bytes.first_chunk().copied();
+    let written = match kind.as_str() {
+        "torch.DoubleStorage" => eight.map(|number| f64::from_le_bytes(number).to_string()),
+        "torch.LongStorage" => eight.map(|number| i64::from_le_bytes(number).to_string()),
+        _ => None,
+    };
+    Ok(written.and_then(|number| number.parse().ok()))
 }
 
 /// The code of `class`, `__torch__.a.b.Name`, which is in the file `code/__torch__/a/b.py`.
@@ -155,35 +203,37 @@ impl Parts {
     }
 }
 
-/// Where the numbers of a tensor are. Nothing for whole numbers, such as places in a text.
-fn stored(arguments: &Value, place: &str) -> Result<Option<Stored>, Error> {
-    let read = || {
-        let Value::List(arguments) = arguments else {
-            return None;
-        };
-        let [Value::Outside(storage), start, shape, steps, ..] = arguments.as_slice() else {
-            return None;
-        };
-        let Value::List(storage) = &**storage else {
-            return None;
-        };
-        let [_, kind, key, ..] = storage.as_slice() else {
-            return None;
-        };
-        let stored = Stored {
-            key: key.text()?.to_owned(),
-            start: start.size()?,
-            shape: shape.sizes()?,
-        };
-        Some((kind.text()?.to_owned(), steps.sizes()?, stored))
+/// The kind of numbers that a tensor made of `arguments` has, the steps between them, and where they are.
+fn place(arguments: &Value) -> Option<(String, Vec<usize>, Stored)> {
+    let Value::List(arguments) = arguments else {
+        return None;
     };
+    let [Value::Outside(storage), start, shape, steps, ..] = arguments.as_slice() else {
+        return None;
+    };
+    let Value::List(storage) = &**storage else {
+        return None;
+    };
+    let [_, kind, key, ..] = storage.as_slice() else {
+        return None;
+    };
+    let stored = Stored {
+        key: key.text()?.to_owned(),
+        start: start.size()?,
+        shape: shape.sizes()?,
+    };
+    Some((kind.text()?.to_owned(), steps.sizes()?, stored))
+}
+
+/// Where the numbers of a tensor are. Nothing for whole numbers, such as places in a text.
+fn stored(arguments: &Value, name: &str) -> Result<Option<Stored>, Error> {
     let (kind, steps, stored) =
-        read().ok_or_else(|| Error::model(format!("[{place}] cannot be read")))?;
+        place(arguments).ok_or_else(|| Error::model(format!("[{name}] cannot be read")))?;
     match kind.as_str() {
         "torch.FloatStorage" => {}
         "torch.HalfStorage" | "torch.DoubleStorage" | "torch.BFloat16Storage" => {
             return Err(Error::model(format!(
-                "[{place}] has numbers of [{kind}]; Edgewit reads [torch.FloatStorage]"
+                "[{name}] has numbers of [{kind}]; Edgewit reads [torch.FloatStorage]"
             )));
         }
         _ => return Ok(None),
@@ -191,7 +241,7 @@ fn stored(arguments: &Value, place: &str) -> Result<Option<Stored>, Error> {
     let mut step = 1;
     for (size, own) in stored.shape.iter().zip(&steps).rev() {
         if *size != 1 && *own != step {
-            return Err(Error::model(format!("[{place}] is not in one piece")));
+            return Err(Error::model(format!("[{name}] is not in one piece")));
         }
         step *= size;
     }

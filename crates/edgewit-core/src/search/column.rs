@@ -449,4 +449,4 @@ fn below<T: Copy>(value: T, upper: Bound<T>, cmp: impl Fn(T, T) -> Ordering) -> 
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

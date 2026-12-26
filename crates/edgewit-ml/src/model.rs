@@ -19,8 +19,6 @@ const LOCAL: &[&str] = &[
     "LINEAR_REGRESSION",
     "LOGISTIC_REGRESSION",
     "QUESTION_ANSWERING",
-    "SPARSE_ENCODING",
-    "SPARSE_TOKENIZE",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,7 +151,7 @@ impl Registration {
             content.function = function;
         }
         self.config = config(fields, None, &self.source)?;
-        if self.config.is_none() {
+        if self.config.is_none() && function.needs_config() {
             return Err(Refusal::bad("model config is null"));
         }
         let Source::Content(content) = &mut self.source else {
