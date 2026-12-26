@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [23.4.0](https://github.com/viljami/edgewit/compare/v23.3.0...v23.4.0) - 2026-12-26
+
+### Added
+
+- index policies change under way, and an index says which of its copies are placed ([#776](https://github.com/viljami/edgewit/pull/776))
+
 ## [23.3.0](https://github.com/viljami/edgewit/compare/v23.2.0...v23.3.0) - 2026-12-26
 
 ### Added
