@@ -9,6 +9,7 @@ pub mod bm25;
 pub mod boolean;
 pub mod boosting;
 pub mod by_word;
+pub mod can_match;
 pub mod clauses;
 pub mod collapse;
 pub mod collect;

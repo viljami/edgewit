@@ -121,6 +121,7 @@ mod histogram_frames;
 mod hybrid;
 mod ignore_malformed;
 mod index_blocks;
+mod index_filters;
 mod index_names;
 mod index_options;
 mod index_settings_common;

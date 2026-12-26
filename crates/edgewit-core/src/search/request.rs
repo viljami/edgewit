@@ -12,6 +12,7 @@ use super::{
     profile::Profile,
     query::Query,
     source::SourceFilter,
+    validate,
 };
 use crate::{
     aggs::{self, Agg},
@@ -358,19 +359,25 @@ pub fn search(
 ///
 /// # Errors
 ///
-/// Those of a query, and `parsing_exception` for any other key.
+/// Those of a query under a `parsing_exception`, and one for any other key.
 pub fn count(body: Option<&Node>) -> Result<Query, IndexError> {
-    let mut query = Query::MatchAll { boost: 1.0 };
+    let query = only_query("query", body)?;
+    Ok(query.unwrap_or(Query::MatchAll { boost: 1.0 }))
+}
+
+/// Parses a body that has nothing but a query, called `key`.
+///
+/// # Errors
+///
+/// As [`count`].
+pub fn only_query(key: &str, body: Option<&Node>) -> Result<Option<Query>, IndexError> {
+    let mut query = None;
     for field in body.and_then(Node::fields).unwrap_or_default() {
-        match field.name.as_str() {
-            "query" => query = hybrid::top(&field.value)?.0,
-            name => {
-                return Err(IndexError::parsing(
-                    format!("request does not support [{name}]"),
-                    field.pos,
-                ));
-            }
+        if field.name != key {
+            let why = format!("request does not support [{}]", field.name);
+            return Err(IndexError::parsing(why, field.pos));
         }
+        query = Some(hybrid::top(&field.value).map_err(validate::of_body)?.0);
     }
     Ok(query)
 }

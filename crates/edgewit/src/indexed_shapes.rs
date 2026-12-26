@@ -85,6 +85,7 @@ fn has_query(path: &str) -> bool {
                 | "_delete_by_query"
                 | "_update_by_query"
                 | "_asynchronous_search"
+                | "_field_caps"
         ] | [.., "_validate", "query"]
             | [_, "_explain", _]
     )

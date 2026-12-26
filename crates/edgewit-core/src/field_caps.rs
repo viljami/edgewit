@@ -33,6 +33,11 @@ const METADATA: &[(&str, &str, bool, bool)] = &[
     ("_version", "_version", false, false),
 ];
 
+/// Whether every index has the metadata field `name`.
+pub(crate) fn is_metadata(name: &str) -> bool {
+    METADATA.iter().any(|(known, ..)| *known == name)
+}
+
 /// One field's capabilities in one index.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Caps {
