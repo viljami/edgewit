@@ -217,7 +217,7 @@ GET /vans/_search
 ## Places on a floor plan
 
 `geo_point` and `geo_shape` know only the Earth, whose longitude ends at 180. For a warehouse, a game board or a drawing, use
-`xy_point` and `xy_shape` (vNEXT), whose coordinates are plain numbers in any unit:
+`xy_point` and `xy_shape` (22.8.0), whose coordinates are plain numbers in any unit:
 
 ```json
 PUT /robots
