@@ -85,6 +85,7 @@ export default defineConfig({
 						{ label: 'Words that a model finds', slug: 'guides/sparse-search' },
 						{ label: 'Models over the network', slug: 'guides/models' },
 						{ label: 'Rank with a model', slug: 'guides/reranking' },
+						{ label: 'Learning to rank', slug: 'guides/learning-to-rank' },
 						{ label: 'Ask a model anything', slug: 'guides/ask-a-model' },
 						{ label: 'Models inside Edgewit', slug: 'guides/models-inside-edgewit' },
 						{ label: 'Highlighting', slug: 'guides/highlighting' },
