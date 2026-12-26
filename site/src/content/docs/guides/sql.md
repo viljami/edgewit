@@ -134,7 +134,7 @@ node's memory for [all searches together](../configuration/#limits-that-protect-
 
 ## Joins
 
-*From vNEXT.* A `JOIN` puts the rows of two indices together, here each request with the team that owns its host:
+*From 22.1.0.* A `JOIN` puts the rows of two indices together, here each request with the team that owns its host:
 
 ```sql
 SELECT h.team, count(*) AS failed, max(r.ts) AS last
@@ -171,7 +171,7 @@ applies before a `LEFT JOIN`. Edgewit answers them as SQL says.
 
 ## Subqueries
 
-*From vNEXT.* A `SELECT` in parentheses may stand for a table, for a list, for one value, or for whether there is a row.
+*From 22.1.0.* A `SELECT` in parentheses may stand for a table, for a list, for one value, or for whether there is a row.
 
 ```sql
 -- A table, on its own or in a join. Give it an alias, and name its columns with AS.
