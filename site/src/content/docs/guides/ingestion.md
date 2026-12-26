@@ -321,7 +321,7 @@ makes one of them:
 
 ### Try a policy first
 
-`simulate` shows what a policy would do next with your indices, and does nothing (vNEXT). Give it a stored `policy_id`, or the
+`simulate` shows what a policy would do next with your indices, and does nothing (23.4.0). Give it a stored `policy_id`, or the
 `policy` itself:
 
 ```http
@@ -348,7 +348,7 @@ only when the policy runs.
 ### Change a policy under way
 
 An index keeps the version of the policy that it started with. `PUT` a better version, then hand it to the indices that are
-under way (vNEXT):
+under way (23.4.0):
 
 ```http
 POST _plugins/_ism/change_policy/logs-*

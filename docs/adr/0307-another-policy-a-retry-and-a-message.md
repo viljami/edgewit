@@ -27,7 +27,7 @@ policy again, which started it from the first state. An index whose action had f
 
 - An index that has completed its policy, or has failed, takes no change, as in 3.10.1: the change is noted and never happens.
   After a failure, retry first. The guide says so.
-- In a cluster every node must run vNEXT before a policy may have one of the conditions or `error_notification`, and before these
+- In a cluster every node must run 23.4.0 before a policy may have one of the conditions or `error_notification`, and before these
   two requests are taken. An older node would drop them from the entry.
 - **Documented divergences.** A `cron` condition with an `interval` schedule is refused: 3.10.1 stores it and never leaves the
   state. A missing or unknown time zone is a 400, where 3.10.1 answers 500. An empty `conditions` object is met at once, where

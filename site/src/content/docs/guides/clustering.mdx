@@ -290,7 +290,7 @@ Shards that fit on no node stay unassigned, so leave room for a node that fails.
 `cluster.routing.allocation.total_shards_per_node` does the same for all indices together.
 
 To keep the shards of one index where they are, for example while you compare the nodes under load, let the cluster even out
-everything but that index (vNEXT):
+everything but that index (23.4.0):
 
 ```sh
 curl -X PUT 'localhost:9200/logs/_settings' -H 'content-type: application/json' \

@@ -14,7 +14,7 @@ OpenSearch with one of them failed. They say for one index what the settings of 
   the refusals and the words of `_cluster/allocation/explain` are those of OpenSearch 3.10.1, which names the setting that decided.
 - **They hold wherever the cluster's do:** placing a new copy, moving one that may not stay, evening out the nodes, and how long a
   replica waits for a node that left.
-- **They are part of the index in the cluster state,** as its limit and its filters are, once every member runs vNEXT. An older
+- **They are part of the index in the cluster state,** as its limit and its filters are, once every member runs 23.4.0. An older
   member drops fields it does not know.
 
 ## Consequences
