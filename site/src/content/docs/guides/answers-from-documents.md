@@ -137,6 +137,8 @@ A question needs `cluster:admin/opensearch/ml/predict`; with a conversation also
 
 Two cluster settings turn it off: `plugins.ml_commons.rag_pipeline_feature_enabled` and `plugins.ml_commons.memory_feature_enabled`.
 
+A question that takes more than one search is for [an agent](../agents/).
+
 ## Compared with OpenSearch
 
 The prompts are the same, word for word. One thing is better here: the model gets the latest messages of a conversation. OpenSearch
