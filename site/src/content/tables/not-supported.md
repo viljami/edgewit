@@ -27,7 +27,7 @@
 
 | Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs` |
 
-| ISM | the actions `allocation`, `shrink`, `alias`, `notification`, `rollup`, `transform`, `search_only`, `stop_replication` and `convert_index_to_remote` |
+| ISM | the actions `search_only`, `stop_replication` and `convert_index_to_remote` |
 
 | SQL and PPL | Window functions, full-text functions such as `match`; PPL commands not listed above |
 
