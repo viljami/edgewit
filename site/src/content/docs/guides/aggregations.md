@@ -108,6 +108,23 @@ All four work on fields of single values too.
 
 `key` is the average of the bucket. Four views are fast, and two are slow in their own way.
 
+## Percentiles
+
+`percentiles` says how slow the slowest requests are, `percentile_ranks` how many were faster than a limit. Both
+estimate, in one of two ways:
+
+```json
+{"size": 0, "aggs": {
+  "p": {"percentiles": {"field": "ms", "percents": [50, 99], "hdr": {"number_of_significant_value_digits": 3}}},
+  "under_a_second": {"percentile_ranks": {"field": "ms", "values": [1000], "hdr": {}}}
+}}
+```
+
+| | How exact | For |
+|---|---|---|
+| `tdigest`, the default | best near 0 and 100; a higher `compression` than 100 is closer | any numbers |
+| `hdr` (vNEXT) | `3` digits: within 0.1 % of a value that occurs, at every percent | numbers from 0 up, such as latencies |
+
 ## A map
 
 `geotile_grid` counts the documents in each tile of a web map. The key is `zoom/x/y`, as in the URL of the tile.
@@ -146,6 +163,29 @@ with 4,357,000 km² each on average, over 5, the default, with 253 km², to 15, 
 | `8508996bfffffff` | 1 |
 
 `size`, `bounds` and aggregations inside work as with the tiles.
+
+### Areas and routes
+
+On a `geo_shape` field (vNEXT), `geotile_grid` and `geohash_grid` count a shape in every cell it reaches, and
+`geo_bounds` finds the box around all of them. Two delivery areas and a ferry route:
+
+```json
+{"size": 0, "aggs": {
+  "tiles": {
+    "geotile_grid": {"field": "area", "precision": 10},
+    "aggs": {"names": {"terms": {"field": "name"}}}
+  },
+  "around": {"geo_bounds": {"field": "area"}}
+}}
+```
+
+| `key` | `doc_count` | `names` |
+|---|---|---|
+| `10/583/296` | 3 | centre, ferry, harbour |
+| `10/582/296` | 2 | centre, harbour |
+
+`around` goes from 60.19 N, 24.90 E to 60.10 N, 25.02 E. A fine grid over a large area has many cells:
+100 km by 100 km in the middle of Finland reach about 50 tiles at `precision` 10, and four times as many at each step up.
 
 ### Every tile, in pages
 
