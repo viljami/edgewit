@@ -11,6 +11,7 @@ mod collapsed;
 mod constants;
 mod decimals;
 mod features;
+mod hybrid;
 mod joined;
 mod kept_order;
 mod keyword_columns;

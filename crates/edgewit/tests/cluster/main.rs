@@ -31,6 +31,7 @@ mod forward;
 mod guards;
 mod held;
 mod hidden;
+mod hybrid;
 mod import;
 mod inactive;
 mod index_blocks;
