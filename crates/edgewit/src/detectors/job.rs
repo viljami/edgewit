@@ -34,7 +34,7 @@ const PAST_AT_ONCE: usize = 1;
 /// Starts the job, which works through `api`: that of the whole cluster, without sign-in.
 pub fn start(source: Source, api: Router) {
     let api = Arc::new(api);
-    source.node.api.set(&api);
+    source.node.api.set(&api, Arc::clone(&source.engine));
     tokio::spawn(job(source, api));
 }
 

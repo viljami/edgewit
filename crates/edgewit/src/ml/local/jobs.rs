@@ -80,7 +80,7 @@ pub async fn register(
 }
 
 /// Keeps a new task, which this node is working on from then on.
-async fn begin<T: Send + 'static>(
+pub(in crate::ml) async fn begin<T: Send + 'static>(
     state: &AppState,
     edit: impl FnOnce(&mut Registry, At) -> Result<(T, String), Refusal> + Send + 'static,
 ) -> Result<(T, String), OpenSearchError> {
@@ -110,8 +110,13 @@ async fn ended<T>(state: &AppState, task: &str, done: Result<T, OpenSearchError>
             None
         }
     };
-    held(&state.node.ml.local.running).remove(task);
+    over(state, task);
     done
+}
+
+/// Notes that nobody works on `task` any more.
+pub(in crate::ml) fn over(state: &AppState, task: &str) {
+    held(&state.node.ml.local.running).remove(task);
 }
 
 /// Fetches the model `wanted` and keeps it, and gives its id.

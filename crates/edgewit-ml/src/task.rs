@@ -1,7 +1,7 @@
-//! What became of registering or deploying a model.
+//! What became of registering or deploying a model, or of running an agent.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
@@ -26,6 +26,9 @@ pub struct Task {
     /// Why it failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// What an agent answered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response: Option<Map<String, Value>>,
     pub worker_node: Vec<String>,
     pub create_time: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]

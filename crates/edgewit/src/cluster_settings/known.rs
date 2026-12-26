@@ -131,6 +131,8 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (ml::REMOTE, Kind::Bool, "true"),
     (ml::CONVERSATIONS, Kind::Bool, "true"),
     (ml::GENERATED, Kind::Bool, "true"),
+    (ml::AGENTS, Kind::Bool, "true"),
+    (ml::MCP, Kind::Bool, "false"),
     (ml::VIA_URL, Kind::Bool, "false"),
     (ml::TRUSTED_URL, Kind::Text, ml::DEFAULT_TRUSTED_URL),
     (ml::ML_NODES, Kind::Bool, "true"),

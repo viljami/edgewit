@@ -1,0 +1,11 @@
+Assistant:
+---------------------
+${parameters.llm_tool_selection_response}
+
+Human: TOOL RESPONSE of ${parameters.tool_name}: 
+---------------------
+Tool input:
+${parameters.tool_input}
+
+Tool output:
+${parameters.observation}

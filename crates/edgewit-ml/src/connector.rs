@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::{
     Refusal,
-    action::{Action, PREDICT},
+    action::{Action, EXECUTE, PREDICT},
     client::ClientConfig,
     fields::{list, object, text, texts, unsupported},
     template::fill,
@@ -231,6 +231,23 @@ impl Connector {
         actions
             .find(|action| action.action_type == PREDICT)
             .ok_or_else(|| Refusal::bad(format!("no {PREDICT} action found")))
+    }
+
+    /// The connector for a tool, which runs the action for that.
+    ///
+    /// # Errors
+    ///
+    /// It has none.
+    pub fn for_tool(&self) -> Result<Self, Refusal> {
+        let found = self.actions.iter().find(|one| one.action_type == EXECUTE);
+        let mut action = found
+            .ok_or_else(|| Refusal::bad(format!("no {EXECUTE} action found")))?
+            .clone();
+        PREDICT.clone_into(&mut action.action_type);
+        Ok(Self {
+            actions: vec![action],
+            ..self.clone()
+        })
     }
 
     /// The connector as the API shows it: without its credential.

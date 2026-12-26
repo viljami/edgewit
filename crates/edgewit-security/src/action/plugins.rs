@@ -213,6 +213,21 @@ fn ml(method: &str, rest: &[&str]) -> Access {
         ("GET" | "HEAD", ["tasks", _]) => "cluster:admin/opensearch/ml/tasks/get",
         ("DELETE", ["tasks", _]) => "cluster:admin/opensearch/ml/tasks/delete",
         (method, ["memory", rest @ ..]) => memory(method, rest),
+        (_, ["agents", "_register"]) => "cluster:admin/opensearch/ml/agents/register",
+        (_, ["agents", "_search"]) => "cluster:admin/opensearch/ml/agents/search",
+        ("GET" | "HEAD", ["agents", _]) => "cluster:admin/opensearch/ml/agents/get",
+        ("PUT", ["agents", _]) => "cluster:admin/opensearch/ml/agents/update",
+        ("DELETE", ["agents", _]) => "cluster:admin/opensearch/ml/agents/delete",
+        (_, ["agents", _, "_execute"] | ["tools", "_execute", _]) => {
+            "cluster:admin/opensearch/ml/execute"
+        }
+        (_, ["mcp"]) => "cluster:admin/opensearch/ml/mcp/server",
+        (_, ["mcp", "tools", "_register"]) => "cluster:admin/opensearch/ml/mcp_tools/register",
+        (_, ["mcp", "tools", "_update"]) => "cluster:admin/opensearch/ml/mcp_tools/update",
+        (_, ["mcp", "tools", "_remove"]) => "cluster:admin/opensearch/ml/mcp_tools/remove",
+        (_, ["mcp", "tools", ..]) => "cluster:admin/opensearch/ml/mcp_tools/list",
+        (_, ["tools"]) => "cluster:admin/opensearch/ml/tools/list",
+        (_, ["tools", _]) => "cluster:admin/opensearch/ml/tools/get",
         _ => UNCLASSIFIED,
     }])
 }

@@ -2,6 +2,7 @@
 //! the same two indices. With security on, a conversation is only there for the user who began it. Here is what the node
 //! does with them; the API is in [`conversations`] and [`messages`].
 
+mod chat;
 pub mod conversations;
 pub mod messages;
 
@@ -253,7 +254,7 @@ impl Memory {
     /// # Errors
     ///
     /// It is not there, or somebody else began it.
-    async fn conversation(&self, id: &str) -> Result<Value, OpenSearchError> {
+    pub(crate) async fn conversation(&self, id: &str) -> Result<Value, OpenSearchError> {
         let found = self.document(CONVERSATIONS, id).await?;
         let found = found.ok_or_else(|| missing("Memory", id))?;
         match &self.user {
@@ -277,7 +278,7 @@ impl Memory {
     }
 
     /// The last `count` messages of the conversation `id`, the oldest first.
-    pub(super) async fn recent(&self, id: &str, count: u32) -> Result<Value, OpenSearchError> {
+    pub(crate) async fn recent(&self, id: &str, count: u32) -> Result<Value, OpenSearchError> {
         self.conversation(id).await?;
         let newest = json!({"create_time": "desc"});
         let page = Page {
@@ -293,7 +294,7 @@ impl Memory {
     }
 
     /// Adds `message` to the conversation `id`: the id of the message.
-    pub(super) async fn remember(
+    pub(crate) async fn remember(
         &self,
         id: &str,
         mut message: Map<String, Value>,

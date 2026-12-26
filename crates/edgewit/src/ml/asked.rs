@@ -27,8 +27,8 @@ use crate::{error::OpenSearchError, node::Node, security};
 const PREDICT: &str = "cluster:admin/opensearch/ml/predict";
 
 /// What a caller needs to have a conversation read, and to have something added to it.
-const READ: &str = "cluster:admin/opensearch/ml/memory/interaction/list";
-const ADD: &str = "cluster:admin/opensearch/ml/memory/interaction/create";
+pub(crate) const READ: &str = "cluster:admin/opensearch/ml/memory/interaction/list";
+pub(crate) const ADD: &str = "cluster:admin/opensearch/ml/memory/interaction/create";
 
 /// How many requests of one write or search are under way at once.
 const AT_ONCE: usize = 8;
@@ -74,7 +74,7 @@ fn needed(wish: &Wish) -> &'static str {
 }
 
 /// Refuses a `caller` who may not do `action`.
-fn allowed(caller: Option<&Subject>, action: &'static str) -> Result<(), IndexError> {
+pub(crate) fn allowed(caller: Option<&Subject>, action: &'static str) -> Result<(), IndexError> {
     let refused = caller.filter(|caller| !caller.privileges.allows_cluster(action));
     refused.map_or(Ok(()), |caller| {
         Err(security::forbidden([action], &caller.user).into())
