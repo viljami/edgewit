@@ -1,7 +1,9 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Column, Columns, Expression, Item, Op, Order, Select, Statement, compared, parse};
+use super::{
+    Column, Columns, Expression, Item, Op, Order, Select, Statement, compared, parse, select_of,
+};
 use crate::sql::{
     SqlError,
     expression::{Aggregate, Expr, Function, Join},
@@ -332,4 +334,28 @@ fn an_answer_goes_in_the_place_of_its_subquery() {
         })
     };
     assert_eq!(named(answered), named(of("7")));
+}
+
+#[rstest]
+#[case::a_field_of_a_table("SELECT 1 FROM a e JOIN b d ON true", "d.k", "k")]
+#[case::another_name("SELECT 1 FROM a e JOIN b d ON true", "dk", "dk")]
+#[case::a_field_in_an_object("SELECT 1 FROM a e JOIN b d ON true", "o.k", "o.k")]
+#[case::the_only_table("SELECT e.k FROM (SELECT o AS e FROM a LIMIT 1) e", "e.k", "e.k")]
+fn a_column_of_a_join_is_named_without_its_table(
+    #[case] sql: &str,
+    #[case] name: &str,
+    #[case] expected: &str,
+) {
+    assert_eq!(select_of(sql).outer_name(name), expected);
+}
+
+#[test]
+fn an_index_can_be_read_as_a_table() {
+    let table = select_of("SELECT a FROM ex WHERE b > 1").as_table();
+    assert_eq!((table.index.as_str(), table.tables.len()), ("", 1));
+    assert!(table.filter.is_some());
+
+    let mut indices = Vec::new();
+    table.indices(&mut indices);
+    assert_eq!(indices, ["ex"]);
 }
