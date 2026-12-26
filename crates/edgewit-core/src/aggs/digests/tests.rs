@@ -77,15 +77,18 @@ fn read(name: &str, mut body: Value) -> Result<AggKind, IndexError> {
 }
 
 #[rstest]
-#[case::default(json!({}), COMPRESSION, &PERCENTS)]
-#[case::none(json!({"tdigest": {"compression": 0}}), 0.0, &PERCENTS)]
-#[case::given(json!({"tdigest": {"compression": 7}, "percents": ["50", 1]}), 7.0, &[1.0, 50.0])]
-fn percentiles_are_read(#[case] body: Value, #[case] compression: f64, #[case] percents: &[f64]) {
+#[case::default(json!({}), Sketch::Digest(COMPRESSION), &PERCENTS)]
+#[case::none(json!({"tdigest": {"compression": 0}}), Sketch::Digest(0.0), &PERCENTS)]
+#[case::given(json!({"tdigest": {"compression": 7}, "percents": ["50", 1]}), Sketch::Digest(7.0), &[1.0, 50.0])]
+#[case::histogram(json!({"hdr": {}}), Sketch::Hdr(3), &PERCENTS)]
+#[case::histogram_with_all_digits(json!({"hdr": {"number_of_significant_value_digits": "5"}}), Sketch::Hdr(5), &PERCENTS)]
+#[case::histogram_with_a_part_of_a_digit(json!({"hdr": {"number_of_significant_value_digits": 2.5}}), Sketch::Hdr(2), &PERCENTS)]
+fn percentiles_are_read(#[case] body: Value, #[case] sketch: Sketch, #[case] percents: &[f64]) {
     let expected = AggKind::Percentiles {
         of: percents.to_vec(),
         is_ranks: false,
         keyed: true,
-        compression,
+        sketch,
     };
     assert_eq!(read("percentiles", body).unwrap(), expected);
 }
@@ -101,6 +104,13 @@ fn the_compression_of_a_deviation_is_read() {
 #[rstest]
 #[case::less_than_none("percentiles", json!({"tdigest": {"compression": -1}}), "[compression] must be greater than or equal to 0. Found [-1.0]")]
 #[case::unknown_inside("percentiles", json!({"tdigest": {"x": 1}}), "[tdigest] unknown field [x]")]
+#[case::negative_digits("percentiles", json!({"hdr": {"number_of_significant_value_digits": -1}}), "[numberOfSignificantValueDigits] must be between 0 and 5")]
+#[case::too_many_digits("percentile_ranks", json!({"hdr": {"number_of_significant_value_digits": 6}}), "[numberOfSignificantValueDigits] must be between 0 and 5")]
+#[case::digits_in_words("percentiles", json!({"hdr": {"number_of_significant_value_digits": "x"}}), "For input string: \"x\"")]
+#[case::no_digits("percentiles", json!({"hdr": {"number_of_significant_value_digits": null}}), "[hdr] number_of_significant_value_digits doesn't support values of type: VALUE_NULL")]
+#[case::unknown_in_hdr("percentiles", json!({"hdr": {"digits": 1}}), "[hdr] unknown field [digits]")]
+#[case::both("percentiles", json!({"hdr": {}, "tdigest": {}}), "Only one percentiles method should be declared.")]
+#[case::no_object("percentiles", json!({"hdr": 3}), "[percentiles] hdr doesn't support values of type: VALUE_NUMBER")]
 #[case::no_deviation("median_absolute_deviation", json!({"compression": 0}), "[compression] must be greater than 0. Found [0.0] in [x]")]
 #[case::unknown_deviation("median_absolute_deviation", json!({"x": 1}), "[median_absolute_deviation] unknown field [x]")]
 fn a_digest_that_cannot_be_is_refused(

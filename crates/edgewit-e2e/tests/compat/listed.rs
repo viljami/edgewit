@@ -2,7 +2,11 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::call::call;
+use crate::{
+    call::{call, ok},
+    index::{delete_index_quietly, put_index, unique_name},
+    refused_definitions,
+};
 
 /// The cases called `name` in `list`.
 pub fn cases(list: &str, name: &str) -> Vec<Value> {
@@ -67,5 +71,37 @@ pub async fn documents_are_changed(list: &str) {
             others.push(format!("{case}\n  {found}"));
         }
     }
+    none(&others);
+}
+
+/// Runs each aggregation of `list` on its documents, in an index whose name starts with `name`.
+pub async fn aggregations_answer(list: &str, name: &str) {
+    let list: Value = serde_json::from_str(list).unwrap();
+    let name = unique_name(name);
+    let body = json!({"settings": {"number_of_shards": 1}, "mappings": list["mappings"]});
+    put_index(&name, Some(&body)).await;
+    for (id, document) in list["documents"].as_array().unwrap().iter().enumerate() {
+        let path = format!("/{name}/_doc/{id}");
+        call("PUT", &path, Some(&document.to_string())).await;
+    }
+    ok("POST", &format!("/{name}/_refresh"), None).await;
+
+    let mut others = Vec::new();
+    for case in list["answers"].as_array().unwrap() {
+        let (agg, expected) = (&case[0], &case[1]);
+        let body = json!({"size": 0, "aggs": {"a": agg}}).to_string();
+        let (_, answer) = call("POST", &format!("/{name}/_search"), Some(&body)).await;
+        let found = answer.get("error").map_or_else(
+            || answer["aggregations"]["a"].clone(),
+            |error| {
+                let shard = error.pointer("/failed_shards/0/reason");
+                refused_definitions::told(shard.unwrap_or(error)).into()
+            },
+        );
+        if found != *expected {
+            others.push(format!("{agg}\n  {expected}\n  {found}"));
+        }
+    }
+    delete_index_quietly(&name).await;
     none(&others);
 }
