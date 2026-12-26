@@ -1,0 +1,112 @@
+---
+source: crates/edgewit-e2e/tests/compat/memory_retention.rs
+expression: reports
+---
+{
+  "first": {
+    "container_id": "ID",
+    "effective_policy": {
+      "history": {
+        "max_count": 1
+      },
+      "long_term": {
+        "max_count": 2,
+        "retention_days": 10
+      },
+      "sessions": {
+        "max_count": 2,
+        "retention_days": 10
+      }
+    },
+    "evaluated_at": "[time]",
+    "pinned_would_skip": 2,
+    "policy_source": "stored",
+    "total_would_delete": 10,
+    "warnings": [
+      "orphan sweep has not yet observed this container (no baseline); orphaned working memory would be deferred one orphan_ttl_days window before any deletion"
+    ],
+    "would_delete": {
+      "history": {
+        "by_reason": {
+          "max_count": 2,
+          "retention_days": 0
+        },
+        "total": 2
+      },
+      "long_term": {
+        "by_reason": {
+          "max_count": 1,
+          "retention_days": 1
+        },
+        "total": 2
+      },
+      "sessions": {
+        "by_reason": {
+          "max_count": 2,
+          "retention_days": 1
+        },
+        "total": 3
+      },
+      "working_memory": {
+        "by_reason": {
+          "cascade": 3,
+          "orphan": 0,
+          "ttl": 0
+        },
+        "total": 3
+      }
+    }
+  },
+  "later": {
+    "container_id": "ID",
+    "effective_policy": {
+      "history": {
+        "max_count": 1
+      },
+      "long_term": {
+        "max_count": 2,
+        "retention_days": 10
+      },
+      "sessions": {
+        "max_count": 2,
+        "retention_days": 10
+      }
+    },
+    "evaluated_at": "[time]",
+    "pinned_would_skip": 2,
+    "policy_source": "stored",
+    "total_would_delete": 12,
+    "warnings": [],
+    "would_delete": {
+      "history": {
+        "by_reason": {
+          "max_count": 2,
+          "retention_days": 0
+        },
+        "total": 2
+      },
+      "long_term": {
+        "by_reason": {
+          "max_count": 1,
+          "retention_days": 1
+        },
+        "total": 2
+      },
+      "sessions": {
+        "by_reason": {
+          "max_count": 2,
+          "retention_days": 1
+        },
+        "total": 3
+      },
+      "working_memory": {
+        "by_reason": {
+          "cascade": 3,
+          "orphan": 2,
+          "ttl": 0
+        },
+        "total": 5
+      }
+    }
+  }
+}

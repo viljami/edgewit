@@ -177,3 +177,81 @@ async fn a_container_calls_a_model_only_for_who_may() {
     let expected = "no permissions for [cluster:admin/opensearch/ml/predict]";
     assert!(reason.starts_with(expected), "{answer}");
 }
+
+/// The job of the cluster removes what ran out, whoever it belongs to; a dry run only looks at what its sender may use.
+#[tokio::test(flavor = "multi_thread")]
+async fn memories_run_out_for_everybody() {
+    let mut people = people().await;
+    let name = |name: &str| format!("plugins.ml_commons.memory.{name}");
+    let on = json!({"persistent": {name("retention_enabled"): true, name("retention_job_throttle_seconds"): 1}});
+    people.cluster.auth = Some(secured::login("admin"));
+    let (status, answer) = people
+        .cluster
+        .call(
+            people.at,
+            Method::PUT,
+            "/_cluster/settings",
+            Some(&on.to_string()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let rules = json!({"configuration": {"retention_policy": {"sessions": {"max_count": 1}}}});
+    for user in ["kirk", "uhura"] {
+        people.done(user, &format!("PUT /{user}"), &rules).await;
+        for session in ["a", "b"] {
+            let said = json!({"structured_data": {"n": 1}, "namespace": {"session_id": format!("{user}-{session}")}});
+            people
+                .done(user, &format!("POST /{user}/memories"), &said)
+                .await;
+        }
+    }
+    for (user, expected) in [("uhura", vec!["uhura"]), ("admin", vec!["kirk", "uhura"])] {
+        let all = people
+            .done(user, "POST /_retention/_dry_run", &Value::Null)
+            .await;
+        let results = all["results"].as_array().expect("results");
+        let ids: Vec<_> = results
+            .iter()
+            .map(|result| &result["container_id"])
+            .collect();
+        assert_eq!(ids, expected);
+        for result in results {
+            assert_eq!(result["total_would_delete"], 2, "{result}");
+        }
+    }
+    let (status, _) = people
+        .ask("uhura", "POST /kirk/_retention/_dry_run", &Value::Null)
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, answer) = people
+        .ask("uhura", "POST /_retention/_execute", &Value::Null)
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        answer["error"]["reason"],
+        "Only administrators (all_access) may trigger the memory retention job on demand."
+    );
+    // As if the last run had been long ago, for the manager, whichever node that is.
+    let last = json!({"schedule": {"interval": {"start_time": 1}}}).to_string();
+    people.cluster.auth = Some(secured::login("admin"));
+    let path = "/.plugins-ml-jobs/_doc/MEMORY_RETENTION?refresh=true";
+    let (status, answer) = people
+        .cluster
+        .call(people.at, Method::PUT, path, Some(&last))
+        .await;
+    assert!(status.is_success(), "{answer}");
+    let all = json!({"query": {"match_all": {}}});
+    for user in ["kirk", "uhura"] {
+        let mut left = Vec::new();
+        for _ in 0..300 {
+            let search = format!("POST /{user}/memories/sessions/_search");
+            let found = people.done(user, &search, &all).await;
+            left = secured::ids(&found["hits"]["hits"]);
+            if left.len() == 1 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(left, [format!("{user}-b")]);
+    }
+}

@@ -19,6 +19,7 @@ mod plans;
 mod refusals;
 mod remembering;
 mod rerank;
+mod retention;
 mod setup;
 mod sparse;
 

@@ -109,20 +109,8 @@ fn a_sparse_model_has_no_dimension() {
     }),
     "Strategies require both an LLM model and embedding model to be configured. Missing: LLM model (llm_id). Strategies use LLM for fact extraction and embedding model for semantic search."
 )]
-#[case::working_memory_for_days(
-    json!({"retention_policy": {"working": {"retention_days": 3}}}),
-    "Working memory retention cannot be configured directly. Working memory is deleted when its parent session expires. To control message lifetime, configure retention on \"sessions\" instead."
-)]
-#[case::history_for_days(
-    json!({"retention_policy": {"history": {"retention_days": 3}}}),
-    "retention_days is not supported for history memory type"
-)]
-#[case::another_memory(
+#[case::rules_for_memories_that_it_does_not_know(
     json!({"retention_policy": {"zz": {}}}), "unknown memory type: zz"
-)]
-#[case::none_kept(
-    json!({"retention_policy": {"sessions": {"max_count": 0}}}),
-    "max_count must be a positive integer or null"
 )]
 fn a_configuration_that_cannot_be(#[case] value: Value, #[case] reason: &str) {
     let refused = read(&value).expect_err("no configuration");
@@ -135,16 +123,18 @@ fn as_many_facts_as_can_be_compared() {
 }
 
 #[test]
-fn memories_cannot_run_out_yet() {
-    let value = json!({"retention_policy": {"sessions": {"retention_days": 1, "max_count": 1}}});
-    let refused = read(&value).expect_err("no configuration");
-    assert_eq!(refused.status, 403);
-    assert!(
-        refused.reason.starts_with("Cannot set retention_policy:"),
-        "{}",
-        refused.reason
+fn memories_run_out_by_rules_that_can_change() {
+    let mut config = full_with(
+        "retention_policy",
+        json!({"sessions": {"retention_days": 1}}),
     );
-    assert!(read(&json!({"retention_policy": null})).is_ok());
+    let change = json!({"retention_policy": {"history": {"max_count": 2}}});
+    config.update(&change, &String::new).expect("a change");
+    let expected = json!({"sessions": {"retention_days": 1}, "history": {"max_count": 2}});
+    assert_eq!(config.show()["retention_policy"], expected);
+    let kept = read(&config.show()).expect("a configuration");
+    assert_eq!(kept, config);
+    assert_eq!(full().get("retention_policy"), None);
 }
 
 #[rstest]

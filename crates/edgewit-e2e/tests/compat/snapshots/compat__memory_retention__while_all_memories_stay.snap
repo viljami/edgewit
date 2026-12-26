@@ -1,0 +1,86 @@
+---
+source: crates/edgewit-e2e/tests/compat/memory_retention.rs
+expression: refused
+---
+{
+  "a new container": [
+    403,
+    [
+      "status_exception",
+      "Cannot set retention_policy: the memory retention feature is not enabled. To enable it, please update the cluster setting plugins.ml_commons.memory.retention_enabled"
+    ]
+  ],
+  "a run": [
+    200,
+    {
+      "acknowledged": false,
+      "message": "Memory retention is disabled (plugins.ml_commons.memory.retention_enabled=false); nothing was triggered.",
+      "status": "retention_disabled",
+      "triggered": false
+    }
+  ],
+  "pinned": [
+    403,
+    [
+      "status_exception",
+      "Cannot set pinned: the memory retention feature is not enabled. To enable it, please update the cluster setting plugins.ml_commons.memory.retention_enabled"
+    ]
+  ],
+  "rules": [
+    403,
+    [
+      "status_exception",
+      "Cannot set retention_policy: the memory retention feature is not enabled. To enable it, please update the cluster setting plugins.ml_commons.memory.retention_enabled"
+    ]
+  ],
+  "rules for nobody": [
+    403,
+    [
+      "status_exception",
+      "Cannot set retention_policy: the memory retention feature is not enabled. To enable it, please update the cluster setting plugins.ml_commons.memory.retention_enabled"
+    ]
+  ],
+  "rules that cannot be": [
+    400,
+    [
+      "illegal_argument_exception",
+      "max_count must be a positive integer or null"
+    ]
+  ],
+  "what would go": [
+    200,
+    {
+      "container_id": "ID",
+      "effective_policy": {},
+      "evaluated_at": "[time]",
+      "pinned_would_skip": 0,
+      "policy_source": "none",
+      "total_would_delete": 0,
+      "warnings": [
+        "retention is disabled cluster-wide (plugins.ml_commons.memory.retention_enabled=false); the scheduled job will not run, so nothing would be deleted"
+      ],
+      "would_delete": {
+        "history": {
+          "by_reason": {},
+          "total": 0
+        },
+        "long_term": {
+          "by_reason": {},
+          "total": 0
+        },
+        "sessions": {
+          "by_reason": {},
+          "total": 0
+        },
+        "working_memory": {
+          "by_reason": {
+            "cascade": 0,
+            "orphan": 0,
+            "ttl": 0
+          },
+          "total": 0
+        }
+      }
+    }
+  ]
+}

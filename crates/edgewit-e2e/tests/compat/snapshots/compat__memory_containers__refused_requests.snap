@@ -28,11 +28,6 @@ expression: refused
     "illegal_argument_exception",
     "Invalid working memory type: zz. Must be one of: CONVERSATIONAL, DATA"
   ],
-  "memories that run out": [
-    403,
-    "status_exception",
-    "Cannot set retention_policy: the memory retention feature is not enabled. To enable it, please update the cluster setting plugins.ml_commons.memory.retention_enabled"
-  ],
   "no dimension": [
     400,
     "illegal_argument_exception",
