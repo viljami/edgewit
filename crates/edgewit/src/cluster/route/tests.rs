@@ -156,6 +156,22 @@ fn document(index: &str, id: &str) -> Kind {
     "/_plugins/_alerting/monitors/m/_acknowledge/alerts",
     Kind::Manager
 )]
+#[case::workflow_new(Method::POST, "/_plugins/_alerting/workflows", Kind::Metadata)]
+#[case::workflow_put(Method::PUT, "/_plugins/_alerting/workflows/w", Kind::Metadata)]
+#[case::workflow_delete(Method::DELETE, "/_plugins/_alerting/workflows/w", Kind::Metadata)]
+#[case::workflow_get(Method::GET, "/_plugins/_alerting/workflows/w", Kind::Local)]
+#[case::workflow_alerts(Method::GET, "/_plugins/_alerting/workflows/alerts", Kind::Local)]
+#[case::workflow_run(
+    Method::POST,
+    "/_plugins/_alerting/workflows/w/_execute",
+    Kind::Manager
+)]
+#[case::workflow_acknowledge(
+    Method::POST,
+    "/_plugins/_alerting/workflows/w/_acknowledge/alerts",
+    Kind::Manager
+)]
+#[case::comment(Method::POST, "/_plugins/_alerting/comments/a", Kind::Local)]
 #[case::async_search_stats(Method::GET, "/_plugins/_asynchronous_search/stats", Kind::NodesStats)]
 #[case::async_search_stats_of(
     Method::GET,
