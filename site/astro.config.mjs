@@ -83,6 +83,7 @@ export default defineConfig({
 						{ label: 'Vector search', slug: 'guides/vector-search' },
 						{ label: 'Search by meaning', slug: 'guides/semantic-search' },
 						{ label: 'Models over the network', slug: 'guides/models' },
+						{ label: 'Models inside Edgewit', slug: 'guides/models-inside-edgewit' },
 						{ label: 'Highlighting', slug: 'guides/highlighting' },
 						{ label: 'The words of a document', slug: 'guides/words-of-a-document' },
 						{ label: 'Aggregations', slug: 'guides/aggregations' },

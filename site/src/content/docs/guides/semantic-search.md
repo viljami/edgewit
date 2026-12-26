@@ -7,7 +7,7 @@ A search for "engine is overheating" should find the note "Motor too hot to touc
 takes a model: one that turns texts into vectors, close to each other when they mean the same.
 
 Edgewit (vNEXT) asks the model for you, when a document comes in and when somebody searches. The parts are those of
-OpenSearch's neural search plugin. You need a [model that Edgewit can call](../models/); here its id is `embedder`, and its
+OpenSearch's neural search plugin. You need a model: [one that runs inside Edgewit](../models-inside-edgewit/), or [one that it calls](../models/); here its id is `embedder`, and its
 vectors have 384 numbers.
 
 ## Make vectors while documents come in

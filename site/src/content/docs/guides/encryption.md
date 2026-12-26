@@ -48,6 +48,9 @@ data, and as much free space as the largest file. A start that is stopped goes o
 deleted, but flash memory keeps deleted blocks for a while: for data that must not be found there, start with an empty disk and
 [restore a snapshot](../backups/).
 
+**Keys of models, monitors and notification channels** that were there before the first start with a key stayed readable until they were
+changed, in releases before vNEXT. If you turned encryption on in such a release, save them again once.
+
 **A link in the data directory,** such as `indices` that leads to a larger disk, is followed. Before 10.0.0, the first start with a
 key left the files behind it readable, and their indices could not be searched any more. If that happened to you, start once with
 [`encryption.decrypt`](#turn-it-off) on 10.0.0 or later, and then with the key alone. Do not decrypt such a node before 10.0.0:
@@ -127,7 +130,7 @@ listens and needs as much free space as the largest one. The log says when it is
 | | |
 |---|---|
 | Encrypted | everything in `data_dir`, but for what follows |
-| Readable | the node's id and version (`node.json`), the sizes and times of files, `geoip` databases, and files you put in `data_dir` yourself, such as certificates |
+| Readable | the node's id and version (`node.json`), the sizes and times of files, `geoip` databases, the files of [models inside Edgewit](../models-inside-edgewit/), and files you put in `data_dir` yourself, such as certificates |
 | With a key of their own | [snapshots](#encrypt-snapshots), and indices kept in object storage |
 | Not protected | a running device: whoever is root there can read Edgewit's memory. Turn swap off, or encrypt it |
 

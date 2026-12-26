@@ -5,7 +5,7 @@ description: Connect Edgewit to OpenAI, Cohere, Amazon Bedrock or a model server
 
 A model turns text into something a search can use: an embedding, which is a list of numbers that says what the text means,
 or a score for how well a text answers a question. Edgewit (22.0.0) asks models that run somewhere else: at a service, or on
-a machine in your network. The API is that of OpenSearch's ML Commons plugin, so its requests and its connector blueprints
+a machine in your network. [Small models can also run inside Edgewit](../models-inside-edgewit/). The API is that of OpenSearch's ML Commons plugin, so its requests and its connector blueprints
 work.
 
 With a model for embeddings, Edgewit can [search by meaning](../semantic-search/): it makes the vectors of your documents while
@@ -141,7 +141,6 @@ turn that on are refused.
 
 ## Limits
 
-- Models do not run inside Edgewit, so `function_name` is always `remote`.
 - Functions written in Painless are refused, as [everywhere](../../reference/compatibility/).
 - `google_cloud`, `mcp_sse` and `mcp_streamable_http` are refused as protocols.
 - There are no batches and no streams.
