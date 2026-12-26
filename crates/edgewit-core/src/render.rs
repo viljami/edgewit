@@ -53,6 +53,7 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(limit) = meta.settings.shards_per_node {
         settings["routing"]["allocation"]["total_shards_per_node"] = limit.to_string().into();
     }
+    meta.settings.enabled.render(&mut settings);
     for (key, value) in &meta.settings.without_effect {
         let name = key.trim_start_matches("index.");
         *place(&mut settings, name) = crate::settings::default_fields::shown(key, value);

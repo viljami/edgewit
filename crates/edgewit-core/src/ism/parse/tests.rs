@@ -15,7 +15,7 @@ fn policy(action: &str) -> String {
     )
 }
 
-fn told(error: &IndexError) -> Value {
+pub(in crate::ism) fn told(error: &IndexError) -> Value {
     let mut told = json!({"type": error.kind.as_str(), "reason": error.reason});
     let detail = error.detail.as_deref();
     if let Some(cause) =
@@ -79,4 +79,38 @@ fn actions_may_be_no_list(#[case] actions: &str, #[case] count: usize) {
     );
     let policy = Policy::parse("p", policy.as_bytes(), 0).unwrap();
     assert_eq!(policy.states[0].actions.len(), count);
+}
+
+/// Conditions of a transition and `error_notification` with OpenSearch 3.10.1's answers, as in [`LIST`].
+#[rstest]
+#[case(include_str!("conditions.json"), "", ", \"transitions\": [{\"state_name\": \"s\", \"conditions\": GIVEN}]")]
+#[case(include_str!("error_notifications.json"), "\"error_notification\": GIVEN, ", ", \"transitions\": []")]
+fn the_rest_of_a_policy_is_read_as_listed(
+    #[case] list: &str,
+    #[case] before: &str,
+    #[case] after: &str,
+) {
+    let list: Vec<(String, Value)> = serde_json::from_str(list).unwrap();
+    let mut others = Vec::new();
+    for (given, expected) in &list {
+        let policy = format!(
+            "{{\"policy\": {{\"description\": \"x\", {before}\"default_state\": \"s\", \"states\": \
+             [{{\"name\": \"s\", \"actions\": []{after}}}]}}}}"
+        );
+        let policy = policy.replace("GIVEN", given);
+        let found = match Policy::parse("p", policy.as_bytes(), 0) {
+            Ok(policy) => {
+                let shown = policy.render(1);
+                match &shown["states"][0]["transitions"][0] {
+                    Value::Null => shown["error_notification"].clone(),
+                    transition => transition["conditions"].clone(),
+                }
+            }
+            Err(error) => told(&error),
+        };
+        if found != *expected {
+            others.push(format!("{given}\n  {expected}\n  {found}"));
+        }
+    }
+    assert!(others.is_empty(), "{}", others.join("\n"));
 }

@@ -31,6 +31,9 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(&[Method::POST], routes!(ism::add)))
         .routes(documented(&[Method::POST], routes!(ism::remove)))
+        .routes(documented(&[Method::POST], routes!(ism::change_policy)))
+        .routes(documented(&[Method::POST], routes!(ism::retry)))
+        .routes(documented(&[Method::POST], routes!(ism::simulate)))
         .routes(documented(&[Method::GET], routes!(ism::explain_all)))
         .routes(documented(&[Method::GET], routes!(ism::explain)))
 }

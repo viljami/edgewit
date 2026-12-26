@@ -275,3 +275,40 @@ async fn a_node_takes_no_more_shards_of_an_index_than_its_limit() {
         .await;
     assert!(copies_by_node(&rows).values().all(|copies| *copies == 1));
 }
+
+/// ADR 0308.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_index_says_which_of_its_copies_are_placed() {
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.node("c1");
+    let body = r#"{"settings":{"number_of_shards":1,"number_of_replicas":1,
+        "index.routing.allocation.enable":"primaries"}}"#;
+    let (status, created) = cluster
+        .call(coordinator, Method::PUT, "/logs", Some(body))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    let health = cluster.get(coordinator, "/_cluster/health").await;
+    assert_eq!(
+        (&health["status"], &health["unassigned_shards"]),
+        (&"yellow".into(), &1.into())
+    );
+    let explained = cluster
+        .get(coordinator, "/_cluster/allocation/explain")
+        .await;
+    assert_eq!(
+        explained["node_allocation_decisions"][0]["deciders"][0]["explanation"],
+        "replica allocations are forbidden due to index setting [index.routing.allocation.enable=primaries]",
+        "{explained}"
+    );
+
+    let change = Some(r#"{"index.routing.allocation.enable":null}"#);
+    let (status, changed) = cluster
+        .call(coordinator, Method::PUT, "/logs/_settings", change)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{changed}");
+    cluster
+        .wait(coordinator, "/_cluster/health", |health| {
+            health["status"] == "green"
+        })
+        .await;
+}

@@ -12,7 +12,7 @@ use crate::{
     catalog::IndexMeta,
     data_stream::aliases,
     error::IndexError,
-    ism::{self, Policy},
+    ism::{self, Condition, Policy},
     mapping::Unindexed,
     progress::Progress,
     search::{self, Target, request},
@@ -264,6 +264,19 @@ impl Engine {
         Ok(())
     }
 
+    /// Checks that every node of the cluster knows what the ISM request `what` leaves in the entry of an index.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` while an older node is in the cluster.
+    pub fn check_ism(&self, what: &str) -> Result<(), IndexError> {
+        let since = ism::condition::SINCE;
+        if self.peers().is_some_and(|peers| !peers.all_have(since)) {
+            return Err(too_old(what, since));
+        }
+        Ok(())
+    }
+
     /// Checks that every node of the cluster can read `policy`: an older one knows only some of the ISM actions and
     /// conditions.
     ///
@@ -282,16 +295,16 @@ impl Engine {
                 return Err(too_old(&what, since));
             }
         }
-        let budget = policy
-            .states
-            .iter()
-            .flat_map(|state| &state.transitions)
-            .find_map(|transition| transition.conditions.as_ref()?.budget());
-        if let Some(name) = budget
-            && !peers.all_have(ism::budget::SINCE)
-        {
-            let what = format!("the ISM condition [{name}]");
-            return Err(too_old(&what, ism::budget::SINCE));
+        let transitions = policy.states.iter().flat_map(|state| &state.transitions);
+        let conditions = transitions.filter_map(|transition| transition.conditions.as_ref());
+        for (name, since) in conditions.filter_map(Condition::since) {
+            if !peers.all_have(since) {
+                let what = format!("the ISM condition [{name}]");
+                return Err(too_old(&what, since));
+            }
+        }
+        if policy.error_notification.is_some() && !peers.all_have(ism::condition::SINCE) {
+            return Err(too_old("[error_notification]", ism::condition::SINCE));
         }
         Ok(())
     }

@@ -4,7 +4,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{
-    Policy, SCHEMA_VERSION, jobs,
+    Policy, SCHEMA_VERSION,
+    change::Change,
+    jobs,
+    run::TRANSITION,
     shrink::{self, Copy},
 };
 
@@ -38,6 +41,8 @@ pub struct Managed {
     pub failed_job: Option<String>,
     /// The copy that the current shrink action makes.
     pub copy: Option<Copy>,
+    /// The policy that the index goes to next.
+    pub change: Option<Change>,
     pub failed: bool,
     pub consumed_retries: u64,
     pub policy_completed: bool,
@@ -53,7 +58,8 @@ pub struct Phase {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActionMeta {
     pub name: String,
-    pub start_time: i64,
+    /// `None` once a failed action is to be tried again.
+    pub start_time: Option<i64>,
     pub index: usize,
     pub failed: bool,
 }
@@ -104,10 +110,15 @@ impl Managed {
                 );
             }
             if let (None, Some(action)) = (&self.transition_to, &self.action) {
+                let index = if action.name == TRANSITION {
+                    json!(-1)
+                } else {
+                    json!(action.index)
+                };
                 let mut shown = json!({
                     "name": action.name,
                     "start_time": action.start_time,
-                    "index": action.index,
+                    "index": index,
                     "failed": action.failed,
                     "consumed_retries": self.consumed_retries,
                     "last_retry_time": 0,

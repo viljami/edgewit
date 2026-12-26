@@ -9,6 +9,8 @@ mod actions;
 pub mod aliases;
 pub mod budget;
 pub mod calls;
+pub mod change;
+pub mod condition;
 pub mod force_merge;
 pub mod indices;
 mod jobs;
@@ -21,17 +23,20 @@ mod shrink;
 mod snapshot;
 pub mod store;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json};
 
 pub use self::action::{Action, ActionKind, Allocation, Retry, Rollover, Snapshot};
+pub use self::condition::Condition;
+use self::notification::Notification;
 use self::parse::{
-    array, field, invalid, invalid_field, items, object, parse_state, parse_template,
+    array, field, invalid, invalid_field, items, misplaced, object, parse_error_notification,
+    parse_state, parse_template,
 };
 use crate::{
     catalog::glob_matches,
     error::{ErrorKind, IndexError},
-    json_tree,
+    json_tree::{self, Kind, Node},
 };
 
 /// What OpenSearch 3.10.1 reports as a policy's `schema_version` on `GET`; a `PUT` answers 1.
@@ -59,6 +64,8 @@ pub struct Policy {
     pub states: Vec<State>,
     /// `None` renders as `null`.
     pub ism_template: Option<Vec<IsmTemplate>>,
+    /// Who is told when an action has failed for good.
+    pub error_notification: Option<Notification>,
     /// Who wrote the policy: rollup and transform jobs that it makes have this user's permissions.
     pub user: Option<Value>,
 }
@@ -74,34 +81,6 @@ pub struct State {
 pub struct Transition {
     pub state_name: String,
     pub conditions: Option<Condition>,
-}
-
-/// A transition's condition. `Always` is an empty `conditions` object.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Condition {
-    Always,
-    MinIndexAge(String),
-    MinDocCount(u64),
-    MinSize(String),
-    MinRolloverAge(String),
-    /// Edgewit's: the indices of the policy take more than this, and this index is the oldest of them, or old enough
-    /// that those after it alone take more (ADR 0165).
-    MaxTotalSize(String),
-    /// Edgewit's: a disk with a copy of the index has less than this free, a size or a percentage, and the older
-    /// indices of the policy do not make up for it (ADR 0165).
-    MinFreeDisk(String),
-}
-
-impl Condition {
-    /// Its name in a policy, when releases before [`budget::SINCE`] cannot read it.
-    pub(crate) fn budget(&self) -> Option<&'static str> {
-        match self {
-            Self::MaxTotalSize(_) => Some("max_total_size"),
-            Self::MinFreeDisk(_) => Some("min_free_disk"),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -133,13 +112,25 @@ impl Policy {
         if body.iter().all(u8::is_ascii_whitespace) {
             return Err(IndexError::parse("request body is required"));
         }
-        let value: Value = serde_json::from_slice(body)
-            .map_err(|err| IndexError::of(ErrorKind::JsonParseException, format!("{err}")))?;
-        let text = str::from_utf8(body).unwrap_or_default();
-        let tree = json_tree::parse_repeated(text)
+        serde_json::from_slice::<IgnoredAny>(body)
+            .map_err(|err| IndexError::of(ErrorKind::JsonParseException, err.to_string()))?;
+        let body = str::from_utf8(body).unwrap_or_default();
+        let tree = json_tree::parse_repeated(body)
             .map_err(|why| IndexError::of(ErrorKind::JsonParseException, why))?;
+        match field(&tree, "policy") {
+            Some(policy) if policy.fields().is_some() => Self::read(id, policy, now_ms),
+            _ => Err(invalid("description is null")),
+        }
+    }
+
+    /// Reads the object `node`, a policy, as of `now_ms`.
+    fn read(id: &str, node: &Node, now_ms: i64) -> Result<Self, IndexError> {
+        if node.fields().is_none() {
+            return Err(misplaced("START_OBJECT", node));
+        }
+        let value = node.to_value();
         let empty = Map::new();
-        let policy = object(value.get("policy"), &empty);
+        let policy = object(Some(&value), &empty);
         if let Some(key) = policy
             .keys()
             .find(|key| !POLICY_FIELDS.contains(&key.as_str()))
@@ -150,8 +141,7 @@ impl Policy {
         let description = text("description").ok_or_else(|| invalid("description is null"))?;
         let default_state =
             text("default_state").ok_or_else(|| invalid("default_state is null"))?;
-        let states = field(&tree, "policy")
-            .and_then(|policy| field(policy, "states"))
+        let states = field(node, "states")
             .map_or(&[][..], items)
             .iter()
             .map(parse_state)
@@ -165,6 +155,10 @@ impl Policy {
                     .collect::<Result<Vec<_>, _>>()?,
             ),
         };
+        let error_notification = field(node, "error_notification")
+            .filter(|given| !matches!(given.kind, Kind::Null))
+            .map(parse_error_notification)
+            .transpose()?;
         let parsed = Self {
             id: id.to_owned(),
             description,
@@ -172,6 +166,7 @@ impl Policy {
             default_state,
             states,
             ism_template,
+            error_notification,
             user: None,
         };
         parsed.check()?;
@@ -217,7 +212,7 @@ impl Policy {
             "description": self.description,
             "last_updated_time": self.last_updated_time,
             "schema_version": schema_version,
-            "error_notification": null,
+            "error_notification": self.error_notification.as_ref().map(Notification::render),
             "default_state": self.default_state,
             "states": self.states.iter().map(State::render).collect::<Vec<_>>(),
             "ism_template": self.ism_template.as_ref().map(|templates| {
@@ -256,15 +251,7 @@ impl Transition {
     fn render(&self) -> Value {
         let mut out = json!({"state_name": self.state_name});
         if let Some(condition) = &self.conditions {
-            out["conditions"] = match condition {
-                Condition::Always => json!({}),
-                Condition::MinIndexAge(text) => json!({"min_index_age": text}),
-                Condition::MinDocCount(docs) => json!({"min_doc_count": docs}),
-                Condition::MinSize(text) => json!({"min_size": text}),
-                Condition::MinRolloverAge(text) => json!({"min_rollover_age": text}),
-                Condition::MaxTotalSize(text) => json!({"max_total_size": text}),
-                Condition::MinFreeDisk(text) => json!({"min_free_disk": text}),
-            };
+            out["conditions"] = condition.render();
         }
         out
     }

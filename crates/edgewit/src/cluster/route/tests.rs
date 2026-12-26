@@ -163,6 +163,7 @@ fn document(index: &str, id: &str) -> Kind {
     Kind::NodesStats
 )]
 #[case::ism_policy(Method::PUT, "/_plugins/_ism/policies/p", Kind::Metadata)]
+#[case::ism_change(Method::POST, "/_plugins/_ism/change_policy/logs", Kind::Metadata)]
 #[case::ism_explain(Method::GET, "/_plugins/_ism/explain/logs", Kind::Local)]
 #[case::rollup_job(Method::PUT, "/_plugins/_rollup/jobs/j", Kind::Metadata)]
 #[case::rollup_start(Method::POST, "/_plugins/_rollup/jobs/j/_start", Kind::Metadata)]

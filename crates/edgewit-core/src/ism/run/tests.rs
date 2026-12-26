@@ -125,7 +125,7 @@ fn action(index: usize, step: &str, status: &str) -> Managed {
         }),
         action: Some(ActionMeta {
             name: "snapshot".to_owned(),
-            start_time: 0,
+            start_time: Some(0),
             index,
             failed: false,
         }),
@@ -151,6 +151,7 @@ fn whether_a_snapshot_is_next(#[case] managed: Managed, #[case] next: bool) {
     assert_eq!(goes_out(&managed), next);
 }
 
-mod actions;
+pub(super) mod actions;
 mod asks;
+mod change;
 mod shrink;

@@ -319,6 +319,74 @@ makes one of them:
 - The old index stays until you delete it, for example with a `delete` action in the next state. Check that searches use the
   copy by then: `switch_aliases` moves the aliases, and `aliases` gives the copy new ones.
 
+### Try a policy first
+
+`simulate` shows what a policy would do next with your indices, and does nothing (vNEXT). Give it a stored `policy_id`, or the
+`policy` itself:
+
+```http
+POST _plugins/_ism/simulate
+{"policy_id": "logs", "indices": ["logs-*"]}
+```
+
+```json
+{"simulate_results": [{
+  "index_name": "logs-2026-12-21", "index_uuid": "…", "policy_id": "logs", "is_managed": true,
+  "current_state": "hot", "current_action": "transition",
+  "transition_evaluation": [{
+    "state_name": "gone", "condition_met": false,
+    "condition_type": "min_index_age", "current_value": "5.2d", "required_value": "7d"
+  }],
+  "next_state": null
+}]}
+```
+
+`next_state` is where the first condition that is met leads. While the state still has actions to do, the answer shows the
+next one as `current_action` and no transitions. `max_total_size` and `min_free_disk` look at every disk, so they are judged
+only when the policy runs.
+
+### Change a policy under way
+
+An index keeps the version of the policy that it started with. `PUT` a better version, then hand it to the indices that are
+under way (vNEXT):
+
+```http
+POST _plugins/_ism/change_policy/logs-*
+{"policy_id": "logs", "include": [{"state": "hot"}]}
+```
+
+- The index stays in the state it is in and goes on by the new version when ISM runs next. If the actions of that state are not
+  the same kinds as before, it finishes them first.
+- `"state": "warm"` sends it to that state instead.
+- `include` picks the indices in these states. Without it, every index that the path names changes.
+- An index that has completed its policy does not take the change, as in OpenSearch: `remove` it and `add` it again.
+
+When an action has failed for the last time, the index waits for you. Say so in the policy, beside `states`, and a
+[channel](../notifications/) hears of it:
+
+```json
+"error_notification": {
+  "channel": {"id": "ops"},
+  "message_template": {"source": "{{ctx.index}} is stuck in {{ctx.state.name}}: {{ctx.info.message}}"}
+}
+```
+
+Remove the cause, then let the index try again. `{"state": "warm"}` as the body starts from that state:
+
+```http
+POST _plugins/_ism/retry/logs-2026-12-21
+```
+
+Change the policy of a failed index after the retry, not before: a failed index does not take the change.
+
+A state can also end by three more conditions:
+
+| Condition | The state ends |
+|---|---|
+| `{"min_state_age": "2d"}` | when the index has been in it for two days |
+| `{"no_alias": true}` | when no alias points to the index. `false` waits for one |
+| `{"cron": {"cron": {"expression": "0 3 * * SUN", "timezone": "Europe/Helsinki"}}}` | at the next Sunday, 03:00, after its actions are done |
+
 ### Keep a disk from filling up
 
 Seven days of logs fit on the disk until a busy week. Two conditions of Edgewit's own delete the oldest indices by the

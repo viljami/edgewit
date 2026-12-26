@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{bytes, bytes_text, given_ms, time_ms};
+use super::{bytes, bytes_text, given_ms, time_ms, time_text};
 
 #[rstest]
 #[case::days("30d", Some(2_592_000_000))]
@@ -39,8 +39,23 @@ fn byte_sizes(#[case] text: &str, #[case] expected: Option<u64>) {
 #[case::below_a_kilobyte(1023, "1023b")]
 #[case::whole(12 << 20, "12mb")]
 #[case::a_tenth(4608, "4.5kb")]
-#[case::rounded_up_to_whole(2047, "2kb")]
-#[case::no_limit(u64::MAX, "16384pb")]
+#[case::never_rounded_up(2047, "1.9kb")]
+#[case::no_limit(u64::MAX, "16383.9pb")]
 fn sizes_as_text(#[case] bytes: u64, #[case] expected: &str) {
     assert_eq!(bytes_text(bytes), expected);
+}
+
+/// Each as `POST _plugins/_ism/simulate` of OpenSearch 3.10.1 shows it.
+#[rstest]
+#[case::nothing(0, "0ms")]
+#[case::a_part_of_a_second(999, "999ms")]
+#[case::a_second(1000, "1s")]
+#[case::never_rounded_up(1999, "1.9s")]
+#[case::almost_a_minute(59_999, "59.9s")]
+#[case::without_a_tenth(61_000, "1m")]
+#[case::minutes(6_000_000, "1.6h")]
+#[case::hours(36 * 3_600_000, "1.5d")]
+#[case::days(99 * 86_400_000, "99d")]
+fn times_as_text(#[case] ms: i64, #[case] expected: &str) {
+    assert_eq!(time_text(ms), expected);
 }

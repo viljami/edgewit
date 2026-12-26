@@ -47,6 +47,9 @@ fn ism(method: &str, rest: &[&str]) -> Access {
         (["policies", _], _) => "cluster:admin/opendistro/ism/policy/write",
         (["add", ..], _) => "cluster:admin/opendistro/ism/managedindex/add",
         (["remove", ..], _) => "cluster:admin/opendistro/ism/managedindex/remove",
+        (["change_policy", ..], _) => "cluster:admin/opendistro/ism/managedindex/change",
+        (["retry", ..], _) => "cluster:admin/opendistro/ism/managedindex/retry",
+        (["simulate"], _) => "cluster:admin/opendistro/ism/policy/simulate",
         (["explain", ..], _) => "cluster:admin/opendistro/ism/managedindex/explain",
         _ => UNCLASSIFIED,
     };

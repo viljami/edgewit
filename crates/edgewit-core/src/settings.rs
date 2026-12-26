@@ -109,6 +109,9 @@ pub struct IndexSettings {
     /// [`SHARDS_PER_NODE`], as given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shards_per_node: Option<i32>,
+    /// `index.routing.{allocation,rebalance}.enable` (ADR 0308).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub enabled: Enabled,
     /// [`FOLLOWER_OF`]: the leader index of a follower index, which only replication writes to (ADR 0087).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follower_of: Option<String>,
@@ -162,6 +165,7 @@ impl Default for IndexSettings {
             blocks: Blocks::default(),
             routing_allocation: std::collections::BTreeMap::new(),
             shards_per_node: None,
+            enabled: Enabled::default(),
             follower_of: None,
             segment_replication: false,
             remote_store: None,
@@ -328,6 +332,7 @@ impl IndexSettings {
             },
             (key, value)
                 if self.limits.set(key, value)?
+                    || self.enabled.set(key, value)?
                     || self.blocks.set(key, value)?
                     || self.lenient.set(key, value)? => {}
             // [`analysis`] has these as they were given.
@@ -422,14 +427,15 @@ fn boolean(value: &str) -> Result<bool, IndexError> {
     }
 }
 
-/// Whether `blocks` need not be stored.
-fn is_default(blocks: &Blocks) -> bool {
-    *blocks == Blocks::default()
+/// Whether `part` need not be stored.
+fn is_default<T: Default + PartialEq>(part: &T) -> bool {
+    *part == T::default()
 }
 
 pub mod blocks;
 pub mod default_fields;
 pub mod defaults;
+pub mod enabled;
 mod follower;
 pub(crate) mod given;
 mod knn;
@@ -451,6 +457,7 @@ mod update;
 mod without_effect;
 
 pub use blocks::{Blocks, Level};
+pub use enabled::Enabled;
 pub use lenient::Lenient;
 pub use limits::Limits;
 pub use queries::{ActiveCopies, QueryRules};

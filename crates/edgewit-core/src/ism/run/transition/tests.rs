@@ -70,6 +70,16 @@ fn engine(dir: &Path) -> (Engine, IndexMeta) {
 
 /// The entry of `logs`, rolled over 500 ms before `NOW`, after a check of a state that `conditions` end.
 fn checked(engine: &Engine, meta: &IndexMeta, conditions: &Value) -> Managed {
+    checked_after(engine, meta, conditions, None)
+}
+
+/// The same after `step`.
+fn checked_after(
+    engine: &Engine,
+    meta: &IndexMeta,
+    conditions: &Value,
+    step: Option<Step>,
+) -> Managed {
     let policy = json!({"policy": {"description": "d", "default_state": "first", "states": [
         {"name": "first", "actions": [], "transitions": [
             {"state_name": "second", "conditions": conditions}
@@ -83,6 +93,7 @@ fn checked(engine: &Engine, meta: &IndexMeta, conditions: &Value) -> Managed {
             start_time: 0,
         }),
         rollover_time: Some(NOW - 500),
+        step,
         ..Managed::default()
     };
     let api = &Nothing;
@@ -130,6 +141,64 @@ fn a_size_is_met_from_its_limit_on(#[case] more: u64, #[case] expected: (&str, O
     let (_, _, bytes) = engine.stats_of("logs").unwrap();
     let conditions = json!({"min_size": format!("{}b", bytes + more)});
     assert_eq!(status(&checked(&engine, &meta, &conditions)), expected);
+}
+
+/// `logs` has been in its state since 1970, and has no alias.
+#[rstest]
+#[case::so_long_in_its_state(json!({"min_state_age": format!("{NOW}ms")}), LEAVES)]
+#[case::not_so_long(json!({"min_state_age": format!("{}ms", NOW + 1)}), STAYS)]
+#[case::without_alias(json!({"no_alias": true}), LEAVES)]
+#[case::with_an_alias(json!({"no_alias": false}), STAYS)]
+fn a_state_or_an_alias_ends_the_wait(
+    #[case] conditions: Value,
+    #[case] expected: (&str, Option<&str>),
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, mut meta) = engine(dir.path());
+    assert_eq!(status(&checked(&engine, &meta, &conditions)), expected);
+    meta.aliases
+        .insert("a".to_owned(), crate::alias::Alias::default());
+    if conditions.get("no_alias").is_some() {
+        assert_ne!(status(&checked(&engine, &meta, &conditions)), expected);
+    }
+}
+
+/// `NOW` is 22:13:20 UTC and 00:13:20 in Helsinki. The index has waited for a minute.
+#[rstest]
+#[case::a_minute_that_came("13 22 * * *", "UTC", None, LEAVES)]
+#[case::in_its_zone("13 0 * * *", "Europe/Helsinki", None, LEAVES)]
+#[case::a_minute_before("12 22 * * *", "UTC", None, STAYS)]
+#[case::a_minute_to_come("14 22 * * *", "UTC", None, STAYS)]
+#[case::late_enough("12 22 * * *", "UTC", Some(80_000), LEAVES)]
+#[case::later_still("12 22 * * *", "UTC", Some(80_001), STAYS)]
+fn a_time_ends_the_wait_that_began_before_it(
+    #[case] expression: &str,
+    #[case] zone: &str,
+    #[case] delay: Option<i64>,
+    #[case] expected: (&str, Option<&str>),
+) {
+    let mut cron = json!({"expression": expression, "timezone": zone});
+    if let Some(delay) = delay {
+        cron["schedule_delay"] = json!(delay);
+    }
+    let conditions = json!({"cron": {"cron": cron}});
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, meta) = engine(dir.path());
+    let since = |start_time| {
+        let step = Step {
+            name: TRANSITION_STEP.to_owned(),
+            start_time,
+            status: "condition_not_met".to_owned(),
+        };
+        checked_after(&engine, &meta, &conditions, Some(step))
+    };
+    assert_eq!(status(&since(NOW - 60_000)), expected);
+    assert_eq!(status(&since(NOW)), STAYS);
+    assert_eq!(
+        status(&checked(&engine, &meta, &conditions)),
+        STAYS,
+        "it begins to wait"
+    );
 }
 
 /// Its documents cannot be counted, its age can.

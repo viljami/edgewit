@@ -13,7 +13,7 @@ const SINCE: (u64, u64) = (3, 16);
 /// Starts one move of a copy that may not stay on its node to the lightest live data node that is
 /// below the low watermark, passes the index's filters and awareness, and holds no copy of that shard: a replica
 /// before a primary.
-/// Only copies `cluster.routing.allocation.enable` allows (ADR 0133), and only while no copy is moving or being copied, so one move runs at a time. Whether a move started.
+/// Only copies that the cluster's or the index's `routing.allocation.enable` allows (ADR 0133, 0308), and only while no copy is moving or being copied, so one move runs at a time. Whether a move started.
 pub(super) fn evacuate(state: &mut ClusterState, load: &Load, rules: &Rules) -> bool {
     let copies = || {
         state
@@ -45,25 +45,21 @@ pub(super) fn evacuate(state: &mut ClusterState, load: &Load, rules: &Rules) -> 
                 && state.over_limit(load, uuid, node, true).is_none()
         })
     };
-    let find = |on: &dyn Fn(&Copies) -> Vec<&String>| {
+    let enables = state.enables();
+    let find = |copy: Copy, on: &dyn Fn(&Copies) -> Vec<&String>| {
         copies().enumerate().find_map(|(position, (uuid, copies))| {
+            if !enables.of(uuid).allocates(copy) {
+                return None;
+            }
             on(copies)
                 .into_iter()
                 .find(|node| leaves(uuid, copies, node))
                 .and_then(|from| Some((position, from.clone(), target(uuid, copies, from)?)))
         })
     };
-    let enable = state.enable();
-    let Some((position, from, to)) = enable
-        .allocates(Copy::Replica)
-        .then(|| find(&|copies| copies.replicas.iter().collect()))
-        .flatten()
-        .or_else(|| {
-            enable
-                .allocates(Copy::Primary)
-                .then(|| find(&|copies| copies.primary.iter().collect()))
-                .flatten()
-        })
+    let Some((position, from, to)) =
+        find(Copy::Replica, &|copies| copies.replicas.iter().collect())
+            .or_else(|| find(Copy::Primary, &|copies| copies.primary.iter().collect()))
     else {
         return false;
     };

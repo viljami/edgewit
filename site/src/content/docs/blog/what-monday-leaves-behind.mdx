@@ -75,5 +75,6 @@ differences are on purpose:
 - An index that already has as few shards as you ask for is done. OpenSearch 3.10.1 fails there.
 - The jobs run with the permissions of the user who wrote the policy, never with more.
 
-Still missing are the `cron` condition and the API that moves an index to another policy.
+Later releases added the `cron` condition, [another policy for an index under way, and a message when one
+fails](../../guides/ingestion/#change-a-policy-under-way).
 [The ingestion guide](../../guides/ingestion/#move-summarize-and-tell) lists what every action takes.

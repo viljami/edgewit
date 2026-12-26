@@ -289,6 +289,18 @@ curl -X PUT 'localhost:9200/logs/_settings' -H 'content-type: application/json' 
 Shards that fit on no node stay unassigned, so leave room for a node that fails.
 `cluster.routing.allocation.total_shards_per_node` does the same for all indices together.
 
+To keep the shards of one index where they are, for example while you compare the nodes under load, let the cluster even out
+everything but that index (vNEXT):
+
+```sh
+curl -X PUT 'localhost:9200/logs/_settings' -H 'content-type: application/json' \
+  -d '{"index.routing.rebalance.enable": "none"}'
+```
+
+`index.routing.allocation.enable` says which of its copies may be put on a node at all: `all`, `primaries`, `new_primaries` or
+`none`. Both come before the settings of the cluster, so `all` lets one index have replicas while
+`cluster.routing.allocation.enable` keeps the others from it.
+
 ## Restarting a node
 
 When a data node leaves, its replicas wait for it for `index.unassigned.node_left.delayed_timeout` (1 minute by

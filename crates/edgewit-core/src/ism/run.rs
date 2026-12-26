@@ -1,7 +1,10 @@
 //! Steps each managed index through its policy (ADR 0016), one step per run as OpenSearch's ISM runner does:
 //! initialize the policy, run the state's next action, check the state's transitions, enter the next state.
 
+mod change;
+mod facts;
 mod rollover;
+pub mod simulate;
 mod transition;
 
 use std::{cell::OnceCell, collections::BTreeMap};
@@ -94,13 +97,14 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
         }
     }
     let mut failures = Vec::new();
+    let mut failed = Vec::new();
     let changed = peers::change(engine.peers().as_deref(), &mut || {
         let Ok(managed) = store.all_managed() else {
             failures = unread();
             return Ok(());
         };
         for (name, entry) in managed {
-            let uuid = entry.uuid.clone();
+            let (uuid, has_failed) = (entry.uuid.clone(), entry.failed);
             let next = match index_of(&name, &entry) {
                 None => Ok(Outcome::Deleted),
                 Some(_) if goes_out(&entry) => match asked.remove(&name) {
@@ -111,7 +115,12 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
                 Some(meta) => step(&run, &meta, entry),
             };
             let result = match next {
-                Ok(Outcome::Keep(next)) => store.record(&name, &uuid, Some(*next)),
+                Ok(Outcome::Keep(next)) => {
+                    if next.failed && !has_failed {
+                        failed.push((name.clone(), (*next).clone()));
+                    }
+                    store.record(&name, &uuid, Some(*next))
+                }
                 Ok(Outcome::Deleted) => store.record(&name, &uuid, None),
                 Err(err) => Err(err),
             };
@@ -124,6 +133,10 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
     if let Err(reason) = changed {
         failures.push(format!("publishing what changed failed: {reason}"));
     }
+    let sent = failed
+        .iter()
+        .map(|(name, managed)| notification::tell(name, managed, api));
+    failures.extend(sent.filter_map(Result::err));
     failures
 }
 
@@ -158,6 +171,8 @@ fn goes_out(managed: &Managed) -> bool {
 /// The place in its state's actions of the one `managed` runs next.
 fn next_action(managed: &Managed) -> usize {
     match (&managed.action, &managed.step) {
+        // The state's actions are done: this is no place of one.
+        (Some(action), _) if action.name == TRANSITION => usize::MAX,
         (Some(action), Some(step)) if action_done(step) => action.index + 1,
         (Some(action), _) => action.index,
         (None, _) => 0,
@@ -192,7 +207,11 @@ fn advance(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outc
         ..
     } = *run;
     let Some(policy) = managed.policy.clone() else {
-        let Some((policy, seq_no)) = engine.ism().policy(&managed.policy_id)? else {
+        let change = managed.change.take();
+        if let Some(change) = &change {
+            managed.policy_id.clone_from(&change.policy_id);
+        }
+        let Some((mut policy, seq_no)) = engine.ism().policy(&managed.policy_id)? else {
             managed.failed = true;
             managed.info = message(&format!(
                 "Fail to load policy: {} with seqNo null primaryTerm null",
@@ -200,8 +219,12 @@ fn advance(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outc
             ));
             return Ok(Outcome::Keep(Box::new(managed)));
         };
+        let state = change.and_then(|change| {
+            policy.user = change.user;
+            change.state
+        });
         managed.state = Some(Phase {
-            name: policy.default_state.clone(),
+            name: state.unwrap_or_else(|| policy.default_state.clone()),
             start_time: now_ms,
         });
         managed.info = message(&format!("Successfully initialized policy: {}", policy.id));
@@ -213,6 +236,12 @@ fn advance(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outc
         return Ok(Outcome::Keep(Box::new(managed)));
     }
     if let Some(next) = managed.transition_to.take() {
+        if policy.state(&next).is_none() {
+            let why = format!("Failed to find state={next} in policy={}", policy.id);
+            super::change::fail(&mut managed, &why);
+            managed.transition_to = Some(next);
+            return Ok(Outcome::Keep(Box::new(managed)));
+        }
         managed.state = Some(Phase {
             name: next,
             start_time: now_ms,
@@ -226,10 +255,19 @@ fn advance(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outc
         .map(|state| state.name.clone())
         .unwrap_or_default();
     let Some(state) = policy.state(&state_name) else {
+        let since = managed.state.as_ref().map_or(0, |state| state.start_time);
+        let state = format!("StateMetaData(name={state_name}, startTime={since})");
+        let why = format!("Failed to find state={state} in policy={}", policy.id);
+        super::change::fail(&mut managed, &why);
         return Ok(Outcome::Keep(Box::new(managed)));
     };
     let next_action = next_action(&managed);
-    if let Some(action) = state.actions.get(next_action) {
+    let action = state.actions.get(next_action);
+    if super::change::is_due(&managed, action.is_some()) {
+        change::run(engine, &mut managed, action.is_none(), now_ms)?;
+        return Ok(Outcome::Keep(Box::new(managed)));
+    }
+    if let Some(action) = action {
         if managed
             .action
             .as_ref()
@@ -237,7 +275,7 @@ fn advance(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outc
         {
             managed.action = Some(ActionMeta {
                 name: action.name().to_owned(),
-                start_time: now_ms,
+                start_time: Some(now_ms),
                 index: next_action,
                 failed: false,
             });
@@ -264,7 +302,8 @@ fn timed_out(managed: &mut Managed, action: &Action, now_ms: i64) -> bool {
     let Some(running) = &mut managed.action else {
         return false;
     };
-    if limit.is_none_or(|limit| now_ms.saturating_sub(running.start_time) <= limit) {
+    let start = *running.start_time.get_or_insert(now_ms);
+    if limit.is_none_or(|limit| now_ms.saturating_sub(start) <= limit) {
         return false;
     }
     running.failed = true;
@@ -372,6 +411,8 @@ fn action_done(step: &Step) -> bool {
 }
 
 /// The step that checks a state's transitions.
+/// What `explain` names as the action of an index that waits for a transition.
+pub(super) const TRANSITION: &str = "transition";
 pub(super) const TRANSITION_STEP: &str = "attempt_transition_step";
 
 /// Counts a failed attempt; past the action's `retries` the index's policy fails.

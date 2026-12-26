@@ -77,14 +77,36 @@ pub fn bytes_text(bytes: u64) -> String {
         scale = scale.saturating_mul(1024);
         unit += 1;
     }
-    // Tenths of the unit, rounded half up, in whole numbers so no float is needed.
+    // Whole tenths of the unit: the rest is left out, as in Java.
     let (bytes, scale) = (u128::from(bytes), u128::from(scale));
-    let tenths = (bytes * 10 + scale / 2) / scale;
+    let tenths = bytes * 10 / scale;
     let (whole, tenth) = (tenths / 10, tenths % 10);
     if tenth == 0 {
         format!("{whole}{}", UNITS[unit])
     } else {
         format!("{whole}.{tenth}{}", UNITS[unit])
+    }
+}
+
+/// A time as OpenSearch's `TimeValue` writes it: one decimal of the largest unit, without a trailing `.0` (`1.5h`, `59.9s`,
+/// `3ms`).
+#[must_use]
+pub fn time_text(ms: i64) -> String {
+    const UNITS: [(i64, &str); 4] = [
+        (86_400_000, "d"),
+        (3_600_000, "h"),
+        (60_000, "m"),
+        (1000, "s"),
+    ];
+    let unit = UNITS.iter().find(|(length, _)| ms >= *length);
+    let Some((length, unit)) = unit else {
+        return format!("{ms}ms");
+    };
+    let (whole, tenth) = (ms / length, ms % length * 10 / length);
+    if tenth == 0 {
+        format!("{whole}{unit}")
+    } else {
+        format!("{whole}.{tenth}{unit}")
     }
 }
 
