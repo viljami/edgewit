@@ -8,7 +8,7 @@ use crate::sm::cron::Cron;
 
 /// The first release that knows the conditions of ADR 0307 and `error_notification`: an older node cannot read a
 /// policy with them.
-pub const SINCE: (u64, u64) = (23, 3);
+pub const SINCE: (u64, u64) = (23, 4);
 
 /// A transition's condition. `Always` is an empty `conditions` object.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -18,7 +18,7 @@ pub const REBALANCE: &str = "cluster.routing.rebalance.enable";
 pub const SINCE: (u64, u64) = (6, 0);
 
 /// The first version that applies the settings of an index.
-pub const SINCE_OF_INDEX: (u64, u64) = (23, 3);
+pub const SINCE_OF_INDEX: (u64, u64) = (23, 4);
 
 /// The values of [`ALLOCATION`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
