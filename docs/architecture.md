@@ -101,6 +101,7 @@ column scans in `column`), collects and orders hits (`collect`, `sort`) and coun
 the response (`render`). `search::search` runs its `Matching` collector next to the hits collector.
 `histogram` parses both histograms, `histogram::keys` gives the buckets that a value or a range is in, `histogram::limits` resolves
 `extended_bounds` and `hard_bounds`, and `order` parses the `order` of every aggregation that has one (ADR 0225).
+`value_type` says what values are read as when a request names a type (ADR 0292).
 `date_render` writes dates in a field's format. For Grafana (M11, ADR 0027): `extended` renders `extended_stats`;
 `pipeline` runs the pipeline aggregations over the finished answer (ADR 0148): `arrange` orders and checks them, `path`
 reads a `buckets_path`, `parent` changes the buckets it stands in and `sibling` sums up those beside it, with `moving`
