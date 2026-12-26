@@ -1,0 +1,186 @@
+//! A forest of random cut trees over a stream, whose trees each keep a sample of the points of their own.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    blame::Blame,
+    numbers::{count, is_same, shift_in},
+    points::Points,
+    random::Random,
+    sampler::{Said, Sampler},
+    tree::Tree,
+    visit,
+};
+
+/// How many trees there are.
+pub const TREES: usize = 50;
+
+/// How many points each keeps.
+pub const SAMPLE: usize = 256;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Forest {
+    points: Points,
+    trees: Vec<(Sampler, Tree)>,
+    /// The last values of the stream, which the next point starts with.
+    recent: Vec<f32>,
+    /// How many values the stream has at a time.
+    step: usize,
+    /// How many times the stream had values.
+    seen: u64,
+    /// How many of them it takes before the forest says something.
+    ready_after: u64,
+}
+
+/// A point that some trees have near another one.
+pub struct Near {
+    pub point: Vec<f32>,
+    pub distance: f64,
+    pub trees: u32,
+}
+
+impl Forest {
+    /// For points of the last `size` values of a stream that has `step` at a time.
+    pub fn new(
+        (size, step): (usize, usize),
+        decay: f64,
+        first: f64,
+        ready_after: u64,
+        seed: i64,
+    ) -> Self {
+        let mut random = Random::new(seed);
+        let trees = (0..TREES).map(|_| {
+            let tree = Tree::new(random.long());
+            (Sampler::new(SAMPLE, decay, first, random.long()), tree)
+        });
+        Self {
+            trees: trees.collect(),
+            points: Points::new(size, step, 2 * SAMPLE),
+            recent: vec![0.0; size],
+            step,
+            seen: 0,
+            ready_after,
+        }
+    }
+
+    pub const fn seen(&self) -> u64 {
+        self.seen
+    }
+
+    pub const fn ready_after(&self) -> u64 {
+        self.ready_after
+    }
+
+    pub fn is_ready(&self) -> bool {
+        self.seen >= self.ready_after && self.trees.iter().all(|(_, tree)| tree.size() > 0)
+    }
+
+    /// Goes on with the next `values` of the stream. The trees do not learn the point if it is `silent`.
+    pub fn update(&mut self, values: &[f32], silent: bool) {
+        shift_in(&mut self.recent, values);
+        self.seen += 1;
+        let steps = self.recent.len() / self.step;
+        let before = u64::try_from(steps).unwrap_or(u64::MAX);
+        if silent || self.seen < before {
+            return;
+        }
+        self.wake();
+        let new = self.points.add(&self.recent);
+        for (sampler, tree) in &mut self.trees {
+            let Said::Taken(weight, old) = sampler.offer(self.seen - before) else {
+                continue;
+            };
+            if let Some(old) = old {
+                tree.remove(old, &self.points);
+                self.points.release(old);
+            }
+            let kept = tree.add(new, &self.points);
+            self.points.hold(kept);
+            sampler.push(weight, kept);
+        }
+        self.points.release(new);
+    }
+
+    /// Finds again what [`Forest::rest`] let go. Needed before anything else is asked.
+    pub fn wake(&mut self) {
+        for (_, tree) in &mut self.trees {
+            tree.wake(&self.points);
+        }
+    }
+
+    /// Takes less memory until the next use.
+    pub fn rest(&mut self) {
+        for (_, tree) in &mut self.trees {
+            tree.rest();
+        }
+    }
+
+    fn trees(&self) -> impl Iterator<Item = &Tree> {
+        self.trees.iter().map(|(_, tree)| tree)
+    }
+
+    /// How unusual `point` is: about 1 for a usual one, and more for others.
+    pub fn score(&self, point: &[f32]) -> f64 {
+        if !self.is_ready() {
+            return 0.0;
+        }
+        let scores = self
+            .trees()
+            .map(|tree| visit::score::score(tree, &self.points, point));
+        scores.sum::<f64>() / count(TREES)
+    }
+
+    /// What makes `point` unusual.
+    pub fn blame(&self, point: &[f32]) -> Blame {
+        let mut blame = Blame::none(point.len());
+        if self.is_ready() {
+            for tree in self.trees() {
+                blame.add(&visit::blame::blame(tree, &self.points, point));
+            }
+            blame.scale(1.0 / count(TREES));
+        }
+        blame
+    }
+
+    /// `point` with the values at the places `missing` as they usually are when the others are as they are.
+    pub fn filled(&self, point: &[f32], missing: &[usize]) -> Vec<f32> {
+        if !self.is_ready() {
+            return vec![0.0; point.len()];
+        }
+        let is_missing: Vec<bool> = (0..point.len()).map(|at| missing.contains(&at)).collect();
+        let found = self
+            .trees()
+            .filter_map(|tree| visit::fill::filled(tree, &self.points, point, &is_missing));
+        let found: Vec<Vec<f32>> = found.collect();
+        let mut filled = point.to_vec();
+        for at in missing {
+            let mut values: Vec<f32> = found.iter().map(|point| point[*at]).collect();
+            values.sort_by(f32::total_cmp);
+            filled[*at] = values[(values.len() - 1) / 2];
+        }
+        filled
+    }
+
+    /// The points that the trees have where `point` would be.
+    pub fn near(&self, point: &[f32]) -> Vec<Near> {
+        let mut all: Vec<Near> = Vec::new();
+        for tree in self.trees() {
+            let Some(root) = tree.root() else {
+                continue;
+            };
+            let (_, leaf) = tree.way(root, point);
+            let there = self.points.get(leaf);
+            if let Some(near) = all.iter_mut().find(|near| is_same(&near.point, there)) {
+                near.trees += 1;
+                continue;
+            }
+            let gaps = point.iter().zip(there).map(|(a, b)| f64::from(a - b));
+            all.push(Near {
+                point: there.to_vec(),
+                distance: gaps.map(|gap| gap * gap).sum::<f64>().sqrt(),
+                trees: 1,
+            });
+        }
+        all
+    }
+}

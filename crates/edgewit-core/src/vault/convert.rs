@@ -29,6 +29,7 @@ pub const PLAIN: &[&str] = &["node.json", super::keyring::FILE];
 /// The directories Edgewit makes at the top of `data_dir`. Beside them it keeps `.json` files there, and nothing else.
 const OWN: &[&str] = &[
     "_alerting",
+    "_anomaly_detection",
     "_ml",
     "_notifications",
     "_security",

@@ -5,6 +5,7 @@ use edgewit_core::{error::IndexError, search::neural};
 use edgewit_notifications::Refusal;
 
 use super::{Detail, OpenSearchError};
+use crate::internal::Failed;
 
 impl OpenSearchError {
     /// A 502 for a sidecar plugin that did not answer (ADR 0051). OpenSearch has no such answer: its plugins run inside
@@ -41,6 +42,27 @@ impl From<edgewit_transform::Refusal> for OpenSearchError {
             status: refusal.status,
             kind: refusal.kind,
             reason: refusal.reason,
+        })
+    }
+}
+
+impl From<edgewit_detector::Refusal> for OpenSearchError {
+    fn from(refusal: edgewit_detector::Refusal) -> Self {
+        Self::from(Refusal {
+            status: refusal.status,
+            kind: refusal.kind,
+            reason: refusal.reason,
+        })
+    }
+}
+
+impl From<Failed> for OpenSearchError {
+    /// A request of the node to itself that failed.
+    fn from(failed: Failed) -> Self {
+        Self::from(Refusal {
+            status: failed.status,
+            kind: "status_exception",
+            reason: failed.reason,
         })
     }
 }
