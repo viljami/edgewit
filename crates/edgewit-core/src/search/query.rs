@@ -89,6 +89,7 @@ pub enum Query {
     Knn(super::knn::Knn),
     /// Documents with a number to score by.
     RankFeature(super::rank_feature::RankFeature),
+    Sparse(Box<super::sparse::Sparse>),
     DistanceFeature(super::distance_feature::DistanceFeature),
     /// Documents whose children or whose parent match a query.
     Related(super::related::Related),
@@ -200,6 +201,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "nested" => super::nested::parse(body),
         "knn" => super::knn::parse(body),
         "rank_feature" => super::rank_feature::parse(body),
+        "neural_sparse" => super::sparse::parse(body),
         "distance_feature" => super::distance_feature::parse(body),
         "has_child" => super::related::has_child(body),
         "has_parent" => super::related::has_parent(body),

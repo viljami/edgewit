@@ -50,8 +50,13 @@ pub fn inside<'a>(
 ) -> Cow<'a, Query> {
     let read = candidates::reads(query).unwrap_or_default();
     let is_known = |field: &&str| metadata::FIELDS.contains(field);
+    let is_sparse = candidates::has(query, &|query| matches!(query, Query::Sparse(_)));
     let has_defaults = names.is_some_and(|names| names.default_fields().is_some());
-    if !has_defaults && !mappings.all_fields().has_aliases() && !read.iter().any(is_known) {
+    if !has_defaults
+        && !is_sparse
+        && !mappings.all_fields().has_aliases()
+        && !read.iter().any(is_known)
+    {
         return Cow::Borrowed(query);
     }
     let mut query = query.clone();
@@ -129,6 +134,10 @@ fn rename_field(field: &mut String, mappings: &Mappings) {
 pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) {
     if let Some(Ok(Some(rewritten))) = names.map(|names| metadata::rewritten(names, query)) {
         *query = rewritten;
+        return;
+    }
+    if let Query::Sparse(sparse) = query {
+        *query = sparse.on(mappings);
         return;
     }
     let defaults = || names?.default_fields();
@@ -220,7 +229,11 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             return;
         }
         Query::Outside(query) => return rename(query, mappings, names),
-        Query::MatchAll { .. } | Query::MatchNone | Query::Ids { .. } | Query::ParentId(_) => {
+        Query::MatchAll { .. }
+        | Query::MatchNone
+        | Query::Ids { .. }
+        | Query::ParentId(_)
+        | Query::Sparse(_) => {
             return;
         }
     };

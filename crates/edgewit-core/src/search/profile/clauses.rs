@@ -172,6 +172,7 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::Fuzzy(_) => "FuzzyQuery",
         Query::Nested(_) => "OpenSearchToParentBlockJoinQuery",
         Query::RankFeature(_) => "FeatureQuery",
+        Query::Sparse(_) => "BooleanQuery",
         Query::DistanceFeature(_) => "DistanceFeatureQuery",
         Query::Percolate(_) => "PercolateQuery",
         Query::Related(_) => "LateParsingQuery",

@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/oversample-processor/>
 
 mod routing;
+mod two_phase;
 mod visit;
 
 use std::fmt::Debug;
@@ -64,6 +65,7 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
                 keeps: original_size(prefix.as_deref()),
             }))
         }
+        two_phase::TYPE => two_phase::parse(config),
         _ => routing::parse(config)?.ok_or_else(|| unknown(config.kind())),
     }
 }

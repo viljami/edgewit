@@ -1,21 +1,28 @@
-//! `hybrid` queries and what search pipelines make of their scores (ADR 0296), against what OpenSearch 3.10.1 answered. The
-//! compat tests ask OpenSearch the same list again.
+//! `hybrid` queries and what search pipelines make of their scores (ADR 0296), and `neural_sparse` queries (ADR 0300), against what OpenSearch 3.10.1 answered. The
+//! compat tests ask OpenSearch the same lists again.
 
 use std::collections::{BTreeMap, HashMap};
 
 use super::{super::hybrid::give, *};
-use crate::{search_pipeline::Pipeline, settings::IndexSettings};
+use crate::{
+    search_pipeline::{Pipeline, State},
+    settings::IndexSettings,
+};
 
 /// Documents, and searches of them on one shard or three, each with its answer or its error.
-const LIST: &str = include_str!("hybrid.json");
+const HYBRID: &str = include_str!("hybrid.json");
+const SPARSE: &str = include_str!("sparse.json");
 
 fn index(list: &Value, shards: &Value) -> Items {
     let dir = tempfile::tempdir().unwrap();
     let engine = open(dir.path());
     let mut meta = IndexMeta::new("items").unwrap();
-    let settings = json!({"index": {"number_of_shards": shards}});
+    let analysis = list.get("analysis").cloned().unwrap_or_else(|| json!({}));
+    let settings = json!({"index": {"number_of_shards": shards, "analysis": analysis}});
     meta.settings = IndexSettings::parse(&settings).unwrap();
     meta.mappings = Mappings::parse(&list["mappings"]).unwrap();
+    let analyzers = meta.settings.analyzers().unwrap();
+    meta.mappings.bind(&analyzers).unwrap();
     engine.catalog().create(meta).unwrap();
     let items = Items { dir, engine };
     for (id, document) in list["documents"].as_array().unwrap().iter().enumerate() {
@@ -31,6 +38,9 @@ fn parsed(body: &Value) -> Result<SearchRequest, IndexError> {
     let pipeline = body.as_object_mut().unwrap().remove("search_pipeline");
     let pipeline = pipeline.map(|pipeline| Pipeline::parse("p", &pipeline));
     let pipeline = pipeline.transpose()?;
+    if let Some(pipeline) = &pipeline {
+        pipeline.before(body.as_object_mut().unwrap(), &mut State::default())?;
+    }
     let node = json_tree::parse(&body.to_string()).unwrap();
     let mut request = request::search(Some(&node), None, None)?;
     let fusion = pipeline.and_then(|pipeline| pipeline.fusion);
@@ -77,8 +87,11 @@ fn answered(items: &Items, body: &Value, parts: bool) -> Result<SearchResult, In
 }
 
 #[rstest]
-fn the_answers_of_opensearch(#[values(false, true)] parts: bool) {
-    let list: Value = serde_json::from_str(LIST).unwrap();
+fn the_answers_of_opensearch(
+    #[values(HYBRID, SPARSE)] list: &str,
+    #[values(false, true)] parts: bool,
+) {
+    let list: Value = serde_json::from_str(list).unwrap();
     let mut indices: HashMap<String, Items> = HashMap::new();
     let mut others = Vec::new();
     for case in list["answers"].as_array().unwrap() {

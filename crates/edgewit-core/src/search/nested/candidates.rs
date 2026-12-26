@@ -151,7 +151,7 @@ pub(super) fn counts_words(query: &Query) -> bool {
 }
 
 /// Whether `is_it` is true of `query` or of a query in it on the same objects.
-fn has(query: &Query, is_it: &dyn Fn(&Query) -> bool) -> bool {
+pub fn has(query: &Query, is_it: &dyn Fn(&Query) -> bool) -> bool {
     let has = |query: &Query| has(query, is_it);
     if is_it(query) {
         return true;
@@ -190,6 +190,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::AllFields(_)
         | Query::Percolate(_)
         | Query::Refused(_)
+        | Query::Sparse(_)
         | Query::MatchNone => false,
         Query::Term { field, .. } | Query::TermsSet(TermsSet { field, .. }) => {
             is_weighed_field(mappings, field)
@@ -254,6 +255,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::Shape(query) => vec![&query.field],
         Query::Percolate(query) => vec![&query.field],
         Query::RankFeature(query) => vec![&query.field],
+        Query::Sparse(query) => vec![&query.field],
         Query::DistanceFeature(query) => vec![&query.field],
         Query::Refused(query) => query.field.iter().map(String::as_str).collect(),
         Query::Knn(query) => {

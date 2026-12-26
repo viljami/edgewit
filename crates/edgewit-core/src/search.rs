@@ -82,6 +82,7 @@ pub mod sort;
 pub mod source;
 pub mod span_query;
 pub mod spans;
+pub mod sparse;
 pub mod stacked;
 pub mod statistics;
 pub mod suggest;
