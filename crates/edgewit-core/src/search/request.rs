@@ -67,6 +67,8 @@ pub struct SearchRequest {
     pub named: NamedQueries,
     /// `ltr_log` of `ext`: what features score (ADR 0347).
     pub logs: Vec<super::ltr::logging::Log>,
+    /// `ubi` of `ext`: who searches for what (ADR 0348). It changes nothing about the search.
+    pub ubi: Option<Box<super::ubi::Ubi>>,
     /// `explain` (ADR 0158).
     pub explain: Explain,
     /// `rescore` (ADR 0158).
@@ -137,6 +139,7 @@ impl Default for SearchRequest {
             narrow: super::narrow::Narrow::default(),
             named: NamedQueries::default(),
             logs: Vec::new(),
+            ubi: None,
             explain: Explain::No,
             rescore: Vec::new(),
             suggest: None,
@@ -321,7 +324,7 @@ pub fn search(
             "stats" => request.stats = stats(field)?,
             "timeout" => request.timeout = Some(timeout(field)?),
             "explain" => request.explain = Explain::parse(field)?,
-            "ext" => request.logs = super::ext::logs(field)?,
+            "ext" => (request.logs, request.ubi) = super::ext::parse(field)?,
             "include_named_queries_score" => request.named.scored = flag(field)?,
             _ => {
                 let narrow = &mut request.narrow;

@@ -15,6 +15,8 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_ml", rest @ ..] => ml(method, rest),
         ["_replication", rest @ ..] => replication(rest),
         ["_ltr", ..] => cluster(&["cluster:admin/ltr/stats"]),
+        ["_search_relevance", rest @ ..] => search_relevance(method, rest),
+        ["ubi", "initialize"] => index("indices:admin/create", "ubi_queries,ubi_events"),
         ["_asynchronous_search"] => asynchronous_search("*"),
         ["_asynchronous_search", rest @ ..] => cluster(&[match (method, rest) {
             ("GET", ["stats"] | ["_nodes", _, "stats"]) => {
@@ -235,6 +237,77 @@ pub(super) fn ltr(method: &str, rest: &[&str]) -> Access {
         ("GET" | "HEAD", _) => "cluster:admin/ltr/featurestore/list",
         _ => "cluster:admin/ltr/featurestore/data",
     }])
+}
+
+/// The Search Relevance Workbench (ADR 0348). What an experiment searches is checked when it does.
+fn search_relevance(method: &str, rest: &[&str]) -> Access {
+    let action = match (method, rest) {
+        ("POST", ["query_sets"]) => "cluster:admin/opensearch/search_relevance/queryset/create",
+        ("PUT", ["query_sets"]) => "cluster:admin/opensearch/search_relevance/queryset/put",
+        (_, ["query_sets", "_search"]) => {
+            "cluster:admin/opensearch/search_relevance/queryset/search"
+        }
+        ("GET" | "HEAD", ["query_sets", ..]) => {
+            "cluster:admin/opensearch/search_relevance/queryset/get"
+        }
+        ("DELETE", ["query_sets", _]) => {
+            "cluster:admin/opensearch/search_relevance/queryset/delete"
+        }
+        ("PUT", ["search_configurations"]) => {
+            "cluster:admin/opensearch/search_relevance/search_configuration/create"
+        }
+        (_, ["search_configurations", "_search"]) => {
+            "cluster:admin/opensearch/search_relevance/search_configuration/search"
+        }
+        ("GET" | "HEAD", ["search_configurations", ..]) => {
+            "cluster:admin/opensearch/search_relevance/search_configuration/get"
+        }
+        ("DELETE", ["search_configurations", _]) => {
+            "cluster:admin/opensearch/search_relevance/search_configuration/delete"
+        }
+        ("PUT", ["judgments"]) => "cluster:admin/opensearch/search_relevance/judgment/create",
+        (_, ["judgments", "_search"]) => {
+            "cluster:admin/opensearch/search_relevance/judgment/search"
+        }
+        ("GET" | "HEAD", ["judgments", ..]) => {
+            "cluster:admin/opensearch/search_relevance/judgment/get"
+        }
+        ("PUT", ["judgments", _]) => {
+            "cluster:admin/opensearch/search_relevance/judgment/update_ratings"
+        }
+        ("POST", ["judgments", _, "_retry"]) => {
+            "cluster:admin/opensearch/search_relevance/judgment/retry"
+        }
+        ("DELETE", ["judgments", _]) => "cluster:admin/opensearch/search_relevance/judgment/delete",
+        ("PUT", ["experiments"]) => "cluster:admin/opensearch/search_relevance/experiment/create",
+        ("POST", ["experiments", "schedule"]) => {
+            "cluster:admin/opensearch/search_relevance/scheduledexperiment/create"
+        }
+        ("GET" | "HEAD", ["experiments", "schedule", ..]) => {
+            "cluster:admin/opensearch/search_relevance/scheduledexperiment/get"
+        }
+        ("DELETE", ["experiments", "schedule", _]) => {
+            "cluster:admin/opensearch/search_relevance/scheduledexperiment/delete"
+        }
+        (_, ["stats", ..] | [_, "stats", ..]) => "cluster:admin/search_relevance_stats_action",
+        (_, ["experiments", "_search"]) => {
+            "cluster:admin/opensearch/search_relevance/experiment/search"
+        }
+        (_, ["experiments", _, "validate"]) => {
+            "cluster:admin/opensearch/search_relevance/experiment/validate"
+        }
+        ("GET" | "HEAD", ["experiments", ..]) => {
+            "cluster:admin/opensearch/search_relevance/experiment/get"
+        }
+        ("DELETE", ["experiments", _]) => {
+            "cluster:admin/opensearch/search_relevance/experiment/delete"
+        }
+        ("PATCH", ["experiments", _]) => {
+            "cluster:admin/opensearch/search_relevance/experiment/patch"
+        }
+        _ => UNCLASSIFIED,
+    };
+    cluster(&[action])
 }
 
 /// Edgewit's own forwarding rules (ADR 0129); a rule's indices are checked where its body is read.

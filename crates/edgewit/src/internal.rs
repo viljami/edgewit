@@ -8,7 +8,7 @@ use axum::{
     http::{Extensions, Method, Request, StatusCode, header},
 };
 use edgewit_security::user::User;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
 use crate::{
@@ -63,6 +63,23 @@ pub(crate) async fn replicas(api: Router) -> u64 {
     let health = send(api, Method::GET, "/_cluster/health", None).await;
     let nodes = health.map(|health| health["number_of_data_nodes"].as_u64());
     u64::from(nodes.ok().flatten().unwrap_or_default() > 1)
+}
+
+/// Makes the index `name` of the node's own, with one shard besides the other `settings`, unless somebody else was faster.
+pub(crate) async fn create_index(
+    api: &Router,
+    name: &str,
+    mut settings: Value,
+    mappings: &Value,
+) -> Result<(), Failed> {
+    settings["number_of_shards"] = json!(1);
+    settings["number_of_replicas"] = json!(replicas(api.clone()).await);
+    let body = json!({"settings": settings, "mappings": mappings});
+    let created = send(api.clone(), Method::PUT, &format!("/{name}"), Some(&body)).await;
+    match created {
+        Err(failed) if !failed.reason.contains("already exists") => Err(failed),
+        _ => Ok(()),
+    }
 }
 
 /// `api`, which asks nobody to sign in, with the permissions that `user` has now, and what a request to it needs for

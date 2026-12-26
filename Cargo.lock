@@ -886,6 +886,7 @@ dependencies = [
  "edgewit-ml",
  "edgewit-notifications",
  "edgewit-objectstore",
+ "edgewit-relevance",
  "edgewit-security",
  "edgewit-testkit-kerberos",
  "edgewit-testkit-ports",
@@ -1100,7 +1101,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-ltr"
-version = "0.0.0"
+version = "23.0.0"
 dependencies = [
  "num-traits",
  "rstest",
@@ -1159,6 +1160,15 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "edgewit-relevance"
+version = "0.0.0"
+dependencies = [
+ "num-traits",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
