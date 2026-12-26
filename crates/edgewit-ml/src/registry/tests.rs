@@ -352,3 +352,26 @@ fn a_registry_is_read_as_it_was_written() {
         app.registry
     );
 }
+
+#[test]
+fn a_model_is_registered_in_the_group_that_it_names() {
+    let mut app = app();
+    let group = app.group(&json!({"name": "g"})).unwrap()["model_group_id"].clone();
+    let model = json!({"connector_id": "c", "model_id": "m2", "model_group_id": group});
+    app.register(&model, false).unwrap();
+    assert_eq!(app.registry.model("m2").unwrap().model_group_id, group);
+}
+
+#[test]
+fn a_kind_has_a_most() {
+    let mut app = app();
+    let connector = app.registry.connector("c").unwrap().clone();
+    for count in 1..crate::table::MAX - 1 {
+        app.registry
+            .connectors
+            .put(&format!("c{count}"), connector.clone());
+    }
+    app.connect(&json!({"connector_id": "last"})).unwrap();
+    let refused = Refusal::bad("There can be at most 10000 connectors");
+    assert_eq!(app.connect(&json!({"connector_id": "more"})), Err(refused));
+}
