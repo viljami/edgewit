@@ -63,6 +63,7 @@ changelog_include = [
   "edgewit-objectstore",
   "edgewit-security",
   "edgewit-transform",
+  "edgewit-wordpiece",
   "edgewit-bench",
   "edgewit-e2e",
   "edgewit-testkit-snapshot",
@@ -100,6 +101,15 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-wordpiece"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-detector"
+release = false
+git_only = false
+
+[[package]]
+name = "edgewit-forest"
 release = false
 git_only = false
 
