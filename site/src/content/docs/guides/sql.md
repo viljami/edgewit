@@ -169,18 +169,34 @@ SELECT h.name FROM hosts h LEFT JOIN requests r ON r.host = h.name WHERE r.host 
 OpenSearch 3.10 answers some joins otherwise than SQL says: `RIGHT` and `FULL JOIN` leave out the rows without a match, and a `WHERE`
 applies before a `LEFT JOIN`. Edgewit answers them as SQL says.
 
-## A `SELECT` from a `SELECT`
+## Subqueries
 
-*From vNEXT.* A `SELECT` in parentheses stands for a table, on its own or in a join:
+*From vNEXT.* A `SELECT` in parentheses may stand for a table, for a list, for one value, or for whether there is a row.
 
 ```sql
+-- A table, on its own or in a join. Give it an alias, and name its columns with AS.
 SELECT t.host, t.errors, h.team
 FROM (SELECT host, count(*) AS errors FROM requests WHERE status >= 500 GROUP BY host) AS t
 JOIN hosts h ON h.name = t.host
 WHERE t.errors > 100
+
+-- A list: the requests to hosts that nobody has registered.
+SELECT host, count(*) FROM requests WHERE host NOT IN (SELECT name FROM hosts) GROUP BY host
+
+-- One value: the requests larger than the average, and by how much.
+SELECT url, bytes - (SELECT avg(bytes) FROM requests) AS more
+FROM requests
+WHERE bytes > (SELECT avg(bytes) FROM requests)
+
+-- Whether there is a row.
+SELECT count(*) FROM requests WHERE EXISTS (SELECT * FROM incidents WHERE open = true)
 ```
 
-Give it an alias, and name its columns with `AS` to use them outside. The inner statement is not held to 10,000 rows, only to memory.
+- Edgewit answers a subquery first, and once. The statement around it then runs as if you had written the values yourself, so an index can look for them.
+- A subquery cannot name a field of the statement around it (`WHERE h.name = requests.host`). That asks a question for each row: use a `JOIN`.
+- `IN` takes up to 65,536 different values. A `JOIN` takes more. A `NULL` among them is left out, so that `NOT IN` does what you mean.
+- A `SELECT` in the place of a value must have one column and at most one row. No row is `NULL`.
+- The rows of a `SELECT` in the `FROM` are not held to 10,000, only to memory.
 
 ## Mistakes answer with a reason
 
@@ -194,14 +210,15 @@ An empty value makes an empty result, a division by zero too.
 
 ## What does not work yet
 
-- Subqueries in a condition (`IN (SELECT …)`) or as a column, `JOIN … USING`, window functions (`OVER`), and the functions of full-text search (`match`, `query_string`). A [search](../../reference/compatibility/) does
+- `JOIN … USING`, window functions (`OVER`), and the functions of full-text search (`match`, `query_string`). A [search](../../reference/compatibility/) does
   the last.
-- Statements without `fetch_size` return up to 10,000 rows. Groups have no such limit but memory. A statement whose condition or order is computed, and one with a join, ignores `fetch_size` and returns
+- Statements without `fetch_size` return up to 10,000 rows. Groups have no such limit but memory. A statement whose condition or order is computed, and one with a join or a subquery, ignores `fetch_size` and returns
   its rows at once.
 
 With security on, a user needs `cluster:admin/opensearch/ql/sql/query` for SQL, `cluster:admin/opensearch/ppl` for PPL, and the right to
-search every index that the statement names. Hidden documents and fields stay hidden. Four decision records list where answers differ from OpenSearch's: for
+search every index that the statement names. Hidden documents and fields stay hidden. Five decision records list where answers differ from OpenSearch's: for
 [functions](https://github.com/viljami/edgewit/blob/main/docs/adr/0236-expressions-in-sql-and-ppl.md),
 [conditions and orders](https://github.com/viljami/edgewit/blob/main/docs/adr/0238-expressions-in-conditions-and-orders.md),
-[groups](https://github.com/viljami/edgewit/blob/main/docs/adr/0239-expressions-in-groups-and-aggregates.md) and
-[joins](https://github.com/viljami/edgewit/blob/main/docs/adr/0331-sql-joins-and-subqueries-in-from.md).
+[groups](https://github.com/viljami/edgewit/blob/main/docs/adr/0239-expressions-in-groups-and-aggregates.md),
+[joins](https://github.com/viljami/edgewit/blob/main/docs/adr/0331-sql-joins-and-subqueries-in-from.md) and
+[subqueries](https://github.com/viljami/edgewit/blob/main/docs/adr/0332-sql-subqueries-in-expressions.md).
