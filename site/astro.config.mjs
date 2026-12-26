@@ -89,6 +89,7 @@ export default defineConfig({
 						{ label: 'Ask a model anything', slug: 'guides/ask-a-model' },
 						{ label: 'Answers from your documents', slug: 'guides/answers-from-documents' },
 						{ label: 'Agents', slug: 'guides/agents' },
+						{ label: 'Memory for agents', slug: 'guides/agent-memory' },
 						{ label: 'MCP server', slug: 'guides/mcp-server' },
 						{ label: 'Models inside Edgewit', slug: 'guides/models-inside-edgewit' },
 						{ label: 'Highlighting', slug: 'guides/highlighting' },

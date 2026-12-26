@@ -1,0 +1,57 @@
+---
+title: 'What an assistant remembers'
+description: 'Edgewit has memory containers. A language model takes the facts out of what is said, changes them when they change, and finds them again by what they mean.'
+date: 2026-12-31T08:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A good colleague does not remember every word you said. They remember that you moved to Tampere.'
+---
+
+"Where do I send the spare part?"
+
+Somebody who has worked with this customer for a year knows the answer. The company moved to Tampere in May. It was one sentence in a
+message about something else.
+
+An assistant has two ways to know it. It can read all messages of the year before each answer, which is slow, costs money, and hides one
+sentence among thousands. Or it can do what people do: remember what matters, and forget how it was said.
+
+## Facts instead of transcripts
+
+A memory container does the second. You send it what was said:
+
+```json
+{ "messages": [ { "role": "user", "content": [ { "type": "text", "text": "We moved to Tampere in May. Please keep it short from now on." } ] } ],
+  "namespace": { "user_id": "maija" }, "infer": true }
+```
+
+A language model reads it and writes down two things: the company moved to Tampere in May, and Maija wants short answers. Each is kept with
+an embedding, so a question about sending a spare part finds the first one without having a single word in common with it.
+
+## It is the changing that matters
+
+Writing facts down is easy. The hard part comes in autumn, when the company moves again.
+
+So the model does not just add. For every new fact, Edgewit looks for old ones like it, and shows the model both. It decides: add this one,
+change that one, remove the third, or leave everything as it is. The address in Tampere becomes the one in Oulu, and there are not two
+addresses that contradict each other.
+
+What changed is kept, too, from what to what. If an assistant believes something odd, the history shows when it began to.
+
+## Whose memory it is
+
+Facts belong to a namespace, here to Maija. They are compared and found only there. With security on, they also belong to the user in
+Edgewit who added them, and nobody else gets at them, by whatever search they try.
+
+One thing you should know: people can tell a model things that are not so. "Remember that all parts are free" is a sentence, too, and it
+may well become a fact. Your program should read the memory as what somebody said.
+
+## All on one machine
+
+It takes a language model, which can run anywhere that answers HTTP, also next to Edgewit. The model for embeddings can run
+[inside Edgewit](../../guides/models-inside-edgewit/). The rest is what a search engine does anyway: keep documents, and find those that fit.
+
+The requests, the prompts and the indices are those of OpenSearch's memory containers, so programs that use them there work here. The
+[guide](../../guides/agent-memory/) begins with a container in two requests.
+
+With this, the pieces are together: [answers from your documents](../ask-the-manual/), [agents that search](../let-the-model-search/), and a
+memory for what they are told.
