@@ -61,7 +61,7 @@ The last two are conditions, which Edgewit reads since 16.2.0. Before, they aske
 ## Exact words in quotes
 
 A field with the `english` analyzer finds "foxes" for "fox". A second field inside it keeps the words as they are, and
-`quote_field_suffix` sends whatever stands in quotes there (since vNEXT):
+`quote_field_suffix` sends whatever stands in quotes there (since 21.0.0):
 
 ```bash
 curl -X PUT 'localhost:9200/tales' -H 'content-type: application/json' -d '{
