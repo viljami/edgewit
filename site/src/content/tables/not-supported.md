@@ -1,7 +1,7 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `script_score` with `painless`, `neural`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
+| Queries | `script_score` with `painless`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
 
 | Search body | `ext`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
 
@@ -36,5 +36,7 @@
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
 | Alerting | `doc_level_monitor`, PPL and composite monitors, findings, comments, destinations, script `params`; the other [monitors](../../guides/alerting/) work |
+| Neural search | the processors `text_image_embedding` and `sparse_encoding`, `semantic` fields; [search by meaning](../../guides/semantic-search/) works |
+
 | ML Commons | models that run in the node, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute`, agents, memory and tools; [models over the network](../../guides/models/) work |
 | Other plugins | anomaly detection, the models and statistics of k-NN; the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |

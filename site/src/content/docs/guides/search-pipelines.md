@@ -4,7 +4,7 @@ description: Change every search of an index on the server. Add a filter, rename
 ---
 
 A search pipeline sits between an application and its indices. It changes a search before it runs, and the answer before it is
-sent. Edgewit has OpenSearch's pipelines with twelve of its processors.
+sent. Edgewit has OpenSearch's pipelines with thirteen of its processors.
 
 ## Hide what is discontinued
 
@@ -126,6 +126,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | `filter_query` | Finds only what its `query` finds too. Scores stay |
 | `oversample` | Asks for `sample_factor` times as many hits, rounded up |
 | `hierarchical_routing_search`, `acl_routing_search`, `temporal_routing_search` | [Search only the shards](#ask-only-the-shards-that-know) of what the query asks for |
+| `neural_query_enricher` | Names the model for [`neural` queries](../semantic-search/#leave-the-model-out-of-the-query) that do not: `default_model_id`, or for each field in `neural_field_default_id` (vNEXT) |
 
 | Between the shards and the answer | |
 |---|---|
@@ -171,5 +172,5 @@ the pipeline sees only what the caller may see.
 
 ## Limits
 
-- `script` and the processors that ask a model, such as `rerank`, are refused when the pipeline is stored.
+- `script` and the processors that ask a model about the hits, such as `rerank`, are refused when the pipeline is stored.
 - **In a cluster,** upgrade every node before you store a pipeline.
