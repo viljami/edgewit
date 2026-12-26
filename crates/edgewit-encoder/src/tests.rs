@@ -41,7 +41,7 @@ fn answers() -> Answers {
 }
 
 /// How far apart the numbers of two vectors are at most.
-fn apart(one: &[f32], other: &[f32]) -> f32 {
+pub fn apart(one: &[f32], other: &[f32]) -> f32 {
     assert_eq!(one.len(), other.len());
     one.iter()
         .zip(other)

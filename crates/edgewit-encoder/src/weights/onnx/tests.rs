@@ -145,6 +145,7 @@ fn approximate(how: &str) -> Vec<u8> {
 #[case::tanh(&[("Tanh", vec![])], Some(Activation::GeluTanh))]
 #[case::relu(&[("Relu", vec![])], Some(Activation::Relu))]
 #[case::relu_beside_a_pooler(&[("Relu", vec![]), ("Tanh", vec![])], Some(Activation::Relu))]
+#[case::relu_in_the_head(&[("Erf", vec![]), ("Relu", vec![])], Some(Activation::Gelu))]
 #[case::gelu(&[("Gelu", approximate("none"))], Some(Activation::Gelu))]
 #[case::faster_gelu(&[("Gelu", approximate("tanh"))], Some(Activation::GeluTanh))]
 #[case::another_word(&[("Gelu", field(5, &[field(1, b"x"), field(4, b"tanh")].concat()))], Some(Activation::Gelu))]

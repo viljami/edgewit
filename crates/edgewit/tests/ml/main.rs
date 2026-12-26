@@ -9,6 +9,7 @@ use setup::{App, app, reason, serve};
 mod embedding;
 mod local;
 mod refusals;
+mod rerank;
 mod setup;
 
 const CONNECTORS: &str = "/_plugins/_ml/connectors";

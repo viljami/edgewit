@@ -1,0 +1,344 @@
+{
+ "bert": [
+  {
+   "pair": [
+    "motor too hot",
+    "the engine is overheating"
+   ],
+   "scores": [
+    0.1715063750743866
+   ]
+  },
+  {
+   "pair": [
+    "motor too hot",
+    "water in the cellar."
+   ],
+   "scores": [
+    0.16954392194747925
+   ]
+  },
+  {
+   "pair": [
+    "motor",
+    ""
+   ],
+   "scores": [
+    0.17680710554122925
+   ]
+  },
+  {
+   "pair": [
+    "smoke alarm",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    0.1690264642238617
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "battery low"
+   ],
+   "scores": [
+    0.18243831396102905
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    0.16928693652153015
+   ]
+  }
+ ],
+ "roberta": [
+  {
+   "pair": [
+    "motor too hot",
+    "the engine is overheating"
+   ],
+   "scores": [
+    -0.1468757838010788,
+    -0.24745644629001617
+   ]
+  },
+  {
+   "pair": [
+    "motor too hot",
+    "water in the cellar."
+   ],
+   "scores": [
+    -0.1618453711271286,
+    -0.2862814664840698
+   ]
+  },
+  {
+   "pair": [
+    "motor",
+    ""
+   ],
+   "scores": [
+    -0.07164090871810913,
+    -0.13776758313179016
+   ]
+  },
+  {
+   "pair": [
+    "smoke alarm",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    -0.15387634932994843,
+    -0.2428709715604782
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "battery low"
+   ],
+   "scores": [
+    -0.15673260390758514,
+    -0.27144375443458557
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    -0.1643379181623459,
+    -0.2519753575325012
+   ]
+  }
+ ],
+ "distilbert": [
+  {
+   "pair": [
+    "motor too hot",
+    "the engine is overheating"
+   ],
+   "scores": [
+    -0.9128832817077637
+   ]
+  },
+  {
+   "pair": [
+    "motor too hot",
+    "water in the cellar."
+   ],
+   "scores": [
+    -0.8814400434494019
+   ]
+  },
+  {
+   "pair": [
+    "motor",
+    ""
+   ],
+   "scores": [
+    -0.8955180644989014
+   ]
+  },
+  {
+   "pair": [
+    "smoke alarm",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    -0.9044098854064941
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "battery low"
+   ],
+   "scores": [
+    -0.9005094766616821
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    -0.9016170501708984
+   ]
+  }
+ ],
+ "mpnet": [
+  {
+   "pair": [
+    "motor too hot",
+    "the engine is overheating"
+   ],
+   "scores": [
+    0.5152900815010071
+   ]
+  },
+  {
+   "pair": [
+    "motor too hot",
+    "water in the cellar."
+   ],
+   "scores": [
+    0.504409670829773
+   ]
+  },
+  {
+   "pair": [
+    "motor",
+    ""
+   ],
+   "scores": [
+    0.523391604423523
+   ]
+  },
+  {
+   "pair": [
+    "smoke alarm",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    0.5256081819534302
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "battery low"
+   ],
+   "scores": [
+    0.5217615365982056
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    0.5297075510025024
+   ]
+  }
+ ],
+ "albert": [
+  {
+   "pair": [
+    "motor too hot",
+    "the engine is overheating"
+   ],
+   "scores": [
+    -0.6055689454078674
+   ]
+  },
+  {
+   "pair": [
+    "motor too hot",
+    "water in the cellar."
+   ],
+   "scores": [
+    -0.5906150341033936
+   ]
+  },
+  {
+   "pair": [
+    "motor",
+    ""
+   ],
+   "scores": [
+    -0.5377583503723145
+   ]
+  },
+  {
+   "pair": [
+    "smoke alarm",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    -0.5451639890670776
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "battery low"
+   ],
+   "scores": [
+    -0.533863365650177
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    -0.5247774720191956
+   ]
+  }
+ ],
+ "electra": [
+  {
+   "pair": [
+    "motor too hot",
+    "the engine is overheating"
+   ],
+   "scores": [
+    0.5750229358673096
+   ]
+  },
+  {
+   "pair": [
+    "motor too hot",
+    "water in the cellar."
+   ],
+   "scores": [
+    0.5752894878387451
+   ]
+  },
+  {
+   "pair": [
+    "motor",
+    ""
+   ],
+   "scores": [
+    0.5720638632774353
+   ]
+  },
+  {
+   "pair": [
+    "smoke alarm",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    0.5705926418304443
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "battery low"
+   ],
+   "scores": [
+    0.5703427195549011
+   ]
+  },
+  {
+   "pair": [
+    "the the the the the the the the the the the the the the the the the the the ",
+    "the the the the the the the the the the the the the the the the the the the "
+   ],
+   "scores": [
+    0.5704236626625061
+   ]
+  }
+ ]
+}

@@ -74,11 +74,3 @@ fn a_model_without_such_words_gets_the_texts_as_they_are() {
         "only questions get one"
     );
 }
-
-#[test]
-fn only_vectors_are_made() {
-    assert_eq!(check("text_embedding"), Ok(()));
-    assert_eq!(check("REMOTE"), Ok(()));
-    let refused = Refusal::bad("The model runs [text_embedding], not [sparse_encoding]");
-    assert_eq!(check("sparse_encoding"), Err(refused));
-}

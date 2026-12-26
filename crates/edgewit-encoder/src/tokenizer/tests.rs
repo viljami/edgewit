@@ -78,3 +78,38 @@ fn other_tokenizers_are_refused(#[case] json: &str, #[case] reason: &str) {
     let refused = Tokenizer::read(json.as_bytes()).unwrap_err().to_string();
     assert!(refused.starts_with(reason), "{refused}");
 }
+
+#[rstest]
+#[case::both_fit("a", "b ab", 9, &[9, 1, 8, 2, 4, 8])]
+#[case::just_so("a", "b ab", 6, &[9, 1, 8, 2, 4, 8])]
+#[case::the_second_is_longer("a", "b a b a", 6, &[9, 1, 8, 2, 1, 8])]
+#[case::the_first_is_longer("a b a b", "a", 6, &[9, 1, 2, 8, 1, 8])]
+#[case::both_are_long("a a a a", "b b b b", 7, &[9, 1, 1, 8, 2, 2, 8])]
+#[case::an_odd_piece_goes_to_the_second("a a a", "b b b", 6, &[9, 1, 8, 2, 2, 8])]
+#[case::an_odd_piece_goes_to_the_longer_first("a a a", "b b", 6, &[9, 1, 1, 8, 2, 8])]
+#[case::no_room("a", "b", 3, &[9, 8, 8])]
+#[case::the_own_limit("a", &"b ".repeat(30), 99, &[9, 1, 8, 2, 2, 2, 2, 2, 2, 8])]
+fn of_two_texts_the_longer_one_is_cut(
+    #[case] one: &str,
+    #[case] other: &str,
+    #[case] most: usize,
+    #[case] expected: &[u32],
+) {
+    let mut json = word_piece();
+    json["pre_tokenizer"] = json!({"type": "WhitespaceSplit"});
+    json["truncation"] = json!({"max_length": 10});
+    json["post_processor"] = json!({"type": "BertProcessing", "sep": ["s", 8], "cls": ["c", 9]});
+    let tokenizer = Tokenizer::read(json.to_string().as_bytes()).unwrap();
+    let (ids, kinds) = tokenizer.encode_pair(one, other, most).unwrap();
+    assert_eq!(ids, expected);
+    let first = ids.iter().position(|id| *id == 8).unwrap() + 1;
+    let expected: Vec<usize> = (0..ids.len()).map(|at| usize::from(at >= first)).collect();
+    assert_eq!(kinds, expected);
+}
+
+#[test]
+fn a_tokenizer_for_single_texts_joins_none() {
+    let tokenizer = Tokenizer::read(word_piece().to_string().as_bytes()).unwrap();
+    assert!(!tokenizer.takes_pairs());
+    assert_eq!(tokenizer.encode_pair("a", "b", 9), None);
+}

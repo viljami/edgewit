@@ -51,6 +51,46 @@ async fn a_model_is_called_only_for_who_may_call_it(
     assert_eq!(items[1]["index"]["status"], 201, "{answer}");
 }
 
+/// The model that ranks the hits of a search is called after it, for its caller.
+#[rstest]
+#[case::allowed("admin", 404, MISSING)]
+#[case::not_allowed("writer", 403, FORBIDDEN)]
+#[tokio::test]
+async fn hits_are_ranked_only_for_who_may_call_the_model(
+    #[case] user: &str,
+    #[case] status: u16,
+    #[case] expected: &str,
+) {
+    let fixture = fixture();
+    let server = &fixture.server;
+    indices(server).await;
+    let (name, value) = as_user(user);
+    let write = server.put("/logs-a/_doc/1?refresh=true");
+    let write = write.json(&json!({"msg": "x"}));
+    let written = write.add_header(name.clone(), value.clone()).await;
+    written.assert_status(StatusCode::CREATED);
+    let rerank =
+        json!({"ml_opensearch": {"model_id": "m"}, "context": {"document_fields": ["msg"]}});
+    let search = json!({
+        "search_pipeline": {"response_processors": [{"rerank": rerank}]},
+        "ext": {"rerank": {"query_context": {"query_text": "x"}}},
+    });
+    let refused = |answer: &Value| {
+        let reason = answer["error"]["reason"].as_str().unwrap();
+        assert!(reason.starts_with(expected), "{answer}");
+    };
+    let one = server.post("/logs-a/_search").json(&search);
+    let one = one.add_header(name.clone(), value.clone()).await;
+    assert_eq!(one.status_code().as_u16(), status);
+    refused(&one.json());
+    let several = server
+        .post("/_msearch")
+        .content_type("application/x-ndjson");
+    let several = several.text(format!("{{\"index\": \"logs-a\"}}\n{search}\n"));
+    let several: Value = several.add_header(name, value).await.json();
+    refused(&several["responses"][0]);
+}
+
 #[tokio::test]
 async fn who_is_not_known_has_no_model_called() {
     let fixture = fixture();

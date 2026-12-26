@@ -172,6 +172,7 @@ fn said(code: &str) -> Weights {
 )]
 #[case::pooler("x = torch.tanh(y)", None)]
 #[case::power("x = torch.pow(y, 2)", None)]
+#[case::relu_in_the_head("x = torch.gelu(y)\nz = torch.relu(x)", Some(Activation::Gelu))]
 #[case::relu("x = torch.relu(y)", Some(Activation::Relu))]
 fn the_curve_is_in_the_code(#[case] code: &str, #[case] expected: Option<Activation>) {
     assert_eq!(said(code).activation, expected);
@@ -240,7 +241,8 @@ fn a_script_may_make_one_vector_itself(#[case] code: &str, #[case] is_tanh: bool
         Head {
             pooling: Some(pooling),
             dense: Some(dense),
-            is_normalized: true
+            is_normalized: true,
+            is_sigmoid: false,
         }
     );
 }
