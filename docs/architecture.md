@@ -14,7 +14,7 @@ What we build is in `docs/spec.md`.
 | `edgewit-metrics` | Metrics as clients send them, and the document of each data point (ADRs 0175, 0190): `wire` reads protobuf where it is, `otlp` OpenTelemetry's requests in protobuf and JSON, `remote_write` Prometheus's, `document` has the fields. No HTTP. |
 | `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
 | `edgewit-ml` | Connectors and models as OpenSearch's ML Commons plugin has them (ADR 0340): their configuration, the requests a model server gets, and what its answers mean. No HTTP. |
-| `edgewit-encoder` | Runs small embedding models (BERT and its relatives) on the processor (ADR 0342): reads archives with ONNX or TorchScript weights, cuts texts, computes vectors. |
+| `edgewit-encoder` | Runs small models (BERT and its relatives) on the processor (ADR 0342, ADR 0343): reads archives with ONNX or TorchScript weights, cuts texts, computes vectors, and scores for pairs of texts. |
 | `edgewit-find` | Searches over a list of documents in memory, for the plugins' `_search` (ADR 0340). |
 | `edgewit-sidecar` | **Example, not a workspace member** (ADR 0030): binary `edgewit-sidecar` streams NATS JetStream (`nats`) or Apache Iggy (`iggy`) into `_bulk`, acknowledging each message after Edgewit did. Not built by CI, not in the image. |
 | `edgewit-security` | Users, roles, role mappings and action groups as OpenSearch's security plugin has them (ADR 0032): the YAML files, privileges, passwords, which permission each endpoint needs, and the security REST API's resources. No HTTP. |
@@ -464,6 +464,11 @@ archive, `weights` reads the numbers (`onnx` through `protobuf`, `torch` through
 one when it is first called, and gives texts their turns; `local::jobs` registers and deploys beside the requests and writes what
 became of it into the task; `local::files` has the files of this node, `local::download` fetches them from checked addresses. A
 background task frees what the cluster no longer has.
+
+**Hits ranked by a model (ADR 0343).** `search_pipeline::response::rerank` is a response processor that asks `ingest::models::Models`,
+as an ingest processor does. `Pipeline::after` stops at a processor that waits and says where; `search::piped` in `crates/edgewit`
+has `ml::asked` ask the models and goes on there. `edgewit-encoder`'s `ranker` runs a network on a pair of texts and then the head
+that makes a score.
 
 ## Decisions
 

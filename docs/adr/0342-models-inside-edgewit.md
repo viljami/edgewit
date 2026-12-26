@@ -24,4 +24,4 @@ Search by meaning needed a model server, or a service on the internet. Edge mach
 - The first call after a restart loads the model, 0.4 seconds for MiniLM on our machine.
 - Models trained with a prefix (`query_prefix`, `passage_prefix`) get the right one from `text_embedding` and `neural` without configuration.
 - **Documented divergences.** A model that runs here is never deployed by a call, as in OpenSearch, whatever `model_auto_deploy.enable` says. `content_type` for a model without prefixes is ignored, not refused. `return_bytes` is a 400. `model_max_length` in `all_config` has no effect: the limit of `tokenizer.json` holds. A deployment is not planned over nodes: every node can answer. Uploading in chunks is not there: use a URL or a file.
-- `SPARSE_ENCODING` and `TEXT_SIMILARITY` come with reranking and sparse search. `TEXT_EMBEDDING` with BPE tokenizers (RoBERTa's own; not XLM-R's) is refused by name.
+- `TEXT_SIMILARITY` came with reranking (ADR 0343); `SPARSE_ENCODING` comes with sparse search. `TEXT_EMBEDDING` with BPE tokenizers (RoBERTa's own; not XLM-R's) is refused by name.
