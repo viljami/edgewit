@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-find"
 description = "Searches over a few documents that are held in memory, such as monitors, connectors and models: which of them a query matches, and in what order (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

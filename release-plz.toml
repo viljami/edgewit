@@ -54,8 +54,10 @@ changelog_include = [
   "edgewit-cluster",
   "edgewit-core",
   "edgewit-crypto",
+  "edgewit-find",
   "edgewit-hunspell",
   "edgewit-metrics",
+  "edgewit-ml",
   "edgewit-notifications",
   "edgewit-objectstore",
   "edgewit-security",
@@ -92,9 +94,13 @@ name = "edgewit-crypto"
 version_group = "edgewit"
 
 [[package]]
-name = "edgewit-find"
+name = "edgewit-encoder"
 release = false
 git_only = false
+
+[[package]]
+name = "edgewit-find"
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-hunspell"
@@ -106,8 +112,7 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-ml"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-notifications"
