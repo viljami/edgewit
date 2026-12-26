@@ -229,9 +229,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         | Query::MatchNone
         | Query::Ids { .. }
         | Query::ParentId(_)
-        | Query::Sparse(_) => {
-            return;
-        }
+        | Query::Sparse(_) => return,
     };
     rename_field(field, mappings);
 }

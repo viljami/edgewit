@@ -142,8 +142,9 @@ pub(super) fn render_hit<'a>(
         marked.map_err(|err| err.on_shard(&meta.name))?;
     }
     // OpenSearch leaves out the scores that a `collapse` sorts by, too.
-    let is_score = fields.len() == 1 && fields[0].kind == SortKind::Score;
-    if !is_default(&request.sort) && !(is_score && request.collapse.is_some()) {
+    let is_collapsed_score =
+        request.collapse.is_some() && matches!(fields, [only] if only.kind == SortKind::Score);
+    if !(is_default(&request.sort) || is_collapsed_score) {
         let sort = fields
             .iter()
             .zip(&hit.keys)
