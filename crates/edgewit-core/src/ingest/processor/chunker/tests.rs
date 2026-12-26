@@ -88,6 +88,7 @@ fn a_document_has_a_hundred_parts_unless_told_otherwise() {
 #[case::several(json!({}), &["x\n\ny", "z"], &["x\n\n", "y", "z"])]
 #[case::limited(json!({"delimiter": ".", "max_chunk_limit": 3}), &["a.b.c.d.e."], &["a.", "b.", "c.d.e."])]
 #[case::limited_together(json!({"delimiter": ".", "max_chunk_limit": 3}), &["a.b.c.d", "e.f.g"], &["a.", "b.c.d", "e.f.g"])]
+#[case::room_for_the_last(json!({"delimiter": ".", "max_chunk_limit": 6}), &["a.b", "c", "d.e.f"], &["a.", "b", "c", "d.", "e.", "f"])]
 #[case::none(json!({"delimiter": "."}), &["no"], &["no"])]
 fn a_part_ends_with_the_delimiter(
     #[case] parameters: Value,
