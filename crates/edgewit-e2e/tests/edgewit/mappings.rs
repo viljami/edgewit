@@ -37,9 +37,9 @@ async fn create_keeps_dynamic_on_object_field() {
     r#"{"mappings":{"properties":{"addr":{"type":"semantic"}}}}"#,
     "type [semantic] on field [addr] is not supported by Edgewit"
 )]
-#[case::xy_shape(
-    r#"{"mappings":{"properties":{"addr":{"type":"xy_shape"}}}}"#,
-    "type [xy_shape] on field [addr] is not supported by Edgewit"
+#[case::sparse_vector(
+    r#"{"mappings":{"properties":{"addr":{"type":"sparse_vector"}}}}"#,
+    "type [sparse_vector] on field [addr] is not supported by Edgewit"
 )]
 #[case::date_pattern_letter(
     r#"{"mappings":{"properties":{"d":{"type":"date","format":"yyyy QQQ"}}}}"#,
