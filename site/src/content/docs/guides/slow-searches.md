@@ -53,16 +53,25 @@ about almost every document.
 
 ## Buckets in buckets
 
-The innermost `terms` costs least when it has nothing inside: Edgewit then counts its values by number and makes only
-the buckets that it shows. A million documents, with 1,000 keywords in each of 1,000 numbers:
+A `terms` with many values shows a few of them, and Edgewit collects what is inside for those alone. A million documents,
+with 1,000 keywords and 1,000 numbers:
 
-| The inner `terms` | Time |
-|---|---|
-| nothing inside | 65 ms |
-| a `terms` inside | 1.3 s |
+| Inside the 10 most common keywords | Time | When every bucket is filled |
+|---|---|---|
+| `avg` of the number | 10 ms | 60 ms |
+| `cardinality` of the number | 12 ms | 324 ms |
+| `terms` of the number, `terms` of the keyword in it | 17 ms | 1,322 ms |
 
-This holds for keywords, whole numbers, dates and booleans, without `missing`, `include` or `exclude`. If you need the
-third level for a few buckets only, ask for the first two, and then for the third with a `filter` on what you chose.
+Edgewit fills every bucket when it has to:
+
+- the index, or the pattern that you search, has more than one shard
+- `order` names an aggregation inside
+- `missing`, `include`, `exclude` or `min_doc_count: 0`
+- a field with several values in a document, or a number with fractions
+- an `auto_date_histogram` or a `sampler` inside
+
+If you need one of these, ask in two searches: first the `terms` alone, then what is inside with a query on the values
+that you chose.
 
 ## Which page searches the most
 
