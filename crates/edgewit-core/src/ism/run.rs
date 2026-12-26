@@ -1,6 +1,7 @@
 //! Steps each managed index through its policy (ADR 0016), one step per run as OpenSearch's ISM runner does:
 //! initialize the policy, run the state's next action, check the state's transitions, enter the next state.
 
+mod rollover;
 mod transition;
 
 use std::{cell::OnceCell, collections::BTreeMap};
@@ -8,17 +9,18 @@ use std::{cell::OnceCell, collections::BTreeMap};
 use serde_json::{Map, Value, json};
 
 use super::{
-    Action, ActionKind, Rollover, actions,
+    Action, ActionKind, actions,
     budget::{Disks, Usage},
+    calls::{AsUser, Calls, Channels},
     force_merge::{self, Merges},
+    jobs,
     managed::{ActionMeta, Managed, Phase, Step},
-    snapshot,
+    notification, shrink, snapshot,
 };
 use crate::{
     catalog::IndexMeta,
     engine::{Engine, peers},
     error::{ErrorKind, IndexError},
-    rollover::{self, Request},
     sm::run::Snapshots,
     units,
 };
@@ -32,9 +34,9 @@ enum Outcome {
 }
 
 /// What the actions that go on between runs need from the node.
-pub trait Api: Snapshots + Merges + Disks {}
+pub trait Api: Snapshots + Merges + Disks + Calls + Channels {}
 
-impl<T: Snapshots + Merges + Disks> Api for T {}
+impl<T: Snapshots + Merges + Disks + Calls + Channels> Api for T {}
 
 /// One run over the managed indices.
 struct Run<'a> {
@@ -58,8 +60,8 @@ impl Run<'_> {
 /// Steps every managed index once as of `now_ms`; snapshots, force merges and the sizes of disks go through `api`. Entries of
 /// deleted indices are dropped. Returns a line for each index whose step failed.
 ///
-/// A repository may take minutes not to answer, so the snapshot actions run first, while others may change metadata:
-/// what they did to an index is kept if its entry is then still the same.
+/// A repository or a channel may take minutes not to answer, and jobs change metadata of their own, so the actions that
+/// need them run first, while others may change metadata: what they did to an index is kept if its entry is then still the same.
 pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
     if !engine.is_recovered() {
         return Vec::new();
@@ -82,13 +84,13 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
         api,
         usage: OnceCell::new(),
     };
-    let mut snapshotted = BTreeMap::new();
+    let mut asked = BTreeMap::new();
     for (name, entry) in managed {
-        if takes_snapshot(&entry)
+        if goes_out(&entry)
             && let Some(meta) = index_of(&name, &entry)
         {
             let next = step(&run, &meta, entry.clone());
-            snapshotted.insert(name, (entry, next));
+            asked.insert(name, (entry, next));
         }
     }
     let mut failures = Vec::new();
@@ -101,9 +103,9 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
             let uuid = entry.uuid.clone();
             let next = match index_of(&name, &entry) {
                 None => Ok(Outcome::Deleted),
-                Some(_) if takes_snapshot(&entry) => match snapshotted.remove(&name) {
+                Some(_) if goes_out(&entry) => match asked.remove(&name) {
                     Some((before, next)) if before == entry => next,
-                    // Its next run takes the snapshot.
+                    // Its next run does it.
                     _ => continue,
                 },
                 Some(meta) => step(&run, &meta, entry),
@@ -125,8 +127,8 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
     failures
 }
 
-/// Whether the next step of `managed` is one of a snapshot action.
-fn takes_snapshot(managed: &Managed) -> bool {
+/// Whether the next step of `managed` asks something else than its engine: a repository, a channel or the node's API.
+fn goes_out(managed: &Managed) -> bool {
     let Some(policy) = managed.policy.as_ref() else {
         return false;
     };
@@ -141,7 +143,16 @@ fn takes_snapshot(managed: &Managed) -> bool {
     let action = policy
         .state(state)
         .and_then(|state| state.actions.get(action));
-    action.is_some_and(|action| matches!(action.kind, ActionKind::Snapshot(_)))
+    action.is_some_and(|action| {
+        matches!(
+            action.kind,
+            ActionKind::Snapshot(_)
+                | ActionKind::Notification(_)
+                | ActionKind::Rollup(_)
+                | ActionKind::Transform(_)
+                | ActionKind::Shrink(_)
+        )
+    })
 }
 
 /// The place in its state's actions of the one `managed` runs next.
@@ -159,7 +170,21 @@ pub(super) fn message(text: &str) -> Map<String, Value> {
     info
 }
 
-fn step(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outcome, IndexError> {
+/// Runs the next step of `managed`. A step that goes on or is tried again keeps the time when it started.
+fn step(run: &Run<'_>, meta: &IndexMeta, managed: Managed) -> Result<Outcome, IndexError> {
+    let before = managed.step.clone();
+    let mut outcome = advance(run, meta, managed)?;
+    if let Outcome::Keep(managed) = &mut outcome
+        && let (Some(before), Some(now)) = (before, &mut managed.step)
+        && before.name == now.name
+        && before.status != "completed"
+    {
+        now.start_time = before.start_time;
+    }
+    Ok(outcome)
+}
+
+fn advance(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outcome, IndexError> {
     let Run {
         engine,
         now_ms,
@@ -219,6 +244,10 @@ fn step(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outcome
             managed.consumed_retries = 0;
             managed.snapshot_name = None;
             managed.max_num_segments = None;
+            managed.job_kind = None;
+            managed.job_id = None;
+            managed.copy = None;
+            managed.failed_job = None;
         }
         if timed_out(&mut managed, action, now_ms) {
             return Ok(Outcome::Keep(Box::new(managed)));
@@ -265,6 +294,8 @@ fn act(
 ) -> Result<Outcome, IndexError> {
     let name = &meta.name;
     let retries = action.retry.count;
+    let policy = managed.policy.clone();
+    let user = policy.as_ref().and_then(|policy| policy.user.as_ref());
     match &action.kind {
         ActionKind::Delete => match engine.delete_indices(name) {
             Ok(_) => return Ok(Outcome::Deleted),
@@ -282,7 +313,7 @@ fn act(
             Err(err) => return Err(err),
         },
         ActionKind::Rollover(rollover) => {
-            attempt_rollover(engine, meta, &mut managed, rollover, retries, now_ms);
+            rollover::attempt(engine, meta, &mut managed, rollover, retries, now_ms);
         }
         ActionKind::Snapshot(snapshot) => {
             snapshot::run(meta, &mut managed, snapshot, retries, now_ms, api);
@@ -296,6 +327,27 @@ fn act(
                 now_ms,
                 api,
             );
+        }
+        ActionKind::Notification(notification) => {
+            notification::run(name, &mut managed, notification, retries, now_ms, api);
+        }
+        ActionKind::Rollup(job) | ActionKind::Transform(job) => {
+            let kind = match action.kind {
+                ActionKind::Rollup(_) => &jobs::ROLLUP,
+                _ => &jobs::TRANSFORM,
+            };
+            jobs::run(
+                (kind, job),
+                name,
+                &mut managed,
+                retries,
+                now_ms,
+                &AsUser { api, user },
+            );
+        }
+        ActionKind::Shrink(shrink) => {
+            let api = AsUser { api, user };
+            shrink::run(engine, (name, shrink), &mut managed, retries, now_ms, &api);
         }
         kind => actions::run(engine, name, &mut managed, kind, retries, now_ms),
     }
@@ -311,6 +363,10 @@ fn action_done(step: &Step) -> bool {
                 snapshot::ATTEMPT,
                 force_merge::READ_ONLY_STEP,
                 force_merge::CALL,
+                jobs::ROLLUP.attempt,
+                jobs::TRANSFORM.attempt,
+                shrink::PREPARE,
+                shrink::START,
             ]
             .contains(&step.name.as_str()))
 }
@@ -327,128 +383,6 @@ pub(super) fn count_failure(managed: &mut Managed, retries: u64) {
             action.failed = true;
         }
     }
-}
-
-/// The rollover action: rolls the index's `rollover_alias` over when the index is its write index and a condition is
-/// met. A failure is retried on the next runs, up to the action's `retry.count`.
-fn attempt_rollover(
-    engine: &Engine,
-    meta: &IndexMeta,
-    managed: &mut Managed,
-    action: &Rollover,
-    retries: u64,
-    now_ms: i64,
-) {
-    let name = &meta.name;
-    let mut step = |status: &str| {
-        managed.step = Some(Step {
-            name: "attempt_rollover".to_owned(),
-            start_time: now_ms,
-            status: status.to_owned(),
-        });
-    };
-    if managed.rolled_over {
-        step("completed");
-        managed.info = message(&format!(
-            "Index has already been rolled over [index={name}]"
-        ));
-        return;
-    }
-    // As in the plugin, a backing index rolls its data stream over, whatever its settings say.
-    let target = meta.stream().or(meta.settings.rollover_alias.as_deref());
-    let result = match target {
-        None => Err(format!(
-            "Missing rollover_alias index setting [index={name}]"
-        )),
-        Some(alias) => match engine.catalog().write_index(alias) {
-            Ok(write) if write == *name => rollover::run(
-                engine,
-                alias,
-                None,
-                &Request {
-                    conditions: action.conditions(),
-                    create_body: Map::new(),
-                },
-                false,
-                now_ms,
-            )
-            .map_err(|err| match meta.stream() {
-                Some(stream) => format!(
-                    "Failed to rollover data stream [data_stream={stream}]: {}",
-                    err.reason
-                ),
-                None => format!("Failed to rollover index [index={name}]: {}", err.reason),
-            }),
-            _ => Err(format!(
-                "Rollover alias [{alias}] does not point to [index={name}] as its write index"
-            )),
-        },
-    };
-    let conditions = conditions_info(engine, meta, action, now_ms);
-    match result {
-        Ok(outcome) if outcome.rolled_over => {
-            step("completed");
-            managed.rolled_over = true;
-            managed.rollover_time = Some(now_ms);
-            managed.info = message(&match meta.stream() {
-                Some(stream) => format!(
-                    "Successfully rolled over data stream [data_stream={stream} index={name}]"
-                ),
-                None => format!("Successfully rolled over index [index={name}]"),
-            });
-            managed.rolled_over_index_name = Some(outcome.new_index);
-        }
-        Ok(_) => {
-            step("condition_not_met");
-            managed.info = message(&format!("Pending rollover of index [index={name}]"));
-        }
-        Err(reason) => {
-            step("failed");
-            count_failure(managed, retries);
-            managed.info = message(&reason);
-            return;
-        }
-    }
-    if !conditions.is_empty() {
-        managed
-            .info
-            .insert("conditions".to_owned(), Value::Object(conditions));
-    }
-}
-
-/// `info.conditions`: each given condition and the index's current value.
-fn conditions_info(
-    engine: &Engine,
-    meta: &IndexMeta,
-    action: &Rollover,
-    now_ms: i64,
-) -> Map<String, Value> {
-    let (_, docs, bytes) = engine.stats_of(&meta.name).unwrap_or_default();
-    let age = now_ms.saturating_sub(i64::try_from(meta.creation_date).unwrap_or(i64::MAX));
-    let mut out = Map::new();
-    let mut put = |key: &str, condition: Value, current: Value| {
-        out.insert(
-            key.to_owned(),
-            json!({"condition": condition, "current": current}),
-        );
-    };
-    if let Some(text) = &action.min_index_age {
-        put("min_index_age", json!(text), json!(format!("{age}ms")));
-    }
-    if let Some(min) = action.min_doc_count {
-        put("min_doc_count", json!(min), json!(docs));
-    }
-    if let Some(text) = &action.min_size {
-        put("min_size", json!(text), json!(format!("{bytes}b")));
-    }
-    if let Some(text) = &action.min_primary_shard_size {
-        put(
-            "min_primary_shard_size",
-            json!(text),
-            json!(format!("{bytes}b")),
-        );
-    }
-    out
 }
 
 #[cfg(test)]

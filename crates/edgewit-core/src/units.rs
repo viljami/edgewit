@@ -4,7 +4,7 @@
 mod size;
 mod time;
 
-pub use size::byte_size;
+pub use size::{byte_size, parsed_size};
 pub use time::time_value;
 
 /// A time value such as `30d`, `12h`, `5m`, `10s` or `100ms`, in milliseconds. Units are case-insensitive; a bare

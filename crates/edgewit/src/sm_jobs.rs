@@ -15,16 +15,23 @@ use edgewit_core::{
     engine::Engine,
     ism::{
         budget::{Disks, Storage},
+        calls::{Calls, Channels, Refused},
         force_merge::{Merge, Merges},
+        notification::Target,
     },
     sm::{
         random_suffix,
         run::{Listed, Snapshots, step},
     },
 };
+use edgewit_notifications::message::Message;
 use serde_json::Value;
 
-use crate::internal;
+use crate::{
+    internal::{self, Failed, as_user, send_with},
+    node::Node,
+    notifications::{address, store},
+};
 
 /// How often the policies are checked. Schedules have minutes as their unit.
 pub const EVERY: Duration = Duration::from_secs(10);
@@ -46,6 +53,7 @@ impl ForceMerges {
 
 /// What ISM needs from this node.
 struct IsmApi<'a> {
+    node: &'a Node,
     api: Api<'a>,
     merges: &'a Arc<ForceMerges>,
     storage: &'a ReadStorage<'a>,
@@ -57,6 +65,56 @@ pub type ReadStorage<'a> = dyn Fn() -> Result<Vec<Storage>, String> + 'a;
 impl Disks for IsmApi<'_> {
     fn storage(&self) -> Result<Vec<Storage>, String> {
         (self.storage)()
+    }
+}
+
+impl Calls for IsmApi<'_> {
+    fn call(
+        &self,
+        user: Option<&Value>,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+    ) -> Result<Value, Refused> {
+        let refused = |failed: Failed| Refused {
+            status: failed.status,
+            reason: failed.reason,
+        };
+        let wrong = |why: String| refused(Failed::without_answer(why));
+        let method: Method = method.parse().map_err(|err| wrong(format!("{err}")))?;
+        let user = user.map(|user| serde_json::from_value(user.clone()));
+        let user = user.transpose().map_err(|err| wrong(err.to_string()))?;
+        let (router, extensions) =
+            as_user(self.node, self.api.router, user.as_ref(), "policy").map_err(refused)?;
+        let sent = send_with(router, method, path, body, extensions);
+        tokio::runtime::Handle::current()
+            .block_on(sent)
+            .map_err(refused)
+    }
+}
+
+impl Channels for IsmApi<'_> {
+    fn notify(&self, to: &Target, title: &str, text: &str) -> Result<(), String> {
+        let message = Message {
+            title: title.to_owned(),
+            text: text.to_owned(),
+        };
+        let (channels, id) = match to {
+            Target::Channel(id) => {
+                let channels = store::load(&self.node.data_dir);
+                (channels.map_err(|err| err.to_string())?, id.as_str())
+            }
+            Target::Destination(kind, fields) => {
+                let channels = address::channel(kind, fields);
+                (channels.map_err(|refusal| refusal.reason)?, address::ID)
+            }
+        };
+        let sent = self.node.notifier.deliver(&channels, id, &message);
+        let delivery = tokio::runtime::Handle::current().block_on(sent);
+        delivery
+            .answer(title)
+            .map(|_| ())
+            .map_err(|refusal| refusal.reason)
     }
 }
 
@@ -207,11 +265,13 @@ pub fn tick(engine: &Engine, api: &Router, now: i64) -> bool {
     changed
 }
 
-/// Steps every index an ISM policy manages once at `now` (ADR 0016), with snapshots and force merges through `api`;
+/// Steps every index an ISM policy manages once at `now` (ADR 0016), with what goes on between runs through `api`
+/// and the channels of `node`;
 /// `merges` keeps the force merges from one run to the next, and `storage` tells how full the disks are. Blocking: it waits on the API. Answers a line for each
 /// index whose step failed.
 pub fn ism_tick(
     engine: &Engine,
+    node: &Node,
     api: &Router,
     merges: &Arc<ForceMerges>,
     storage: &ReadStorage<'_>,
@@ -222,6 +282,7 @@ pub fn ism_tick(
         engine,
         now,
         &IsmApi {
+            node,
             api,
             merges,
             storage,

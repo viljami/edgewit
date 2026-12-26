@@ -271,19 +271,16 @@ impl Engine {
     ///
     /// `illegal_argument_exception` for another one while such a node is in the cluster.
     pub fn check_policy(&self, policy: &Policy) -> Result<(), IndexError> {
-        let new = policy
-            .states
-            .iter()
-            .flat_map(|state| &state.actions)
-            .find(|action| action.kind.is_new());
         let Some(peers) = self.peers() else {
             return Ok(());
         };
-        if let Some(action) = new
-            && !peers.all_have(ism::SINCE)
-        {
-            let what = format!("the ISM action [{}]", action.name());
-            return Err(too_old(&what, ism::SINCE));
+        for action in policy.states.iter().flat_map(|state| &state.actions) {
+            if let Some(since) = action.kind.since()
+                && !peers.all_have(since)
+            {
+                let what = format!("the ISM action [{}]", action.name());
+                return Err(too_old(&what, since));
+            }
         }
         let budget = policy
             .states
