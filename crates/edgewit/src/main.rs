@@ -311,7 +311,7 @@ fn security_layer(
         initial_admin.as_deref(),
     )
     .map_err(|err| format!("security: {err}"))?;
-    let authc = sign_in_methods(&config.security)?;
+    let authc = sign_in_methods(config)?;
     let users = security_config.internal_users.len();
     let masks = security_config.roles.values().any(|role| {
         role.index_permissions
@@ -348,9 +348,9 @@ fn security_layer(
 
 /// How users sign in (ADR 0172): `config.yml` in `security.config_dir`, read at every start.
 fn sign_in_methods(
-    security: &edgewit::config::security::Security,
+    config: &edgewit::config::Config,
 ) -> Result<edgewit_security::authc::Authc, String> {
-    let Some(dir) = &security.config_dir else {
+    let Some(dir) = &config.security.config_dir else {
         return Ok(edgewit_security::authc::Authc::default());
     };
     let authc = edgewit_security::authc::read(dir, &|name| std::env::var(name).ok())
@@ -361,6 +361,7 @@ fn sign_in_methods(
             authc.unread
         );
     }
+    edgewit::tls::check_clients(&config.tls, &authc).map_err(|err| format!("security: {err}"))?;
     Ok(authc)
 }
 

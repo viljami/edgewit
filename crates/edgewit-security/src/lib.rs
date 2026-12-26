@@ -3,10 +3,9 @@
 //! ([`tenants`]), and the built-in roles, action groups and tenant OpenSearch ships. No HTTP: the `edgewit` server puts
 //! it in front of its API when `security.enabled` is on (ADR 0032).
 //!
-//! What is not here, and is refused rather than ignored where a configuration could ask for it: authentication other
-//! than HTTP Basic against internal users, API keys ([`apitoken`]) and JSON Web Tokens ([`jwt`]): LDAP, OIDC, SAML,
-//! client certificates, Kerberos. Document- and field-level security and field
-//! masking are stated here ([`restriction`], [`mask`]) and applied by the server; so are audit logs ([`audit`],
+//! Users sign in with a password, an API key ([`apitoken`]) or as `config.yml` says ([`authc`]); what is not here, such as
+//! Kerberos, is refused rather than ignored where a configuration asks for it. Document- and field-level security and
+//! field masking are stated here ([`restriction`], [`mask`]) and applied by the server; so are audit logs ([`audit`],
 //! ADR 0076).
 
 #![forbid(unsafe_code)]
@@ -16,6 +15,7 @@ pub mod apitoken;
 pub mod audit;
 pub mod authc;
 pub mod authn;
+pub mod certificate;
 mod der;
 pub mod files;
 #[cfg(test)]
