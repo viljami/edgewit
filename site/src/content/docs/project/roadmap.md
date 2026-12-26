@@ -10,7 +10,7 @@ on the [releases page](../releases/).
 ## Next
 
 1. **The last index settings.** `index.routing.allocation.enable` and a few others are refused as unknown. A definition copied from OpenSearch should work as it is.
-2. **Better rankings.** Sparse vectors, and rankings learned from what people click.
+2. **Better rankings.** Rankings learned from what people click.
 3. **Something is odd.** Anomaly detection on a stream of measurements.
 4. **Answers from your documents,** with the sources they come from, and agents that use searches as tools.
 

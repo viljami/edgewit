@@ -357,7 +357,8 @@ function says how a number S becomes a score:
 | `sigmoid` | `S^exponent / (S^exponent + pivot^exponent)`, below 1 | you have trained `pivot` and `exponent` |
 | `linear` | `S` | the number is a score already |
 
-`boost` multiplies it. With `"positive_score_impact": false`, less is better, as for a loading time; `log` is refused there.
+`boost` multiplies it. To rank by many names at once, each with a weight, use [`neural_sparse`](../sparse-search/).
+With `"positive_score_impact": false`, less is better, as for a loading time; `log` is refused there.
 
 A number must be above 0, and a document has one per field. The index keeps it to 0.4 %. These fields only rank: to sort, filter or
 aggregate by clicks, add a [sub-field](#one-value-read-in-several-ways) of type `long`.
