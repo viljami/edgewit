@@ -14,6 +14,7 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_notifications", rest @ ..] => notifications(method, rest),
         ["_ml", rest @ ..] => ml(method, rest),
         ["_replication", rest @ ..] => replication(rest),
+        ["_ltr", ..] => cluster(&["cluster:admin/ltr/stats"]),
         ["_asynchronous_search"] => asynchronous_search("*"),
         ["_asynchronous_search", rest @ ..] => cluster(&[match (method, rest) {
             ("GET", ["stats"] | ["_nodes", _, "stats"]) => {
@@ -210,6 +211,32 @@ fn ml(method: &str, rest: &[&str]) -> Access {
     }])
 }
 
+/// Learning to rank (ADR 0347), under `/_ltr`. OpenSearch checks nothing before it reads or deletes what a store has;
+/// here it takes what a list of the stores and a write need.
+pub(super) fn ltr(method: &str, rest: &[&str]) -> Access {
+    let (store, rest) = match rest {
+        [name, rest @ ..] if !name.starts_with('_') => (Some(*name), rest),
+        rest => (None, rest),
+    };
+    cluster(&[match (method, rest) {
+        ("PUT", []) => {
+            let store = store.map_or_else(
+                || ".ltrstore".to_owned(),
+                |name| format!(".ltrstore_{name}"),
+            );
+            return index("indices:admin/create", &store);
+        }
+        (_, ["_clearcache"]) => "cluster:admin/ltr/caches",
+        (_, ["_cachestats"]) => "cluster:admin/ltr/caches/stats",
+        (_, ["_featureset", _, "_addfeatures", ..]) => {
+            "cluster:admin/ltr/store/add-features-to-set"
+        }
+        (_, ["_featureset", _, "_createmodel"]) => "cluster:admin/ltr/store/create-model-from-set",
+        ("GET" | "HEAD", _) => "cluster:admin/ltr/featurestore/list",
+        _ => "cluster:admin/ltr/featurestore/data",
+    }])
+}
+
 /// Edgewit's own forwarding rules (ADR 0129); a rule's indices are checked where its body is read.
 pub(super) fn forwarding(method: &str, rest: &[&str]) -> &'static str {
     match (method, rest) {
@@ -220,3 +247,6 @@ pub(super) fn forwarding(method: &str, rest: &[&str]) -> &'static str {
         _ => "cluster:admin/edgewit/forward/put",
     }
 }
+
+#[cfg(test)]
+mod tests;

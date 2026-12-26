@@ -20,11 +20,11 @@ pub mod validate;
 
 use std::{
     collections::{HashMap, HashSet},
-    sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak, atomic::AtomicUsize},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::AtomicUsize},
 };
 
 use axum::{
-    Extension, Router,
+    Extension,
     extract::Query,
     http::{Method, Uri},
 };
@@ -49,8 +49,6 @@ type Who = Option<Extension<Caller>>;
 pub struct Detectors {
     /// Held while the detectors are read and replaced.
     file: Mutex<()>,
-    /// The API that detectors read and write with: of the whole cluster, without sign-in. The job owns it.
-    api: OnceLock<Weak<Router>>,
     /// What runs here, by the id of the detector, or of the task that looks at old documents.
     running: Mutex<HashSet<String>>,
     /// What the detectors that watch know, by their ids. Only the cluster manager has some.

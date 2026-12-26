@@ -149,6 +149,11 @@ fn name<'q>(query: &'q Query, limit: u64, found: &mut Holders<'q>) -> Result<(),
             name(&query.negative, limit, found)?;
         }
         Query::ScriptScore(query) => name(&query.query, limit, found)?,
+        Query::Ltr(ltr) => {
+            for query in ltr.queries() {
+                name(query, limit, found)?;
+            }
+        }
         Query::FunctionScore(query) => name(&query.query, limit, found)?,
         Query::Nested(nested) => {
             let of = (&*nested.path, &*nested.query);

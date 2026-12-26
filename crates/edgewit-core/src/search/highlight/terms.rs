@@ -94,6 +94,16 @@ impl Matcher {
         }
     }
 
+    /// All the words that it looks for.
+    #[must_use]
+    pub fn words(&self) -> Vec<&Word> {
+        match &self.find {
+            Find::Word(word) => vec![word],
+            Find::Phrase(phrase) => phrase.words.iter().collect(),
+            Find::Span(span) => span.words(),
+        }
+    }
+
     /// Gives `take` every place in `tokens` where words stand as this matcher asks, if it looks for several.
     pub fn places(&self, tokens: &[Token<'_>], take: &mut impl FnMut(Place<'_>)) {
         match &self.find {
@@ -240,6 +250,10 @@ impl Collector<'_> {
             Query::Boosting(query) => self.collect(&query.positive),
             Query::FunctionScore(query) => self.collect(&query.query),
             Query::ScriptScore(query) => self.collect(&query.query),
+            Query::Ltr(ltr) => {
+                let queries = ltr.queries().into_iter();
+                queries.for_each(|query| self.collect(query));
+            }
             Query::Nested(nested) => self.collect(&nested.query),
             Query::Range(range) => {
                 let (low, high) = normalized::range(self.mappings, range).texts();

@@ -144,6 +144,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             ),
             query.boost,
         ),
+        Query::Ltr(query) => super::ltr::describe(mappings, query),
         Query::RankFeature(query) => super::rank_feature::describe(mappings, query),
         Query::NeuralSparse(query) => super::neural_sparse::describe(mappings, query),
         Query::DistanceFeature(query) => super::distance_feature::describe(mappings, query),

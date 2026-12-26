@@ -20,20 +20,31 @@ use edgewit_security::action::percent_decode;
 use serde_json::Value;
 use tower::ServiceExt;
 
-use crate::{limits::is_too_large, sm_jobs::encode};
+use crate::{error::OpenSearchError, internal, limits::is_too_large, node::Node, sm_jobs::encode};
 
 mod liked;
 mod looked_up;
 
-/// `router` behind this module. It goes outside users and roles, which check each `GET` too.
-pub fn layer(router: Router) -> Router {
-    let reads = Arc::new(router.clone());
+/// Where documents are read.
+struct Reads {
+    /// As the caller may read them.
+    router: Router,
+    node: Arc<Node>,
+}
+
+/// `router` behind this module. It goes outside users and roles, which check each `GET` too. Only what a feature store
+/// has is read as `node` does (ADR 0347).
+pub fn layer(router: Router, node: Arc<Node>) -> Router {
+    let reads = Arc::new(Reads {
+        router: router.clone(),
+        node,
+    });
     Router::new()
         .fallback_service(router)
         .layer(middleware::from_fn_with_state(reads, take))
 }
 
-async fn take(State(reads): State<Arc<Router>>, request: Request, next: Next) -> Response {
+async fn take(State(reads): State<Arc<Reads>>, request: Request, next: Next) -> Response {
     if !has_query(request.uri().path()) {
         return next.run(request).await;
     }
@@ -113,21 +124,42 @@ pub(crate) fn named_by(header: &str) -> Option<String> {
 }
 
 /// `text`, a search of `target`, with what it asks of documents; the answer to a caller who is not known.
-async fn fill(reads: &Router, parts: &Parts, target: &str, text: &str) -> Result<String, Response> {
+async fn fill(reads: &Reads, parts: &Parts, target: &str, text: &str) -> Result<String, Response> {
     let mut found = Vec::new();
     for place in indexed::places(text) {
+        if place.is_of_store() {
+            let element = of_store(&reads.node, &place).await;
+            reads.node.ltr.count(element.is_err());
+            found.push((place, element));
+            continue;
+        }
+        let router = &reads.router;
         let looked_up = match place.values() {
             Some(lookup) => looked_up::read(reads, parts, lookup).await?,
             None => None,
         };
         let shape = match (looked_up, place.words()) {
             (Some(values), _) => values,
-            (None, Some(request)) => liked::read(reads, parts, (&place, request), target).await?,
-            (None, None) => read(reads, parts, &place).await?,
+            (None, Some(request)) => liked::read(router, parts, (&place, request), target).await?,
+            (None, None) => read(router, parts, &place).await?,
         };
         found.push((place, shape));
     }
     Ok(indexed::fill(text, &found))
+}
+
+/// What a feature store has at `place`.
+async fn of_store(node: &Node, place: &Place) -> Result<Value, IndexError> {
+    let uri = format!("/{}/_doc/{}", encode(&place.index), encode(&place.id));
+    let answer = match node.api.get() {
+        Ok(api) => internal::answer(api, Method::GET, &uri, None).await,
+        Err(failed) => Err(failed),
+    };
+    let (_, answer) = answer.map_err(OpenSearchError::from)?;
+    match answer.get("error") {
+        Some(error) => Err(refused_by(error, &place.index)),
+        None => place.found_in(&answer),
+    }
 }
 
 async fn read(
@@ -184,7 +216,7 @@ fn without_body(headers: &HeaderMap) -> HeaderMap {
 }
 
 /// The `error` that reading `index` was answered with.
-fn refused_by(error: &Value, index: &str) -> IndexError {
+pub(crate) fn refused_by(error: &Value, index: &str) -> IndexError {
     let root = error["root_cause"].get(0).unwrap_or(error);
     let part = |name: &str| root.get(name).and_then(Value::as_str).unwrap_or_default();
     match part("type") {

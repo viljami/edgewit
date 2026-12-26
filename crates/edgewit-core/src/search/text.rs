@@ -25,7 +25,7 @@ use crate::{
 
 mod counted;
 
-pub(super) use counted::{doc_freq, held_by, stats_of};
+pub(super) use counted::{doc_freq, held_by, stats_of, total_freq};
 
 /// `term` on a `text` field: the exact token, scored with BM25.
 #[must_use]

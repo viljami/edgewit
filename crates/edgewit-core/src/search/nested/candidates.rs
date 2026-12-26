@@ -90,6 +90,8 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
         Query::ScriptScore(query) => relaxed(ctx, &query.query)?,
         Query::FunctionScore(query) => relaxed(ctx, &query.query)?,
         Query::ConstantScore { filter, .. } => relaxed(ctx, filter)?,
+        // Every document has a score.
+        Query::Ltr(_) => Query::MatchAll { boost: 1.0 },
         Query::AllFields(query) => Query::AllFields(Box::new(relaxed(&ctx.all_fields(), query)?)),
         Query::Nested(nested) => relaxed(ctx, &nested.query)?,
         Query::QueryString(query) => relaxed(ctx, &query_string::expand_inside(ctx, query)?)?,
@@ -165,6 +167,7 @@ fn has(query: &Query, is_it: &dyn Fn(&Query) -> bool) -> bool {
         Query::Boosting(query) => has(&query.positive) || has(&query.negative),
         Query::FunctionScore(query) => query.queries().any(has),
         Query::ScriptScore(query) => has(&query.query),
+        Query::Ltr(ltr) => ltr.queries().into_iter().any(has),
         Query::ConstantScore { filter, .. } | Query::AllFields(filter) | Query::Outside(filter) => {
             has(filter)
         }
@@ -222,6 +225,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::QueryString(_)
         | Query::PhrasePrefix(_)
         | Query::Related(_)
+        | Query::Ltr(_)
         | Query::ParentId(_) => true,
     }
 }
@@ -280,6 +284,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         }
         Query::DisMax { queries, .. } => read_by(queries)?,
         Query::Boosting(query) => read_by([&query.positive, &query.negative])?,
+        Query::Ltr(ltr) => ltr.reads()?,
         Query::ScriptScore(query) => {
             let mut fields = reads(&query.query)?;
             fields.extend(query.script.param("field"));

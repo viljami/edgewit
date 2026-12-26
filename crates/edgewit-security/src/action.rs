@@ -284,6 +284,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_resolve", "index", name] => index("indices:admin/resolve/index", name),
         ["_snapshot", rest @ ..] => snapshots(method, rest),
         ["_plugins", rest @ ..] => plugins::action(method, rest),
+        ["_ltr", rest @ ..] => plugins::ltr(method, rest),
         ["_edgewit", target, "_changes"] => index("indices:data/read/changes", target),
         ["_edgewit", "_forward", rest @ ..] => cluster(&[plugins::forwarding(method, rest)]),
         ["_edgewit", ..] => cluster(&["cluster:monitor/main"]),

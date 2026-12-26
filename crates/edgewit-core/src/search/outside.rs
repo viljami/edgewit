@@ -39,6 +39,11 @@ pub fn mark(query: &mut Query, mappings: &Mappings) {
         Query::ConstantScore { filter, .. } => mark(filter, mappings),
         Query::Related(related) => mark(&mut related.query, mappings),
         Query::ScriptScore(scored) => mark(&mut scored.query, mappings),
+        Query::Ltr(ltr) => {
+            for query in ltr.queries_mut() {
+                mark(query, mappings);
+            }
+        }
         Query::Boosting(boosting) => {
             mark(&mut boosting.positive, mappings);
             mark(&mut boosting.negative, mappings);

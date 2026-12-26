@@ -140,6 +140,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::NeuralSparse(query) => super::neural_sparse::compile(ctx, query)?,
         Query::DistanceFeature(query) => super::distance_feature::compile(ctx, query)?,
         Query::ScriptScore(query) => super::script_score::compile(ctx, query)?,
+        Query::Ltr(query) => super::ltr::compile(ctx, query)?,
         Query::Nested(query) => super::nested::compile(ctx, query)?,
         Query::QueryString(query) => {
             if query.listed {
@@ -459,7 +460,7 @@ pub mod completion;
 mod context;
 mod date;
 mod exists;
-mod flag;
+pub(super) mod flag;
 mod number;
 mod range;
 pub mod ranges;

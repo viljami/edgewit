@@ -99,6 +99,8 @@ pub enum Query {
     /// The children of one document.
     ParentId(super::related::ParentId),
     ScriptScore(Box<super::script_score::ScriptScore>),
+    /// The queries of learning to rank.
+    Ltr(Box<super::ltr::Ltr>),
     /// Documents whose saved query matches a document.
     Percolate(super::percolate::Percolate),
     Intervals(super::intervals::Intervals),
@@ -220,6 +222,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "has_parent" => super::related::has_parent(body),
         "parent_id" => super::related::parent_id(body),
         "script_score" => super::script_score::parse(body),
+        name if super::ltr::NAMES.contains(&name) => super::ltr::parse(name, body),
         "percolate" => super::percolate::parse(body),
         "intervals" => super::intervals::parse(body),
         name @ ("span_term" | "span_multi" | "span_near" | "span_gap" | "span_or" | "span_not"

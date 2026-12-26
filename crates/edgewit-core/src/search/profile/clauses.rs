@@ -10,6 +10,7 @@ use serde_json::Value;
 use super::timed::{CREATE_WEIGHT, Spent, Timed, WORK};
 use crate::{
     error::IndexError,
+    mapping::Mappings,
     search::{
         compile::{self, Compiled, Context},
         describe::describe,
@@ -123,6 +124,15 @@ impl Tree {
     }
 }
 
+/// What Lucene calls `query` on an index with `mappings`, whatever its boost is.
+#[must_use]
+pub fn class(query: &Query, mappings: &Mappings) -> &'static str {
+    match kind(query, &describe(query, mappings)) {
+        "BoostQuery" => kind(query, ""),
+        class => class,
+    }
+}
+
 /// Lucene's name for what `query`, shown as `description`, becomes in OpenSearch.
 fn kind(query: &Query, description: &str) -> &'static str {
     let outermost = [
@@ -178,6 +188,7 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::Related(_) => "LateParsingQuery",
         Query::Knn(_) => "KNNQuery",
         Query::ScriptScore(_) => "ScriptScoreQuery",
+        Query::Ltr(query) => query.class(),
         Query::Geo { .. } => "GeoQuery",
         Query::Shape(_) => "LatLonShapeQuery",
         Query::QueryString(_) => "QueryStringQuery",

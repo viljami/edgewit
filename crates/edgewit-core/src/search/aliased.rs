@@ -132,6 +132,10 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         return;
     }
     let defaults = || names?.default_fields();
+    let all = |queries: Vec<&mut Query>| {
+        let queries = queries.into_iter();
+        queries.for_each(|query| rename(query, mappings, names));
+    };
     let field = match query {
         Query::Term { field, .. }
         | Query::Terms { field, .. }
@@ -179,14 +183,10 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             filter,
             ..
         }) => {
-            let clauses = [must, should, must_not, filter].into_iter().flatten();
-            return clauses.for_each(|clause| rename(clause, mappings, names));
+            let clauses = [must, should, must_not, filter];
+            return all(clauses.into_iter().flatten().collect());
         }
-        Query::DisMax { queries, .. } => {
-            return queries
-                .iter_mut()
-                .for_each(|query| rename(query, mappings, names));
-        }
+        Query::DisMax { queries, .. } => return all(queries.iter_mut().collect()),
         Query::ConstantScore { filter, .. } => return rename(filter, mappings, names),
         Query::Knn(query) => {
             if let Some(filter) = &mut query.filter {
@@ -197,6 +197,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         Query::Nested(query) => return rename(&mut query.query, mappings, names),
         Query::Related(query) => return rename(&mut query.query, mappings, names),
         Query::ScriptScore(query) => return rename(&mut query.query, mappings, names),
+        Query::Ltr(ltr) => return all(ltr.queries_mut()),
         Query::AllFields(query) => return rename(query, mappings.all_fields(), names),
         Query::Boosting(query) => {
             rename(&mut query.positive, mappings, names);
