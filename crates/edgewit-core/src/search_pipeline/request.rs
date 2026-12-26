@@ -1,6 +1,9 @@
-//! The processors that change a search before it runs: `filter_query` and `oversample`.
+//! The processors that change a search before it runs: `filter_query`, `oversample`, and those that choose its shards.
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/filter-query-processor/>
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/oversample-processor/>
+
+mod routing;
+mod visit;
 
 use std::fmt::Debug;
 
@@ -61,7 +64,7 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
                 keeps: original_size(prefix.as_deref()),
             }))
         }
-        kind => Err(unknown(kind)),
+        _ => routing::parse(config)?.ok_or_else(|| unknown(config.kind())),
     }
 }
 
@@ -103,7 +106,7 @@ impl Step for Oversample {
     fn run(&self, body: &mut Map<String, Value>, state: &mut State) -> Result<(), IndexError> {
         let asked = body.get("size").and_then(Value::as_u64);
         let size = asked.unwrap_or(DEFAULT_SIZE);
-        state.insert(self.keeps.clone(), size);
+        state.sizes.insert(self.keeps.clone(), size);
         let few = u32::try_from(size).unwrap_or(u32::MAX);
         let more = (f64::from(few) * self.factor)
             .ceil()

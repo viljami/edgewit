@@ -77,9 +77,12 @@ impl Prepared {
         let as_int = options::total_as_int(&request.query)?;
         request.body = options::with_url(&request.query, as_int, request.body)?;
         let pretty = render::is_pretty(&request.query)?;
-        let preference = Preference::parse(&request.query).map_err(OpenSearchError::from)?;
+        let mut preference = Preference::parse(&request.query).map_err(OpenSearchError::from)?;
         let dfs = search_type(params::last(&request.query, "search_type"))?;
         let (piped, mut parsed) = pipeline(&held.engine, &mut request)?;
+        if let Some(piped) = &piped {
+            preference.routing = piped.routing();
+        }
         parsed.dfs = dfs;
         hybrid::check(&parsed).map_err(OpenSearchError::from)?;
         parsed.names = params::boolean(&request.query, "typed_keys")?.into();
@@ -207,6 +210,7 @@ fn pipeline(
         named: params::last(&request.query, "search_pipeline"),
         own,
         index: (!request.indexless).then_some(request.index.as_str()),
+        routing: params::last(&request.query, "routing").map(str::to_owned),
     };
     let (piped, parsed, body) = Piped::prepare(engine, asked, piped::parse(&body)?, body)?;
     request.body = body;
