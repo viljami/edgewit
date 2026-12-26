@@ -10,7 +10,10 @@ use base64::{
 use ring::{digest, hmac, signature};
 use serde_json::{Map, Value};
 
-use crate::der::{BIT_STRING, CONTEXT_0, INTEGER, OBJECT_ID, Reader, SEQUENCE};
+use crate::{
+    certificate,
+    der::{BIT_STRING, OBJECT_ID, Reader, SEQUENCE},
+};
 
 /// The object ids of the keys, in DER: rsaEncryption, prime256v1 and secp384r1.
 const RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01];
@@ -93,15 +96,8 @@ impl Key {
     /// itself is not checked: who names it here trusts it.
     #[must_use]
     pub fn from_certificate(der: &[u8]) -> Option<Self> {
-        // RFC 5280 §4.1: the version, which only version 1 leaves out, then the serial number, the signature algorithm,
-        // the issuer, the validity and the subject come before the key.
-        let mut certificate = Reader(Reader(der).value(SEQUENCE)?);
-        let mut content = Reader(certificate.value(SEQUENCE)?);
-        let _version = content.value(CONTEXT_0);
-        content.value(INTEGER)?;
-        for _ in 0..4 {
-            content.value(SEQUENCE)?;
-        }
+        let mut content = certificate::from_subject(der)?;
+        content.value(SEQUENCE)?;
         Some(Self {
             material: public_key(content.0)?,
             id: None,

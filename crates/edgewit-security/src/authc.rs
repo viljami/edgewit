@@ -4,6 +4,7 @@
 //!
 //! A domain that is on and that Edgewit cannot honor is an error, never ignored.
 
+mod client_cert;
 mod env;
 mod jwt;
 pub mod ldap;
@@ -17,6 +18,7 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 
 pub use self::{
+    client_cert::ClientCert,
     env::Variables,
     jwt::Jwt,
     ldap::Ldap,
@@ -48,6 +50,8 @@ pub enum Method {
     Ldap(Box<Ldap>),
     /// A proxy in front of Edgewit that names the user in headers.
     Proxy(Box<Proxy>),
+    /// A certificate that the client shows in the TLS handshake.
+    ClientCert(Box<ClientCert>),
 }
 
 /// The domains to try, in order.
@@ -282,6 +286,9 @@ fn domain(name: String, file: DomainFile, dir: &Path) -> Result<Domain, String> 
             kind == "extended-proxy",
             config.unwrap_or_default(),
         )?)),
+        ("clientcert", "noop") => {
+            Method::ClientCert(Box::new(ClientCert::new(config.unwrap_or_default())?))
+        }
         ("saml", "noop") => Method::Saml(Box::new(Saml::new(config.unwrap_or_default(), dir)?)),
         _ => {
             return Err(format!(

@@ -16,6 +16,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use edgewit_security::{
     Security, Subject, apitoken,
     authc::{Authc, Domain, Jwt, Method},
+    certificate::Certificate,
     jwt::{self, Token},
     lockout::Lockout,
     user::User,
@@ -56,6 +57,8 @@ pub struct Credentials {
     proxied: Vec<(String, String)>,
     /// Whether it came through a proxy that the configuration knows.
     is_proxied: bool,
+    /// The certificate that the client showed in the TLS handshake.
+    certificate: Option<Arc<Certificate>>,
 }
 
 /// Why a request is not signed in, and what the 401 asks the client for.
@@ -82,6 +85,7 @@ impl Credentials {
             is_anonymous: authc.anonymous && asks_for_nobody(request),
             proxied: Vec::new(),
             is_proxied,
+            certificate: request.extensions().get().cloned(),
         };
         if authc.anonymous
             && let Some(uri) = without(request.uri(), AUTH_TYPE)
@@ -120,6 +124,15 @@ impl Credentials {
 
     fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name)?.to_str().ok()
+    }
+
+    /// The user that a proxy or a certificate names, for a domain with this `method`.
+    fn named_user(&self, method: &Method) -> Option<User> {
+        match method {
+            Method::Proxy(proxy) if self.is_proxied => proxy.user(&self.proxied),
+            Method::ClientCert(domain) => domain.user(self.certificate.as_ref()?),
+            _ => None,
+        }
     }
 }
 
@@ -198,11 +211,8 @@ impl Layer {
                     };
                     (found, subject)
                 }
-                Method::Proxy(proxy) => {
-                    let user = credentials
-                        .is_proxied
-                        .then(|| proxy.user(&credentials.proxied));
-                    let subject = match user.flatten() {
+                method @ (Method::Proxy(_) | Method::ClientCert(_)) => {
+                    let subject = match credentials.named_user(method) {
                         Some(user) if user.is_reserved() => return Err(reserved(is_token)),
                         Some(user) => Some(self.admit(user, host).await),
                         None => None,
@@ -258,7 +268,7 @@ impl Layer {
         })
     }
 
-    /// What `user`, whom a token or a proxy names, may do.
+    /// What `user`, whom a token, a proxy or a certificate names, may do.
     async fn admit(&self, user: User, host: Option<IpAddr>) -> Arc<Subject> {
         let user = self.directories.with_roles(user, None).await;
         let config = self.security.config();
@@ -338,7 +348,7 @@ fn challenge(method: &Method) -> Option<Challenge> {
     match method {
         Method::Internal | Method::Ldap(_) => Some(Challenge::Basic),
         Method::Jwt(_) => Some(Challenge::Bearer),
-        Method::Saml(_) | Method::Proxy(_) => None,
+        Method::Saml(_) | Method::Proxy(_) | Method::ClientCert(_) => None,
     }
 }
 

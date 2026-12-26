@@ -12,6 +12,7 @@ mod path;
 use std::{future::Future, net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{Router, extract::ConnectInfo, http::Request};
+use edgewit_security::certificate::Certificate;
 use hyper_util::{
     rt::{TokioExecutor, TokioIo, TokioTimer},
     server::{conn::auto::Builder, graceful::GracefulShutdown},
@@ -162,13 +163,15 @@ fn spawn_connection(
             permit,
         } = serving;
         match tls {
-            None => connection(stream, peer, app, connections, watcher).await,
+            None => connection(stream, (peer, None), app, connections, watcher).await,
             // A failed or stalled handshake concerns only that client.
             Some(acceptor) => {
                 if let Ok(Ok(stream)) =
                     tokio::time::timeout(HANDSHAKE_LIMIT, acceptor.accept(stream)).await
                 {
-                    connection(stream, peer, app, connections, watcher).await;
+                    let chain = stream.get_ref().1.peer_certificates();
+                    let shown = chain.and_then(Certificate::new).map(Arc::new);
+                    connection(stream, (peer, shown), app, connections, watcher).await;
                 }
             }
         }
@@ -177,16 +180,19 @@ fn spawn_connection(
 }
 
 /// Serves one connection. Every request carries the client's address as [`ConnectInfo`], as `axum::serve` gives it,
-/// for the security layer's host role mappings (ADR 0032).
+/// for the security layer's host role mappings (ADR 0032), and the certificate that the client showed (ADR 0312).
 async fn connection(
     io: impl AsyncRead + AsyncWrite + Unpin + Send + 'static,
-    peer: SocketAddr,
+    (peer, shown): (SocketAddr, Option<Arc<Certificate>>),
     app: Router,
     connections: Connections,
     watcher: hyper_util::server::graceful::Watcher,
 ) {
     let app = app.map_request(move |mut request: Request<_>| {
         request.extensions_mut().insert(ConnectInfo(peer));
+        if let Some(certificate) = &shown {
+            request.extensions_mut().insert(Arc::clone(certificate));
+        }
         if let Some(uri) = path::trimmed(request.uri()) {
             *request.uri_mut() = uri;
         }
