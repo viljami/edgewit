@@ -68,9 +68,14 @@ pub async fn reports(shards: u32) -> String {
         }
         writeln!(bulk, "{{\"index\":{{\"_id\":\"{i}\"}}}}\n{doc}").unwrap();
     }
-    let path = format!("/{index}/_bulk?refresh=true");
-    let (status, answer) = call("POST", &path, Some(&bulk)).await;
-    assert_eq!(status, StatusCode::OK, "{answer}");
+    // Merged, as an OpenSearch node that is short of memory may write a segment amid the documents of a request.
+    for (path, body) in [
+        ("_bulk?refresh=true", Some(&*bulk)),
+        ("_forcemerge?max_num_segments=1", None),
+    ] {
+        let (status, answer) = call("POST", &format!("/{index}/{path}"), body).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+    }
     index
 }
 
