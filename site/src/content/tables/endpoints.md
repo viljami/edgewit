@@ -164,6 +164,8 @@
 
 | `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. A pipeline can [split a document into many](../../guides/ingestion/#one-document-into-many) (9.0.0). See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
 
+| `POST [/{index}]/_plugins/_asynchronous_search`, `GET`, `DELETE /_plugins/_asynchronous_search/{id}`, `GET /_plugins/_asynchronous_search[/_nodes/{node}]/stats` | [Searches that go on without their client](../../guides/long-searches/), with a result to fetch later (vNEXT) |
+
 | `/_plugins/_rollup/jobs/…` | Index rollups |
 
 | `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); the conditions `max_total_size` and `min_free_disk` (7.14.0) |
