@@ -267,30 +267,30 @@ fn lead(
     related::each(shard.ctx, &others, false, &mut |segment, docs, _| {
         let reader = shard.ctx.searcher.segment_reader(segment);
         let numbers = ids.known((segment, reader), &way.ids, docs)?;
-        let numbers = docs.iter().zip(&numbers);
-        let led = numbers.filter_map(|(doc, number)| Some((*doc, links.of((*number)?))));
-        let led = if buckets.len() == 1 {
-            Grouped::one(
-                led.filter(|(_, places)| !places.is_empty())
-                    .map(|(doc, _)| doc),
-            )
-        } else {
-            Grouped::new(buckets.len(), || {
-                let led = led.clone();
-                led.flat_map(|(doc, places)| places.iter().map(move |place| (*place, doc)))
-            })
-        };
+        let led = docs.iter().zip(numbers);
+        let led = led.filter_map(|(doc, number)| Some((*doc, links.of(number?))));
+        let led: Vec<(DocId, &[u32])> = led.filter(|(_, places)| !places.is_empty()).collect();
         let (_, inside) = match at.take() {
             Some((open, inside)) if open == segment => at.insert((open, inside)),
             _ => at.insert((segment, inside.many(segment, reader)?)),
         };
-        // Once for all buckets, which have documents of the whole block in turn.
-        inside.mark(docs);
-        for (place, bucket) in (0..).zip(&mut buckets) {
-            let docs = led.of(place);
-            if !docs.is_empty() {
-                bucket.count += u64::try_from(docs.len()).unwrap_or(u64::MAX);
-                inside.add_to(&mut bucket.subs, docs)?;
+        for led in led.chunks(inside.most()) {
+            let docs: Vec<DocId> = led.iter().map(|(doc, _)| *doc).collect();
+            inside.take(&docs)?;
+            let led = if buckets.len() == 1 {
+                Grouped::one(docs.iter().copied())
+            } else {
+                Grouped::new(buckets.len(), || {
+                    let led = led.iter();
+                    led.flat_map(|(doc, places)| places.iter().map(move |place| (*place, *doc)))
+                })
+            };
+            for (place, bucket) in (0..).zip(&mut buckets) {
+                let docs = led.of(place);
+                if !docs.is_empty() {
+                    bucket.count += u64::try_from(docs.len()).unwrap_or(u64::MAX);
+                    inside.add_to(&mut bucket.subs, docs)?;
+                }
             }
         }
         Ok(())

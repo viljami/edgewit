@@ -33,6 +33,10 @@ use crate::{
     breaker::Charge, catalog::IndexMeta, error::IndexError, search::compile::Context, stop,
 };
 
+mod many;
+
+pub use many::Many;
+
 /// One shard's states, or why the search must stop once its memory passed the node's limit.
 type Shared = Arc<Mutex<Result<Vec<State>, IndexError>>>;
 
@@ -137,7 +141,7 @@ impl Aggregating {
             // These count for the states of one bucket only.
             tally::end(&mut open.readers);
         }
-        Ok(Many(open.map_err(std::io::Error::other)?))
+        Ok(Many::new(open.map_err(std::io::Error::other)?))
     }
 
     /// The shard's states, once the search has run.
@@ -268,46 +272,6 @@ impl SegmentAggregating {
     }
 }
 
-/// One segment for aggregations inside many buckets, whose states are elsewhere.
-pub struct Many(SegmentAggregating);
-
-impl Many {
-    /// Runs the queries inside on `docs`, all that [`Self::add_to`] takes next. A query only goes forward: each call has
-    /// later documents than the one before.
-    pub fn mark(&mut self, docs: &[DocId]) {
-        filter::mark(&self.0.aggs, &mut self.0.readers, docs);
-    }
-
-    /// Adds `docs`, in order and some of the last that were marked, to `states`, those of one bucket. No query scored
-    /// them.
-    ///
-    /// # Errors
-    ///
-    /// The memory limit's, and any failure reading objects.
-    pub fn add_to(&mut self, states: &mut [State], docs: &[DocId]) -> Result<(), IndexError> {
-        let open = &mut self.0;
-        for docs in docs.chunks(BLOCK) {
-            let scored = open.scores.as_ref().map(|(_, base)| {
-                Arc::new(Scored {
-                    docs: docs.to_vec(),
-                    scores: vec![1.0; docs.len()],
-                    base: *base,
-                })
-            });
-            let block = Block {
-                aggs: &open.aggs,
-                plans: &open.plans,
-                objects: open.objects.as_ref(),
-                docs,
-                scored: scored.as_ref(),
-            };
-            block.add(&mut open.readers, states)?;
-            open.charge.check("aggregations")?;
-        }
-        Ok(())
-    }
-}
-
 /// Matches of one segment, for some of its aggregations.
 struct Block<'a> {
     aggs: &'a [Agg],
@@ -319,28 +283,28 @@ struct Block<'a> {
 
 impl Block<'_> {
     fn collect(&self, readers: &mut [Reader], states: &mut [State]) -> Result<(), IndexError> {
-        filter::mark(self.aggs, readers, self.docs);
-        self.add(readers, states)
+        let read = self.prepare(readers);
+        if read.is_ok() && !stop::late() {
+            block::collect(self.aggs, self.plans, readers, states, self.docs);
+        }
+        objects::forget(readers);
+        read
     }
 
-    /// Adds the documents, which the queries of `readers` have been run on, to `states`.
-    fn add(&self, readers: &mut [Reader], states: &mut [State]) -> Result<(), IndexError> {
+    /// Lets `readers` read what they need for the whole block.
+    fn prepare(&self, readers: &mut [Reader]) -> Result<(), IndexError> {
         let (aggs, plans, docs) = (self.aggs, self.plans, self.docs);
+        filter::mark(aggs, readers, docs);
         if stop::late() {
             return Ok(());
         }
         if let Some(scored) = self.scored {
             sample::mark(aggs, readers, scored);
         }
-        let read = self.objects.map_or(Ok(()), |(source, level)| {
+        self.objects.map_or(Ok(()), |(source, level)| {
             text::prepare(aggs, readers, source);
             objects::prepare(aggs, plans, readers, source, level, docs)
-        });
-        if read.is_ok() {
-            block::collect(aggs, plans, readers, states, docs);
-        }
-        objects::forget(readers);
-        read
+        })
     }
 }
 
