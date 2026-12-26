@@ -327,6 +327,16 @@ pub(super) fn rollup(body: &Node) -> Result<ActionKind, IndexError> {
     );
     let whole = json!({"rollup": whole}).to_string();
     let mut shown = rollup::Job::parse("", whole.as_bytes(), 0)?.render(None);
+    // The rollup API itself still takes such a field.
+    let metrics = shown["metrics"].as_array().into_iter().flatten();
+    if let Some(field) = metrics
+        .filter(|field| field["metrics"] == json!([]))
+        .find_map(|field| field["source_field"].as_str())
+    {
+        return Err(invalid(format!(
+            "Must specify at least one metric to aggregate on for {field}"
+        )));
+    }
     for key in ["dimensions", "metrics"] {
         job.insert(key.to_owned(), shown[key].take());
     }

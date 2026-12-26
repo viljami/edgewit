@@ -478,11 +478,6 @@ fn metrics(value: Option<&Value>) -> Result<Vec<MetricField>, IndexError> {
                 invalid(format!("Invalid metric type [{name}] found in metrics"))
             })?);
         }
-        if metrics.is_empty() {
-            return Err(invalid(format!(
-                "Must specify at least one metric to aggregate on for {source_field}"
-            )));
-        }
         fields.push(MetricField {
             source_field,
             metrics,
