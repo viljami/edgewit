@@ -132,6 +132,12 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_nodes/{node_id}/{metric}", &["get"]),
     ("/_nodes/{target}", &["get"]),
     ("/_otlp/v1/metrics", &["post"]),
+    ("/_plugins/_alerting/comments/_search", &["get", "post"]),
+    (
+        "/_plugins/_alerting/comments/{id}",
+        &["delete", "post", "put"],
+    ),
+    ("/_plugins/_alerting/findings/_search", &["get"]),
     ("/_plugins/_alerting/monitors", &["post"]),
     ("/_plugins/_alerting/monitors/_execute", &["post"]),
     ("/_plugins/_alerting/monitors/_search", &["get", "post"]),
@@ -146,6 +152,17 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ),
     ("/_plugins/_alerting/monitors/{id}/_execute", &["post"]),
     ("/_plugins/_alerting/stats", &["get"]),
+    ("/_plugins/_alerting/workflows", &["post"]),
+    ("/_plugins/_alerting/workflows/alerts", &["get"]),
+    (
+        "/_plugins/_alerting/workflows/{id}",
+        &["delete", "get", "put"],
+    ),
+    (
+        "/_plugins/_alerting/workflows/{id}/_acknowledge/alerts",
+        &["post"],
+    ),
+    ("/_plugins/_alerting/workflows/{id}/_execute", &["post"]),
     ("/_plugins/_anomaly_detection/detectors", &["post"]),
     ("/_plugins/_anomaly_detection/detectors/_preview", &["post"]),
     (

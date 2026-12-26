@@ -13,7 +13,10 @@ use rstest::rstest;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+mod comments;
+mod documents;
 mod refusals;
+mod workflows;
 
 const MONITORS: &str = "/_plugins/_alerting/monitors";
 

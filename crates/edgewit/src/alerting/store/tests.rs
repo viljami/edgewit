@@ -22,7 +22,8 @@ fn monitors_are_there_after_a_restart() {
     };
     let monitors = Monitors {
         next: 5,
-        monitors: BTreeMap::from([("m1".to_owned(), stored)]),
+        monitors: BTreeMap::from([("m1".to_owned(), stored.clone())]),
+        workflows: BTreeMap::from([("w1".to_owned(), stored)]),
     };
     save(data.path(), &monitors).expect("a place");
     assert_eq!(load(data.path()).expect("monitors"), monitors);
@@ -38,4 +39,13 @@ fn a_damaged_file_is_not_taken_for_an_empty_one() {
         err.starts_with("_alerting/monitors.json is damaged"),
         "{err}"
     );
+}
+
+/// An older Edgewit can still read the file while there is no workflow.
+#[test]
+fn a_file_without_workflows_is_as_it_was() {
+    let written = serde_json::to_value(Monitors::default()).expect("JSON");
+    assert_eq!(written, json!({"next": 0, "monitors": {}}));
+    let read: Monitors = serde_json::from_value(written).expect("monitors");
+    assert_eq!(read, Monitors::default());
 }
