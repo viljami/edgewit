@@ -850,6 +850,7 @@ dependencies = [
  "edgewit-notifications",
  "edgewit-objectstore",
  "edgewit-security",
+ "edgewit-testkit-kerberos",
  "edgewit-testkit-ports",
  "edgewit-testkit-saml",
  "edgewit-testkit-snapshot",
@@ -1075,6 +1076,7 @@ dependencies = [
  "aes",
  "base64 0.22.1",
  "bcrypt",
+ "edgewit-testkit-kerberos",
  "edgewit-testkit-saml",
  "md-5",
  "regex",
@@ -1091,6 +1093,14 @@ dependencies = [
  "subtle",
  "tempfile",
  "zxcvbn",
+]
+
+[[package]]
+name = "edgewit-testkit-kerberos"
+version = "21.0.0"
+dependencies = [
+ "aes",
+ "ring",
 ]
 
 [[package]]

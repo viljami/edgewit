@@ -13,6 +13,7 @@ use edgewit_security::{Security, apitoken, authc, certificate::Certificate};
 use tempfile::TempDir;
 
 use super::{HASH, MAPPING, ROLES, Settings, USERS};
+use crate::config::security::Kerberos;
 use crate::security::{Layer, audit::Auditor, protect, store, tokens::Tokens};
 
 /// The header that names the client's address (`ip:port`) in a test, as the connection does in the server. A request
@@ -89,9 +90,15 @@ pub fn fixture_with_tokens(
         fs::write(config_dir.path().join(name), text).expect("extra file");
     }
     let data_dir = tempfile::tempdir().expect("data dir");
+    let keytab = config_dir.path().join("http.keytab");
+    fs::write(&keytab, edgewit_testkit_kerberos::keytab()).expect("keytab");
     let settings = Settings {
         enabled: true,
         config_dir: Some(config_dir.path().to_owned()),
+        kerberos: Kerberos {
+            acceptor_principal: vec![edgewit_testkit_kerberos::SERVICE.to_owned()],
+            acceptor_keytab_filepath: Some(keytab),
+        },
         ..Settings::default()
     };
     let (config, store) = store::load(&settings, data_dir.path(), None).expect("load");
@@ -103,7 +110,7 @@ pub fn fixture_with_tokens(
     let tokens = Tokens::load(&data_dir.path().join(store::DIR), tokens).expect("tokens");
     let authc = authc::read(config_dir.path(), &|_| None).expect("sign-in domains");
     let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings)
-        .with_authc(authc)
+        .with_authc(authc, &settings.kerberos)
         .expect("identity providers")
         .with_tokens(tokens);
     if let Some(auditor) = audit(audit_config) {

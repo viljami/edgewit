@@ -454,6 +454,7 @@ mod config_changes;
 mod external_config;
 pub mod fixture;
 mod hidden;
+mod kerberos;
 mod lockout;
 mod masked;
 mod metrics;
