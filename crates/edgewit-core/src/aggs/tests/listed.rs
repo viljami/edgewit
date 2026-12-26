@@ -1,5 +1,6 @@
-//! `value_type` and results that JSON has no number for, held against the answers of OpenSearch 3.10.1 (ADR 0292).
-//! The compat test `value_types` holds OpenSearch and Edgewit against the same list.
+//! Aggregations held against the answers of OpenSearch 3.10.1: `value_type` and results that JSON has no number for
+//! (ADR 0292), `hdr` and aggregations on shapes (ADR 0356). The compat tests `value_types`, `hdr_percentiles` and
+//! `shape_aggs` hold OpenSearch and Edgewit against the same lists.
 
 use serde::Deserialize;
 
@@ -49,9 +50,12 @@ fn refusal(error: &IndexError) -> String {
     shard.unwrap_or(&told).to_owned()
 }
 
-#[test]
-fn values_are_taken_for_the_type_given() {
-    let list: List = serde_json::from_str(include_str!("value_type.json")).unwrap();
+#[rstest]
+#[case::value_type(include_str!("value_type.json"))]
+#[case::hdr(include_str!("hdr.json"))]
+#[case::shapes(include_str!("shapes.json"))]
+fn answers_are_as_listed(#[case] list: &str) {
+    let list: List = serde_json::from_str(list).unwrap();
     let indices = index(&list);
     let mut others = Vec::new();
     for (agg, expected) in &list.answers {
@@ -63,6 +67,20 @@ fn values_are_taken_for_the_type_given() {
         }
     }
     assert!(others.is_empty(), "{}", others.join("\n"));
+}
+
+/// OpenSearch answers a negative number with a 500, and so it does when the numbers are too far apart.
+#[test]
+fn a_histogram_takes_no_negative_number() {
+    let list: List = serde_json::from_str(include_str!("hdr.json")).unwrap();
+    let refused = answer(
+        &index(&list),
+        &json!({"percentiles": {"field": "neg", "hdr": {}}}),
+    );
+    assert_eq!(
+        refusal(&refused.unwrap_err()),
+        "illegal_argument_exception [hdr] cannot record the negative value [-5.0], use [tdigest]"
+    );
 }
 
 /// OpenSearch answers with a 500 and no reason.
