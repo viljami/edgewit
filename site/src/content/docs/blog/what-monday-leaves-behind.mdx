@@ -11,7 +11,7 @@ On Monday the shop writes its logs into four shards, so that four cores share th
 more, but every search still asks all four. A week later nobody reads the lines. In March somebody will ask how many bytes
 the web server sent on that Monday.
 
-So Monday's index has three jobs left: leave its totals behind, become small, and go. Since vNEXT one policy does them:
+So Monday's index has three jobs left: leave its totals behind, become small, and go. Since 23.1.0 one policy does them:
 
 ```json
 {"policy": {

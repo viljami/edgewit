@@ -254,7 +254,7 @@ and let `hot` lead to it with `"state_name": "warm"` and `"min_rollover_age": "1
 
 ### Move, summarize and tell
 
-An index can leave a summary behind, change its alias and tell a channel before it goes (vNEXT):
+An index can leave a summary behind, change its alias and tell a channel before it goes (23.1.0):
 
 ```json
 {
@@ -295,7 +295,7 @@ An index can leave a summary behind, change its alias and tell a channel before 
   `_plugins/_rollup/jobs` or `_plugins/_transform`.
 - `notification` also takes OpenSearch's `destination` with the address of a Slack, Chime or other webhook in it. Everyone
   who may read policies can read that address, so prefer a channel.
-- In a cluster, every node must run vNEXT or later before a policy may name them.
+- In a cluster, every node must run 23.1.0 or later before a policy may name them.
 
 #### Fewer shards for old data
 
