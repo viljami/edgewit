@@ -36,4 +36,5 @@
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
 | Alerting | `doc_level_monitor`, PPL and composite monitors, findings, comments, destinations, script `params`; the other [monitors](../../guides/alerting/) work |
-| Other plugins | anomaly detection, ML Commons, the models and statistics of k-NN, transforms, asynchronous search |
+| ML Commons | models that run in the node, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute`, agents, memory and tools; [models over the network](../../guides/models/) work |
+| Other plugins | anomaly detection, the models and statistics of k-NN, transforms, asynchronous search |

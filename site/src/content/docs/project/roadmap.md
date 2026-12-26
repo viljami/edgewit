@@ -11,6 +11,12 @@ on the [releases page](../releases/).
 
 1. **The last index settings.** `index.routing.allocation.enable` and a few others are refused as unknown. A definition copied from OpenSearch should work as it is.
 
+2. **Search by meaning, without a program of your own.** [Models over the network](../../guides/models/) are there (vNEXT). Next, Edgewit makes the vectors itself while documents come in, and turns the question into one with the `neural` query.
+3. **Models inside Edgewit.** Small models that run on the machine itself, off unless you turn them on.
+4. **Better rankings.** Reranking the first hits with a model, sparse vectors, and rankings learned from what people click.
+5. **Something is odd.** Anomaly detection on a stream of measurements.
+6. **Answers from your documents,** with the sources they come from, and agents that use searches as tools.
+
 ## Later, if you need it
 
 
