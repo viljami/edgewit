@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [20.3.0](https://github.com/viljami/edgewit/compare/v20.2.1...v20.3.0) - 2026-12-26
+
+### Added
+
+- percolator queries on unmapped fields as text
+
+### Changed
+
+- a terms with many values collects what is inside for the shown buckets alone
+
 ## [20.2.1](https://github.com/viljami/edgewit/compare/v20.2.0...v20.2.1) - 2026-12-26
 
 ### Changed
