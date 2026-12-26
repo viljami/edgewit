@@ -29,6 +29,9 @@ pub(crate) fn folder() -> &'static TempDir {
         let lines: Vec<String> = (0..100).map(|n| format!("a st:s{n:03}\n")).collect();
         write("large", &format!("0\n{}", lines.concat()));
         write("long", &format!("0\na st:{}\n", "b".repeat(3000)));
+        // Written once here, not by the tests: they run at once, and one could read a half-written file.
+        let patterns = "<h><classes>日</classes><patterns>1日</patterns></h>";
+        fs::write(folder.path().join("growth.xml"), patterns).unwrap();
         folder
     });
     &FOLDER
