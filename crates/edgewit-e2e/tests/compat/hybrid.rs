@@ -13,12 +13,24 @@ use crate::{
 /// Edgewit's own tests hold its searches against the same list.
 const LIST: &str = include_str!("../../../edgewit-core/src/search/tests/hybrid.json");
 
+/// `error` with the techniques it ends with in the order of the alphabet: OpenSearch takes them from a set, whose order
+/// changes with every start.
+fn in_one_order(error: String) -> String {
+    const NAMES: &str = "Supported techniques are: ";
+    let Some((why, names)) = error.split_once(NAMES) else {
+        return error;
+    };
+    let mut names: Vec<_> = names.split(", ").collect();
+    names.sort_unstable();
+    format!("{why}{NAMES}{}", names.join(", "))
+}
+
 /// `answer` as the list has it: hits that are equally good by their ids.
 fn shown(answer: &Value, is_sorted: bool) -> Value {
     if let Some(error) = answer.get("error") {
         let shard = error.pointer("/failed_shards/0/reason").map(told);
         let shard = shard.map(|shard| format!(" | {shard}"));
-        return json!({"error": told(error) + &shard.unwrap_or_default()});
+        return json!({"error": in_one_order(told(error) + &shard.unwrap_or_default())});
     }
     let found = &answer["hits"];
     let hits = found["hits"].as_array().unwrap().iter().map(|hit| {
@@ -58,11 +70,15 @@ async fn hybrid_searches_answer_as_listed() {
             if case[0] != shards {
                 continue;
             }
-            let (body, expected) = (&case[1], &case[2]);
+            let body = &case[1];
+            let mut expected = case[2].clone();
+            if let Some(error) = case[2]["error"].as_str() {
+                expected["error"] = in_one_order(error.to_owned()).into();
+            }
             let path = format!("/{name}/_search");
             let (_, answer) = call("POST", &path, Some(&body.to_string())).await;
             let found = shown(&answer, body.get("sort").is_some());
-            if found != *expected {
+            if found != expected {
                 others.push(format!("{shards} {body}\n  {expected}\n  {found}"));
             }
         }
