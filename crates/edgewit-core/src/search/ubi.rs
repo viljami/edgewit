@@ -83,7 +83,12 @@ fn attributes(field: &Field) -> Result<BTreeMap<String, String>, IndexError> {
     Ok(attributes)
 }
 
-fn text(value: &Node) -> Result<String, IndexError> {
+/// `value` as text, unless it is an object, a list or nothing.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_state_exception` for those.
+pub(super) fn text(value: &Node) -> Result<String, IndexError> {
     match value.kind {
         Kind::Null | Kind::Array(_) | Kind::Object(_) => Err(IndexError::of(
             ErrorKind::IllegalStateException,

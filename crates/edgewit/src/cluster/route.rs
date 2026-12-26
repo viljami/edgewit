@@ -191,7 +191,8 @@ fn classify_plugin(method: &Method, segments: &[&str], write: bool) -> Kind {
         // A model is called from the node that is asked.
         ["_alerting", "monitors", "_search"]
         | ["_ml", .., "_predict" | "_search"]
-        | ["_ml", "_predict", ..] => Kind::Local,
+        // Conversations are documents, which find their node themselves.
+        | ["_ml", "_predict" | "memory", ..] => Kind::Local,
         ["_anomaly_detection", rest @ ..] => detection(rest, write),
         ["_search_relevance", "experiments", "schedule", ..] | ["_replication", _, "_start"]
             if write =>

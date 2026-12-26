@@ -212,8 +212,28 @@ fn ml(method: &str, rest: &[&str]) -> Access {
         (_, ["tasks", "_search"]) => "cluster:admin/opensearch/ml/tasks/search",
         ("GET" | "HEAD", ["tasks", _]) => "cluster:admin/opensearch/ml/tasks/get",
         ("DELETE", ["tasks", _]) => "cluster:admin/opensearch/ml/tasks/delete",
+        (method, ["memory", rest @ ..]) => memory(method, rest),
         _ => UNCLASSIFIED,
     }])
+}
+
+/// Conversations and their messages (ADR 0350), whose old names are in the actions.
+fn memory(method: &str, rest: &[&str]) -> &'static str {
+    match (method, rest) {
+        ("POST", []) => "cluster:admin/opensearch/ml/memory/conversation/create",
+        (_, []) => "cluster:admin/opensearch/ml/memory/conversation/list",
+        (_, ["_search"]) => "cluster:admin/opensearch/ml/memory/conversation/search",
+        (_, ["message", _, "traces"]) => "cluster:admin/opensearch/ml/memory/trace/get",
+        ("PUT", ["message", _]) => "cluster:admin/opensearch/ml/memory/interaction/update",
+        (_, ["message", _]) => "cluster:admin/opensearch/ml/memory/interaction/get",
+        ("POST", [_, "messages"]) => "cluster:admin/opensearch/ml/memory/interaction/create",
+        (_, [_, "messages"]) => "cluster:admin/opensearch/ml/memory/interaction/list",
+        (_, [_, "_search"]) => "cluster:admin/opensearch/ml/memory/conversation/interaction/search",
+        ("PUT", [_]) => "cluster:admin/opensearch/ml/memory/conversation/update",
+        ("DELETE", [_]) => "cluster:admin/opensearch/ml/memory/conversation/delete",
+        (_, [_]) => "cluster:admin/opensearch/ml/memory/conversation/get",
+        _ => UNCLASSIFIED,
+    }
 }
 
 /// Learning to rank (ADR 0347), under `/_ltr`. OpenSearch checks nothing before it reads or deletes what a store has;
