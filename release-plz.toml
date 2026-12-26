@@ -59,6 +59,7 @@ changelog_include = [
   "edgewit-notifications",
   "edgewit-objectstore",
   "edgewit-security",
+  "edgewit-transform",
   "edgewit-bench",
   "edgewit-e2e",
   "edgewit-testkit-snapshot",
@@ -130,8 +131,7 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-transform"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-testkit-snapshot"
