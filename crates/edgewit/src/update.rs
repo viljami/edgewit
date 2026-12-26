@@ -4,6 +4,14 @@
 use edgewit_core::settings::Level;
 use std::sync::Arc;
 
+use crate::{
+    active_shards::ActiveShards,
+    auto_create::AutoCreate,
+    documents::{Refresh, WRITE_PARAMS, if_match, wanted, written_response},
+    error::OpenSearchError,
+    indices::{blocking, reject_path},
+    params, render,
+};
 use axum::{
     body::Bytes,
     extract::{Path, Query, State},
@@ -17,20 +25,9 @@ use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
-    search::source::SourceFilter,
     shard::{Outcome, Write},
     store::StoredDoc,
-    update::UpdateRequest,
-};
-use serde_json::{Value, json};
-
-use crate::{
-    active_shards::ActiveShards,
-    auto_create::AutoCreate,
-    documents::{Refresh, WRITE_PARAMS, if_match, written_response},
-    error::OpenSearchError,
-    indices::{blocking, reject_path},
-    params, render,
+    update::{Given, Seen, UpdateRequest},
 };
 
 /// Handles `POST /{index}/_update/{id}`. Reads the current document, merges `doc` into it (or inserts the upsert)
@@ -61,17 +58,14 @@ pub async fn update(
     reject_path(&Method::POST, uri.path(), &index)?;
     let accepted = [
         WRITE_PARAMS,
-        SOURCE_PARAMS,
+        &wanted::SOURCE,
         if_match::PARAMS,
         &[if_match::RETRY],
     ]
     .concat();
     params::check(&uri, &query, &accepted)?;
     let pretty = render::is_pretty(&query)?;
-    let wants_source = SOURCE_PARAMS
-        .iter()
-        .any(|name| params::last(&query, name).is_some());
-    let filter = crate::documents::wanted::url_source(&query).map_err(OpenSearchError::from)?;
+    let source = wanted::given_source(&query).map_err(OpenSearchError::from)?;
     let condition = if_match::parse(&query)?;
     let retries = if_match::retries(&query)?;
     let refresh = Refresh::parse(&query)?;
@@ -85,7 +79,15 @@ pub async fn update(
                 format!("invalid UTF-8: {err}"),
             )
         })?;
-        let request = UpdateRequest::parse_with(body, condition, retries)?;
+        let request = UpdateRequest::parse_with(
+            body,
+            Given {
+                if_match: condition,
+                retry_on_conflict: retries,
+                source,
+            },
+        )?;
+        let seen = Seen::by(&request);
         auto_create.ensure_for_update(&engine, &index)?;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         check_write(&meta, &index, Op::Change)?;
@@ -104,7 +106,11 @@ pub async fn update(
         let routing = of_document(&meta, &index, routing.as_deref())?;
         let rules = Rules::of(&meta).routed_by(routing.as_deref());
         let change = |current: Option<&StoredDoc>| {
-            request.change(&rules, &id, current, &meta.name, &meta.uuid)
+            let change = request.change(&rules, &id, current, &meta.name, &meta.uuid)?;
+            if let Some(seen) = &seen {
+                seen.keep(&change, current);
+            }
+            Ok(change)
         };
         let guarded = request
             .if_match
@@ -114,13 +120,7 @@ pub async fn update(
         if written.outcome != Outcome::Noop {
             refresh.apply(&shard)?;
         }
-        let get = if wants_source {
-            shard
-                .get(&id)?
-                .map(|doc| get_part(&doc, written.primary_term, &filter))
-        } else {
-            None
-        };
+        let get = seen.as_ref().map(|seen| seen.get(&written));
         Ok((meta, ((id, routing), written, get)))
     })
     .await?;
@@ -129,22 +129,4 @@ pub async fn update(
     Ok(written_response(
         &meta, document, written, refresh, pretty, get,
     ))
-}
-
-/// The `_source` parameters of `_update`.
-const SOURCE_PARAMS: &[&str] = &["_source", "_source_includes", "_source_excludes"];
-
-/// The `get` part of an `_update` response: the written document's `_seq_no`, `_primary_term` and filtered
-/// `_source`.
-fn get_part(doc: &StoredDoc, primary_term: u64, filter: &SourceFilter) -> Value {
-    let mut get = json!({"_seq_no": doc.seq_no, "_primary_term": primary_term, "found": true});
-    if filter.enabled {
-        let source = match serde_json::from_str::<Value>(&doc.source) {
-            Ok(Value::Object(object)) => Value::Object(filter.apply(object)),
-            Ok(other) => other,
-            Err(_) => Value::Null,
-        };
-        get["_source"] = source;
-    }
-    get
 }

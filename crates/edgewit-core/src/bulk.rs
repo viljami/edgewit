@@ -19,7 +19,7 @@ use crate::{
     id,
     if_match::IfMatch,
     shard::{Change, Decide, Shard, Write, Written},
-    update::UpdateRequest,
+    update::{Seen, UpdateRequest},
 };
 
 /// A bulk action.
@@ -94,6 +94,8 @@ pub struct Item {
     /// The index's shard copies for `_shards.total`; 0 when the index is missing.
     pub copies: u64,
     pub result: Result<Written, IndexError>,
+    /// What an update asks to see of its document.
+    pub seen: Option<Seen>,
 }
 
 /// Runs `operations` in order and returns one item each. Operations on one shard go to it as one batch
@@ -107,7 +109,7 @@ pub fn execute(
     engine: &Engine,
     operations: Vec<Operation>,
     refresh: bool,
-    ready: &dyn Fn(&IndexMeta, &Shard) -> Result<(), IndexError>,
+    ready: Ready<'_>,
 ) -> Result<Vec<Item>, IndexError> {
     if !engine.is_recovered() {
         return Err(IndexError::recovering());
@@ -157,11 +159,16 @@ pub fn execute(
             Ok((meta, shard)) => {
                 let copies = meta.settings.copies();
                 let payload = std::mem::replace(&mut operation.payload, Payload::None);
+                let seen = match &payload {
+                    Payload::Update(request) => Seen::by(request),
+                    _ => None,
+                };
                 let decide = decider(
                     Arc::clone(&meta),
                     (id.clone(), operation.routing.clone()),
                     operation.action,
                     payload,
+                    seen.clone(),
                 );
                 let decide = operation
                     .if_match
@@ -185,14 +192,31 @@ pub fn execute(
                         },
                     ));
                 // Filled in once the batch has run.
-                items.push(item(&operation, id, copies, Err(IndexError::recovering())));
+                items.push(Item {
+                    seen: seen.clone(),
+                    ..item(&operation, id, copies, Err(IndexError::recovering()))
+                });
             }
             Err(error) => {
                 items.push(item(&operation, id, 0, Err(error)));
             }
         }
     }
-    for Batch { meta, shard, ops } in batches.into_values() {
+    write(engine, batches.into_values(), (refresh, ready), &mut items)?;
+    Ok(items)
+}
+
+/// Lets a shard take a batch, or says why not.
+type Ready<'a> = &'a dyn Fn(&IndexMeta, &Shard) -> Result<(), IndexError>;
+
+/// Writes `batches`, each once `ready` lets it, and puts what came of each operation in its place among `items`.
+fn write(
+    engine: &Engine,
+    batches: impl Iterator<Item = Batch>,
+    (refresh, ready): (bool, Ready<'_>),
+    items: &mut [Item],
+) -> Result<(), IndexError> {
+    for Batch { meta, shard, ops } in batches {
         let (positions, ops): (Vec<usize>, Vec<Write<'static>>) = ops.into_iter().unzip();
         if let Err(error) = ready(&meta, &shard) {
             for position in positions {
@@ -208,7 +232,7 @@ pub fn execute(
             show(engine, &meta, &shard)?;
         }
     }
-    Ok(items)
+    Ok(())
 }
 
 /// Refreshes `shard`; that it fails matters only while the shard is still on this node.
@@ -337,6 +361,7 @@ fn item(
         id,
         copies,
         result,
+        seen: None,
     }
 }
 
@@ -346,13 +371,18 @@ fn decider(
     (id, routing): (String, Option<String>),
     action: Action,
     payload: Payload,
+    seen: Option<Seen>,
 ) -> Decide<'static> {
     Box::new(move |current| {
         let rules = Rules::of(&meta).routed_by(routing.as_deref());
         match (action, payload) {
             (Action::Delete, _) => Ok(Change::Delete),
             (Action::Update, Payload::Update(request)) => {
-                request.change(&rules, &id, current, &meta.name, &meta.uuid)
+                let change = request.change(&rules, &id, current, &meta.name, &meta.uuid)?;
+                if let Some(seen) = &seen {
+                    seen.keep(&change, current);
+                }
+                Ok(change)
             }
             (Action::Index | Action::Create, Payload::Source(source)) => {
                 if source.trim().is_empty() {

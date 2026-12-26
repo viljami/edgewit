@@ -196,6 +196,7 @@ impl Done {
             id: operation.id.unwrap_or_default(),
             copies: 0,
             result: Err(error),
+            seen: None,
         })
     }
 

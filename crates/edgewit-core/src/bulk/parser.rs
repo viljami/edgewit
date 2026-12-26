@@ -7,7 +7,9 @@ use crate::{
     error::{ErrorKind, IndexError},
     id,
     if_match::{self, IfMatch},
-    update::UpdateRequest,
+    json_tree,
+    search::source::SourceFilter,
+    update::{Given, UpdateRequest},
 };
 
 /// The metadata of an action line.
@@ -19,6 +21,7 @@ struct Metadata {
     routing: Option<String>,
     if_match: IfMatch,
     retry_on_conflict: i64,
+    source: Option<SourceFilter>,
 }
 
 /// Turns NDJSON lines into operations, one line at a time.
@@ -27,6 +30,8 @@ pub struct Parser {
     default_index: Option<String>,
     /// The request's `routing`, for action lines that give none.
     default_routing: Option<String>,
+    /// The request's `_source`, for updates that have none.
+    default_source: Option<SourceFilter>,
     line: usize,
     /// An action line waiting for its source line.
     pending: Option<(Action, Metadata)>,
@@ -39,6 +44,7 @@ impl Parser {
         Self {
             default_index,
             default_routing: None,
+            default_source: None,
             line: 0,
             pending: None,
         }
@@ -48,6 +54,13 @@ impl Parser {
     #[must_use]
     pub fn with_routing(mut self, routing: Option<String>) -> Self {
         self.default_routing = routing.filter(|routing| !routing.is_empty());
+        self
+    }
+
+    /// The parser with what the request asks to see of the documents that updates leave.
+    #[must_use]
+    pub fn with_source(mut self, source: Option<SourceFilter>) -> Self {
+        self.default_source = source;
         self
     }
 
@@ -106,10 +119,10 @@ impl Parser {
                 token(&metadata)
             )));
         };
-        Ok((action, self.metadata(metadata)?))
+        Ok((action, self.metadata(metadata, text)?))
     }
 
-    fn metadata(&self, metadata: Map<String, Value>) -> Result<Metadata, IndexError> {
+    fn metadata(&self, metadata: Map<String, Value>, line: &str) -> Result<Metadata, IndexError> {
         let mut out = Metadata::default();
         for (key, value) in metadata {
             let text = match &value {
@@ -131,6 +144,7 @@ impl Parser {
                         _ => out.retry_on_conflict = number,
                     }
                 }
+                "_source" => out.source = self.source(&value, line)?,
                 _ => {
                     return Err(IndexError::illegal_argument(format!(
                         "Action/metadata line [{}] contains an unknown parameter [{key}]",
@@ -146,13 +160,35 @@ impl Parser {
     fn number(&self, key: &str, value: &Value) -> Result<Option<i64>, IndexError> {
         match value {
             Value::Null => Ok(None),
-            Value::Array(_) | Value::Object(_) => Err(IndexError::illegal_argument(format!(
-                "Malformed action/metadata line [{}], expected a simple value for field [{key}] but found [{}]",
-                self.line,
-                token(value)
-            ))),
+            Value::Array(_) | Value::Object(_) => Err(self.not_simple(key, value)),
             _ => if_match::long(value).map(Some),
         }
+    }
+
+    /// The `_source` of an action line, whose `value` was read from `line`; `None` for `null`.
+    fn source(&self, value: &Value, line: &str) -> Result<Option<SourceFilter>, IndexError> {
+        match value {
+            Value::Null => return Ok(None),
+            Value::Array(_) => return Err(self.not_simple("_source", value)),
+            _ => {}
+        }
+        let line = json_tree::parse(line)
+            .map_err(|why| IndexError::of(ErrorKind::JsonParseException, why))?;
+        let action = line.fields().and_then(|actions| actions.first());
+        let metadata = action.and_then(|action| action.value.fields());
+        let field = metadata
+            .unwrap_or_default()
+            .iter()
+            .rfind(|field| field.name == "_source");
+        field.map(SourceFilter::parse).transpose()
+    }
+
+    fn not_simple(&self, key: &str, value: &Value) -> IndexError {
+        IndexError::illegal_argument(format!(
+            "Malformed action/metadata line [{}], expected a simple value for field [{key}] but found [{}]",
+            self.line,
+            token(value)
+        ))
     }
 
     fn complete(
@@ -168,6 +204,7 @@ impl Parser {
             routing,
             if_match,
             retry_on_conflict,
+            source: seen,
         } = metadata;
         let index = index
             .or_else(|| self.default_index.clone())
@@ -179,11 +216,19 @@ impl Parser {
         }
         let payload = match action {
             Action::Index | Action::Create => Payload::Source(source.to_owned()),
-            Action::Update => Payload::Update(UpdateRequest::parse_with(
-                source,
-                if_match,
-                retry_on_conflict,
-            )?),
+            Action::Update => {
+                let given = Given {
+                    if_match,
+                    retry_on_conflict,
+                    source: None,
+                };
+                let mut request = UpdateRequest::parse_with(source, given)?;
+                // Unlike in `_update`, the URL counts before the body.
+                if let Some(seen) = seen.or_else(|| self.default_source.clone()) {
+                    request.source = Some(seen);
+                }
+                Payload::Update(request)
+            }
             Action::Delete => Payload::None,
         };
         let if_match = if let Payload::Update(request) = &payload {
