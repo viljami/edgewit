@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use crate::{
     call::{call, ok, refused},
     index::{delete_index_quietly, put_index, unique_name},
+    ism::put_config,
 };
 
 mod refused;
@@ -153,7 +154,7 @@ async fn a_preview_shows_the_documents(#[case] changes: Value, #[case] documents
 
 /// Writes the transform `id`, and answers its `_seq_no`.
 async fn create(id: &str, body: &str) -> i64 {
-    let (status, made) = call("PUT", &format!("{API}/{id}"), Some(body)).await;
+    let (status, made) = put_config(&format!("{API}/{id}"), body).await;
     assert_eq!(status, StatusCode::CREATED, "{made}");
     made["_seq_no"].as_i64().expect("a number")
 }
