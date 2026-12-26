@@ -105,6 +105,30 @@ impl Pipeline {
         Ok(())
     }
 
+    /// The model for a `neural` query of `field` that names none; `None` when no processor gives models.
+    ///
+    /// # Errors
+    ///
+    /// None of the processors that give models has one for `field`.
+    pub fn model_for(&self, field: &str) -> Result<Option<String>, IndexError> {
+        let mut givers = self
+            .request
+            .iter()
+            .filter(|processor| !processor.ignore_failure);
+        let mut models = self
+            .request
+            .iter()
+            .filter_map(|processor| processor.step.models());
+        match models.find_map(|models| models.of(field)) {
+            None if givers.any(|giver| giver.step.models().is_some()) => {
+                Err(IndexError::illegal_argument(
+                    "model id must be provided in neural query or a default model id must be set in search request processor",
+                ))
+            }
+            found => Ok(found),
+        }
+    }
+
     /// Changes `answer`, that of a search whose request processors left `state`.
     ///
     /// # Errors

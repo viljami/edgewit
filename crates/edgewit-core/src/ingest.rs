@@ -10,9 +10,11 @@ pub mod geo;
 pub mod grok;
 pub mod index_name;
 pub mod java;
+pub mod models;
 pub mod mustache;
 pub mod processor;
 pub mod store;
+mod unflatten;
 
 use serde_json::{Map, Value};
 

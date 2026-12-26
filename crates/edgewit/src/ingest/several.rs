@@ -1,0 +1,149 @@
+//! The pipelines of the operations of one request, which ask models together (ADR 0341).
+
+use std::time::Instant;
+
+use edgewit_core::{
+    bulk::{Action, Operation, Payload},
+    engine::Engine,
+    ingest::models::Models,
+};
+
+use super::{
+    Ingest,
+    apply::{ROOM, ROUNDS, Write, too_many_rounds},
+    batch::{Batch, Done},
+};
+
+impl Ingest {
+    /// Runs [`Ingest::prepare`] on each `index` and `create` of `operations`. Returns the operations to write, and
+    /// the items of those that failed or were dropped, by position; the time the pipelines took when any ran.
+    #[must_use]
+    pub fn operations(
+        &self,
+        engine: &Engine,
+        operations: Vec<Operation>,
+        requested: Option<&str>,
+    ) -> Batch {
+        self.operations_in(engine, operations, requested, &mut ROOM.clone())
+    }
+
+    /// As [`Ingest::operations`], for a part of a request whose documents may still be split into `room` bytes.
+    pub(crate) fn operations_in(
+        &self,
+        engine: &Engine,
+        operations: Vec<Operation>,
+        requested: Option<&str>,
+        room: &mut usize,
+    ) -> Batch {
+        let mut batch = Batch::default();
+        let mut run = Together {
+            ingest: self,
+            engine,
+            requested,
+            room,
+            models: Models::default(),
+            waiting: Vec::new(),
+            has_run: false,
+        };
+        let started = Instant::now();
+        for (position, mut operation) in operations.into_iter().enumerate() {
+            let source = match &mut operation.payload {
+                Payload::Source(source)
+                    if matches!(operation.action, Action::Index | Action::Create) =>
+                {
+                    std::mem::take(source)
+                }
+                _ => {
+                    batch.write.push(((position, 0), operation));
+                    continue;
+                }
+            };
+            let waiting = Waiting {
+                position,
+                operation,
+                source,
+                at: None,
+            };
+            run.attempt(waiting, &mut batch);
+            if run.models.pending() >= TEXTS {
+                run.settle(&mut batch);
+            }
+        }
+        run.settle(&mut batch);
+        batch.took = run.has_run.then(|| started.elapsed());
+        batch.sort();
+        batch
+    }
+}
+
+/// How many texts wait before models are asked: their answers are in memory all at once.
+const TEXTS: usize = 256;
+
+/// An operation whose pipelines are to run.
+struct Waiting {
+    position: usize,
+    operation: Operation,
+    source: String,
+    /// When it came.
+    at: Option<String>,
+}
+
+/// The pipelines of the operations of one request.
+struct Together<'a> {
+    ingest: &'a Ingest,
+    engine: &'a Engine,
+    requested: Option<&'a str>,
+    room: &'a mut usize,
+    models: Models,
+    /// The operations that wait for models.
+    waiting: Vec<Waiting>,
+    has_run: bool,
+}
+
+impl Together<'_> {
+    /// Adds to `batch` what the pipelines of `waiting` make of it, unless it has to wait for a model.
+    fn attempt(&mut self, mut waiting: Waiting, batch: &mut Batch) {
+        let operation = &waiting.operation;
+        let write = Write {
+            index: &operation.index,
+            id: operation.id.as_deref(),
+            routing: operation.routing.as_deref(),
+            source: &waiting.source,
+            pipeline: operation.pipeline.as_deref().or(self.requested),
+        };
+        let kept = (&mut self.models, &mut waiting.at);
+        let ran = self.ingest.attempt(self.engine, write, self.room, kept);
+        let place = (waiting.position, 0);
+        match ran {
+            None => self.waiting.push(waiting),
+            Some(Ok((prepared, any))) => {
+                self.has_run |= any;
+                batch.add(waiting.position, waiting.operation, prepared);
+            }
+            Some(Err(error)) => {
+                self.has_run = true;
+                let failed = Done::failed(waiting.operation, error);
+                batch.done.push((place, failed));
+            }
+        }
+    }
+
+    /// Asks the models, and runs the pipelines of the operations that wait for them, until none does.
+    fn settle(&mut self, batch: &mut Batch) {
+        for _ in 0..ROUNDS {
+            if self.waiting.is_empty() {
+                break;
+            }
+            let caller = self.ingest.caller.as_deref();
+            self.ingest.models.ask(&mut self.models, caller);
+            for waiting in std::mem::take(&mut self.waiting) {
+                self.attempt(waiting, batch);
+            }
+        }
+        for waiting in std::mem::take(&mut self.waiting) {
+            let failed = Done::failed(waiting.operation, too_many_rounds());
+            batch.done.push(((waiting.position, 0), failed));
+        }
+        self.models = Models::default();
+    }
+}

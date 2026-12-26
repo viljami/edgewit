@@ -58,6 +58,27 @@ impl Batch {
         }
     }
 
+    /// Puts what became of the operations back in their order.
+    pub(super) fn sort(&mut self) {
+        self.write.sort_by_key(|(place, _)| *place);
+        self.done.sort_by_key(|(place, _)| *place);
+    }
+
+    /// A batch for each of its `count` operations.
+    pub(crate) fn each(self, count: usize) -> Vec<Self> {
+        let mut each: Vec<Self> = std::iter::repeat_with(Self::default).take(count).collect();
+        for (place, operation) in self.write {
+            each[place.0].write.push((place, operation));
+        }
+        for (place, done) in self.done {
+            each[place.0].done.push((place, done));
+        }
+        for position in self.split {
+            each[position].split.insert(position);
+        }
+        each
+    }
+
     /// The batch without the operations that would fail: those with a bad id, or on an index that may not be created.
     pub(crate) fn checked(mut self, engine: &Engine, auto_create: &AutoCreate) -> Self {
         self.check_ids();

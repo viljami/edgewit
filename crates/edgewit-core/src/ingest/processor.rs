@@ -4,6 +4,7 @@
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/index-processors/>
 
 mod case;
+mod chunker;
 mod community;
 mod convert;
 mod csv;
@@ -23,13 +24,16 @@ pub(crate) mod list;
 mod set;
 mod split_document;
 pub(crate) mod text;
+mod text_chunking;
+mod text_embedding;
+mod texts;
 mod user_agent;
 
 use std::{fmt::Debug, sync::Arc};
 
 use serde_json::{Map, Value};
 
-use super::{Pipeline, config::Config, document::Document, geo::Databases, java};
+use super::{Pipeline, config::Config, document::Document, geo::Databases, java, models::Models};
 use crate::error::IndexError;
 
 /// What a document does after a processor.
@@ -104,6 +108,19 @@ pub struct Env<'a> {
     pub trace: Option<Vec<Trace>>,
     /// How much the document may still be split into.
     pub room: Room,
+    /// What models say, for the processors that ask them.
+    pub models: Option<&'a mut Models>,
+    /// The index that the document goes to; `None` where nothing is written.
+    pub target: Option<&'a dyn Target>,
+}
+
+/// What processors ask of the index that a document goes to.
+pub trait Target {
+    /// The source of the document `id` of `index`, as it is now.
+    fn stored(&self, index: &str, id: &str, routing: Option<&str>) -> Option<Map<String, Value>>;
+
+    /// The most words that `index` lets a text be cut into.
+    fn max_tokens(&self, index: &str) -> usize;
 }
 
 /// How much one document may be split into: a small one with a long list could otherwise fill the memory.
@@ -131,6 +148,8 @@ impl<'a> Env<'a> {
             running: Vec::new(),
             trace: None,
             room: Room::default(),
+            models: None,
+            target: None,
         }
     }
 
@@ -408,6 +427,8 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
         "user_agent" => user_agent::parse(config)?,
         "geoip" => geoip::parse(config, databases)?,
         "split_document" => split_document::parse(config)?,
+        "text_chunking" => text_chunking::parse(config)?,
+        "text_embedding" => text_embedding::parse(config)?,
         "script" => {
             return Err(config.error(
                 None,
@@ -436,8 +457,6 @@ const SUPPORTED_ELSEWHERE: &[&str] = &[
     "sparse_encoding",
     "split_to_fields",
     "temporal_routing",
-    "text_chunking",
-    "text_embedding",
     "text_image_embedding",
 ];
 
