@@ -7,7 +7,7 @@ use crate::{
     Refusal,
     connector::Connector,
     fields::{Fields, flag, object, text, unsupported},
-    local::{self, Content, TEXT_EMBEDDING},
+    local::{self, Content, Function},
 };
 
 /// What would change the answers of a model or who gets them, and is not followed.
@@ -21,7 +21,6 @@ const LOCAL: &[&str] = &[
     "QUESTION_ANSWERING",
     "SPARSE_ENCODING",
     "SPARSE_TOKENIZE",
-    "TEXT_SIMILARITY",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,9 +96,9 @@ impl Registration {
     pub fn read(body: &Value) -> Result<Self, Refusal> {
         let fields = object(body, "model")?;
         let function = text(fields, "function_name")?.map(|name| name.to_uppercase());
-        let function = function.as_deref().unwrap_or(TEXT_EMBEDDING);
-        let is_remote = function == "REMOTE";
-        if !is_remote && function != TEXT_EMBEDDING {
+        let function = function.as_deref().unwrap_or(Function::default().name());
+        let own = Function::named(function);
+        if own.is_none() && function != "REMOTE" {
             return Err(Refusal::bad(if LOCAL.contains(&function) {
                 format!("[function_name] {function} is not supported by Edgewit")
             } else {
@@ -108,13 +107,12 @@ impl Registration {
         }
         let name = text(fields, "name")?.ok_or_else(|| Refusal::bad("model name is null"))?;
         unsupported(fields, UNSUPPORTED)?;
-        let source = if is_remote {
-            connected(fields)?
-        } else {
-            Source::Content(Box::new(Content::read(fields)?))
+        let source = match own {
+            None => connected(fields)?,
+            Some(own) => Source::Content(Box::new(Content::read(fields, own)?)),
         };
         let is_there = |name: &str| fields.get(name).is_some_and(|value| !value.is_null());
-        if !is_remote && (is_there("connector") || is_there("connector_id")) {
+        if own.is_some() && (is_there("connector") || is_there("connector_id")) {
             return Err(Refusal::bad(format!(
                 "A connector or connector_id can only be used with function_name [REMOTE], but this request uses \
                  [{function}]."
@@ -145,11 +143,14 @@ impl Registration {
             Some(function) => Some(function),
             None => text(fields, "model_task_type")?,
         };
-        let function = function.unwrap_or_default().to_uppercase();
-        if function != TEXT_EMBEDDING {
-            return Err(Refusal::bad(format!(
-                "[function_name] {function} is not supported by Edgewit"
-            )));
+        let name = function.unwrap_or_default().to_uppercase();
+        let function = Function::named(&name).ok_or_else(|| {
+            Refusal::bad(format!(
+                "[function_name] {name} is not supported by Edgewit"
+            ))
+        })?;
+        if let Source::Content(content) = &mut self.source {
+            content.function = function;
         }
         self.config = config(fields, None, &self.source)?;
         if self.config.is_none() {
@@ -188,8 +189,8 @@ fn config(
     };
     let mut config = known.cloned().unwrap_or_default();
     config.extend(object(value, "model_config")?.clone());
-    if matches!(source, Source::Content(_)) {
-        return local::config(&Value::Object(config)).map(Some);
+    if let Source::Content(content) = source {
+        return local::config(&Value::Object(config), content.function).map(Some);
     }
     let has = |name: &str| config.get(name).is_some_and(|value| !value.is_null());
     if !has("model_type") {

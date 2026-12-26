@@ -23,6 +23,7 @@ use crate::{
     cluster::Cluster,
     contexts::{self, Context, Contexts, Scroll},
     error::OpenSearchError,
+    node::Node,
     params,
     preference::{Only, Preference},
     render,
@@ -43,6 +44,7 @@ pub struct Holders {
     pub contexts: Arc<Contexts>,
     pub engine: Arc<Engine>,
     pub cluster: Option<Arc<Cluster>>,
+    pub node: Arc<Node>,
 }
 
 impl axum::extract::FromRef<crate::state::AppState> for Holders {
@@ -51,6 +53,7 @@ impl axum::extract::FromRef<crate::state::AppState> for Holders {
             contexts: Arc::clone(&state.contexts),
             engine: Arc::clone(&state.engine),
             cluster: state.cluster.clone(),
+            node: Arc::clone(&state.node),
         }
     }
 }
@@ -107,6 +110,7 @@ pub(crate) async fn start(
         contexts,
         engine,
         cluster,
+        ..
     }: Holders,
     (owner, reader): (Option<String>, Reader),
     (index, raw): (String, Bytes),
@@ -416,6 +420,7 @@ async fn free(
         contexts,
         engine,
         cluster,
+        ..
     }: &Holders,
     user: Option<&str>,
     query: &[(String, String)],

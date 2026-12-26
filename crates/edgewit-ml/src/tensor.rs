@@ -39,6 +39,14 @@ impl Tensor {
         }
     }
 
+    /// What a model inside Edgewit makes, each number with as few digits as it takes to tell it from others of its size.
+    #[must_use]
+    pub fn floats(name: &str, numbers: &[f32]) -> Self {
+        let written = numbers.iter().map(|number| number.to_string().parse());
+        let numbers = written.map(|number: Result<f64, _>| number.map_or(Value::Null, Value::from));
+        Self::numbers(name, "FLOAT32", numbers.collect())
+    }
+
     /// The answer of a server as it is: an object, or anything else as its `response`.
     #[must_use]
     pub fn response(value: Value) -> Self {

@@ -1,4 +1,4 @@
-//! Small language models that turn texts into vectors, on the processor of the node (ADR 0342): BERT and its relatives,
+//! Small language models that turn texts into vectors, or say how well a text answers a question ([`ranker`]), on the processor of the node (ADR 0342): BERT and its relatives,
 //! from the files that OpenSearch uses. A model comes as an archive ([`package`]) with its [`tokenizer`] and its
 //! [`weights`]. The [`network`] gives a vector for each piece of a text, and [`pooling`] makes one of them.
 
@@ -6,6 +6,7 @@ pub mod config;
 mod network;
 pub mod package;
 mod pooling;
+pub mod ranker;
 pub mod tokenizer;
 mod weights;
 
@@ -41,6 +42,10 @@ impl Error {
     fn tokenizer(reason: impl Into<String>) -> Self {
         Self::Tokenizer(reason.into())
     }
+
+    fn unknown_pieces() -> Self {
+        Self::tokenizer("it has pieces that the model does not know")
+    }
 }
 
 impl From<io::Error> for Error {
@@ -65,6 +70,35 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// What every model has.
+struct Parts {
+    tokenizer: Tokenizer,
+    network: Network,
+    /// What the names of the network's parts have before them.
+    prefix: String,
+    /// What is left, for the head.
+    weights: Weights,
+    bytes: usize,
+}
+
+impl Parts {
+    fn read(dir: &Path, config: &Config, most: usize) -> Result<Self, Error> {
+        let tokenizer = Tokenizer::read(&std::fs::read(dir.join(package::TOKENIZER))?)?;
+        let mut budget = Budget::new(most);
+        let mut weights = Weights::read(&package::model_in(dir), &mut budget)?;
+        let prefix = weights
+            .prefix()
+            .ok_or_else(|| Error::model("it has no [embeddings.word_embeddings.weight]"))?;
+        Ok(Self {
+            network: Network::read(&mut weights, &prefix, config)?,
+            tokenizer,
+            prefix,
+            weights,
+            bytes: budget.used(),
+        })
+    }
+}
+
 /// A model in memory.
 #[derive(Debug)]
 pub struct Encoder {
@@ -84,13 +118,13 @@ impl Encoder {
     ///
     /// It cannot be read, is of a kind that Edgewit does not know, or is too large.
     pub fn load(dir: &Path, config: &Config, most: usize) -> Result<Self, Error> {
-        let tokenizer = Tokenizer::read(&std::fs::read(dir.join(package::TOKENIZER))?)?;
-        let mut budget = Budget::new(most);
-        let mut weights = Weights::read(&package::model_in(dir), &mut budget)?;
-        let prefix = weights
-            .prefix()
-            .ok_or_else(|| Error::model("it has no [embeddings.word_embeddings.weight]"))?;
-        let network = Network::read(&mut weights, &prefix, config)?;
+        let Parts {
+            tokenizer,
+            network,
+            mut weights,
+            bytes,
+            ..
+        } = Parts::read(dir, config, most)?;
         let head = std::mem::take(&mut weights.head);
         let dense = match head.dense {
             Some(dense) => Some((Linear::read(&mut weights, &dense.name)?, dense.is_tanh)),
@@ -113,7 +147,7 @@ impl Encoder {
             pooling,
             dense,
             is_normalized,
-            bytes: budget.used(),
+            bytes,
         })
     }
 
@@ -125,13 +159,10 @@ impl Encoder {
     pub fn encode(&self, text: &str) -> Result<Vec<f32>, Error> {
         let mut pieces = self.tokenizer.encode(text);
         pieces.truncate(self.network.most());
-        let known = self.network.vocabulary();
-        if pieces.is_empty() || pieces.iter().any(|piece| *piece as usize >= known) {
-            return Err(Error::tokenizer(
-                "it has pieces that the model does not know",
-            ));
+        if !self.network.takes(&pieces) {
+            return Err(Error::unknown_pieces());
         }
-        let vector = self.pooling.apply(&self.network.run(&pieces));
+        let vector = self.pooling.apply(&self.network.run(&pieces, &[]));
         Ok(self.finish(vector).to_vec())
     }
 

@@ -2,7 +2,7 @@
 //! [`Prepared::run`] searches. `_search` does one after the other; an asynchronous search (ADR 0320) answers a refused
 //! request at once and runs the rest in the background.
 
-use std::time::Instant;
+use std::{sync::Arc, time::Instant};
 
 use axum::response::Response;
 use edgewit_core::{
@@ -135,13 +135,14 @@ impl Prepared {
     /// Those of the search: a missing index, a query that does not fit the mapping.
     pub async fn run(self) -> Result<Value, Response> {
         let (whole, started) = (self.parsed.whole, self.started);
+        let (node, reader) = (Arc::clone(&self.held.node), self.request.reader.clone());
         let (piped, answer) = Box::pin(self.answer()).await;
         let mut body = answer?;
         if whole {
             whole::in_time(&body)?;
         }
         if let Some(piped) = &piped {
-            piped.finish(&mut body)?;
+            piped.finish(&mut body, (&node, reader.subject())).await?;
         }
         body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
         Ok(body)

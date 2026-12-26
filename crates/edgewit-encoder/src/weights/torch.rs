@@ -201,6 +201,7 @@ fn stored(arguments: &Value, place: &str) -> Result<Option<Stored>, Error> {
 impl Weights {
     /// Reads what one file of the model's code says about it.
     fn read_code(&mut self, code: &str) {
+        self.head.is_sigmoid |= code.contains("torch.sigmoid(");
         self.layers += code.matches("torch.softmax(").count()
             + code.matches("torch.scaled_dot_product_attention(").count();
         for call in code.split("torch.gelu(").skip(1) {
@@ -211,8 +212,9 @@ impl Weights {
                 Activation::Gelu
             });
         }
+        // The head of a model that compares texts may have one too, which says nothing of the layers.
         if code.contains("torch.relu(") {
-            self.activation = Some(Activation::Relu);
+            self.activation.get_or_insert(Activation::Relu);
         }
         if code.contains("torch.tanh(") && code.contains("torch.pow(") {
             self.activation = Some(Activation::GeluTanh);

@@ -8,16 +8,17 @@ use axum::body::Bytes;
 use edgewit_core::{
     engine::Engine,
     error::IndexError,
-    ingest::java,
+    ingest::{java, models::Models},
     search::{
         hybrid,
         request::{self, SearchRequest},
     },
-    search_pipeline::{AD_HOC, NONE, Pipeline, State},
+    search_pipeline::{AD_HOC, Context, NONE, Pipeline, State},
 };
+use edgewit_security::Subject;
 use serde_json::{Map, Value, value::RawValue};
 
-use crate::error::OpenSearchError;
+use crate::{error::OpenSearchError, ml::asked, node::Node};
 
 const KEY: &str = "search_pipeline";
 
@@ -25,6 +26,8 @@ const KEY: &str = "search_pipeline";
 pub(crate) struct Piped {
     pipeline: Pipeline,
     state: State,
+    /// The body of the search, as the pipeline left it.
+    search: Map<String, Value>,
 }
 
 /// A search as it was sent.
@@ -71,22 +74,31 @@ impl Piped {
     /// A pipeline that is not there, a processor that fails, and a search that is none after them.
     pub(crate) fn prepare(
         engine: &Engine,
-        asked: Asked<'_>,
+        mut asked: Asked<'_>,
         mut parsed: SearchRequest,
         body: Bytes,
     ) -> Result<(Option<Self>, SearchRequest, Bytes), OpenSearchError> {
+        let routing = asked.routing.take();
         let pipeline = asked.pipeline(engine)?;
         let Some(pipeline) = pipeline else {
             hybrid::give(&mut parsed, None)?;
             return Ok((None, parsed, body));
         };
         let mut changed = serde_json::from_slice::<Map<String, Value>>(&body).unwrap_or_default();
-        let mut state = State::routed(asked.routing);
+        let mut state = State::routed(routing);
         pipeline.before(&mut changed, &mut state)?;
+        let search = changed.clone();
+        // Only the pipeline reads it, and other nodes may not know it.
+        changed.remove("ext");
         let body = Bytes::from(Value::Object(changed).to_string());
         let mut parsed = parse(&body)?;
         hybrid::give(&mut parsed, pipeline.fusion.as_ref())?;
-        Ok((Some(Self { pipeline, state }), parsed, body))
+        let piped = Self {
+            pipeline,
+            state,
+            search,
+        };
+        Ok((Some(piped), parsed, body))
     }
 
     /// The `routing` of the search, which a processor may have given it.
@@ -94,13 +106,30 @@ impl Piped {
         self.state.routing.clone()
     }
 
-    /// Changes `answer`, that of the search.
+    /// Changes `answer`, that of the search of `caller`, with what models of `node` say to it.
     ///
     /// # Errors
     ///
     /// A processor that fails.
-    pub(crate) fn finish(&self, answer: &mut Value) -> Result<(), OpenSearchError> {
-        Ok(self.pipeline.after(answer, &self.state)?)
+    pub(crate) async fn finish(
+        &self,
+        answer: &mut Value,
+        (node, caller): (&Node, Option<&Subject>),
+    ) -> Result<(), OpenSearchError> {
+        let mut models = Models::default();
+        let mut at = Some(0);
+        while let Some(from) = at {
+            let mut context = Context {
+                state: &self.state,
+                search: &self.search,
+                models: &mut models,
+            };
+            at = self.pipeline.after(answer, &mut context, from)?;
+            if at.is_some() {
+                asked::ask(node, &mut models, caller).await;
+            }
+        }
+        Ok(())
     }
 }
 

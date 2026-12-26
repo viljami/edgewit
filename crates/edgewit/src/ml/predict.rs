@@ -7,23 +7,30 @@ use axum::{
     response::Response,
 };
 use edgewit_ml::{
-    embedding::{self, Call},
+    embedding::Call,
     pre::Input,
-    predict::input,
+    predict::{self, input},
     registry::{Called, Registry},
+    similarity,
     tensor::{self, Output},
 };
 
 use serde_json::Value;
 
-use super::{Params, checked, parse, settings, store};
+use super::{
+    Params, checked,
+    local::{self, Work},
+    parse, settings, store,
+};
 use crate::{error::OpenSearchError, node::Node, render, state::AppState};
 
-/// What a model is asked: by a request, whose body is read as the model takes it, or for the vectors of texts.
+/// What a model is asked: by a request, whose body is read as the model takes it, or for the vectors of texts,
+/// or for how well they answer a question.
 #[derive(Debug)]
 pub enum Question<'a> {
     Body { algorithm: &'a str, body: &'a [u8] },
     Vectors(Call),
+    Scores(similarity::Call),
 }
 
 /// What the model `id` of `registry` says to `question`.
@@ -46,18 +53,23 @@ pub async fn ask(
                 Question::Vectors(call) => {
                     Input::Docs(call.texts.into_iter().map(Value::from).collect())
                 }
+                Question::Scores(call) => predict::similarity(call.query, call.texts),
             };
             node.ml.call(&node.settings, connector, &input).await?
         }
         Called::Model(model) => {
-            let call = match question {
-                Question::Body { algorithm, body } => {
-                    embedding::check(algorithm)?;
-                    Call::read(&read(body)?)?
-                }
-                Question::Vectors(call) => call,
+            let function = local::content(model)?.0.function;
+            function.check(match &question {
+                Question::Body { algorithm, .. } => algorithm,
+                Question::Vectors(_) => "text_embedding",
+                Question::Scores(_) => "text_similarity",
+            })?;
+            let work = match question {
+                Question::Body { body, .. } => Work::read(function, &read(body)?)?,
+                Question::Vectors(call) => Work::Embed(call),
+                Question::Scores(call) => Work::Compare(call),
             };
-            node.ml.local.call(node, id, model, &call).await?
+            node.ml.local.call(node, id, model, work).await?
         }
     })
 }

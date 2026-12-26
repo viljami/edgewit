@@ -8,20 +8,20 @@ pub(super) mod jobs;
 
 use std::{
     collections::{HashMap, HashSet},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
 
 pub use files::DIR;
 
-use edgewit_encoder::{Encoder, Error, config::Config};
+use edgewit_encoder::{Encoder, Error, config::Config, ranker::Ranker};
 use edgewit_ml::{
-    Refusal,
-    embedding::Call,
-    local::Content,
+    Refusal, embedding,
+    local::{Content, Function},
     model::{Model, Source, State},
     registry::Registry,
+    similarity,
     tensor::Output,
 };
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
@@ -34,13 +34,65 @@ use crate::{config::ml::Ml as Settings, node::Node};
 /// How often a node looks for models that it no longer needs.
 const CLEANING: Duration = Duration::from_secs(60);
 
+/// What a model is to do.
+#[derive(Debug)]
+pub enum Work {
+    Embed(embedding::Call),
+    Compare(similarity::Call),
+}
+
+impl Work {
+    /// What `body`, that of a `_predict`, asks of a model with `function`.
+    ///
+    /// # Errors
+    ///
+    /// Something is missing, or is nothing that Edgewit has.
+    pub fn read(function: Function, body: &Value) -> Result<Self, Refusal> {
+        Ok(match function {
+            Function::TextEmbedding => Self::Embed(embedding::Call::read(body)?),
+            Function::TextSimilarity => Self::Compare(similarity::Call::read(body)?),
+        })
+    }
+}
+
+/// The network of a model, for what it does.
+#[derive(Debug)]
+enum Runner {
+    Encoder(Encoder),
+    Ranker(Ranker),
+}
+
+impl Runner {
+    fn load(function: Function, dir: &Path, config: &Config, most: usize) -> Result<Self, Error> {
+        Ok(match function {
+            Function::TextEmbedding => Self::Encoder(Encoder::load(dir, config, most)?),
+            Function::TextSimilarity => Self::Ranker(Ranker::load(dir, config, most)?),
+        })
+    }
+
+    const fn bytes(&self) -> usize {
+        match self {
+            Self::Encoder(encoder) => encoder.bytes,
+            Self::Ranker(ranker) => ranker.bytes,
+        }
+    }
+
+    /// The numbers for `text`, which a ranker compares with `question`.
+    fn run(&self, question: &str, text: &str) -> Result<Vec<f32>, Error> {
+        match self {
+            Self::Encoder(encoder) => encoder.encode(text),
+            Self::Ranker(ranker) => ranker.score(question, text),
+        }
+    }
+}
+
 /// A model in memory.
 #[derive(Debug)]
 struct Loaded {
     /// What it was made of.
     hash: String,
     config: Config,
-    encoder: Arc<Encoder>,
+    runner: Arc<Runner>,
 }
 
 /// The models that run on this node.
@@ -94,7 +146,12 @@ fn configured(model_config: Option<&serde_json::Map<String, Value>>) -> Result<C
     Config::read(&config).map_err(|error| unusable(&error))
 }
 
-fn content(model: &Model) -> Result<(&Content, &str), Refusal> {
+/// What `model` is made of, and its SHA-256.
+///
+/// # Errors
+///
+/// It runs on a server.
+pub fn content(model: &Model) -> Result<(&Content, &str), Refusal> {
     let Source::Content(content) = &model.source else {
         return Err(Refusal::bad("This model runs on a server"));
     };
@@ -144,10 +201,10 @@ impl Local {
         });
     }
 
-    fn known(&self, id: &str, hash: &str, config: &Config) -> Option<Arc<Encoder>> {
+    fn known(&self, id: &str, hash: &str, config: &Config) -> Option<Arc<Runner>> {
         let loaded = held(&self.loaded);
         let known = loaded.get(id)?;
-        (known.hash == hash && known.config == *config).then(|| Arc::clone(&known.encoder))
+        (known.hash == hash && known.config == *config).then(|| Arc::clone(&known.runner))
     }
 
     /// The model `id`, which is loaded first when it is not in memory.
@@ -155,7 +212,7 @@ impl Local {
     /// # Errors
     ///
     /// It cannot be fetched, cannot be used, or does not fit.
-    async fn encoder(&self, node: &Node, id: &str, model: &Model) -> Result<Arc<Encoder>, Refusal> {
+    async fn runner(&self, node: &Node, id: &str, model: &Model) -> Result<Arc<Runner>, Refusal> {
         let (content, hash) = content(model)?;
         let config = configured(model.model_config.as_ref())?;
         if let Some(known) = self.known(id, hash, &config) {
@@ -170,24 +227,24 @@ impl Local {
         let used = {
             let mut loaded = held(&self.loaded);
             loaded.remove(id);
-            loaded.values().map(|model| model.encoder.bytes).sum()
+            loaded.values().map(|model| model.runner.bytes()).sum()
         };
         let most = self.most.saturating_sub(used);
         let load = {
-            let config = config.clone();
-            move || Encoder::load(&dir, &config, most)
+            let (function, config) = (content.function, config.clone());
+            move || Runner::load(function, &dir, &config, most)
         };
-        let encoder = Arc::new(blocking(load).await?.map_err(|error| unusable(&error))?);
+        let runner = Arc::new(blocking(load).await?.map_err(|error| unusable(&error))?);
         let loaded = Loaded {
             hash: hash.to_owned(),
             config,
-            encoder: Arc::clone(&encoder),
+            runner: Arc::clone(&runner),
         };
         held(&self.loaded).insert(id.to_owned(), loaded);
-        Ok(encoder)
+        Ok(runner)
     }
 
-    /// What the model `id` says to `call`: an output for each text.
+    /// What the model `id` makes of `work`: an output for each text.
     ///
     /// # Errors
     ///
@@ -197,23 +254,34 @@ impl Local {
         node: &Node,
         id: &str,
         model: &Model,
-        call: &Call,
+        mut work: Work,
     ) -> Result<Vec<Output>, Refusal> {
-        let texts = call.prefixed(model.model_config.as_ref())?;
-        let encoder = self.encoder(node, id, model).await?;
-        let vectors = texts.into_iter().map(|text| {
-            let encoder = Arc::clone(&encoder);
+        let (question, texts) = match &mut work {
+            Work::Embed(call) => (String::new(), call.prefixed(model.model_config.as_ref())?),
+            Work::Compare(call) => (
+                std::mem::take(&mut call.query),
+                std::mem::take(&mut call.texts),
+            ),
+        };
+        let question: Arc<str> = question.into();
+        let runner = self.runner(node, id, model).await?;
+        let made = texts.into_iter().map(|text| {
+            let (runner, question) = (Arc::clone(&runner), Arc::clone(&question));
             async move {
                 let _turn = self.turns.acquire().await;
-                let vector = blocking(move || encoder.encode(&text)).await?;
-                vector.map_err(|error| unusable(&error))
+                let made = blocking(move || runner.run(&question, &text)).await?;
+                made.map_err(|error| unusable(&error))
             }
         });
-        let vectors: Vec<Vec<f32>> = stream::iter(vectors)
+        let made: Vec<Vec<f32>> = stream::iter(made)
             .buffered(self.processors)
             .try_collect()
             .await?;
-        Ok(vectors.iter().map(|vector| call.output(vector)).collect())
+        let output = |numbers: &Vec<f32>| match &work {
+            Work::Embed(call) => call.output(numbers),
+            Work::Compare(_) => similarity::output(numbers),
+        };
+        Ok(made.iter().map(output).collect())
     }
 }
 

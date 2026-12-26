@@ -118,7 +118,11 @@ impl Graph {
                 "Gelu" | "Tanh" => {
                     weights.activation.get_or_insert(Activation::GeluTanh);
                 }
-                "Relu" => weights.activation = Some(Activation::Relu),
+                // The head of a model that compares texts may have one too, which says nothing of the layers.
+                "Relu" => {
+                    weights.activation.get_or_insert(Activation::Relu);
+                }
+                "Sigmoid" => weights.head.is_sigmoid = true,
                 "LayerNormalization" => weights.epsilon = node.epsilon,
                 // Older files have the steps of a layer normalization one by one: the root of a sum with it.
                 "Add" => {

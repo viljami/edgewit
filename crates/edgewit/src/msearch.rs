@@ -19,11 +19,14 @@ use edgewit_core::{
     error::IndexError,
     search,
 };
+use edgewit_security::Subject;
 use serde_json::{Value, json};
+use tokio::runtime::Handle;
 
 use crate::{
     cluster::{Cluster, ccs},
     error::OpenSearchError,
+    node::Node,
     params,
     preference::{Only, Preference},
     render,
@@ -146,8 +149,7 @@ fn items(
 }
 
 async fn run(
-    engine: Arc<Engine>,
-    cluster: Option<Arc<Cluster>>,
+    state: AppState,
     reader: Reader,
     index: Option<&str>,
     uri: &Uri,
@@ -158,6 +160,12 @@ async fn run(
     accepted::check(query)?;
     let pretty = render::is_pretty(query)?;
     let started = Instant::now();
+    let AppState {
+        engine,
+        cluster,
+        node,
+        ..
+    } = state;
     let items = items(&engine, body, index, query)?;
     let as_int = options::total_as_int(query)?;
     let done = |mut responses: Vec<Value>| {
@@ -172,13 +180,14 @@ async fn run(
         let mut responses = Vec::with_capacity(items.len());
         for item in items {
             responses.push(match item {
-                Ok(item) => one_of(&cluster, &engine, &reader, item, &mut held).await,
+                Ok(item) => one_of((&cluster, &engine, &node), &reader, item, &mut held).await,
                 Err(refused) => refused,
             });
         }
         return done(responses);
     }
     let count = items.len();
+    let handle = Handle::current();
     let (responses, _held) = searching(move || {
         let mut held = Vec::new();
         let responses = items
@@ -191,7 +200,7 @@ async fn run(
                 };
                 let index = match options::available(&engine, &item.options, &item.index) {
                     Ok(Some(index)) => index,
-                    Ok(None) => return kept(options::nothing(), None, one, &mut held),
+                    Ok(None) => return kept(options::nothing(), one, &mut held),
                     Err(refused) => return refused.body(),
                 };
                 let searched = Searched {
@@ -203,7 +212,13 @@ async fn run(
                     },
                 };
                 match answer(&engine, &searched, &mut item.parsed, &item.raw) {
-                    Ok(answer) => kept(answer, item.piped.as_ref(), one, &mut held),
+                    Ok(answer) => {
+                        let by = (&*node, reader.subject());
+                        match handle.block_on(finished(answer, item.piped.as_ref(), by)) {
+                            Ok(answer) => kept(answer, one, &mut held),
+                            Err(refused) => refused,
+                        }
+                    }
                     Err(err) => OpenSearchError::from(err).body(),
                 }
             })
@@ -218,8 +233,7 @@ async fn run(
 
 /// The answer of the search `item` in a cluster.
 async fn one_of(
-    cluster: &Arc<Cluster>,
-    engine: &Arc<Engine>,
+    (cluster, engine, node): (&Arc<Cluster>, &Arc<Engine>, &Node),
     reader: &Reader,
     item: Item,
     held: &mut Vec<Held>,
@@ -231,7 +245,7 @@ async fn one_of(
     } else {
         let index = match options::available(engine, &item.options, &item.index) {
             Ok(Some(index)) => index,
-            Ok(None) => return kept(options::nothing(), None, started, held),
+            Ok(None) => return kept(options::nothing(), started, held),
             Err(refused) => return refused.body(),
         };
         let preference = Preference {
@@ -242,17 +256,33 @@ async fn one_of(
         crate::cluster::search::answer(at, &index, item.parsed, &item.raw, preference).await
     };
     match answer {
-        Ok(answer) => kept(answer, item.piped.as_ref(), started, held),
+        Ok(answer) => {
+            let by = (node, reader.subject());
+            match finished(answer, item.piped.as_ref(), by).await {
+                Ok(answer) => kept(answer, started, held),
+                Err(refused) => refused,
+            }
+        }
         Err(response) => crate::cluster::search::error_body(response).await,
     }
 }
 
-/// The `answer` of a search that started at `started`, which counts in `held` until all are sent; the refusal when there
-/// is no memory for it, or its pipeline fails. The search itself no longer counts.
-fn kept(mut answer: Value, piped: Option<&Piped>, started: Instant, held: &mut Vec<Held>) -> Value {
-    if let Some(Err(refused)) = piped.map(|piped| piped.finish(&mut answer)) {
-        return refused.body();
+/// The `answer` of a search after its pipeline, whose models `by` asks; the refusal when that fails.
+async fn finished(
+    mut answer: Value,
+    piped: Option<&Piped>,
+    by: (&Node, Option<&Subject>),
+) -> Result<Value, Value> {
+    if let Some(piped) = piped {
+        let done = piped.finish(&mut answer, by).await;
+        done.map_err(OpenSearchError::body)?;
     }
+    Ok(answer)
+}
+
+/// The `answer` of a search that started at `started`, which counts in `held` until all are sent; the refusal when there
+/// is no memory for it. The search itself no longer counts.
+fn kept(mut answer: Value, started: Instant, held: &mut Vec<Held>) -> Value {
     match breaker::hold(breaker::size_sent(&answer), "msearch") {
         Ok(own) => {
             held.push(own);
@@ -286,16 +316,7 @@ pub async fn post_all(
     body: Bytes,
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
-    run(
-        state.engine,
-        state.cluster,
-        reader,
-        None,
-        &uri,
-        &query,
-        &body,
-    )
-    .await
+    run(state, reader, None, &uri, &query, &body).await
 }
 
 /// Handles `GET /_msearch`, the same as `POST`.
@@ -316,16 +337,7 @@ pub async fn get_all(
     body: Bytes,
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
-    run(
-        state.engine,
-        state.cluster,
-        reader,
-        None,
-        &uri,
-        &query,
-        &body,
-    )
-    .await
+    run(state, reader, None, &uri, &query, &body).await
 }
 
 /// Handles `POST /{index}/_msearch`: `{index}` is the default for headers that name none.
@@ -348,16 +360,7 @@ pub async fn post(
     body: Bytes,
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
-    run(
-        state.engine,
-        state.cluster,
-        reader,
-        Some(&index),
-        &uri,
-        &query,
-        &body,
-    )
-    .await
+    run(state, reader, Some(&index), &uri, &query, &body).await
 }
 
 /// Handles `GET /{index}/_msearch`, the same as `POST`.
@@ -380,14 +383,5 @@ pub async fn get(
     body: Bytes,
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
-    run(
-        state.engine,
-        state.cluster,
-        reader,
-        Some(&index),
-        &uri,
-        &query,
-        &body,
-    )
-    .await
+    run(state, reader, Some(&index), &uri, &query, &body).await
 }

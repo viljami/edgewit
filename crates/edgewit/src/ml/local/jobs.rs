@@ -169,7 +169,7 @@ async fn deployed(state: &AppState, task: &str, id: &str) -> Result<(), OpenSear
     let node = &state.node;
     let registry = store::read(state).await?;
     let model = registry.model(id)?;
-    node.ml.local.encoder(node, id, model).await?;
+    node.ml.local.runner(node, id, model).await?;
     let (id, task) = (id.to_owned(), task.to_owned());
     store::change_later(state, move |registry, at| registry.deployed(&task, &id, at)).await
 }

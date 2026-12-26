@@ -32,6 +32,8 @@ pub struct Head {
     pub pooling: Option<String>,
     pub dense: Option<Dense>,
     pub is_normalized: bool,
+    /// Whether what comes out is brought between 0 and 1.
+    pub is_sigmoid: bool,
 }
 
 /// One more layer after that.

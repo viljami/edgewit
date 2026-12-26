@@ -9,9 +9,15 @@ use super::{
 };
 use crate::{
     Refusal,
-    local::TEXT_EMBEDDING,
-    model::{Registration, State},
+    model::{Registration, Source, State},
 };
+
+fn function(source: &Source) -> &'static str {
+    match source {
+        Source::Content(content) => content.function.name(),
+        _ => "REMOTE",
+    }
+}
 
 impl Registry {
     /// Begins to register the model `wanted`, and gives the id of the task.
@@ -21,7 +27,7 @@ impl Registry {
     /// Its id is taken, or its group is not there.
     pub fn accept(&mut self, wanted: &Registration, at: At) -> Result<String, Refusal> {
         self.check_registration(wanted)?;
-        self.begin(REGISTER, TEXT_EMBEDDING, None, at)
+        self.begin(REGISTER, function(&wanted.source), None, at)
     }
 
     /// Keeps the model `wanted`, whose content is there, as what the `task` did, and gives its id.
@@ -46,8 +52,8 @@ impl Registry {
     ///
     /// The model is not there.
     pub fn begin_deploy(&mut self, id: &str, at: At) -> Result<String, Refusal> {
-        self.model(id)?;
-        self.begin(DEPLOY, TEXT_EMBEDDING, Some(id), at)
+        let function = function(&self.model(id)?.source);
+        self.begin(DEPLOY, function, Some(id), at)
     }
 
     /// Notes that the model `id` is deployed, as what the `task` did.

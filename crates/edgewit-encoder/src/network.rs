@@ -50,6 +50,12 @@ impl Linear {
         self.weight.nrows()
     }
 
+    /// The numbers that come out.
+    #[must_use]
+    pub fn outputs(&self) -> usize {
+        self.bias.len()
+    }
+
     #[must_use]
     pub fn apply(&self, vectors: &ArrayView2<f32>) -> Array2<f32> {
         vectors.dot(&self.weight) + &self.bias
@@ -179,8 +185,8 @@ pub struct Network {
     places: Array2<f32>,
     /// The place of the first piece.
     first_place: usize,
-    /// What is added to the pieces of the first text.
-    kind: Option<Array1<f32>>,
+    /// What is added to the pieces of each kind of text. A single text is of the first one.
+    kinds: Option<Array2<f32>>,
     norm: Norm,
     /// What makes the vectors wider, when the vocabulary has narrow ones.
     widen: Option<Linear>,
@@ -245,9 +251,7 @@ impl Network {
             } else {
                 0
             },
-            kind: kinds
-                .filter(|kinds| kinds.nrows() > 0)
-                .map(|kinds| kinds.row(0).to_owned()),
+            kinds: kinds.filter(|kinds| kinds.nrows() > 0),
             norm: Norm::read(weights, &name("embeddings.LayerNorm"), epsilon)?,
             rounds: if family.is_shared {
                 config.layers.unwrap_or(weights.layers).max(1)
@@ -277,7 +281,10 @@ impl Network {
         let narrow = self.words.ncols();
         let width = self.width();
         let fits = self.places.ncols() == narrow
-            && self.kind.as_ref().is_none_or(|kind| kind.len() == narrow)
+            && self
+                .kinds
+                .as_ref()
+                .is_none_or(|kinds| kinds.ncols() == narrow)
             && self.norm.weight.len() == narrow
             && self.norm.bias.len() == narrow
             && self.widen.as_ref().map_or(narrow, |widen| widen.bias.len()) == width
@@ -311,21 +318,27 @@ impl Network {
         self.places.nrows() - self.first_place
     }
 
-    /// The pieces that the model knows.
+    /// Whether the model knows `pieces`, and takes so many.
     #[must_use]
-    pub fn vocabulary(&self) -> usize {
-        self.words.nrows()
+    pub fn takes(&self, pieces: &[u32]) -> bool {
+        let known = self.words.nrows();
+        (1..=self.most()).contains(&pieces.len())
+            && pieces.iter().all(|piece| (*piece as usize) < known)
     }
 
-    /// A vector for each of `pieces`, which are at most [`Self::most`] and below [`Self::vocabulary`].
+    /// A vector for each of `pieces`, which the model [`takes`](Self::takes). `kinds` says what kind of text each is of;
+    /// without it, all are of the first.
     #[must_use]
-    pub fn run(&self, pieces: &[u32]) -> Array2<f32> {
+    pub fn run(&self, pieces: &[u32], kinds: &[usize]) -> Array2<f32> {
         let rows: Vec<usize> = pieces.iter().map(|id| *id as usize).collect();
         let mut vectors = self.words.select(Axis(0), &rows);
         let places = Slice::from(self.first_place..self.first_place + rows.len());
         vectors += &self.places.slice_axis(Axis(0), places);
-        if let Some(kind) = &self.kind {
-            vectors += kind;
+        if let Some(table) = &self.kinds {
+            let last = table.nrows() - 1;
+            for (at, mut vector) in vectors.rows_mut().into_iter().enumerate() {
+                vector += &table.row(kinds.get(at).map_or(0, |kind| last.min(*kind)));
+            }
         }
         self.norm.apply(&mut vectors);
         if let Some(widen) = &self.widen {

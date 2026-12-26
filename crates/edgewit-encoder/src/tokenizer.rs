@@ -12,7 +12,7 @@ mod words;
 use serde::Deserialize;
 
 use self::{
-    frame::Frame,
+    frame::{Frame, Pair},
     normalizer::Normalizer,
     unigram::Unigram,
     wordpiece::WordPiece,
@@ -75,6 +75,8 @@ pub struct Tokenizer {
     words: Option<Words>,
     pieces: Pieces,
     frame: Frame,
+    /// `None` for a model that takes no two texts.
+    pair: Option<Pair>,
     /// The most pieces of a text, with its marks.
     pub most: usize,
 }
@@ -112,15 +114,14 @@ impl Tokenizer {
         }
         let mut added = written.added_tokens;
         added.retain(|token| !token.content.is_empty());
+        let marks = written.post_processor;
         Ok(Self {
             added,
             steps,
             words: written.pre_tokenizer,
             pieces,
-            frame: written
-                .post_processor
-                .map(frame::Written::read)
-                .unwrap_or_default(),
+            pair: marks.as_ref().and_then(frame::Written::pair),
+            frame: marks.map(frame::Written::read).unwrap_or_default(),
             most: written.truncation.map_or(MOST, |cut| cut.max_length),
         })
     }
@@ -129,11 +130,49 @@ impl Tokenizer {
     #[must_use]
     pub fn encode(&self, text: &str) -> Vec<u32> {
         let marks = self.frame.before.len() + self.frame.after.len();
-        let most = self.most.saturating_sub(marks);
-        let full = self.frame.before.len() + most;
         let mut ids = self.frame.before.clone();
+        ids.extend(self.pieces(text, self.most.saturating_sub(marks)));
+        ids.extend(&self.frame.after);
+        ids
+    }
+
+    /// Whether it knows how to join two texts.
+    #[must_use]
+    pub const fn takes_pairs(&self) -> bool {
+        self.pair.is_some()
+    }
+
+    /// The pieces of two texts with the marks around them, at most `most`, and what each is to the model. Of texts that are
+    /// too long together, the longer one loses its end first. `None` when the model takes no two texts.
+    #[must_use]
+    pub fn encode_pair(
+        &self,
+        one: &str,
+        other: &str,
+        most: usize,
+    ) -> Option<(Vec<u32>, Vec<usize>)> {
+        let pair = self.pair.as_ref()?;
+        let marks = self.frame.before.len() + pair.between.len() + pair.after.len();
+        let most = most.min(self.most).saturating_sub(marks);
+        let (mut one, mut other) = (self.pieces(one, most), self.pieces(other, most));
+        let shares = shares(one.len(), other.len(), most);
+        one.truncate(shares.0);
+        other.truncate(shares.1);
+        let mut ids = self.frame.before.clone();
+        ids.append(&mut one);
+        ids.extend(&pair.between);
+        let mut kinds = vec![0; ids.len()];
+        ids.append(&mut other);
+        ids.extend(&pair.after);
+        kinds.resize(ids.len(), pair.kind);
+        Some((ids, kinds))
+    }
+
+    /// The first pieces of `text`, `most` of them.
+    fn pieces(&self, text: &str, most: usize) -> Vec<u32> {
+        let mut ids = Vec::new();
         let mut rest = text;
-        while !rest.is_empty() && (..full).contains(&ids.len()) {
+        while !rest.is_empty() && (..most).contains(&ids.len()) {
             let (own, found) = match self.next_added(rest) {
                 Some((at, added)) => (at, Some(added)),
                 None => (rest.len(), None),
@@ -142,8 +181,7 @@ impl Tokenizer {
             ids.extend(found.map(|added| added.id));
             rest = &rest[own + found.map_or(0, |added| added.content.len())..];
         }
-        ids.truncate(full);
-        ids.extend(&self.frame.after);
+        ids.truncate(most);
         ids
     }
 
@@ -180,6 +218,19 @@ impl Tokenizer {
                 Pieces::Unigram(pieces) => pieces.cut(&word.text),
             });
         }
+    }
+}
+
+/// How many of the `one` and the `other` pieces fit into `most`.
+fn shares(one: usize, other: usize, most: usize) -> (usize, usize) {
+    if one + other <= most {
+        return (one, other);
+    }
+    let less = one.min(other).min(most / 2);
+    if one <= other {
+        (less, most - less)
+    } else {
+        (most - less, less)
     }
 }
 

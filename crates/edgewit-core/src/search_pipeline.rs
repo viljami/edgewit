@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     error::IndexError,
-    ingest::{config::Config, java},
+    ingest::{config::Config, java, models::Models},
     search::hybrid::Fusion,
 };
 
@@ -42,6 +42,17 @@ impl State {
             ..Self::default()
         }
     }
+}
+
+/// What the processors of an answer know besides it.
+#[derive(Debug)]
+pub struct Context<'a> {
+    /// What the request processors left.
+    pub state: &'a State,
+    /// The body of the search, as they left it.
+    pub search: &'a Map<String, Value>,
+    /// What models said to the processors, and what those still want to know.
+    pub models: &'a mut Models,
 }
 
 /// The name `prefix` gives `original_size` in the [`State`].
@@ -147,17 +158,26 @@ impl Pipeline {
         }
     }
 
-    /// Changes `answer`, that of a search whose request processors left `state`.
+    /// Changes `answer`, that of a search, by the response processors from the one at `from` on. `Some` says which one
+    /// waits for models: it left the answer alone, and wants to run again once they were asked.
     ///
     /// # Errors
     ///
     /// The failure of a processor without `ignore_failure`.
-    pub fn after(&self, answer: &mut Value, state: &State) -> Result<(), IndexError> {
-        for processor in &self.response {
-            let ran = processor.step.run(answer, state);
+    pub fn after(
+        &self,
+        answer: &mut Value,
+        context: &mut Context<'_>,
+        from: usize,
+    ) -> Result<Option<usize>, IndexError> {
+        for (at, processor) in self.response.iter().enumerate().skip(from) {
+            let ran = processor.step.run(answer, context);
             ran.or_else(|failure| processor.failed(failure))?;
+            if context.models.take_wait() {
+                return Ok(Some(at));
+            }
         }
-        Ok(())
+        Ok(None)
     }
 }
 

@@ -11,6 +11,7 @@ use crate::{
     jsonpath::Path,
     post,
     pre::{self, Input},
+    similarity::Call,
     template::{body, escaped, fill},
     tensor::{Output, Tensor},
 };
@@ -59,19 +60,21 @@ pub fn input(algorithm: &str, body: &Value) -> Result<Input, Refusal> {
             Ok(Input::Docs(docs))
         }
         "TEXT_SIMILARITY" => {
-            let docs = docs(fields)?;
-            if docs.is_empty() {
-                return Err(Refusal::bad("No text documents were provided"));
-            }
-            let query = text(fields, "query_text")?;
-            let query = query.ok_or_else(|| Refusal::bad("No query text was provided"))?;
-            Ok(Input::Similarity { query, docs })
+            let Call { query, texts } = Call::read(body)?;
+            Ok(similarity(query, texts))
         }
         _ => Err(Refusal {
             status: 404,
             ..Refusal::bad("Wrong function name")
         }),
     }
+}
+
+/// Texts to compare with a query.
+#[must_use]
+pub fn similarity(query: String, texts: Vec<String>) -> Input {
+    let docs = texts.into_iter().map(Value::from).collect();
+    Input::Similarity { query, docs }
 }
 
 /// A request for a model server.
