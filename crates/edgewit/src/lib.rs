@@ -42,11 +42,12 @@ pub mod indexed_shapes;
 pub mod indices;
 pub mod info;
 pub mod ingest;
-mod internal;
+pub mod internal;
 pub mod ism;
 pub mod legacy_templates;
 pub mod limits;
 pub mod logging;
+pub mod ltr;
 pub mod maintenance;
 mod maintenance_routes;
 pub mod manager_timeout;
@@ -345,7 +346,9 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    let router = detectors::routes(decommission::routes(weighted::routes(router)));
+    let router = ltr::routes(detectors::routes(decommission::routes(weighted::routes(
+        router,
+    ))));
     cat::routes::routes(ml::routes(transforms::routes(alerting::routes(
         notifications::routes(forward::routes(ccr::routes(router))),
     ))))

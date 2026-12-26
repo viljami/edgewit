@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [23.2.0](https://github.com/viljami/edgewit/compare/v23.1.0...v23.2.0) - 2026-12-26
+
+### Added
+
+- learning to rank
+
+### Fixed
+
+- a search of detector results reads no other index
+
 ## [23.1.0](https://github.com/viljami/edgewit/compare/v23.0.0...v23.1.0) - 2026-12-26
 
 ### Added

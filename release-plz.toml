@@ -54,8 +54,10 @@ changelog_include = [
   "edgewit-cluster",
   "edgewit-core",
   "edgewit-crypto",
+  "edgewit-detector",
   "edgewit-encoder",
   "edgewit-find",
+  "edgewit-forest",
   "edgewit-hunspell",
   "edgewit-metrics",
   "edgewit-ml",
@@ -105,13 +107,11 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-detector"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-forest"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-find"
@@ -120,6 +120,11 @@ version_group = "edgewit"
 [[package]]
 name = "edgewit-hunspell"
 version_group = "edgewit"
+
+[[package]]
+name = "edgewit-ltr"
+release = false
+git_only = false
 
 [[package]]
 name = "edgewit-metrics"

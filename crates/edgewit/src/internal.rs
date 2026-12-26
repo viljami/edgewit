@@ -1,11 +1,11 @@
 //! Requests of the node to an API of its own, so that its jobs do what a client's requests would.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, Weak};
 
 use axum::{
     BoxError, Router,
-    body::{Body, to_bytes},
-    http::{Extensions, Method, Request, header},
+    body::{Body, Bytes, to_bytes},
+    http::{Extensions, Method, Request, StatusCode, header},
 };
 use edgewit_security::user::User;
 use serde_json::Value;
@@ -32,6 +32,37 @@ impl Failed {
             reason: reason.into().to_string(),
         }
     }
+}
+
+/// The API of the whole cluster, which asks nobody to sign in, once the node has begun.
+#[derive(Debug, Default)]
+pub struct Api(OnceLock<Weak<Router>>);
+
+impl Api {
+    /// Makes `api` the one that the node asks, for as long as its owner keeps it.
+    pub fn set(&self, api: &Arc<Router>) {
+        let _ = self.0.set(Arc::downgrade(api));
+    }
+
+    /// The API.
+    ///
+    /// # Errors
+    ///
+    /// The node starts or stops just now.
+    pub(crate) fn get(&self) -> Result<Router, Failed> {
+        let api = self.0.get().and_then(Weak::upgrade);
+        api.map(|api| api.as_ref().clone()).ok_or_else(|| Failed {
+            status: 503,
+            reason: "the node is not ready".into(),
+        })
+    }
+}
+
+/// How many replicas a new index of the node's own has: one when there is a node for it.
+pub(crate) async fn replicas(api: Router) -> u64 {
+    let health = send(api, Method::GET, "/_cluster/health", None).await;
+    let nodes = health.map(|health| health["number_of_data_nodes"].as_u64());
+    u64::from(nodes.ok().flatten().unwrap_or_default() > 1)
 }
 
 /// `api`, which asks nobody to sign in, with the permissions that `user` has now, and what a request to it needs for
@@ -80,6 +111,37 @@ pub(crate) async fn send_with(
     body: Option<&Value>,
     extensions: Extensions,
 ) -> Result<Value, Failed> {
+    let (status, bytes) = exchange(router, method, path, body, extensions).await?;
+    let answer: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if status.is_success() {
+        return Ok(answer);
+    }
+    let reason = answer["error"]["reason"].as_str().map(str::to_owned);
+    Err(Failed {
+        status: status.as_u16(),
+        reason: reason.unwrap_or_else(|| String::from_utf8_lossy(&bytes).into_owned()),
+    })
+}
+
+/// Sends a request to `router`; its status and its JSON, whether it failed or not.
+pub(crate) async fn answer(
+    router: Router,
+    method: Method,
+    path: &str,
+    body: Option<&Value>,
+) -> Result<(StatusCode, Value), Failed> {
+    let (status, bytes) = exchange(router, method, path, body, Extensions::new()).await?;
+    let answer = serde_json::from_slice(&bytes);
+    Ok((status, answer.unwrap_or(Value::Null)))
+}
+
+async fn exchange(
+    router: Router,
+    method: Method,
+    path: &str,
+    body: Option<&Value>,
+    extensions: Extensions,
+) -> Result<(StatusCode, Bytes), Failed> {
     let mut request = Request::builder().method(method).uri(path);
     if body.is_some() {
         request = request.header(header::CONTENT_TYPE, "application/json");
@@ -97,29 +159,28 @@ pub(crate) async fn send_with(
         Err(never) => match never {},
     };
     let status = response.status();
-    let bytes = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .map_err(Failed::without_answer)?;
-    let answer: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-    if status.is_success() {
-        return Ok(answer);
-    }
-    let reason = answer["error"]["reason"].as_str().map(str::to_owned);
-    Err(Failed {
-        status: status.as_u16(),
-        reason: reason.unwrap_or_else(|| String::from_utf8_lossy(&bytes).into_owned()),
-    })
+    let bytes = to_bytes(response.into_body(), usize::MAX).await;
+    Ok((status, bytes.map_err(Failed::without_answer)?))
 }
 
-/// Whether a search of a client would read more than the indices that the node sends it to: a query that looks up a
-/// document of an index, or a pipeline of its own, which can ask a model. The node may read everything, the client not.
+/// Whether a search of a client would read more than the indices that the node sends it to: a query that looks up documents
+/// of an index, one that asks a model or that nobody can read here, or a pipeline of its own. The node may do all of that,
+/// the client not.
 pub(crate) fn reaches_out(search: &Value) -> bool {
     fn looks_up(value: &Value) -> bool {
         match value {
             Value::Object(fields) => {
-                let has = |name| fields.get(name).is_some_and(Value::is_string);
-                (has("index") || has("_index"))
-                    && ["id", "_id"].iter().any(|id| fields.contains_key(*id))
+                let names_an_index = ["index", "_index"]
+                    .iter()
+                    .any(|name| fields.get(*name).is_some_and(Value::is_string));
+                let finds = ["id", "_id", "query"]
+                    .iter()
+                    .any(|name| fields.contains_key(*name));
+                names_an_index && finds
+                    || ["indexed_shape", "model_id", "wrapper"]
+                        .iter()
+                        .any(|name| fields.contains_key(*name))
+                    || fields.get("more_like_this").is_some_and(likes_documents)
                     || fields.values().any(looks_up)
             }
             Value::Array(values) => values.iter().any(looks_up),
@@ -129,10 +190,24 @@ pub(crate) fn reaches_out(search: &Value) -> bool {
     search.get("search_pipeline").is_some() || looks_up(search)
 }
 
+/// Whether a `more_like_this` names documents, which can be those that the search does not show.
+fn likes_documents(query: &Value) -> bool {
+    let named = ["like", "unlike"]
+        .iter()
+        .filter_map(|name| query.get(*name));
+    named
+        .flat_map(|like| {
+            like.as_array()
+                .map_or(std::slice::from_ref(like), Vec::as_slice)
+        })
+        .any(Value::is_object)
+}
+
 /// Refuses a `search` that [`reaches_out`] when security is on.
 pub(crate) fn check_reach(node: &Node, search: &Value) -> Result<(), OpenSearchError> {
     if node.forwarder.secured && reaches_out(search) {
-        let reason = "this search must not read other indices or have a search pipeline";
+        let reason =
+            "this search must not read other indices, ask a model or have a search pipeline";
         return Err(OpenSearchError::security(reason));
     }
     Ok(())

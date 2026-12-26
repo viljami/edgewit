@@ -41,6 +41,7 @@ pub mod hybrid;
 pub mod intervals;
 pub mod knn;
 pub mod limits;
+pub mod ltr;
 pub mod lucene_regex;
 pub mod match_none;
 pub mod metadata;

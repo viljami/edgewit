@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-detector"
 description = "Anomaly detectors as OpenSearch's anomaly detection plugin models them: their definitions, searches, results and tasks, without HTTP, searches of their own or a clock (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

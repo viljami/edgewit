@@ -174,6 +174,7 @@
 
 | `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0) |
 | `/_plugins/_anomaly_detection/…` | [Anomaly detection](../../guides/anomaly-detection/): detectors that watch documents come in or look at old ones, with `_preview`, `_validate`, `_profile`, `stats` and `_topAnomalies` (23.0.0) |
+| `/_ltr/…`, `/_plugins/_ltr/stats` | [Learning to rank](../../guides/learning-to-rank/): feature stores with features, sets and models, for the queries `sltr`, `ltr`, `match_explorer` and `term_stat` (23.2.0) |
 | `/_plugins/_ml/…` | [Models over the network](../../guides/models/) (22.0.0) and [inside Edgewit](../../guides/models-inside-edgewit/) (22.7.0): connectors, models, model groups and tasks, and `_predict` |
 | `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0) |
 

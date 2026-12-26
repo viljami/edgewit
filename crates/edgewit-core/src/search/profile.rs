@@ -38,7 +38,7 @@ mod clauses;
 pub mod clocks;
 mod timed;
 
-pub use clauses::Clauses;
+pub use clauses::{Clauses, class};
 
 /// `profile` of a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

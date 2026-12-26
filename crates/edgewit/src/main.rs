@@ -240,11 +240,11 @@ fn tls_and_warnings(
 fn with_requests_read(
     app: axum::Router,
     config: &edgewit::config::Config,
-    node: &edgewit::node::Node,
+    node: &Arc<edgewit::node::Node>,
     engine: &Arc<Engine>,
 ) -> axum::Router {
     // Outside users and roles, which check the documents and the models that these ask.
-    let app = edgewit::indexed_shapes::layer(app);
+    let app = edgewit::indexed_shapes::layer(app, Arc::clone(node));
     let app = edgewit::neural_queries::layer(app, Arc::clone(engine));
     let app = edgewit::spellings::layer(edgewit::wildcards::layer(app));
     let app = edgewit::search_templates::layer(app);

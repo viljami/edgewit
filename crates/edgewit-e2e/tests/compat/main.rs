@@ -150,6 +150,7 @@ mod knn_nested;
 mod knn_query;
 mod knn_vector;
 mod latest;
+mod learning_to_rank;
 mod legacy_templates;
 mod limits_envelope;
 mod limits_mapping;

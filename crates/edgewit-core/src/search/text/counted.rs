@@ -57,13 +57,18 @@ pub fn held_by(ctx: &Context<'_>, path: &str, weighing: Weighing, term: &Term) -
             occurrences: 0,
         };
     }
+    Held {
+        documents,
+        occurrences: total_freq(ctx, term),
+    }
+}
+
+/// How often the documents have `term`: on this shard, or with `dfs_query_then_fetch` on every shard.
+pub fn total_freq(ctx: &Context<'_>, term: &Term) -> u64 {
     let read =
         |searcher: &Searcher| Ok::<_, Infallible>([occurrences(searcher, term).unwrap_or(0), 0, 0]);
     let Ok([occurrences, ..]) = ctx.counted(|| Key::Occurrences(term.clone()), read);
-    Held {
-        documents,
-        occurrences,
-    }
+    occurrences
 }
 
 /// How often the documents of a shard have `term`, deleted ones included.

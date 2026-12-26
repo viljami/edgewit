@@ -65,6 +65,8 @@ pub struct SearchRequest {
     pub narrow: super::narrow::Narrow,
     /// The queries with a `_name`, for `matched_queries`.
     pub named: NamedQueries,
+    /// `ltr_log` of `ext`: what features score (ADR 0347).
+    pub logs: Vec<super::ltr::logging::Log>,
     /// `explain` (ADR 0158).
     pub explain: Explain,
     /// `rescore` (ADR 0158).
@@ -134,6 +136,7 @@ impl Default for SearchRequest {
             hit_meta: HitMeta::default(),
             narrow: super::narrow::Narrow::default(),
             named: NamedQueries::default(),
+            logs: Vec::new(),
             explain: Explain::No,
             rescore: Vec::new(),
             suggest: None,
@@ -318,7 +321,7 @@ pub fn search(
             "stats" => request.stats = stats(field)?,
             "timeout" => request.timeout = Some(timeout(field)?),
             "explain" => request.explain = Explain::parse(field)?,
-            "ext" => super::ext::check(field)?,
+            "ext" => request.logs = super::ext::logs(field)?,
             "include_named_queries_score" => request.named.scored = flag(field)?,
             _ => {
                 let narrow = &mut request.narrow;

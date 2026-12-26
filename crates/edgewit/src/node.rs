@@ -54,6 +54,10 @@ pub struct Node {
     pub transforms: Arc<crate::transforms::Transforms>,
     /// What the anomaly detectors (ADR 0346) know.
     pub detectors: Arc<crate::detectors::Detectors>,
+    /// What learning to rank (ADR 0347) counts.
+    pub ltr: Arc<crate::ltr::Counts>,
+    /// The API of the whole cluster, for the requests of the node itself. The job of the detectors owns it.
+    pub api: Arc<crate::internal::Api>,
     /// The clusters `_reindex` may read from (ADR 0136).
     pub remotes: Arc<crate::reindex::remote::Remotes>,
     /// The cluster settings `PUT /_cluster/settings` keeps.
@@ -102,6 +106,8 @@ impl Default for Node {
             alerting: Arc::default(),
             transforms: Arc::default(),
             detectors: Arc::new(crate::detectors::Detectors::new()),
+            ltr: Arc::default(),
+            api: Arc::default(),
             remotes: Arc::default(),
             settings: Arc::default(),
             pipelines: Arc::default(),
@@ -162,6 +168,8 @@ impl Node {
             alerting: Arc::default(),
             transforms: Arc::default(),
             detectors: Arc::new(crate::detectors::Detectors::new()),
+            ltr: Arc::default(),
+            api: Arc::default(),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,
             ),

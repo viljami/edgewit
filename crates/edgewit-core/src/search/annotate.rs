@@ -10,6 +10,7 @@ use super::{
     collect::Hit,
     compile::Context,
     explain,
+    ltr::logging,
     named::{Named, NamedQueries},
     nested::Nesting,
     percolate,
@@ -67,7 +68,8 @@ pub fn add(
 ) -> Result<(), IndexError> {
     let base = &request.query;
     let percolates = percolate::shown::is_in(base);
-    if request.named.queries.is_empty() && request.explain == Explain::No && !percolates {
+    let is_plain = request.named.queries.is_empty() && request.logs.is_empty();
+    if is_plain && request.explain == Explain::No && !percolates {
         return Ok(());
     }
     for (target, (meta, shard)) in targets.iter().enumerate() {
@@ -101,6 +103,13 @@ pub fn add(
         for (place, matched) in places.iter().zip(matched.map_err(on_shard)?) {
             if let Some(matched) = matched {
                 shown[*place]["matched_queries"] = matched;
+            }
+        }
+        if !request.logs.is_empty() {
+            let queries = (&*request.named.queries, &*request.rescore);
+            let logs = logging::of(&ctx, &request.logs, queries, &addresses).map_err(on_shard)?;
+            for (place, log) in places.iter().zip(logs) {
+                shown[*place]["fields"][logging::SHOWN] = json!([log]);
             }
         }
         if percolates {

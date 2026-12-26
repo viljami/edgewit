@@ -65,7 +65,7 @@ fn server() -> TestServer {
         .route("/{index}/_termvectors/{id}", get(words))
         .route("/{index}/_search", post(search))
         .fallback(async |body: Bytes| body);
-    TestServer::new(layer(router))
+    TestServer::new(layer(router, std::sync::Arc::default()))
 }
 
 async fn sent(path: &str, body: &str) -> String {

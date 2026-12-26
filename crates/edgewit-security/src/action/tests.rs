@@ -4,14 +4,14 @@ use rstest::rstest;
 
 use super::{Access, Body, Required, UNCLASSIFIED, classify, percent_decode};
 
-fn cluster(actions: &[&'static str]) -> Access {
+pub fn cluster(actions: &[&'static str]) -> Access {
     Access::Check(Required {
         cluster: actions.to_vec(),
         ..Required::default()
     })
 }
 
-fn index(action: &'static str, expression: &str, creates: bool) -> Access {
+pub fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     Access::Check(Required {
         indices: vec![(action, expression.to_owned())],
         creates,
