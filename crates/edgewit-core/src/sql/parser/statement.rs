@@ -1,6 +1,10 @@
 //! What a statement of SQL says, as the parser hands it on.
 
-use crate::sql::expression::{Expr, Join};
+use super::{Source, Table, fold::folded};
+use crate::sql::{
+    SqlError,
+    expression::{Expr, Join},
+};
 
 /// A statement.
 #[derive(Debug, Clone, PartialEq)]
@@ -16,26 +20,33 @@ pub enum Statement {
 }
 
 impl Statement {
-    /// The index expression the statement reads, with `*` for `%` and `?` for `_` in a pattern.
+    /// Every index expression the statement reads, with `*` for `%` and `?` for `_` in a pattern.
     #[must_use]
-    pub fn index(&self) -> String {
+    pub fn indices(&self) -> Vec<String> {
         match self {
-            Self::Select(select) => select.index.clone(),
+            Self::Select(select) => {
+                let mut found = Vec::new();
+                select.indices(&mut found);
+                found
+            }
             Self::ShowTables(pattern)
             | Self::Describe {
                 tables: pattern, ..
-            } => pattern.replace('%', "*").replace('_', "?"),
+            } => vec![pattern.replace('%', "*").replace('_', "?")],
         }
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Select {
     /// Whether rows that are the same are answered once.
     pub distinct: bool,
     pub columns: Columns,
-    /// Empty without a `FROM`: the one row of a `SELECT` of values.
+    /// The one index expression it reads. Empty with [`tables`](Self::tables), and without a `FROM`: the one row of a
+    /// `SELECT` of values.
     pub index: String,
+    /// What it joins, or the `SELECT` whose rows it reads.
+    pub tables: Vec<Table>,
     pub filter: Option<Expr>,
     /// What `GROUP BY` tells rows apart by.
     pub group: Vec<Expr>,
@@ -68,10 +79,59 @@ impl Select {
         self
     }
 
-    /// Whether the statement reads an index: it has a `FROM`.
+    /// The statement with the one index that it reads as [`index`](Self::index), also through a `SELECT`.
+    pub(super) fn read(mut self) -> Result<Self, SqlError> {
+        let [table] = self.tables.as_mut_slice() else {
+            return Ok(self);
+        };
+        match &mut table.source {
+            Source::Index(index) => {
+                self.index = std::mem::take(index);
+                self.tables.clear();
+                Ok(self)
+            }
+            Source::Select(inner) => {
+                let inner = inner.clone();
+                Ok(folded(&self, &inner)?.unwrap_or(self))
+            }
+        }
+    }
+
+    /// The statement with its one index as a table, whose rows are read before the statement is answered from them.
+    #[must_use]
+    pub fn as_table(&self) -> Self {
+        let mut select = self.clone();
+        let index = std::mem::take(&mut select.index);
+        select.tables = vec![Table::of_index(index)];
+        select
+    }
+
+    /// What a statement around this one names the column `name` by: a field of a join without its table (`e.k` is `k`).
+    #[must_use]
+    pub fn outer_name<'a>(&self, name: &'a str) -> &'a str {
+        let mut fields = self.tables.iter().filter(|_| self.tables.len() > 1);
+        fields
+            .find_map(|table| name.strip_prefix(table.shown.as_str())?.strip_prefix('.'))
+            .unwrap_or(name)
+    }
+
+    /// Whether the statement has a `FROM`.
     #[must_use]
     pub fn reads(&self) -> bool {
-        !self.index.is_empty()
+        !self.index.is_empty() || !self.tables.is_empty()
+    }
+
+    /// Adds every index expression that the statement reads, those of its subqueries too, to `found`.
+    pub fn indices(&self, found: &mut Vec<String>) {
+        if !self.index.is_empty() {
+            found.push(self.index.clone());
+        }
+        for table in &self.tables {
+            match &table.source {
+                Source::Index(index) => found.push(index.clone()),
+                Source::Select(select) => select.indices(found),
+            }
+        }
     }
 
     /// Whether the statement answers grouped rows: it has `DISTINCT`, `GROUP BY` or an aggregate.
@@ -111,6 +171,14 @@ impl Columns {
 pub struct Column {
     pub item: Item,
     pub alias: Option<String>,
+}
+
+impl Column {
+    /// What a statement around this one names the column by: its alias, or what it shows.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.alias.as_deref().unwrap_or(self.item.name())
+    }
 }
 
 /// What a column shows: a field, or an expression (ADR 0050), an aggregate too.

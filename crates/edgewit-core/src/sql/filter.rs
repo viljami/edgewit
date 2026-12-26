@@ -57,7 +57,7 @@ pub fn filter(
 }
 
 /// What `join` joins in `expr`, in order: a chain parses as a pair in a pair, one for each operator.
-fn parts(expr: &Expr, join: Join) -> Vec<&Expr> {
+pub(super) fn parts(expr: &Expr, join: Join) -> Vec<&Expr> {
     let mut found = Vec::new();
     let mut rest = expr;
     while let Expr::Join(joined, left, right) = rest

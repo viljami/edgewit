@@ -3,40 +3,12 @@
 
 use serde_json::Value;
 
-use super::{Column, Columns, Order, Parser, Token, is_reserved};
+use super::{Column, Columns, Order, Parser, Token};
 use crate::sql::{SqlError, expression::Expr};
 
-/// `tokens` with the name or the alias of the index left out of the fields' names: `SELECT e.k FROM ex e` asks for `k`.
-pub(super) fn unqualified(mut tokens: Vec<(Token, usize)>) -> Vec<(Token, usize)> {
-    let mut depth = 0_usize;
-    let from = tokens.iter().position(|(token, _)| match token {
-        Token::Symbol("(") => {
-            depth += 1;
-            false
-        }
-        Token::Symbol(")") => {
-            depth = depth.saturating_sub(1);
-            false
-        }
-        // `EXTRACT(DAY FROM ts)` names no index.
-        Token::Name(word) => depth == 0 && word.eq_ignore_ascii_case("FROM"),
-        _ => false,
-    });
-    let Some(from) = from else {
-        return tokens;
-    };
-    let word_at = |at: usize| match tokens.get(at) {
-        Some((Token::Name(word), _)) if !is_reserved(word) => Some(word.clone()),
-        Some((Token::Quoted(word), _)) => Some(word.clone()),
-        _ => None,
-    };
-    let is_as = matches!(tokens.get(from + 2), Some((Token::Name(word), _)) if word.eq_ignore_ascii_case("AS"));
-    let names = [word_at(from + 1), word_at(from + 2 + usize::from(is_as))];
-    let prefixes: Vec<String> = names
-        .into_iter()
-        .flatten()
-        .map(|name| format!("{name}."))
-        .collect();
+/// Leaves the `prefixes`, the name and the alias of the one index in the `FROM` at `from`, out of the names in `tokens`:
+/// `SELECT e.k FROM ex e` asks for `k`.
+pub(super) fn unqualify(tokens: &mut [(Token, usize)], from: usize, prefixes: &[String]) {
     for (at, (token, _)) in tokens.iter_mut().enumerate() {
         if let Token::Name(name) | Token::Quoted(name) = token
             && at != from + 1
@@ -52,7 +24,6 @@ pub(super) fn unqualified(mut tokens: Vec<(Token, usize)>) -> Vec<(Token, usize)
             }
         }
     }
-    tokens
 }
 
 /// `expr` with what each alias of `columns` stands for in its place.
@@ -97,7 +68,7 @@ impl Order {
     }
 }
 
-impl Parser {
+impl Parser<'_> {
     /// Whether `DISTINCT` starts the columns.
     pub(super) fn is_distinct(&mut self) -> bool {
         let names_a_column = matches!(

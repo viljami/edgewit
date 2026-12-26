@@ -73,15 +73,8 @@ impl Computed {
     /// Those of [`Computed::new`], and an expression that is true of nothing, such as a number.
     pub fn condition(expr: &Expr, mappings: &Mappings, dialect: Dialect) -> Result<Self, SqlError> {
         let found = Self::new(expr, mappings, dialect)?;
-        let is_condition = matches!(found.bound.kind.core(), "BOOLEAN" | "UNDEFINED")
-            || matches!(expr, Expr::Regexp(..));
-        if is_condition {
-            return Ok(found);
-        }
-        Err(SqlError::semantic(format!(
-            "A condition must be a boolean, but got [{}]",
-            found.bound.kind.core()
-        )))
+        check_condition(expr, &found.bound)?;
+        Ok(found)
     }
 
     /// The value on the hit with `source`.
@@ -107,6 +100,17 @@ impl Computed {
         let field = self.fields.iter().find(|field| field.name == name);
         field.map_or(Value::Null, |field| field.read(source))
     }
+}
+
+/// Checks that `expr`, typed as `bound`, is true or false of a row.
+pub(super) fn check_condition(expr: &Expr, bound: &Bound) -> Result<(), SqlError> {
+    let kind = bound.kind.core();
+    if matches!(kind, "BOOLEAN" | "UNDEFINED") || matches!(expr, Expr::Regexp(..)) {
+        return Ok(());
+    }
+    Err(SqlError::semantic(format!(
+        "A condition must be a boolean, but got [{kind}]"
+    )))
 }
 
 impl Column {

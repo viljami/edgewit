@@ -1,5 +1,5 @@
-//! The statements of OpenSearch's SQL (ADR 0046, ADR 0047): `SELECT` of fields, expressions or `*` from one
-//! index expression, with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES LIKE` and
+//! The statements of OpenSearch's SQL (ADR 0046, ADR 0047): `SELECT` of fields, expressions or `*` from an
+//! index expression, a `SELECT` or several of them joined (ADR 0331), with `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET`; `SHOW TABLES LIKE` and
 //! `DESCRIBE TABLES LIKE ... [COLUMNS LIKE ...]`.
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/sql/basic/>
 
@@ -13,10 +13,14 @@ use super::{
 mod catalog;
 mod column;
 mod condition;
+mod fold;
 mod names;
+mod nested;
 mod statement;
+mod table;
 
 pub use statement::{Column, Columns, Expression, Item, Op, Order, Select, Statement};
+pub use table::{How, Source, Table};
 
 /// Parses one statement.
 ///
@@ -31,8 +35,9 @@ pub fn parse(sql: &str) -> Result<Statement, SqlError> {
         return Err(SqlError::illegal_argument(super::lexer::TOO_DEEP));
     }
     let mut parser = Parser {
-        text: sql.to_owned(),
-        tokens: names::unqualified(read),
+        text: sql,
+        end: sql.chars().count(),
+        tokens: nested::nested(sql, &read, 0)?,
         at: 0,
     };
     let statement = if parser.take_keyword("SELECT") {
@@ -55,13 +60,15 @@ pub fn parse(sql: &str) -> Result<Statement, SqlError> {
     parser.end(statement)
 }
 
-struct Parser {
-    text: String,
+struct Parser<'a> {
+    text: &'a str,
+    /// Where the statement ends in `text`: at its end, or at the `)` after it.
+    end: usize,
     tokens: Vec<(Token, usize)>,
     at: usize,
 }
 
-impl Parser {
+impl Parser<'_> {
     /// `statement`, when only a `;` follows it.
     fn end(&mut self, statement: Statement) -> Result<Statement, SqlError> {
         if self.peek_symbol(";") {
@@ -74,17 +81,28 @@ impl Parser {
     }
 
     fn select(&mut self) -> Result<Select, SqlError> {
+        let start = self.at;
+        let mut read = None;
+        // What it reads comes first: it says what the names before it stand for.
+        if let Some(from) = self.from() {
+            self.at = from + 1;
+            if let Ok(tables) = self.tables() {
+                names::unqualify(&mut self.tokens, from, &Self::prefixes(&tables));
+                read = Some((tables, self.at));
+            }
+            self.at = start;
+        }
         let distinct = self.is_distinct();
         let columns = self.columns()?;
         if columns.are_values() && (self.at == self.tokens.len() || self.peek_symbol(";")) {
             return Ok(Select::of_values(columns));
         }
         self.keyword("FROM")?;
-        let index = self.name()?;
-        // The name that `tokens` left out of the fields already.
-        if self.is_alias() {
-            self.name()?;
-        }
+        let (tables, after) = match read {
+            Some(read) => read,
+            None => (self.tables()?, self.at),
+        };
+        self.at = after;
         let filter = if self.take_keyword("WHERE") {
             Some(self.condition()?)
         } else {
@@ -110,7 +128,8 @@ impl Parser {
         let select = Select {
             distinct,
             columns,
-            index,
+            index: String::new(),
+            tables,
             filter,
             group,
             having,
@@ -118,7 +137,7 @@ impl Parser {
             limit,
             offset,
         };
-        Ok(select.filtered())
+        select.filtered().read()
     }
 
     /// `LIMIT count`, `LIMIT offset, count` (the `MySQL` form) and `OFFSET offset`.
@@ -283,6 +302,7 @@ fn shown(token: &Token) -> String {
         Token::Quoted(text) => format!("`{text}`"),
         Token::Text(text) => format!("'{text}'"),
         Token::Symbol(symbol) => (*symbol).to_owned(),
+        Token::Select(_) => "SELECT".to_owned(),
     }
 }
 

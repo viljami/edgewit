@@ -282,6 +282,8 @@ impl Parser {
             Token::Name(text) | Token::Number(text) => text.clone(),
             Token::Quoted(text) => format!("`{text}`"),
             Token::Text(text) => format!("'{text}'"),
+            // PPL reads no `SELECT`.
+            Token::Select(_) => "SELECT".to_owned(),
             Token::Symbol(symbol) => (*symbol).to_owned(),
         };
         let end = self

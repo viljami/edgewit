@@ -7,7 +7,7 @@ use super::{Failure, SqlError, expression::Dialect};
 use crate::{
     breaker::{self, Held},
     error::IndexError,
-    ppl,
+    ppl, stop,
 };
 
 /// How much a statement may grow between two looks at the limit.
@@ -50,6 +50,15 @@ pub fn hold(bytes: usize, what: &str, dialect: Dialect) -> Result<Held, SqlError
 #[must_use]
 pub fn size_sent(rows: &[Vec<Value>]) -> usize {
     rows.iter().flatten().map(breaker::size_sent).sum()
+}
+
+/// Checks that somebody still waits for the statement, which may compute for long without a search.
+///
+/// # Errors
+///
+/// OpenSearch's `task_cancelled_exception` when nobody does.
+pub fn check(dialect: Dialect) -> Result<(), SqlError> {
+    stop::check().map_err(|error| refused(error, dialect))
 }
 
 fn refused(error: IndexError, dialect: Dialect) -> SqlError {

@@ -13,6 +13,7 @@ pub mod expression;
 pub mod filter;
 pub mod format;
 pub mod grouped;
+pub mod join;
 pub mod kind;
 pub mod lexer;
 pub mod memory;
@@ -106,6 +107,17 @@ impl SqlError {
         Self::semantic(format!(
             "can't resolve Symbol(namespace=FIELD_NAME, name={name}) in type env"
         ))
+    }
+
+    /// A name that fields of several tables have.
+    #[must_use]
+    pub fn ambiguous(name: &str) -> Self {
+        Self::engine(&Failure {
+            status: 400,
+            kind: "verification_exception".to_owned(),
+            reason: format!("Field name [{name}] is ambiguous"),
+            index: None,
+        })
     }
 
     /// A request the SQL plugin refuses before reading the statement, such as an unknown `format`.
