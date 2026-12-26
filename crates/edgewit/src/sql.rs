@@ -15,6 +15,7 @@ use edgewit_core::sql::{
     expression::{Context, Dialect},
     format::{self, Format},
     grouped::Grouping,
+    memory,
     parser::{self, Statement},
     rows::{self, Column},
 };
@@ -129,6 +130,14 @@ async fn run(
         },
     }
     .map_err(|error| refused(&error))?;
+    // What the answer keeps until it is written counts as the hits of a search do.
+    let _held = match &answered {
+        Answer::Page(_) => None,
+        Answer::Table(_, rows) => Some(
+            memory::hold(memory::size_sent(rows), "sql", Dialect::Sql)
+                .map_err(|error| refused(&error))?,
+        ),
+    };
     Ok(match (answered, format) {
         (Answer::Page(answer), _) => json_response(&answer),
         (Answer::Table(columns, rows), Format::Jdbc) => {

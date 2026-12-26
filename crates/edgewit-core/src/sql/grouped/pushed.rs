@@ -116,7 +116,7 @@ impl Pushed {
     ///
     /// # Errors
     ///
-    /// A key that cannot be computed.
+    /// A key that cannot be computed, and more groups than the node has memory for.
     pub fn add(
         &self,
         grouping: &Grouping,
@@ -163,7 +163,7 @@ impl Pushed {
             .iter()
             .map(|key| key.evaluate(context, &field))
             .collect::<Result<_, _>>()?;
-        let tallies = groups.at(keys, &grouping.calls);
+        let tallies = groups.at(keys, &grouping.calls, context.dialect)?;
         for (number, (tally, call)) in tallies.iter_mut().zip(&grouping.calls).enumerate() {
             let mut metric = &metrics[format!("a{number}")];
             let mut count = count;

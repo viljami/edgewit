@@ -13,10 +13,11 @@ use super::{
     SqlError,
     expression::{Bound, Call, Context, Dialect, Expr, Tally, bind},
     kind::Kind,
+    memory::Kept,
     parser::{Columns, Order, Select},
     rows::{Column, field_kind, hash_order},
 };
-use crate::{aggs::composite::value_order, mapping::Mappings};
+use crate::{aggs::composite::value_order, breaker, mapping::Mappings};
 
 pub mod hits;
 pub mod pushed;
@@ -45,6 +46,18 @@ pub struct Grouping {
 pub struct Groups {
     places: HashMap<String, usize>,
     found: Vec<(Vec<Value>, Vec<Tally>)>,
+    kept: Kept,
+}
+
+/// About what a group keeps besides its keys and tallies: its place among the others, twice as many as there are.
+const GROUP: usize = 128;
+
+/// What the groups of a statement in `dialect` are called in the error of too many.
+fn part(dialect: Dialect) -> &'static str {
+    match dialect {
+        Dialect::Sql => "GROUP BY",
+        Dialect::Ppl => "stats",
+    }
 }
 
 impl Grouping {
@@ -183,7 +196,7 @@ impl Grouping {
     ///
     /// # Errors
     ///
-    /// A value that cannot be computed.
+    /// A value that cannot be computed, and more groups than the node has memory for.
     pub fn add(
         &self,
         groups: &mut Groups,
@@ -195,11 +208,14 @@ impl Grouping {
             .iter()
             .map(|(_, key)| key.evaluate(context, field))
             .collect::<Result<_, _>>()?;
-        let tallies = groups.at(keys, &self.calls);
+        let tallies = groups.at(keys, &self.calls, context.dialect)?;
+        let mut grown = 0;
         for (tally, call) in tallies.iter_mut().zip(&self.calls) {
-            tally.add(call, context, field)?;
+            grown += tally.add(call, context, field)?;
         }
-        Ok(())
+        groups
+            .kept
+            .grew(grown, part(context.dialect), context.dialect)
     }
 
     /// The rows of `groups`, in the order of their keys, `NULL` first, then as `HAVING`, `ORDER BY`, `OFFSET` and
@@ -207,13 +223,19 @@ impl Grouping {
     ///
     /// # Errors
     ///
-    /// A value that cannot be computed.
+    /// A value that cannot be computed, and more rows than the node has memory for.
     pub fn rows(&self, mut groups: Groups, context: &Context) -> Result<Vec<Vec<Value>>, SqlError> {
         if self.keys.is_empty() {
             // Without a `GROUP BY` the one group shows even when it has no rows.
-            groups.at(Vec::new(), &self.calls);
+            groups.at(Vec::new(), &self.calls, context.dialect)?;
         }
-        groups.found.sort_by(|(left, _), (right, _)| {
+        let Groups {
+            places,
+            mut found,
+            mut kept,
+        } = groups;
+        drop(places);
+        found.sort_by(|(left, _), (right, _)| {
             left.iter()
                 .zip(right)
                 .map(|(left, right)| value_order(Some(left), Some(right)))
@@ -222,7 +244,7 @@ impl Grouping {
         });
         let mut table: Vec<(Vec<Value>, Vec<Value>)> = Vec::new();
         let mut seen = HashSet::new();
-        for (keys, tallies) in groups.found {
+        for (keys, tallies) in found {
             let values: Vec<Value> = tallies
                 .iter()
                 .zip(&self.calls)
@@ -243,9 +265,15 @@ impl Grouping {
                 .iter()
                 .map(|shown| shown.evaluate(context, &read))
                 .collect::<Result<Vec<_>, _>>()?;
-            if self.distinct && !seen.insert(Value::Array(row.clone()).to_string()) {
-                continue;
+            let mut size = row.iter().map(breaker::size_of).sum();
+            if self.distinct {
+                let text = Value::Array(row.clone()).to_string();
+                size += text.len();
+                if !seen.insert(text) {
+                    continue;
+                }
             }
+            kept.grew(size, part(context.dialect), context.dialect)?;
             let order = self
                 .order
                 .iter()
@@ -275,17 +303,31 @@ impl Grouping {
 
 impl Groups {
     /// The tallies of the group with `keys`, new ones for `calls` where there is none yet.
-    fn at(&mut self, keys: Vec<Value>, calls: &[Call]) -> &mut Vec<Tally> {
+    ///
+    /// # Errors
+    ///
+    /// More groups than the node has memory for.
+    fn at(
+        &mut self,
+        keys: Vec<Value>,
+        calls: &[Call],
+        dialect: Dialect,
+    ) -> Result<&mut Vec<Tally>, SqlError> {
         let place = Value::Array(keys);
         let next = self.found.len();
-        let at = *self.places.entry(place.to_string()).or_insert(next);
-        if at == next
-            && let Value::Array(keys) = place
-        {
-            self.found
-                .push((keys, calls.iter().map(Tally::new).collect()));
+        let text = place.to_string();
+        let length = text.len();
+        let at = *self.places.entry(text).or_insert(next);
+        if at == next {
+            let tallies: Vec<Tally> = calls.iter().map(Tally::new).collect();
+            let sizes: usize = tallies.iter().map(Tally::size).sum();
+            let size = GROUP + length + breaker::size_of(&place) + sizes;
+            self.kept.grew(size, part(dialect), dialect)?;
+            if let Value::Array(keys) = place {
+                self.found.push((keys, tallies));
+            }
         }
-        &mut self.found[at].1
+        Ok(&mut self.found[at].1)
     }
 }
 

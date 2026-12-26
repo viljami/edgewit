@@ -6,7 +6,7 @@ use jiff::civil::{Date, DateTime, Time};
 use serde_json::{Number, Value};
 
 use super::Unit;
-use crate::{mapping::FieldType, sql::kind::Kind};
+use crate::{breaker, mapping::FieldType, sql::kind::Kind};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Val {
@@ -113,6 +113,15 @@ impl Val {
             Self::Text(text) => text.into(),
             Self::Other(value) => value,
             other @ (Self::Date(_) | Self::Time(_) | Self::Stamp(_)) => other.text().into(),
+        }
+    }
+
+    /// About how many bytes the value keeps besides itself.
+    pub fn size(&self) -> usize {
+        match self {
+            Self::Text(text) => text.len(),
+            Self::Other(value) => breaker::size_of(value),
+            _ => 0,
         }
     }
 
