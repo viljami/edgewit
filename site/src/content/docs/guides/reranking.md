@@ -6,7 +6,7 @@ description: Put the best answer first. A model reads the question together with
 Somebody asks "I forgot my password". A search by words finds three texts with "password" in them. Which one helps?
 
 A ranking model (a *cross-encoder*) reads the question and one text together, and says how well the text answers it. That is
-slower than a search, so it gets the first ten or twenty hits only, and puts them in order. In Edgewit (vNEXT) that is the
+slower than a search, so it gets the first ten or twenty hits only, and puts them in order. In Edgewit (22.7.0) that is the
 `rerank` processor of a [search pipeline](../search-pipelines/), as in OpenSearch.
 
 ## Get a ranking model

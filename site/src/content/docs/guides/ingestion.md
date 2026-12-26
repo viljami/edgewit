@@ -303,7 +303,7 @@ Edgewit runs 41 processors:
 | Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `split_to_fields`, `join`, `sort`, `gsub`, `date`, `html_strip` |
 | Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `geojson-feature` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name`, `hierarchical_routing`, `acl_routing`, `temporal_routing` |
-| Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (vNEXT) |
+| Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (22.7.0) |
 | Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
 
 `date` reads every [format of a date field](../mappings/#date-formats). The names of months are `Jan` to `Dec`, for `MMMM` too, unless `locale` names

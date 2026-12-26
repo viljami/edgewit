@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 22.7.0
 ---
 
 Turning on [encryption on disk](../../guides/encryption/) encrypts models with their keys, monitors, notification channels and results of
