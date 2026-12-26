@@ -111,15 +111,24 @@ pub(crate) async fn send_with(
     })
 }
 
-/// Whether a search of a client would read more than the indices that the node sends it to: a query that looks up a
-/// document of an index, or a pipeline of its own, which can ask a model. The node may read everything, the client not.
+/// Whether a search of a client would read more than the indices that the node sends it to: a query that looks up documents
+/// of an index, one that asks a model or that nobody can read here, or a pipeline of its own. The node may do all of that,
+/// the client not.
 pub(crate) fn reaches_out(search: &Value) -> bool {
     fn looks_up(value: &Value) -> bool {
         match value {
             Value::Object(fields) => {
-                let has = |name| fields.get(name).is_some_and(Value::is_string);
-                (has("index") || has("_index"))
-                    && ["id", "_id"].iter().any(|id| fields.contains_key(*id))
+                let names_an_index = ["index", "_index"]
+                    .iter()
+                    .any(|name| fields.get(*name).is_some_and(Value::is_string));
+                let finds = ["id", "_id", "query"]
+                    .iter()
+                    .any(|name| fields.contains_key(*name));
+                names_an_index && finds
+                    || ["indexed_shape", "model_id", "wrapper"]
+                        .iter()
+                        .any(|name| fields.contains_key(*name))
+                    || fields.get("more_like_this").is_some_and(likes_documents)
                     || fields.values().any(looks_up)
             }
             Value::Array(values) => values.iter().any(looks_up),
@@ -129,10 +138,24 @@ pub(crate) fn reaches_out(search: &Value) -> bool {
     search.get("search_pipeline").is_some() || looks_up(search)
 }
 
+/// Whether a `more_like_this` names documents, which can be those that the search does not show.
+fn likes_documents(query: &Value) -> bool {
+    let named = ["like", "unlike"]
+        .iter()
+        .filter_map(|name| query.get(*name));
+    named
+        .flat_map(|like| {
+            like.as_array()
+                .map_or(std::slice::from_ref(like), Vec::as_slice)
+        })
+        .any(Value::is_object)
+}
+
 /// Refuses a `search` that [`reaches_out`] when security is on.
 pub(crate) fn check_reach(node: &Node, search: &Value) -> Result<(), OpenSearchError> {
     if node.forwarder.secured && reaches_out(search) {
-        let reason = "this search must not read other indices or have a search pipeline";
+        let reason =
+            "this search must not read other indices, ask a model or have a search pipeline";
         return Err(OpenSearchError::security(reason));
     }
     Ok(())
