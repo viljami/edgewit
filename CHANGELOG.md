@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.8.0](https://github.com/viljami/edgewit/compare/v22.7.0...v22.8.0) - 2026-12-26
+
+### Added
+
+- places on a flat map, hexagon buckets and GeoJSON features ([#756](https://github.com/viljami/edgewit/pull/756))
+
 ## [22.7.0](https://github.com/viljami/edgewit/compare/v22.6.0...v22.7.0) - 2026-12-26
 
 ### Added
