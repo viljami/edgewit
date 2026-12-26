@@ -14,7 +14,7 @@ use crate::{
 
 /// The index `logs-1` under a policy of one state. Its force merges go as `merges` says, in this order, and `answers`
 /// are for what it asks the API and the channels.
-pub(super) struct Case {
+pub(in crate::ism) struct Case {
     pub engine: Engine,
     index: IndexMeta,
     pub now: Cell<i64>,
@@ -75,7 +75,26 @@ impl Disks for Case {
 }
 
 /// `logs-1` as `prepare` leaves it, once a policy with `actions` is loaded for it.
-pub(super) fn case(actions: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Case {
+pub(in crate::ism) fn case(actions: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Case {
+    under(
+        &json!({"states": [{"name": "only", "actions": actions}]}),
+        prepare,
+    )
+}
+
+/// Stores the policy `id` of the user `ann` with `parts` as it has them, starting in its first state.
+pub(in crate::ism) fn store(engine: &Engine, id: &str, parts: &Value) {
+    let mut body = parts.clone();
+    body["description"] = json!("d");
+    body["default_state"] = parts["states"][0]["name"].clone();
+    let body = json!({"policy": body}).to_string();
+    let mut policy = Policy::parse(id, body.as_bytes(), 0).unwrap();
+    policy.user = Some(json!("ann"));
+    engine.ism().put(policy, None).unwrap();
+}
+
+/// `logs-1` as `prepare` leaves it, once the policy `p` with `parts` is loaded for it.
+pub(in crate::ism) fn under(parts: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Case {
     let dir = tempfile::tempdir().unwrap();
     let catalog = Arc::new(Catalog::open(dir.path()).unwrap());
     let engine = Engine::new(catalog, dir.path(), 15 << 20);
@@ -84,11 +103,7 @@ pub(super) fn case(actions: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Cas
     index.creation_date = u64::try_from(NOW).unwrap();
     prepare(&mut index);
     engine.catalog().create(index.clone()).unwrap();
-    let states = json!([{"name": "only", "actions": actions}]);
-    let policy = json!({"policy": {"description": "d", "default_state": "only", "states": states}});
-    let mut policy = Policy::parse("p", policy.to_string().as_bytes(), 0).unwrap();
-    policy.user = Some(json!("ann"));
-    engine.ism().put(policy, None).unwrap();
+    store(&engine, "p", parts);
     engine.ism().add(std::slice::from_ref(&index), "p").unwrap();
     let case = Case {
         engine,
@@ -105,13 +120,13 @@ pub(super) fn case(actions: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Cas
 }
 
 /// Refuses every change of the settings.
-pub(super) fn without_changes(index: &mut IndexMeta) {
+pub(in crate::ism) fn without_changes(index: &mut IndexMeta) {
     let block = Update::from_body(br#"{"index.blocks.metadata": true}"#).unwrap();
     index.update_settings(&block).unwrap();
 }
 
 /// Rolls over by the alias `write`, which writes to this index.
-fn writes(index: &mut IndexMeta) {
+pub(in crate::ism) fn writes(index: &mut IndexMeta) {
     index.settings.rollover_alias = Some("write".to_owned());
     let alias = Alias {
         is_write_index: Some(true),
