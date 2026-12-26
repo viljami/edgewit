@@ -22,7 +22,7 @@ use edgewit_security::{
     user::User,
 };
 
-use super::{Layer, audit, directory::Away, proxied, saml::Exchange};
+use super::{Layer, audit, directory::Away, negotiate, proxied, saml::Exchange};
 
 /// The URL parameter by which a client, such as Dashboards, asks to be [`User::anonymous`].
 const AUTH_TYPE: &str = "auth_type";
@@ -31,6 +31,8 @@ const AUTH_TYPE: &str = "auth_type";
 enum Challenge {
     Basic,
     Bearer,
+    /// A Kerberos ticket.
+    Negotiate,
     /// To sign in at a SAML identity provider: the whole header.
     Saml(String),
 }
@@ -64,7 +66,7 @@ pub struct Credentials {
 /// Why a request is not signed in, and what the 401 asks the client for.
 pub struct Refusal {
     challenge: Option<Challenge>,
-    /// Whether it carries a JSON Web Token, or a SAML answer. Nobody can guess a signature, so such a request does not count as a failed
+    /// Whether it carries a JSON Web Token, a Kerberos ticket or a SAML answer. Nobody can guess a signature, so such a request does not count as a failed
     /// login: the tokens of many users may expire behind the one address of Dashboards.
     is_token: bool,
     /// Whether a directory that may know the user did not answer. The password may be right, so this does not count
@@ -125,15 +127,6 @@ impl Credentials {
     fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name)?.to_str().ok()
     }
-
-    /// The user that a proxy or a certificate names, for a domain with this `method`.
-    fn named_user(&self, method: &Method) -> Option<User> {
-        match method {
-            Method::Proxy(proxy) if self.is_proxied => proxy.user(&self.proxied),
-            Method::ClientCert(domain) => domain.user(self.certificate.as_ref()?),
-            _ => None,
-        }
-    }
 }
 
 /// Whether `request` has no credentials in the usual place, or says that it wants to be anonymous.
@@ -187,7 +180,6 @@ impl Layer {
             // A name that is not to be had ends the search. Domains after this one are not asked for.
             let reserved = |is_token| Refusal {
                 is_token,
-                is_away,
                 ..refusal(&self.authc.domains[..=at])
             };
             let (found, subject) = match &domain.method {
@@ -211,13 +203,14 @@ impl Layer {
                     };
                     (found, subject)
                 }
-                method @ (Method::Proxy(_) | Method::ClientCert(_)) => {
-                    let subject = match credentials.named_user(method) {
+                Method::Proxy(_) | Method::ClientCert(_) | Method::Kerberos(_) => {
+                    is_token |= authorization.and_then(negotiate::token).is_some();
+                    let subject = match self.named_user(domain, credentials) {
                         Some(user) if user.is_reserved() => return Err(reserved(is_token)),
                         Some(user) => Some(self.admit(user, host).await),
                         None => None,
                     };
-                    (subject.is_some(), subject)
+                    (false, subject)
                 }
                 Method::Saml(saml) => {
                     if let Some(exchange) = &credentials.exchange {
@@ -268,7 +261,21 @@ impl Layer {
         })
     }
 
-    /// What `user`, whom a token, a proxy or a certificate names, may do.
+    /// The user whom a proxy, a certificate or a Kerberos ticket names to `domain`.
+    fn named_user(&self, domain: &Domain, credentials: &Credentials) -> Option<User> {
+        match &domain.method {
+            Method::Proxy(proxy) if credentials.is_proxied => proxy.user(&credentials.proxied),
+            Method::ClientCert(domain) => domain.user(credentials.certificate.as_ref()?),
+            Method::Kerberos(kerberos) => {
+                let token = negotiate::token(credentials.header("authorization")?)?;
+                let name = negotiate::name(self.acceptor.as_ref(), &domain.name, token, now())?;
+                Some(kerberos.user(&name))
+            }
+            _ => None,
+        }
+    }
+
+    /// What `user`, whom a token, a ticket, a proxy or a certificate names, may do.
     async fn admit(&self, user: User, host: Option<IpAddr>) -> Arc<Subject> {
         let user = self.directories.with_roles(user, None).await;
         let config = self.security.config();
@@ -348,6 +355,7 @@ fn challenge(method: &Method) -> Option<Challenge> {
     match method {
         Method::Internal | Method::Ldap(_) => Some(Challenge::Basic),
         Method::Jwt(_) => Some(Challenge::Bearer),
+        Method::Kerberos(_) => Some(Challenge::Negotiate),
         Method::Saml(_) | Method::Proxy(_) | Method::ClientCert(_) => None,
     }
 }
@@ -380,9 +388,17 @@ impl IntoResponse for Refusal {
             Some(Challenge::Bearer) => {
                 ("", Some(r#"Bearer realm="OpenSearch Security""#.to_owned()))
             }
+            Some(Challenge::Negotiate) => (
+                r#"{"error":{"header":{"WWW-Authenticate":"Negotiate"}}}"#,
+                Some("Negotiate".to_owned()),
+            ),
             Some(Challenge::Saml(header)) => ("", Some(header)),
         };
         let mut response = (StatusCode::UNAUTHORIZED, body).into_response();
+        if body.starts_with('{') {
+            let json = HeaderValue::from_static("application/json; charset=UTF-8");
+            response.headers_mut().insert(header::CONTENT_TYPE, json);
+        }
         if let Some(Ok(challenge)) = challenge.map(HeaderValue::try_from) {
             response
                 .headers_mut()
@@ -412,7 +428,7 @@ pub async fn failed(
                 "with an unknown, expired or revoked API key".to_owned()
             }
             None if refusal.is_token => {
-                "with a token or a SAML answer that is not valid".to_owned()
+                "with a token, a ticket or a SAML answer that is not valid".to_owned()
             }
             None => "with a malformed Authorization header".to_owned(),
         };

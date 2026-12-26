@@ -37,6 +37,18 @@ pub struct Security {
     pub api_tokens: ApiTokens,
     /// `security.dashboards.*`: Dashboards multitenancy (ADR 0091), the plugin's `config.dynamic.kibana`.
     pub dashboards: Dashboards,
+    /// `security.kerberos.*`: this service in Kerberos (ADR 0313).
+    pub kerberos: Kerberos,
+}
+
+/// `security.kerberos.*`, as the plugin has them in `opensearch.yml`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Kerberos {
+    /// The names of this service, such as `HTTP/search.example.com`.
+    pub acceptor_principal: Vec<String>,
+    /// The keytab with its keys.
+    pub acceptor_keytab_filepath: Option<PathBuf>,
 }
 
 /// `security.dashboards.*`, as the plugin's `config.yml` has them under `config.dynamic.kibana`.
@@ -147,6 +159,7 @@ impl Default for Security {
             masked_fields: MaskedFields::default(),
             api_tokens: ApiTokens::default(),
             dashboards: Dashboards::default(),
+            kerberos: Kerberos::default(),
         }
     }
 }

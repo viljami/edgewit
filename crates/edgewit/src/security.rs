@@ -17,6 +17,7 @@ pub mod directory;
 pub mod fetch;
 pub mod identity;
 pub mod indices;
+mod negotiate;
 pub(crate) mod on_behalf;
 pub mod provider;
 mod proxied;
@@ -105,6 +106,8 @@ pub struct Layer {
     directories: directory::Directories,
     /// The SAML identity providers among them (ADR 0193).
     services: saml::Services,
+    /// This service in Kerberos (ADR 0313).
+    acceptor: Option<edgewit_security::kerberos::Acceptor>,
     checks: Semaphore,
     /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).
     pub(crate) lockout: Lockout,
@@ -139,6 +142,7 @@ impl Layer {
             providers: provider::Providers::default(),
             directories: directory::Directories::default(),
             services: saml::Services::default(),
+            acceptor: None,
             checks: Semaphore::new(CONCURRENT_CHECKS),
             lockout: Lockout::default(),
             writes: tokio::sync::Mutex::new(()),
@@ -190,8 +194,14 @@ impl Layer {
     ///
     /// # Errors
     ///
-    /// A certificate or a key for the connection to an identity provider or a directory that cannot be read.
-    pub fn with_authc(mut self, authc: Authc) -> Result<Self, String> {
+    /// A certificate or a key for the connection to an identity provider or a directory that cannot be read, or a keytab
+    /// that `kerberos` does not name or that cannot be used.
+    pub fn with_authc(
+        mut self,
+        authc: Authc,
+        kerberos: &config::security::Kerberos,
+    ) -> Result<Self, String> {
+        self.acceptor = negotiate::acceptor(&authc, kerberos)?;
         self.providers = provider::Providers::new(&authc)?;
         self.services = saml::Services::new(&authc)?;
         self.directories = directory::Directories::new(&authc)?;
