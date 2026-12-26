@@ -183,6 +183,7 @@ pub fn refusal(kind: &str, reason: &str, status: u16) -> IndexError {
         "illegal_argument_exception" => ErrorKind::IllegalArgumentException,
         "illegal_state_exception" => ErrorKind::IllegalStateException,
         "security_exception" => ErrorKind::SecurityException,
+        "resource_not_found_exception" => ErrorKind::ResourceNotFoundException,
         _ => ErrorKind::RemoteStatusException(status),
     };
     IndexError::of(kind, reason)

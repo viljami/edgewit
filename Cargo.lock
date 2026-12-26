@@ -874,6 +874,8 @@ dependencies = [
  "axum-test",
  "base64 0.22.1",
  "chrono",
+ "edgewit-agent-memory",
+ "edgewit-agents",
  "edgewit-alerting",
  "edgewit-cluster",
  "edgewit-core",
@@ -930,6 +932,25 @@ dependencies = [
  "utoipa",
  "utoipa-axum",
  "utoipa-swagger-ui",
+]
+
+[[package]]
+name = "edgewit-agent-memory"
+version = "0.0.0"
+dependencies = [
+ "edgewit-ml",
+ "rstest",
+ "serde_json",
+]
+
+[[package]]
+name = "edgewit-agents"
+version = "0.0.0"
+dependencies = [
+ "edgewit-ml",
+ "rstest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1164,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-relevance"
-version = "0.0.0"
+version = "23.4.0"
 dependencies = [
  "num-traits",
  "rstest",

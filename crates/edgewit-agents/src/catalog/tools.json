@@ -1,0 +1,77 @@
+[
+  {
+    "name": "ListIndexTool",
+    "description": "This tool returns information about indices in the OpenSearch cluster along with the index `health`, `status`, `index`, `uuid`, `pri`, `rep`, `docs.count`, `docs.deleted`, `store.size`, `pri.store. size `, `pri.store.size`, `pri.store`. Optional arguments: 1. `indices`, a comma-delimited list of one or more indices to get information from (default is an empty list meaning all indices). Use only valid index names. 2. `local`, whether to return information from the local node only instead of the cluster manager node (Default is false)",
+    "version": "undefined",
+    "attributes": {
+      "strict": false,
+      "input_schema": "{\"type\":\"object\",\"properties\":{\"indices\":{\"type\":\"array\",\"items\": {\"type\": \"string\"},\"description\":\"OpenSearch index name list, separated by comma. for example: [\\\"index1\\\", \\\"index2\\\"], use empty array [] to list all indices in the cluster\"}},\"additionalProperties\":false}"
+    }
+  },
+  {
+    "name": "IndexMappingTool",
+    "description": "This tool returns index mappings and settings for specified indices. Required argument: 'index' - comma-delimited list of one or more indices (supports wildcards like 'my-index-*'). Optional argument: 'local' - if true, returns info from local node only instead of cluster manager (default: false). Response format: For each index, 'mappings' contains field definitions under 'properties' (each field has a 'type'), and 'settings' contains configuration as a flattened key-value map.",
+    "version": "undefined",
+    "attributes": {
+      "strict": true,
+      "input_schema": "{\"type\":\"object\",\"properties\":{\"index\":{\"type\":\"array\",\"description\":\"OpenSearch index name list, separated by comma. for example: [\\\"index1\\\", \\\"index2\\\"]\",\"items\":{\"type\":\"string\"}}},\"required\":[\"index\"],\"additionalProperties\":false}"
+    }
+  },
+  {
+    "name": "SearchIndexTool",
+    "description": "Use this tool to search an index by providing two parameters: 'index' for the index name, and 'query' for the OpenSearch DSL formatted query. Only use this tool when both index name and DSL query is available. Returns documents matching the query in the provided index.",
+    "version": "undefined",
+    "attributes": {
+      "strict": true,
+      "input_schema": "{\"type\":\"object\",\"properties\":{\"index\":{\"type\":\"string\",\"description\":\"OpenSearch index name. Example: index1\"},\"query\":{\"type\":\"object\",\"description\":\"OpenSearch Query DSL as a JSON object. You need to get index mapping to write correct search query. The object MUST follow OpenSearch Query DSL and MUST include a top-level 'query' field. Preferred format for reliable parsing. Example: {\\\"query\\\":{\\\"match\\\":{\\\"field\\\":\\\"value\\\"}},\\\"size\\\":10}. String format is also supported for backward compatibility, but object format is strongly recommended.\"}},\"required\":[\"index\",\"query\"],\"additionalProperties\":false}"
+    }
+  },
+  {
+    "name": "VectorDBTool",
+    "description": "Use this tool to perform knn-based dense retrieval. It takes an 'input' argument (natural language query string). Optionally accepts 'index' (index name) and 'embedding_field' (knn_vector field name) to override registered defaults. The tool returns the dense retrieval results for the query.",
+    "version": "undefined"
+  },
+  {
+    "name": "NeuralSparseSearchTool",
+    "description": "Use this tool to search data in OpenSearch index.",
+    "version": "undefined"
+  },
+  {
+    "name": "RAGTool",
+    "description": "Use this tool to retrieve helpful information to optimize the output of the large language model to answer questions.",
+    "version": "undefined"
+  },
+  {
+    "name": "MLModelTool",
+    "description": "Use this tool to run any model.",
+    "version": "undefined"
+  },
+  {
+    "name": "ConnectorTool",
+    "description": "Invokes external service. Required: 'connector_id'. Returns: service response.",
+    "version": "undefined"
+  },
+  {
+    "name": "AgentTool",
+    "description": "Use this tool to run any agent.",
+    "version": "undefined"
+  },
+  {
+    "name": "WriteToScratchPadTool",
+    "description": "Save research plans, findings, and progress updates to a persistent scratchpad.",
+    "version": "1",
+    "attributes": {
+      "strict": true,
+      "input_schema": "{\"type\":\"object\",\"properties\":{\"notes\":{\"type\":\"string\",\"description\":\"The notes to be saved to the scratchpad.\"}},\"required\":[\"notes\"]}"
+    }
+  },
+  {
+    "name": "ReadFromScratchPadTool",
+    "description": "Retrieve previous research work and notes from the persistent scratchpad.",
+    "version": "1",
+    "attributes": {
+      "strict": true,
+      "input_schema": "{\"type\":\"object\",\"properties\":{}}"
+    }
+  }
+]

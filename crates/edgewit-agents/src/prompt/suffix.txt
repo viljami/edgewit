@@ -1,0 +1,19 @@
+Human:TOOLS
+------
+Assistant can ask Human to use tools to look up information that may be helpful in answering the users original question. The tool response will be listed in "TOOL RESPONSE of {tool name}:". If TOOL RESPONSE is enough to answer human's question, Assistant should avoid rerun the same tool. 
+Assistant should NEVER suggest run a tool with same input if it's already in TOOL RESPONSE. 
+The tools the human can use are:
+
+${parameters.tool_descriptions}
+
+${parameters.chat_history}
+
+${parameters.prompt.format_instruction}
+
+
+Human:USER'S INPUT
+--------------------
+Here is the user's input :
+${parameters.question}
+
+${parameters.scratchpad}

@@ -32,6 +32,7 @@ pub mod full_text;
 pub mod function_score;
 pub mod fuzzy;
 mod gathered;
+pub mod generative;
 pub mod geo_query;
 pub mod given;
 pub mod heap;

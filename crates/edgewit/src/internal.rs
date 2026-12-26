@@ -7,12 +7,14 @@ use axum::{
     body::{Body, Bytes, to_bytes},
     http::{Extensions, Method, Request, StatusCode, header},
 };
-use edgewit_security::user::User;
+use edgewit_core::engine::Engine;
+use edgewit_security::{Subject, user::User};
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
 use crate::{
     error::OpenSearchError,
+    neural_queries,
     node::Node,
     security::{self, RunAs},
 };
@@ -35,13 +37,27 @@ impl Failed {
 }
 
 /// The API of the whole cluster, which asks nobody to sign in, once the node has begun.
-#[derive(Debug, Default)]
-pub struct Api(OnceLock<Weak<Router>>);
+#[derive(Default)]
+pub struct Api(OnceLock<(Weak<Router>, Arc<Engine>)>);
+
+impl std::fmt::Debug for Api {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Api").finish_non_exhaustive()
+    }
+}
 
 impl Api {
-    /// Makes `api` the one that the node asks, for as long as its owner keeps it.
-    pub fn set(&self, api: &Arc<Router>) {
-        let _ = self.0.set(Arc::downgrade(api));
+    /// Makes `api` the one that the node asks, for as long as its owner keeps it. Its searches are those of `engine`.
+    pub fn set(&self, api: &Arc<Router>, engine: Arc<Engine>) {
+        let _ = self.0.set((Arc::downgrade(api), engine));
+    }
+
+    /// `router`, whose searches can have `neural` queries: the models are asked through it too, so with its permissions.
+    pub(crate) fn with_neural(&self, router: Router) -> Router {
+        match self.0.get() {
+            Some((_, engine)) => neural_queries::layer(router, Arc::clone(engine)),
+            None => router,
+        }
     }
 
     /// The API.
@@ -50,7 +66,7 @@ impl Api {
     ///
     /// The node starts or stops just now.
     pub(crate) fn get(&self) -> Result<Router, Failed> {
-        let api = self.0.get().and_then(Weak::upgrade);
+        let api = self.0.get().and_then(|(api, _)| api.upgrade());
         api.map(|api| api.as_ref().clone()).ok_or_else(|| Failed {
             status: 503,
             reason: "the node is not ready".into(),
@@ -90,10 +106,9 @@ pub(crate) fn as_user(
     user: Option<&User>,
     what: &str,
 ) -> Result<(Router, Extensions), Failed> {
-    let mut extensions = Extensions::new();
     let forwarder = &node.forwarder;
     if !forwarder.secured {
-        return Ok((api.clone(), extensions));
+        return Ok((node.api.with_neural(api.clone()), Extensions::new()));
     }
     let layer = forwarder.security.get();
     let layer = layer.ok_or_else(|| Failed::without_answer("security is not ready"))?;
@@ -103,11 +118,27 @@ pub(crate) fn as_user(
         ))
     })?;
     let subject = layer.security.subject(&layer.security.config(), user, None);
-    extensions.insert(RunAs(Arc::new(subject)));
-    Ok((
-        security::protect(api.clone(), Arc::clone(layer)),
-        extensions,
-    ))
+    as_subject(node, api, Some(&Arc::new(subject)))
+}
+
+/// `api`, which asks nobody to sign in, with the permissions of `subject`, who is signed in, and what a request to it
+/// needs for that. With security off, `api` as it is.
+pub(crate) fn as_subject(
+    node: &Node,
+    api: &Router,
+    subject: Option<&Arc<Subject>>,
+) -> Result<(Router, Extensions), Failed> {
+    let mut extensions = Extensions::new();
+    let forwarder = &node.forwarder;
+    if !forwarder.secured {
+        return Ok((node.api.with_neural(api.clone()), extensions));
+    }
+    let (Some(layer), Some(subject)) = (forwarder.security.get(), subject) else {
+        return Err(Failed::without_answer("security is not ready"));
+    };
+    extensions.insert(RunAs(Arc::clone(subject)));
+    let protected = security::protect(api.clone(), Arc::clone(layer));
+    Ok((node.api.with_neural(protected), extensions))
 }
 
 /// Sends a request to `router` and reads its JSON answer. A text is sent as it is, such as the lines of a `_bulk`.
@@ -159,7 +190,18 @@ pub(crate) async fn answer(
     path: &str,
     body: Option<&Value>,
 ) -> Result<(StatusCode, Value), Failed> {
-    let (status, bytes) = exchange(router, method, path, body, Extensions::new()).await?;
+    answer_with(router, method, path, body, Extensions::new()).await
+}
+
+/// [`answer`] with `extensions` on the request.
+pub(crate) async fn answer_with(
+    router: Router,
+    method: Method,
+    path: &str,
+    body: Option<&Value>,
+    extensions: Extensions,
+) -> Result<(StatusCode, Value), Failed> {
+    let (status, bytes) = exchange(router, method, path, body, extensions).await?;
     let answer = serde_json::from_slice(&bytes);
     Ok((status, answer.unwrap_or(Value::Null)))
 }

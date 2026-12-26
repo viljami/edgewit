@@ -19,6 +19,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::call_a_model(Method::POST, "/_plugins/_ml/models/m/_predict", Kind::Local)]
 #[case::call_for_embeddings(Method::POST, "/_plugins/_ml/_predict/text_embedding/m", Kind::Local)]
 #[case::search_models(Method::POST, "/_plugins/_ml/models/_search", Kind::Local)]
+#[case::begin_a_conversation(Method::POST, "/_plugins/_ml/memory", Kind::Local)]
+#[case::change_a_message(Method::PUT, "/_plugins/_ml/memory/message/m", Kind::Local)]
 #[case::explain(Method::GET, "/logs/_explain/1", document("logs", "1"))]
 #[case::term_vectors(Method::POST, "/logs/_termvectors/1", document("logs", "1"))]
 #[case::term_vectors_of_a_body(Method::POST, "/logs/_termvectors", Kind::Local)]

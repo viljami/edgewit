@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/memory_containers.rs
+expression: "plain(&shown, &id)"
+---
+{
+  "configuration": {
+    "disable_history": false,
+    "disable_session": false,
+    "index_prefix": "[container]",
+    "index_settings": {
+      "working_memory_index": {
+        "index": {
+          "number_of_shards": "1"
+        }
+      }
+    },
+    "parameters": {
+      "p": 1
+    },
+    "use_system_index": false
+  },
+  "created_time": "[time]",
+  "description": "d",
+  "last_updated_time": "[time]",
+  "name": "a"
+}

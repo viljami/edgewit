@@ -26,6 +26,9 @@ const TYPES: [&str; 5] = [
 /// The type of the action that `_predict` runs.
 pub const PREDICT: &str = TYPES[0];
 
+/// The type of the actions that tools run.
+pub const EXECUTE: &str = TYPES[1];
+
 /// Headers that say who sent a request or where it goes, which a call may not fill in.
 const FIXED_HEADERS: [&str; 16] = [
     "authorization",

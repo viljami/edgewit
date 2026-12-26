@@ -511,6 +511,27 @@ them on the cluster manager, and `stats` counts.
 `edgewit-core` reads `ext.ubi` (`search::ubi`), and `ubi` in `crates/edgewit` takes it out of the search before other nodes see it and
 writes the document when the answer is there, for `_search` and `_msearch`.
 
+**Answers from documents (ADR 0350).** `search::generative` reads `ext.generative_qa_parameters`. `search_pipeline::response::rag` is a
+processor that waits up to three times: for the conversation, for the answer and for the place where it is kept. Its `prompt` says what
+the model is told, and its `provider` how the server wants it and where its answer is. In `crates/edgewit`, `ml::asked` grants those
+wishes, the ones about conversations with `ml::memory`, which keeps them in two hidden indices with requests to the node's own API
+(`internal`) and serves `_plugins/_ml/memory`.
+
+**Agents (ADR 0351).** `edgewit-agents` has no IO: `catalog` lists the tools, `interface` says how a model is told about them and where its
+answer calls one, `prompt` writes what the model reads, `chat` goes from an answer to the next call or to the end, `plan` from a step to a new plan, and `search`, `texts`
+and `output` read a tool's parameters and write what it found. `edgewit-ml` keeps the agents (`agent`, `registry::agents`). In
+`crates/edgewit`, `ml::agents::run` goes through the tools, `plan` lets another agent do each step, `tools` runs each as the user who asks, with requests to the node's own API,
+`talk` keeps the conversation (`ml::memory::chat`), and `execute` answers at once or leaves the answer in a task.
+The MCP server (ADR 0352) lends the same tools to other programs: `edgewit_agents::mcp` reads and writes its messages, `edgewit-ml` keeps
+what is served (`served`), and `ml::agents::server` answers.
+
+**The memory of agents (ADR 0353).** `edgewit-agent-memory` has no IO: `container` and `config` read what a container is, `access` who may
+use it, `kind` and `index` name its indices and write their mappings. `entry` reads what is added, `strategy` which facts to look for,
+`learn` asks the model for them, `decide` has it compare them with the known ones and writes the changes, `find` writes searches and
+`change` what a request may change. In `crates/edgewit`, `ml::containers` serves `_plugins/_ml/memory_containers` and reads and writes
+with requests to the node's own API: `add` keeps something, `learn` goes on after the answer. `ml::narrow` holds a search to documents
+that its user may see, for containers and conversations.
+
 ## Decisions
 
 Each decision is a file in [`docs/adr/`](adr/), named after its number and subject. `grep -h '^# ' docs/adr/*.md` lists

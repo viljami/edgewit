@@ -6,10 +6,12 @@
 //! <https://docs.opensearch.org/3.10/ml-commons-plugin/api/index/>
 
 pub mod action;
+pub mod agent;
+pub mod answer;
 pub mod client;
 pub mod connector;
 pub mod embedding;
-mod fields;
+pub mod fields;
 pub mod group;
 pub mod id;
 pub mod jsonpath;
@@ -19,6 +21,7 @@ pub mod post;
 pub mod pre;
 pub mod predict;
 pub mod registry;
+pub mod served;
 pub mod similarity;
 pub mod table;
 pub mod task;

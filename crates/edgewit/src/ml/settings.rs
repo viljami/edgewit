@@ -20,6 +20,19 @@ pub const AUTO_DEPLOY: &str = "plugins.ml_commons.model_auto_deploy.enable";
 /// Whether models may be called over the network at all.
 pub const REMOTE: &str = "plugins.ml_commons.remote_inference.enabled";
 
+/// Whether the cluster keeps conversations, and whether models answer questions out of the hits of a search (ADR 0350).
+pub const CONVERSATIONS: &str = "plugins.ml_commons.memory_feature_enabled";
+pub const GENERATED: &str = "plugins.ml_commons.rag_pipeline_feature_enabled";
+
+/// Whether the cluster has containers for the memory of agents (ADR 0353).
+pub const AGENT_MEMORY: &str = "plugins.ml_commons.agentic_memory_enabled";
+
+/// Whether the cluster has agents (ADR 0351).
+pub const AGENTS: &str = "plugins.ml_commons.agent_framework_enabled";
+
+/// Whether the cluster lends tools to other programs (ADR 0352).
+pub const MCP: &str = "plugins.ml_commons.mcp_server_enabled";
+
 /// Whether a request may say where a model is fetched from, and which addresses it may name.
 pub const VIA_URL: &str = "plugins.ml_commons.allow_registering_model_via_url";
 pub const TRUSTED_URL: &str = "plugins.ml_commons.trusted_url_regex";

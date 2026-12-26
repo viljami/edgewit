@@ -24,9 +24,16 @@ pub enum Wish {
     Score(String),
     /// All that it says when a model of this function gets the text as the body of a `_predict`.
     Answer(String),
+    /// [`Wish::Answer`] of a model that is called over the network, for an answer out of the hits of a search (ADR 0350).
+    Generated,
+    /// The last messages, at most so many, of a conversation instead of a model: a list with the oldest first. There is one
+    /// text, which is empty.
+    History(u32),
+    /// The id of the message that the text is the JSON of, once a conversation instead of a model has it.
+    Remembered,
 }
 
-/// Texts that the model `model` is asked about in one request.
+/// Texts that the model `model`, or the conversation with that id, is asked about in one request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub model: String,

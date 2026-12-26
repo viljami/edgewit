@@ -24,12 +24,13 @@ use crate::{copies::Indices, error::OpenSearchError, node::Node, security::ident
 mod document;
 mod escape;
 mod manager;
-mod plugins;
+mod plugin;
 mod sum;
 use document::{auto_id, document};
 pub use escape::{percent_decode, rewritten, routing};
 pub(crate) use manager::{changing, changing_state};
 pub(super) use manager::{metadata, metadata_now};
+use plugin::classify_plugin;
 pub use sum::sum_into;
 
 /// The transport path a forwarded request is sent to, followed by its own path.
@@ -106,7 +107,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ["_cluster", "reroute"] | ["_remotestore", "_restore"] if method == Method::POST => {
             Kind::Metadata
         }
-        ["_plugins", plugin @ ..] => plugins::classify(method, plugin, write),
+        ["_plugins", plugin @ ..] => classify_plugin(method, plugin, write),
         ["_cluster" | "_cat", "pending_tasks"] if method == Method::GET => Kind::Manager,
         ["_ingest" | "_search", "pipeline", _] | ["_synonyms", _] | ["_synonyms", _, _]
             if matches!(*method, Method::PUT | Method::DELETE) =>

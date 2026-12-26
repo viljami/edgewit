@@ -1,30 +1,28 @@
-//! Which nodes answer a request to a plugin.
+//! Where requests to the APIs of OpenSearch's plugins run.
 
 use axum::http::Method;
 
 use super::Kind;
 
 /// What a request to `/_plugins/` and `segments` is; `write` says whether its method changes something.
-pub(super) fn classify(method: &Method, segments: &[&str], write: bool) -> Kind {
+pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -> Kind {
     match segments {
         ["_replication", "autofollow_stats" | "follower_stats"] if method == Method::GET => {
             Kind::Manager
         }
-        // The manager runs the monitors, so runs and changes of the alerts keep out of each other's way there.
+        // The manager runs the monitors and workflows, so runs and changes of the alerts keep out of each other's way there.
         ["_alerting", "stats"]
-        | ["_alerting", "monitors", "_execute"]
+        | ["_alerting", "monitors" | "workflows", "_execute"]
         | ["_alerting", "monitors" | "workflows", _, "_execute"]
-        | [
-            "_alerting",
-            "monitors" | "workflows",
-            _,
-            "_acknowledge",
-            "alerts",
-        ] => Kind::Manager,
+        | ["_alerting", "monitors" | "workflows", _, "_acknowledge", "alerts"]
+        // It keeps the tasks of the agents that nobody waits for.
+        | ["_ml", "agents", _, "_execute"] => Kind::Manager,
         // A model is called from the node that is asked.
         ["_alerting", "monitors", "_search"]
         | ["_ml", .., "_predict" | "_search"]
-        | ["_ml", "_predict", ..] => Kind::Local,
+        // Conversations and what agents remember are documents, which find their node themselves.
+        | ["_ml", "_predict" | "memory" | "memory_containers" | "tools", ..]
+        | ["_ml", "mcp"] => Kind::Local,
         ["_anomaly_detection", rest @ ..] => detection(rest, write),
         ["_search_relevance", "experiments", "schedule", ..] | ["_replication", _, "_start"]
             if write =>

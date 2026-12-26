@@ -1,13 +1,18 @@
 //! Connectors and models (ADR 0340, 0342): `_plugins/_ml`, as the ML Commons plugin of OpenSearch answers it. What they are
 //! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`],
-//! [`tasks`], [`predict`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]) and the
+//! [`tasks`], [`predict`]), the conversations ([`memory`]), the agents ([`agents`]) and
+//! their memory ([`containers`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]) and the
 //! models that run inside Edgewit ([`local`]).
 
+pub mod agents;
 pub(crate) mod asked;
 pub mod connectors;
+pub mod containers;
 pub mod groups;
 pub mod local;
+pub mod memory;
 pub mod models;
+mod narrow;
 pub mod predict;
 pub mod send;
 pub mod settings;
@@ -107,6 +112,44 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             &[Method::GET, Method::DELETE],
             routes!(tasks::get, tasks::delete),
         ))
+        .merge(memory_routes())
+        .merge(agents::routes())
+        .merge(containers::routes())
+}
+
+/// The routes of the conversations.
+fn memory_routes() -> OpenApiRouter<AppState> {
+    use memory::{conversations, messages};
+    OpenApiRouter::new()
+        .routes(documented(
+            &SEARCHED,
+            routes!(conversations::list, conversations::create),
+        ))
+        .routes(documented(
+            &SEARCHED,
+            routes!(conversations::search, conversations::search_post),
+        ))
+        .routes(documented(
+            &ONE,
+            routes!(
+                conversations::get,
+                conversations::update,
+                conversations::delete
+            ),
+        ))
+        .routes(documented(
+            &SEARCHED,
+            routes!(messages::list, messages::create),
+        ))
+        .routes(documented(
+            &SEARCHED,
+            routes!(messages::search, messages::search_post),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::PUT],
+            routes!(messages::get, messages::update),
+        ))
+        .routes(documented(&[Method::GET], routes!(messages::traces)))
 }
 
 /// The JSON of a request's body; `missing` says what an empty one lacks.

@@ -1,0 +1,29 @@
+---
+source: crates/edgewit-e2e/tests/compat/agents_plan.rs
+expression: agent
+---
+{
+  "app_type": "a",
+  "created_time": "[time]",
+  "description": "d",
+  "is_hidden": false,
+  "last_updated_time": "[time]",
+  "llm": {
+    "model_id": "m"
+  },
+  "memory": {
+    "type": "conversation_index"
+  },
+  "name": "p",
+  "parameters": {
+    "a": "1",
+    "executor_agent_id": null
+  },
+  "tools": [
+    {
+      "include_output_in_agent_response": false,
+      "type": "ListIndexTool"
+    }
+  ],
+  "type": "plan_execute_and_reflect"
+}

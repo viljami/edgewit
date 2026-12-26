@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::{Json, Router, extract::State, http::HeaderMap, http::Method, routing::post};
 use axum_test::TestServer;
-use edgewit::{config, ml::Ml, node::Node};
+use edgewit::{config, detectors::job, forward::run::Source, ml::Ml, node::Node};
 use edgewit_core::{catalog::Catalog, engine::Engine};
 use rstest::fixture;
 use serde_json::{Value, json};
@@ -62,6 +62,62 @@ async fn echo(
     Json(json!({"got": body}))
 }
 
+/// Answers in a chat: with how many messages there are, or with an error when the last one says so.
+async fn chat(
+    State(heard): State<Heard>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let count = body["messages"].as_array().map_or(0, Vec::len);
+    let is_refused = body.to_string().contains("too much");
+    heard.lock().expect("a lock").push((headers, body));
+    if is_refused {
+        return Json(json!({"error": {"message": "That is too much."}}));
+    }
+    let answer = json!({"role": "assistant", "content": format!("{count} messages")});
+    Json(json!({"choices": [{"message": answer}]}))
+}
+
+/// Answers an agent that plans, or one that uses tools: calls the tool that the question names, such as `CALL find {"a":1}`, and then says what it brought.
+async fn agent(
+    State(heard): State<Heard>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let messages = body["messages"].as_array().cloned().unwrap_or_default();
+    heard.lock().expect("a lock").push((headers, body));
+    let last = messages.last().cloned().unwrap_or_default();
+    let text = last["content"].as_str().unwrap_or_default();
+    if let Some((_, objective)) = text.split_once("Objective: ```") {
+        // It plans: the objective is the only step, and what comes of it the answer.
+        let (step, _) = objective.split_once("```").expect("an objective");
+        let result = text.split("<step-1-result>\n").nth(1);
+        let result = result
+            .and_then(|rest| rest.lines().next())
+            .unwrap_or_default();
+        let plan = json!({"steps": [step], "result": result}).to_string();
+        let message = json!({"role": "assistant", "content": plan});
+        let usage = json!({"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12});
+        return Json(json!({"choices": [{"message": message}], "usage": usage}));
+    }
+    let (message, end) = match text.strip_prefix("CALL ") {
+        Some(call) if last["role"] == "user" => {
+            let (name, input) = call.split_once(' ').unwrap_or((call, "{}"));
+            let call = json!({"id": "c1", "type": "function", "function": {"name": name, "arguments": input}});
+            (
+                json!({"role": "assistant", "content": null, "tool_calls": [call]}),
+                "tool_calls",
+            )
+        }
+        _ => (
+            json!({"role": "assistant", "content": format!("SAID {text}")}),
+            "stop",
+        ),
+    };
+    let usage = json!({"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12});
+    Json(json!({"choices": [{"message": message, "finish_reason": end}], "usage": usage}))
+}
+
 pub fn serve(data: &TempDir) -> TestServer {
     serve_with(data, &config::ml::Ml::default())
 }
@@ -76,7 +132,15 @@ pub fn serve_with(data: &TempDir, config: &config::ml::Ml) -> TestServer {
         ..Node::default()
     };
     let engine = Arc::new(engine);
-    let app = edgewit::app_with(Arc::clone(&engine), Arc::new(node));
+    let node = Arc::new(node);
+    let app = edgewit::app_with(Arc::clone(&engine), Arc::clone(&node));
+    let source = Source {
+        engine: Arc::clone(&engine),
+        node,
+        cluster: None,
+    };
+    // It also lets the node ask itself.
+    job::start(source, app.clone());
     TestServer::new(edgewit::neural_queries::layer(app, engine))
 }
 
@@ -88,6 +152,9 @@ pub async fn app() -> App {
         .route("/embeddings", post(embeddings))
         .route("/rerank", post(scores))
         .route("/echo", post(echo))
+        .route("/chat", post(chat))
+        .route("/agent", post(agent))
+        .route("/remember", post(crate::remembering::remember))
         .with_state(Arc::clone(&heard));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await

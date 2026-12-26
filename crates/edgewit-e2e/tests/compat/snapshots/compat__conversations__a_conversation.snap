@@ -1,0 +1,13 @@
+---
+source: crates/edgewit-e2e/tests/compat/conversations.rs
+expression: "shown(&answer, &[(&id, \"id\")])"
+---
+{
+  "additional_info": {
+    "a": "b"
+  },
+  "create_time": "[time]",
+  "memory_id": "[id]",
+  "name": "first",
+  "updated_time": "[time]"
+}

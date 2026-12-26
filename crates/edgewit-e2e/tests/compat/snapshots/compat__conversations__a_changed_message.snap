@@ -1,0 +1,19 @@
+---
+source: crates/edgewit-e2e/tests/compat/conversations.rs
+expression: "shown(&answer, &ids)"
+---
+{
+  "additional_info": {
+    "a": "b",
+    "c": "d",
+    "n": "5"
+  },
+  "create_time": "[time]",
+  "input": "How many?",
+  "memory_id": "[id]",
+  "message_id": "[first]",
+  "origin": "o",
+  "prompt_template": "p",
+  "response": "Three",
+  "updated_time": "[time]"
+}
