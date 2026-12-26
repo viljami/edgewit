@@ -143,7 +143,7 @@ struct Truncate {
 
 impl Step for Truncate {
     fn run(&self, answer: &mut Value, state: &State) -> Result<(), IndexError> {
-        let Some(size) = self.size.or_else(|| state.get(&self.kept).copied()) else {
+        let Some(size) = self.size.or_else(|| state.sizes.get(&self.kept).copied()) else {
             return Err(IndexError::of(
                 ErrorKind::IllegalStateException,
                 format!(

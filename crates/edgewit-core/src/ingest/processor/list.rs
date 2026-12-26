@@ -1,5 +1,6 @@
-//! Processors on lists: `split` (a string into a list, at a Java regular expression), `join` and `sort`.
+//! Processors on lists: `split` (a string into a list, at a Java regular expression), `split_to_fields`, `join` and `sort`.
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/split/>
+//! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/split-to-fields/>
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/join/>
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/sort/>
 
@@ -61,6 +62,51 @@ impl Step for Split {
     }
 }
 
+#[derive(Debug)]
+struct SplitToFields {
+    field: String,
+    separator: Regex,
+    targets: Vec<String>,
+    ignore_missing: bool,
+    preserve_trailing: bool,
+}
+
+/// Parses `split_to_fields`: `field`, `separator`, `target_fields`, `ignore_missing`, `preserve_trailing`.
+///
+/// # Errors
+///
+/// OpenSearch's `parse_exception` for missing options, and an error for a separator that is no regular expression.
+pub fn split_to_fields(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
+    Ok(Box::new(SplitToFields {
+        field: config.string("field")?,
+        separator: regex(config, "separator")?,
+        targets: config.list("target_fields")?,
+        ignore_missing: config.boolean("ignore_missing", false)?,
+        preserve_trailing: config.boolean("preserve_trailing", false)?,
+    }))
+}
+
+impl Step for SplitToFields {
+    fn run(&self, doc: &mut Document, _env: &mut Env<'_>) -> Result<Flow, IndexError> {
+        let field = &self.field;
+        let text = match doc.get(field) {
+            Err(_) | Ok(Value::Null) if self.ignore_missing => return Ok(Flow::Continue),
+            Err(error) => return Err(error),
+            Ok(Value::Null) => {
+                let why = format!("field [{field}] is null, cannot split.");
+                return Err(IndexError::illegal_argument(why));
+            }
+            Ok(Value::String(text)) => text,
+            Ok(other) => return Err(not_a_string(field, other)),
+        };
+        let parts = java_split(&self.separator, text, None, self.preserve_trailing)?;
+        for (target, part) in self.targets.iter().zip(parts) {
+            doc.set(target, part.into())?;
+        }
+        Ok(Flow::Continue)
+    }
+}
+
 /// `text` split as Java's `String.split` splits it: no empty first part for a match of nothing at the start, at
 /// most `limit` parts when given, and no empty parts at the end unless `trailing` or a `limit`.
 pub(crate) fn java_split(
@@ -83,8 +129,9 @@ pub(crate) fn java_split(
         last = found.end();
     }
     parts.push(text[last..].to_owned());
-    if !trailing && limit.is_none() {
-        while parts.len() > 1 && parts.last().is_some_and(String::is_empty) {
+    // A text without a separator stays as it is, an empty one too.
+    if !trailing && limit.is_none() && parts.len() > 1 {
+        while parts.last().is_some_and(String::is_empty) {
             parts.pop();
         }
     }

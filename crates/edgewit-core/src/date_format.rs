@@ -85,6 +85,9 @@ pub fn check_given(format: &str) -> Result<(), IndexError> {
 /// Java says at which character a `format` of one pattern stops, which Edgewit leaves out.
 #[must_use]
 pub fn unreadable(text: &str, format: &str) -> IndexError {
+    if text.is_empty() {
+        return IndexError::illegal_argument("cannot parse empty date");
+    }
     let (_, format) = split_locale(format);
     let error = IndexError::illegal_argument(format!(
         "failed to parse date field [{text}] with format [{format}]"

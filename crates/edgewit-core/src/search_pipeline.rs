@@ -23,8 +23,26 @@ pub const AD_HOC: &str = "_ad_hoc_pipeline";
 /// The name of no pipeline.
 pub const NONE: &str = "_none";
 
-/// What the processors of one search leave for those that come after them, by name.
-pub type State = BTreeMap<String, u64>;
+/// What the processors of one search leave for those that come after them.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct State {
+    /// The numbers of hits that searches asked for, by name.
+    sizes: BTreeMap<String, u64>,
+    /// The routing values of the shards that are searched, with commas between them: those of the request, or of a
+    /// processor. `None` for all shards.
+    pub routing: Option<String>,
+}
+
+impl State {
+    /// That of a search which came with `routing`.
+    #[must_use]
+    pub fn routed(routing: Option<String>) -> Self {
+        Self {
+            routing,
+            ..Self::default()
+        }
+    }
+}
 
 /// The name `prefix` gives `original_size` in the [`State`].
 fn original_size(prefix: Option<&str>) -> String {

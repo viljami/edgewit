@@ -117,6 +117,7 @@ fn items(
                 named: None,
                 own,
                 index: is_on_some.then_some(header.index.as_str()),
+                routing: header.routing.clone(),
             };
             let (piped, mut parsed, raw) = match Piped::prepare(engine, asked, parsed, raw) {
                 Ok(prepared) => prepared,
@@ -128,11 +129,15 @@ fn items(
                 return Ok(Err(OpenSearchError::from(refused).body()));
             }
             let raw = timeout::or_default(&mut parsed, raw);
+            let routing = match &piped {
+                Some(piped) => piped.routing(),
+                None => header.routing,
+            };
             Ok(Ok(Item {
                 index: header.index,
                 parsed,
                 raw,
-                routing: header.routing,
+                routing,
                 options: header.options,
                 piped,
             }))

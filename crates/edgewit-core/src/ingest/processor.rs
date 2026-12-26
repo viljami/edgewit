@@ -20,6 +20,7 @@ mod html;
 mod json;
 mod kv;
 pub(crate) mod list;
+mod routing;
 mod set;
 mod split_document;
 pub(crate) mod text;
@@ -388,6 +389,7 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
         "convert" => convert::convert(config)?,
         "bytes" => convert::bytes(config)?,
         "split" => list::split(config)?,
+        "split_to_fields" => list::split_to_fields(config)?,
         "join" => list::join(config)?,
         "sort" => list::sort(config)?,
         "gsub" => text::gsub(config)?,
@@ -407,6 +409,9 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
         "date_index_name" => date_index::parse(config)?,
         "user_agent" => user_agent::parse(config)?,
         "geoip" => geoip::parse(config, databases)?,
+        "hierarchical_routing" => routing::hierarchical(config)?,
+        "acl_routing" => routing::acl(config)?,
+        "temporal_routing" => routing::temporal(config)?,
         "split_document" => split_document::parse(config)?,
         "script" => {
             return Err(config.error(
@@ -428,14 +433,10 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
 
 /// Processor types OpenSearch 3.10 has that Edgewit does not run.
 const SUPPORTED_ELSEWHERE: &[&str] = &[
-    "acl_routing",
     "geojson-feature",
-    "hierarchical_routing",
     "ip2geo",
     "ml_inference",
     "sparse_encoding",
-    "split_to_fields",
-    "temporal_routing",
     "text_chunking",
     "text_embedding",
     "text_image_embedding",
