@@ -65,7 +65,7 @@ struct Running {
     id: String,
 }
 
-fn held<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn held<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -177,7 +177,7 @@ fn checked(
 }
 
 /// The body of a request, which has to be an object.
-fn parse(body: &[u8]) -> Result<Value, OpenSearchError> {
+pub(crate) fn parse(body: &[u8]) -> Result<Value, OpenSearchError> {
     let node = request::body(body)?;
     let node = node.ok_or_else(|| IndexError::parse("request body is required"))?;
     if node.fields().is_none() {

@@ -80,6 +80,7 @@ pub mod rank_eval;
 pub mod recovery;
 pub mod refresh;
 pub mod reindex;
+pub mod relevance;
 pub mod remote;
 pub mod remote_store;
 pub mod render;
@@ -126,6 +127,7 @@ pub mod templates;
 pub mod term_vectors;
 pub mod tls;
 pub mod transforms;
+pub mod ubi;
 pub mod update;
 pub mod update_by_query;
 pub mod voting;
@@ -346,8 +348,8 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    let router = ltr::routes(detectors::routes(decommission::routes(weighted::routes(
-        router,
+    let router = relevance::routes(ltr::routes(detectors::routes(decommission::routes(
+        weighted::routes(router),
     ))));
     cat::routes::routes(ml::routes(transforms::routes(alerting::routes(
         notifications::routes(forward::routes(ccr::routes(router))),

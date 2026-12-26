@@ -95,6 +95,7 @@ pub mod term_pattern;
 pub mod terms_lookup;
 pub mod text;
 pub mod typed_keys;
+pub mod ubi;
 pub mod validate;
 pub mod wrapper;
 

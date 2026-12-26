@@ -95,6 +95,7 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
     tokio::spawn(crate::forward::run::run(source.clone()));
     crate::alerting::run::start(source.clone(), route::router(Arc::clone(&context)));
     crate::transforms::job::start(source.clone(), route::router(Arc::clone(&context)));
+    crate::relevance::job::start(source.clone());
     crate::detectors::job::start(source, route::router(Arc::clone(&context)));
     tokio::spawn(jobs::run_sm(
         Arc::clone(&context),

@@ -2,6 +2,7 @@
 //! ids for uuids.
 
 use std::{
+    fmt::Write as _,
     io,
     sync::{
         OnceLock,
@@ -43,6 +44,37 @@ pub fn generate() -> io::Result<String> {
     bytes[..6].copy_from_slice(&millis()?);
     getrandom::fill(&mut bytes[6..]).map_err(io::Error::other)?;
     Ok(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+/// A new random id as Java writes it: `ab8d9a2e-1f5a-4c4c-9d3e-6b0f7c1f2a3b`. Plugins of OpenSearch use such ids.
+///
+/// # Errors
+///
+/// When the system has no randomness.
+pub fn uuid() -> io::Result<String> {
+    let mut bytes = [0_u8; 16];
+    getrandom::fill(&mut bytes).map_err(io::Error::other)?;
+    // The version and the variant, which say that it is random.
+    bytes[6] = bytes[6] & 0x0f | 0x40;
+    bytes[8] = bytes[8] & 0x3f | 0x80;
+    let mut text = String::with_capacity(36);
+    for (at, byte) in bytes.iter().enumerate() {
+        if [4, 6, 8, 10].contains(&at) {
+            text.push('-');
+        }
+        let _ = write!(text, "{byte:02x}");
+    }
+    Ok(text)
+}
+
+/// A random number from 0 to below `end`, which is not 0. For picking samples: small numbers are a trace more likely.
+///
+/// # Errors
+///
+/// When the system has no randomness.
+pub fn random(end: u64) -> io::Result<u64> {
+    let number = getrandom::u64().map_err(io::Error::other)?;
+    Ok(number % end.max(1))
 }
 
 /// A new document id, for a document indexed without one (ADR 0082): 20 characters of URL-safe base64 from 6 bytes
