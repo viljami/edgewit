@@ -1,0 +1,6 @@
+---
+source: crates/edgewit-e2e/tests/compat/query_settings.rs
+expression: "shown.join(\"\\n\")"
+---
+illegal_argument_exception invalid index.write.wait_for_active_shards[2]: cannot be greater than number of shard copies [1]
+illegal_argument_exception invalid index.write.wait_for_active_shards[2]: cannot be greater than number of shard copies [1]

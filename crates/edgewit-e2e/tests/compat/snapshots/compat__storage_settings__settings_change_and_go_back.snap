@@ -9,6 +9,8 @@ open index.format: illegal_argument_exception Can't update non dynamic settings 
 open index.load_fixed_bitset_filters_eagerly: illegal_argument_exception Can't update non dynamic settings [[index.load_fixed_bitset_filters_eagerly]] for open indices [[INDEX/UUID]]
 open index.merge.policy: illegal_argument_exception Can't update non dynamic settings [[index.merge.policy]] for open indices [[INDEX/UUID]]
 open index.queries.cache.enabled: illegal_argument_exception Can't update non dynamic settings [[index.queries.cache.enabled]] for open indices [[INDEX/UUID]]
+open index.query.parse.allow_unmapped_fields: illegal_argument_exception Can't update non dynamic settings [[index.query.parse.allow_unmapped_fields]] for open indices [[INDEX/UUID]]
+open index.query_string.lenient: illegal_argument_exception Can't update non dynamic settings [[index.query_string.lenient]] for open indices [[INDEX/UUID]]
 open index.shard.check_on_startup: illegal_argument_exception Can't update non dynamic settings [[index.shard.check_on_startup]] for open indices [[INDEX/UUID]]
 open index.soft_deletes.enabled: illegal_argument_exception Can't update non dynamic settings [[index.soft_deletes.enabled]] for open indices [[INDEX/UUID]]
 open index.store.fs.fs_lock: illegal_argument_exception Can't update non dynamic settings [[index.store.fs.fs_lock]] for open indices [[INDEX/UUID]]

@@ -27,6 +27,7 @@ fn resolved(spec: &SortSpec, away: &Away) -> Result<SortField, IndexError> {
     }});
     let mappings = Mappings::parse(&mappings).unwrap();
     let on = On {
+        allows_unmapped: true,
         mappings: &mappings,
         index: "i",
         uuid: "u",
