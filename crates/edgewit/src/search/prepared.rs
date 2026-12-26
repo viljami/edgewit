@@ -1,0 +1,210 @@
+//! A search in two steps: [`Prepared::new`] reads the request and refuses what no index has to be asked about, and
+//! [`Prepared::run`] searches. `_search` does one after the other; an asynchronous search (ADR 0320) answers a refused
+//! request at once and runs the rest in the background.
+
+use std::time::Instant;
+
+use axum::response::Response;
+use edgewit_core::{engine::Engine, search::request::SearchRequest};
+use serde_json::{Map, Value, json};
+
+use super::{
+    Request, Sent, accepted, check_with, options,
+    piped::{self, Asked, Piped},
+    pit, run,
+    scroll::{self, Holders},
+    search_type, timeout, whole,
+};
+use crate::{
+    cluster::ccs, error::OpenSearchError, indices::reject_path, params, preference::Preference,
+    render,
+};
+
+/// The point in time a search reads: its id and the keep-alive to renew it to.
+type Pit = (String, Option<String>);
+
+/// A search that is ready to run.
+pub(crate) struct Prepared {
+    held: Holders,
+    request: Request,
+    parsed: SearchRequest,
+    piped: Option<Piped>,
+    pit: Option<Pit>,
+    preference: Preference,
+    started: Instant,
+}
+
+/// How a search's answer is written.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Shown {
+    pub pretty: bool,
+    /// `hits.total` as a plain number.
+    pub as_int: bool,
+}
+
+impl Shown {
+    /// `body`, the answer of a search, as the response.
+    pub fn render(self, mut body: Value) -> Response {
+        if self.as_int {
+            options::plain_total(&mut body);
+        }
+        render::json(&body, self.pretty)
+    }
+}
+
+impl Prepared {
+    /// Reads `request`, which may have the parameters `more` besides those of a search.
+    ///
+    /// # Errors
+    ///
+    /// A 400 for a value, a body or a query that OpenSearch refuses before it asks an index.
+    pub fn new(
+        held: Holders,
+        mut request: Request,
+        more: &[&str],
+    ) -> Result<(Self, Shown), Response> {
+        let started = Instant::now();
+        reject_path(&request.method, request.uri.path(), &request.index)?;
+        check_with(&request.uri, &request.query, more)?;
+        let pit = pit::take(&request.body)?.map(|(rest, id, keep)| {
+            request.body = rest;
+            (id, keep)
+        });
+        accepted::check(&request.query)?;
+        let as_int = options::total_as_int(&request.query)?;
+        request.body = options::with_url(&request.query, as_int, request.body)?;
+        let pretty = render::is_pretty(&request.query)?;
+        let preference = Preference::parse(&request.query).map_err(OpenSearchError::from)?;
+        let dfs = search_type(params::last(&request.query, "search_type"))?;
+        let (piped, mut parsed) = pipeline(&held.engine, &mut request)?;
+        parsed.dfs = dfs;
+        parsed.names = params::boolean(&request.query, "typed_keys")?.into();
+        parsed.whole = whole::asked(&request.query)?;
+        if let Some(source) = options::source(&request.query)? {
+            // The other nodes read it in the body.
+            request.body = timeout::with(&request.body, "_source", &source.as_value()).into();
+            parsed.source = source;
+        }
+        if params::last(&request.query, "scroll").is_none() {
+            request.body = timeout::or_default(&mut parsed, request.body);
+        }
+        if pit.is_some() && !request.indexless {
+            return Err(pit::on_index_path().into());
+        }
+        let prepared = Self {
+            held,
+            request,
+            parsed,
+            piped,
+            pit,
+            preference,
+            started,
+        };
+        Ok((prepared, Shown { pretty, as_int }))
+    }
+
+    /// Whether it asks for suggestions and nothing else.
+    pub fn only_suggests(&self) -> bool {
+        let body = serde_json::from_slice::<Map<String, Value>>(&self.request.body);
+        self.parsed.suggest.is_some()
+            && self.parsed.aggs.is_none()
+            && body.is_ok_and(|body| !body.contains_key("query"))
+    }
+
+    /// The number of shards it reads, as far as the names of its indices tell.
+    pub fn shards(&self) -> usize {
+        let catalog = self.held.engine.catalog();
+        let names = catalog.resolve(&self.request.index).unwrap_or_default();
+        let metas = names.iter().filter_map(|name| catalog.get(name));
+        metas
+            .map(|meta| meta.settings.number_of_shards as usize)
+            .sum()
+    }
+
+    /// Searches: the answer, before [`Shown::render`].
+    ///
+    /// # Errors
+    ///
+    /// Those of the search: a missing index, a query that does not fit the mapping.
+    pub async fn run(self) -> Result<Value, Response> {
+        let (whole, started) = (self.parsed.whole, self.started);
+        let (piped, answer) = Box::pin(self.answer()).await;
+        let mut body = answer?;
+        if whole {
+            whole::in_time(&body)?;
+        }
+        if let Some(piped) = &piped {
+            piped.finish(&mut body)?;
+        }
+        body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
+        Ok(body)
+    }
+
+    /// What the indices answer, and the pipeline that the answer goes through.
+    async fn answer(self) -> (Option<Piped>, Result<Value, Response>) {
+        let Self {
+            held,
+            request,
+            parsed,
+            piped,
+            pit,
+            preference,
+            ..
+        } = self;
+        (piped, search(held, request, parsed, pit, preference).await)
+    }
+}
+
+async fn search(
+    held: Holders,
+    request: Request,
+    parsed: SearchRequest,
+    pit: Option<Pit>,
+    preference: Preference,
+) -> Result<Value, Response> {
+    if let Some(pit) = pit {
+        return pit::search_in(held, pit, parsed, (&request.body, &request.reader)).await;
+    }
+    if let Some(keep) = params::last(&request.query, "scroll").map(str::to_owned) {
+        let owner = (request.user, request.reader);
+        let opened = (request.index, request.body);
+        return scroll::start(held, owner, opened, parsed, (&keep, preference)).await;
+    }
+    let Holders {
+        engine, cluster, ..
+    } = held;
+    let remote = cluster
+        .as_ref()
+        .is_some_and(|cluster| ccs::names_remote(cluster, &request.index));
+    let index = if remote {
+        request.index
+    } else {
+        let Some(index) = options::available(&engine, &request.query, &request.index)? else {
+            return Ok(options::nothing());
+        };
+        index
+    };
+    let sent = Sent {
+        index,
+        raw: request.body,
+        reader: request.reader,
+        preference,
+    };
+    run(&engine, cluster.as_ref(), parsed, sent).await
+}
+
+/// The pipeline of `request` and the search it makes, which `request` then has as its body.
+fn pipeline(
+    engine: &Engine,
+    request: &mut Request,
+) -> Result<(Option<Piped>, SearchRequest), OpenSearchError> {
+    let (own, body) = piped::take(std::mem::take(&mut request.body));
+    let asked = Asked {
+        named: params::last(&request.query, "search_pipeline"),
+        own,
+        index: (!request.indexless).then_some(request.index.as_str()),
+    };
+    let (piped, parsed, body) = Piped::prepare(engine, asked, piped::parse(&body)?, body)?;
+    request.body = body;
+    Ok((piped, parsed))
+}

@@ -40,6 +40,17 @@ pub fn carried<T>(call: impl FnOnce() -> T) -> impl FnOnce() -> T {
     }
 }
 
+/// [`carried`] for `work` that goes on in a task of its own.
+pub fn carried_on<F: Future>(work: F) -> impl Future<Output = F::Output> {
+    let id = CURRENT.try_with(Clone::clone).ok();
+    async move {
+        match id {
+            Some(id) => CURRENT.scope(id, work).await,
+            None => work.await,
+        }
+    }
+}
+
 /// The header for a request to another node, which does a part of the one that runs here.
 #[must_use]
 pub fn headers() -> HeaderMap {

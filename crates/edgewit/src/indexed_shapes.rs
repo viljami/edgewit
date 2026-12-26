@@ -79,7 +79,12 @@ fn has_query(path: &str) -> bool {
         segments.as_slice(),
         [
             ..,
-            "_search" | "_count" | "_msearch" | "_delete_by_query" | "_update_by_query"
+            "_search"
+                | "_count"
+                | "_msearch"
+                | "_delete_by_query"
+                | "_update_by_query"
+                | "_asynchronous_search"
         ] | [.., "_validate", "query"]
             | [_, "_explain", _]
     )

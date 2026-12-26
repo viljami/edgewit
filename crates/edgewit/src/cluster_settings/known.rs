@@ -5,6 +5,7 @@ use edgewit_core::{error::IndexError, java_number, units};
 
 use super::lookup::MAX_SHARDS;
 use crate::{
+    async_search::limits,
     auto_create,
     error::OpenSearchError,
     guards, memory,
@@ -24,6 +25,8 @@ pub(super) enum Kind {
     OneOf(&'static [&'static str]),
     /// A time value such as `30s`, or `-1`.
     Time,
+    /// A time value that is not negative.
+    Length,
     /// `true`, `false` or a list of index patterns (ADR 0124).
     AutoCreate,
     /// Only `false`: Edgewit does not have what `true` turns on.
@@ -123,6 +126,11 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (ml::MEMORY, Kind::Int(0), "90"),
     (ml::MODEL_ACCESS, Kind::Off, "false"),
     (ml::CONNECTOR_ACCESS, Kind::Off, "false"),
+    (limits::KEEP_ALIVE, Kind::Length, "5d"),
+    (limits::RUNNING_TIME, Kind::Length, "12h"),
+    (limits::WAIT, Kind::Length, "1m"),
+    (limits::CONCURRENT, Kind::Int(0), "20"),
+    (limits::KEEP_FAILURES, Kind::Bool, "false"),
 ];
 
 /// How fast OpenSearch copies a shard to another node. Edgewit refuses it (ADR 0133).
@@ -184,6 +192,9 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
             "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
         )),
         Kind::Time => Ok(units::time_value(name, text).map(|_| ())?),
+        Kind::Length if units::time_value(name, text)?.is_none() => refused(format!(
+            "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"
+        )),
         Kind::AutoCreate => auto_create::check(text).or_else(refused),
         _ => Ok(()),
     }
