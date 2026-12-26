@@ -136,7 +136,8 @@ orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
 
 ## Grafana's requests (M11, ADR 0027)
 
-`edgewit-core::field_caps` answers `_field_caps` from the mappings (`crates/edgewit` `field_caps`);
+`edgewit-core::field_caps` answers `_field_caps` from the mappings (`crates/edgewit` `field_caps`), and `search::can_match`
+says which indices its `index_filter` leaves out;
 `crates/edgewit` `settings::get_named` serves `GET /{index}/_settings/{name}` and `flat_settings`;
 `search::nested` finds the documents that may match a `nested` query (`candidates`), reads their objects into an index in
 memory (`objects`, `store::memory`), runs the inner query there and joins its scores (`joined`); `inner_hits` does it
