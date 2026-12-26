@@ -152,6 +152,7 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::Bool(_)
         | Query::Match(_)
         | Query::ParentId(_)
+        | Query::Sparse(_)
         | Query::CombinedFields(_)
         | Query::MoreLikeThis(_) => "BooleanQuery",
         Query::MatchPhrase(_) => "PhraseQuery",
@@ -172,7 +173,6 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::Fuzzy(_) => "FuzzyQuery",
         Query::Nested(_) => "OpenSearchToParentBlockJoinQuery",
         Query::RankFeature(_) => "FeatureQuery",
-        Query::Sparse(_) => "BooleanQuery",
         Query::DistanceFeature(_) => "DistanceFeatureQuery",
         Query::Percolate(_) => "PercolateQuery",
         Query::Related(_) => "LateParsingQuery",

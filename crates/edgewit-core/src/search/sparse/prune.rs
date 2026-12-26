@@ -5,6 +5,9 @@ use num_traits::AsPrimitive;
 
 use crate::error::IndexError;
 
+/// Tokens and their weights.
+type Weighed<T> = Vec<(T, f32)>;
+
 /// Which tokens weigh much.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -94,10 +97,7 @@ impl Prune {
     /// # Errors
     ///
     /// OpenSearch's `illegal_argument_exception` for a weight that is not above 0.
-    pub fn split<T>(
-        self,
-        tokens: Vec<(T, f32)>,
-    ) -> Result<(Vec<(T, f32)>, Vec<(T, f32)>), IndexError> {
+    pub fn split<T>(self, tokens: Weighed<T>) -> Result<(Weighed<T>, Weighed<T>), IndexError> {
         if tokens.iter().any(|(_, weight)| *weight <= 0.0) {
             return Err(IndexError::illegal_argument(
                 "Pruned values must be positive",

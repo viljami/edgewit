@@ -28,6 +28,6 @@ and Edgewit.
 ## Consequences
 
 - Nothing changes on disk. In a cluster, upgrade every node first: an older one refuses the query.
-- **Documented divergences:** a `model_id` without `query_tokens` is refused. The two-phase processor refuses a `query_text`, as
+- **Documented divergences:** a `model_id` without `query_tokens` is refused. A payload of fewer than four bytes is an `illegal_argument_exception`, where OpenSearch names a `buffer_underflow_exception`. The two-phase processor refuses a `query_text`, as
   only the shards know the tokens of its analyzer. A field alias is followed, where OpenSearch finds nothing. A parameter of the
   processor that is no number is a 400 (500 in OpenSearch).

@@ -31,6 +31,8 @@ pub struct IndexError {
 pub struct Detail {
     /// Where in the request body a parse error is (`line`, `col`), as OpenSearch reports it.
     pub position: Option<Pos>,
+    /// Where the reader was when a plain error came up, which only a parser around it shows.
+    pub reader: Option<Pos>,
     /// The error this one wraps, shown in full as the root cause: a search's shard failure, or the parse error under
     /// an `x_content_parse_exception`.
     pub cause: Option<IndexError>,
@@ -382,6 +384,13 @@ impl IndexError {
         self.detail.as_ref().map_or(&[], |detail| &detail.metadata)
     }
 
+    /// The error, which came up when the reader was at `pos`.
+    #[must_use]
+    pub fn read_at(mut self, pos: Pos) -> Self {
+        self.detail.get_or_insert_with(Box::default).reader = Some(pos);
+        self
+    }
+
     /// Where in the request body this error is, if it says.
     #[must_use]
     pub fn position(&self) -> Option<Pos> {
@@ -391,11 +400,12 @@ impl IndexError {
     /// Where in the request body this error or the one that caused it is, if either says.
     #[must_use]
     pub fn place(&self) -> Option<Pos> {
-        let cause = self
-            .detail
-            .as_ref()
-            .and_then(|detail| detail.caused_by.as_ref());
-        self.position().or_else(|| cause?.place())
+        let detail = self.detail.as_ref()?;
+        let cause = detail.caused_by.as_ref();
+        detail
+            .position
+            .or(detail.reader)
+            .or_else(|| cause?.place())
     }
 
     /// OpenSearch's `unavailable_shards_exception`: shard `number` of `index` has no live node (ADR 0022).

@@ -39,7 +39,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         [field, rest @ ..] => {
             read.field(&field.value, rest)?;
             if let (Kind::Object(_), [second, ..]) = (&field.value.kind, rest) {
-                return Err(several(&field.name, &second.name, second.value.pos));
+                return Err(several(&field.name, &second.name, second.pos));
             }
             &field.name
         }
@@ -48,7 +48,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         field: name.clone(),
         boost: read.boost.unwrap_or(1.0),
         is_filtered: read.is_filtered,
-        tokens: read.sought()?,
+        tokens: read.sought().map_err(|error| error.read_at(body.end))?,
     })))
 }
 
@@ -85,8 +85,9 @@ impl Read {
                 self.tokens = Some(Vec::new());
             }
             ("method_parameters", Kind::Object(params)) => {
-                for param in params {
-                    self.is_filtered |= method(param)?;
+                for (at, param) in params.iter().enumerate() {
+                    let after = params.get(at + 1).map_or(value.end, |next| next.pos);
+                    self.is_filtered |= method(param, after)?;
                 }
             }
             ("method_parameters", Kind::Null | Kind::Array(_)) => {
@@ -171,8 +172,8 @@ fn without_tokens(items: &[Node]) -> Result<(), IndexError> {
 }
 
 /// Checks a parameter of the search for near vectors, which a `rank_features` field has no use for, and tells whether it is
-/// a filter.
-fn method(param: &Field) -> Result<bool, IndexError> {
+/// a filter. OpenSearch looks for the query of one that is `null` in the token `after` it.
+fn method(param: &Field, after: Pos) -> Result<bool, IndexError> {
     let Field { name, value, .. } = param;
     let positive = |is_positive: bool, kind: &str| {
         if is_positive {
@@ -182,7 +183,8 @@ fn method(param: &Field) -> Result<bool, IndexError> {
         Err(IndexError::parsing(why, value.pos))
     };
     match (name.as_str(), &value.kind) {
-        ("filter", Kind::Null | Kind::Array(_) | Kind::Object(_)) => {
+        ("filter", Kind::Null) => Err(query::malformed(after)),
+        ("filter", Kind::Array(_) | Kind::Object(_)) => {
             query::parse(value).map(|_| true)
         }
         (_, Kind::Null | Kind::Array(_) | Kind::Object(_)) => {
@@ -199,7 +201,7 @@ fn method(param: &Field) -> Result<bool, IndexError> {
 
 /// A number, or a text that holds one, as Java's `floatValue` reads it.
 fn weight(node: &Node) -> Result<f32, IndexError> {
-    match &node.kind {
+    let read = match &node.kind {
         Kind::Number(_) | Kind::String(_) => {
             let text = node.as_text();
             java_number::parse_float(&text).ok_or_else(|| java_number::refusal(&text))
@@ -214,7 +216,8 @@ fn weight(node: &Node) -> Result<f32, IndexError> {
                 "Current token ({token}) not numeric, cannot use numeric value accessors"
             )))
         }
-    }
+    };
+    read.map_err(|error| error.read_at(node.pos))
 }
 
 /// A number without what is after its point, as Java's `intValue` reads it.
@@ -232,7 +235,9 @@ fn whole(node: &Node) -> Result<i32, IndexError> {
 }
 
 fn coercion(why: String) -> IndexError {
-    IndexError::of_kind(ErrorKind::InputCoercionException, why)
+    let error = IndexError::of_kind(ErrorKind::InputCoercionException, why);
+    let cause = error.clone();
+    error.with_caused_by(cause)
 }
 
 fn unknown_token(token: &str, after: &str, pos: Pos) -> IndexError {

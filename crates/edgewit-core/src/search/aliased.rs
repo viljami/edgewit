@@ -132,12 +132,8 @@ fn rename_field(field: &mut String, mappings: &Mappings) {
 /// With `names`, a query on a metadata field becomes what it is on that index; one that cannot be asked stays, and fails
 /// when it is compiled. One that names no field gets those that the index searches by default.
 pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) {
-    if let Some(Ok(Some(rewritten))) = names.map(|names| metadata::rewritten(names, query)) {
-        *query = rewritten;
-        return;
-    }
-    if let Query::Sparse(sparse) = query {
-        *query = sparse.on(mappings);
+    if let Some(other) = replaced(query, mappings, names) {
+        *query = other;
         return;
     }
     let defaults = || names?.default_fields();
@@ -238,6 +234,14 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         }
     };
     rename_field(field, mappings);
+}
+
+/// The query that stands for `query` on an index: that of a metadata field, or the clauses of a `neural_sparse`.
+fn replaced(query: &Query, mappings: &Mappings, names: Option<Names<'_>>) -> Option<Query> {
+    if let Query::Sparse(sparse) = query {
+        return Some(sparse.on(mappings));
+    }
+    metadata::rewritten(names?, query).ok()?
 }
 
 fn rename_function_score(query: &mut FunctionScore, mappings: &Mappings, names: Option<Names<'_>>) {

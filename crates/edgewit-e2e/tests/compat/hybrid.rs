@@ -18,20 +18,6 @@ const SPARSE: &str = include_str!("../../../edgewit-core/src/search/tests/sparse
 
 /// `error` with the techniques it ends with in the order of the alphabet: OpenSearch takes them from a set, whose order
 /// changes with every start.
-///
-/// Its JSON parser also tells of a place in its own copy of the request, which Edgewit has none of.
-fn in_one_order(error: String) -> String {
-    const NAMES: &str = "Supported techniques are: ";
-    let Some((why, names)) = error.split_once(NAMES) else {
-        return error;
-    };
-    let mut names: Vec<_> = names.split(", ").collect();
-    names.sort_unstable();
-    format!("{why}{NAMES}{}", names.join(", "))
-}
-
-/// `error` with the techniques it ends with in the order of the alphabet: OpenSearch takes them from a set, whose order
-/// changes with every start.
 fn in_one_order(error: String) -> String {
     const NAMES: &str = "Supported techniques are: ";
     let Some((why, names)) = error.split_once(NAMES) else {
