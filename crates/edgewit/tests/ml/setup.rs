@@ -1,0 +1,134 @@
+//! A node that trusts a model server of this process.
+
+use std::sync::{Arc, Mutex};
+
+use axum::{Json, Router, extract::State, http::HeaderMap, http::Method, routing::post};
+use axum_test::TestServer;
+use edgewit::node::Node;
+use edgewit_core::{catalog::Catalog, engine::Engine};
+use rstest::fixture;
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+use crate::{CONNECTORS, MODELS};
+
+/// What the model server was sent.
+pub type Heard = Arc<Mutex<Vec<(HeaderMap, Value)>>>;
+
+pub struct App {
+    pub server: TestServer,
+    pub data: TempDir,
+    /// The URL of the model server.
+    pub url: String,
+    pub heard: Heard,
+}
+
+/// Embeds each text as its length.
+async fn embeddings(
+    State(heard): State<Heard>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let texts = body["input"].as_array().cloned().unwrap_or_default();
+    heard.lock().expect("a lock").push((headers, body));
+    let data = texts.iter().enumerate().map(|(index, text)| {
+        let length = text.as_str().map_or(0, str::len);
+        json!({"index": index, "embedding": [length, 0.5, -1.25]})
+    });
+    Json(json!({"data": data.collect::<Vec<Value>>()}))
+}
+
+pub fn serve(data: &TempDir) -> TestServer {
+    let catalog = Catalog::open(data.path()).expect("a catalog");
+    let engine = Engine::new(Arc::new(catalog), data.path(), 15 << 20);
+    let node = Node {
+        data_dir: data.path().to_owned(),
+        ..Node::default()
+    };
+    TestServer::new(edgewit::app_with(Arc::new(engine), Arc::new(node)))
+}
+
+/// A node that trusts the model server.
+#[fixture]
+pub async fn app() -> App {
+    let heard = Heard::default();
+    let models = Router::new()
+        .route("/embeddings", post(embeddings))
+        .with_state(Arc::clone(&heard));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let port = listener.local_addr().expect("an address").port();
+    tokio::spawn(async move { axum::serve(listener, models).await });
+    let data = tempfile::tempdir().expect("a directory");
+    let app = App {
+        server: serve(&data),
+        data,
+        url: format!("http://127.0.0.1:{port}/embeddings"),
+        heard,
+    };
+    let settings = json!({"transient": {
+        "plugins.ml_commons.trusted_connector_endpoints_regex": ["http://127\\.0\\.0\\.1:.*"],
+        "plugins.ml_commons.connector.private_ip_enabled": true,
+    }});
+    app.done("PUT /_cluster/settings", settings).await;
+    app
+}
+
+impl App {
+    pub async fn call(&self, request: &str, body: Option<Value>) -> (u16, Value) {
+        let (method, path) = request.split_once(' ').expect("a method and a path");
+        let method = Method::from_bytes(method.as_bytes()).expect("a method");
+        let mut request = self.server.method(method, path);
+        if let Some(body) = body {
+            request = request.json(&body);
+        }
+        let answer = request.await;
+        let text = answer.text();
+        let body = serde_json::from_str(&text).unwrap_or(Value::String(text));
+        (answer.status_code().as_u16(), body)
+    }
+
+    /// The answer of a request that works.
+    pub async fn done(&self, request: &str, body: Value) -> Value {
+        let (status, answer) = self.call(request, Some(body)).await;
+        assert_eq!(status, 200, "{request}: {answer}");
+        answer
+    }
+
+    pub async fn seen(&self, path: &str) -> Value {
+        let (status, answer) = self.call(&format!("GET {path}"), None).await;
+        assert_eq!(status, 200, "{path}: {answer}");
+        answer
+    }
+
+    pub fn connector(&self) -> Value {
+        json!({
+            "name": "embedder", "description": "Embeds", "version": 1, "protocol": "http",
+            "parameters": {"model": "small"},
+            "credential": {"key": "test-token"},
+            "actions": [{
+                "action_type": "predict", "method": "POST", "url": self.url,
+                "headers": {"Authorization": "Bearer ${credential.key}"},
+                "request_body": "{\"input\": ${parameters.input}, \"model\": \"${parameters.model}\"}",
+                "pre_process_function": "connector.pre_process.openai.embedding",
+                "post_process_function": "connector.post_process.openai.embedding",
+            }],
+        })
+    }
+
+    /// Makes the connector `c`, and the model `m` that uses it.
+    pub async fn model(&self) {
+        let mut connector = self.connector();
+        connector["connector_id"] = json!("c");
+        self.done(&format!("POST {CONNECTORS}/_create"), connector)
+            .await;
+        let model =
+            json!({"name": "m", "model_id": "m", "function_name": "remote", "connector_id": "c"});
+        self.done(&format!("POST {MODELS}/_register"), model).await;
+    }
+}
+
+pub fn reason(answer: &Value) -> &str {
+    answer["error"]["reason"].as_str().unwrap_or_default()
+}
