@@ -84,7 +84,7 @@ each answer before sending the next request, and waiting longer after a 429, is 
 
 ### Read the document that an update leaves
 
-An update with `_source` answers with the document, so a counter or a status needs no read after the write (vNEXT). `_source` takes what a search takes: `true`, a field, a list, or `includes` and `excludes`:
+An update with `_source` answers with the document, so a counter or a status needs no read after the write (22.2.0). `_source` takes what a search takes: `true`, a field, a list, or `includes` and `excludes`:
 
 ```bash
 curl -X POST 'localhost:9200/orders/_bulk?filter_path=items.update.get' -H 'content-type: application/x-ndjson' --data-binary '
