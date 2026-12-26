@@ -96,6 +96,23 @@ fn every_letter_is_read_as_opensearch_reads_it() {
     assert!(wrong.is_empty(), "{wrong}");
 }
 
+/// The 6th day of a week is no Friday and no Sunday. Java looks at the two in the order of a map with random hashes, so
+/// OpenSearch refuses such a date after about three of four starts, and reads the number after the others.
+#[rstest]
+fn two_weekdays_have_to_be_one(
+    #[values("E", "eee", "ccc")] letters: &str,
+    #[values(("Fri", None), ("Sun", None), ("Sat", Some(1_720_224_000_000)))] day: (
+        &str,
+        Option<i64>,
+    ),
+) {
+    let read = root(
+        &format!("YYYY-ww-e {letters}"),
+        &format!("2024-27-6 {}", day.0),
+    );
+    assert_eq!(read, day.1);
+}
+
 /// What OpenSearch 3.10.1 writes with each pattern in UTC, and its Java 25 in other zones.
 #[test]
 fn every_letter_is_written_as_opensearch_writes_it() {
