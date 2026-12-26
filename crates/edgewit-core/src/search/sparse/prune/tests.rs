@@ -3,9 +3,9 @@ use rstest::rstest;
 use super::{Kind, Prune};
 
 /// The tokens that weigh much, then the others.
-fn split(kind: Kind, ratio: f32, tokens: &[(char, f32)]) -> (String, String) {
+fn split(kind: Kind, ratio: f32, tokens: Vec<(char, f32)>) -> (String, String) {
     let prune = Prune::new(kind, ratio).unwrap();
-    let (heavy, light) = prune.split(tokens.to_vec()).unwrap();
+    let (heavy, light) = prune.split(tokens).unwrap();
     let names = |tokens: Vec<(char, f32)>| tokens.into_iter().map(|(name, _)| name).collect();
     (names(heavy), names(light))
 }
@@ -28,9 +28,9 @@ fn tokens_are_split(
     #[case] heavy: &str,
     #[case] light: &str,
 ) {
-    let tokens = [('a', 1.0), ('b', 4.0), ('c', 2.0), ('d', 3.0)];
+    let tokens = vec![('a', 1.0), ('b', 4.0), ('c', 2.0), ('d', 3.0)];
     assert_eq!(
-        split(kind, ratio, &tokens),
+        split(kind, ratio, tokens),
         (heavy.to_owned(), light.to_owned())
     );
 }

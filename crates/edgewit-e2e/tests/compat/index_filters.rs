@@ -45,7 +45,7 @@ impl Indices {
     }
 
     /// The indices in `answer`, or its error.
-    fn kept(&self, answer: &Value) -> Value {
+    fn kept(answer: &Value) -> Value {
         if let Some(cause) = answer.pointer("/error/root_cause/0") {
             return json!([answer["error"]["type"], cause["type"], cause["reason"]]);
         }
@@ -70,7 +70,7 @@ async fn indices_are_kept_as_listed() {
     let mut others = Vec::new();
     for case in list["answers"].as_array().unwrap() {
         let body = json!({"index_filter": case[0]}).to_string();
-        let found = indices.kept(&indices.caps("fields=at", &body).await);
+        let found = Indices::kept(&indices.caps("fields=at", &body).await);
         if found != case[1] {
             others.push(format!("{body}\n  {}\n  {found}", case[1]));
         }
@@ -119,6 +119,8 @@ async fn an_index_that_is_left_out_is_not_unmapped() {
 )]
 #[case::empty_query(r#"{"index_filter": {}}"#, 19, "Failed to parse")]
 #[case::no_field(r#"{"index_filter": {"term": {}}}"#, 28, "Failed to parse")]
+#[case::no_phrase(r#"{"index_filter": {"match_phrase": {}}}"#, 36, "Failed to parse")]
+#[case::empty_clause(r#"{"index_filter": {"bool": {"must": {}}}}"#, 36, "Failed to parse")]
 #[case::unknown(r#"{"index_filter": {"nope": {}}}"#, 27, "unknown query [nope]")]
 #[tokio::test]
 async fn a_body_that_is_refused(#[case] body: &str, #[case] col: u64, #[case] reason: &str) {

@@ -81,14 +81,8 @@ pub(super) fn render_hit<'a>(
         out.insert("_primary_term".into(), shard.primary_term().into());
     }
     let scored = !field_sorted || request.track_scores;
-    out.insert(
-        "_score".into(),
-        if scored {
-            score_value(hit.score)
-        } else {
-            Value::Null
-        },
-    );
+    let score = scored.then(|| score_value(hit.score));
+    out.insert("_score".into(), score.unwrap_or_default());
     if !request.hit_meta.no_stored_fields {
         let mut names = ignored::of(&searcher, hit.address)?;
         if let Some(rule) = &meta.shown_fields {

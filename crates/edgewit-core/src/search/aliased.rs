@@ -213,8 +213,6 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             }
             return;
         }
-        // They find the fields behind the aliases.
-        Query::CombinedFields(_) | Query::MoreLikeThis(_) => return,
         Query::QueryString(query) => {
             if query.fields.is_empty()
                 && let Some(fields) = defaults()
@@ -225,7 +223,10 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             return;
         }
         Query::Outside(query) => return rename(query, mappings, names),
-        Query::MatchAll { .. }
+        // Of these, the ones with fields find those behind the aliases themselves.
+        Query::CombinedFields(_)
+        | Query::MoreLikeThis(_)
+        | Query::MatchAll { .. }
         | Query::MatchNone
         | Query::Ids { .. }
         | Query::ParentId(_)
