@@ -20,6 +20,25 @@ pub enum Key {
 }
 
 impl Key {
+    /// `value` as a key, `None` for `NULL`, which equals nothing.
+    pub(super) fn of(value: Val) -> Option<Self> {
+        Some(match value {
+            Val::Null => return None,
+            Val::Whole(whole) => Self::Whole(whole),
+            Val::Real(real) => {
+                let whole = num_traits::AsPrimitive::<i64>::as_(real);
+                let is_whole =
+                    num_traits::AsPrimitive::<f64>::as_(whole).to_bits() == real.to_bits();
+                if is_whole || real == 0.0 {
+                    Self::Whole(whole)
+                } else {
+                    Self::Real(real.to_bits())
+                }
+            }
+            other => Self::Text(other.text()),
+        })
+    }
+
     /// About how many bytes the key keeps.
     #[must_use]
     pub fn size(&self) -> usize {
@@ -54,21 +73,7 @@ impl Bound {
         let value = self
             .value(context, field)
             .map_err(|bad| bad.error(context.dialect))?;
-        Ok(match value {
-            Val::Null => None,
-            Val::Whole(whole) => Some(Key::Whole(whole)),
-            Val::Real(real) => {
-                let whole = num_traits::AsPrimitive::<i64>::as_(real);
-                let is_whole =
-                    num_traits::AsPrimitive::<f64>::as_(whole).to_bits() == real.to_bits();
-                Some(if is_whole || real == 0.0 {
-                    Key::Whole(whole)
-                } else {
-                    Key::Real(real.to_bits())
-                })
-            }
-            other => Some(Key::Text(other.text())),
-        })
+        Ok(Key::of(value))
     }
 }
 

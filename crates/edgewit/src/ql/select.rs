@@ -1,17 +1,19 @@
 //! Running a `SELECT` of SQL: on one index, or on several tables and on the rows of other `SELECT`s (ADR 0331), each read
 //! once and one after another.
 
-use std::{future::Future, pin::Pin, sync::Arc};
+use std::{borrow::Cow, future::Future, pin::Pin, sync::Arc};
 
 use edgewit_core::sql::{
     SqlError,
     dsl::MAX_ROWS,
-    expression::{Context, Dialect},
+    expression::{Context, Dialect, Expr},
     grouped::Grouping,
     join::{Fetch, Join, Rows, Schema},
     kind::Kind,
+    memory::{self, Kept},
     parser::{Select, Source},
     rows::{self, Column},
+    subquery,
 };
 use serde_json::{Value, json};
 
@@ -38,6 +40,22 @@ impl Runner<'_> {
         whose: For,
     ) -> Pin<Box<dyn Future<Output = Result<Answer, SqlError>> + Send + 'a>> {
         Box::pin(async move {
+            // What the answers of its subqueries keep is held while the statement runs.
+            let mut kept = Kept::default();
+            let mut constant = Cow::Borrowed(select);
+            loop {
+                let subqueries = constant.subqueries();
+                if subqueries.is_empty() {
+                    break;
+                }
+                let found = self.answers(&subqueries, &mut kept).await?;
+                let replaced = constant.replaced(&|part| {
+                    let answer = found.iter().find(|(subquery, _)| subquery == part);
+                    answer.map(|(_, answer)| answer.clone())
+                });
+                constant = Cow::Owned(replaced);
+            }
+            let select = &*constant;
             if !select.tables.is_empty() {
                 return self.joined(select, whose).await;
             }
@@ -50,6 +68,28 @@ impl Runner<'_> {
             }
             self.single(select).await
         })
+    }
+
+    /// What each of `subqueries` stands for, those that are the same asked once.
+    async fn answers(
+        &self,
+        subqueries: &[&Expr],
+        kept: &mut Kept,
+    ) -> Result<Vec<(Expr, Expr)>, SqlError> {
+        let mut found: Vec<(Expr, Expr)> = Vec::new();
+        for part in subqueries {
+            if found.iter().any(|(known, _)| known == *part) {
+                continue;
+            }
+            let Some(asked) = subquery::asked(part) else {
+                continue;
+            };
+            let (columns, rows) = self.answer(&asked, For::Statement).await?;
+            kept.grew(memory::size_sent(&rows), "subquery", Dialect::Sql)?;
+            let answer = subquery::answered(part, &columns, rows)?;
+            found.push(((*part).clone(), answer));
+        }
+        Ok(found)
     }
 
     /// The answer of `select`, which reads one index or none.

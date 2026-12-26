@@ -132,6 +132,65 @@ impl Select {
                 Source::Select(select) => select.indices(found),
             }
         }
+        let mut subqueries = self.subqueries();
+        while let Some(subquery) = subqueries.pop() {
+            match subquery {
+                Expr::Select(select) | Expr::Exists(select) => select.indices(found),
+                Expr::InSelect(value, select) => {
+                    select.indices(found);
+                    value.subqueries(&mut subqueries);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The parts of its expressions that are answered by a `SELECT` of their own.
+    #[must_use]
+    pub fn subqueries(&self) -> Vec<&Expr> {
+        let columns = match &self.columns {
+            Columns::All => &[][..],
+            Columns::Named(columns) => columns,
+        };
+        let columns = columns.iter().filter_map(|column| match &column.item {
+            Item::Field(_) => None,
+            Item::Expression(expression) => Some(&expression.expr),
+        });
+        let exprs = columns
+            .chain(self.tables.iter().filter_map(|table| table.on.as_ref()))
+            .chain(&self.filter)
+            .chain(&self.group)
+            .chain(&self.having)
+            .chain(self.order.iter().map(|order| &order.expr));
+        let mut found = Vec::new();
+        for expr in exprs {
+            expr.subqueries(&mut found);
+        }
+        found
+    }
+
+    /// The statement with what `other` gives for a part of its expressions in the place of that part.
+    #[must_use]
+    pub fn replaced(&self, other: &dyn Fn(&Expr) -> Option<Expr>) -> Self {
+        let of = |expr: &Expr| expr.replaced(other);
+        let mut select = self.clone();
+        if let Columns::Named(columns) = &mut select.columns {
+            for column in columns {
+                if let Item::Expression(expression) = &mut column.item {
+                    expression.expr = of(&expression.expr);
+                }
+            }
+        }
+        for table in &mut select.tables {
+            table.on = table.on.as_ref().map(of);
+        }
+        select.filter = select.filter.as_ref().map(of);
+        select.having = select.having.as_ref().map(of);
+        select.group = select.group.iter().map(of).collect();
+        for order in &mut select.order {
+            order.expr = of(&order.expr);
+        }
+        select
     }
 
     /// Whether the statement answers grouped rows: it has `DISTINCT`, `GROUP BY` or an aggregate.

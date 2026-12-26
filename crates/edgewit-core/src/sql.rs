@@ -20,6 +20,7 @@ pub mod memory;
 pub mod parser;
 pub mod rows;
 pub mod scan;
+pub mod subquery;
 
 /// An error as the SQL plugin answers it: a status, `type`, `reason` and `details`.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::{Aggregate, Arith, Dialect, Expr, Join, signature::Function};
 use crate::sql::{
     lexer::Token,
-    parser::{Op, number},
+    parser::{Op, Select, number},
 };
 
 mod aggregate;
@@ -167,8 +167,13 @@ impl Reader<'_> {
         self.at += usize::from(negated);
         let left = Box::new(left);
         let asked = if self.is_word(0, "IN") && matches!(self.after(1), Some(Token::Symbol("("))) {
-            self.at += 2;
-            Expr::In(left, self.arguments()?)
+            self.at += 1;
+            if let Some(select) = self.select()? {
+                Expr::InSelect(left, select)
+            } else {
+                self.at += 1;
+                Expr::In(left, self.arguments()?)
+            }
         } else if self.take_word("BETWEEN") {
             let low = self.additive()?;
             self.word("AND")?;
@@ -250,6 +255,9 @@ impl Reader<'_> {
         let at = self.at;
         let expr = match self.token().ok_or(at)? {
             Token::Symbol("(") => {
+                if let Some(select) = self.select()? {
+                    return Ok(Expr::Select(select));
+                }
                 self.at += 1;
                 let inner = self.expr()?;
                 self.symbol(")")?;
@@ -260,6 +268,11 @@ impl Reader<'_> {
             Token::Quoted(name) => Expr::Field(name.clone()),
             Token::Name(word) => {
                 let word = word.clone();
+                if self.is_word(0, "EXISTS") && matches!(self.after(2), Some(Token::Select(_))) {
+                    self.at += 1;
+                    let select = self.select()?.ok_or(self.at)?;
+                    return Ok(Expr::Exists(select));
+                }
                 if let Some(special) = self.special(&word)? {
                     return Ok(special);
                 }
@@ -280,6 +293,19 @@ impl Reader<'_> {
         };
         self.at += 1;
         Ok(expr)
+    }
+
+    /// The `SELECT` in the parentheses that start here, `None` for other parentheses.
+    fn select(&mut self) -> Result<Option<Box<Select>>, usize> {
+        let (Some(Token::Symbol("(")), Some(Token::Select(select))) =
+            (self.after(0), self.after(1))
+        else {
+            return Ok(None);
+        };
+        let select = select.clone();
+        self.at += 2;
+        self.symbol(")")?;
+        Ok(Some(select))
     }
 
     /// A call of the function `word`, which `(` follows.

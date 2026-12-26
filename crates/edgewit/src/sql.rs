@@ -108,6 +108,7 @@ async fn run(
                     && format == Format::Jdbc
                     && !select.is_grouped()
                     && !select.index.is_empty()
+                    && select.subqueries().is_empty()
                     && select.offset == 0 =>
             {
                 cursor::first(&runner, &select, (&text, fetch))
@@ -115,11 +116,13 @@ async fn run(
                     .map(Answer::Page)
             }
             Ok(mut statement) => {
-                // `csv` and `raw` answer only the first page. A join has none: its rows come at once.
+                // `csv` and `raw` answer only the first page. A join or a subquery has none: its rows come at
+                // once.
                 if let Statement::Select(select) = &mut statement
                     && fetch > 0
                     && !select.is_grouped()
-                    && (format != Format::Jdbc || select.tables.is_empty())
+                    && (format != Format::Jdbc
+                        || select.tables.is_empty() && select.subqueries().is_empty())
                 {
                     select.limit = Some(select.limit.map_or(fetch, |limit| limit.min(fetch)));
                 }

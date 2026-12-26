@@ -7,7 +7,7 @@ use jiff::civil::DateTime;
 use serde_json::Value;
 
 use super::{
-    Arith, Dialect, Join,
+    Arith, Dialect, Join, Key,
     bind::{Bound, Node},
     conditions, convert,
     value::Val,
@@ -156,6 +156,12 @@ impl Bound {
                 }
                 found.into()
             }
+            Node::Among(value, keys, has_null) => match Key::of(of(value)?) {
+                Some(key) if keys.contains(&key) => Some(true),
+                Some(_) if !has_null => Some(false),
+                _ => None,
+            }
+            .into(),
             Node::Like(text, pattern) => match (of(text)?, of(pattern)?) {
                 (Val::Text(text), Val::Text(pattern)) => conditions::like(&text, &pattern).into(),
                 _ => Val::Null,
