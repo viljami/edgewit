@@ -11,8 +11,8 @@ on the [releases page](../releases/).
 
 1. **The last index settings.** `index.routing.allocation.enable`, `index.percolator.map_unmapped_fields_as_text` and a few
    others are refused as unknown. A definition copied from OpenSearch should work as it is.
-2. **Large joins and `parent` aggregations.** A `has_child` that matches most of a million documents takes three times as
-   long as in OpenSearch, and so does a `parent` aggregation in 1,000 buckets.
+2. **`terms` in `terms` with many values.** The 1,000 values of one field in each of the 1,000 values of another take 14
+   times as long as in OpenSearch, 640 ms for a million documents.
 
 ## Later, if you need it
 
