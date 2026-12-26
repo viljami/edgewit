@@ -45,9 +45,10 @@ pub(super) fn evacuate(state: &mut ClusterState, load: &Load, rules: &Rules) -> 
                 && state.over_limit(load, uuid, node, true).is_none()
         })
     };
+    let enables = state.enables();
     let find = |copy: Copy, on: &dyn Fn(&Copies) -> Vec<&String>| {
         copies().enumerate().find_map(|(position, (uuid, copies))| {
-            if !state.enable_of(uuid).allocates(copy) {
+            if !enables.of(uuid).allocates(copy) {
                 return None;
             }
             on(copies)

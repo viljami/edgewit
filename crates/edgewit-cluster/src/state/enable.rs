@@ -1,7 +1,11 @@
 //! Which shard copies may be allocated and rebalanced (ADR 0133), as OpenSearch's `enable` decider:
 //! `cluster.routing.allocation.enable` and `cluster.routing.rebalance.enable`, and those of an index (ADR 0308).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+
+use super::IndexShards;
 
 /// The setting that says which copies may be allocated to a node, by a move included.
 pub const ALLOCATION: &str = "cluster.routing.allocation.enable";
@@ -84,6 +88,23 @@ impl OfIndex {
     #[must_use]
     pub fn is_unset(&self) -> bool {
         *self == Self::default()
+    }
+}
+
+/// What is allowed for each index.
+#[derive(Debug, Clone, Copy)]
+pub struct Enables<'a> {
+    pub(super) cluster: Enable,
+    /// The indices, by UUID, once every member applies what they say themselves.
+    pub(super) indices: Option<&'a BTreeMap<String, IndexShards>>,
+}
+
+impl Enables<'_> {
+    /// What is allowed for the copies of index `uuid`.
+    #[must_use]
+    pub fn of(&self, uuid: &str) -> Enable {
+        let index = self.indices.and_then(|indices| indices.get(uuid));
+        index.map_or(self.cluster, |index| self.cluster.with(index.enable))
     }
 }
 

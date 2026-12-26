@@ -26,8 +26,9 @@ pub(super) fn balance(state: &mut ClusterState, load: &Load, rules: &Rules) {
         return;
     }
     let mut best: Option<Found<'_>> = None;
+    let enables = state.enables();
     for (uuid, shards) in &state.allocation {
-        let enable = state.enable_of(uuid);
+        let enable = enables.of(uuid);
         let found = [false, true]
             .into_iter()
             .filter(|primary| enable.rebalances(*primary))

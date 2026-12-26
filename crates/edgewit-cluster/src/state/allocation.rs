@@ -161,11 +161,12 @@ impl ClusterState {
 
 /// Brings the allocation in line with the members, the live set and the metadata.
 pub fn allocate(state: &mut ClusterState) {
+    let enables = state.enables();
     let enables: BTreeMap<String, Enable> = state
         .metadata
         .indices
         .keys()
-        .map(|uuid| (uuid.clone(), state.enable_of(uuid)))
+        .map(|uuid| (uuid.clone(), enables.of(uuid)))
         .collect();
     let indices = &state.metadata.indices;
     state

@@ -304,10 +304,17 @@ impl ClusterState {
     /// [`Self::enable`] for the copies of index `uuid`, whose own settings come first (ADR 0308).
     #[must_use]
     pub fn enable_of(&self, uuid: &str) -> enable::Enable {
-        let cluster = self.enable();
-        match self.metadata.indices.get(uuid) {
-            Some(index) if self.all_have(enable::SINCE_OF_INDEX) => cluster.with(index.enable),
-            _ => cluster,
+        self.enables().of(uuid)
+    }
+
+    /// [`Self::enable_of`] for many indices: the versions of the members are read once.
+    #[must_use]
+    pub fn enables(&self) -> enable::Enables<'_> {
+        enable::Enables {
+            cluster: self.enable(),
+            indices: self
+                .all_have(enable::SINCE_OF_INDEX)
+                .then_some(&self.metadata.indices),
         }
     }
 
