@@ -15,7 +15,7 @@ fn read(body: &Value) -> Result<AggKind, IndexError> {
 #[case::errors_shown(json!({"show_term_doc_count_error": true}), true, None)]
 #[case::hint(json!({"execution_hint": "map"}), false, Some("map"))]
 #[case::no_effect_deep(
-    json!({"collect_mode": "depth_first", "shard_size": 5, "value_type": "long", "shard_min_doc_count": 0}),
+    json!({"collect_mode": "depth_first", "shard_size": 5, "shard_min_doc_count": 0}),
     false,
     None
 )]
