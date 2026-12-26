@@ -105,6 +105,7 @@ fn a_part_ends_with_the_delimiter(
 #[case::accent(json!({"char_limit": 10}), &["123456789é2345"], &["123456789é", "2345"])]
 // OpenSearch cuts the character in two.
 #[case::not_within(json!({"char_limit": 2}), &["a😀b"], &["a", "😀", "b"])]
+#[case::limited(json!({"char_limit": 2, "max_chunk_limit": 2}), &["abcdef"], &["ab", "cdef"])]
 #[case::one_at_least(json!({"char_limit": 1}), &["😀😀"], &["😀", "😀"])]
 #[case::overlapping(json!({"char_limit": 10, "overlap_rate": 0.25, "max_chunk_limit": 3}), &["Hello, world! This is it"], &["Hello, wor", "orld! This", "is is it"])]
 fn a_part_has_so_many_characters(
