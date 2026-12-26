@@ -877,6 +877,26 @@ holds for orders written since 19.15.0; `POST /orders/_update_by_query` writes t
 inside may ask for words of a text and for objects in the items (19.18.0); if it does, orders of more than 64 items are read from
 `_source`. On a million items, a `match` in a `filter` with an average price takes 118 ms.
 
+### The best items of a bucket
+
+`top_hits` inside shows items instead of orders (vNEXT). Here, the cheapest of each color:
+
+```json
+GET /orders/_search
+{ "size": 0, "aggs": { "items": { "nested": { "path": "items" }, "aggs": {
+  "colors": { "terms": { "field": "items.color" }, "aggs": {
+    "cheapest": { "top_hits": { "size": 1, "sort": [ { "items.price": "asc" } ] } } } } } } } }
+```
+
+```json
+{ "_index": "orders", "_id": "7", "_nested": { "field": "items", "offset": 1 },
+  "_score": null, "_source": { "color": "red", "price": 9 }, "sort": [ 9 ] }
+```
+
+`_id` is the order, and `offset` the place of the item in it, from 0. Under `reverse_nested`, the hits are orders again.
+
+### Lists in lists
+
 Items can have lists of their own. Map `items.parts` as `nested` too, and go from one to the other in a query or an
 aggregation:
 
