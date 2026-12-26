@@ -9,9 +9,8 @@ on the [releases page](../releases/).
 
 ## Next
 
-1. **The index settings that are still missing.** Those that change answers are refused as
-   unknown: `index.query_string.lenient`, `index.analyze.max_token_count`, `index.write.wait_for_active_shards` and a few
-   more. A definition copied from OpenSearch should work as it is.
+1. **The last index settings.** `index.routing.allocation.enable`, `index.percolator.map_unmapped_fields_as_text` and a few
+   others are refused as unknown. A definition copied from OpenSearch should work as it is.
 2. **Large joins and `parent` aggregations.** A `has_child` that matches most of a million documents takes three times as
    long as in OpenSearch, and so does a `parent` aggregation in 1,000 buckets.
 

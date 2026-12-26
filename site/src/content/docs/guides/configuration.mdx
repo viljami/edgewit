@@ -208,6 +208,33 @@ apply as they are. So are the 62 settings that tune how OpenSearch stores, merge
 `gc_deletes`, `merge.policy.max_merged_segment`, `store.preload` and `translog.flush_threshold_size` (20.1.0). Any other
 setting is refused with OpenSearch's `settings_exception`.
 
+### Refuse searches with a wrong field name
+
+A search that names a field the index does not have finds nothing, so a typo looks like missing data. An index can answer
+with an error instead (vNEXT):
+
+```sh
+curl -X PUT localhost:9200/logs -H 'Content-Type: application/json' -d '{
+  "settings": {"index.query.parse.allow_unmapped_fields": false},
+  "mappings": {"properties": {"status": {"type": "integer"}}}
+}'
+
+curl localhost:9200/logs/_search -H 'Content-Type: application/json' -d '{"query": {"term": {"staus": 500}}}'
+# 400 query_shard_exception: No field mapping can be found for the field with name [staus]
+```
+
+- It holds for queries, sorts, `collapse`, `fields` and aggregations. Patterns such as `*_id` pass.
+- An existing index takes it while it is closed.
+
+More settings say what holds when a request does not (vNEXT):
+
+| Setting | Default | What it does |
+|---|---|---|
+| `index.query_string.lenient` | `false` | `true` leaves out a field that cannot hold the text, such as `status:abc`, instead of failing the search |
+| `index.query.max_nested_depth` | 20 | how many `nested` queries may be in each other |
+| `index.analyze.max_token_count` | 10,000 | the most tokens that `_analyze` makes |
+| `index.write.wait_for_active_shards` | 1 | how many copies of a shard a write waits for: a number, or `all` |
+
 ### Find slow searches and writes
 
 A slow log names the searches that take too long. Set how long that is, for the time to find the hits (`query`) and to
