@@ -19,6 +19,7 @@ pub mod identity;
 pub mod indices;
 pub(crate) mod on_behalf;
 pub mod provider;
+mod proxied;
 pub mod restrictions;
 pub mod saml;
 pub mod sign_in;
@@ -286,12 +287,16 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
     if let Some(RunAs(subject)) = request.extensions_mut().remove() {
         return authorize(&layer, subject, peer, access, request, next).await;
     }
+    let (peer, is_proxied) = match proxied::client(&layer.authc, peer, request.headers()) {
+        Ok(client) => client,
+        Err(response) => return *response,
+    };
     let client = peer.map(|peer| peer.ip());
     // A blocked client's password is not even checked, so it cannot keep the bcrypt checks busy either.
     if client.is_some_and(|client| layer.lockout.is_blocked(client, Instant::now())) {
         return sign_in::refuse_unchecked(&layer.authc);
     }
-    let credentials = sign_in::Credentials::take(&layer.authc, &mut request).await;
+    let credentials = sign_in::Credentials::take(&layer.authc, &mut request, is_proxied).await;
     let mut scope = layer
         .auditor
         .scope(&request, client.map(|client| client.to_string()));
