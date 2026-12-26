@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-agent-memory"
 description = "The memory of agents as OpenSearch's ML Commons plugin keeps it in memory containers: what is kept, what a model is asked about it and what its answers change, without calling anything (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
