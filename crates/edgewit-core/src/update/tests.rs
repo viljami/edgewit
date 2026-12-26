@@ -2,7 +2,12 @@ use rstest::rstest;
 use serde_json::json;
 
 use super::*;
-use crate::{catalog::IndexMeta, mapping::Mappings};
+use crate::{
+    catalog::IndexMeta,
+    mapping::Mappings,
+    search::source::SourceFilter,
+    shard::{Outcome, Written},
+};
 
 fn index() -> IndexMeta {
     let mappings = Mappings::parse(&json!({
@@ -172,4 +177,66 @@ fn flags_accept_their_text() {
         UpdateRequest::parse(r#"{"doc":{},"doc_as_upsert":"true","detect_noop":"false"}"#).unwrap();
     assert!(request.doc_as_upsert);
     assert!(!request.detect_noop);
+}
+
+fn written(outcome: Outcome) -> Written {
+    Written {
+        outcome,
+        version: 2,
+        seq_no: 7,
+        primary_term: 3,
+        copies: 1,
+    }
+}
+
+/// The `get` of an update of `{"title": "a", "n": 1}` with `body`, which is given `url`.
+fn shown(body: &str, url: Option<&str>) -> Option<Value> {
+    let source = url.map(|field| SourceFilter {
+        includes: vec![field.to_owned()],
+        ..SourceFilter::default()
+    });
+    let given = Given {
+        source,
+        ..Given::default()
+    };
+    let request = UpdateRequest::parse_with(body, given).unwrap();
+    let seen = Seen::by(&request)?;
+    let current = stored(r#"{"title":"a","n":1}"#);
+    let meta = index();
+    let change = request
+        .change(&Rules::of(&meta), "1", Some(&current), "i", "u")
+        .unwrap();
+    seen.keep(&change, Some(&current));
+    Some(seen.get(&written(Outcome::Updated)))
+}
+
+#[rstest]
+#[case::nothing_asked(r#"{"doc":{"n":2}}"#, None, None)]
+#[case::refused(r#"{"doc":{"n":2},"_source":false}"#, None, None)]
+#[case::everything(r#"{"doc":{"n":2},"_source":true}"#, None, Some(json!({"title": "a", "n": 2})))]
+#[case::a_noop(r#"{"doc":{"n":1},"_source":"n"}"#, None, Some(json!({"n": 1})))]
+#[case::url(r#"{"doc":{"n":2}}"#, Some("n"), Some(json!({"n": 2})))]
+#[case::body_before_url(r#"{"doc":{"n":2},"_source":"title"}"#, Some("n"), Some(json!({"title": "a"})))]
+#[case::body_refuses(r#"{"doc":{"n":2},"_source":false}"#, Some("n"), None)]
+fn an_update_shows_its_document(
+    #[case] body: &str,
+    #[case] url: Option<&str>,
+    #[case] source: Option<Value>,
+) {
+    let expected = source
+        .map(|source| json!({"_seq_no": 7, "_primary_term": 3, "found": true, "_source": source}));
+    assert_eq!(shown(body, url), expected);
+}
+
+#[test]
+fn the_first_document_is_kept() {
+    let request = UpdateRequest::parse(r#"{"doc":{},"_source":true}"#).unwrap();
+    let seen = Seen::by(&request).unwrap();
+    for source in ["{\"n\":1}", "{\"n\":2}"] {
+        seen.clone().keep(&Change::Index(source.to_owned()), None);
+    }
+    assert_eq!(
+        seen.get(&written(Outcome::Created))["_source"],
+        json!({"n": 1})
+    );
 }

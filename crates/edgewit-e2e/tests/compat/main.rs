@@ -276,6 +276,7 @@ mod typed_keys;
 mod unsigned_long;
 mod update;
 mod update_by_query;
+mod update_source;
 mod value_types;
 mod weighted_routing;
 mod width_aggs;

@@ -3,7 +3,7 @@ use std::{path::Path, sync::Arc};
 use rstest::rstest;
 
 use super::*;
-use crate::{catalog::Catalog, mapping::Mappings, shard::Outcome};
+use crate::{catalog::Catalog, mapping::Mappings, search::source::SourceFilter, shard::Outcome};
 
 fn parse(default_index: Option<&str>, lines: &[&str]) -> Result<Vec<Operation>, IndexError> {
     let mut parser = Parser::new(default_index.map(str::to_owned));
@@ -230,4 +230,47 @@ fn a_failed_write_to_a_copy_given_away_is_retried_elsewhere() {
         )
     );
     assert_eq!(refused.kind, ErrorKind::IllegalArgumentException);
+}
+
+/// The fields that an update of a bulk shows, when its action line, its body and the URL ask for these.
+fn asked(action: &str, body: &str, url: Option<&str>) -> Option<Vec<String>> {
+    let source = url.map(|field| SourceFilter {
+        includes: vec![field.to_owned()],
+        ..SourceFilter::default()
+    });
+    let mut parser = Parser::new(Some("logs".to_owned())).with_source(source);
+    let line = format!(r#"{{"update":{{"_id":"1"{action}}}}}"#);
+    assert!(parser.line(&line).unwrap().is_none());
+    let line = format!(r#"{{"doc":{{}}{body}}}"#);
+    let operation = parser.line(&line).unwrap().unwrap();
+    let Payload::Update(request) = operation.payload else {
+        panic!("not an update");
+    };
+    request.source.map(|source| source.includes)
+}
+
+#[rstest]
+#[case::nowhere("", "", None, None)]
+#[case::body("", r#","_source":"b""#, None, Some("b"))]
+#[case::url_before_body("", r#","_source":"b""#, Some("u"), Some("u"))]
+#[case::action_first(r#","_source":"a""#, r#","_source":"b""#, Some("u"), Some("a"))]
+#[case::null_is_nothing(r#","_source":null"#, r#","_source":"b""#, None, Some("b"))]
+fn the_action_line_asks_first(
+    #[case] action: &str,
+    #[case] body: &str,
+    #[case] url: Option<&str>,
+    #[case] expected: Option<&str>,
+) {
+    let expected = expected.map(|field| vec![field.to_owned()]);
+    assert_eq!(asked(action, body, url), expected);
+}
+
+#[test]
+fn a_list_is_no_source_of_an_action_line() {
+    let (kind, why) = reason(Some("logs"), &[r#"{"update":{"_id":"1","_source":["a"]}}"#]);
+    assert_eq!(kind, ErrorKind::IllegalArgumentException);
+    assert_eq!(
+        why,
+        "Malformed action/metadata line [1], expected a simple value for field [_source] but found [START_ARRAY]"
+    );
 }
