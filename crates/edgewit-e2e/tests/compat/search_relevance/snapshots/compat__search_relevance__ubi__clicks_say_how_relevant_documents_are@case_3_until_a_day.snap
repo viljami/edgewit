@@ -1,0 +1,41 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_relevance/ubi.rs
+expression: shown
+---
+{
+  "id": "[its id]",
+  "judgmentRatings": [
+    {
+      "query": "hat",
+      "ratings": [
+        {
+          "docId": "1",
+          "rating": "0.750"
+        },
+        {
+          "docId": "2",
+          "rating": "1.000"
+        },
+        {
+          "docId": "3",
+          "rating": "1.500"
+        },
+        {
+          "docId": "4",
+          "rating": "1.000"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "clickModel": "coec",
+    "endDate": "2026-01-31",
+    "maxRank": 20,
+    "startDate": "2026-01-01",
+    "ubiEventsIndex": "[the events]"
+  },
+  "name": "clicks",
+  "status": "COMPLETED",
+  "timestamp": "[time]",
+  "type": "UBI_JUDGMENT"
+}

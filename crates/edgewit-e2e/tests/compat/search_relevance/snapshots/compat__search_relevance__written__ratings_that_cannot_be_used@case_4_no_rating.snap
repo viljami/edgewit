@@ -1,0 +1,8 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_relevance/written.rs
+expression: "[&judgment[\"status\"], &json!(why)]"
+---
+[
+  "ERROR",
+  "rating for queryText hat must not be null"
+]

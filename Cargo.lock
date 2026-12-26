@@ -1167,6 +1167,7 @@ name = "edgewit-relevance"
 version = "0.0.0"
 dependencies = [
  "num-traits",
+ "rstest",
  "serde_json",
  "sha2 0.10.9",
 ]

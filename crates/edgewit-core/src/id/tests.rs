@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::*;
 use crate::error::ErrorKind;
 
@@ -59,4 +61,33 @@ fn document_ids_from_one_process_differ_only_in_their_time_and_counter() {
     assert_eq!(first[6..11], second[6..11]);
     let counter = |bytes: &[u8]| u32::from_be_bytes(bytes[11..].try_into().unwrap());
     assert!(counter(&second) > counter(&first));
+}
+
+#[test]
+fn uuids_are_random_ones_as_java_writes_them() {
+    let ids: HashSet<String> = (0..64)
+        .map(|_| super::uuid().expect("randomness"))
+        .collect();
+    assert_eq!(ids.len(), 64);
+    for id in ids {
+        let parts: Vec<&str> = id.split('-').collect();
+        let lengths: Vec<usize> = parts.iter().map(|part| part.len()).collect();
+        assert_eq!(lengths, [8, 4, 4, 4, 12], "{id}");
+        assert!(
+            id.chars()
+                .all(|c| c == '-' || matches!(c, '0'..='9' | 'a'..='f')),
+            "{id}"
+        );
+        assert!(parts[2].starts_with('4'), "{id}");
+        assert!(parts[3].starts_with(['8', '9', 'a', 'b']), "{id}");
+    }
+}
+
+#[test]
+fn random_numbers_are_below_the_end() {
+    let drawn: HashSet<u64> = (0..256)
+        .map(|_| super::random(3).expect("randomness"))
+        .collect();
+    assert_eq!(drawn, HashSet::from([0, 1, 2]));
+    assert_eq!(super::random(0).expect("randomness"), 0);
 }
