@@ -74,6 +74,7 @@ changelog_include = [
   "edgewit-ml",
   "edgewit-notifications",
   "edgewit-objectstore",
+  "edgewit-relevance",
   "edgewit-security",
   "edgewit-transform",
   "edgewit-wordpiece",
@@ -154,8 +155,7 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-relevance"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-security"
