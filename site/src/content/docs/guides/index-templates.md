@@ -91,4 +91,4 @@ index_template [logs] invalid, cause [Validation Failed:
 ```
 
 Mappings and the filters of aliases are checked with the component templates that go into them. The texts are those of
-OpenSearch 3.10.1 since vNEXT.
+OpenSearch 3.10.1 since 20.0.0.
