@@ -86,7 +86,7 @@
 
 | `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, those of the index, a field's analyzer, a `normalizer` (7.12.0), or a `tokenizer` with `char_filter`s and `filter`s (7.7.0), with offsets, types, positions and `explain` |
 
-| `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
+| `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped`, `ignore_unavailable` and an `index_filter` in the body (vNEXT) |
 
 | `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics, with [`groups`](../../guides/slow-searches/#which-page-searches-the-most) of searches (19.1.0) |
 
