@@ -458,6 +458,7 @@ mod kerberos;
 mod lockout;
 mod masked;
 mod metrics;
+mod models;
 mod pipelines;
 mod proxied;
 mod rank_eval;

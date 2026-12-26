@@ -41,11 +41,14 @@ async fn embeddings(
 pub fn serve(data: &TempDir) -> TestServer {
     let catalog = Catalog::open(data.path()).expect("a catalog");
     let engine = Engine::new(Arc::new(catalog), data.path(), 15 << 20);
+    engine.recover().expect("recover");
     let node = Node {
         data_dir: data.path().to_owned(),
         ..Node::default()
     };
-    TestServer::new(edgewit::app_with(Arc::new(engine), Arc::new(node)))
+    let engine = Arc::new(engine);
+    let app = edgewit::app_with(Arc::clone(&engine), Arc::new(node));
+    TestServer::new(edgewit::neural_queries::layer(app, engine))
 }
 
 /// A node that trusts the model server.

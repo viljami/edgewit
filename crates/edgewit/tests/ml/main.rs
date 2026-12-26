@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use setup::{App, app, reason, serve};
 
+mod embedding;
 mod refusals;
 mod setup;
 
