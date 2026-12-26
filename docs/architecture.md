@@ -478,6 +478,11 @@ another answer (`Makes`), and for `search_pipeline::request::two_phase`, whose n
 `crates/edgewit`, `neural_queries::asking` says what a `neural` and a `neural_sparse` query ask and where the answer goes. `edgewit-encoder`'s
 `sparse` runs a network with the head that guesses words, and `lookup` only a tokenizer with a table.
 
+**Ask a model anything (ADR 0345).** `inference` reads the options that the three `ml_inference` processors share, makes the body of a
+`_predict` with the paths and templates of `edgewit-ml`, and finds the parts of the answer (`answer`). The processors themselves are in
+`ingest::processor`, `search_pipeline::request` and `search_pipeline::response`. `Pipeline::before` stops at one that waits, as `after`
+does, and `search::piped` goes on there. For such a search `neural_queries::resolved` asks for its `neural` queries after that.
+
 ## Decisions
 
 Each decision is a file in [`docs/adr/`](adr/), named after its number and subject. `grep -h '^# ' docs/adr/*.md` lists
