@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.7.0](https://github.com/viljami/edgewit/compare/v22.6.0...v22.7.0) - 2026-12-26
+
+### Added
+
+- rerank hits with a model or by a number
+- small embedding models run inside Edgewit
+- search by meaning, with vectors that a model makes
+
+### Fixed
+
+- encryption on disk also covers what plugins had stored before
+
+### Other
+
+- edgewit-find and edgewit-ml count towards releases
+- edgewit-transform counts towards releases
+
 ## [22.6.0](https://github.com/viljami/edgewit/compare/v22.5.0...v22.6.0) - 2026-12-26
 
 ### Added
