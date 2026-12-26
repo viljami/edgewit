@@ -82,6 +82,9 @@ pub struct IndexShards {
     /// `index.routing.allocation.total_shards_per_node` (ADR 0141).
     #[serde(default, skip_serializing_if = "limit::PerNode::is_default")]
     pub per_node: limit::PerNode,
+    /// `index.routing.{allocation,rebalance}.enable` (ADR 0308), which come before the cluster's.
+    #[serde(default, skip_serializing_if = "enable::OfIndex::is_unset")]
+    pub enable: enable::OfIndex,
     /// Whether it is searched from a snapshot (ADR 0143): its data is in a repository, not on its nodes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub searchable: bool,
@@ -298,6 +301,16 @@ impl ClusterState {
         }
     }
 
+    /// [`Self::enable`] for the copies of index `uuid`, whose own settings come first (ADR 0308).
+    #[must_use]
+    pub fn enable_of(&self, uuid: &str) -> enable::Enable {
+        let cluster = self.enable();
+        match self.metadata.indices.get(uuid) {
+            Some(index) if self.all_have(enable::SINCE_OF_INDEX) => cluster.with(index.enable),
+            _ => cluster,
+        }
+    }
+
     /// Makes `live` the live members at clock `at`: a member that drops out left then, one that is back has not left.
     fn set_live(&mut self, live: &BTreeSet<String>, at: u64) {
         self.clock = self.clock.max(at);
@@ -324,7 +337,8 @@ impl ClusterState {
             .map_or_else(default_delayed_ms, |index| index.delayed_ms);
         self.members.contains_key(node)
             && self.left.get(node).is_some_and(|at| {
-                self.clock < at.saturating_add(delay) || !self.enable().allocates(Copy::Replica)
+                self.clock < at.saturating_add(delay)
+                    || !self.enable_of(uuid).allocates(Copy::Replica)
             })
     }
 

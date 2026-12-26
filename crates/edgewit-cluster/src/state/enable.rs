@@ -1,5 +1,5 @@
 //! Which shard copies may be allocated and rebalanced (ADR 0133), as OpenSearch's `enable` decider:
-//! `cluster.routing.allocation.enable` and `cluster.routing.rebalance.enable`.
+//! `cluster.routing.allocation.enable` and `cluster.routing.rebalance.enable`, and those of an index (ADR 0308).
 
 use serde::{Deserialize, Serialize};
 
@@ -12,6 +12,9 @@ pub const REBALANCE: &str = "cluster.routing.rebalance.enable";
 /// The first version that applies them, and [`super::transient`]; the cluster manager publishes them once every
 /// member runs it.
 pub const SINCE: (u64, u64) = (6, 0);
+
+/// The first version that applies the settings of an index.
+pub const SINCE_OF_INDEX: (u64, u64) = (23, 3);
 
 /// The values of [`ALLOCATION`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,26 +56,78 @@ pub struct Enable {
     pub allocation: Allocation,
     #[serde(default)]
     pub rebalance: Rebalance,
+    /// Whether `allocation` is the index's own.
+    #[serde(skip)]
+    of_index: bool,
+}
+
+/// What the settings of an index allow, `index.routing.{allocation,rebalance}.enable`: `None` leaves it to the cluster.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OfIndex {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allocation: Option<Allocation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rebalance: Option<Rebalance>,
+}
+
+impl OfIndex {
+    /// What the texts of the two settings allow, in any case.
+    #[must_use]
+    pub fn from_settings(allocation: Option<&str>, rebalance: Option<&str>) -> Self {
+        Self {
+            allocation: allocation.map(Allocation::read),
+            rebalance: rebalance.map(Rebalance::read),
+        }
+    }
+
+    /// Whether it leaves both to the cluster.
+    #[must_use]
+    pub fn is_unset(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+impl Allocation {
+    fn read(text: &str) -> Self {
+        match text.to_ascii_lowercase().as_str() {
+            "primaries" => Self::Primaries,
+            "new_primaries" => Self::NewPrimaries,
+            "none" => Self::None,
+            _ => Self::All,
+        }
+    }
+}
+
+impl Rebalance {
+    fn read(text: &str) -> Self {
+        match text.to_ascii_lowercase().as_str() {
+            "primaries" => Self::Primaries,
+            "replicas" => Self::Replicas,
+            "none" => Self::None,
+            _ => Self::All,
+        }
+    }
 }
 
 impl Enable {
     /// What the settings read with `get` allow, in any case, as OpenSearch reads them; everything when unset.
     #[must_use]
     pub fn from_settings(get: impl Fn(&str) -> Option<String>) -> Self {
-        let value = |name| get(name).map(|text| text.to_ascii_lowercase());
+        let value = |name| get(name).unwrap_or_default();
         Self {
-            allocation: match value(ALLOCATION).as_deref() {
-                Some("primaries") => Allocation::Primaries,
-                Some("new_primaries") => Allocation::NewPrimaries,
-                Some("none") => Allocation::None,
-                _ => Allocation::All,
-            },
-            rebalance: match value(REBALANCE).as_deref() {
-                Some("primaries") => Rebalance::Primaries,
-                Some("replicas") => Rebalance::Replicas,
-                Some("none") => Rebalance::None,
-                _ => Rebalance::All,
-            },
+            allocation: Allocation::read(&value(ALLOCATION)),
+            rebalance: Rebalance::read(&value(REBALANCE)),
+            of_index: false,
+        }
+    }
+
+    /// These, but for what `index` says itself.
+    #[must_use]
+    pub fn with(self, index: OfIndex) -> Self {
+        Self {
+            allocation: index.allocation.unwrap_or(self.allocation),
+            rebalance: index.rebalance.unwrap_or(self.rebalance),
+            of_index: index.allocation.is_some(),
         }
     }
 
@@ -110,23 +165,21 @@ impl Enable {
 
     /// Why the `enable` decider allows `copy` or not, in OpenSearch's words.
     #[must_use]
-    pub fn explain(self, copy: Copy) -> &'static str {
-        match (self.allocation, self.allocates(copy)) {
-            (Allocation::All, _) => "all allocations are allowed",
-            (Allocation::Primaries, true) => "primary allocations are allowed",
-            (Allocation::Primaries, false) => {
-                "replica allocations are forbidden due to cluster setting \
-                 [cluster.routing.allocation.enable=primaries]"
+    pub fn explain(self, copy: Copy) -> String {
+        let (what, value) = match (self.allocation, self.allocates(copy)) {
+            (Allocation::All, _) => return "all allocations are allowed".to_owned(),
+            (Allocation::Primaries, true) => return "primary allocations are allowed".to_owned(),
+            (Allocation::NewPrimaries, true) => {
+                return "new primary allocations are allowed".to_owned();
             }
-            (Allocation::NewPrimaries, true) => "new primary allocations are allowed",
+            (Allocation::Primaries, false) => ("replica allocations are forbidden", "primaries"),
             (Allocation::NewPrimaries, false) => {
-                "non-new primary allocations are forbidden due to cluster setting \
-                 [cluster.routing.allocation.enable=new_primaries]"
+                ("non-new primary allocations are forbidden", "new_primaries")
             }
-            (Allocation::None, _) => {
-                "no allocations are allowed due to cluster setting [cluster.routing.allocation.enable=none]"
-            }
-        }
+            (Allocation::None, _) => ("no allocations are allowed", "none"),
+        };
+        let of = if self.of_index { "index" } else { "cluster" };
+        format!("{what} due to {of} setting [{of}.routing.allocation.enable={value}]")
     }
 }
 

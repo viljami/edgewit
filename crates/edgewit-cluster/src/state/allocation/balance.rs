@@ -6,7 +6,6 @@ use crate::state::{
     ClusterState, Copies,
     awareness::Placing,
     disk::Level,
-    enable::Enable,
     load::{Load, THRESHOLD},
 };
 
@@ -22,12 +21,13 @@ struct Found<'a> {
 
 /// Starts the move that evens out the most, when every shard has all its copies in sync: a copy of the index whose
 /// nodes differ most in weight, a replica before a primary.
-pub(super) fn balance(state: &mut ClusterState, load: &Load, rules: &Rules, enable: Enable) {
+pub(super) fn balance(state: &mut ClusterState, load: &Load, rules: &Rules) {
     if !state.is_settled() {
         return;
     }
     let mut best: Option<Found<'_>> = None;
     for (uuid, shards) in &state.allocation {
+        let enable = state.enable_of(uuid);
         let found = [false, true]
             .into_iter()
             .filter(|primary| enable.rebalances(*primary))
