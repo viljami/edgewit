@@ -8,7 +8,7 @@ use super::*;
 fn request(model: &str, texts: &[&str]) -> Request {
     Request {
         model: model.to_owned(),
-        question: None,
+        wish: Wish::Vector,
         texts: texts.iter().map(|text| (*text).to_owned()).collect(),
     }
 }
@@ -16,7 +16,10 @@ fn request(model: &str, texts: &[&str]) -> Request {
 #[test]
 fn a_document_waits_until_the_model_answered() {
     let mut models = Models::default();
-    assert_eq!(models.vectors("m", &["a", "b"], 1).unwrap(), None);
+    assert_eq!(
+        models.answers("m", Wish::Vector, &["a", "b"], 1).unwrap(),
+        None
+    );
     assert_eq!(models.pending(), 2);
     assert!(models.take_wait());
     assert!(!models.take_wait(), "only once");
@@ -25,7 +28,9 @@ fn a_document_waits_until_the_model_answered() {
     assert_eq!(models.pending(), 0);
     let vectors = vec![json!([1]), json!([2])];
     models.answer(request("m", &["a", "b"]), Ok(vectors));
-    let known = models.vectors("m", &["b", "a", "b"], 1).unwrap();
+    let known = models
+        .answers("m", Wish::Vector, &["b", "a", "b"], 1)
+        .unwrap();
     assert_eq!(known, Some(vec![json!([2]), json!([1]), json!([2])]));
     assert!(!models.take_wait());
 }
@@ -34,8 +39,8 @@ fn a_document_waits_until_the_model_answered() {
 fn only_what_is_missing_is_asked_and_each_model_apart() {
     let mut models = Models::default();
     models.answer(request("m", &["a"]), Ok(vec![json!([1])]));
-    models.vectors("m", &["a", "b"], 1).unwrap();
-    models.vectors("other", &["a"], 1).unwrap();
+    models.answers("m", Wish::Vector, &["a", "b"], 1).unwrap();
+    models.answers("other", Wish::Vector, &["a"], 1).unwrap();
     let asked = models.requests();
     assert_eq!(asked, [request("m", &["b"]), request("other", &["a"])]);
 }
@@ -44,21 +49,38 @@ fn only_what_is_missing_is_asked_and_each_model_apart() {
 fn the_scores_for_a_question_are_neither_those_for_another_nor_vectors() {
     let mut models = Models::default();
     let asked = |question: &str| Request {
-        question: Some(question.to_owned()),
+        wish: Wish::Score(question.to_owned()),
         ..request("m", &["a"])
     };
-    assert_eq!(models.scores("m", "q", &["a"]).unwrap(), None);
-    assert_eq!(models.scores("m", "r", &["a"]).unwrap(), None);
-    assert_eq!(models.vectors("m", &["a"], 1).unwrap(), None);
+    assert_eq!(
+        models
+            .answers("m", Wish::Score("q".to_owned()), &["a"], 1)
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        models
+            .answers("m", Wish::Score("r".to_owned()), &["a"], 1)
+            .unwrap(),
+        None
+    );
+    assert_eq!(models.answers("m", Wish::Vector, &["a"], 1).unwrap(), None);
     let requests = models.requests();
     assert_eq!(requests, [asked("q"), asked("r"), request("m", &["a"])]);
     models.answer(asked("q"), Ok(vec![json!(0.5)]));
     assert_eq!(
-        models.scores("m", "q", &["a"]).unwrap(),
+        models
+            .answers("m", Wish::Score("q".to_owned()), &["a"], 1)
+            .unwrap(),
         Some(vec![json!(0.5)])
     );
-    assert_eq!(models.scores("m", "r", &["a"]).unwrap(), None);
-    assert_eq!(models.vectors("m", &["a"], 1).unwrap(), None);
+    assert_eq!(
+        models
+            .answers("m", Wish::Score("r".to_owned()), &["a"], 1)
+            .unwrap(),
+        None
+    );
+    assert_eq!(models.answers("m", Wish::Vector, &["a"], 1).unwrap(), None);
 }
 
 #[rstest]
@@ -71,7 +93,7 @@ fn a_request_has_the_texts_of_a_batch_of_documents_and_none_twice(
 ) {
     let mut models = Models::default();
     for texts in [&["a", "b", "a"][..], &["b"], &["c"], &["d", "a"]] {
-        models.vectors("m", texts, batch).unwrap();
+        models.answers("m", Wish::Vector, texts, batch).unwrap();
     }
     let asked: Vec<_> = models
         .requests()
@@ -87,15 +109,25 @@ fn an_error_is_the_answer_of_its_texts_only() {
     let error = IndexError::illegal_argument("no");
     models.answer(request("m", &["a"]), Err(error.clone()));
     models.answer(request("m", &["b"]), Ok(vec![json!([1])]));
-    assert_eq!(models.vectors("m", &["b", "a"], 1).unwrap_err(), error);
-    assert!(models.vectors("m", &["b"], 1).unwrap().is_some());
+    assert_eq!(
+        models
+            .answers("m", Wish::Vector, &["b", "a"], 1)
+            .unwrap_err(),
+        error
+    );
+    assert!(
+        models
+            .answers("m", Wish::Vector, &["b"], 1)
+            .unwrap()
+            .is_some()
+    );
 }
 
 #[test]
-fn an_answer_has_a_vector_for_each_text() {
+fn there_is_an_answer_for_each_text() {
     let mut models = Models::default();
     models.answer(request("m", &["a", "b"]), Ok(vec![json!([1])]));
-    let refused = models.vectors("m", &["a"], 1).unwrap_err();
+    let refused = models.answers("m", Wish::Vector, &["a"], 1).unwrap_err();
     assert_eq!(refused.reason, "the model [m] gave 1 answers for 2 texts");
 }
 
@@ -105,14 +137,16 @@ fn the_answers_fit_in_memory() {
     let vector = json!(vec![0; MAX_NUMBERS / 2]);
     let answer = |models: &mut Models, text: &str, vector: Value| {
         models.answer(request("m", &[text]), Ok(vec![vector]));
-        models.vectors("m", &[text], 1)
+        models.answers("m", Wish::Vector, &[text], 1)
     };
     assert!(answer(&mut models, "a", vector.clone()).is_ok());
     assert!(
         answer(&mut models, "b", vector).is_ok(),
         "as many as may be"
     );
-    let refused = answer(&mut models, "c", json!([1])).unwrap_err().reason;
+    let refused = answer(&mut models, "c", json!({"w": 1}))
+        .unwrap_err()
+        .reason;
     assert!(
         refused.starts_with("a model gave more than 4000000 numbers"),
         "{refused}"

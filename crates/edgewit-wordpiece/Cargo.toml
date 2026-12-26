@@ -14,3 +14,6 @@ workspace = true
 flate2 = "1.1"
 regex-syntax = "0.8"
 unicode-normalization = "0.1"
+
+[dev-dependencies]
+rstest = "0.26"

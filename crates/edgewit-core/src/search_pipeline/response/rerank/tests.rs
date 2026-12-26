@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::*;
 use crate::{
-    ingest::models::{Models, Request},
+    ingest::models::{Models, Request, Wish},
     search_pipeline::State,
 };
 
@@ -115,7 +115,7 @@ fn a_model_reads_the_fields_of_each_hit_and_gives_the_scores() {
     let requests = models.requests();
     let expected = Request {
         model: "m".to_owned(),
-        question: Some("q".to_owned()),
+        wish: Wish::Score("q".to_owned()),
         texts: ["one5[x, y]", "shown1 2", "null"]
             .map(str::to_owned)
             .to_vec(),

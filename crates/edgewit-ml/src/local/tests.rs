@@ -88,10 +88,10 @@ fn a_repository_says_what_a_pretrained_model_is() {
     );
 
     let mut refused = |said: &Value| wanted.complete(said, String::new()).unwrap_err().reason;
-    said["function_name"] = json!("SPARSE_ENCODING");
+    said["function_name"] = json!("QUESTION_ANSWERING");
     assert_eq!(
         refused(&said),
-        "[function_name] SPARSE_ENCODING is not supported by Edgewit"
+        "[function_name] QUESTION_ANSWERING is not supported by Edgewit"
     );
     let empty = json!({"function_name": "text_embedding"});
     assert_eq!(refused(&empty), "model config is null");
@@ -137,6 +137,8 @@ fn a_model_inside_edgewit_is_deployed_before_it_is_called() {
 #[rstest]
 #[case::vectors(Function::TextEmbedding, "text_embedding", "text_similarity")]
 #[case::comparisons(Function::TextSimilarity, "text_similarity", "text_embedding")]
+#[case::words(Function::SparseEncoding, "sparse_encoding", "text_embedding")]
+#[case::words_of_questions(Function::SparseTokenize, "sparse_tokenize", "zork")]
 fn a_model_does_one_thing(#[case] function: Function, #[case] own: &str, #[case] other: &str) {
     assert_eq!(Function::named(function.name()), Some(function));
     assert_eq!(function.name(), own.to_uppercase());
@@ -167,6 +169,26 @@ fn a_repository_says_that_a_pretrained_model_compares_texts() {
         json!({"model_task_type": "text_similarity", "model_config": {"model_type": "bert"}});
     wanted.complete(&said, String::new()).unwrap();
     assert_eq!(content(&wanted).function, Function::TextSimilarity);
+}
+
+#[rstest]
+#[case::encoder("sparse_encoding", "SPARSE_TOKENIZE")]
+#[case::tokenizer("sparse_tokenize", "SPARSE_ENCODING")]
+fn models_that_find_words_stand_in_for_each_other_and_need_no_config(
+    #[case] name: &str,
+    #[case] other: &str,
+) {
+    let wanted = read(&json!({"function_name": name, "url": "https://x/m.zip"}));
+    let function = content(&wanted).function;
+    assert_eq!(function.name(), name.to_uppercase());
+    assert_eq!(function.check(other), Ok(()));
+    let mut wanted = read(&json!({}));
+    let said = json!({"function_name": name});
+    wanted.complete(&said, String::new()).unwrap();
+    assert_eq!(
+        (content(&wanted).function, &wanted.config),
+        (function, &None)
+    );
 }
 
 #[test]

@@ -243,6 +243,7 @@ fn a_script_may_make_one_vector_itself(#[case] code: &str, #[case] is_tanh: bool
             dense: Some(dense),
             is_normalized: true,
             is_sigmoid: false,
+            words: None,
         }
     );
 }

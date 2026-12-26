@@ -181,3 +181,15 @@ fn a_scale_is_the_same_for_every_vector() {
         "{vectors}"
     );
 }
+
+#[rstest]
+#[case::as_wide_as_both(4, 3, true)]
+#[case::too_many_numbers_come_in(5, 3, false)]
+#[case::the_next_takes_others(4, 2, false)]
+fn a_layer_joins_what_is_as_wide(#[case] width: usize, #[case] next: usize, #[case] joins: bool) {
+    let layer = |inputs: usize, outputs: usize| Linear {
+        weight: Array2::zeros((inputs, outputs)),
+        bias: Array1::zeros(outputs),
+    };
+    assert_eq!(layer(4, 3).joins(width, &layer(next, 1)), joins);
+}

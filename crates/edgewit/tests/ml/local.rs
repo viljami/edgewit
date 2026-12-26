@@ -19,7 +19,7 @@ use crate::{
 /// The hash of a model that nobody has.
 const OTHER: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
-fn archives() -> PathBuf {
+pub fn archives() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../edgewit-encoder/tests/files")
 }
 
@@ -58,7 +58,7 @@ fn vectors() -> Value {
 
 /// A node that may run models in one MiB.
 #[fixture]
-async fn node() -> App {
+pub async fn node() -> App {
     let models = Router::new().fallback(models).with_state(archives());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -106,13 +106,13 @@ impl App {
         panic!("{answer} takes too long");
     }
 
-    async fn registered(&self, name: &str, changes: &Value) -> Value {
+    pub async fn registered(&self, name: &str, changes: &Value) -> Value {
         let wanted = self.wanted(name, changes);
         self.over(&self.done(&format!("POST {MODELS}/_register"), wanted).await)
             .await
     }
 
-    async fn deployed(&self, name: &str) -> Value {
+    pub async fn deployed(&self, name: &str) -> Value {
         let (status, answer) = self
             .call(&format!("POST {MODELS}/{name}/_deploy"), None)
             .await;
