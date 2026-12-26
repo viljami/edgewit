@@ -171,9 +171,12 @@ async fn a_search_goes_on_when_its_client_stops_waiting() {
     )
     .await;
 
-    // A fast node may be done already.
+    // A fast node may be done already, and OpenSearch says `SUCCEEDED` for the moment before it keeps the result.
     let state = answer["state"].as_str().expect("a state");
-    assert!(["RUNNING", "PERSISTING"].contains(&state), "{answer}");
+    assert!(
+        ["RUNNING", "SUCCEEDED", "PERSISTING"].contains(&state),
+        "{answer}"
+    );
     let waited = ok(
         "GET",
         &format!("{}?wait_for_completion_timeout=10s", path(&answer)),
