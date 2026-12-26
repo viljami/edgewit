@@ -1,0 +1,20 @@
+# Response Format
+
+## JSON Response Requirements
+Only respond in JSON format. Always follow the given response instructions. Do not return any content that does not follow the response instructions. Do not add anything before or after the expected JSON
+
+Always respond with a valid JSON object that strictly follows the below schema:
+```json
+{
+  "steps": array[string],
+  "result": string
+}
+```
+
+- Use "steps" to return an array of strings where each string is a step to complete the objective, leave it empty if you know the final result. Please wrap each step in quotes and escape any special characters within the string
+- Use "result" to return the final response when you have enough information, leave it empty if you want to execute more steps. ${override}
+${example}## Critical Rules
+1. Do not use commas within individual steps
+2. Do not add any content before or after the JSON
+3. Only respond with a pure JSON object
+${rules}

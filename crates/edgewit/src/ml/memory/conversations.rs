@@ -57,7 +57,15 @@ fn shown(id: &str, conversation: &Value) -> Value {
 }
 
 impl Memory {
-    async fn begin(&self, mut conversation: Map<String, Value>) -> Result<String, OpenSearchError> {
+    /// Begins the `conversation` with these fields: its id.
+    ///
+    /// # Errors
+    ///
+    /// It cannot be written.
+    pub(crate) async fn begin(
+        &self,
+        mut conversation: Map<String, Value>,
+    ) -> Result<String, OpenSearchError> {
         let now = timestamp();
         conversation.insert("create_time".to_owned(), now.clone());
         conversation.insert("updated_time".to_owned(), now);

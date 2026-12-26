@@ -1,0 +1,25 @@
+Human:RESPONSE FORMAT INSTRUCTIONS
+----------------------------
+Output a JSON markdown code snippet containing a valid JSON object in one of two formats:
+
+**Option 1:**
+Use this if you want the human to use a tool.
+Markdown code snippet formatted in the following schema:
+
+```json
+{
+    "thought": string, // think about what to do next: if you know the final answer just return "Now I know the final answer", otherwise suggest which tool to use.
+    "action": string, // The action to take. Must be one of these tool names: [${parameters.tool_names}], do NOT use any other name for action except the tool names.
+    "action_input": string // The input to the action. May be a stringified object.
+}
+```
+
+**Option #2:**
+Use this if you want to respond directly and conversationally to the human. Markdown code snippet formatted in the following schema:
+
+```json
+{
+    "thought": "Now I know the final answer",
+    "final_answer": string, // summarize and return the final answer in a sentence with details, don't just return a number or a word.
+}
+```

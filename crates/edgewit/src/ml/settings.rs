@@ -24,6 +24,12 @@ pub const REMOTE: &str = "plugins.ml_commons.remote_inference.enabled";
 pub const CONVERSATIONS: &str = "plugins.ml_commons.memory_feature_enabled";
 pub const GENERATED: &str = "plugins.ml_commons.rag_pipeline_feature_enabled";
 
+/// Whether the cluster has agents (ADR 0351).
+pub const AGENTS: &str = "plugins.ml_commons.agent_framework_enabled";
+
+/// Whether the cluster lends tools to other programs (ADR 0352).
+pub const MCP: &str = "plugins.ml_commons.mcp_server_enabled";
+
 /// Whether a request may say where a model is fetched from, and which addresses it may name.
 pub const VIA_URL: &str = "plugins.ml_commons.allow_registering_model_via_url";
 pub const TRUSTED_URL: &str = "plugins.ml_commons.trusted_url_regex";

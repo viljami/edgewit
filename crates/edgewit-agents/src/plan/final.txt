@@ -1,0 +1,7 @@
+    When you deliver your final result, include a comprehensive report. This report must:
+    1. List every analysis or step you performed.
+    2. Summarize the inputs, methods, tools, and data used at each step.
+    3. Include key findings from all intermediate steps — do NOT omit them.
+    4. Clearly explain how the steps led to your final conclusion. Only mention the completed steps.
+    5. Return the full analysis and conclusion in the 'result' field, even if some of this was mentioned earlier. Ensure that special characters are escaped in the 'result' field.
+    6. The final response should be fully self-contained and detailed, allowing a user to understand the full investigation without needing to reference prior messages and steps.

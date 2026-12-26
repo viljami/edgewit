@@ -53,6 +53,10 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   model, to tag, translate, rewrite or sum up (22.10.0).
 - **[Answers from your documents](https://viljami.github.io/edgewit/guides/answers-from-documents/):** a language model answers a question out of
   the hits, says which ones, and remembers the conversation (vNEXT).
+- **[Agents](https://viljami.github.io/edgewit/guides/agents/):** a language model looks at your indices, searches as often as it needs to, or
+  plans the steps first, and answers, with the rights of the user who asks (vNEXT).
+- **[MCP server](https://viljami.github.io/edgewit/guides/mcp-server/):** Claude, an editor or any other assistant that speaks the Model Context
+  Protocol uses your searches as tools (vNEXT).
 - **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small models for embeddings, rankings and words run on the machine itself, without a
   network or a GPU (22.7.0).
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing

@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::{At, Registry, TASKS};
 use crate::{
@@ -15,6 +15,7 @@ pub(super) const MAX_TASKS: usize = 200;
 
 pub(super) const REGISTER: &str = "REGISTER_MODEL";
 pub(super) const DEPLOY: &str = "DEPLOY_MODEL";
+pub(super) const AGENT: &str = "AGENT_EXECUTION";
 
 /// The function of models over the network.
 const REMOTE: &str = "REMOTE";
@@ -29,6 +30,7 @@ impl Registry {
                 function_name: REMOTE.to_owned(),
                 state: State::Completed,
                 error: None,
+                response: None,
                 worker_node: vec![at.node.to_owned()],
                 create_time: at.now,
                 last_update_time: None,
@@ -53,6 +55,7 @@ impl Registry {
                 function_name: function.to_owned(),
                 state: State::Created,
                 error: None,
+                response: None,
                 worker_node: vec![at.node.to_owned()],
                 create_time: at.now,
                 last_update_time: None,
@@ -90,7 +93,14 @@ impl Registry {
         } else {
             State::Completed
         };
-        task.error = error;
+        match error {
+            // Agents say it in their answer.
+            Some(why) if task.task_type == AGENT => {
+                let answer = task.response.get_or_insert_with(Map::new);
+                answer.insert("error_message".to_owned(), why.into());
+            }
+            error => task.error = error,
+        }
         task.model_id = model.map(str::to_owned).or(task.model_id);
         task.last_update_time = Some(now);
         self.tasks.put(id, task);

@@ -1,0 +1,13 @@
+Here are examples of valid responses following the required JSON schema:
+
+Example 1 - When you need to execute steps:
+{
+	"steps": ["This is an example step", "this is another example step"],
+	"result": ""
+}
+
+Example 2 - When you have the final result:
+{
+	"steps": [],
+	"result": "This is an example result\n with escaped special characters"
+}

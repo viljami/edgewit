@@ -1,6 +1,8 @@
-//! Everything that is kept: connectors, models, groups and tasks, and the rules between them.
+//! Everything that is kept: connectors, models, groups, agents and tasks, and the rules between them.
 
+mod agents;
 pub mod local;
+mod served;
 mod tasks;
 
 use serde::{Deserialize, Serialize};
@@ -8,11 +10,13 @@ use serde_json::{Value, json};
 
 use crate::{
     Refusal,
+    agent::Agent,
     connector::Connector,
     fields::{Fields, flag, list, object, text, written},
     group::Group,
     id,
     model::{Model, Registration, Source, State},
+    served::Served,
     table::{MAX, Table},
     task::Task,
 };
@@ -22,6 +26,7 @@ pub const CONNECTORS: &str = ".plugins-ml-connector";
 pub const MODELS: &str = ".plugins-ml-model";
 pub const GROUPS: &str = ".plugins-ml-model-group";
 pub const TASKS: &str = ".plugins-ml-task";
+pub const AGENTS: &str = ".plugins-ml-agent";
 
 /// Makes a new id.
 pub type NewId<'a> = &'a dyn Fn() -> Result<String, Refusal>;
@@ -34,6 +39,8 @@ pub struct Registry {
     pub models: Table<Model>,
     pub groups: Table<Group>,
     pub tasks: Table<Task>,
+    pub agents: Table<Agent>,
+    pub served: Table<Served>,
 }
 
 /// Where and when a change is made.

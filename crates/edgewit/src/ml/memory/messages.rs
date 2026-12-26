@@ -87,7 +87,7 @@ fn shown((id, mut message): (String, Value)) -> Value {
 
 impl Memory {
     /// The message `id`, of a conversation that the user may see.
-    async fn message(&self, id: &str) -> Result<Value, OpenSearchError> {
+    pub(super) async fn message(&self, id: &str) -> Result<Value, OpenSearchError> {
         let found = self.document(MESSAGES, id).await?;
         let found = found.ok_or_else(|| missing("Message", id))?;
         let within = found["memory_id"].as_str().unwrap_or_default();
