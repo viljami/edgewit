@@ -4,7 +4,7 @@ description: Have a model tag documents when they come in, rewrite a search befo
 ---
 
 Some models make vectors, and [others rank](../reranking/). Others again sort text into classes, translate it, pick names out of it, or answer
-in sentences. The processor `ml_inference` (vNEXT) works with all of them, as in OpenSearch. You say which values go to the model, and
+in sentences. The processor `ml_inference` (22.10.0) works with all of them, as in OpenSearch. You say which values go to the model, and
 where its answer goes.
 
 It runs in three places:
