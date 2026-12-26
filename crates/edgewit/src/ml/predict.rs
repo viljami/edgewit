@@ -9,24 +9,24 @@ use axum::{
 use edgewit_ml::{
     pre::Input,
     predict::input,
+    registry::Registry,
     tensor::{self, Output},
 };
 
 use super::{Params, checked, parse, settings, store};
-use crate::{error::OpenSearchError, render, state::AppState};
+use crate::{error::OpenSearchError, node::Node, render, state::AppState};
 
-/// What the model `id` says to `input`.
+/// What the model `id` of `registry` says to `input`.
 ///
 /// # Errors
 ///
 /// The model is not there or may not be called, or its server refuses the call.
-pub async fn outputs(
-    state: &AppState,
+pub async fn ask(
+    node: &Node,
+    registry: &Registry,
     id: &str,
     input: impl FnOnce() -> Result<Input, OpenSearchError>,
 ) -> Result<Vec<Output>, OpenSearchError> {
-    let node = &state.node;
-    let registry = store::read(state).await?;
     let connector = registry.called(id, node.settings.is_on(settings::AUTO_DEPLOY))?;
     let input = input()?;
     Ok(node.ml.call(&node.settings, connector, &input).await?)
@@ -41,7 +41,8 @@ async fn answered(
 ) -> Result<Response, Response> {
     let pretty = checked(uri, query, &[])?;
     let read = || Ok(input(algorithm, &parse(body, "request body is required")?)?);
-    let outputs = outputs(state, id, read).await?;
+    let registry = store::read(state).await?;
+    let outputs = ask(&state.node, &registry, id, read).await?;
     Ok(render::json(&tensor::answer(&outputs), pretty))
 }
 

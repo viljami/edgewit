@@ -55,6 +55,7 @@ pub mod metrics;
 pub mod mget;
 pub mod ml;
 pub mod msearch;
+pub mod neural_queries;
 pub mod node;
 pub mod nodes;
 pub mod nodes_stats;

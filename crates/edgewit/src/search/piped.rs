@@ -39,6 +39,30 @@ pub(crate) struct Asked<'a> {
     pub routing: Option<String>,
 }
 
+impl Asked<'_> {
+    /// The pipeline that runs, if any.
+    ///
+    /// # Errors
+    ///
+    /// A pipeline that is not there, or that is wrong.
+    pub(crate) fn pipeline(self, engine: &Engine) -> Result<Option<Pipeline>, OpenSearchError> {
+        match (self.named, self.own) {
+            (Some(_), Some(Value::Object(_))) => Err(both()),
+            (None, Some(inline @ Value::Object(_))) => Ok(Some(Pipeline::parse(AD_HOC, &inline)?)),
+            (named, own) => {
+                let name = named.map(str::to_owned);
+                let name = name.or_else(|| own.as_ref().map(java::to_string));
+                let given = |index| engine.catalog().default_search_pipeline(index);
+                let name = name.or_else(|| self.index.and_then(given));
+                name.filter(|name| name != NONE)
+                    .map(|name| engine.search_pipelines().pipeline(&name))
+                    .transpose()
+                    .map_err(OpenSearchError::from)
+            }
+        }
+    }
+}
+
 impl Piped {
     /// The pipeline that `asked` runs, with the search `parsed` and its `body` as the pipeline leaves them.
     ///
@@ -51,19 +75,7 @@ impl Piped {
         mut parsed: SearchRequest,
         body: Bytes,
     ) -> Result<(Option<Self>, SearchRequest, Bytes), OpenSearchError> {
-        let pipeline = match (asked.named, asked.own) {
-            (Some(_), Some(Value::Object(_))) => return Err(both()),
-            (None, Some(inline @ Value::Object(_))) => Some(Pipeline::parse(AD_HOC, &inline)?),
-            (named, own) => {
-                let name = named.map(str::to_owned);
-                let name = name.or_else(|| own.as_ref().map(java::to_string));
-                let given = |index| engine.catalog().default_search_pipeline(index);
-                let name = name.or_else(|| asked.index.and_then(given));
-                name.filter(|name| name != NONE)
-                    .map(|name| engine.search_pipelines().pipeline(&name))
-                    .transpose()?
-            }
-        };
+        let pipeline = asked.pipeline(engine)?;
         let Some(pipeline) = pipeline else {
             hybrid::give(&mut parsed, None)?;
             return Ok((None, parsed, body));

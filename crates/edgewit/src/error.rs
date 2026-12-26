@@ -47,6 +47,12 @@ impl OpenSearchError {
         self.status
     }
 
+    /// The type of the error, and its reason.
+    #[must_use]
+    pub(crate) fn said(&self) -> (&str, &str) {
+        (self.kind, &self.reason)
+    }
+
     /// A 400 `illegal_argument_exception`.
     #[must_use]
     pub fn illegal_argument(reason: impl Into<String>) -> Self {

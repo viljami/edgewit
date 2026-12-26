@@ -47,6 +47,7 @@ pub mod multi_match;
 pub mod named;
 pub mod narrow;
 pub mod nested;
+pub mod neural;
 mod normalized;
 mod one_shard;
 pub mod outside;
