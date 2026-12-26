@@ -207,6 +207,12 @@ fn containers(method: &str, rest: &[&str]) -> &'static str {
     match (method, rest) {
         ("POST", ["_create"]) => "cluster:admin/opensearch/ml/memory_containers/create",
         (_, ["_search"]) => "cluster:admin/opensearch/ml/memory_containers/search",
+        ("POST", ["_retention", "_execute"]) => {
+            "cluster:admin/opensearch/ml/memory_containers/retention/execute"
+        }
+        ("POST", ["_retention", "_dry_run"] | [_, "_retention", "_dry_run"]) => {
+            "cluster:admin/opensearch/ml/memory_containers/retention_dry_run"
+        }
         ("GET" | "HEAD", [_]) => "cluster:admin/opensearch/ml/memory_containers/get",
         ("PUT", [_]) => "cluster:admin/opensearch/ml/memory_containers/update",
         ("DELETE", [_]) => "cluster:admin/opensearch/ml/memory_containers/delete",

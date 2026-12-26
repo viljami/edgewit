@@ -7,7 +7,12 @@ use edgewit_ml::Refusal;
 use serde_json::{Value, json};
 
 use super::{Answer, Ask, Containers, now, relayed};
-use crate::{error::OpenSearchError, ml::narrow, render, sm_jobs::encode};
+use crate::{
+    error::OpenSearchError,
+    ml::{narrow, settings},
+    render,
+    sm_jobs::encode,
+};
 
 /// Handles `POST /_plugins/_ml/memory_containers/{id}/memories`: adds what was said, or data. With `infer` the container learns
 /// from it after the answer.
@@ -93,7 +98,9 @@ pub async fn update(ask: Ask) -> Answer {
     let found = containers.container(ask.part("id"), refused).await?;
     let refused = "User doesn't have permissions to update this memory";
     let (index, memory) = containers.memory(&found, (kind, id), refused).await?;
-    let memory = change::update(kind, memory, &body, now()).map_err(OpenSearchError::from)?;
+    let expires = containers.node.settings.is_on(settings::RETENTION);
+    let memory = change::update(kind, memory, &body, expires, now());
+    let memory = memory.map_err(OpenSearchError::from)?;
     let path = format!("/{index}/_doc/{}?refresh=true", encode(id));
     let by_node = found.config.system;
     let changed = containers.answer(by_node, (Method::PUT, &path), Some(&memory));

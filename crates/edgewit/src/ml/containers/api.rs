@@ -13,7 +13,7 @@ use edgewit_agent_memory::{
 use edgewit_ml::Refusal;
 use serde_json::{Value, json};
 
-use super::{Answer, Ask, Containers, now, random, relayed};
+use super::{Answer, Ask, Containers, Opened, now, random, relayed, retention};
 use crate::{
     error::OpenSearchError,
     internal::Failed,
@@ -70,7 +70,12 @@ async fn check_models(state: &AppState, config: &Config) -> Result<(), OpenSearc
 pub async fn create(ask: Ask) -> Answer {
     let (containers, pretty) = ask.open(&[])?;
     let body = ask.read("Request body is required")?;
-    let new = New::read(&body, &random).map_err(OpenSearchError::from)?;
+    let new = New::read(&body, &random).and_then(|mut new| {
+        retention::check(&containers.node, &body)?;
+        retention::complete(&containers.node, &mut new.config);
+        Ok(new)
+    });
+    let new = new.map_err(OpenSearchError::from)?;
     let id = containers.create(&ask.state, &new).await?;
     let answer = json!({"memory_container_id": id, "status": "created"});
     Ok(render::json(&answer, pretty))
@@ -117,6 +122,21 @@ impl Containers {
         }
     }
 
+    /// The container `id`, for somebody who only looks at it.
+    pub(super) async fn seen(&self, id: &str) -> Result<Opened, OpenSearchError> {
+        let refused =
+            "User doesn't have privilege to perform this operation on this memory container";
+        self.container(id, refused).await.map_err(|err| {
+            if err.status() == 404 {
+                let reason = format!(
+                    "Failed to find memory container with the provided memory container id: {id}"
+                );
+                return Refusal::status(404, reason).into();
+            }
+            err
+        })
+    }
+
     /// How many containers have indices that begin with `prefix`.
     async fn count(&self, config: &Config) -> Result<u64, Failed> {
         let path = format!("/{}/_count", index::CONTAINERS);
@@ -146,18 +166,7 @@ impl Containers {
 )]
 pub async fn get(ask: Ask) -> Answer {
     let (containers, pretty) = ask.open(&[])?;
-    let id = ask.part("id");
-    let refused = "User doesn't have privilege to perform this operation on this memory container";
-    let found = containers.container(id, refused).await;
-    let found = found.map_err(|err| {
-        if err.status() == 404 {
-            let reason = format!(
-                "Failed to find memory container with the provided memory container id: {id}"
-            );
-            return Refusal::status(404, reason).into();
-        }
-        err
-    })?;
+    let found = containers.seen(ask.part("id")).await?;
     Ok(render::json(&container::show(&found.document), pretty))
 }
 
@@ -181,6 +190,7 @@ pub async fn get(ask: Ask) -> Answer {
 pub async fn update(ask: Ask) -> Answer {
     let (containers, pretty) = ask.open(&[])?;
     let body = ask.read("Update memory container request has empty body")?;
+    retention::check(&containers.node, &body).map_err(OpenSearchError::from)?;
     let id = ask.part("id");
     let refused = "User doesn't have permissions to update memories in this container";
     let found = containers.container(id, refused).await?;

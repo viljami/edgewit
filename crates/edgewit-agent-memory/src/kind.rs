@@ -5,7 +5,7 @@ use std::fmt;
 use edgewit_ml::Refusal;
 
 /// What a memory is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
     /// A conversation.
     Sessions,
