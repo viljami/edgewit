@@ -3,7 +3,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/search/>
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/count/>
 
-use std::{sync::Arc, time::Instant};
+use std::sync::Arc;
 
 use axum::{
     Extension,
@@ -24,10 +24,7 @@ use crate::{
     cluster::{Cluster, ccs},
     contexts::Contexts,
     error::OpenSearchError,
-    indices::reject_path,
-    params,
     preference::{Only, Preference},
-    render,
     security::{
         Caller,
         restrictions::{self, Reader},
@@ -35,7 +32,7 @@ use crate::{
     },
     state::AppState,
 };
-use piped::{Asked, Piped};
+use prepared::Prepared;
 pub(crate) use waiting::{listening, refusable, searching};
 
 /// The URL parameters `_search` takes besides the global ones.
@@ -58,7 +55,12 @@ const SEARCH_PARAMS: &[&str] = &[
 ///
 /// OpenSearch's 400 that names the others.
 pub(crate) fn check_params(uri: &Uri, query: &[(String, String)]) -> Result<(), Response> {
-    options::check(uri, query, SEARCH_PARAMS)
+    check_with(uri, query, &[])
+}
+
+/// [`check_params`], with `more` that a search of another API takes.
+fn check_with(uri: &Uri, query: &[(String, String)], more: &[&str]) -> Result<(), Response> {
+    options::check(uri, query, &[SEARCH_PARAMS, more].concat())
 }
 
 /// `search_type`: `query_then_fetch`, or `dfs_query_then_fetch` (ADR 0019), with OpenSearch's error otherwise.
@@ -72,18 +74,18 @@ pub(crate) fn search_type(name: Option<&str>) -> Result<bool, OpenSearchError> {
     }
 }
 
-struct Request {
-    method: Method,
-    index: String,
+pub(crate) struct Request {
+    pub method: Method,
+    pub index: String,
     /// `/_search` without an index: the only path a `pit` search takes.
-    indexless: bool,
-    uri: Uri,
-    query: Vec<(String, String)>,
-    body: Bytes,
+    pub indexless: bool,
+    pub uri: Uri,
+    pub query: Vec<(String, String)>,
+    pub body: Bytes,
     /// The signed-in user, who owns a scroll this search opens.
-    user: Option<String>,
+    pub user: Option<String>,
     /// What the signed-in user may read.
-    reader: Reader,
+    pub reader: Reader,
 }
 
 /// Handles `POST /{index}/_search`.
@@ -169,104 +171,16 @@ async fn run_search(
     engine: Arc<Engine>,
     contexts: Arc<Contexts>,
     cluster: Option<Arc<Cluster>>,
-    mut request: Request,
+    request: Request,
 ) -> Result<Response, Response> {
-    reject_path(&request.method, request.uri.path(), &request.index)?;
-    check_params(&request.uri, &request.query)?;
-    let pit = pit::take(&request.body)?;
-    if let Some((rest, _, _)) = &pit {
-        request.body = rest.clone();
-    }
-    accepted::check(&request.query)?;
-    let as_int = options::total_as_int(&request.query)?;
-    request.body = options::with_url(&request.query, as_int, request.body)?;
-    let pretty = render::is_pretty(&request.query)?;
-    let preference = Preference::parse(&request.query).map_err(OpenSearchError::from)?;
-    let dfs = search_type(params::last(&request.query, "search_type"))?;
-    let started = Instant::now();
-    let (piped, mut parsed) = pipeline(&engine, &mut request)?;
-    parsed.dfs = dfs;
-    search::hybrid::check(&parsed).map_err(OpenSearchError::from)?;
-    parsed.names = params::boolean(&request.query, "typed_keys")?.into();
-    parsed.whole = whole::asked(&request.query)?;
-    let whole = parsed.whole;
-    let done = |mut body: Value| {
-        if whole {
-            whole::in_time(&body)?;
-        }
-        if let Some(piped) = &piped {
-            piped.finish(&mut body)?;
-        }
-        body["took"] = json!(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX));
-        if as_int {
-            options::plain_total(&mut body);
-        }
-        Ok(render::json(&body, pretty))
+    let held = scroll::Holders {
+        contexts,
+        engine,
+        cluster,
     };
-    if let Some(source) = options::source(&request.query)? {
-        // The other nodes read it in the body.
-        request.body = timeout::with(&request.body, "_source", &source.as_value()).into();
-        parsed.source = source;
-    }
-    let scroll = params::last(&request.query, "scroll").map(str::to_owned);
-    if scroll.is_none() {
-        request.body = timeout::or_default(&mut parsed, request.body);
-    }
-    if pit.is_some() || scroll.is_some() {
-        let held = scroll::Holders {
-            contexts,
-            engine,
-            cluster,
-        };
-        let body = match pit {
-            Some(_) if !request.indexless => return Err(pit::on_index_path().into()),
-            Some((_, id, keep)) => {
-                let sent = (&*request.body, &request.reader);
-                pit::search_in(held, (id, keep), parsed, sent).await?
-            }
-            None => {
-                let keep = scroll.unwrap_or_default();
-                let owner = (request.user, request.reader);
-                let opened = (request.index, request.body);
-                scroll::start(held, owner, opened, parsed, (&keep, preference)).await?
-            }
-        };
-        return done(body);
-    }
-    let remote = cluster
-        .as_ref()
-        .is_some_and(|cluster| ccs::names_remote(cluster, &request.index));
-    let index = if remote {
-        request.index
-    } else {
-        let Some(index) = options::available(&engine, &request.query, &request.index)? else {
-            return done(options::nothing());
-        };
-        index
-    };
-    let sent = Sent {
-        index,
-        raw: request.body,
-        reader: request.reader,
-        preference,
-    };
-    done(run(&engine, cluster.as_ref(), parsed, sent).await?)
-}
-
-/// The pipeline of `request` and the search it makes, which `request` then has as its body.
-fn pipeline(
-    engine: &Engine,
-    request: &mut Request,
-) -> Result<(Option<Piped>, search::request::SearchRequest), OpenSearchError> {
-    let (own, body) = piped::take(std::mem::take(&mut request.body));
-    let asked = Asked {
-        named: params::last(&request.query, "search_pipeline"),
-        own,
-        index: (!request.indexless).then_some(request.index.as_str()),
-    };
-    let (piped, parsed, body) = Piped::prepare(engine, asked, piped::parse(&body)?, body)?;
-    request.body = body;
-    Ok((piped, parsed))
+    let (prepared, shown) = Prepared::new(held, request, &[])?;
+    let body = prepared.run().await?;
+    Ok(shown.render(body))
 }
 
 /// A search as it was sent: its index expression, its body with what the URL says in it, for whom, and on which copies.
@@ -419,6 +333,7 @@ pub(crate) mod options;
 pub(crate) mod piped;
 pub mod pit;
 pub mod pool;
+pub(crate) mod prepared;
 pub mod scroll;
 pub(crate) mod timeout;
 mod url_query;

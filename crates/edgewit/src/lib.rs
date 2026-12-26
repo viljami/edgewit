@@ -5,6 +5,7 @@ pub mod adaptive;
 pub mod alerting;
 pub mod aliases;
 pub mod analyze;
+pub mod async_search;
 pub mod auto_create;
 pub mod bulk;
 pub mod cat;

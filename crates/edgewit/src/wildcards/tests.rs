@@ -20,6 +20,14 @@ use super::expanded;
     "/_stats/docs?expand_wildcards=all",
     Some("/**********/_stats/docs?expand_wildcards=all")
 )]
+#[case::asynchronous_search(
+    "/_plugins/_asynchronous_search?expand_wildcards=open",
+    Some("/****/_plugins/_asynchronous_search?expand_wildcards=open")
+)]
+#[case::stats_of_asynchronous_searches(
+    "/_plugins/_asynchronous_search/stats?expand_wildcards=open",
+    None
+)]
 #[case::cat(
     "/_cat/indices?expand_wildcards=all",
     Some("/_cat/indices/**********?expand_wildcards=all")

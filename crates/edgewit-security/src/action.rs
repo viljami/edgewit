@@ -132,6 +132,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
             Body::Msearch { default_index },
         ),
         ("_search" | "_count", []) => index("indices:data/read/search", target),
+        ("_plugins", ["_asynchronous_search"]) => plugins::asynchronous_search(target),
         ("_rank_eval", []) => index("indices:data/read/rank_eval", target),
         ("_search", ["template"]) => index("indices:data/read/search/template", target),
         ("_msearch", ["template"]) => cluster(&["indices:data/read/msearch/template"]),

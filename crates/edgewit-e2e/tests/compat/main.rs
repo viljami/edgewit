@@ -35,6 +35,7 @@ mod analyze_cjk;
 mod analyze_languages;
 mod analyze_thai;
 mod analyzed;
+mod async_search;
 mod auto_create;
 mod binary_fields;
 mod bucket_aggs;

@@ -85,6 +85,19 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::nodes_info(Method::GET, "/_nodes", Kind::Local)]
 #[case::mget(Method::POST, "/_mget", Kind::Mget)]
 #[case::index_mget(Method::GET, "/logs/_mget", Kind::Mget)]
+#[case::async_search(Method::POST, "/_plugins/_asynchronous_search", Kind::Search)]
+#[case::async_search_of(Method::POST, "/logs/_plugins/_asynchronous_search", Kind::Search)]
+#[case::async_search_by_id(
+    Method::GET,
+    "/_plugins/_asynchronous_search/x",
+    Kind::AsyncSearch { id: "x".to_owned() }
+)]
+#[case::async_search_stats(Method::GET, "/_plugins/_asynchronous_search/stats", Kind::NodesStats)]
+#[case::async_search_stats_of(
+    Method::GET,
+    "/_plugins/_asynchronous_search/_nodes/n1/stats",
+    Kind::NodesStats
+)]
 #[case::ism_policy(Method::PUT, "/_plugins/_ism/policies/p", Kind::Metadata)]
 #[case::ism_explain(Method::GET, "/_plugins/_ism/explain/logs", Kind::Local)]
 #[case::rollup_job(Method::PUT, "/_plugins/_rollup/jobs/j", Kind::Metadata)]

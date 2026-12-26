@@ -69,7 +69,7 @@ fn expression_at(segments: &[&str]) -> Option<usize> {
     match segments {
         ["_cat", "indices", ..] | ["_cluster", "health", _] | ["_resolve", "index", _] => Some(2),
         ["_cluster", "state", _, _] => Some(3),
-        ["_all", ..] | ["_search" | "_count"] => Some(0),
+        ["_all", ..] | ["_search" | "_count"] | ["_plugins", "_asynchronous_search"] => Some(0),
         [first, ..] if ON_EVERY_INDEX.contains(first) => Some(0),
         [first, ..] if !first.is_empty() && !first.starts_with('_') => Some(0),
         _ => None,

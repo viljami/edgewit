@@ -34,6 +34,8 @@ pub struct Node {
     pub max_content_length: u64,
     /// The document writes in flight (ADR 0120).
     pub pressure: Arc<crate::pressure::Pressure>,
+    /// The asynchronous searches that this node runs and the results it keeps (ADR 0320).
+    pub async_searches: Arc<crate::async_search::AsyncSearches>,
     /// What this node knows about the nodes it asked to search (ADR 0210).
     pub adaptive: Arc<crate::adaptive::Adaptive>,
     /// How many searches the nodes of each zone get (ADR 0211).
@@ -86,6 +88,7 @@ impl Default for Node {
             bind: SocketAddr::from(([127, 0, 0, 1], 9200)),
             max_content_length: 104_857_600,
             pressure: Arc::default(),
+            async_searches: Arc::default(),
             adaptive: Arc::default(),
             weighted: Arc::default(),
             decommission: Arc::default(),
@@ -126,7 +129,10 @@ impl Node {
             searches.size,
             searches.queue_size,
         );
+        let async_searches =
+            crate::async_search::AsyncSearches::load(&config.data_dir, &ids.node_id)?;
         Ok(Self {
+            async_searches: Arc::new(async_searches),
             cluster_name: config.cluster.name.clone(),
             cluster_uuid: ids.cluster_uuid,
             name: config.node.name.clone(),

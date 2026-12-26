@@ -95,7 +95,10 @@ async fn refusals(#[case] query: &str, #[case] status: u16, #[case] reason: &str
     "GET POST",
     "_render/template _render/template/a _ingest/pipeline/_simulate _ingest/pipeline/a/_simulate"
 )]
-#[case("GET POST", "_cluster/allocation/explain")]
+#[case(
+    "GET POST",
+    "_cluster/allocation/explain _plugins/_asynchronous_search"
+)]
 #[case("GET POST DELETE", "_search/scroll _search/scroll/a")]
 #[case("PUT", "_ingest/pipeline/a _search/pipeline/a")]
 #[case("DELETE", "_search/point_in_time")]

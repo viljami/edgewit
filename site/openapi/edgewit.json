@@ -2940,6 +2940,97 @@
         "summary": "Handles `GET /_plugins/_alerting/stats`: when the node that runs the monitors last ran each."
       }
     },
+    "/_plugins/_asynchronous_search": {
+      "post": {
+        "description": "# Errors\n\nThose of `POST /{index}/_plugins/_asynchronous_search`.",
+        "operationId": "submit_all",
+        "responses": {
+          "200": {
+            "description": "`id`, `state`, `start_time_in_millis`, `expiration_time_in_millis`, and `response` or `error`."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_asynchronous_search`: a search of every index, or of the `pit` in the body."
+      }
+    },
+    "/_plugins/_asynchronous_search/_nodes/{node_id}/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "stats_of",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`asynchronous_search_stats` of the matching nodes."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_asynchronous_search/_nodes/{node_id}/stats`."
+      }
+    },
+    "/_plugins/_asynchronous_search/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "stats",
+        "responses": {
+          "200": {
+            "description": "`asynchronous_search_stats` of each node."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_asynchronous_search/stats`: how many searches each node started, ended, kept and refused."
+      }
+    },
+    "/_plugins/_asynchronous_search/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 for a search that is not there or that is someone else's.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The `id` of the search.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_asynchronous_search/{id}`: stops the search if it runs, and deletes its result."
+      },
+      "get": {
+        "description": "# Errors\n\n404 for a search that is not there, that expired, or that is someone else's; 400 for a `keep_alive` that is too long.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The `id` of the search.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`id`, `state`, `start_time_in_millis`, `expiration_time_in_millis`, and `response` or `error`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_asynchronous_search/{id}`: how far the search is, and its result once it is done.\n`wait_for_completion_timeout` waits for that, and `keep_alive` sets anew when the search expires."
+      }
+    },
     "/_plugins/_ism/add/{index}": {
       "post": {
         "description": "# Errors\n\n404 `status_exception` for a missing policy.",
@@ -7697,6 +7788,29 @@
           }
         },
         "summary": "Handles `POST /{index}/_otlp/v1/metrics`: stores OpenTelemetry metrics in the index or data stream of the path."
+      }
+    },
+    "/{index}/_plugins/_asynchronous_search": {
+      "post": {
+        "description": "# Errors\n\n400 for a request OpenSearch refuses, 429 when too many searches run. An error of the search itself is in the answer.",
+        "operationId": "submit",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`id`, `state`, `start_time_in_millis`, `expiration_time_in_millis`, and `response` or `error`."
+          }
+        },
+        "summary": "Handles `POST /{index}/_plugins/_asynchronous_search`: starts the search that the body describes, and answers with\nits result, or with `RUNNING` when `wait_for_completion_timeout` is over first."
       }
     },
     "/{index}/_prometheus/api/v1/write": {

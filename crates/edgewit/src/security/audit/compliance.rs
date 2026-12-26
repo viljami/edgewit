@@ -52,13 +52,35 @@ impl watch::Watcher for Watcher {
     }
 }
 
+/// In the extensions of a response whose documents were recorded when they were read ([`documents_found`]).
+#[derive(Debug, Clone, Copy)]
+pub struct Recorded;
+
+/// Records `COMPLIANCE_DOC_READ` for the documents of `answer`, which a search in the background found, in the request
+/// that started it.
+pub fn documents_found(answer: &Value) {
+    let Ok(scope) = SCOPE.try_with(Arc::clone) else {
+        return;
+    };
+    if scope.watches_reads()
+        && let Ok(json) = serde_json::from_str::<Json>(&answer.to_string())
+    {
+        scope.documents_read(&json);
+    }
+}
+
 /// Records `COMPLIANCE_DOC_READ` for the documents of `response` to `action`, in the request that runs now, and gives
 /// the response back.
 pub async fn documents_read(action: &str, response: Response) -> Response {
     let Ok(scope) = SCOPE.try_with(Arc::clone) else {
         return response;
     };
-    if !READS.contains(&action) || !response.status().is_success() || !scope.watches_reads() {
+    let is_recorded = response.extensions().get::<Recorded>().is_some();
+    if !READS.contains(&action)
+        || is_recorded
+        || !response.status().is_success()
+        || !scope.watches_reads()
+    {
         return response;
     }
     let (parts, body) = response.into_parts();

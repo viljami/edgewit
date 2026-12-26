@@ -365,7 +365,8 @@ async fn authorize(
                 Ok(()) => (request, Ok(())),
                 Err(err) => {
                     let (request, of_pit) = bodies::names_pit(request, action).await;
-                    (request, if of_pit { Ok(()) } else { Err(err) })
+                    let may = of_pit && allows_on_pit(layer, &subject, &required);
+                    (request, if may { Ok(()) } else { Err(err) })
                 }
             };
             if let Err(err) = checked {
@@ -381,6 +382,16 @@ async fn authorize(
             audit::compliance::documents_read(action, response).await
         }
     }
+}
+
+/// Whether `subject` has what a request on points in time needs besides their indices: the cluster permissions of a
+/// search in the background. Freeing one needs its permission on the indices alone.
+fn allows_on_pit(layer: &Layer, subject: &Subject, required: &Required) -> bool {
+    let of_cluster = Required {
+        indices: Vec::new(),
+        ..required.clone()
+    };
+    required.indices.is_empty() || layer.check(subject, &of_cluster).is_ok()
 }
 
 /// The action a request runs, as audit events name it, and the index expressions it names: the first index

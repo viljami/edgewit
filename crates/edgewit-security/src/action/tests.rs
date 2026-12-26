@@ -19,6 +19,14 @@ fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     })
 }
 
+fn async_search(expression: &str) -> Access {
+    Access::Check(Required {
+        cluster: vec!["cluster:admin/opendistro/asynchronous_search/submit"],
+        indices: vec![("indices:data/read/search", expression.to_owned())],
+        ..Required::default()
+    })
+}
+
 /// A resize needs its permission on both indices.
 fn resize() -> Access {
     let on = |name: &str| ("indices:admin/resize", name.to_owned());
@@ -185,6 +193,17 @@ fn resize() -> Access {
 #[case::snapshot_clone("PUT", "/_snapshot/repo/snap/_clone/copy", cluster(&["cluster:admin/snapshot/clone"]))]
 #[case::repository_verify("POST", "/_snapshot/repo/_verify", cluster(&["cluster:admin/repository/verify"]))]
 #[case::repository_cleanup("POST", "/_snapshot/repo/_cleanup", cluster(&["cluster:admin/repository/_cleanup"]))]
+#[case::async_search(
+    "POST",
+    "/logs-*/_plugins/_asynchronous_search",
+    async_search("logs-*")
+)]
+#[case::async_search_of_all("POST", "/_plugins/_asynchronous_search", async_search("*"))]
+#[case::async_search_get("GET", "/_plugins/_asynchronous_search/x", cluster(&["cluster:admin/opendistro/asynchronous_search/get"]))]
+#[case::async_search_delete("DELETE", "/_plugins/_asynchronous_search/x", cluster(&["cluster:admin/opendistro/asynchronous_search/delete"]))]
+#[case::async_search_stats("GET", "/_plugins/_asynchronous_search/stats", cluster(&["cluster:admin/opendistro/asynchronous_search/stats"]))]
+#[case::async_search_stats_of("GET", "/_plugins/_asynchronous_search/_nodes/n1/stats", cluster(&["cluster:admin/opendistro/asynchronous_search/stats"]))]
+#[case::async_search_unknown("GET", "/_plugins/_asynchronous_search/x/y", cluster(&[UNCLASSIFIED]))]
 #[case::ism_policy("PUT", "/_plugins/_ism/policies/p", cluster(&["cluster:admin/opendistro/ism/policy/write"]))]
 #[case::sm_list("GET", "/_plugins/_sm/policies", cluster(&["cluster:admin/opensearch/snapshot_management/policy/search"]))]
 #[case::sm_create("POST", "/_plugins/_sm/policies/p", cluster(&["cluster:admin/opensearch/snapshot_management/policy/write"]))]
