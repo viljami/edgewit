@@ -4,7 +4,7 @@ description: Change every search of an index on the server. Add a filter, rename
 ---
 
 A search pipeline sits between an application and its indices. It changes a search before it runs, and the answer before it is
-sent. Edgewit has OpenSearch's pipelines with nine of its processors.
+sent. Edgewit has OpenSearch's pipelines with twelve of its processors.
 
 ## Hide what is discontinued
 
@@ -83,12 +83,49 @@ When only the order of each query counts, take `score-ranker-processor`. It adds
 
 Without a pipeline, a `hybrid` is joined by `min_max` and `arithmetic_mean`, every query counting the same.
 
+## Ask only the shards that know
+
+An [ingest pipeline](../ingestion/#documents-that-belong-together-on-one-shard) can put all files of one customer on one shard. The
+processor of the same name finds the customer in the query, and the search skips the other shards (since vNEXT):
+
+```sh
+curl -X PUT 'localhost:9200/_search/pipeline/files' -H 'Content-Type: application/json' -d '{
+  "request_processors": [ { "hierarchical_routing_search": { "path_field": "path", "anchor_depth": 1 } } ]
+}'
+
+curl 'localhost:9200/files/_search?search_pipeline=files' -H 'Content-Type: application/json' -d '{
+  "query": { "prefix": { "path": "/acme/finance/" } }
+}'
+```
+
+`_shards.total` in the answer is 1, whatever the number of shards.
+
+| Processor | Reads | From |
+|---|---|---|
+| `hierarchical_routing_search` | `path_field` | `term`, `terms`, `prefix`, and a `wildcard` up to its first `*` or `?` |
+| `acl_routing_search` | `acl_field` | `term` and `terms` |
+| `temporal_routing_search` | `timestamp_field` | `range`, up to 100 hours, days, weeks or months |
+
+Give each the options of its ingest processor: another `anchor_depth` looks on another shard. A query that names no value searches
+all shards, and so does a `range` with `now`.
+
+Three rules are OpenSearch's, and each can hide a hit:
+
+- **`acl_routing_search` reads every clause,** `should` and `must_not` too. `must_not: {"term": {"team": "sales"}}` searches only the
+  shard of `sales`. Leave the processor out of searches that exclude a team. The other two read only clauses that a hit must match.
+- **A prefix must reach past the anchor.** With `anchor_depth: 2`, `/acme/` looks on the shard of `/acme` and misses that of
+  `/acme/finance`.
+- **A `range` with one end searches one shard,** that of the end it has. Give both.
+
+A `routing` in the URL wins, except over `acl_routing_search`.
+
 ## The processors
 
 | Before the search | |
 |---|---|
 | `filter_query` | Finds only what its `query` finds too. Scores stay |
 | `oversample` | Asks for `sample_factor` times as many hits, rounded up |
+| `hierarchical_routing_search`, `acl_routing_search`, `temporal_routing_search` | [Search only the shards](#ask-only-the-shards-that-know) of what the query asks for |
 
 | Between the shards and the answer | |
 |---|---|

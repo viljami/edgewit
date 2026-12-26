@@ -231,7 +231,7 @@
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 
 | One document into many | a pipeline gives one document for each it gets | the [`split_document`](../../guides/ingestion/#one-document-into-many) processor (9.0.0). OpenSearch refuses a pipeline that has it |
-| Ingest pipelines | every processor, `script` and `if` | 33 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
+| Ingest pipelines | every processor, `script` and `if` | 38 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
 | `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (7.3.0) |
 

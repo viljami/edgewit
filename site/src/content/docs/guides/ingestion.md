@@ -295,14 +295,14 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_doc?pipeline=log
 Try a pipeline on sample documents first with `POST /_ingest/pipeline/logs/_simulate` (add `?verbose=true` to see
 each processor's output). `index.final_pipeline` runs after the others and may not move a document to another index.
 
-Edgewit runs 34 processors:
+Edgewit runs 38 processors:
 
 | For | Processors |
 |---|---|
 | Fields | `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `dot_expander` |
-| Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `join`, `sort`, `gsub`, `date`, `html_strip` |
+| Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `split_to_fields`, `join`, `sort`, `gsub`, `date`, `html_strip` |
 | Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip` |
-| Ids and routing | `fingerprint`, `community_id`, `date_index_name` |
+| Ids and routing | `fingerprint`, `community_id`, `date_index_name`, `hierarchical_routing`, `acl_routing`, `temporal_routing` |
 | Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
 
 `date` reads every [format of a date field](../mappings/#date-formats). The names of months are `Jan` to `Dec`, for `MMMM` too, unless `locale` names
@@ -363,6 +363,36 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/sensors/_doc/m1?pipelin
   writes together (10.0.0), so a node with 1 GB has room for about 100 MB. `if_seq_no` is a 400, and `foreach` cannot contain the processor.
 - **In a cluster,** every node must run 9.0.0 or later first.
 
+### Documents that belong together, on one shard
+
+A search asks every shard. When an index has 20 of them and a user only ever searches one customer's files, 19 answer with
+nothing. Three processors (since vNEXT) give each document a `_routing` made from one of its fields, so that what is read together
+lives together:
+
+| Processor | Documents share a shard when they have the same | Example |
+|---|---|---|
+| `hierarchical_routing` | first `anchor_depth` (2) segments of `path_field` | `/acme/finance/2026/q1.pdf` and `/acme/finance/plan.pdf` |
+| `acl_routing` | value of `acl_field` | `"team": "sales"` |
+| `temporal_routing` | `hour`, `day`, `week` or `month` (`granularity`) of `timestamp_field` | `2026-12-26T06:15:00Z` and `2026-12-26` |
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_ingest/pipeline/files -H 'content-type: application/json' -d '{
+  "processors": [ { "hierarchical_routing": { "path_field": "path", "anchor_depth": 1 } } ]
+}'
+```
+
+The [search processors of the same names](../search-pipelines/#ask-only-the-shards-that-know) then read the field from the query and
+ask one shard.
+
+- `path_separator` is `/` when nothing else is said. Separators at the ends and repeated ones do not count.
+- `temporal_routing` reads the time with `format` (`strict_date_optional_time`), on the clock that the text names: `23:30-05:00` is
+  hour 23. Weeks are ISO weeks, such as `2026-W52`. `hash_bucket: true` routes by a number in place of the name.
+- `acl_routing` writes to `target_field` when it is given.
+- `override_existing: false` leaves a `_routing` that the write came with.
+- **`GET`, `_update` and `DELETE` by id need the document's `_routing`,** which every hit shows.
+- **Shards fill unevenly.** All writes of today go to one shard when the routing is the day. Take values that share the load, or
+  let `index.routing_partition_size` spread each over several shards.
+
 ### Parsing log lines
 
 `grok`, `dissect`, `kv`, `csv` and `html_strip` turn a raw line into fields. `grok` knows OpenSearch's 312 patterns
@@ -378,7 +408,8 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_ingest/pipeline/access 
 }'
 ```
 
-`dissect` is faster than `grok` when the line has fixed delimiters (`%{ts} %{level} %{msg}`). `fingerprint` hashes
+`split_to_fields` (since vNEXT) names the parts of a list in a text: `"target_fields": ["country", "city"]` makes two fields of
+`Finland,Helsinki`. `dissect` is faster than `grok` when the line has fixed delimiters (`%{ts} %{level} %{msg}`). `fingerprint` hashes
 fields into a stable id, and `community_id` gives a network flow the id Zeek and Suricata use. `date_index_name` sends
 each document to a dated index such as `logs-2026-12-01`. `_reindex` runs a pipeline on stored documents with
 `"dest": {"index": "...", "pipeline": "..."}`. Grok runs on Rust's `fancy-regex`, so rare Oniguruma syntax may match

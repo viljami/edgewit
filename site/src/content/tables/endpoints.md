@@ -158,7 +158,7 @@
 
 | `PUT`, `POST /_scripts/{id}[/{context}]`, `GET`, `DELETE /_scripts/{id}` | Stored search templates; `lang` is `mustache` (13.2.0) |
 
-| `PUT`, `GET`, `DELETE /_search/pipeline/{id}`, `GET /_search/pipeline` | [Search pipelines](../../guides/search-pipelines/) with nine processors, `?search_pipeline=` and `index.search.default_pipeline` (14.3.0) |
+| `PUT`, `GET`, `DELETE /_search/pipeline/{id}`, `GET /_search/pipeline` | [Search pipelines](../../guides/search-pipelines/) with twelve processors, `?search_pipeline=` and `index.search.default_pipeline` (14.3.0) |
 
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 
