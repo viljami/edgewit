@@ -47,6 +47,12 @@ impl OpenSearchError {
         self.status
     }
 
+    /// Why the request failed.
+    #[must_use]
+    pub fn reason(&self) -> &str {
+        &self.reason
+    }
+
     /// The type of the error, and its reason.
     #[must_use]
     pub(crate) fn said(&self) -> (&str, &str) {

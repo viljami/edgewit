@@ -7,16 +7,26 @@ use axum::{
     response::Response,
 };
 use edgewit_ml::{
+    embedding::{self, Call},
     pre::Input,
     predict::input,
-    registry::Registry,
+    registry::{Called, Registry},
     tensor::{self, Output},
 };
+
+use serde_json::Value;
 
 use super::{Params, checked, parse, settings, store};
 use crate::{error::OpenSearchError, node::Node, render, state::AppState};
 
-/// What the model `id` of `registry` says to `input`.
+/// What a model is asked: by a request, whose body is read as the model takes it, or for the vectors of texts.
+#[derive(Debug)]
+pub enum Question<'a> {
+    Body { algorithm: &'a str, body: &'a [u8] },
+    Vectors(Call),
+}
+
+/// What the model `id` of `registry` says to `question`.
 ///
 /// # Errors
 ///
@@ -25,11 +35,31 @@ pub async fn ask(
     node: &Node,
     registry: &Registry,
     id: &str,
-    input: impl FnOnce() -> Result<Input, OpenSearchError>,
+    question: Question<'_>,
 ) -> Result<Vec<Output>, OpenSearchError> {
-    let connector = registry.called(id, node.settings.is_on(settings::AUTO_DEPLOY))?;
-    let input = input()?;
-    Ok(node.ml.call(&node.settings, connector, &input).await?)
+    let called = registry.called(id, node.settings.is_on(settings::AUTO_DEPLOY))?;
+    let read = |body| parse(body, "request body is required");
+    Ok(match called {
+        Called::Connector(connector) => {
+            let input = match question {
+                Question::Body { algorithm, body } => input(algorithm, &read(body)?)?,
+                Question::Vectors(call) => {
+                    Input::Docs(call.texts.into_iter().map(Value::from).collect())
+                }
+            };
+            node.ml.call(&node.settings, connector, &input).await?
+        }
+        Called::Model(model) => {
+            let call = match question {
+                Question::Body { algorithm, body } => {
+                    embedding::check(algorithm)?;
+                    Call::read(&read(body)?)?
+                }
+                Question::Vectors(call) => call,
+            };
+            node.ml.local.call(node, id, model, &call).await?
+        }
+    })
 }
 
 async fn answered(
@@ -40,9 +70,9 @@ async fn answered(
     body: &[u8],
 ) -> Result<Response, Response> {
     let pretty = checked(uri, query, &[])?;
-    let read = || Ok(input(algorithm, &parse(body, "request body is required")?)?);
     let registry = store::read(state).await?;
-    let outputs = ask(&state.node, &registry, id, read).await?;
+    let question = Question::Body { algorithm, body };
+    let outputs = ask(&state.node, &registry, id, question).await?;
     Ok(render::json(&tensor::answer(&outputs), pretty))
 }
 

@@ -10,13 +10,22 @@ use edgewit_core::{
         processor::Target,
     },
 };
-use edgewit_ml::{pre::Input, registry::Registry, tensor::Output};
+use edgewit_ml::{
+    embedding::{Call, Kind},
+    registry::Registry,
+    tensor::Output,
+};
 use edgewit_security::Subject;
 use futures_util::{StreamExt as _, stream};
 use serde_json::{Map, Value};
 use tokio::runtime::Handle;
 
-use crate::{error::OpenSearchError, ml, node::Node, security};
+use crate::{
+    error::OpenSearchError,
+    ml::{self, predict::Question},
+    node::Node,
+    security,
+};
 
 /// What a caller needs to have a model called.
 const PREDICT: &str = "cluster:admin/opensearch/ml/predict";
@@ -73,11 +82,11 @@ impl Asker {
         requests: &[Request],
     ) -> Vec<Result<Vec<Value>, IndexError>> {
         let asked = requests.iter().map(|request| async move {
-            let texts = request.texts.iter().cloned().map(Value::from).collect();
-            let read = || Ok(Input::Docs(texts));
+            let call = Call::new(request.texts.clone(), Kind::Passage);
             let found = registry.found_model(&request.model);
             found.map_err(OpenSearchError::from)?;
-            let outputs = ml::predict::ask(&self.0, registry, &request.model, read).await;
+            let outputs =
+                ml::predict::ask(&self.0, registry, &request.model, Question::Vectors(call)).await;
             vectors(&outputs?)
         });
         stream::iter(asked).buffered(AT_ONCE).collect().await

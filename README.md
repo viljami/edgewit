@@ -40,6 +40,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   with the API of OpenSearch's ML Commons plugin (22.0.0).
 - **[Search by meaning](https://viljami.github.io/edgewit/guides/semantic-search/):** Edgewit has a model make the vectors of documents and questions, with
   `text_embedding`, `text_chunking` and the `neural` query (vNEXT).
+- **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small embedding models run on the machine itself, without a
+  network or a GPU (vNEXT).
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
   (7.14.0). A second key encrypts snapshots, which come back on any device that has it (8.2.0).
 - **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, from

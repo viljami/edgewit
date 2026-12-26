@@ -1,16 +1,18 @@
-//! Models that answer over the network, as OpenSearch's ML Commons plugin has them (ADR 0340), without a network: what
+//! Models as OpenSearch's ML Commons plugin has them (ADR 0340, 0342), without a network and without running them: what
 //! connectors, models, their groups and their tasks are ([`connector`], [`model`], [`group`], [`task`]), how they are
 //! kept ([`registry`]), what a model server is asked ([`predict`], [`template`], [`pre`]) and what its answer means
-//! ([`post`], [`tensor`]).
+//! ([`post`], [`tensor`]). A model can also run inside Edgewit ([`local`]), and is then asked for vectors ([`embedding`]).
 //! <https://docs.opensearch.org/3.10/ml-commons-plugin/api/index/>
 
 pub mod action;
 pub mod client;
 pub mod connector;
+pub mod embedding;
 mod fields;
 pub mod group;
 pub mod id;
 pub mod jsonpath;
+pub mod local;
 pub mod model;
 pub mod post;
 pub mod pre;

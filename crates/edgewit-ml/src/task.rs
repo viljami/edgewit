@@ -1,17 +1,35 @@
-//! What became of registering or deploying a model. Edgewit has done it by the time it answers, so every task is
-//! completed.
+//! What became of registering or deploying a model.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum State {
+    /// It is under way.
+    Created,
+    #[default]
+    Completed,
+    Failed,
+}
+
 /// A task as it is kept.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Task {
-    pub model_id: String,
+    /// A model has its id once it is registered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_id: Option<String>,
     pub task_type: String,
     pub function_name: String,
+    #[serde(default)]
+    pub state: State,
+    /// Why it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
     pub worker_node: Vec<String>,
     pub create_time: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_update_time: Option<i64>,
     pub is_async: bool,
 }
 
@@ -20,8 +38,7 @@ impl Task {
     #[must_use]
     pub fn show(&self) -> Value {
         let mut shown = json!(self);
-        shown["state"] = json!("COMPLETED");
-        shown["last_update_time"] = json!(self.create_time);
+        shown["last_update_time"] = json!(self.last_update_time.unwrap_or(self.create_time));
         shown
     }
 }

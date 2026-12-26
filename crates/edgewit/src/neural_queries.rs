@@ -222,7 +222,8 @@ fn call(parts: &Parts, neural: &Neural, model: &str) -> Request {
         neural.image.clone().map(Value::from),
     ];
     let docs: Vec<Value> = docs.into_iter().flatten().collect();
-    let body = json!({"text_docs": docs, "return_number": true, "target_response": ["sentence_embedding"]});
+    let body = json!({"text_docs": docs, "return_number": true, "target_response": ["sentence_embedding"],
+        "parameters": {"content_type": "query"}});
     let mut parts = parts.clone();
     parts.method = Method::POST;
     parts.headers.insert(
