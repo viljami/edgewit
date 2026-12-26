@@ -525,6 +525,13 @@ and `output` read a tool's parameters and write what it found. `edgewit-ml` keep
 The MCP server (ADR 0352) lends the same tools to other programs: `edgewit_agents::mcp` reads and writes its messages, `edgewit-ml` keeps
 what is served (`served`), and `ml::agents::server` answers.
 
+**The memory of agents (ADR 0353).** `edgewit-agent-memory` has no IO: `container` and `config` read what a container is, `access` who may
+use it, `kind` and `index` name its indices and write their mappings. `entry` reads what is added, `strategy` which facts to look for,
+`learn` asks the model for them, `decide` has it compare them with the known ones and writes the changes, `find` writes searches and
+`change` what a request may change. In `crates/edgewit`, `ml::containers` serves `_plugins/_ml/memory_containers` and reads and writes
+with requests to the node's own API: `add` keeps something, `learn` goes on after the answer. `ml::narrow` holds a search to documents
+that its user may see, for containers and conversations.
+
 ## Decisions
 
 Each decision is a file in [`docs/adr/`](adr/), named after its number and subject. `grep -h '^# ' docs/adr/*.md` lists
