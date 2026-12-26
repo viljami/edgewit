@@ -22,7 +22,7 @@ A search finds good candidates and often puts the best one third. A cross-encode
 
 ## Consequences
 
-- One request more to a model for each search, or one computation for each hit. With a small ranker that is tens of milliseconds.
+- One request more to a model for each search, or one computation for each hit. With the smallest of OpenSearch's rankers (`ms-marco-TinyBERT-L-2-v2`, 18 MB), 20 short hits took 6 ms on four cores.
 - `ext` with a part of a plugin that Edgewit does not have is refused as in OpenSearch, with a 400.
 - **Documented divergences.** Where OpenSearch 3.10.1 fails with a 500, Edgewit says what is wrong with a 400 (no `ext.rerank`, a `query_text` or a field that is no text) or goes on (`size: 0`, `track_total_hits: false`). A pipeline can ask two models; OpenSearch forgets the question after the first. Equal texts are sent to a model once.
 - As in OpenSearch, `query_text_path` cannot reach into a `neural` query, which is a vector by then. Give `query_text` instead.
