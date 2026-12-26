@@ -50,6 +50,7 @@ fn a_full_select_is_read() {
             distinct: false,
             columns: Columns::Named(vec![column("k", Some("key")), column("o.x", None),]),
             index: field("logs-*"),
+            tables: vec![],
             filter: Some(Expr::Join(
                 Join::And,
                 Box::new(compared("n", Op::Ge, json!(1))),
@@ -177,6 +178,7 @@ fn a_grouped_select_is_read() {
                 ),
             ]),
             index: field("sq"),
+            tables: vec![],
             group: vec![read("k")],
             having: Some(Expr::Compare(
                 Op::Gt,
@@ -267,6 +269,25 @@ fn catalog_statements_are_read(
 ) {
     let read = parse(sql);
 
-    assert_eq!(read.as_ref().map(Statement::index), Ok(field(index)));
+    assert_eq!(
+        read.as_ref().map(Statement::indices),
+        Ok(vec![field(index)])
+    );
     assert_eq!(read, Ok(statement));
+}
+
+/// What a role must allow: the indices of every part of a statement.
+#[rstest]
+#[case::one("SELECT a FROM ex e", &["ex"])]
+#[case::none("SELECT 1", &[])]
+#[case::a_join("SELECT * FROM a x JOIN b ON x.i = b.i, c", &["a", "b", "c"])]
+#[case::a_select("SELECT * FROM (SELECT i FROM a) t", &["a"])]
+#[case::groups_in_a_join("SELECT * FROM a JOIN (SELECT i FROM (SELECT i FROM b LIMIT 1) t GROUP BY i) u", &["a", "b"])]
+fn a_statement_names_every_index(#[case] sql: &str, #[case] expected: &[&str]) {
+    let indices = parse(sql).map(|statement| statement.indices());
+
+    assert_eq!(
+        indices,
+        Ok(expected.iter().map(|name| field(name)).collect())
+    );
 }

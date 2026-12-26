@@ -76,6 +76,19 @@ async fn a_statement_that_would_keep_too_much_is_refused_and_the_node_goes_on() 
         // One group that keeps many values.
         ("_sql", "SELECT count(DISTINCT concat(k, k)) FROM logs"),
         ("_ppl", "source=logs | stats values(k) by g"),
+        // The rows of a table that joins, the pairs that match, and the rows of a subquery.
+        (
+            "_sql",
+            "SELECT a.n FROM logs a JOIN logs b ON a.k = b.k LIMIT 1",
+        ),
+        (
+            "_sql",
+            "SELECT count(*) FROM logs a JOIN logs b ON a.g = b.g",
+        ),
+        (
+            "_sql",
+            "SELECT count(*) FROM (SELECT concat(k, k) FROM logs LIMIT 20000) AS t",
+        ),
     ] {
         let (status, answer) = ask(&server, path, query).await;
         assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{query}: {answer}");
@@ -89,6 +102,26 @@ async fn a_statement_that_would_keep_too_much_is_refused_and_the_node_goes_on() 
     let (status, answer) = ask(&server, "_sql", few).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
     assert_eq!(answer["total"], 3);
+    for (query, expected) in [
+        (
+            "SELECT a.n FROM logs a JOIN logs b ON a.n = b.n WHERE b.n < 2",
+            json!([[0], [1]]),
+        ),
+        // More rows than an answer has, for the statement around them.
+        (
+            "SELECT count(*), max(n) FROM (SELECT a.n FROM logs a JOIN logs b ON b.n < 2) AS t",
+            json!([[2 * MANY, MANY - 1]]),
+        ),
+        (
+            "SELECT count(*) FROM (SELECT n FROM logs LIMIT 20000) AS t",
+            json!([[MANY]]),
+        ),
+    ] {
+        let (status, answer) = ask(&server, "_sql", query).await;
+        assert_eq!(status, StatusCode::OK, "{query}: {answer}");
+        assert_eq!(answer["datarows"], expected, "{query}");
+        assert_eq!(used(&server).await, 0, "{query}");
+    }
 
     // With room, all of them come.
     limit(&server, Value::Null).await;

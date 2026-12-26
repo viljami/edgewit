@@ -253,6 +253,7 @@ mod sql_function_lists;
 mod sql_functions;
 mod sql_grouped;
 mod sql_groups;
+mod sql_joins;
 mod stacked_words;
 mod stats;
 mod storage_settings;
