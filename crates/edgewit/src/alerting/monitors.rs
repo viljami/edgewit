@@ -8,7 +8,7 @@ use axum::{
     response::Response,
 };
 use edgewit_alerting::{
-    Refusal, find,
+    Refusal,
     monitor::{Input, Monitor},
 };
 use edgewit_core::{
@@ -16,6 +16,7 @@ use edgewit_core::{
     error::{ErrorKind, IndexError},
     id,
 };
+use edgewit_find::{Entry, Finder};
 use edgewit_security::user::User;
 use serde_json::{Value, json};
 
@@ -39,6 +40,13 @@ const MAX_MONITORS: usize = 1000;
 
 /// The index that OpenSearch keeps monitors in, which its answers name.
 const INDEX: &str = ".opendistro-alerting-config";
+
+/// How a search looks through the monitors.
+const MONITORS: Finder = Finder {
+    what: "monitors",
+    prefix: "monitor.",
+    words: &["name"],
+};
 
 const WRITE_PARAMS: &[&str] = &["refresh", "if_seq_no", "if_primary_term"];
 
@@ -244,15 +252,17 @@ pub async fn search(
     }
     let body = parse(&body)?;
     let monitors = store::read(&state).await?;
-    let entries: Vec<find::Entry> = monitors
+    let entries: Vec<Entry> = monitors
         .monitors
         .iter()
-        .map(|(id, stored)| find::Entry {
+        .map(|(id, stored)| Entry {
             id: id.clone(),
             source: stored.monitor.clone(),
         })
         .collect();
-    let (total, page) = find::monitors(&body, &entries).map_err(refused)?;
+    let (total, page) = MONITORS
+        .find(&body, &entries)
+        .map_err(|reason| refused(Refusal::bad(reason)))?;
     let hits = page.into_iter().filter_map(|at| {
         let id = &entries[at].id;
         let mut hit = shown(id, monitors.monitors.get(id)?);
@@ -264,7 +274,7 @@ pub async fn search(
         Some(hit)
     });
     let hits: Vec<Value> = hits.collect();
-    Ok(render::json(&find::answer(total, &hits), pretty))
+    Ok(render::json(&edgewit_find::answer(total, &hits), pretty))
 }
 
 /// Handles `POST /_plugins/_alerting/monitors/{id}/_execute`: runs a monitor now, with the permissions of this user.

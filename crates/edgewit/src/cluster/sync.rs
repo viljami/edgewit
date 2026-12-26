@@ -50,6 +50,7 @@ pub const FILES: &[&str] = &[
     crate::forward::store::FILE,
     crate::notifications::store::FILE,
     crate::alerting::store::FILE,
+    crate::ml::store::FILE,
     crate::weighted::FILE,
     crate::decommission::FILE,
 ];

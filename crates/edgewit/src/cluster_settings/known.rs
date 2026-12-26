@@ -8,6 +8,7 @@ use crate::{
     auto_create,
     error::OpenSearchError,
     guards, memory,
+    ml::settings as ml,
     search::{pool, timeout},
 };
 
@@ -25,6 +26,10 @@ pub(super) enum Kind {
     Time,
     /// `true`, `false` or a list of index patterns (ADR 0124).
     AutoCreate,
+    /// Only `false`: Edgewit does not have what `true` turns on.
+    Off,
+    /// A list of regular expressions (ADR 0340).
+    Expressions,
     /// Any text: a byte size or a percentage.
     Text,
     /// A disk watermark: a percentage, a ratio or a byte size (ADR 0054).
@@ -110,6 +115,14 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (timeout::DEFAULT, Kind::Time, "-1"),
     ("search.max_buckets", Kind::Int(0), "65535"),
     (pool::QUEUE_SIZE, Kind::Int(i32::MIN), "1000"),
+    (ml::TRUSTED, Kind::Expressions, ml::DEFAULT_TRUSTED),
+    (ml::PRIVATE, Kind::Bool, "false"),
+    (ml::AUTO_DEPLOY, Kind::Bool, "true"),
+    (ml::REMOTE, Kind::Bool, "true"),
+    (ml::ML_NODES, Kind::Bool, "true"),
+    (ml::MEMORY, Kind::Int(0), "90"),
+    (ml::MODEL_ACCESS, Kind::Off, "false"),
+    (ml::CONNECTOR_ACCESS, Kind::Off, "false"),
 ];
 
 /// How fast OpenSearch copies a shard to another node. Edgewit refuses it (ADR 0133).
@@ -136,7 +149,10 @@ fn unreadable(name: &str, text: &str) -> OpenSearchError {
 pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
     let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
     match kind {
-        Kind::Bool if !matches!(text, "true" | "false") => refused(format!(
+        Kind::Off if text == "true" => refused(format!(
+            "[{name}] cannot be true: Edgewit does not limit who may use a connector or a model"
+        )),
+        Kind::Bool | Kind::Off if !matches!(text, "true" | "false") => refused(format!(
             "Failed to parse value [{text}] as only [true] or [false] are allowed."
         )),
         Kind::Int(min) => match text.parse::<i32>() {

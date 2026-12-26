@@ -36,6 +36,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   OpenSearch's plugin (10.0.0).
 - **[Notifications](https://viljami.github.io/edgewit/guides/notifications/):** messages to Slack, Microsoft Teams, Amazon Chime, webhooks and email, with the API
   of OpenSearch's plugin (10.0.0).
+- **[Models over the network](https://viljami.github.io/edgewit/guides/models/):** connectors to OpenAI, Cohere, Amazon Bedrock, or a model server of your own,
+  with the API of OpenSearch's ML Commons plugin (vNEXT).
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
   (7.14.0). A second key encrypts snapshots, which come back on any device that has it (8.2.0).
 - **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, from

@@ -223,7 +223,12 @@ pub async fn get(
             .filter(|(name, ..)| {
                 !values.persistent.contains_key(*name) && !values.transient.contains_key(*name)
             })
-            .map(|(name, _, default)| ((*name).to_owned(), json!(default)))
+            .map(|(name, kind, default)| {
+                let list = matches!(kind, Kind::Expressions)
+                    .then(|| serde_json::from_str(default).ok())
+                    .flatten();
+                ((*name).to_owned(), list.unwrap_or_else(|| json!(default)))
+            })
             .collect();
         all.insert(
             pressure::SETTING.to_owned(),
@@ -371,10 +376,11 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
             if value.is_null() {
                 return Ok((name, Value::Null));
             }
-            let text = match value {
-                Value::String(text) => text,
-                other => other.to_string(),
-            };
+            if matches!(kind, Kind::Expressions) {
+                let kept = crate::ml::settings::check(&name, &value)?;
+                return Ok((name, kept));
+            }
+            let text = lookup::text(&value);
             check(&name, kind, &text)?;
             Ok((name, Value::String(text)))
         })

@@ -52,6 +52,7 @@ pub mod mappings;
 mod memory;
 pub mod metrics;
 pub mod mget;
+pub mod ml;
 pub mod msearch;
 pub mod node;
 pub mod nodes;
@@ -60,6 +61,7 @@ pub mod notifications;
 pub mod opaque_id;
 pub mod open_close;
 pub mod openapi;
+mod outbound;
 pub mod params;
 pub mod pending_tasks;
 mod plugin_routes;
@@ -340,8 +342,8 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     let router = decommission::routes(weighted::routes(router));
-    cat::routes::routes(alerting::routes(notifications::routes(forward::routes(
-        ccr::routes(router),
+    cat::routes::routes(ml::routes(alerting::routes(notifications::routes(
+        forward::routes(ccr::routes(router)),
     ))))
     .routes(documented(
         &[Method::GET, Method::POST],

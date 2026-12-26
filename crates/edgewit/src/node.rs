@@ -44,6 +44,8 @@ pub struct Node {
     pub forwarder: Arc<crate::forward::Forwarder>,
     /// Sending messages to channels (ADR 0194).
     pub notifier: Arc<crate::notifications::Notifier>,
+    /// Calling models (ADR 0340).
+    pub ml: Arc<crate::ml::Ml>,
     /// What the runs of monitors (ADR 0195) keep.
     pub alerting: Arc<crate::alerting::Alerting>,
     /// The clusters `_reindex` may read from (ADR 0136).
@@ -89,6 +91,7 @@ impl Default for Node {
             decommission: Arc::default(),
             forwarder: Arc::default(),
             notifier: Arc::default(),
+            ml: Arc::default(),
             alerting: Arc::default(),
             remotes: Arc::default(),
             settings: Arc::default(),
@@ -143,6 +146,7 @@ impl Node {
                 crate::notifications::Notifier::new(&config.notifications)
                     .map_err(io::Error::other)?,
             ),
+            ml: Arc::new(crate::ml::Ml::new(&config.ml).map_err(io::Error::other)?),
             alerting: Arc::default(),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,

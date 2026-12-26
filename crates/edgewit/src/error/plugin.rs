@@ -52,3 +52,24 @@ impl From<edgewit_alerting::Refusal> for OpenSearchError {
         }
     }
 }
+
+impl From<edgewit_ml::Refusal> for OpenSearchError {
+    fn from(refusal: edgewit_ml::Refusal) -> Self {
+        let cause = refusal.cause.map(|(kind, reason)| Self {
+            kind,
+            ..Self::illegal_argument(reason)
+        });
+        Self {
+            status: StatusCode::from_u16(refusal.status)
+                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            kind: refusal.kind,
+            detail: cause.map(|cause| {
+                Box::new(Detail {
+                    caused_by: Some(cause),
+                    ..Detail::default()
+                })
+            }),
+            ..Self::illegal_argument(refusal.reason)
+        }
+    }
+}

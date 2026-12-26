@@ -10,6 +10,7 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_sm", "policies", rest @ ..] => snapshot_management(method, rest),
         ["_alerting", rest @ ..] => alerting(method, rest),
         ["_notifications", rest @ ..] => notifications(method, rest),
+        ["_ml", rest @ ..] => ml(method, rest),
         ["_replication", rest @ ..] => replication(rest),
         _ => cluster(&[UNCLASSIFIED]),
     }
@@ -111,6 +112,38 @@ fn notifications(method: &str, rest: &[&str]) -> Access {
         (_, ["features"]) => "cluster:admin/opensearch/notifications/features",
         (_, ["channels"]) => "cluster:admin/opensearch/notifications/channels/get",
         (_, ["feature", "test", _]) => "cluster:admin/opensearch/notifications/test_message",
+        _ => UNCLASSIFIED,
+    }])
+}
+
+/// The actions of the ML Commons plugin (ADR 0340).
+fn ml(method: &str, rest: &[&str]) -> Access {
+    cluster(&[match (method, rest) {
+        (_, ["connectors", "_create"]) => "cluster:admin/opensearch/ml/create_connector",
+        (_, ["connectors", "_search"]) => "cluster:admin/opensearch/ml/connectors/search",
+        ("GET" | "HEAD", ["connectors", _]) => "cluster:admin/opensearch/ml/connectors/get",
+        ("PUT", ["connectors", _]) => "cluster:admin/opensearch/ml/connectors/update",
+        ("DELETE", ["connectors", _]) => "cluster:admin/opensearch/ml/connectors/delete",
+        (_, ["models", "_register"]) => "cluster:admin/opensearch/ml/register_model",
+        (_, ["models", "_search"]) => "cluster:admin/opensearch/ml/models/search",
+        (_, ["models", _, "_deploy"]) => "cluster:admin/opensearch/ml/deploy_model",
+        (_, ["models", "_undeploy"] | ["models", _, "_undeploy"]) => {
+            "cluster:admin/opensearch/ml/undeploy_models"
+        }
+        (_, ["models", _, "_predict"] | ["_predict", _, _]) => {
+            "cluster:admin/opensearch/ml/predict"
+        }
+        ("GET" | "HEAD", ["models", _]) => "cluster:admin/opensearch/ml/models/get",
+        ("PUT", ["models", _]) => "cluster:admin/opensearch/ml/models/update",
+        ("DELETE", ["models", _]) => "cluster:admin/opensearch/ml/models/delete",
+        (_, ["model_groups", "_register"]) => "cluster:admin/opensearch/ml/register_model_group",
+        (_, ["model_groups", "_search"]) => "cluster:admin/opensearch/ml/model_groups/search",
+        ("GET" | "HEAD", ["model_groups", _]) => "cluster:admin/opensearch/ml/model_groups/get",
+        ("PUT", ["model_groups", _]) => "cluster:admin/opensearch/ml/update_model_group",
+        ("DELETE", ["model_groups", _]) => "cluster:admin/opensearch/ml/model_groups/delete",
+        (_, ["tasks", "_search"]) => "cluster:admin/opensearch/ml/tasks/search",
+        ("GET" | "HEAD", ["tasks", _]) => "cluster:admin/opensearch/ml/tasks/get",
+        ("DELETE", ["tasks", _]) => "cluster:admin/opensearch/ml/tasks/delete",
         _ => UNCLASSIFIED,
     }])
 }

@@ -101,31 +101,13 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ["_cluster", "reroute"] | ["_remotestore", "_restore"] if method == Method::POST => {
             Kind::Metadata
         }
-        ["_cluster" | "_cat", "pending_tasks"]
-        | [
-            "_plugins",
-            "_replication",
-            "autofollow_stats" | "follower_stats",
-        ] if method == Method::GET => Kind::Manager,
+        ["_plugins", plugin @ ..] => classify_plugin(method, plugin, write),
+        ["_cluster" | "_cat", "pending_tasks"] if method == Method::GET => Kind::Manager,
         ["_ingest" | "_search", "pipeline", _] | ["_synonyms", _] | ["_synonyms", _, _]
             if matches!(*method, Method::PUT | Method::DELETE) =>
         {
             Kind::Metadata
         }
-        // The manager runs the monitors, so runs and changes of the alerts keep out of each other's way there.
-        ["_plugins", "_alerting", "stats"]
-        | ["_plugins", "_alerting", "monitors", "_execute"]
-        | ["_plugins", "_alerting", "monitors", _, "_execute"]
-        | [
-            "_plugins",
-            "_alerting",
-            "monitors",
-            _,
-            "_acknowledge",
-            "alerts",
-        ] => Kind::Manager,
-        ["_plugins", "_alerting", "monitors", "_search"] => Kind::Local,
-        ["_plugins", "_replication", _, "_start"] if write => Kind::RemoteMetadata,
         ["_index_template", "_simulate_index", _] | ["_index_template", "_simulate", ..]
             if *method == Method::POST =>
         {
@@ -139,17 +121,12 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         | ["_cluster", "voting_config_exclusions"]
         | ["_cluster", "routing" | "decommission", ..]
         | ["_snapshot", _]
-        | ["_plugins", "_ism" | "_rollup" | "_sm" | "_replication", ..]
         | ["_edgewit", "_forward", ..]
-        | ["_plugins", "_notifications", "configs", ..]
-        | ["_plugins", "_alerting", "monitors", ..]
             if write =>
         {
             Kind::Metadata
         }
         ["_search", "scroll" | "point_in_time", ..] => Kind::Held,
-        ["_plugins", "_sql"] | ["_plugins", "_sql", "close"] => Kind::Sql,
-        ["_plugins", "_ppl"] => Kind::Search,
         ["_tasks", ..] | ["_cat", "tasks"] => Kind::Tasks,
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
@@ -191,6 +168,35 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             index: (*ix).to_owned(),
             id: (*id).to_owned(),
         },
+        _ => Kind::Local,
+    }
+}
+
+/// What a request to `/_plugins/` and `segments` is; `write` says whether its method changes something.
+fn classify_plugin(method: &Method, segments: &[&str], write: bool) -> Kind {
+    match segments {
+        ["_replication", "autofollow_stats" | "follower_stats"] if method == Method::GET => {
+            Kind::Manager
+        }
+        // The manager runs the monitors, so runs and changes of the alerts keep out of each other's way there.
+        ["_alerting", "stats"]
+        | ["_alerting", "monitors", "_execute"]
+        | ["_alerting", "monitors", _, "_execute"]
+        | ["_alerting", "monitors", _, "_acknowledge", "alerts"] => Kind::Manager,
+        // A model is called from the node that is asked.
+        ["_alerting", "monitors", "_search"]
+        | ["_ml", .., "_predict" | "_search"]
+        | ["_ml", "_predict", ..] => Kind::Local,
+        ["_replication", _, "_start"] if write => Kind::RemoteMetadata,
+        ["_ism" | "_rollup" | "_sm" | "_replication" | "_ml", ..]
+        | ["_notifications", "configs", ..]
+        | ["_alerting", "monitors", ..]
+            if write =>
+        {
+            Kind::Metadata
+        }
+        ["_sql"] | ["_sql", "close"] => Kind::Sql,
+        ["_ppl"] => Kind::Search,
         _ => Kind::Local,
     }
 }
