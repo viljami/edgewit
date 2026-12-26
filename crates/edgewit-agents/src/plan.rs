@@ -1,7 +1,7 @@
 //! An agent that plans: a model writes the steps to an answer, another agent does the first of them, and the model
 //! looks at what came of it and plans again, until it has the answer.
 
-use edgewit_ml::{Refusal, agent::INTERFACE, template::fill};
+use edgewit_ml::{Refusal, agent::INTERFACE, answer, template::fill};
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -129,23 +129,10 @@ fn system(params: &Params) -> String {
 
 /// The object in `text`, which can have words around it.
 fn object(text: &str) -> Result<Map<String, Value>, Refusal> {
-    let text = text.trim();
-    let inside = || {
-        if let Some((_, rest)) = text.split_once("```json") {
-            return rest.rsplit_once("```").map_or(rest, |(inside, _)| inside);
-        }
-        match (text.find('{'), text.rfind('}')) {
-            (Some(start), Some(end)) if start < end => &text[start..=end],
-            _ => text,
-        }
-    };
-    let object = |text: &str| serde_json::from_str(text.trim()).ok();
-    object(text)
-        .or_else(|| object(inside()))
-        .ok_or_else(|| Refusal {
-            kind: "illegal_state_exception",
-            ..Refusal::status(500, "Failed to parse LLM output due to invalid JSON")
-        })
+    answer::object(text).ok_or_else(|| Refusal {
+        kind: "illegal_state_exception",
+        ..Refusal::status(500, "Failed to parse LLM output due to invalid JSON")
+    })
 }
 
 impl Plan {

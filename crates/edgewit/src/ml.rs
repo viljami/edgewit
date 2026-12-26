@@ -1,15 +1,18 @@
 //! Connectors and models (ADR 0340, 0342): `_plugins/_ml`, as the ML Commons plugin of OpenSearch answers it. What they are
 //! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`],
-//! [`tasks`], [`predict`]), the conversations ([`memory`]), the agents ([`agents`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]) and the
+//! [`tasks`], [`predict`]), the conversations ([`memory`]), the agents ([`agents`]) and
+//! their memory ([`containers`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]) and the
 //! models that run inside Edgewit ([`local`]).
 
 pub mod agents;
 pub(crate) mod asked;
 pub mod connectors;
+pub mod containers;
 pub mod groups;
 pub mod local;
 pub mod memory;
 pub mod models;
+mod narrow;
 pub mod predict;
 pub mod send;
 pub mod settings;
@@ -111,6 +114,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .merge(memory_routes())
         .merge(agents::routes())
+        .merge(containers::routes())
 }
 
 /// The routes of the conversations.

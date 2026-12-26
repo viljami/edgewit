@@ -184,6 +184,40 @@ fn notifications(method: &str, rest: &[&str]) -> Access {
     }])
 }
 
+/// The actions of the containers with the memory of agents (ADR 0353), after `memory_containers`.
+fn containers(method: &str, rest: &[&str]) -> &'static str {
+    match (method, rest) {
+        ("POST", ["_create"]) => "cluster:admin/opensearch/ml/memory_containers/create",
+        (_, ["_search"]) => "cluster:admin/opensearch/ml/memory_containers/search",
+        ("GET" | "HEAD", [_]) => "cluster:admin/opensearch/ml/memory_containers/get",
+        ("PUT", [_]) => "cluster:admin/opensearch/ml/memory_containers/update",
+        ("DELETE", [_]) => "cluster:admin/opensearch/ml/memory_containers/delete",
+        ("POST", [_, "memories"]) => "cluster:admin/opensearch/ml/memory_containers/memories/add",
+        (_, [_, "memories", _, "_search"]) => {
+            "cluster:admin/opensearch/ml/memory_containers/memories/search"
+        }
+        (_, [_, "memories", _, "_semantic_search"]) => {
+            "cluster:admin/opensearch/ml/memory_containers/memories/semantic_search"
+        }
+        (_, [_, "memories", _, "_hybrid_search"]) => {
+            "cluster:admin/opensearch/ml/memory_containers/memories/hybrid_search"
+        }
+        (_, [_, "memories", _, "_delete_by_query"]) => {
+            "cluster:admin/opensearch/ml/memory_containers/memories/delete_by_query"
+        }
+        ("GET" | "HEAD", [_, "memories", _, _]) => {
+            "cluster:admin/opensearch/ml/memory_containers/memory/get"
+        }
+        ("PUT", [_, "memories", _, _]) => {
+            "cluster:admin/opensearch/ml/memory_containers/memory/update"
+        }
+        ("DELETE", [_, "memories", _, _]) => {
+            "cluster:admin/opensearch/ml/memory_containers/memory/delete"
+        }
+        _ => UNCLASSIFIED,
+    }
+}
+
 /// The actions of the ML Commons plugin (ADR 0340).
 fn ml(method: &str, rest: &[&str]) -> Access {
     cluster(&[match (method, rest) {
@@ -221,6 +255,7 @@ fn ml(method: &str, rest: &[&str]) -> Access {
         (_, ["agents", _, "_execute"] | ["tools", "_execute", _]) => {
             "cluster:admin/opensearch/ml/execute"
         }
+        (_, ["memory_containers", rest @ ..]) => containers(method, rest),
         (_, ["mcp"]) => "cluster:admin/opensearch/ml/mcp/server",
         (_, ["mcp", "tools", "_register"]) => "cluster:admin/opensearch/ml/mcp_tools/register",
         (_, ["mcp", "tools", "_update"]) => "cluster:admin/opensearch/ml/mcp_tools/update",

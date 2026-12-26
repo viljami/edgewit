@@ -19,7 +19,7 @@ use edgewit_core::{
 use edgewit_notifications::Refusal;
 use serde_json::{Map, Value, json};
 
-use super::{Params, checked, settings};
+use super::{Params, checked, narrow, settings};
 use crate::{
     error::OpenSearchError,
     internal::{self, Failed, send},
@@ -37,25 +37,6 @@ pub const MESSAGES: &str = ".plugins-ml-memory-message";
 const NO_SEARCH: &str = "request body or source parameter is required";
 
 const TIME: &str = "strict_date_time||epoch_millis";
-
-/// The parts of a search that show no more than the documents which its query finds. With security on there are no others:
-/// a `global` aggregation, for one, would count what other users said.
-const PRIVATE: [&str; 14] = [
-    "query",
-    "from",
-    "size",
-    "sort",
-    "search_after",
-    "track_total_hits",
-    "_source",
-    "fields",
-    "docvalue_fields",
-    "stored_fields",
-    "highlight",
-    "min_score",
-    "version",
-    "seq_no_primary_term",
-];
 
 /// The time now, as the documents have it.
 fn timestamp() -> Value {
@@ -225,26 +206,10 @@ impl Memory {
     async fn search(
         &self,
         node: &Node,
-        (index, narrow): (&str, Option<Value>),
-        mut body: Value,
+        (index, own): (&str, Option<Value>),
+        body: Value,
     ) -> Result<Value, OpenSearchError> {
-        let Value::Object(parts) = &mut body else {
-            return Err(IndexError::parse("a search must be an object").into());
-        };
-        let private = |name: &String| PRIVATE.contains(&name.as_str());
-        if self.user.is_some()
-            && let Some(other) = parts.keys().find(|name| !private(name))
-        {
-            return Err(OpenSearchError::security(format!(
-                "a search in conversations cannot have [{other}] while security is on"
-            )));
-        }
-        let mut must: Vec<Value> = parts.remove("query").into_iter().collect();
-        must.extend(narrow);
-        parts.insert("query".to_owned(), json!({"bool": {"must": must}}));
-        parts.insert("version".to_owned(), true.into());
-        parts.insert("seq_no_primary_term".to_owned(), true.into());
-        internal::check_reach(node, &body)?;
+        let body = narrow::to(node, "conversations", body, own)?;
         let path = format!("/{index}/_search?ignore_unavailable=true");
         Ok(self.ask(Method::POST, &path, Some(&body)).await?)
     }

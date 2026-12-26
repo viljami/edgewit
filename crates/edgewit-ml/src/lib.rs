@@ -7,10 +7,11 @@
 
 pub mod action;
 pub mod agent;
+pub mod answer;
 pub mod client;
 pub mod connector;
 pub mod embedding;
-mod fields;
+pub mod fields;
 pub mod group;
 pub mod id;
 pub mod jsonpath;

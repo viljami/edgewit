@@ -24,6 +24,9 @@ pub const REMOTE: &str = "plugins.ml_commons.remote_inference.enabled";
 pub const CONVERSATIONS: &str = "plugins.ml_commons.memory_feature_enabled";
 pub const GENERATED: &str = "plugins.ml_commons.rag_pipeline_feature_enabled";
 
+/// Whether the cluster has containers for the memory of agents (ADR 0353).
+pub const AGENT_MEMORY: &str = "plugins.ml_commons.agentic_memory_enabled";
+
 /// Whether the cluster has agents (ADR 0351).
 pub const AGENTS: &str = "plugins.ml_commons.agent_framework_enabled";
 

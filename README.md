@@ -55,6 +55,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   the hits, says which ones, and remembers the conversation (vNEXT).
 - **[Agents](https://viljami.github.io/edgewit/guides/agents/):** a language model looks at your indices, searches as often as it needs to, or
   plans the steps first, and answers, with the rights of the user who asks (vNEXT).
+- **[Memory for agents](https://viljami.github.io/edgewit/guides/agent-memory/):** a language model keeps the facts out of what is said, changes
+  them when they change, and finds them again by what they mean (vNEXT).
 - **[MCP server](https://viljami.github.io/edgewit/guides/mcp-server/):** Claude, an editor or any other assistant that speaks the Model Context
   Protocol uses your searches as tools (vNEXT).
 - **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small models for embeddings, rankings and words run on the machine itself, without a
