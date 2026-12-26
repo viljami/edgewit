@@ -74,6 +74,7 @@ mod decommission;
 mod default_fields;
 mod delete;
 mod delete_by_query;
+mod detectors;
 mod did_you_mean;
 mod distance_feature;
 mod document_checks;

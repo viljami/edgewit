@@ -61,6 +61,7 @@ fn what_plugins_keep_is_sealed_too() {
     let (dir, vault) = (tempfile::tempdir().unwrap(), vault());
     let names = [
         "_alerting/monitors.json",
+        "_anomaly_detection/detectors.json",
         "_ml/ml.json",
         "_notifications/channels.json",
         "_security/users.json",
@@ -71,7 +72,7 @@ fn what_plugins_keep_is_sealed_too() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, "test-token").unwrap();
     }
-    assert_eq!(seal_all(dir.path(), &[], &vault).unwrap(), 5);
+    assert_eq!(seal_all(dir.path(), &[], &vault).unwrap(), 6);
     assert_eq!(foreign(dir.path(), &[]).unwrap(), [""; 0]);
 }
 

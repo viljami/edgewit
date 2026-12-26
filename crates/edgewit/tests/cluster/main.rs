@@ -21,6 +21,7 @@ mod conditions;
 mod cpu;
 mod data_streams;
 mod decommission;
+mod detectors;
 mod disk;
 mod disk_budget;
 mod dynamic;

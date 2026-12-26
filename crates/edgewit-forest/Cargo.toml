@@ -13,3 +13,7 @@ workspace = true
 [dependencies]
 num-traits = "0.2"
 serde = { version = "1.0.230", features = ["derive"] }
+
+[dev-dependencies]
+rstest = "0.26"
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
