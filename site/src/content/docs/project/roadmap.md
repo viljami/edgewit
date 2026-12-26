@@ -10,10 +10,9 @@ on the [releases page](../releases/).
 ## Next
 
 1. **The last index settings.** `index.routing.allocation.enable` and a few others are refused as unknown. A definition copied from OpenSearch should work as it is.
-2. **Models inside Edgewit.** Small models that run on the machine itself, off unless you turn them on.
-3. **Better rankings.** Reranking the first hits with a model, sparse vectors, and rankings learned from what people click.
-4. **Something is odd.** Anomaly detection on a stream of measurements.
-5. **Answers from your documents,** with the sources they come from, and agents that use searches as tools.
+2. **Better rankings.** Reranking the first hits with a model, sparse vectors, and rankings learned from what people click.
+3. **Something is odd.** Anomaly detection on a stream of measurements.
+4. **Answers from your documents,** with the sources they come from, and agents that use searches as tools.
 
 ## Later, if you need it
 

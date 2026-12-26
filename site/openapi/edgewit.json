@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "20.3.0"
+    "version": "22.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3512,7 +3512,7 @@
         "operationId": "register",
         "responses": {
           "200": {
-            "description": "Its `model_id`, and the task that is done."
+            "description": "Its `model_id`, and the task that is done. A model that runs inside Edgewit gets its id when the task is completed."
           },
           "400": {
             "description": "It cannot be used."
@@ -3521,7 +3521,7 @@
             "description": "Its connector is not there."
           }
         },
-        "summary": "Handles `POST /_plugins/_ml/models/_register`: registers a model behind a connector, and deploys it with `deploy`."
+        "summary": "Handles `POST /_plugins/_ml/models/_register`: registers a model behind a connector, or one that runs inside Edgewit,\nand deploys it with `deploy`."
       }
     },
     "/_plugins/_ml/models/_search": {
@@ -3664,7 +3664,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The task that is done."
+            "description": "The task, which is done for a model behind a connector."
           },
           "404": {
             "description": "No such model."

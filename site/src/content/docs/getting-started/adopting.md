@@ -16,7 +16,7 @@ Edgewit beside OpenSearch, not instead of it.
 | Search in an application | If you need no scripts | [Analyzers](../../guides/custom-analyzers/), synonyms, `function_score`, `nested` and version-checked writes work; Painless scripts do not |
 | Alerts from logs | Yes, for searches and buckets | [Monitors](../../guides/alerting/) with OpenSearch's API (10.0.0); no document-level or composite monitors |
 | Security analytics | No | No detection rules |
-| Vector or semantic search | For thousands to some hundred thousand vectors on a shard | [Vector search](../../guides/vector-search/) is exact and needs no memory of its own (12.1.0). Edgewit asks a [model](../../guides/semantic-search/) for the vectors, or you bring them (vNEXT). For millions, use OpenSearch |
+| Vector or semantic search | For thousands to some hundred thousand vectors on a shard | [Vector search](../../guides/vector-search/) is exact and needs no memory of its own (12.1.0). The vectors come from a [model](../../guides/semantic-search/), also [inside Edgewit](../../guides/models-inside-edgewit/) (vNEXT), or you bring them. For millions, use OpenSearch |
 | Hundreds of nodes, or petabytes | No | Use OpenSearch |
 
 The [compatibility page](../../reference/compatibility/#not-supported-yet) lists every missing feature, and the

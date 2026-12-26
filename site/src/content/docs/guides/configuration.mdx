@@ -118,6 +118,9 @@ edgewit --config edgewit.toml
 | `forward.targets.<name>.url`, `.username`, `.password`, `.password_file`, `.ca_file` | `EDGEWIT_FORWARD__TARGETS__<NAME>__URL`, … | none | The OpenSearch clusters that [forwarding rules](../forwarding/) may send to (6.1.0) |
 | `ml.host_deny_list` | `EDGEWIT_ML__HOST_DENY_LIST` (comma list) | empty | Hosts, addresses and networks at which no [model](../models/) is called (22.0.0) |
 | `ml.ca_file` | `EDGEWIT_ML__CA_FILE` | none | PEM file of authorities that calls of models trust besides the system's (22.0.0) |
+| `ml.model_memory_mb` | `EDGEWIT_ML__MODEL_MEMORY_MB` | `0` | MiB that [models inside Edgewit](../models-inside-edgewit/) may take together; none run with `0` (vNEXT) |
+| `ml.model_path` | `EDGEWIT_ML__MODEL_PATH` | none | Directory whose models can be registered with a `file://` URL (vNEXT) |
+| `ml.model_repository` | `EDGEWIT_ML__MODEL_REPOSITORY` | OpenSearch's server | Where pretrained models are fetched from (vNEXT) |
 | `notifications.email.<name>.host`, `.username`, `.password`, `.password_file` | `EDGEWIT_NOTIFICATIONS__EMAIL__<NAME>__HOST`, … | none | The login at the mail server `host`, which sends [notifications](../notifications/) (10.0.0; `host` is needed since 11.0.0) |
 | `notifications.host_deny_list` | `EDGEWIT_NOTIFICATIONS__HOST_DENY_LIST` (comma list) or `opensearch.notifications.core.http.host_deny_list` | empty | Hosts, addresses and networks that get no notification (10.0.0) |
 | `notifications.ca_file` | `EDGEWIT_NOTIFICATIONS__CA_FILE` | none | PEM file of authorities that notifications trust besides the system's (10.0.0) |
@@ -353,7 +356,9 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.max_shards_per_node` | `1000` | The most shard copies of open indices, for each data node |
 | `plugins.ml_commons.trusted_connector_endpoints_regex` | the services OpenSearch trusts | The URLs of [models](../models/#a-model-server-of-your-own), as regular expressions (22.0.0) |
 | `plugins.ml_commons.connector.private_ip_enabled` | `false` | Whether models are called in private networks (22.0.0) |
-| `plugins.ml_commons.model_auto_deploy.enable` | `true` | Whether models can be called without deploying them first (22.0.0) |
+| `plugins.ml_commons.model_auto_deploy.enable` | `true` | Whether models over the network can be called without deploying them first (22.0.0) |
+| `plugins.ml_commons.allow_registering_model_via_url` | `false` | Whether [models of your own](../models-inside-edgewit/#on-a-machine-without-internet) can be registered (vNEXT) |
+| `plugins.ml_commons.trusted_url_regex` | any web address or file | The addresses that they may come from, as a regular expression (vNEXT) |
 | `plugins.ml_commons.remote_inference.enabled` | `true` | Whether models are called at all (22.0.0) |
 | `cluster.remote.<alias>.*` | none | Remote clusters for [cross-cluster search and replication](../remote-clusters/) |
 

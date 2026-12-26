@@ -38,5 +38,5 @@
 | Alerting | `doc_level_monitor`, PPL and composite monitors, findings, comments, destinations, script `params`; the other [monitors](../../guides/alerting/) work |
 | Neural search | the processors `text_image_embedding` and `sparse_encoding`, `semantic` fields; [search by meaning](../../guides/semantic-search/) works |
 
-| ML Commons | models that run in the node, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute`, agents, memory and tools; [models over the network](../../guides/models/) work |
+| ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), uploads in chunks, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute`, agents, memory and tools; [models over the network](../../guides/models/) work |
 | Other plugins | anomaly detection, the models and statistics of k-NN; the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
