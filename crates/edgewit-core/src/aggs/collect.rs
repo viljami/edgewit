@@ -10,7 +10,8 @@ use std::{
 };
 
 use tantivy::{
-    COLLECT_BLOCK_BUFFER_LEN, DocId, DocSet, Score, SegmentOrdinal, SegmentReader, TERMINATED,
+    COLLECT_BLOCK_BUFFER_LEN, DocId, DocSet, Score, Searcher, SegmentOrdinal, SegmentReader,
+    TERMINATED,
     collector::{Collector, SegmentCollector},
     query::Weight,
 };
@@ -19,7 +20,7 @@ use super::{
     Agg,
     block::{self, BLOCK},
     clocks::{COLLECT, Clocks, OPEN},
-    filter, leaves, nested,
+    filter, late, leaves, nested,
     objects::{self, Level, Source},
     plan::Plan,
     reader::Reader,
@@ -56,6 +57,8 @@ pub struct Aggregating {
     part: Range<usize>,
     /// With `profile`, what times each aggregation.
     clocks: Option<Arc<Clocks>>,
+    /// Which of the outermost only count at first ([`late`]).
+    late: Arc<[bool]>,
     /// For a sampler, where the documents of each segment start in the order they were written in.
     bases: Option<Arc<Vec<u64>>>,
 }
@@ -75,6 +78,7 @@ impl Aggregating {
             weights: Arc::default(),
             part: 0..globals_at(aggs),
             clocks: None,
+            late: Arc::default(),
             bases: None,
         }
     }
@@ -84,6 +88,17 @@ impl Aggregating {
     pub fn numbered(mut self, bases: &Arc<Vec<u64>>) -> Self {
         self.bases = sample::is_in(&self.aggs).then(|| Arc::clone(bases));
         self
+    }
+
+    /// For a search with one shard, that of `searcher`, whose buckets become the answer as they are.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn alone(mut self, searcher: &Searcher) -> Result<Self, IndexError> {
+        let which = late::which(&self.aggs, &self.plans, searcher);
+        self.late = Arc::from(which.map_err(std::io::Error::other)?);
+        Ok(self)
     }
 
     /// With `clocks` on the aggregations, which then run one after the other and share no work.
@@ -140,6 +155,7 @@ impl Aggregating {
         if let Ok(open) = &mut open {
             // These count for the states of one bucket only.
             tally::end(&mut open.readers);
+            leaves::start_with(&self.aggs, &self.plans, &mut open.readers);
         }
         Ok(Many::new(open.map_err(std::io::Error::other)?))
     }
@@ -325,6 +341,8 @@ impl Collector for Aggregating {
             filter::open(aggs, &mut readers, &mut weights.flatten(), reader)?;
             tally::start(aggs, &mut readers);
             leaves::start(aggs, plans, &mut readers);
+            let late = self.late.get(part).unwrap_or_default();
+            late::start(late, &mut readers, reader.max_doc());
             Ok::<_, tantivy::TantivyError>(readers)
         };
         let mut readers = match &self.clocks {
@@ -436,6 +454,7 @@ impl SegmentCollector for SegmentAggregating {
         let mut shared = self.states.lock().unwrap_or_else(PoisonError::into_inner);
         if let Ok(states) = &mut *shared {
             tally::settle(&mut self.readers, &mut states[self.part.clone()]);
+            late::keep(&mut self.readers, &mut states[self.part.clone()]);
             if let Err(error) = self.charge.check("aggregations") {
                 *shared = Err(error);
             }

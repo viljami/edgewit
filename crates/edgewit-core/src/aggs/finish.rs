@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use super::{
-    Agg, empty_terms, joined, leaves, plan::Plan, sample, significant::background, state::State,
+    Agg, empty_terms, joined, late, leaves, plan::Plan, sample, significant::background,
+    state::State,
 };
 use crate::{
     breaker::Charge,
@@ -37,6 +38,7 @@ pub fn finish(
     states: &mut [State],
     shard: &Shard<'_>,
 ) -> Result<(), IndexError> {
+    late::settle(aggs, plans, states, shard)?;
     joined::settle(aggs, plans, vec![&mut *states], shard)?;
     leaves::settle(aggs, plans, vec![&mut *states], shard)?;
     empty_terms::fill(aggs, plans, states, shard.ctx, shard.visible)?;

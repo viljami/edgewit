@@ -123,16 +123,7 @@ pub(super) fn collect_target(
         groups: groups.clone(),
     };
     let aggregation = aggs
-        .map(|aggs| {
-            let plans = aggs::plan::resolve(aggs, &meta.mappings, meta.masked_fields.as_ref())?;
-            aggs::filter::check_globals(aggs)?;
-            aggs::composite::check_parents(aggs)?;
-            let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge)
-                .timed(plan.clocks)
-                .numbered(&bases)
-                .on(meta, &ctx)?;
-            Ok::<_, IndexError>((plans, aggregating))
-        })
+        .map(|aggs| aggregation(aggs, plan, meta, &ctx, &bases))
         .transpose()?;
     let aggregating = aggregation.as_ref().map(|(_, aggregating)| aggregating);
     let mut collected = if let Some(gate) = gate {
@@ -168,6 +159,27 @@ pub(super) fn collect_target(
         })
         .transpose()?;
     Ok((collected, states))
+}
+
+/// What `aggs` mean on the shard of `ctx`, an index of `meta`, and what collects them.
+fn aggregation(
+    aggs: &[aggs::Agg],
+    plan: &Plan<'_>,
+    meta: &IndexMeta,
+    ctx: &Context<'_>,
+    bases: &Arc<Vec<u64>>,
+) -> Result<(Vec<aggs::plan::Plan>, aggs::Aggregating), IndexError> {
+    let plans = aggs::plan::resolve(aggs, &meta.mappings, meta.masked_fields.as_ref())?;
+    aggs::filter::check_globals(aggs)?;
+    aggs::composite::check_parents(aggs)?;
+    let mut aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge)
+        .timed(plan.clocks)
+        .numbered(bases)
+        .on(meta, ctx)?;
+    if plan.is_alone {
+        aggregating = aggregating.alone(ctx.searcher)?;
+    }
+    Ok((plans, aggregating))
 }
 
 /// Whether the index of `meta` keeps its documents as `fields` sorts them.

@@ -30,9 +30,9 @@ use crate::{
     stop,
 };
 
-use grouped::Grouped;
+pub mod grouped;
 
-mod grouped;
+use grouped::Grouped;
 
 pub(super) const CHILDREN: &str = "children";
 pub(super) const PARENT: &str = "parent";
@@ -274,26 +274,7 @@ fn lead(
             Some((open, inside)) if open == segment => at.insert((open, inside)),
             _ => at.insert((segment, inside.many(segment, reader)?)),
         };
-        for led in led.chunks(inside.most()) {
-            let docs: Vec<DocId> = led.iter().map(|(doc, _)| *doc).collect();
-            inside.take(&docs)?;
-            let led = if buckets.len() == 1 {
-                Grouped::one(docs.iter().copied())
-            } else {
-                Grouped::new(buckets.len(), || {
-                    let led = led.iter();
-                    led.flat_map(|(doc, places)| places.iter().map(move |place| (*place, *doc)))
-                })
-            };
-            for (place, bucket) in (0..).zip(&mut buckets) {
-                let docs = led.of(place);
-                if !docs.is_empty() {
-                    bucket.count += u64::try_from(docs.len()).unwrap_or(u64::MAX);
-                    inside.add_to(&mut bucket.subs, docs)?;
-                }
-            }
-        }
-        Ok(())
+        inside.share(&mut buckets, &led)
     })
 }
 

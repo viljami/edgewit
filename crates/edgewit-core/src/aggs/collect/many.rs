@@ -8,9 +8,10 @@ use super::{Block, SegmentAggregating};
 use crate::{
     aggs::{
         block::{self, BLOCK},
+        joined::grouped::Grouped,
         objects,
         sample::Scored,
-        state::State,
+        state::{Bucket, State},
     },
     error::IndexError,
     stop,
@@ -26,7 +27,7 @@ impl Many {
 
     /// How many documents a block of [`Self::take`] should have at most: few when their objects are read for it.
     #[must_use]
-    pub const fn most(&self) -> usize {
+    const fn most(&self) -> usize {
         if self.0.objects.is_some() {
             BLOCK
         } else {
@@ -41,7 +42,7 @@ impl Many {
     /// # Errors
     ///
     /// The memory limit's, and any failure reading objects.
-    pub fn take(&mut self, docs: &[DocId]) -> Result<(), IndexError> {
+    fn take(&mut self, docs: &[DocId]) -> Result<(), IndexError> {
         let open = &mut self.0;
         objects::forget(&mut open.readers);
         let scored = open.scores.as_ref().map(|(_, base)| {
@@ -66,7 +67,7 @@ impl Many {
     /// # Errors
     ///
     /// The memory limit's.
-    pub fn add_to(&mut self, states: &mut [State], docs: &[DocId]) -> Result<(), IndexError> {
+    fn add_to(&mut self, states: &mut [State], docs: &[DocId]) -> Result<(), IndexError> {
         let open = &mut self.0;
         for docs in docs.chunks(BLOCK) {
             if stop::late() {
@@ -74,6 +75,38 @@ impl Many {
             }
             block::collect(&open.aggs, &open.plans, &mut open.readers, states, docs);
             open.charge.check("aggregations")?;
+        }
+        Ok(())
+    }
+
+    /// Adds each document of `led`, in order, to those of `buckets` whose places come with it.
+    ///
+    /// # Errors
+    ///
+    /// The memory limit's, and any failure reading objects.
+    pub fn share(
+        &mut self,
+        buckets: &mut [&mut Bucket],
+        led: &[(DocId, &[u32])],
+    ) -> Result<(), IndexError> {
+        for led in led.chunks(self.most()) {
+            let docs: Vec<DocId> = led.iter().map(|(doc, _)| *doc).collect();
+            self.take(&docs)?;
+            let led = if buckets.len() == 1 {
+                Grouped::one(docs.iter().copied())
+            } else {
+                Grouped::new(buckets.len(), || {
+                    let led = led.iter();
+                    led.flat_map(|(doc, places)| places.iter().map(move |place| (*place, *doc)))
+                })
+            };
+            for (place, bucket) in (0..).zip(&mut *buckets) {
+                let docs = led.of(place);
+                if !docs.is_empty() {
+                    bucket.count += u64::try_from(docs.len()).unwrap_or(u64::MAX);
+                    self.add_to(&mut bucket.subs, docs)?;
+                }
+            }
         }
         Ok(())
     }
