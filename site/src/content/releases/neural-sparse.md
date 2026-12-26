@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 22.9.0
 ---
 
 [Words that a model finds](../../guides/sparse-search/): the query `neural_sparse`, the ingest processor `sparse_encoding`, the search
