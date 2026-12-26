@@ -131,7 +131,8 @@ of texts into one of numbers.
 value of a `significant_terms` or `significant_text`, `significant::heuristic` scores them, and `sample` runs the
 aggregations inside a `sampler` or `diversified_sampler` on its best documents. `significant::text` reads the words.
 
-`digests` answers `percentiles`, `percentile_ranks` and `median_absolute_deviation` from a `tdigest`, `points` holds
+`digests` answers `percentiles`, `percentile_ranks` and `median_absolute_deviation` from a `tdigest` or, with
+`hdr`, from the histogram in `hdr` (ADR 0356), `points` holds
 `geo_bounds` and `geo_centroid`, `weighted` holds `weighted_avg`, and `measure` gives the one number of a metric that
 orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
 
