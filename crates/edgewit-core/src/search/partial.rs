@@ -225,6 +225,7 @@ fn placed(
             target,
             place: places.get(target).copied().unwrap_or(target),
             peers: Peers::of(request, &searchers),
+            is_alone: false,
             charge: &charge,
             clocks: None,
         };

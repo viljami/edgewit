@@ -46,6 +46,8 @@ pub(super) struct Plan<'a> {
     /// The shard's place for `_shard_doc` ([`collect::TopHits::place`]).
     pub place: usize,
     pub peers: Peers<'a>,
+    /// Whether the buckets of the shard become the answer as they are.
+    pub is_alone: bool,
     /// What the whole search keeps in memory.
     pub charge: &'a Arc<Charge>,
     /// With `profile`, what times each aggregation.
@@ -159,10 +161,10 @@ pub(super) fn collect_target(
                 bases: &bases,
                 charge: plan.charge,
                 visible: request.filters.get(&meta.name),
+                is_alone: plan.is_alone,
             };
             finish(aggs.unwrap_or_default(), &plans, &mut states, &of)?;
-            plan.charge.check("aggregations")?;
-            Ok::<_, IndexError>((plans, states))
+            plan.charge.check("aggregations").map(|()| (plans, states))
         })
         .transpose()?;
     Ok((collected, states))

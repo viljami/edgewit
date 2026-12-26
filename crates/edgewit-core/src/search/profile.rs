@@ -137,6 +137,7 @@ impl Parts<'_> {
             target: self.target,
             place: self.target,
             peers: Peers::of(self.request, &searchers),
+            is_alone: false,
             charge: &Arc::new(Charge::new()),
             clocks: Some(&clocks),
         };
