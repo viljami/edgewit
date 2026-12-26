@@ -108,7 +108,7 @@
 
 | `POST /{alias}/_rollover[/{new_index}]`, `POST /{stream}/_rollover` | Rollover of an alias, or of a data stream (6.1.0), with conditions |
 
-| `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document |
+| `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document, also with the [`version` of another system](../../guides/ingestion/#keep-the-order-of-another-system) and with `require_alias` (vNEXT) |
 
 | `PUT`, `POST /{index}/_create/{id}` | Create only; `409` if it exists |
 
@@ -124,7 +124,7 @@
 
 | `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (7.6.0) |
 
-| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline` and `routing` (7.6.0), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
+| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline`, `routing` (7.6.0) and `version_type` (vNEXT), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
 
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs` (under `path.repo`), `s3` (Amazon S3 or a store that speaks its API, such as MinIO), `azure` and `gcs`; credentials come from environment variables, never from repository settings |
 
@@ -136,7 +136,7 @@
 
 | `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `include_global_state`, `index_settings` and `ignore_index_settings`; with `"storage_type": "remote_snapshot"` the index is [searched from the snapshot](../../guides/backups/#search-a-snapshot-without-restoring-it) (7.13.0) |
 
-| `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0); an `update` with `_source` answers with its document (22.2.0) |
+| `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0), `version`, `version_type`, `op_type` and `require_alias` (vNEXT); an `update` with `_source` answers with its document (22.2.0) |
 
 | `POST [/{index}]/_otlp/v1/metrics` | [OpenTelemetry metrics](../../guides/metrics/), a document for each data point (10.0.0). Not in OpenSearch |
 

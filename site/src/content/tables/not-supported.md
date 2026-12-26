@@ -3,7 +3,7 @@
 
 | Queries | `script_score` with `painless`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
 
-| Search body | `ext`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
+| Search body | sections of `ext` other than `rerank`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
 
 | Search URL | `suggest_field`, `phase_took`, `cancel_after_time_interval`, `verbose_pipeline` |
 

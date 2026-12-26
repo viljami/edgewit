@@ -160,7 +160,7 @@
 
 | Aliases of data streams | a 404; only a template can give backing indices an alias | `_aliases` and `/{stream}/_alias/{name}` take a stream, beside indices too (8.1.0) |
 
-| Data streams | `op_type` in a `_bulk` action line; `_data_stream_timestamp` in a mapping | the same answers and errors (6.1.0), without these two; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
+| Data streams | `_data_stream_timestamp` in a mapping | the same answers and errors (6.1.0), without it; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
 
 | Conditional writes | `if_seq_no` and `if_primary_term`; a document keeps the primary term of its last write | the same parameters and errors (3.50.0); a document shows its shard's present primary term, so a condition read before a failover or a move of the primary conflicts once: read the document again |
 
@@ -222,7 +222,9 @@
 
 | `min_doc_count: 0` in `terms` | shows every value of the field, also through an alias with a filter | through such an alias, and for a user whose role filters documents, only the values of the documents they can see (7.13.0) |
 
-| `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
+| `track_total_hits` below -1 in the body | fails when the shards' answers are joined | a 400 with the reason that OpenSearch has for the URL (vNEXT) |
+
+| `derived` | fields made by scripts | a 400, unless it is empty (vNEXT) |
 
 | `error_trace` | each error has the Java stack in `stack_trace` | the first line of it: index, class, reason and causes (19.1.0) |
 

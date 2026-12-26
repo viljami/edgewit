@@ -11,6 +11,7 @@ first change is ready, so there are many of them.
 
 | Major version | Released | What changed for existing users | Upgrade |
 |---|---|---|---|
+| **23** | 26 December 2026 | A value that does not fit a key of a search body is a 400, such as `"version": "x"`; so are `include_unmapped` and `search_after` by the best score alone | [Upgrading to 23.0](../upgrading-to-23/) |
 | **22** | 26 December 2026 | `highlight` shows whole sentences, and every option works or is a 400 | [Upgrading to 22.0](../upgrading-to-22/) |
 | **21** | 26 December 2026 | `value_type` of an aggregation counts, and is a 400 when it does not fit the field; unknown names in `_source` and `_mget` are a 400; `quote_field_suffix` works | [Upgrading to 21.0](../upgrading-to-21/) |
 | **20** | 26 December 2026 | Queries, templates and mappings that OpenSearch refuses are a 400, such as `term` with a list or `geo_distance` on a missing field | [Upgrading to 20.0](../upgrading-to-20/) |

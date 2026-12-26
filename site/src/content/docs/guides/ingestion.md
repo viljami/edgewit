@@ -54,6 +54,26 @@ Leave `refresh` unset: documents become searchable within the index's `refresh_i
 Items of one request are applied in order. Requests sent at the same time are not ordered against each other. To
 keep the order of a stream, send one request at a time per stream or partition, and acknowledge in order.
 
+### Keep the order of another system
+
+A connector that copies a database can send two changes of a row in the wrong order, for instance after a retry. Give each write the row's own version, and the late one is refused:
+
+```bash
+curl -X PUT "http://localhost:9200/stock/_doc/42?version=17&version_type=external" \
+  -H 'content-type: application/json' -d '{"left": 3}'
+# {"_index":"stock","_id":"42","_version":17,"result":"created", ...}
+
+curl -X PUT "http://localhost:9200/stock/_doc/42?version=16&version_type=external" \
+  -H 'content-type: application/json' -d '{"left": 4}'
+# 409: [42]: version conflict, current version [17] is higher or equal to the one provided [16]
+```
+
+- The version is any whole number from 0 that grows with each change: a row version, a log position, a time in milliseconds.
+- `external_gte` also takes the version that the document has, so that a repeated write succeeds.
+- In `_bulk`, put both into the action line: `{"index": {"_id": "42", "version": 17, "version_type": "external"}}`. Treat a 409 as done: the index has something newer.
+- Send deletes with a version too. A late write after the delete is refused while Edgewit remembers the deleted document.
+- `_reindex` with `"dest": {"index": "new", "version_type": "external"}` copies documents with their versions, and leaves those that are newer in `new`.
+
 ### What each answer means
 
 | Answer | Meaning | What to do |
