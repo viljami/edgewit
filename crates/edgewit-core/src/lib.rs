@@ -50,6 +50,7 @@ pub mod name;
 mod object_shape;
 pub mod ppl;
 pub mod progress;
+pub mod prune;
 pub mod ranges;
 pub mod rank_eval;
 pub mod reindex;

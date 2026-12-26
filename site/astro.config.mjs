@@ -82,6 +82,7 @@ export default defineConfig({
 						{ label: 'Search as you type', slug: 'guides/search-as-you-type' },
 						{ label: 'Vector search', slug: 'guides/vector-search' },
 						{ label: 'Search by meaning', slug: 'guides/semantic-search' },
+						{ label: 'Words that a model finds', slug: 'guides/sparse-search' },
 						{ label: 'Models over the network', slug: 'guides/models' },
 						{ label: 'Rank with a model', slug: 'guides/reranking' },
 						{ label: 'Models inside Edgewit', slug: 'guides/models-inside-edgewit' },

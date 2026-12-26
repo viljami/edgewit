@@ -217,7 +217,7 @@ GET /vans/_search
 ## Places on a floor plan
 
 `geo_point` and `geo_shape` know only the Earth, whose longitude ends at 180. For a warehouse, a game board or a drawing, use
-`xy_point` and `xy_shape` (vNEXT), whose coordinates are plain numbers in any unit:
+`xy_point` and `xy_shape` (22.8.0), whose coordinates are plain numbers in any unit:
 
 ```json
 PUT /robots
@@ -357,7 +357,8 @@ function says how a number S becomes a score:
 | `sigmoid` | `S^exponent / (S^exponent + pivot^exponent)`, below 1 | you have trained `pivot` and `exponent` |
 | `linear` | `S` | the number is a score already |
 
-`boost` multiplies it. With `"positive_score_impact": false`, less is better, as for a loading time; `log` is refused there.
+`boost` multiplies it. To rank by many names at once, each with a weight, use [`neural_sparse`](../sparse-search/).
+With `"positive_score_impact": false`, less is better, as for a loading time; `log` is refused there.
 
 A number must be above 0, and a document has one per field. The index keeps it to 0.4 %. These fields only rank: to sort, filter or
 aggregate by clicks, add a [sub-field](#one-value-read-in-several-ways) of type `long`.

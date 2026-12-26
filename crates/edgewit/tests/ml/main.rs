@@ -11,6 +11,7 @@ mod local;
 mod refusals;
 mod rerank;
 mod setup;
+mod sparse;
 
 const CONNECTORS: &str = "/_plugins/_ml/connectors";
 const MODELS: &str = "/_plugins/_ml/models";

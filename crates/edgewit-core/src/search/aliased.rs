@@ -146,6 +146,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         Query::Range(query) => &mut query.field,
         Query::Shape(query) => &mut query.field,
         Query::RankFeature(query) => &mut query.field,
+        Query::NeuralSparse(query) => &mut query.field,
         Query::DistanceFeature(query) => &mut query.field,
         Query::Refused(query) => match &mut query.field {
             Some(field) => field,

@@ -14,7 +14,8 @@ What we build is in `docs/spec.md`.
 | `edgewit-metrics` | Metrics as clients send them, and the document of each data point (ADRs 0175, 0190): `wire` reads protobuf where it is, `otlp` OpenTelemetry's requests in protobuf and JSON, `remote_write` Prometheus's, `document` has the fields. No HTTP. |
 | `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
 | `edgewit-ml` | Connectors and models as OpenSearch's ML Commons plugin has them (ADR 0340): their configuration, the requests a model server gets, and what its answers mean. No HTTP. |
-| `edgewit-encoder` | Runs small models (BERT and its relatives) on the processor (ADR 0342, ADR 0343): reads archives with ONNX or TorchScript weights, cuts texts, computes vectors, and scores for pairs of texts. |
+| `edgewit-encoder` | Runs small models (BERT and its relatives) on the processor (ADR 0342, ADR 0343): reads archives with ONNX or TorchScript weights, cuts texts, computes vectors, scores for pairs of texts, and the words that stand for a text (ADR 0344). |
+| `edgewit-wordpiece` | Cuts words into the pieces of a vocabulary as BERT does, and has BERT's vocabulary with the weight of each piece (ADR 0344). For the analyzers of `edgewit-core` and the tokenizers of `edgewit-encoder`. |
 | `edgewit-find` | Searches over a list of documents in memory, for the plugins' `_search` (ADR 0340). |
 | `edgewit-sidecar` | **Example, not a workspace member** (ADR 0030): binary `edgewit-sidecar` streams NATS JetStream (`nats`) or Apache Iggy (`iggy`) into `_bulk`, acknowledging each message after Edgewit did. Not built by CI, not in the image. |
 | `edgewit-security` | Users, roles, role mappings and action groups as OpenSearch's security plugin has them (ADR 0032): the YAML files, privileges, passwords, which permission each endpoint needs, and the security REST API's resources. No HTTP. |
@@ -470,6 +471,13 @@ background task frees what the cluster no longer has.
 as an ingest processor does. `Pipeline::after` stops at a processor that waits and says where; `search::piped` in `crates/edgewit`
 has `ml::asked` ask the models and goes on there. `edgewit-encoder`'s `ranker` runs a network on a pair of texts and then the head
 that makes a score.
+
+**Search by words that a model finds (ADR 0344).** `search::neural_sparse` reads the query (`parse`), takes its words from the query or an
+analyzer, and `scorer` sums up what they weigh in the columns of a `rank_features` field, 4096 documents at a time. `features::path` is
+where the index has a name. `prune` cuts weak words, for the ingest processor `sparse_encoding`, which is `text_embedding` with
+another answer (`Makes`), and for `search_pipeline::request::two_phase`, whose note in the query `neural_sparse::part` reads. In
+`crates/edgewit`, `neural_queries::asking` says what a `neural` and a `neural_sparse` query ask and where the answer goes. `edgewit-encoder`'s
+`sparse` runs a network with the head that guesses words, and `lookup` only a tokenizer with a table.
 
 ## Decisions
 

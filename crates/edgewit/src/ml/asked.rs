@@ -3,13 +3,14 @@
 
 use edgewit_core::{
     error::{ErrorKind, IndexError},
-    ingest::models::{Models, Request},
+    ingest::models::{Models, Request, Wish},
 };
 use edgewit_ml::{
     embedding::{Call, Kind},
     registry::Registry,
     similarity,
     tensor::Output,
+    words,
 };
 use edgewit_security::Subject;
 use futures_util::{StreamExt as _, stream};
@@ -67,19 +68,39 @@ async fn answer(
         .found_model(&request.model)
         .map_err(OpenSearchError::from)?;
     let texts = request.texts.clone();
-    let question = match &request.question {
-        None => Question::Vectors(Call::new(texts, Kind::Passage)),
-        Some(query) => Question::Scores(similarity::Call {
+    let question = match &request.wish {
+        Wish::Vector => Question::Vectors(Call::new(texts, Kind::Passage)),
+        Wish::Words => Question::Words(words::Call {
+            texts,
+            is_by_id: false,
+        }),
+        Wish::Score(query) => Question::Scores(similarity::Call {
             query: query.clone(),
             texts,
         }),
     };
     let outputs = predict::ask(node, registry, &request.model, question).await?;
-    if request.question.is_some() {
-        scores(&outputs)
-    } else {
-        vectors(&outputs)
+    match request.wish {
+        Wish::Vector => vectors(&outputs),
+        Wish::Words => found(&outputs),
+        Wish::Score(_) => scores(&outputs),
     }
+}
+
+/// The words in `outputs`, an object for each text.
+fn found(outputs: &[Output]) -> Result<Vec<Value>, IndexError> {
+    let mut found = Vec::new();
+    for output in outputs {
+        let answer = output.tensors.first();
+        let words = words::of(answer.and_then(|answer| answer.data_as_map.as_ref()));
+        found.extend(
+            words
+                .map_err(OpenSearchError::from)?
+                .into_iter()
+                .map(Value::Object),
+        );
+    }
+    Ok(found)
 }
 
 /// The numbers in `outputs`, a list for each text.

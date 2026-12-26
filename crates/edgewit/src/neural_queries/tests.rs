@@ -40,6 +40,17 @@ async fn predict(Path(model): Path<String>, headers: HeaderMap, body: Bytes) -> 
     }
 }
 
+/// Answers a `_predict` for words with a word that tells how it was asked for.
+async fn words(Path(model): Path<String>, body: Bytes) -> Json<Value> {
+    let asked: Value = serde_json::from_slice(&body).expect("a request");
+    let response = if model == "silent" {
+        json!({})
+    } else {
+        json!({"response": [{format!("{model}: {}", asked["text_docs"]): 1.5}]})
+    };
+    Json(json!({"inference_results": [{"output": [{"name": "response", "dataAsMap": response}]}]}))
+}
+
 /// A server whose index `i` has the default pipeline `p`, which gives queries of `v` the model `d`.
 async fn server() -> (TestServer, TempDir) {
     let dir = tempfile::tempdir().expect("a directory");
@@ -58,6 +69,10 @@ async fn server() -> (TestServer, TempDir) {
         .route(
             "/_plugins/_ml/_predict/text_embedding/{model}",
             post(predict),
+        )
+        .route(
+            "/_plugins/_ml/_predict/sparse_encoding/{model}",
+            post(words),
         )
         .fallback(async |body: Bytes| body);
     (TestServer::new(layer(router, engine)), dir)
@@ -131,22 +146,12 @@ async fn the_pipeline_gives_the_model(
     assert_eq!(found["knn"]["v"]["vector"], json!([model, ["x"]]));
 }
 
-#[rstest]
-#[case::no_pipeline("/_search?search_pipeline=z", "v", "Pipeline z is not defined")]
-#[case::no_model(
-    "/i/_search",
-    "w",
-    "model id must be provided in neural query or a default model id must be set in search request processor"
-)]
 #[tokio::test]
-async fn a_search_gets_why_there_is_no_model(
-    #[case] path: &str,
-    #[case] field: &str,
-    #[case] reason: &str,
-) {
-    let body = json!({"query": {"neural": {field: {"query_text": "x"}}}});
+async fn a_search_gets_why_there_is_no_model() {
+    let body = json!({"query": {"neural": {"w": {"query_text": "x"}}}});
+    let reason = "model id must be provided in neural query or a default model id must be set in search request processor";
     let expected = json!(["illegal_argument_exception", reason, 400]);
-    let found = query(path, &body).await;
+    let found = query("/i/_search", &body).await;
     assert_eq!(found, json!({"neural": {"_edgewit_refused": expected}}));
 }
 
@@ -160,7 +165,9 @@ async fn each_search_of_a_msearch_is_changed() {
     let lines: Vec<&str> = changed.split('\n').collect();
     assert!(lines[1].contains(r#"["e",["one"]]"#), "{changed}");
     assert!(lines[3].contains(r#"["e",["two"]]"#), "{changed}");
-    assert_eq!((lines[0], lines[5], lines[6]), ("{}", wrong.as_str(), ""));
+    // A search with a mistake gets its own answer.
+    assert!(lines[5].contains("Either query_text or"), "{changed}");
+    assert_eq!((lines[0], lines[6]), ("{}", ""));
     // The line before a search names its index, whose pipeline it has.
     let changed = sent("/_msearch", &body).await;
     let lines: Vec<&str> = changed.split('\n').collect();
@@ -184,6 +191,16 @@ async fn a_caller_who_is_not_known_gets_the_answer_of_the_model() {
     }
 }
 
+/// The search reads its pipeline too, and refuses it as it does for any other query.
+#[rstest]
+#[case::not_there("/_search?search_pipeline=z", "")]
+#[case::wrong("/_search", r#", "search_pipeline": {"request_processors": 1}"#)]
+#[tokio::test]
+async fn a_wrong_pipeline_is_left_to_the_search(#[case] path: &str, #[case] pipeline: &str) {
+    let body = format!(r#"{{ "query": {{"neural": {{"v": {{"query_text": "x"}}}}}}{pipeline} }}"#);
+    assert_eq!(sent(path, &body).await, body);
+}
+
 #[tokio::test]
 async fn other_requests_pass_as_they_are() {
     let with = r#"{ "query": {"neural": {"v": {"query_text": "x", "model_id": "m"}}} }"#;
@@ -197,4 +214,54 @@ async fn other_requests_pass_as_they_are() {
     ] {
         assert_eq!(sent("/_search", body).await, body);
     }
+}
+
+/// The query with `params` for `path`, and its words then, or why there are none.
+async fn sparse(path: &str, params: Value) -> Value {
+    let query = query(path, &json!({"query": {"neural_sparse": {"v": params}}})).await;
+    let query = &query["neural_sparse"];
+    if query["v"]["query_text"].is_null() {
+        return query["_edgewit_refused"].clone();
+    }
+    assert_eq!(query["v"]["query_text"], "x", "{query}");
+    query["v"]["query_tokens"].clone()
+}
+
+#[rstest]
+#[case::own_model("/_search", json!({"model_id": "m"}), json!({"m: [\"x\"]": 1.5}))]
+#[case::model_of_the_pipeline("/i/_search", json!({}), json!({"d: [\"x\"]": 1.5}))]
+#[case::by_an_analyzer("/_search", json!({"analyzer": "a"}), json!(null))]
+#[case::own_words("/_search", json!({"query_tokens": {"y": 1}, "model_id": "m"}), json!({"y": 1}))]
+#[case::own_words_with_a_pipeline("/i/_search", json!({"query_tokens": {"y": 1}}), json!({"y": 1}))]
+#[case::no_words("/_search", json!({"model_id": "silent"}), json!([
+    "illegal_argument_exception",
+    "The model response is missing the required 'response' key. Ensure the model returns: {\"response\": [{\"token\": \
+     weight, ...}, ...]}. For remote models, check the connector's post_process_function.",
+    400
+]))]
+#[case::two_ways("/i/_search", json!({"analyzer": "a"}), json!([
+    "illegal_argument_exception",
+    "Cannot use both [model_id: d] and [analyzer: a] for neural sparse query tokenization. Specify only one tokenization \
+     method. These parameters can be set either in the query or through the neural_query_enricher search processor.",
+    400
+]))]
+#[tokio::test]
+async fn a_search_gets_the_words_of_its_text(
+    #[case] path: &str,
+    #[case] mut params: Value,
+    #[case] words: Value,
+) {
+    params["query_text"] = json!("x");
+    assert_eq!(sparse(path, params).await, words);
+}
+
+#[tokio::test]
+async fn a_search_for_words_and_one_for_a_vector_ask_apart() {
+    let params = json!({"query_text": "x", "model_id": "m"});
+    let should = json!([{"neural": {"v": params}}, {"neural_sparse": {"v": params}}]);
+    let found = query("/_search", &json!({"query": {"bool": {"should": should}}})).await;
+    let should = &found["bool"]["should"];
+    assert_eq!(should[0]["knn"]["v"]["vector"], json!(["m", ["x"]]));
+    let words = &should[1]["neural_sparse"]["v"]["query_tokens"];
+    assert_eq!(*words, json!({"m: [\"x\"]": 1.5}));
 }

@@ -12,6 +12,7 @@ const NUMBERS: [&str; 12] = [
 /// One part of an answer: numbers, or the JSON that the model server sent.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Tensor {
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data_type: Option<String>,
@@ -42,8 +43,7 @@ impl Tensor {
     /// What a model inside Edgewit makes, each number with as few digits as it takes to tell it from others of its size.
     #[must_use]
     pub fn floats(name: &str, numbers: &[f32]) -> Self {
-        let written = numbers.iter().map(|number| number.to_string().parse());
-        let numbers = written.map(|number: Result<f64, _>| number.map_or(Value::Null, Value::from));
+        let numbers = numbers.iter().map(|number| float(*number));
         Self::numbers(name, "FLOAT32", numbers.collect())
     }
 
@@ -54,8 +54,14 @@ impl Tensor {
             Value::Object(fields) => fields,
             other => Map::from_iter([("response".to_owned(), other)]),
         };
+        Self::map("response", map)
+    }
+
+    /// An object. A model inside Edgewit may give it no name.
+    #[must_use]
+    pub fn map(name: &str, map: Map<String, Value>) -> Self {
         Self {
-            name: "response".to_owned(),
+            name: name.to_owned(),
             data_type: None,
             shape: None,
             data: None,
@@ -63,6 +69,13 @@ impl Tensor {
             data_as_map: Some(map),
         }
     }
+}
+
+/// `number` with as few digits as it takes to tell it from others of its size.
+#[must_use]
+pub fn float(number: f32) -> Value {
+    let written: Result<f64, _> = number.to_string().parse();
+    written.map_or(Value::Null, Value::from)
 }
 
 /// The type of numbers that a path such as `$.embeddings.int8` leads to.

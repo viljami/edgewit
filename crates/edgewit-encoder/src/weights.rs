@@ -6,7 +6,7 @@ mod protobuf;
 mod torch;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::File,
     io::{self, Read},
     path::Path,
@@ -26,7 +26,7 @@ pub enum Activation {
 }
 
 /// How a script makes one vector of those of all pieces.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Head {
     /// The script's own code for it, when it has any.
     pub pooling: Option<String>,
@@ -34,6 +34,17 @@ pub struct Head {
     pub is_normalized: bool,
     /// Whether what comes out is brought between 0 and 1.
     pub is_sigmoid: bool,
+    /// How it makes weights of words.
+    pub words: Option<Words>,
+}
+
+/// How a sparse model makes weights of a text's numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Words {
+    /// How often the logarithm is taken.
+    pub logs: usize,
+    /// The share of the largest weight that a word needs more than.
+    pub share: f32,
 }
 
 /// One more layer after that.
@@ -53,10 +64,15 @@ pub struct Tensor {
     pub is_by_input: bool,
 }
 
+/// The end of the name of the table with a vector for each piece.
+pub const VOCABULARY: &str = "embeddings.word_embeddings.weight";
+
 /// What a model file holds.
 #[derive(Debug, Default)]
 pub struct Weights {
     tensors: HashMap<String, Tensor>,
+    /// The names of matrices that are the table of the vocabulary once more, so that it is not kept twice.
+    pub tied: HashSet<String>,
     /// The parts that attention may have: pairs of numbers that stand side by side in the model's code.
     pub pairs: Vec<(usize, usize)>,
     /// What keeps the scaling of numbers from dividing by zero.
@@ -126,7 +142,7 @@ impl Weights {
     pub fn prefix(&self) -> Option<String> {
         self.tensors
             .keys()
-            .filter_map(|name| name.strip_suffix("embeddings.word_embeddings.weight"))
+            .filter_map(|name| name.strip_suffix(VOCABULARY))
             .min_by_key(|prefix| prefix.len())
             .map(str::to_owned)
     }

@@ -13,23 +13,33 @@ use crate::error::IndexError;
 /// texts.
 const MAX_NUMBERS: usize = 4_000_000;
 
+/// What a model is to say about a text.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Wish {
+    /// Its vector.
+    Vector,
+    /// The words that stand for it, and how much each says: an object of numbers.
+    Words,
+    /// How well it answers this question.
+    Score(String),
+}
+
 /// Texts that the model `model` is asked about in one request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub model: String,
-    /// The question that the model compares the texts with; without one, it makes a vector of each.
-    pub question: Option<String>,
+    pub wish: Wish,
     pub texts: Vec<String>,
 }
 
 impl Request {
     fn asks(&self) -> Asks {
-        (self.model.clone(), self.question.clone())
+        (self.model.clone(), self.wish.clone())
     }
 }
 
-/// A model, and what it compares texts with.
-type Asks = (String, Option<String>);
+/// A model, and what it is asked.
+type Asks = (String, Wish);
 
 /// What one processor asks for one document.
 #[derive(Debug)]
@@ -42,7 +52,7 @@ struct Asked {
 /// The answers of the models to the documents of one write, and what they are still to be asked.
 #[derive(Debug, Default)]
 pub struct Models {
-    /// By model and question, and then by text.
+    /// By model and wish, and then by text.
     known: HashMap<Asks, HashMap<String, Result<Value, IndexError>>>,
     /// How many numbers the answers have.
     numbers: usize,
@@ -51,42 +61,20 @@ pub struct Models {
 }
 
 impl Models {
-    /// What `model` makes of each of `texts`; `None` when it was not asked yet, which it then will be, together with what
-    /// up to `batch` documents ask.
+    /// What `model` says about each of `texts`, by `wish`; `None` when it was not asked yet, which it then will be, together
+    /// with what up to `batch` documents ask.
     ///
     /// # Errors
     ///
     /// The model cannot be asked, or refuses one of them.
-    pub fn vectors(
+    pub fn answers(
         &mut self,
         model: &str,
+        wish: Wish,
         texts: &[&str],
         batch: usize,
     ) -> Result<Option<Vec<Value>>, IndexError> {
-        self.answers((model.to_owned(), None), texts, batch)
-    }
-
-    /// How well `model` finds that each of `texts` answers `question`; `None` when it was not asked yet, which it then
-    /// will be.
-    ///
-    /// # Errors
-    ///
-    /// The model cannot be asked, or refuses.
-    pub fn scores(
-        &mut self,
-        model: &str,
-        question: &str,
-        texts: &[&str],
-    ) -> Result<Option<Vec<Value>>, IndexError> {
-        self.answers((model.to_owned(), Some(question.to_owned())), texts, 1)
-    }
-
-    fn answers(
-        &mut self,
-        asks: Asks,
-        texts: &[&str],
-        batch: usize,
-    ) -> Result<Option<Vec<Value>>, IndexError> {
+        let asks = (model.to_owned(), wish);
         let known = self.known.get(&asks);
         let mut answers = Vec::with_capacity(texts.len());
         let mut missing = Vec::new();
@@ -99,12 +87,12 @@ impl Models {
         if missing.is_empty() {
             return Ok(Some(answers));
         }
-        let (model, question) = asks;
+        let (model, wish) = asks;
         self.does_wait = true;
         self.asked.push(Asked {
             request: Request {
                 model,
-                question,
+                wish,
                 texts: missing,
             },
             batch,
@@ -158,7 +146,11 @@ impl Models {
     pub fn answer(&mut self, request: Request, answer: Result<Vec<Value>, IndexError>) {
         let count = request.texts.len();
         let answer = answer.and_then(|vectors| {
-            let numbers = vectors.iter().filter_map(Value::as_array).map(Vec::len);
+            let numbers = vectors.iter().map(|answer| match answer {
+                Value::Array(numbers) => numbers.len(),
+                Value::Object(words) => words.len(),
+                _ => 0,
+            });
             self.numbers += numbers.sum::<usize>();
             if self.numbers > MAX_NUMBERS {
                 return Err(IndexError::illegal_argument(format!(

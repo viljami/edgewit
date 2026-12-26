@@ -50,6 +50,7 @@ pub mod named;
 pub mod narrow;
 pub mod nested;
 pub mod neural;
+pub mod neural_sparse;
 mod normalized;
 mod one_shard;
 pub mod outside;

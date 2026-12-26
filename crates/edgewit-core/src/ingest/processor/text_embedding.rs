@@ -12,14 +12,65 @@ use super::{
 };
 use crate::{
     error::{ErrorKind, IndexError},
-    ingest::{config::Config, document::Document, java, unflatten},
+    ingest::{config::Config, document::Document, java, models::Wish, unflatten},
+    java_number,
+    prune::Prune,
+    search::sort::score_value,
 };
 
-/// The field of each vector of a list.
-const IN_LIST: &str = "knn";
+/// What a processor puts beside a text.
+#[derive(Debug, Clone, Copy)]
+pub enum Makes {
+    Vector,
+    /// The words that stand for the text, without the weak ones.
+    Words(Prune),
+}
+
+impl Makes {
+    /// The field of each item of a list.
+    const fn in_list(self) -> &'static str {
+        match self {
+            Self::Vector => "knn",
+            Self::Words(_) => "sparse_encoding",
+        }
+    }
+
+    const fn wish(self) -> Wish {
+        match self {
+            Self::Vector => Wish::Vector,
+            Self::Words(_) => Wish::Words,
+        }
+    }
+
+    /// Whether `value`, from a stored document, is one of these.
+    fn is(self, value: &Value) -> bool {
+        match self {
+            Self::Vector => value.is_array(),
+            Self::Words(_) => value.is_object(),
+        }
+    }
+
+    /// What is kept of `answer`.
+    fn kept(self, answer: Value) -> Result<Value, IndexError> {
+        let (Self::Words(prune), Value::Object(words)) = (self, &answer) else {
+            return Ok(answer);
+        };
+        let words = words.iter().map(|(word, weight)| {
+            let weight = java_number::parse_float(&weight.to_string());
+            (word.clone(), weight.unwrap_or_default())
+        });
+        let (strong, _) = prune.split(words.collect())?;
+        let strong = strong.into_iter();
+        Ok(strong
+            .map(|(word, weight)| (word, score_value(weight)))
+            .collect::<Map<_, _>>()
+            .into())
+    }
+}
 
 #[derive(Debug)]
-struct TextEmbedding {
+struct Embedding {
+    makes: Makes,
     model: String,
     fields: Fields,
     batch: usize,
@@ -32,6 +83,18 @@ struct TextEmbedding {
 ///
 /// OpenSearch's `parse_exception` for missing options, and its error for a model or fields without a name.
 pub fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
+    parse_for(config, |_| Ok(Makes::Vector))
+}
+
+/// Parses a processor with these options, and with those that `makes` reads.
+///
+/// # Errors
+///
+/// Those of [`parse`] and of `makes`.
+pub fn parse_for(
+    config: &mut Config,
+    makes: impl FnOnce(&mut Config) -> Result<Makes, IndexError>,
+) -> Result<Box<dyn Step>, IndexError> {
     let batch = config.int("batch_size", 1)?;
     let batch = usize::try_from(batch).ok().filter(|batch| *batch > 0);
     let batch = batch.ok_or_else(|| {
@@ -43,6 +106,7 @@ pub fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
     let model = config.string("model_id")?;
     let map = config.map("field_map")?;
     let skip_existing = config.boolean("skip_existing", false)?;
+    let makes = makes(config)?;
     if model.trim().is_empty() {
         return Err(config.failure("model_id is null or empty, cannot process it"));
     }
@@ -50,7 +114,8 @@ pub fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
     let map = named.ok_or_else(|| {
         config.failure("Unable to create the processor as field_map has invalid key or value")
     })?;
-    Ok(Box::new(TextEmbedding {
+    Ok(Box::new(Embedding {
+        makes,
         model,
         fields: fields(&map),
         batch,
@@ -70,7 +135,7 @@ fn is_named(map: &Map<String, Value>) -> bool {
     !map.is_empty() && map.values().all(is_named)
 }
 
-impl Step for TextEmbedding {
+impl Step for Embedding {
     fn run(&self, doc: &mut Document, env: &mut Env<'_>) -> Result<Flow, IndexError> {
         if unflatten::has_dots(doc.ctx()) {
             *doc.ctx_mut() = unflatten::map(doc.ctx().clone())?;
@@ -96,8 +161,11 @@ impl Step for TextEmbedding {
                     "no model can be asked here",
                 )
             })?;
-            match models.vectors(&self.model, &missing, self.batch)? {
-                Some(vectors) => vectors,
+            match models.answers(&self.model, self.makes.wish(), &missing, self.batch)? {
+                Some(answers) => answers
+                    .into_iter()
+                    .map(|answer| self.makes.kept(answer))
+                    .collect::<Result<_, _>>()?,
                 // This run is thrown away.
                 None => return Ok(Flow::Continue),
             }
@@ -107,12 +175,18 @@ impl Step for TextEmbedding {
             .iter()
             .filter_map(|text| existing.get(*text).cloned().or_else(|| made.next()))
             .collect();
-        put(doc.ctx_mut(), &self.fields, &mut vectors.into_iter())?;
+        let in_list = self.makes.in_list();
+        put(
+            doc.ctx_mut(),
+            &self.fields,
+            in_list,
+            &mut vectors.into_iter(),
+        )?;
         Ok(Flow::Continue)
     }
 }
 
-impl TextEmbedding {
+impl Embedding {
     /// The vectors that the stored document with the id of `ctx` has, by their text, when they are used again.
     fn existing(&self, ctx: &Map<String, Value>, env: &Env<'_>) -> HashMap<String, Value> {
         let text = |name: &str| ctx.get(name).and_then(Value::as_str);
@@ -122,7 +196,7 @@ impl TextEmbedding {
             && let Some(stored) = target.stored(index, id, text("_routing"))
             && let Ok(stored) = unflatten::map(stored)
         {
-            pairs(&stored, &self.fields, &mut found);
+            pairs(&stored, &self.fields, self.makes, &mut found);
         }
         found
     }
@@ -156,16 +230,17 @@ fn texts<'a>(map: &'a Map<String, Value>, fields: &Fields, found: &mut Vec<&'a s
 fn put(
     map: &mut Map<String, Value>,
     fields: &Fields,
+    in_list: &str,
     vectors: &mut impl Iterator<Item = Value>,
 ) -> Result<(), IndexError> {
     // A field with vectors may have the name of one with texts, so they go in once all texts are read.
     let mut made = Vec::new();
     for (name, node) in fields {
         match (node, map.get_mut(name)) {
-            (Node::Within(fields), Some(Value::Object(map))) => put(map, fields, vectors)?,
+            (Node::Within(fields), Some(Value::Object(map))) => put(map, fields, in_list, vectors)?,
             (Node::Within(fields), Some(Value::Array(items))) => {
                 for map in items.iter_mut().filter_map(Value::as_object_mut) {
-                    put(map, fields, vectors)?;
+                    put(map, fields, in_list, vectors)?;
                 }
             }
             (Node::Into(target), Some(Value::String(text))) if has_words(text) => {
@@ -173,7 +248,7 @@ fn put(
             }
             (Node::Into(target), Some(Value::Array(items))) => {
                 let list = vectors.by_ref().take(items.len());
-                let list = list.map(|vector| json!({IN_LIST: vector})).collect();
+                let list = list.map(|vector| json!({in_list: vector})).collect();
                 made.push((target, Value::Array(list)));
             }
             _ => {}
@@ -186,13 +261,18 @@ fn put(
 }
 
 /// Adds to `found` the vectors that `map` already has, by the text that each was made of.
-fn pairs(map: &Map<String, Value>, fields: &Fields, found: &mut HashMap<String, Value>) {
+fn pairs(
+    map: &Map<String, Value>,
+    fields: &Fields,
+    makes: Makes,
+    found: &mut HashMap<String, Value>,
+) {
     for (name, node) in fields {
         match (node, map.get(name)) {
-            (Node::Within(fields), Some(Value::Object(map))) => pairs(map, fields, found),
+            (Node::Within(fields), Some(Value::Object(map))) => pairs(map, fields, makes, found),
             (Node::Within(fields), Some(Value::Array(items))) => {
                 for map in items.iter().filter_map(Value::as_object) {
-                    pairs(map, fields, found);
+                    pairs(map, fields, makes, found);
                 }
             }
             (Node::Into(target), Some(value)) => {
@@ -202,14 +282,16 @@ fn pairs(map: &Map<String, Value>, fields: &Fields, found: &mut HashMap<String, 
                     .try_fold(first, |at, part| Some(at?.get(part)))
                     .flatten();
                 match (value, vectors) {
-                    (Value::String(text), Some(vector @ Value::Array(_))) => {
+                    (Value::String(text), Some(vector)) if makes.is(vector) => {
                         found.insert(text.clone(), vector.clone());
                     }
                     (Value::Array(texts), Some(Value::Array(vectors)))
                         if texts.len() == vectors.len() =>
                     {
                         let texts = texts.iter().filter_map(Value::as_str);
-                        let vectors = vectors.iter().filter_map(|vector| vector.get(IN_LIST));
+                        let vectors = vectors
+                            .iter()
+                            .filter_map(|vector| vector.get(makes.in_list()));
                         found.extend(texts.map(str::to_owned).zip(vectors.cloned()));
                     }
                     _ => {}

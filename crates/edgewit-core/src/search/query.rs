@@ -89,6 +89,8 @@ pub enum Query {
     Knn(super::knn::Knn),
     /// Documents with a number to score by.
     RankFeature(super::rank_feature::RankFeature),
+    /// Documents with some of the words that a query weighs.
+    NeuralSparse(super::neural_sparse::NeuralSparse),
     DistanceFeature(super::distance_feature::DistanceFeature),
     /// Documents whose children or whose parent match a query.
     Related(super::related::Related),
@@ -150,8 +152,12 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
             second.pos,
         ));
     }
-    // Most of OpenSearch's queries check what they were given once they are read.
-    let query = clause(first).map_err(|error| error.read_until(first.value.end))?;
+    // Most of OpenSearch's queries check what they were given once they are read, and `neural_sparse` one token later.
+    let end = match first.name.as_str() {
+        super::neural_sparse::NAME => node.end,
+        _ => first.value.end,
+    };
+    let query = clause(first).map_err(|error| error.read_until(end))?;
     super::named::note(first, &query);
     Ok(query)
 }
@@ -202,6 +208,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "nested" => super::nested::parse(body),
         "knn" => super::knn::parse(body),
         super::neural::NAME => super::neural::parse(body),
+        super::neural_sparse::NAME => super::neural_sparse::parse(body),
         "rank_feature" => super::rank_feature::parse(body),
         "distance_feature" => super::distance_feature::parse(body),
         "has_child" => super::related::has_child(body),

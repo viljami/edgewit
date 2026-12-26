@@ -77,6 +77,8 @@ curl localhost:9200/notes/_search -H 'Content-Type: application/json' -d '{
 ] } } }
 ```
 
+A search by [words that a model finds](../sparse-search/) also finds other words for the same thing, and needs no vectors.
+
 To put the best of the hits first, let [a ranking model read them](../reranking/).
 
 A model for texts and pictures takes a picture in `query_image`, as base64, alone or with a text.
@@ -148,5 +150,4 @@ the index.
   document is on another node.
 - The vectors take disk and each search reads them: see [how large vectors are](../vector-search/).
 - `neural` does not work in the filter of an alias, in a [saved search](../saved-searches/) or in `filter_query`.
-- Sparse vectors (`neural_sparse`, `sparse_encoding`) and `semantic` fields are not there yet. The
-  [roadmap](../../project/roadmap/) says what comes next.
+- `semantic` fields are not there yet. The [roadmap](../../project/roadmap/) says what comes next.

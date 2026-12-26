@@ -90,7 +90,7 @@ impl Feature {
                 Some(FieldType::RankFeatures)
             );
             is_some.then(|| Self {
-                path: format!("{}.{name}", mappings.target(within)),
+                path: features::path(&mappings.target(within), name),
                 is_named: true,
                 is_inverse: false,
             })

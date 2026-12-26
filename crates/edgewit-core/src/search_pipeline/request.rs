@@ -4,6 +4,7 @@
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/oversample-processor/>
 
 mod routing;
+mod two_phase;
 mod visit;
 
 use std::fmt::Debug;
@@ -81,11 +82,12 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
             let by_field = by_field.unwrap_or_default();
             Ok(Box::new(DefaultModels { every, by_field }))
         }
+        "neural_sparse_two_phase_processor" => two_phase::parse(config),
         _ => routing::parse(config)?.ok_or_else(|| unknown(config.kind())),
     }
 }
 
-/// The models of `neural` queries that name none. The server asks a model before the search runs, so these are read then
+/// The models of `neural` and `neural_sparse` queries that name none. The server asks a model before the search runs, so these are read then
 /// ([`super::Pipeline::model_for`]), and nothing is left to do when the step's turn comes.
 #[derive(Debug)]
 pub struct DefaultModels {

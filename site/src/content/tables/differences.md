@@ -6,6 +6,7 @@
 | ML Commons | runs models on its nodes and calls others through connectors; functions may be Painless; owners of models and connectors; a call shows the model as `DEPLOYED`; a request body that is not JSON is sent as it is | calls models [over the network](../../guides/models/) (22.0.0) and runs [small embedding models](../../guides/models-inside-edgewit/) of the kind of BERT (22.7.0), each node its own copy; the built-in functions, others are a 400; no owners, and `model_access_control_enabled: true` is refused; a call changes nothing about a model; a body that is not JSON is a 400 |
 
 | Neural search | asks a model for each document, or for `batch_size` of them; `neural` on a node with the plugin; `skip_existing` compares whole lists | asks for all documents of a `_bulk` together, `batch_size` in a request (22.7.0); `skip_existing` compares each text, and finds documents of the node that runs the pipeline; `neural` in the filter of an alias, in a percolated query and in `filter_query` is a 400 |
+| [`neural_sparse`](../../guides/sparse-search/) | searches `sparse_vector` fields too, with `method_parameters`; the places that `_analyze` gives for `bert-uncased` count an emoji twice | searches `rank_features` fields (vNEXT) and checks `method_parameters` without using them; an emoji is one character |
 | [Rank with a model](../../guides/reranking/) | one `rerank` with a model in a pipeline; a search without `ext.rerank`, or with `track_total_hits: false`, is a 500 | several (22.7.0); a search without `ext.rerank` is a 400, and `track_total_hits: false` works; equal texts go to the model once |
 | Vector search | builds a graph over each segment, held in memory, that finds most of the nearest vectors; with `faiss`, `k` for each segment of a shard | compares every vector (12.1.0), so it finds all of the nearest, `k` for each shard, builds nothing and holds nothing in memory; time grows with the number of vectors. With `mode: on_disk` it compares sketches first, and finds nearly all. `method`, `engine` and `index.knn.*` are checked and shown, and tune nothing. A vector may have multi-fields or be copied to a number field, where OpenSearch refuses the document (see [Vector search](../../guides/vector-search/)) |
 
@@ -211,7 +212,7 @@
 | `hard_bounds` with only `min` or only `max` in `date_histogram` | a 500 when the query finds every document | works (14.0.0) |
 
 | `value_type: string` on dates, booleans, places and ranges | a 500 without a reason for dates, booleans and any `format`; the stored bytes as keys for places and ranges | a 400 that names the field (21.0.0) |
-| `bucket_sort` in a `geohex_grid` | has no effect | sorts and cuts the buckets, as in the other grids (vNEXT) |
+| `bucket_sort` in a `geohex_grid` | has no effect | sorts and cuts the buckets, as in the other grids (22.8.0) |
 | `geotile_grid` in a `composite` | a document with two places in one tile counts twice in it | counts once (19.4.0) |
 
 | `composite` pages of days | a page after the last day is a 500; with `order: desc` the second page starts with the first days again; with a `format` such as `yyyy` the pages never end | an empty page after the last day; the days before; after all days of that year (18.0.0) |
@@ -235,7 +236,7 @@
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 
 | One document into many | a pipeline gives one document for each it gets | the [`split_document`](../../guides/ingestion/#one-document-into-many) processor (9.0.0). OpenSearch refuses a pipeline that has it |
-| Ingest pipelines | every processor, `script` and `if` | 41 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
+| Ingest pipelines | every processor, `script` and `if` | 42 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
 | `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (7.3.0) |
 

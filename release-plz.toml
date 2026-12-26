@@ -54,6 +54,7 @@ changelog_include = [
   "edgewit-cluster",
   "edgewit-core",
   "edgewit-crypto",
+  "edgewit-encoder",
   "edgewit-find",
   "edgewit-hunspell",
   "edgewit-metrics",
@@ -95,6 +96,10 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-encoder"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-wordpiece"
 release = false
 git_only = false
 

@@ -253,6 +253,7 @@ impl Collector<'_> {
             | Query::Ids { .. }
             | Query::Knn(_)
             | Query::RankFeature(_)
+            | Query::NeuralSparse(_)
             | Query::DistanceFeature(_)
             | Query::Refused(_)
             | Query::Percolate(_)

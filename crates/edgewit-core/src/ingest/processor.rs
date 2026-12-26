@@ -24,6 +24,7 @@ mod kv;
 pub(crate) mod list;
 mod routing;
 mod set;
+mod sparse_encoding;
 mod split_document;
 pub(crate) mod text;
 mod text_chunking;
@@ -435,6 +436,7 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
         "temporal_routing" => routing::temporal(config)?,
         "split_document" => split_document::parse(config)?,
         "text_chunking" => text_chunking::parse(config)?,
+        "sparse_encoding" => sparse_encoding::parse(config)?,
         "text_embedding" => text_embedding::parse(config)?,
         "script" => {
             return Err(config.error(

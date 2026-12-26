@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::{Context, Step, hits, remade};
 use crate::{
     error::{ErrorKind, IndexError},
-    ingest::{config::Config, java},
+    ingest::{config::Config, java, models::Wish},
     search::sort::score_value,
 };
 
@@ -186,7 +186,10 @@ fn asked(
         .map(|hit| fields.iter().map(|field| text(hit, field)).collect())
         .collect();
     let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
-    let Some(answers) = context.models.scores(model, &question, &texts)? else {
+    let Some(answers) = context
+        .models
+        .answers(model, Wish::Score(question), &texts, 1)?
+    else {
         return Ok(None);
     };
     let scores = answers.iter().map(|answer| {
