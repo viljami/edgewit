@@ -210,12 +210,7 @@ impl Typed {
     pub fn text_in(&self, value: f64, zone: &super::zone::Zone) -> Option<String> {
         match self {
             Self::Date(format) if *zone != super::zone::Zone::UTC => {
-                let millis = to_i64(value);
-                Some(date_render::render_at(
-                    format,
-                    millis,
-                    zone.offset_at(millis),
-                ))
+                Some(date_render::render_at(format, to_i64(value), zone))
             }
             _ => self.text(value),
         }

@@ -14,6 +14,7 @@ use edgewit_core::{
     catalog::glob_matches,
     error::IndexError,
     if_match::IfMatch,
+    if_version::IfVersion,
     progress::Progress,
     reindex::{Applied, Reindexed, Routing},
 };
@@ -73,6 +74,8 @@ pub struct Request {
     pub create: bool,
     pub pipeline: Option<String>,
     pub routing: Routing,
+    /// `dest.version_type`: who counts the versions of the copies.
+    pub versions: IfVersion,
 }
 
 /// As OpenSearch describes the task: with the user, without the password and without the headers.
@@ -259,7 +262,7 @@ impl scroll::Hit {
             routing: request.routing.of(self.routing),
             payload: Payload::Source(source.get().to_owned()),
             pipeline: request.pipeline.clone(),
-            if_match: IfMatch::default(),
+            if_match: IfMatch::at(request.versions.of(self.version.unwrap_or_default())),
         })
     }
 }

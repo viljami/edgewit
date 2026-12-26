@@ -134,6 +134,14 @@ impl Catalog {
         self.lock().contains_key(name)
     }
 
+    /// Whether `name` is an alias.
+    #[must_use]
+    pub fn is_alias(&self, name: &str) -> bool {
+        self.lock()
+            .values()
+            .any(|index| index.aliases.contains_key(name))
+    }
+
     /// How many indices exist.
     #[must_use]
     pub fn count(&self) -> usize {

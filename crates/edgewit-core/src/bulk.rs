@@ -130,10 +130,10 @@ pub fn execute(
             items.push(item(&operation, id, 0, Err(error)));
             continue;
         }
-        let id = match operation.id.clone().map_or_else(id::document, Ok) {
+        let id = match named(&operation) {
             Ok(id) => id,
-            Err(err) => {
-                items.push(item(&operation, String::new(), 0, Err(err.into())));
+            Err(error) => {
+                items.push(item(&operation, String::new(), 0, Err(error)));
                 continue;
             }
         };
@@ -204,6 +204,16 @@ pub fn execute(
     }
     write(engine, batches.into_values(), (refresh, ready), &mut items)?;
     Ok(items)
+}
+
+/// The id of the document that `operation` is on, a new one if it has none.
+fn named(operation: &Operation) -> Result<String, IndexError> {
+    let id = operation.id.clone().map_or_else(id::document, Ok)?;
+    if id.is_empty() {
+        let why = "if _id is specified it must not be empty";
+        return Err(IndexError::illegal_argument(why));
+    }
+    Ok(id)
 }
 
 /// Lets a shard take a batch, or says why not.

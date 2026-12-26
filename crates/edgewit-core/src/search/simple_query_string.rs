@@ -29,7 +29,10 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         match param.name.as_str() {
             "query" => query = Some(only_text("simple_query_string", param)?),
             "fields" => parsed.fields = multi_match::field_list("simple_query_string", value)?,
-            "default_operator" => parsed.default_operator = operator(&text(value))?,
+            "default_operator" => {
+                parsed.default_operator =
+                    operator(&text(value)).map_err(|error| error.read_at(value.pos))?;
+            }
             "analyzer" => parsed.analyzer = Some(text(value)),
             "lenient" => parsed.lenient = Some(flag(value)?),
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),

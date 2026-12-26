@@ -3,6 +3,7 @@
 use edgewit_core::{
     bulk,
     error::{ErrorKind, IndexError},
+    if_version::IfVersion,
     json_tree::{self, Node},
     reindex::{Request, Routing},
     search, suggest,
@@ -84,6 +85,7 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
         create,
         pipeline,
         routing,
+        versions,
     } = dest_parts(&dest)?;
     let max_docs = at_least_one(max_docs)?;
     if let Some(remote) = remote {
@@ -102,6 +104,7 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
             create,
             pipeline,
             routing,
+            versions,
         })));
     }
     let node = search::request::body(Value::Object(search_body).to_string().as_bytes())
@@ -117,6 +120,7 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
         create,
         pipeline,
         routing,
+        versions,
     })))
 }
 
@@ -167,9 +171,11 @@ struct Dest {
     create: bool,
     pipeline: Option<String>,
     routing: Routing,
+    /// `version_type`.
+    versions: IfVersion,
 }
 
-/// `dest.op_type`, `dest.pipeline` and `dest.routing`.
+/// `dest.op_type`, `dest.pipeline`, `dest.routing` and `dest.version_type`.
 fn dest_parts(dest: &Map<String, Value>) -> Result<Dest, OpenSearchError> {
     let create = match dest.get("op_type").and_then(Value::as_str) {
         None | Some("index") => false,
@@ -190,16 +196,27 @@ fn dest_parts(dest: &Map<String, Value>) -> Result<Dest, OpenSearchError> {
         .map(|routing| dest_text("routing", routing))
         .transpose()?;
     let routing = dest_routing(routing.unwrap_or_default())?;
-    if let Some(other) = dest
-        .keys()
-        .find(|key| !matches!(key.as_str(), "index" | "op_type" | "pipeline" | "routing"))
-    {
+    if let Some(other) = dest.keys().find(|key| {
+        !matches!(
+            key.as_str(),
+            "index" | "op_type" | "pipeline" | "routing" | "version_type"
+        )
+    }) {
         return Err(unknown(&format!("dest.{other}")));
+    }
+    let mut versions = IfVersion::default();
+    if let Some(kind) = dest.get("version_type") {
+        versions.set_type(dest_text("version_type", kind)?)?;
+    }
+    if create && versions.is_external() {
+        let why = "create operations only support internal versioning. use index instead";
+        return Err(IndexError::validation(why).into());
     }
     Ok(Dest {
         create,
         pipeline: pipeline.map(str::to_owned),
         routing,
+        versions,
     })
 }
 

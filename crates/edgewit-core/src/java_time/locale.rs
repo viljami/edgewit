@@ -1,4 +1,4 @@
-//! Java's `Locale`: the names of months, weekdays and day halves, and where a week starts. The names are those of
+//! Java's `Locale`: the names of eras, quarters, months, weekdays and day halves, and where a week starts. The names are those of
 //! Unicode's CLDR 47 (`analysis/tokenizer/thai/LICENSE-UNICODE`), as Java 25 has them; `locale/Extract.java` wrote them
 //! to `locale/names.bin`.
 //! <https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Locale.html>
@@ -16,16 +16,39 @@ use flate2::read::ZlibDecoder;
 pub struct Locale {
     names: &'static Names,
     pub(super) week: Week,
+    pub(super) is_english: bool,
 }
 
-/// The names of one or more locales.
+/// The names of one or more locales, in the order of [`GROUPS`].
 #[derive(Debug, PartialEq, Eq)]
-struct Names {
-    months: [[&'static str; 12]; 2],
-    /// From Monday.
-    days: [[&'static str; 7]; 2],
-    halves: [&'static str; 2],
-}
+struct Names([&'static str; 146]);
+
+/// The letters with names, the most of them that a group of names is for, and how many names it has. Eras start with
+/// that before year 1, weekdays with Monday and halves with the morning.
+const GROUPS: [(char, usize, usize); 22] = [
+    ('M', 3, 12),
+    ('M', 4, 12),
+    ('E', 3, 7),
+    ('E', 4, 7),
+    ('a', 1, 2),
+    ('G', 3, 2),
+    ('G', 4, 2),
+    ('G', 5, 2),
+    ('Q', 3, 4),
+    ('Q', 4, 4),
+    ('Q', 5, 4),
+    ('q', 3, 4),
+    ('q', 4, 4),
+    ('q', 5, 4),
+    ('M', 5, 12),
+    ('L', 3, 12),
+    ('L', 4, 12),
+    ('L', 5, 12),
+    ('E', 5, 7),
+    ('c', 3, 7),
+    ('c', 4, 7),
+    ('c', 5, 7),
+];
 
 /// The weeks of a country.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,16 +59,25 @@ pub(super) struct Week {
     pub least: i64,
 }
 
-const MONTHS: [&str; 12] = [
+#[rustfmt::skip]
+static ROOT: Names = Names([
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-static ROOT: Names = Names {
-    months: [MONTHS, MONTHS],
-    days: [DAYS, DAYS],
-    halves: ["AM", "PM"],
-};
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
+    "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
+    "AM", "PM",
+    "BCE", "CE", "BCE", "CE", "BCE", "CE",
+    "Q1", "Q2", "Q3", "Q4", "Q1", "Q2", "Q3", "Q4", "1", "2", "3", "4",
+    "1", "2", "3", "4", "Q1", "Q2", "Q3", "Q4", "1", "2", "3", "4",
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
+    "M", "T", "W", "T", "F", "S", "S",
+    "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
+    "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
+    "M", "T", "W", "T", "F", "S", "S",
+]);
 
 /// The weeks of ISO 8601, which OpenSearch gives `Locale.ROOT`.
 const ISO: Week = Week {
@@ -83,20 +115,9 @@ static SETS: LazyLock<Vec<Names>> = LazyLock::new(|| {
 static TABLE: LazyLock<Table> = LazyLock::new(|| Table::read(&TEXT, &SETS).unwrap_or_default());
 
 impl Names {
-    /// The 40 names of a line: short and long months, short and long days, and the halves of a day.
     fn read(line: &'static str) -> Option<Self> {
         let names: Vec<&str> = line.split('\t').collect();
-        let (months, rest) = names.as_chunks::<12>();
-        let [short, long, most] = months else {
-            return None;
-        };
-        let days: Vec<&str> = most.iter().chain(rest).copied().collect();
-        let (days, halves) = days.as_chunks::<7>();
-        Some(Self {
-            months: [*short, *long],
-            days: days.try_into().ok()?,
-            halves: halves.try_into().ok()?,
-        })
+        names.try_into().ok().map(Self)
     }
 }
 
@@ -130,10 +151,11 @@ impl Table {
 }
 
 impl Locale {
-    /// `Locale.ROOT`: names have three letters, `MMMM` and `EEEE` as well, and weeks are those of ISO 8601.
+    /// `Locale.ROOT`: months and weekdays have three letters, with `MMMM` and `EEEE` as well, and weeks are those of ISO 8601.
     pub const ROOT: Self = Self {
         names: &ROOT,
         week: ISO,
+        is_english: false,
     };
 
     /// The locale that `tag` names, as [`tag`] shows it; one that Java has no names for is the root.
@@ -151,22 +173,21 @@ impl Locale {
         Self {
             names: there.unwrap_or(own),
             week: TABLE.countries.get(country).copied().unwrap_or(FROM_SUNDAY),
+            is_english: language == "en",
         }
     }
 
-    /// The names of the months, as `width` letters ask for them.
-    pub(super) fn months(self, width: usize) -> &'static [&'static str] {
-        &self.names.months[usize::from(width > 3)]
-    }
-
-    /// The names of the weekdays from Monday, as `width` letters ask for them.
-    pub(super) fn days(self, width: usize) -> &'static [&'static str] {
-        &self.names.days[usize::from(width > 3)]
-    }
-
-    /// What the locale calls the hours before and after noon.
-    pub(super) fn halves(self) -> &'static [&'static str] {
-        &self.names.halves
+    /// The names that `width` times `letter` stand for: the short ones for three and fewer.
+    pub(super) fn names(self, letter: char, width: usize) -> &'static [&'static str] {
+        let width = if letter == 'a' { 1 } else { width.max(3) };
+        let mut start = 0;
+        for (group, group_width, len) in GROUPS {
+            if (group, group_width) == (letter, width) {
+                return &self.names.0[start..start + len];
+            }
+            start += len;
+        }
+        &[]
     }
 }
 

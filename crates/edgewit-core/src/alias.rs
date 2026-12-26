@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 pub use self::actions::{Action, parse_actions};
 
 pub mod actions;
+pub mod entry;
 pub mod named;
 pub mod routing;
 
@@ -66,6 +67,15 @@ impl Alias {
         let mut alias = Self::default();
         for (key, value) in fields {
             alias.set(name, key, value)?;
+        }
+        Ok(alias)
+    }
+
+    /// The alias that an `add` action with these `settings` gives each of `names`.
+    pub(crate) fn of(names: &[String], settings: &[(String, Value)]) -> Result<Self, IndexError> {
+        let mut alias = Self::default();
+        for (key, value) in settings {
+            alias.set(&names.join(","), key, value)?;
         }
         Ok(alias)
     }

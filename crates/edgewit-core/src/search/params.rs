@@ -40,7 +40,7 @@ pub fn number<T: FromStr>(node: &Node) -> Result<T, IndexError> {
         .ok()
         .filter(|number| number.is_finite());
     let cut = number.and_then(|number| format!("{:.0}", number.trunc()).parse().ok());
-    cut.ok_or_else(|| IndexError::number_format(&text))
+    cut.ok_or_else(|| IndexError::number_format(&text).read_at(node.pos))
 }
 
 /// `true` or `false`, also as text.
@@ -69,7 +69,7 @@ pub fn text(node: &Node) -> Result<String, IndexError> {
         Kind::Null | Kind::Array(_) | Kind::Object(_) => {
             let Pos { line, col } = node.pos;
             let why = format!("Can't get text on a {} at {line}:{col}", node.token());
-            Err(IndexError::of(ErrorKind::IllegalStateException, why))
+            Err(IndexError::of(ErrorKind::IllegalStateException, why).read_at(node.pos))
         }
         _ => Ok(node.as_text()),
     }

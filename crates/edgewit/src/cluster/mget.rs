@@ -14,7 +14,7 @@ use edgewit_cluster::{Member, state::ShardState};
 use edgewit_core::{alias::routing::of_document, breaker};
 use serde_json::{Map, Value, json};
 
-use crate::error::OpenSearchError;
+use crate::{error::OpenSearchError, mget};
 
 use super::route::{Context, forward, percent_decode, routing, run_here};
 
@@ -145,19 +145,17 @@ fn split(
     let catalog = context.engine.catalog();
     docs.into_iter()
         .map(|mut doc| {
-            let index = match doc.get("_index") {
-                Some(Value::String(index)) => index.clone(),
+            let text = |name: &str| doc.get(name).and_then(mget::text);
+            let index = match text("_index") {
+                Some(index) => index,
                 None => default_index?.to_owned(),
-                Some(_) => return None,
+            };
+            let id = text("_id")?;
+            let routing = match doc.get("routing") {
+                Some(routing) => mget::text(routing).filter(|routing| !routing.is_empty()),
+                None => default_routing.clone(),
             };
             doc.insert("_index".to_owned(), Value::String(index.clone()));
-            let Some(Value::String(id)) = doc.get("_id") else {
-                return None;
-            };
-            let routing = match doc.get("routing") {
-                Some(Value::String(routing)) if !routing.is_empty() => Some(routing.clone()),
-                _ => default_routing.clone(),
-            };
             let node = catalog
                 .write_index(&index)
                 .ok()
@@ -165,7 +163,7 @@ fn split(
                 .and_then(|meta| {
                     let placement = meta.settings.placement();
                     let routing = of_document(&meta, &index, routing.as_deref()).ok()?;
-                    let number = placement.shard(id, routing.as_deref());
+                    let number = placement.shard(&id, routing.as_deref());
                     match state.shard(&meta.uuid, number) {
                         ShardState::Started(member) => Some(member.clone()),
                         ShardState::Unassigned | ShardState::Initializing(_) => None,

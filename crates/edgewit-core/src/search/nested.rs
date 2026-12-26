@@ -203,7 +203,10 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
                 named = found;
             }
             "boost" => weight = boost("nested", &param.value)?,
-            "score_mode" => score_mode = ScoreMode::parse(&text(&param.value))?,
+            "score_mode" => {
+                score_mode = ScoreMode::parse(&text(&param.value))
+                    .map_err(|error| error.read_at(param.value.pos))?;
+            }
             "ignore_unmapped" => ignore_unmapped = flag(&param.value)?,
             "inner_hits" => inner_hits = Some(Box::new(inner_hits::parse(&param.value)?)),
             "_name" => {}

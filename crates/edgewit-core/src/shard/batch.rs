@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use super::{Outcome, Written, watch};
 use crate::{
     error::IndexError,
+    if_version::External,
     store::StoredDoc,
     wal::{Op, Record},
 };
@@ -20,6 +21,8 @@ pub enum Change {
     Delete,
     /// Nothing: `_update` found the document already as asked.
     Noop,
+    /// The change, unless it is late by the version that another system gave it (ADR 0303).
+    Versioned(Box<(External, Change)>),
 }
 
 /// One write: the document's id, the decision made from its current state, and whether Edgewit generated the id for
@@ -98,9 +101,12 @@ impl super::Inner {
             (None, Some(current)) if keeps_routing => current.routing.clone(),
             (given, _) => given,
         };
-        let change = decide(current.as_ref())?;
+        let (external, change) = match decide(current.as_ref())? {
+            Change::Versioned(versioned) => (Some(versioned.0), versioned.1),
+            change => (None, change),
+        };
         let (op, source) = match change {
-            Change::Noop => {
+            Change::Noop | Change::Versioned(_) => {
                 let current = current.as_ref();
                 return Ok(Written {
                     outcome: Outcome::Noop,
@@ -121,7 +127,10 @@ impl super::Inner {
                 None => self.tombstone(&id),
             },
         };
-        let version = previous.map_or(1, |version| version + 1);
+        let version = match external {
+            Some(external) => external.after(&id, previous)?,
+            None => previous.map_or(1, |version| version + 1),
+        };
         let outcome = match (op, &current) {
             (Op::Index, None) => Outcome::Created,
             (Op::Index, Some(_)) => Outcome::Updated,

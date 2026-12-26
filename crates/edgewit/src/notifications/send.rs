@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use edgewit_core::{id, java_time::Pattern};
+use edgewit_core::{aggs::zone::Zone, id, java_time::Pattern};
 use edgewit_notifications::{
     channels::Channels,
     config::{Body, Email, Smtp, Tls},
@@ -122,7 +122,7 @@ impl Notifier {
             }
         };
         let date = Pattern::new(DATE)
-            .map(|pattern| pattern.format(now_millis(), 0))
+            .map(|pattern| pattern.format(now_millis(), &Zone::UTC))
             .unwrap_or_default();
         let mut mails = Vec::new();
         for to in recipients {

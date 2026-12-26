@@ -4,8 +4,9 @@
 
 use serde_json::Value;
 
+pub(super) use super::given::flag;
 use super::{
-    fuzzy, params,
+    fuzzy, given, params,
     query::{Query, boost, float, single_field, unsupported},
     refused::Refused,
 };
@@ -298,16 +299,7 @@ pub(super) fn slop(query: &str, node: &Node) -> Result<u32, IndexError> {
 
 /// The parameter `name` of `query`: a whole number, or a string or fraction read as one (Java's `intValue`).
 pub(super) fn whole(query: &str, name: &str, node: &Node) -> Result<i64, IndexError> {
-    let number = match &node.kind {
-        Kind::Number(number) => number.as_f64(),
-        Kind::String(text) => Some(
-            text.trim()
-                .parse::<f64>()
-                .map_err(|_| IndexError::number_format(text))?,
-        ),
-        _ => None,
-    };
-    let Some(number) = number else {
+    if let Kind::Null | Kind::Array(_) | Kind::Object(_) = node.kind {
         return Err(IndexError::parsing(
             format!(
                 "[{query}] [{name}] must be a number, found [{}]",
@@ -315,9 +307,8 @@ pub(super) fn whole(query: &str, name: &str, node: &Node) -> Result<i64, IndexEr
             ),
             node.pos,
         ));
-    };
-    // Truncated toward zero, as Java's `(int)`; `as` would saturate the same way but is a lossy cast.
-    Ok(format!("{:.0}", number.trunc()).parse().unwrap_or(i64::MAX))
+    }
+    given::int(node).map(i64::from)
 }
 
 /// A parameter's text, as Java's `toString` gives it.
@@ -345,15 +336,6 @@ pub(super) fn long_synonyms(node: &Node) -> Result<LongSynonyms, IndexError> {
     })
 }
 
-/// `true` or `false`, as a boolean or a string; an empty string is `false`.
-pub(super) fn flag(node: &Node) -> Result<bool, IndexError> {
-    match text(node).as_str() {
-        "true" => Ok(true),
-        "false" | "" => Ok(false),
-        other => Err(params::not_a_flag(other)),
-    }
-}
-
 pub(super) fn operator(node: &Node) -> Result<Operator, IndexError> {
     let name = text(node);
     match name.to_ascii_lowercase().as_str() {
@@ -362,7 +344,8 @@ pub(super) fn operator(node: &Node) -> Result<Operator, IndexError> {
         _ => Err(IndexError::illegal_argument(format!(
             "No enum constant org.opensearch.index.query.Operator.{}",
             name.to_ascii_uppercase()
-        ))),
+        ))
+        .read_at(node.pos)),
     }
 }
 

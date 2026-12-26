@@ -232,6 +232,13 @@ pub(crate) fn ndjson(operations: &[Operation]) -> String {
         if let Some(routing) = &operation.routing {
             meta["routing"] = routing.as_str().into();
         }
+        if let Some((version, kind)) = operation.if_match.version.named() {
+            meta["version"] = version.into();
+            meta["version_type"] = kind.into();
+        }
+        if operation.if_match.alias_only {
+            meta["require_alias"] = true.into();
+        }
         let action = json!({operation.action.as_str(): meta});
         lines.push_str(&action.to_string());
         lines.push('\n');

@@ -10,7 +10,8 @@ use super::{
         self, Compiled, Context,
         access::{no_phrases, no_positions},
     },
-    full_text::{one_field, scalar, short, slop, text},
+    full_text::{one_field, scalar, short, slop, text, zero_terms},
+    given,
     places::{Place, Places},
     query::{Query, boost, unsupported},
     text::lenient,
@@ -67,13 +68,14 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
                 "query" => query = Some(text(value)),
                 "slop" => parsed.slop = slop("match_phrase_prefix", value)?,
                 "max_expansions" => {
-                    parsed.max_expansions = text(value)
-                        .parse()
-                        .map_err(|_| IndexError::number_format(&text(value)))?;
+                    parsed.max_expansions = usize::try_from(given::int(value)?).map_err(|_| {
+                        IndexError::illegal_argument("No negative maxExpansions allowed.")
+                    })?;
                 }
                 "analyzer" => parsed.analyzer = Some(text(value)),
                 "boost" => parsed.boost = boost("match_phrase_prefix", value)?,
-                "_name" | "zero_terms_query" => {}
+                "zero_terms_query" => drop(zero_terms(value)?),
+                "_name" => {}
                 _ => return Err(unsupported("match_phrase_prefix", param)),
             }
         }

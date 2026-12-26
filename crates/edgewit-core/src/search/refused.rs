@@ -66,6 +66,10 @@ pub fn compile(ctx: &Context<'_>, query: &Refused) -> Result<Compiled, IndexErro
     let invalid =
         |faults: &[String]| IndexError::of(ErrorKind::QueryValidationException, numbered(faults));
     Err(match &query.why {
+        Why::Argument(reason) if reason.starts_with("For input string") => uncreated::by(
+            ctx,
+            IndexError::of(ErrorKind::NumberFormatException, reason),
+        ),
         Why::Argument(reason) => uncreated::refused(ctx, reason),
         Why::Hybrid(reason) => IndexError::illegal_argument(*reason),
         Why::Fields => {

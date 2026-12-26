@@ -1,26 +1,33 @@
 //! Optimistic concurrency (ADR 0105): a write that says which version of the document it was made from, by the
-//! `_seq_no` and `_primary_term` a read returned, and is refused when the document has changed since.
+//! `_seq_no` and `_primary_term` a read returned, and is refused when the document has changed since. With the other
+//! conditions of a write: its `version` from another system and `require_alias` (ADR 0303).
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/index-document/>
 
 use serde_json::Value;
 
 use crate::{
-    catalog::IndexMeta,
+    catalog::{Catalog, IndexMeta},
     error::{ErrorKind, IndexError},
+    if_version::IfVersion,
     java_number,
-    shard::Decide,
+    shard::{Change, Decide},
     store::StoredDoc,
 };
 
 /// OpenSearch's `UNASSIGNED_SEQ_NO`, which its clients may send for "no condition".
 const UNASSIGNED: i64 = -2;
 
-/// A write's `if_seq_no` and `if_primary_term`, as given: either may be missing until [`IfMatch::failure`] is asked.
+/// What a write asks of the document it changes, and of the name it is sent to. Its `if_seq_no` and `if_primary_term`
+/// are as given: either may be missing until [`IfMatch::failure`] is asked.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct IfMatch {
     seq_no: Option<u64>,
     /// 0 when not given, as in OpenSearch.
     primary_term: u64,
+    /// `version` and `version_type`.
+    pub version: IfVersion,
+    /// `require_alias`: the write is to go through an alias.
+    pub alias_only: bool,
 }
 
 impl IfMatch {
@@ -30,6 +37,25 @@ impl IfMatch {
         Self {
             seq_no: Some(seq_no),
             primary_term,
+            ..Self::default()
+        }
+    }
+
+    /// A write that is only held to `version`.
+    #[must_use]
+    pub fn at(version: IfVersion) -> Self {
+        Self {
+            version,
+            ..Self::default()
+        }
+    }
+
+    /// What is left of it for a document whose id is generated, which has no version to compare with.
+    #[must_use]
+    pub fn unnamed(self) -> Self {
+        Self {
+            alias_only: self.alias_only,
+            ..Self::default()
         }
     }
 
@@ -82,19 +108,58 @@ impl IfMatch {
         }
     }
 
-    /// Checks the condition of an index (`create` false), create or delete request.
+    /// Checks the condition of an index (`create` false), create or delete request, which names its document or not.
     ///
     /// # Errors
     ///
     /// OpenSearch's `action_request_validation_exception` for half a condition, and for any on a create.
-    pub fn validate(self, create: bool) -> Result<(), IndexError> {
-        if create && self != Self::default() {
-            return Err(IndexError::validation(
-                "create operations do not support compare and set. use index instead",
-            ));
+    pub fn validate(self, create: bool, is_named: bool) -> Result<(), IndexError> {
+        let has_match = self.seq_no.is_some() || self.primary_term != 0;
+        let (is_external, is_explicit) = (self.version.is_external(), self.version.is_explicit());
+        let refused = [
+            (is_external, "only support internal versioning"),
+            (is_explicit, "do not support explicit versions"),
+            (has_match, "do not support compare and set"),
+        ];
+        if create && let Some((_, why)) = refused.iter().find(|(applies, _)| *applies) {
+            return Err(IndexError::validation(&format!(
+                "create operations {why}. use index instead"
+            )));
         }
-        self.failure()
-            .map_or(Ok(()), |failure| Err(IndexError::validation(&failure)))
+        let mut failures = Vec::new();
+        if !is_named && (is_external || is_explicit) {
+            failures.push("an id must be provided if version type or value are set".to_owned());
+        }
+        failures.extend(self.version.failures());
+        if self.seq_no.is_some() && self.version.is_given() {
+            failures.push("compare and write operations can not use versioning".to_owned());
+        }
+        failures.extend(self.failure());
+        if failures.is_empty() {
+            return Ok(());
+        }
+        Err(IndexError::validations(&failures))
+    }
+
+    /// Refuses `name` when the write is to go through an alias and `catalog` knows none of that name.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `index_not_found_exception`.
+    pub fn check_alias(self, catalog: &Catalog, name: &str) -> Result<(), IndexError> {
+        if !self.alias_only || catalog.is_alias(name) {
+            return Ok(());
+        }
+        let missing = IndexError::not_found(name);
+        let reason = format!(
+            "{} and [require_alias] request flag is [true] and [{name}] is not an alias",
+            missing.reason
+        );
+        Err(IndexError {
+            reason,
+            resource_type: None,
+            ..missing
+        })
     }
 
     /// `decide`, refusing its change to document `id` of `meta` when the document is not the one this condition
@@ -107,10 +172,23 @@ impl IfMatch {
         term: u64,
         decide: Decide<'a>,
     ) -> Decide<'a> {
+        let (index, uuid, id) = (meta.name.clone(), meta.uuid.clone(), id.to_owned());
+        if let Some(external) = self.version.external(meta) {
+            return Box::new(move |current| {
+                Ok(Change::Versioned(Box::new((external, decide(current)?))))
+            });
+        }
+        if self.version.wants_none() {
+            return Box::new(move |current| {
+                let change = decide(current)?;
+                current.map_or(Ok(change), |doc| {
+                    Err(IndexError::document_exists(&id, doc.version, &index, &uuid))
+                })
+            });
+        }
         let Some(seq_no) = self.seq_no else {
             return decide;
         };
-        let (index, uuid, id) = (meta.name.clone(), meta.uuid.clone(), id.to_owned());
         Box::new(move |current| {
             let change = decide(current)?;
             if current.is_some_and(|doc| doc.seq_no == seq_no) && self.primary_term == term {

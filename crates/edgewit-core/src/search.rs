@@ -33,6 +33,7 @@ pub mod function_score;
 pub mod fuzzy;
 mod gathered;
 pub mod geo_query;
+pub mod given;
 pub mod heap;
 pub mod highlight;
 pub mod hit_count;
@@ -334,13 +335,11 @@ fn sort_specs(first: &str, request: &SearchRequest) -> Result<Vec<SortSpec>, Ind
         let why = "`from` parameter must be set to 0 when `search_after` is used.";
         return Err(IndexError::of(ErrorKind::SearchException, why).on_shard(first));
     }
+    if request.search_after.is_some() && request::is_default(&request.sort) {
+        let why = "Sort must contain at least one field.";
+        return Err(IndexError::illegal_argument(why).on_shard(first));
+    }
     let specs = if request.sort.is_empty() {
-        if request.search_after.is_some() {
-            return Err(
-                IndexError::illegal_argument("Sort must contain at least one field.")
-                    .on_shard(first),
-            );
-        }
         vec![SortSpec::new("_score", true)]
     } else {
         request.sort.clone()

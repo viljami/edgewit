@@ -69,9 +69,9 @@ struct Item {
 ///
 /// # Errors
 ///
-/// 400 for a body that is empty or does not end with a newline.
+/// 400 for a body that is empty, does not end with a newline or has no search.
 pub(crate) fn pairs(text: &str) -> Result<Vec<(&str, &str)>, IndexError> {
-    if text.trim().is_empty() {
+    if text.is_empty() {
         return Err(IndexError::parse(
             "request body or source parameter is required",
         ));
@@ -81,8 +81,13 @@ pub(crate) fn pairs(text: &str) -> Result<Vec<(&str, &str)>, IndexError> {
             "The msearch request must be terminated by a newline [\n]",
         ));
     }
-    let mut lines = text.lines();
-    Ok(std::iter::from_fn(|| lines.next().zip(lines.next())).collect())
+    // As in OpenSearch, an empty line may come first.
+    let mut lines = text.strip_prefix('\n').unwrap_or(text).lines();
+    let pairs: Vec<_> = std::iter::from_fn(|| lines.next().zip(lines.next())).collect();
+    if pairs.is_empty() {
+        return Err(IndexError::validation("no requests added"));
+    }
+    Ok(pairs)
 }
 
 /// What holds for every search of a request.

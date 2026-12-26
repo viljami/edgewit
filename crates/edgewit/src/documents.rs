@@ -43,6 +43,7 @@ pub(crate) const INDEX_PARAMS: &[&str] = &[
     "wait_for_active_shards",
     "routing",
     "pipeline",
+    if_match::REQUIRE_ALIAS,
 ];
 
 /// What a write asks for after it is acknowledged (spec §3 D6).
@@ -276,7 +277,7 @@ pub async fn delete(
     let routing = read::routing(&query);
     let (meta, written) = blocking(move || {
         id::check(&id)?;
-        condition.validate(false)?;
+        condition.validate(false, true)?;
         let (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.followed(&meta.name)?;
         check_write(&meta, &index, Op::Change)?;

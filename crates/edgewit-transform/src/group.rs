@@ -1,6 +1,6 @@
 //! What a transform groups documents by: the values of a field, or ranges of numbers or of time.
 
-use edgewit_core::{date_render, fields, mapping::FieldType};
+use edgewit_core::{aggs::zone::Zone, date_render, fields, mapping::FieldType};
 use jiff::{Timestamp, tz::TimeZone};
 use serde_json::{Map, Value, json};
 
@@ -176,8 +176,8 @@ impl Group {
             .as_i64()
             .and_then(|key| Timestamp::from_millisecond(key).ok());
         at.map_or(Value::Null, |at| {
-            let offset = i64::from(zone.to_offset(at).seconds()) * 1000;
-            json!(date_render::render_at(format, at.as_millisecond(), offset))
+            let zone = Zone::Named(zone.clone());
+            json!(date_render::render_at(format, at.as_millisecond(), &zone))
         })
     }
 

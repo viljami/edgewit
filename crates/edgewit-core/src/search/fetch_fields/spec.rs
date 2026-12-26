@@ -125,8 +125,6 @@ fn object(parts: &[Field], end: Pos) -> Result<FieldSpec, IndexError> {
             ("field" | "format", _) => {
                 return Err(params::refused(PARSER, part).read_at(part.value.pos));
             }
-            // Clients of Elasticsearch send it. No answer of Edgewit names an unmapped field.
-            ("include_unmapped", kind) if !matches!(kind, Kind::String(_)) => {}
             _ => return Err(suggest::unknown_field(PARSER, part).read_at(part.value.pos)),
         }
     }

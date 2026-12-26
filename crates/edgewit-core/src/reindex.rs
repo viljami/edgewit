@@ -12,6 +12,7 @@ use crate::{
     engine::Engine,
     error::IndexError,
     if_match::IfMatch,
+    if_version::IfVersion,
     matches::Matches,
     progress::{Progress, Status},
     restrict,
@@ -36,6 +37,8 @@ pub struct Request {
     /// `dest.pipeline`: the ingest pipeline each copy runs.
     pub pipeline: Option<String>,
     pub routing: Routing,
+    /// `dest.version_type`: who counts the versions of the copies (ADR 0303).
+    pub versions: IfVersion,
 }
 
 /// `dest.routing`: the routing of each copy (ADR 0097).
@@ -163,7 +166,7 @@ pub fn run(
             routing: request.routing.of(doc.routing),
             payload: Payload::Source(shown(&target.0, doc.source)),
             pipeline: request.pipeline.clone(),
-            if_match: IfMatch::default(),
+            if_match: IfMatch::at(request.versions.of(doc.version)),
         };
         for operations in matches.batches(size, copy) {
             if progress.is_cancelled() {

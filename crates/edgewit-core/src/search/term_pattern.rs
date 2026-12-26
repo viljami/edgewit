@@ -22,8 +22,8 @@ use tantivy::{
 use super::{
     column::{self, Columns, Ords, Test},
     compile::{Compiled, Context, shard_error},
-    full_text::{flag, one_field, text},
-    limits, lucene_regex, normalized, params,
+    full_text::{flag, one_field},
+    given, limits, lucene_regex, normalized, params,
     query::{Query, Range, boost, unsupported},
     refused::Refused,
     rewrite::{self, Method},
@@ -108,14 +108,14 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
                     ("case_insensitive", _) => {
                         parsed.case_insensitive = flag(node)?;
                     }
-                    ("rewrite", _) if node.to_value().is_null() => {}
-                    ("rewrite", _) => match Method::parse(&text(node)) {
+                    ("rewrite", _) | ("flags", Kind::Regexp(_)) if node.to_value().is_null() => {}
+                    ("rewrite", _) => match Method::parse(&params::text(node)?) {
                         Ok(method) => parsed.rewrite = Some(method),
                         Err(reason) => bad_rewrite = Some(reason),
                     },
                     ("flags", Kind::Regexp(_)) => {
-                        let flags = lucene_regex::parse_flags(&text(node))
-                            .map_err(IndexError::illegal_argument)?;
+                        let flags = lucene_regex::parse_flags(&params::text(node)?)
+                            .map_err(|why| IndexError::illegal_argument(why).read_at(node.pos))?;
                         parsed.kind = Kind::Regexp(flags);
                     }
                     ("flags_value", Kind::Regexp(_)) => {
@@ -123,7 +123,7 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
                         parsed.kind = Kind::Regexp(flags.cast_unsigned());
                     }
                     ("max_determinized_states", Kind::Regexp(_)) => {
-                        let states: i32 = params::number(node)?;
+                        let states = given::int(node)?;
                         if states < 0 {
                             return Err(IndexError::illegal_argument(format!(
                                 "[{name}] max_determinized_states cannot be negative but was [{states}]"
