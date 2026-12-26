@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [23.0.0](https://github.com/viljami/edgewit/compare/v22.11.0...v23.0.0) - 2026-12-26
+
+### Added
+
+- anomaly detection
+- [**breaking**] read search bodies, versions and dates as OpenSearch does
+
+### Fixed
+
+- a search of detector results cannot read other indices
+
 ## [22.11.0](https://github.com/viljami/edgewit/compare/v22.10.0...v22.11.0) - 2026-12-26
 
 ### Added
