@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-agents"
 description = "Agents as OpenSearch's ML Commons plugin runs them: what a model is asked, what its answers mean and what tools are called with, without calling anything (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
