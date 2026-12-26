@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.3.0](https://github.com/viljami/edgewit/compare/v22.2.0...v22.3.0) - 2026-12-26
+
+### Added
+
+- asynchronous search
+
 ## [22.2.0](https://github.com/viljami/edgewit/compare/v22.1.0...v22.2.0) - 2026-12-26
 
 ### Added
