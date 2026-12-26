@@ -25,6 +25,8 @@ pub enum Typed {
     /// Not mapped (or an object): no values.
     Unmapped,
     Keyword,
+    /// Numbers whose keys are their texts ([`super::value_type`]).
+    Written,
     /// A `geo_point`: only counted ([`crate::geo`]).
     GeoPoint,
     /// A `geo_shape`: whether there is one.
@@ -95,6 +97,16 @@ impl Typed {
                 texts.dedup();
                 out.extend(texts.into_iter().map(|text| Val::Text(text.into())));
             }
+            Self::Written => {
+                let texts = columns.numbers(doc).map(|number| match number {
+                    Num::Int(n) => n.to_string(),
+                    Num::Big(n) => n.to_string(),
+                    Num::Float(f) => super::render::java_double(f),
+                });
+                let mut texts: Vec<String> = texts.collect();
+                texts.sort_unstable();
+                out.extend(texts.into_iter().map(|text| Val::Text(text.into())));
+            }
             Self::GeoPoint => {
                 let texts = columns.texts(doc);
                 let mut points: Vec<Point> = texts
@@ -130,7 +142,7 @@ impl Typed {
         };
         match self {
             Self::Shape | Self::Range => None,
-            Self::Unmapped | Self::Keyword => Some(Val::Text(text.into())),
+            Self::Unmapped | Self::Keyword | Self::Written => Some(Val::Text(text.into())),
             Self::GeoPoint => geo::parse(&text.into(), "missing").ok().map(Val::Point),
             Self::Ip => crate::ip::encode(&text).map(|text| Val::Text(text.into())),
             Self::Bool => match text.as_str() {
@@ -161,7 +173,7 @@ impl Typed {
             _ => return None,
         };
         match self {
-            Self::Unmapped | Self::Keyword | Self::Shape | Self::Range => None,
+            Self::Unmapped | Self::Keyword | Self::Written | Self::Shape | Self::Range => None,
             Self::GeoPoint => match geo::parse(&text.into(), "missing") {
                 Err(Refusal::Malformed(why) | Refusal::OutOfRange(why)) => {
                     Some(IndexError::parse(why))
@@ -175,7 +187,7 @@ impl Typed {
                 "Cannot parse boolean [{text}], expected either [true] or [false]"
             ))),
             Self::Integer | Self::Unsigned | Self::Double | Self::Float => {
-                Some(IndexError::number_format(&text))
+                Some(crate::java_number::refusal(&text))
             }
             Self::Date(format) => Some(crate::date_math::unparsable(&text, format)),
         }

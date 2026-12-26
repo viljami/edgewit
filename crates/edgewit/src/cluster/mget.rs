@@ -123,6 +123,9 @@ fn split(
     let Ok(Value::Object(body)) = serde_json::from_slice::<Value>(body) else {
         return None;
     };
+    if body.len() != 1 {
+        return None;
+    }
     let docs: Vec<Map<String, Value>> = match (body.get("docs"), body.get("ids")) {
         (Some(Value::Array(docs)), None) => docs
             .iter()

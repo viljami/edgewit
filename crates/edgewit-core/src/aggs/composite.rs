@@ -351,12 +351,12 @@ fn flatten(
         // shows every value as its `terms` bucket shows it as text, when it does.
         let shown = match (&spec.kind, &spec.source.format) {
             (AggKind::DateHistogram { .. }, Some(_)) => bucket.get("key_as_string"),
-            (AggKind::Terms { .. }, _) if composite.multi.is_some() => {
-                bucket.get("key_as_string").or_else(|| bucket.get("key"))
-            }
             (AggKind::Terms { .. }, _) if is_boolean(bucket.get("key_as_string")) => {
                 text = Value::Bool(bucket["key_as_string"] == "true");
                 Some(&text)
+            }
+            (AggKind::Terms { .. }, _) if composite.multi.is_some() => {
+                bucket.get("key_as_string").or_else(|| bucket.get("key"))
             }
             _ => bucket.get("key"),
         };

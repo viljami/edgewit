@@ -108,9 +108,6 @@ pub fn parse(fields: &[&Field]) -> Result<AggKind, IndexError> {
             "shard_min_doc_count" => {
                 whole("terms", field, 0)?;
             }
-            "value_type" => {
-                text("terms", field)?;
-            }
             "shard_size" => {}
             _ => return Err(unknown("terms", field)),
         }

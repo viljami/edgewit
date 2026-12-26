@@ -269,7 +269,7 @@ pub fn search(
                 _ => return Err(unknown_key(field)),
             },
             "_source" => {
-                request.source = SourceFilter::parse(&field.value.to_value())?;
+                request.source = SourceFilter::parse(field)?;
                 source_given = true;
             }
             "stored_fields" => {

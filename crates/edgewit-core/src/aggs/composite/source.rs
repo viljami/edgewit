@@ -249,7 +249,7 @@ pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
 /// Whether a source of the type `kind` has the parameter `name`, besides those above.
 fn takes(kind: &str, name: &str) -> bool {
     match name {
-        "field" | "order" | "missing_bucket" | "missing_order" => true,
+        "field" | "order" | "missing_bucket" | "missing_order" | "value_type" => true,
         "interval" => matches!(kind, "histogram" | "date_histogram"),
         "precision" | "bounds" => kind == "geotile_grid",
         "format" | "calendar_interval" | "fixed_interval" | "offset" | "time_zone" => {

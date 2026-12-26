@@ -1,5 +1,7 @@
 //! A parsed `query_string` as the queries Edgewit already has, on one shard's fields.
 
+use std::collections::BTreeMap;
+
 use serde_json::Value;
 
 use super::{
@@ -76,7 +78,7 @@ impl Expander<'_> {
                                 Type::BoolPrefix if at + 1 < words.len() => Type::MostFields,
                                 kind => kind,
                             };
-                            self.text(field, word, kind, self.query.phrase_slop, 1.0)
+                            self.text(self.fields(field), word, kind, self.query.phrase_slop, 1.0)
                         })
                         .collect()
                 }
@@ -172,9 +174,10 @@ impl Expander<'_> {
             } => {
                 let slop = (*slop).max(self.query.phrase_slop);
                 let (field, boost) = (field.as_deref().or(inherited), boost.unwrap_or(1.0));
-                let mut phrase = self.text(field, text, Type::Phrase, slop, boost);
+                let fields = self.quoted(field);
+                let mut phrase = self.text(fields, text, Type::Phrase, slop, boost);
                 if let (Query::MultiMatch(phrase), Some(name)) =
-                    (&mut phrase, &self.query.quote_analyzer)
+                    (&mut phrase, &self.query.quoted.analyzer)
                 {
                     phrase.analyzer = Some(name.clone());
                 }
@@ -220,7 +223,28 @@ impl Expander<'_> {
 
     fn words(&self, field: Option<&str>, text: &str, boost: f32) -> Query {
         let (kind, slop) = (self.query.kind, self.query.phrase_slop);
-        self.text(field, text, kind, slop, boost)
+        self.text(self.fields(field), text, kind, slop, boost)
+    }
+
+    /// The fields that a phrase is searched in: with `quote_field_suffix` those of that ending, where there are such.
+    pub fn quoted(&self, field: Option<&str>) -> Vec<(String, f32)> {
+        let fields = self.fields(field);
+        let Some(suffix) = &self.query.quoted.field_suffix else {
+            return fields;
+        };
+        let mut weights: BTreeMap<String, f32> = BTreeMap::new();
+        for (name, weight) in multi_match::expand(self.mappings, &fields) {
+            let quoted = format!("{name}{suffix}");
+            let is_mapped = fields::lookup(self.mappings, &quoted).is_some();
+            *weights
+                .entry(if is_mapped { quoted } else { name })
+                .or_insert(1.0) *= weight;
+        }
+        if weights.is_empty() {
+            // No fields would be every field.
+            return fields;
+        }
+        weights.into_iter().collect()
     }
 
     /// `text` as the range it stands for (see [`comparison`]). As in OpenSearch, only with a field: one in the text or
@@ -333,9 +357,15 @@ impl Expander<'_> {
         }))
     }
 
-    /// A term or a phrase: `match` on one field, `multi_match` on several.
-    fn text(&self, field: Option<&str>, text: &str, kind: Type, slop: u32, boost: f32) -> Query {
-        let fields = self.fields(field);
+    /// A term or a phrase in `fields`: `match` on one, `multi_match` on several.
+    fn text(
+        &self,
+        fields: Vec<(String, f32)>,
+        text: &str,
+        kind: Type,
+        slop: u32,
+        boost: f32,
+    ) -> Query {
         let lenient = self.query.is_lenient();
         if let [(name, weight)] = &fields[..]
             && !name.contains('*')

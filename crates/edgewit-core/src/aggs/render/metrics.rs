@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{java_double, number};
+use super::{java_double, measured, number};
 use crate::aggs::{
     digests, extended,
     plan::Plan,
@@ -86,7 +86,8 @@ fn text(plan: &Plan, value: f64, json_bool: bool) -> Option<Value> {
 /// The one number `value`, as text too when it `has_text`.
 fn single(plan: &Plan, value: f64, has_text: bool) -> Map<String, Value> {
     let mut out = Map::new();
-    out.insert("value".into(), number(value));
+    let shown = if has_text { measured } else { number };
+    out.insert("value".into(), shown(value));
     if has_text && let Some(text) = text(plan, value, false) {
         out.insert("value_as_string".into(), text);
     }
@@ -120,7 +121,8 @@ fn stats(
             };
             out.insert("count".into(), count.into());
             for (name, value) in [("min", min), ("max", max), ("avg", avg), ("sum", sum)] {
-                out.insert(name.into(), number(value));
+                let shown = if count > 0 { measured } else { number };
+                out.insert(name.into(), shown(value));
                 if count > 0
                     && let Some(text) = text(plan, value, true)
                 {

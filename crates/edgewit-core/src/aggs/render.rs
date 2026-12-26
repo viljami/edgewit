@@ -182,6 +182,11 @@ pub(super) fn number(value: f64) -> Value {
     serde_json::Number::from_f64(value).map_or(Value::Null, Value::Number)
 }
 
+/// The `value` of a metric: a number, or Java's text where JSON has none (`"NaN"`, `"Infinity"`).
+pub(super) fn measured(value: f64) -> Value {
+    serde_json::Number::from_f64(value).map_or_else(|| java_double(value).into(), Value::Number)
+}
+
 fn terms(
     agg: &Agg,
     plan: &Plan,
