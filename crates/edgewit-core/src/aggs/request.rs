@@ -50,6 +50,15 @@ impl Metric {
     }
 }
 
+/// How `percentiles` remembers its values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Sketch {
+    /// `tdigest`, with its `compression`.
+    Digest(f64),
+    /// `hdr`, with the digits it keeps.
+    Hdr(u8),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum AggKind {
     Metric(Metric),
@@ -58,7 +67,7 @@ pub enum AggKind {
         of: Vec<f64>,
         is_ranks: bool,
         keyed: bool,
-        compression: f64,
+        sketch: Sketch,
     },
     MedianAbsoluteDeviation {
         compression: f64,

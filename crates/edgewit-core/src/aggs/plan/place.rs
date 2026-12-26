@@ -1,4 +1,7 @@
-//! What `geo_distance`, `geohash_grid` and `geotile_grid` make of a point: how far away it is, or its cell.
+//! What `geo_distance`, `geohash_grid` and `geotile_grid` make of a point, how far away it is or its cell, and of a shape:
+//! the cells it reaches.
+
+use std::ops::ControlFlow;
 
 use crate::{
     aggs::{
@@ -6,7 +9,14 @@ use crate::{
         request::{Agg, AggKind},
         values::Val,
     },
-    geo::distance::Distance,
+    breaker,
+    geo::{
+        distance::Distance,
+        shape::{
+            cells,
+            pieces::{self, Piece},
+        },
+    },
 };
 
 #[derive(Debug, Clone)]
@@ -41,6 +51,35 @@ impl Place {
                 }
             };
             true
+        });
+    }
+
+    /// Puts the cells that the shape whose pieces are in `values` reaches in their place, as far as the memory for
+    /// searches allows.
+    pub fn reach(&self, values: &mut Vec<Val>) {
+        let Self::Cell(asked) = self else {
+            return;
+        };
+        let shapes = std::mem::take(values);
+        let pieces = shapes.iter().flat_map(|value| match value {
+            Val::Text(code) => pieces::decode(code),
+            _ => Vec::new(),
+        });
+        let pieces: Vec<Piece> = pieces.collect();
+        let cells = cells::Cells {
+            grid: asked.grid,
+            precision: asked.precision,
+        };
+        cells.each(&pieces, asked.bounds.as_ref(), &mut |cell| {
+            if values.len() == values.capacity() {
+                breaker::grew(values.len().max(4) * size_of::<Val>());
+            }
+            values.push(Val::Int(cell));
+            if breaker::tripped() {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
         });
     }
 }

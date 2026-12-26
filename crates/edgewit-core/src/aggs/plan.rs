@@ -28,6 +28,7 @@ use crate::{
     moment::Unit,
     restrict::Masked,
     search::column::Columns,
+    store::NORMS,
 };
 
 /// One aggregation resolved for a shard.
@@ -95,7 +96,9 @@ impl Plan {
     ///
     /// Any tantivy failure.
     pub fn columns(&self, segment: &SegmentReader) -> tantivy::Result<Columns> {
-        if self.is_mapped && self.is_held {
+        if self.is_mapped && self.is_held && self.typed == Typed::Pieces {
+            Columns::open_in(segment, NORMS, &self.path)
+        } else if self.is_mapped && self.is_held {
             let columns = Columns::in_millis(segment, &self.path, self.dates)?;
             Ok(columns.masked(self.masks.as_ref(), &self.path))
         } else {
@@ -130,7 +133,11 @@ impl Plan {
             values.push(missing.clone());
         }
         if let Some(place) = &self.place {
-            place.read(values);
+            if self.typed == Typed::Pieces {
+                place.reach(values);
+            } else {
+                place.read(values);
+            }
         }
         if let Some(accept) = &self.accept {
             values.retain(|value| accept.takes(&value.key()));

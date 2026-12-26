@@ -9,11 +9,15 @@ use tantivy::{
 };
 
 use crate::{
-    geo::shape::{
-        Surface,
-        area::Area,
-        pieces::{self, Piece},
-        query::Relation,
+    geo::{
+        bounds::Bounds,
+        shape::{
+            Surface,
+            area::Area,
+            cells::Cells,
+            pieces::{self, Piece},
+            query::Relation,
+        },
     },
     search::column::Columns,
     stop::Pace,
@@ -23,9 +27,17 @@ use crate::{
 #[derive(Debug, Clone)]
 pub struct ShapesQuery {
     path: String,
-    parts: Arc<[Area]>,
-    relation: Relation,
+    wanted: Wanted,
     on: Surface,
+}
+
+/// Which shapes match.
+#[derive(Debug, Clone)]
+enum Wanted {
+    /// Those that lie so to the parts of a shape.
+    Parts(Arc<[Area]>, Relation),
+    /// Those that a grid counts in a cell, when they have a place in the box.
+    Cell(Cells, i64, Option<Bounds>),
 }
 
 impl ShapesQuery {
@@ -33,9 +45,18 @@ impl ShapesQuery {
     pub fn new(path: &str, parts: Vec<Area>, relation: Relation, on: Surface) -> Self {
         Self {
             path: path.to_owned(),
-            parts: parts.into(),
-            relation,
+            wanted: Wanted::Parts(parts.into(), relation),
             on,
+        }
+    }
+
+    /// The shapes on the Earth that `cells` counts in `cell`, with a place in `bounds`.
+    #[must_use]
+    pub fn in_cell(path: &str, cells: Cells, cell: i64, bounds: Option<Bounds>) -> Self {
+        Self {
+            path: path.to_owned(),
+            wanted: Wanted::Cell(cells, cell, bounds),
+            on: Surface::Globe,
         }
     }
 }
@@ -107,18 +128,17 @@ impl ShapeScan {
         let Some(bounds) = self.bounds(doc) else {
             return false;
         };
-        let ShapesQuery {
-            parts,
-            relation,
-            on,
-            ..
-        } = &self.query;
-        if !relation.may_hold(parts, bounds) {
+        if let Wanted::Parts(parts, relation) = &self.query.wanted
+            && !relation.may_hold(parts, bounds)
+        {
             return *relation == Relation::Disjoint && !parts.is_empty();
         }
         let texts = self.shapes.texts(doc);
         let pieces: Vec<Piece> = texts.iter().flat_map(|text| pieces::decode(text)).collect();
-        relation.holds(parts, &pieces, *on)
+        match &self.query.wanted {
+            Wanted::Parts(parts, relation) => relation.holds(parts, &pieces, self.query.on),
+            Wanted::Cell(cells, cell, area) => cells.reaches(*cell, &pieces, area.as_ref()),
+        }
     }
 
     /// Stands on the first match from `doc` on.

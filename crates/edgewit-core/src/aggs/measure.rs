@@ -2,7 +2,7 @@
 
 use super::{
     digests, extended, nested,
-    request::{Agg, AggKind, Metric},
+    request::{Agg, AggKind, Metric, Sketch},
     state::State,
     tdigest::{self, Digest},
     values::to_f64,
@@ -72,7 +72,7 @@ pub fn value(aggs: &[Agg], states: &[State], path: &str) -> f64 {
         (
             AggKind::Percentiles {
                 is_ranks,
-                compression,
+                sketch: Sketch::Digest(compression),
                 ..
             },
             State::Percentiles(digests),
@@ -82,6 +82,10 @@ pub fn value(aggs: &[Agg], states: &[State], path: &str) -> f64 {
             };
             let mut merged = tdigest::reduce_twice(&mut digests.clone(), *compression);
             digests::shown(&mut merged, *is_ranks, of)
+        }
+        (AggKind::Percentiles { is_ranks, .. }, State::Hdr(histogram)) => {
+            let of = stat.and_then(|stat| stat.parse().ok());
+            of.map_or(f64::NAN, |of| digests::counted(histogram, *is_ranks, of))
         }
         _ => f64::NAN,
     }

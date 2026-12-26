@@ -6,9 +6,10 @@ use serde_json::{Map, Value};
 use super::{
     body::{invalid_at, invalid_in, mistyped, text, unknown},
     decimal::Decimal,
+    kahan::Kahan,
     render::measured,
     request::{Agg, AggKind, Metric, Source},
-    state::{Kahan, State},
+    state::State,
     value_type::ValueType,
     values::Val,
 };

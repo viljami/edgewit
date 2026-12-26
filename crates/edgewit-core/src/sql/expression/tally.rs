@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     aggs::{
-        state::Kahan,
+        kahan::Kahan,
         tdigest::{COMPRESSION, Digest},
     },
     sql::{SqlError, kind::Kind},
