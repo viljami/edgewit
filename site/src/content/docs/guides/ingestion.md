@@ -327,7 +327,7 @@ write to runs the pipelines and then sends the document to its shard, so spread 
 
 ### Features of a map
 
-Map tools write places as GeoJSON features, with what is known of a place under `properties`. `geojson-feature` (vNEXT) makes
+Map tools write places as GeoJSON features, with what is known of a place under `properties`. `geojson-feature` (22.8.0) makes
 the properties fields of the document and puts the geometry into the field you name, such as a `geo_shape`:
 
 ```json

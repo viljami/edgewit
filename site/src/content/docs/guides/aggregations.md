@@ -130,7 +130,7 @@ All four work on fields of single values too.
 such as `"10km"`.
 
 A square tile near Helsinki covers a quarter of the ground that one on the equator does. The hexagons of `geohex_grid`
-(vNEXT) shrink to half at most, wherever they are, and each has its six neighbours at about the same distance. `precision` goes from 0,
+(22.8.0) shrink to half at most, wherever they are, and each has its six neighbours at about the same distance. `precision` goes from 0,
 with 4,357,000 km² each on average, over 5, the default, with 253 km², to 15, with 0.9 m². The key is the cell's address in
 [H3](https://h3geo.org), which map libraries draw:
 
