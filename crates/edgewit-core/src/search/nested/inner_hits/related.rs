@@ -4,7 +4,7 @@
 use serde_json::{Map, Value};
 use tantivy::{DocAddress, TantivyDocument, schema::Value as _};
 
-use super::{CHECKED, Holder, named, response};
+use super::{CHECKED, Holder, max_score, named, response};
 use crate::{
     error::IndexError,
     search::{
@@ -13,7 +13,7 @@ use crate::{
         compile::Context,
         query::{Bool, Query},
         related::{Related, Side},
-        request::SearchRequest,
+        request::{SearchRequest, is_default},
     },
 };
 
@@ -39,10 +39,15 @@ pub(super) fn of(
             track_total_hits: Some(u64::MAX),
             ..inner.request.clone()
         };
-        let found = search::search(std::slice::from_ref(target), &asked)?;
+        let mut found = search::search(std::slice::from_ref(target), &asked)?;
+        if !is_default(&asked.sort) {
+            for hit in &mut found.hits {
+                hit["_score"] = Value::Null;
+            }
+        }
         let shown = serde_json::json!({"hits": {
             "total": {"value": found.total.map_or(0, |(total, _)| total), "relation": "eq"},
-            "max_score": found.max_score,
+            "max_score": max_score(&asked, found.max_score),
             "hits": found.hits,
         }});
         all.insert(name.to_owned(), shown);

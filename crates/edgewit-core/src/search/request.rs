@@ -25,7 +25,7 @@ const DEFAULT_TRACK_TOTAL_HITS: u64 = 10_000;
 
 mod sort;
 
-pub use sort::{Among, Away, Missing, NumericType, SortMode, SortSpec, Validation};
+pub use sort::{Among, Away, Missing, NumericType, SortMode, SortSpec, Validation, is_default};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchRequest {
@@ -154,6 +154,13 @@ impl SearchRequest {
             suggest.alone = true;
             self.query = Query::MatchNone;
         }
+    }
+
+    /// Whether the answer has the best score, which OpenSearch looks for only when the best hits come first or
+    /// `track_scores` asks for it.
+    pub(super) fn shows_max_score(&self) -> bool {
+        (self.size > 0 || self.hybrid.is_some())
+            && (self.track_scores || sort::is_best_first(&self.sort))
     }
 
     /// `hits.total` of `total` hits, and whether it is exact.

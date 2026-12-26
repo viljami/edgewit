@@ -29,6 +29,7 @@ mod range_fields;
 pub mod recorded;
 mod refused;
 mod saved_as_text;
+mod score_sorts;
 mod shapes;
 mod sorting;
 mod stop_words;

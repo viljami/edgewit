@@ -9,7 +9,7 @@ use super::{
     collect::Hit,
     fetch_fields,
     highlight::Markers,
-    request::SearchRequest,
+    request::{SearchRequest, is_default},
     sort::{SortField, SortKind, score_value},
 };
 use crate::{
@@ -141,7 +141,9 @@ pub(super) fn render_hit<'a>(
         let marked = marker.mark((&source, hit.address.doc_id), &mut out);
         marked.map_err(|err| err.on_shard(&meta.name))?;
     }
-    if !(request.sort.is_empty() || fields.len() == 1 && fields[0].kind == SortKind::Score) {
+    // OpenSearch leaves out the scores that a `collapse` sorts by, too.
+    let is_score = fields.len() == 1 && fields[0].kind == SortKind::Score;
+    if !is_default(&request.sort) && !(is_score && request.collapse.is_some()) {
         let sort = fields
             .iter()
             .zip(&hit.keys)

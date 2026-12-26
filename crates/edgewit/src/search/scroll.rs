@@ -15,7 +15,10 @@ use axum::{
 use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
-    search::{self, pinned, request::Paging, request::SearchRequest, request::SortSpec},
+    search::{
+        self, pinned,
+        request::{Paging, SearchRequest, SortSpec, is_default},
+    },
 };
 use serde_json::{Value, json};
 
@@ -201,8 +204,8 @@ fn open(
 /// Appends the scroll's tie-breaker to the sort of `parsed`, `_score` first when the client gave no sort, and answers
 /// whether the client gave one.
 pub(crate) fn tie_break(parsed: &mut SearchRequest) -> bool {
-    let sorted = !parsed.sort.is_empty();
-    if !sorted {
+    let sorted = !is_default(&parsed.sort);
+    if parsed.sort.is_empty() {
         parsed.sort.push(SortSpec::new("_score", true));
     }
     parsed.sort.push(SortSpec::new("_shard_doc", false));

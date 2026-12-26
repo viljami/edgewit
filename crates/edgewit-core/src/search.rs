@@ -309,14 +309,11 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     collapse::add_groups(targets, request, &mut rendered)?;
     times.fetched(fetching.elapsed(), page.iter().map(|hit| hit.target));
     charge.check("inner_hits")?;
-    let show_max = (request.size > 0 || request.hybrid.is_some()) && scoring;
     Ok(SearchResult {
         total: request.shown_total(total),
-        max_score: if show_max {
-            max_score.map(score_value)
-        } else {
-            None
-        },
+        max_score: max_score
+            .filter(|_| request.shows_max_score())
+            .map(score_value),
         hits: rendered,
         shards: targets.len(),
         aggregations: finish(targets, request, aggregated, &charge)?,
