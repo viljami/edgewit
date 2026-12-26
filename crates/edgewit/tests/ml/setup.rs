@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::{Json, Router, extract::State, http::HeaderMap, http::Method, routing::post};
 use axum_test::TestServer;
-use edgewit::{config, ml::Ml, node::Node};
+use edgewit::{config, detectors::job, forward::run::Source, ml::Ml, node::Node};
 use edgewit_core::{catalog::Catalog, engine::Engine};
 use rstest::fixture;
 use serde_json::{Value, json};
@@ -62,6 +62,22 @@ async fn echo(
     Json(json!({"got": body}))
 }
 
+/// Answers in a chat: with how many messages there are, or with an error when the last one says so.
+async fn chat(
+    State(heard): State<Heard>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let count = body["messages"].as_array().map_or(0, Vec::len);
+    let is_refused = body.to_string().contains("too much");
+    heard.lock().expect("a lock").push((headers, body));
+    if is_refused {
+        return Json(json!({"error": {"message": "That is too much."}}));
+    }
+    let answer = json!({"role": "assistant", "content": format!("{count} messages")});
+    Json(json!({"choices": [{"message": answer}]}))
+}
+
 pub fn serve(data: &TempDir) -> TestServer {
     serve_with(data, &config::ml::Ml::default())
 }
@@ -76,7 +92,15 @@ pub fn serve_with(data: &TempDir, config: &config::ml::Ml) -> TestServer {
         ..Node::default()
     };
     let engine = Arc::new(engine);
-    let app = edgewit::app_with(Arc::clone(&engine), Arc::new(node));
+    let node = Arc::new(node);
+    let app = edgewit::app_with(Arc::clone(&engine), Arc::clone(&node));
+    let source = Source {
+        engine: Arc::clone(&engine),
+        node,
+        cluster: None,
+    };
+    // It also lets the node ask itself.
+    job::start(source, app.clone());
     TestServer::new(edgewit::neural_queries::layer(app, engine))
 }
 
@@ -88,6 +112,7 @@ pub async fn app() -> App {
         .route("/embeddings", post(embeddings))
         .route("/rerank", post(scores))
         .route("/echo", post(echo))
+        .route("/chat", post(chat))
         .with_state(Arc::clone(&heard));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await

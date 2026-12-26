@@ -131,3 +131,25 @@ fn the_indices_of_user_behavior_need_the_right_to_make_them() {
         index("indices:admin/create", "ubi_queries,ubi_events", false)
     );
 }
+
+#[rstest]
+#[case::create("POST", "", cluster(&["cluster:admin/opensearch/ml/memory/conversation/create"]))]
+#[case::list("GET", "", cluster(&["cluster:admin/opensearch/ml/memory/conversation/list"]))]
+#[case::search("POST", "/_search", cluster(&["cluster:admin/opensearch/ml/memory/conversation/search"]))]
+#[case::one("GET", "/c", cluster(&["cluster:admin/opensearch/ml/memory/conversation/get"]))]
+#[case::update("PUT", "/c", cluster(&["cluster:admin/opensearch/ml/memory/conversation/update"]))]
+#[case::delete("DELETE", "/c", cluster(&["cluster:admin/opensearch/ml/memory/conversation/delete"]))]
+#[case::message_create("POST", "/c/messages", cluster(&["cluster:admin/opensearch/ml/memory/interaction/create"]))]
+#[case::messages("GET", "/c/messages", cluster(&["cluster:admin/opensearch/ml/memory/interaction/list"]))]
+#[case::message_search("GET", "/c/_search", cluster(&["cluster:admin/opensearch/ml/memory/conversation/interaction/search"]))]
+#[case::message("GET", "/message/m", cluster(&["cluster:admin/opensearch/ml/memory/interaction/get"]))]
+#[case::message_update("PUT", "/message/m", cluster(&["cluster:admin/opensearch/ml/memory/interaction/update"]))]
+#[case::traces("GET", "/message/m/traces", cluster(&["cluster:admin/opensearch/ml/memory/trace/get"]))]
+fn conversations_need_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] expected: Access,
+) {
+    let path = format!("/_plugins/_ml/memory{path}");
+    assert_eq!(classify(method, &path), expected);
+}

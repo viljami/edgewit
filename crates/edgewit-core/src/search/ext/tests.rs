@@ -17,6 +17,7 @@ fn read(body: &str) -> Result<(), IndexError> {
 #[rstest]
 #[case::nothing(r#"{"ext": {}}"#)]
 #[case::rerank(r#"{"ext": {"rerank": {"query_context": {"query_text": "q"}}}}"#)]
+#[case::a_question(r#"{"ext": {"generative_qa_parameters": {"llm_question": "q"}}}"#)]
 fn a_part_that_a_processor_reads_is_fine(#[case] body: &str) {
     assert_eq!(read(body), Ok(()));
 }
@@ -31,6 +32,11 @@ fn a_part_that_a_processor_reads_is_fine(#[case] body: &str) {
     r#"{"ext": 5}"#,
     ErrorKind::ParsingException,
     "Unknown key for a VALUE_NUMBER in [ext]."
+)]
+#[case::a_question_that_asks_nothing(
+    r#"{"ext": {"generative_qa_parameters": {}}}"#,
+    ErrorKind::IllegalArgumentException,
+    "At least one of llm_question or llm_messages must be provided."
 )]
 fn another_part_is_refused(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason: &str) {
     let refused = read(body).unwrap_err();

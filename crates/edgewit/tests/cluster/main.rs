@@ -17,6 +17,7 @@ mod ccr;
 mod central;
 mod collapsed;
 mod conditions;
+mod conversations;
 #[path = "../common/cpu.rs"]
 mod cpu;
 mod data_streams;

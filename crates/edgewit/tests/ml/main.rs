@@ -6,9 +6,11 @@ use serde_json::{Value, json};
 
 use setup::{App, app, reason, serve};
 
+mod answers;
 mod embedding;
 mod inference;
 mod local;
+mod memory;
 mod refusals;
 mod rerank;
 mod setup;
