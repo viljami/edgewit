@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-detector"
-version = "23.0.0"
+version = "23.1.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-core",
@@ -1081,7 +1081,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-forest"
-version = "23.0.0"
+version = "23.1.0"
 dependencies = [
  "num-traits",
  "rstest",
