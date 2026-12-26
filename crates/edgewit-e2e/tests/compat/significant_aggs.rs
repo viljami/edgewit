@@ -26,8 +26,13 @@ pub async fn reports(shards: u32) -> String {
     let body = json!({
         // A refresh amid the documents would make two segments, and OpenSearch looks for duplicate text in each alone.
         // Hidden, the index is also left out of the `POST /_refresh` of another test.
-        "settings": {"number_of_shards": shards, "number_of_replicas": 0, "refresh_interval": -1, "index.hidden": true},
+        // Sorted by their number, as a forced merge of OpenSearch may put the later segment first.
+        "settings": {
+            "number_of_shards": shards, "number_of_replicas": 0, "refresh_interval": -1, "index.hidden": true,
+            "index.sort.field": "number",
+        },
         "mappings": {"properties": {
+            "number": {"type": "long"},
             "about": {"type": "text"}, "kind": {"type": "keyword"}, "causes": {"type": "keyword"},
             "level": {"type": "long"}, "x": {"type": "double"}, "ok": {"type": "boolean"}, "ip": {"type": "ip"},
             "day": {"type": "date"}, "words": {"type": "text", "fields": {"en": {"type": "text", "analyzer": "english"}}},
@@ -50,6 +55,7 @@ pub async fn reports(shards: u32) -> String {
         }
         let words = words.join(" ");
         let mut doc = json!({
+            "number": i,
             "about": if i % 3 == 0 { format!("{kind} {kind} report") } else { format!("{kind} report") },
             "kind": kind,
             "causes": [if is_flood && i % 8 == 1 { "storm" } else { WORDS[i % 7] }, WORDS[i * 5 % 11]],
