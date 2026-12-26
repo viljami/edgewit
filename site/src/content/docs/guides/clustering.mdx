@@ -393,8 +393,8 @@ zones of one such node each, start the one that is down before you take another 
 Every node answers every request. Index and mapping changes run on the cluster manager, and the answer comes once
 every node has the change. A document request goes to the node holding its shard, `_bulk` and `_mget` are split by
 node, searches and aggregations fan out and are merged as one node merges its own shards, `_stats` and
-`_nodes/stats` add up the nodes, and by-query and `_reindex` requests run on every data node. Index State Management
-and rollup jobs run on the cluster manager, over the whole cluster.
+`_nodes/stats` add up the nodes, and by-query and `_reindex` requests run on every data node. Index State Management,
+rollup jobs and [transforms](../transforms/) run on the cluster manager, over the whole cluster.
 
 ## Removing a node for good
 
@@ -549,7 +549,7 @@ curl -X POST 'localhost:9200/_tasks/<node id>:12/_cancel'
 - **Limits on primaries.** `total_shards_per_node` counts every copy; there is no `total_primary_shards_per_node`.
 - **Point in time** searches do not take `top_hits` or `collapse` with `inner_hits`.
 - **Index definition files** are refused in a cluster; create indices through the API.
-- **Templates, ISM policies and rollup jobs** of a single node that joins are not moved with its indices; create them
+- **Templates, ISM policies, rollup jobs and transforms** of a single node that joins are not moved with its indices; create them
   again.
 
 The full list of differences is in [OpenSearch compatibility](../../reference/compatibility/).

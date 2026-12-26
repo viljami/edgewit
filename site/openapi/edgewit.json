@@ -4607,6 +4607,263 @@
         "summary": "Handles `POST /_plugins/_sql/close`: frees a cursor's scroll."
       }
     },
+    "/_plugins/_transform": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that cannot be used.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "What the ids contain, with `*` wildcards.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many to pass over.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many to show, 20 by default.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The field to sort by, such as `transform.updated_at`.",
+            "in": "query",
+            "name": "sortField",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`asc` or `desc`.",
+            "in": "query",
+            "name": "sortDirection",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`total_transforms` and `transforms`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_transform`: the transforms whose ids contain `search`, sorted and in pages."
+      },
+      "post": {
+        "description": "# Errors\n\nThose of `POST /_plugins/_transform/_preview`.",
+        "operationId": "preview_at_root",
+        "responses": {
+          "200": {
+            "description": "The first `documents` of the target."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_transform`, which does what `_preview` does."
+      },
+      "put": {
+        "description": "# Errors\n\nAlways a 400.",
+        "operationId": "put_without_id",
+        "responses": {
+          "400": {
+            "description": "The id is missing."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_transform`, which lacks the id."
+      }
+    },
+    "/_plugins/_transform/_preview": {
+      "post": {
+        "description": "# Errors\n\nThose of creating it, and those of its search.",
+        "operationId": "preview",
+        "responses": {
+          "200": {
+            "description": "The first `documents` of the target."
+          },
+          "400": {
+            "description": "A transform that cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_transform/_preview`: the first documents that a transform would write. It stores nothing."
+      }
+    },
+    "/_plugins/_transform/{id}": {
+      "delete": {
+        "description": "# Errors\n\n409 for one that is on, without `force`.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The transforms, separated by commas.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to delete transforms that are on.",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What became of each, as in a `_bulk` answer."
+          },
+          "409": {
+            "description": "One is on."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_transform/{ids}`: deletes transforms, not their targets."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without the id.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The transform.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transform."
+          },
+          "404": {
+            "description": "No such transform."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_transform/{id}`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a transform that cannot be used, 403 when the user may not search the source or write the target, 404 for a\nsource that is not there, 409 when the id exists or changed since `if_seq_no`.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The transform.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The changed transform."
+          },
+          "201": {
+            "description": "The new transform."
+          },
+          "409": {
+            "description": "The id exists, or changed since `if_seq_no`."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_transform/{id}`: creates a transform, or with `if_seq_no` and `if_primary_term` changes its\nschedule, description, page size or whether it is on. It reads and writes with the permissions of this user."
+      }
+    },
+    "/_plugins/_transform/{id}/_explain": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter it does not have.",
+        "operationId": "explain",
+        "parameters": [
+          {
+            "description": "The transforms, separated by commas, with `*` wildcards.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`metadata_id` and `transform_metadata` of each."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_transform/{ids}/_explain`: how far transforms are, by their ids. `null` for one that is not\nthere."
+      }
+    },
+    "/_plugins/_transform/{id}/_start": {
+      "post": {
+        "description": "# Errors\n\n404 without the id.",
+        "operationId": "start",
+        "parameters": [
+          {
+            "description": "The transform.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transform is on."
+          },
+          "404": {
+            "description": "No such transform."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_transform/{id}/_start`: turns the transform on. It runs when it is due next."
+      }
+    },
+    "/_plugins/_transform/{id}/_stop": {
+      "post": {
+        "description": "# Errors\n\n404 without the id.",
+        "operationId": "stop",
+        "parameters": [
+          {
+            "description": "The transform.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transform is off."
+          },
+          "404": {
+            "description": "No such transform."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_transform/{id}/_stop`: turns the transform off. A run ends soon, and goes on from there\nafter `_start`."
+      }
+    },
     "/_prometheus/api/v1/write": {
       "post": {
         "description": "# Errors\n\n400 when a sample cannot be stored, though the others are; 415 for remote write 2.0; and 503 when the request is to\nbe sent again.",

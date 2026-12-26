@@ -92,6 +92,7 @@ export default defineConfig({
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
 						{ label: 'Metrics from devices', slug: 'guides/metrics' },
+						{ label: 'Transforms', slug: 'guides/transforms' },
 						{ label: 'Following an index', slug: 'guides/change-feed' },
 						{ label: 'Moving from OpenSearch', slug: 'guides/moving-from-opensearch' },
 						{ label: 'Forwarding to OpenSearch', slug: 'guides/forwarding' },
