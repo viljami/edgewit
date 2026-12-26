@@ -11,6 +11,7 @@ first change is ready, so there are many of them.
 
 | Major version | Released | What changed for existing users | Upgrade |
 |---|---|---|---|
+| **21** | 26 December 2026 | `value_type` of an aggregation counts, and is a 400 when it does not fit the field; unknown names in `_source` and `_mget` are a 400; `quote_field_suffix` works | [Upgrading to 21.0](../upgrading-to-21/) |
 | **20** | 26 December 2026 | Queries, templates and mappings that OpenSearch refuses are a 400, such as `term` with a list or `geo_distance` on a missing field | [Upgrading to 20.0](../upgrading-to-20/) |
 | **19** | 25 December 2026 | A date `format` with a mistake is a 400; `docvalue_fields` shows a `float` as the number that it keeps, and a field for each time that it is named | [Upgrading to 19.0](../upgrading-to-19/) |
 | **18** | 25 December 2026 | Every `rewrite` method, also in `query_string`; `1M` as a length of time and an unreadable `after` of `composite` are a 400 | [Upgrading to 18.0](../upgrading-to-18/) |

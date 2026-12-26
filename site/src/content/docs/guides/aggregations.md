@@ -172,6 +172,24 @@ Four views come from within 50 km of Helsinki, two from between 50 and 200 km.
 
 `office` has 3 and `vpn` 2. A range takes `from` and `to` in place of a `mask`, and IPv6 addresses.
 
+## Numbers as text, and fields that are not there
+
+`value_type` says what the values are. With `string`, `terms` counts numbers by their text, so `include` can be a
+pattern (since vNEXT):
+
+```json
+{"aggs": {"errors": {"terms": {"field": "status", "value_type": "string", "include": "[45].*"}}}}
+```
+
+`"404"` and `"500"` have one view each. On a field that an index does not have, `value_type` says how to read `missing`:
+
+```json
+{"aggs": {"load": {"avg": {"field": "bytes", "value_type": "long", "missing": 0}}}}
+```
+
+The average is `0.0`. Other types are `double`, `date`, `boolean` and `ip`. One that does not fit the field is a 400, such
+as `long` on a `keyword`.
+
 ## Rare values
 
 `terms` shows the most common values, `rare_terms` those that few documents have: a mistyped page, a process seen on
