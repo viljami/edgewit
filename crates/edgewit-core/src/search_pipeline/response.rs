@@ -1,5 +1,5 @@
 //! The processors that change the hits of a search: `rename_field`, `truncate_hits`, `collapse`, `sort`,
-//! `split` and [`rerank`]. A
+//! `split` and [`rerank`], and [`rag`], which has a model answer a question out of them. A
 //! field is one of `_source` by its whole name, and one of `fields`.
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/search-processors/>
 
@@ -9,6 +9,7 @@ use fancy_regex::Regex;
 use serde_json::{Map, Value, json};
 
 mod ml_inference;
+mod rag;
 mod rerank;
 
 use super::{Context, original_size, unknown};
@@ -87,6 +88,7 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
             })
         }
         "ml_inference" => ml_inference::parse(config)?,
+        rag::NAME => Box::new(rag::parse(config)?),
         "rerank" => Box::new(rerank::parse(config)?),
         kind => return Err(unknown(kind)),
     })

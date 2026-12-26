@@ -57,6 +57,10 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
             query::parse(&node)?;
             Ok(Box::new(FilterQuery(filter)))
         }
+        "question_rewrite" => {
+            config.string("model_id")?;
+            Ok(Box::new(Unchanged))
+        }
         "oversample" => {
             let factor = java::to_string(&config.value("sample_factor")?);
             let Ok(factor) = factor.parse::<f64>() else {
@@ -121,6 +125,16 @@ impl Step for DefaultModels {
 }
 
 /// Only finds what its query finds too, with the scores of the search's own.
+/// `question_rewrite`, which takes a model and, in OpenSearch too, changes nothing.
+#[derive(Debug)]
+struct Unchanged;
+
+impl Step for Unchanged {
+    fn run(&self, _: &mut Map<String, Value>, _: &mut State) -> Result<(), IndexError> {
+        Ok(())
+    }
+}
+
 #[derive(Debug)]
 struct FilterQuery(Value);
 
