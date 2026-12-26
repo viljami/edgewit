@@ -41,7 +41,9 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **[Search by meaning](https://viljami.github.io/edgewit/guides/semantic-search/):** Edgewit has a model make the vectors of documents and questions, with
   `text_embedding`, `text_chunking` and the `neural` query (22.7.0).
 - **[Rank with a model](https://viljami.github.io/edgewit/guides/reranking/):** the `rerank` processor has a model put the best hits first (22.7.0).
-- **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small models for embeddings and rankings run on the machine itself, without a
+- **[Search by words that a model finds](https://viljami.github.io/edgewit/guides/sparse-search/):** `neural_sparse` finds texts with other words for
+  the same thing, and shows which words matched (vNEXT).
+- **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small models for embeddings, rankings and words run on the machine itself, without a
   network or a GPU (22.7.0).
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
   (7.14.0). A second key encrypts snapshots, which come back on any device that has it (8.2.0).
@@ -102,6 +104,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-objectstore` | Snapshot repositories in S3, Azure and Google Cloud |
 | `crates/edgewit-metrics` | Reads OpenTelemetry and Prometheus metrics, one document for each data point |
 | `crates/edgewit-hunspell` | Reads Hunspell dictionaries and finds the stems of a word in them |
+| `crates/edgewit-wordpiece` | Cuts words into pieces as BERT does |
 | `crates/edgewit-crypto` | The TLS provider |
 | `crates/edgewit-sidecar` | Example: NATS JetStream and Apache Iggy into `_bulk` |
 | `crates/edgewit-e2e`, `crates/edgewit-testkit-snapshot`, `crates/edgewit-testkit-mmdb` | Compatibility and end-to-end tests, run against OpenSearch and Edgewit |

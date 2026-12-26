@@ -1,8 +1,7 @@
 //! How a text is cut into words, before a word is cut into the pieces that a model knows.
 
+use edgewit_wordpiece::chars::is_punctuation;
 use serde::Deserialize;
-
-use super::chars::is_punctuation;
 
 /// One way of cutting, as `tokenizer.json` writes it.
 #[derive(Debug, Deserialize)]

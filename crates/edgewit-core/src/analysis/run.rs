@@ -158,7 +158,8 @@ fn render(
     let filters = || filters[filters.iter().rposition(is_new).unwrap_or(0)..].iter();
     let sets = Sets {
         keyword: filters().any(|filter| filter.part.marks()),
-        payload: filters().any(|filter| filter.part.has_payloads()),
+        payload: analysis.chain.tokenizer.part.has_payloads()
+            || filters().any(|filter| filter.part.has_payloads()),
         frequency: analysis.chain.tokenizer.part.counts()
             || filters().any(|filter| filter.part.has_frequencies()),
     };

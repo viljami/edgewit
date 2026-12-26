@@ -17,6 +17,10 @@ pub enum Function {
     TextEmbedding,
     /// It says how well a text answers a question.
     TextSimilarity,
+    /// It finds the words that stand for a text.
+    SparseEncoding,
+    /// It does the same for a question, without a network: the words are those of the question.
+    SparseTokenize,
 }
 
 impl Function {
@@ -25,27 +29,46 @@ impl Function {
         match self {
             Self::TextEmbedding => "TEXT_EMBEDDING",
             Self::TextSimilarity => "TEXT_SIMILARITY",
+            Self::SparseEncoding => "SPARSE_ENCODING",
+            Self::SparseTokenize => "SPARSE_TOKENIZE",
         }
     }
 
     /// The function called `name`, in capitals.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
-        [Self::TextEmbedding, Self::TextSimilarity]
-            .into_iter()
-            .find(|function| function.name() == name)
+        [
+            Self::TextEmbedding,
+            Self::TextSimilarity,
+            Self::SparseEncoding,
+            Self::SparseTokenize,
+        ]
+        .into_iter()
+        .find(|function| function.name() == name)
     }
 
-    /// Refuses a call that names another `algorithm`. One that names none is for `remote`.
+    /// Whether it finds words.
+    #[must_use]
+    pub const fn is_sparse(self) -> bool {
+        matches!(self, Self::SparseEncoding | Self::SparseTokenize)
+    }
+
+    /// Whether a model has to come with a `model_config`.
+    pub(crate) const fn needs_config(self) -> bool {
+        !self.is_sparse()
+    }
+
+    /// Refuses a call that names another `algorithm`. One that names none is for `remote`. The two that find words stand in
+    /// for each other.
     ///
     /// # Errors
     ///
     /// It is another one.
     pub fn check(self, algorithm: &str) -> Result<(), Refusal> {
-        let is_known = [self.name(), "remote"]
-            .iter()
-            .any(|name| name.eq_ignore_ascii_case(algorithm));
-        if is_known {
+        let named = Self::named(&algorithm.to_uppercase());
+        let is_known =
+            named.is_some_and(|named| named == self || (named.is_sparse() && self.is_sparse()));
+        if is_known || algorithm.eq_ignore_ascii_case("remote") {
             return Ok(());
         }
         Err(Refusal::bad(format!(
@@ -117,7 +140,7 @@ impl Content {
             model_content_size_in_bytes: 0,
         };
         let is_there = |name: &str| fields.get(name).is_some_and(|value| !value.is_null());
-        if content.url.is_some() && !is_there("model_config") {
+        if content.url.is_some() && !is_there("model_config") && function.needs_config() {
             return Err(Refusal::bad("model config is null"));
         }
         if content.url.is_none() && content.version.is_none() {
@@ -185,7 +208,7 @@ pub(crate) fn config(value: &Value, function: Function) -> Result<Map<String, Va
     ];
     let count = match function {
         Function::TextEmbedding => needed.len(),
-        Function::TextSimilarity => 1,
+        _ => 1,
     };
     for (name, what) in &needed[..count] {
         if config.get(*name).is_none_or(Value::is_null) {

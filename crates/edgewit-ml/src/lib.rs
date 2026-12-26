@@ -1,7 +1,8 @@
 //! Models as OpenSearch's ML Commons plugin has them (ADR 0340, 0342), without a network and without running them: what
 //! connectors, models, their groups and their tasks are ([`connector`], [`model`], [`group`], [`task`]), how they are
 //! kept ([`registry`]), what a model server is asked ([`predict`], [`template`], [`pre`]) and what its answer means
-//! ([`post`], [`tensor`]). A model can also run inside Edgewit ([`local`]), and is then asked for vectors ([`embedding`]).
+//! ([`post`], [`tensor`]). A model can also run inside Edgewit ([`local`]), and is then asked for vectors ([`embedding`]),
+//! for words ([`words`]), or how well texts answer a question ([`similarity`]).
 //! <https://docs.opensearch.org/3.10/ml-commons-plugin/api/index/>
 
 pub mod action;
@@ -23,6 +24,7 @@ pub mod table;
 pub mod task;
 pub mod template;
 pub mod tensor;
+pub mod words;
 
 /// Why a request is refused: the answer's status, and the type and reason of its error.
 #[derive(Debug, Clone, PartialEq, Eq)]

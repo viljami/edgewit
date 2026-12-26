@@ -137,6 +137,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::Fuzzy(query) => super::fuzzy::compile(ctx, query)?,
         Query::Knn(query) => super::knn::compile(ctx, query)?,
         Query::RankFeature(query) => super::rank_feature::compile(ctx, query)?,
+        Query::NeuralSparse(query) => super::neural_sparse::compile(ctx, query)?,
         Query::DistanceFeature(query) => super::distance_feature::compile(ctx, query)?,
         Query::ScriptScore(query) => super::script_score::compile(ctx, query)?,
         Query::Nested(query) => super::nested::compile(ctx, query)?,

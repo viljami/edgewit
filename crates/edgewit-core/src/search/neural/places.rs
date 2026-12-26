@@ -3,8 +3,9 @@
 use serde_json::{Map, Value};
 
 use super::NAME;
+use crate::search::neural_sparse;
 
-/// Calls `visit` with each object of the search `body` that has a `neural` query, the one in the filter of another first.
+/// Calls `visit` with each object of the search `body` that has a `neural` or a `neural_sparse` query, the one in the filter of another first.
 pub fn each(body: &mut Value, visit: &mut dyn FnMut(&mut Map<String, Value>)) {
     let Some(body) = body.as_object_mut() else {
         return;
@@ -73,7 +74,7 @@ fn query(value: &mut Value, visit: &mut dyn FnMut(&mut Map<String, Value>)) {
             _ => {}
         }
     }
-    if clauses.contains_key(NAME) {
+    if clauses.contains_key(NAME) || clauses.contains_key(neural_sparse::NAME) {
         visit(clauses);
     }
 }

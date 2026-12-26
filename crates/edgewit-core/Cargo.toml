@@ -45,6 +45,7 @@ h3o = "0.12"
 libm = "0.2.16"
 # Dictionaries for the `hunspell` token filter (ADR 0267).
 edgewit-hunspell = { path = "../edgewit-hunspell" }
+edgewit-wordpiece = { path = "../edgewit-wordpiece" }
 # Patterns for the `hyphenation_decompounder` token filter (ADR 0269). Both already in the tree.
 encoding_rs = "0.8.35"
 roxmltree = "0.21.3"

@@ -150,6 +150,7 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::TermsSet(_) => "CoveringQuery",
         Query::Exists { .. } | Query::ConstantScore { .. } => "ConstantScoreQuery",
         Query::Bool(_)
+        | Query::NeuralSparse(_)
         | Query::Match(_)
         | Query::ParentId(_)
         | Query::CombinedFields(_)

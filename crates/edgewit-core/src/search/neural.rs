@@ -167,11 +167,13 @@ impl Neural {
     }
 }
 
-/// Has the search that `query`, an object with a `neural` query, is part of fail: an error of the type `kind`, or one with
+/// Has the search that `query`, an object with a `neural` or `neural_sparse` query, is part of fail: an error of the type `kind`, or one with
 /// `status` when Edgewit has no such type.
 pub fn refuse(query: &mut Map<String, Value>, (kind, reason, status): (&str, &str, u16)) {
     let refused = json!({indexed::REFUSED: [kind, reason, status]});
-    query.insert(NAME.to_owned(), refused);
+    for query in query.values_mut() {
+        *query = refused.clone();
+    }
 }
 
 /// The error of a model that was not asked, or that did not answer.
@@ -192,16 +194,21 @@ pub fn refusal(kind: &str, reason: &str, status: u16) -> IndexError {
 ///
 /// Always, with the reason.
 pub(super) fn parse(body: &Node) -> Result<Query, IndexError> {
-    let refused = body.fields().and_then(|fields| fields.first());
-    if let Some(refused) = refused.filter(|field| field.name == indexed::REFUSED) {
-        let refused = refused.value.to_value();
-        let text = |at: usize| refused.get(at).and_then(Value::as_str).unwrap_or_default();
-        let status = refused.get(2).and_then(Value::as_u64);
-        let status = status.and_then(|status| status.try_into().ok());
-        return Err(refusal(text(0), text(1), status.unwrap_or(500)).of_read());
+    if let Some(refused) = refused(body) {
+        return Err(refused);
     }
     Neural::read(body)?.check()?;
     Err(indexed::unread(NAME))
+}
+
+/// Why the model of the query `body` gave nothing, when [`refuse`] put that there.
+pub(super) fn refused(body: &Node) -> Option<IndexError> {
+    let refused = body.fields()?.first()?;
+    let refused = (refused.name == indexed::REFUSED).then(|| refused.value.to_value())?;
+    let text = |at: usize| refused.get(at).and_then(Value::as_str).unwrap_or_default();
+    let status = refused.get(2).and_then(Value::as_u64);
+    let status = status.and_then(|status| status.try_into().ok());
+    Some(refusal(text(0), text(1), status.unwrap_or(500)).of_read())
 }
 
 #[cfg(test)]

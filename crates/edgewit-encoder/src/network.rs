@@ -56,6 +56,12 @@ impl Linear {
         self.bias.len()
     }
 
+    /// Whether it takes vectors with `width` numbers, and `next` takes its own.
+    #[must_use]
+    pub fn joins(&self, width: usize, next: &Self) -> bool {
+        self.inputs() == width && self.outputs() == next.inputs()
+    }
+
     #[must_use]
     pub fn apply(&self, vectors: &ArrayView2<f32>) -> Array2<f32> {
         vectors.dot(&self.weight) + &self.bias
@@ -64,14 +70,19 @@ impl Linear {
 
 /// Brings the numbers of each vector to the same scale.
 #[derive(Debug)]
-struct Norm {
+pub struct Norm {
     weight: Array1<f32>,
     bias: Array1<f32>,
     epsilon: f32,
 }
 
 impl Norm {
-    fn read(weights: &mut Weights, name: &str, epsilon: f32) -> Result<Self, Error> {
+    /// Takes the one called `name` from `weights`.
+    ///
+    /// # Errors
+    ///
+    /// It is not there.
+    pub fn read(weights: &mut Weights, name: &str, epsilon: f32) -> Result<Self, Error> {
         Ok(Self {
             weight: weights.vector(&format!("{name}.weight"))?,
             bias: weights.vector(&format!("{name}.bias"))?,
@@ -79,7 +90,13 @@ impl Norm {
         })
     }
 
-    fn apply(&self, vectors: &mut Array2<f32>) {
+    /// Whether it takes vectors with `width` numbers.
+    #[must_use]
+    pub fn fits(&self, width: usize) -> bool {
+        self.weight.len() == width && self.bias.len() == width
+    }
+
+    pub fn apply(&self, vectors: &mut Array2<f32>) {
         for mut row in vectors.rows_mut() {
             let count = fraction(row.len());
             let mean = row.sum() / count;
@@ -141,14 +158,13 @@ impl Layer {
     /// Whether every part takes and gives vectors with `width` numbers.
     fn fits(&self, width: usize) -> bool {
         let is_square = |part: &Linear| part.weight.dim() == (width, width);
-        let is_norm = |norm: &Norm| norm.weight.len() == width && norm.bias.len() == width;
         [&self.query, &self.key, &self.value, &self.together]
             .into_iter()
             .all(is_square)
             && self.up.inputs() == width
             && self.down.weight.dim() == (self.up.bias.len(), width)
-            && is_norm(&self.first_norm)
-            && is_norm(&self.second_norm)
+            && self.first_norm.fits(width)
+            && self.second_norm.fits(width)
     }
 
     /// What each piece takes from the others. `nearness` is what each head adds for how far apart two are.
@@ -181,7 +197,8 @@ impl Layer {
 /// A model without what makes one vector of a text.
 #[derive(Debug)]
 pub struct Network {
-    words: Array2<f32>,
+    /// A vector for each piece of the vocabulary.
+    pub words: Array2<f32>,
     places: Array2<f32>,
     /// The place of the first piece.
     first_place: usize,
@@ -214,7 +231,7 @@ impl Network {
             .ok_or_else(|| {
                 Error::model("Edgewit runs BERT, RoBERTa, DistilBERT, MPNet, ALBERT and ELECTRA")
             })?;
-        let epsilon = weights.epsilon.or(config.epsilon).unwrap_or(1e-12);
+        let epsilon = epsilon(weights, config);
         let mut layers = Vec::new();
         while weights.has(&format!(
             "{prefix}{}{}.{}.bias",
@@ -264,10 +281,7 @@ impl Network {
                 distances.as_ref(),
                 layers[0].query.inputs(),
             )?,
-            activation: weights
-                .activation
-                .or(config.activation)
-                .unwrap_or(Activation::Gelu),
+            activation: activation(weights, config),
             widen,
             distances,
             layers,
@@ -285,8 +299,7 @@ impl Network {
                 .kinds
                 .as_ref()
                 .is_none_or(|kinds| kinds.ncols() == narrow)
-            && self.norm.weight.len() == narrow
-            && self.norm.bias.len() == narrow
+            && self.norm.fits(narrow)
             && self.widen.as_ref().map_or(narrow, |widen| widen.bias.len()) == width
             && self
                 .widen
@@ -299,11 +312,7 @@ impl Network {
                 .as_ref()
                 .is_none_or(|table| table.ncols() == self.heads && table.nrows() >= 4)
             && self.layers.iter().all(|layer| layer.fits(width));
-        if fits {
-            Ok(())
-        } else {
-            Err(Error::model("the sizes of its parts do not fit together"))
-        }
+        if fits { Ok(()) } else { Err(Error::misfit()) }
     }
 
     /// The numbers of each vector.
@@ -358,6 +367,19 @@ impl Network {
         }
         vectors
     }
+}
+
+/// What keeps a model's norms from dividing by zero.
+#[must_use]
+pub fn epsilon(weights: &Weights, config: &Config) -> f32 {
+    weights.epsilon.or(config.epsilon).unwrap_or(1e-12)
+}
+
+/// How a model bends its numbers.
+#[must_use]
+pub fn activation(weights: &Weights, config: &Config) -> Activation {
+    let known = weights.activation.or(config.activation);
+    known.unwrap_or(Activation::Gelu)
 }
 
 /// The heads that attention has, whose vectors have `width` numbers together: what the file's code says, or its
