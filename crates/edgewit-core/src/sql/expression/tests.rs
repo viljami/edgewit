@@ -9,7 +9,7 @@ use crate::{
     sql::{SqlError, kind::Kind, lexer::tokens, rows::cell},
 };
 
-fn read(text: &str, dialect: Dialect) -> Result<Expr, usize> {
+pub(super) fn read(text: &str, dialect: Dialect) -> Result<Expr, usize> {
     let tokens = tokens(text).unwrap_or_default();
     let mut at = 0;
     let expr = parse(&tokens, &mut at, dialect, |word| {
@@ -23,7 +23,7 @@ fn read(text: &str, dialect: Dialect) -> Result<Expr, usize> {
 }
 
 /// The rows that expressions are computed on: OpenSearch gave its answers on the same.
-fn rows() -> [Value; 5] {
+pub(super) fn rows() -> [Value; 5] {
     [
         json!({"k": "a", "n": 1, "f": 1.5, "ts": "2024-01-31T10:15:30Z", "b": true, "t": "hello a"}),
         json!({"k": "b", "n": 2, "f": 2.5, "ts": "2024-02-29T23:59:59.123Z", "b": false, "t": "hello b"}),
@@ -38,7 +38,7 @@ fn numbers() -> Value {
     json!({"k": "x,y", "l": -3, "n": 1, "f": 2.5, "e": 2.5, "b": true})
 }
 
-fn field_kind(name: &str) -> Result<Kind, SqlError> {
+pub(super) fn field_kind(name: &str) -> Result<Kind, SqlError> {
     Ok(Kind::from(match name {
         "k" => FieldType::Keyword,
         "t" => FieldType::Text(TextField::default()),

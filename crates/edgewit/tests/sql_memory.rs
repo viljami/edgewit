@@ -89,6 +89,11 @@ async fn a_statement_that_would_keep_too_much_is_refused_and_the_node_goes_on() 
             "_sql",
             "SELECT count(*) FROM (SELECT concat(k, k) FROM logs LIMIT 20000) AS t",
         ),
+        // The values of a subquery, which fit while it runs, and the statement around it.
+        (
+            "_sql",
+            "SELECT count(DISTINCT k) FROM logs WHERE k IN (SELECT k FROM logs WHERE n < 4000)",
+        ),
     ] {
         let (status, answer) = ask(&server, path, query).await;
         assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{query}: {answer}");

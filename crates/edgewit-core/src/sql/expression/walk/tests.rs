@@ -10,6 +10,7 @@ fn expr(text: &str) -> Expr {
 /// Every form an expression has, on the field `zz`, and the same on `yy`.
 #[rstest]
 #[case::a_field("zz")]
+#[case::a_value_among_rows("zz in (select i from b)")]
 #[case::a_sign("-zz")]
 #[case::not("not zz")]
 #[case::null("zz IS NULL")]
@@ -59,4 +60,23 @@ fn aggregates_are_found_once_and_not_inside_each_other() {
 #[case::six("abs(n + 1) > 2", 6)]
 fn the_size_counts_every_part(#[case] text: &str, #[case] size: usize) {
     assert_eq!(expr(text).size(), size);
+}
+
+/// Those that stand in another are its own matter.
+#[test]
+fn subqueries_are_found_where_they_stand() {
+    let text = "n > (select 1) and not ((select 2) in (select 3)) or exists (select 4)";
+    let expr = expr(text);
+    let mut found = Vec::new();
+    expr.subqueries(&mut found);
+
+    let shown = |text: &str| self::expr(text);
+    assert_eq!(
+        found,
+        [
+            &shown("(select 1)"),
+            &shown("(select 2) in (select 3)"),
+            &shown("exists (select 4)")
+        ]
+    );
 }
