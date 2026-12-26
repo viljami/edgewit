@@ -127,7 +127,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | `oversample` | Asks for `sample_factor` times as many hits, rounded up |
 | `hierarchical_routing_search`, `acl_routing_search`, `temporal_routing_search` | [Search only the shards](#ask-only-the-shards-that-know) of what the query asks for |
 | `neural_query_enricher` | Names the model for [`neural` queries](../semantic-search/#leave-the-model-out-of-the-query) and [`neural_sparse` queries](../sparse-search/) that do not: `default_model_id`, or for each field in `neural_field_default_id` (22.7.0) |
-| `neural_sparse_two_phase_processor` | Finds hits by the strong words of a `neural_sparse` query and [scores only the best by all](../sparse-search/#two-phases) (vNEXT) |
+| `neural_sparse_two_phase_processor` | Finds hits by the strong words of a `neural_sparse` query and [scores only the best by all](../sparse-search/#two-phases) (22.9.0) |
 
 | Between the shards and the answer | |
 |---|---|
