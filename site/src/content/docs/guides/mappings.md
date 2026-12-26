@@ -925,6 +925,21 @@ Use it to compare one field over many indices. An index that does not have the f
 With
 `?include_defaults=true` each field also shows the parameters it leaves at their defaults (19.1.0).
 
+## Which fields do these indices have
+
+`_field_caps` lists fields by name or pattern over many indices, with their types and whether they can be searched and
+aggregated. With daily indices, an `index_filter` asks only those of the days you look at (vNEXT):
+
+```sh
+curl -X POST 'localhost:9200/logs-*/_field_caps?fields=*' -H 'Content-Type: application/json' -d '{
+  "index_filter": {"range": {"@timestamp": {"gte": "now-1d"}}}
+}'
+```
+
+The answer's `indices` leaves out those whose dates all lie before yesterday. The filter does not look for documents
+otherwise: an index stays unless its mapping, its name or its dates rule out a match. `{"term": {"status": 500}}` leaves
+out the indices without a field `status`, not those without a 500.
+
 ## How large mappings may grow
 
 A client that puts values into field names (`{"user_4711": true}`) would add fields forever, and every field costs

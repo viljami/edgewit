@@ -422,7 +422,6 @@ fn reduced(
             shown
         })
         .collect();
-    let show_max = (request.size > 0 || request.hybrid.is_some()) && scoring;
     let mut aggregations = aggregated
         .map(|reduction| reduction.finish(&charge))
         .transpose()?;
@@ -440,7 +439,9 @@ fn reduced(
     }
     Ok(SearchResult {
         total: request.shown_total(total),
-        max_score: max_score.filter(|_| show_max).map(score_value),
+        max_score: max_score
+            .filter(|_| request.shows_max_score())
+            .map(score_value),
         hits: page,
         shards: partials.len(),
         aggregations,

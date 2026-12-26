@@ -140,7 +140,8 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
             "query malformed, empty clause found at [{}:{}]",
             node.pos.line,
             node.pos.col + 1
-        )));
+        ))
+        .read_at(node.end));
     };
     if let Some(second) = fields.get(1) {
         return Err(IndexError::parsing(
@@ -151,7 +152,12 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
             second.pos,
         ));
     }
-    let query = clause(first)?;
+    // Most of OpenSearch's queries check what they were given once they are read, and `neural_sparse` one token later.
+    let end = match first.name.as_str() {
+        super::neural_sparse::NAME => node.end,
+        _ => first.value.end,
+    };
+    let query = clause(first).map_err(|error| error.read_until(end))?;
     super::named::note(first, &query);
     Ok(query)
 }

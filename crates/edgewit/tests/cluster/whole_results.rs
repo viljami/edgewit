@@ -50,6 +50,8 @@ async fn a_search_that_wants_every_shard_fails_without_one() {
         let (status, refused) = cluster.call(at, Method::GET, path, None).await;
         assert_refused(status, &refused, shard);
     }
+    // Until the node has left the cluster, a page fails with a 503 because it does not answer.
+    cluster.wait_for_nodes(at, 3).await;
     let (status, refused) = cluster
         .call(at, Method::POST, "/_search/scroll", Some(&next))
         .await;

@@ -12,12 +12,7 @@ use axum::{
     http::{Method, Uri},
     response::Response,
 };
-use edgewit_core::{
-    catalog::{Catalog, IndexMeta},
-    error::IndexError,
-    restrict,
-};
-use serde_json::Value;
+use edgewit_core::{catalog::IndexMeta, error::IndexError, restrict, search::request};
 
 use crate::{
     error::OpenSearchError,
@@ -25,7 +20,10 @@ use crate::{
     indices::{blocking, reject_path},
     params, render,
     security::{Caller, restrictions::Reader},
+    state::AppState,
 };
+
+mod filter;
 
 const PARAMS: &[&str] = &[
     "fields",
@@ -47,14 +45,14 @@ const PARAMS: &[&str] = &[
     responses((status = 200, description = "Each matching field's capabilities, by type.", content_type = "application/json"))
 )]
 pub async fn get_all(
-    State(catalog): State<Arc<Catalog>>,
+    State(state): State<AppState>,
     caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
-    field_caps(catalog, reader, "*".to_owned(), &uri, &query, &body).await
+    field_caps(state, reader, "*".to_owned(), &uri, &query, &body).await
 }
 
 /// Handles `POST /_field_caps`, as `GET`.
@@ -69,14 +67,14 @@ pub async fn get_all(
     responses((status = 200, description = "Each matching field's capabilities, by type.", content_type = "application/json"))
 )]
 pub async fn post_all(
-    State(catalog): State<Arc<Catalog>>,
+    State(state): State<AppState>,
     caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
-    field_caps(catalog, reader, "*".to_owned(), &uri, &query, &body).await
+    field_caps(state, reader, "*".to_owned(), &uri, &query, &body).await
 }
 
 /// Handles `GET /{index}/_field_caps`: the fields whose full dotted names match `fields`, in the resolved indices.
@@ -85,8 +83,8 @@ pub async fn post_all(
 ///
 /// # Errors
 ///
-/// A 400 for an unrecognized parameter, a missing `fields`, a non-boolean flag or a request body (Edgewit has no
-/// `index_filter`); a 404 when a concrete name does not exist, unless `ignore_unavailable`.
+/// A 400 for an unrecognized parameter, a missing `fields`, a non-boolean flag, or a body with anything
+/// but an `index_filter`; a 404 when a concrete name does not exist, unless `ignore_unavailable`.
 #[utoipa::path(
     get,
     path = "/{index}/_field_caps",
@@ -97,7 +95,7 @@ pub async fn post_all(
     responses((status = 200, description = "Each matching field's capabilities, by type.", content_type = "application/json"))
 )]
 pub async fn get(
-    State(catalog): State<Arc<Catalog>>,
+    State(state): State<AppState>,
     caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
@@ -106,7 +104,7 @@ pub async fn get(
 ) -> Result<Response, Response> {
     reject_path(&Method::GET, uri.path(), &index)?;
     let reader = Reader::new(caller.as_deref());
-    field_caps(catalog, reader, index, &uri, &query, &body).await
+    field_caps(state, reader, index, &uri, &query, &body).await
 }
 
 /// Handles `POST /{index}/_field_caps`, as `GET`.
@@ -124,7 +122,7 @@ pub async fn get(
     responses((status = 200, description = "Each matching field's capabilities, by type.", content_type = "application/json"))
 )]
 pub async fn post(
-    State(catalog): State<Arc<Catalog>>,
+    State(state): State<AppState>,
     caller: Option<Extension<Caller>>,
     Path(index): Path<String>,
     uri: Uri,
@@ -133,11 +131,11 @@ pub async fn post(
 ) -> Result<Response, Response> {
     reject_path(&Method::POST, uri.path(), &index)?;
     let reader = Reader::new(caller.as_deref());
-    field_caps(catalog, reader, index, &uri, &query, &body).await
+    field_caps(state, reader, index, &uri, &query, &body).await
 }
 
 async fn field_caps(
-    catalog: Arc<Catalog>,
+    state: AppState,
     reader: Reader,
     index: String,
     uri: &Uri,
@@ -147,6 +145,7 @@ async fn field_caps(
     params::check(uri, query, PARAMS)?;
     let pretty = render::is_pretty(query)?;
     let unmapped = params::boolean(query, "include_unmapped")?.unwrap_or(false);
+    let catalog = Arc::clone(state.engine.catalog());
     let index = available_or_none(&catalog, query, &index, Closed::LeftOut)?;
     let fields: Vec<String> = query
         .iter()
@@ -161,17 +160,15 @@ async fn field_caps(
             OpenSearchError::illegal_argument("specified fields can't be null or empty").into(),
         );
     }
-    if !body_is_empty(body) {
-        return Err(OpenSearchError::illegal_argument(
-            "[index_filter] is not supported by Edgewit; send no request body",
-        )
-        .into());
-    }
-    let indices = blocking(move || {
+    let sent = request::body(body).map_err(OpenSearchError::from)?;
+    let filter =
+        request::only_query("index_filter", sent.as_ref()).map_err(OpenSearchError::from)?;
+    let read = reader.clone();
+    let mut indices = blocking(move || {
         let names = catalog.resolve(&index)?;
         let metas = names.iter().filter_map(|name| catalog.get(name));
         let metas: Vec<IndexMeta> = metas.filter(|meta| !meta.closed).collect();
-        let restrictions = reader.restrictions(&metas)?;
+        let restrictions = read.restrictions(&metas)?;
         Ok::<_, IndexError>(
             metas
                 .into_iter()
@@ -180,16 +177,12 @@ async fn field_caps(
         )
     })
     .await?;
+    if let Some(filter) = filter {
+        indices = filter::matching(&state, &reader, indices, &filter).await;
+    }
     let patterns: Vec<&str> = fields.iter().map(String::as_str).collect();
     Ok(render::json(
         &edgewit_core::field_caps::render(&indices, &patterns, unmapped),
         pretty,
     ))
-}
-
-/// Whether a body says nothing: empty, whitespace or `{}`.
-fn body_is_empty(body: &[u8]) -> bool {
-    body.iter().all(u8::is_ascii_whitespace)
-        || serde_json::from_slice::<Value>(body)
-            .is_ok_and(|value| value.as_object().is_some_and(serde_json::Map::is_empty))
 }

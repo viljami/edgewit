@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 use super::{
-    Target,
+    Target, fetch_fields,
     query::{Bool, Query},
     request::SearchRequest,
 };
@@ -22,8 +22,6 @@ const KEYS: &[&str] = &[
     "size",
     "sort",
     "_source",
-    "docvalue_fields",
-    "fields",
     "stored_fields",
     "highlight",
     "track_scores",
@@ -83,6 +81,13 @@ fn inner_hits(node: &json_tree::Node) -> Result<(String, SearchRequest), IndexEr
     for part in node.fields().unwrap_or_default() {
         match part.name.as_str() {
             "name" => name = part.value.as_str().map(str::to_owned),
+            "fields" | "docvalue_fields" => {
+                rest.push(fetch_fields::of_object(part).map_err(|error| {
+                    let pos = error.place().unwrap_or(part.pos);
+                    let what = "failed to parse field [inner_hits]";
+                    IndexError::x_content(pos, "collapse", what, Some(error))
+                })?);
+            }
             key if KEYS.contains(&key) => rest.push(part.clone()),
             _ => {
                 return Err(suggest::unknown_field("inner_hits", part));
