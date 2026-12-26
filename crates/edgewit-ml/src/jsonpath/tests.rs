@@ -53,3 +53,62 @@ fn a_path_is_written_with_brackets() {
     let path = Path::parse("$.data[*]..x[0]").unwrap();
     assert_eq!(path.to_string(), "$['data'][*]..['x'][0]");
 }
+
+#[rstest]
+#[case::missing("$.data[*].other", json!([null, null, 1]))]
+#[case::missing_in_an_object("$.nope", json!(null))]
+#[case::there("$.a b.c", json!(5))]
+fn the_last_name_can_count_as_null(#[case] path: &str, #[case] expected: Value) {
+    let path = Path::parse(path).unwrap();
+    assert_eq!(path.read_or_null(&answer()), Some(expected));
+}
+
+#[rstest]
+#[case::around_it("$.nope.c")]
+#[case::in_a_list("$.data.nope")]
+#[case::place("$.data[7]")]
+fn only_the_last_name_of_an_object_counts_as_null(#[case] path: &str) {
+    let path = Path::parse(path).unwrap();
+    assert_eq!(path.read_or_null(&answer()), None);
+}
+
+#[rstest]
+#[case::name("a b.c", &["a b.c"])]
+#[case::new_name("a b.new", &["a b.new"])]
+#[case::new_around("new.c", &[])]
+#[case::every("data.*.new", &["data.0.new", "data.1.new", "data.2.new"])]
+#[case::every_name("deep.in.*", &["deep.in.list", "deep.in.x"])]
+#[case::from_the_end("data[-1].other", &["data.2.other"])]
+#[case::beyond_the_end("data[3]", &[])]
+#[case::before_the_start("data[-4]", &[])]
+#[case::any_depth("$..x", &[])]
+fn a_path_has_places(#[case] path: &str, #[case] expected: &[&str]) {
+    let mut places = Path::parse(path).unwrap().places(&answer());
+    places.sort_unstable();
+    assert_eq!(places, expected);
+}
+
+#[rstest]
+#[case::name("$.a", json!({"a": 9, "l": [{"a": 2}, {"b": 3}]}))]
+#[case::every("$.l[*].a", json!({"a": 1, "l": [{"a": 9}, {"b": 3}]}))]
+#[case::every_name("$.l[1].*", json!({"a": 1, "l": [{"a": 2}, {"b": 9}]}))]
+#[case::from_the_end("$.l[-1]", json!({"a": 1, "l": [{"a": 2}, 9]}))]
+#[case::any_depth("$..a", json!({"a": 9, "l": [{"a": 9}, {"b": 3}]}))]
+#[case::missing("$.new", json!({"a": 1, "l": [{"a": 2}, {"b": 3}]}))]
+#[case::beyond_the_end("$.l[2]", json!({"a": 1, "l": [{"a": 2}, {"b": 3}]}))]
+fn what_a_path_picks_can_be_replaced(#[case] path: &str, #[case] expected: Value) {
+    let mut value = json!({"a": 1, "l": [{"a": 2}, {"b": 3}]});
+    Path::parse(path).unwrap().set(&mut value, &json!(9));
+    assert_eq!(value, expected);
+}
+
+#[rstest]
+#[case::missing("ext.x.y", json!({"a": 1, "ext": {"x": {"y": {}}}}))]
+#[case::there("a", json!({"a": 1}))]
+#[case::within_a_number("a.b", json!({"a": 1}))]
+#[case::until_a_place("ext[0].y", json!({"a": 1, "ext": {}}))]
+fn objects_on_a_path_are_made(#[case] path: &str, #[case] expected: Value) {
+    let mut value = json!({"a": 1});
+    Path::parse(path).unwrap().make(&mut value);
+    assert_eq!(value, expected);
+}

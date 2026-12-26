@@ -5,10 +5,7 @@
 use std::{sync::Arc, time::Instant};
 
 use axum::response::Response;
-use edgewit_core::{
-    engine::Engine,
-    search::{hybrid, request::SearchRequest},
-};
+use edgewit_core::search::{hybrid, request::SearchRequest};
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -61,7 +58,7 @@ impl Prepared {
     /// # Errors
     ///
     /// A 400 for a value, a body or a query that OpenSearch refuses before it asks an index.
-    pub fn new(
+    pub async fn new(
         held: Holders,
         mut request: Request,
         more: &[&str],
@@ -79,7 +76,7 @@ impl Prepared {
         let pretty = render::is_pretty(&request.query)?;
         let mut preference = Preference::parse(&request.query).map_err(OpenSearchError::from)?;
         let dfs = search_type(params::last(&request.query, "search_type"))?;
-        let (piped, mut parsed) = pipeline(&held.engine, &mut request)?;
+        let (piped, mut parsed) = pipeline(&held, &mut request).await?;
         if let Some(piped) = &piped {
             preference.routing = piped.routing();
         }
@@ -202,8 +199,8 @@ async fn search(
 }
 
 /// The pipeline of `request` and the search it makes, which `request` then has as its body.
-fn pipeline(
-    engine: &Engine,
+async fn pipeline(
+    held: &Holders,
     request: &mut Request,
 ) -> Result<(Option<Piped>, SearchRequest), OpenSearchError> {
     let (own, body) = piped::take(std::mem::take(&mut request.body));
@@ -213,7 +210,10 @@ fn pipeline(
         index: (!request.indexless).then_some(request.index.as_str()),
         routing: params::last(&request.query, "routing").map(str::to_owned),
     };
-    let (piped, parsed, body) = Piped::prepare(engine, asked, piped::parse(&body)?, body)?;
+    let parsed = piped::parse(&body)?;
+    let by = (&*held.node, request.reader.subject());
+    let (piped, parsed, body) =
+        Box::pin(Piped::prepare(by, &held.engine, asked, (parsed, body))).await?;
     request.body = body;
     Ok((piped, parsed))
 }

@@ -65,6 +65,22 @@ fn a_call_cannot_ask_for_the_credential() {
     assert_eq!(plan.requests[0].headers[0].1, "${credential.key}");
 }
 
+/// A list as in OpenSearch; that escapes text twice.
+#[rstest]
+#[case::list(json!(["a \"b\"", 1]), r#"["a \"b\"",1]"#)]
+#[case::text(json!("a \"b\""), r#"a "b""#)]
+fn a_parameter_can_hold_a_value_as_text(#[case] value: Value, #[case] expected: &str) {
+    let action = json!({"request_body": r#"{"prompt": "${parameters.prompt}"}"#});
+    let prompt = json!({"prompt": "Sum up: ${parameters.notes.toString()}"});
+    let plan = plan(
+        &connector(&prompt, &action),
+        &call(&json!({"notes": value})),
+    );
+    let sent: Value = serde_json::from_str(&plan.unwrap().requests[0].body).unwrap();
+    let expected = format!("Sum up: {expected}");
+    assert_eq!(sent["prompt"], expected);
+}
+
 #[test]
 fn texts_are_escaped_unless_the_call_says_otherwise() {
     let action = json!({"request_body": r#"{"a": "${parameters.a}", "b": ${parameters.b}}"#});

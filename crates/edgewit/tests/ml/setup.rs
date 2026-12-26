@@ -52,6 +52,16 @@ async fn scores(
     Json(json!({"results": results.collect::<Vec<Value>>()}))
 }
 
+/// Says what it was told.
+async fn echo(
+    State(heard): State<Heard>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    heard.lock().expect("a lock").push((headers, body.clone()));
+    Json(json!({"got": body}))
+}
+
 pub fn serve(data: &TempDir) -> TestServer {
     serve_with(data, &config::ml::Ml::default())
 }
@@ -77,6 +87,7 @@ pub async fn app() -> App {
     let models = Router::new()
         .route("/embeddings", post(embeddings))
         .route("/rerank", post(scores))
+        .route("/echo", post(echo))
         .with_state(Arc::clone(&heard));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -142,12 +153,16 @@ impl App {
 
     /// Makes the connector `c`, and the model `m` that uses it.
     pub async fn model(&self) {
-        let mut connector = self.connector();
-        connector["connector_id"] = json!("c");
+        self.model_of("m", ("c", self.connector())).await;
+    }
+
+    /// Makes `connector` with the id `id`, and the model `name` that uses it.
+    pub async fn model_of(&self, name: &str, (id, mut connector): (&str, Value)) {
+        connector["connector_id"] = json!(id);
         self.done(&format!("POST {CONNECTORS}/_create"), connector)
             .await;
         let model =
-            json!({"name": "m", "model_id": "m", "function_name": "remote", "connector_id": "c"});
+            json!({"name": name, "model_id": name, "function_name": "remote", "connector_id": id});
         self.done(&format!("POST {MODELS}/_register"), model).await;
     }
 }

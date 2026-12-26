@@ -9,11 +9,11 @@ use edgewit_ml::{
     embedding::{Call, Kind},
     registry::Registry,
     similarity,
-    tensor::Output,
+    tensor::{self, Output},
     words,
 };
 use edgewit_security::Subject;
-use futures_util::{StreamExt as _, stream};
+use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde_json::Value;
 
 use super::{
@@ -64,27 +64,53 @@ async fn answer(
     registry: &Registry,
     request: &Request,
 ) -> Result<Vec<Value>, IndexError> {
-    registry
-        .found_model(&request.model)
-        .map_err(OpenSearchError::from)?;
+    // `_predict` says so itself, in its own words.
+    if !matches!(request.wish, Wish::Answer(_)) {
+        let model = registry.found_model(&request.model);
+        model.map_err(OpenSearchError::from)?;
+    }
     let texts = request.texts.clone();
-    let question = match &request.wish {
-        Wish::Vector => Question::Vectors(Call::new(texts, Kind::Passage)),
-        Wish::Words => Question::Words(words::Call {
-            texts,
-            is_by_id: false,
-        }),
-        Wish::Score(query) => Question::Scores(similarity::Call {
-            query: query.clone(),
-            texts,
-        }),
+    let (question, read): (_, fn(&[Output]) -> _) = match &request.wish {
+        Wish::Vector => (Question::Vectors(Call::new(texts, Kind::Passage)), vectors),
+        Wish::Words => (
+            Question::Words(words::Call {
+                texts,
+                is_by_id: false,
+            }),
+            found,
+        ),
+        Wish::Score(query) => (
+            Question::Scores(similarity::Call {
+                query: query.clone(),
+                texts,
+            }),
+            scores,
+        ),
+        Wish::Answer(function) => return whole(node, registry, request, function).await,
     };
     let outputs = predict::ask(node, registry, &request.model, question).await?;
-    match request.wish {
-        Wish::Vector => vectors(&outputs),
-        Wish::Words => found(&outputs),
-        Wish::Score(_) => scores(&outputs),
-    }
+    read(&outputs)
+}
+
+/// The answers of `_predict` to the bodies in `request`, for a model of `function`.
+async fn whole(
+    node: &Node,
+    registry: &Registry,
+    request: &Request,
+    function: &str,
+) -> Result<Vec<Value>, IndexError> {
+    let answers = request.texts.iter().map(|body| {
+        let body = body.as_bytes();
+        let question = Question::Body {
+            algorithm: function,
+            body,
+        };
+        predict::ask(node, registry, &request.model, question)
+    });
+    let answers: Vec<_> = answers.collect();
+    let answers = stream::iter(answers).buffered(AT_ONCE);
+    let answers = answers.map_ok(|outputs| tensor::answer(&outputs));
+    Ok(answers.try_collect().await?)
 }
 
 /// The words in `outputs`, an object for each text.

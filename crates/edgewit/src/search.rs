@@ -164,7 +164,7 @@ fn shards(count: usize) -> Value {
 
 async fn run_search(state: &AppState, request: Request) -> Result<Response, Response> {
     let held = scroll::Holders::from_ref(state);
-    let (prepared, shown) = Prepared::new(held, request, &[])?;
+    let (prepared, shown) = Prepared::new(held, request, &[]).await?;
     let body = prepared.run().await?;
     Ok(shown.render(body))
 }

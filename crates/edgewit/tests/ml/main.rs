@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use setup::{App, app, reason, serve};
 
 mod embedding;
+mod inference;
 mod local;
 mod refusals;
 mod rerank;

@@ -22,6 +22,7 @@ mod html;
 mod json;
 mod kv;
 pub(crate) mod list;
+mod ml_inference;
 mod routing;
 mod set;
 mod sparse_encoding;
@@ -437,6 +438,7 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
         "split_document" => split_document::parse(config)?,
         "text_chunking" => text_chunking::parse(config)?,
         "sparse_encoding" => sparse_encoding::parse(config)?,
+        "ml_inference" => ml_inference::parse(config)?,
         "text_embedding" => text_embedding::parse(config)?,
         "script" => {
             return Err(config.error(
@@ -457,12 +459,7 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
 }
 
 /// Processor types OpenSearch 3.10 has that Edgewit does not run.
-const SUPPORTED_ELSEWHERE: &[&str] = &[
-    "ip2geo",
-    "ml_inference",
-    "sparse_encoding",
-    "text_image_embedding",
-];
+const SUPPORTED_ELSEWHERE: &[&str] = &["ip2geo", "text_image_embedding"];
 
 #[cfg(test)]
 pub(super) mod tests;

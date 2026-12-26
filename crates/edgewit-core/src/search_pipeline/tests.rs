@@ -10,7 +10,7 @@ use crate::error::ErrorKind;
 fn changed(body: &Value) -> Result<Value, IndexError> {
     let mut search = json!({"size": 1}).as_object().unwrap().clone();
     let pipeline = Pipeline::parse("p", body)?;
-    pipeline.before(&mut search, &mut State::default())?;
+    pipeline.before(&mut search, &mut State::default(), 0)?;
     Ok(Value::Object(search))
 }
 
