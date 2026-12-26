@@ -40,6 +40,7 @@ zxcvbn = { version = "3.1.2", default-features = false }
 aes = { version = "0.9", default-features = false }
 
 [dev-dependencies]
+edgewit-testkit-kerberos = { path = "../edgewit-testkit-kerberos" }
 edgewit-testkit-saml = { path = "../edgewit-testkit-saml" }
 # An RSA key that signs requests, made when the tests run (ADR 0193).
 rsa = { version = "0.10", features = ["pkcs1v15"] }

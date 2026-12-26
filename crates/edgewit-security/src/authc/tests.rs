@@ -99,6 +99,16 @@ fn a_proxy_signs_users_in(#[case] kind: &str, #[case] more: &str) {
 }
 
 #[test]
+fn a_kerberos_ticket_signs_users_in() {
+    let authc = parsed(
+        "config: {dynamic: {authc: {k: {http_authenticator: {type: kerberos}, authentication_backend: {type: noop}}}}}",
+    )
+    .expect("kerberos");
+    assert!(authc.domains[0].challenge);
+    assert!(matches!(authc.domains[0].method, Method::Kerberos(_)));
+}
+
+#[test]
 fn a_client_certificate_signs_users_in() {
     let file = |setting: &str| {
         parsed(&format!(
@@ -123,9 +133,9 @@ fn a_client_certificate_signs_users_in() {
 )]
 #[case::off("{disable_rest_auth: true}", "disable_rest_auth is not supported")]
 #[case::none("{authc: {}}", "no authentication domain in authc is on")]
-#[case::kerberos(
-    "{authc: {k: {http_authenticator: {type: kerberos}, authentication_backend: {type: noop}}}}",
-    "authc.k: the http_authenticator [kerberos] with the authentication_backend [noop] is not supported"
+#[case::another_way(
+    "{authc: {k: {http_authenticator: {type: hosts}, authentication_backend: {type: noop}}}}",
+    "authc.k: the http_authenticator [hosts] with the authentication_backend [noop] is not supported"
 )]
 #[case::tokens_of_internal_users(
     "{authc: {j: {http_authenticator: {type: jwt}}}}",

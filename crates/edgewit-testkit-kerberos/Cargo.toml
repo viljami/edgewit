@@ -1,0 +1,16 @@
+[package]
+name = "edgewit-testkit-kerberos"
+description = "A Kerberos server's side for tests: a service's keytab, and tokens of its users (test helper)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+aes = { version = "0.9", default-features = false }
+ring = "0.17.14"
