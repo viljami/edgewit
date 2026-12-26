@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [21.1.0](https://github.com/viljami/edgewit/compare/v21.0.0...v21.1.0) - 2026-12-26
+
+### Added
+
+- SQL's and PPL's groups count towards the memory limit of searches
+- requests without credentials, where config.yml allows them
+
 ## [21.0.0](https://github.com/viljami/edgewit/compare/v20.3.0...v21.0.0) - 2026-12-26
 
 ### Added
