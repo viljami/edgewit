@@ -14,7 +14,7 @@ Status: accepted. Spec §4. Extends ADR 0232.
 - **More ids are looked up one by one:** 1,024, or one for every 128 documents of the shard if that is more. Beyond that, all documents of the other side are read.
 - **Buckets are found by the number of an id,** in a list, where a search in a sorted list found them before.
 
-- **An id without a match joins nothing** (corrected in vNEXT). The list has a number for it too, so the search counts the matches of each number and leaves out those with none. Until then a `has_parent` over the threshold found every child of the shard, and a `has_child` with `min_children: 0` every parent with few enough children.
+- **An id without a match joins nothing** (corrected in 20.1.1). The list has a number for it too, so the search counts the matches of each number and leaves out those with none. Until then a `has_parent` over the threshold found every child of the shard, and a `has_child` with `min_children: 0` every parent with few enough children.
 
 ## How it was compared
 
