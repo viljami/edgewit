@@ -172,6 +172,7 @@ mod other_names;
 mod params;
 mod payloads;
 mod percolate;
+mod percolate_as_text;
 mod percolator;
 mod phrase;
 mod pipeline_aggs;

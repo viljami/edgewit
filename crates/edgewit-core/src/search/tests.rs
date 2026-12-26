@@ -25,6 +25,7 @@ mod query_settings;
 mod range_fields;
 pub mod recorded;
 mod refused;
+mod saved_as_text;
 mod shapes;
 mod sorting;
 mod stop_words;

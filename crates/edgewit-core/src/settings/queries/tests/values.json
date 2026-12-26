@@ -30,6 +30,21 @@
     "illegal_argument_exception Failed to parse value [] as only [true] or [false] are allowed."
   ],
   [
+    "index.percolator.map_unmapped_fields_as_text",
+    "zz",
+    "illegal_argument_exception Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "index.percolator.map_unmapped_fields_as_text",
+    "true",
+    ""
+  ],
+  [
+    "index.percolator.map_unmapped_fields_as_text",
+    "",
+    "illegal_argument_exception Failed to parse value [] as only [true] or [false] are allowed."
+  ],
+  [
     "index.query.max_nested_depth",
     "zz",
     "illegal_argument_exception Failed to parse value [zz] for setting [index.query.max_nested_depth] <- number_format_exception For input string: \"zz\""
