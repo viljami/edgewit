@@ -28,6 +28,7 @@ const LIST_KEYS: &[&str] = &[
     "reindex.remote.allowlist",
     "reindex.ssl.certificate_authorities",
     "security.restapi_roles_enabled",
+    "security.kerberos.acceptor_principal",
     "security.audit.http_endpoints",
     "plugins.sidecars",
 ];
@@ -121,6 +122,14 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
     (
         "plugins.security.audit.config.username",
         "security.audit.username",
+    ),
+    (
+        "plugins.security.kerberos.acceptor_principal",
+        "security.kerberos.acceptor_principal",
+    ),
+    (
+        "plugins.security.kerberos.acceptor_keytab_filepath",
+        "security.kerberos.acceptor_keytab_filepath",
     ),
     (
         "plugins.security.compliance.salt",

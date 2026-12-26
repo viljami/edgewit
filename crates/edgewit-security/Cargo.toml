@@ -36,6 +36,8 @@ sha3 = "0.10.9"
 subtle = { version = "2.6", default-features = false }
 # The password strength score OpenSearch's REST API checks new passwords with (Dropbox's zxcvbn).
 zxcvbn = { version = "3.1.2", default-features = false }
+# Opens Kerberos tickets (ADR 0313): AES alone, in pure Rust, with the CPU's instructions where it has them.
+aes = { version = "0.9", default-features = false }
 
 [dev-dependencies]
 edgewit-testkit-saml = { path = "../edgewit-testkit-saml" }

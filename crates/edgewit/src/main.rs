@@ -209,6 +209,10 @@ fn tls_and_warnings(
         ),
         (config.encryption.key_file.as_deref(), "encryption.key_file"),
         (
+            config.security.kerberos.acceptor_keytab_filepath.as_deref(),
+            "security.kerberos.acceptor_keytab_filepath",
+        ),
+        (
             config.encryption.repository_key_file.as_deref(),
             "encryption.repository_key_file",
         ),
@@ -333,7 +337,7 @@ fn security_layer(
         .map_err(|err| format!("security: {err}"))?;
     Ok(Arc::new(
         edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
-            .with_authc(authc)?
+            .with_authc(authc, &config.security.kerberos)?
             .with_plugins(plugins)
             .with_tokens(
                 edgewit::security::tokens::Tokens::load(

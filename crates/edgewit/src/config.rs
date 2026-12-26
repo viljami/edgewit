@@ -101,6 +101,8 @@ const KEYS: &[&str] = &[
     "security.dashboards.default_tenant",
     "security.dashboards.index",
     "security.dashboards.server_username",
+    "security.kerberos.acceptor_principal",
+    "security.kerberos.acceptor_keytab_filepath",
     "plugins.sidecars",
     "plugins.timeout_secs",
 ];
