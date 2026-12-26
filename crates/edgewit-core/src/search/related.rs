@@ -119,11 +119,14 @@ impl Related {
         }
     }
 
+    /// Whether relatives are found of an id that `count` documents with it match. None are of one that none match, even with
+    /// `min_children: 0`: the numbers of all ids of the shard include those.
     fn takes(&self, count: u32) -> bool {
-        match self.side {
-            Side::Children { least, most } => (least..=most).contains(&count),
-            Side::Parent | Side::ParentOf => true,
-        }
+        count > 0
+            && match self.side {
+                Side::Children { least, most } => (least..=most).contains(&count),
+                Side::Parent | Side::ParentOf => true,
+            }
     }
 }
 
