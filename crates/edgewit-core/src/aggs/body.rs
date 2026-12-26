@@ -8,6 +8,7 @@ use super::{
     request::{AggKind, Calendar, Metric, RangeSpec, Source},
     sample::DIVERSIFIED,
     significant::{self, text::NAME as TEXT},
+    value_type::ValueType,
 };
 use crate::{
     error::IndexError,
@@ -40,6 +41,9 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
         match field.name.as_str() {
             "field" => source.field = Some(text(name, field)?),
             "missing" if name != TEXT => source.missing = Some(missing(name, field)?),
+            "value_type" | "valueType" if name != TEXT => {
+                source.value_type = Some(ValueType::parse(name, field)?);
+            }
             "format" if formats(name) => source.format = Some(text(name, field)?),
             _ => rest.push(field),
         }

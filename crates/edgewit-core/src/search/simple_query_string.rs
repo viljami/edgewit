@@ -41,7 +41,10 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             }
             "auto_generate_synonyms_phrase_query" => parsed.long_synonyms = long_synonyms(value)?,
             "analyze_wildcard" => drop(flag(value)?),
-            "_name" | "quote_field_suffix" => {}
+            "quote_field_suffix" => {
+                parsed.quoted.field_suffix = Some(only_text("simple_query_string", param)?);
+            }
+            "_name" => {}
             name => {
                 return Err(IndexError::parsing(
                     format!("[simple_query_string] unsupported field [{name}]"),

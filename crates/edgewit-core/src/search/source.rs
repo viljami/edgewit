@@ -4,7 +4,10 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::error::IndexError;
+use crate::{
+    error::IndexError,
+    json_tree::{Field, Kind, Node},
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceFilter {
@@ -12,6 +15,43 @@ pub struct SourceFilter {
     pub enabled: bool,
     pub includes: Vec<String>,
     pub excludes: Vec<String>,
+}
+
+/// The patterns of `field`, a text or a list of them.
+fn patterns(field: &Field) -> Result<Vec<String>, IndexError> {
+    let text = |value: &Node, name: &str| {
+        let text = value.as_str().map(str::to_owned);
+        text.ok_or_else(|| unknown(value, name))
+    };
+    match &field.value.kind {
+        // OpenSearch knows no name inside a list.
+        Kind::Array(items) => items.iter().map(|item| text(item, "null")).collect(),
+        _ => text(&field.value, &field.name).map(|one| vec![one]),
+    }
+}
+
+fn unknown(value: &Node, name: &str) -> IndexError {
+    let why = format!("Unknown key for a {} in [{name}].", value.token());
+    IndexError::parsing(why, value.pos)
+}
+
+/// The patterns of `value` in the body of `_mget`.
+fn texts(value: &Value) -> Result<Vec<String>, IndexError> {
+    let items = value
+        .as_array()
+        .map_or(std::slice::from_ref(value), Vec::as_slice);
+    items
+        .iter()
+        .map(|item| match item {
+            Value::String(text) => Ok(text.clone()),
+            Value::Number(_) | Value::Bool(_) => Ok(item.to_string()),
+            _ => Err(unexpected()),
+        })
+        .collect()
+}
+
+fn unexpected() -> IndexError {
+    IndexError::parse("unexpected token while parsing source settings")
 }
 
 impl Default for SourceFilter {
@@ -35,47 +75,79 @@ impl SourceFilter {
         }
     }
 
-    /// Parses the `_source` value of a search body.
+    /// Parses the `_source` of a search body.
     ///
     /// # Errors
     ///
-    /// `illegal_argument_exception` for a value of another shape, or a pattern both included and excluded.
-    pub fn parse(value: &Value) -> Result<Self, IndexError> {
-        let patterns = |value: Option<&Value>| -> Result<Vec<String>, IndexError> {
-            match value {
-                None | Some(Value::Null) => Ok(Vec::new()),
-                Some(Value::String(pattern)) => Ok(vec![pattern.clone()]),
-                Some(Value::Array(items)) => items
-                    .iter()
-                    .map(|item| {
-                        item.as_str().map(str::to_owned).ok_or_else(|| {
-                            IndexError::illegal_argument("Unknown key for a VALUE in [_source].")
-                        })
-                    })
-                    .collect(),
-                Some(_) => Err(IndexError::illegal_argument(
-                    "Unknown key for a START_OBJECT in [_source].",
-                )),
+    /// OpenSearch's `parsing_exception` for a value of another shape, and `illegal_argument_exception` for a pattern both
+    /// included and excluded.
+    pub fn parse(field: &Field) -> Result<Self, IndexError> {
+        let value = &field.value;
+        let filter = match &value.kind {
+            Kind::Bool(enabled) => Self {
+                enabled: *enabled,
+                ..Self::default()
+            },
+            Kind::String(_) | Kind::Array(_) => Self {
+                includes: patterns(field)?,
+                ..Self::default()
+            },
+            Kind::Object(parts) => {
+                let mut filter = Self::default();
+                for part in parts {
+                    match part.name.as_str() {
+                        "includes" | "include" => filter.includes = patterns(part)?,
+                        "excludes" | "exclude" => filter.excludes = patterns(part)?,
+                        name => return Err(unknown(&part.value, name)),
+                    }
+                }
+                filter
+            }
+            Kind::Null => return Err(unknown(value, &field.name)),
+            Kind::Number(_) => {
+                let why = "Expected one of [VALUE_BOOLEAN, VALUE_STRING, START_ARRAY, START_OBJECT] but found \
+                           [VALUE_NUMBER]";
+                return Err(IndexError::parsing(why, value.pos));
             }
         };
+        filter.checked()
+    }
+
+    /// Parses the `_source` of a document in the body of `_mget`, which takes any text, number or boolean as a pattern,
+    /// and `"true"` and `"false"` as booleans.
+    ///
+    /// # Errors
+    ///
+    /// `parse_exception` for anything else, and `illegal_argument_exception` for a pattern both included and excluded.
+    pub fn of_document(value: &Value) -> Result<Self, IndexError> {
         let filter = match value {
+            Value::Null => Self::default(),
             Value::Bool(enabled) => Self {
                 enabled: *enabled,
                 ..Self::default()
             },
+            Value::String(text) if text == "true" || text == "false" => Self {
+                enabled: text == "true",
+                ..Self::default()
+            },
             Value::String(_) | Value::Array(_) => Self {
-                includes: patterns(Some(value))?,
+                includes: texts(value)?,
                 ..Self::default()
             },
-            Value::Object(object) => Self {
-                includes: patterns(object.get("includes").or_else(|| object.get("include")))?,
-                excludes: patterns(object.get("excludes").or_else(|| object.get("exclude")))?,
-                ..Self::default()
-            },
-            _ => {
-                return Err(IndexError::illegal_argument(
-                    "Unknown key for a VALUE in [_source].",
-                ));
+            Value::Object(parts) => {
+                let mut filter = Self::default();
+                for (name, value) in parts {
+                    match name.as_str() {
+                        "includes" | "include" => filter.includes.extend(texts(value)?),
+                        "excludes" | "exclude" => filter.excludes.extend(texts(value)?),
+                        _ => return Err(unexpected()),
+                    }
+                }
+                filter
+            }
+            Value::Number(_) => {
+                let why = "illegal type for _source: [VALUE_NUMBER]";
+                return Err(IndexError::parse(why));
             }
         };
         filter.checked()

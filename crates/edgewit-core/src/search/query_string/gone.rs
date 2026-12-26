@@ -7,6 +7,7 @@ use crate::{
     analysis::Analyzer,
     fields,
     mapping::{FieldType, Seeks},
+    search::multi_match,
 };
 
 /// Tells whether a clause is gone, as [`super::ast::IsGone`] has it.
@@ -69,7 +70,11 @@ impl<'a> Gone<'a> {
     /// The analyzers of the fields, each once; `None` when one of the fields has none, or none is mapped.
     fn analyzers(&self, field: Option<&str>, quoted: bool) -> Option<Vec<Analyzer>> {
         let query = self.expander.query;
-        let named = if quoted { &query.quote_analyzer } else { &None };
+        let named = if quoted {
+            &query.quoted.analyzer
+        } else {
+            &None
+        };
         let named = named.as_ref().or(query.analyzer.as_ref());
         let named = named.and_then(|name| self.expander.mappings.analyzers.analyzer(name));
         let seeks = if quoted || query.kind.is_phrase() {
@@ -78,7 +83,12 @@ impl<'a> Gone<'a> {
             Seeks::Words
         };
         let mut analyzers = Vec::new();
-        for (name, _) in self.expander.weighted(field, |_| true) {
+        let fields = if quoted {
+            multi_match::expand(self.expander.mappings, &self.expander.quoted(field))
+        } else {
+            self.expander.weighted(field, |_| true)
+        };
+        for (name, _) in fields {
             let Some(kind) = fields::lookup(self.expander.mappings, &name) else {
                 continue;
             };

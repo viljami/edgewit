@@ -4,11 +4,12 @@
 use serde_json::{Map, Value};
 
 use super::{
-    body::{invalid_in, mistyped, text, unknown},
+    body::{invalid_at, invalid_in, mistyped, text, unknown},
     decimal::Decimal,
-    render::number,
+    render::measured,
     request::{Agg, AggKind, Metric, Source},
     state::{Kahan, State},
+    value_type::ValueType,
     values::Val,
 };
 use crate::{
@@ -35,7 +36,14 @@ pub(super) fn parse(node: &Node) -> Result<(AggKind, Source), IndexError> {
             "format" => format = Some(text(name, field)?),
             // It says how to read a script's values.
             "value_type" => {
-                text(name, field)?;
+                if ValueType::parse(name, field)?.is_text() {
+                    let given = field.value.as_str().unwrap_or_default();
+                    let why = format!(
+                        "Aggregation [{name}] was configured with an incompatible value type [{given}].  It can only \
+                         work on value off type [numeric]"
+                    );
+                    return Err(invalid_at(name, field, field.value.pos, why));
+                }
             }
             _ => return Err(unknown(name, field)),
         }
@@ -138,7 +146,14 @@ impl Weighted {
     pub fn shown(&self, format: Option<&Decimal>) -> Value {
         let mean = self.mean();
         let mut out = Map::new();
-        out.insert("value".into(), number(mean));
+        out.insert(
+            "value".into(),
+            if mean.is_nan() {
+                Value::Null
+            } else {
+                measured(mean)
+            },
+        );
         if let Some(format) = format.filter(|_| !mean.is_nan()) {
             out.insert("value_as_string".into(), format.show(mean).into());
         }

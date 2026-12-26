@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::{body, calendar::Rounding, histogram::Frame};
+use super::{body, calendar::Rounding, histogram::Frame, value_type::ValueType};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind},
@@ -270,6 +270,8 @@ pub struct Source {
     pub field: Option<String>,
     pub missing: Option<Value>,
     pub format: Option<String>,
+    /// What the values are taken for.
+    pub value_type: Option<ValueType>,
     /// `extended_stats`' `sigma`, the number of standard deviations its bounds lie from the average (default 2).
     pub sigma: Option<f64>,
     /// Whether the documents without a value have a bucket of their own: `missing_bucket` of a `composite`.

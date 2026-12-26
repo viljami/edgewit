@@ -164,12 +164,20 @@ enum Values {
 impl Values {
     fn of<'a>(agg: &Agg, mappings: impl Iterator<Item = &'a Mappings>) -> Self {
         let path = agg.source.field.as_deref().unwrap_or_default();
-        let of = |mappings: &Mappings| match Typed::of(fields::lookup(mappings, path), None) {
-            Typed::Unmapped => Self::Unmapped,
-            Typed::Integer | Typed::Bool | Typed::Date(_) => Self::Whole,
-            Typed::Unsigned => Self::Unsigned,
-            Typed::Double | Typed::Float => Self::Fraction,
-            _ => Self::Text,
+        let of = |mappings: &Mappings| {
+            let field = fields::lookup(mappings, path);
+            let typed = Typed::of(field, None);
+            let given = agg.source.value_type.and_then(|given| {
+                let kind = field.map(|_| path);
+                given.on(agg, (path, kind), typed.clone()).ok()
+            });
+            match given.unwrap_or(typed) {
+                Typed::Unmapped => Self::Unmapped,
+                Typed::Integer | Typed::Bool | Typed::Date(_) => Self::Whole,
+                Typed::Unsigned => Self::Unsigned,
+                Typed::Double | Typed::Float => Self::Fraction,
+                _ => Self::Text,
+            }
         };
         mappings.map(of).max().unwrap_or(Self::Unmapped)
     }

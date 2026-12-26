@@ -331,6 +331,13 @@ fn field_of<'a>(
     }
     let field = fields::with_doc_values(mappings, path)?;
     let typed = Typed::of(field, agg.source.format.as_deref());
+    let typed = match agg.source.value_type {
+        Some(given) => {
+            let kind = field.map(|_| kind(mappings, path, field));
+            given.on(agg, (path, kind), typed)?
+        }
+        None => typed,
+    };
     let typed = match (
         kinds::check(agg, path, kind(mappings, path, field), typed)?,
         field,

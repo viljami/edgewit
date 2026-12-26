@@ -47,8 +47,8 @@ pub struct QueryString {
     pub listed: bool,
     pub default_operator: Operator,
     pub analyzer: Option<String>,
-    /// The analyzer for the phrases in the string, when it is not `analyzer`.
-    pub quote_analyzer: Option<String>,
+    /// What holds for the phrases in the string alone.
+    pub quoted: Box<Quoted>,
     pub lenient: Option<bool>,
     pub allow_leading_wildcard: bool,
     pub minimum_should_match: Option<String>,
@@ -69,6 +69,15 @@ pub struct QueryString {
     pub kind: Type,
 }
 
+/// What holds for the phrases of a query alone.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Quoted {
+    /// Their analyzer, in place of the query's.
+    pub analyzer: Option<String>,
+    /// The ending of the fields that they are searched in, where there are such.
+    pub field_suffix: Option<String>,
+}
+
 impl QueryString {
     /// The query `q=` stands for, with `df` and `default_operator` from the URL.
     #[must_use]
@@ -81,7 +90,7 @@ impl QueryString {
             listed: false,
             default_operator: operator,
             analyzer: None,
-            quote_analyzer: None,
+            quoted: Box::default(),
             lenient: None,
             allow_leading_wildcard: true,
             minimum_should_match: None,
@@ -130,7 +139,7 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             }
             "default_operator" => parsed.default_operator = operator(&text(value))?,
             "analyzer" => parsed.analyzer = Some(text(value)),
-            "quote_analyzer" => parsed.quote_analyzer = Some(text(value)),
+            "quote_analyzer" => parsed.quoted.analyzer = Some(text(value)),
             "lenient" => parsed.lenient = Some(flag(value)?),
             "allow_leading_wildcard" => {
                 parsed.allow_leading_wildcard = flag(value)?;
@@ -152,7 +161,10 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             }
             "analyze_wildcard" | "enable_position_increments" => drop(flag(value)?),
             "max_determinized_states" => drop(params::number::<i32>(value)?),
-            "_name" | "quote_field_suffix" => {}
+            "quote_field_suffix" => {
+                parsed.quoted.field_suffix = Some(only_text("query_string", param)?);
+            }
+            "_name" => {}
             "rewrite" => rewrite = Some(Method::parse(&text(value))),
             "fuzzy_rewrite" => fuzzy_rewrite = Some(Method::parse(&text(value))),
             "escape" => is_escaped = flag(value)?,
@@ -300,7 +312,7 @@ pub fn expand_inside(ctx: &Context<'_>, query: &QueryString) -> Result<Query, In
     };
     for (param, name) in [
         ("analyzer", &query.analyzer),
-        ("quote_analyzer", &query.quote_analyzer),
+        ("quote_analyzer", &query.quoted.analyzer),
     ] {
         if let Some(name) = name {
             super::text::named_analyzer(ctx, kind, param, name)?;

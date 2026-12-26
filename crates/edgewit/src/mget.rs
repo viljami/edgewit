@@ -19,6 +19,7 @@ use edgewit_core::{
     if_match,
     if_version::IfVersion,
     ingest::java,
+    json_tree::{self, Kind, Node},
     search::source::SourceFilter,
 };
 use serde_json::{Map, Value, json};
@@ -176,19 +177,20 @@ async fn answer(
 type Defaults = (Shown, Option<String>);
 
 /// The documents the body names, in its order.
-fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Doc>, IndexError> {
-    if body.iter().all(u8::is_ascii_whitespace) {
+fn parse(bytes: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Doc>, IndexError> {
+    if bytes.iter().all(u8::is_ascii_whitespace) {
         return Err(IndexError::of(
             ErrorKind::ParseException,
             "request body or source parameter is required",
         ));
     }
-    let body: Value = serde_json::from_slice(body).map_err(|err| {
+    let body: Value = serde_json::from_slice(bytes).map_err(|err| {
         IndexError::of(
             ErrorKind::JsonParseException,
             format!("failed to parse the request body: {err}"),
         )
     })?;
+    check_shape(&String::from_utf8_lossy(bytes))?;
     let mut docs = Vec::new();
     let mut missing_index = None;
     if let Some(items) = body.get("docs").and_then(Value::as_array) {
@@ -199,6 +201,12 @@ fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Do
                 ));
             };
             let doc = doc(item, index, defaults)?;
+            if doc.id.is_empty() {
+                return Err(IndexError::of(
+                    ErrorKind::ActionRequestValidationException,
+                    format!("Validation Failed: 1: id is missing for doc {position};"),
+                ));
+            }
             if doc.index.is_empty() && missing_index.is_none() {
                 missing_index = Some(position);
             }
@@ -235,6 +243,27 @@ fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Do
     Ok(docs)
 }
 
+/// Refuses a body that is more than lists of `docs` and `ids`, as OpenSearch does.
+fn check_shape(body: &str) -> Result<(), IndexError> {
+    let node = json_tree::parse_repeated(body).map_err(IndexError::parse)?;
+    let unexpected = |value: &Node, expected: &str| {
+        let why = format!("unexpected token [{}], expected {expected}", value.token());
+        IndexError::parsing(why, value.pos)
+    };
+    let fields = node.fields();
+    for field in fields.ok_or_else(|| unexpected(&node, "[START_OBJECT]"))? {
+        let (name, value) = (&field.name, &field.value);
+        if !matches!(value.kind, Kind::Array(_)) {
+            return Err(unexpected(value, "[FIELD_NAME] or [START_ARRAY]"));
+        }
+        if name != "docs" && name != "ids" {
+            let why = format!("unknown key [{name}] for a START_ARRAY, expected [docs] or [ids]");
+            return Err(IndexError::parsing(why, value.pos));
+        }
+    }
+    Ok(())
+}
+
 /// One entry of `docs`.
 fn doc(
     item: &Map<String, Value>,
@@ -256,8 +285,9 @@ fn doc(
                     .ok_or_else(|| IndexError::illegal_argument("_index must be a string"))?
                     .clone_into(&mut doc.index);
             }
+            "_id" if value.is_null() => {}
             "_id" => doc.id = id_text(value)?,
-            "_source" => doc.shown.source = Some(SourceFilter::parse(value)?),
+            "_source" => doc.shown.source = Some(SourceFilter::of_document(value)?),
             "stored_fields" => doc.shown.stored = Some(names(value)),
             "version" => doc.version.set_version(if_match::long(value)?),
             "version_type" => doc.version.set_type(&id_text(value)?)?,
@@ -269,12 +299,6 @@ fn doc(
                 ));
             }
         }
-    }
-    if doc.id.is_empty() {
-        return Err(IndexError::of(
-            ErrorKind::ActionRequestValidationException,
-            "Validation Failed: 1: id is missing;",
-        ));
     }
     Ok(doc)
 }
@@ -291,7 +315,9 @@ fn id_text(value: &Value) -> Result<String, IndexError> {
     match value {
         Value::String(id) => Ok(id.clone()),
         Value::Number(number) => Ok(number.to_string()),
-        _ => Err(IndexError::illegal_argument("ids must be strings")),
+        _ => Err(IndexError::illegal_argument(
+            "ids array element should only contain ids",
+        )),
     }
 }
 
