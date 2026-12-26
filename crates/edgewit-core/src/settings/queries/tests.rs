@@ -9,9 +9,11 @@ use crate::{error::told::told, settings::IndexSettings};
 fn values_are_checked_as_in_opensearch() {
     let values: Vec<[String; 3]> = serde_json::from_str(include_str!("tests/values.json")).unwrap();
     for [key, value, expected] in values {
-        let read = IndexSettings::parse(&json!({key.as_str(): value})).err();
+        let read = IndexSettings::parse(&json!({key.as_str(): value, "number_of_replicas": 0}));
+        // The copies are compared where an index is created or updated.
+        let checked = read.and_then(|settings| settings.check_active_copies());
         assert_eq!(
-            read.as_ref().map(told).unwrap_or_default(),
+            checked.as_ref().err().map(told).unwrap_or_default(),
             expected,
             "{key}: {value}"
         );
