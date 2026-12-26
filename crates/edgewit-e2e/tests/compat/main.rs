@@ -265,6 +265,7 @@ mod term_vectors;
 mod terms_include;
 mod terms_lookup;
 mod terms_set;
+mod terms_that_wait;
 mod text_parameters;
 mod text_terms;
 mod time_zone;
