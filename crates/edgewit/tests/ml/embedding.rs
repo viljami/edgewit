@@ -127,6 +127,21 @@ async fn every_way_to_write_a_document_embeds_it(#[future(awt)] texts: App) {
     assert_eq!(asked(&texts), [json!(["yy"])], "once for both");
 }
 
+/// The words find one document and the model another.
+#[rstest]
+#[tokio::test]
+async fn words_and_meaning_are_joined_in_a_hybrid(#[future(awt)] texts: App) {
+    four(&texts).await;
+    let queries = [
+        json!({"match": {"t": {"query": "x", "boost": 2}}}),
+        nearest("fiver", 1),
+    ];
+    let search = json!({"query": {"hybrid": {"queries": queries}}});
+    let mut found = found(&texts, search).await;
+    found.sort_unstable();
+    assert_eq!(found, ["1", "2"]);
+}
+
 /// The second processor asks for what the first one made.
 #[rstest]
 #[tokio::test]
@@ -149,7 +164,10 @@ async fn a_long_text_is_cut_and_each_part_embedded(#[future(awt)] texts: App) {
         "vectors": [{"knn": [3.0, 0.5, -1.25]}, {"knn": [1.0, 0.5, -1.25]}],
     });
     assert_eq!(stored["_source"], expected);
-    assert_eq!(asked(&texts), [json!(["ab.", "c"]), json!(["ab.c"])]);
+    // Both requests may go out together, and arrive in any order.
+    let mut asked = asked(&texts);
+    asked.sort_unstable_by_key(Value::to_string);
+    assert_eq!(asked, [json!(["ab.", "c"]), json!(["ab.c"])]);
 }
 
 #[rstest]
@@ -213,11 +231,14 @@ async fn a_large_bulk_is_embedded_in_batches(#[future(awt)] texts: App) {
     let expected: Vec<String> = (1..=300).map(|n| n.to_string()).collect();
     assert_eq!(ids, expected, "in their order");
     let sizes = asked(&texts);
-    let sizes: Vec<usize> = sizes
+    let mut sizes: Vec<usize> = sizes
         .iter()
         .map(|texts| texts.as_array().expect("texts").len())
         .collect();
-    // 256 texts wait, and then the rest.
+    // 256 texts wait, and then the rest. The requests of each go out together, and arrive in any order.
+    let (first, rest) = sizes.split_at_mut(26);
+    first.sort_unstable_by(|one, other| other.cmp(one));
+    rest.sort_unstable_by(|one, other| other.cmp(one));
     let expected = [&[10; 25][..], &[6], &[10; 4], &[4]].concat();
     assert_eq!(sizes, expected);
     let stored = texts.seen("/texts/_doc/300").await;
