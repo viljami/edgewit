@@ -182,11 +182,13 @@ fn method(param: &Field) -> Result<bool, IndexError> {
         Err(IndexError::parsing(why, value.pos))
     };
     match (name.as_str(), &value.kind) {
-        ("filter", Kind::Object(_)) => query::parse(value).map(|_| true),
+        ("filter", Kind::Null | Kind::Array(_) | Kind::Object(_)) => {
+            query::parse(value).map(|_| true)
+        }
         (_, Kind::Null | Kind::Array(_) | Kind::Object(_)) => {
             Err(unknown_token(value.token(), name, value.pos))
         }
-        ("k" | "top_n", _) => positive(params::number::<i32>(value)? > 0, "integer"),
+        ("k" | "top_n", _) => positive(whole(value)? > 0, "integer"),
         ("heap_factor", _) => positive(weight(value)? > 0.0, "float"),
         _ => {
             let why = format!("[{NAME}] unknown field [{name}]");
@@ -208,11 +210,29 @@ fn weight(node: &Node) -> Result<f32, IndexError> {
                 Kind::Bool(false) => "VALUE_FALSE",
                 _ => node.token(),
             };
-            let why =
-                format!("Current token ({token}) not numeric, cannot use numeric value accessors");
-            Err(IndexError::of_kind(ErrorKind::InputCoercionException, why))
+            Err(coercion(format!(
+                "Current token ({token}) not numeric, cannot use numeric value accessors"
+            )))
         }
     }
+}
+
+/// A number without what is after its point, as Java's `intValue` reads it.
+fn whole(node: &Node) -> Result<i32, IndexError> {
+    weight(node)?;
+    params::number(node).map_err(|failed| match node.kind {
+        Kind::Number(_) => {
+            let (number, least, most) = (node.as_text(), i32::MIN, i32::MAX);
+            coercion(format!(
+                "Numeric value ({number}) out of range of `int` ({least} - {most})"
+            ))
+        }
+        _ => failed,
+    })
+}
+
+fn coercion(why: String) -> IndexError {
+    IndexError::of_kind(ErrorKind::InputCoercionException, why)
 }
 
 fn unknown_token(token: &str, after: &str, pos: Pos) -> IndexError {

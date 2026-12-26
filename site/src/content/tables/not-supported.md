@@ -1,7 +1,7 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `script_score` with `painless`, `neural`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
+| Queries | `script_score` with `painless`, `neural`, `model_id` in `neural_sparse`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
 
 | Search body | `ext`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
 

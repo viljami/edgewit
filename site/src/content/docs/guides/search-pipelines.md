@@ -126,6 +126,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | `filter_query` | Finds only what its `query` finds too. Scores stay |
 | `oversample` | Asks for `sample_factor` times as many hits, rounded up |
 | `hierarchical_routing_search`, `acl_routing_search`, `temporal_routing_search` | [Search only the shards](#ask-only-the-shards-that-know) of what the query asks for |
+| `neural_sparse_two_phase_processor` | Looks for the [heavy words of a sparse search](../vector-search/#words-with-weights) first |
 
 | Between the shards and the answer | |
 |---|---|

@@ -189,9 +189,46 @@ default of the index. The query itself takes:
 `hybrid` is the whole query of a search, not a clause in another one. Total and aggregations count what any of the queries
 finds. A query that scores a document 0 does not find it, so a `bool` needs more than a `filter`.
 
+## Words with weights
+
+A sparse model turns a text into words with weights, and adds words that the text lacks: a note on *sneakers* also gets some of
+*shoe*. Keep them in a [`rank_features`](../mappings/#numbers-to-rank-by) field. Since vNEXT, `neural_sparse` finds them by the
+words of a question:
+
+```sh
+curl -X PUT 'localhost:9200/shop' -H 'Content-Type: application/json' -d '{
+  "mappings": { "properties": { "words": { "type": "rank_features" } } }
+}'
+curl -X PUT 'localhost:9200/shop/_doc/1?refresh=true' -H 'Content-Type: application/json' -d '{
+  "text": "Red sneakers", "words": { "sneaker": 2.5, "shoe": 1.5, "red": 1 }
+}'
+curl 'localhost:9200/shop/_search' -H 'Content-Type: application/json' -d '{
+  "query": { "neural_sparse": { "words": {
+    "query_tokens": { "shoe": 2, "running": 0.5 }
+  } } }
+}'
+```
+
+The sneakers score 3: 2 × 1.5 for *shoe*, and nothing for *running*. A weight in the question is above 0 and at most 64.
+
+Your application asks the model for the words of documents and questions. For questions, an analyzer can do instead: with
+`"query_text": "shoe running", "analyzer": "standard"` each word weighs 1.
+
+A question with many light words finds most of the index. The [search pipeline](../search-pipelines/) processor
+`neural_sparse_two_phase_processor` looks for the heavy ones, and adds the others to the score of the best hits only:
+
+```json
+{ "request_processors": [ { "neural_sparse_two_phase_processor": {
+  "two_phase_parameter": { "prune_ratio": 0.4, "expansion_rate": 5 }
+} } ] }
+```
+
+Heavy is a word with at least 0.4 of the heaviest weight, and for 10 hits the best 50 are scored again. A document with light
+words alone is not found, so totals are smaller. `prune_type` chooses otherwise: `top_k`, `alpha_mass`, `abs_value` or `none`.
+
 ## Coming from OpenSearch
 
 Mappings and queries work unchanged. What tunes OpenSearch's graphs (`method`, `engine`,
 `method_parameters` and the settings `index.knn.*`) is checked and shown, and changes nothing, as there is no graph.
-`mode: on_disk`, `compression_level` from `8x` and `rescore.oversample_factor` work as above. Trained models (`model_id`, the method `ivf`) are refused, and `neural` queries are not there. In a
+`mode: on_disk`, `compression_level` from `8x` and `rescore.oversample_factor` work as above. Trained models (`model_id`, the method `ivf`) are refused, `neural` queries are not there, and `neural_sparse` takes no `model_id`. In a
 cluster, upgrade every node before you create an index with vectors: older ones cannot open it.
