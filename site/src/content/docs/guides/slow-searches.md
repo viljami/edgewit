@@ -6,6 +6,8 @@ description: Ask a search what each of its parts took, and find the clause to ch
 Since 9.0.0, `"profile": true` in a search tells what each clause, aggregation and fetch took on every shard. The answer
 has OpenSearch's form, so tools that draw it work with Edgewit too.
 
+If you do not know yet which search is slow, let the [slow log](../configuration/#find-slow-searches-and-writes) find it.
+
 ```bash
 curl 'localhost:9200/shop/_search?filter_path=profile' -H 'content-type: application/json' -d '{
   "profile": true,
