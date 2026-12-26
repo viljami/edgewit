@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.1.0](https://github.com/viljami/edgewit/compare/v22.0.0...v22.1.0) - 2026-12-26
+
+### Added
+
+- subqueries in the conditions and columns of SQL
+- JOIN in SQL, and a SELECT from a SELECT
+
 ## [22.0.0](https://github.com/viljami/edgewit/compare/v21.1.0...v22.0.0) - 2026-12-26
 
 ### Added
