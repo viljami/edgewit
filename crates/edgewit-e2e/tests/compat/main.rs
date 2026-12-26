@@ -17,6 +17,8 @@ mod response;
 mod transcript;
 
 mod address_order;
+mod agents;
+mod agents_plan;
 mod aggregations;
 mod alias_actions;
 mod aliases;
@@ -165,6 +167,7 @@ mod mapping_index_false;
 mod mappings;
 mod match_fuzziness;
 mod match_only_text;
+mod mcp;
 mod metadata_fields;
 mod metadata_queries;
 mod metric_aggs;

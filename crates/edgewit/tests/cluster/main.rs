@@ -2,6 +2,7 @@
 //! coordinating-only node, formed from seed hosts and `cluster.initial_cluster_manager_nodes`.
 
 mod adaptive;
+mod agents;
 mod alerting;
 mod apis;
 mod as_one;

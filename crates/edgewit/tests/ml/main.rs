@@ -6,11 +6,15 @@ use serde_json::{Value, json};
 
 use setup::{App, app, reason, serve};
 
+mod agents;
+mod agents_meaning;
 mod answers;
 mod embedding;
 mod inference;
 mod local;
+mod mcp;
 mod memory;
+mod plans;
 mod refusals;
 mod rerank;
 mod setup;

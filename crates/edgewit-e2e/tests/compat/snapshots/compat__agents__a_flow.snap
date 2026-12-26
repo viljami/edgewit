@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/agents.rs
+expression: answer
+---
+{
+  "inference_results": [
+    {
+      "output": [
+        {
+          "name": "find.output",
+          "result": "b pump"
+        },
+        {
+          "name": "ReadFromScratchPadTool",
+          "result": "Scratchpad is empty."
+        }
+      ]
+    }
+  ]
+}

@@ -154,3 +154,14 @@ fn a_connector_needs_an_action_to_predict() {
     let reason = "no PREDICT action found";
     assert_eq!(connector.predict(), Err(Refusal::bad(reason)));
 }
+
+#[test]
+fn a_tool_uses_the_action_to_execute() {
+    let action = json!({"action_type": "execute", "method": "GET", "url": "https://x/", "request_body": "b"});
+    let predict = json!({"action_type": "predict", "method": "POST", "url": "https://y/"});
+    let connector = read(&json!({"actions": [predict, action]})).unwrap();
+    let tool = connector.for_tool().unwrap();
+    assert_eq!(tool.predict().unwrap().url, "https://x/");
+    let refusal = read(&json!({})).unwrap().for_tool().unwrap_err();
+    assert_eq!(refusal, Refusal::bad("no EXECUTE action found"));
+}

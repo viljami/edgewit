@@ -1,0 +1,32 @@
+---
+source: crates/edgewit-e2e/tests/compat/agents.rs
+expression: shown(&kept)
+---
+{
+  "app_type": "my_app",
+  "created_time": "[time]",
+  "description": "d",
+  "is_hidden": false,
+  "last_updated_time": "[time]",
+  "llm": {
+    "model_id": "m",
+    "parameters": {
+      "t": "0.5"
+    }
+  },
+  "memory": {
+    "type": "conversation_index",
+    "window_size": 5
+  },
+  "name": "b",
+  "parameters": {
+    "p": "[1,2]"
+  },
+  "tools": [
+    {
+      "include_output_in_agent_response": false,
+      "type": "IndexMappingTool"
+    }
+  ],
+  "type": "flow"
+}

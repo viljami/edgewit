@@ -210,3 +210,27 @@ async fn a_damaged_file_is_not_replaced(#[future(awt)] app: App) {
     }
     assert_eq!(std::fs::read(&file).expect("a file"), b"words");
 }
+
+#[rstest]
+#[tokio::test]
+async fn an_agent_whose_model_says_nothing_fails(#[future(awt)] app: App) {
+    let mut connector = app.connector();
+    connector["actions"][0]["request_body"] = json!("{\"input\": []}");
+    connector["actions"][0]["pre_process_function"] = json!(null);
+    app.model_of("silent", ("s", connector)).await;
+    let agent = json!({
+        "name": "a", "agent_id": "a", "type": "conversational",
+        "llm": {"model_id": "silent", "parameters": {}},
+        "parameters": {"_llm_interface": "openai/v1/chat/completions"},
+    });
+    app.done("POST /_plugins/_ml/agents/_register", agent).await;
+    let question = json!({"parameters": {"question": "q"}});
+    let (status, answer) = app
+        .call("POST /_plugins/_ml/agents/a/_execute", Some(question))
+        .await;
+    assert_eq!(
+        (status, &answer["error"]["details"]),
+        (500, &json!("LLM returns wrong or empty tensors")),
+        "{answer}"
+    );
+}
