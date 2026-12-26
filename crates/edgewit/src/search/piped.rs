@@ -18,7 +18,7 @@ use edgewit_core::{
 use edgewit_security::Subject;
 use serde_json::{Map, Value, value::RawValue};
 
-use crate::{error::OpenSearchError, ml::asked, node::Node};
+use crate::{error::OpenSearchError, ml::asked, neural_queries, node::Node};
 
 const KEY: &str = "search_pipeline";
 
@@ -67,16 +67,17 @@ impl Asked<'_> {
 }
 
 impl Piped {
-    /// The pipeline that `asked` runs, with the search `parsed` and its `body` as the pipeline leaves them.
+    /// The pipeline that `asked` runs, with the search `parsed` and its `body` as the pipeline leaves them. It asks models
+    /// of `node` for `caller`.
     ///
     /// # Errors
     ///
     /// A pipeline that is not there, a processor that fails, and a search that is none after them.
-    pub(crate) fn prepare(
+    pub(crate) async fn prepare(
+        (node, caller): (&Node, Option<&Subject>),
         engine: &Engine,
         mut asked: Asked<'_>,
-        mut parsed: SearchRequest,
-        body: Bytes,
+        (mut parsed, body): (SearchRequest, Bytes),
     ) -> Result<(Option<Self>, SearchRequest, Bytes), OpenSearchError> {
         let routing = asked.routing.take();
         let pipeline = asked.pipeline(engine)?;
@@ -86,7 +87,16 @@ impl Piped {
         };
         let mut changed = serde_json::from_slice::<Map<String, Value>>(&body).unwrap_or_default();
         let mut state = State::routed(routing);
-        pipeline.before(&mut changed, &mut state)?;
+        let mut at = Some(0);
+        while let Some(from) = at {
+            at = pipeline.before(&mut changed, &mut state, from)?;
+            if at.is_some() {
+                asked::ask(node, &mut state.models, caller).await;
+            }
+        }
+        if pipeline.asks_first() {
+            changed = neural_queries::resolved(changed, &pipeline, (node, caller)).await;
+        }
         let search = changed.clone();
         // Only the pipeline reads it, and other nodes may not know it.
         changed.remove("ext");

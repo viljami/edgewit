@@ -2,6 +2,7 @@
 //! is sent.
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/index/>
 
+mod long;
 mod phase;
 pub mod request;
 pub mod response;
@@ -24,13 +25,15 @@ pub const AD_HOC: &str = "_ad_hoc_pipeline";
 pub const NONE: &str = "_none";
 
 /// What the processors of one search leave for those that come after them.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default)]
 pub struct State {
     /// The numbers of hits that searches asked for, by name.
     sizes: BTreeMap<String, u64>,
     /// The routing values of the shards that are searched, with commas between them: those of the request, or of a
     /// processor. `None` for all shards.
     pub routing: Option<String>,
+    /// What models said to the request processors, and what those still want to know.
+    pub models: Models,
 }
 
 impl State {
@@ -117,7 +120,8 @@ impl Pipeline {
         })
     }
 
-    /// Changes `body`, that of a search.
+    /// Changes `body`, that of a search, by the request processors from the one at `from` on. `Some` says which one waits
+    /// for the models of `state`, as in [`Pipeline::after`].
     ///
     /// # Errors
     ///
@@ -126,12 +130,24 @@ impl Pipeline {
         &self,
         body: &mut Map<String, Value>,
         state: &mut State,
-    ) -> Result<(), IndexError> {
-        for processor in &self.request {
+        from: usize,
+    ) -> Result<Option<usize>, IndexError> {
+        for (at, processor) in self.request.iter().enumerate().skip(from) {
             let ran = processor.step.run(body, state);
             ran.or_else(|failure| processor.failed(failure))?;
+            if state.models.take_wait() {
+                return Ok(Some(at));
+            }
         }
-        Ok(())
+        Ok(None)
+    }
+
+    /// Whether a model has a say in what the search is. Its queries are known only when [`Pipeline::before`] is through.
+    #[must_use]
+    pub fn asks_first(&self) -> bool {
+        self.request
+            .iter()
+            .any(|processor| processor.step.asks_model())
     }
 
     /// The model for a `neural` query of `field` that names none; `None` when no processor gives models.

@@ -190,7 +190,7 @@ async fn start(state: AppState, request: Request) -> Result<Response, Response> 
     let query = request.query.clone();
     let owner = Owner::new(request.reader.user());
     let held = Holders::from_ref(&state);
-    let (search, shown) = Prepared::new(held, request, &[WAIT, KEEP_ALIVE, KEEP])?;
+    let (search, shown) = Prepared::new(held, request, &[WAIT, KEEP_ALIVE, KEEP]).await?;
     let asked = Asked::read(&query, &search)?;
     limits::check(&node.settings, limits::KEEP_ALIVE, asked.keep_alive)?;
     limits::check(&node.settings, limits::WAIT, asked.wait)?;

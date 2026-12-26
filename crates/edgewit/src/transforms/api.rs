@@ -355,7 +355,7 @@ pub async fn preview_at_root(
         reader: Reader::new(caller),
     };
     let held = Holders::from_ref(&state);
-    let (search, _) = Prepared::new(held, request, &[])?;
+    let (search, _) = Prepared::new(held, request, &[]).await?;
     let mut answer = Box::pin(search.run()).await?;
     let (buckets, _) = page::buckets(&mut answer);
     let documents: Vec<Value> = buckets

@@ -1,8 +1,8 @@
 //! The text of a search that a model compares the hits with: `ext.rerank.query_context`, or what that points to.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
-use crate::error::IndexError;
+use crate::{error::IndexError, search_pipeline::long::write_out};
 
 const TEXT: &str = "query_text";
 const PATH: &str = "query_text_path";
@@ -61,41 +61,6 @@ fn text_at(search: &Map<String, Value>, path: &str) -> Option<String> {
         };
     }
     found.as_str().map(str::to_owned)
-}
-
-/// Writes out what is short in `queries`: `{"match": {"title": "text"}}` is `{"match": {"title": {"query": "text"}}}`, and
-/// a clause of a `bool` is a list.
-fn write_out(queries: &mut Value) {
-    let queries = match queries {
-        Value::Array(queries) => return queries.iter_mut().for_each(write_out),
-        Value::Object(queries) => queries,
-        _ => return,
-    };
-    for (name, options) in queries {
-        let long = match name.as_str() {
-            "match" | "match_phrase" | "match_phrase_prefix" | "match_bool_prefix" => "query",
-            "term" | "prefix" | "fuzzy" | "regexp" => "value",
-            "wildcard" => "wildcard",
-            "must" | "should" | "filter" | "must_not" if options.is_object() => {
-                write_out(options);
-                *options = json!([options]);
-                continue;
-            }
-            _ => {
-                write_out(options);
-                continue;
-            }
-        };
-        for (_, given) in options.as_object_mut().into_iter().flatten() {
-            if !given.is_object() {
-                *given = json!({long: given});
-            } else if let Some(value) = given.get_mut("value")
-                && name == "wildcard"
-            {
-                *given = json!({long: value});
-            }
-        }
-    }
 }
 
 #[cfg(test)]

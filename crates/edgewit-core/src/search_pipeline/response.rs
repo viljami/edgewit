@@ -8,6 +8,7 @@ use std::{collections::HashSet, fmt::Debug};
 use fancy_regex::Regex;
 use serde_json::{Map, Value, json};
 
+mod ml_inference;
 mod rerank;
 
 use super::{Context, original_size, unknown};
@@ -85,6 +86,7 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
                 },
             })
         }
+        "ml_inference" => ml_inference::parse(config)?,
         "rerank" => Box::new(rerank::parse(config)?),
         kind => return Err(unknown(kind)),
     })
