@@ -14,6 +14,7 @@ const BUILT_IN: &[&str] = &[
     "_ppl",
     "_ism",
     "_rollup",
+    "_transform",
     "_sm",
     "_ml",
     "_asynchronous_search",

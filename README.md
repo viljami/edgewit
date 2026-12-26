@@ -23,7 +23,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   splits a document into many.
 - **Metrics straight from devices:** `/_otlp/v1/metrics` takes what an OpenTelemetry SDK or Collector sends, and
   `/_prometheus/api/v1/write` what a Prometheus does (10.0.0), with nothing in between.
-- **Index management:** aliases, also of data streams (8.1.0), templates and [what they would give an index](https://viljami.github.io/edgewit/guides/index-templates/#try-it-first) (19.1.0), data streams (6.1.0), rollover, Index State Management with a disk budget, rollups and data retention.
+- **Index management:** aliases, also of data streams (8.1.0), templates and [what they would give an index](https://viljami.github.io/edgewit/guides/index-templates/#try-it-first) (19.1.0), data streams (6.1.0), rollover, Index State Management with a disk budget, rollups, [transforms](https://viljami.github.io/edgewit/guides/transforms/) that keep a summary for each group of documents, and data retention.
 - **Clusters:** an elected manager (Raft), replicas with failover, nodes that only search, disk watermarks, zones, rolling upgrades, and search
   and replication across clusters.
 - **Shards in object storage:** a write is acknowledged once S3, Azure, Google Cloud or a shared directory holds it, and

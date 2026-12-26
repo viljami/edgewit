@@ -27,6 +27,7 @@ edgewit-alerting = { path = "../edgewit-alerting" }
 edgewit-find = { path = "../edgewit-find" }
 # Connectors and models: what they are, and the requests and answers of a model server (ADR 0340).
 edgewit-ml = { path = "../edgewit-ml" }
+edgewit-transform = { path = "../edgewit-transform" }
 edgewit-notifications = { path = "../edgewit-notifications" }
 edgewit-metrics = { path = "../edgewit-metrics" }
 edgewit-objectstore = { path = "../edgewit-objectstore" }

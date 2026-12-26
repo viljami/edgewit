@@ -193,7 +193,11 @@ fn classify_plugin(method: &Method, segments: &[&str], write: bool) -> Kind {
         | ["_ml", .., "_predict" | "_search"]
         | ["_ml", "_predict", ..] => Kind::Local,
         ["_replication", _, "_start"] if write => Kind::RemoteMetadata,
-        ["_ism" | "_rollup" | "_sm" | "_replication" | "_ml", ..]
+        ["_transform"] | ["_transform", "_preview"] if method == Method::POST => Kind::Search,
+        [
+            "_ism" | "_rollup" | "_sm" | "_replication" | "_transform" | "_ml",
+            ..,
+        ]
         | ["_notifications", "configs", ..]
         | ["_alerting", "monitors", ..]
             if write =>

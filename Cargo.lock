@@ -842,6 +842,7 @@ dependencies = [
  "edgewit-testkit-ports",
  "edgewit-testkit-saml",
  "edgewit-testkit-snapshot",
+ "edgewit-transform",
  "flate2",
  "fs4",
  "futures-util",
@@ -1107,6 +1108,17 @@ name = "edgewit-testkit-snapshot"
 version = "22.3.0"
 dependencies = [
  "insta",
+]
+
+[[package]]
+name = "edgewit-transform"
+version = "20.3.0"
+dependencies = [
+ "base64 0.22.1",
+ "edgewit-core",
+ "jiff",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
