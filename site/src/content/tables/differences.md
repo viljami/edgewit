@@ -91,7 +91,9 @@
 
 | Closed indices | `_recovery` shows them; `_validate/query` checks nothing when it names one | `_recovery` leaves them out; `_validate/query` checks the open ones |
 
-| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_script_fields` and `index.max_refresh_listeners` tune storage, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the last two 14.11.0) |
+| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_script_fields`, `index.max_refresh_listeners` and 62 more, such as `index.gc_deletes` and all of `index.merge.*` and `index.store.*`, tune storage, caches, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the 62 since vNEXT) |
+
+| Slow logs | searches and writes above `index.search.slowlog.threshold.*` and `index.indexing.slowlog.threshold.*` go to files of their own, as text and JSON | the same lines (vNEXT) in the server's log on stderr, whatever `log.level` is; `source` is the body as sent; `_count` is not logged; `cluster.search.request.slowlog.*` is unknown |
 
 | Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and the last word of a `match_phrase_prefix` counts as one instead of as the terms it expands to |
 

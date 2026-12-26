@@ -204,7 +204,36 @@ the ones in force.
 
 `codec`, `translog.durability`, `translog.sync_interval`, `priority` and
 `append_only.enabled: false` are accepted, checked and shown, and change nothing: templates written for OpenSearch
-apply as they are. Any other setting is refused with OpenSearch's `settings_exception`.
+apply as they are. So are the 62 settings that tune how OpenSearch stores, merges, caches and recovers its files, such as
+`gc_deletes`, `merge.policy.max_merged_segment`, `store.preload` and `translog.flush_threshold_size` (vNEXT). Any other
+setting is refused with OpenSearch's `settings_exception`.
+
+### Find slow searches and writes
+
+A slow log names the searches that take too long. Set how long that is, for the time to find the hits (`query`) and to
+read them (`fetch`) on one shard (vNEXT):
+
+```sh
+curl -X PUT localhost:9200/logs/_settings -H 'Content-Type: application/json' -d '{
+  "index.search.slowlog.threshold.query.warn": "1s",
+  "index.search.slowlog.threshold.fetch.warn": "500ms",
+  "index.indexing.slowlog.threshold.index.warn": "100ms"
+}'
+```
+
+Each one above is a line in the server's log, with the text OpenSearch writes to its `_index_search_slowlog.log`:
+
+```text
+WARN index.search.slowlog.query: [logs][0] took[1.2s], took_millis[1234], total_hits[7 hits], stats[],
+  search_type[QUERY_THEN_FETCH], total_shards[1], source[{"query":{"wildcard":{"message":"*timeout*"}}}], id[dashboard-7]
+```
+
+- `id` is the `X-Opaque-Id` header of the request, so a client that sends one can be found.
+- There are thresholds for `warn`, `info`, `debug` and `trace`; the highest one passed gives the level. `0` logs everything,
+  `-1` nothing, which is the default.
+- The lines are written whatever `log.level` is. `index.search.slowlog.level: INFO` leaves `debug` and `trace` out.
+- A slow write shows the first 1,000 characters of its document. `index.indexing.slowlog.source` takes another number,
+  `true` for all and `false` for none.
 
 ### Block an index
 
