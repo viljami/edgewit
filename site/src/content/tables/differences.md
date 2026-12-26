@@ -30,7 +30,7 @@
 
 | `sort` | `missing`, `mode`, `unmapped_type`, `numeric_type`, `nested`; `_geo_distance` and `_script` | `missing`, `mode`, `unmapped_type` and `numeric_type` do the same (7.13.0), errors included, and so do `nested` and `_geo_distance` (14.7.0); `_script` is refused; a field that one of the indices lacks fails the search unless `unmapped_type` gives its type, where OpenSearch answers with the other indices' hits; the first hits by a number in `nested` objects are always the first, where OpenSearch 3.10.1 can leave them out unless `track_total_hits` is `true` |
 
-| Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same words of a `text` value, those of a phrase only inside the phrase (7.0.0), and a `keyword` value as a whole (6.0.1), but cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch. `offsets: true`, which OpenSearch refuses, adds the place of each marked word (9.0.0, see [Highlighting](../../guides/highlighting/)) |
+| Highlighting | `fvh` cuts fragments at `boundary_chars`; `plain` counts boosts and may carry a cut over to the next text | cuts the fragments of `unified` and `plain` at the same places (vNEXT), `fvh` as `unified`; `plain` counts each word once and begins each text afresh. `offsets: true`, which OpenSearch refuses, adds the place of each marked word (9.0.0, see [Highlighting](../../guides/highlighting/)) |
 
 | Highlighting long values | a value past 1,000,000 characters is a 400; `index.highlight.max_analyzed_offset` changes the limit | no limit until an index sets that one (14.11.0) |
 
