@@ -111,6 +111,10 @@ impl SearchRequest {
         if self.narrow.terminate_after.is_some() {
             return Some(stopped);
         }
+        // A `hybrid` always collects its matches.
+        if self.hybrid.is_some() {
+            return None;
+        }
         let counts = self.track_total_hits.is_some() && self.narrow.filters();
         (self.size == 0 && self.aggs.is_some() && !counts).then_some(true)
     }

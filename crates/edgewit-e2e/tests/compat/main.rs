@@ -115,6 +115,7 @@ mod highlight_keyword;
 mod highlight_length;
 mod highlight_phrase;
 mod histogram_frames;
+mod hybrid;
 mod ignore_malformed;
 mod index_blocks;
 mod index_names;

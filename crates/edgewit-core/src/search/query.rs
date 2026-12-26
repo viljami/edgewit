@@ -172,6 +172,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "match_none" => super::match_none::parse(body),
         "dis_max" => super::dis_max::parse(body),
         "boosting" => super::boosting::parse(body),
+        "hybrid" => super::hybrid::wrapped(body),
         "function_score" => super::function_score::parse(body),
         "term" => term(body),
         "terms" => super::terms_lookup::terms(body),

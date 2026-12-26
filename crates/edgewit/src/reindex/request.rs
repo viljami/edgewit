@@ -109,7 +109,7 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
     let parsed = search::request::search(node.as_ref(), None, None)?;
     Ok(Copy::Local(Box::new(Request {
         source: indices.join(","),
-        query: parsed.query,
+        query: search::hybrid::scrolled(parsed)?,
         size,
         max_docs,
         proceed,

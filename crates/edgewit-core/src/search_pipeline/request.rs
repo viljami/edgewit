@@ -71,6 +71,18 @@ struct FilterQuery(Value);
 
 impl Step for FilterQuery {
     fn run(&self, body: &mut Map<String, Value>, _: &mut State) -> Result<(), IndexError> {
+        // A `hybrid` has a filter of its own, and cannot be a clause.
+        let hybrid = body
+            .get_mut("query")
+            .and_then(|query| query.get_mut("hybrid"));
+        if let Some(Value::Object(hybrid)) = hybrid {
+            let filters: Vec<Value> = [Some(self.0.clone()), hybrid.remove("filter")]
+                .into_iter()
+                .flatten()
+                .collect();
+            hybrid.insert("filter".to_owned(), json!({"bool": {"filter": filters}}));
+            return Ok(());
+        }
         let mut both = json!({"filter": [self.0]});
         if let Some(own) = body.remove("query").filter(|query| !query.is_null()) {
             both["must"] = json!([own]);

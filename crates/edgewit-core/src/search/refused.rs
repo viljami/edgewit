@@ -1,5 +1,5 @@
 //! Queries that OpenSearch refuses only when it asks a shard: with a `rewrite` that is none (ADR 0252), or with parts that do
-//! not go together (ADR 0284).
+//! not go together (ADR 0284), and a `hybrid` in another query (ADR 0296).
 
 use tantivy::query::EmptyQuery;
 
@@ -26,6 +26,8 @@ pub struct Refused {
 pub enum Why {
     /// Because of an argument, for the reason given.
     Argument(String),
+    /// It is a `hybrid` in a place for none.
+    Hybrid(&'static str),
     /// `query_string` has a `default_field` and `fields`.
     Fields,
     /// Places that are not on the map, by what is wrong with them.
@@ -65,6 +67,7 @@ pub fn compile(ctx: &Context<'_>, query: &Refused) -> Result<Compiled, IndexErro
         |faults: &[String]| IndexError::of(ErrorKind::QueryValidationException, numbered(faults));
     Err(match &query.why {
         Why::Argument(reason) => uncreated::refused(ctx, reason),
+        Why::Hybrid(reason) => IndexError::illegal_argument(*reason),
         Why::Fields => {
             let why =
                 "[query_string] cannot use [fields] parameter in conjunction with [default_field]";

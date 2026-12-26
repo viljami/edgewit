@@ -1,0 +1,65 @@
+---
+title: 'A puddle without a code'
+description: 'Edgewit now has hybrid queries: words and vectors in one search, with scores that OpenSearch gives too.'
+date: 2026-12-26T14:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Searching for words finds the error code. Searching for meaning finds the puddle. One search now ranks both, and adding the scores up is not how.'
+---
+
+A pump leaks and shows code E47. The notes of the boiler room have five entries:
+
+1. Code E47 on pump 4: new seal, dry again
+2. Puddle below the motor every morning
+3. What code E47 means: the filter is full
+4. Pump 2 painted blue
+5. The boiler drips, bucket placed
+
+Someone searches for "pump leaks code E47". Notes 1 and 2 would help. Note 2 has none of the four words.
+
+## Two searches, two scales
+
+The words find notes 1, 3 and 4. The paint job is a hit because it says "pump". The vectors find what is near in meaning: 2, 1,
+5, and the other two far behind. (For this post each vector has three numbers, set by hand. A model gives you a few hundred.)
+
+Adding up the scores looks like the way to have both:
+
+| Note | Words | Vectors | Sum |
+|---|---|---|---|
+| 1. New seal | 1.02 | 0.99 | 2.02 |
+| 3. The filter is full | 0.72 | 0.67 | 1.39 |
+| 4. Painted blue | 0.47 | 0.71 | 1.18 |
+| 2. The puddle | | 0.99 | 0.99 |
+| 5. The bucket | | 0.96 | 0.96 |
+
+The blue paint beats the puddle. Vectors score between 0.67 and 0.99 here, so even the worst of them adds two thirds of a
+point, and a single shared word settles the rest.
+
+## The worst hit is nothing
+
+`hybrid` keeps the two lists apart until every shard has answered. Then it stretches each: the best hit of a list gets 1, the
+worst almost 0. Only now the scores are joined, here by their mean:
+
+| Note | Words | Vectors | Mean |
+|---|---|---|---|
+| 1. New seal | 1 | 0.99 | 1.00 |
+| 2. The puddle | | 1 | 0.50 |
+| 5. The bucket | | 0.89 | 0.44 |
+| 3. The filter is full | 0.46 | 0.001 | 0.23 |
+| 4. Painted blue | 0.001 | 0.14 | 0.07 |
+
+The seal is first, the puddle second, and the paint last.
+
+Stretching is one of four ways to make scores comparable, and the mean one of four to join them. A
+[search pipeline](../../guides/search-pipelines/#join-the-scores-of-a-hybrid) says which, and how much each search counts, so you
+can change it without touching the application.
+
+## Same digits
+
+We sent 165 searches, with random queries and every wrong request we could think of, to Edgewit and to OpenSearch 3.10.1.
+Totals, scores and error texts are the same. Where two hits have the same score, the order may differ.
+
+Hybrid search is known for needing a model on the server. This half of it does not: your application makes the vectors, as in
+[Search by meaning](../search-by-meaning/), and Edgewit joins the lists.
+
+The guide has the whole request: [Words and meaning in one search](../../guides/vector-search/#words-and-meaning-in-one-search).

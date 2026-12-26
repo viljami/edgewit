@@ -7,9 +7,10 @@ use serde_json::Value;
 
 use super::{
     annotate::Explain,
+    hybrid::{self, Hybrid},
     named::NamedQueries,
     profile::Profile,
-    query::{self, Query},
+    query::Query,
     source::SourceFilter,
 };
 use crate::{
@@ -29,6 +30,8 @@ pub use sort::{Among, Away, Missing, NumericType, SortMode, SortSpec, Validation
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchRequest {
     pub query: Query,
+    /// The `hybrid` that `query` is the union of.
+    pub hybrid: Option<Box<Hybrid>>,
     pub from: u64,
     pub size: u64,
     pub sort: Vec<SortSpec>,
@@ -107,6 +110,7 @@ impl Default for SearchRequest {
     fn default() -> Self {
         Self {
             query: Query::MatchAll { boost: 1.0 },
+            hybrid: None,
             from: 0,
             size: 10,
             sort: Vec::new(),
@@ -232,11 +236,11 @@ fn no_scripts(field: &Field) -> Result<(), IndexError> {
 }
 
 /// The `query` of a search.
-fn query_of(field: &Field) -> Result<Query, IndexError> {
+fn query_of(field: &Field) -> Result<(Query, Option<Box<Hybrid>>), IndexError> {
     if field.value.fields().is_none() {
         return Err(unknown_key(field));
     }
-    query::parse(&field.value)
+    hybrid::top(&field.value)
 }
 
 /// Parses a `_search` body (`None`: no body) with the URL's `from` and `size`, which the body overrides.
@@ -257,7 +261,7 @@ pub fn search(
         match field.name.as_str() {
             "query" => {
                 queried = true;
-                request.query = request.named.parsing(|| query_of(field))?;
+                (request.query, request.hybrid) = request.named.parsing(|| query_of(field))?;
             }
             "from" => from = Some(integer(field)?),
             "size" => size = Some(integer(field)?),
@@ -352,7 +356,7 @@ pub fn count(body: Option<&Node>) -> Result<Query, IndexError> {
     let mut query = Query::MatchAll { boost: 1.0 };
     for field in body.and_then(Node::fields).unwrap_or_default() {
         match field.name.as_str() {
-            "query" => query = query::parse(&field.value)?,
+            "query" => query = hybrid::top(&field.value)?.0,
             name => {
                 return Err(IndexError::parsing(
                     format!("request does not support [{name}]"),

@@ -62,7 +62,7 @@ fn a_processor_of_another_kind_or_with_options_that_are_no_map_is_refused() {
     for (list, kind) in [
         ("request_processors", "script"),
         ("response_processors", "rerank"),
-        ("phase_results_processors", "normalization-processor"),
+        ("phase_results_processors", "oversample"),
     ] {
         let refused = refused(json!({list: [{kind: {}}]}));
         assert_eq!(refused.reason, format!("Invalid processor type {kind}"));

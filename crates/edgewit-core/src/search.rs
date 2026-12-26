@@ -34,6 +34,7 @@ pub mod geo_query;
 pub mod heap;
 pub mod highlight;
 pub mod hit_count;
+pub mod hybrid;
 pub mod intervals;
 pub mod knn;
 pub mod limits;
@@ -106,6 +107,7 @@ use self::{
     collect::{Hit, best},
     finish::finish,
     highlight::Markers,
+    hybrid::fused::{Found, fuse, higher},
     nested::inner_hits,
     one_shard::{Plan, collect_target},
     query::Query,
@@ -230,6 +232,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     let mut hits = Vec::new();
     let (mut total, mut stopped) = (0, false);
     let mut max_score = None;
+    let mut legs = Vec::new();
     // How each target sorts: one may hold a field as an address or a `float` where another does not.
     let mut sorts: Vec<Vec<SortField>> = Vec::with_capacity(targets.len());
     // `top_hits` runs after the buckets are known (T-153); the engine gets the rest.
@@ -276,13 +279,13 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         }
         total += collected.total;
         stopped |= collected.stopped;
-        max_score = match (max_score, collected.max_score) {
-            (Some(a), Some(b)) => Some(f32::max(a, b)),
-            (a, b) => a.or(b),
-        };
+        max_score = higher(max_score, collected.max_score);
         hits.extend(collected.hits);
+        legs.extend(collected.legs);
         sorts.push(fields);
     }
+    let found = Found { total, max_score };
+    let Found { total, max_score } = fuse(request, &mut hits, legs, found)?;
     best(sorts.first().map_or(&[], Vec::as_slice), &mut hits, keep);
     let page: Vec<Hit> = hits
         .into_iter()
@@ -305,7 +308,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     collapse::add_groups(targets, request, &mut rendered)?;
     times.fetched(fetching.elapsed(), page.iter().map(|hit| hit.target));
     charge.check("inner_hits")?;
-    let show_max = request.size > 0 && scoring;
+    let show_max = (request.size > 0 || request.hybrid.is_some()) && scoring;
     Ok(SearchResult {
         total: request.shown_total(total),
         max_score: if show_max {

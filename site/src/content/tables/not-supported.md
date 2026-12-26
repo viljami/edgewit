@@ -1,13 +1,13 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `script_score` with `painless`, `neural`, `hybrid`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
+| Queries | `script_score` with `painless`, `neural`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
 
 | Search body | `ext`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
 
 | Search URL | `suggest_field`, `phase_took`, `cancel_after_time_interval`, `verbose_pipeline` |
 
-| [Search pipelines](../../guides/search-pipelines/) | `script`, processors that ask a model (`rerank`, `ml_inference`), `phase_results_processors`, counts in `_nodes/stats` |
+| [Search pipelines](../../guides/search-pipelines/) | `script`, processors that ask a model (`rerank`, `ml_inference`), counts in `_nodes/stats` |
 
 | Bucket aggregations | `script` in `diversified_sampler`; `significant_terms`, `significant_text` and samplers under `nested`; `top_hits` in a sampler; `geohash_grid` and `geotile_grid` on a `geo_shape` |
 

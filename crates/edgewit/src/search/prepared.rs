@@ -5,7 +5,10 @@
 use std::time::Instant;
 
 use axum::response::Response;
-use edgewit_core::{engine::Engine, search::request::SearchRequest};
+use edgewit_core::{
+    engine::Engine,
+    search::{hybrid, request::SearchRequest},
+};
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -78,6 +81,7 @@ impl Prepared {
         let dfs = search_type(params::last(&request.query, "search_type"))?;
         let (piped, mut parsed) = pipeline(&held.engine, &mut request)?;
         parsed.dfs = dfs;
+        hybrid::check(&parsed).map_err(OpenSearchError::from)?;
         parsed.names = params::boolean(&request.query, "typed_keys")?.into();
         parsed.whole = whole::asked(&request.query)?;
         if let Some(source) = options::source(&request.query)? {

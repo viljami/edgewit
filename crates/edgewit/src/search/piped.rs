@@ -2,15 +2,20 @@
 //! the one in the body, or else the default of the indices. It changes the body before any node reads it, and the answer
 //! before it is sent.
 
+use std::{borrow::Cow, collections::HashMap};
+
 use axum::body::Bytes;
 use edgewit_core::{
     engine::Engine,
     error::IndexError,
     ingest::java,
-    search::request::{self, SearchRequest},
+    search::{
+        hybrid,
+        request::{self, SearchRequest},
+    },
     search_pipeline::{AD_HOC, NONE, Pipeline, State},
 };
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, value::RawValue};
 
 use crate::error::OpenSearchError;
 
@@ -41,7 +46,7 @@ impl Piped {
     pub(crate) fn prepare(
         engine: &Engine,
         asked: Asked<'_>,
-        parsed: SearchRequest,
+        mut parsed: SearchRequest,
         body: Bytes,
     ) -> Result<(Option<Self>, SearchRequest, Bytes), OpenSearchError> {
         let pipeline = match (asked.named, asked.own) {
@@ -58,13 +63,15 @@ impl Piped {
             }
         };
         let Some(pipeline) = pipeline else {
+            hybrid::give(&mut parsed, None)?;
             return Ok((None, parsed, body));
         };
         let mut changed = serde_json::from_slice::<Map<String, Value>>(&body).unwrap_or_default();
         let mut state = State::new();
         pipeline.before(&mut changed, &mut state)?;
         let body = Bytes::from(Value::Object(changed).to_string());
-        let parsed = parse(&body)?;
+        let mut parsed = parse(&body)?;
+        hybrid::give(&mut parsed, pipeline.fusion.as_ref())?;
         Ok((Some(Self { pipeline, state }), parsed, body))
     }
 
@@ -88,18 +95,39 @@ pub(crate) fn parse(body: &Bytes) -> Result<SearchRequest, IndexError> {
     request::search(node.as_ref(), None, None)
 }
 
-/// What `body` has as its `search_pipeline`, and the rest of it. A value that OpenSearch's parser refuses stays there.
+/// What `body` has as its `search_pipeline`, and the rest of it, where everything stays in its place: an error names the
+/// line and the column. A value that OpenSearch's parser refuses stays there.
 pub(crate) fn take(body: Bytes) -> (Option<Value>, Bytes) {
-    if !body.windows(KEY.len()).any(|part| part == KEY.as_bytes()) {
-        return (None, body);
+    match std::str::from_utf8(&body).ok().and_then(without) {
+        Some((own, rest)) => (Some(own), rest.into()),
+        None => (None, body),
     }
-    let Ok(mut fields) = serde_json::from_slice::<Map<String, Value>>(&body) else {
-        return (None, body);
-    };
-    match fields.remove(KEY) {
-        None | Some(Value::Null | Value::Array(_)) => (None, body),
-        Some(own) => (Some(own), Value::Object(fields).to_string().into()),
+}
+
+/// `body` with spaces for its `search_pipeline`, and what that was.
+fn without(body: &str) -> Option<(Value, String)> {
+    if !body.contains(KEY) {
+        return None;
     }
+    let fields: HashMap<Cow<'_, str>, &RawValue> = serde_json::from_str(body).ok()?;
+    let given = fields.get(KEY)?.get();
+    let own: Value = serde_json::from_str(given).ok()?;
+    if matches!(own, Value::Null | Value::Array(_)) {
+        return None;
+    }
+    let value = given.as_ptr().addr() - body.as_ptr().addr();
+    let (mut start, mut end) = (body[..value].rfind('"')?, value + given.len());
+    start = body[..start].rfind('"')?;
+    // The comma after it goes too, or the one before the last field.
+    let after = body[end..].trim_start();
+    if after.starts_with(',') {
+        end = body.len() - after.len() + 1;
+    } else if let Some(before) = body[..start].trim_end().strip_suffix(',') {
+        start = before.len();
+    }
+    let blank = |c: char| if c == '\n' { c } else { ' ' };
+    let blanks: String = body[start..end].chars().map(blank).collect();
+    Some((own, [&body[..start], &blanks, &body[end..]].concat()))
 }
 
 fn both() -> OpenSearchError {

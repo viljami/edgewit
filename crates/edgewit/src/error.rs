@@ -238,8 +238,13 @@ impl OpenSearchError {
             };
             cause.insert("failed_shards".into(), json!([shard]));
         } else if self.has_cause_alone() {
-            // The shards answered, and putting their answers together failed.
-            cause.insert("phase".into(), "fetch".into());
+            // The shards answered, and putting their answers together failed: with a reason, before their hits were read.
+            let phase = if self.reason.is_empty() {
+                "fetch"
+            } else {
+                "query"
+            };
+            cause.insert("phase".into(), phase.into());
             cause.insert("grouped".into(), true.into());
             cause.insert("failed_shards".into(), json!([]));
         }

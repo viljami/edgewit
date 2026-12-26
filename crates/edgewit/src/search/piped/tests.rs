@@ -6,8 +6,18 @@ use super::*;
 #[rstest]
 #[case::nothing(r#"{ "size": 1 }"#, None, r#"{ "size": 1 }"#)]
 #[case::empty("", None, "")]
-#[case::a_name(r#"{"search_pipeline":"p","size":1}"#, Some(json!("p")), r#"{"size":1}"#)]
-#[case::an_object(r#"{"search_pipeline":{}}"#, Some(json!({})), "{}")]
+#[case::a_name(r#"{"search_pipeline":"p","size":1}"#, Some(json!("p")), r#"{                      "size":1}"#)]
+#[case::the_last(
+    "{\"size\": 1,\n \"search_pipeline\": 5 }",
+    Some(json!(5)),
+    "{\"size\": 1 \n                      }"
+)]
+#[case::between(
+    r#"{"a": 1, "search_pipeline": "p" , "size": 1}"#,
+    Some(json!("p")),
+    r#"{"a": 1,                          "size": 1}"#
+)]
+#[case::an_object(r#"{"search_pipeline":{}}"#, Some(json!({})), "{                    }")]
 #[case::elsewhere(
     r#"{ "aggs": {"search_pipeline": {}} }"#,
     None,
