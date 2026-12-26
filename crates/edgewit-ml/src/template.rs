@@ -19,9 +19,17 @@ const MAX_BYTES: usize = 100 * 1024 * 1024;
 ///
 /// A value holds a placeholder that leads back to itself, or the text becomes too long.
 pub fn fill(text: &str, prefix: &str, values: &Texts) -> Result<String, Refusal> {
-    let start = format!("${{{prefix}.");
+    fill_from(text, &format!("${{{prefix}."), values)
+}
+
+/// `text` with each placeholder that begins with `start` and ends with `}` filled in as [`fill`] does.
+///
+/// # Errors
+///
+/// Those of [`fill`].
+pub fn fill_from(text: &str, start: &str, values: &Texts) -> Result<String, Refusal> {
     let mut out = String::new();
-    append(&mut out, text, &start, values, &mut Vec::new())?;
+    append(&mut out, text, start, values, &mut Vec::new())?;
     Ok(out)
 }
 
@@ -129,6 +137,12 @@ pub fn escaped(value: &str) -> String {
     ) {
         return value.to_owned();
     }
+    quoted(value)
+}
+
+/// `value` as it stands between the quotes of a text in JSON.
+#[must_use]
+pub fn quoted(value: &str) -> String {
     let quoted = Value::from(value).to_string();
     quoted[1..quoted.len() - 1].to_owned()
 }

@@ -1,4 +1,5 @@
-//! `ext` in the body of a search: what plugins want to know. The `rerank` processor reads its part there (ADR 0343).
+//! `ext` in the body of a search: what plugins want to know. The processors `rerank` and
+//! `ml_inference` read theirs there (ADR 0343, ADR 0345).
 
 use super::request::unknown_key;
 use crate::{
@@ -7,7 +8,7 @@ use crate::{
 };
 
 /// The parts that there are.
-const KNOWN: [&str; 1] = ["rerank"];
+const KNOWN: [&str; 2] = ["ml_inference", "rerank"];
 
 /// Refuses a part for a plugin that Edgewit has nothing of.
 pub(super) fn check(field: &Field) -> Result<(), IndexError> {

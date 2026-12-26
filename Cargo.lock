@@ -979,6 +979,7 @@ dependencies = [
  "crc32fast",
  "earcut",
  "edgewit-hunspell",
+ "edgewit-ml",
  "edgewit-testkit-mmdb",
  "edgewit-wordpiece",
  "encoding_rs",

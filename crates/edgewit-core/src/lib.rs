@@ -32,6 +32,7 @@ pub mod id;
 pub mod if_match;
 pub mod if_version;
 pub mod index_stats;
+mod inference;
 pub mod ingest;
 pub mod ip;
 pub mod ism;

@@ -85,67 +85,87 @@ pub(crate) fn pairs(text: &str) -> Result<Vec<(&str, &str)>, IndexError> {
     Ok(std::iter::from_fn(|| lines.next().zip(lines.next())).collect())
 }
 
-/// The searches in `body`, those without an index on `default` (`None` for all indices), and as the URL's `query` says for
-/// all of them; the answer in place of one whose pipeline is not there, or fails.
-fn items(
-    engine: &Engine,
+/// What holds for every search of a request.
+struct Every<'a> {
+    engine: &'a Engine,
+    /// Who asks models, and on which node.
+    by: (&'a Node, Option<&'a Subject>),
+    /// The index of a search that names none; `None` for all indices.
+    default: Option<&'a str>,
+    /// What the URL says.
+    query: &'a [(String, String)],
+}
+
+/// The searches in `body`; the answer in place of one whose pipeline is not there, or fails.
+async fn items(
     body: &[u8],
-    default: Option<&str>,
-    query: &[(String, String)],
+    every: &Every<'_>,
 ) -> Result<Vec<Result<Item, Value>>, OpenSearchError> {
-    let as_int = options::total_as_int(query)?;
-    let names = params::boolean(query, "typed_keys")?.into();
-    let every = params::last(query, "search_type");
-    search_type(every)?;
-    pairs(&String::from_utf8_lossy(body))?
-        .into_iter()
-        .map(|(line, body)| {
-            let header = header::read(line, default.unwrap_or("_all"))?;
-            let raw = Bytes::copy_from_slice(body.as_bytes());
-            let raw = if as_int {
-                options::whole_total(raw)?
-            } else {
-                raw
-            };
-            let (own, raw) = piped::take(raw);
-            let parsed = match piped::parse(&raw) {
-                Err(error) if error.is_of_read() => {
-                    return Ok(Err(OpenSearchError::from(error).body()));
-                }
-                parsed => parsed?,
-            };
-            let dfs = search_type(header.search_type.as_deref().or(every))?;
-            let is_on_some = header.names_indices || default.is_some();
-            let asked = Asked {
-                named: None,
-                own,
-                index: is_on_some.then_some(header.index.as_str()),
-                routing: header.routing.clone(),
-            };
-            let (piped, mut parsed, raw) = match Piped::prepare(engine, asked, parsed, raw) {
-                Ok(prepared) => prepared,
-                Err(refused) => return Ok(Err(refused.body())),
-            };
-            parsed.names = names;
-            parsed.dfs = dfs;
-            if let Err(refused) = search::hybrid::check(&parsed) {
-                return Ok(Err(OpenSearchError::from(refused).body()));
-            }
-            let raw = timeout::or_default(&mut parsed, raw);
-            let routing = match &piped {
-                Some(piped) => piped.routing(),
-                None => header.routing,
-            };
-            Ok(Ok(Item {
-                index: header.index,
-                parsed,
-                raw,
-                routing,
-                options: header.options,
-                piped,
-            }))
-        })
-        .collect()
+    search_type(params::last(every.query, "search_type"))?;
+    let body = String::from_utf8_lossy(body);
+    let mut items = Vec::new();
+    for pair in pairs(&body)? {
+        items.push(item(pair, every).await?);
+    }
+    Ok(items)
+}
+
+async fn item(
+    (line, body): (&str, &str),
+    every: &Every<'_>,
+) -> Result<Result<Item, Value>, OpenSearchError> {
+    let &Every {
+        engine,
+        by,
+        default,
+        query,
+    } = every;
+    let header = header::read(line, default.unwrap_or("_all"))?;
+    let raw = Bytes::copy_from_slice(body.as_bytes());
+    let raw = if options::total_as_int(query)? {
+        options::whole_total(raw)?
+    } else {
+        raw
+    };
+    let (own, raw) = piped::take(raw);
+    let parsed = match piped::parse(&raw) {
+        Err(error) if error.is_of_read() => {
+            return Ok(Err(OpenSearchError::from(error).body()));
+        }
+        parsed => parsed?,
+    };
+    let of_all = params::last(query, "search_type");
+    let dfs = search_type(header.search_type.as_deref().or(of_all))?;
+    let is_on_some = header.names_indices || default.is_some();
+    let asked = Asked {
+        named: None,
+        own,
+        index: is_on_some.then_some(header.index.as_str()),
+        routing: header.routing.clone(),
+    };
+    let prepared = Box::pin(Piped::prepare(by, engine, asked, (parsed, raw))).await;
+    let (piped, mut parsed, raw) = match prepared {
+        Ok(prepared) => prepared,
+        Err(refused) => return Ok(Err(refused.body())),
+    };
+    parsed.names = params::boolean(query, "typed_keys")?.into();
+    parsed.dfs = dfs;
+    if let Err(refused) = search::hybrid::check(&parsed) {
+        return Ok(Err(OpenSearchError::from(refused).body()));
+    }
+    let raw = timeout::or_default(&mut parsed, raw);
+    let routing = match &piped {
+        Some(piped) => piped.routing(),
+        None => header.routing,
+    };
+    Ok(Ok(Item {
+        index: header.index,
+        parsed,
+        raw,
+        routing,
+        options: header.options,
+        piped,
+    }))
 }
 
 async fn run(
@@ -166,7 +186,13 @@ async fn run(
         node,
         ..
     } = state;
-    let items = items(&engine, body, index, query)?;
+    let every = Every {
+        engine: &engine,
+        by: (&node, reader.subject()),
+        default: index,
+        query,
+    };
+    let items = items(body, &every).await?;
     let as_int = options::total_as_int(query)?;
     let done = |mut responses: Vec<Value>| {
         if as_int {

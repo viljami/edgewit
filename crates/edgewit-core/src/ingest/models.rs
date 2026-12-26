@@ -22,6 +22,8 @@ pub enum Wish {
     Words,
     /// How well it answers this question.
     Score(String),
+    /// All that it says when a model of this function gets the text as the body of a `_predict`.
+    Answer(String),
 }
 
 /// Texts that the model `model` is asked about in one request.

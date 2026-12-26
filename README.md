@@ -43,6 +43,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **[Rank with a model](https://viljami.github.io/edgewit/guides/reranking/):** the `rerank` processor has a model put the best hits first (22.7.0).
 - **[Search by words that a model finds](https://viljami.github.io/edgewit/guides/sparse-search/):** `neural_sparse` finds texts with other words for
   the same thing, and shows which words matched (22.9.0).
+- **[Ask a model anything](https://viljami.github.io/edgewit/guides/ask-a-model/):** the `ml_inference` processors send documents, searches and hits to any
+  model, to tag, translate, rewrite or sum up (vNEXT).
 - **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small models for embeddings, rankings and words run on the machine itself, without a
   network or a GPU (22.7.0).
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing

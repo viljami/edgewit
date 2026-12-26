@@ -15,9 +15,16 @@ use axum::{
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
-use edgewit_core::{engine::Engine, search::neural};
+use edgewit_core::{
+    engine::Engine,
+    error::IndexError,
+    ingest::models::{Models, Wish},
+    search::neural,
+    search_pipeline::Pipeline,
+};
+use edgewit_security::Subject;
 use futures_util::{StreamExt as _, stream};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tower::ServiceExt;
 
 use self::asking::Asking;
@@ -25,6 +32,8 @@ use crate::{
     error::OpenSearchError,
     indexed_shapes::{has_query, named_by, target},
     limits::is_too_large,
+    ml::asked,
+    node::Node,
     params,
     search::piped::Asked,
     sent_on,
@@ -91,7 +100,11 @@ struct Search {
 impl Search {
     /// `None` for one that has none, or a wrong one: the search itself refuses that.
     fn read(text: &str) -> Option<Self> {
-        let mut body: Value = serde_json::from_str(text).ok()?;
+        Self::of(serde_json::from_str(text).ok()?)
+    }
+
+    /// As [`Search::read`], for a `body` that is read already.
+    fn of(mut body: Value) -> Option<Self> {
         let mut found = Vec::new();
         neural::each(&mut body, &mut |query| {
             found.push(Asking::read(query));
@@ -103,21 +116,27 @@ impl Search {
         (!found.is_empty()).then_some(Self { body, found })
     }
 
-    /// Gives the queries without a model the one of the search's pipeline; whether every query is right then.
-    fn complete(&mut self, engine: &Engine, named: Option<&str>, index: &str) -> bool {
+    /// The pipeline of the search, which the request `named` or whose index is `index`.
+    fn pipeline(
+        &self,
+        engine: &Engine,
+        (named, index): (Option<&str>, &str),
+    ) -> Result<Option<Pipeline>, OpenSearchError> {
         let own = self.body.get("search_pipeline").cloned();
-        let index = (!index.is_empty()).then_some(index);
-        let mut pipeline = None;
+        let asked = Asked {
+            named,
+            own: own.filter(|own| own.is_object() || own.is_string()),
+            index: (!index.is_empty()).then_some(index),
+            routing: None,
+        };
+        asked.pipeline(engine)
+    }
+
+    /// Gives the queries without a model the one of the `pipeline`; whether every query is right then.
+    fn complete(&mut self, pipeline: &Result<Option<&Pipeline>, OpenSearchError>) -> bool {
         for found in &mut self.found {
             let Ok(asking) = found else { continue };
             if let Some(field) = asking.without_model() {
-                let asked = || Asked {
-                    named,
-                    own: own.clone().filter(|own| own.is_object() || own.is_string()),
-                    index,
-                    routing: None,
-                };
-                let pipeline = pipeline.get_or_insert_with(|| asked().pipeline(engine));
                 let given = match pipeline {
                     Ok(Some(pipeline)) => pipeline.model_for(field).map_err(Into::into),
                     Ok(None) => Ok(None),
@@ -141,6 +160,40 @@ impl Search {
             }
         }
         true
+    }
+
+    /// What the models are asked: each text once, however many queries have it.
+    fn asked(&self) -> Vec<Asking> {
+        let mut asked: Vec<Asking> = Vec::new();
+        for asking in self.found.iter().flatten() {
+            if asking.model().is_some() && !asked.iter().any(|other| other.is_same(asking)) {
+                asked.push(asking.clone());
+            }
+        }
+        asked
+    }
+
+    /// The search with `answers`, those of the models to `asked`.
+    fn answered(mut self, asked: &[Asking], answers: &[Answer]) -> Value {
+        let mut found = self.found.iter();
+        neural::each(&mut self.body, &mut |query| match found.next() {
+            Some(Ok(asking)) => {
+                let at = asked.iter().position(|other| other.is_same(asking));
+                match at.map(|at| &answers[at]) {
+                    Some(Ok(answer)) => asking.answered(query, answer.clone()),
+                    Some(Err((kind, reason, status))) => {
+                        neural::refuse(query, (kind, reason, *status));
+                    }
+                    None => {}
+                }
+            }
+            Some(Err(refused)) => {
+                let (kind, reason) = refused.said();
+                neural::refuse(query, (kind, reason, refused.status().as_u16()));
+            }
+            None => {}
+        });
+        self.body
     }
 }
 
@@ -177,16 +230,14 @@ impl Context {
         let Some(mut search) = Search::read(text) else {
             return Ok(None);
         };
-        if !search.complete(&self.engine, named, index) {
+        let pipeline = search.pipeline(&self.engine, (named, index));
+        let pipeline = pipeline.as_ref().map(Option::as_ref).map_err(Clone::clone);
+        // What the queries are is known only when that has run: see [`resolved`].
+        let is_later = matches!(pipeline, Ok(Some(pipeline)) if pipeline.asks_first());
+        if is_later || !search.complete(&pipeline) {
             return Ok(None);
         }
-        // Each text once, however many queries have it.
-        let mut asked: Vec<Asking> = Vec::new();
-        for asking in search.found.iter().flatten() {
-            if asking.model().is_some() && !asked.iter().any(|other| other.is_same(asking)) {
-                asked.push(asking.clone());
-            }
-        }
+        let asked = search.asked();
         if asked.is_empty() && search.found.iter().all(Result::is_ok) {
             return Ok(None);
         }
@@ -196,26 +247,61 @@ impl Context {
         let answers: Vec<_> = answers.collect();
         let answers: Vec<_> = stream::iter(answers).buffered(AT_ONCE).collect().await;
         let answers = answers.into_iter().collect::<Result<Vec<Answer>, _>>()?;
-        let mut found = search.found.iter();
-        neural::each(&mut search.body, &mut |query| match found.next() {
-            Some(Ok(asking)) => {
-                let at = asked.iter().position(|other| other.is_same(asking));
-                match at.map(|at| &answers[at]) {
-                    Some(Ok(answer)) => asking.answered(query, answer.clone()),
-                    Some(Err((kind, reason, status))) => {
-                        neural::refuse(query, (kind, reason, *status));
-                    }
-                    None => {}
-                }
-            }
-            Some(Err(refused)) => {
-                let (kind, reason) = refused.said();
-                neural::refuse(query, (kind, reason, refused.status().as_u16()));
-            }
-            None => {}
-        });
-        Ok(Some(search.body.to_string()))
+        Ok(Some(search.answered(&asked, &answers).to_string()))
     }
+}
+
+/// `search` with what models of `node` say to its queries, for a search that its `pipeline` made with the help of a model.
+pub(crate) async fn resolved(
+    search: Map<String, Value>,
+    pipeline: &Pipeline,
+    (node, caller): (&Node, Option<&Subject>),
+) -> Map<String, Value> {
+    let Some(mut read) = Search::of(Value::Object(search.clone())) else {
+        return search;
+    };
+    if !read.complete(&Ok(Some(pipeline))) {
+        return search;
+    }
+    let asked = read.asked();
+    let mut models = Models::default();
+    for asking in &asked {
+        // Nothing is known yet: this only says what to ask.
+        let _ = known(&mut models, asking);
+    }
+    asked::ask(node, &mut models, caller).await;
+    let answers = asked.iter().map(|asking| known(&mut models, asking));
+    let answers: Vec<_> = answers.collect();
+    match read.answered(&asked, &answers) {
+        Value::Object(search) => search,
+        _ => search,
+    }
+}
+
+/// What `models` know of the answer to `asking`, whose model is asked if they do not.
+fn known(models: &mut Models, asking: &Asking) -> Answer {
+    let (algorithm, body) = asking.call();
+    let wish = Wish::Answer(algorithm.to_owned());
+    let model = asking.model().unwrap_or_default();
+    let answer = models.answers(model, wish, &[&body.to_string()], 1);
+    match answer {
+        Ok(answers) => {
+            let answer = answers.and_then(|answers| answers.into_iter().next());
+            asking.found(&mut answer.unwrap_or_default())
+        }
+        Err(refused) => Err(said_of(refused)),
+    }
+}
+
+/// The type of `refused`, its reason and its status.
+fn said_of(refused: IndexError) -> (String, String, u16) {
+    let refused = OpenSearchError::from(refused);
+    let (kind, reason) = refused.said();
+    (
+        kind.to_owned(),
+        reason.to_owned(),
+        refused.status().as_u16(),
+    )
 }
 
 /// The call of the model of `asking`, as the caller of `parts`.

@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/filter-query-processor/>
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/oversample-processor/>
 
+mod ml_inference;
 mod routing;
 mod two_phase;
 mod visit;
@@ -24,7 +25,7 @@ const DEFAULT_SIZE: u64 = 10;
 
 /// One change of a search.
 pub trait Step: Debug + Send + Sync {
-    /// Changes `body`, that of a `_search`.
+    /// Changes `body`, that of a `_search`. A step that has to ask a model leaves it as it is, and runs again.
     ///
     /// # Errors
     ///
@@ -34,6 +35,11 @@ pub trait Step: Debug + Send + Sync {
     /// The models that it gives `neural` queries which name none (ADR 0341).
     fn models(&self) -> Option<&DefaultModels> {
         None
+    }
+
+    /// Whether it asks a model what to make of the search.
+    fn asks_model(&self) -> bool {
+        false
     }
 }
 
@@ -82,6 +88,7 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
             let by_field = by_field.unwrap_or_default();
             Ok(Box::new(DefaultModels { every, by_field }))
         }
+        "ml_inference" => ml_inference::parse(config),
         "neural_sparse_two_phase_processor" => two_phase::parse(config),
         _ => routing::parse(config)?.ok_or_else(|| unknown(config.kind())),
     }

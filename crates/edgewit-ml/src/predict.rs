@@ -12,7 +12,7 @@ use crate::{
     post,
     pre::{self, Input},
     similarity::Call,
-    template::{body, escaped, fill},
+    template::{body, escaped, fill, quoted},
     tensor::{Output, Tensor},
 };
 
@@ -183,6 +183,9 @@ fn parts(connector: &Connector, input: &Input) -> Result<Vec<Input>, Refusal> {
         .collect())
 }
 
+/// What follows a name in a parameter that has its value as text.
+const AS_TEXT: &str = ".toString()";
+
 /// The parameters of the connector, and over them those of the call.
 fn parameters(connector: &Connector, input: &Input) -> Result<Texts, Refusal> {
     let function = connector.predict()?.pre_process_function.as_deref();
@@ -199,6 +202,8 @@ fn parameters(connector: &Connector, input: &Input) -> Result<Texts, Refusal> {
     let raw = brought.get(RAW).cloned().unwrap_or_default();
     let is_raw = |name: &str| raw.split(',').any(|known| known.trim() == name);
     let mut parameters = connector.parameters.clone();
+    let mut plain = parameters.clone();
+    plain.extend(brought.clone());
     for (name, value) in brought {
         let value = if is_raw(&name) {
             value
@@ -207,7 +212,22 @@ fn parameters(connector: &Connector, input: &Input) -> Result<Texts, Refusal> {
         };
         parameters.insert(name, value);
     }
+    for name in as_text(&parameters) {
+        if let Some(value) = plain.get(&name) {
+            parameters.insert(format!("{name}{AS_TEXT}"), quoted(value));
+        }
+    }
     Ok(parameters)
+}
+
+/// The names of the values that `parameters` have in them as `${parameters.name.toString()}`: as text, lists and objects
+/// too.
+fn as_text(parameters: &Texts) -> Vec<String> {
+    let parts = parameters
+        .values()
+        .flat_map(|value| value.split("${parameters.").skip(1));
+    let names = parts.filter_map(|rest| rest.split_once('}')?.0.strip_suffix(AS_TEXT));
+    names.map(str::to_owned).collect()
 }
 
 impl Plan {
