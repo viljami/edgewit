@@ -443,15 +443,6 @@ fn term(body: &Node) -> Result<Query, IndexError> {
     })
 }
 
-/// One of the `values` of `ids`.
-fn id(item: &Node) -> Result<String, IndexError> {
-    if let Kind::Array(_) = item.kind {
-        let why = format!("expected value but got [{}]", item.token());
-        return Err(IndexError::of(ErrorKind::IllegalStateException, why));
-    }
-    super::params::text(item)
-}
-
 fn ids(body: &Node) -> Result<Query, IndexError> {
     let mut boost_value = 1.0;
     let mut values = Vec::new();
@@ -461,7 +452,7 @@ fn ids(body: &Node) -> Result<Query, IndexError> {
                 values = items
                     .iter()
                     .map(|item| {
-                        id(item).map_err(|why| {
+                        super::params::item(item).map_err(|why| {
                             let what = "failed to parse field [values]";
                             wrapped(
                                 IndexError::x_content(item.pos, "ids", what, Some(why)),

@@ -75,6 +75,15 @@ pub fn text(node: &Node) -> Result<String, IndexError> {
     }
 }
 
+/// One of a list of texts.
+pub fn item(item: &Node) -> Result<String, IndexError> {
+    if let Kind::Array(_) = item.kind {
+        let why = format!("expected value but got [{}]", item.token());
+        return Err(IndexError::of(ErrorKind::IllegalStateException, why));
+    }
+    text(item)
+}
+
 /// OpenSearch's error for a value that is not of the kind that `param` takes.
 pub fn refused(rule: &str, param: &Field) -> IndexError {
     let what = format!(

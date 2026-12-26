@@ -68,7 +68,16 @@ pub fn check(
     let lacking = named
         .into_iter()
         .find(|field| !is_mapped(ctx.mappings, field));
-    refuse(ctx, lacking.map(str::to_owned))
+    let marked = request
+        .highlight
+        .iter()
+        .flat_map(|highlight| &highlight.fields);
+    let mut marked = marked.filter_map(|field| field.query.as_deref());
+    let lacking = lacking.map(str::to_owned);
+    refuse(
+        ctx,
+        lacking.or_else(|| marked.find_map(|query| first(query, ctx.mappings))),
+    )
 }
 
 fn of_agg<'a>(agg: &'a Agg, named: &mut Vec<&'a str>) {

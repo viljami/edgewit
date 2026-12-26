@@ -48,7 +48,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         for (at, item) in items.iter().enumerate() {
             let after = items.get(at + 1).map_or(field.value.end, |next| next.pos);
             clauses.push(clause(item, after).map_err(|err| {
-                let pos = err.position().unwrap_or(match item.fields() {
+                let pos = err.place().unwrap_or(match item.fields() {
                     Some([]) => item.end,
                     _ => item.pos,
                 });

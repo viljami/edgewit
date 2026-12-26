@@ -2,12 +2,17 @@
 
 use std::{borrow::Cow, collections::HashMap};
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use tantivy::DocId;
 
 use super::{
     super::{aliased, metadata::Names, query::Query, request::SearchRequest},
-    FieldOptions, Highlight, length,
+    FieldOptions, Fragmenter, Highlight, Highlighter, Scanner,
+    found::Sought,
+    length,
+    passages::Word,
+    plain,
+    shown::{self, Texts},
     terms::{self, Matcher},
     values::{self, Values},
 };
@@ -24,6 +29,8 @@ pub struct Marker<'a> {
     highlight: &'a Highlight,
     mappings: &'a Mappings,
     matchers: Vec<Matcher>,
+    /// What the `highlight_query` of each of the fields looks for, for those with one.
+    own: Vec<Option<Vec<Matcher>>>,
     /// The field aliases, and the fields they stand for.
     aliases: Vec<(String, &'a str)>,
     /// The longest value to split into words, and the index that says so.
@@ -57,6 +64,7 @@ impl<'a> Markers<'a> {
 #[derive(Default)]
 struct Shown {
     doc: DocId,
+    id: String,
     fragments: Map<String, Value>,
     offsets: Map<String, Value>,
 }
@@ -75,10 +83,24 @@ pub struct Token<'a> {
 impl<'a> Marker<'a> {
     #[must_use]
     pub fn new(highlight: &'a Highlight, query: &Query, mappings: &'a Mappings) -> Self {
+        Self::by(highlight, query, (mappings, None))
+    }
+
+    fn by(
+        highlight: &'a Highlight,
+        query: &Query,
+        (mappings, names): (&'a Mappings, Option<Names<'_>>),
+    ) -> Self {
+        let sought = |query: &Query| terms::of(&aliased::query(query, mappings, names), mappings);
+        let own = highlight
+            .fields
+            .iter()
+            .map(|options| options.query.as_deref().map(sought));
         Self {
             highlight,
             mappings,
-            matchers: terms::of(&aliased::query(query, mappings, None), mappings),
+            matchers: sought(query),
+            own: own.collect(),
             aliases: mappings.aliases(),
             longest: None,
         }
@@ -88,11 +110,10 @@ impl<'a> Marker<'a> {
     #[must_use]
     pub fn of(highlight: &'a Highlight, query: &Query, meta: &'a IndexMeta) -> Self {
         let names = Names::of(meta).to_mark();
-        let query = aliased::query(query, &meta.mappings, Some(names));
         let longest = meta.settings.highlighted();
         Self {
             longest: longest.map(|longest| (longest, meta.name.as_str())),
-            ..Self::new(highlight, &query, &meta.mappings)
+            ..Self::by(highlight, query, (&meta.mappings, Some(names)))
         }
     }
 
@@ -101,16 +122,22 @@ impl<'a> Marker<'a> {
     ///
     /// # Errors
     ///
-    /// OpenSearch's for a value longer than the index allows.
+    /// OpenSearch's for a value longer than the index allows, and for a highlighter that is not there or cannot be used
+    /// for a field.
     pub fn mark(
         &self,
         (source, doc): (&Value, DocId),
         hit: &mut Map<String, Value>,
     ) -> Result<(), IndexError> {
+        let id = hit.get("_id").and_then(Value::as_str);
         let mut out = Shown {
             doc,
+            id: id.unwrap_or_default().to_owned(),
             ..Shown::default()
         };
+        for options in &self.highlight.fields {
+            self.check(options)?;
+        }
         for (path, values) in &values::of(source) {
             let Some(field) = fields::lookup(self.mappings, path) else {
                 continue;
@@ -151,20 +178,33 @@ impl<'a> Marker<'a> {
 
     /// The `values` of [`Marker::known`], each one token: OpenSearch normalizes them once more to look for them.
     fn whole<'v>(&self, path: &str, values: &'v [Cow<'_, str>]) -> Vec<Token<'v>> {
-        let normalizer = self.mappings.normalizer(path);
-        let values = values.iter().enumerate();
         values
-            .map(|(value, text)| Token {
-                text: match &normalizer {
-                    Some(normalizer) => Cow::Owned(normalizer.normalize(text)),
-                    None => Cow::Borrowed(text),
-                },
-                position: value,
-                value,
-                start: 0,
-                end: text.len(),
-            })
+            .iter()
+            .enumerate()
+            .map(|(value, text)| self.token(path, (value, text)))
             .collect()
+    }
+
+    /// The tokens of one value of the `field` at `path`, as if it had no other.
+    fn alone<'v>(&self, path: &str, field: &FieldType, value: &'v str) -> Vec<Token<'v>> {
+        match field {
+            FieldType::Text(field) => split(&[Cow::Borrowed(value)], field),
+            _ => vec![self.token(path, (0, value))],
+        }
+    }
+
+    /// The one token of the value `text`, with its number, of the `keyword` field at `path`.
+    fn token<'v>(&self, path: &str, (value, text): (usize, &'v str)) -> Token<'v> {
+        Token {
+            text: match self.mappings.normalizer(path) {
+                Some(normalizer) => Cow::Owned(normalizer.normalize(text)),
+                None => Cow::Borrowed(text),
+            },
+            position: value,
+            value,
+            start: 0,
+            end: text.len(),
+        }
     }
 
     /// Adds the fragments of the field at `path` to `out`, under its own name and those of its aliases.
@@ -182,6 +222,117 @@ impl<'a> Marker<'a> {
         Ok(())
     }
 
+    /// Refuses `options` that no field, or not the one they name, can be highlighted with.
+    fn check(&self, options: &FieldOptions) -> Result<(), IndexError> {
+        let name = &options.pattern;
+        if let Highlighter::Unknown(unknown) = &options.highlighter {
+            return Err(IndexError::illegal_argument(format!(
+                "unknown highlighter type [{unknown}] for the field [{name}]"
+            )));
+        }
+        let path = self.mappings.target(name);
+        match fields::lookup(self.mappings, &path) {
+            Some(field) if !name.contains('*') => self.check_field((name, &path), field, options),
+            _ => Ok(()),
+        }
+    }
+
+    /// Refuses `options` that the field at `path` cannot be highlighted with.
+    fn check_field(
+        &self,
+        (name, path): (&str, &str),
+        field: &FieldType,
+        options: &FieldOptions,
+    ) -> Result<(), IndexError> {
+        let is_text = matches!(field, FieldType::Text(_));
+        match options.highlighter {
+            Highlighter::Unified
+                if is_text
+                    && options.number_of_fragments != 0
+                    && options.scanner == Scanner::Chars =>
+            {
+                Err(IndexError::illegal_argument(
+                    "Invalid boundary scanner type: chars",
+                ))
+            }
+            Highlighter::Vectors if !self.has_places(path) => {
+                Err(IndexError::illegal_argument(format!(
+                    "the field [{name}] should be indexed with term vector with position offsets to be used with fast \
+                     vector highlighter"
+                )))
+            }
+            Highlighter::Plain if options.number_of_fragments != 0 => match &options.fragmenter {
+                Fragmenter::Unknown(unknown) => Err(IndexError::illegal_argument(format!(
+                    "unknown fragmenter option [{unknown}] for the field [{name}]"
+                ))),
+                _ => Ok(()),
+            },
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether `fvh` can highlight the field at `path`.
+    fn has_places(&self, path: &str) -> bool {
+        let kept = self.mappings.term_vector(path);
+        kept.is_some_and(|kept| kept.starts_with("with_positions_offsets"))
+    }
+
+    /// The settings for the field at `path` with the name `name`, and their number.
+    fn options(&self, name: &str, path: &str, field: &FieldType) -> Option<(usize, &FieldOptions)> {
+        let mut all = self.highlight.fields.iter().enumerate();
+        // The last ones win.
+        all.rfind(|(_, options)| {
+            let is_all = options.pattern.contains('*');
+            // OpenSearch highlights fields of other types only by their whole names, and with a pattern leaves out those
+            // that a highlighter cannot do.
+            let is_left_out = is_all
+                && (self.mappings.typed_parts(path).is_some()
+                    || !matches!(field, FieldType::Text(_) | FieldType::Keyword)
+                    || options.highlighter == Highlighter::Vectors && !self.has_places(path));
+            glob_matches(&options.pattern, name) && !is_left_out
+        })
+    }
+
+    /// The words of `values`, those of the field at `path`, that `matchers` find by the analyzers of that field and of
+    /// those in `also`.
+    fn words(
+        &self,
+        matchers: &[&Matcher],
+        values: &[Cow<'_, str>],
+        (path, also): (&str, &[Cow<'_, str>]),
+        last: Option<i32>,
+    ) -> (Texts, Vec<Word>) {
+        let texts = Texts::of(values);
+        let mut sought = Sought::by(matchers);
+        let mut words = Vec::new();
+        for path in also.iter().map(AsRef::as_ref).chain([path]) {
+            let tokens = match fields::lookup(self.mappings, path) {
+                Some(FieldType::Text(field)) => split(values, field),
+                Some(FieldType::Keyword) => self.whole(path, values),
+                _ => continue,
+            };
+            // OpenSearch then does not read the text again.
+            let is_kept = self.mappings.keeps_vectors(path)
+                || self.mappings.keeps_offsets(path) && !sought.has_patterns();
+            let last = last.filter(|_| !is_kept);
+            for found in sought.among(&tokens) {
+                let token = &tokens[found.token];
+                let is_within = last.is_none_or(|last| length::is_within(token, values, last));
+                if token.start < token.end && is_within {
+                    words.push(Word {
+                        value: token.value,
+                        start: texts.unit(token.value, token.start),
+                        end: texts.unit(token.value, token.end),
+                        term: found.term,
+                        count: found.count,
+                    });
+                }
+            }
+        }
+        words.sort_unstable();
+        (texts, words)
+    }
+
     /// Adds the fragments of the field at `path` to `out` as `name`, if it has any.
     fn field(
         &self,
@@ -190,29 +341,39 @@ impl<'a> Marker<'a> {
         values: &Values<'_>,
         out: &mut Shown,
     ) -> Result<(), IndexError> {
-        let options = self
-            .highlight
-            .fields
-            .iter()
-            .find(|options| glob_matches(&options.pattern, name));
-        let Some(options) = options.filter(|_| self.mappings.is_indexed(path)) else {
+        let options = self.options(name, path, field);
+        let Some((at, options)) = options.filter(|_| self.mappings.is_indexed(path)) else {
             return Ok(());
         };
-        // OpenSearch highlights a field of this type only by its whole name.
-        if options.pattern.contains('*') && self.mappings.typed_parts(path).is_some() {
+        if !matches!(field, FieldType::Text(_) | FieldType::Keyword) {
             return Ok(());
         }
-        let matchers: Vec<&Matcher> = self
-            .matchers
+        self.check_field((name, path), field, options)?;
+        let also: Vec<_> = options
+            .matched
             .iter()
-            .filter(|matcher| !self.highlight.require_field_match || matcher.field == path)
+            .map(|name| self.mappings.target(name))
             .collect();
-        if matchers.is_empty() {
+        let matchers = self.own[at].as_ref().unwrap_or(&self.matchers).iter();
+        let matchers: Vec<&Matcher> = matchers
+            .filter(|matcher| {
+                !options.require_field_match
+                    || matcher.field == path
+                    || also.iter().any(|also| *also == matcher.field)
+            })
+            .collect();
+        if options.highlighter == Highlighter::Plain {
+            let matchers: Vec<&Matcher> = matchers
+                .into_iter()
+                .filter(|matcher| !options.require_field_match || matcher.field == path)
+                .collect();
+            return self.plain((name, path), (field, options), values, &matchers, out);
+        }
+        if matchers.is_empty() && options.no_match_size <= 0 {
             return Ok(());
         }
-        let last = if self.mappings.keeps_offsets(path) {
+        if self.mappings.keeps_offsets(path) {
             length::check(self.longest, options, None)?;
-            None
         } else {
             let read = length::Read {
                 name,
@@ -220,146 +381,80 @@ impl<'a> Marker<'a> {
                 doc: out.doc,
             };
             length::check(self.longest, options, Some(&read))?;
-            options.last_start
-        };
+        }
+        let is_whole = matches!(field, FieldType::Keyword);
         let sent = values;
         let known: Values<'_>;
-        let values = if matches!(field, FieldType::Keyword) {
+        let values = if is_whole {
             known = self.known(path, values);
             &known
         } else {
             values
         };
-        let (places, values) = (&values.places, &values.texts);
-        let tokens = match field {
-            FieldType::Text(field) => words(values, field),
-            FieldType::Keyword => self.whole(path, values),
-            _ => return Ok(()),
-        };
-        let mut marked = vec![false; tokens.len()];
-        for matcher in matchers {
-            matcher.mark(&tokens, &mut marked);
+        let (texts, mut words) =
+            self.words(&matchers, &values.texts, (path, &also), options.last_start);
+        let fragments = shown::fragments(&texts, &words, options, (is_whole, self.highlight.html));
+        if fragments.is_empty() {
+            return Ok(());
         }
-        let mut spans = vec![Vec::new(); values.len()];
-        let found = tokens
-            .iter()
-            .zip(marked)
-            .filter(|(token, marked)| *marked && token.start < token.end)
-            .filter(|(token, _)| last.is_none_or(|last| length::is_within(token, values, last)));
-        let mut found: Vec<&Token<'_>> = found.map(|(token, _)| token).collect();
-        found.sort_by_key(|token| (token.value, token.start, token.end));
-        for token in found {
-            let spans: &mut Vec<(usize, usize)> = &mut spans[token.value];
-            match spans.last_mut() {
-                // Tokens that overlap, such as the pairs of `cjk`, are one mark. As in Lucene, it ends with the last one,
-                // also when that one is in another.
-                Some(last) if token.start < last.1 => last.1 = token.end,
-                _ => spans.push((token.start, token.end)),
+        out.fragments.insert(name.to_owned(), fragments.into());
+        if options.offsets && !words.is_empty() {
+            if is_whole {
+                // The places are those in the value as it was sent, before its field's normalizer.
+                for word in &mut words {
+                    word.end = sent.at(values.places[word.value]).encode_utf16().count();
+                }
             }
-        }
-        let hit = values
-            .iter()
-            .zip(&spans)
-            .filter(|(_, spans)| !spans.is_empty());
-        let fragments: Vec<Value> = if matches!(field, FieldType::Keyword) {
-            let most = match options.number_of_fragments {
-                0 => usize::MAX,
-                most => most,
-            };
-            hit.take(most)
-                .map(|(value, _)| self.tagged(value).into())
-                .collect()
-        } else {
-            hit.flat_map(|(value, spans)| self.fragments(options, value, spans))
-                .map(Value::String)
-                .collect()
-        };
-        if !fragments.is_empty() {
-            out.fragments.insert(name.to_owned(), fragments.into());
-            if options.offsets {
-                let found = values.iter().zip(places).zip(&spans);
-                let found = found.flat_map(|((text, &place), spans)| match field {
-                    FieldType::Keyword if !spans.is_empty() => {
-                        let sent = sent.at(place);
-                        offsets(place, sent, &[(0, sent.len())])
-                    }
-                    _ => offsets(place, text, spans),
-                });
-                out.offsets.insert(name.to_owned(), found.collect());
-            }
+            let offsets = shown::offsets(&words, &values.places);
+            out.offsets.insert(name.to_owned(), offsets);
         }
         Ok(())
     }
 
-    fn escape(&self, piece: &str) -> String {
-        if self.highlight.html {
-            html(piece)
-        } else {
-            piece.to_owned()
-        }
-    }
-
-    fn tagged(&self, piece: &str) -> String {
-        let tag = |tags: &[String], default: &str| {
-            tags.first()
-                .map_or_else(|| default.to_owned(), Clone::clone)
-        };
-        let pre = tag(&self.highlight.pre_tags, "<em>");
-        let post = tag(&self.highlight.post_tags, "</em>");
-        format!("{pre}{}{post}", self.escape(piece))
-    }
-
-    /// The fragments of a `text` value with a word in them that `spans` marks.
-    fn fragments(
+    /// Adds what [`plain`] shows of the field at `path` to `out` as `name`.
+    fn plain(
         &self,
-        options: &FieldOptions,
-        text: &str,
-        spans: &[(usize, usize)],
-    ) -> Vec<String> {
-        let render = |start: usize, end: usize| {
-            let mut out = String::new();
-            let mut at = start;
-            for &(from, to) in spans
-                .iter()
-                .filter(|(from, to)| *from >= start && *to <= end)
-            {
-                out.push_str(&self.escape(&text[at..from]));
-                out.push_str(&self.tagged(&text[from..to]));
-                at = to;
-            }
-            out.push_str(&self.escape(&text[at..end]));
-            out
+        (name, path): (&str, &str),
+        (field, options): (&FieldType, &FieldOptions),
+        values: &Values<'_>,
+        matchers: &[&Matcher],
+        out: &mut Shown,
+    ) -> Result<(), IndexError> {
+        let known: Values<'_>;
+        let values = if matches!(field, FieldType::Keyword) {
+            known = self.known(path, values);
+            &known.texts
+        } else {
+            &values.texts
         };
-        let (size, most) = (options.fragment_size, options.number_of_fragments);
-        if most == 0 || text.chars().count() <= size {
-            return vec![render(0, text.len())];
+        length::check(self.longest, options, None)?;
+        length::check_each(self.longest, options, (name, &out.id), values)?;
+        let read = values
+            .iter()
+            .map(|value| length::cut(value, options.last_start));
+        let read: Vec<Cow<'_, str>> = read.map(Cow::Borrowed).collect();
+        let tokens: Vec<Vec<Token<'_>>> = read
+            .iter()
+            .map(|value| self.alone(path, field, value))
+            .collect();
+        let style = (options, self.highlight.html);
+        let mut fragments = plain::fragments(&Texts::of(&read), &tokens, matchers, style);
+        if fragments.is_empty()
+            && let (Some(first), 1..) = (values.first(), options.no_match_size)
+        {
+            let tokens = self.alone(path, field, first);
+            fragments.extend(plain::beginning(first, &tokens, options.no_match_size));
         }
-        chunks(text, size)
-            .into_iter()
-            .filter(|(start, end)| spans.iter().any(|(from, to)| from >= start && to <= end))
-            .take(most)
-            .map(|(start, end)| render(start, end))
-            .collect()
+        if !fragments.is_empty() {
+            let fragments: Vec<Value> = fragments.into_iter().map(Value::String).collect();
+            out.fragments.insert(name.to_owned(), fragments.into());
+        }
+        Ok(())
     }
-}
-
-/// Where the `spans` of `text`, the field's value number `place`, stand: in UTF-16 units, as those of `_analyze`.
-fn offsets(place: usize, text: &str, spans: &[(usize, usize)]) -> Vec<Value> {
-    let (mut at, mut units) = (0, 0);
-    let mut to = |end: usize| {
-        units += text[at..end].encode_utf16().count();
-        at = end;
-        units
-    };
-    let places = spans.iter().map(|&(start, end)| {
-        let (start, end) = (to(start), to(end));
-        json!({"value": place, "start_offset": start, "end_offset": end})
-    });
-    places.collect()
 }
 
 /// The tokens of a `text` field, at the positions the index has them.
-fn words<'a>(values: &[Cow<'a, str>], field: &TextField) -> Vec<Token<'a>> {
+fn split<'a>(values: &[Cow<'_, str>], field: &TextField) -> Vec<Token<'a>> {
     let analyzed = field.index_analyzer().analyze_values(values);
     let tokens = analyzed.into_iter().enumerate();
     tokens
@@ -372,44 +467,4 @@ fn words<'a>(values: &[Cow<'a, str>], field: &TextField) -> Vec<Token<'a>> {
             end: token.end,
         })
         .collect()
-}
-
-/// `text` cut between words into pieces of at most `size` characters (a longer word is a piece of its own).
-fn chunks(text: &str, size: usize) -> Vec<(usize, usize)> {
-    let mut out: Vec<(usize, usize)> = Vec::new();
-    for (start, end) in runs(text, |c| !c.is_whitespace()) {
-        match out.last_mut() {
-            Some(last) if text[last.0..end].chars().count() <= size => last.1 = end,
-            _ => out.push((start, end)),
-        }
-    }
-    out
-}
-
-/// The byte ranges of the longest runs of characters that pass `keep`.
-fn runs(text: &str, keep: impl Fn(char) -> bool) -> Vec<(usize, usize)> {
-    let mut out = Vec::new();
-    let mut start = None;
-    for (at, c) in text.char_indices() {
-        match (keep(c), start) {
-            (true, None) => start = Some(at),
-            (false, Some(from)) => {
-                out.push((from, at));
-                start = None;
-            }
-            _ => {}
-        }
-    }
-    if let Some(from) = start {
-        out.push((from, text.len()));
-    }
-    out
-}
-
-fn html(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#x27;")
 }
