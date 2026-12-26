@@ -15,6 +15,8 @@ It runs in three places:
 | [Before a search](#before-a-search) | Correct or rewrite the question, or write the query |
 | [After a search](#after-a-search) | Say something about the hits |
 
+For a question that the hits answer there is [a processor of its own](../answers-from-documents/).
+
 ## A model to ask
 
 Any model [behind a connector](../models/) will do. This one talks, and gets the text as `text` and what to do with it as `task`. With
