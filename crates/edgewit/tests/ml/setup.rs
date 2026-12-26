@@ -4,7 +4,13 @@ use std::sync::{Arc, Mutex};
 
 use axum::{Json, Router, extract::State, http::HeaderMap, http::Method, routing::post};
 use axum_test::TestServer;
-use edgewit::{config, detectors::job, forward::run::Source, ml::Ml, node::Node};
+use edgewit::{
+    config,
+    detectors::job,
+    forward::run::Source,
+    ml::{Ml, containers::retention},
+    node::Node,
+};
 use edgewit_core::{catalog::Catalog, engine::Engine};
 use rstest::fixture;
 use serde_json::{Value, json};
@@ -139,6 +145,7 @@ pub fn serve_with(data: &TempDir, config: &config::ml::Ml) -> TestServer {
         node,
         cluster: None,
     };
+    retention::job::start(source.clone());
     // It also lets the node ask itself.
     job::start(source, app.clone());
     TestServer::new(edgewit::neural_queries::layer(app, engine))

@@ -135,6 +135,18 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_plugins/_ml/memory_containers/_create", &["post"]),
     ("/_plugins/_ml/memory_containers/_search", &["get", "post"]),
     (
+        "/_plugins/_ml/memory_containers/_retention/_dry_run",
+        &["post"],
+    ),
+    (
+        "/_plugins/_ml/memory_containers/_retention/_execute",
+        &["post"],
+    ),
+    (
+        "/_plugins/_ml/memory_containers/{id}/_retention/_dry_run",
+        &["post"],
+    ),
+    (
         "/_plugins/_ml/memory_containers/{id}",
         &["delete", "get", "put"],
     ),

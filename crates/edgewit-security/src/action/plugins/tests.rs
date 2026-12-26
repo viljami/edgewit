@@ -250,6 +250,9 @@ fn agents_need_permissions(#[case] method: &str, #[case] path: &str, #[case] act
 #[case::memory("GET", "/c/memories/working/m", cluster(&["cluster:admin/opensearch/ml/memory_containers/memory/get"]))]
 #[case::memory_update("PUT", "/c/memories/working/m", cluster(&["cluster:admin/opensearch/ml/memory_containers/memory/update"]))]
 #[case::memory_delete("DELETE", "/c/memories/working/m", cluster(&["cluster:admin/opensearch/ml/memory_containers/memory/delete"]))]
+#[case::run_out("POST", "/_retention/_execute", cluster(&["cluster:admin/opensearch/ml/memory_containers/retention/execute"]))]
+#[case::what_would_run_out("POST", "/_retention/_dry_run", cluster(&["cluster:admin/opensearch/ml/memory_containers/retention_dry_run"]))]
+#[case::what_would_run_out_there("POST", "/c/_retention/_dry_run", cluster(&["cluster:admin/opensearch/ml/memory_containers/retention_dry_run"]))]
 #[case::unknown("PUT", "/c/memories", cluster(&[UNCLASSIFIED]))]
 fn memory_containers_need_permissions(
     #[case] method: &str,
