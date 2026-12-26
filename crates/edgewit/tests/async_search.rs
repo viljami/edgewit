@@ -40,6 +40,19 @@ async fn with_logs(data: &TempDir) -> TestServer {
     server
 }
 
+/// A node whose searches of `slow` take long.
+async fn with_slow(data: &TempDir) -> TestServer {
+    let server = node(data);
+    let written: Value = server
+        .post("/slow/_bulk?refresh=true")
+        .content_type("application/x-ndjson")
+        .bytes(slow::documents().into())
+        .await
+        .json();
+    assert_eq!(written["errors"], false);
+    server
+}
+
 /// Submits `body` to `target`, an index and parameters.
 async fn submit(server: &TestServer, target: (&str, &str), body: &str) -> TestResponse {
     let (index, query) = target;
@@ -85,14 +98,7 @@ async fn until(server: &TestServer, name: &str, expected: u64) {
 #[tokio::test]
 async fn a_search_that_runs_is_shown_and_stops_when_deleted_or_abandoned() {
     let data = tempfile::tempdir().expect("a directory");
-    let server = node(&data);
-    let written: Value = server
-        .post("/slow/_bulk?refresh=true")
-        .content_type("application/x-ndjson")
-        .bytes(slow::documents().into())
-        .await
-        .json();
-    assert_eq!(written["errors"], false);
+    let server = with_slow(&data).await;
     let search = slow::search(&json!({}));
 
     let running: Value = submit(
@@ -130,10 +136,14 @@ async fn a_search_that_runs_is_shown_and_stops_when_deleted_or_abandoned() {
 #[tokio::test]
 async fn a_search_that_runs_for_too_long_is_gone() {
     let data = tempfile::tempdir().expect("a directory");
-    let server = with_logs(&data).await;
-    set(&server, "max_search_running_time", json!("0ms")).await;
+    let server = with_slow(&data).await;
+    set(&server, "max_search_running_time", json!("100ms")).await;
 
-    let answer = submit(&server, ("logs", "keep_on_completion=true"), "{}").await;
+    let target = (
+        "slow",
+        "keep_on_completion=true&wait_for_completion_timeout=1m",
+    );
+    let answer = submit(&server, target, &slow::search(&json!({}))).await;
 
     answer.assert_status(StatusCode::NOT_FOUND);
     assert_eq!(count(&server, "cancelled").await, 1);
