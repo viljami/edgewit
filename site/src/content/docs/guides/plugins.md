@@ -36,7 +36,7 @@ Every request to `/_plugins/_anomaly_detection` or a path under it now goes to t
 `/_plugins/...` paths, stay with Edgewit.
 
 A name is `_` followed by lowercase letters, digits, `_` or `-`. The names Edgewit serves itself (`_security`,
-`_sql`, `_ppl`, `_ism`, `_sm`, `_rollup`, `_asynchronous_search`) are refused. The URL is plain HTTP with a host and an optional port: run the sidecar
+`_sql`, `_ppl`, `_ism`, `_sm`, `_rollup`, `_transform`, `_asynchronous_search`) are refused. The URL is plain HTTP with a host and an optional port: run the sidecar
 on the same machine or a private container network. HTTPS to a sidecar is not supported yet.
 
 ## Permissions

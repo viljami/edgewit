@@ -373,7 +373,7 @@ curl -X PUT localhost:9200/logs/_doc/1 -H 'content-type: application/json' -d '{
 ```
 
 - Searches, `_refresh`, snapshots, the audit log and the security API go on.
-- ISM, rollups, retention and replication from other clusters wait. With `read_only_allow_delete`, retention goes on.
+- ISM, rollups, transforms, retention and replication from other clusters wait. With `read_only_allow_delete`, retention goes on.
 - Set it back to `null` in a request of its own. A request that changes another setting as well is refused.
 
 Make clients name what they delete:

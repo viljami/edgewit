@@ -168,6 +168,8 @@
 
 | `/_plugins/_rollup/jobs/…` | Index rollups |
 
+| `/_plugins/_transform/…` | [Transforms](../../guides/transforms/): a document for each group of documents, once or continuously, with `_preview` and `_explain` (vNEXT) |
+
 | `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); the conditions `max_total_size` and `min_free_disk` (7.14.0) |
 
 | `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0) |
