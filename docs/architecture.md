@@ -511,6 +511,12 @@ them on the cluster manager, and `stats` counts.
 `edgewit-core` reads `ext.ubi` (`search::ubi`), and `ubi` in `crates/edgewit` takes it out of the search before other nodes see it and
 writes the document when the answer is there, for `_search` and `_msearch`.
 
+**Answers from documents (ADR 0350).** `search::generative` reads `ext.generative_qa_parameters`. `search_pipeline::response::rag` is a
+processor that waits up to three times: for the conversation, for the answer and for the place where it is kept. Its `prompt` says what
+the model is told, and its `provider` how the server wants it and where its answer is. In `crates/edgewit`, `ml::asked` grants those
+wishes, the ones about conversations with `ml::memory`, which keeps them in two hidden indices with requests to the node's own API
+(`internal`) and serves `_plugins/_ml/memory`.
+
 ## Decisions
 
 Each decision is a file in [`docs/adr/`](adr/), named after its number and subject. `grep -h '^# ' docs/adr/*.md` lists
