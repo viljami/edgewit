@@ -5,6 +5,7 @@ mod adaptive;
 mod alerting;
 mod apis;
 mod as_one;
+mod async_search;
 mod auto_create;
 mod awareness;
 mod balance;
@@ -16,6 +17,8 @@ mod ccr;
 mod central;
 mod collapsed;
 mod conditions;
+#[path = "../common/cpu.rs"]
+mod cpu;
 mod data_streams;
 mod decommission;
 mod disk;

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use http::{Method, StatusCode};
 use serde_json::json;
 
-use super::{Cluster, slow};
+use super::{Cluster, cpu, slow};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn every_node_stops_at_the_timeout_and_when_the_client_leaves() {
@@ -47,7 +47,7 @@ async fn every_node_stops_at_the_timeout_and_when_the_client_leaves() {
             .iter()
             .map(|node| {
                 let child = node.child.as_ref().expect("a running node");
-                slow::cpu_ticks(child.id().expect("a process id"))
+                cpu::ticks(child.id().expect("a process id"))
             })
             .collect()
     };

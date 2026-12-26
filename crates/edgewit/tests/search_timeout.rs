@@ -1,6 +1,8 @@
 //! A search stops at its `timeout`, and when its client leaves (ADR 0115), on one node: the binary, so its CPU time
 //! is its own.
 
+#[path = "common/cpu.rs"]
+mod cpu;
 #[path = "common/slow.rs"]
 mod slow;
 
@@ -115,7 +117,7 @@ impl Node {
     }
 
     fn cpu_ticks(&self) -> u64 {
-        slow::cpu_ticks(self.child.id().expect("a running node"))
+        cpu::ticks(self.child.id().expect("a running node"))
     }
 
     /// Sends `body` to `path` and leaves after half a second, then asserts that the node soon stops working on it.
