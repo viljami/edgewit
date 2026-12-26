@@ -90,8 +90,8 @@ fn a_snapshot_action_is_parsed_and_rendered() {
 
 #[rstest]
 #[case::unsupported_action(
-    json!([{"name": "hot", "actions": [{"allocation": {}}]}]),
-    "Edgewit does not run the ISM action [allocation]"
+    json!([{"name": "hot", "actions": [{"search_only": {}}]}]),
+    "Edgewit does not run the ISM action [search_only]"
 )]
 #[case::snapshot_without_repository(
     json!([{"name": "hot", "actions": [{"snapshot": {"snapshot": "s"}}]}]),

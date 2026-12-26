@@ -5,6 +5,7 @@
 mod actions;
 mod budget;
 mod ism;
+mod jobs;
 mod sm;
 mod streams;
 
@@ -21,6 +22,8 @@ use tempfile::TempDir;
 pub(crate) struct Node {
     engine: Arc<Engine>,
     app: Router,
+    /// What the node is beside its indices, such as its channels.
+    pub(crate) state: Arc<edgewit::node::Node>,
     pub(crate) merges: Arc<ForceMerges>,
     pub(crate) server: TestServer,
     /// The bytes ISM finds free on a disk of 1 TiB, instead of the real disk.
@@ -48,7 +51,11 @@ pub(crate) async fn node() -> Node {
     ));
     engine.recover().unwrap();
     engine.repositories().allow(vec![repo.path().to_owned()]);
-    let app = edgewit::app(Arc::clone(&engine));
+    let state = Arc::new(edgewit::node::Node {
+        data_dir: data.path().to_owned(),
+        ..edgewit::node::Node::default()
+    });
+    let app = edgewit::app_with(Arc::clone(&engine), Arc::clone(&state));
     let server = TestServer::new(app.clone());
     server
         .put("/_snapshot/backups")
@@ -59,6 +66,7 @@ pub(crate) async fn node() -> Node {
     Node {
         engine,
         app,
+        state,
         merges: Arc::default(),
         server,
         free: None,

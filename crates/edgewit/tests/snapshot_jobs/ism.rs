@@ -13,7 +13,7 @@ pub const NOW: i64 = 1_700_000_000_000;
 /// One ISM run at `now`.
 pub async fn tick(node: &Node, now: i64) {
     let (engine, app) = node.parts();
-    let merges = Arc::clone(&node.merges);
+    let (state, merges) = (Arc::clone(&node.state), Arc::clone(&node.merges));
     let (data, free) = (node.data_dir(), node.free);
     let failures = tokio::task::spawn_blocking(move || {
         let storage = || {
@@ -21,7 +21,7 @@ pub async fn tick(node: &Node, now: i64) {
             storage.disk = free.map(|free| (1 << 40, free)).or(storage.disk);
             Ok(vec![storage])
         };
-        edgewit::sm_jobs::ism_tick(&engine, &app, &merges, &storage, now)
+        edgewit::sm_jobs::ism_tick(&engine, &state, &app, &merges, &storage, now)
     })
     .await
     .unwrap();
@@ -29,8 +29,13 @@ pub async fn tick(node: &Node, now: i64) {
 }
 
 pub async fn explain(node: &Node) -> Value {
-    let explained: Value = node.server.get("/_plugins/_ism/explain/logs").await.json();
-    explained["logs"].clone()
+    explain_index(node, "logs").await
+}
+
+pub async fn explain_index(node: &Node, index: &str) -> Value {
+    let path = format!("/_plugins/_ism/explain/{index}");
+    let explained: Value = node.server.get(&path).await.json();
+    explained[index].clone()
 }
 
 /// Manages `logs` with a policy whose one state takes a snapshot in `repository`, retried `retries` times.

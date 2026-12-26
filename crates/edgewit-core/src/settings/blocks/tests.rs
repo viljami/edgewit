@@ -150,3 +150,15 @@ fn a_client_cannot_turn_the_block_of_a_scaled_index_on() {
     let refused = Update::from_body(body.to_string().as_bytes());
     assert_eq!(refused.unwrap_err().reason, reason);
 }
+
+#[rstest]
+#[case(&json!({"write": true}), true, false)]
+#[case(&json!({"read": true}), false, true)]
+#[case(&json!({"write": false, "read": false, "read_only": true}), false, false)]
+fn the_blocks_of_a_copy_show(#[case] blocks: &Value, #[case] writes: bool, #[case] reads: bool) {
+    let blocks = meta("logs", blocks).settings.blocks;
+    assert_eq!(
+        (blocks.stops_writes(), blocks.stops_reads()),
+        (writes, reads)
+    );
+}
