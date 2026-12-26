@@ -57,3 +57,34 @@ The fields must be `text`, with the same analyzer for searches, and either all o
 | `2<-25% 9<-3` | 3 | 7 |
 
 The last two are conditions, which Edgewit reads since 16.2.0. Before, they asked for one word only. A value that is no number is a 400 since 17.0.0.
+
+## Exact words in quotes
+
+A field with the `english` analyzer finds "foxes" for "fox". A second field inside it keeps the words as they are, and
+`quote_field_suffix` sends whatever stands in quotes there (since vNEXT):
+
+```bash
+curl -X PUT 'localhost:9200/tales' -H 'content-type: application/json' -d '{
+  "mappings": {"properties": {"title": {
+    "type": "text", "analyzer": "english", "fields": {"exact": {"type": "text"}}
+  }}}
+}'
+curl -X POST 'localhost:9200/tales/_bulk?refresh=true' -H 'content-type: application/x-ndjson' -d '
+{"index": {"_id": "1"}}
+{"title": "The fox and the grapes"}
+{"index": {"_id": "2"}}
+{"title": "Foxes and hounds"}
+'
+```
+
+```json
+POST /tales/_search
+{"query": {"simple_query_string": {
+  "query": "\"foxes\"",
+  "fields": ["title"],
+  "quote_field_suffix": ".exact"
+}}}
+```
+
+With the quotes the only hit is `2`, without them both are. `query_string` has the parameter too. A field without one of
+that ending is searched as it is.

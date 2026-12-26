@@ -202,6 +202,7 @@
 
 | `hard_bounds` with only `min` or only `max` in `date_histogram` | a 500 when the query finds every document | works (14.0.0) |
 
+| `value_type: string` on dates, booleans, places and ranges | a 500 without a reason for dates, booleans and any `format`; the stored bytes as keys for places and ranges | a 400 that names the field (vNEXT) |
 | `geotile_grid` in a `composite` | a document with two places in one tile counts twice in it | counts once (19.4.0) |
 
 | `composite` pages of days | a page after the last day is a 500; with `order: desc` the second page starts with the first days again; with a `format` such as `yyyy` the pages never end | an empty page after the last day; the days before; after all days of that year (18.0.0) |
