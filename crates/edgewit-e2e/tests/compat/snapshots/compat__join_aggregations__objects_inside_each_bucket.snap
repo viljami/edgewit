@@ -1,0 +1,1416 @@
+---
+source: crates/edgewit-e2e/tests/compat/join_aggregations.rs
+expression: "aggregated(&name, asked).await"
+---
+[
+  [
+    {
+      "aggs": {
+        "k": {
+          "aggs": {
+            "x": {
+              "aggs": {
+                "y": {
+                  "aggs": {
+                    "f": {
+                      "filter": {
+                        "range": {
+                          "o.p": {
+                            "gte": 5
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "nested": {
+                    "path": "o"
+                  }
+                }
+              },
+              "children": {
+                "type": "a"
+              }
+            }
+          },
+          "terms": {
+            "field": "k"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "q0",
+          "_score": 1.0
+        },
+        {
+          "_id": "q1",
+          "_score": 1.0
+        },
+        {
+          "_id": "q10",
+          "_score": 1.0
+        },
+        {
+          "_id": "q11",
+          "_score": 1.0
+        },
+        {
+          "_id": "q12",
+          "_score": 1.0
+        },
+        {
+          "_id": "q13",
+          "_score": 1.0
+        },
+        {
+          "_id": "q14",
+          "_score": 1.0
+        },
+        {
+          "_id": "q15",
+          "_score": 1.0
+        },
+        {
+          "_id": "q16",
+          "_score": 1.0
+        },
+        {
+          "_id": "q17",
+          "_score": 1.0
+        },
+        {
+          "_id": "q18",
+          "_score": 1.0
+        },
+        {
+          "_id": "q19",
+          "_score": 1.0
+        },
+        {
+          "_id": "q2",
+          "_score": 1.0
+        },
+        {
+          "_id": "q3",
+          "_score": 1.0
+        },
+        {
+          "_id": "q4",
+          "_score": 1.0
+        },
+        {
+          "_id": "q5",
+          "_score": 1.0
+        },
+        {
+          "_id": "q6",
+          "_score": 1.0
+        },
+        {
+          "_id": "q7",
+          "_score": 1.0
+        },
+        {
+          "_id": "q8",
+          "_score": 1.0
+        },
+        {
+          "_id": "q9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 5,
+              "key": "k0",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 0,
+                  "f": {
+                    "doc_count": 0
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k1",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 150,
+                  "f": {
+                    "doc_count": 66
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k2",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 100,
+                  "f": {
+                    "doc_count": 44
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k3",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 50,
+                  "f": {
+                    "doc_count": 22
+                  }
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "k": {
+          "aggs": {
+            "x": {
+              "aggs": {
+                "y": {
+                  "aggs": {
+                    "f": {
+                      "filter": {
+                        "match": {
+                          "o.x": "two"
+                        }
+                      }
+                    }
+                  },
+                  "nested": {
+                    "path": "o"
+                  }
+                }
+              },
+              "children": {
+                "type": "a"
+              }
+            }
+          },
+          "terms": {
+            "field": "k"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "q0",
+          "_score": 1.0
+        },
+        {
+          "_id": "q1",
+          "_score": 1.0
+        },
+        {
+          "_id": "q10",
+          "_score": 1.0
+        },
+        {
+          "_id": "q11",
+          "_score": 1.0
+        },
+        {
+          "_id": "q12",
+          "_score": 1.0
+        },
+        {
+          "_id": "q13",
+          "_score": 1.0
+        },
+        {
+          "_id": "q14",
+          "_score": 1.0
+        },
+        {
+          "_id": "q15",
+          "_score": 1.0
+        },
+        {
+          "_id": "q16",
+          "_score": 1.0
+        },
+        {
+          "_id": "q17",
+          "_score": 1.0
+        },
+        {
+          "_id": "q18",
+          "_score": 1.0
+        },
+        {
+          "_id": "q19",
+          "_score": 1.0
+        },
+        {
+          "_id": "q2",
+          "_score": 1.0
+        },
+        {
+          "_id": "q3",
+          "_score": 1.0
+        },
+        {
+          "_id": "q4",
+          "_score": 1.0
+        },
+        {
+          "_id": "q5",
+          "_score": 1.0
+        },
+        {
+          "_id": "q6",
+          "_score": 1.0
+        },
+        {
+          "_id": "q7",
+          "_score": 1.0
+        },
+        {
+          "_id": "q8",
+          "_score": 1.0
+        },
+        {
+          "_id": "q9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 5,
+              "key": "k0",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 0,
+                  "f": {
+                    "doc_count": 0
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k1",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 150,
+                  "f": {
+                    "doc_count": 100
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k2",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 100,
+                  "f": {
+                    "doc_count": 67
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k3",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 50,
+                  "f": {
+                    "doc_count": 34
+                  }
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "k": {
+          "aggs": {
+            "x": {
+              "aggs": {
+                "y": {
+                  "aggs": {
+                    "f": {
+                      "filter": {
+                        "match_phrase": {
+                          "o.x": "two three"
+                        }
+                      }
+                    }
+                  },
+                  "nested": {
+                    "path": "o"
+                  }
+                }
+              },
+              "children": {
+                "type": "a"
+              }
+            }
+          },
+          "terms": {
+            "field": "k"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "q0",
+          "_score": 1.0
+        },
+        {
+          "_id": "q1",
+          "_score": 1.0
+        },
+        {
+          "_id": "q10",
+          "_score": 1.0
+        },
+        {
+          "_id": "q11",
+          "_score": 1.0
+        },
+        {
+          "_id": "q12",
+          "_score": 1.0
+        },
+        {
+          "_id": "q13",
+          "_score": 1.0
+        },
+        {
+          "_id": "q14",
+          "_score": 1.0
+        },
+        {
+          "_id": "q15",
+          "_score": 1.0
+        },
+        {
+          "_id": "q16",
+          "_score": 1.0
+        },
+        {
+          "_id": "q17",
+          "_score": 1.0
+        },
+        {
+          "_id": "q18",
+          "_score": 1.0
+        },
+        {
+          "_id": "q19",
+          "_score": 1.0
+        },
+        {
+          "_id": "q2",
+          "_score": 1.0
+        },
+        {
+          "_id": "q3",
+          "_score": 1.0
+        },
+        {
+          "_id": "q4",
+          "_score": 1.0
+        },
+        {
+          "_id": "q5",
+          "_score": 1.0
+        },
+        {
+          "_id": "q6",
+          "_score": 1.0
+        },
+        {
+          "_id": "q7",
+          "_score": 1.0
+        },
+        {
+          "_id": "q8",
+          "_score": 1.0
+        },
+        {
+          "_id": "q9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 5,
+              "key": "k0",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 0,
+                  "f": {
+                    "doc_count": 0
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k1",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 150,
+                  "f": {
+                    "doc_count": 50
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k2",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 100,
+                  "f": {
+                    "doc_count": 34
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k3",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 50,
+                  "f": {
+                    "doc_count": 17
+                  }
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "k": {
+          "aggs": {
+            "x": {
+              "aggs": {
+                "y": {
+                  "aggs": {
+                    "b": {
+                      "aggs": {
+                        "w": {
+                          "filter": {
+                            "match": {
+                              "t": "mug"
+                            }
+                          }
+                        }
+                      },
+                      "reverse_nested": {}
+                    }
+                  },
+                  "nested": {
+                    "path": "o"
+                  }
+                }
+              },
+              "children": {
+                "type": "a"
+              }
+            }
+          },
+          "terms": {
+            "field": "k"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "q0",
+          "_score": 1.0
+        },
+        {
+          "_id": "q1",
+          "_score": 1.0
+        },
+        {
+          "_id": "q10",
+          "_score": 1.0
+        },
+        {
+          "_id": "q11",
+          "_score": 1.0
+        },
+        {
+          "_id": "q12",
+          "_score": 1.0
+        },
+        {
+          "_id": "q13",
+          "_score": 1.0
+        },
+        {
+          "_id": "q14",
+          "_score": 1.0
+        },
+        {
+          "_id": "q15",
+          "_score": 1.0
+        },
+        {
+          "_id": "q16",
+          "_score": 1.0
+        },
+        {
+          "_id": "q17",
+          "_score": 1.0
+        },
+        {
+          "_id": "q18",
+          "_score": 1.0
+        },
+        {
+          "_id": "q19",
+          "_score": 1.0
+        },
+        {
+          "_id": "q2",
+          "_score": 1.0
+        },
+        {
+          "_id": "q3",
+          "_score": 1.0
+        },
+        {
+          "_id": "q4",
+          "_score": 1.0
+        },
+        {
+          "_id": "q5",
+          "_score": 1.0
+        },
+        {
+          "_id": "q6",
+          "_score": 1.0
+        },
+        {
+          "_id": "q7",
+          "_score": 1.0
+        },
+        {
+          "_id": "q8",
+          "_score": 1.0
+        },
+        {
+          "_id": "q9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 5,
+              "key": "k0",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "b": {
+                    "doc_count": 0,
+                    "w": {
+                      "doc_count": 0
+                    }
+                  },
+                  "doc_count": 0
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k1",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "b": {
+                    "doc_count": 50,
+                    "w": {
+                      "doc_count": 17
+                    }
+                  },
+                  "doc_count": 150
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k2",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "b": {
+                    "doc_count": 50,
+                    "w": {
+                      "doc_count": 17
+                    }
+                  },
+                  "doc_count": 100
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k3",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "b": {
+                    "doc_count": 50,
+                    "w": {
+                      "doc_count": 16
+                    }
+                  },
+                  "doc_count": 50
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "k": {
+          "aggs": {
+            "x": {
+              "aggs": {
+                "y": {
+                  "aggs": {
+                    "p": {
+                      "aggs": {
+                        "b": {
+                          "aggs": {
+                            "w": {
+                              "filter": {
+                                "match": {
+                                  "t": "mug"
+                                }
+                              }
+                            }
+                          },
+                          "reverse_nested": {}
+                        }
+                      },
+                      "terms": {
+                        "field": "o.p",
+                        "size": 3
+                      }
+                    }
+                  },
+                  "nested": {
+                    "path": "o"
+                  }
+                }
+              },
+              "children": {
+                "type": "a"
+              }
+            }
+          },
+          "terms": {
+            "field": "k"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "q0",
+          "_score": 1.0
+        },
+        {
+          "_id": "q1",
+          "_score": 1.0
+        },
+        {
+          "_id": "q10",
+          "_score": 1.0
+        },
+        {
+          "_id": "q11",
+          "_score": 1.0
+        },
+        {
+          "_id": "q12",
+          "_score": 1.0
+        },
+        {
+          "_id": "q13",
+          "_score": 1.0
+        },
+        {
+          "_id": "q14",
+          "_score": 1.0
+        },
+        {
+          "_id": "q15",
+          "_score": 1.0
+        },
+        {
+          "_id": "q16",
+          "_score": 1.0
+        },
+        {
+          "_id": "q17",
+          "_score": 1.0
+        },
+        {
+          "_id": "q18",
+          "_score": 1.0
+        },
+        {
+          "_id": "q19",
+          "_score": 1.0
+        },
+        {
+          "_id": "q2",
+          "_score": 1.0
+        },
+        {
+          "_id": "q3",
+          "_score": 1.0
+        },
+        {
+          "_id": "q4",
+          "_score": 1.0
+        },
+        {
+          "_id": "q5",
+          "_score": 1.0
+        },
+        {
+          "_id": "q6",
+          "_score": 1.0
+        },
+        {
+          "_id": "q7",
+          "_score": 1.0
+        },
+        {
+          "_id": "q8",
+          "_score": 1.0
+        },
+        {
+          "_id": "q9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 5,
+              "key": "k0",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 0,
+                  "p": {
+                    "buckets": [],
+                    "doc_count_error_upper_bound": 0,
+                    "sum_other_doc_count": 0
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k1",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 150,
+                  "p": {
+                    "buckets": [
+                      {
+                        "b": {
+                          "doc_count": 18,
+                          "w": {
+                            "doc_count": 6
+                          }
+                        },
+                        "doc_count": 18,
+                        "key": 3
+                      },
+                      {
+                        "b": {
+                          "doc_count": 17,
+                          "w": {
+                            "doc_count": 5
+                          }
+                        },
+                        "doc_count": 17,
+                        "key": 2
+                      },
+                      {
+                        "b": {
+                          "doc_count": 17,
+                          "w": {
+                            "doc_count": 6
+                          }
+                        },
+                        "doc_count": 17,
+                        "key": 4
+                      }
+                    ],
+                    "doc_count_error_upper_bound": 0,
+                    "sum_other_doc_count": 98
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k2",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 100,
+                  "p": {
+                    "buckets": [
+                      {
+                        "b": {
+                          "doc_count": 12,
+                          "w": {
+                            "doc_count": 6
+                          }
+                        },
+                        "doc_count": 12,
+                        "key": 1
+                      },
+                      {
+                        "b": {
+                          "doc_count": 12,
+                          "w": {
+                            "doc_count": 0
+                          }
+                        },
+                        "doc_count": 12,
+                        "key": 2
+                      },
+                      {
+                        "b": {
+                          "doc_count": 12,
+                          "w": {
+                            "doc_count": 6
+                          }
+                        },
+                        "doc_count": 12,
+                        "key": 6
+                      }
+                    ],
+                    "doc_count_error_upper_bound": 0,
+                    "sum_other_doc_count": 64
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k3",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 50,
+                  "p": {
+                    "buckets": [
+                      {
+                        "b": {
+                          "doc_count": 6,
+                          "w": {
+                            "doc_count": 6
+                          }
+                        },
+                        "doc_count": 6,
+                        "key": 0
+                      },
+                      {
+                        "b": {
+                          "doc_count": 6,
+                          "w": {
+                            "doc_count": 0
+                          }
+                        },
+                        "doc_count": 6,
+                        "key": 1
+                      },
+                      {
+                        "b": {
+                          "doc_count": 6,
+                          "w": {
+                            "doc_count": 0
+                          }
+                        },
+                        "doc_count": 6,
+                        "key": 4
+                      }
+                    ],
+                    "doc_count_error_upper_bound": 0,
+                    "sum_other_doc_count": 32
+                  }
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "k": {
+          "aggs": {
+            "x": {
+              "aggs": {
+                "y": {
+                  "filter": {
+                    "nested": {
+                      "path": "o",
+                      "query": {
+                        "match": {
+                          "o.x": "two"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "children": {
+                "type": "a"
+              }
+            }
+          },
+          "terms": {
+            "field": "k"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "q0",
+          "_score": 1.0
+        },
+        {
+          "_id": "q1",
+          "_score": 1.0
+        },
+        {
+          "_id": "q10",
+          "_score": 1.0
+        },
+        {
+          "_id": "q11",
+          "_score": 1.0
+        },
+        {
+          "_id": "q12",
+          "_score": 1.0
+        },
+        {
+          "_id": "q13",
+          "_score": 1.0
+        },
+        {
+          "_id": "q14",
+          "_score": 1.0
+        },
+        {
+          "_id": "q15",
+          "_score": 1.0
+        },
+        {
+          "_id": "q16",
+          "_score": 1.0
+        },
+        {
+          "_id": "q17",
+          "_score": 1.0
+        },
+        {
+          "_id": "q18",
+          "_score": 1.0
+        },
+        {
+          "_id": "q19",
+          "_score": 1.0
+        },
+        {
+          "_id": "q2",
+          "_score": 1.0
+        },
+        {
+          "_id": "q3",
+          "_score": 1.0
+        },
+        {
+          "_id": "q4",
+          "_score": 1.0
+        },
+        {
+          "_id": "q5",
+          "_score": 1.0
+        },
+        {
+          "_id": "q6",
+          "_score": 1.0
+        },
+        {
+          "_id": "q7",
+          "_score": 1.0
+        },
+        {
+          "_id": "q8",
+          "_score": 1.0
+        },
+        {
+          "_id": "q9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 5,
+              "key": "k0",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 0
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k1",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 50
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k2",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 50
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k3",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 34
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "k": {
+          "aggs": {
+            "x": {
+              "aggs": {
+                "y": {
+                  "aggs": {
+                    "z": {
+                      "aggs": {
+                        "b": {
+                          "aggs": {
+                            "w": {
+                              "filter": {
+                                "match": {
+                                  "t": "mug"
+                                }
+                              }
+                            }
+                          },
+                          "reverse_nested": {}
+                        }
+                      },
+                      "nested": {
+                        "path": "o"
+                      }
+                    }
+                  },
+                  "filter": {
+                    "match": {
+                      "t": "red"
+                    }
+                  }
+                }
+              },
+              "children": {
+                "type": "a"
+              }
+            }
+          },
+          "terms": {
+            "field": "k"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      [
+        {
+          "_id": "q0",
+          "_score": 1.0
+        },
+        {
+          "_id": "q1",
+          "_score": 1.0
+        },
+        {
+          "_id": "q10",
+          "_score": 1.0
+        },
+        {
+          "_id": "q11",
+          "_score": 1.0
+        },
+        {
+          "_id": "q12",
+          "_score": 1.0
+        },
+        {
+          "_id": "q13",
+          "_score": 1.0
+        },
+        {
+          "_id": "q14",
+          "_score": 1.0
+        },
+        {
+          "_id": "q15",
+          "_score": 1.0
+        },
+        {
+          "_id": "q16",
+          "_score": 1.0
+        },
+        {
+          "_id": "q17",
+          "_score": 1.0
+        },
+        {
+          "_id": "q18",
+          "_score": 1.0
+        },
+        {
+          "_id": "q19",
+          "_score": 1.0
+        },
+        {
+          "_id": "q2",
+          "_score": 1.0
+        },
+        {
+          "_id": "q3",
+          "_score": 1.0
+        },
+        {
+          "_id": "q4",
+          "_score": 1.0
+        },
+        {
+          "_id": "q5",
+          "_score": 1.0
+        },
+        {
+          "_id": "q6",
+          "_score": 1.0
+        },
+        {
+          "_id": "q7",
+          "_score": 1.0
+        },
+        {
+          "_id": "q8",
+          "_score": 1.0
+        },
+        {
+          "_id": "q9",
+          "_score": 1.0
+        }
+      ],
+      {
+        "k": {
+          "buckets": [
+            {
+              "doc_count": 5,
+              "key": "k0",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 33,
+                  "z": {
+                    "b": {
+                      "doc_count": 0,
+                      "w": {
+                        "doc_count": 0
+                      }
+                    },
+                    "doc_count": 0
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k1",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 33,
+                  "z": {
+                    "b": {
+                      "doc_count": 33,
+                      "w": {
+                        "doc_count": 17
+                      }
+                    },
+                    "doc_count": 99
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k2",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 34,
+                  "z": {
+                    "b": {
+                      "doc_count": 34,
+                      "w": {
+                        "doc_count": 17
+                      }
+                    },
+                    "doc_count": 68
+                  }
+                }
+              }
+            },
+            {
+              "doc_count": 5,
+              "key": "k3",
+              "x": {
+                "doc_count": 50,
+                "y": {
+                  "doc_count": 33,
+                  "z": {
+                    "b": {
+                      "doc_count": 33,
+                      "w": {
+                        "doc_count": 16
+                      }
+                    },
+                    "doc_count": 33
+                  }
+                }
+              }
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      }
+    ]
+  ]
+]

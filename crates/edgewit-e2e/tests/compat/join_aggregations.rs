@@ -2,12 +2,14 @@
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/children/>
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/parent/>
 
+use std::fmt::Write as _;
+
 use insta::assert_json_snapshot;
 use serde_json::{Value, json};
 
 use crate::{
     call::ok,
-    index::delete_index_quietly,
+    index::{delete_index_quietly, put_index, unique_name},
     join::{answers, posts},
 };
 
@@ -163,5 +165,57 @@ async fn named_by_others() {
     let path = format!("/{name}/_search?typed_keys=true");
     let typed = ok("POST", &path, Some(&body)).await;
     assert_json_snapshot!("typed", typed["aggregations"]);
+    delete_index_quietly(&name).await;
+}
+
+/// Queries on objects, and back on documents, inside the children of several buckets.
+#[tokio::test]
+async fn objects_inside_each_bucket() {
+    let name = unique_name("join-objects");
+    let object =
+        json!({"type": "nested", "properties": {"p": {"type": "integer"}, "x": {"type": "text"}}});
+    let body = json!({"settings": {"number_of_shards": 1}, "mappings": {"properties": {
+        "j": {"type": "join", "relations": {"q": "a"}}, "k": {"type": "keyword"}, "n": {"type": "integer"},
+        "t": {"type": "text"}, "o": object,
+    }}});
+    assert_eq!(put_index(&name, Some(&body)).await.status(), 200);
+    let mut lines = String::new();
+    let mut add = |id: String, source: Value| {
+        writeln!(lines, "{}\n{source}", json!({"index": {"_id": id}})).unwrap();
+    };
+    for n in 0..20 {
+        add(
+            format!("q{n}"),
+            json!({"j": "q", "k": format!("k{}", n % 4)}),
+        );
+    }
+    for n in 0..200_usize {
+        let texts = ["one two", "two three", "four"];
+        let wares = ["red mug", "blue cup", "red cup"];
+        let objects = (0..n % 4).map(|at| json!({"p": (n + at) % 9, "x": texts[(n / 4 + at) % 3]}));
+        let source = json!({
+            "j": {"name": "a", "parent": format!("q{}", n * 7 % 20)}, "n": n % 50,
+            "t": wares[n % 3], "o": objects.collect::<Vec<_>>(),
+        });
+        add(format!("a{n}"), source);
+    }
+    let path = format!("/{name}/_bulk?refresh=true&routing=1");
+    assert_eq!(ok("POST", &path, Some(&lines)).await["errors"], false);
+    let back = json!({"reverse_nested": {}, "aggs": {"w": {"filter": {"match": {"t": "mug"}}}}});
+    let on_objects = |aggs: Value| json!({"nested": {"path": "o"}, "aggs": aggs});
+    let asked = [
+        on_objects(json!({"f": {"filter": {"range": {"o.p": {"gte": 5}}}}})),
+        on_objects(json!({"f": {"filter": {"match": {"o.x": "two"}}}})),
+        on_objects(json!({"f": {"filter": {"match_phrase": {"o.x": "two three"}}}})),
+        on_objects(json!({"b": back})),
+        on_objects(json!({"p": {"terms": {"field": "o.p", "size": 3}, "aggs": {"b": back}}})),
+        json!({"filter": {"nested": {"path": "o", "query": {"match": {"o.x": "two"}}}}}),
+        json!({"filter": {"match": {"t": "red"}}, "aggs": {"z": on_objects(json!({"b": back}))}}),
+    ];
+    let asked = asked.map(|inside| {
+        let children = to("children", "a", &json!({"y": inside}));
+        json!({"k": {"terms": {"field": "k"}, "aggs": {"x": children}}})
+    });
+    assert_json_snapshot!(aggregated(&name, asked).await);
     delete_index_quietly(&name).await;
 }
