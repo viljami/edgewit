@@ -928,7 +928,7 @@ With
 ## Which fields do these indices have
 
 `_field_caps` lists fields by name or pattern over many indices, with their types and whether they can be searched and
-aggregated. With daily indices, an `index_filter` asks only those of the days you look at (vNEXT):
+aggregated. With daily indices, an `index_filter` asks only those of the days you look at (22.11.0):
 
 ```sh
 curl -X POST 'localhost:9200/logs-*/_field_caps?fields=*' -H 'Content-Type: application/json' -d '{

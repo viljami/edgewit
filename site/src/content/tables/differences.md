@@ -232,7 +232,7 @@
 
 | Groups of searches (`stats`) | no limit | a shard counts 1,000 groups (19.1.0) |
 
-| `_field_caps` with an `index_filter` | each shard's dates are compared with a `range` | the dates of the whole index are (vNEXT) |
+| `_field_caps` with an `index_filter` | each shard's dates are compared with a `range` | the dates of the whole index are (22.11.0) |
 
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 
