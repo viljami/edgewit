@@ -50,6 +50,19 @@ async fn kept(path: &str) -> Value {
     panic!("the result of {path} is not kept");
 }
 
+/// The refusal of a search that is not there. OpenSearch looks for it in an index that the first kept result creates,
+/// and answers 503 until that has a shard.
+async fn gone(method: &str, path: &str) -> (u16, String, String) {
+    for _ in 0..100 {
+        let refusal = refused(method, path, None).await;
+        if refusal.0 != 503 {
+            return refusal;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("{method} {path} is unavailable");
+}
+
 /// How long `answer`'s search is kept after its start, in milliseconds.
 fn lifetime(answer: &Value) -> i64 {
     let time = |name: &str| answer[name].as_i64().expect("a time");
@@ -92,7 +105,7 @@ async fn a_quick_search_answers_at_once_and_is_gone() {
     );
     let id = answer["id"].as_str().expect("an id");
     assert_eq!(
-        refused("GET", &path(&answer), None).await,
+        gone("GET", &path(&answer)).await,
         (
             404,
             "resource_not_found_exception".to_owned(),
@@ -141,7 +154,7 @@ async fn a_kept_result_is_read_extended_and_deleted() {
     let deleted = ok("DELETE", &path(&answer), None).await;
     assert_eq!(deleted, json!({"acknowledged": true}));
     for method in ["GET", "DELETE"] {
-        let (status, _, _) = refused(method, &path(&answer), None).await;
+        let (status, _, _) = gone(method, &path(&answer)).await;
         assert_eq!(status, 404, "{method}");
     }
     delete_index_quietly(&name).await;
@@ -210,7 +223,7 @@ async fn an_error_of_the_search_is_in_the_answer(
     assert_eq!(answer["error"]["type"], kind, "{answer}");
     assert!(answer["error"].get("root_cause").is_none(), "{answer}");
     assert!(answer.get("response").is_none(), "{answer}");
-    let (status, _, _) = refused("GET", &path(&answer), None).await;
+    let (status, _, _) = gone("GET", &path(&answer)).await;
     assert_eq!(status, 404);
     delete_index_quietly(&name).await;
 }
