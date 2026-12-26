@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-relevance"
-version = "0.0.0"
+version = "23.4.0"
 dependencies = [
  "num-traits",
  "rstest",
