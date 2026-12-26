@@ -87,6 +87,7 @@ export default defineConfig({
 						{ label: 'Rank with a model', slug: 'guides/reranking' },
 						{ label: 'Learning to rank', slug: 'guides/learning-to-rank' },
 						{ label: 'Ask a model anything', slug: 'guides/ask-a-model' },
+						{ label: 'Answers from your documents', slug: 'guides/answers-from-documents' },
 						{ label: 'Models inside Edgewit', slug: 'guides/models-inside-edgewit' },
 						{ label: 'Highlighting', slug: 'guides/highlighting' },
 						{ label: 'The words of a document', slug: 'guides/words-of-a-document' },

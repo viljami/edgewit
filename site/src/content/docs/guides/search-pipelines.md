@@ -143,9 +143,10 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | `sort` | Puts the list in `field` in order: `"order": "asc"` or `"desc"` |
 | `rerank` | Sorts the hits by the scores of [a model that reads them](../reranking/), or by a number that they have (22.7.0) |
 | `ml_inference` | Shows with the hits [what a model says of them](../ask-a-model/#after-a-search) (22.10.0) |
+| `retrieval_augmented_generation` | Has a model [answer a question out of the hits](../answers-from-documents/) (vNEXT) |
 | `split` | Cuts the text in `field` into a list, at each match of the regular expression `separator` |
 
-`sort` and `split` write to `target_field` when it is given. All but `rerank` and `ml_inference` change `_source` and `fields`, and read a field by its whole
+`sort` and `split` write to `target_field` when it is given. All but `rerank`, `ml_inference` and `retrieval_augmented_generation` change `_source` and `fields`, and read a field by its whole
 name: `address.city` inside an object is not reached.
 
 Each processor takes a `tag`, a `description`, and `ignore_failure`: `true` goes on without the processor when it fails.
