@@ -124,6 +124,7 @@ fn of_settings(settings: &Value) -> Result<Vec<String>, IndexError> {
             return Err(error);
         }
     }
+    read.settings.check_active_in_template(settings)?;
     let mut faults: Vec<String> = read
         .wrong
         .iter()

@@ -170,6 +170,7 @@ impl SortField {
             index: &meta.name,
             uuid: &meta.uuid,
             documents: true,
+            allows_unmapped: meta.settings.query_rules().allows_unmapped,
             masks: meta.masked_fields.as_ref(),
         };
         specs.iter().map(|spec| on.field(spec)).collect()
@@ -186,6 +187,7 @@ impl SortField {
             index: ctx.index,
             uuid: ctx.uuid,
             documents: false,
+            allows_unmapped: ctx.rules.allows_unmapped,
             masks: None,
         };
         specs.iter().map(|spec| on.field(spec)).collect()
@@ -202,6 +204,7 @@ impl SortField {
             index: "",
             uuid: "",
             documents: true,
+            allows_unmapped: true,
             masks: None,
         };
         specs.iter().map(|spec| on.field(spec)).collect()

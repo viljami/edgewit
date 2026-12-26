@@ -103,6 +103,7 @@ impl Catalog {
             meta.settings.keep_in(remote.clone());
         }
         meta.settings.check_search_replicas()?;
+        meta.settings.check_active_copies()?;
         let mut indices = self.lock();
         data_stream::check_new(&indices, &meta)?;
         check_free(&indices, &meta.name)?;

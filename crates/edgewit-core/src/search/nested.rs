@@ -12,7 +12,7 @@ use super::{
     compile::{Compiled, Context},
     full_text::{flag, text},
     knn::Near,
-    named,
+    limits, named,
     query::{self, Query, boost, unsupported},
     uncreated,
 };
@@ -74,15 +74,18 @@ pub struct Nesting<'a> {
     candidates: bool,
     /// Whether words are counted by object, where the documents tell them apart, and not by document.
     counts_objects: bool,
+    /// How many `nested` parts of the request it is in, below which its queries are checked.
+    depth: usize,
 }
 
 impl<'a> Nesting<'a> {
-    /// For queries on `objects`, whose documents `near` finds.
+    /// For queries on `objects`, whose documents `near` finds, in `depth` aggregations.
     #[must_use]
-    pub fn on(objects: &'a Objects, near: &'a Near<'a>) -> Self {
+    pub fn on(objects: &'a Objects, near: &'a Near<'a>, depth: usize) -> Self {
         Self {
             scope: Some(objects),
             near: Some(near),
+            depth,
             ..Self::default()
         }
     }
@@ -100,6 +103,7 @@ impl<'a> Nesting<'a> {
             scope: Some(objects),
             within: &[],
             candidates: false,
+            depth: self.depth + 1,
             ..self
         }
     }
@@ -249,6 +253,7 @@ impl ScoreMode {
 /// OpenSearch's `query_shard_exception` for a path that is no `nested` field, those of the inner query, and the
 /// memory limit's.
 pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError> {
+    limits::check_depth(ctx, ctx.nesting.depth, query)?;
     let mut joined = Joined::new(ctx.searcher, query.score_mode, query.boost);
     if is_mapped(ctx, query)? {
         if let Some(told) = candidates::told(ctx, query) {

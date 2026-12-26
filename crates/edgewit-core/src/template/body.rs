@@ -44,7 +44,9 @@ pub(super) fn check_settings(composed: &IndexTemplate) -> Result<(), IndexError>
     let Some(settings) = composed.settings.clone() else {
         return Ok(());
     };
-    let settings = IndexSettings::parse(&Value::Object(settings.into_iter().collect()))?;
+    let given = Value::Object(settings.into_iter().collect());
+    let settings = IndexSettings::parse(&given)?;
+    settings.check_active_in_template(&given)?;
     settings.analyzers()?;
     settings.order()?;
     settings.similarities().map(drop)

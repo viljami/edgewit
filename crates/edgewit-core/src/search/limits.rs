@@ -1,6 +1,7 @@
 //! How large one query may be, as OpenSearch 3 limits it: the clauses of one `bool`
-//! (`indices.query.bool.max_clause_count`, 1024), the values of one `terms` query (`index.max_terms_count`, 65,536)
-//! and the length of a regular expression (`index.max_regex_length`, 1000).
+//! (`indices.query.bool.max_clause_count`, 1024), the values of one `terms` query (`index.max_terms_count`, 65,536),
+//! the length of a regular expression (`index.max_regex_length`, 1000) and the `nested` queries in each other
+//! (`index.query.max_nested_depth`, 20).
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/search-settings/>
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -8,8 +9,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::{
     compile::Context,
     highlight::length,
+    nested::Nested,
+    query::Query,
     request::{Paging, SearchRequest},
-    uncreated,
+    uncreated, unmapped,
 };
 use crate::{
     aggs::{Agg, request::AggKind},
@@ -213,4 +216,34 @@ pub fn check_regex(ctx: &Context<'_>, regex: &str, used_in: &str) -> Result<(), 
         ));
     }
     Ok(())
+}
+
+/// Refuses `query`, which is in `depth` others, with more `nested` queries in each other than the index's
+/// `max_nested_depth`.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception`.
+pub fn check_depth(ctx: &Context<'_>, depth: usize, query: &Nested) -> Result<(), IndexError> {
+    let limit = ctx.rules.nested_depth;
+    if depth + 1 + deepest(&query.query) > limit {
+        return Err(uncreated::refused(
+            ctx,
+            format!(
+                "The depth of Nested Query is [{}] has exceeded the allowed maximum of [{limit}]. This maximum can be \
+                 set by changing the [index.query.max_nested_depth] index level setting.",
+                limit + 1
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// How many `nested` queries in `query` are in each other.
+fn deepest(query: &Query) -> usize {
+    if let Query::Nested(nested) = query {
+        return 1 + deepest(&nested.query);
+    }
+    let parts = unmapped::parts(query).into_iter();
+    parts.map(deepest).max().unwrap_or(0)
 }

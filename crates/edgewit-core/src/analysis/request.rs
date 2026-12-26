@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use serde_json::{Map, Value};
 
 use crate::{
+    analysis::run::MAX_TOKENS,
     error::{ErrorKind, IndexError},
     json_tree::{self, Kind, Node},
     suggest,
@@ -33,6 +34,8 @@ pub struct Request {
     pub explain: bool,
     /// The token attributes `explain` shows; all of them when `None`.
     pub attributes: Option<Vec<String>>,
+    /// The most tokens that may be made: as many as the index says.
+    pub max_tokens: usize,
 }
 
 /// Parses an `_analyze` body and validates it for an index (`indexed`) or for none.
@@ -60,7 +63,10 @@ pub fn parse(body: &[u8], indexed: bool) -> Result<Request, IndexError> {
             &format!("Expected START_OBJECT but was: {}", node.token()),
         ));
     };
-    let mut request = Request::default();
+    let mut request = Request {
+        max_tokens: MAX_TOKENS,
+        ..Request::default()
+    };
     for field in fields {
         let value = &field.value;
         match field.name.as_str() {

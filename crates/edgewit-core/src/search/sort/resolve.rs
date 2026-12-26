@@ -13,7 +13,10 @@ use crate::{
     mapping::{FieldType, Mappings},
     moment::Unit,
     restrict::Masked,
-    search::request::{Missing, NumericType, SortMode, SortSpec},
+    search::{
+        request::{Missing, NumericType, SortMode, SortSpec},
+        unmapped,
+    },
     unsigned::{self, Refusal},
 };
 
@@ -24,6 +27,8 @@ pub(super) struct On<'a> {
     pub uuid: &'a str,
     /// Whether it sorts documents, which have no values of the fields in their `nested` objects.
     pub documents: bool,
+    /// Whether a field that the index lacks may be named.
+    pub(super) allows_unmapped: bool,
     pub masks: Option<&'a Masked>,
 }
 
@@ -117,6 +122,9 @@ impl On<'_> {
     /// The type `unmapped_type` gives a field the index lacks.
     fn unmapped(&self, spec: &SortSpec) -> Result<FieldType, IndexError> {
         let path = &spec.field;
+        if !self.allows_unmapped {
+            return Err(self.refuse(unmapped::reason(path)));
+        }
         let Some(name) = &spec.unmapped_type else {
             return Err(self.refuse(format!("No mapping found for [{path}] in order to sort on")));
         };

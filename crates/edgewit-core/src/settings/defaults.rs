@@ -57,6 +57,7 @@ pub fn missing_from(given: &Map<String, Value>) -> Map<String, Value> {
         .iter()
         .copied()
         .chain(super::slow_logs::DEFAULTS)
+        .chain(super::queries::DEFAULTS)
         .chain(super::storage::defaults());
     known
         .filter(|(name, _)| !given.contains_key(*name))

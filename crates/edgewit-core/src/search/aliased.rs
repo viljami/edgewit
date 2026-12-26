@@ -99,12 +99,20 @@ fn rename_source(source: &mut Source, meta: &IndexMeta) {
 /// Whether `agg`, or one in it, reads `_index`. No column has it: it is the value of every document that is missing one.
 fn reads_index(agg: &Agg) -> bool {
     let is_index = |source: &Source| source.field.as_deref() == Some(INDEX);
-    let reads = match &agg.kind {
-        AggKind::WeightedAvg(weight) => is_index(weight),
-        AggKind::Composite(composite) => composite.sources.iter().any(|of| is_index(&of.source)),
-        _ => false,
-    };
-    reads || is_index(&agg.source) || agg.subs.iter().any(reads_index)
+    sources(agg).into_iter().any(is_index) || agg.subs.iter().any(reads_index)
+}
+
+/// What `agg` reads, without those in it.
+pub fn sources(agg: &Agg) -> Vec<&Source> {
+    let mut sources = vec![&agg.source];
+    match &agg.kind {
+        AggKind::WeightedAvg(weight) => sources.push(weight),
+        AggKind::Composite(composite) => {
+            sources.extend(composite.sources.iter().map(|of| &of.source));
+        }
+        _ => {}
+    }
+    sources
 }
 
 fn rename_field(field: &mut String, mappings: &Mappings) {

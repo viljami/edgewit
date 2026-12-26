@@ -400,6 +400,7 @@ impl<'a> Batch<'a> {
             searcher: &searcher,
             peers,
             nesting: Nesting {
+                depth: ctx.nesting.depth,
                 scope: Some(&objects),
                 within: &[],
                 unscored,
