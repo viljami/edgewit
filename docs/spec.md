@@ -187,7 +187,7 @@ An **operation** is an index, create, update or delete of one document. An opera
 | `PUT\|POST /{index}/_create/{id}` | Create only; 409 `version_conflict_engine_exception` if it exists |
 | `GET\|HEAD /{index}/_doc/{id}` · `GET\|HEAD /{index}/_source/{id}` | Get a document or only its source, or check it exists: `_source` filters, `version` and `version_type` (409 when it differs), `stored_fields`, `realtime`, `refresh`, `preference`, `routing` (ADR 0222) |
 | `DELETE /{index}/_doc/{id}` | Delete a document |
-| `POST /{index}/_update/{id}` | **Partial update**: `doc` (merged into `_source`), `upsert`, `doc_as_upsert`, `detect_noop`. 404 `document_missing_exception` if the document is missing and there is no upsert. `script` returns 400. |
+| `POST /{index}/_update/{id}` | **Partial update**: `doc` (merged into `_source`), `upsert`, `doc_as_upsert`, `detect_noop`, and `_source`, in the body or the URL, for the document it leaves as `get` (ADR 0295; also in `_bulk`). 404 `document_missing_exception` if the document is missing and there is no upsert. `script` returns 400. |
 | `POST /{index}/_delete_by_query` | Delete the documents a query matches (below) |
 | `POST /{index}/_update_by_query` | Write the documents a query matches again with their current source (below) |
 | `POST /_reindex` | Copy the documents a query matches into another index (below) |
