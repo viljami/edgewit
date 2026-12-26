@@ -15,6 +15,7 @@ pub mod format;
 pub mod grouped;
 pub mod kind;
 pub mod lexer;
+pub mod memory;
 pub mod parser;
 pub mod rows;
 pub mod scan;
@@ -43,10 +44,12 @@ impl Failure {
     #[must_use]
     pub fn of(status: u16, body: &Value) -> Self {
         let error = &body["error"];
-        let cause = match &error["root_cause"][0] {
-            root if root.is_object() && error["type"] == "search_phase_execution_exception" => root,
-            _ => error,
-        };
+        let is_of_shards = error["type"] == "search_phase_execution_exception";
+        // A search that failed while its shards' answers were put together has no root cause, only what caused it.
+        let cause = [&error["root_cause"][0], &error["caused_by"]]
+            .into_iter()
+            .find(|cause| is_of_shards && cause.is_object())
+            .unwrap_or(error);
         let text = |name: &str| cause[name].as_str().map(str::to_owned);
         Self {
             status,

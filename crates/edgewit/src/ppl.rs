@@ -21,6 +21,7 @@ use edgewit_core::{
         expression::{Context, Dialect},
         format::{self, Format},
         grouped::Grouping,
+        memory,
         rows::Column,
     },
 };
@@ -78,6 +79,8 @@ pub async fn post(
     if let Some(fetch) = fetch.filter(|fetch| *fetch > 0) {
         rows.truncate(usize::try_from(fetch).unwrap_or(usize::MAX));
     }
+    let _held = memory::hold(memory::size_sent(&rows), "ppl", Dialect::Ppl)
+        .map_err(|error| refused(&error))?;
     Ok(match format {
         Format::Jdbc => {
             let answer = ppl::jdbc(&columns, &rows);

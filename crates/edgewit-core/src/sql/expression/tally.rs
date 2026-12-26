@@ -18,6 +18,9 @@ use crate::{
     sql::{SqlError, kind::Kind},
 };
 
+/// About what a text in a list or a set keeps besides its bytes.
+const TEXT: usize = 48;
+
 /// How many values `list` gives.
 const LISTED: usize = 100;
 
@@ -29,7 +32,8 @@ pub enum Tally {
     /// The one value kept: the least, the greatest, the first or the last.
     One(Val),
     Distinct(HashSet<String>),
-    Digest(Box<Digest>),
+    /// With the most bytes that it kept so far: it grows and shrinks as numbers come.
+    Digest(Box<Digest>, usize),
     List(Vec<String>),
     Values(BTreeSet<String>),
     /// As the search answered it.
@@ -60,13 +64,27 @@ impl Tally {
             Function::Min | Function::Max | Function::First | Function::Last => {
                 Self::One(Val::Null)
             }
-            Function::Percentile(_) => Self::Digest(Box::new(Digest::new(COMPRESSION))),
+            Function::Percentile(_) => {
+                let digest = Digest::new(COMPRESSION);
+                let size = digest.kept_bytes();
+                Self::Digest(Box::new(digest), size)
+            }
             Function::List => Self::List(Vec::new()),
             Function::Values => Self::Values(BTreeSet::new()),
         }
     }
 
-    /// Adds the row that `field` reads.
+    /// About how many bytes a tally keeps besides its texts.
+    #[must_use]
+    pub fn size(&self) -> usize {
+        size_of::<Self>()
+            + match self {
+                Self::Digest(_, most) => *most,
+                _ => 0,
+            }
+    }
+
+    /// Adds the row that `field` reads, and gives how many bytes more that keeps.
     ///
     /// # Errors
     ///
@@ -76,11 +94,11 @@ impl Tally {
         call: &Call,
         context: &Context,
         field: &dyn Fn(&str) -> Value,
-    ) -> Result<(), SqlError> {
+    ) -> Result<usize, SqlError> {
         if let Some(filter) = &call.filter
             && !filter.is_met(context, field)?
         {
-            return Ok(());
+            return Ok(0);
         }
         let value = match &call.argument {
             None => Val::Bool(true),
@@ -88,13 +106,15 @@ impl Tally {
                 .value(context, field)
                 .map_err(|bad: Bad| bad.error(context.dialect))?,
         };
-        if !value.is_null() {
-            self.take(call.aggregate.function, value);
-        }
-        Ok(())
+        Ok(if value.is_null() {
+            0
+        } else {
+            self.take(call.aggregate.function, value)
+        })
     }
 
-    fn take(&mut self, function: Function, value: Val) {
+    /// Adds `value`, and gives how many bytes more that keeps.
+    fn take(&mut self, function: Function, value: Val) -> usize {
         match self {
             Self::Count(count) => *count += 1,
             Self::Numbers(count, sum, squares) => {
@@ -121,27 +141,44 @@ impl Tally {
                     }
                 };
                 if is_better {
+                    let before = kept.size();
                     *kept = value;
+                    return kept.size().saturating_sub(before);
                 }
             }
             Self::Distinct(seen) => {
-                seen.insert(value.text());
+                let text = value.text();
+                let size = TEXT + text.len();
+                if seen.insert(text) {
+                    return size;
+                }
             }
-            Self::Digest(digest) => {
+            Self::Digest(digest, most) => {
                 if let Some(number) = number(&value) {
                     digest.add(number, 1.0);
+                    let grown = digest.kept_bytes().saturating_sub(*most);
+                    *most += grown;
+                    return grown;
                 }
             }
             Self::List(list) => {
                 if list.len() < LISTED {
-                    list.push(value.text());
+                    let text = value.text();
+                    let size = TEXT + text.len();
+                    list.push(text);
+                    return size;
                 }
             }
             Self::Values(values) => {
-                values.insert(value.text());
+                let text = value.text();
+                let size = TEXT + text.len();
+                if values.insert(text) {
+                    return size;
+                }
             }
             Self::Known(_) => {}
         }
+        0
     }
 
     /// Adds the rows of a bucket. A distinct count and a percentile cannot be added to another: they are of one bucket.
@@ -166,7 +203,7 @@ impl Tally {
                 }
             }
             Self::Distinct(_) => *self = Self::Known(whole(&metric["value"]).into()),
-            Self::Digest(_) => {
+            Self::Digest(..) => {
                 let value = metric["values"]
                     .as_object()
                     .and_then(|of| of.values().next());
@@ -197,7 +234,7 @@ impl Tally {
             }
             Self::Known(value) => return value.clone(),
             Self::One(value) => value.clone(),
-            Self::Digest(digest) => {
+            Self::Digest(digest, _) => {
                 let Function::Percentile(percent) = call.aggregate.function else {
                     return Value::Null;
                 };

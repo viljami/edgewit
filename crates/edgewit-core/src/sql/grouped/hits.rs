@@ -48,7 +48,7 @@ impl Hits {
     ///
     /// # Errors
     ///
-    /// A value that cannot be computed.
+    /// A value that cannot be computed, and more groups than the node has memory for.
     pub fn add(
         &self,
         grouping: &Grouping,
