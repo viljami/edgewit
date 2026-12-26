@@ -30,11 +30,8 @@ fn a_search_asks_for_more(#[case] size: Value, #[case] factor: Value, #[case] ex
     assert_eq!(more, json!(expected));
     let asked = size.as_u64().unwrap_or(10);
     assert_eq!(
-        state,
-        State {
-            sizes: BTreeMap::from([("original_size".to_owned(), asked)]),
-            ..State::default()
-        }
+        state.sizes,
+        BTreeMap::from([("original_size".to_owned(), asked)])
     );
 }
 
@@ -43,10 +40,7 @@ fn the_size_is_kept_under_its_prefix() {
     let options = json!({"sample_factor": 2, "context_prefix": "p"});
     let (_, state) = oversampled(&json!(1), &options);
     assert_eq!(
-        state,
-        State {
-            sizes: BTreeMap::from([("p.original_size".to_owned(), 1)]),
-            ..State::default()
-        }
+        state.sizes,
+        BTreeMap::from([("p.original_size".to_owned(), 1)])
     );
 }

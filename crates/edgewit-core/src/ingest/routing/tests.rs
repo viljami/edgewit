@@ -77,7 +77,7 @@ fn searched(
         search.insert("query".to_owned(), query.clone());
     }
     let mut state = State::routed(routing.map(str::to_owned));
-    pipeline.before(&mut search, &mut state)?;
+    pipeline.before(&mut search, &mut state, 0)?;
     Ok(state.routing)
 }
 

@@ -1,6 +1,7 @@
 //! The text that hits are compared with, and what is said of a search without one.
 
 use rstest::rstest;
+use serde_json::json;
 
 use super::*;
 
