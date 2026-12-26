@@ -98,6 +98,7 @@ pub fn first(query: &Query, mappings: &Mappings) -> Option<String> {
         let parts = match query {
             Query::Nested(nested) => vec![&*nested.query],
             Query::ScriptScore(script) => vec![&script.query],
+            Query::Ltr(ltr) => ltr.queries(),
             _ => parts(query),
         };
         parts.into_iter().find_map(|query| first(query, mappings))
@@ -122,7 +123,11 @@ pub fn parts(query: &Query) -> Vec<&Query> {
 /// The first field that `query` itself names and `mappings` do not have.
 fn own(query: &Query, mappings: &Mappings) -> Option<String> {
     let named: Vec<&str> = match query {
-        Query::Nested(_) | Query::ScriptScore(_) | Query::AllFields(_) | Query::Outside(_) => {
+        Query::Nested(_)
+        | Query::ScriptScore(_)
+        | Query::Ltr(_)
+        | Query::AllFields(_)
+        | Query::Outside(_) => {
             return None;
         }
         Query::QueryString(query) => {

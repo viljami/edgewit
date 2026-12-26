@@ -107,6 +107,26 @@ impl From<edgewit_ml::Refusal> for OpenSearchError {
     }
 }
 
+impl From<edgewit_ltr::Refusal> for OpenSearchError {
+    fn from(refusal: edgewit_ltr::Refusal) -> Self {
+        let caused_by = refusal.cause.map(|cause| Self::from(*cause));
+        Self {
+            kind: refusal.kind,
+            detail: caused_by.map(|cause| {
+                // OpenSearch finds the root of errors of its own kinds only, and this is one that it wraps in another.
+                let is_root =
+                    cause.kind == "parsing_exception" && refusal.kind.starts_with("x_content");
+                Box::new(Detail {
+                    cause: is_root.then(|| cause.clone()),
+                    caused_by: Some(cause),
+                    ..Detail::default()
+                })
+            }),
+            ..Self::illegal_argument(refusal.reason)
+        }
+    }
+}
+
 /// A refusal as the failure of a part of the engine that waited for it, such as an ingest processor that asked a model.
 impl From<OpenSearchError> for IndexError {
     fn from(refusal: OpenSearchError) -> Self {

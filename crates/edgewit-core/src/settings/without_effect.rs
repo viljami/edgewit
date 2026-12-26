@@ -39,7 +39,16 @@ const SCRIPT_FIELDS: &str = "index.max_script_fields";
 /// Whether wildcards skip the index ([`IndexSettings::hidden`]).
 pub const HIDDEN: &str = "index.hidden";
 
+/// Marks the index of a feature store ([`IndexSettings::ltr_store`]).
+const LTR_STORE: &str = "index.ltrstore_version";
+
 impl IndexSettings {
+    /// `index.ltrstore_version`, which the index of a feature store has (ADR 0347).
+    #[must_use]
+    pub fn ltr_store(&self) -> Option<u64> {
+        self.without_effect.get(LTR_STORE)?.parse().ok()
+    }
+
     /// `index.hidden`: a wildcard skips the index unless the request asks for hidden ones (ADR 0110).
     #[must_use]
     pub fn hidden(&self) -> bool {
@@ -84,7 +93,7 @@ pub(super) fn is_known(key: &str) -> bool {
 
 /// Whether `key` is one of these settings and fixed at creation.
 pub(super) fn is_fixed(key: &str) -> bool {
-    [CODEC, ROUTING_SHARDS, APPEND_ONLY].contains(&key) || knn::is_fixed(key)
+    [CODEC, ROUTING_SHARDS, APPEND_ONLY, LTR_STORE].contains(&key) || knn::is_fixed(key)
 }
 
 /// Checks `value` as OpenSearch does.
@@ -106,7 +115,9 @@ pub(super) fn check(key: &str, value: &str) -> Result<(), IndexError> {
         }
         SYNC_INTERVAL => time_at_least(key, value, MIN_SYNC_INTERVAL).map(drop),
         ROUTING_SHARDS | HIGHLIGHTED => at_least(key, value, 1).map(drop),
-        PRIORITY | REFRESH_LISTENERS | SCRIPT_FIELDS => at_least(key, value, 0).map(drop),
+        PRIORITY | REFRESH_LISTENERS | SCRIPT_FIELDS | LTR_STORE => {
+            at_least(key, value, 0).map(drop)
+        }
         HIDDEN => boolean(value).map(drop),
         key if knn::is_known(key) => knn::check(key, value),
         key if storage::is_known(key) => storage::check(key, value),

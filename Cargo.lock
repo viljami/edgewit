@@ -881,6 +881,7 @@ dependencies = [
  "edgewit-detector",
  "edgewit-encoder",
  "edgewit-find",
+ "edgewit-ltr",
  "edgewit-metrics",
  "edgewit-ml",
  "edgewit-notifications",
@@ -980,6 +981,7 @@ dependencies = [
  "crc32fast",
  "earcut",
  "edgewit-hunspell",
+ "edgewit-ltr",
  "edgewit-ml",
  "edgewit-testkit-mmdb",
  "edgewit-wordpiece",
@@ -1022,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-detector"
-version = "0.0.0"
+version = "23.0.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-core",
@@ -1079,7 +1081,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-forest"
-version = "0.0.0"
+version = "23.0.0"
 dependencies = [
  "num-traits",
  "rstest",
@@ -1093,6 +1095,14 @@ version = "23.1.0"
 dependencies = [
  "encoding_rs",
  "rstest",
+ "serde_json",
+]
+
+[[package]]
+name = "edgewit-ltr"
+version = "0.0.0"
+dependencies = [
+ "num-traits",
  "serde_json",
 ]
 

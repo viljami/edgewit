@@ -1,10 +1,6 @@
 //! What a detector asks of the cluster: documents as the user who wrote it, and what it writes itself.
 
-use std::{
-    fmt::Write as _,
-    sync::{Arc, Weak},
-    time::Duration,
-};
+use std::{fmt::Write as _, sync::Arc, time::Duration};
 
 use axum::{Router, http::Method};
 use edgewit_core::{date_render, engine::Engine, search::now};
@@ -16,7 +12,7 @@ use edgewit_security::user::User;
 use serde_json::{Value, json};
 
 use crate::{
-    internal::{Failed, as_user, send, send_with},
+    internal::{Failed, as_user, replicas, send, send_with},
     node::Node,
     sm_jobs::encode,
 };
@@ -44,7 +40,7 @@ pub(super) const MODELS: &str = ".opendistro-anomaly-checkpoints";
 pub(super) struct Access {
     pub engine: Arc<Engine>,
     pub node: Arc<Node>,
-    api: Arc<Router>,
+    api: Router,
     /// Who wrote the detector, when security is on.
     user: Option<User>,
 }
@@ -56,15 +52,10 @@ impl Access {
     ///
     /// The node starts or stops just now.
     pub fn of(engine: &Arc<Engine>, node: &Arc<Node>, user: Option<User>) -> Result<Self, Failed> {
-        let api = node.detectors.api.get().and_then(Weak::upgrade);
-        let api = api.ok_or_else(|| Failed {
-            status: 503,
-            reason: "the node is not ready".into(),
-        })?;
         Ok(Self {
             engine: Arc::clone(engine),
             node: Arc::clone(node),
-            api,
+            api: node.api.get()?,
             user,
         })
     }
@@ -110,7 +101,7 @@ impl Access {
         path: &str,
         body: Option<&Value>,
     ) -> Result<Value, Failed> {
-        send(self.api.as_ref().clone(), method, path, body).await
+        send(self.api.clone(), method, path, body).await
     }
 
     /// Searches the results in the indices that all detectors share.
@@ -205,7 +196,7 @@ impl Access {
         let name = format!("{start}{day}-{}", indices.len() + 1);
         let body = json!({
             "settings": {
-                "index.hidden": true, "number_of_shards": 1, "number_of_replicas": self.replicas().await
+                "index.hidden": true, "number_of_shards": 1, "number_of_replicas": replicas(self.api.clone()).await
             },
             "mappings": result::mappings(),
             "aliases": {alias: {}},
@@ -222,13 +213,6 @@ impl Access {
             }
         }
         Ok(name)
-    }
-
-    /// How many replicas a new index has: one when there is a node for it.
-    async fn replicas(&self) -> u64 {
-        let health = self.own(Method::GET, "/_cluster/health", None).await;
-        let nodes = health.map(|health| health["number_of_data_nodes"].as_u64());
-        u64::from(nodes.ok().flatten().unwrap_or_default() > 1)
     }
 
     async fn create(&self, as_user: bool, name: &str, body: &Value) -> Result<(), Failed> {
@@ -253,7 +237,7 @@ impl Access {
         if self.engine.catalog().get(MODELS).is_none() {
             let body = json!({
                 "settings": {
-                    "index.hidden": true, "number_of_shards": 1, "number_of_replicas": self.replicas().await
+                    "index.hidden": true, "number_of_shards": 1, "number_of_replicas": replicas(self.api.clone()).await
                 },
                 "mappings": {"dynamic": false, "properties": {"detector_id": {"type": "keyword"}}},
             });

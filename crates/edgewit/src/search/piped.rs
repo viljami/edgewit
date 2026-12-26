@@ -11,6 +11,7 @@ use edgewit_core::{
     ingest::{java, models::Models},
     search::{
         hybrid,
+        ltr::logging,
         request::{self, SearchRequest},
     },
     search_pipeline::{AD_HOC, Context, NONE, Pipeline, State},
@@ -98,8 +99,10 @@ impl Piped {
             changed = neural_queries::resolved(changed, &pipeline, (node, caller)).await;
         }
         let search = changed.clone();
-        // Only the pipeline reads it, and other nodes may not know it.
-        changed.remove("ext");
+        // Only the pipeline reads the other parts, and other nodes may not know them.
+        if let Some(Value::Object(parts)) = changed.get_mut("ext") {
+            parts.retain(|name, _| name == logging::NAME);
+        }
         let body = Bytes::from(Value::Object(changed).to_string());
         let mut parsed = parse(&body)?;
         hybrid::give(&mut parsed, pipeline.fusion.as_ref())?;
