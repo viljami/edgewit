@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.4.0](https://github.com/viljami/edgewit/compare/v22.3.0...v22.4.0) - 2026-12-26
+
+### Added
+
+- users who sign in with a Kerberos ticket
+- users whom a client certificate signs in
+- users whom a proxy signs in
+
+### Changed
+
+- a folded constant needs no second remainder
+
 ## [22.3.0](https://github.com/viljami/edgewit/compare/v22.2.0...v22.3.0) - 2026-12-26
 
 ### Added
