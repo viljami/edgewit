@@ -173,6 +173,12 @@ fn other_keys_are_not_supported(#[case] kind: i64, #[case] length: usize) {
 }
 
 #[test]
+fn the_carry_of_a_folded_constant_goes_round() {
+    // Five numbers of all ones add up to all ones in ones' complement.
+    assert_eq!(folded([0xff; 5]), [0xff; BLOCK]);
+}
+
+#[test]
 fn a_key_is_never_shown() {
     let key = Key::new(18, &[0x5a; 32]).expect("a key");
     assert_eq!(format!("{key:?}"), "Key(Sha1, 256 bits)");
