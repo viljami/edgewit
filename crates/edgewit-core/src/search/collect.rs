@@ -13,9 +13,11 @@ use std::{
 };
 
 use tantivy::{
-    DocAddress, DocId, DocSet, Score, SegmentOrdinal, SegmentReader, TERMINATED,
+    COLLECT_BLOCK_BUFFER_LEN, DocAddress, DocId, DocSet, Score, SegmentOrdinal, SegmentReader,
+    TERMINATED,
     collector::{Collector, SegmentCollector},
-    query::Weight,
+    fastfield::AliveBitSet,
+    query::{Scorer, Weight},
 };
 
 use super::{
@@ -202,6 +204,28 @@ impl Collector for TopHits {
 }
 
 impl TopHits {
+    /// Counts the matches from the current one of `scorer` on, until `total` is above `count`.
+    fn count_rest(
+        scorer: &mut dyn Scorer,
+        alive: Option<&AliveBitSet>,
+        total: &mut u64,
+        count: u64,
+    ) {
+        let mut docs = [0; COLLECT_BLOCK_BUFFER_LEN];
+        let mut pace = Pace::default();
+        while *total <= count && !pace.late() {
+            let found = scorer.fill_buffer(&mut docs);
+            if found == 0 {
+                break;
+            }
+            for doc in &docs[..found] {
+                if *total <= count && alive.is_none_or(|alive| alive.is_alive(*doc)) {
+                    *total += 1;
+                }
+            }
+        }
+    }
+
     /// How many more matches this segment must count: `count` less those counted before it.
     fn remaining(&self) -> u64 {
         self.count.saturating_sub(self.counted.load(Relaxed))
@@ -235,6 +259,8 @@ impl TopHits {
         let scoring = self.requires_scoring();
         // The first hits may all be of one group.
         let early = self.in_doc_order() && self.groups.is_none();
+        // All that a later match changes is the count.
+        let counted = early && (self.constant || !scoring);
         let alive = reader.alive_bitset();
         let mut scorer = weight.scorer(reader, 1.0)?;
         let mut doc = scorer.doc();
@@ -245,6 +271,11 @@ impl TopHits {
                 child.collect(doc, score);
                 if early && child.collected.total > count && child.collected.hits.len() >= self.keep
                 {
+                    break;
+                }
+                if counted && child.collected.hits.len() >= self.keep {
+                    scorer.advance();
+                    Self::count_rest(&mut *scorer, alive, &mut child.collected.total, count);
                     break;
                 }
             }

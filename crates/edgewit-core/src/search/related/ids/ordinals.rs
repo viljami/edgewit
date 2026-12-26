@@ -5,7 +5,7 @@ use std::{
     cmp::Reverse,
     collections::{BTreeMap, BinaryHeap},
     io,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
 use tantivy::{DocId, Searcher, SegmentOrdinal, SegmentReader, index::SegmentId};
@@ -17,6 +17,25 @@ use crate::{
 
 /// How many bytes are kept before all are forgotten.
 const BYTES: usize = 64 << 20;
+/// How many documents are read at a time.
+const BLOCK: usize = 1 << 10;
+
+/// The segments and the path of the ids.
+type Place = (Vec<SegmentId>, String);
+
+/// Those made before.
+fn known() -> MutexGuard<'static, BTreeMap<Place, Arc<Ordinals>>> {
+    static KNOWN: Mutex<BTreeMap<Place, Arc<Ordinals>>> = Mutex::new(BTreeMap::new());
+    KNOWN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn key(searcher: &Searcher, path: &str) -> Place {
+    let readers = searcher.segment_readers().iter();
+    (
+        readers.map(SegmentReader::segment_id).collect(),
+        path.to_owned(),
+    )
+}
 
 /// The number of each id, in the order of their texts.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -27,22 +46,22 @@ pub struct Ordinals {
 }
 
 impl Ordinals {
+    /// Whether nothing needs reading for those at `path`: one segment has them, or a search made them before.
+    pub fn are_there(searcher: &Searcher, path: &str) -> bool {
+        searcher.segment_readers().len() == 1 || known().contains_key(&key(searcher, path))
+    }
+
     /// Of the ids at `path` in the segments of `searcher`.
     ///
     /// # Errors
     ///
     /// Any tantivy or I/O failure.
     pub fn of(searcher: &Searcher, path: &str) -> io::Result<Arc<Self>> {
-        type Known = BTreeMap<(Vec<SegmentId>, String), Arc<Ordinals>>;
-        static KNOWN: Mutex<Known> = Mutex::new(BTreeMap::new());
-        let readers = searcher.segment_readers();
-        let segments = readers.iter().map(SegmentReader::segment_id).collect();
-        let key = (segments, path.to_owned());
-        let known = || KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+        let key = key(searcher, path);
         if let Some(ordinals) = known().get(&key) {
             return Ok(Arc::clone(ordinals));
         }
-        let ordinals = Arc::new(Self::read(readers, path)?);
+        let ordinals = Arc::new(Self::read(searcher.segment_readers(), path)?);
         let mut known = known();
         let bytes: usize = known.values().map(|known| known.bytes()).sum();
         if bytes + ordinals.bytes() > BYTES {
@@ -121,6 +140,43 @@ impl Ordinals {
             .sum()
     }
 
+    /// The ids at `path` that have `numbers`, which are in order.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy or I/O failure.
+    pub fn texts(
+        &self,
+        searcher: &Searcher,
+        path: &str,
+        mut numbers: Vec<u32>,
+    ) -> io::Result<Vec<String>> {
+        let mut texts = Vec::with_capacity(numbers.len());
+        for (segment, reader) in searcher.segment_readers().iter().enumerate() {
+            let columns = Columns::open(reader, path).map_err(io::Error::other)?;
+            let Some(column) = columns.only_text() else {
+                continue;
+            };
+            let mut ords = Vec::new();
+            // Each id is read from the first segment that has it.
+            numbers.retain(|number| {
+                let ord = match self.segments.get(segment) {
+                    None => Some(u64::from(*number)),
+                    Some(all) => all
+                        .binary_search(number)
+                        .ok()
+                        .and_then(|ord| ord.try_into().ok()),
+                };
+                ords.extend(ord);
+                ord.is_none()
+            });
+            column.dictionary().sorted_ords_to_term_cb(&ords, |id| {
+                texts.push(String::from_utf8_lossy(id).into_owned());
+            })?;
+        }
+        Ok(texts)
+    }
+
     /// The numbers of the ids that `docs` of a segment have at `path`.
     ///
     /// # Errors
@@ -130,20 +186,26 @@ impl Ordinals {
         &self,
         (segment, reader): (SegmentOrdinal, &SegmentReader),
         path: &str,
-        docs: impl Iterator<Item = DocId>,
-    ) -> io::Result<Vec<Option<usize>>> {
+        docs: &[DocId],
+    ) -> io::Result<Vec<Option<u32>>> {
         let columns = Columns::open(reader, path).map_err(io::Error::other)?;
         let Some(column) = columns.only_text() else {
-            return Ok(docs.map(|_| None).collect());
+            return Ok(vec![None; docs.len()]);
         };
-        let numbers = self.segments.get(segment as usize);
-        let number = |doc: DocId| {
-            let ord = usize::try_from(column.ords().first(doc)?).ok()?;
-            match numbers {
-                None => Some(ord),
-                Some(numbers) => numbers.get(ord).map(|number| *number as usize),
+        let mut numbers = Vec::with_capacity(docs.len());
+        let mut ords = [None; BLOCK];
+        for docs in docs.chunks(BLOCK) {
+            ords.fill(None);
+            let ords = &mut ords[..docs.len()];
+            column.ords().first_vals(docs, ords);
+            match self.segments.get(segment as usize) {
+                None => numbers.extend(ords.iter().map(|ord| u32::try_from((*ord)?).ok())),
+                Some(all) => numbers.extend(ords.iter().map(|ord| {
+                    let ord = usize::try_from((*ord)?).ok()?;
+                    all.get(ord).copied()
+                })),
             }
-        };
-        Ok(docs.map(number).collect())
+        }
+        Ok(numbers)
     }
 }
