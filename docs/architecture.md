@@ -21,6 +21,7 @@ What we build is in `docs/spec.md`.
 | `edgewit-bench` | The memory and comparison benchmarks (`docs/benchmarks.md`). Never shipped. |
 | `edgewit-testkit-snapshot` | Test-only helper for the compat tests' snapshots. Never shipped. |
 | `edgewit-testkit-mmdb` | Test-only writer of small MaxMind databases (ADR 0154). Never shipped. |
+| `edgewit-testkit-kerberos` | Test-only: the keytab of a service, and the Kerberos tokens of its users (ADR 0313). Never shipped. |
 | `edgewit-testkit-ports` | Test-only: ports for the servers tests start, below those the kernel gives to connections. Never shipped. |
 
 ## `crates/edgewit` foundation modules (M1)
