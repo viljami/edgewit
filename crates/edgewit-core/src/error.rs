@@ -402,10 +402,7 @@ impl IndexError {
     pub fn place(&self) -> Option<Pos> {
         let detail = self.detail.as_ref()?;
         let cause = detail.caused_by.as_ref();
-        detail
-            .position
-            .or(detail.reader)
-            .or_else(|| cause?.place())
+        detail.position.or(detail.reader).or_else(|| cause?.place())
     }
 
     /// OpenSearch's `unavailable_shards_exception`: shard `number` of `index` has no live node (ADR 0022).

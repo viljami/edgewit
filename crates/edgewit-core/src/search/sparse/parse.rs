@@ -184,9 +184,7 @@ fn method(param: &Field, after: Pos) -> Result<bool, IndexError> {
     };
     match (name.as_str(), &value.kind) {
         ("filter", Kind::Null) => Err(query::malformed(after)),
-        ("filter", Kind::Array(_) | Kind::Object(_)) => {
-            query::parse(value).map(|_| true)
-        }
+        ("filter", Kind::Array(_) | Kind::Object(_)) => query::parse(value).map(|_| true),
         (_, Kind::Null | Kind::Array(_) | Kind::Object(_)) => {
             Err(unknown_token(value.token(), name, value.pos))
         }

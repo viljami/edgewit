@@ -86,12 +86,18 @@ fn a_short_payload_is_no_weight() {
         "filter": {"raw": {"type": "delimited_payload", "encoding": "identity"}},
     }}});
     let mut mappings = mappings();
-    let analyzers = IndexSettings::parse(&settings).unwrap().analyzers().unwrap();
+    let analyzers = IndexSettings::parse(&settings)
+        .unwrap()
+        .analyzers()
+        .unwrap();
     mappings.bind(&analyzers).unwrap();
     let Query::Sparse(sparse) = read(&json!({"f": {"query_text": "a|xy", "analyzer": "bytes"}}))
     else {
         panic!("another query");
     };
     let why = Why::Argument("failed to parse query token weight from analyzer. ".to_owned());
-    assert_eq!(sparse.on(&mappings), Query::Refused(Refused { field: None, why }));
+    assert_eq!(
+        sparse.on(&mappings),
+        Query::Refused(Refused { field: None, why })
+    );
 }

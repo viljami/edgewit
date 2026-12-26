@@ -37,11 +37,9 @@ pub fn parse(field: &Field) -> Result<Vec<FieldSpec>, IndexError> {
             Kind::Null => first(items.next(), field.value.end)?,
             Kind::Array(inner) => {
                 first(inner.first(), item.end)?;
-                let (token, pos) = items
-                    .next()
-                    .map_or(("END_ARRAY", field.value.end), |next| {
-                        (next.token(), next.pos)
-                    });
+                let (token, pos) = items.next().map_or(("END_ARRAY", field.value.end), |next| {
+                    (next.token(), next.pos)
+                });
                 let why = format!("Unknown key for a {token} in [{}].", field.name);
                 return Err(IndexError::parsing(why, pos));
             }
