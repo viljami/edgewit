@@ -194,7 +194,7 @@ fn weight(field: &Field) -> Result<f32, IndexError> {
 
 fn refused(field: &Field, cause: IndexError) -> IndexError {
     let what = format!("failed to parse field [{}]", field.name);
-    let pos = cause.position().unwrap_or(field.value.pos);
+    let pos = cause.place().unwrap_or(field.value.pos);
     IndexError::x_content(pos, PARSER, &what, Some(cause))
 }
 

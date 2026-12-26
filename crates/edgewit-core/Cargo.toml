@@ -13,6 +13,8 @@ workspace = true
 [dependencies]
 base64 = "0.22"
 jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+# General categories of characters, for Java's breaks between sentences and words (ADR 0294). Already in the tree through idna.
+icu_properties = "2.4.0"
 getrandom = { version = "0.4", features = ["std"] }
 num-traits = "0.2.19"
 serde = { version = "1.0.230", features = ["derive", "rc"] }

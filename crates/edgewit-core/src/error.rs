@@ -388,6 +388,16 @@ impl IndexError {
         self.detail.as_ref().and_then(|detail| detail.position)
     }
 
+    /// Where in the request body this error or the one that caused it is, if either says.
+    #[must_use]
+    pub fn place(&self) -> Option<Pos> {
+        let cause = self
+            .detail
+            .as_ref()
+            .and_then(|detail| detail.caused_by.as_ref());
+        self.position().or_else(|| cause?.place())
+    }
+
     /// OpenSearch's `unavailable_shards_exception`: shard `number` of `index` has no live node (ADR 0022).
     #[must_use]
     pub fn shard_unavailable(index: &str, number: u32) -> Self {

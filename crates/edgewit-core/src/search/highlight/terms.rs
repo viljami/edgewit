@@ -60,6 +60,14 @@ impl Word {
             Self::Any(words) => words.iter().any(|word| word.is(token)),
         }
     }
+
+    /// Gives `take` each of the words that this one stands for.
+    pub fn each<'a>(&'a self, take: &mut impl FnMut(&'a Self)) {
+        match self {
+            Self::Any(words) => words.iter().for_each(|word| word.each(take)),
+            word => take(word),
+        }
+    }
 }
 
 /// What to mark, and the field the query looks for it in.
@@ -77,18 +85,65 @@ enum Find {
 }
 
 impl Matcher {
-    /// Sets in `marked` the tokens this matcher marks.
-    pub fn mark(&self, tokens: &[Token<'_>], marked: &mut [bool]) {
+    /// The word that it looks for, wherever it is; `None` for one that looks for several beside each other.
+    #[must_use]
+    pub fn word(&self) -> Option<&Word> {
         match &self.find {
-            Find::Word(word) => {
-                for (token, marked) in tokens.iter().zip(marked) {
-                    *marked = *marked || word.is(&token.text);
-                }
-            }
-            Find::Phrase(phrase) => phrase.mark(tokens, marked),
-            Find::Span(span) => spans::mark(span, tokens, marked),
+            Find::Word(word) => Some(word),
+            Find::Phrase(_) | Find::Span(_) => None,
         }
     }
+
+    /// Gives `take` every place in `tokens` where words stand as this matcher asks, if it looks for several.
+    pub fn places(&self, tokens: &[Token<'_>], take: &mut impl FnMut(Place<'_>)) {
+        match &self.find {
+            Find::Word(_) => {}
+            Find::Phrase(phrase) => phrase.places(tokens, take),
+            Find::Span(span) => spans::places(span, tokens, take),
+        }
+    }
+
+    /// Whether `token` is one of the words that it looks for.
+    #[must_use]
+    pub fn has(&self, token: &str) -> bool {
+        match &self.find {
+            Find::Word(word) => word.is(token),
+            Find::Phrase(phrase) => phrase.words.iter().any(|word| word.is(token)),
+            Find::Span(span) => span.words().into_iter().any(|word| word.is(token)),
+        }
+    }
+}
+
+impl Matcher {
+    /// This one without the start of a word that `match_phrase_prefix` ends with, when no token starts so. OpenSearch
+    /// then has `plain` look for the words before it alone.
+    #[must_use]
+    pub fn without_start(&self, tokens: &[Token<'_>]) -> Option<Self> {
+        let Find::Phrase(phrase) = &self.find else {
+            return None;
+        };
+        let (start, words) = phrase.words.split_last()?;
+        let is_start = matches!(start, Word::Pattern(_)) && !words.is_empty();
+        if !is_start || tokens.iter().any(|token| start.is(&token.text)) {
+            return None;
+        }
+        Some(Self {
+            field: self.field.clone(),
+            find: Find::Phrase(Phrase {
+                words: words.to_vec(),
+                ..*phrase
+            }),
+        })
+    }
+}
+
+/// Where words stand near each other.
+pub struct Place<'a> {
+    /// The positions of the first and the last of them.
+    pub first: usize,
+    pub last: usize,
+    /// The places of theirs among the tokens of the field.
+    pub tokens: &'a [usize],
 }
 
 /// The matchers of every positive clause of `query` on an index with `mappings`; `must_not` clauses mark nothing.
@@ -211,6 +266,10 @@ impl Collector<'_> {
     }
 
     fn add(&mut self, field: &str, find: Find) {
+        // The index has ids in another form than the text of a request.
+        if field == "_id" {
+            return;
+        }
         // Values of other fields are not marked, nor looked for as text.
         let mapped = fields::lookup(self.mappings, field);
         if let Some(FieldType::Text(_) | FieldType::Keyword) = mapped {
