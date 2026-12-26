@@ -120,7 +120,7 @@ async fn an_index_that_is_left_out_is_not_unmapped() {
 #[case::empty_query(r#"{"index_filter": {}}"#, 19, "Failed to parse")]
 #[case::no_field(r#"{"index_filter": {"term": {}}}"#, 28, "Failed to parse")]
 #[case::no_phrase(r#"{"index_filter": {"match_phrase": {}}}"#, 36, "Failed to parse")]
-#[case::empty_clause(r#"{"index_filter": {"bool": {"must": {}}}}"#, 36, "Failed to parse")]
+#[case::empty_clause(r#"{"index_filter": {"bool": {"must": {}}}}"#, 37, "Failed to parse")]
 #[case::unknown(r#"{"index_filter": {"nope": {}}}"#, 27, "unknown query [nope]")]
 #[tokio::test]
 async fn a_body_that_is_refused(#[case] body: &str, #[case] col: u64, #[case] reason: &str) {
