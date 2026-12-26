@@ -10,6 +10,7 @@ use crate::{
     engine::Engine,
     ism::{
         budget::{Disks, Storage},
+        calls::tests::asks_nothing,
         force_merge::{Merge, Merges},
         managed::Phase,
     },
@@ -47,6 +48,8 @@ impl Disks for Nothing {
         unreachable!("no disk budget")
     }
 }
+
+asks_nothing!(Nothing);
 
 /// `logs`, created 1,000 ms before `NOW`, with three documents.
 fn engine(dir: &Path) -> (Engine, IndexMeta) {
