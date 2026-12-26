@@ -460,6 +460,7 @@ mod rank_eval;
 mod remote_reindex;
 mod restricted;
 mod restricted_requests;
+mod restricted_sql;
 mod saved_objects;
 mod scrolls;
 mod search_pipelines;

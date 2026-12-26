@@ -129,6 +129,35 @@ async fn groups_by_expressions_count_all_shards() {
     }
 }
 
+/// Each table of a join is read from the shards of every node, and leaves no scroll.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_join_reads_all_shards_of_its_tables() {
+    let cluster = many_logs().await;
+    for at in 0..cluster.nodes.len() {
+        for (query, expected) in [
+            (
+                "SELECT count(*), sum(a.n) FROM logs a JOIN logs b ON a.n = b.n + 1",
+                json!([[2_499, 3_123_750]]),
+            ),
+            (
+                "SELECT a.n, b.tag FROM logs a LEFT JOIN logs b ON b.n = a.n + 2495 WHERE a.n < 6 ORDER BY a.n DESC LIMIT 3",
+                json!([[5, null], [4, "t"], [3, "t"]]),
+            ),
+            (
+                "SELECT t.tag, max(b.n) FROM (SELECT tag, max(n) AS m FROM logs GROUP BY tag) AS t JOIN logs b ON b.n = t.m - 1 GROUP BY t.tag",
+                json!([["t", 2_498], ["t0", 8], ["t1", 6], ["t2", 7]]),
+            ),
+        ] {
+            let found = rows(&cluster, at, "_sql", query).await;
+            assert_eq!(found, expected, "{query}");
+        }
+
+        let all = "/_search/scroll/_all";
+        let (_, freed) = cluster.call(at, Method::DELETE, all, None).await;
+        assert_eq!(freed["num_freed"], 0, "{freed}");
+    }
+}
+
 /// A condition or an order that takes more than an index has goes through the hits of every shard, and leaves no scroll.
 #[tokio::test(flavor = "multi_thread")]
 async fn what_is_computed_goes_through_the_hits_of_all_shards() {

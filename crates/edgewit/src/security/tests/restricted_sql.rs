@@ -1,0 +1,115 @@
+//! SQL reads the documents and the fields that the user may read (ADR 0040), of every index that a statement names (ADR
+//! 0331): `restricted.rs` has the user.
+
+use axum::http::StatusCode;
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::{as_user, restricted::people};
+
+#[rstest]
+#[case::own("SELECT * FROM people", StatusCode::OK)]
+#[case::hidden_field("SELECT ssn FROM people", StatusCode::BAD_REQUEST)]
+#[case::other_index("SELECT k FROM secrets", StatusCode::FORBIDDEN)]
+#[case::joined(
+    "SELECT * FROM people p LEFT JOIN people q ON p._id = q._id",
+    StatusCode::OK
+)]
+#[case::hidden_in_a_join(
+    "SELECT p.note FROM people p JOIN people q ON p.ssn = q.ssn",
+    StatusCode::BAD_REQUEST
+)]
+#[case::joined_index(
+    "SELECT p.owner FROM people p JOIN secrets s ON p.owner = s.k",
+    StatusCode::FORBIDDEN
+)]
+#[case::index_of_a_subquery(
+    "SELECT p.owner FROM people p, (SELECT k FROM secrets LIMIT 1) AS s",
+    StatusCode::FORBIDDEN
+)]
+#[tokio::test]
+async fn sql_reads_only_own_documents_without_hidden_fields(
+    #[case] statement: &str,
+    #[case] status: StatusCode,
+) {
+    let (fixture, (name, value)) = people().await;
+
+    let response = fixture
+        .server
+        .post("/_plugins/_sql")
+        .add_header(name, value)
+        .json(&json!({"query": statement}))
+        .await;
+
+    assert_eq!(response.status_code(), status, "{}", response.text());
+    if status == StatusCode::OK {
+        let answer: Value = response.json();
+        let rows = answer["datarows"].to_string();
+        assert_eq!(answer["total"], 2, "{answer}");
+        assert!(!rows.contains("spock") && !rows.contains("111"), "{answer}");
+    }
+}
+
+#[rstest]
+#[case::grouped("SELECT owner, count(*) FROM people GROUP BY owner", StatusCode::OK, json!([["kirk", 2]]))]
+#[case::counted("SELECT count(*) FROM people", StatusCode::OK, json!([[2]]))]
+#[case::describe("DESCRIBE TABLES LIKE people", StatusCode::FORBIDDEN, Value::Null)]
+#[tokio::test]
+async fn sql_groups_only_own_documents_and_needs_mappings_to_describe(
+    #[case] statement: &str,
+    #[case] status: StatusCode,
+    #[case] rows: Value,
+) {
+    let (fixture, (name, value)) = people().await;
+
+    let response = fixture
+        .server
+        .post("/_plugins/_sql")
+        .add_header(name, value)
+        .json(&json!({"query": statement}))
+        .await;
+
+    assert_eq!(response.status_code(), status, "{}", response.text());
+    if status == StatusCode::OK {
+        assert_eq!(response.json::<Value>()["datarows"], rows);
+    }
+}
+
+#[tokio::test]
+async fn sql_cursor_pages_only_own_documents_for_their_owner() {
+    let (fixture, (name, value)) = people().await;
+    let server = &fixture.server;
+    let query = json!({"query": "SELECT owner, note FROM people", "fetch_size": 1});
+
+    let first: Value = server
+        .post("/_plugins/_sql")
+        .add_header(name.clone(), value.clone())
+        .json(&query)
+        .await
+        .json();
+    let cursor = json!({"cursor": first["cursor"]});
+    let (admin, password) = as_user("admin");
+    let stolen = server
+        .post("/_plugins/_sql")
+        .add_header(admin, password)
+        .json(&cursor)
+        .await;
+    let second: Value = server
+        .post("/_plugins/_sql")
+        .add_header(name, value)
+        .json(&cursor)
+        .await
+        .json();
+
+    assert_eq!(
+        stolen.status_code(),
+        StatusCode::NOT_FOUND,
+        "{}",
+        stolen.text()
+    );
+    let owners: Vec<&Value> = [&first, &second]
+        .iter()
+        .map(|page| &page["datarows"][0][0])
+        .collect();
+    assert_eq!(owners, [&json!("kirk"), &json!("kirk")], "{first} {second}");
+}
