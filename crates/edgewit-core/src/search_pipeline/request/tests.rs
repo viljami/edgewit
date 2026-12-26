@@ -44,3 +44,19 @@ fn the_size_is_kept_under_its_prefix() {
         BTreeMap::from([("p.original_size".to_owned(), 1)])
     );
 }
+
+/// As in OpenSearch, which has a processor of that name that does nothing.
+#[test]
+fn question_rewrite_changes_nothing() {
+    let parsed = |options: Value| {
+        let options = options.as_object().unwrap().clone();
+        parse(&mut Config::new("question_rewrite", None, options))
+    };
+    let step = parsed(json!({"model_id": "m"})).unwrap();
+    let mut body = json!({"size": 1}).as_object().unwrap().clone();
+    let before = body.clone();
+    step.run(&mut body, &mut State::default()).unwrap();
+    assert_eq!(body, before);
+    let refused = parsed(json!({})).unwrap_err();
+    assert_eq!(refused.reason, "[model_id] required property is missing");
+}
