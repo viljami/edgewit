@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [23.5.0](https://github.com/viljami/edgewit/compare/v23.4.0...v23.5.0) - 2026-12-26
+
+### Added
+
+- alerts about single documents, monitors made of monitors, and comments on alerts ([#783](https://github.com/viljami/edgewit/pull/783))
+- memory containers, the memory of agents
+- agents, agents that plan, and an MCP server
+- answers from documents, and conversations
+
+### Other
+
+- edgewit-relevance has the version of the others
+
 ## [23.4.0](https://github.com/viljami/edgewit/compare/v23.3.0...v23.4.0) - 2026-12-26
 
 ### Added
