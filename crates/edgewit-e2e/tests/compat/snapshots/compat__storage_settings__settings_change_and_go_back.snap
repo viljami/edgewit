@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/storage_settings.rs
+expression: "shown.join(\"\\n\")"
+---
+open index.check_pending_flush.enabled: illegal_argument_exception Can't update non dynamic settings [[index.check_pending_flush.enabled]] for open indices [[INDEX/UUID]]
+open index.fielddata.cache: illegal_argument_exception Can't update non dynamic settings [[index.fielddata.cache]] for open indices [[INDEX/UUID]]
+open index.force_memory_term_dictionary: illegal_argument_exception Can't update non dynamic settings [[index.force_memory_term_dictionary]] for open indices [[INDEX/UUID]]
+open index.format: illegal_argument_exception Can't update non dynamic settings [[index.format]] for open indices [[INDEX/UUID]]
+open index.load_fixed_bitset_filters_eagerly: illegal_argument_exception Can't update non dynamic settings [[index.load_fixed_bitset_filters_eagerly]] for open indices [[INDEX/UUID]]
+open index.merge.policy: illegal_argument_exception Can't update non dynamic settings [[index.merge.policy]] for open indices [[INDEX/UUID]]
+open index.queries.cache.enabled: illegal_argument_exception Can't update non dynamic settings [[index.queries.cache.enabled]] for open indices [[INDEX/UUID]]
+open index.shard.check_on_startup: illegal_argument_exception Can't update non dynamic settings [[index.shard.check_on_startup]] for open indices [[INDEX/UUID]]
+open index.soft_deletes.enabled: illegal_argument_exception Can't update non dynamic settings [[index.soft_deletes.enabled]] for open indices [[INDEX/UUID]]
+open index.store.fs.fs_lock: illegal_argument_exception Can't update non dynamic settings [[index.store.fs.fs_lock]] for open indices [[INDEX/UUID]]
+open index.store.hybrid.nio.extensions: illegal_argument_exception Can't update non dynamic settings [[index.store.hybrid.nio.extensions]] for open indices [[INDEX/UUID]]
+open index.store.preload: illegal_argument_exception Can't update non dynamic settings [[index.store.preload]] for open indices [[INDEX/UUID]]
+open index.store.stats_refresh_interval: illegal_argument_exception Can't update non dynamic settings [[index.store.stats_refresh_interval]] for open indices [[INDEX/UUID]]
+open index.store.type: illegal_argument_exception Can't update non dynamic settings [[index.store.type]] for open indices [[INDEX/UUID]]
+open index.translog.read_forward: illegal_argument_exception Can't update non dynamic settings [[index.translog.read_forward]] for open indices [[INDEX/UUID]]
+open index.use_compound_file: illegal_argument_exception Can't update non dynamic settings [[index.use_compound_file]] for open indices [[INDEX/UUID]]
+closed index.format: settings_exception final INDEX setting [index.format], not updateable
+closed index.soft_deletes.enabled: settings_exception final INDEX setting [index.soft_deletes.enabled], not updateable

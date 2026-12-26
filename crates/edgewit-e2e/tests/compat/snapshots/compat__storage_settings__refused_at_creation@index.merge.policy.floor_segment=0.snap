@@ -1,0 +1,5 @@
+---
+source: crates/edgewit-e2e/tests/compat/storage_settings.rs
+expression: told(&answer)
+---
+illegal_argument_exception floorSegmentMB must be > 0.0 (got 0.0)
