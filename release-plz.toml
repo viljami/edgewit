@@ -42,6 +42,11 @@ commit_parsers = [
 ]
 
 [[package]]
+name = "edgewit-agent-memory"
+release = false
+git_only = false
+
+[[package]]
 name = "edgewit-agents"
 release = false
 git_only = false
