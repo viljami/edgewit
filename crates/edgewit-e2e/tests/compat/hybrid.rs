@@ -1,7 +1,9 @@
-//! `hybrid` queries and the search pipelines that join their scores, as OpenSearch 3.10.1 with its neural-search plugin
-//! answers them (ADR 0296).
+//! `hybrid` queries and the search pipelines that join their scores (ADR 0296), and `neural_sparse` queries (ADR 0344), as
+//! OpenSearch 3.10.1 with its neural-search plugin answers them.
 //! <https://docs.opensearch.org/3.10/query-dsl/compound/hybrid/>
+//! <https://docs.opensearch.org/3.10/query-dsl/specialized/neural-sparse/>
 
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
@@ -10,8 +12,9 @@ use crate::{
     refused_definitions::told,
 };
 
-/// Edgewit's own tests hold its searches against the same list.
-const LIST: &str = include_str!("../../../edgewit-core/src/search/tests/hybrid.json");
+/// Edgewit's own tests hold its searches against the same lists.
+const HYBRID: &str = include_str!("../../../edgewit-core/src/search/tests/hybrid.json");
+const SPARSE: &str = include_str!("../../../edgewit-core/src/search/tests/sparse.json");
 
 /// `error` with the techniques it ends with in the order of the alphabet: OpenSearch takes them from a set, whose order
 /// changes with every start.
@@ -30,7 +33,12 @@ fn shown(answer: &Value, is_sorted: bool) -> Value {
     if let Some(error) = answer.get("error") {
         let shard = error.pointer("/failed_shards/0/reason").map(told);
         let shard = shard.map(|shard| format!(" | {shard}"));
-        return json!({"error": in_one_order(told(error) + &shard.unwrap_or_default())});
+        let error = told(error) + &shard.unwrap_or_default();
+        let parts = error.split(" <- ");
+        let parts: Vec<_> = parts
+            .filter_map(|part| part.split("\n at [Source").next())
+            .collect();
+        return json!({"error": in_one_order(parts.join(" <- "))});
     }
     let found = &answer["hits"];
     let hits = found["hits"].as_array().unwrap().iter().map(|hit| {
@@ -52,9 +60,12 @@ fn shown(answer: &Value, is_sorted: bool) -> Value {
     shown
 }
 
+#[rstest]
+#[case::hybrid(HYBRID)]
+#[case::sparse(SPARSE)]
 #[tokio::test]
-async fn hybrid_searches_answer_as_listed() {
-    let list: Value = serde_json::from_str(LIST).unwrap();
+async fn searches_answer_as_listed(#[case] list: &str) {
+    let list: Value = serde_json::from_str(list).unwrap();
     let documents = list["documents"].as_array().unwrap().iter().enumerate();
     let lines =
         documents.map(|(id, document)| format!("{{\"index\":{{\"_id\":\"{id}\"}}}}\n{document}\n"));
@@ -62,7 +73,9 @@ async fn hybrid_searches_answer_as_listed() {
     let mut others = Vec::new();
     for shards in [1, 3] {
         let name = unique_name("hybrid");
-        let settings = json!({"number_of_shards": shards, "number_of_replicas": 0});
+        let analysis = list.get("analysis").cloned().unwrap_or_else(|| json!({}));
+        let settings =
+            json!({"number_of_shards": shards, "number_of_replicas": 0, "analysis": analysis});
         let body = json!({"settings": settings, "mappings": list["mappings"]});
         put_index(&name, Some(&body)).await;
         ok("POST", &format!("/{name}/_bulk?refresh=true"), Some(&lines)).await;

@@ -24,7 +24,7 @@ pub fn file(name: &str) -> PathBuf {
 /// The unpacked model of the archive `name`.
 pub fn unpacked(name: &str) -> TempDir {
     let dir = TempDir::new().unwrap();
-    package::unpack(File::open(file(name)).unwrap(), dir.path(), 1 << 20).unwrap();
+    package::unpack(File::open(file(name)).unwrap(), dir.path(), 1 << 20, true).unwrap();
     dir
 }
 
