@@ -20,4 +20,4 @@ After ADR 0285, the index settings that Edgewit still refused as unknown are tho
 
 - The first two change only while the index is closed, the others at any time.
 - **Documented divergences.** `shards_acknowledged` of a new index is `true` without waiting for the copies of `index.write.wait_for_active_shards`; OpenSearch waits up to 30 seconds and then answers `false`. A `nested` aggregation at the depth limit works, where OpenSearch 3.10.1 answers a 500 `no_such_element_exception`.
-- `index.percolator.map_unmapped_fields_as_text` and `index.routing.allocation.enable` are still refused as unknown.
+- `index.routing.allocation.enable` is still refused as unknown. So was `index.percolator.map_unmapped_fields_as_text`, until ADR 0291.

@@ -165,7 +165,7 @@ from a date or a place.
 
 `search::rewrite` scores the terms that a pattern or a fuzzy term finds, as its `rewrite` says (ADR 0252), and `search::refused` is a query that fails on a shard because its method is none.
 
-`search::percolate` runs saved queries on the documents of a request (ADR 0240): `check` refuses a query that would not run when it is
+`search::percolate` runs saved queries on the documents of a request (ADR 0240; on fields that the index lacks, ADR 0291): `check` refuses a query that would not run when it is
 saved, `words` says which words it needs, `documents` puts the documents into an index in memory (`store::memory`), `saved` reads
 the queries worth a try, and `shown` adds slots and highlights to the hits. `shape_query::indexed` finds the documents that a request
 names, and the server's `indexed_shapes` reads them.
