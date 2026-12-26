@@ -96,7 +96,7 @@ A mapping update may add relations; it cannot take one away.
 | Per index | one field, one shard per family | 50 fields |
 
 On a million documents, 200,000 of them parents, `has_child` takes 6 ms when 800 children match and 22 ms when all
-800,000 do (vNEXT; 252 ms before 19.13.1). A `filter` inside the query keeps it at the lower end.
+800,000 do (20.2.1; 252 ms before 19.13.1). A `filter` inside the query keeps it at the lower end.
 
 ## With roles
 
