@@ -82,6 +82,23 @@ OpenSearch. Nothing of a refused request is written, unless it was sent without 
 send those items again. Waiting for
 each answer before sending the next request, and waiting longer after a 429, is all the flow control a producer needs.
 
+### Read the document that an update leaves
+
+An update with `_source` answers with the document, so a counter or a status needs no read after the write (vNEXT). `_source` takes what a search takes: `true`, a field, a list, or `includes` and `excludes`:
+
+```bash
+curl -X POST 'localhost:9200/orders/_bulk?filter_path=items.update.get' -H 'content-type: application/x-ndjson' --data-binary '
+{"update": {"_id": "17"}}
+{"doc": {"status": "sent"}, "_source": ["status", "customer"]}
+'
+```
+
+```json
+{"items": [{"update": {"get": {"_seq_no": 8, "_primary_term": 1, "found": true, "_source": {"customer": "ada", "status": "sent"}}}}]}
+```
+
+It is the document as this update left it, whatever was written since. `POST /{index}/_update/{id}` takes `_source` in its body too.
+
 ## An example: the sidecar
 
 The repository holds an example that follows this contract:
