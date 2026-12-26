@@ -402,6 +402,18 @@ Patterns read and write dates exactly as OpenSearch does. `MM` is exactly two di
 `MMM` is `Jan`, `YYYY-'W'ww` is a week such as `2026-W06`, `[ HH:mm]` is an optional part, and `Z` is an offset such as `+0200` (`XXX` reads `+02:00` or `Z`).
 A pattern Java would refuse gets OpenSearch's error, such as `Invalid format: [yyyy-bb]: Unknown pattern letter: b`.
 
+Letters beyond the usual ones (vNEXT), with what they write for the same instant:
+
+| Pattern | Writes |
+|---|---|
+| `uuuu-MM-dd'T'HH:mm[VV]` | `2026-02-03T10:20Z`, and reads `2026-02-03T10:20Europe/Helsinki` |
+| `yyyy 'Q'Q` | `2026 Q1` |
+| `yyyy-MM-dd kk:mm OOOO` | `2026-02-03 10:20 GMT` |
+| `d.M.yyyy G` | `3.2.2026 CE` |
+
+With `uuuu` for the year, the parts of a date have to agree: `uuuu-MM-dd E` refuses `2026-02-03 Mon`, because that day is a Tuesday. `yyyy-MM-dd E` passes over the weekday, as in OpenSearch.
+Three forms are not read: `B`, `v` and `zzzz`.
+
 ### Months in another language
 
 `locale` names the language of months and weekdays (13.0.0):

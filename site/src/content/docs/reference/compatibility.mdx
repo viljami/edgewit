@@ -47,7 +47,7 @@ or the OpenSearch Docker image's environment variables.
 
 `keyword`, `text`, `long`, `integer`, `short`, `byte`, `double`, `float`, [`half_float` and `scaled_float`](../../guides/mappings/#decimals-in-less-space) (9.0.0), [`unsigned_long`](../../guides/mappings/#counters-past-a-long) (9.0.0), `boolean`, `date` (with all of OpenSearch's
 [built-in formats](../../guides/mappings/#date-formats), 9.0.0, and Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or
-`dd.MM.yyyy[ HH:mm]`, joined with `||`), [`date_nanos`](../../guides/mappings/#dates-to-the-nanosecond) (9.0.0), `ip`
+`dd.MM.yyyy[ HH:mm]`, joined with `||`; every letter but `B`, `v` and `zzzz`, vNEXT), [`date_nanos`](../../guides/mappings/#dates-to-the-nanosecond) (9.0.0), `ip`
 (IPv4 and IPv6), the ranges [`integer_range`, `long_range`, `float_range`, `double_range`, `date_range` and `ip_range`](../../guides/mappings/#opening-hours-bookings-and-other-ranges) (13.1.0), `geo_point` (every OpenSearch input form), [`geo_shape`](../../guides/mappings/#shapes-on-the-map) (10.0.0), [`xy_point` and `xy_shape`](../../guides/mappings/#places-on-a-floor-plan) (22.8.0), `completion` (8.3.0, `contexts` 9.0.0), `object`, flattened to dotted paths,
 [`flat_object`](../../guides/mappings/#an-object-with-unknown-keys) (10.0.0), [`match_only_text`](../../guides/mappings/#log-lines) (10.0.0),
 [`wildcard`](../../guides/mappings/#log-lines) (10.0.0), [`binary`](../../guides/mappings/#bytes) (10.0.0),
