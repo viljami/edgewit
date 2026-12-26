@@ -4,24 +4,34 @@
 //! policies and the managed indices; `run` steps them.
 //! <https://docs.opensearch.org/3.10/im-plugin/ism/policies/>
 
+mod action;
 mod actions;
+pub mod aliases;
 pub mod budget;
+pub mod calls;
 pub mod force_merge;
 pub mod indices;
+mod jobs;
 pub mod managed;
+pub mod notification;
 mod parse;
 pub mod run;
+mod script;
+mod shrink;
 mod snapshot;
 pub mod store;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use self::parse::{array, invalid, invalid_field, object, parse_state, parse_template};
+pub use self::action::{Action, ActionKind, Allocation, Retry, Rollover, Snapshot};
+use self::parse::{
+    array, field, invalid, invalid_field, items, object, parse_state, parse_template,
+};
 use crate::{
     catalog::glob_matches,
     error::{ErrorKind, IndexError},
-    units,
+    json_tree,
 };
 
 /// What OpenSearch 3.10.1 reports as a policy's `schema_version` on `GET`; a `PUT` answers 1.
@@ -49,6 +59,8 @@ pub struct Policy {
     pub states: Vec<State>,
     /// `None` renders as `null`.
     pub ism_template: Option<Vec<IsmTemplate>>,
+    /// Who wrote the policy: rollup and transform jobs that it makes have this user's permissions.
+    pub user: Option<Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -56,124 +68,6 @@ pub struct State {
     pub name: String,
     pub actions: Vec<Action>,
     pub transitions: Vec<Transition>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Action {
-    pub timeout: Option<String>,
-    pub retry: Retry,
-    pub kind: ActionKind,
-}
-
-/// `retry`, with OpenSearch's defaults: 3 times, exponential backoff, 1 minute.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Retry {
-    pub count: u64,
-    pub backoff: String,
-    pub delay: String,
-}
-
-impl Default for Retry {
-    fn default() -> Self {
-        Self {
-            count: 3,
-            backoff: "exponential".to_owned(),
-            delay: "1m".to_owned(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ActionKind {
-    Rollover(Rollover),
-    Delete,
-    Snapshot(Snapshot),
-    Close,
-    Open,
-    ReadOnly,
-    ReadWrite,
-    /// `number_of_replicas`.
-    ReplicaCount(u32),
-    /// `priority`.
-    IndexPriority(u32),
-    /// `max_num_segments`.
-    ForceMerge(u32),
-}
-
-/// The release that brought the actions of ADR 0152.
-pub const SINCE: (u64, u64) = (7, 11);
-
-impl ActionKind {
-    /// Whether releases before [`SINCE`] cannot read it.
-    pub(crate) fn is_new(&self) -> bool {
-        !matches!(self, Self::Rollover(_) | Self::Delete | Self::Snapshot(_))
-    }
-
-    /// OpenSearch's name of the action.
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Rollover(_) => "rollover",
-            Self::Delete => "delete",
-            Self::Snapshot(_) => "snapshot",
-            Self::Close => "close",
-            Self::Open => "open",
-            Self::ReadOnly => "read_only",
-            Self::ReadWrite => "read_write",
-            Self::ReplicaCount(_) => "replica_count",
-            Self::IndexPriority(_) => "index_priority",
-            Self::ForceMerge(_) => "force_merge",
-        }
-    }
-}
-
-/// The snapshot action: a snapshot of the index in `repository`, named by the mustache template `snapshot`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Snapshot {
-    pub repository: String,
-    pub snapshot: String,
-}
-
-/// The rollover action's conditions; one met is enough, none given always rolls over.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-pub struct Rollover {
-    pub min_size: Option<String>,
-    pub min_doc_count: Option<u64>,
-    pub min_index_age: Option<String>,
-    pub min_primary_shard_size: Option<String>,
-    pub copy_alias: bool,
-}
-
-impl Rollover {
-    /// The conditions as `_rollover` takes them (`min_*` there is `max_*`: roll over once the index is that big).
-    #[must_use]
-    pub fn conditions(&self) -> Vec<crate::rollover::Condition> {
-        use crate::rollover::Condition;
-        let mut conditions = Vec::new();
-        if let Some(text) = &self.min_index_age {
-            conditions.push(Condition::MaxAge {
-                text: text.clone(),
-                ms: units::time_ms(text).unwrap_or(u64::MAX),
-            });
-        }
-        if let Some(docs) = self.min_doc_count {
-            conditions.push(Condition::MaxDocs(docs));
-        }
-        for (key, size) in [
-            ("max_size", &self.min_size),
-            ("max_primary_shard_size", &self.min_primary_shard_size),
-        ] {
-            if let Some(text) = size {
-                conditions.push(Condition::MaxSize {
-                    key: key.to_owned(),
-                    text: text.clone(),
-                    bytes: units::bytes(text).unwrap_or(u64::MAX),
-                });
-            }
-        }
-        conditions
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -241,6 +135,9 @@ impl Policy {
         }
         let value: Value = serde_json::from_slice(body)
             .map_err(|err| IndexError::of(ErrorKind::JsonParseException, format!("{err}")))?;
+        let text = str::from_utf8(body).unwrap_or_default();
+        let tree = json_tree::parse_repeated(text)
+            .map_err(|why| IndexError::of(ErrorKind::JsonParseException, why))?;
         let empty = Map::new();
         let policy = object(value.get("policy"), &empty);
         if let Some(key) = policy
@@ -253,7 +150,9 @@ impl Policy {
         let description = text("description").ok_or_else(|| invalid("description is null"))?;
         let default_state =
             text("default_state").ok_or_else(|| invalid("default_state is null"))?;
-        let states = array(policy.get("states"))
+        let states = field(&tree, "policy")
+            .and_then(|policy| field(policy, "states"))
+            .map_or(&[][..], items)
             .iter()
             .map(parse_state)
             .collect::<Result<Vec<_>, _>>()?;
@@ -273,6 +172,7 @@ impl Policy {
             default_state,
             states,
             ism_template,
+            user: None,
         };
         parsed.check()?;
         Ok(parsed)
@@ -341,60 +241,6 @@ impl State {
             "actions": self.actions.iter().map(Action::render).collect::<Vec<_>>(),
             "transitions": self.transitions.iter().map(Transition::render).collect::<Vec<_>>(),
         })
-    }
-}
-
-impl Action {
-    /// OpenSearch's action name, as `explain` shows it.
-    #[must_use]
-    pub fn name(&self) -> &'static str {
-        self.kind.name()
-    }
-
-    fn render(&self) -> Value {
-        let mut out = Map::new();
-        if let Some(timeout) = &self.timeout {
-            out.insert("timeout".to_owned(), json!(timeout));
-        }
-        out.insert(
-            "retry".to_owned(),
-            json!({"count": self.retry.count, "backoff": self.retry.backoff, "delay": self.retry.delay}),
-        );
-        let body = match &self.kind {
-            ActionKind::Delete
-            | ActionKind::Close
-            | ActionKind::Open
-            | ActionKind::ReadOnly
-            | ActionKind::ReadWrite => json!({}),
-            ActionKind::ReplicaCount(replicas) => json!({"number_of_replicas": replicas}),
-            ActionKind::IndexPriority(priority) => json!({"priority": priority}),
-            ActionKind::ForceMerge(segments) => json!({"max_num_segments": segments}),
-            ActionKind::Snapshot(snapshot) => {
-                json!({"repository": snapshot.repository, "snapshot": snapshot.snapshot})
-            }
-            ActionKind::Rollover(rollover) => {
-                let mut body = Map::new();
-                let mut put = |key: &str, value: Option<Value>| {
-                    if let Some(value) = value {
-                        body.insert(key.to_owned(), value);
-                    }
-                };
-                put("min_size", rollover.min_size.as_ref().map(|v| json!(v)));
-                put("min_doc_count", rollover.min_doc_count.map(|v| json!(v)));
-                put(
-                    "min_index_age",
-                    rollover.min_index_age.as_ref().map(|v| json!(v)),
-                );
-                put(
-                    "min_primary_shard_size",
-                    rollover.min_primary_shard_size.as_ref().map(|v| json!(v)),
-                );
-                put("copy_alias", Some(json!(rollover.copy_alias)));
-                Value::Object(body)
-            }
-        };
-        out.insert(self.name().to_owned(), body);
-        Value::Object(out)
     }
 }
 

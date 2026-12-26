@@ -357,6 +357,11 @@ fn dimensions(value: Option<&Value>) -> Result<Vec<Dimension>, IndexError> {
         let Some((kind, body)) = item.as_object().and_then(|map| map.iter().next()) else {
             return Err(invalid("Invalid dimension in Rollup"));
         };
+        if !["date_histogram", "terms", "histogram"].contains(&kind.as_str()) {
+            return Err(invalid(format!(
+                "Invalid dimension type [{kind}] found in dimensions"
+            )));
+        }
         let source_field = body
             .get("source_field")
             .and_then(Value::as_str)
@@ -365,7 +370,7 @@ fn dimensions(value: Option<&Value>) -> Result<Vec<Dimension>, IndexError> {
         dimensions.push(match kind.as_str() {
             "date_histogram" => date_histogram(source_field, body)?,
             "terms" => Dimension::Terms { source_field },
-            "histogram" => Dimension::Histogram {
+            _ => Dimension::Histogram {
                 source_field,
                 interval: body
                     .get("interval")
@@ -375,11 +380,6 @@ fn dimensions(value: Option<&Value>) -> Result<Vec<Dimension>, IndexError> {
                         invalid("Rollup histogram interval must be a positive number")
                     })?,
             },
-            _ => {
-                return Err(invalid(format!(
-                    "Invalid dimension type [{kind}] found in dimensions"
-                )));
-            }
         });
     }
     let dates = dimensions
@@ -477,6 +477,11 @@ fn metrics(value: Option<&Value>) -> Result<Vec<MetricField>, IndexError> {
             metrics.push(Metric::named(name).ok_or_else(|| {
                 invalid(format!("Invalid metric type [{name}] found in metrics"))
             })?);
+        }
+        if metrics.is_empty() {
+            return Err(invalid(format!(
+                "Must specify at least one metric to aggregate on for {source_field}"
+            )));
         }
         fields.push(MetricField {
             source_field,

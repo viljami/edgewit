@@ -27,6 +27,20 @@ const UNITS: [(&str, u32); 11] = [
 ///
 /// OpenSearch's `illegal_argument_exception` when `value` is not a size.
 pub fn byte_size(name: &str, value: &str) -> Result<i64, IndexError> {
+    parsed_size(name, value).map_err(|error| match error.kind {
+        ErrorKind::ParseException => {
+            IndexError::illegal_argument(error.reason.clone()).with_caused_by(error)
+        }
+        _ => error,
+    })
+}
+
+/// [`byte_size`] of `name` in a request body, where no setting is around the error.
+///
+/// # Errors
+///
+/// OpenSearch's `parse_exception` when `value` is not a size.
+pub fn parsed_size(name: &str, value: &str) -> Result<i64, IndexError> {
     let normalized = value.to_lowercase();
     let normalized = normalized.trim();
     let unread =
@@ -76,12 +90,10 @@ pub fn byte_size(name: &str, value: &str) -> Result<i64, IndexError> {
     }
 }
 
-/// OpenSearch's error of a setting around the `parse_exception` that says the same.
 fn refused(why: String, cause: Option<IndexError>) -> IndexError {
-    let parse = IndexError::of(ErrorKind::ParseException, why.clone());
-    let parse = match cause {
-        Some(cause) => parse.with_caused_by(cause),
-        None => parse,
-    };
-    IndexError::illegal_argument(why).with_caused_by(parse)
+    let error = IndexError::of(ErrorKind::ParseException, why);
+    match cause {
+        Some(cause) => error.with_caused_by(cause),
+        None => error,
+    }
 }

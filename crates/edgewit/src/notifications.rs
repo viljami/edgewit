@@ -1,6 +1,7 @@
 //! Notification channels (ADR 0194): `_plugins/_notifications`, as the plugin of OpenSearch answers it. The channels and
 //! the messages are `edgewit-notifications`; here are the API, the file ([`store`]) and the sending ([`send`]).
 
+pub mod address;
 pub mod connect;
 pub mod send;
 pub mod store;

@@ -25,6 +25,22 @@ pub fn float(node: &Node) -> Result<f32, IndexError> {
     read.map_err(|error| error.read_at(node.pos))
 }
 
+/// A number as `doubleValue` reads it.
+///
+/// # Errors
+///
+/// Those of [`float`].
+pub fn double(node: &Node) -> Result<f64, IndexError> {
+    let read = match node.kind {
+        Kind::Number(_) | Kind::String(_) => {
+            let text = node.as_text();
+            java_number::parse_double(&text).ok_or_else(|| java_number::refusal(&text))
+        }
+        _ => Err(not_numeric(node)),
+    };
+    read.map_err(|error| error.read_at(node.pos))
+}
+
 /// A number without what is after its point, as `intValue` reads it.
 ///
 /// # Errors

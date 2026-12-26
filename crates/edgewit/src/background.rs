@@ -108,7 +108,7 @@ pub async fn ism_scheduler(
                 let disk = edgewit::sm_jobs::local_storage(&engine, &node.data_dir);
                 Ok(vec![disk])
             };
-            edgewit::sm_jobs::ism_tick(&engine, &api, &merges, &disk, now_ms)
+            edgewit::sm_jobs::ism_tick(&engine, &node, &api, &merges, &disk, now_ms)
         })
         .await
         {

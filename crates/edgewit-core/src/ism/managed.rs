@@ -3,7 +3,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{Policy, SCHEMA_VERSION};
+use super::{
+    Policy, SCHEMA_VERSION, jobs,
+    shrink::{self, Copy},
+};
 
 /// An index a policy manages, and where it is in the policy.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -27,6 +30,14 @@ pub struct Managed {
     pub snapshot_name: Option<String>,
     /// How far the current force merge action merges: its `action_properties`.
     pub max_num_segments: Option<u32>,
+    /// `rollup` or `transform`, once the current action has tried to make such a job.
+    pub job_kind: Option<String>,
+    /// The job it made.
+    pub job_id: Option<String>,
+    /// The same id, once that job has failed.
+    pub failed_job: Option<String>,
+    /// The copy that the current shrink action makes.
+    pub copy: Option<Copy>,
     pub failed: bool,
     pub consumed_retries: u64,
     pub policy_completed: bool,
@@ -106,6 +117,14 @@ impl Managed {
                 }
                 if let Some(segments) = self.max_num_segments {
                     shown["action_properties"] = json!({"max_num_segments": segments});
+                }
+                if let Some(kind) = &self.job_kind {
+                    let id = self.job_id.as_deref();
+                    shown["action_properties"] =
+                        jobs::properties(kind, id, self.failed_job.is_some());
+                }
+                if let Some(copy) = &self.copy {
+                    shown["action_properties"] = shrink::properties(copy);
                 }
                 put("action", shown);
             }
