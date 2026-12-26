@@ -366,7 +366,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/sensors/_doc/m1?pipelin
 ### Documents that belong together, on one shard
 
 A search asks every shard. When an index has 20 of them and a user only ever searches one customer's files, 19 answer with
-nothing. Three processors (since vNEXT) give each document a `_routing` made from one of its fields, so that what is read together
+nothing. Three processors (since 22.6.0) give each document a `_routing` made from one of its fields, so that what is read together
 lives together:
 
 | Processor | Documents share a shard when they have the same | Example |
@@ -408,7 +408,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_ingest/pipeline/access 
 }'
 ```
 
-`split_to_fields` (since vNEXT) names the parts of a list in a text: `"target_fields": ["country", "city"]` makes two fields of
+`split_to_fields` (since 22.6.0) names the parts of a list in a text: `"target_fields": ["country", "city"]` makes two fields of
 `Finland,Helsinki`. `dissect` is faster than `grok` when the line has fixed delimiters (`%{ts} %{level} %{msg}`). `fingerprint` hashes
 fields into a stable id, and `community_id` gives a network flow the id Zeek and Suricata use. `date_index_name` sends
 each document to a dated index such as `logs-2026-12-01`. `_reindex` runs a pipeline on stored documents with

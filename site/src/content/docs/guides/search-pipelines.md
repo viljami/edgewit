@@ -86,7 +86,7 @@ Without a pipeline, a `hybrid` is joined by `min_max` and `arithmetic_mean`, eve
 ## Ask only the shards that know
 
 An [ingest pipeline](../ingestion/#documents-that-belong-together-on-one-shard) can put all files of one customer on one shard. The
-processor of the same name finds the customer in the query, and the search skips the other shards (since vNEXT):
+processor of the same name finds the customer in the query, and the search skips the other shards (since 22.6.0):
 
 ```sh
 curl -X PUT 'localhost:9200/_search/pipeline/files' -H 'Content-Type: application/json' -d '{

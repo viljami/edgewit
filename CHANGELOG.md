@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.6.0](https://github.com/viljami/edgewit/compare/v22.5.0...v22.6.0) - 2026-12-26
+
+### Added
+
+- routing made from a field, so that documents and searches meet on one shard
+
 ## [22.5.0](https://github.com/viljami/edgewit/compare/v22.4.0...v22.5.0) - 2026-12-26
 
 ### Added
