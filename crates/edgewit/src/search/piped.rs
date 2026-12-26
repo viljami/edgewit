@@ -35,6 +35,8 @@ pub(crate) struct Asked<'a> {
     pub own: Option<Value>,
     /// Its indices; `None` when the request names none, which leaves out their default.
     pub index: Option<&'a str>,
+    /// Its `routing`.
+    pub routing: Option<String>,
 }
 
 impl Piped {
@@ -67,12 +69,17 @@ impl Piped {
             return Ok((None, parsed, body));
         };
         let mut changed = serde_json::from_slice::<Map<String, Value>>(&body).unwrap_or_default();
-        let mut state = State::new();
+        let mut state = State::routed(asked.routing);
         pipeline.before(&mut changed, &mut state)?;
         let body = Bytes::from(Value::Object(changed).to_string());
         let mut parsed = parse(&body)?;
         hybrid::give(&mut parsed, pipeline.fusion.as_ref())?;
         Ok((Some(Self { pipeline, state }), parsed, body))
+    }
+
+    /// The `routing` of the search, which a processor may have given it.
+    pub(crate) fn routing(&self) -> Option<String> {
+        self.state.routing.clone()
     }
 
     /// Changes `answer`, that of the search.

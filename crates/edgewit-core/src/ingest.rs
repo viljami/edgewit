@@ -12,6 +12,7 @@ pub mod index_name;
 pub mod java;
 pub mod mustache;
 pub mod processor;
+pub mod routing;
 pub mod store;
 
 use serde_json::{Map, Value};
