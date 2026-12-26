@@ -60,3 +60,54 @@ async fn every_node_searches_with_a_pipeline_from_any_node() {
         assert_eq!(status, StatusCode::NOT_FOUND, "{at}");
     }
 }
+
+/// A processor's routing picks the shards, whichever node has them (ADR 0297).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_reaches_the_shard_that_a_processor_names_from_any_node() {
+    let cluster = Cluster::start().await;
+    let options = json!({"path_field": "path", "anchor_depth": 1});
+    let index = json!({
+        "settings": {
+            "number_of_shards": 5, "number_of_replicas": 0, "index.default_pipeline": "files",
+            "index.search.default_pipeline": "files",
+        },
+        "mappings": {"properties": {"path": {"type": "keyword"}}},
+    });
+    let stored = [
+        (
+            "/_ingest/pipeline/files",
+            json!({"processors": [{"hierarchical_routing": options}]}),
+        ),
+        (
+            "/_search/pipeline/files",
+            json!({"request_processors": [{"hierarchical_routing_search": options}]}),
+        ),
+        ("/files", index),
+    ];
+    let writer = cluster.node("c1");
+    let stored = stored
+        .into_iter()
+        .map(|(path, body)| (Method::PUT, path.to_owned(), body));
+    let written = (0..12).map(|n| {
+        let path = "/files/_doc?refresh=true".to_owned();
+        (
+            Method::POST,
+            path,
+            json!({"path": format!("{}/{n}", n % 4)}),
+        )
+    });
+    for (method, path, body) in stored.chain(written) {
+        let (status, answer) = cluster
+            .call(writer, method, &path, Some(&body.to_string()))
+            .await;
+        assert!(status.is_success(), "{path}: {answer}");
+    }
+    let query = json!({"query": {"prefix": {"path": "2/"}}}).to_string();
+    for at in 0..cluster.nodes.len() {
+        let (_, answer) = cluster
+            .call(at, Method::POST, "/files/_search", Some(&query))
+            .await;
+        assert_eq!(answer["_shards"]["total"], 1, "{at}: {answer}");
+        assert_eq!(answer["hits"]["total"]["value"], 3, "{at}: {answer}");
+    }
+}
