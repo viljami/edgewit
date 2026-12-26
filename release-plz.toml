@@ -91,12 +91,22 @@ name = "edgewit-crypto"
 version_group = "edgewit"
 
 [[package]]
+name = "edgewit-find"
+release = false
+git_only = false
+
+[[package]]
 name = "edgewit-hunspell"
 version_group = "edgewit"
 
 [[package]]
 name = "edgewit-metrics"
 version_group = "edgewit"
+
+[[package]]
+name = "edgewit-ml"
+release = false
+git_only = false
 
 [[package]]
 name = "edgewit-notifications"
