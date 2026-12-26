@@ -3,6 +3,7 @@
 use edgewit_core::{
     bulk::{Action, Operation, Payload},
     if_match::IfMatch,
+    if_version::IfVersion,
 };
 
 use super::ndjson;
@@ -54,4 +55,24 @@ fn ndjson_keeps_the_routing_and_writes_the_source_on_one_line() {
             "\n",
         )
     );
+}
+
+/// The nodes that hold the shards learn of a copy's version, and of a name that must be an alias, from its line.
+#[test]
+fn ndjson_has_the_conditions_of_an_operation() {
+    let mut versions = IfVersion::default();
+    versions.set_type("external_gte").unwrap();
+    let mut if_match = IfMatch::at(versions.of(7));
+    if_match.alias_only = true;
+    let operation = Operation {
+        action: Action::Index,
+        index: "dst".into(),
+        id: Some("1".into()),
+        payload: Payload::Source("{}".into()),
+        pipeline: None,
+        if_match,
+        routing: None,
+    };
+    let action = r#"{"index":{"_id":"1","_index":"dst","require_alias":true,"version":7,"version_type":"external_gte"}}"#;
+    assert_eq!(ndjson(&[operation]), format!("{action}\n{{}}\n"));
 }

@@ -156,25 +156,46 @@ fn the_stored_document_is_checked_against_the_mapping() {
     ErrorKind::XContentParseException,
     "[1:31] [UpdateRequest] unknown field [unknown]"
 )]
+#[case::a_list(
+    "[1]",
+    ErrorKind::XContentParseException,
+    "[1:1] [UpdateRequest] Expected START_OBJECT but was: START_ARRAY"
+)]
+#[case::a_number(
+    "1",
+    ErrorKind::XContentParseException,
+    "[1:1] [UpdateRequest] Expected START_OBJECT but was: VALUE_NUMBER"
+)]
 fn bad_requests(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason: &str) {
     let error = UpdateRequest::parse(body).unwrap_err();
     assert_eq!((error.kind, error.reason.as_str()), (kind, reason));
 }
 
+#[test]
+fn a_body_that_is_no_json_is_a_json_parse_error() {
+    let error = UpdateRequest::parse("not json").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::JsonParseException);
+}
+
+/// The reason in a text that is no flag comes along.
 #[rstest]
-#[case::not_json("not json")]
-#[case::array("[1]")]
-fn a_body_that_is_not_an_object_is_a_json_parse_error(#[case] body: &str) {
+#[case::detect_noop(r#"{"doc":{},"detect_noop":"x"}"#)]
+#[case::scripted(r#"{"doc":{},"scripted_upsert":"x"}"#)]
+fn a_wrong_flag_has_a_cause(#[case] body: &str) {
+    let error = UpdateRequest::parse(body).unwrap_err();
+    let cause = error.detail.unwrap().caused_by.unwrap();
     assert_eq!(
-        UpdateRequest::parse(body).unwrap_err().kind,
-        ErrorKind::JsonParseException
+        cause.reason,
+        "Failed to parse value [x] as only [true] or [false] are allowed."
     );
 }
 
 #[test]
 fn flags_accept_their_text() {
-    let request =
-        UpdateRequest::parse(r#"{"doc":{},"doc_as_upsert":"true","detect_noop":"false"}"#).unwrap();
+    let request = UpdateRequest::parse(
+        r#"{"doc":{},"doc_as_upsert":"true","detect_noop":"false","scripted_upsert":true}"#,
+    )
+    .unwrap();
     assert!(request.doc_as_upsert);
     assert!(!request.detect_noop);
 }

@@ -82,3 +82,12 @@ fn fields_come_in_the_order_of_a_java_map() {
         expected.map(|(name, boost)| (name.to_owned(), boost))
     );
 }
+
+#[rstest]
+#[case::none(0.0, None)]
+#[case::whole(1.0, None)]
+#[case::above_one(1.5, Some("tieBreakerMultiplier must be in [0, 1]"))]
+#[case::below_zero(-0.5, Some("tieBreakerMultiplier must be in [0, 1]"))]
+fn a_share_of_the_other_fields_is_at_most_whole(#[case] share: f32, #[case] why: Option<&str>) {
+    assert_eq!(too_high(Some(share)).as_deref(), why);
+}

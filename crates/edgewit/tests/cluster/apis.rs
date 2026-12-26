@@ -37,6 +37,15 @@ async fn mget_and_stats_cover_every_node() {
         10
     );
 
+    // Numbers are ids too, and an id that cannot be read keeps no other document back.
+    let body = r#"{"docs":[{"_id":0},{"_id":1},{"_id":[2]},{"_id":""},{"_id":3},{"_id":4}]}"#;
+    let (_, answer) = cluster
+        .call(coordinator, Method::POST, "/logs/_mget", Some(body))
+        .await;
+    let docs = answer["docs"].as_array().unwrap().iter();
+    let found: Vec<bool> = docs.map(|doc| doc["found"] == true).collect();
+    assert_eq!(found, [true, true, true, false, true, true], "{answer}");
+
     let index = cluster.get(coordinator, "/logs/_stats/docs").await;
     assert_eq!(
         index["indices"]["logs"]["primaries"]["docs"]["count"], 10,

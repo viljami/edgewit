@@ -274,3 +274,101 @@ fn a_list_is_no_source_of_an_action_line() {
         "Malformed action/metadata line [1], expected a simple value for field [_source] but found [START_ARRAY]"
     );
 }
+
+/// The conditions of the one operation of an action line `meta`.
+fn conditions(action: &str, meta: &str) -> Result<Operation, (ErrorKind, String)> {
+    let line = format!(r#"{{"{action}":{{"_id":"1",{meta}}}}}"#);
+    let source = if action == "update" {
+        r#"{"doc":{}}"#
+    } else {
+        "{}"
+    };
+    let mut lines = vec![line.as_str(), source];
+    lines.truncate(if action == "delete" { 1 } else { 2 });
+    let mut operations =
+        parse(Some("stock"), &lines).map_err(|error| (error.kind, error.reason))?;
+    Ok(operations.remove(0))
+}
+
+#[rstest]
+#[case::creates("index", r#""op_type":"create""#, Action::Create)]
+#[case::only_that_word("index", r#""op_type":"CREATE""#, Action::Index)]
+#[case::null("index", r#""op_type":null"#, Action::Index)]
+#[case::create_stays("create", r#""op_type":"index""#, Action::Create)]
+#[case::delete_stays("delete", r#""op_type":"create""#, Action::Delete)]
+fn an_op_type_makes_an_index_create(
+    #[case] action: &str,
+    #[case] meta: &str,
+    #[case] expected: Action,
+) {
+    assert_eq!(conditions(action, meta).unwrap().action, expected);
+}
+
+#[test]
+fn a_version_and_an_alias_are_conditions() {
+    let meta = r#""version":"7","version_type":"external_gt","require_alias":"true""#;
+    let asked = conditions("index", meta).unwrap().if_match;
+    assert_eq!(asked.version.named(), Some((7, "external")));
+    assert!(asked.alias_only);
+}
+
+#[rstest]
+#[case::update(
+    "update",
+    r#""version":7"#,
+    "Update requests do not support versioning. Please use `if_seq_no` and `if_primary_term` instead"
+)]
+#[case::list(
+    "index",
+    r#""pipeline":["a"]"#,
+    "Malformed action/metadata line [1], expected a simple value for field [pipeline] but found [START_ARRAY]"
+)]
+#[case::object(
+    "index",
+    r#""foo":{}"#,
+    "Malformed action/metadata line [1], expected a simple value for field [foo] but found [START_OBJECT]"
+)]
+#[case::no_flag(
+    "index",
+    r#""require_alias":"x""#,
+    "Failed to parse value [x] as only [true] or [false] are allowed."
+)]
+#[case::created(
+    "create",
+    r#""version":7,"version_type":"external""#,
+    "Validation Failed: 1: create operations only support internal versioning. use index instead;"
+)]
+#[case::created_here(
+    "create",
+    r#""version":7"#,
+    "Validation Failed: 1: create operations do not support explicit versions. use index instead;"
+)]
+#[case::both(
+    "index",
+    r#""version":7,"version_type":"external","if_seq_no":1,"if_primary_term":1"#,
+    "Validation Failed: 1: compare and write operations can not use versioning;"
+)]
+#[case::no_id(
+    "index",
+    r#""_id":null,"version":7,"version_type":"external""#,
+    "Validation Failed: 1: an id must be provided if version type or value are set;"
+)]
+#[case::empty_id("delete", r#""_id":"""#, "Validation Failed: 1: id is missing;")]
+fn metadata_that_do_not_fit_are_refused(
+    #[case] action: &str,
+    #[case] meta: &str,
+    #[case] reason: &str,
+) {
+    assert_eq!(conditions(action, meta).unwrap_err().1, reason);
+}
+
+/// The request's `require_alias` is for the action lines that give none, and `null` stands for none.
+#[rstest]
+#[case::given("", true)]
+#[case::null(r#","require_alias":null"#, true)]
+#[case::said_no(r#","require_alias":false"#, false)]
+fn a_line_says_whether_it_needs_an_alias(#[case] meta: &str, #[case] expected: bool) {
+    let mut parser = Parser::new(Some("stock".to_owned())).with_alias_only(true);
+    let operation = parser.line(&format!(r#"{{"delete":{{"_id":"1"{meta}}}}}"#));
+    assert_eq!(operation.unwrap().unwrap().if_match.alias_only, expected);
+}

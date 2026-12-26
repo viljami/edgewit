@@ -60,7 +60,7 @@ fn items_name_fields() {
         true,
         null,
         {"field": "b", "format": "0.0"},
-        {"field": "c", "format": "use_field_mapping", "include_unmapped": true},
+        {"field": "c", "format": "use_field_mapping"},
         {"format": null, "field": "d"},
     ]);
     let named = |field: &str, format: Option<&str>| (field.to_owned(), format.map(str::to_owned));

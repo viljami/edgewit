@@ -29,5 +29,53 @@ fn an_unassigned_seq_no_is_no_condition() {
     if_match.set_primary_term(0).unwrap();
 
     assert!(!if_match.is_conditional());
-    assert_eq!(if_match.validate(true), Ok(()));
+    assert_eq!(if_match.validate(true, true), Ok(()));
+}
+
+fn expecting(version: i64, kind: &str) -> IfVersion {
+    let mut expected = IfVersion::default();
+    expected.set_version(version);
+    expected.set_type(kind).unwrap();
+    expected
+}
+
+/// OpenSearch's reasons, without the numbers in front of them.
+#[rstest]
+#[case::external(
+    expecting(5, "external"),
+    true,
+    true,
+    "create operations only support internal versioning. use index instead;"
+)]
+#[case::unnamed(
+    expecting(5, "external"),
+    false,
+    false,
+    "an id must be provided if version type or value are set;"
+)]
+#[case::named(expecting(5, "external"), false, true, "")]
+fn a_version_is_checked(
+    #[case] version: IfVersion,
+    #[case] create: bool,
+    #[case] is_named: bool,
+    #[case] why: &str,
+) {
+    let refused = IfMatch::at(version).validate(create, is_named).err();
+
+    let reason = refused.map_or_else(String::new, |refused| refused.reason);
+    assert_eq!(reason.trim_start_matches("Validation Failed: 1: "), why);
+}
+
+/// A generated id leaves no version to compare with, while an alias may still be asked for.
+#[test]
+fn a_generated_id_keeps_what_is_asked_of_the_alias() {
+    let asked = IfMatch {
+        alias_only: true,
+        ..IfMatch::at(expecting(5, "external"))
+    };
+
+    let left = asked.unnamed();
+
+    assert!(left.alias_only);
+    assert_eq!(left.validate(true, false), Ok(()));
 }

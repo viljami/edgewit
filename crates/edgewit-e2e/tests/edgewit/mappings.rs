@@ -42,8 +42,8 @@ async fn create_keeps_dynamic_on_object_field() {
     "type [sparse_vector] on field [addr] is not supported by Edgewit"
 )]
 #[case::date_pattern_letter(
-    r#"{"mappings":{"properties":{"d":{"type":"date","format":"yyyy QQQ"}}}}"#,
-    "date format [yyyy QQQ] on field [d] is not supported by Edgewit"
+    r#"{"mappings":{"properties":{"d":{"type":"date","format":"yyyy B"}}}}"#,
+    "date format [yyyy B] on field [d] is not supported by Edgewit"
 )]
 #[tokio::test]
 async fn create_rejects_unsupported_mapping(#[case] body: &str, #[case] reason: &str) {

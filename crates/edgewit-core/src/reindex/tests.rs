@@ -52,6 +52,7 @@ fn request(create: bool, max_docs: Option<u64>) -> Request {
         create,
         pipeline: None,
         routing: Routing::default(),
+        versions: crate::if_version::IfVersion::default(),
     }
 }
 

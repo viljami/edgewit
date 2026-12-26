@@ -3,7 +3,12 @@
 
 use insta::assert_json_snapshot;
 
-use crate::{documents::strict_index, transcript::Transcript};
+use crate::{
+    call::{ok, refused},
+    documents::strict_index,
+    index::{delete_index_quietly, unique_name},
+    transcript::Transcript,
+};
 
 #[tokio::test]
 async fn update_merges_doc_into_source() {
@@ -103,4 +108,49 @@ async fn update_refuses_bad_requests() {
     .await;
     t.send("GET", "/{index}/_doc/1", None).await;
     assert_json_snapshot!(t.finish().await);
+}
+
+/// `scripted_upsert` tells how a script runs, so it changes nothing beside a `doc`.
+#[tokio::test]
+async fn the_flags_and_the_shape_of_an_update_are_read() {
+    let name = unique_name("update-shape");
+    let lines = "{\"index\":{\"_id\":\"1\"}}\n{\"n\":1}\n";
+    ok("POST", &format!("/{name}/_bulk"), Some(lines)).await;
+    let path = format!("/{name}/_update/1");
+    let answer = ok(
+        "POST",
+        &path,
+        Some(r#"{"doc":{"n":2},"scripted_upsert":true}"#),
+    )
+    .await;
+    assert_eq!(answer["result"], "updated");
+    for (body, reason) in [
+        (
+            "[]",
+            "[1:1] [UpdateRequest] Expected START_OBJECT but was: START_ARRAY",
+        ),
+        (
+            "1",
+            "[1:1] [UpdateRequest] Expected START_OBJECT but was: VALUE_NUMBER",
+        ),
+        (
+            r#"{"doc":{"n":2},"scripted_upsert":"yes"}"#,
+            "[1:34] [UpdateRequest] failed to parse field [scripted_upsert]",
+        ),
+        (
+            r#"{"doc":{"n":2},"detect_noop":"yes"}"#,
+            "[1:30] [UpdateRequest] failed to parse field [detect_noop]",
+        ),
+    ] {
+        assert_eq!(
+            refused("POST", &path, Some(body)).await,
+            (
+                400,
+                "x_content_parse_exception".to_owned(),
+                reason.to_owned()
+            ),
+            "{body}"
+        );
+    }
+    delete_index_quietly(&name).await;
 }

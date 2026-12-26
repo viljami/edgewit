@@ -163,6 +163,19 @@ fn a_hidden_field_is_in_no_object(#[case] query: Value, #[case] shown: Value) {
     assert_eq!(json!(objects), shown);
 }
 
+/// Inner hits that show no object have no best score.
+#[rstest]
+#[case::none(0, Value::Null)]
+#[case::one(1, json!(1.0))]
+fn the_best_score_goes_with_the_hits_shown(#[case] size: u64, #[case] best: Value) {
+    let index = index(&[json!({"c": [{"k": "a"}, {"k": "b"}]})]);
+    let body = json!({"query": {"nested": {"path": "c", "query": {"match_all": {}}, "inner_hits": {"size": size}}}});
+
+    let hits = index.search(&body, Restriction::default()).hits;
+
+    assert_eq!(hits[0]["inner_hits"]["c"]["hits"]["max_score"], best);
+}
+
 /// Without a document that may match there are no objects to search, whatever finds them.
 #[rstest]
 #[case::terms(json!({"terms": {"c.k": ["x", "y"]}}))]
