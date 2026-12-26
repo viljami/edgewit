@@ -92,6 +92,23 @@ fn document(index: &str, id: &str) -> Kind {
     "/_plugins/_asynchronous_search/x",
     Kind::AsyncSearch { id: "x".to_owned() }
 )]
+#[case::transform_put(Method::PUT, "/_plugins/_transform/t", Kind::Metadata)]
+#[case::transform_stop(Method::POST, "/_plugins/_transform/t/_stop", Kind::Metadata)]
+#[case::transform_explain(Method::GET, "/_plugins/_transform/t/_explain", Kind::Local)]
+#[case::transform_list(Method::GET, "/_plugins/_transform", Kind::Local)]
+#[case::transform_preview(Method::POST, "/_plugins/_transform/_preview", Kind::Search)]
+#[case::transform_preview_at_root(Method::POST, "/_plugins/_transform", Kind::Search)]
+#[case::monitor_search(Method::POST, "/_plugins/_alerting/monitors/_search", Kind::Local)]
+#[case::monitor_put(Method::PUT, "/_plugins/_alerting/monitors/m", Kind::Metadata)]
+#[case::monitor_get(Method::GET, "/_plugins/_alerting/monitors/m", Kind::Local)]
+#[case::monitor_run(Method::POST, "/_plugins/_alerting/monitors/m/_execute", Kind::Manager)]
+#[case::monitor_try(Method::POST, "/_plugins/_alerting/monitors/_execute", Kind::Manager)]
+#[case::monitor_stats(Method::GET, "/_plugins/_alerting/stats", Kind::Manager)]
+#[case::monitor_acknowledge(
+    Method::POST,
+    "/_plugins/_alerting/monitors/m/_acknowledge/alerts",
+    Kind::Manager
+)]
 #[case::async_search_stats(Method::GET, "/_plugins/_asynchronous_search/stats", Kind::NodesStats)]
 #[case::async_search_stats_of(
     Method::GET,
