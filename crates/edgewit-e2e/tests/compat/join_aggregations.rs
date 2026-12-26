@@ -70,11 +70,8 @@ async fn inside_other_buckets_and_each_other() {
 }
 
 /// What the relatives of a bucket are given to.
-#[tokio::test]
-async fn with_others_inside() {
-    let name = posts().await;
-    let mut asked = Vec::new();
-    for inside in [
+fn others() -> [Value; 14] {
+    [
         json!({"stats": {"field": "n"}}),
         json!({"percentiles": {"field": "n"}}),
         json!({"cardinality": {"field": "k"}}),
@@ -89,9 +86,31 @@ async fn with_others_inside() {
         json!({"terms": {"field": "k"}, "aggs": {"h": {"top_hits": {"size": 1, "sort": ["n"], "_source": false}}}}),
         json!({"composite": {"sources": [{"k": {"terms": {"field": "k"}}}]}}),
         json!({"global": {}}),
-    ] {
+    ]
+}
+
+#[tokio::test]
+async fn with_others_inside() {
+    let name = posts().await;
+    let mut asked = Vec::new();
+    for inside in others() {
         for kind in ["children", "parent"] {
             asked.push(json!({"x": to(kind, "answer", &json!({"y": inside}))}));
+        }
+    }
+    assert_json_snapshot!(aggregated(&name, asked).await);
+    delete_index_quietly(&name).await;
+}
+
+/// The relatives of several buckets lie among each other.
+#[tokio::test]
+async fn with_others_inside_each_bucket() {
+    let name = posts().await;
+    let mut asked = Vec::new();
+    for inside in others() {
+        for kind in ["children", "parent"] {
+            let relatives = to(kind, "answer", &json!({"y": inside}));
+            asked.push(json!({"k": {"terms": {"field": "k"}, "aggs": {"x": relatives}}}));
         }
     }
     assert_json_snapshot!(aggregated(&name, asked).await);
