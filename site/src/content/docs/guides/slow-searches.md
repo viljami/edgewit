@@ -51,6 +51,19 @@ about almost every document.
 - `aggregations`: each one with `collect_count`, the documents it read. Its time includes the aggregations inside it.
 - `fetch`: reading and showing the hits of the page, highlights included.
 
+## Buckets in buckets
+
+The innermost `terms` costs least when it has nothing inside: Edgewit then counts its values by number and makes only
+the buckets that it shows. A million documents, with 1,000 keywords in each of 1,000 numbers:
+
+| The inner `terms` | Time |
+|---|---|
+| nothing inside | 65 ms |
+| a `terms` inside | 1.3 s |
+
+This holds for keywords, whole numbers, dates and booleans, without `missing`, `include` or `exclude`. If you need the
+third level for a few buckets only, ask for the first two, and then for the third with a `filter` on what you chose.
+
 ## Which page searches the most
 
 Name what a search is for in `stats`, or in the URL as `?stats=search-box`:
