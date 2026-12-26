@@ -22,6 +22,16 @@ impl Reader {
             }
     }
 
+    /// The same, and whether a document has one value at most.
+    #[must_use]
+    pub fn has_one_leaf_slot(&self) -> bool {
+        self.has_leaf_slots()
+            && self
+                .columns
+                .only_text()
+                .is_none_or(|column| single(column.ords()))
+    }
+
     /// Fills `leaves` with the slots of `docs`.
     pub fn read_leaf_slots(&mut self, docs: &[DocId], leaves: &mut Vec<u32>) {
         if self.read_leaf_slot_of_each(docs, leaves) {

@@ -8,6 +8,7 @@ use tantivy::{
     columnar::{Cardinality, Column},
 };
 
+use super::late::Documents;
 use super::{
     filter::Matching,
     histogram::limits::Span as Limits,
@@ -46,6 +47,8 @@ pub struct Reader {
     pub tally: Vec<u64>,
     /// A block's slots, when the values are only counted while the search runs ([`super::leaves`]).
     pub leaves: Option<Vec<u32>>,
+    /// The documents that were counted, when they are read again ([`super::late`]).
+    pub documents: Option<Documents>,
     /// Counts for the whole segment, when it has any ([`super::tally`]).
     pub whole: Option<Tally>,
     /// The slots a counted block reached, in the order it first reached them, each with a value in it.
@@ -142,6 +145,7 @@ impl Reader {
             slots: Vec::new(),
             tally: Vec::new(),
             leaves: None,
+            documents: None,
             whole: None,
             touched: Vec::new(),
             firsts: Vec::new(),

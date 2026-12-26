@@ -2,7 +2,7 @@
 //! runs, the shard only counts how many documents have each value, by the value's number in its segment. Once it has run,
 //! it makes the buckets: when no other shard has a part in them, only those that are shown.
 
-use std::{cmp::Ordering, collections::BTreeMap};
+use std::cmp::Ordering;
 
 use tantivy::{DocId, SegmentOrdinal};
 
@@ -11,6 +11,7 @@ use super::{
     empty_terms::rows,
     finish::Shard,
     keyed::Keyed,
+    late::Documents,
     plan::Plan,
     reader::Reader,
     render::directed,
@@ -20,12 +21,20 @@ use super::{
 };
 use crate::{breaker, error::IndexError, stop};
 
+pub mod numbers;
+
+use numbers::Numbers;
+
 /// No slot, and no number.
 pub(super) const NONE: u32 = u32::MAX;
 
 /// What was counted in each segment.
 #[derive(Debug, Clone, Default)]
-pub struct Leaves(Vec<(SegmentOrdinal, Counts)>);
+pub struct Leaves {
+    counts: Vec<(SegmentOrdinal, Counts)>,
+    /// The documents, of an outermost `terms` whose buckets are filled later ([`super::late`]).
+    pub documents: Vec<(SegmentOrdinal, Documents)>,
+}
 
 #[derive(Debug, Clone)]
 enum Counts {
@@ -38,7 +47,7 @@ enum Counts {
 impl Leaves {
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.counts.is_empty()
     }
 
     /// Counts the values in `found`, each one of `slots` in `segment`.
@@ -46,13 +55,13 @@ impl Leaves {
         if found.is_empty() {
             return;
         }
-        if self.0.last().is_none_or(|(last, _)| *last != segment) {
+        if self.counts.last().is_none_or(|(last, _)| *last != segment) {
             // Most buckets see few segments, and there may be many buckets.
-            self.0.reserve_exact(1);
+            self.counts.reserve_exact(1);
             breaker::grew(size_of::<(SegmentOrdinal, Counts)>());
-            self.0.push((segment, Counts::Few(Vec::new())));
+            self.counts.push((segment, Counts::Few(Vec::new())));
         }
-        let Some((_, counts)) = self.0.last_mut() else {
+        let Some((_, counts)) = self.counts.last_mut() else {
             return;
         };
         if let Counts::Few(few) = counts {
@@ -74,13 +83,14 @@ impl Leaves {
 
     /// Adds what was counted for a bucket that is now one with this.
     pub fn merge(&mut self, more: Self) {
-        self.0.extend(more.0);
+        self.counts.extend(more.counts);
+        self.documents.extend(more.documents);
     }
 
     /// Calls `take` with each slot that came, its segment and how often it came there. A segment may come more than once,
     /// its slots in order each time.
     fn each(&mut self, take: &mut dyn FnMut(SegmentOrdinal, u32, u64)) {
-        for (segment, counts) in &mut self.0 {
+        for (segment, counts) in &mut self.counts {
             match counts {
                 Counts::Few(few) => {
                     few.sort_unstable();
@@ -115,15 +125,20 @@ fn count(every: &mut [u32], found: &[u32]) {
 /// Lets those of `readers` that are for such a `terms` count, but not the outermost, which [`super::tally`] counts.
 pub fn start(aggs: &[Agg], plans: &[Plan], readers: &mut [Reader]) {
     for ((agg, plan), reader) in aggs.iter().zip(plans).zip(readers) {
-        for ((agg, plan), reader) in agg.subs.iter().zip(&plan.subs).zip(&mut reader.subs) {
-            let only_counts = agg.subs.is_empty()
-                && matches!(agg.kind, AggKind::Terms { .. })
-                && plan.missing.is_none()
-                && reader.has_leaf_slots();
-            reader.leaves = only_counts.then(Vec::new);
-        }
-        start(&agg.subs, &plan.subs, &mut reader.subs);
+        start_with(&agg.subs, &plan.subs, &mut reader.subs);
     }
+}
+
+/// The same with the outermost.
+pub fn start_with(aggs: &[Agg], plans: &[Plan], readers: &mut [Reader]) {
+    for ((agg, plan), reader) in aggs.iter().zip(plans).zip(&mut *readers) {
+        let only_counts = agg.subs.is_empty()
+            && matches!(agg.kind, AggKind::Terms { .. })
+            && plan.missing.is_none()
+            && reader.has_leaf_slots();
+        reader.leaves = only_counts.then(Vec::new);
+    }
+    start(aggs, plans, readers);
 }
 
 /// Counts `docs`. False, having counted nothing, when they need another way to their buckets.
@@ -136,6 +151,9 @@ pub(super) fn collect(reader: &mut Reader, buckets: &mut Keyed, docs: &[DocId]) 
         .leaves
         .add(reader.segment, reader.slot_count(), &found);
     reader.leaves = Some(found);
+    if let Some(documents) = &mut reader.documents {
+        documents.add(docs);
+    }
     true
 }
 
@@ -204,28 +222,17 @@ fn fill(
         return Ok(());
     }
     stop::check()?;
-    let mut numbers = Numbers::default();
-    let mut all = Vec::with_capacity(counted.len());
-    for buckets in counted {
-        let mut leaves = std::mem::take(&mut buckets.leaves);
-        leaves.each(&mut |segment, slot, _| numbers.meet(segment, slot));
-        all.push((buckets, leaves));
-    }
-    numbers.settle(agg, plan, shard)?;
+    let counted = counted.into_iter();
+    let mut all: Vec<(&mut Keyed, Leaves)> = counted
+        .map(|buckets| {
+            let leaves = std::mem::take(&mut buckets.leaves);
+            (buckets, leaves)
+        })
+        .collect();
+    let numbers = Numbers::of_all((agg, plan), all.iter_mut().map(|(_, leaves)| leaves), shard)?;
     for (buckets, mut leaves) in all {
-        let mut found: Vec<(u32, u64)> = Vec::new();
-        leaves.each(&mut |segment, slot, count| found.push((numbers.of(segment, slot), count)));
+        let mut found = numbers.counts(&mut leaves);
         drop(leaves);
-        if !found.is_sorted_by_key(|(number, _)| number) {
-            found.sort_unstable_by_key(|(number, _)| *number);
-        }
-        found.dedup_by(|next, kept| {
-            let is_same = next.0 == kept.0;
-            if is_same {
-                kept.1 += next.1;
-            }
-            is_same
-        });
         if shard.is_alone && buckets.is_empty() {
             buckets.left_out = cut(agg, &mut found);
         }
@@ -245,7 +252,7 @@ fn fill(
 
 /// Leaves those of `found`, sorted by their keys' numbers, that `agg` shows. How many documents are in the others that it
 /// may show.
-fn cut(agg: &Agg, found: &mut Vec<(u32, u64)>) -> u64 {
+pub(super) fn cut(agg: &Agg, found: &mut Vec<(u32, u64)>) -> u64 {
     let AggKind::Terms {
         size,
         min_doc_count,
@@ -278,81 +285,6 @@ fn cut(agg: &Agg, found: &mut Vec<(u32, u64)>) -> u64 {
     found.truncate(*size);
     found.sort_unstable_by_key(|(number, _)| *number);
     all - sum(found)
-}
-
-/// A number for each value that was found on the shard, in the order of their keys.
-#[derive(Default)]
-struct Numbers {
-    /// Those of each segment by their slots, with one that is not found as [`NONE`].
-    segments: BTreeMap<SegmentOrdinal, Vec<u32>>,
-    /// The key of each number; empty when there is one segment, whose slots are the numbers.
-    keys: Vec<Key>,
-    /// The reader of the only segment.
-    only: Option<Reader>,
-}
-
-impl Numbers {
-    /// Says that `slot` was found in `segment`.
-    fn meet(&mut self, segment: SegmentOrdinal, slot: u32) {
-        let slots = self.segments.entry(segment).or_default();
-        let place = slot as usize;
-        if slots.len() <= place {
-            slots.resize(place + 1, NONE);
-        }
-        slots[place] = slot;
-    }
-
-    /// Gives a number to every value that was found.
-    fn settle(&mut self, agg: &Agg, plan: &Plan, shard: &Shard<'_>) -> Result<(), IndexError> {
-        let open = |segment: SegmentOrdinal| {
-            let reader = shard.ctx.searcher.segment_reader(segment);
-            let (agg, plan) = (std::slice::from_ref(agg), std::slice::from_ref(plan));
-            let opened = Reader::open(agg, plan, reader, segment, false);
-            opened.map_err(|err| IndexError::from(std::io::Error::other(err)))
-        };
-        if self.segments.len() == 1 {
-            for segment in self.segments.keys() {
-                self.only = open(*segment)?.pop();
-            }
-            return Ok(());
-        }
-        let mut met: Vec<(Key, SegmentOrdinal, u32)> = Vec::new();
-        for (segment, slots) in &self.segments {
-            let Some(reader) = open(*segment)?.pop() else {
-                continue;
-            };
-            breaker::grew(slots.len() * size_of::<(Key, SegmentOrdinal, u32)>());
-            let slots = slots.iter().filter(|slot| **slot != NONE);
-            met.extend(slots.map(|slot| (reader.leaf_key(agg, *slot), *segment, *slot)));
-        }
-        // The keys of each segment are in order: this only merges them.
-        met.sort_by(|a, b| a.0.cmp(&b.0));
-        for (key, segment, slot) in met {
-            if self.keys.last() != Some(&key) {
-                self.keys.push(key);
-            }
-            let number = u32::try_from(self.keys.len() - 1).unwrap_or(NONE);
-            if let Some(slots) = self.segments.get_mut(&segment) {
-                slots[slot as usize] = number;
-            }
-        }
-        Ok(())
-    }
-
-    fn of(&self, segment: SegmentOrdinal, slot: u32) -> u32 {
-        let slots = self.segments.get(&segment);
-        slots
-            .and_then(|slots| slots.get(slot as usize))
-            .copied()
-            .unwrap_or(NONE)
-    }
-
-    fn key(&self, agg: &Agg, number: u32) -> Key {
-        match &self.only {
-            Some(reader) => reader.leaf_key(agg, number),
-            None => self.keys[number as usize].clone(),
-        }
-    }
 }
 
 #[cfg(test)]

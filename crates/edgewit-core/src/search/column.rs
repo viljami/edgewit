@@ -256,7 +256,9 @@ impl Columns {
         Ok(columns)
     }
 
-    fn is_empty(&self) -> bool {
+    /// Whether no document has a value.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
         self.numbers.is_empty() && self.bools.is_empty() && self.text.is_none()
     }
 
