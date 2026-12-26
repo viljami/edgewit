@@ -3,7 +3,7 @@ title: Models inside Edgewit
 description: Run small models in Edgewit itself, for search by meaning and better rankings on a machine without a network, a model server or a GPU.
 ---
 
-[Search by meaning](../semantic-search/) needs a model that turns texts into vectors. Edgewit (vNEXT) can run one itself, on the
+[Search by meaning](../semantic-search/) needs a model that turns texts into vectors. Edgewit (22.7.0) can run one itself, on the
 processor of the machine. No text leaves the machine, and nothing else has to be installed. The API and the model files are those
 of OpenSearch's ML Commons plugin.
 

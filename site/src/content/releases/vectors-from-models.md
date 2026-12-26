@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 22.7.0
 ---
 
 [Search by meaning](../../guides/semantic-search/): the ingest processors `text_embedding` and `text_chunking` make vectors while documents

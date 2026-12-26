@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 22.7.0
 ---
 
 [Models inside Edgewit](../../guides/models-inside-edgewit/): small embedding models run on the machine itself, from OpenSearch's archives,

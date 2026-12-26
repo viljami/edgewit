@@ -126,7 +126,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | `filter_query` | Finds only what its `query` finds too. Scores stay |
 | `oversample` | Asks for `sample_factor` times as many hits, rounded up |
 | `hierarchical_routing_search`, `acl_routing_search`, `temporal_routing_search` | [Search only the shards](#ask-only-the-shards-that-know) of what the query asks for |
-| `neural_query_enricher` | Names the model for [`neural` queries](../semantic-search/#leave-the-model-out-of-the-query) that do not: `default_model_id`, or for each field in `neural_field_default_id` (vNEXT) |
+| `neural_query_enricher` | Names the model for [`neural` queries](../semantic-search/#leave-the-model-out-of-the-query) that do not: `default_model_id`, or for each field in `neural_field_default_id` (22.7.0) |
 
 | Between the shards and the answer | |
 |---|---|
@@ -139,7 +139,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | `truncate_hits` | Keeps the first `target_size` hits; without it, as many as were asked for before `oversample` |
 | `collapse` | Keeps the first hit for each value of `field` |
 | `sort` | Puts the list in `field` in order: `"order": "asc"` or `"desc"` |
-| `rerank` | Sorts the hits by the scores of [a model that reads them](../reranking/), or by a number that they have (vNEXT) |
+| `rerank` | Sorts the hits by the scores of [a model that reads them](../reranking/), or by a number that they have (22.7.0) |
 | `split` | Cuts the text in `field` into a list, at each match of the regular expression `separator` |
 
 `sort` and `split` write to `target_field` when it is given. All but `rerank` change `_source` and `fields`, and read a field by its whole

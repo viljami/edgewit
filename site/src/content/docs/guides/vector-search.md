@@ -6,7 +6,7 @@ description: Keep embeddings in knn_vector fields and find the nearest ones with
 An embedding model turns a text or a picture into a list of numbers, a vector, so that things that mean the same get
 vectors close to each other. Edgewit keeps such vectors in `knn_vector` fields and finds the nearest ones with
 OpenSearch's `knn` query (12.1.0). You can make the vectors yourself, with any model, for the documents and for the
-query, or have [Edgewit ask a model](../semantic-search/) for both (vNEXT).
+query, or have [Edgewit ask a model](../semantic-search/) for both (22.7.0).
 
 ## Create an index
 
