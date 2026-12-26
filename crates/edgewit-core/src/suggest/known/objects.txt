@@ -12,6 +12,7 @@ completion analyzer context contexts field fuzzy regex shard_size size skip_dupl
 component_template _meta template version
 direct_generator accuracy field max_edits max_inspections max_term_freq min_doc_freq min_word_length post_filter pre_filter prefix_length size sort string_distance suggest_mode
 distance_feature _name boost field origin pivot
+docvalues_field field format
 feature _name boost field linear log saturation sigmoid
 fuzzy fuzziness max_determinized_states min_length prefix_length transpositions unicode_aware
 geo boost context lat lon neighbours precision

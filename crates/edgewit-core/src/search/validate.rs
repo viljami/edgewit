@@ -63,14 +63,29 @@ pub fn validate(
     checked
 }
 
-/// An error of a body that does not parse as `_validate/query?explain=true` shows it: with all its causes, and under a
-/// `ParsingException[Failed to parse]` when the query's parser has not given it itself.
+/// An error of a body that does not parse as `_validate/query?explain=true` shows it, with all its causes.
 #[must_use]
 pub fn unparsed(error: IndexError) -> String {
-    if error.kind == ErrorKind::ParsingException {
-        return error.detailed();
+    of_body(error).detailed()
+}
+
+/// `error`, of reading a body that has only a query, under OpenSearch's `parsing_exception` when the query's parser has
+/// not given one itself. One of an index that the query names stays as it is.
+#[must_use]
+pub fn of_body(error: IndexError) -> IndexError {
+    if matches!(
+        error.kind,
+        ErrorKind::ParsingException
+            | ErrorKind::IndexNotFoundException
+            | ErrorKind::IndexClosedException
+            | ErrorKind::SecurityException
+    ) {
+        return error;
     }
-    IndexError::of(ErrorKind::ParsingException, "Failed to parse")
-        .with_caused_by(error)
-        .detailed()
+    let why = "Failed to parse";
+    let failed = match error.place() {
+        Some(pos) => IndexError::parsing(why, pos),
+        None => IndexError::of(ErrorKind::ParsingException, why),
+    };
+    failed.with_caused_by(error)
 }

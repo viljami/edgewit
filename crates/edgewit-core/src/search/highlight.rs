@@ -91,24 +91,26 @@ fn one(pattern: &Field) -> Result<Given, IndexError> {
     })?;
     let mut given = Given::default();
     for entry in settings {
-        let known = given.read(entry, ONE).and_then(|known| {
-            if known || given.read_own(entry, ONE)? {
-                return Ok(());
-            }
-            Err(suggest::unknown_field(ONE, entry))
-        });
-        known.map_err(|err| wrong(place(&err, &entry.value), err))?;
+        let is_known = given
+            .read(entry, ONE)
+            .and_then(|known| Ok(known || given.read_own(entry, ONE)?))
+            .map_err(|err| wrong(err.place().unwrap_or(stop(&entry.value)), err))?;
+        if !is_known {
+            return Err(wrong(
+                stop(&entry.value),
+                suggest::unknown_field(ONE, entry),
+            ));
+        }
     }
     let checked = given.check_tags(node);
     checked.map_err(|err| wrong(err.place().unwrap_or(node.pos), err))?;
     Ok(given)
 }
 
-/// Where `why` says that `value` cannot be read: OpenSearch stops at the end of an empty object.
-fn place(why: &IndexError, value: &Node) -> Pos {
+/// Where OpenSearch has read to when it refuses `value`: the end of an empty object.
+fn stop(value: &Node) -> Pos {
     let is_empty = matches!(value.fields(), Some([]));
-    let at = if is_empty { value.end } else { value.pos };
-    why.place().unwrap_or(at)
+    if is_empty { value.end } else { value.pos }
 }
 
 /// `fields` as an object of patterns, or an array of one-pattern objects, each with its settings.

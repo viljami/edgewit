@@ -60,7 +60,7 @@ pub fn given(body: &Node) -> Result<NeuralSparse, IndexError> {
         return several(&field.name, &second.name, second.pos);
     }
     check(&query).map_err(|refused| match field.value.kind {
-        Kind::Object(_) => seen_at(body.end, refused),
+        Kind::Object(_) => refused.read_at(body.end),
         _ => refused,
     })?;
     Ok(query)
@@ -148,7 +148,7 @@ impl NeuralSparse {
             ("analyzer", _) => self.analyzer = Some(value.as_text()),
             ("boost", _) => {
                 let boost = not_negative(NAME, number(value)?);
-                self.boost = boost.map_err(|refused| seen_at(value.pos, refused))?;
+                self.boost = boost.map_err(|refused| refused.read_at(value.pos))?;
             }
             // It says what a word weighs at most in a document, which the index knows.
             ("max_token_score", _) => drop(number(value)?),
@@ -211,20 +211,14 @@ fn number(value: &Node) -> Result<f32, IndexError> {
         Kind::Number(_) | Kind::String(_) => {
             let text = value.as_text();
             return java_number::parse_float(&text)
-                .ok_or_else(|| seen_at(value.pos, java_number::refusal(&text)));
+                .ok_or_else(|| java_number::refusal(&text).read_at(value.pos));
         }
         Kind::Bool(true) => "VALUE_TRUE",
         Kind::Bool(false) => "VALUE_FALSE",
         _ => value.token(),
     };
     let why = format!("Current token ({token}) not numeric, cannot use numeric value accessors");
-    Err(seen_at(value.pos, coercion(why)))
-}
-
-/// `refused`, which OpenSearch gave when it was at `pos`.
-fn seen_at(pos: Pos, mut refused: IndexError) -> IndexError {
-    refused.detail.get_or_insert_with(Box::default).seen_at = Some(pos);
-    refused
+    Err(coercion(why).read_at(value.pos))
 }
 
 /// A number without what is after its point, as Java's `intValue` reads it.
@@ -239,7 +233,7 @@ fn whole(value: &Node) -> Result<i32, IndexError> {
         }
         _ => failed,
     };
-    params::number(value).map_err(|failed| seen_at(value.pos, refused(failed)))
+    params::number(value).map_err(|failed| refused(failed).read_at(value.pos))
 }
 
 fn coercion(why: String) -> IndexError {

@@ -11,7 +11,7 @@ use super::{
     collect::{Collected, Hit, best},
     compile::Context,
     query::{self, Query},
-    request::{SortSpec, unknown_key},
+    request::{SortSpec, is_default, unknown_key},
     sort::{Key, SortField},
 };
 use crate::{
@@ -208,8 +208,7 @@ pub fn check(rescores: &[Rescore], sort: &[SortSpec], ctx: &Context<'_>) -> Resu
     if rescores.is_empty() {
         return Ok(());
     }
-    let by_score = |spec: &SortSpec| spec.field == "_score" && spec.descending;
-    if !matches!(sort, []) && !matches!(sort, [only] if by_score(only)) {
+    if !is_default(sort) {
         return Err(IndexError::illegal_argument(
             "Cannot use [sort] option in conjunction with [rescore].",
         ));

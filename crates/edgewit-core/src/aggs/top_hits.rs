@@ -17,7 +17,7 @@ use crate::{
     search::{
         self, Target,
         query::{Bool, Query},
-        request::SearchRequest,
+        request::{SearchRequest, is_default},
     },
     stop,
 };
@@ -239,12 +239,12 @@ fn run(
     filters: &[Query],
     request: &SearchRequest,
 ) -> Result<Value, IndexError> {
-    let rescored = request.sort.is_empty();
+    let is_default = is_default(&request.sort);
     let request = SearchRequest {
         query: scoped(base, filters),
         filters: base.filters.clone(),
         narrow: base.narrow.of_bucket(),
-        rescore: if rescored {
+        rescore: if is_default {
             base.rescore.clone()
         } else {
             Vec::new()
@@ -255,7 +255,13 @@ fn run(
         explain: request.explain.part_of(base),
         ..request.clone()
     };
-    let result = search::search(targets, &request)?;
+    let mut result = search::search(targets, &request)?;
+    if !is_default && !request.track_scores {
+        for hit in &mut result.hits {
+            hit["_score"] = Value::Null;
+        }
+        result.max_score = None;
+    }
     let (total, _) = result.total.unwrap_or_default();
     Ok(json!({"hits": {
         "total": {"value": total, "relation": "eq"},
