@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [20.0.0](https://github.com/viljami/edgewit/compare/v19.19.0...v20.0.0) - 2026-12-26
+
+### Added
+
+- [**breaking**] refuse the queries, templates and mappings that OpenSearch refuses
+
+### Fixed
+
+- places of errors, and boxes out of range that are not checked
+
 ## [19.19.0](https://github.com/viljami/edgewit/compare/v19.18.0...v19.19.0) - 2026-12-25
 
 ### Added
