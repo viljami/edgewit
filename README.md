@@ -37,7 +37,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **[Notifications](https://viljami.github.io/edgewit/guides/notifications/):** messages to Slack, Microsoft Teams, Amazon Chime, webhooks and email, with the API
   of OpenSearch's plugin (10.0.0).
 - **[Anomaly detection](https://viljami.github.io/edgewit/guides/anomaly-detection/):** detectors learn what is usual in your measurements and
-  say what is not, with the API of OpenSearch's plugin (vNEXT).
+  say what is not, with the API of OpenSearch's plugin (23.0.0).
 - **[Models over the network](https://viljami.github.io/edgewit/guides/models/):** connectors to OpenAI, Cohere, Amazon Bedrock, or a model server of your own,
   with the API of OpenSearch's ML Commons plugin (22.0.0).
 - **[Search by meaning](https://viljami.github.io/edgewit/guides/semantic-search/):** Edgewit has a model make the vectors of documents and questions, with

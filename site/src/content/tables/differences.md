@@ -150,7 +150,7 @@
 
 | [Asynchronous search](../../guides/long-searches/) | a search that runs shows the shards that are done, and is in `_tasks`; results are in an index of their own | a search that runs shows how long it has run, and `DELETE` stops it (22.3.0); a result is on the node that ran the search. `search_pipeline` in the URL is applied, which the plugin ignores |
 
-| [Anomaly detection](../../guides/anomaly-detection/) | a detector that cannot be is a 400 or a 500, `_preview` looks at a sample of the intervals, and each entity is a task of its own in a look at old documents | such a detector is a 400, `_preview` looks at every interval up to 10,000, and a look at old documents is one task (vNEXT) |
+| [Anomaly detection](../../guides/anomaly-detection/) | a detector that cannot be is a 400 or a 500, `_preview` looks at a sample of the intervals, and each entity is a task of its own in a look at old documents | such a detector is a 400, `_preview` looks at every interval up to 10,000, and a look at old documents is one task (23.0.0) |
 | [Transforms](../../guides/transforms/) | `_doc_count` in a target document counts as that many documents; an empty metric is `"NaN"`; `_stop` lets a run end; an unknown time zone is a 500, and an unknown interval gets no answer | `_doc_count` is a field, sum `transform._doc_count`; an empty metric is `null`; `_stop` ends the run; both are a 400 (22.5.0). The rights to the source and the target are checked when the transform is written too |
 
 | Time of a search | stops at `timeout` or `search.default_search_timeout` and answers what it found with `"timed_out": true`; is cancelled when the client leaves | the same (3.53.0), with an exact clock instead of one that moves about every 200 ms; a pattern that expands for too long also answers `"timed_out": true`, not a 500; the default does not apply to `_count`, whose answer cannot say that it is partial |
@@ -223,9 +223,9 @@
 
 | `min_doc_count: 0` in `terms` | shows every value of the field, also through an alias with a filter | through such an alias, and for a user whose role filters documents, only the values of the documents they can see (7.13.0) |
 
-| `track_total_hits` below -1 in the body | fails when the shards' answers are joined | a 400 with the reason that OpenSearch has for the URL (vNEXT) |
+| `track_total_hits` below -1 in the body | fails when the shards' answers are joined | a 400 with the reason that OpenSearch has for the URL (23.0.0) |
 
-| `derived` | fields made by scripts | a 400, unless it is empty (vNEXT) |
+| `derived` | fields made by scripts | a 400, unless it is empty (23.0.0) |
 
 | `error_trace` | each error has the Java stack in `stack_trace` | the first line of it: index, class, reason and causes (19.1.0) |
 
