@@ -12,3 +12,6 @@ workspace = true
 
 [dependencies]
 serde_json = "1.0.157"
+
+[dev-dependencies]
+rstest = "0.26"
