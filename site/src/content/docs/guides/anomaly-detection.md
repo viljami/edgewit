@@ -131,7 +131,8 @@ A detector reads as the user who wrote it last, with the roles that the user has
 `indices:data/read/search` on the indices. Making, starting and deleting detectors and reading their results takes the
 cluster permissions `cluster:admin/opendistro/ad/*`, such as `cluster:admin/opendistro/ad/result/search`. Everybody with that
 one reads the results of all detectors, as in OpenSearch: for numbers that not everybody may see, name a `result_index` and
-give rights to that.
+give rights to that. With security on, a search of detectors or results cannot look up documents of other indices, ask a model or
+name a search pipeline (403).
 
 ## Compared with OpenSearch
 
