@@ -8,9 +8,9 @@ proxy that knows them. OpenSearch's own `config.yml` sets all of these up here t
 
 | Way to sign in | `http_authenticator` | `authentication_backend` |
 |---|---|---|
-| [Client certificate](#client-certificates): services, devices, log shippers (vNEXT) | `clientcert` | `noop` |
-| [Kerberos](#kerberos): Active Directory and MIT Kerberos (vNEXT) | `kerberos` | `noop` |
-| [A proxy](#a-proxy) such as oauth2-proxy or an ingress controller (vNEXT) | `proxy` or `extended-proxy` | `noop` |
+| [Client certificate](#client-certificates): services, devices, log shippers (22.4.0) | `clientcert` | `noop` |
+| [Kerberos](#kerberos): Active Directory and MIT Kerberos (22.4.0) | `kerberos` | `noop` |
+| [A proxy](#a-proxy) such as oauth2-proxy or an ingress controller (22.4.0) | `proxy` or `extended-proxy` | `noop` |
 | [Nobody](#requests-without-credentials): requests without credentials (21.1.0) | a setting | |
 
 [Single sign-on](../single-sign-on/) has OpenID Connect, SAML, JSON Web Tokens and LDAP, and explains
