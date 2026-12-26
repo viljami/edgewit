@@ -95,3 +95,26 @@ fn a_search_nobody_waits_for_fails_as_a_cancelled_task() {
         assert_eq!(cause.kind, ErrorKind::TaskCancelledException);
     }
 }
+
+/// Once the hits are there, the rest is only counted: without the deleted ones, and no further than asked.
+#[rstest]
+#[case::every_one(json!({"track_total_hits": true}), Some((2900, true)))]
+#[case::no_hits_kept(json!({"size": 0, "track_total_hits": true}), Some((2900, true)))]
+#[case::up_to_a_limit(json!({"track_total_hits": 2000}), Some((2000, false)))]
+#[case::as_many_as_there_are(json!({"track_total_hits": 2900}), Some((2900, true)))]
+fn matches_with_one_score_are_counted(#[case] mut body: Value, #[case] total: Option<(u64, bool)>) {
+    let items = many();
+    // Deleted from amid the documents, so that every shard has some left out.
+    for n in 1000..1100 {
+        let id = n.to_string();
+        let (_, shard) = items.engine.index_for("items", &id).unwrap();
+        shard.write(&id, |_| Ok(Change::Delete)).unwrap();
+    }
+    items.engine.refresh("items").unwrap();
+    body["query"] = json!({"constant_score": {"filter": {"match": {"t": "every"}}, "boost": 2}});
+
+    let found = items.search(&body).unwrap();
+
+    assert_eq!(found.total, total);
+    assert_eq!(found.max_score, (body["size"] != 0).then(|| json!(2.0)));
+}
