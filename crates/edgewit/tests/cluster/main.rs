@@ -18,6 +18,7 @@ mod ccr;
 mod central;
 mod collapsed;
 mod conditions;
+mod containers;
 mod conversations;
 #[path = "../common/cpu.rs"]
 mod cpu;

@@ -154,6 +154,7 @@ pub async fn app() -> App {
         .route("/echo", post(echo))
         .route("/chat", post(chat))
         .route("/agent", post(agent))
+        .route("/remember", post(crate::remembering::remember))
         .with_state(Arc::clone(&heard));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
