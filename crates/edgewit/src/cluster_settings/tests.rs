@@ -51,6 +51,8 @@ fn values_are_kept_as_text_and_null_removes() {
 #[rstest]
 #[case::unknown(json!({"transient": {"cluster.nope": 1}}), "transient", "transient setting [cluster.nope], not recognized")]
 #[case::not_a_bool(json!({"persistent": {"action.destructive_requires_name": "yes"}}), "persistent", "Failed to parse value [yes] as only [true] or [false] are allowed.")]
+#[case::not_there(json!({"persistent": {"plugins.ml_commons.model_access_control_enabled": true}}), "persistent", "[plugins.ml_commons.model_access_control_enabled] cannot be true: Edgewit does not limit who may use a connector or a model")]
+#[case::not_a_bool_either(json!({"persistent": {"plugins.ml_commons.model_access_control_enabled": "x"}}), "persistent", "Failed to parse value [x] as only [true] or [false] are allowed.")]
 #[case::below_minimum(json!({"persistent": {"cluster.max_shards_per_node": 0}}), "persistent", "Failed to parse value [0] for setting [cluster.max_shards_per_node] must be >= 1")]
 #[case::not_a_number(json!({"persistent": {"search.max_buckets": "many"}}), "persistent", "Failed to parse value [many] for setting [search.max_buckets]")]
 #[case::not_a_fraction(json!({"persistent": {"cluster.routing.weighted.default_weight": "x"}}), "persistent", "Failed to parse value [x] for setting [cluster.routing.weighted.default_weight]")]
@@ -165,4 +167,15 @@ fn published_transient_settings_replace_the_nodes_own() {
     assert_eq!(store.max_shards_per_node(), 7);
     store.set_transient(&Map::new());
     assert_eq!(store.max_shards_per_node(), 1000);
+}
+
+#[test]
+fn a_list_of_expressions_is_kept_as_a_list() {
+    let name = "plugins.ml_commons.trusted_connector_endpoints_regex";
+    let settings = |value: Value| json!({"persistent": {name: value}});
+    let kept = changes(&settings(json!("a, b")), "persistent").unwrap();
+    assert_eq!(kept[name], json!(["a", "b"]));
+    let removed = changes(&settings(Value::Null), "persistent").unwrap();
+    assert_eq!(removed[name], Value::Null);
+    assert!(changes(&settings(json!(["("])), "persistent").is_err());
 }
