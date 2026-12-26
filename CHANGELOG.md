@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [22.9.0](https://github.com/viljami/edgewit/compare/v22.8.0...v22.9.0) - 2026-12-26
+
+### Added
+
+- sparse search with `neural_sparse`, `sparse_encoding` and sparse models inside Edgewit
+
+### Other
+
+- edgewit-encoder counts towards releases, edgewit-wordpiece not yet
+
 ## [22.8.0](https://github.com/viljami/edgewit/compare/v22.7.0...v22.8.0) - 2026-12-26
 
 ### Added
