@@ -189,3 +189,36 @@ fn ids_without_a_match_have_no_relatives(#[case] segments: usize) {
     let expected = once.map(|at| format!("q{at}")).collect();
     assert_eq!(ids(&query), in_order(expected));
 }
+
+/// Many answers to few questions: these are looked up by their ids.
+#[rstest]
+#[case::one_segment(1)]
+#[case::several_segments(4)]
+fn many_children_lead_to_few_parents(#[case] segments: usize) {
+    let items = empty();
+    for at in 0..2400 {
+        // The first half are answers to `q1`, `q3` and `q5`, of which `q5` is not written.
+        let question = if at < 1200 { at % 3 * 2 + 1 } else { at };
+        let source = json!({"j": child("a", &format!("q{question}")), "n": at / 1200});
+        items.put(&format!("a{at}"), &source);
+        if at < 5 {
+            items.put(&format!("q{at}"), &json!({"j": "q", "n": at}));
+        }
+        if at % (2400 / segments) == 0 {
+            items.engine.refresh("items").unwrap();
+        }
+    }
+    items.engine.refresh("items").unwrap();
+    // The numbers of all ids are there from the second search on.
+    for _ in 0..2 {
+        let query = json!({"has_child": {
+            "type": "a", "query": {"term": {"n": 0}}, "score_mode": "sum",
+        }});
+        let expected = ["q1", "q3"].map(|id| (id.to_owned(), 400.0));
+        assert_eq!(scores(&items, &query), expected.into());
+
+        let every = json!({"has_child": {"type": "a", "query": {"match_all": {}}}});
+        let expected = ["q1", "q3"].map(|id| (id.to_owned(), 1.0));
+        assert_eq!(scores(&items, &every), expected.into());
+    }
+}

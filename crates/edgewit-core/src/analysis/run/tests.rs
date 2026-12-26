@@ -246,3 +246,20 @@ fn types_of_made_tokens(
         .collect();
     assert_eq!(made, expected);
 }
+
+/// Every stage that `explain` shows may have as many as the limit.
+#[rstest]
+#[case::as_many(false, 3, true)]
+#[case::one_more(false, 2, false)]
+#[case::as_many_after_a_filter(true, 3, true)]
+#[case::one_more_after_a_filter(true, 2, false)]
+fn no_more_tokens_than_the_limit(#[case] explain: bool, #[case] limit: usize, #[case] fits: bool) {
+    // Two words, of which the filter makes three.
+    let body = json!({
+        "tokenizer": "whitespace", "filter": [{"type": "shingle"}], "text": "a b", "explain": explain,
+    });
+    let mut request = parse(body.to_string().as_bytes(), false).unwrap();
+    request.max_tokens = limit;
+
+    assert_eq!(analyze(&request, None).is_ok(), fits);
+}
