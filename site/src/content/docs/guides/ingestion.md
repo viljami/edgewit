@@ -252,6 +252,73 @@ and let `hot` lead to it with `"state_name": "warm"` and `"min_rollover_age": "1
 - A closed index has no document count and no size, so leave a state that closes it by age.
 - In a cluster, every node must run 7.11.0 or later before a policy may name them.
 
+### Move, summarize and tell
+
+An index can leave a summary behind, change its alias and tell a channel before it goes (vNEXT):
+
+```json
+{
+  "name": "warm",
+  "actions": [
+    {"alias": {"actions": [{"remove": {"alias": "logs-hot"}}, {"add": {"alias": "logs-warm"}}]}},
+    {"rollup": {"ism_rollup": {
+      "description": "Bytes per hour and host",
+      "target_index": "logs-hourly",
+      "page_size": 200,
+      "dimensions": [
+        {"date_histogram": {"source_field": "@timestamp", "fixed_interval": "60m", "timezone": "UTC"}},
+        {"terms": {"source_field": "host"}}
+      ],
+      "metrics": [{"source_field": "bytes", "metrics": [{"sum": {}}, {"max": {}}]}]
+    }}},
+    {"notification": {
+      "channel": {"id": "ops"},
+      "message_template": {"source": "{{ctx.index}} is summarized in logs-hourly"}
+    }}
+  ],
+  "transitions": [{"state_name": "gone", "conditions": {"min_rollover_age": "7d"}}]
+}
+```
+
+| Action | What it does |
+|---|---|
+| `alias` | Adds aliases to the index and removes them. The changes happen together or not at all. They name no index: it is always the one under the policy |
+| `allocation` | Sets the node attributes that the shards `require`, `include` or `exclude`, as in [`index.routing.allocation`](../clustering/) |
+| `rollup` | Makes a rollup job of the index, runs it once, and goes on when it has finished |
+| `transform` | The same with a [transform](../transforms/), under `ism_transform` |
+| `shrink` | Copies the index into one with fewer shards, below |
+| `notification` | Sends a message to a [channel](../notifications/). `ctx` holds what `explain` shows of the index |
+
+- The jobs run with the permissions of the user who wrote the policy. If that user may not read the index or write the
+  target, the action fails, and `explain` says so.
+- Several indices can share one `target_index`. Each index gets a job of its own, which stays listed under
+  `_plugins/_rollup/jobs` or `_plugins/_transform`.
+- `notification` also takes OpenSearch's `destination` with the address of a Slack, Chime or other webhook in it. Everyone
+  who may read policies can read that address, so prefer a channel.
+- In a cluster, every node must run vNEXT or later before a policy may name them.
+
+#### Fewer shards for old data
+
+Four shards share the writes of a busy day. A week later they only cost memory, and every search asks all four. `shrink`
+makes one of them:
+
+```json
+{"shrink": {
+  "num_new_shards": 1,
+  "target_index_name_template": {"source": "small-{{ctx.index}}"},
+  "switch_aliases": true
+}}
+```
+
+- Say how many shards you want with one of `num_new_shards`, `max_shard_size` (`"30gb"`) or `percentage_of_source_shards`
+  (`0.5`). The copy gets the nearest number that divides the old one: 5 asked of 12 gives 4.
+- Choose a name that the `index_patterns` of the policy leave out. The default, `<index>_shrunken`, matches `logs-*`, and the
+  policy would start again on the copy.
+- The index must be green. Without replicas, add `"force_unsafe": true`.
+- Writes stop while the copy is made. Then the old index takes them again, and the copy keeps its write block.
+- The old index stays until you delete it, for example with a `delete` action in the next state. Check that searches use the
+  copy by then: `switch_aliases` moves the aliases, and `aliases` gives the copy new ones.
+
 ### Keep a disk from filling up
 
 Seven days of logs fit on the disk until a busy week. Two conditions of Edgewit's own delete the oldest indices by the
