@@ -27,8 +27,9 @@ async fn a_search_that_would_keep_too_much_is_refused_and_the_node_goes_on() {
         .bytes(lines.into())
         .await
         .assert_status_ok();
+    // All of them: of a few, only those would be kept.
     let pairs = json!({"size": 0, "aggs": {"a": {
-        "terms": {"field": "a", "size": 10},
+        "terms": {"field": "a", "size": 2000},
         "aggs": {"b": {"terms": {"field": "b"}}}
     }}});
 
@@ -84,7 +85,7 @@ async fn a_search_that_would_keep_too_much_is_refused_and_the_node_goes_on() {
     answer.assert_status_ok();
     let body = answer.json::<Value>();
     let buckets = body["aggregations"]["a"]["buckets"].as_array();
-    assert_eq!(buckets.map(Vec::len), Some(10), "{body}");
+    assert_eq!(buckets.map(Vec::len), Some(2000), "{body}");
 }
 
 #[tokio::test]
