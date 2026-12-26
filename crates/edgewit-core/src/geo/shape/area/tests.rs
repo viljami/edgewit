@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::{Area, Edges, Flat, Spot, is_apart, meet, nearest};
 use crate::geo::shape::{
-    Reading,
+    Reading, Surface,
     pieces::{Indexable, Piece, decode},
     query::{Relation, parts, ring_of},
     read, read_query,
@@ -16,6 +16,7 @@ fn indexed(shape: &Value) -> Vec<Piece> {
         right: true,
         coerce: false,
         ignore_z: true,
+        on: Surface::Globe,
     };
     decode(
         &Indexable::of(&read(shape, how).unwrap(), true)
@@ -31,7 +32,7 @@ fn asked(shape: &Value) -> Vec<Area> {
 /// The relations but `disjoint` in which the shape of a document is to that of a query, by their first letters.
 fn relations(document: &Value, query: &Value) -> String {
     let (pieces, parts) = (indexed(document), asked(query));
-    let holds = |relation: Relation| relation.holds(&parts, &pieces);
+    let holds = |relation: Relation| relation.holds(&parts, &pieces, Surface::Globe);
     assert_ne!(holds(Relation::Disjoint), holds(Relation::Intersects));
     [
         (Relation::Intersects, 'i'),
@@ -90,7 +91,7 @@ fn a_line_is_asked_for(#[case] document: &str, #[case] query: &str, #[case] expe
     ];
     let holds = letters
         .into_iter()
-        .filter(|(relation, _)| relation.holds(&parts, &pieces));
+        .filter(|(relation, _)| relation.holds(&parts, &pieces, Surface::Globe));
     assert_eq!(
         holds.map(|(_, letter)| letter).collect::<String>(),
         expected
@@ -200,7 +201,7 @@ fn a_circle_with_a_pole_has_all_longitudes() {
     let circle = json!({"type": "circle", "coordinates": [0, 89], "radius": "300km"});
     let pieces = indexed(&json!("POINT (180 89.5)"));
     let parts = asked(&circle);
-    assert!(Relation::Within.holds(&parts, &pieces));
+    assert!(Relation::Within.holds(&parts, &pieces, Surface::Globe));
     assert!(Relation::Within.may_hold(&parts, [180.0, 180.0, 89.5, 89.5]));
     assert!(!Relation::Within.may_hold(&parts, [180.0, 180.0, 80.0, 80.0]));
 }
@@ -225,7 +226,10 @@ fn the_boxes_are_compared_first(
 fn a_query_without_parts_matches_nothing() {
     let pieces = indexed(&json!("POINT (1 2)"));
     for relation in [Relation::Intersects, Relation::Disjoint, Relation::Within] {
-        assert!(!relation.holds(&[], &pieces), "{relation:?}");
+        assert!(
+            !relation.holds(&[], &pieces, Surface::Globe),
+            "{relation:?}"
+        );
     }
     assert!(!Relation::Contains.may_hold(&[], [0.0; 4]));
 }
@@ -282,7 +286,10 @@ fn many_rings_have_the_places_inside_them() {
             let expected = is_inside(&ring, spot);
             assert_eq!(edges.enclose(spot), expected, "{count} {spot:?}");
             let point = asked(&json!({"type": "point", "coordinates": spot}));
-            assert_eq!(Relation::Contains.holds(&point, &pieces), expected);
+            assert_eq!(
+                Relation::Contains.holds(&point, &pieces, Surface::Globe),
+                expected
+            );
         }
     }
 }
@@ -339,7 +346,7 @@ fn segments_that_only_lie_on_one_line_do_not_meet() {
 
 #[test]
 fn a_point_has_no_inside() {
-    let point = Flat::of(&Piece::Point([0, 0]));
+    let point = Flat::of(&Piece::Point([0, 0]), Surface::Globe);
     assert!(!ring_of(&[[1.0, 1.0], [2.0, 1.0], [2.0, 2.0]]).touch(&point));
     assert!(ring_of(&[[-1.0, -1.0], [2.0, -1.0], [0.0, 2.0]]).cover(&point));
 }

@@ -199,6 +199,14 @@ fn what_opensearch_shows_and_edgewit_does_not_is_refused(
     json!({"geo_shape": {"p": {"shape": "MULTILINESTRING ((1 0, 2 0))"}}}),
     "Field [p] does not support multilinestring queries"
 )]
+#[case::flat_shape(
+    json!({"xy_shape": {"s": {"shape": "POINT (1 0)"}}}),
+    "Field [s] is of unsupported type [geo_shape] for [xy_shape] query"
+)]
+#[case::flat_point(
+    json!({"xy_shape": {"p": {"shape": "BBOX (0, 1, 1, 0)"}}}),
+    "Field [p] is of unsupported type [geo_point] for [xy_shape] query"
+)]
 #[case::polygon_unmapped(
     json!({"geo_polygon": {"zz": {"points": [[1, 1], [2, 1], [2, 2]]}}}),
     "failed to find geo_point field [zz]"

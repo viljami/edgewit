@@ -194,7 +194,7 @@ fn a_document_names_the_fields_it_skipped(#[case] source: Value, #[case] names: 
     assert_eq!(ignored(&lenient(false), &source), Vec::<String>::new());
 }
 
-/// The other values of the field stay, but one bad point leaves out all.
+/// The other values of the field stay, but one bad point leaves out those before it.
 #[test]
 fn what_fits_beside_a_skipped_value_is_kept() {
     let source = json!({"n": [1, "x", 2], "g": [[1, 2], "x!"]}).to_string();
@@ -245,4 +245,17 @@ fn unsigned_numbers_out_of_range(#[case] source: &str, #[case] names: &[&str]) {
     }}))
     .unwrap();
     assert_eq!(ignored(&mappings, source), names);
+}
+
+/// The altitude ends a point: what follows it makes the value malformed, and the point is kept.
+#[rstest]
+#[case::altitude(r#"{"g": [1, 2, 3]}"#, &[])]
+#[case::more(r#"{"g": [1, 2, 3, 4]}"#, &["g"])]
+fn a_point_with_more_than_an_altitude(#[case] source: &str, #[case] names: &[&str]) {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "g": {"type": "geo_point", "ignore_malformed": true},
+    }}))
+    .unwrap();
+    assert_eq!(ignored(&mappings, source), names);
+    assert_eq!(extract(&mappings, "1", source).len(), 1);
 }

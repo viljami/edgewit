@@ -35,6 +35,9 @@ fn the_edge_of_the_map_is_in_its_last_tile(#[case] lat: f64, #[case] lon: f64, #
 #[case(Grid::Tile, "3/4")]
 #[case(Grid::Tile, "30/0/0")]
 #[case(Grid::Tile, "3/x/0")]
+#[case(Grid::Hexagon, "")]
+#[case(Grid::Hexagon, "85")]
+#[case(Grid::Hexagon, "851126d3ffffffx")]
 fn a_name_of_no_cell(#[case] grid: Grid, #[case] name: &str) {
     assert_eq!(grid.named(name), None);
 }

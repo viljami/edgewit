@@ -2,66 +2,20 @@
 //! runs them.
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/hierarchical-routing/>
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::{
     call::{call, ok},
     index::{delete_index_quietly, put_index, unique_name},
+    listed::{cases, documents_are_changed, none, of_processor},
 };
 
 /// Edgewit's own tests hold its processors against the same list.
 const LIST: &str = include_str!("../../../edgewit-core/src/ingest/routing/routings.json");
 
-fn cases(name: &str) -> Vec<Value> {
-    let mut list: Value = serde_json::from_str(LIST).unwrap();
-    let Value::Array(cases) = list[name].take() else {
-        panic!("no {name}")
-    };
-    cases
-}
-
-/// What the list has of an `error`.
-fn told(error: &Value) -> Value {
-    let kept = [
-        "type",
-        "reason",
-        "processor_type",
-        "property_name",
-        "processor_tag",
-    ];
-    let kept = kept.into_iter().filter_map(|name| {
-        let value = error.get(name)?;
-        Some((name.to_owned(), value.clone()))
-    });
-    Value::Object(kept.collect())
-}
-
-/// Refuses `others`, the cases with another answer than the list's.
-fn none(others: &[String]) {
-    assert!(others.is_empty(), "{}", others.join("\n"));
-}
-
 #[tokio::test]
 async fn documents_are_changed_as_listed() {
-    let mut others = Vec::new();
-    for case in cases("ingest") {
-        let body = json!({"pipeline": {"processors": [case["processor"]]}, "docs": [case["doc"]]});
-        let path = "/_ingest/pipeline/_simulate";
-        let (status, answer) = call("POST", path, Some(&body.to_string())).await;
-        let result = &answer["docs"][0];
-        let found = if let Some(error) = answer.get("error") {
-            json!({"status": status.as_u16(), "error": told(error)})
-        } else if let Some(error) = result.get("error") {
-            json!({"error": told(error)})
-        } else {
-            let doc = &result["doc"];
-            json!({"routing": doc["_routing"], "source": doc["_source"]})
-        };
-        if found != case["answer"] {
-            others.push(format!("{case}\n  {found}"));
-        }
-    }
-    none(&others);
+    documents_are_changed(LIST).await;
 }
 
 /// A `global` aggregation counts every document of the shards that a search reaches, whatever it looks for.
@@ -81,7 +35,7 @@ async fn searches_reach_the_shards_listed() {
     let lines: String = (0..60).map(line).collect();
     ok("POST", &format!("/{name}/_bulk?refresh=true"), Some(&lines)).await;
     let mut others = Vec::new();
-    for case in cases("searches") {
+    for case in cases(LIST, "searches") {
         let ids = json!({"terms": {"field": "_id", "size": 100, "order": {"_key": "asc"}}});
         let mut body = json!({
             "size": 0, "search_pipeline": {"request_processors": case["processors"]},
@@ -95,7 +49,7 @@ async fn searches_reach_the_shards_listed() {
         let path = format!("/{name}/_search{}", routing.unwrap_or_default());
         let (status, answer) = call("POST", &path, Some(&body.to_string())).await;
         let found = if let Some(error) = answer.get("error") {
-            json!({"status": status.as_u16(), "error": told(error)})
+            json!({"status": status.as_u16(), "error": of_processor(error)})
         } else {
             let buckets = answer["aggregations"]["all"]["ids"]["buckets"].as_array();
             let ids = buckets

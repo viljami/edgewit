@@ -16,6 +16,7 @@ fn checked(document: &Value) -> Result<(), IndexError> {
         "s": {"type": "geo_shape"},
         "many": {"type": "geo_shape", "doc_values": false},
         "lax": {"type": "geo_shape", "ignore_malformed": true},
+        "p": {"type": "xy_point"},
         "n": {"type": "nested", "properties": {"s": {"type": "geo_shape"}}},
     }}))
     .unwrap();
@@ -55,4 +56,20 @@ fn a_value_that_is_no_shape_is_refused(#[case] value: Value, #[case] has_cause: 
     );
     let detail = error.detail.unwrap();
     assert_eq!(detail.cause.is_none(), has_cause, "{detail:?}");
+}
+
+#[rstest]
+#[case::no_point(json!(true), true, "expecting xy_point as an array, a string, or an object format")]
+#[case::no_points(json!([]), false, "XYPoint cannot be empty")]
+fn what_is_no_flat_point_is_refused(
+    #[case] value: Value,
+    #[case] is_root: bool,
+    #[case] why: &str,
+) {
+    let error = checked(&json!({"p": value})).unwrap_err();
+    assert_eq!(error.reason, "failed to parse field [p] of type [xy_point]");
+    let detail = error.detail.unwrap();
+    assert_eq!(detail.cause.is_some(), is_root);
+    let cause = detail.caused_by.or(detail.cause).unwrap();
+    assert_eq!(cause.reason, why);
 }
