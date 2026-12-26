@@ -52,6 +52,8 @@ pub struct Authc {
     pub domains: Vec<Domain>,
     /// Where users get more backend roles from, whichever domain signed them in (`authz`), by name.
     pub roles: Vec<(String, ldap::Roles)>,
+    /// Whether a request without credentials runs as [`crate::user::User::anonymous`] (`http.anonymous_auth_enabled`).
+    pub anonymous: bool,
     /// The sections of the file that Edgewit reads from its own settings instead.
     pub unread: Vec<String>,
 }
@@ -65,6 +67,7 @@ impl Default for Authc {
                 method: Method::Internal,
             }],
             roles: Vec::new(),
+            anonymous: false,
             unread: Vec::new(),
         }
     }
@@ -182,10 +185,6 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
         serde_json::from_value(value).map_err(|err| refused(format!("config: {err}")))?;
     let dynamic = config.dynamic;
     for (is_on, what) in [
-        (
-            dynamic.http.anonymous_auth_enabled,
-            "http.anonymous_auth_enabled",
-        ),
         (dynamic.http.xff.enabled, "http.xff.enabled"),
         (dynamic.disable_rest_auth, "disable_rest_auth"),
     ] {
@@ -235,6 +234,7 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
     Ok(Authc {
         domains: domains.into_iter().map(|(_, domain)| domain).collect(),
         roles,
+        anonymous: dynamic.http.anonymous_auth_enabled,
         unread: dynamic.others.into_iter().map(|(name, _)| name).collect(),
     })
 }
