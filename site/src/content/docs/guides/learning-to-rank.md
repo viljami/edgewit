@@ -6,7 +6,7 @@ description: Let a small model that you train decide the order of the hits, from
 The score of a search says how well the words fit. What people want at the top also depends on other things: whether the
 word is in the title, how often a part is sold, whether it is in stock. You can tune boosts by hand until they clash, or let
 a model learn the order from examples. The API is that of
-[OpenSearch's learning to rank](https://docs.opensearch.org/3.10/search-plugins/ltr/index/), since vNEXT.
+[OpenSearch's learning to rank](https://docs.opensearch.org/3.10/search-plugins/ltr/index/), since 23.2.0.
 
 It works in four steps. You describe **features**, each a query with a score. A search **logs** the scores of the features for
 hits whose quality you know. You **train** a model on them, outside Edgewit. Then the model **ranks** the hits.
