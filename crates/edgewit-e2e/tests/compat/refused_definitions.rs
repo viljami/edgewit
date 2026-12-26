@@ -9,7 +9,7 @@ use crate::call::call;
 const LIST: &str = include_str!("../../../edgewit-core/src/template/tests/refused.json");
 
 /// The error with all that it stands for and that caused it.
-fn told(error: &Value) -> String {
+pub fn told(error: &Value) -> String {
     let at = error
         .get("line")
         .map(|line| format!("@{line}:{}", error["col"]));

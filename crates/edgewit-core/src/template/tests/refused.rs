@@ -3,7 +3,7 @@
 
 use crate::{
     create_body::CreateBody,
-    error::IndexError,
+    error::{IndexError, told::told},
     template::{self, Templates, component, legacy},
 };
 
@@ -19,26 +19,6 @@ fn error(components: &Templates, kind: &str, name: &str, body: &[u8]) -> Option<
         "legacy" => legacy::parse(name, body, 0).err(),
         _ => CreateBody::parse(body).err(),
     }
-}
-
-/// The error with all that it stands for and that caused it.
-fn told(error: &IndexError) -> String {
-    let detail = error.detail.as_deref();
-    let at = detail
-        .and_then(|detail| detail.position)
-        .map(|pos| format!("@{}:{}", pos.line, pos.col))
-        .unwrap_or_default();
-    let mut told = format!("{}{at} {}", error.kind.as_str(), error.reason);
-    for other in detail.iter().flat_map(|detail| &detail.suppressed) {
-        told.push_str(" + ");
-        told.push_str(&self::told(other));
-    }
-    let cause = detail.and_then(|detail| detail.caused_by.as_ref().or(detail.cause.as_ref()));
-    if let Some(cause) = cause {
-        told.push_str(" <- ");
-        told.push_str(&self::told(cause));
-    }
-    told
 }
 
 #[test]

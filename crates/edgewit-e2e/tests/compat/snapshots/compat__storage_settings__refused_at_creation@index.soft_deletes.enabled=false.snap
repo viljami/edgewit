@@ -1,0 +1,5 @@
+---
+source: crates/edgewit-e2e/tests/compat/storage_settings.rs
+expression: told(&answer)
+---
+illegal_argument_exception Creating indices with soft-deletes disabled is no longer supported. Please do not specify a value for setting [index.soft_deletes.enabled].

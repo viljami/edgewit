@@ -251,6 +251,7 @@ mod sql_grouped;
 mod sql_groups;
 mod stacked_words;
 mod stats;
+mod storage_settings;
 mod stored_scripts;
 mod strict_requests;
 mod suggest;

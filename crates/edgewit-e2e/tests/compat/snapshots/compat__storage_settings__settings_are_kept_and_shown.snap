@@ -1,0 +1,57 @@
+---
+source: crates/edgewit-e2e/tests/compat/storage_settings.rs
+expression: parts
+---
+{
+  "merge": {
+    "log_byte_size_policy": {
+      "max_merge_segment": "5mb",
+      "max_merge_segment_forced_merge": "5mb",
+      "max_merged_docs": "1",
+      "merge_factor": "5",
+      "min_merge": "5mb",
+      "no_cfs_ratio": "1"
+    },
+    "policy": "default",
+    "policy.deletes_pct_allowed": "5",
+    "policy.expunge_deletes_allowed": "1",
+    "policy.floor_segment": "5mb",
+    "policy.max_merge_at_once": "5",
+    "policy.max_merged_segment": "5mb",
+    "policy.reclaim_deletes_weight": "1",
+    "policy.segments_per_tier": "5",
+    "scheduler": {
+      "auto_throttle": "true",
+      "max_force_merge_mb_per_sec": "1",
+      "max_merge_count": "5",
+      "max_thread_count": "1"
+    }
+  },
+  "store": {
+    "fs": {
+      "fs_lock": "native"
+    },
+    "hybrid": {
+      "nio": {
+        "extensions": "1"
+      }
+    },
+    "preload": "1",
+    "stats_refresh_interval": "5s",
+    "type": "niofs"
+  },
+  "translog": {
+    "batch_append": {
+      "enabled": "true",
+      "max_operations": "1",
+      "max_size": "5mb"
+    },
+    "flush_threshold_size": "5mb",
+    "generation_threshold_size": "5mb",
+    "read_forward": "true",
+    "retention": {
+      "age": "5s",
+      "size": "5mb"
+    }
+  }
+}
