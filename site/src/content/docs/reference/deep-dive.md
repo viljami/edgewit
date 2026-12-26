@@ -49,6 +49,7 @@ Quickwit on the same data.
 - **Ingest pipelines** with 31 processors, `grok` and `dissect` among them.
 - **Lifecycle:** Index State Management, index rollups, [transforms](../../guides/transforms/), data retention, and scheduled
   [snapshots](../../guides/backups/) to a directory, S3, Azure or Google Cloud.
+- **[Alerting](../../guides/alerting/) and [anomaly detection](../../guides/anomaly-detection/)** over whatever comes in.
 - **[Clusters](../../guides/clustering/):** Raft-elected manager, replicas and failover, disk watermarks, zones, and
   [search and replication between clusters](../../guides/remote-clusters/).
 - **[Security](../../guides/users-and-roles/):** users, roles, document- and field-level security, field masking, API

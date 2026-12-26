@@ -102,6 +102,7 @@ export default defineConfig({
 						{ label: 'Moving from OpenSearch', slug: 'guides/moving-from-opensearch' },
 						{ label: 'Forwarding to OpenSearch', slug: 'guides/forwarding' },
 						{ label: 'Alerting', slug: 'guides/alerting' },
+						{ label: 'Anomaly detection', slug: 'guides/anomaly-detection' },
 						{ label: 'Notifications', slug: 'guides/notifications' },
 						{ label: 'Plugins', slug: 'guides/plugins' },
 						{ label: 'Running a cluster', slug: 'guides/clustering' },

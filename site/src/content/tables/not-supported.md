@@ -39,4 +39,5 @@
 | Neural search | the processor `text_image_embedding`, `sparse_vector` and `semantic` fields, the analyzer `mbert-uncased`; [search by meaning](../../guides/semantic-search/) and [`neural_sparse`](../../guides/sparse-search/) work |
 
 | ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), uploads in chunks, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute`, agents, memory and tools; [models over the network](../../guides/models/) work |
-| Other plugins | anomaly detection, the models and statistics of k-NN; the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
+| [Anomaly detection](../../guides/anomaly-detection/) | `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index`, the settings `plugins.anomaly_detection.*`; forecasting |
+| Other plugins | the models and statistics of k-NN; the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
