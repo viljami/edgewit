@@ -18,7 +18,7 @@ each to the search index:
 The first request times out, the second gets through, and the connector sends the first again. Nothing is lost, and
 the search shows four bottles.
 
-Since vNEXT a write can carry the number that the database gave the change:
+Since 23.0.0 a write can carry the number that the database gave the change:
 
 ```sh
 curl -XPOST 'localhost:9200/stock/_bulk' -H 'content-type: application/x-ndjson' --data-binary '

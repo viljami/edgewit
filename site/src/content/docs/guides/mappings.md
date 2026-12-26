@@ -402,7 +402,7 @@ Patterns read and write dates exactly as OpenSearch does. `MM` is exactly two di
 `MMM` is `Jan`, `YYYY-'W'ww` is a week such as `2026-W06`, `[ HH:mm]` is an optional part, and `Z` is an offset such as `+0200` (`XXX` reads `+02:00` or `Z`).
 A pattern Java would refuse gets OpenSearch's error, such as `Invalid format: [yyyy-bb]: Unknown pattern letter: b`.
 
-Letters beyond the usual ones (vNEXT), with what they write for the same instant:
+Letters beyond the usual ones (23.0.0), with what they write for the same instant:
 
 | Pattern | Writes |
 |---|---|

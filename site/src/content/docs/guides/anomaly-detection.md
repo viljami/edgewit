@@ -5,7 +5,7 @@ description: Have Edgewit learn what is usual in your measurements and say what 
 
 A detector looks at your documents at each interval, computes a number or a few, and says how unusual they are. It learns
 from the numbers themselves: that the pump is louder in the morning, that Sundays are quiet. You set no limits. The API is
-that of [OpenSearch's anomaly detection](https://docs.opensearch.org/3.10/observing-your-data/ad/index/), since vNEXT.
+that of [OpenSearch's anomaly detection](https://docs.opensearch.org/3.10/observing-your-data/ad/index/), since 23.0.0.
 
 ## Make a detector
 
