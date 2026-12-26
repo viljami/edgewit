@@ -1,0 +1,446 @@
+---
+source: crates/edgewit-e2e/tests/compat/highlight_fragments.rs
+expression: answers(&highlights).await
+---
+[
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "unknown highlighter type [bogus] for the field [t]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "unknown highlighter type [bogus] for the field [t]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"type\":\"bogus\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "unknown highlighter type [bogus] for the field [*]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "unknown highlighter type [bogus] for the field [*]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"*\":{}},\"type\":\"bogus\"},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "unknown highlighter type [bogus] for the field [gone]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "unknown highlighter type [bogus] for the field [gone]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"gone\":{}},\"type\":\"bogus\"},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "the field [t] should be indexed with term vector with position offsets to be used with fast vector highlighter",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "the field [t] should be indexed with term vector with position offsets to be used with fast vector highlighter",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"type\":\"fvh\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {},
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"*\":{}},\"type\":\"fvh\"},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "Invalid boundary scanner type: chars",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Invalid boundary scanner type: chars",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"boundary_scanner\":\"chars\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "The length of [t] field of [0] doc of [{index}] index has exceeded [20] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "The length of [t] field of [0] doc of [{index}] index has exceeded [20] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"boundary_scanner\":\"chars\",\"number_of_fragments\":0}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "highlight": {
+              "k": [
+                "<em>fox</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"k\":{\"boundary_scanner\":\"chars\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "highlight": {
+              "t": [
+                "the quick brown <em>fox</em>",
+                "a <em>fox</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"boundary_scanner\":\"chars\",\"type\":\"plain\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "unknown fragmenter option [bogus] for the field [t]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "unknown fragmenter option [bogus] for the field [t]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"fragmenter\":\"bogus\",\"type\":\"plain\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "highlight": {
+              "t": [
+                "the quick brown <em>fox</em>",
+                "a <em>fox</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"fragmenter\":\"bogus\",\"number_of_fragments\":0,\"type\":\"plain\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "The length of [t] field of [0] doc of [{index}] index has exceeded [20] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "The length of [t] field of [0] doc of [{index}] index has exceeded [20] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"fragmenter\":\"bogus\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "max_analyzer_offset has exceeded [20] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "max_analyzer_offset has exceeded [20] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":21}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "max_analyzer_offset has exceeded [20] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "max_analyzer_offset has exceeded [20] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":21,\"type\":\"plain\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "highlight": {
+              "t": [
+                "a <em>fox</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"max_analyzer_offset\":13,\"type\":\"plain\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "The length of [t] field of [0] doc of [{index}] index has exceeded [20] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "The length of [t] field of [0] doc of [{index}] index has exceeded [20] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the [index.highlight.max_analyzed_offset] index level setting. For large texts, indexing with offsets or term vectors is recommended!",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "highlight": {
+              "t": [
+                "the quick brown <em>fox</em>",
+                "a <em>fox</em>"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"type\":\"plain\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 200
+  }
+]

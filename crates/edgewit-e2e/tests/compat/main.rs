@@ -109,6 +109,7 @@ mod grafana;
 mod health;
 mod health_of;
 mod hidden;
+mod highlight_fragments;
 mod highlight_keyword;
 mod highlight_length;
 mod highlight_phrase;

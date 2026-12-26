@@ -93,7 +93,7 @@ fn the_longest_value(
 #[case::a_word(json!("x"), Err("failed to parse field [max_analyzer_offset]"))]
 #[case::null(json!(null), Err("max_analyzer_offset doesn't support values of type: VALUE_NULL"))]
 #[case::flag(json!(true), Err("max_analyzer_offset doesn't support values of type: VALUE_BOOLEAN"))]
-#[case::list(json!([1]), Err("failed to parse field [max_analyzer_offset]"))]
+#[case::list(json!([1]), Err("max_analyzer_offset doesn't support values of type: START_ARRAY"))]
 fn how_far_is_a_whole_number(#[case] given: Value, #[case] expected: Result<i32, &str>) {
     let read = parsed(&json!({"max_analyzer_offset": given}));
 
