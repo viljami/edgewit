@@ -110,7 +110,7 @@ curl -s 'localhost:9200/_cat/shards?v'
 - **A write is acknowledged** once its primary and every in-sync replica hold it. `_shards.successful` in the answer
   says how many copies applied it.
 - **To insist on enough copies,** add `wait_for_active_shards` (`all` or a number), or set `index.write.wait_for_active_shards` for every write of an
-  index (vNEXT). The write waits up to its `timeout`,
+  index (20.2.0). The write waits up to its `timeout`,
   one minute by default, and then answers `503 unavailable_shards_exception`.
 - **When a node is lost,** a replica that holds every acknowledged write becomes the primary, and brings the other
   replicas in line with itself before they count as in sync again. A replica gets only the writes it lacks (5.2.0): on a

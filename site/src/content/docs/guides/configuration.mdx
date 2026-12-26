@@ -211,7 +211,7 @@ setting is refused with OpenSearch's `settings_exception`.
 ### Refuse searches with a wrong field name
 
 A search that names a field the index does not have finds nothing, so a typo looks like missing data. An index can answer
-with an error instead (vNEXT):
+with an error instead (20.2.0):
 
 ```sh
 curl -X PUT localhost:9200/logs -H 'Content-Type: application/json' -d '{
@@ -226,7 +226,7 @@ curl localhost:9200/logs/_search -H 'Content-Type: application/json' -d '{"query
 - It holds for queries, sorts, `collapse`, `fields` and aggregations. Patterns such as `*_id` pass.
 - An existing index takes it while it is closed.
 
-More settings say what holds when a request does not (vNEXT):
+More settings say what holds when a request does not (20.2.0):
 
 | Setting | Default | What it does |
 |---|---|---|
