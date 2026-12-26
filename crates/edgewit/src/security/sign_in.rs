@@ -23,6 +23,9 @@ use edgewit_security::{
 
 use super::{Layer, audit, directory::Away, saml::Exchange};
 
+/// The URL parameter by which a client, such as Dashboards, asks to be [`User::anonymous`].
+const AUTH_TYPE: &str = "auth_type";
+
 /// What OpenSearch's security plugin asks for with a 401.
 enum Challenge {
     Basic,
@@ -47,6 +50,8 @@ pub struct Credentials {
     exchange: Option<Exchange>,
     /// Whether it carries any.
     any: bool,
+    /// Whether it may run as [`User::anonymous`] when no domain finds credentials in it.
+    is_anonymous: bool,
 }
 
 /// Why a request is not signed in, and what the 401 asks the client for.
@@ -70,7 +75,13 @@ impl Credentials {
             query: request.uri().query().map(str::to_owned),
             any: exchange.is_some(),
             exchange,
+            is_anonymous: authc.anonymous && asks_for_nobody(request),
         };
+        if authc.anonymous
+            && let Some(uri) = without(request.uri(), AUTH_TYPE)
+        {
+            *request.uri_mut() = uri;
+        }
         let authorization = request.headers().get(header::AUTHORIZATION);
         if let Some(value) = authorization {
             taken.headers.insert(header::AUTHORIZATION, value.clone());
@@ -98,6 +109,15 @@ impl Credentials {
 
     fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name)?.to_str().ok()
+    }
+}
+
+/// Whether `request` has no credentials in the usual place, or says that it wants to be anonymous.
+fn asks_for_nobody(request: &Request) -> bool {
+    let mut pairs = request.uri().query().unwrap_or_default().split('&');
+    match pairs.find_map(|pair| pair.strip_prefix(AUTH_TYPE)?.strip_prefix('=')) {
+        Some(kind) => kind == "anonymous",
+        None => !request.headers().contains_key(header::AUTHORIZATION),
     }
 }
 
@@ -137,10 +157,13 @@ impl Layer {
             return subject.ok_or(refusal(&self.authc));
         }
         let (mut is_token, mut is_away) = (false, false);
+        // As with the plugin, a token that is refused is no credentials, and a wrong password is.
+        let mut is_anonymous = credentials.is_anonymous;
         for domain in &self.authc.domains {
             let (found, subject) = match &domain.method {
                 Method::Internal | Method::Ldap(_) => match authorization.and_then(basic) {
                     Some(credentials) => {
+                        is_anonymous = false;
                         let subject = self.password(domain, credentials, host).await;
                         is_away |= subject.is_err();
                         (true, subject.unwrap_or_default())
@@ -187,7 +210,7 @@ impl Layer {
             if let Some(subject) = subject {
                 return Ok(SignedIn::Subject(subject));
             }
-            if !found && domain.challenge {
+            if !found && domain.challenge && !is_anonymous {
                 let challenge = match &domain.method {
                     Method::Saml(saml) => {
                         self.saml_challenge(domain, saml).await.map(Challenge::Saml)
@@ -202,6 +225,11 @@ impl Layer {
                     });
                 }
             }
+        }
+        if is_anonymous {
+            let config = self.security.config();
+            let subject = self.security.subject(&config, User::anonymous(), host);
+            return Ok(SignedIn::Subject(Arc::new(subject)));
         }
         Err(Refusal {
             is_token,
