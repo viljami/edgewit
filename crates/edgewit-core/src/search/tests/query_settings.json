@@ -56,6 +56,8 @@
         ["{\"sort\": [{\"zz\": {\"unmapped_type\": \"long\"}}]}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
         ["{\"sort\": [{\"_geo_distance\": {\"zz\": [1, 2], \"ignore_unmapped\": true}}]}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
         ["{\"collapse\": {\"field\": \"zz\"}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"highlight\": {\"fields\": {\"t\": {\"highlight_query\": {\"bool\": {\"must\": {\"term\": {\"zz\": \"x\"}}}}}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
+        ["{\"highlight\": {\"highlight_query\": {\"match\": {\"zz\": \"x\"}}, \"fields\": {\"t\": {}}}}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
         ["{\"fields\": [\"zz\"]}", "query_shard_exception No field mapping can be found for the field with name [zz]"],
         ["{\"fields\": [\"z*\"]}", "finds 1"],
         ["{\"docvalue_fields\": [\"zz\"]}", "finds 1"],

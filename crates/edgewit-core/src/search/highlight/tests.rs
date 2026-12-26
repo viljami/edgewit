@@ -10,6 +10,7 @@ fn highlight(text: &str) -> Result<Highlight, IndexError> {
 }
 
 mod offsets;
+mod opensearch;
 
 fn marked(highlight_body: &str, query_body: &str, source: &Value) -> Option<Value> {
     hit(highlight_body, query_body, source).remove("highlight")
@@ -64,17 +65,25 @@ fn keyword_values_are_shown_normalized(
 }
 
 #[test]
-fn defaults_are_em_tags_and_five_fragments_of_100() {
+fn defaults_are_em_tags_and_five_sentences_of_100() {
     let parsed = highlight(r#"{"fields": {"*": {}}}"#).unwrap();
-    assert_eq!(parsed.pre_tags, ["<em>"]);
-    assert_eq!(parsed.post_tags, ["</em>"]);
-    assert!(parsed.require_field_match);
+    assert!(!parsed.html);
     assert_eq!(
         parsed.fields,
         [FieldOptions {
             pattern: "*".into(),
+            pre_tag: "<em>".into(),
+            post_tag: "</em>".into(),
             fragment_size: 100,
             number_of_fragments: 5,
+            no_match_size: 0,
+            require_field_match: true,
+            by_score: false,
+            scanner: Scanner::Sentence,
+            highlighter: Highlighter::Unified,
+            fragmenter: Fragmenter::Span,
+            query: None,
+            matched: Vec::new(),
             offsets: false,
             last_start: None,
         }]
@@ -111,7 +120,7 @@ fn field_settings_override_the_top_level_ones() {
 #[case::offsets_not_a_boolean(
     r#"{"offsets": 1, "fields": {}}"#,
     ErrorKind::XContentParseException,
-    "[highlight] failed to parse field [offsets]"
+    "[highlight] offsets doesn't support values of type: VALUE_NUMBER"
 )]
 #[case::pre_tags_alone(
     r#"{"pre_tags": ["<"], "fields": {}}"#,
@@ -130,11 +139,9 @@ fn bad_highlight_is_refused(#[case] body: &str, #[case] kind: ErrorKind, #[case]
 
 #[test]
 fn post_tags_alone_keep_the_default_pre_tag() {
-    let parsed = highlight(r#"{"post_tags": [">"], "fields": {}}"#).unwrap();
-    assert_eq!(
-        (parsed.pre_tags, parsed.post_tags),
-        (vec!["<em>".to_owned()], vec![">".to_owned()])
-    );
+    let parsed = highlight(r#"{"post_tags": [">"], "fields": {"m": {}}}"#).unwrap();
+    let field = &parsed.fields[0];
+    assert_eq!((&*field.pre_tag, &*field.post_tag), ("<em>", ">"));
 }
 
 #[test]
@@ -203,6 +210,7 @@ fn every_query_kind_marks_its_terms(#[case] query_body: &str) {
     assert_eq!(out, Some(json!({"m": ["<em>slow</em> disk"]})));
 }
 
+/// Of two fragments that are as good, the later one is shown.
 #[test]
 fn long_values_are_cut_into_the_fragments_that_match() {
     let source = json!({"m": "alpha beta gamma delta epsilon zeta eta theta"});
@@ -211,7 +219,7 @@ fn long_values_are_cut_into_the_fragments_that_match() {
         r#"{"match": {"m": "delta zeta"}}"#,
         &source,
     );
-    assert_eq!(out, Some(json!({"m": ["gamma <em>delta</em>"]})));
+    assert_eq!(out, Some(json!({"m": ["epsilon <em>zeta</em>"]})));
 }
 
 #[test]
@@ -238,7 +246,7 @@ fn html_encoder_escapes_the_value() {
     );
     assert_eq!(
         out,
-        Some(json!({"m": ["&lt;b&gt;<em>slow</em>&lt;/b&gt; &amp; co"]}))
+        Some(json!({"m": ["&lt;b&gt;<em>slow</em>&lt;&#x2F;b&gt; &amp; co"]}))
     );
 }
 
