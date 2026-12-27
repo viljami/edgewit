@@ -131,3 +131,65 @@ async fn trainings_are_counted(#[future(awt)] app: App) {
         .await;
     assert_eq!(found["hits"]["total"]["value"], 4);
 }
+
+#[rstest]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_of_models_has_a_size(#[future(awt)] app: App) {
+    app.train("a", "v", 5).await;
+    for (size, expected) in [
+        ("0", StatusCode::BAD_REQUEST),
+        ("1", StatusCode::OK),
+        ("1000", StatusCode::OK),
+        ("1001", StatusCode::BAD_REQUEST),
+    ] {
+        let path = format!("{PATH}/_search?size={size}");
+        let (status, answer) = app.call(Method::GET, &path, Value::Null).await;
+        assert_eq!(status, expected, "{size}: {answer}");
+    }
+}
+
+#[rstest]
+#[tokio::test(flavor = "multi_thread")]
+async fn statistics_are_of_the_nodes_and_names_asked(#[future(awt)] app: App) {
+    app.train("a", "v", 5).await;
+    for path in [
+        "stats",
+        "n1/stats",
+        "stats/training_requests",
+        "n1/stats/training_requests",
+    ] {
+        let told = app
+            .ok(Method::GET, &format!("/_plugins/_knn/{path}"), Value::Null)
+            .await;
+        assert_eq!(
+            told["nodes"]["n1"]["training_requests"], 1,
+            "{path}: {told}"
+        );
+        let is_whole = told["nodes"]["n1"]["hit_count"] == 0;
+        assert_eq!(is_whole, path.ends_with("stats"), "{path}: {told}");
+        assert_eq!(told.get("model_index_status").is_some(), is_whole, "{path}");
+    }
+}
+
+#[rstest]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_of_models_has_a_query(#[future(awt)] app: App) {
+    app.train("a", "v", 5).await;
+    app.train("b", "v", 6).await;
+    let body = json!({"query": {"term": {"state": "failed"}}});
+    let path = format!("{PATH}/_search");
+    let found = app.ok(Method::POST, &path, body).await;
+    assert_eq!(found["hits"]["total"]["value"], 1, "{found}");
+    assert_eq!(found["hits"]["hits"][0]["_id"], "b");
+}
+
+#[rstest]
+#[tokio::test(flavor = "multi_thread")]
+async fn models_that_cannot_be_read_are_not_taken_for_missing(#[future(awt)] app: App) {
+    app.train("a", "v", 5).await;
+    let close = "/.opensearch-knn-models/_close";
+    app.ok(Method::POST, close, Value::Null).await;
+    let path = format!("{PATH}/a");
+    let (status, answer) = app.call(Method::GET, &path, Value::Null).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+}
