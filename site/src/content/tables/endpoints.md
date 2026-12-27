@@ -222,8 +222,8 @@
 | `/_plugins/_ml/memory/…` | [Conversations](../../guides/answers-from-documents/#a-conversation) and their messages: begin, list, change, search, remove (23.5.0) |
 | `/_plugins/_search_relevance/…`, `/_plugins/ubi/initialize` | [Search experiments](../../guides/search-experiments/): query sets, search configurations, judgments by hand, from clicks and by a language model, experiments that compare or measure searches, their schedules, and `stats` (23.3.0) |
 | `/_plugins/_ml/…` | [Models over the network](../../guides/models/) (22.0.0) and [inside Edgewit](../../guides/models-inside-edgewit/) (22.7.0): connectors, models, model groups and tasks, and `_predict` |
-| `POST`, `PUT /_plugins/geospatial/geojson/_upload`, `GET /_plugins/geospatial/_upload/stats` | [Upload a GeoJSON map](../../guides/ingestion/#upload-a-map) into an index, one document per feature, and count the uploads (vNEXT) |
-| `/_plugins/geospatial/ip2geo/datasource`, `…/{name}`, `…/{name}/_settings` | [Places of IP addresses that the cluster keeps up to date](../../guides/ingestion/#places-that-stay-up-to-date), for the processor `ip2geo` (vNEXT) |
+| `POST`, `PUT /_plugins/geospatial/geojson/_upload`, `GET /_plugins/geospatial/_upload/stats` | [Upload a GeoJSON map](../../guides/ingestion/#upload-a-map) into an index, one document per feature, and count the uploads (25.7.0) |
+| `/_plugins/geospatial/ip2geo/datasource`, `…/{name}`, `…/{name}/_settings` | [Places of IP addresses that the cluster keeps up to date](../../guides/ingestion/#places-that-stay-up-to-date), for the processor `ip2geo` (25.7.0) |
 | `/_plugins/_observability/object`, `/_plugins/_observability/_local/stats` | [Saved notebooks, panels, queries and charts](../../guides/notebooks-and-panels/) of Dashboards' Observability (25.4.0) |
 
 | `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0) |

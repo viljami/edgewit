@@ -358,9 +358,9 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.blocks.read_only_allow_delete` | `false` | Refuses every change but deleting an index |
 | `action.destructive_requires_name` | `false` | Refuses to delete, close or open indices by wildcard or `_all` |
 | `cluster.max_shards_per_node` | `1000` | The most shard copies of open indices, for each data node |
-| `plugins.geospatial.ip2geo.datasource.endpoint`, `….datasource.update_interval_in_days` | that of the OpenSearch project, `3` | The manifest and the interval of [datasources](../ingestion/#places-that-stay-up-to-date) that name none (vNEXT) |
-| `plugins.geospatial.ip2geo.datasource.endpoint.denylist` | private and reserved networks | The networks that no datasource is read from (vNEXT) |
-| `plugins.geospatial.ip2geo.timeout`, `….datasource.batch_size` | `30s`, `10000` | How long its server may take to answer, and how many lines are written at once (vNEXT) |
+| `plugins.geospatial.ip2geo.datasource.endpoint`, `….datasource.update_interval_in_days` | that of the OpenSearch project, `3` | The manifest and the interval of [datasources](../ingestion/#places-that-stay-up-to-date) that name none (25.7.0) |
+| `plugins.geospatial.ip2geo.datasource.endpoint.denylist` | private and reserved networks | The networks that no datasource is read from (25.7.0) |
+| `plugins.geospatial.ip2geo.timeout`, `….datasource.batch_size` | `30s`, `10000` | How long its server may take to answer, and how many lines are written at once (25.7.0) |
 | `plugins.ml_commons.trusted_connector_endpoints_regex` | the services OpenSearch trusts | The URLs of [models](../models/#a-model-server-of-your-own), as regular expressions (22.0.0) |
 | `plugins.ml_commons.connector.private_ip_enabled` | `false` | Whether models are called in private networks (22.0.0) |
 | `plugins.ml_commons.model_auto_deploy.enable` | `true` | Whether models over the network can be called without deploying them first (22.0.0) |
