@@ -15,6 +15,7 @@ fn indices(expr: &str) -> Change {
 #[case::reindex("POST", "/_reindex", Some(Change::Cluster))]
 #[case::a_template("PUT", "/_index_template/t", Some(Change::Cluster))]
 #[case::a_data_stream("PUT", "/_data_stream/s", Some(Change::Cluster))]
+#[case::a_data_stream_change("POST", "/_data_stream/_modify", Some(Change::Cluster))]
 #[case::a_data_stream_delete("DELETE", "/_data_stream/s*", Some(Change::Cluster))]
 #[case::a_pipeline("DELETE", "/_ingest/pipeline/p", Some(Change::Cluster))]
 #[case::a_policy("PUT", "/_plugins/_ism/policies/p", Some(Change::Cluster))]

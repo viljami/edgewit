@@ -460,10 +460,10 @@ fn the_initial_admin_password_comes_from_either_variable(
     assert_eq!(found.as_deref(), expected);
 }
 
-mod alias_put;
 mod api_keys;
 mod async_search;
 mod audit;
+mod body_names;
 mod changes;
 mod classified;
 mod client_cert;

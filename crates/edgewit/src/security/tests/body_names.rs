@@ -1,4 +1,5 @@
-//! Who may put one alias: the names count wherever the request has them, in its path or in its body.
+//! Who may put one alias, and who may change the indices of a data stream: the names count wherever the request has
+//! them, in its path or in its body.
 
 use axum::http::{Method, StatusCode};
 use rstest::rstest;
@@ -6,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::{Fixture, NEW_PASSWORD, as_login, fixture, reason, restricted::admin};
 
-/// The indices `own-1` and `secret`, and the user `ann`, who may change aliases of `own-*` only.
+/// The indices `own-1` and `secret`, and the user `ann`, who may change aliases and streams of `own-*` only.
 async fn ann() -> Fixture {
     let fixture = fixture();
     let server = &fixture.server;
@@ -14,7 +15,7 @@ async fn ann() -> Fixture {
         admin(server, "PUT", index, &json!({})).await;
     }
     let role = json!({"cluster_permissions": ["cluster_composite_ops"], "index_permissions": [
-        {"index_patterns": ["own-*"], "allowed_actions": ["indices:admin/aliases"]}
+        {"index_patterns": ["own-*"], "allowed_actions": ["indices:admin/aliases", "indices:admin/data_stream/modify"]}
     ]});
     let api = "/_plugins/_security/api";
     admin(server, "PUT", &format!("{api}/roles/own"), &role).await;
@@ -54,6 +55,50 @@ async fn an_alias_needs_permission_on_the_names_that_count(
         let why = reason(&answer);
         assert!(
             why.starts_with("no permissions for [indices:admin/aliases]"),
+            "{why}"
+        );
+    }
+}
+
+#[rstest]
+#[case::both_permitted("own-s", "own-1", true)]
+#[case::another_index("own-s", "secret", false)]
+#[case::another_stream("secret-s", "own-1", false)]
+#[tokio::test]
+async fn a_change_needs_permission_on_the_stream_and_the_index(
+    #[case] stream: &str,
+    #[case] index: &str,
+    #[case] allowed: bool,
+) {
+    let fixture = ann().await;
+    let server = &fixture.server;
+    let template = json!({"index_patterns": ["*-s"], "data_stream": {}});
+    admin(server, "PUT", "/_index_template/s", &template).await;
+    let dated = json!({"properties": {"@timestamp": {"type": "date"}}});
+    for index in ["own-1", "secret"] {
+        admin(server, "PUT", &format!("/{index}/_mapping"), &dated).await;
+    }
+    for stream in ["own-s", "secret-s"] {
+        admin(
+            server,
+            "PUT",
+            &format!("/_data_stream/{stream}"),
+            &json!({}),
+        )
+        .await;
+    }
+
+    let (name, value) = as_login("ann", NEW_PASSWORD);
+    let request = server.method(Method::POST, "/_data_stream/_modify");
+    let body = json!({"actions": [{"add_backing_index": {"data_stream": stream, "index": index}}]});
+    let answer = request.add_header(name, value).json(&body).await;
+    if allowed {
+        assert_eq!(answer.status_code(), StatusCode::OK, "{}", answer.text());
+    } else {
+        assert_eq!(answer.status_code(), StatusCode::FORBIDDEN);
+        let why = reason(&answer);
+        assert!(
+            why.starts_with("no permissions for [indices:admin/data_stream/modify]"),
             "{why}"
         );
     }

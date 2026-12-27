@@ -1,0 +1,34 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /old-ID {"settings":{"number_of_replicas":0},"mappings":{"properties":{"@timestamp":{"type":"date"}}}}
+  200 {"acknowledged":true,"index":"old-ID","shards_acknowledged":true}
+PUT /old-ID/_doc/9?refresh=true {"@timestamp":1,"n":9}
+  201 {"_id":"9","_index":"old-ID","_primary_term":1,"_seq_no":0,"_shards":{"failed":0,"successful":1,"total":1},"_version":1,"forced_refresh":true,"result":"created"}
+POST /$S/_rollover
+  200 {"acknowledged":true,"conditions":{},"dry_run":false,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":true,"shards_acknowledged":true}
+POST /_data_stream/_modify?timeout=5s {"actions":[{"add_backing_index":{"data_stream":"$S","index":"old-ID"}}]}
+  200 {"acknowledged":true}
+POST /_data_stream/_modify {"actions":[{"add_backing_index":{"data_stream":"$S","index":"old-ID"}}]}
+  200 {"acknowledged":true}
+GET /_data_stream/$S
+  200 {"data_streams":[{"generation":2,"indices":[{"index_name":"old-ID","index_uuid":"[uuid]"},{"index_name":".ds-ID-a-000001","index_uuid":"[uuid]"},{"index_name":".ds-ID-a-000002","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
+GET /old-ID/_settings
+  200 {"old-ID":{"settings":{"index":{"creation_date":"[creation_date]","hidden":"true","number_of_replicas":"0","number_of_shards":"1","provided_name":"old-ID","replication":{"type":"DOCUMENT"},"uuid":"[uuid]","version":{"created":"[created]"}}}}}
+POST /$S/_search {"sort":"@timestamp"}
+  200 {"_shards":{"failed":0,"skipped":0,"successful":3,"total":3},"hits":{"hits":[{"_id":"9","_index":"old-ID","_score":null,"_source":{"@timestamp":1,"n":9},"sort":[1]},{"_id":"1","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-01T00:00:00Z","n":1},"sort":[1767225600000]},{"_id":"2","_index":".ds-ID-a-000001","_score":null,"_source":{"@timestamp":"2026-01-02T00:00:00Z","n":2},"sort":[1767312000000]}],"max_score":null,"total":{"relation":"eq","value":3}},"timed_out":false,"took":"[took]"}
+POST /_data_stream/_modify {"actions":[{"remove_backing_index":{"data_stream":"$S","index":"$B"}},{"remove_backing_index":{"data_stream":"$S","index":"old-ID"}}]}
+  200 {"acknowledged":true}
+GET /_data_stream/$S
+  200 {"data_streams":[{"generation":2,"indices":[{"index_name":".ds-ID-a-000002","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}
+GET /old-ID/_settings
+  200 {"old-ID":{"settings":{"index":{"creation_date":"[creation_date]","hidden":"false","number_of_replicas":"0","number_of_shards":"1","provided_name":"old-ID","replication":{"type":"DOCUMENT"},"uuid":"[uuid]","version":{"created":"[created]"}}}}}
+GET /$S/_count
+  200 {"_shards":{"failed":0,"skipped":0,"successful":1,"total":1},"count":0}
+POST /_data_stream/_modify {"actions":[{"add_backing_index":{"data_stream":"$S","index":"$B"}}]}
+  200 {"acknowledged":true}
+POST /$S/_rollover
+  200 {"acknowledged":true,"conditions":{},"dry_run":false,"new_index":".ds-ID-a-000003","old_index":".ds-ID-a-000002","rolled_over":true,"shards_acknowledged":true}
+GET /_data_stream/$S
+  200 {"data_streams":[{"generation":3,"indices":[{"index_name":".ds-ID-a-000001","index_uuid":"[uuid]"},{"index_name":".ds-ID-a-000002","index_uuid":"[uuid]"},{"index_name":".ds-ID-a-000003","index_uuid":"[uuid]"}],"name":"ID-a","status":"GREEN","template":"ID-t","timestamp_field":{"name":"@timestamp"}}]}

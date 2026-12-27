@@ -117,7 +117,7 @@ async fn an_excluded_node_that_leaves_is_removed_and_its_replicas_rebuilt() {
         .call(
             coordinator,
             Method::POST,
-            &format!("/_cluster/voting_config_exclusions?node_names={name}"),
+            &format!("/_cluster/voting_config_exclusions/{name}"),
             None,
         )
         .await;

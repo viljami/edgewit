@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/data_stream.rs
+expression: record(requests).await
+---
+PUT /old-ID
+  200 {"acknowledged":true,"index":"old-ID","shards_acknowledged":true}
+POST /_data_stream/_modify {"actions":[{"add_backing_index":{"data_stream":"$S","index":"old-ID"}}]}
+  400 {"error":{"reason":"index [old-ID] cannot be added as a backing index because it does not have a [@timestamp] field mapped as a date type","root_cause":[{"reason":"index [old-ID] cannot be added as a backing index because it does not have a [@timestamp] field mapped as a date type","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /_data_stream/_modify {"actions":[{"add_backing_index":{"data_stream":"$S","index":"none-ID"}}]}
+  400 {"error":{"reason":"index [none-ID] not found","root_cause":[{"reason":"index [none-ID] not found","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /_data_stream/_modify {"actions":[{"add_backing_index":{"data_stream":"ID-c","index":"old-ID"}}]}
+  400 {"error":{"reason":"data stream [ID-c] not found","root_cause":[{"reason":"data stream [ID-c] not found","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /_data_stream/_modify {"actions":[{"remove_backing_index":{"data_stream":"$S","index":"$B"}}]}
+  400 {"error":{"reason":"cannot remove backing index [.ds-ID-a-000001] of data stream [ID-a] because it is the last backing index; delete the data stream instead","root_cause":[{"reason":"cannot remove backing index [.ds-ID-a-000001] of data stream [ID-a] because it is the last backing index; delete the data stream instead","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /$S/_rollover
+  200 {"acknowledged":true,"conditions":{},"dry_run":false,"new_index":".ds-ID-a-000002","old_index":".ds-ID-a-000001","rolled_over":true,"shards_acknowledged":true}
+POST /_data_stream/_modify {"actions":[{"remove_backing_index":{"data_stream":"$S","index":".ds-ID-a-000002"}}]}
+  400 {"error":{"reason":"cannot remove backing index [.ds-ID-a-000002] of data stream [ID-a] because it is the write index","root_cause":[{"reason":"cannot remove backing index [.ds-ID-a-000002] of data stream [ID-a] because it is the write index","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /_data_stream/_modify {"actions":[{"remove_backing_index":{"data_stream":"$S","index":"old-ID"}}]}
+  400 {"error":{"reason":"index [old-ID] is not part of data stream [ID-a]","root_cause":[{"reason":"index [old-ID] is not part of data stream [ID-a]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /_data_stream/_modify
+  400 {"error":{"reason":"request body is required","root_cause":[{"reason":"request body is required","type":"parse_exception"}],"type":"parse_exception"},"status":400}
+POST /_data_stream/_modify {"actions":[]}
+  400 {"error":{"reason":"Validation Failed: 1: at least one data stream action must be specified;","root_cause":[{"reason":"Validation Failed: 1: at least one data stream action must be specified;","type":"action_request_validation_exception"}],"type":"action_request_validation_exception"},"status":400}
+POST /_data_stream/_modify {"actions":{}}
+  400 {"error":{"reason":"unexpected field [actions], only [actions] is supported","root_cause":[{"reason":"unexpected field [actions], only [actions] is supported","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /_data_stream/_modify?timeout=x {}
+  400 {"error":{"reason":"failed to parse setting [timeout] with value [x] as a time value: unit is missing or unrecognized","root_cause":[{"reason":"failed to parse setting [timeout] with value [x] as a time value: unit is missing or unrecognized","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+POST /_data_stream/_modify?x=1 {}
+  400 {"error":{"reason":"request [/_data_stream/_modify] contains unrecognized parameter: [x]","root_cause":[{"reason":"request [/_data_stream/_modify] contains unrecognized parameter: [x]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}

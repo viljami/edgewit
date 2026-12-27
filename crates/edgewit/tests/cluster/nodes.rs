@@ -31,6 +31,15 @@ async fn each_node_answers_for_itself() {
     let counts = nodes.filter_map(|node| node["rest_actions"].get("validate_query_action"));
     assert_eq!(counts.collect::<Vec<_>>(), [2], "{usage}");
 
+    let vectors = cluster.get(at, "/_plugins/_knn/stats").await;
+    assert_eq!(vectors["_nodes"], usage["_nodes"]);
+    let named = "/_plugins/_knn/n1,n2/stats/hit_count";
+    let named = cluster.get(at, named).await;
+    let counts = named["nodes"].as_object().unwrap().values();
+    assert_eq!(counts.collect::<Vec<_>>(), [&json!({"hit_count": 0}); 2]);
+    let dangling = cluster.get(at, "/_dangling").await;
+    assert_eq!(dangling["_nodes"], usage["_nodes"]);
+
     let path = "/_nodes/data:true/reload_secure_settings";
     let body = Some(r#"{"secure_settings_password": "changeme"}"#);
     let (_, reloaded) = cluster.call(at, Method::POST, path, body).await;

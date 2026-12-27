@@ -76,3 +76,39 @@ async fn a_data_stream_restores_as_a_stream_when_it_is_named() {
     let count: Value = server.get("/web-a/_count").await.json();
     assert_eq!(count["count"], 1);
 }
+
+/// An index that joined the stream has no name that tells of it, but the snapshot does.
+#[tokio::test]
+async fn an_index_that_joined_a_stream_is_restored_into_it() {
+    let (server, _data, _repo) = node();
+    let dated = json!({"mappings": {"properties": {"@timestamp": {"type": "date"}}}});
+    let repository = json!({"type": "fs", "settings": {"location": "nightly"}});
+    let template = json!({"index_patterns": ["web-*"], "data_stream": {}});
+    for (path, body) in [
+        ("/_index_template/web", template),
+        ("/old", dated),
+        ("/_data_stream/web-a", json!({})),
+        ("/_snapshot/backups", repository),
+    ] {
+        server.put(path).json(&body).await.assert_status_ok();
+    }
+    let action = json!({"add_backing_index": {"data_stream": "web-a", "index": "old"}});
+    let modify = server.post("/_data_stream/_modify");
+    let modified = modify.json(&json!({"actions": [action]})).await;
+    modified.assert_status_ok();
+    let take = "/_snapshot/backups/s?wait_for_completion=true";
+    let taken = server.put(take).json(&json!({"indices": "web-a"})).await;
+    taken.assert_status_ok();
+    server
+        .delete("/_data_stream/web-a")
+        .await
+        .assert_status_ok();
+
+    let (indices, streams) = restored(&server, "s", json!({})).await;
+    assert_eq!(indices, json!([".ds-web-a-000001", "old"]));
+    assert_eq!(streams, ["web-a"]);
+    let stream: Value = server.get("/_data_stream/web-a").await.json();
+    let members = stream["data_streams"][0]["indices"].as_array().unwrap();
+    let members: Vec<_> = members.iter().map(|index| &index["index_name"]).collect();
+    assert_eq!(members, ["old", ".ds-web-a-000001"]);
+}
