@@ -284,3 +284,6 @@
 | `api/securityconfig`, `api/cache/user/{name}` | shows the secrets of `config.yml` to every admin; forgets one user | shows `**********` for them; forgets every sign-in, so the others sign in again with their next request (23.9.0) |
 
 | `_termvectors`, `_mtermvectors` | read stored term vectors if a field has them; 500 for another `version`; a `filter` that is no object never gets an answer | the text is split again; 409 for another `version`; a 400 for that `filter`; 403 for a user whose role hides documents or fields (14.5.0) |
+
+| `_plugins/_ppl/_explain` | shows the plans of Calcite, its second engine; `format=yaml` and the modes `simple`, `cost` and `extended` show them in other forms | shows the operators that run, as OpenSearch does with `plugins.calcite.enabled: false`; the other forms are a 400 (vNEXT) |
+| `_plugins/_sql/_explain` | a computed condition, order or group is a script in the search | an operator above the search (vNEXT) |

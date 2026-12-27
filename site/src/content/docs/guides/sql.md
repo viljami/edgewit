@@ -208,6 +208,50 @@ year function expected {[DATE],[TIMESTAMP],[STRING]}, but got [INTEGER]
 
 An empty value makes an empty result, a division by zero too.
 
+## See what a statement does
+
+`_explain` shows how Edgewit answers a statement, without running it (vNEXT). Read the tree from the inside out: each operator works on
+the rows of the one inside it, and the innermost is the search.
+
+```sh
+curl 'localhost:9200/_plugins/_sql/_explain' -H 'Content-Type: application/json' -d '{
+  "query": "SELECT host, ms FROM requests WHERE status >= 500 AND round(ms) > 1000 LIMIT 10"
+}'
+```
+
+| Operator | What it does here |
+|---|---|
+| `ProjectOperator` | picks the columns `[host, ms]` |
+| `LimitOperator` | stops after 10 rows |
+| `FilterOperator` | keeps the rows with `>(round(ms), 1000)` |
+| `OpenSearchIndexScan` | searches with `{"query":{"range":{"status":{"gte":500}}},"size":1000,…}` |
+
+The search finds `status >= 500` in the index. `round(ms)` is in no index, so Edgewit reads every hit and computes it: 1,000 hits at a time.
+`WHERE ms >= 1000.5` asks for the same rows and leaves only the search. Look for a `FilterOperator`, a `SortOperator` or an `AggregationOperator`
+right above the search when a statement is slow.
+
+`_plugins/_ppl/_explain` does the same for PPL. A `JOIN`, a subquery, `SHOW` and `DESCRIBE` are not explained.
+
+## Count the statements
+
+`GET /_plugins/_sql/stats` answers for the node that you ask (vNEXT):
+
+- `request_total` and `ppl_request_total` count the statements since the node started.
+- `request_count` and `ppl_request_count` count those of the last whole minute.
+- `failed_request_count_cuserr` counts the statements of that minute that were refused, `failed_request_count_syserr` those that Edgewit failed at. PPL's
+  names start with `ppl_`.
+
+## Switch a language off
+
+```sh
+curl -X PUT 'localhost:9200/_plugins/_query/settings' -H 'Content-Type: application/json' -d '{
+  "persistent": { "plugins.ppl.enabled": false }
+}'
+```
+
+Every PPL query is a 400 from then on, on each node of the cluster (vNEXT). `plugins.sql.enabled` does the same for SQL, `null` switches the
+language on again. The user needs `cluster:admin/settings/update`.
+
 ## What does not work yet
 
 - `JOIN … USING`, window functions (`OVER`), and the functions of full-text search (`match`, `query_string`). A [search](../../reference/compatibility/) does
