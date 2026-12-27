@@ -32,5 +32,6 @@
   [{"type": "completion"}, {"analyzer": "simple", "max_input_length": 50, "meta": {}, "preserve_position_increments": true, "preserve_separators": true, "search_analyzer": "simple", "type": "completion"}],
   [{"scaling_factor": 10.0, "type": "scaled_float"}, {"coerce": true, "doc_values": true, "ignore_malformed": false, "index": true, "meta": {}, "null_value": null, "scaling_factor": 10.0, "skip_list": false, "store": false, "type": "scaled_float"}],
   [{"analyzer": "standard", "type": "token_count"}, {"analyzer": "standard", "doc_values": true, "enable_position_increments": true, "index": true, "meta": {}, "null_value": null, "skip_list": false, "store": false, "type": "token_count"}],
-  [{"type": "constant_keyword", "value": "a"}, {"type": "constant_keyword", "value": "a"}]
+  [{"type": "constant_keyword", "value": "a"}, {"type": "constant_keyword", "value": "a"}],
+  [{"type": "version"}, {"doc_values": true, "index": true, "meta": {}, "store": false, "type": "version"}]
 ]

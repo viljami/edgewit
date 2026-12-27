@@ -16,6 +16,7 @@ use super::{Queue, Queued, size};
 use crate::{
     fields::Indexed,
     geo::shape::{Geometry, Place, pieces::Indexable},
+    semver::Version,
     vector::DataType,
 };
 
@@ -85,12 +86,14 @@ fn a_value_counts_with_its_path() {
         vector: vec![0.5; 100],
         is_sketched: false,
     };
+    let version = Version::parse("1.2.3").unwrap();
     let values = [
         ("shape".to_owned(), Indexed::Shape(Box::new(shape))),
         ("path".to_owned(), Indexed::Keyword("value".to_owned())),
         ("n".to_owned(), Indexed::Long(1)),
         ("r".to_owned(), Indexed::Range("0".repeat(32))),
         ("v".to_owned(), vector),
+        ("b".to_owned(), Indexed::Version(Box::new(version))),
     ];
-    assert_eq!(size(&values), 5 + length + 9 + 9 + 33 + 401);
+    assert_eq!(size(&values), 5 + length + 9 + 9 + 33 + 401 + 1 + 5 + 63);
 }

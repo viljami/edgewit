@@ -11,7 +11,7 @@ use crate::{
     alias::parse_actions,
     catalog::{Catalog, IndexMeta},
     data_stream::Backing,
-    engine::Engine,
+    engine::{Engine, Held},
     error::IndexError,
     ism::Policy,
     progress::Progress,
@@ -24,7 +24,7 @@ use crate::{
 struct Oldest(u64, u64);
 
 impl Peers for Oldest {
-    fn stats(&self, _: &IndexMeta) -> Result<(u64, u64), IndexError> {
+    fn stats(&self, _: &IndexMeta) -> Result<Vec<Held>, IndexError> {
         unreachable!()
     }
 

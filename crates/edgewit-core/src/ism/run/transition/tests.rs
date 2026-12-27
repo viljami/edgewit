@@ -138,7 +138,7 @@ fn a_condition_is_met_from_its_limit_on(
 fn a_size_is_met_from_its_limit_on(#[case] more: u64, #[case] expected: (&str, Option<&str>)) {
     let dir = tempfile::tempdir().unwrap();
     let (engine, meta) = engine(dir.path());
-    let (_, _, bytes) = engine.stats_of("logs").unwrap();
+    let bytes = engine.stats_of("logs").unwrap().bytes();
     let conditions = json!({"min_size": format!("{}b", bytes + more)});
     assert_eq!(status(&checked(&engine, &meta, &conditions)), expected);
 }

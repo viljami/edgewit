@@ -1,0 +1,5430 @@
+---
+source: crates/edgewit-e2e/tests/compat/version_field.rs
+expression: found
+---
+[
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0759743
+          }
+        ],
+        "max_score": 1.0759743,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "term": {
+          "a": "1.0.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "terms": {
+          "a": [
+            "1.0.0",
+            "2.9.1",
+            "zz"
+          ]
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 11
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "a": {
+            "gte": "1.0.0-alpha",
+            "lt": "2.10.0"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "a": {
+            "gt": "2.9.1"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "a": {
+            "lte": "[1.0.0]"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [a]. Lower term: [[32]], Upper term: [null]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [a]. Lower term: [[32]], Upper term: [null]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "a": {
+            "gt": "2"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [a]. Lower term: [null], Upper term: [3]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [a]. Lower term: [null], Upper term: [3]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "a": {
+            "lt": 3
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 7
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "prefix": {
+          "a": "1.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "regexp": {
+          "a": "2\\..*"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 0.86077946
+          }
+        ],
+        "max_score": 0.86077946,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "fuzzy": {
+          "a": "2.9.2"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "wildcard": {
+          "a": {
+            "case_insensitive": true,
+            "value": "*ALPHA*"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 6
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "query_string": {
+          "query": "a:[1.0.0 TO 2.9.1]"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000000.00000000000000000001.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.10"
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.2"
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-beta"
+            ]
+          },
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000003~"
+            ]
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000004~"
+            ]
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000005~"
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000009.00000000000000000001~"
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000010.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000010.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              null
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_all": {}
+      },
+      "size": 30,
+      "sort": [
+        "a"
+      ]
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000001.00000000000000000000.00000000000000000000~"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000001.00000000000000000000.00000000000000000000-alpha.10"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000001.00000000000000000000.00000000000000000000-alpha.2"
+              ]
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000001.00000000000000000000.00000000000000000000-beta"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000001.00000000000000000000.00000000000000000000~"
+              ]
+            }
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000002.00000000000000000010.00000000000000000000~"
+              ]
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000002.00000000000000000009.00000000000000000001~"
+              ]
+            }
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000010.00000000000000000000.00000000000000000000~"
+              ]
+            }
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000000.00000000000000000001.00000000000000000000~",
+                "00000000000000000003.00000000000000000000.00000000000000000000~"
+              ]
+            }
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000001.00000000000000000002.00000000000000000003~"
+              ]
+            }
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000001.00000000000000000002.00000000000000000004~"
+              ]
+            }
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "00000000000000000001.00000000000000000002.00000000000000000005~"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "docvalue_fields": [
+        "a"
+      ],
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "1.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "1.0.0-alpha"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "1.0.0-alpha.1"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "1.0.0-Alpha.10"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "1.0.0-alpha.2"
+              ]
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "1.0.0-beta+build.5"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "1.0.0+b1"
+              ]
+            }
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "2.10.0"
+              ]
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "2.9.1"
+              ]
+            }
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "10.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "3.0.0",
+                "0.1.0",
+                "3.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "[1.2.3]"
+              ]
+            }
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                " 1.2.4 "
+              ]
+            }
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "1 2 5"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "fields": [
+        "a"
+      ],
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "term": {
+          "ni": "1.0.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "terms": {
+          "ni": [
+            "1.0.0",
+            "2.9.1",
+            "zz"
+          ]
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 11
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "ni": {
+            "gte": "1.0.0-alpha",
+            "lt": "2.10.0"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "ni": {
+            "gt": "2.9.1"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "ni": {
+            "lte": "[1.0.0]"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [ni]. Lower term: [[32]], Upper term: [null]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [ni]. Lower term: [[32]], Upper term: [null]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "ni": {
+            "gt": "2"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [ni]. Lower term: [null], Upper term: [3]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [ni]. Lower term: [null], Upper term: [3]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "ni": {
+            "lt": 3
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Prefix queries require the field to be indexed",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Prefix queries require the field to be indexed",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Prefix queries require the field to be indexed",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "prefix": {
+          "ni": "1.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Regexp queries require the field to be indexed",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Regexp queries require the field to be indexed",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Regexp queries require the field to be indexed",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "regexp": {
+          "ni": "2\\..*"
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Fuzzy queries require the field to be indexed",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Fuzzy queries require the field to be indexed",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Fuzzy queries require the field to be indexed",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "fuzzy": {
+          "ni": "2.9.2"
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Wildcard queries require the field to be indexed",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Wildcard queries require the field to be indexed",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Wildcard queries require the field to be indexed",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "wildcard": {
+          "ni": {
+            "case_insensitive": true,
+            "value": "*ALPHA*"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 6
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "query_string": {
+          "query": "ni:[1.0.0 TO 2.9.1]"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000000.00000000000000000001.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.10"
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.2"
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-beta"
+            ]
+          },
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000003~"
+            ]
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000004~"
+            ]
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000005~"
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000009.00000000000000000001~"
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000010.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000010.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              null
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_all": {}
+      },
+      "size": 30,
+      "sort": [
+        "ni"
+      ]
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000001.00000000000000000000.00000000000000000000~"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000001.00000000000000000000.00000000000000000000-alpha.10"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000001.00000000000000000000.00000000000000000000-alpha.2"
+              ]
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000001.00000000000000000000.00000000000000000000-beta"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000001.00000000000000000000.00000000000000000000~"
+              ]
+            }
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000002.00000000000000000010.00000000000000000000~"
+              ]
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000002.00000000000000000009.00000000000000000001~"
+              ]
+            }
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000010.00000000000000000000.00000000000000000000~"
+              ]
+            }
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000000.00000000000000000001.00000000000000000000~",
+                "00000000000000000003.00000000000000000000.00000000000000000000~"
+              ]
+            }
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000001.00000000000000000002.00000000000000000003~"
+              ]
+            }
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000001.00000000000000000002.00000000000000000004~"
+              ]
+            }
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "00000000000000000001.00000000000000000002.00000000000000000005~"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "docvalue_fields": [
+        "ni"
+      ],
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "1.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "1.0.0-alpha"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "1.0.0-alpha.1"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "1.0.0-Alpha.10"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "1.0.0-alpha.2"
+              ]
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "1.0.0-beta+build.5"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "1.0.0+b1"
+              ]
+            }
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "2.10.0"
+              ]
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "2.9.1"
+              ]
+            }
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "10.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "3.0.0",
+                "0.1.0",
+                "3.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "[1.2.3]"
+              ]
+            }
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                " 1.2.4 "
+              ]
+            }
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "ni": [
+                "1 2 5"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "fields": [
+        "ni"
+      ],
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0759743
+          }
+        ],
+        "max_score": 1.0759743,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "term": {
+          "nd": "1.0.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "terms": {
+          "nd": [
+            "1.0.0",
+            "2.9.1",
+            "zz"
+          ]
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 11
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "nd": {
+            "gte": "1.0.0-alpha",
+            "lt": "2.10.0"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "nd": {
+            "gt": "2.9.1"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 8
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "nd": {
+            "lte": "[1.0.0]"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [nd]. Lower term: [[32]], Upper term: [null]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [nd]. Lower term: [[32]], Upper term: [null]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "nd": {
+            "gt": "2"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [nd]. Lower term: [null], Upper term: [3]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [nd]. Lower term: [null], Upper term: [3]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "nd": {
+            "lt": 3
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 7
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "prefix": {
+          "nd": "1.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "regexp": {
+          "nd": "2\\..*"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 0.86077946
+          }
+        ],
+        "max_score": 0.86077946,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "fuzzy": {
+          "nd": "2.9.2"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 3
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "wildcard": {
+          "nd": {
+            "case_insensitive": true,
+            "value": "*ALPHA*"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 6
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "query_string": {
+          "query": "nd:[1.0.0 TO 2.9.1]"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [nd] does not have doc_values enabled",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "Field [nd] does not have doc_values enabled",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [nd] does not have doc_values enabled",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_all": {}
+      },
+      "size": 30,
+      "sort": [
+        "nd"
+      ]
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [nd] does not have doc_values enabled",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "Field [nd] does not have doc_values enabled",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [nd] does not have doc_values enabled",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "docvalue_fields": [
+        "nd"
+      ],
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "1.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "1.0.0-alpha"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "1.0.0-alpha.1"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "1.0.0-Alpha.10"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "1.0.0-alpha.2"
+              ]
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "1.0.0-beta+build.5"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "1.0.0+b1"
+              ]
+            }
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "2.10.0"
+              ]
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "2.9.1"
+              ]
+            }
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "10.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "3.0.0",
+                "0.1.0",
+                "3.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "[1.2.3]"
+              ]
+            }
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                " 1.2.4 "
+              ]
+            }
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nd": [
+                "1 2 5"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "fields": [
+        "nd"
+      ],
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [nn] is neither indexed nor has doc_values enabled",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Field [nn] is neither indexed nor has doc_values enabled",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Field [nn] is neither indexed nor has doc_values enabled",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "term": {
+          "nn": "1.0.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [nn] is neither indexed nor has doc_values enabled",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Field [nn] is neither indexed nor has doc_values enabled",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Field [nn] is neither indexed nor has doc_values enabled",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "terms": {
+          "nn": [
+            "1.0.0",
+            "2.9.1",
+            "zz"
+          ]
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [nn]. Lower term: [[31 2e 30 2e 30 2d 61 6c 70 68 61]], Upper term: [[32 2e 31 30 2e 30]]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [nn]. Lower term: [[31 2e 30 2e 30 2d 61 6c 70 68 61]], Upper term: [[32 2e 31 30 2e 30]]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "nn": {
+            "gte": "1.0.0-alpha",
+            "lt": "2.10.0"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [nn]. Lower term: [[32 2e 39 2e 31]], Upper term: [null]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [nn]. Lower term: [[32 2e 39 2e 31]], Upper term: [null]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "nn": {
+            "gt": "2.9.1"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [nn]. Lower term: [null], Upper term: [[5b 31 2e 30 2e 30 5d]]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [nn]. Lower term: [null], Upper term: [[5b 31 2e 30 2e 30 5d]]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "nn": {
+            "lte": "[1.0.0]"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [nn]. Lower term: [[32]], Upper term: [null]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [nn]. Lower term: [[32]], Upper term: [null]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "nn": {
+            "gt": "2"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Failed to create range query for field [nn]. Lower term: [null], Upper term: [3]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Failed to create range query for field [nn]. Lower term: [null], Upper term: [3]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "range": {
+          "nn": {
+            "lt": 3
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Prefix queries require the field to be indexed",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Prefix queries require the field to be indexed",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Prefix queries require the field to be indexed",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "prefix": {
+          "nn": "1.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Regexp queries require the field to be indexed",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Regexp queries require the field to be indexed",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Regexp queries require the field to be indexed",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "regexp": {
+          "nn": "2\\..*"
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Fuzzy queries require the field to be indexed",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Fuzzy queries require the field to be indexed",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Fuzzy queries require the field to be indexed",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "fuzzy": {
+          "nn": "2.9.2"
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Wildcard queries require the field to be indexed",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Wildcard queries require the field to be indexed",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Wildcard queries require the field to be indexed",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "wildcard": {
+          "nn": {
+            "case_insensitive": true,
+            "value": "*ALPHA*"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "query_string": {
+          "query": "nn:[1.0.0 TO 2.9.1]"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [nn] does not have doc_values enabled",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "Field [nn] does not have doc_values enabled",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [nn] does not have doc_values enabled",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_all": {}
+      },
+      "size": 30,
+      "sort": [
+        "nn"
+      ]
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [nn] does not have doc_values enabled",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "Field [nn] does not have doc_values enabled",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [nn] does not have doc_values enabled",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "docvalue_fields": [
+        "nn"
+      ],
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "1.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "1.0.0-alpha"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "1.0.0-alpha.1"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "1.0.0-Alpha.10"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "1.0.0-alpha.2"
+              ]
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "1.0.0-beta+build.5"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "1.0.0+b1"
+              ]
+            }
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "2.10.0"
+              ]
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "2.9.1"
+              ]
+            }
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "10.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "3.0.0",
+                "0.1.0",
+                "3.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "[1.2.3]"
+              ]
+            }
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                " 1.2.4 "
+              ]
+            }
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "nn": [
+                "1 2 5"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "fields": [
+        "nn"
+      ],
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "term": {
+          "a": "1.0.0-ALPHA"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "term": {
+          "a": "1.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "term": {
+          "a": {
+            "case_insensitive": true,
+            "value": "1.0.0-ALPHA"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "prefix": {
+          "a": {
+            "case_insensitive": true,
+            "value": "1.0.0-ALPHA"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 4
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "wildcard": {
+          "a": {
+            "rewrite": "scoring_boolean",
+            "value": "*.0"
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match": {
+          "a": "1.0.0 2.9.1"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0759743
+          }
+        ],
+        "max_score": 1.0759743,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_phrase": {
+          "a": "1.0.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Can only use phrase prefix queries on text fields - not on [a] which is of type [version]",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Can only use phrase prefix queries on text fields - not on [a] which is of type [version]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Can only use phrase prefix queries on text fields - not on [a] which is of type [version]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_phrase_prefix": {
+          "a": "1.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "query_string": {
+          "query": "a:2.*"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0759743
+          }
+        ],
+        "max_score": 1.0759743,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "query_string": {
+          "query": "2.9.1"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "more_like_this only supports text/keyword fields: [a]",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: more_like_this only supports text/keyword fields: [a]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: more_like_this only supports text/keyword fields: [a]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "more_like_this": {
+          "fields": [
+            "a"
+          ],
+          "like": "1.0.0",
+          "min_doc_freq": 1,
+          "min_term_freq": 1
+        }
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0759743
+          }
+        ],
+        "max_score": 1.0759743,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "term": {
+          "c": "1.0.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 0.44583148
+          }
+        ],
+        "max_score": 0.44583148,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "term": {
+          "k.v": "1.0.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 14
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "exists": {
+          "field": "a"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000010.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000003.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000010.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000009.00000000000000000001~"
+            ]
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000005~"
+            ]
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000004~"
+            ]
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000003~"
+            ]
+          },
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-beta"
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.2"
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.10"
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+            ]
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              null
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_all": {}
+      },
+      "size": 30,
+      "sort": [
+        {
+          "a": "desc"
+        }
+      ]
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.10"
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.2"
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-beta"
+            ]
+          },
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000003~"
+            ]
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000004~"
+            ]
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000005~"
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000009.00000000000000000001~"
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000010.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000003.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000010.00000000000000000000.00000000000000000000~"
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_all": {}
+      },
+      "size": 30,
+      "sort": [
+        {
+          "a": {
+            "missing": "_first",
+            "mode": "max",
+            "order": "asc"
+          }
+        }
+      ]
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000003~"
+            ]
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000004~"
+            ]
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000005~"
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000009.00000000000000000001~"
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000010.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000010.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              null
+            ]
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              null
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_all": {}
+      },
+      "search_after": [
+        "00000000000000000001.00000000000000000000.00000000000000000000~"
+      ],
+      "size": 30,
+      "sort": [
+        "a"
+      ]
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [a] of type [version] does not support custom formats",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "Field [a] of type [version] does not support custom formats",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [a] of type [version] does not support custom formats",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "docvalue_fields": [
+        {
+          "field": "a",
+          "format": "x"
+        }
+      ],
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [a] of type [version] doesn't support formats.",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "Field [a] of type [version] doesn't support formats.",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [a] of type [version] doesn't support formats.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "fields": [
+        {
+          "field": "a",
+          "format": "x"
+        }
+      ],
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "1.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "1.0.0-alpha"
+              ]
+            }
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "1.0.0-alpha.1"
+              ]
+            }
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "1.0.0-Alpha.10"
+              ]
+            }
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "1.0.0-alpha.2"
+              ]
+            }
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "1.0.0-beta+build.5"
+              ]
+            }
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "1.0.0+b1"
+              ]
+            }
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "2.10.0"
+              ]
+            }
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "2.9.1"
+              ]
+            }
+          },
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "10.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "3.0.0",
+                "0.1.0",
+                "3.0.0"
+              ]
+            }
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "1.2.3"
+              ]
+            }
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "1.2.4"
+              ]
+            }
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "s": [
+                "1.2.5"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_all": {}
+      },
+      "size": 30,
+      "stored_fields": [
+        "s"
+      ]
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": 1.0759743,
+            "highlight": {
+              "a": [
+                "<em>1.0.0</em>"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0759743,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "highlight": {
+        "fields": {
+          "a": {}
+        }
+      },
+      "query": {
+        "match": {
+          "a": "1.0.0"
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "unknown type for collapse field `a`, only keywords and numbers are accepted",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "unknown type for collapse field `a`, only keywords and numbers are accepted",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "unknown type for collapse field `a`, only keywords and numbers are accepted",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "collapse": {
+        "field": "a"
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 30
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "x": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "00000000000000000010.00000000000000000000.00000000000000000000~"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000003.00000000000000000000.00000000000000000000~"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000002.00000000000000000010.00000000000000000000~"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 12
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "a",
+            "order": {
+              "_key": "desc"
+            },
+            "size": 3
+          }
+        }
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 0
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "x": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.10"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.2"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "a",
+            "include": ".*alpha.*"
+          }
+        }
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 0
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "x": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": "00000000000000000001.00000000000000000000.00000000000000000000~"
+            },
+            {
+              "doc_count": 2,
+              "key": "9.0.0"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000000.00000000000000000001.00000000000000000000~"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.10"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.2"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000000.00000000000000000000-beta"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000002.00000000000000000003~"
+            },
+            {
+              "doc_count": 1,
+              "key": "00000000000000000001.00000000000000000002.00000000000000000004~"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 5
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "a",
+            "missing": "9.0.0"
+          }
+        }
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 0
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "x": {
+          "value": 14
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "aggs": {
+        "x": {
+          "cardinality": {
+            "field": "a"
+          }
+        }
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 0
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "x": {
+          "value": 15
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "aggs": {
+        "x": {
+          "value_count": {
+            "field": "ni"
+          }
+        }
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 0
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "x": {
+          "doc_count": 2
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "aggs": {
+        "x": {
+          "missing": {
+            "field": "a"
+          }
+        }
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 0
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "x": {
+          "after_key": {
+            "q": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+          },
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": {
+                "q": "00000000000000000000.00000000000000000001.00000000000000000000~"
+              }
+            },
+            {
+              "doc_count": 1,
+              "key": {
+                "q": "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+              }
+            },
+            {
+              "doc_count": 1,
+              "key": {
+                "q": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+              }
+            }
+          ]
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "aggs": {
+        "x": {
+          "composite": {
+            "size": 3,
+            "sources": [
+              {
+                "q": {
+                  "terms": {
+                    "field": "a"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 0
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [a] of type [version] is not supported for aggregation [max]",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "Field [a] of type [version] is not supported for aggregation [max]",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [a] of type [version] is not supported for aggregation [max]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "aggs": {
+        "x": {
+          "max": {
+            "field": "a"
+          }
+        }
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 0
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [nd] does not have doc_values enabled",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "Field [nd] does not have doc_values enabled",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Field [nd] does not have doc_values enabled",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": {
+      "_source": false,
+      "aggs": {
+        "x": {
+          "terms": {
+            "field": "nd"
+          }
+        }
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 0
+    },
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "nested": {
+          "path": "o",
+          "query": {
+            "range": {
+              "o.v": {
+                "gte": "2.0.0",
+                "lt": "3.0.0"
+              }
+            }
+          }
+        }
+      },
+      "size": 30
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "9",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000010.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "10",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000003.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "7",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000010.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "8",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000002.00000000000000000009.00000000000000000001~"
+            ]
+          },
+          {
+            "_id": "15",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000005~"
+            ]
+          },
+          {
+            "_id": "14",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000004~"
+            ]
+          },
+          {
+            "_id": "13",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000002.00000000000000000003~"
+            ]
+          },
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "6",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000~"
+            ]
+          },
+          {
+            "_id": "5",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-beta"
+            ]
+          },
+          {
+            "_id": "4",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.2"
+            ]
+          },
+          {
+            "_id": "3",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.10"
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+            ]
+          },
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+            ]
+          },
+          {
+            "_id": "11",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000000.00000000000000000000.00000000000000000001~"
+            ]
+          },
+          {
+            "_id": "12",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              "00000000000000000000.00000000000000000000.00000000000000000001~"
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "query": {
+        "match_all": {}
+      },
+      "size": 30,
+      "sort": [
+        {
+          "o.v": {
+            "nested": {
+              "path": "o"
+            },
+            "order": "desc"
+          }
+        }
+      ]
+    },
+    "status": 200
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "o": {
+          "doc_count": 32,
+          "v": {
+            "buckets": [
+              {
+                "doc_count": 16,
+                "key": "00000000000000000000.00000000000000000000.00000000000000000001~"
+              },
+              {
+                "doc_count": 2,
+                "key": "00000000000000000001.00000000000000000000.00000000000000000000~"
+              },
+              {
+                "doc_count": 1,
+                "key": "00000000000000000000.00000000000000000001.00000000000000000000~"
+              },
+              {
+                "doc_count": 1,
+                "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha"
+              },
+              {
+                "doc_count": 1,
+                "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.1"
+              },
+              {
+                "doc_count": 1,
+                "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.10"
+              },
+              {
+                "doc_count": 1,
+                "key": "00000000000000000001.00000000000000000000.00000000000000000000-alpha.2"
+              },
+              {
+                "doc_count": 1,
+                "key": "00000000000000000001.00000000000000000000.00000000000000000000-beta"
+              },
+              {
+                "doc_count": 1,
+                "key": "00000000000000000001.00000000000000000002.00000000000000000003~"
+              },
+              {
+                "doc_count": 1,
+                "key": "00000000000000000001.00000000000000000002.00000000000000000004~"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 5
+          }
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 16
+        }
+      }
+    },
+    "request": {
+      "_source": false,
+      "aggs": {
+        "o": {
+          "aggs": {
+            "v": {
+              "terms": {
+                "field": "o.v"
+              }
+            }
+          },
+          "nested": {
+            "path": "o"
+          }
+        }
+      },
+      "query": {
+        "match_all": {}
+      },
+      "size": 0
+    },
+    "status": 200
+  }
+]
