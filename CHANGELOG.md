@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [23.6.0](https://github.com/viljami/edgewit/compare/v23.5.0...v23.6.0) - 2026-12-26
+
+### Added
+
+- hdr percentiles, and shapes on a grid
+
+### Other
+
+- update Cargo.lock dependencies
+- the crates of agents have the version of the others
+
 ## [23.5.0](https://github.com/viljami/edgewit/compare/v23.4.0...v23.5.0) - 2026-12-26
 
 ### Added
