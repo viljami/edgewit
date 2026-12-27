@@ -201,3 +201,13 @@ git_only = false
 name = "edgewit-workload"
 release = false
 git_only = false
+
+[[package]]
+name = "edgewit-siem"
+release = false
+git_only = false
+
+[[package]]
+name = "edgewit-sigma"
+release = false
+git_only = false
