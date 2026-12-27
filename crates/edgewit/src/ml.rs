@@ -32,8 +32,8 @@ use axum::{
     response::Response,
 };
 use edgewit_core::error::IndexError;
-use edgewit_find::{Entry, Finder};
-use edgewit_ml::{connector::Connector, stats::Counts, table::Table};
+use edgewit_find::{Entry, Finder, table::Table};
+use edgewit_ml::{connector::Connector, stats::Counts};
 use serde_json::{Value, json};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -221,7 +221,7 @@ fn parse(body: &[u8], missing: &str) -> Result<Value, OpenSearchError> {
 }
 
 /// What a request of `query` may ask for, and whether its answer is pretty.
-fn checked(uri: &Uri, query: &Params, known: &[&str]) -> Result<bool, Response> {
+pub(crate) fn checked(uri: &Uri, query: &Params, known: &[&str]) -> Result<bool, Response> {
     params::check(uri, query, known)?;
     render::is_pretty(query)
 }
@@ -240,7 +240,6 @@ fn search<T>(
     searched: &Searched<T>,
     pretty: bool,
 ) -> Result<Response, OpenSearchError> {
-    let body = parse(body, "request body or source parameter is required")?;
     let entries: Vec<Entry> = searched
         .table
         .iter()
@@ -254,14 +253,30 @@ fn search<T>(
         prefix: "",
         words: &["name", "description"],
     };
+    found(
+        body,
+        (finder, searched.index),
+        (searched.table, &entries),
+        pretty,
+    )
+}
+
+/// Answers the search `body` over the `entries` of `table`, where OpenSearch has the index `index`.
+pub(crate) fn found<T>(
+    body: &[u8],
+    (finder, index): (Finder, &str),
+    (table, entries): (&Table<T>, &[Entry]),
+    pretty: bool,
+) -> Result<Response, OpenSearchError> {
+    let body = parse(body, "request body or source parameter is required")?;
     let (total, page) = finder
-        .find(&body, &entries)
+        .find(&body, entries)
         .map_err(OpenSearchError::illegal_argument)?;
     let hits = page.into_iter().filter_map(|at| {
         let entry = &entries[at];
-        let kept = searched.table.entries.get(&entry.id)?;
+        let kept = table.entries.get(&entry.id)?;
         Some(json!({
-            "_index": searched.index,
+            "_index": index,
             "_id": entry.id,
             "_version": kept.version,
             "_seq_no": kept.seq_no,

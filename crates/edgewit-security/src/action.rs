@@ -488,6 +488,7 @@ pub fn percent_decode(segment: &str) -> String {
 }
 
 mod cluster_api;
+mod flow;
 mod metrics;
 mod ml;
 mod nodes;
