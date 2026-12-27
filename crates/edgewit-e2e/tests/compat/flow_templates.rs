@@ -1,6 +1,8 @@
 //! `_plugins/_flow_framework`: templates whose steps set up indices, pipelines and models.
 //! <https://docs.opensearch.org/3.10/automating-configurations/api/index/>
 
+use std::time::Duration;
+
 use insta::assert_json_snapshot;
 use serde_json::{Value, json};
 
@@ -47,8 +49,24 @@ fn steady(answer: &mut Value) {
     }
 }
 
+/// Waits until a workflow can be made. The first ones on a new OpenSearch make its key for credentials, and fail when they do so at the same time.
+async fn ready() {
+    for _ in 0..100 {
+        let noop = json!([{"id": "a", "type": "noop"}]);
+        let (status, made) = call("POST", API, Some(&template(&noop).to_string())).await;
+        if status == 201 {
+            let id = made["workflow_id"].as_str().expect("an id");
+            call("DELETE", &format!("{API}/{id}"), None).await;
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("no workflow can be made");
+}
+
 /// The answers to requests, in which `NAME` is a new name and `ID` the workflow that the last request made.
 async fn asked(requests: &[(&str, Value)]) -> Vec<Value> {
+    ready().await;
     let name = unique_name("flow");
     let mut id = "ID".to_owned();
     let mut all = Vec::new();
@@ -144,11 +162,9 @@ async fn a_step_that_fails_ends_the_workflow() {
     let index = |id: &str| json!({"id": id, "type": "create_index", "user_inputs": {"index_name": "NAME", "configurations": {}}});
     let pipeline = json!({"id": "p", "type": "create_ingest_pipeline",
         "user_inputs": {"pipeline_id": "NAME", "configurations": {"processors": [{"nix": {}}]}}});
-    let model = json!({"id": "m", "type": "deploy_model", "user_inputs": {"model_id": "nix"}});
     let failing = "POST FLOW?provision=true&wait_for_completion_timeout=20s";
     let all = asked(&[
         (failing, template(&json!([pipeline]))),
-        (failing, template(&json!([model]))),
         ("PUT /_ingest/pipeline/NAME", json!({"processors": []})),
         ("POST FLOW", template(&json!([pipeline]))),
         (

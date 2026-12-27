@@ -240,6 +240,11 @@ async fn a_step_that_fails_is_the_last(#[future(awt)] app: App) {
         (reason.as_str(), "FAILED")
     );
     assert_eq!(hit["resources_created"][0]["resource_id"], "w");
+
+    let model = json!([{"id": "m", "type": "deploy_model", "user_inputs": {"model_id": "nix"}}]);
+    let reason = "WorkflowStepException during step m, Failed to find model, restStatus: NOT_FOUND";
+    let missing = app.refused(&query, Some(template(&model))).await;
+    assert_eq!(missing, (404, reason.to_owned()));
 }
 
 #[rstest]

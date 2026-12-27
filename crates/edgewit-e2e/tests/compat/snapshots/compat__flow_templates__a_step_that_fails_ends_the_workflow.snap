@@ -11,13 +11,6 @@ expression: all
     }
   ],
   [
-    "POST FLOW?provision=true&wait_for_completion_timeout=20s",
-    404,
-    {
-      "error": "WorkflowStepException during step m, Failed to find model, restStatus: NOT_FOUND"
-    }
-  ],
-  [
     "PUT /_ingest/pipeline/NAME",
     200,
     {
