@@ -213,3 +213,6 @@ impl Rules {
         Err(IndexError::of(ErrorKind::IllegalStateException, reason))
     }
 }
+
+#[cfg(test)]
+mod tests;

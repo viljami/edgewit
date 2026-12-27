@@ -333,3 +333,6 @@ fn id(description: &str, attributes: &Attributes, group: &str) -> String {
     ]
     .join("-")
 }
+
+#[cfg(test)]
+mod tests;

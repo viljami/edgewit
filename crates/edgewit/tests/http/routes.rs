@@ -181,6 +181,8 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_render/template", &["get", "post"]),
     ("/_render/template/{id}", &["get", "post"]),
     ("/_resolve/index/{name}", &["get"]),
+    ("/_rules/{feature_type}", &["get", "put"]),
+    ("/_rules/{feature_type}/{id}", &["delete", "get", "put"]),
     ("/_script_context", &["get"]),
     ("/_script_language", &["get"]),
     ("/_scripts/{id}", &["delete", "get", "post", "put"]),

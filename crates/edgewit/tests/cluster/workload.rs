@@ -1,4 +1,4 @@
-//! Workload groups in a cluster (ADR 0410): every node has them, counts its parts of their searches, and shares a limit
+//! Workload groups in a cluster (ADRs 0410 and 0411): every node has them, counts its parts of their searches, and shares a limit
 //! with the others.
 
 use std::time::Duration;
@@ -114,6 +114,39 @@ async fn each_node_counts_its_part_of_a_search() {
         let gone = |shown: &Value| shown["workload_groups"] == json!([]);
         cluster.wait(at, "/_wlm/workload_group", gone).await;
     }
+}
+
+/// The rule holds on each node, and the parts of a search are in its group too.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_puts_searches_in_a_group_on_every_node() {
+    let (cluster, id) = grouped(json!({})).await;
+    cluster.logs(LOGS).await;
+    let rules = "/_rules/workload_group";
+    let rule = json!({"description": "d", "index_pattern": ["log*"], "workload_group": id});
+    let made = put(&cluster, cluster.node("n1"), rules, rule).await;
+    for at in 0..4 {
+        let has = |shown: &Value| shown["rules"] == json!([made]);
+        cluster.wait(at, rules, has).await;
+    }
+    let at = cluster.node("n2");
+    let first = cluster.get(at, "/logs/_search?scroll=1m&size=1").await;
+    let counts = completions(&cluster, at, &id).await;
+    // The node that was asked counts the whole search and its own part.
+    let expected = [("c1", 0), ("n1", 1), ("n2", 2), ("n3", 1)];
+    assert_eq!(
+        counts,
+        expected.map(|(name, count)| (name.to_owned(), count))
+    );
+    let body = json!({"scroll_id": first["_scroll_id"], "scroll": "1m"}).to_string();
+    let (status, page) = cluster
+        .call(at, Method::POST, "/_search/scroll", Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    let after = completions(&cluster, at, &id).await;
+    let sum = |counts: &[(String, u64)]| counts.iter().map(|(_, count)| count).sum::<u64>();
+    assert!(sum(&after) > sum(&counts), "{after:?}");
+    let others = completions(&cluster, at, "DEFAULT_WORKLOAD_GROUP").await;
+    assert_eq!(sum(&others), 0, "{others:?}");
 }
 
 /// Which node counts a shared limit is the same for all of them.
