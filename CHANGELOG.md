@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [24.0.0](https://github.com/viljami/edgewit/compare/v23.10.0...v24.0.0) - 2026-12-27
+
+### Added
+
+- [**breaking**] stored fields, very large numbers in aggregations, refusals of 24.0
+
 ## [23.10.0](https://github.com/viljami/edgewit/compare/v23.9.0...v23.10.0) - 2026-12-27
 
 ### Added
