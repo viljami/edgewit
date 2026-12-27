@@ -120,6 +120,8 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_ingest/pipeline/{id}", &["delete", "get", "put"]),
     ("/_ingest/pipeline/{id}/_simulate", &["get", "post"]),
     ("/_ingest/processor/grok", &["get"]),
+    ("/_insights/top_queries", &["get"]),
+    ("/_insights/top_queries/{node_id}", &["get"]),
     ("/_list", &["get"]),
     ("/_list/indices", &["get"]),
     ("/_list/indices/{index}", &["get"]),

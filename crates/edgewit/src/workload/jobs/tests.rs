@@ -42,6 +42,7 @@ fn started(node: &Arc<Node>, group: &str) -> (Started, Signal) {
     jobs.running.insert(number, Arc::clone(&job));
     jobs.is_watched = true;
     let started = Started {
+        costs: Costs::default(),
         node: Arc::clone(node),
         number,
         job,

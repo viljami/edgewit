@@ -63,3 +63,6 @@ impl Costs {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

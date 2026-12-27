@@ -130,3 +130,6 @@ impl Insights {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

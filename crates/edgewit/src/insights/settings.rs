@@ -89,3 +89,6 @@ impl Limits {
 pub(super) fn longest_source(settings: &Store) -> usize {
     settings.value(LONGEST_SOURCE).parse().unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests;
