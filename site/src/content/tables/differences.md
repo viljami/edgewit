@@ -24,7 +24,7 @@
 | `index.similarity` | your own formula for scores | the same (19.11.0), scores, explanations and errors included (see [Your own formula](../../guides/mappings/#your-own-formula)). `scripted` is refused. A change of `discount_overlaps` holds for the documents that are there too |
 | `index.sort.*` | an index that keeps its documents in order | the same (19.12.0), errors included; `flat_object` is refused, and equal documents may change places in a merge (see [An index in order](../../guides/sorting/#an-index-in-order)). |
 
-| `version` | `exists` finds a version only when the field has both `index` and `doc_values` | `exists` finds every document with a version (vNEXT); the rest is the same (see [Version numbers](../../guides/mappings/#version-numbers)) |
+| `version` | `exists` finds a version only when the field has both `index` and `doc_values` | `exists` finds every document with a version (24.1.0); the rest is the same (see [Version numbers](../../guides/mappings/#version-numbers)) |
 | `constant_keyword` | read from the mapping, so a field added later applies to every document | indexed with each document (14.1.0): older documents get the value from their next write, such as `_update_by_query`. Sorts and aggregations read the value, not the name of the index |
 | Language analyzers | 35 languages, most of them tuned with `stopwords` and `stem_exclusion` | `english` and `finnish` (3.54.0), `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian` and `turkish` (3.57.0), `armenian`, `basque`, `catalan`, `estonian` and `lithuanian` (3.58.0), `french`, `german`, `italian`, `portuguese`, `spanish` and `swedish` (4.0.0), `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian` and `sorani` (4.1.0), `brazilian`, `cjk`, `galician` and `greek` (7.1.0), and `thai` (9.0.0), with OpenSearch's own stop words. CI compares over 6,000 words of each language with a stemmer, and Chinese, Japanese and Korean text, with OpenSearch 3.10.1: every token, offset and position is the same. `thai` finds words with ICU's dictionary, OpenSearch with Java's: in 1,505 texts 85.5% of OpenSearch's words are the same. Since 9.0.0 an Armenian hyphen (`֊`) splits a word as in OpenSearch. A vowel sign with no letter before it is a token in Edgewit only, as is a half width sound mark with no katakana before it. `stopwords` and `stem_exclusion` work since 7.7.0. |
 
@@ -235,7 +235,7 @@
 
 | `composite` pages of days | a page after the last day is a 500; with `order: desc` the second page starts with the first days again; with a `format` such as `yyyy` the pages never end | an empty page after the last day; the days before; after all days of that year (18.0.0) |
 
-| [`matrix_stats`](../../guides/aggregations/#do-two-numbers-go-together) | a 500 when no document has the fields | `"doc_count": 0` (vNEXT) |
+| [`matrix_stats`](../../guides/aggregations/#do-two-numbers-go-together) | a 500 when no document has the fields | `"doc_count": 0` (24.1.0) |
 | `bucket_sort` in a keyed aggregation | the buckets of the JSON object in the order of the sort | in the order of their keys; `from` and `size` cut as in OpenSearch (7.13.0) |
 
 | `min_doc_count: 0` in `terms` | shows every value of the field, also through an alias with a filter | through such an alias, and for a user whose role filters documents, only the values of the documents they can see (7.13.0) |
