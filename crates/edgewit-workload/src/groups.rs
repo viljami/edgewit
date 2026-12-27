@@ -109,3 +109,6 @@ impl Groups {
         found.ok_or_else(|| missing(name))
     }
 }
+
+#[cfg(test)]
+mod tests;

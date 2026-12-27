@@ -100,3 +100,6 @@ pub(super) fn threshold(settings: &Store, resource: Resource, cancelled: bool) -
     };
     java_number::parse_double(&settings.value(name)).unwrap_or(1.0)
 }
+
+#[cfg(test)]
+mod tests;

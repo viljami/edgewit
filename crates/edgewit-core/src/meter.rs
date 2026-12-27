@@ -80,3 +80,6 @@ pub(crate) fn note(bytes: u64) {
         }
     });
 }
+
+#[cfg(test)]
+mod tests;

@@ -72,3 +72,6 @@ pub fn max_buckets(settings: &Settings) -> Option<usize> {
 pub fn overrides(settings: &Settings) -> bool {
     settings.get(OVERRIDE).is_some_and(|text| text == "true")
 }
+
+#[cfg(test)]
+mod tests;

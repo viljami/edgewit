@@ -34,3 +34,6 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::GET], routes!(stats::on_node)))
         .routes(documented(&[Method::GET], routes!(stats::of_group_on_node)))
 }
+
+#[cfg(test)]
+mod tests;

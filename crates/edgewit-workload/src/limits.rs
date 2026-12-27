@@ -95,3 +95,6 @@ pub fn check_total<'a>(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

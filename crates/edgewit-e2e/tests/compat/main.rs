@@ -340,6 +340,7 @@ mod wildcard_fields;
 mod word_parameters;
 mod words_and_values;
 mod workflows;
+mod workload_stats;
 mod wrapped_query;
 mod write_versions;
 mod xy_fields;

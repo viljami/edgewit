@@ -287,3 +287,6 @@ fn enforce(node: &Node, group: &Group, jobs: &[&Arc<Job>]) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

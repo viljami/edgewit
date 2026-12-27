@@ -143,3 +143,6 @@ impl Group {
         Ok(group)
     }
 }
+
+#[cfg(test)]
+mod tests;

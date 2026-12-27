@@ -92,3 +92,6 @@ fn changes(value: &Value) -> Result<Changes, IndexError> {
     );
     Err(IndexError::of(ErrorKind::ParsingException, reason))
 }
+
+#[cfg(test)]
+mod tests;
