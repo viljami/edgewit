@@ -1,6 +1,8 @@
 //! Comments on alerts (ADR 0355).
 //! <https://docs.opensearch.org/3.10/observing-your-data/alerting/comments/>
 
+use std::time::Duration;
+
 use reqwest::StatusCode;
 use rstest::rstest;
 use serde_json::{Value, json};
@@ -35,7 +37,14 @@ async fn alarmed() -> (String, String, String) {
     });
     let made = created("POST", MONITORS, &monitor).await;
     let monitor = made["_id"].as_str().unwrap().to_owned();
-    ok("POST", &format!("{MONITORS}/{monitor}/_execute"), None).await;
+    // OpenSearch makes its index of alerts for the first alert. Another monitor that runs at that moment fails, and makes none.
+    let execute = format!("{MONITORS}/{monitor}/_execute");
+    for _ in 0..100 {
+        if ok("POST", &execute, None).await["error"].is_null() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
     let alerts = ok(
         "GET",
         &format!("{MONITORS}/alerts?monitorId={monitor}"),
