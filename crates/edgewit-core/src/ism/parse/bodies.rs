@@ -12,7 +12,7 @@ use crate::{
         notification::{Notification, Target},
         script::Script,
     },
-    json_tree::{Field, Kind, Node},
+    json_tree::{Field, Kind, Node, Pos},
     rollup,
     search::{given, params::text},
 };
@@ -20,17 +20,20 @@ use crate::{
 type Fields<'a> = Result<&'a [Field], IndexError>;
 
 pub(in crate::ism) fn misplaced(expected: &str, node: &Node) -> IndexError {
-    let found = node.token();
+    mistaken(expected, node.token(), node.pos)
+}
+
+pub(super) fn mistaken(expected: &str, found: &str, at: Pos) -> IndexError {
     let what =
         format!("Failed to parse object: expecting token of type [{expected}] but found [{found}]");
-    IndexError::parsing(what, node.pos)
+    IndexError::parsing(what, at)
 }
 
 pub(super) fn object(node: &Node) -> Fields<'_> {
     node.fields().ok_or_else(|| misplaced("START_OBJECT", node))
 }
 
-pub(super) fn list(node: &Node) -> Result<&[Node], IndexError> {
+pub(in crate::ism) fn list(node: &Node) -> Result<&[Node], IndexError> {
     match &node.kind {
         Kind::Array(items) => Ok(items),
         _ => Err(misplaced("START_ARRAY", node)),

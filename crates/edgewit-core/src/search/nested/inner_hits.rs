@@ -29,6 +29,7 @@ use crate::{
     suggest,
 };
 
+mod nameless;
 mod related;
 
 /// OpenSearch's default `size` for inner hits.
@@ -217,18 +218,19 @@ fn hold<'q>(
     Ok(())
 }
 
-/// Adds the inner hits of `query` to `shown`, the documents at `hits` as a response shows them.
+/// Adds the inner hits of `request` to `shown`, the documents at `hits` as a response shows them.
 ///
 /// # Errors
 ///
 /// Those of [`super::compile`], and of what the inner hits show.
 pub fn add(
     targets: &[Target],
-    query: &Query,
+    request: &SearchRequest,
     hits: &[Hit],
     now: i64,
     shown: &mut [Value],
 ) -> Result<(), IndexError> {
+    let query = &*request.hits_query();
     if hits.is_empty() || named(query, CHECKED)?.is_empty() {
         return Ok(());
     }
@@ -251,6 +253,9 @@ pub fn add(
                 inner.extend(more);
             }
         }
+    }
+    if request.hit_meta.no_stored_fields {
+        nameless::hide_ids(shown);
     }
     Ok(())
 }
@@ -428,16 +433,10 @@ impl Page<'_> {
             let object = filtered.pointer(&pointer).cloned();
             out.insert("_source".into(), object.unwrap_or_else(|| json!({})));
         }
-        if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
-            let shown = fetch_fields::of_hit(
-                (meta, self.objects.path()),
-                ("", whole.as_bytes()),
-                &request.fields,
-                &request.docvalue_fields,
-            )?;
-            if !shown.is_empty() {
-                out.insert("fields".into(), shown.into());
-            }
+        let shown =
+            fetch_fields::of_hit((meta, self.objects.path()), ("", whole.as_bytes()), request)?;
+        if !shown.is_empty() {
+            out.insert("fields".into(), shown.into());
         }
         if let Some(marker) = marker {
             marker.mark((&alone, object), &mut out)?;

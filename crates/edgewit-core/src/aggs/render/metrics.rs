@@ -88,10 +88,13 @@ pub fn shown(agg: &Agg, plan: &Plan, state: &mut State) -> Option<Value> {
     })
 }
 
-/// A value as text, as the aggregation's or the field's format shows it; a boolean's stats show it as a JSON boolean.
-fn text(plan: &Plan, value: f64, json_bool: bool) -> Option<Value> {
-    if json_bool && plan.typed == Typed::Bool {
-        return Some(Value::Bool(value != 0.0));
+/// A value as text, as the aggregation's or the field's format shows it. The stats of a boolean show it as a JSON boolean,
+/// and those of an `unsigned_long` as a number.
+pub(super) fn text(plan: &Plan, value: f64, is_json: bool) -> Option<Value> {
+    match plan.typed {
+        Typed::Bool if is_json => return Some(Value::Bool(value != 0.0)),
+        Typed::Unsigned if is_json && plan.decimal.is_none() => return Some(measured(value)),
+        _ => {}
     }
     plan.text(value).map(Value::String)
 }

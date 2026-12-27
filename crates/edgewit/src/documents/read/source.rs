@@ -55,7 +55,7 @@ pub async fn get(
     reject_path(&Method::GET, uri.path(), &index)?;
     let pretty = render::is_pretty(&query)?;
     let read = parse(&uri, &query)?;
-    let filter = read.filter.clone();
+    let filter = read.shown.filter();
     let reader = Reader::new(caller.as_deref());
     let (name, id, found) = lookup(engine, reader, (index, id), read).await?;
     let Some(doc) = found else {
@@ -106,7 +106,7 @@ pub async fn head(
 fn parse(uri: &Uri, query: &[(String, String)]) -> Result<Read, OpenSearchError> {
     params::check(uri, query, PARAMS)?;
     let read = Read::parse(query)?;
-    if read.filter.enabled {
+    if read.shown.filter().enabled {
         return Ok(read);
     }
     Err(IndexError::validation("fetching source can not be disabled").into())

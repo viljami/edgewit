@@ -233,6 +233,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
     let specs = sort_specs(first, request)?;
+    fetch_fields::stored::check(first, request)?;
     collapse::check(first, request)?;
     let keep = usize::try_from(window).unwrap_or(usize::MAX);
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
@@ -311,7 +312,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
             Ok(shown)
         })
         .collect::<Result<Vec<_>, IndexError>>()?;
-    inner_hits::add(targets, &request.hits_query(), &page, now, &mut rendered)?;
+    inner_hits::add(targets, request, &page, now, &mut rendered)?;
     annotate::add(targets, request, &page, now, &mut rendered)?;
     collapse::add_groups(targets, request, &mut rendered)?;
     times.fetched(fetching.elapsed(), page.iter().map(|hit| hit.target));

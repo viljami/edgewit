@@ -17,7 +17,7 @@ use super::{
     joined::Way,
     request::{Agg, AggKind},
     significant::text,
-    values::{Typed, Val},
+    values::{Key, Typed, Val},
 };
 use crate::{
     analysis::Analyzer,
@@ -112,6 +112,26 @@ impl Plan {
         match &self.decimal {
             Some(decimal) => Some(decimal.show(value)),
             None => self.typed.text(value),
+        }
+    }
+
+    /// The text of a bucket's key that is a value of the field, with every digit of a whole number. A pattern changes
+    /// nothing about an `unsigned_long`, which has a text only beside one, or if the aggregation `always` tells it, as in
+    /// OpenSearch.
+    #[must_use]
+    pub fn text_of_key(&self, key: &Key, always: bool) -> Option<String> {
+        if self.typed == Typed::Unsigned {
+            let digits = match key {
+                Key::Long(n) => n.to_string(),
+                Key::Big(n) => n.to_string(),
+                _ => return None,
+            };
+            return (always || self.decimal.is_some()).then_some(digits);
+        }
+        match (key, &self.decimal) {
+            (Key::Long(n), Some(decimal)) => Some(decimal.show_whole(*n)),
+            (Key::Long(_) | Key::Double(_), _) => key.number().and_then(|n| self.text(n.as_f64())),
+            _ => None,
         }
     }
 

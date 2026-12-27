@@ -30,7 +30,7 @@ pub use self::action::{Action, ActionKind, Allocation, Retry, Rollover, Snapshot
 pub use self::condition::Condition;
 use self::notification::Notification;
 use self::parse::{
-    array, field, invalid, invalid_field, items, misplaced, object, parse_error_notification,
+    array, field, invalid, invalid_field, list, misplaced, object, parse_error_notification,
     parse_state, parse_template,
 };
 use crate::{
@@ -141,11 +141,12 @@ impl Policy {
         let description = text("description").ok_or_else(|| invalid("description is null"))?;
         let default_state =
             text("default_state").ok_or_else(|| invalid("default_state is null"))?;
-        let states = field(node, "states")
-            .map_or(&[][..], items)
-            .iter()
-            .map(parse_state)
-            .collect::<Result<Vec<_>, _>>()?;
+        let states = match field(node, "states") {
+            Some(states) => list(states)?,
+            None => &[],
+        };
+        let states = states.iter().map(parse_state);
+        let states = states.collect::<Result<Vec<_>, _>>()?;
         let ism_template = match policy.get("ism_template") {
             None | Some(Value::Null) => None,
             Some(value) => Some(

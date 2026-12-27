@@ -1,9 +1,7 @@
 //! The bodies of the actions that take nothing or one whole number (ADR 0152).
 
-use serde_json::{Map, Value};
-
-use super::{ActionKind, invalid, invalid_field};
-use crate::error::{ErrorKind, IndexError};
+use super::{ActionKind, bodies, invalid, invalid_field};
+use crate::{error::IndexError, json_tree::Node, search::given};
 
 /// An action's one field, a whole number of at least `least`.
 pub(super) struct Number {
@@ -41,55 +39,26 @@ pub(super) const SEGMENTS: Number = Number {
 };
 
 impl Number {
-    pub(super) fn parse(&self, body: &Value) -> Result<u32, IndexError> {
-        let fields = object(body)?;
-        if let Some(key) = fields.keys().find(|key| *key != self.name) {
-            return Err(invalid_field(key, self.config));
+    pub(super) fn parse(&self, body: &Node) -> Result<u32, IndexError> {
+        let mut number = None;
+        for field in bodies::object(body)? {
+            if field.name != self.name {
+                return Err(invalid_field(&field.name, self.config));
+            }
+            number = Some(given::int(&field.value)?);
         }
-        let number = whole(fields.get(self.name).ok_or_else(|| invalid(self.missing))?)?;
-        if number < self.least {
+        let number = number.ok_or_else(|| invalid(self.missing))?;
+        if i64::from(number) < self.least {
             return Err(invalid(self.small));
         }
-        u32::try_from(number).map_err(|_| IndexError::number_format(&number.to_string()))
+        u32::try_from(number).map_err(|_| invalid(self.small))
     }
 }
 
 /// `kind`, whose `body` must be an empty object.
-pub(super) fn nothing(body: &Value, kind: ActionKind) -> Result<ActionKind, IndexError> {
-    if object(body)?.is_empty() {
-        Ok(kind)
-    } else {
-        Err(unexpected("END_OBJECT", "FIELD_NAME"))
+pub(super) fn nothing(body: &Node, kind: ActionKind) -> Result<ActionKind, IndexError> {
+    match bodies::object(body)?.first() {
+        None => Ok(kind),
+        Some(field) => Err(bodies::mistaken("END_OBJECT", "FIELD_NAME", field.pos)),
     }
-}
-
-fn object(body: &Value) -> Result<&Map<String, Value>, IndexError> {
-    let found = match body {
-        Value::Object(fields) => return Ok(fields),
-        Value::Null => "VALUE_NULL",
-        Value::Bool(_) => "VALUE_BOOLEAN",
-        Value::Number(_) => "VALUE_NUMBER",
-        Value::String(_) => "VALUE_STRING",
-        Value::Array(_) => "START_ARRAY",
-    };
-    Err(unexpected("START_OBJECT", found))
-}
-
-fn unexpected(expected: &str, found: &str) -> IndexError {
-    IndexError::of(
-        ErrorKind::ParsingException,
-        format!("Failed to parse object: expecting token of type [{expected}] but found [{found}]"),
-    )
-}
-
-/// A whole number as OpenSearch reads one: from a string too, and without the fraction of a decimal one.
-fn whole(value: &Value) -> Result<i64, IndexError> {
-    let text = value
-        .as_str()
-        .map_or_else(|| value.to_string(), str::to_owned);
-    let whole = match value {
-        Value::Number(_) => text.split('.').next().unwrap_or_default(),
-        _ => &text,
-    };
-    whole.parse().map_err(|_| IndexError::number_format(&text))
 }

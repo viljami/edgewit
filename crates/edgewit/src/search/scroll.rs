@@ -80,7 +80,8 @@ pub(super) fn keep_alive(
 
 /// What of `parsed` OpenSearch does not allow in a scroll, in its order.
 fn mistakes(parsed: &SearchRequest) -> Vec<String> {
-    [
+    let shard_doc = super::pit::shard_doc(parsed, false);
+    let mistakes = [
         (
             parsed.track_total_hits != Some(u64::MAX),
             "disabling [track_total_hits] is not allowed in a scroll context",
@@ -94,11 +95,16 @@ fn mistakes(parsed: &SearchRequest) -> Vec<String> {
             !parsed.rescore.is_empty(),
             "using [rescore] is not allowed in a scroll context",
         ),
-    ]
-    .into_iter()
-    .filter(|(wrong, _)| *wrong)
-    .map(|(_, mistake)| mistake.to_owned())
-    .collect()
+        (
+            !shard_doc.is_empty(),
+            "_shard_doc cannot be used with scroll. Use PIT + search_after instead.",
+        ),
+    ];
+    let mistakes = mistakes.into_iter().filter(|(wrong, _)| *wrong);
+    mistakes
+        .map(|(_, mistake)| mistake.to_owned())
+        .chain(shard_doc)
+        .collect()
 }
 
 /// Opens a scroll for `parsed` over `index`, owned by `owner` when security is on and restricted as `reader` may

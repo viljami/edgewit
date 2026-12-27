@@ -135,6 +135,10 @@ pub(super) async fn search_in(
     mut parsed: SearchRequest,
     (raw, reader): (&[u8], &Reader),
 ) -> Result<Value, Response> {
+    let mistakes = shard_doc(&parsed, true);
+    if !mistakes.is_empty() {
+        return Err(OpenSearchError::from(IndexError::validations(&mistakes)).into());
+    }
     let number = contexts::pit_id(&id).map_err(OpenSearchError::from)?;
     let keep_alive = keep
         .map(|value| super::scroll::keep_alive(&value, "keep_alive", SETTING, |error| error))
@@ -287,12 +291,16 @@ pub async fn delete_all(
     Ok(render::json(&json!({"pits": pits}), pretty))
 }
 
-/// OpenSearch's refusal of `slice` in a search of neither a scroll nor a point in time.
+/// OpenSearch's refusals of a search on `index` that is of neither a scroll nor a point in time.
 ///
 /// # Errors
 ///
-/// A 400 `search_exception` on `index` when `parsed` has a `slice`.
-pub(crate) fn no_slice(parsed: &SearchRequest, index: &str) -> Result<(), IndexError> {
+/// A 400 when `parsed` sorts by `_shard_doc`, and a `search_exception` on `index` when it has a `slice`.
+pub(crate) fn outside(parsed: &SearchRequest, index: &str) -> Result<(), IndexError> {
+    let mistakes = shard_doc(parsed, false);
+    if !mistakes.is_empty() {
+        return Err(IndexError::validations(&mistakes));
+    }
     if parsed.slice.is_none() {
         return Ok(());
     }
@@ -301,6 +309,26 @@ pub(crate) fn no_slice(parsed: &SearchRequest, index: &str) -> Result<(), IndexE
         "`slice` cannot be used outside of a scroll context or PIT context",
     )
     .on_shard(index))
+}
+
+/// What OpenSearch does not allow about `_shard_doc` in the `sort` of a search, by whether it reads a point in time.
+pub(super) fn shard_doc(parsed: &SearchRequest, is_pinned: bool) -> Vec<String> {
+    let named = parsed.sort.iter().filter(|key| key.field == "_shard_doc");
+    let count = named.count();
+    [
+        (
+            count > 0 && !is_pinned,
+            "_shard_doc is only supported with point-in-time (PIT). Add a PIT or remove _shard_doc.",
+        ),
+        (
+            count > 1,
+            "duplicate _shard_doc sort detected. Specify it at most once.",
+        ),
+    ]
+    .into_iter()
+    .filter(|(wrong, _)| *wrong)
+    .map(|(_, mistake)| mistake.to_owned())
+    .collect()
 }
 
 /// Frees the parts on the nodes of a cluster that `context` holds, if any.

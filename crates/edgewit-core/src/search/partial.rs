@@ -206,6 +206,7 @@ fn placed(
     let window = request.from.saturating_add(request.size);
     let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
     let specs = sort_specs(first, request)?;
+    super::fetch_fields::stored::check(first, request)?;
     super::collapse::check(first, request)?;
     let keep = usize::try_from(window).unwrap_or(usize::MAX);
     let field_sorted = !request.sort.is_empty() && !specs.iter().any(|spec| spec.field == "_score");
@@ -250,7 +251,7 @@ fn placed(
             .iter()
             .map(|hit| render_hit(targets, request, &fields, hit, field_sorted, &mut markers))
             .collect::<Result<Vec<_>, IndexError>>()?;
-        inner_hits::add(targets, &request.hits_query(), &hits, now, &mut shown)?;
+        inner_hits::add(targets, request, &hits, now, &mut shown)?;
         annotate::add(targets, request, &hits, now, &mut shown)?;
         times.fetched(fetching.elapsed(), hits.iter().map(|hit| hit.target));
         let hits = hits

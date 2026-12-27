@@ -46,6 +46,8 @@ pub struct SearchRequest {
     /// `fields` and `docvalue_fields` (M11).
     pub fields: Vec<super::fetch_fields::FieldSpec>,
     pub docvalue_fields: Vec<super::fetch_fields::FieldSpec>,
+    /// The names in `stored_fields`, but `_source` and `_none_`.
+    pub stored_fields: Vec<String>,
     /// Count hits exactly up to this many; `None` leaves `hits.total` out.
     pub track_total_hits: Option<u64>,
     pub track_scores: bool,
@@ -128,6 +130,7 @@ impl Default for SearchRequest {
             source: SourceFilter::default(),
             fields: Vec::new(),
             docvalue_fields: Vec::new(),
+            stored_fields: Vec::new(),
             track_total_hits: Some(DEFAULT_TRACK_TOTAL_HITS),
             track_scores: false,
             aggs: None,
@@ -294,6 +297,9 @@ pub fn search(
                 let names = names(field)?;
                 request.hit_meta.no_stored_fields = no_stored_fields(&names)?;
                 source_stored = names.iter().any(|name| name == "_source");
+                request.stored_fields = names;
+                let is_field = |name: &String| name != "_source" && name != "_none_";
+                request.stored_fields.retain(is_field);
             }
             "script_fields" => no_scripts(field)?,
             "derived" => no_derived(field)?,
@@ -338,7 +344,7 @@ pub fn search(
     request.only_suggests(queried);
     if source_stored {
         request.source.enabled = true;
-    } else if stored_fields && !source_given || request.hit_meta.no_stored_fields {
+    } else if stored_fields && !source_given {
         request.source.enabled = false;
     }
     Ok(request)

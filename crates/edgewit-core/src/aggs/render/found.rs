@@ -85,8 +85,8 @@ pub(super) fn varied(
         let mut out = Map::new();
         for (name, x) in [("min", one.min), ("key", one.key), ("max", one.max)] {
             out.insert(name.into(), number(x));
-            if let Some(text) = plan.text(x) {
-                out.insert(format!("{name}_as_string"), text.into());
+            if let Some(text) = super::metrics::text(plan, x, name != "key") {
+                out.insert(format!("{name}_as_string"), text);
             }
         }
         out.insert("doc_count".into(), one.bucket.count.into());

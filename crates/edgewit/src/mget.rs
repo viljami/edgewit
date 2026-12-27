@@ -343,7 +343,7 @@ fn item(
         let (meta, shard) = &target;
         known.clone()?;
         let not_found = || json!({"_index": meta.name, "_id": doc.id, "found": false});
-        let Some(found) = reader.document(&target, &doc.id, how)? else {
+        let Some(found) = reader.document(&target, &doc.id, (how, &doc.shown))? else {
             return Ok(not_found());
         };
         let stored = found.stored;
@@ -362,6 +362,9 @@ fn item(
             out["_ignored"] = found.ignored.into();
         }
         out["found"] = true.into();
+        if !found.fields.is_empty() {
+            out["fields"] = found.fields.into();
+        }
         let filter = doc.shown.filter();
         if let (true, Some(source)) = (filter.enabled, found.source) {
             out["_source"] = Value::Object(filter.apply(source));
