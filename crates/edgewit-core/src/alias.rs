@@ -11,12 +11,13 @@ use serde_json::{Map, Value, json};
 pub use self::actions::{Action, parse_actions};
 
 pub mod actions;
+pub mod asked;
 pub mod entry;
 pub mod named;
 pub mod routing;
 
 use crate::{
-    catalog::{IndexMeta, glob_matches},
+    catalog::{Added, IndexMeta, added, glob_matches},
     data_stream,
     error::{ErrorKind, IndexError},
     json_tree,
@@ -369,12 +370,12 @@ pub fn given_filters<T>(
 ) -> BTreeMap<String, Vec<T>> {
     let mut filters: BTreeMap<String, Vec<T>> = BTreeMap::new();
     let mut unfiltered = BTreeSet::new();
-    for part in expr.split(',') {
+    for part in added(expr) {
         for meta in indices.values() {
-            if names_index(meta, part) {
+            if names_index(meta, &part) {
                 unfiltered.insert(meta.name.clone());
             }
-            for (_, alias) in reached(meta, part) {
+            for (_, alias) in reached(meta, &part) {
                 match read(alias) {
                     Some(filter) => filters.entry(meta.name.clone()).or_default().push(filter),
                     None => {
@@ -389,22 +390,24 @@ pub fn given_filters<T>(
 }
 
 /// Whether `part` of an expression reaches `meta` by its own name or its data stream's, not through an alias.
-fn names_index(meta: &IndexMeta, part: &str) -> bool {
-    let pattern = part == "_all" || part.contains('*');
+fn names_index(meta: &IndexMeta, part: &Added<'_>) -> bool {
+    let text = part.text;
+    let pattern = text == "_all" || text.contains('*');
     let streamed = meta
         .stream()
-        .is_some_and(|name| name == part || pattern && glob_matches(part, name));
-    meta.name == part || streamed || pattern && meta.shown_to(part)
+        .is_some_and(|name| name == text || pattern && glob_matches(text, name));
+    (meta.name == text || streamed || pattern && meta.shown_to(text)) && part.keeps(meta)
 }
 
 /// The aliases of `meta` that `part` of an expression names.
 fn reached<'a>(
     meta: &'a IndexMeta,
-    part: &'a str,
+    part: &Added<'a>,
 ) -> impl Iterator<Item = (&'a String, &'a Alias)> {
-    meta.aliases
-        .iter()
-        .filter(move |(name, _)| *name == part || part.contains('*') && glob_matches(part, name))
+    let text = part.text;
+    meta.aliases.iter().filter(move |(name, _)| {
+        (*name == text || text.contains('*') && glob_matches(text, name)) && part.keeps_name(name)
+    })
 }
 
 /// The index and the data stream of `meta` that have aliases of their own, with those.

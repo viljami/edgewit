@@ -98,7 +98,7 @@ pub fn classify(method: &str, path: &str) -> Access {
             Access::SecurityApi(rest.iter().map(|part| (*part).to_owned()).collect())
         }
         [""] => cluster(&["cluster:monitor/main"]),
-        [first, ..] if first.starts_with('_') => system(method, &segments),
+        [first, ..] if first.starts_with('_') && *first != "_all" => system(method, &segments),
         [target] => match method {
             "PUT" => index("indices:admin/create", target),
             "DELETE" => index("indices:admin/delete", target),
@@ -212,6 +212,8 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_component_template", ..] => templates(method, "component_template"),
         ["_data_stream", rest @ ..] => data_streams(method, rest),
         ["_mapping"] => index("indices:admin/mappings/get", "*"),
+        ["_settings", ..] if reading => index("indices:monitor/settings/get", "*"),
+        ["_settings"] => index("indices:admin/settings/update", "*"),
         ["_mapping", "field", _] => index("indices:admin/mappings/fields/get", "*"),
         ["_field_caps"] => index("indices:data/read/field_caps", "*"),
         ["_analyze"] => index("indices:admin/analyze", "*"),

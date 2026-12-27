@@ -7,7 +7,7 @@ use edgewit_alerting::{
     documents::{self, position},
     monitor::{Input, Monitor},
 };
-use edgewit_core::{engine::Engine, error::IndexError, id};
+use edgewit_core::{catalog::parts, engine::Engine, error::IndexError, id};
 use edgewit_security::user::User;
 use serde_json::json;
 
@@ -55,8 +55,15 @@ fn check_indices(engine: &Engine, input: &Input) -> Result<(), OpenSearchError> 
         return check_watched(engine, &input.indices);
     }
     let is_here = |index: &&String| !index.contains(':') && !index.starts_with('<');
-    for index in input.indices().iter().filter(is_here) {
-        let resolved = engine.catalog().resolve(index);
+    let here: Vec<&str> = input
+        .indices()
+        .iter()
+        .filter(is_here)
+        .map(String::as_str)
+        .collect();
+    // A monitor of the cluster names none.
+    for part in parts(&here.join(",")).filter(|part| !part.text.is_empty()) {
+        let resolved = engine.catalog().resolve(part.text);
         resolved.map_err(|err| not_there(err.reason))?;
     }
     Ok(())

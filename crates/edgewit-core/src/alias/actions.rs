@@ -3,11 +3,12 @@
 
 use super::{
     Alias,
+    asked::asks_for,
     entry::{self, Entry, Verb},
     validate_name,
 };
 use crate::{
-    catalog::{IndexMeta, Indices, check_blocks, glob_matches},
+    catalog::{IndexMeta, Indices, as_sent, check_blocks},
     data_stream::{self, aliases::Targets},
     error::{ErrorKind, IndexError},
     json_tree::{self, Kind, Node, Pos},
@@ -203,11 +204,7 @@ pub fn apply(
 ///
 /// A data stream named as it is also loses those its template gave its backing indices.
 pub(crate) fn remove(indices: &mut Indices, targets: &Targets, patterns: &[String]) -> bool {
-    let picked = |alias: &str| {
-        patterns
-            .iter()
-            .any(|pattern| pattern == "_all" || glob_matches(pattern, alias))
-    };
+    let picked = |alias: &str| asks_for(patterns.iter().map(String::as_str), alias);
     let mut removed = data_stream::aliases::remove(indices, &targets.streams, picked);
     removed |= data_stream::aliases::remove(indices, &targets.matched, picked);
     let backing = data_stream::aliases::backing(indices, &targets.streams);
@@ -224,14 +221,7 @@ pub(crate) fn remove(indices: &mut Indices, targets: &Targets, patterns: &[Strin
 /// What an action's `index` or `indices` name: names, aliases or globs of indices, or data streams, but no backing index
 /// of one.
 fn resolve(indices: &Indices, targets: &[String]) -> Result<Targets, IndexError> {
-    let mut found = Targets::default();
-    for target in targets {
-        let more = data_stream::aliases::targets(indices, target)?;
-        found.indices.extend(more.indices);
-        found.streams.extend(more.streams);
-        found.matched.extend(more.matched);
-        found.unmatched = found.unmatched.or(more.unmatched);
-    }
+    let found = data_stream::aliases::of_action(indices, &targets.join(","))?;
     data_stream::check_no_alias(indices, &found.indices)?;
     check_targets(indices, &found)?;
     Ok(found)
@@ -244,7 +234,7 @@ fn resolve(indices: &Indices, targets: &[String]) -> Result<Targets, IndexError>
 /// `index_not_found_exception` for the wildcard, or those of [`check_blocks`].
 pub(crate) fn check_targets(indices: &Indices, targets: &Targets) -> Result<(), IndexError> {
     if let Some(glob) = &targets.unmatched {
-        return Err(IndexError::not_found(glob));
+        return Err(IndexError::not_found(&as_sent(glob)));
     }
     let mut names = data_stream::aliases::backing(indices, &targets.streams);
     names.extend(targets.indices.iter().cloned());

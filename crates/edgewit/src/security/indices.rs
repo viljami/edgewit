@@ -3,7 +3,7 @@
 //! name or on all of its indices, and a backing index by one on its data stream. A pattern that matches no index yet is allowed only inside a granted pattern. A missing index is
 //! checked by its name; a write that would create it also needs `indices:admin/create`.
 
-use edgewit_core::catalog::{Catalog, with_hidden};
+use edgewit_core::catalog::{Catalog, Part, parts, with_hidden};
 use edgewit_security::{action::CREATE_INDEX, privileges::Privileges};
 
 /// The search actions, whose `cluster:index` parts a remote cluster checks.
@@ -33,11 +33,14 @@ pub fn missing(
     } else {
         expression
     };
-    for part in expression
-        .split(',')
-        .filter(|part| !part.is_empty() && !remote(action, part))
-    {
-        let (allowed, absent) = check_part(catalog, privileges, action, part);
+    for (at, part) in parts(expression).enumerate() {
+        // An exclusion takes away from what is asked for, so it needs no permission.
+        if part.excluded || part.text.is_empty() || remote(action, part.text) {
+            continue;
+        }
+        let part = part.text;
+        let later = parts(expression).skip(at + 1);
+        let (allowed, absent) = check_part(catalog, privileges, action, (part, later));
         if !allowed {
             missing.push(action);
         }
@@ -55,12 +58,13 @@ fn remote(action: &str, part: &str) -> bool {
     SEARCHES.contains(&action) && !part.starts_with('<') && part.contains(':')
 }
 
-/// Whether `action` is allowed on `part`, and whether `part` names no index, alias or data stream.
-fn check_part(
+/// Whether `action` is allowed on `part`, and whether `part` names no index, alias or data stream. The exclusions
+/// among the `later` parts take indices out of a wildcard.
+fn check_part<'a>(
     catalog: &Catalog,
     privileges: &Privileges,
     action: &str,
-    part: &str,
+    (part, later): (&str, impl Iterator<Item = Part<'a>>),
 ) -> (bool, bool) {
     // A permission on a data stream covers its backing indices.
     let index = |name: &str| {
@@ -72,9 +76,22 @@ fn check_part(
     };
     let all = |names: &[String]| names.iter().all(|name| index(name));
     let glob = part == "_all" || part.contains('*');
+    if glob {
+        let mut expression = part.to_owned();
+        for excluded in later.filter(|part| part.excluded) {
+            expression.push(',');
+            expression.push_str(&excluded.to_string());
+        }
+        let known = catalog.known(&expression).unwrap_or_default();
+        let names = catalog.resolve(&known).unwrap_or_default();
+        let allowed = if names.is_empty() {
+            privileges.allows_pattern(action, part)
+        } else {
+            all(&names)
+        };
+        return (allowed, false);
+    }
     match catalog.resolve(part) {
-        Ok(names) if glob && names.is_empty() => (privileges.allows_pattern(action, part), false),
-        Ok(names) if glob => (all(&names), false),
         Ok(_) if catalog.contains(part) => (index(part), false),
         Ok(names) => (privileges.allows_index(action, part) || all(&names), false),
         Err(_) => (privileges.allows_index(action, part), true),

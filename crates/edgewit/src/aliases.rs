@@ -13,8 +13,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_core::{
-    alias::{self, Action, Alias},
-    catalog::{Catalog, IndexMeta, glob_matches},
+    alias::{self, Action, Alias, asked},
+    catalog::{Catalog, IndexMeta},
     engine::Engine,
 };
 use serde_json::{Map, Value, json};
@@ -254,7 +254,7 @@ pub async fn get(
     lookup(catalog, uri, query, Some(index), Some(name)).await
 }
 
-/// Handles `HEAD /_alias/{name}`: 200 when some index has a matching alias, else 404.
+/// Handles `HEAD /_alias/{name}`: 200 when every name is an alias, else 404.
 #[utoipa::path(
     head,
     path = "/_alias/{name}",
@@ -289,10 +289,11 @@ pub async fn head(
     head_of(find(catalog, &uri, &query, Some(index), Some(name)).await)
 }
 
-/// What a lookup found, as HEAD answers it: 200 when it found an alias and missed none, without a body.
+/// What a lookup found, as HEAD answers it, without a body: 200 when it missed no name. As in OpenSearch, a wildcard misses
+/// none.
 fn head_of(found: Result<Found, OpenSearchError>) -> Response {
     match found {
-        Ok(found) if found.missing.is_empty() && !found.body.is_empty() => {
+        Ok(found) if found.missing.is_empty() => {
             bodiless(StatusCode::OK, "application/json; charset=UTF-8")
         }
         Ok(_) => bodiless(StatusCode::NOT_FOUND, "application/json"),
@@ -345,27 +346,17 @@ async fn find(
             missing: Vec::new(),
         });
     };
-    let patterns: Vec<&str> = names.split(',').collect();
-    let mut body = alias::render(&metas, |alias| {
-        patterns
-            .iter()
-            .any(|pattern| *pattern == "_all" || glob_matches(pattern, alias))
-    });
+    let mut body = alias::render(&metas, |alias| asked::asks_for(names.split(','), alias));
     body.retain(|_, value| {
         value["aliases"]
             .as_object()
             .is_some_and(|aliases| !aliases.is_empty())
     });
-    let missing = patterns
-        .iter()
-        .filter(|pattern| **pattern != "_all" && !pattern.contains('*'))
-        .filter(|pattern| {
-            !metas
-                .iter()
-                .any(|meta| meta.aliases.contains_key(**pattern))
-        })
-        .map(|pattern| (*pattern).to_owned())
-        .collect();
+    let found = body
+        .values()
+        .filter_map(|value| value["aliases"].as_object());
+    let found = found.flat_map(Map::keys).map(String::as_str).collect();
+    let missing = asked::missing(&names, &found).into_iter().collect();
     Ok(Found { body, missing })
 }
 

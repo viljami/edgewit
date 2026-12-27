@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::{
     alias::{self, Alias},
-    catalog::{IndexMeta, Indices, glob_matches},
+    catalog::{Added, IndexMeta, Indices, added, glob_matches, parts},
     error::{ErrorKind, IndexError, ResourceType},
     fields,
     mapping::{FieldType, Mappings},
@@ -122,17 +122,16 @@ pub fn select(indices: &Indices, names: Option<&str>) -> Result<Vec<Stream>, Ind
         }
     }
     if let Some(names) = names {
-        let parts: Vec<&str> = names.split(',').collect();
-        let missing = parts.iter().find(|part| {
+        let missing = parts(names).map(|part| part.text).find(|part| {
             !(is_glob(part)
-                || streams.contains_key(**part)
-                || indices.contains_key(**part)
+                || streams.contains_key(*part)
+                || indices.contains_key(*part)
                 || alias::exists(indices, part))
         });
         if let Some(missing) = missing {
             return Err(IndexError::not_found(missing));
         }
-        streams.retain(|name, _| parts.iter().any(|part| glob_matches(part, name)));
+        streams.retain(|name, _| names_stream(names, name));
     }
     Ok(streams
         .into_iter()
@@ -148,6 +147,13 @@ pub fn select(indices: &Indices, names: Option<&str>) -> Result<Vec<Stream>, Ind
             }
         })
         .collect())
+}
+
+/// Whether `expr`, a comma list, names the data stream `stream`.
+#[must_use]
+pub fn names_stream(expr: &str, stream: &str) -> bool {
+    let reaches = |part: Added<'_>| glob_matches(part.text, stream) && part.keeps_name(stream);
+    added(expr).into_iter().any(reaches)
 }
 
 fn is_glob(part: &str) -> bool {
