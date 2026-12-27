@@ -7,28 +7,18 @@ use std::{
     sync::{Mutex, MutexGuard, OnceLock},
 };
 
-use serde::{Deserialize, Serialize};
-
 use crate::{
     alias::{
         self,
         actions::{self, Action},
         routing::Routes,
     },
-    atomic_file, data_stream,
+    data_stream,
     error::IndexError,
     search::query::Query,
     settings::Level,
     settings::remote_store::RemoteStore,
 };
-
-const CATALOG_FILE: &str = "catalog.json";
-
-/// The on-disk format. Internal: it may change until the catalog is released.
-#[derive(Default, Serialize, Deserialize)]
-struct CatalogFile {
-    indices: Vec<IndexMeta>,
-}
 
 pub type Indices = BTreeMap<String, IndexMeta>;
 
@@ -43,6 +33,7 @@ pub struct Catalog {
     /// Where new indices keep their segments and write-ahead log (ADR 0142).
     remote: OnceLock<RemoteStore>,
     synonyms: Synonyms,
+    vector_models: VectorModels,
 }
 
 impl Catalog {
@@ -56,10 +47,13 @@ impl Catalog {
         let context =
             |err: io::Error| io::Error::new(err.kind(), format!("{}: {err}", data_dir.display()));
         fs::create_dir_all(data_dir).map_err(context)?;
-        let mut indices = load(&data_dir.join(CATALOG_FILE)).map_err(context)?;
+        let mut indices = file::load(data_dir).map_err(context)?;
         let synonyms = Synonyms::default();
         synonyms.reload(data_dir, &mut indices).map_err(context)?;
-        commit(data_dir, &indices).map_err(context)?;
+        let vector_models = VectorModels::default();
+        let read = vector_models.reload(data_dir, &mut indices);
+        read.map_err(context)?;
+        file::commit(data_dir, &indices).map_err(context)?;
         Ok(Self {
             dir: data_dir.to_owned(),
             indices: Mutex::new(indices),
@@ -67,6 +61,7 @@ impl Catalog {
             limit: Limit::default(),
             remote: OnceLock::new(),
             synonyms,
+            vector_models,
         })
     }
 
@@ -76,9 +71,10 @@ impl Catalog {
     ///
     /// A file cannot be read or parsed; what is in memory stays.
     pub fn reload(&self) -> io::Result<()> {
-        let mut next = load(&self.dir.join(CATALOG_FILE))?;
+        let mut next = file::load(&self.dir)?;
         let mut indices = self.lock();
         self.synonyms.reload(&self.dir, &mut next)?;
+        self.vector_models.reload(&self.dir, &mut next)?;
         *indices = next;
         Ok(())
     }
@@ -395,7 +391,8 @@ impl Catalog {
     fn replace(&self, indices: &mut Indices, mut next: Indices) -> Result<(), IndexError> {
         self.limit.check(indices, &next)?;
         synonyms::bind(indices, &mut next, &self.synonyms())?;
-        commit(&self.dir, &next)?;
+        self.vector_models.fit(&mut next);
+        file::commit(&self.dir, &next)?;
         *indices = next;
         Ok(())
     }
@@ -432,27 +429,6 @@ pub fn glob_matches(pattern: &str, name: &str) -> bool {
     rest.ends_with(last)
 }
 
-fn load(path: &Path) -> io::Result<Indices> {
-    let file: CatalogFile = match atomic_file::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes)?,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => CatalogFile::default(),
-        Err(err) => return Err(err),
-    };
-    Ok(file
-        .indices
-        .into_iter()
-        .map(|meta| (meta.name.clone(), meta))
-        .collect())
-}
-
-/// Replaces `catalog.json` atomically and durably ([`atomic_file::write`]).
-fn commit(dir: &Path, indices: &Indices) -> io::Result<()> {
-    let file = CatalogFile {
-        indices: indices.values().cloned().collect(),
-    };
-    atomic_file::write(dir, CATALOG_FILE, &serde_json::to_vec(&file)?)
-}
-
 /// Refuses `name` when an index or an alias has it.
 fn check_free(indices: &Indices, name: &str) -> Result<(), IndexError> {
     if let Some(existing) = indices.get(name) {
@@ -472,6 +448,7 @@ fn check_free(indices: &Indices, name: &str) -> Result<(), IndexError> {
 
 mod blocks;
 mod expression;
+mod file;
 mod limit;
 mod meta;
 mod resolve;
@@ -479,11 +456,13 @@ mod search_pipeline;
 mod states;
 mod streams;
 mod synonyms;
+mod vector_models;
 
 pub(crate) use blocks::check_blocks;
 use limit::Limit;
 pub use synonyms::Changed;
 use synonyms::Synonyms;
+use vector_models::VectorModels;
 
 pub(crate) use expression::{Added, added};
 pub use expression::{Part, parts};

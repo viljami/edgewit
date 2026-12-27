@@ -167,7 +167,7 @@ fn is_stored(mappings: &Mappings, path: &str) -> bool {
 
 /// A `number` of a vector of `field` as OpenSearch keeps it: a whole one stays one only among bytes and bits.
 fn component(field: &KnnField, number: Value) -> Value {
-    if matches!(field.data_type, DataType::Byte | DataType::Binary) {
+    if matches!(field.data_type(), DataType::Byte | DataType::Binary) {
         return number;
     }
     shortest(number.to_string().parse().unwrap_or(f32::MAX))

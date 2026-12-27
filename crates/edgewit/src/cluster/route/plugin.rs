@@ -10,6 +10,8 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         ["_replication", "autofollow_stats" | "follower_stats"] if method == Method::GET => {
             Kind::Manager
         }
+        // It trains one model at a time.
+        ["_knn", "models", ..] if write && segments.last() != Some(&"_search") => Kind::Manager,
         // The manager runs the monitors and workflows, so runs and changes of the alerts keep out of each other's way there.
         ["_alerting", "stats"]
         | ["_alerting", "monitors" | "workflows", "_execute"]
@@ -25,7 +27,8 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         | ["_ml", .., "_predict" | "_search"]
         // Conversations and what agents remember are documents, which find their node themselves.
         | ["_ml", "_predict" | "memory" | "memory_containers" | "tools", ..]
-        | ["_ml", "mcp"] => Kind::Local,
+        | ["_ml", "mcp"]
+        | ["_knn", "models", _] => Kind::Local,
         ["_anomaly_detection", rest @ ..] => detection(rest, write),
         ["_search_relevance", "experiments", "schedule", ..] | ["_replication", _, "_start"]
             if write =>

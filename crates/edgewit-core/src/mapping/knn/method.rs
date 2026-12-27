@@ -84,6 +84,7 @@ impl Method {
         }
     }
 
+    #[must_use]
     pub fn is_flat(&self) -> bool {
         self.name == FLAT
     }
@@ -127,6 +128,7 @@ impl Method {
     }
 
     /// The method as `GET` shows it, on a field whose space is `space`.
+    #[must_use]
     pub fn render(&self, space: Space) -> Value {
         let mut out = json!({
             "name": self.name,

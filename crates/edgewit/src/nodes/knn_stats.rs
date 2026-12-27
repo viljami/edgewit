@@ -1,8 +1,6 @@
 //! `GET /_plugins/_knn[/{node_id}]/stats[/{stat}]`: how often each node searched vectors (ADR 0401). Edgewit builds no
-//! graphs, trains no models and keeps no vectors in memory of its own, so what OpenSearch counts of those stays at zero.
+//! graphs and keeps no vectors in memory of its own, so what OpenSearch counts of those stays at zero.
 //! <https://docs.opensearch.org/3.10/vector-search/api/knn/#stats>
-
-use std::sync::Arc;
 
 use axum::{
     extract::{Path, Query, State},
@@ -10,9 +8,9 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{error::IndexError, search::knn::usage};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
-use crate::{error::OpenSearchError, node::Node, params, render};
+use crate::{error::OpenSearchError, node::Node, params, render, state::AppState, vector_models};
 
 /// What each node tells, before it counted anything.
 const OF_NODES: &str = include_str!("knn_stats/zero.json");
@@ -34,11 +32,11 @@ type Parameters = Query<Vec<(String, String)>>;
     responses((status = 200, description = "How often every node searched vectors."))
 )]
 pub async fn all(
-    State(node): State<Arc<Node>>,
+    State(state): State<AppState>,
     uri: Uri,
     Query(query): Parameters,
 ) -> Result<Response, Response> {
-    answer(&node, "_all", None, &uri, &query)
+    answer(&state, "_all", None, &uri, &query).await
 }
 
 /// Handles `GET /_plugins/_knn/stats/{stat}`.
@@ -53,12 +51,12 @@ pub async fn all(
     responses((status = 200, description = "The statistics named, of every node."))
 )]
 pub async fn stat(
-    State(node): State<Arc<Node>>,
-    Path(stats): Path<String>,
+    State(state): State<AppState>,
+    Path(asked): Path<String>,
     uri: Uri,
     Query(query): Parameters,
 ) -> Result<Response, Response> {
-    answer(&node, "_all", Some(&stats), &uri, &query)
+    answer(&state, "_all", Some(&asked), &uri, &query).await
 }
 
 /// Handles `GET /_plugins/_knn/{node_id}/stats`.
@@ -73,12 +71,12 @@ pub async fn stat(
     responses((status = 200, description = "How often the matching nodes searched vectors."))
 )]
 pub async fn of_nodes(
-    State(node): State<Arc<Node>>,
+    State(state): State<AppState>,
     Path(nodes): Path<String>,
     uri: Uri,
     Query(query): Parameters,
 ) -> Result<Response, Response> {
-    answer(&node, &nodes, None, &uri, &query)
+    answer(&state, &nodes, None, &uri, &query).await
 }
 
 /// Handles `GET /_plugins/_knn/{node_id}/stats/{stat}`.
@@ -96,42 +94,45 @@ pub async fn of_nodes(
     responses((status = 200, description = "The statistics named, of the matching nodes."))
 )]
 pub async fn of_nodes_stat(
-    State(node): State<Arc<Node>>,
-    Path((nodes, stats)): Path<(String, String)>,
+    State(state): State<AppState>,
+    Path((nodes, asked)): Path<(String, String)>,
     uri: Uri,
     Query(query): Parameters,
 ) -> Result<Response, Response> {
-    answer(&node, &nodes, Some(&stats), &uri, &query)
+    answer(&state, &nodes, Some(&asked), &uri, &query).await
 }
 
-fn answer(
-    node: &Node,
+async fn answer(
+    state: &AppState,
     nodes: &str,
-    stats: Option<&str>,
+    asked: Option<&str>,
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
     params::check(uri, query, &["timeout"])?;
     super::timeout(query, "KNNStatsRequest")?;
     let pretty = render::is_pretty(query)?;
-    let mut told = told();
+    let node = state.node.as_ref();
+    let mut told = told(node);
     let is_known = |name: &str| told.contains_key(name) || [BREAKER, MODELS].contains(&name);
-    let names = names(stats, uri.path(), is_known).map_err(OpenSearchError::from)?;
+    let names = names(asked, uri.path(), is_known).map_err(OpenSearchError::from)?;
     let is_asked = |name: &str| names.as_ref().is_none_or(|names| names.contains(&name));
     told.retain(|name, _| is_asked(name));
     let mut body = super::of_this_node(node, nodes, told.into());
-    for (name, value) in [(BREAKER, json!(false)), (MODELS, Value::Null)] {
-        if is_asked(name) {
-            body[name] = value;
-        }
+    if is_asked(BREAKER) {
+        body[BREAKER] = false.into();
+    }
+    if is_asked(MODELS) {
+        body[MODELS] = vector_models::health(state).await.into();
     }
     Ok(render::json(&body, pretty))
 }
 
 /// The statistics of this node.
-fn told() -> Map<String, Value> {
+fn told(node: &Node) -> Map<String, Value> {
     let mut told: Map<String, Value> = serde_json::from_str(OF_NODES).unwrap_or_default();
-    for (name, count) in usage::NODE.shown() {
+    let counts = usage::NODE.shown();
+    for (name, count) in counts.chain(node.trainer.shown()) {
         told.insert(name.to_owned(), count.into());
     }
     told

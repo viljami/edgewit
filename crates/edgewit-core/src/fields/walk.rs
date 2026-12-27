@@ -250,7 +250,7 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
         _ if let FieldType::Knn(field) = field => {
             let vector = field.read(path, value).ok();
             let vector = vector.map(|vector| Indexed::Vector {
-                data_type: field.data_type,
+                data_type: field.data_type(),
                 vector,
                 is_sketched: field.is_sketched(),
             });
