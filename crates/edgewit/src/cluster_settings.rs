@@ -28,6 +28,7 @@ use edgewit_core::{
     aggs, breaker,
     error::{ErrorKind, IndexError},
     search::{expensive, limits},
+    setting::flatten,
     template::body::nest,
 };
 use serde::{Deserialize, Serialize};
@@ -80,16 +81,19 @@ impl Values {
     /// Refuses watermarks that do not rise from low to flood stage, as OpenSearch does, counting the defaults of the
     /// ones not set.
     fn check_watermarks(&self) -> Result<(), OpenSearchError> {
-        let text = |name: &str| {
-            self.get(name)
-                .map_or_else(|| default_of(name).to_owned(), lookup::text)
-        };
+        let text = |name: &str| self.text(name);
         Thresholds::check(
             &text(disk::LOW),
             &text(disk::HIGH),
             &text(disk::FLOOD_STAGE),
         )
         .map_err(OpenSearchError::illegal_argument)
+    }
+
+    /// A setting's value as text, or its default.
+    fn text(&self, name: &str) -> String {
+        self.get(name)
+            .map_or_else(|| default_of(name).to_owned(), lookup::text)
     }
 
     /// A setting's value: the transient one over the persistent one.
@@ -296,6 +300,7 @@ pub async fn put(
     apply(&mut next.persistent, &persistent);
     apply(&mut next.transient, &transient);
     next.check_watermarks()?;
+    crate::workload::settings::check_order(|name| next.text(name))?;
     let mut effective = next.persistent.clone();
     effective.extend(next.transient.clone());
     crate::remote::check_enabled(&effective)?;
@@ -416,25 +421,6 @@ fn apply(values: &mut Map<String, Value>, changes: &Map<String, Value>) {
             values.remove(name);
         } else {
             values.insert(name.clone(), value.clone());
-        }
-    }
-}
-
-/// Adds every leaf of `value` to `out` under its dotted name.
-pub(crate) fn flatten(prefix: &str, value: &Value, out: &mut Map<String, Value>) {
-    match value {
-        Value::Object(map) if !map.is_empty() || prefix.is_empty() => {
-            for (key, value) in map {
-                let name = if prefix.is_empty() {
-                    key.clone()
-                } else {
-                    format!("{prefix}.{key}")
-                };
-                flatten(&name, value, out);
-            }
-        }
-        other => {
-            out.insert(prefix.to_owned(), other.clone());
         }
     }
 }

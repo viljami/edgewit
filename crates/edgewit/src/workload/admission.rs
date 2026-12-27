@@ -1,0 +1,265 @@
+//! Which group a search is in, and whether it may run. The group is in the header `workloadGroupId`, which the nodes of
+//! a cluster pass on to each other with the parts of a search.
+
+use std::{sync::Arc, time::Duration};
+
+use axum::{
+    Router,
+    body::Bytes,
+    extract::{Request, State},
+    http::{HeaderMap, HeaderName, HeaderValue},
+    middleware::{self, Next},
+    response::Response,
+};
+use edgewit_core::{
+    error::{ErrorKind, IndexError},
+    search::request::SearchRequest,
+};
+use edgewit_security::Subject;
+use edgewit_workload::{
+    group::{Group, Mode},
+    limits::Resource,
+    search_settings::{self, CANCEL_AFTER, TIMEOUT},
+};
+
+use super::{
+    permit::{self, Permit},
+    settings::{self, Mode as Management},
+};
+use crate::{
+    error::OpenSearchError,
+    node::Node,
+    search::{cancel, timeout},
+    security::Caller,
+};
+
+/// The header that names a group by its id.
+const HEADER: HeaderName = HeaderName::from_static("workloadgroupid");
+
+/// Where a request stands.
+#[derive(Clone)]
+struct Place {
+    node: Arc<Node>,
+    /// The header.
+    id: Option<HeaderValue>,
+    user: Option<Arc<Subject>>,
+    /// Whether it is a part of a search that was let in.
+    is_admitted: bool,
+}
+
+tokio::task_local! {
+    static CURRENT: Place;
+}
+
+/// `router`, whose searches are in the groups that their headers name.
+pub(crate) fn layer<S: Clone + Send + Sync + 'static>(
+    router: Router<S>,
+    node: Arc<Node>,
+) -> Router<S> {
+    router.layer(middleware::from_fn_with_state(node, keep))
+}
+
+async fn keep(State(node): State<Arc<Node>>, request: Request, next: Next) -> Response {
+    let caller = request.extensions().get::<Caller>();
+    let place = Place {
+        node,
+        id: request.headers().get(HEADER).cloned(),
+        user: caller.map(|caller| Arc::clone(&caller.0)),
+        is_admitted: false,
+    };
+    CURRENT.scope(place, next.run(request)).await
+}
+
+/// The headers for a request to another node, which does a part of the search that runs here.
+pub(crate) fn headers() -> HeaderMap {
+    let mut headers = crate::opaque_id::headers();
+    let id = CURRENT.try_with(|place| place.id.clone()).ok().flatten();
+    headers.extend(id.map(|id| (HEADER, id)));
+    headers
+}
+
+/// A search, and the group that it is in.
+pub(crate) struct Joined {
+    place: Place,
+    group: Option<Group>,
+}
+
+/// The place of the search that runs here, if one does.
+pub(super) fn current() -> Option<Joined> {
+    let place = CURRENT.try_with(Clone::clone).ok()?;
+    Some(Joined::at(place))
+}
+
+/// The group of the search that starts here, on `node`.
+pub(crate) fn joined(node: &Arc<Node>) -> Joined {
+    current().unwrap_or_else(|| {
+        Joined::at(Place {
+            node: Arc::clone(node),
+            id: None,
+            user: None,
+            is_admitted: false,
+        })
+    })
+}
+
+/// OpenSearch's 429.
+fn refused(reason: String) -> OpenSearchError {
+    IndexError::of(ErrorKind::RejectedExecutionException, reason).into()
+}
+
+/// Counts a search as done when it ends, however it does.
+struct Done(Arc<super::tally::Tally>);
+
+impl Drop for Done {
+    fn drop(&mut self) {
+        self.0.completed();
+    }
+}
+
+impl Joined {
+    fn at(place: Place) -> Self {
+        let id = place.id.as_ref().and_then(|id| id.to_str().ok());
+        let group = id.and_then(|id| place.node.workload.group(id));
+        Self { place, group }
+    }
+
+    pub(super) fn node(&self) -> &Arc<Node> {
+        &self.place.node
+    }
+
+    pub(super) fn group(&self) -> Option<&Group> {
+        self.group.as_ref()
+    }
+
+    /// The id that the search counts under.
+    pub(super) fn id(&self) -> &str {
+        self.group
+            .as_ref()
+            .map_or(edgewit_workload::DEFAULT_GROUP, |group| &group.id)
+    }
+
+    /// Gives `parsed`, sent as `body`, the timeout of its group, unless it has its own, or else that of the node.
+    pub(crate) fn time_out(&self, parsed: &mut SearchRequest, body: Bytes) -> Bytes {
+        let settings = self.group.as_ref().map(|group| &group.settings);
+        let own = settings.and_then(|settings| {
+            let limit = search_settings::time(settings, TIMEOUT)?;
+            let holds = parsed.timeout.is_none() || search_settings::overrides(settings);
+            holds.then_some(limit)
+        });
+        match own {
+            Some(limit) => timeout::put(parsed, &body, limit),
+            None => timeout::or_default(parsed, body),
+        }
+    }
+
+    /// How long the search may take, which says `asked` itself, if it says anything.
+    pub(crate) fn limit(&self, asked: Option<cancel::Limit>) -> Option<Duration> {
+        let settings = self.group.as_ref().map(|group| &group.settings);
+        let own = settings.and_then(|settings| {
+            let (_, limit) = search_settings::time(settings, CANCEL_AFTER)?;
+            let holds = asked.is_none() || search_settings::overrides(settings);
+            holds.then_some(cancel::Limit(Some(limit)))
+        });
+        own.or(asked)
+            .map_or_else(cancel::default, |cancel::Limit(limit)| limit)
+    }
+
+    /// Runs `search` once its group lets it. A part of another search is let in with that one.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's 429 when its group is past its limits, and those of `search`.
+    pub(crate) fn run<T, E: From<OpenSearchError>>(
+        self,
+        search: impl Future<Output = Result<T, E>>,
+    ) -> impl Future<Output = Result<T, E>> {
+        let search = Box::pin(search);
+        async move {
+            if self.place.is_admitted {
+                return search.await;
+            }
+            self.refuse_contended()?;
+            let _permit = self.permit().await?;
+            let _done = Done(self.node().workload.tally(self.id()));
+            let place = Place {
+                is_admitted: true,
+                ..self.place
+            };
+            CURRENT.scope(place, search).await
+        }
+    }
+
+    fn is_enforced(&self) -> bool {
+        Management::of(&self.node().settings) == Management::Enabled
+    }
+
+    /// Refuses the search when its group used more than its limits at the last look.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's 429, which names the resource.
+    pub(super) fn refuse_contended(&self) -> Result<(), OpenSearchError> {
+        let Some(group) = self.group.as_ref().filter(|_| self.is_enforced()) else {
+            return Ok(());
+        };
+        let node = self.node();
+        let is_exempt = match group.mode {
+            Mode::Monitor => true,
+            Mode::Soft => !super::state::lock(&node.workload.jobs).is_in_duress(),
+            Mode::Enforced => false,
+        };
+        if is_exempt {
+            return Ok(());
+        }
+        let tally = node.workload.tally(&group.id);
+        let mut counts = tally.counts();
+        for resource in Resource::MEASURED {
+            let Some(limit) = group.limits.get(&resource) else {
+                continue;
+            };
+            let limit = limit * settings::threshold(&node.settings, resource, false);
+            let used = counts.of(resource);
+            if limit < used.current_usage {
+                used.rejections += 1;
+                let reason = format!(
+                    "WorkloadGroup {id} is already contended. {} limit is breaching for workload group {id}, {limit} < \
+                     {}, wlm mode is {}. ",
+                    resource.name().to_ascii_uppercase(),
+                    used.current_usage,
+                    group.mode.shouted(),
+                    id = group.id,
+                );
+                counts.total_rejections += 1;
+                return Err(refused(reason));
+            }
+        }
+        Ok(())
+    }
+
+    /// Counts the search among those that run at once in its group.
+    async fn permit(&self) -> Result<Option<Permit>, OpenSearchError> {
+        let Some(group) = self.group.as_ref().filter(|_| self.is_enforced()) else {
+            return Ok(None);
+        };
+        let (user, roles) = self.place.user.as_ref().map_or((None, Vec::new()), |who| {
+            let roles = who.roles().iter().cloned().collect();
+            (Some(who.user.name.as_str()), roles)
+        });
+        let Some(sharer) = group.throttling.sharer(user, &roles) else {
+            return Ok(None);
+        };
+        let node = self.node();
+        let breach = match permit::take(node, &group.throttling, sharer.key(&group.id)).await {
+            Ok(permit) => return Ok(Some(permit)),
+            Err(breach) => breach,
+        };
+        let tally = node.workload.tally(&group.id);
+        if group.mode == Mode::Monitor {
+            tally.counts().total_would_throttle += 1;
+            return Ok(None);
+        }
+        tally.counts().total_throttled += 1;
+        let who = sharer.described(&group.name);
+        Err(refused(group.throttling.refusal(&who, breach)))
+    }
+}

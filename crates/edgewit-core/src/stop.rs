@@ -16,7 +16,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::error::{ErrorKind, IndexError};
+use crate::{
+    error::{ErrorKind, IndexError},
+    meter,
+};
 
 /// Tells a search on another thread that nobody waits for its answer.
 #[derive(Debug, Clone, Default)]
@@ -150,6 +153,7 @@ pub fn late() -> bool {
 }
 
 fn past(until: impl FnOnce(Clock) -> Instant) -> bool {
+    meter::note(0);
     let past = late()
         || cancelled()
         || CLOCK

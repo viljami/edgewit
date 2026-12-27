@@ -345,7 +345,7 @@ async fn ask_node(
     } else {
         let (path, body) = secured::encode(request, identity, phase);
         let body = body.map_err(|err| failed(500, err.to_string()))?;
-        let headers = crate::opaque_id::headers();
+        let headers = crate::workload::admission::headers();
         let reply = cluster.client.send(
             &member.transport,
             axum::http::Method::POST,

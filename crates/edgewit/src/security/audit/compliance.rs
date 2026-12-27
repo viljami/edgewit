@@ -177,7 +177,7 @@ pub fn index_settings_changed(
     let resolved = catalog.resolve(index).unwrap_or_default();
     let mut now = Map::new();
     if let Some(meta) = resolved.first().and_then(|name| catalog.get(name)) {
-        crate::cluster_settings::flatten(
+        edgewit_core::setting::flatten(
             "",
             &edgewit_core::render::index(&meta)["settings"],
             &mut now,

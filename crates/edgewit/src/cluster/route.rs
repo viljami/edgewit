@@ -136,6 +136,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             ..,
         ]
         | ["_snapshot", _]
+        | ["_wlm", "workload_group", ..]
         | ["_edgewit", "_forward", ..]
             if write =>
         {

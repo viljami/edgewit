@@ -28,6 +28,7 @@ use crate::{
         restrictions::{self, Reader},
     },
     state::AppState,
+    workload::admission,
 };
 
 /// The URL parameters `_count` takes besides the global ones.
@@ -67,8 +68,7 @@ pub async fn count_post(
     body: Bytes,
 ) -> Result<Response, Response> {
     count(
-        state.engine,
-        state.cluster,
+        state,
         Request {
             method: Method::POST,
             index,
@@ -103,8 +103,7 @@ pub async fn count_get(
     body: Bytes,
 ) -> Result<Response, Response> {
     count(
-        state.engine,
-        state.cluster,
+        state,
         Request {
             method: Method::GET,
             index,
@@ -120,7 +119,13 @@ pub async fn count_get(
 }
 
 /// Counts what `request` matches, on this node or over the cluster.
-pub(super) async fn count(
+pub(super) async fn count(state: AppState, request: Request) -> Result<Response, Response> {
+    let joined = admission::joined(&state.node);
+    let counted = counted(state.engine, state.cluster, request);
+    joined.run(counted).await
+}
+
+async fn counted(
     engine: Arc<Engine>,
     cluster: Option<Arc<Cluster>>,
     mut request: Request,

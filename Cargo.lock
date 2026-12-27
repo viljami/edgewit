@@ -917,6 +917,7 @@ dependencies = [
  "edgewit-testkit-saml",
  "edgewit-testkit-snapshot",
  "edgewit-transform",
+ "edgewit-workload",
  "flate2",
  "fs4",
  "futures-util",
@@ -1045,6 +1046,7 @@ dependencies = [
  "ring",
  "roxmltree",
  "rstest",
+ "rustix",
  "serde",
  "serde_json",
  "sha1",
@@ -1297,6 +1299,16 @@ dependencies = [
  "regex-syntax",
  "rstest",
  "unicode-normalization",
+]
+
+[[package]]
+name = "edgewit-workload"
+version = "0.0.0"
+dependencies = [
+ "edgewit-core",
+ "rstest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

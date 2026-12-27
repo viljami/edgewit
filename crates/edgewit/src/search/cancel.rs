@@ -22,6 +22,10 @@ pub(crate) const PARAM: &str = "cancel_after_time_interval";
 /// The setting for searches that say nothing of their own.
 pub(crate) const DEFAULT: &str = "search.cancel_after_time_interval";
 
+/// How long a search may take, when something says so; without a time it takes as long as it needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limit(pub Option<Duration>);
+
 static LIMIT: RwLock<Option<Duration>> = RwLock::new(None);
 
 /// Sets this node's `search.cancel_after_time_interval`; `-1` sets no limit.
@@ -35,16 +39,17 @@ pub(crate) fn default() -> Option<Duration> {
     *LIMIT.read().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// How long the search of `query` may take: `-1` lifts the setting's limit.
+/// How long `query` says that its search may take, if it says so: `-1` lifts every limit.
 ///
 /// # Errors
 ///
 /// A 400 for a value that is no time.
-pub(super) fn asked(query: &[(String, String)]) -> Result<Option<Duration>, OpenSearchError> {
-    Ok(match params::last(query, PARAM) {
-        Some(text) => units::time_value(PARAM, text)?,
-        None => default(),
-    })
+pub(super) fn asked(query: &[(String, String)]) -> Result<Option<Limit>, OpenSearchError> {
+    let text = params::last(query, PARAM);
+    let limit = text
+        .map(|text| units::time_value(PARAM, text))
+        .transpose()?;
+    Ok(limit.map(Limit))
 }
 
 /// The error of a search of `index` that took longer than `limit`.

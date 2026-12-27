@@ -141,6 +141,7 @@ pub mod update_by_query;
 pub mod voting;
 pub mod weighted;
 pub mod wildcards;
+pub mod workload;
 
 pub use serve::{Connections, serve, serve_limited, serve_tls};
 
@@ -178,6 +179,7 @@ pub fn app_in_cluster(
     primary_term::follow(&engine, cluster.as_ref());
     snapshot_takers::follow(&engine, &node, cluster.as_ref());
     shard_limit::follow(&engine, &node, cluster.as_ref());
+    node.workload.follow(cluster.as_ref());
     let guarded = (Arc::clone(&engine), Arc::clone(&node));
     let standalone = cluster.is_none();
     let contexts = cluster
@@ -205,6 +207,7 @@ pub fn app_in_cluster(
             cluster,
             contexts: contexts.unwrap_or_default(),
         });
+    let router = workload::admission::layer(router, Arc::clone(&guarded.1));
     // In a cluster, the coordinating node's public router does this ([`cluster::route::router`]).
     let router = if standalone {
         let router = nodes::usage::layer(router, Arc::clone(&guarded.1));

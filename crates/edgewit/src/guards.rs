@@ -17,11 +17,12 @@ use axum::{
 use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
+    setting::flatten,
 };
 use edgewit_security::action::{self, Access};
 use serde_json::{Map, Value};
 
-use crate::{cluster_settings::flatten, error::OpenSearchError, node::Node};
+use crate::{error::OpenSearchError, node::Node};
 
 pub(crate) const REQUIRES_NAME: &str = "action.destructive_requires_name";
 pub(crate) const READ_ONLY: &str = "cluster.blocks.read_only";

@@ -11,7 +11,7 @@ use crate::{
 /// `_flush`, `_flush/synced`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_scale`, `_clone`, `_split`, `_shrink` and
 /// `_plugins/_knn/`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    router
+    crate::workload::routes(router)
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(maintenance::flush_all),
