@@ -489,6 +489,7 @@ mod restricted_sql;
 mod saved_objects;
 mod scrolls;
 mod search_pipelines;
+mod security_config;
 mod shapes;
 mod sign_in;
 mod sweep;

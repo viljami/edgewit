@@ -11,14 +11,15 @@ use crate::{
     shard::Change,
 };
 
-/// An engine with the index `a`, whose `v` holds 600 vectors of 4 numbers, with sketches.
+/// An engine with the index `a`, whose `v` holds 600 vectors of 4 numbers, with sketches, and `o.v` 600 without. A number
+/// below 0 needs a column of another type.
 fn engine(dir: &std::path::Path) -> Engine {
     let engine = Engine::new(Arc::new(Catalog::open(dir).unwrap()), dir, 15 << 20);
     engine.recover().unwrap();
     let sketched = json!({"type": "knn_vector", "dimension": 4, "mode": "on_disk"});
     let plain = json!({"type": "knn_vector", "dimension": 4});
     let body = json!({"settings": {"index.knn": true}, "mappings": {"properties": {
-        "v": sketched, "k": {"type": "keyword"}, "o": {"properties": {"v": plain}}
+        "v": sketched, "k": {"type": "keyword"}, "o": {"properties": {"v": plain}}, "empty": plain
     }}});
     let body = CreateBody::parse(body.to_string().as_bytes()).unwrap();
     let meta = IndexMeta {
@@ -29,7 +30,7 @@ fn engine(dir: &std::path::Path) -> Engine {
     engine.catalog().create(meta).unwrap();
     let shard = engine.index_for("a", "0").unwrap().1;
     for id in 0..600 {
-        let source = json!({"v": [id, 1, -2, 3], "k": "x"}).to_string();
+        let source = json!({"v": [id, -1, 2, -3], "k": "x", "o": {"v": [id, 1, 2, 3]}}).to_string();
         let written = shard.write(&id.to_string(), |_| Ok(Change::Index(source)));
         written.unwrap();
     }
@@ -40,7 +41,8 @@ fn engine(dir: &std::path::Path) -> Engine {
 /// Two numbers of 32 bits are kept as one of 64.
 #[rstest]
 #[case::vectors("v", 1200)]
-#[case::without_any("o.v", 0)]
+#[case::above_zero("o.v", 1200)]
+#[case::without_any("empty", 0)]
 #[case::missing("none", 0)]
 fn a_number_of_each_page_is_read(#[case] path: &str, #[case] kept: usize) {
     let dir = tempfile::tempdir().unwrap();
@@ -56,7 +58,7 @@ fn every_copy_is_read_with_the_sketches() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
     let meta = engine.catalog().get("a").unwrap();
-    assert_eq!(paths(&meta), ["o.v", "v.sketch", "v"]);
+    assert_eq!(paths(&meta), ["empty", "o.v", "v.sketch", "v"]);
     let ran = engine.warm_vectors("a").unwrap();
     assert_eq!((ran.done, ran.failed.len()), (1, 0));
     assert!(engine.warm_vectors("none").is_err());
