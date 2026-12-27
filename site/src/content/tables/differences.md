@@ -219,9 +219,9 @@
 
 | `_cat` APIs | dozens of cache, merge and JVM columns; a column in `h` that does not exist is left out | the columns `help` lists; any other in `h` is a 400; JVM gauges in `_cat/nodes` are `-` |
 
-| `_nodes/hot_threads` | Java threads with their stack traces, by time on the processor, waiting or blocked | the threads of the operating system by time on the processor, without stack traces; `type` `wait` or `block` is a 400 (vNEXT) |
+| `_nodes/hot_threads` | Java threads with their stack traces, by time on the processor, waiting or blocked | the threads of the operating system by time on the processor, without stack traces; `type` `wait` or `block` is a 400 (25.4.0) |
 
-| `_nodes/usage` | counts the requests of plugins too | not those under `/_plugins`, nor Edgewit's own (vNEXT) |
+| `_nodes/usage` | counts the requests of plugins too | not those under `/_plugins`, nor Edgewit's own (25.4.0) |
 
 | Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (7.13.0); anything else is a 400 |
 

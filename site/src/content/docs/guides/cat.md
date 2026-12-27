@@ -54,7 +54,7 @@ OpenSearch has more columns, such as those about its caches and its JVM. Edgewit
 
 ## Thousands of indices
 
-A table of every index gets slow to make and to read. `_list/indices` and `_list/shards` (vNEXT) answer with a page of it:
+A table of every index gets slow to make and to read. `_list/indices` and `_list/shards` (25.4.0) answer with a page of it:
 
 ```sh
 curl 'localhost:9200/_list/indices?h=index,dc&size=2'

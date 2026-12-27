@@ -8,8 +8,8 @@ password, give it one of these:
 
 | | Acts as | Ends |
 |---|---|---|
-| [A token on behalf of a user](#tokens-on-behalf-of-a-user) (vNEXT) | the user who asked for it | after ten minutes at most |
-| [A service account](#service-accounts) (vNEXT) | itself | when it gets a new token, or is deleted |
+| [A token on behalf of a user](#tokens-on-behalf-of-a-user) (25.4.0) | the user who asked for it | after ten minutes at most |
+| [A service account](#service-accounts) (25.4.0) | itself | when it gets a new token, or is deleted |
 | [An API key](../users-and-roles/#api-keys) | itself, with the permissions listed in the key | when you say, or when it is revoked |
 
 ## Tokens on behalf of a user

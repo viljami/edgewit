@@ -9,13 +9,13 @@
 
 | `POST`, `DELETE /_cluster/voting_config_exclusions` | Voting configuration exclusions, in a cluster |
 
-| `GET /_nodes[/{node_id}][/{metric}]`, `/_nodes/{node_id}/info/{metric}` (vNEXT) | Nodes info: `settings`, `http`, `plugins` |
+| `GET /_nodes[/{node_id}][/{metric}]`, `/_nodes/{node_id}/info/{metric}` (25.4.0) | Nodes info: `settings`, `http`, `plugins` |
 
-| `GET /_nodes[/{node_id}]/usage[/{metric}]` | How often clients called each API of a node and how often its searches aggregated, since it started (vNEXT) |
+| `GET /_nodes[/{node_id}]/usage[/{metric}]` | How often clients called each API of a node and how often its searches aggregated, since it started (25.4.0) |
 
-| `GET /_nodes[/{node_id}]/hot_threads`, `/_cluster/nodes[/{node_id}]/hot_threads` | [The busiest threads](../../guides/slow-searches/#busy-threads) of each node, as text, with `threads`, `interval` and `ignore_idle_threads` (vNEXT) |
+| `GET /_nodes[/{node_id}]/hot_threads`, `/_cluster/nodes[/{node_id}]/hot_threads` | [The busiest threads](../../guides/slow-searches/#busy-threads) of each node, as text, with `threads`, `interval` and `ignore_idle_threads` (25.4.0) |
 
-| `POST /_nodes[/{node_id}]/reload_secure_settings` | Answers as OpenSearch without a keystore password; password files are read whenever they are needed (vNEXT) |
+| `POST /_nodes[/{node_id}]/reload_secure_settings` | Answers as OpenSearch without a keystore password; password files are read whenever they are needed (25.4.0) |
 
 | `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker`, `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (11.0.0); the JVM and transport metrics are left out |
 
@@ -55,9 +55,9 @@
 
 | `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins`, `/_cat/tasks` (14.1.0), and `/_cat`, which lists them (14.1.0) | `_cat` APIs, as text or `?format=json`, with `v`, `h`, `s`, `help` and `bytes`. In a cluster `_cat/segments` and `_cat/recovery` list the copies of every node (12.1.0) |
 
-| `GET /_list/indices[/{index}]`, `/_list/shards[/{index}]`, and `/_list`, which lists them | [`_cat/indices` and `_cat/shards` in pages](../../guides/cat/#thousands-of-indices), with `size`, `sort` and `next_token` (vNEXT) |
+| `GET /_list/indices[/{index}]`, `/_list/shards[/{index}]`, and `/_list`, which lists them | [`_cat/indices` and `_cat/shards` in pages](../../guides/cat/#thousands-of-indices), with `size`, `sort` and `next_token` (25.4.0) |
 
-| `POST /_plugins/_refresh_search_analyzers/{index}` | [Reads changed files of synonyms and stop words again](../../guides/custom-analyzers/#words-from-files) while the index stays open (vNEXT) |
+| `POST /_plugins/_refresh_search_analyzers/{index}` | [Reads changed files of synonyms and stop words again](../../guides/custom-analyzers/#words-from-files) while the index stays open (25.4.0) |
 
 | `GET /_tasks`, `GET`, `DELETE /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (3.45.0); results are kept in memory, not in a `.tasks` index |
 
@@ -196,7 +196,7 @@
 | `/_plugins/_ml/memory/…` | [Conversations](../../guides/answers-from-documents/#a-conversation) and their messages: begin, list, change, search, remove (23.5.0) |
 | `/_plugins/_search_relevance/…`, `/_plugins/ubi/initialize` | [Search experiments](../../guides/search-experiments/): query sets, search configurations, judgments by hand, from clicks and by a language model, experiments that compare or measure searches, their schedules, and `stats` (23.3.0) |
 | `/_plugins/_ml/…` | [Models over the network](../../guides/models/) (22.0.0) and [inside Edgewit](../../guides/models-inside-edgewit/) (22.7.0): connectors, models, model groups and tasks, and `_predict` |
-| `/_plugins/_observability/object`, `/_plugins/_observability/_local/stats` | [Saved notebooks, panels, queries and charts](../../guides/notebooks-and-panels/) of Dashboards' Observability (vNEXT) |
+| `/_plugins/_observability/object`, `/_plugins/_observability/_local/stats` | [Saved notebooks, panels, queries and charts](../../guides/notebooks-and-panels/) of Dashboards' Observability (25.4.0) |
 
 | `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0) |
 
@@ -204,4 +204,4 @@
 
 | `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name |
 
-| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `GET api/tenancy/config`; `GET api/securityconfig`; [tokens on behalf of a user](../../guides/services/), `api/certificates`, `api/ssl` and `whoami` (vNEXT); `DELETE api/cache`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |
+| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `GET api/tenancy/config`; `GET api/securityconfig`; [tokens on behalf of a user](../../guides/services/), `api/certificates`, `api/ssl` and `whoami` (25.4.0); `DELETE api/cache`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |

@@ -4,7 +4,7 @@ description: Save the notebooks, panels, queries and charts of OpenSearch Dashbo
 ---
 
 OpenSearch Dashboards saves what people make on its Observability pages through an API of its own. Edgewit has that API
-(vNEXT): a notebook, a panel, a query or a chart is one document of the index `.opensearch-observability`, which
+(25.4.0): a notebook, a panel, a query or a chart is one document of the index `.opensearch-observability`, which
 [snapshots](../backups/) hold like any other.
 
 ## Save, change, delete
