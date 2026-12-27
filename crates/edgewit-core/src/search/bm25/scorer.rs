@@ -9,16 +9,21 @@ use tantivy::{DocId, DocSet, Score, TERMINATED, postings::Postings, query::Score
 mod block_max;
 pub mod conjunction;
 mod phrase;
+mod sums;
 
 pub use block_max::{Bounded, run as block_max};
 pub use phrase::run as phrase;
+use sums::Sums;
 
 use super::{
     Clause, Norms, f32_of, int_to_byte4,
     places::{Place, phrase_freq, read_positions, shared, sloppy_freq},
     u32_f32,
 };
-use crate::{similarity::Terms, stop::Pace};
+use crate::{
+    similarity::Terms,
+    stop::{self, Pace},
+};
 
 /// One clause's documents: a term's, or those where a phrase's terms all occur (in order, within the slop).
 pub struct ClauseDocs {
@@ -192,6 +197,21 @@ impl ClauseDocs {
         self.settle(doc)
     }
 
+    /// Adds the scores of the clause's documents before `end` to `sums`, each what `score` makes of the length of its text.
+    fn read(
+        &mut self,
+        end: DocId,
+        norms: Option<&Norms>,
+        sums: &mut Sums,
+        score: impl Fn(&Self, u8) -> f32,
+    ) {
+        while self.doc < end {
+            let length = norms.map_or(0, |norms| norms.first(self.doc));
+            sums.add(self.doc, score(self, int_to_byte4(length)));
+            self.seek(self.doc + 1);
+        }
+    }
+
     fn size_hint(&self) -> u32 {
         self.postings
             .iter()
@@ -225,7 +245,14 @@ pub struct TextScorer {
     cache: [f32; 256],
     doc: DocId,
     score: Score,
+    /// The next documents, where any of several clauses may match.
+    ahead: Sums,
+    /// How many documents [`Self::ahead`] takes next.
+    stretch: DocId,
 }
+
+/// The first stretch of [`TextScorer::ahead`]; each one after is twice as long, as a reader that goes on reads more.
+const FIRST: DocId = 128;
 
 impl TextScorer {
     /// Positioned on the first match.
@@ -245,6 +272,8 @@ impl TextScorer {
             cache: *cache,
             doc: 0,
             score: 0.0,
+            ahead: Sums::new(),
+            stretch: FIRST,
         };
         scorer.next_from(0);
         scorer
@@ -302,6 +331,36 @@ impl TextScorer {
         }
     }
 
+    /// The next document where any clause matches, from a stretch of them read clause by clause.
+    fn next_ahead(&mut self) -> DocId {
+        let target = self.doc + 1;
+        if target >= self.ahead.end() {
+            let clauses = self.clauses.iter_mut();
+            let Some(base) = clauses.map(|clause| clause.seek(target)).min() else {
+                return TERMINATED;
+            };
+            if base == TERMINATED || stop::now() {
+                return TERMINATED;
+            }
+            let end = base.saturating_add(self.stretch).min(TERMINATED);
+            self.stretch = (self.stretch * 2).min(Sums::LONGEST);
+            self.ahead.start(base, end);
+            for clause in &mut self.clauses {
+                clause.read(end, self.norms.as_ref(), &mut self.ahead, |docs, length| {
+                    docs.score_at(length, &self.cache)
+                });
+            }
+        }
+        // A stretch starts at a match, so only one already read to its end has none left.
+        match self.ahead.next(target) {
+            Some((doc, sum)) => {
+                self.score = f32_of(sum);
+                doc
+            }
+            None => self.next_from(self.ahead.end()),
+        }
+    }
+
     /// The first document at or after `target` that every clause matches, the rarest clause leading.
     fn all_from(&mut self, mut target: DocId) -> DocId {
         let mut pace = Pace::default();
@@ -329,6 +388,10 @@ impl DocSet for TextScorer {
         if self.doc == TERMINATED {
             return TERMINATED;
         }
+        if self.minimum == 1 && self.clauses.len() > 1 {
+            self.doc = self.next_ahead();
+            return self.doc;
+        }
         self.next_from(self.doc + 1)
     }
 
@@ -336,7 +399,15 @@ impl DocSet for TextScorer {
         if self.doc >= target {
             return self.doc;
         }
-        self.next_from(target)
+        if target < self.ahead.end()
+            && let Some((doc, sum)) = self.ahead.next(target)
+        {
+            (self.doc, self.score) = (doc, f32_of(sum));
+            return doc;
+        }
+        // Whoever leaps reads little of a stretch.
+        self.stretch = FIRST;
+        self.next_from(target.max(self.ahead.end()))
     }
 
     fn doc(&self) -> DocId {

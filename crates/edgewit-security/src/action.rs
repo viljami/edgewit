@@ -222,6 +222,8 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_mtermvectors"] => cluster(&["indices:data/read/mtv"]),
         ["_msearch", "template"] => cluster(&["indices:data/read/msearch/template"]),
         ["_render", "template", ..] => cluster(&["indices:data/read/search/template/render"]),
+        ["_script_language"] => cluster(&["cluster:admin/script_language/get"]),
+        ["_script_context"] => cluster(&["cluster:admin/script_context/get"]),
         ["_scripts", ..] if reading => cluster(&["cluster:admin/script/get"]),
         ["_scripts", ..] if method == "DELETE" => cluster(&["cluster:admin/script/delete"]),
         ["_scripts", ..] => cluster(&["cluster:admin/script/put"]),

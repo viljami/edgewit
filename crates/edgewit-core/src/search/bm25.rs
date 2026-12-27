@@ -21,6 +21,7 @@ mod by_object;
 pub mod combined;
 mod explain;
 mod impacts;
+mod matching;
 mod norms;
 pub mod object_counts;
 mod places;
@@ -33,6 +34,7 @@ pub use by_object::ByObject;
 pub use norms::uncounted;
 pub use scored::Scored;
 
+use matching::Matching;
 use norms::{Lengths, Norms, norms};
 use places::Place;
 use scorer::{Bounded, ClauseDocs, TextScorer};
@@ -179,8 +181,12 @@ pub struct TextQuery {
 }
 
 impl Query for TextQuery {
-    fn weight(&self, _: EnableScoring<'_>) -> tantivy::Result<Box<dyn Weight>> {
-        Ok(Box::new(self.clone()))
+    fn weight(&self, scoring: EnableScoring<'_>) -> tantivy::Result<Box<dyn Weight>> {
+        Ok(if scoring.is_scoring_enabled() {
+            Box::new(self.clone())
+        } else {
+            Box::new(Matching(self.clone()))
+        })
     }
 }
 
@@ -242,7 +248,14 @@ impl Weight for TextQuery {
                 bounded.push(Bounded { docs, blocks });
             }
             let cache = self.stats.norm_cache();
-            scorer::block_max(bounded, norms.as_ref(), &cache, threshold, callback);
+            scorer::block_max(
+                bounded,
+                reader.max_doc(),
+                norms.as_ref(),
+                &cache,
+                threshold,
+                callback,
+            );
             return Ok(());
         }
         // Every clause a term that must match: skip by the terms' bounds together (see [`scorer::conjunction`]).
