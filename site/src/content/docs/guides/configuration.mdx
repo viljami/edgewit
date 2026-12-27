@@ -362,10 +362,10 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `plugins.ml_commons.trusted_url_regex` | any web address or file | The addresses that they may come from, as a regular expression (22.7.0) |
 | `plugins.ml_commons.agent_framework_enabled` | `true` | Whether there are [agents](../agents/) and their tools (23.5.0) |
 | `plugins.ml_commons.agentic_memory_enabled` | `true` | Whether there are [containers for the memory of agents](../agent-memory/) (23.5.0) |
-| `plugins.ml_commons.memory.retention_enabled` | `false` | Whether [memories run out](../agent-memory/#memories-that-run-out) (vNEXT) |
-| `plugins.ml_commons.memory.retention_job_interval_hours`, `….retention_job_throttle_seconds` | `24`, `5` | The hours between two runs, 1 to 168, and the seconds that a run rests after each container that lost something, 1 to 60 (vNEXT) |
-| `plugins.ml_commons.memory.default_session_retention_days`, `….default_session_max_count`, `….default_long_term_max_count`, `….default_history_max_count` | `-1` | The limits for containers without a `retention_policy`; `-1` is none (vNEXT) |
-| `plugins.ml_commons.memory.orphan_ttl_days`, `….working_memory_ttl_days` | `7`, `-1` | After how many days words go whose conversation is gone, and those in containers without conversations; `-1` is never (vNEXT) |
+| `plugins.ml_commons.memory.retention_enabled` | `false` | Whether [memories run out](../agent-memory/#memories-that-run-out) (23.7.0) |
+| `plugins.ml_commons.memory.retention_job_interval_hours`, `….retention_job_throttle_seconds` | `24`, `5` | The hours between two runs, 1 to 168, and the seconds that a run rests after each container that lost something, 1 to 60 (23.7.0) |
+| `plugins.ml_commons.memory.default_session_retention_days`, `….default_session_max_count`, `….default_long_term_max_count`, `….default_history_max_count` | `-1` | The limits for containers without a `retention_policy`; `-1` is none (23.7.0) |
+| `plugins.ml_commons.memory.orphan_ttl_days`, `….working_memory_ttl_days` | `7`, `-1` | After how many days words go whose conversation is gone, and those in containers without conversations; `-1` is never (23.7.0) |
 | `plugins.ml_commons.mcp_server_enabled` | `false` | Whether there is an [MCP server](../mcp-server/) (23.5.0) |
 | `plugins.ml_commons.memory_feature_enabled`, `plugins.ml_commons.rag_pipeline_feature_enabled` | `true` | Whether there are [conversations, and answers from documents](../answers-from-documents/) (23.5.0) |
 | `plugins.ml_commons.remote_inference.enabled` | `true` | Whether models are called at all (22.0.0) |

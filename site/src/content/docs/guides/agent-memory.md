@@ -137,7 +137,7 @@ and `?delete_memories=working,history` only some.
 
 ## Memories that run out
 
-A container keeps everything until you remove it. Since vNEXT it can have limits instead, as in OpenSearch 3.10. An administrator turns that on
+A container keeps everything until you remove it. Since 23.7.0 it can have limits instead, as in OpenSearch 3.10. An administrator turns that on
 for the cluster:
 
 ```sh
