@@ -156,3 +156,55 @@ async fn the_task_list_shows_every_node() {
         "{flat}"
     );
 }
+
+/// The nodes that run a job share its rate, and a new one reaches all of them through any node.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rate_is_shared_by_the_nodes_and_changed_through_any() {
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.logs(REPLICATED).await;
+    let other = (coordinator + 1) % 3;
+    let path =
+        "/logs/_update_by_query?scroll_size=1&requests_per_second=0.75&wait_for_completion=false";
+    let (_, started) = cluster.call(coordinator, Method::POST, path, None).await;
+    let id = started["task"].as_str().expect("task id").to_owned();
+
+    let parts = format!("/_tasks?parent_task_id={id}&detailed&group_by=none");
+    let rates = |rate: f64| {
+        move |listed: &Value| {
+            let tasks = listed["tasks"].as_array().expect("tasks");
+            let mut rates = tasks
+                .iter()
+                .map(|task| &task["status"]["requests_per_second"]);
+            !tasks.is_empty() && rates.all(|found| *found == rate)
+        }
+    };
+    cluster.wait(other, &parts, rates(0.25)).await;
+    let rethrottle = |rate: &str| format!("/_reindex/{id}/_rethrottle?requests_per_second={rate}");
+    let (status, answer) = cluster
+        .call(other, Method::POST, &rethrottle("1.5"), None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    cluster.wait(other, &parts, rates(0.5)).await;
+    cluster
+        .call(other, Method::POST, &rethrottle("-1"), None)
+        .await;
+
+    let path = format!("/_tasks/{id}?wait_for_completion=true&timeout=30s");
+    let done = cluster.get(other, &path).await;
+    assert_eq!(done["response"]["updated"], 10, "{done}");
+    assert_eq!(done["response"]["requests_per_second"], -1.0, "{done}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_job_that_waits_answers_with_the_rate_of_the_whole() {
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.logs(REPLICATED).await;
+    let path = "/logs/_update_by_query?requests_per_second=60";
+    let (status, done) = cluster.call(coordinator, Method::POST, path, None).await;
+    assert_eq!(status, StatusCode::OK, "{done}");
+    assert_eq!(done["updated"], 10, "{done}");
+    assert_eq!(done["requests_per_second"], 60.0, "{done}");
+    // Ten documents at 20 a second for each of the three nodes.
+    let throttled = done["throttled_millis"].as_u64().expect("millis");
+    assert!((490..=500).contains(&throttled), "{done}");
+}

@@ -301,6 +301,8 @@ fn resize() -> Access {
 #[case::remote_info("GET", "/_remote/info", cluster(&["cluster:monitor/remote/info"]))]
 #[case::list_tasks("GET", "/_tasks", cluster(&["cluster:monitor/tasks/lists"]))]
 #[case::get_task("GET", "/_tasks/node:1", cluster(&["cluster:monitor/task/get"]))]
+#[case::delete_task("DELETE", "/_tasks/node:1", cluster(&["cluster:admin/tasks/delete"]))]
+#[case::rethrottle("POST", "/_reindex/node:1/_rethrottle", cluster(&["cluster:admin/reindex/rethrottle"]))]
 #[case::cancel_task("POST", "/_tasks/node:1/_cancel", cluster(&["cluster:admin/tasks/cancel"]))]
 #[case::cancel_tasks("POST", "/_tasks/_cancel", cluster(&["cluster:admin/tasks/cancel"]))]
 #[case::get_pipelines("GET", "/_ingest/pipeline", cluster(&["cluster:admin/ingest/pipeline/get"]))]

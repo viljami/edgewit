@@ -1,4 +1,4 @@
-use std::{path::Path, sync::Arc};
+use std::{path::Path, sync::Arc, time::Duration};
 
 use rstest::rstest;
 
@@ -7,6 +7,7 @@ use crate::{
     catalog::{Catalog, IndexMeta},
     engine::Engine,
     mapping::Mappings,
+    progress::Rate,
 };
 
 /// An engine whose index `docs` has `count` documents that a search finds, `n` their id.
@@ -43,6 +44,7 @@ fn everything(engine: &Engine, rewrite: Rewrite, proceed: bool) -> Deleted {
         rewrite,
         query: Query::MatchAll { boost: 1.0 },
         max_docs: None,
+        batch: BATCH_SIZE,
         proceed,
     };
     run((&targets, &filters), &request, false, &Progress::default()).unwrap()
@@ -108,6 +110,7 @@ fn documents_without_a_source_are_deleted_and_not_updated() {
             rewrite,
             query: Query::MatchAll { boost: 1.0 },
             max_docs: None,
+            batch: BATCH_SIZE,
             proceed: false,
         };
         run((&targets, &filters), &request, false, &Progress::default())
@@ -119,4 +122,60 @@ fn documents_without_a_source_are_deleted_and_not_updated() {
         crate::error::ErrorKind::IllegalArgumentException
     );
     assert_eq!(ask(Rewrite::Delete).unwrap().deleted, 1);
+}
+
+#[rstest]
+#[case::every_document(None, 2, 3, 500)]
+#[case::one_batch(None, 5, 1, 500)]
+#[case::not_after_the_last_wanted(Some(4), 2, 2, 200)]
+fn a_batch_is_followed_by_a_wait(
+    #[case] max_docs: Option<u64>,
+    #[case] batch: usize,
+    #[case] batches: u64,
+    #[case] waited: u64,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), 5);
+    let (targets, filters) = engine.search_targets("docs").unwrap();
+    let request = Request {
+        rewrite: Rewrite::Update,
+        query: Query::MatchAll { boost: 1.0 },
+        max_docs,
+        batch,
+        proceed: false,
+    };
+    let progress = Progress::default();
+    progress.pace().set(Rate::new(10.0).unwrap());
+
+    let done = run((&targets, &filters), &request, false, &progress).unwrap();
+
+    assert_eq!(done.batches, batches);
+    let throttle = progress.pace().throttle();
+    assert_eq!(throttle.waited, Duration::from_millis(waited));
+}
+
+#[test]
+fn a_batch_is_no_larger_than_a_search_may_find() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), 1);
+    let (targets, filters) = engine.search_targets("docs").unwrap();
+    let ask = |batch| {
+        let request = Request {
+            rewrite: Rewrite::Delete,
+            query: Query::MatchAll { boost: 1.0 },
+            max_docs: None,
+            batch,
+            proceed: false,
+        };
+        run((&targets, &filters), &request, false, &Progress::default())
+    };
+
+    let refused = ask(10_001).unwrap_err();
+    let cause = refused.detail.unwrap().cause.unwrap();
+    assert_eq!(
+        cause.reason,
+        "Batch size is too large, size must be less than or equal to: [10000] but was [10001]. Scroll batch sizes cost \
+         as much memory as result windows so they are controlled by the [index.max_result_window] index level setting."
+    );
+    assert_eq!(ask(10_000).unwrap().deleted, 1);
 }

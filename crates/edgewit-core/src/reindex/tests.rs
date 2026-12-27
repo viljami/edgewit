@@ -1,4 +1,4 @@
-use std::{path::Path, sync::Arc};
+use std::{path::Path, sync::Arc, time::Duration};
 
 use rstest::rstest;
 
@@ -7,6 +7,7 @@ use crate::{
     bulk::{self, Item},
     catalog::{Catalog, IndexMeta},
     mapping::{MappingUpdate, Mappings},
+    progress::Rate,
     shard::Outcome,
 };
 
@@ -219,4 +220,23 @@ fn a_copy_has_what_the_mappings_show(
         }
         Err(reason) => assert_eq!(done.unwrap_err().reason, reason),
     }
+}
+
+#[rstest]
+#[case::every_document(None, 500)]
+#[case::not_after_the_last_wanted(Some(4), 200)]
+fn a_batch_is_followed_by_a_wait(#[case] max_docs: Option<u64>, #[case] waited: u64) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let progress = Progress::default();
+    progress.pace().set(Rate::new(10.0).unwrap());
+
+    let request = request(false, max_docs);
+    run(&engine, source(&engine), &request, &progress, &mut |ops| {
+        applied(&engine, ops)
+    })
+    .unwrap();
+
+    let throttle = progress.pace().throttle();
+    assert_eq!(throttle.waited, Duration::from_millis(waited));
 }

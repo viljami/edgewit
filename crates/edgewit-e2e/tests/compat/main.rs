@@ -315,6 +315,7 @@ mod terms_set;
 mod terms_that_wait;
 mod text_parameters;
 mod text_terms;
+mod throttle;
 mod time_zone;
 mod transforms;
 mod typed_keys;

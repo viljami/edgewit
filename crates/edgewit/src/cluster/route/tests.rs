@@ -75,6 +75,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::delete_by_query(Method::POST, "/logs/_delete_by_query", Kind::Broadcast)]
 #[case::update_by_query(Method::POST, "/logs/_update_by_query", Kind::Broadcast)]
 #[case::reindex(Method::POST, "/_reindex", Kind::Reindex)]
+#[case::rethrottle(Method::POST, "/_reindex/n:1/_rethrottle", Kind::Tasks)]
+#[case::delete_task(Method::DELETE, "/_tasks/n:1", Kind::Tasks)]
 #[case::put_repository(Method::PUT, "/_snapshot/backups", Kind::Metadata)]
 #[case::delete_repository(Method::DELETE, "/_snapshot/backups", Kind::Metadata)]
 #[case::get_repository(Method::GET, "/_snapshot/backups", Kind::Local)]
