@@ -170,6 +170,21 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/logs-web/_search?pretty'
 - **Delete it all** with `DELETE /_data_stream/logs-web`.
 - **In a cluster,** upgrade every node first: until then `data_stream` in a template is a 400.
 
+### Move an index into a stream
+
+An index from before the stream can join it, name and documents unchanged (vNEXT):
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_data_stream/_modify -H 'content-type: application/json' -d '{
+  "actions": [{"add_backing_index": {"data_stream": "logs-web", "index": "old-web-logs"}}]
+}'
+```
+
+- **The index needs `@timestamp` as a `date`,** or the field that the stream uses instead.
+- **A search of `logs-web` reads it too.** New documents still go to the newest `.ds-logs-web-…` index.
+- **`remove_backing_index` takes an index out** and keeps it, except the one that takes the writes.
+- **All actions of a request happen, or none.**
+
 ### Give a stream an alias
 
 An application that uses `logs` can move from an index to a data stream without a new name (8.1.0). The alias covers both,

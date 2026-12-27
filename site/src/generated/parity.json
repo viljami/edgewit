@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 623,
+	"served": 634,
 	"areas": [
 		{
 			"area": "core",
@@ -48,32 +48,25 @@
 		{
 			"area": "cluster",
 			"total": 36,
-			"served": 31,
+			"served": 32,
 			"missing": [
 				"GET /_cluster/deployment",
 				"GET /_cluster/deployment/{deployment_id}",
 				"POST /_cluster/deployment/{deployment_id}/{action}",
-				"GET /_cluster/settings/_describe",
-				"POST /_cluster/voting_config_exclusions/{node_name}"
+				"GET /_cluster/settings/_describe"
 			]
 		},
 		{
 			"area": "dangling_indices",
 			"total": 3,
-			"served": 0,
-			"missing": [
-				"GET /_dangling",
-				"DELETE /_dangling/{index_uuid}",
-				"POST /_dangling/{index_uuid}"
-			]
+			"served": 3,
+			"missing": []
 		},
 		{
 			"area": "file_cache",
 			"total": 1,
-			"served": 0,
-			"missing": [
-				"POST /_filecache/prune"
-			]
+			"served": 1,
+			"missing": []
 		},
 		{
 			"area": "flow_framework",
@@ -112,9 +105,8 @@
 		{
 			"area": "indices",
 			"total": 123,
-			"served": 113,
+			"served": 114,
 			"missing": [
-				"POST /_data_stream/_modify",
 				"POST /_tier/_cancel/{index}",
 				"GET /_tier/all",
 				"GET /_upgrade",
@@ -159,18 +151,14 @@
 		{
 			"area": "knn",
 			"total": 11,
-			"served": 1,
+			"served": 5,
 			"missing": [
 				"GET /_plugins/_knn/models/_search",
 				"POST /_plugins/_knn/models/_search",
 				"POST /_plugins/_knn/models/_train",
 				"DELETE /_plugins/_knn/models/{model_id}",
 				"GET /_plugins/_knn/models/{model_id}",
-				"POST /_plugins/_knn/models/{model_id}/_train",
-				"GET /_plugins/_knn/stats",
-				"GET /_plugins/_knn/stats/{stat}",
-				"GET /_plugins/_knn/{node_id}/stats",
-				"GET /_plugins/_knn/{node_id}/stats/{stat}"
+				"POST /_plugins/_knn/models/{model_id}/_train"
 			]
 		},
 		{
@@ -368,10 +356,8 @@
 		{
 			"area": "snapshot",
 			"total": 17,
-			"served": 16,
-			"missing": [
-				"GET /_snapshot/{repository}/{snapshot}/{index}/_status"
-			]
+			"served": 17,
+			"missing": []
 		},
 		{
 			"area": "sql",

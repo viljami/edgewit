@@ -183,7 +183,7 @@
 
 | Aliases of data streams | a 404; only a template can give backing indices an alias | `_aliases` and `/{stream}/_alias/{name}` take a stream, beside indices too (8.1.0) |
 
-| Data streams | `_data_stream_timestamp` in a mapping | the same answers and errors (6.1.0), without it; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
+| Data streams | `_data_stream_timestamp` in a mapping | the same answers and errors (6.1.0), without it; an action `{}` in `_modify` is a 400 where OpenSearch answers 500; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
 
 | Conditional writes | `if_seq_no` and `if_primary_term`; a document keeps the primary term of its last write | the same parameters and errors (3.50.0); a document shows its shard's present primary term, so a condition read before a failover or a move of the primary conflicts once: read the document again |
 

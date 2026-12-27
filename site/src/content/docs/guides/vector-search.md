@@ -173,6 +173,21 @@ curl "localhost:9200/_plugins/_knn/warmup/articles"
 The vectors then stay in the system's file cache as long as nothing else needs the memory.
 `POST /_plugins/_knn/clear_cache/{index}` answers as OpenSearch does and has nothing to do.
 
+### Count the searches
+
+`_plugins/_knn/stats` tells how often the shards of each node searched vectors since it started (vNEXT):
+
+```bash
+curl "localhost:9200/_plugins/_knn/stats/knn_query_requests,knn_query_with_filter_requests?filter_path=nodes"
+```
+
+```json
+{"nodes": {"Zx3…": {"knn_query_requests": 120, "knn_query_with_filter_requests": 45}}}
+```
+
+It has all the names of OpenSearch's plugin. Those about native graphs, trained models and remote builds stay at 0, because
+Edgewit has none.
+
 ## Words and meaning in one search
 
 "Pump leaks code E47" should find the note with the code, and also the puddle that nobody gave a code. Since 22.5.0, `hybrid`

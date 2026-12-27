@@ -7,7 +7,7 @@
 
 | `GET`, `PUT /_cluster/settings` | Cluster settings (a common subset, validated and kept) |
 
-| `POST`, `DELETE /_cluster/voting_config_exclusions` | Voting configuration exclusions, in a cluster |
+| `POST`, `DELETE /_cluster/voting_config_exclusions`, `POST …/{node_name}` | Voting configuration exclusions, in a cluster |
 
 | `GET /_nodes[/{node_id}][/{metric}]`, `/_nodes/{node_id}/info/{metric}` (25.4.0) | Nodes info: `settings`, `http`, `plugins` |
 
@@ -116,6 +116,8 @@
 
 | `GET /_data_stream[/{name}]/_stats` | Backing indices, bytes and the latest timestamp of each stream (6.1.0) |
 
+| `POST /_data_stream/_modify` | [Move an existing index](../../guides/ingestion/#move-an-index-into-a-stream) into a stream, or out of it (vNEXT) |
+
 | `POST /{alias}/_rollover[/{new_index}]`, `POST /{stream}/_rollover` | Rollover of an alias, or of a data stream (6.1.0), with conditions |
 
 | `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document, also with the [`version` of another system](../../guides/ingestion/#keep-the-order-of-another-system) and with `require_alias` (23.0.0) |
@@ -145,6 +147,12 @@
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}/{snapshot}` | Take (incremental, in the background with `wait_for_completion=false`, with `metadata` and the global state), list and delete snapshots |
 
 | `GET /_snapshot[/{repository}[/{snapshot}]]/_status`, `PUT /_snapshot/{repository}/{snapshot}/_clone/{target}` | Snapshot status per shard; clone some of a snapshot's indices |
+
+| `GET /_snapshot/{repository}/{snapshot}/{index}/_status` | The status of some indices of a snapshot (vNEXT) |
+
+| `POST /_filecache/prune` | [Empty the cache](../../guides/backups/) of searchable snapshots (vNEXT) |
+
+| `GET /_dangling`, `POST`, `DELETE /_dangling/{index_uuid}` | An empty list: no index of a node is unknown to its cluster (vNEXT) |
 
 | `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `include_global_state`, `index_settings` and `ignore_index_settings`; with `"storage_type": "remote_snapshot"` the index is [searched from the snapshot](../../guides/backups/#search-a-snapshot-without-restoring-it) (7.13.0) |
 
@@ -188,6 +196,8 @@
 | `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0), over each new document, with findings, workflows of monitors, and comments on alerts (23.5.0) |
 | `/_plugins/_anomaly_detection/…` | [Anomaly detection](../../guides/anomaly-detection/): detectors that watch documents come in or look at old ones, with `_preview`, `_validate`, `_profile`, `stats` and `_topAnomalies` (23.0.0) |
 | `GET /_plugins/_knn/warmup/{index}`, `POST /_plugins/_knn/clear_cache/{index}` | [Warm up](../../guides/vector-search/#warm-up-after-a-restart) vectors: read them into memory before the first search (23.9.0) |
+
+| `GET /_plugins/_knn[/{node_id}]/stats[/{stat}]` | [How often each node searched vectors](../../guides/vector-search/#count-the-searches) (vNEXT) |
 | `/_ltr/…`, `/_plugins/_ltr/stats` | [Learning to rank](../../guides/learning-to-rank/): feature stores with features, sets and models, for the queries `sltr`, `ltr`, `match_explorer` and `term_stat` (23.2.0) |
 | `/_plugins/_ml/agents/…`, `/_plugins/_ml/tools/…` | [Agents](../../guides/agents/) and their tools: make, change, search, remove and run them (23.5.0) |
 | `/_plugins/_ml/memory_containers/…` | [The memory of agents](../../guides/agent-memory/): containers, what is said, the facts out of it, and searches for them (23.5.0) |
