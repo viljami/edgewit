@@ -32,6 +32,25 @@ async fn node() -> String {
     nodes.keys().next().expect("a node").clone()
 }
 
+/// `answer` with 0 for every count, which other tests change while this one runs.
+fn uncounted(answer: Value) -> Value {
+    match answer {
+        Value::Object(fields) => fields
+            .into_iter()
+            .map(|(name, value)| {
+                let is_count = name.ends_with("_count") || name.ends_with("_in_bytes");
+                let value = if is_count && value.is_u64() {
+                    json!(0)
+                } else {
+                    uncounted(value)
+                };
+                (name, value)
+            })
+            .collect(),
+        other => other,
+    }
+}
+
 async fn turn(on: Value) {
     let settings = json!({"persistent": {"plugins.neural_search.stats_enabled": on}});
     ok("PUT", "/_cluster/settings", Some(&settings.to_string())).await;
@@ -96,7 +115,7 @@ async fn learning_to_rank_has_numbers_for_each_node() {
         "/nope/stats/cache",
     ] {
         let answer = shown(&format!("/_plugins/_ltr{path}"), &node).await;
-        all.insert(path.to_owned(), answer);
+        all.insert(path.to_owned(), uncounted(answer));
     }
     assert_json_snapshot!(Value::Object(all));
 }
