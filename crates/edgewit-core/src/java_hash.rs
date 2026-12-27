@@ -22,6 +22,13 @@ pub fn in_map_order<T>(items: &mut [T], key: impl Fn(&T) -> &str) {
     by_bucket(items, key, capacity);
 }
 
+/// Puts `items`, which stand in the order of the map they are copied from, in the order that Java's `new HashMap(map)`
+/// iterates: its table is the smallest that is not more than three quarters full.
+pub fn in_copy_order<T>(items: &mut [T], key: impl Fn(&T) -> &str) {
+    let capacity = (items.len() * 4).div_ceil(3).next_power_of_two();
+    by_bucket(items, key, capacity);
+}
+
 /// Sorts `items` by the bucket that each has in a table of `capacity`, a power of 2.
 fn by_bucket<T>(items: &mut [T], key: impl Fn(&T) -> &str, capacity: usize) {
     let last = u32::try_from(capacity - 1).unwrap_or(u32::MAX);
@@ -36,8 +43,7 @@ fn by_bucket<T>(items: &mut [T], key: impl Fn(&T) -> &str, capacity: usize) {
 #[must_use]
 pub fn copied(map: &Map<String, Value>) -> Vec<(&str, &Value)> {
     let mut entries = entries(map);
-    let capacity = (map.len() * 4).div_ceil(3).next_power_of_two();
-    by_bucket(&mut entries, |(key, _)| key, capacity);
+    in_copy_order(&mut entries, |(key, _)| key);
     entries
 }
 

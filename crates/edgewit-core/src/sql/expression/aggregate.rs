@@ -4,7 +4,7 @@
 use super::{Bound, Dialect, Expr, bind, bind::Fields, eval::Bad, signature::resolve};
 use crate::{
     mapping::FieldType,
-    sql::{SqlError, kind::Kind},
+    sql::{SqlError, filter::asked, kind::Kind, rows::MATCHED},
 };
 
 /// An aggregate as written: `count(*)`, `avg(n + 1)`, `count(DISTINCT k) FILTER(WHERE n > 1)`.
@@ -217,7 +217,13 @@ impl Call {
             .map_or(Kind::Undefined, |argument| argument.kind.clone());
         Ok(Self {
             kind: aggregate.function.kind(dialect, &of)?,
-            filter: bound(&aggregate.filter)?,
+            filter: match &aggregate.filter {
+                // Only the hits of an index tell what finds them.
+                Some(filter) if filter.searches() && field(MATCHED).is_ok() => {
+                    Some(bind(&asked(filter), dialect, field)?)
+                }
+                filter => bound(filter)?,
+            },
             argument,
             aggregate,
             is_zero: true,

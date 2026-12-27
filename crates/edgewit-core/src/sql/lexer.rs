@@ -20,6 +20,7 @@ pub enum Token {
 
 const SYMBOLS: &[&str] = &[
     "<>", "!=", "<=", ">=", "==", "=", "<", ">", "(", ")", ",", "*", ";", "|", "+", "-", "/", "%",
+    "[", "]", "^",
 ];
 
 /// The tokens of `sql`, each with its position. A name holds `%` only in `SHOW` and `DESCRIBE`, whose patterns are
@@ -178,7 +179,7 @@ pub fn too_deep(tokens: &[(Token, usize)]) -> bool {
     tokens
         .iter()
         .filter(|(token, _)| match token {
-            Token::Symbol(symbol) => !matches!(*symbol, "," | ";" | "|" | ")"),
+            Token::Symbol(symbol) => !matches!(*symbol, "," | ";" | "|" | ")" | "[" | "]" | "^"),
             Token::Name(name) => ["AND", "OR", "NOT", "XOR"]
                 .iter()
                 .any(|word| name.eq_ignore_ascii_case(word)),

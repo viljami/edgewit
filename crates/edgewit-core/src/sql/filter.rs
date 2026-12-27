@@ -5,10 +5,10 @@ use serde_json::{Value, json};
 
 use super::{
     SqlError, dsl,
-    expression::{Context, Dialect, Expr, Join, bind, stamp},
+    expression::{Context, Dialect, Expr, Join, bind, full_text::FullText, stamp},
     kind::Kind,
     parser::Op,
-    rows::Computed,
+    rows::{self, Computed},
 };
 use crate::{
     fields,
@@ -35,25 +35,67 @@ pub fn filter(
     mappings: &Mappings,
     context: &Context,
 ) -> Result<Filter, SqlError> {
-    let pusher = Pusher { mappings, context };
+    let scores = context.dialect == Dialect::Ppl && filter.is_some_and(Expr::searches);
+    let pusher = Pusher {
+        mappings,
+        context,
+        scores,
+    };
     let mut queries = Vec::new();
     let mut rest = Vec::new();
+    let mut told: Vec<&FullText> = Vec::new();
     for part in filter
         .map(|filter| parts(filter, Join::And))
         .into_iter()
         .flatten()
     {
-        match pusher.query(part)? {
-            Some(query) => queries.push(query),
-            None => rest.push(Computed::condition(part, mappings, context.dialect)?),
+        if let Some(query) = pusher.query(part)? {
+            queries.push(query);
+        } else {
+            part.full_texts(&mut told);
+            rest.push(Computed::condition(
+                &asked(part),
+                mappings,
+                context.dialect,
+            )?);
         }
     }
     let query = match queries.len() {
         0 => json!({"match_all": {}}),
         1 => queries.remove(0),
-        _ => json!({"bool": {"filter": queries}}),
+        _ => pusher.all(&queries),
     };
+    let query = telling(query, &told, if scores { "must" } else { "filter" })?;
     Ok(Filter { query, rest })
+}
+
+/// `query`, the clause `kept`, with each hit telling which of `calls` find it.
+pub(super) fn telling(query: Value, calls: &[&FullText], kept: &str) -> Result<Value, SqlError> {
+    if calls.is_empty() {
+        return Ok(query);
+    }
+    let told = calls
+        .iter()
+        .map(|call| Ok(json!({"bool": {"must": [call.query()?], "_name": name(call)}})))
+        .collect::<Result<Vec<_>, SqlError>>()?;
+    Ok(json!({"bool": {kept: [query], "should": told}}))
+}
+
+/// The name that a hit tells of `call` by.
+fn name(call: &FullText) -> String {
+    format!("{}{call}", rows::MATCHED)
+}
+
+/// `expr`, which is computed on each hit, with every full-text function in it asked of what the hit tells.
+pub(super) fn asked(expr: &Expr) -> Expr {
+    expr.replaced(&|part| {
+        let Expr::FullText(call) = part else {
+            return None;
+        };
+        // A hit tells only of what finds it.
+        let is_missing = Expr::IsNull(Box::new(Expr::Field(name(call))));
+        Some(Expr::Not(Box::new(is_missing)))
+    })
 }
 
 /// What `join` joins in `expr`, in order: a chain parses as a pair in a pair, one for each operator.
@@ -83,6 +125,8 @@ enum Constant {
 struct Pusher<'a> {
     mappings: &'a Mappings,
     context: &'a Context,
+    /// Whether the hits come by their scores: PPL orders by those of its full-text functions.
+    scores: bool,
 }
 
 /// The most dates of an `IN` that are a query, each a range of its own. A query takes only so many clauses.
@@ -90,7 +134,20 @@ const MOST_DATES: usize = 500;
 
 impl Pusher<'_> {
     /// The query for the documents that meet `expr`, or `None` where the index cannot tell.
+    /// Where scores count, a part without a full-text function gives 1, as in OpenSearch.
     fn query(&self, expr: &Expr) -> Result<Option<Value>, SqlError> {
+        let query = self.unscored(expr)?;
+        let is_plain = self.scores && !expr.searches();
+        Ok(query.map(|query| {
+            if is_plain {
+                json!({"constant_score": {"filter": query}})
+            } else {
+                query
+            }
+        }))
+    }
+
+    fn unscored(&self, expr: &Expr) -> Result<Option<Value>, SqlError> {
         match expr {
             Expr::Join(join @ (Join::And | Join::Or), ..) => self.joined(expr, *join),
             Expr::Not(inner) => self.negated(inner),
@@ -158,8 +215,20 @@ impl Pusher<'_> {
                 }
                 _ => Ok(None),
             },
+            Expr::FullText(call) => {
+                if let Some(Expr::Field(name)) = &call.field {
+                    dsl::known(name, self.mappings)?;
+                }
+                call.query().map(Some)
+            }
             _ => Ok(None),
         }
+    }
+
+    /// The query of all of `queries`.
+    fn all(&self, queries: &[Value]) -> Value {
+        let clause = if self.scores { "must" } else { "filter" };
+        json!({"bool": {clause: queries}})
     }
 
     /// The query of a chain of `AND`s or of `OR`s as the clauses of one `bool`: one for each operator would nest the
@@ -170,7 +239,7 @@ impl Pusher<'_> {
             .map(|part| self.query(part))
             .collect::<Result<Option<Vec<_>>, _>>()?;
         Ok(queries.map(|queries| match join {
-            Join::And => json!({"bool": {"filter": queries}}),
+            Join::And => self.all(&queries),
             _ => either(queries),
         }))
     }
@@ -190,7 +259,7 @@ impl Pusher<'_> {
             Expr::Join(Join::Or, left, right) => {
                 self.query(&Expr::Join(Join::And, negated(left), negated(right)))
             }
-            _ if null_test(expr).is_some() => Ok(self.query(expr)?.map(not)),
+            _ if null_test(expr).is_some() || expr.searches() => Ok(self.query(expr)?.map(not)),
             _ => {
                 let Some(query) = self.query(expr)? else {
                     return Ok(None);
@@ -244,6 +313,9 @@ impl Pusher<'_> {
     }
 
     fn compared(&self, name: &str, op: Op, value: &Expr) -> Result<Option<Value>, SqlError> {
+        if name == rows::SCORE {
+            return Ok(None);
+        }
         dsl::known(name, self.mappings)?;
         let Some(value) = self.bound(name, value)? else {
             return Ok(None);

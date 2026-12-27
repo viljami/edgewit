@@ -137,7 +137,10 @@ fn validation(kind: Kind) -> Option<Value> {
         | Kind::Expressions
         | Kind::Networks
         | Kind::Text
-        | Kind::Watermark => return None,
+        | Kind::Threshold(_)
+        | Kind::Watermark
+        | Kind::Window
+        | Kind::WorkloadMode => return None,
     })
 }
 

@@ -7,8 +7,8 @@ use crate::{
     mapping::Mappings,
     sql::{
         SqlError,
-        expression::{Context, Expr},
-        filter::Filter,
+        expression::Context,
+        filter::{Filter, asked, telling},
         rows::{Column, Computed},
     },
 };
@@ -22,8 +22,21 @@ pub struct Hits {
 
 impl Hits {
     /// What `grouping` reads of the hits that `filter` finds on an index with `mappings`, and the search for them.
-    #[must_use]
-    pub fn new(grouping: &Grouping, filter: Filter, mappings: &Mappings) -> (Self, Value) {
+    ///
+    /// # Errors
+    ///
+    /// A full-text function given what it does not take.
+    pub fn new(
+        grouping: &Grouping,
+        filter: Filter,
+        mappings: &Mappings,
+    ) -> Result<(Self, Value), SqlError> {
+        let mut calls = Vec::new();
+        let filters = grouping.calls.iter();
+        for filter in filters.filter_map(|call| call.aggregate.filter.as_ref()) {
+            filter.full_texts(&mut calls);
+        }
+        let query = telling(filter.query, &calls, "filter")?;
         let mut names = Vec::new();
         let aggregates = grouping.calls.iter().map(|call| &call.aggregate);
         let parts = aggregates.flat_map(|aggregate| {
@@ -31,7 +44,7 @@ impl Hits {
             argument.chain(&aggregate.filter)
         });
         for expr in grouping.keys.iter().map(|(key, _)| key).chain(parts) {
-            Expr::fields(expr, &mut names);
+            asked(expr).fields(&mut names);
         }
         names.sort();
         names.dedup();
@@ -39,9 +52,9 @@ impl Hits {
             .into_iter()
             .filter_map(|name| Column::of_field(name, mappings))
             .collect();
-        let body = json!({"query": filter.query, "sort": ["_doc"]});
+        let body = json!({"query": query, "sort": ["_doc"]});
         let rest = filter.rest;
-        (Self { fields, rest }, body)
+        Ok((Self { fields, rest }, body))
     }
 
     /// Adds the hits with `sources` that meet the condition to `groups`.

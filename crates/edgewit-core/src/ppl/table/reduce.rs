@@ -30,8 +30,8 @@ impl Table {
         Ok(Self::of_groups(grouping.columns, rows))
     }
 
-    /// Each field set to its expression's value, row by row: a new field is shown last, a field shown before keeps
-    /// its place.
+    /// Each field set to its expression's value, row by row. It is shown last, also where it was shown before, as
+    /// in OpenSearch.
     pub(super) fn eval(mut self, assignments: &[(String, Expr)]) -> Result<Self, SqlError> {
         let context = Context::new(Dialect::Ppl);
         for (name, expr) in assignments {
@@ -42,10 +42,8 @@ impl Table {
                 row.insert(name.clone(), value);
             }
             for fields in [&mut self.columns, &mut self.available] {
-                match fields.iter_mut().find(|shown| shown.name == *name) {
-                    Some(shown) => shown.kind.clone_from(&bound.kind),
-                    None => fields.push(column(name.clone(), bound.kind.clone())),
-                }
+                fields.retain(|shown| shown.name != *name);
+                fields.push(column(name.clone(), bound.kind.clone()));
             }
         }
         Ok(self)

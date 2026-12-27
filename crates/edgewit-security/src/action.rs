@@ -213,17 +213,12 @@ fn put_alias(index: Option<&str>, name: Option<&str>) -> Access {
 fn system(method: &str, segments: &[&str]) -> Access {
     let reading = matches!(method, "GET" | "HEAD");
     match segments {
-        ["_dangling", rest @ ..] => cluster(&[match (method, rest) {
-            ("DELETE", _) => "cluster:admin/indices/dangling/delete",
-            ("POST", _) => "cluster:admin/indices/dangling/import",
-            _ => "cluster:admin/indices/dangling/list",
-        }]),
-        ["_filecache", "prune"] => cluster(&["cluster:admin/filecache/prune"]),
-        ["_blockcache", "prune"] => cluster(&["cluster:admin/blockcache/prune"]),
+        [
+            "_dangling" | "_filecache" | "_blockcache" | "_remotestore",
+            ..,
+        ] => storage::action(method, segments),
         ["_nodes", rest @ ..] | ["_cluster", "nodes", rest @ ..] => nodes::action(rest),
         ["_cluster", rest @ ..] => cluster_api::action(method, rest),
-        ["_remotestore", "_restore"] => cluster(&["cluster:admin/remotestore/restore"]),
-        ["_remotestore", "stats", ..] => cluster(&["cluster:monitor/_remotestore/stats"]),
         ["_remote", "info"] => cluster(&["cluster:monitor/remote/info"]),
         ["_prometheus", "metrics"] => cluster(&["cluster:monitor/prometheus/metrics"]),
         ["_wlm", rest @ ..] => workload::action(method, rest),
@@ -251,9 +246,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_render", "template", ..] => cluster(&["indices:data/read/search/template/render"]),
         ["_script_language"] => cluster(&["cluster:admin/script_language/get"]),
         ["_script_context"] => cluster(&["cluster:admin/script_context/get"]),
-        ["_scripts", ..] if reading => cluster(&["cluster:admin/script/get"]),
-        ["_scripts", ..] if method == "DELETE" => cluster(&["cluster:admin/script/delete"]),
-        ["_scripts", ..] => cluster(&["cluster:admin/script/put"]),
+        ["_scripts", ..] => cluster(&[storage::scripts(method)]),
         [
             "_search",
             kind @ ("pipeline" | "scroll" | "point_in_time"),
@@ -498,6 +491,7 @@ mod cluster_api;
 mod metrics;
 mod nodes;
 mod plugins;
+mod storage;
 mod workload;
 pub use metrics::METRICS;
 

@@ -128,6 +128,17 @@ impl SqlError {
         Self::invalid("IllegalArgumentException", details.into())
     }
 
+    /// What the SQL plugin fails on while it runs a statement (500).
+    #[must_use]
+    pub fn internal(kind: &str, details: String) -> Self {
+        Self {
+            status: 500,
+            kind: kind.to_owned(),
+            reason: "There was internal problem at backend".to_owned(),
+            details,
+        }
+    }
+
     /// What Edgewit's SQL does not do yet (400, "not supported by Edgewit").
     #[must_use]
     pub fn unsupported(what: &str) -> Self {

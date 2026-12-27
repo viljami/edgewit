@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use super::{field_not_found, parser::Command};
 use crate::{
+    fields,
     mapping::{FieldType, Mappings},
     sql::{
         SqlError, catalog,
@@ -42,11 +43,14 @@ impl Table {
     pub fn of_sources(mappings: &Mappings, sources: &[Value]) -> Self {
         let mut flat = Vec::new();
         catalog::flatten(&mappings.properties, "", &mut flat);
+        let of_hits = [fields::ID, fields::INDEX, rows::SCORE].map(str::to_owned);
         let available: Vec<Column> = flat
             .into_iter()
-            .filter_map(|(name, _)| Column::of_field(name, mappings))
+            .map(|(name, _)| name)
+            .chain(of_hits)
+            .filter_map(|name| Column::of_field(name, mappings))
             .collect();
-        let columns = rows::hash_order(mappings.properties.keys().cloned().collect())
+        let columns = rows::every(mappings)
             .into_iter()
             .filter_map(|name| Column::of_field(name, mappings))
             .collect();

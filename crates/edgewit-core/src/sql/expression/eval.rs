@@ -9,12 +9,12 @@ use serde_json::Value;
 use super::{
     Arith, Dialect, Join, Key,
     bind::{Bound, Node},
-    conditions, convert,
+    conditions, convert, highlight,
     value::Val,
 };
 use crate::{
     mapping::FieldType,
-    sql::{SqlError, parser::Op},
+    sql::{SqlError, parser::Op, rows},
 };
 
 /// What every row of a statement is evaluated with.
@@ -121,6 +121,9 @@ impl Bound {
         let of = |inner: &Self| inner.value(context, field);
         Ok(match &self.node {
             Node::Field(name) => Val::read(&self.kind, field(name)),
+            Node::Highlight(name) => {
+                Val::read(&self.kind, highlight::parts(name, field(rows::HIGHLIGHTED)))
+            }
             Node::Constant(value) => value.clone(),
             Node::Negate(inner) => match of(inner)? {
                 Val::Whole(whole) => whole.checked_neg().ok_or_else(|| overflow("long"))?.into(),
