@@ -155,7 +155,7 @@ impl Parts<'_> {
             .iter()
             .map(|hit| render_hit(targets, request, &fields, hit, by_field, &mut markers))
             .collect::<Result<Vec<_>, _>>()?;
-        inner_hits::add(targets, &request.hits_query(), &hits, self.now, &mut shown)?;
+        inner_hits::add(targets, request, &hits, self.now, &mut shown)?;
         annotate::add(targets, request, &hits, self.now, &mut shown)?;
         let count = u64::try_from(hits.len()).unwrap_or(u64::MAX);
         fetching.add(0, started.elapsed(), count);

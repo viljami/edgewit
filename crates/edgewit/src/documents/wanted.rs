@@ -19,7 +19,7 @@ pub(crate) const SOURCE: [&str; 3] = ["_source", "_source_includes", "_source_ex
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Shown {
     pub source: Option<SourceFilter>,
-    /// The names in `stored_fields`. Edgewit stores the source only, so they decide nothing but whether it is shown.
+    /// The names in `stored_fields`.
     pub stored: Option<Vec<String>>,
 }
 
@@ -32,8 +32,25 @@ impl Shown {
         let stored = params::last(query, "stored_fields").map(list);
         Ok(Self {
             source: given.then(|| url_source(query)).transpose()?,
-            stored: stored.filter(|names| !names.is_empty()),
+            stored,
         })
+    }
+
+    /// What `query` asks an answer about a document to show of it, which is nothing unless it says so.
+    pub fn beside(query: &[(String, String)]) -> Result<Option<Self>, IndexError> {
+        let shown = Self::parse(query)?;
+        let asks = shown.stored.is_some() || shown.filter().enabled && shown.source.is_some();
+        Ok(asks.then_some(shown))
+    }
+
+    /// The names in `stored_fields`, if any.
+    pub fn names(&self) -> &[String] {
+        self.stored.as_deref().unwrap_or_default()
+    }
+
+    /// Whether it asks for nothing that is kept in the document, which leaves out its `_routing` and `_ignored` as well.
+    pub fn is_empty(&self) -> bool {
+        self.names().is_empty() && !self.filter().enabled
     }
 
     /// The filter of `_source`: with `stored_fields` alone it is shown only when they name it.
@@ -58,6 +75,12 @@ pub(crate) struct Found {
 }
 
 impl Found {
+    /// As the last refresh left it.
+    pub const REFRESHED: Self = Self {
+        refresh: false,
+        realtime: false,
+    };
+
     /// What `query` asks for.
     pub fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
         Ok(Self {

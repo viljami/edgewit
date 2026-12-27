@@ -1,0 +1,19 @@
+[
+["\"actions\": null", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_ARRAY] but found [VALUE_NULL]", "at": [1, 91]}],
+["\"actions\": []", {"name": "s", "actions": [], "transitions": []}],
+["\"actions\": {\"delete\": {}}", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_ARRAY] but found [START_OBJECT]", "at": [1, 91]}],
+["\"actions\": \"x\"", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_ARRAY] but found [VALUE_STRING]", "at": [1, 91]}],
+["\"actions\": [[]]", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_OBJECT] but found [START_ARRAY]", "at": [1, 92]}],
+["\"transitions\": null", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_ARRAY] but found [VALUE_NULL]", "at": [1, 95]}],
+["\"transitions\": []", {"name": "s", "actions": [], "transitions": []}],
+["\"transitions\": {\"state_name\": \"s\"}", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_ARRAY] but found [START_OBJECT]", "at": [1, 95]}],
+["\"transitions\": [\"x\"]", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_OBJECT] but found [VALUE_STRING]", "at": [1, 96]}],
+["\"transitions\": [null]", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_OBJECT] but found [VALUE_NULL]", "at": [1, 96]}],
+["\"transitions\": [{}]", {"type": "illegal_argument_exception", "reason": "Transition state name is null"}],
+["\"transitions\": [{\"state_name\": null}]", {"type": "illegal_state_exception", "reason": "Can't get text on a VALUE_NULL at 1:111"}],
+["\"transitions\": [{\"state_name\": 1}]", {"type": "illegal_argument_exception", "reason": "Policy contains a transition in state=s pointing to a nonexistent state=1"}],
+["\"transitions\": [{\"state_name\": \"s\"}]", {"name": "s", "actions": [], "transitions": [{"state_name": "s"}]}],
+["\"transitions\": [{\"state_name\": \"s\", \"zz\": 1}]", {"type": "illegal_argument_exception", "reason": "Invalid field: [zz] found in Transition."}],
+["\"transitions\": [{\"state_name\": \"s\", \"conditions\": null}]", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_OBJECT] but found [VALUE_NULL]", "at": [1, 130]}],
+["\"zz\": 1", {"type": "illegal_argument_exception", "reason": "Invalid field: [zz] found in State."}]
+]

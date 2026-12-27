@@ -125,29 +125,30 @@ pub(super) fn render_hit<'a>(
         .filter_map(|value| value.as_bytes());
     let raw_source = sources.next().unwrap_or_default();
     // A custom routing is kept as a second `_source` value (ADR 0097).
-    if let Some(routing) = sources.next() {
+    let routing = sources
+        .next()
+        .filter(|_| !request.hit_meta.no_stored_fields);
+    if let Some(routing) = routing {
         out.insert("_routing".into(), String::from_utf8_lossy(routing).into());
     }
     let bytes = restrict::shown(meta, raw_source);
     if let Some(source) = shown_source(meta, request, &bytes)? {
         out.insert("_source".into(), source);
     }
-    if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
-        let docvalue = &request.docvalue_fields;
-        let mut shown =
-            fetch_fields::of_hit((meta, ""), (id, raw_source), &request.fields, docvalue)
-                .map_err(|err| err.on_shard(&meta.name))?;
+    let on_shard = |err: IndexError| err.on_shard(&meta.name);
+    let mut shown =
+        fetch_fields::of_hit((meta, ""), (id, raw_source), request).map_err(on_shard)?;
+    if !request.docvalue_fields.is_empty() {
         let of_hit = [
             (ID, id.into()),
             (INDEX, meta.name.as_str().into()),
             (SEQ_NO, stored_number(SEQ_NO).into()),
         ];
-        shown.extend(
-            fetch_fields::metadata(docvalue, &of_hit).map_err(|err| err.on_shard(&meta.name))?,
-        );
-        if !shown.is_empty() {
-            out.insert("fields".into(), Value::Object(shown));
-        }
+        let metadata = fetch_fields::metadata(&request.docvalue_fields, &of_hit);
+        shown.extend(metadata.map_err(on_shard)?);
+    }
+    if !shown.is_empty() {
+        out.insert("fields".into(), Value::Object(shown));
     }
     show_group(meta, request, hit, &mut out)?;
     if let Some(marker) = markers.on(hit.target, meta) {

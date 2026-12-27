@@ -235,7 +235,7 @@ pub(crate) fn answer(
     parsed: &mut search::request::SearchRequest,
     raw: &[u8],
 ) -> Result<Value, edgewit_core::error::IndexError> {
-    pit::no_slice(parsed, searched.index)?;
+    pit::outside(parsed, searched.index)?;
     let (targets, filters) = restrictions::targets(engine, searched.reader, searched.index)?;
     restrictions::refuse_unsafe(targets.iter().map(|(meta, _)| meta), raw)?;
     let targets = searched.only.keep(engine, searched.index, targets);

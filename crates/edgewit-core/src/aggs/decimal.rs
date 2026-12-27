@@ -188,8 +188,10 @@ impl Decimal {
     /// `magnitude` without an exponent. Both Java and Rust round the double's exact value, half to even.
     fn plain(&self, magnitude: f64) -> String {
         let text = match self.fraction.1 {
-            usize::MAX => magnitude.to_string(),
-            most => format!("{magnitude:.most$}"),
+            most if most < usize::MAX && magnitude.fract() != 0.0 => format!("{magnitude:.most$}"),
+            _ if (EVERY..LONG).contains(&magnitude) => long(magnitude),
+            // Java writes zeros past the digits that tell a number from the next one, as `to_string` does.
+            _ => magnitude.to_string(),
         };
         self.laid_out(&text)
     }
@@ -220,6 +222,25 @@ impl Decimal {
         }
         out
     }
+}
+
+/// Two to the 53rd: from here on, an `f64` has no longer every whole number.
+const EVERY: f64 = 9_007_199_254_740_992.0;
+
+/// Two to the 63rd, the end of Java's `long`.
+const LONG: f64 = 9_223_372_036_854_775_808.0;
+
+/// The digits that Java writes for a `magnitude` from [`EVERY`] to [`LONG`]: all but the last one or two, which are
+/// zeros where a step between two numbers is wide enough.
+fn long(magnitude: f64) -> String {
+    let n = to_i64(magnitude);
+    let lost = match n.ilog2() {
+        ..=57 => 1,
+        58..=60 => 10,
+        _ => 100,
+    };
+    let up = i64::from(lost > 1 && n % lost >= lost / 2);
+    ((n / lost + up) * lost).to_string()
 }
 
 /// `n`, not negative, with zeros after its first digit and `precision` more, a tie rounded up.

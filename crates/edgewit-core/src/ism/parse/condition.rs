@@ -1,7 +1,5 @@
 //! The condition of a transition.
 
-use serde_json::json;
-
 use super::{bodies, budget, count, invalid, invalid_field, size, time};
 use crate::{
     error::IndexError,
@@ -12,24 +10,33 @@ use crate::{
 
 /// Reads the object `conditions`, which has at most one of them.
 pub(super) fn read(conditions: &Node) -> Result<Condition, IndexError> {
-    let fields = conditions.fields().unwrap_or_default();
+    let fields = bodies::object(conditions)?;
     if fields.len() > 1 {
         return Err(invalid("Cannot provide more than one Transition condition"));
     }
     let Some(field) = fields.first() else {
         return Ok(Condition::Always);
     };
-    let (key, node, value) = (field.name.as_str(), &field.value, &field.value.to_value());
+    let (key, node) = (field.name.as_str(), &field.value);
     Ok(match key {
-        "min_index_age" => Condition::MinIndexAge(time(key, value)?),
-        "min_doc_count" => Condition::MinDocCount(count(value)?),
-        "min_size" => Condition::MinSize(size(key, value)?),
-        "min_rollover_age" => Condition::MinRolloverAge(time(key, value)?),
-        "min_state_age" => Condition::MinStateAge(time(key, &json!(text(node)?))?),
+        "min_index_age" => Condition::MinIndexAge(time(key, node)?),
+        "min_doc_count" => {
+            let refusal = "Transition doc count condition must be greater than 0";
+            Condition::MinDocCount(count(node, 1, refusal)?)
+        }
+        "min_size" => {
+            let refusal = "Transition size condition must be greater than 0";
+            Condition::MinSize(size(key, node, refusal)?)
+        }
+        "min_rollover_age" => Condition::MinRolloverAge(time(key, node)?),
+        "min_state_age" => Condition::MinStateAge(time(key, node)?),
         "no_alias" => Condition::NoAlias(given::flag(node)?),
         "cron" => Condition::Cron(times(node)?),
-        "max_total_size" => Condition::MaxTotalSize(size(key, value)?),
-        "min_free_disk" => Condition::MinFreeDisk(budget::free(key, value)?),
+        "max_total_size" => {
+            let refusal = "Transition total size condition must be greater than 0";
+            Condition::MaxTotalSize(size(key, node, refusal)?)
+        }
+        "min_free_disk" => Condition::MinFreeDisk(budget::free(key, &node.to_value())?),
         _ => return Err(invalid_field(key, "Conditions")),
     })
 }

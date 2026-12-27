@@ -9,11 +9,16 @@ use axum::{
     http::{Method, StatusCode, Uri},
     response::Response,
 };
-use edgewit_core::{error::IndexError, json_tree::Node, search};
-use serde_json::json;
+use edgewit_core::{
+    error::IndexError,
+    json_tree::Node,
+    search::{self, Target},
+};
+use serde_json::{Value, json};
 
 use super::url_query;
 use crate::{
+    documents::wanted::{Found, Shown},
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
@@ -33,6 +38,10 @@ const PARAMS: &[&str] = &[
     "lenient",
     "preference",
     "routing",
+    "stored_fields",
+    "_source",
+    "_source_excludes",
+    "_source_includes",
 ];
 
 type Params = Query<Vec<(String, String)>>;
@@ -106,25 +115,63 @@ async fn answer(
     let parsed = parse(&body).map_err(OpenSearchError::from)?;
     let engine = state.engine;
     let routing = crate::documents::read::routing(query);
+    let shown = Shown::beside(query).map_err(OpenSearchError::from)?;
     let (name, explained) = blocking(move || {
         // As in OpenSearch, the routing of an alias does not count here.
         let name = engine.catalog().single_index(&index)?;
         let (meta, shard) = engine.read_index_routed(&name, &id, routing.as_deref())?;
         let (_, filters) = restrictions::targets(&engine, &reader, &index)?;
         let explained = search::explain::explain(&meta, &shard, &parsed, &filters, &id)?;
-        Ok(((meta.name, id), explained))
+        let target = (meta, shard);
+        let explained = match explained {
+            Some((matched, explanation)) => {
+                let mut answer = json!({"matched": matched, "explanation": explanation});
+                if let Some(shown) = shown {
+                    answer["get"] = part(&reader, &target, &id, &shown)?;
+                }
+                Some(answer)
+            }
+            None => None,
+        };
+        Ok(((target.0.name, id), explained))
     })
     .await?;
     let (index, id) = name;
-    let Some((matched, explanation)) = explained else {
+    let Some(mut answer) = explained else {
         let answer = json!({"_index": index, "_id": id, "matched": false});
         let mut response = render::json(&answer, pretty);
         *response.status_mut() = StatusCode::NOT_FOUND;
         return Err(response);
     };
-    let answer =
-        json!({"_index": index, "_id": id, "matched": matched, "explanation": explanation});
+    answer["_index"] = index.into();
+    answer["_id"] = id.into();
     Ok(render::json(&answer, pretty))
+}
+
+/// What `shown` asks for of document `id`, as the last refresh left it.
+fn part(reader: &Reader, target: &Target, id: &str, shown: &Shown) -> Result<Value, IndexError> {
+    let Some(found) = reader.document(target, id, (Found::REFRESHED, shown))? else {
+        return Ok(json!({"found": false}));
+    };
+    let mut out = json!({
+        "_seq_no": found.stored.seq_no,
+        "_primary_term": target.1.primary_term(),
+        "found": true,
+    });
+    if let Some(routing) = found.stored.routing {
+        out["_routing"] = routing.into();
+    }
+    if !found.ignored.is_empty() {
+        out["_ignored"] = found.ignored.into();
+    }
+    if !found.fields.is_empty() {
+        out["fields"] = found.fields.into();
+    }
+    let filter = shown.filter();
+    if let (true, Some(source)) = (filter.enabled, found.source) {
+        out["_source"] = filter.apply(source).into();
+    }
+    Ok(out)
 }
 
 /// The query of an `_explain` body: `{"query": ...}` and nothing else.

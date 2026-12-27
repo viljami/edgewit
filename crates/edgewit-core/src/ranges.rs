@@ -362,6 +362,34 @@ pub fn shown(of: &FieldType, value: &Value, show: &dyn Fn(&Indexed) -> Value) ->
     }
 }
 
+/// What `stored_fields` shows of a `value`, a range that an index took: Java's text of it, such as `[1 : 5)`, whose dates
+/// are milliseconds. An end that is not given is the outermost one, and in the range.
+#[must_use]
+pub fn stored(of: &FieldType, value: &Value) -> Option<String> {
+    let code = read(of, "", value, true).ok()?;
+    let [low, high] = split(&code, of).next()?;
+    let [least, most] = End::outermost(of);
+    let is_out = |param| value.get(param).is_some_and(|end| !end.is_null());
+    let given = |end: End, outermost: End, is_out: bool, above: bool| {
+        let moved = is_out && end != outermost;
+        let end = if moved { end.next(of, above)? } else { end };
+        Some(match end {
+            End::Address(_) => ip::decode(&end.code())?,
+            end => end.shown(of),
+        })
+    };
+    let [after, before] = ["gt", "lt"].map(is_out);
+    let (low, high) = (
+        given(low, least, after, false)?,
+        given(high, most, before, true)?,
+    );
+    let [open, close] = [
+        if after { '(' } else { '[' },
+        if before { ')' } else { ']' },
+    ];
+    Some(format!("{open}{low} : {high}{close}"))
+}
+
 /// How the ranges of a document lie to that of a query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Relation {

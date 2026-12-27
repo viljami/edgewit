@@ -8,6 +8,7 @@ use edgewit_core::{
     restrict::{self, Restriction},
     search::{
         Filters, Target,
+        fetch_fields::stored,
         query::{Bool, Query},
     },
     store::StoredDoc,
@@ -15,7 +16,7 @@ use edgewit_core::{
 use serde_json::{Map, Value};
 
 use super::Reader;
-use crate::documents::wanted::Found;
+use crate::documents::wanted::{Found, Shown};
 
 /// A document that its reader may see.
 pub(crate) struct Document {
@@ -23,13 +24,15 @@ pub(crate) struct Document {
     pub stored: StoredDoc,
     /// `None` when the mappings turn `_source` off (ADR 0365).
     pub source: Option<Map<String, Value>>,
+    /// The fields among those asked for that the index has stored.
+    pub fields: Map<String, Value>,
     /// The fields with values that did not fit them.
     pub ignored: Vec<String>,
 }
 
 impl Reader {
-    /// Document `id` on `target`, found as `how` says, without what the user's roles hide; `None` when there is none,
-    /// or when they hide all of it. Where they hide documents, it is read as the last refresh left it, as OpenSearch
+    /// Document `id` on `target`, found as `how` says, with what `shown` asks for and without what the user's roles
+    /// hide; `None` when there is none, or when they hide all of it. Where they hide documents, it is read as the last refresh left it, as OpenSearch
     /// does: their query is checked on what is answered, not on an older version of it.
     ///
     /// # Errors
@@ -39,7 +42,7 @@ impl Reader {
         &self,
         target: &Target,
         id: &str,
-        how: Found,
+        (how, shown): (Found, &Shown),
     ) -> Result<Option<Document>, IndexError> {
         let (meta, shard) = target;
         let restriction = self.restriction(meta)?.unwrap_or_default();
@@ -50,9 +53,13 @@ impl Reader {
             }
             None => how.read(shard, id)?,
         };
-        let Some((stored, ignored)) = found else {
+        let Some((mut stored, mut ignored)) = found else {
             return Ok(None);
         };
+        if shown.is_empty() {
+            stored.routing = None;
+            ignored.clear();
+        }
         let source = serde_json::from_str(&stored.source).map_err(io::Error::other)?;
         let Restriction { fields, masks, .. } = restriction;
         let (source, ignored) = match fields {
@@ -66,9 +73,17 @@ impl Reader {
             Some(masks) => restrict::mask::source(&*masks.0, &meta.mappings, source),
             None => source,
         };
+        let names = shown.names();
+        let fields = if names.is_empty() {
+            Map::new()
+        } else {
+            let whole = Value::Object(source.clone()).to_string();
+            stored::of_document(&meta.mappings, (id, &whole), names)?
+        };
         let rule = &meta.mappings.source;
         Ok(Some(Document {
             stored,
+            fields,
             source: rule.enabled.then(|| rule.of(source)),
             ignored,
         }))

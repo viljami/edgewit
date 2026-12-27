@@ -14,7 +14,7 @@ use crate::{
         self, SearchResult, Target,
         nested::{inner_hits::InnerHits, is_under},
         query::{Bool, Query},
-        request::{Among, SearchRequest, SortSpec, is_default},
+        request::{Among, HitMeta, SearchRequest, SortSpec, is_default},
         source::SourceFilter,
     },
 };
@@ -82,6 +82,12 @@ pub(super) fn objects(
             },
             fields: Vec::new(),
             docvalue_fields: Vec::new(),
+            stored_fields: Vec::new(),
+            // An object of a bucket has its `_id`, whatever `request` says.
+            hit_meta: HitMeta {
+                no_stored_fields: false,
+                ..request.hit_meta
+            },
             highlight: None,
             ..of_bucket(base, query.clone(), request)
         };

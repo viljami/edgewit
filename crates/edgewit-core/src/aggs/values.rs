@@ -244,6 +244,7 @@ impl Typed {
         match self {
             Self::Date(format) => Some(date_render::render(format, to_i64(value))),
             Self::Bool => Some((value != 0.0).to_string()),
+            Self::Unsigned => Some(super::render::java_double(value)),
             _ => None,
         }
     }

@@ -137,7 +137,8 @@ fn bucketed(
                 interval: *interval,
                 offset: *offset,
             };
-            let next = |key: &Key| Key::Double(grid.round(as_f64(key) + interval));
+            // Half an interval more, so that no rounding keeps the key where it is.
+            let next = |key: &Key| Key::Double(grid.round(as_f64(key) + interval + interval / 2.0));
             let bounds = plan.extended.map(|bound| grid.round(bound));
             histogram(agg, plan, buckets, frame, (bounds, next), charge)
         }
@@ -221,13 +222,10 @@ pub(crate) fn shown_key(kind: &AggKind, plan: &Plan, key: &Key) -> (Value, Optio
         (AggKind::DateHistogram { zone, .. } | AggKind::AutoDates(AutoDates { zone, .. }), _) => {
             plan.typed.text_in(as_f64(key), zone)
         }
-        (
-            AggKind::Terms { .. }
-            | AggKind::RareTerms(_)
-            | AggKind::Significant(_)
-            | AggKind::Histogram { .. },
-            Key::Long(_) | Key::Double(_),
-        ) => plan.text(as_f64(key)),
+        (AggKind::Histogram { .. }, _) => plan.text(as_f64(key)),
+        (AggKind::Terms { .. } | AggKind::RareTerms(_) | AggKind::Significant(_), _) => {
+            plan.text_of_key(key, matches!(kind, AggKind::RareTerms(_)))
+        }
         _ => None,
     };
     let shown = match kind {

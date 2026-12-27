@@ -3,7 +3,7 @@
 use serde_json::{Map, Value, json};
 
 use super::{
-    super::{request::RangeSpec, zone::Zone},
+    super::{request::RangeSpec, values::Typed, zone::Zone},
     Agg, Bucket, Plan, java_double, number, render,
 };
 use crate::{
@@ -54,8 +54,12 @@ pub(super) fn range(
         for (name, x) in [("from", from), ("to", to)] {
             if let Some(x) = x {
                 bounds.insert(name.into(), number(x));
-                if let Some(text) = shown(x) {
-                    bounds.insert(format!("{name}_as_string"), text.into());
+                let text = match zone {
+                    Some(_) => shown(x).map(Value::String),
+                    None => super::metrics::text(plan, x, plan.typed == Typed::Unsigned),
+                };
+                if let Some(text) = text {
+                    bounds.insert(format!("{name}_as_string"), text);
                 }
             }
         }

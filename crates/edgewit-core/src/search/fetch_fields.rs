@@ -20,7 +20,7 @@ use crate::{
     mapping::{FieldType, Mappings},
     moment::{Moment, Unit},
     ranges, restrict,
-    search::column::Num,
+    search::{column::Num, request::SearchRequest},
     sql::rows::value_at,
     vector::read::encode,
 };
@@ -28,18 +28,23 @@ use crate::{
 use chosen::{Chosen, is_count, is_number, resolve};
 pub use spec::{FieldSpec, of_object, parse};
 
-/// The `fields` of one hit in `scope` of an index, from its id and `_source` as it is stored. `docvalue_fields` have the
-/// values that the mappings leave out of `_source` too (ADR 0365).
+/// The `fields` of one hit in `scope` of an index as `request` asks for them, from its id and its document as it is on
+/// disk. `docvalue_fields` and `stored_fields` have the values that the mappings leave out of `_source` too (ADR 0365).
 ///
 /// # Errors
 ///
-/// Those of [`render`], and `illegal_argument_exception` for `fields` of an index without `_source`.
+/// Those of [`render`] and of [`stored::of_hit`], and `illegal_argument_exception` for `fields` of an index without
+/// `_source`.
 pub fn of_hit(
     (meta, scope): (&IndexMeta, &str),
-    (id, stored): (&str, &[u8]),
-    requested: &[FieldSpec],
-    docvalue: &[FieldSpec],
+    (id, kept): (&str, &[u8]),
+    request: &SearchRequest,
 ) -> Result<Map<String, Value>, IndexError> {
+    let (requested, docvalue) = (&*request.fields, &*request.docvalue_fields);
+    let names = &*request.stored_fields;
+    if requested.is_empty() && docvalue.is_empty() && names.is_empty() {
+        return Ok(Map::new());
+    }
     let seen = &meta.mappings.source;
     if !(seen.enabled || requested.is_empty()) {
         return Err(IndexError::illegal_argument(format!(
@@ -49,12 +54,21 @@ pub fn of_hit(
     }
     let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
     let of = (&meta.mappings, scope);
-    let whole = text(&restrict::source(meta, stored));
-    if seen.is_whole() {
+    let whole = text(&restrict::source(meta, kept));
+    if seen.is_whole() && names.is_empty() {
         return render(of, (id, &whole), requested, docvalue);
     }
-    let mut shown = render(of, (id, &whole), &[], docvalue)?;
-    let source = text(&restrict::shown(meta, stored));
+    // As OpenSearch fetches them: the values of `docvalue_fields` follow the stored ones, and `fields` replaces both.
+    let mut shown = stored::of_hit((meta, scope), (id, kept), names)?;
+    for (name, values) in render(of, (id, &whole), &[], docvalue)? {
+        match (shown.get_mut(&name), values) {
+            (Some(Value::Array(before)), Value::Array(values)) => before.extend(values),
+            (_, values) => {
+                shown.insert(name, values);
+            }
+        }
+    }
+    let source = text(&restrict::shown(meta, kept));
     shown.extend(render(of, (id, &source), requested, &[])?);
     Ok(shown)
 }
@@ -403,6 +417,7 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
 
 mod chosen;
 mod spec;
+pub mod stored;
 
 #[cfg(test)]
 mod tests;

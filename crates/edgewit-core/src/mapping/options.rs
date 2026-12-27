@@ -2,7 +2,7 @@
 //! `nested` with its own ([`super::nesting`]), the leaf parameters `index`,
 //! `doc_values`, `store` and `ignore_above`, and a date's `print_format`. `GET` shows them as they were
 //! given; `dynamic` and `enabled` decide which document fields are checked and indexed, and [`super::access`] what
-//! `index`, `doc_values` and `ignore_above` mean. `store` changes nothing.
+//! `index`, `doc_values` and `ignore_above` mean. What has `store`, `stored_fields` shows (ADR 0367).
 
 use std::collections::BTreeMap;
 

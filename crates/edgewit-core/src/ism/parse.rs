@@ -7,7 +7,7 @@ mod shrink;
 
 use serde_json::{Map, Value};
 
-pub(super) use self::bodies::misplaced;
+pub(super) use self::bodies::{list, misplaced};
 use self::fields::nothing;
 use super::{
     Action, ActionKind, IsmTemplate, Retry, Rollover, Snapshot, State, Transition, budget,
@@ -15,7 +15,9 @@ use super::{
 };
 use crate::{
     error::IndexError,
+    if_match,
     json_tree::{Kind, Node},
+    search::{given, params::text},
     units,
 };
 
@@ -31,38 +33,45 @@ pub(super) fn invalid_field(key: &str, of: &str) -> IndexError {
     invalid(format!("Invalid field: [{key}] found in {of}."))
 }
 
-pub(super) fn time(key: &str, value: &Value) -> Result<String, IndexError> {
-    let text = value
-        .as_str()
-        .map_or_else(|| value.to_string(), str::to_owned);
-    units::given_ms(&text).map(|_| text.clone()).ok_or_else(|| {
-        invalid(format!(
+/// The time `node`, a text or a number, as given.
+pub(super) fn time(key: &str, node: &Node) -> Result<String, IndexError> {
+    let text = text(node)?;
+    if units::given_ms(&text).is_none() {
+        return Err(invalid(format!(
             "failed to parse setting [{key}] with value [{text}] as a time value: unit is missing or unrecognized"
-        ))
-    })
+        )));
+    }
+    Ok(text)
 }
 
-pub(super) fn size(key: &str, value: &Value) -> Result<String, IndexError> {
-    let text = value
-        .as_str()
-        .map_or_else(|| value.to_string(), str::to_owned);
-    units::bytes(&text).map(|_| text.clone()).ok_or_else(|| {
-        invalid(format!(
+/// The size `node` as given; for one of nothing the error `refusal`.
+pub(super) fn size(key: &str, node: &Node, refusal: &str) -> Result<String, IndexError> {
+    let text = text(node)?;
+    // OpenSearch reads these two without a unit.
+    let bytes = match text.trim() {
+        "0" | "-1" => Some(0),
+        text => units::bytes(text),
+    };
+    match bytes {
+        Some(0) => Err(invalid(refusal)),
+        Some(_) => Ok(text),
+        None => Err(IndexError::parse(format!(
             "failed to parse setting [{key}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
-        ))
-    })
+        ))),
+    }
 }
 
-pub(super) fn count(value: &Value) -> Result<u64, IndexError> {
-    value
-        .as_u64()
-        .or_else(|| value.as_str().and_then(|text| text.parse().ok()))
-        .ok_or_else(|| {
-            let text = value
-                .as_str()
-                .map_or_else(|| value.to_string(), str::to_owned);
-            invalid(format!("For input string: \"{text}\""))
-        })
+/// A whole number as `longValue` reads one, or the error `less` for one below `least`.
+pub(super) fn count(node: &Node, least: u64, less: &str) -> Result<u64, IndexError> {
+    let number = match node.kind {
+        Kind::Number(_) | Kind::String(_) => if_match::long(&node.to_value())?,
+        // Refused with the name of its token.
+        _ => i64::from(given::int(node)?),
+    };
+    let number = u64::try_from(number).ok();
+    number
+        .filter(|number| *number >= least)
+        .ok_or_else(|| invalid(less))
 }
 
 pub(super) fn object<'a>(
@@ -86,156 +95,168 @@ pub(super) fn field<'a>(node: &'a Node, name: &str) -> Option<&'a Node> {
     Some(&field.value)
 }
 
-/// The items of a list; one value stands for a list of it, and `null` for an empty one.
-pub(super) fn items(node: &Node) -> &[Node] {
-    match &node.kind {
-        Kind::Array(items) => items,
-        Kind::Null => &[],
-        _ => std::slice::from_ref(node),
-    }
-}
-
 pub(super) fn parse_state(node: &Node) -> Result<State, IndexError> {
-    let empty = Map::new();
-    let value = node.to_value();
-    let state = object(Some(&value), &empty);
-    if let Some(key) = state
-        .keys()
-        .find(|key| !["name", "actions", "transitions"].contains(&key.as_str()))
-    {
-        return Err(invalid_field(key, "State"));
+    let (mut name, mut actions, mut transitions) = (None, Vec::new(), Vec::new());
+    for field in bodies::object(node)? {
+        let value = &field.value;
+        match field.name.as_str() {
+            "name" => name = Some(text(value)?),
+            "actions" => {
+                let given = bodies::list(value)?.iter().map(parse_action);
+                actions = given.collect::<Result<_, _>>()?;
+            }
+            "transitions" => {
+                let given = bodies::list(value)?.iter().map(parse_transition);
+                transitions = given.collect::<Result<_, _>>()?;
+            }
+            key => return Err(invalid_field(key, "State")),
+        }
     }
-    let name = state
-        .get("name")
-        .and_then(Value::as_str)
-        .ok_or_else(|| invalid("name is null"))?
-        .to_owned();
-    let actions = field(node, "actions")
-        .map_or(&[][..], items)
-        .iter()
-        .map(parse_action)
-        .collect::<Result<Vec<_>, _>>()?;
-    let transitions = field(node, "transitions")
-        .map_or(&[][..], items)
-        .iter()
-        .map(parse_transition)
-        .collect::<Result<Vec<_>, _>>()?;
     Ok(State {
-        name,
+        name: name.ok_or_else(|| invalid("State name is null"))?,
         actions,
         transitions,
     })
 }
 
 pub(super) fn parse_action(action: &Node) -> Result<Action, IndexError> {
-    let mut parsed = Action {
-        timeout: None,
-        retry: Retry::default(),
-        kind: ActionKind::Delete,
-    };
-    let mut kind = None;
-    for field in action.fields().unwrap_or_default() {
-        let (key, node, value) = (&field.name, &field.value, &field.value.to_value());
-        match key.as_str() {
-            "timeout" => parsed.timeout = Some(time("timeout", value)?),
-            "retry" => parsed.retry = parse_retry(value)?,
-            "custom_action" | "custom" => return Err(invalid_field(key, "Actions")),
-            "delete" => kind = Some(nothing(value, ActionKind::Delete)?),
-            "close" => kind = Some(nothing(value, ActionKind::Close)?),
-            "open" => kind = Some(nothing(value, ActionKind::Open)?),
-            "read_only" => kind = Some(nothing(value, ActionKind::ReadOnly)?),
-            "read_write" => kind = Some(nothing(value, ActionKind::ReadWrite)?),
-            "replica_count" => {
-                kind = Some(ActionKind::ReplicaCount(fields::REPLICAS.parse(value)?));
+    let (mut timeout, mut retry, mut kind) = (None, Retry::default(), None);
+    for field in bodies::object(action)? {
+        let (key, node) = (&field.name, &field.value);
+        kind = Some(match key.as_str() {
+            "timeout" => {
+                timeout = Some(parse_timeout(node)?);
+                continue;
             }
-            "index_priority" => {
-                kind = Some(ActionKind::IndexPriority(fields::PRIORITY.parse(value)?));
+            "retry" => {
+                retry = parse_retry(node)?;
+                continue;
             }
-            "force_merge" => kind = Some(ActionKind::ForceMerge(fields::SEGMENTS.parse(value)?)),
-            "rollover" => kind = Some(ActionKind::Rollover(parse_rollover(value)?)),
-            "snapshot" => kind = Some(ActionKind::Snapshot(parse_snapshot(value)?)),
-            "alias" => kind = Some(bodies::alias(node)?),
-            "allocation" => kind = Some(bodies::allocation(node)?),
-            "notification" => kind = Some(bodies::notification(node)?),
-            "rollup" => kind = Some(bodies::rollup(node)?),
-            "transform" => kind = Some(bodies::transform(node)?),
-            "shrink" => kind = Some(shrink::read(node)?),
+            "delete" => nothing(node, ActionKind::Delete)?,
+            "close" => nothing(node, ActionKind::Close)?,
+            "open" => nothing(node, ActionKind::Open)?,
+            "read_only" => nothing(node, ActionKind::ReadOnly)?,
+            "read_write" => nothing(node, ActionKind::ReadWrite)?,
+            "replica_count" => ActionKind::ReplicaCount(fields::REPLICAS.parse(node)?),
+            "index_priority" => ActionKind::IndexPriority(fields::PRIORITY.parse(node)?),
+            "force_merge" => ActionKind::ForceMerge(fields::SEGMENTS.parse(node)?),
+            "rollover" => ActionKind::Rollover(parse_rollover(node)?),
+            "snapshot" => ActionKind::Snapshot(parse_snapshot(node)?),
+            "alias" => bodies::alias(node)?,
+            "allocation" => bodies::allocation(node)?,
+            "notification" => bodies::notification(node)?,
+            "rollup" => bodies::rollup(node)?,
+            "transform" => bodies::transform(node)?,
+            "shrink" => shrink::read(node)?,
             name if UNSUPPORTED_ACTIONS.contains(&name) => {
                 return Err(invalid(format!(
                     "Edgewit does not run the ISM action [{name}]"
                 )));
             }
             _ => return Err(invalid_field(key, "Actions")),
-        }
+        });
     }
-    parsed.kind = kind.ok_or_else(|| invalid("Invalid field: [null] found in Actions."))?;
-    Ok(parsed)
-}
-
-pub(super) fn parse_snapshot(value: &Value) -> Result<Snapshot, IndexError> {
-    let (mut repository, mut snapshot) = (None, None);
-    let empty = Map::new();
-    for (key, value) in object(Some(value), &empty) {
-        let text = value
-            .as_str()
-            .map_or_else(|| value.to_string(), str::to_owned);
-        match key.as_str() {
-            "repository" => repository = Some(text),
-            "snapshot" => snapshot = Some(text),
-            _ => return Err(invalid_field(key, "SnapshotAction")),
-        }
-    }
-    Ok(Snapshot {
-        repository: repository
-            .ok_or_else(|| invalid("SnapshotAction repository must be specified"))?,
-        snapshot: snapshot.ok_or_else(|| invalid("SnapshotAction snapshot must be specified"))?,
+    Ok(Action {
+        timeout,
+        retry,
+        kind: kind.ok_or_else(|| invalid("Action inside state is null"))?,
     })
 }
 
-pub(super) fn parse_retry(value: &Value) -> Result<Retry, IndexError> {
-    let mut retry = Retry::default();
-    let empty = Map::new();
-    for (key, value) in object(Some(value), &empty) {
-        match key.as_str() {
-            "count" => retry.count = count(value)?,
-            "backoff" => {
-                retry.backoff = value.as_str().unwrap_or_default().to_ascii_lowercase();
-            }
-            "delay" => retry.delay = time("delay", value)?,
-            _ => return Err(invalid_field(key, "ActionRetry")),
+fn parse_timeout(node: &Node) -> Result<String, IndexError> {
+    if !matches!(node.kind, Kind::String(_)) {
+        let found = node.token();
+        return Err(invalid(format!(
+            "Invalid token: [{found}] for ActionTimeout"
+        )));
+    }
+    time("timeout", node)
+}
+
+fn parse_snapshot(node: &Node) -> Result<Snapshot, IndexError> {
+    let (mut repository, mut snapshot) = (None, None);
+    for field in bodies::object(node)? {
+        match field.name.as_str() {
+            "repository" => repository = Some(text(&field.value)?),
+            "snapshot" => snapshot = Some(text(&field.value)?),
+            key => return Err(invalid_field(key, "SnapshotAction")),
         }
     }
+    let missing = |name| invalid(format!("SnapshotAction {name} must be specified"));
+    Ok(Snapshot {
+        repository: repository.ok_or_else(|| missing("repository"))?,
+        snapshot: snapshot.ok_or_else(|| missing("snapshot"))?,
+    })
+}
+
+/// Reads `retry`. OpenSearch passes over names that it does not know; here they are refused.
+fn parse_retry(node: &Node) -> Result<Retry, IndexError> {
+    let mut retry = Retry::default();
+    let mut times = None;
+    for field in bodies::object(node)? {
+        let value = &field.value;
+        match field.name.as_str() {
+            "count" => {
+                let less = "Count for ActionRetry must be a non-negative number";
+                times = Some(count(value, 0, less)?);
+            }
+            "backoff" => retry.backoff = backoff(&text(value)?)?,
+            "delay" => retry.delay = time("delay", value)?,
+            key => return Err(invalid_field(key, "ActionRetry")),
+        }
+    }
+    retry.count = times.ok_or_else(|| invalid("ActionRetry count is null"))?;
     Ok(retry)
 }
 
-pub(super) fn parse_rollover(value: &Value) -> Result<Rollover, IndexError> {
+fn backoff(text: &str) -> Result<String, IndexError> {
+    let name = text.to_ascii_lowercase();
+    if ["exponential", "constant", "linear"].contains(&name.as_str()) {
+        return Ok(name);
+    }
+    Err(invalid(format!(
+        "No enum constant org.opensearch.indexmanagement.spi.indexstatemanagement.model.ActionRetry.Backoff.{}",
+        text.to_uppercase()
+    )))
+}
+
+fn parse_rollover(node: &Node) -> Result<Rollover, IndexError> {
     let mut rollover = Rollover::default();
-    let empty = Map::new();
-    for (key, value) in object(Some(value), &empty) {
-        match key.as_str() {
-            "min_size" => rollover.min_size = Some(size(key, value)?),
-            "min_primary_shard_size" => rollover.min_primary_shard_size = Some(size(key, value)?),
-            "min_doc_count" => rollover.min_doc_count = Some(count(value)?),
+    for field in bodies::object(node)? {
+        let (key, value) = (field.name.as_str(), &field.value);
+        match key {
+            "min_size" => {
+                let refusal = "RolloverAction minSize value must be greater than 0";
+                rollover.min_size = Some(size(key, value, refusal)?);
+            }
+            "min_primary_shard_size" => {
+                let refusal =
+                    "RolloverActionConfig minPrimaryShardSize value must be greater than 0";
+                rollover.min_primary_shard_size = Some(size(key, value, refusal)?);
+            }
+            "min_doc_count" => {
+                let refusal = "RolloverAction minDocs value must be greater than 0";
+                rollover.min_doc_count = Some(count(value, 1, refusal)?);
+            }
             "min_index_age" => rollover.min_index_age = Some(time(key, value)?),
-            "copy_alias" => rollover.copy_alias = value.as_bool().unwrap_or(false),
+            "copy_alias" => rollover.copy_alias = given::flag(value)?,
             _ => return Err(invalid_field(key, "RolloverAction")),
         }
     }
     Ok(rollover)
 }
 
-pub(super) fn parse_transition(node: &Node) -> Result<Transition, IndexError> {
+fn parse_transition(node: &Node) -> Result<Transition, IndexError> {
     let (mut state_name, mut conditions) = (None, None);
-    for field in node.fields().unwrap_or_default() {
+    for field in bodies::object(node)? {
         match field.name.as_str() {
-            "state_name" => state_name = field.value.as_str().map(str::to_owned),
-            "conditions" if matches!(field.value.kind, Kind::Null) => conditions = None,
+            "state_name" => state_name = Some(text(&field.value)?),
             "conditions" => conditions = Some(condition::read(&field.value)?),
             key => return Err(invalid_field(key, "Transition")),
         }
     }
     Ok(Transition {
-        state_name: state_name.ok_or_else(|| invalid("state_name is null"))?,
+        state_name: state_name.ok_or_else(|| invalid("Transition state name is null"))?,
         conditions,
     })
 }

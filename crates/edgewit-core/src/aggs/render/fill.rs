@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{
     super::{histogram::limits::Span, state::empty},
-    Agg, AggKind, Bucket, IndexError, Key, as_f64, to_i64,
+    Agg, AggKind, Bucket, IndexError, Key, as_f64, java_double, to_i64,
 };
 
 /// OpenSearch's `search.max_buckets` default.
@@ -63,8 +63,6 @@ pub fn fill(
     let limit = max_buckets();
     let mut key = template(start);
     while as_f64(&key) <= end {
-        // Every step adds a bucket, so this also ends a walk whose key stops growing (an interval below the
-        // precision of a large key).
         if filled.len() == limit {
             return Err(IndexError::too_many_buckets(
                 limit,
@@ -72,16 +70,35 @@ pub fn fill(
             ));
         }
         match existing.peek() {
-            Some((next_key, _)) if *next_key == key => {
+            // The keys of the documents lead, which are not in steps of the interval where an `f64` has no such numbers.
+            Some((next_key, _)) if as_f64(next_key) <= as_f64(&key) => {
                 if let Some(entry) = existing.next() {
+                    key = entry.0.clone();
                     filled.push(entry);
                 }
             }
             _ => filled.push((key.clone(), empty(&agg.subs))),
         }
-        key = next(&key);
+        let after = next(&key);
+        if as_f64(&after) <= as_f64(&key) && existing.peek().is_some() {
+            return Err(stuck(agg, as_f64(&key)));
+        }
+        key = after;
     }
     filled.extend(existing);
     *buckets = filled;
     Ok(())
+}
+
+/// The error for an interval that is lost in the precision of `key`.
+fn stuck(agg: &Agg, key: f64) -> IndexError {
+    let interval = match agg.kind {
+        AggKind::Histogram { interval, .. } => interval,
+        _ => 0.0,
+    };
+    let [key, interval] = [key, interval].map(java_double);
+    IndexError::illegal_argument(format!(
+        "Failed to advance histogram bucket key [{key}] with interval [{interval}]"
+    ))
+    .in_reduce()
 }

@@ -2,6 +2,7 @@
 //! `x,y` or WKT. A third number is an altitude, which nothing reads.
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/xy-point/>
 
+use num_traits::AsPrimitive;
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -10,6 +11,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     geo::shape::{Dialect, Geometry, Place, Reading, Surface, wkt},
     java_number,
+    search::describe::java_float,
 };
 
 /// Reads the point `value`.
@@ -43,6 +45,18 @@ pub fn shown(value: &Value, as_text: bool) -> Vec<Value> {
         json!({"coordinates": [place.x, place.y], "type": "Point"})
     };
     places.into_iter().map(show).collect()
+}
+
+/// The points of `value`, a list of them or one, as Java writes them.
+#[must_use]
+pub fn stored(value: &Value) -> Vec<Value> {
+    let mut places = Vec::new();
+    add(value, &mut places);
+    let show = |place: &Place| {
+        let [x, y] = [place.x, place.y].map(|number| java_float(number.as_()));
+        format!("XYPoint({x},{y})").into()
+    };
+    places.iter().map(show).collect()
 }
 
 fn add(value: &Value, out: &mut Vec<Place>) -> bool {

@@ -12,7 +12,7 @@ use axum::{
     http::{Method, StatusCode, Uri},
     response::Response,
 };
-use edgewit_core::{engine::Engine, if_version::IfVersion, search::source::SourceFilter};
+use edgewit_core::{engine::Engine, if_version::IfVersion};
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -52,7 +52,7 @@ pub async fn get(
     params::check(&uri, &query, READ_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let read = Read::parse(&query)?;
-    let filter = read.filter.clone();
+    let filter = read.shown.filter();
     let reader = Reader::new(caller.as_deref());
     let (name, id, found) = lookup(engine, reader, (index, id), read).await?;
     let Some(Doc {
@@ -62,6 +62,7 @@ pub async fn get(
         routing,
         ignored,
         source,
+        fields,
     }) = found
     else {
         let body = json!({"_index": name, "_id": id, "found": false});
@@ -84,6 +85,9 @@ pub async fn get(
         body["_ignored"] = ignored.into();
     }
     body["found"] = true.into();
+    if !fields.is_empty() {
+        body["fields"] = fields.into();
+    }
     if let (true, Some(source)) = (filter.enabled, source) {
         body["_source"] = Value::Object(filter.apply(source));
     }
@@ -175,11 +179,13 @@ struct Doc {
     ignored: Vec<String>,
     /// `None` when the mappings turn `_source` off.
     source: Option<Map<String, Value>>,
+    /// The fields that `stored_fields` names.
+    fields: Map<String, Value>,
 }
 
 /// What a read asks for besides its document.
 struct Read {
-    filter: SourceFilter,
+    shown: Shown,
     version: IfVersion,
     how: Found,
     routing: Option<String>,
@@ -191,7 +197,7 @@ impl Read {
         let version = wanted::version(query)?;
         version.validate()?;
         Ok(Self {
-            filter: Shown::parse(query)?.filter(),
+            shown: Shown::parse(query)?,
             version,
             how: Found::parse(query)?,
             routing: routing(query),
@@ -211,7 +217,7 @@ async fn lookup(
     blocking(move || {
         let (meta, shard) = engine.read_index_routed(&index, &id, read.routing.as_deref())?;
         let target = (meta, shard);
-        let found = reader.document(&target, &id, read.how)?;
+        let found = reader.document(&target, &id, (read.how, &read.shown))?;
         let (meta, shard) = target;
         let Some(found) = found else {
             return Ok((meta.name, id, None));
@@ -226,6 +232,7 @@ async fn lookup(
             routing: doc.routing,
             ignored: found.ignored,
             source: found.source,
+            fields: found.fields,
         };
         Ok((meta.name, id, Some(doc)))
     })
