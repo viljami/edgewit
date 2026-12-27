@@ -29,7 +29,7 @@ on each index's metadata; the 3.10.1 oracle is the reference for every answer (`
 
 ## Divergences
 
-- `is_hidden` is refused with 400 "alias setting [is_hidden] is not supported by Edgewit". `routing`,
+- `is_hidden` was refused until ADR 0366. `routing`,
   `index_routing` and `search_routing` were refused too, until ADR 0097 brought them. OpenSearch's create body
   accepts unknown alias keys silently; Edgewit refuses them (spec §4: rejected, never ignored).
 - A malformed `POST /_aliases` action is a 400 `illegal_argument_exception` with the cause's reason, not Jackson's

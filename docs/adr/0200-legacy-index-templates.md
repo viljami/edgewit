@@ -36,4 +36,4 @@ and which templates an index gets.
   - Text after the end of the JSON is refused.
   - When several settings are wrong, only the first is named: there is no `suppressed` list.
   - Among templates with the same `order`, the first by name wins over the others. OpenSearch leaves this undefined.
-  - `_source` in mappings is refused, as in every mapping.
+  - `_source` in mappings was refused until ADR 0365.
