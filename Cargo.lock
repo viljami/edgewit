@@ -1303,7 +1303,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-workload"
-version = "0.0.0"
+version = "25.8.0"
 dependencies = [
  "edgewit-core",
  "md-5",
