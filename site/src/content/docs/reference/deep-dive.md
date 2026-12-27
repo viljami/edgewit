@@ -12,7 +12,7 @@ Edgewit is a search and analytics server written in Rust on [tantivy](https://gi
 full-text search library. It is one binary, and one container image, for amd64 and arm64. It runs as one node, or as a
 cluster of nodes with replicas.
 
-It speaks a **subset of the OpenSearch REST API**. Each endpoint it implements follows the OpenSearch 3.10.1
+It speaks **most of the OpenSearch REST API**; the compatibility page [measures how much](../compatibility/#api-parity). Each endpoint it implements follows the OpenSearch 3.10.1
 documentation: request format, response fields, status codes and error `type` values.
 
 ## A write
@@ -43,12 +43,13 @@ Quickwit on the same data.
 
 - **Documents and indices:** all the document APIs, `_bulk`, `_reindex` and by-query requests, aliases, templates,
   rollover, close and open.
-- **Search:** structured, full-text, fuzzy, regular expression, query string and geo queries, 35 language analyzers, [custom
-  analyzers](../../guides/custom-analyzers/), 13 bucket, 15 metric and 15 pipeline aggregations, scroll and point in time.
+- **Search:** structured, full-text, fuzzy, regular expression, query string and geo queries, [vectors](../../guides/vector-search/), 35 language analyzers, [custom
+  analyzers](../../guides/custom-analyzers/), 28 bucket, 16 metric and 15 pipeline aggregations, scroll and point in time.
 - **[SQL and PPL](../../guides/sql/)**, with joins and subqueries in SQL.
-- **Ingest pipelines** with 31 processors, `grok` and `dissect` among them.
+- **Ingest pipelines** with 43 processors, `grok` and `dissect` among them.
 - **Lifecycle:** Index State Management, index rollups, [transforms](../../guides/transforms/), data retention, and scheduled
   [snapshots](../../guides/backups/) to a directory, S3, Azure or Google Cloud.
+- **[Models](../../guides/models/),** in Edgewit or over the network: search by meaning, ranking, answers, agents and their memory.
 - **[Alerting](../../guides/alerting/) and [anomaly detection](../../guides/anomaly-detection/)** over whatever comes in.
 - **[Clusters](../../guides/clustering/):** Raft-elected manager, replicas and failover, disk watermarks, zones, and
   [search and replication between clusters](../../guides/remote-clusters/).

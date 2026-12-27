@@ -13,6 +13,8 @@ import { Aside } from '@astrojs/starlight/components';
 - Security is on by default (3.0), so the data source needs a user: see the [clients guide](../../guides/clients/#grafana).
 - Edgewit has a PPL endpoint (3.9), but the data source's PPL mode is not tested.
 - [OpenSearch Dashboards](../opensearch-dashboards-on-edgewit/), named as next at the end, runs on Edgewit too (2.7).
+- Edgewit has the `nested` (5.0) and `geohash_grid` (13.0) aggregations, which the end of this post says are missing.
+- Scripts in pipeline aggregations also take comparisons, `if` and `Math` (7.13.0).
 </Aside>
 
 Edgewit has said "Grafana should work" for a while. Now it does, and we test it. Add Grafana's

@@ -7,6 +7,13 @@ tags: [release]
 excerpt: 'We deleted a third of 60,000 log lines and the index stayed as large as before. One policy later it was 33% smaller, and the requests behind it work by hand too: _block, _clone, _split and _shrink.'
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Since then">
+Policies have more actions now: `alias`, `allocation`, `notification`, `rollup`, `transform` and `shrink` (23.1.0). They follow
+conditions such as `cron`, and say when they fail (23.4.0).
+</Aside>
+
 `logs-01` had 60,000 lines on 4 shards and took 7.4 MB. We deleted the 20,047 lines of level `info`, a third of them.
 The index still took 7.4 MB.
 

@@ -1,6 +1,8 @@
 # What Edgewit still lacks from OpenSearch
 
-OpenSearch 3.10's REST API, mappings, queries and plugins against Edgewit 4.1. `docs/spec.md` stays the definition of
+OpenSearch 3.10's REST API, mappings, queries and plugins against Edgewit 25.0. Which requests of OpenSearch's official
+specification Edgewit answers is measured at every build of the site: `site/src/generated/parity.json`, shown on the
+[compatibility page](https://viljami.github.io/edgewit/reference/compatibility/#api-parity), lists each missing one. `docs/spec.md` stays the definition of
 what Edgewit does; this page lists what it does not, so the next milestones can be chosen from it. Each gap answers with an
 OpenSearch error (400, 403, 404 or 405) rather than a different behavior, as spec §1 requires. Exceptions are in "Accepted
 without effect".
@@ -35,7 +37,7 @@ templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_sh
 | Missing | Note |
 |---|---|
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
-| `_cat/pit_segments` | Occasional |
+| `_cat/pit_segments`, `_list`, `_tier`, `_dangling`, `_nodes/hot_threads`, `_nodes/usage` | Occasional |
 | The index setting `index.codec.compression_level` | Refused with a 400, `unknown setting`, as OpenSearch does with every codec it has without plugins. `index.percolator.map_unmapped_fields_as_text` is done (20.3.0, ADR 0291), and so are `index.routing.allocation.enable` and `index.routing.rebalance.enable` (23.4.0, ADR 0308) |
 | ISM's other actions, conditions and requests | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152), `alias`, `allocation`, `notification`, `rollup` (jobs like OpenSearch's in 25.0.0, ADR 0393), `transform` and `shrink` in 23.1.0 (ADR 0305, 0306), the `cron`, `no_alias` and `min_state_age` conditions, `error_notification`, `change_policy`, `retry` and `simulate` in 23.4.0 (ADR 0307), `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` in 24.1.0 (ADR 0392) |
 
@@ -60,12 +62,12 @@ Still missing:
 |---|---|---|
 | SQL and PPL: window functions; relevance, JSON and collection functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns (functions, `CASE` and `CAST` in 14.10.0, ADR 0236) and conditions and orders on them (14.12.0, ADR 0238), groups and aggregates of them (15.0.0, ADR 0239), `JOIN` and subqueries (22.1.0, ADR 0331, ADR 0332), and the catalog (ADR 0046, ADR 0047), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
 | Alerting: PPL monitors | `_plugins/_alerting/monitors` with `ppl_monitor` | Query, bucket and cluster metrics monitors are there since 10.0.0 (ADR 0195), document-level monitors, workflows and comments since 23.5.0 (ADR 0309, ADR 0354, ADR 0355), with notification channels (ADR 0194) |
-| `sparse_vector` and `semantic` fields; of ML Commons, uploads in chunks, batches and streams, and the retention of agent memories | `retention_policy` of `_plugins/_ml/memory_containers` | Models behind a connector are there since 22.0.0 (ADR 0340), and vectors from them in writes and searches (ADR 0341). Models run inside Edgewit in 22.7.0 (ADR 0342), rank hits with `rerank` (ADR 0343), and find words for `neural_sparse` in 22.9.0 (ADR 0344), and answer any question of a pipeline with `ml_inference` in 22.10.0 (ADR 0345). They answer questions out of the hits, and remember conversations, in 23.5.0 (ADR 0350). Agents have them use searches and other tools in 23.5.0 (ADR 0351), and an MCP server lends these to other programs (ADR 0352). Memory containers learn facts from what is said in 23.5.0 (ADR 0353) |
+| `sparse_vector` and `semantic` fields; of ML Commons, uploads in chunks, batches, streams, statistics and profiles | `_plugins/_ml/stats`, `_plugins/_ml/profile`, `…/_predict/stream` | Models behind a connector are there since 22.0.0 (ADR 0340), and vectors from them in writes and searches (ADR 0341). Models run inside Edgewit in 22.7.0 (ADR 0342), rank hits with `rerank` (ADR 0343), and find words for `neural_sparse` in 22.9.0 (ADR 0344), and answer any question of a pipeline with `ml_inference` in 22.10.0 (ADR 0345). They answer questions out of the hits, and remember conversations, in 23.5.0 (ADR 0350). Agents have them use searches and other tools in 23.5.0 (ADR 0351), and an MCP server lends these to other programs (ADR 0352). Memory containers learn facts from what is said in 23.5.0 (ADR 0353), and old ones run out in 23.7.0 |
 | Anomaly detection: `_suggest`, insights, PPL as a source, other clusters, `flatten_custom_result_index`, its settings; forecasting | `_plugins/_anomaly_detection/detectors/_suggest`, `…/insights`, `_plugins/_forecast` | Detectors are done in 23.0.0 (ADR 0346) |
 | Learning to rank: `script_feature`, `/_plugins/_ltr/{node}/stats` | `_ltr` | Stores, models, `sltr`, `ltr`, feature logs, `match_explorer` and `term_stat` are done in 23.2.0 (ADR 0347) |
 | k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models`, `_plugins/_knn/stats` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187), `warmup` and `clear_cache` too (23.9.0, ADR 0363) |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
-| Observability, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric` |
+| Flow Framework, geospatial (`ip2geo`, GeoJSON uploads), workload management, query insights, security analytics, observability, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric` |
 
 ## 6. Security (after M19)
 

@@ -24,7 +24,10 @@ hero:
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import ParityBar from '../../components/ParityBar.astro';
 import { summary, fmt, int } from '../../components/bench';
+
+<ParityBar />
 
 <CardGrid stagger>
 	<Card title="Works with your tools" icon="puzzle">

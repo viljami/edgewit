@@ -7,6 +7,14 @@ tags: [release]
 excerpt: 'The boiler room has no internet. It has a small computer, a year of notes, and somebody who asks why the engine is overheating.'
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Since then">
+Models that [score pairs of texts](../../guides/reranking/) (22.7.0) and models that make [sparse
+vectors](../../guides/sparse-search/) (22.9.0) run inside Edgewit too. Answers come from a [model over the
+network](../../guides/answers-from-documents/) (23.5.0).
+</Aside>
+
 Last time, [Edgewit learned to ask a model](../the-note-in-other-words/) for the vectors that search by meaning needs. There was a catch:
 the model lived somewhere else. At a service on the internet, or on a server of your own.
 

@@ -3,11 +3,11 @@
 
 | Queries | `script_score` with `painless`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
 
-| Search body | sections of `ext` other than `rerank`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
+| Search body | sections of `ext` other than `rerank`, `ml_inference`, `ubi` and `generative_qa_parameters`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
 
 | Search URL | `verbose_pipeline` |
 
-| [Search pipelines](../../guides/search-pipelines/) | `script`, `retrieval_augmented_generation`, counts in `_nodes/stats` |
+| [Search pipelines](../../guides/search-pipelines/) | `script`, `hybrid_score_explanation`, `agentic_query_translator`, `agentic_context`, counts in `_nodes/stats` |
 
 | Bucket aggregations | `script` in `diversified_sampler`; `significant_terms`, `significant_text` and samplers under `nested` |
 
@@ -19,19 +19,19 @@
 
 | Analysis and scores | the filters `condition` and `predicate_token_filter`, and `similarity` of `type: scripted`, which need scripts |
 
-| Index APIs | `_cat/pit_segments` |
+| Index APIs | `_cat/pit_segments`, `_list`, tiers (`_tier`), `_dangling`, ingestion from Kafka and Kinesis; `PUT`, `POST` and `DELETE` of `_aliases/{name}`, for which `/{index}/_alias/{name}` works |
 
-| Cluster APIs | `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
+| Cluster APIs | `_nodes/hot_threads`, `_nodes/usage`, workload management (`_wlm`), `_rules`, query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
-| Scripts | Painless everywhere, also in `_scripts`, which keeps [search templates](../../guides/search-templates/); pipeline aggregations take a subset |
+| Scripts | Painless everywhere, also in `_scripts`, which keeps [search templates](../../guides/search-templates/), and `_scripts/painless/_execute`; pipeline aggregations take a subset |
 
 | Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs` |
 
 | ISM | the actions `search_only`, `stop_replication` and `convert_index_to_remote` |
 
-| SQL and PPL | Window functions, full-text functions such as `match`; PPL commands not listed above |
+| SQL and PPL | Window functions, full-text functions such as `match`; PPL commands not listed above; `_explain`, `stats` and data sources |
 
-| Security | Revocation lists of client certificates; `api/allowlist`, `api/nodesdn`, `api/ssl`; changes through `api/securityconfig`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
+| Security | Revocation lists of client certificates; `api/allowlist`, `api/nodesdn`, `api/ssl`, `api/certificates`, on-behalf-of tokens, `whoami`; changes through `api/securityconfig`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
 
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
@@ -41,4 +41,4 @@
 | ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), uploads in chunks, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute` of algorithms; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
 | [Anomaly detection](../../guides/anomaly-detection/) | `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index`, the settings `plugins.anomaly_detection.*`; forecasting |
 | [Learning to rank](../../guides/learning-to-rank/) | `script_feature`, `/_plugins/_ltr/{node}/stats` |
-| Other plugins | the models and statistics of k-NN; the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
+| Other plugins | Flow Framework, geospatial (GeoJSON uploads, `ip2geo`), observability, security analytics; the models and statistics of k-NN; the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
