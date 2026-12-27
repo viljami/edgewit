@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 671,
+	"served": 677,
 	"areas": [
 		{
 			"area": "core",
@@ -140,15 +140,8 @@
 		{
 			"area": "knn",
 			"total": 11,
-			"served": 5,
-			"missing": [
-				"GET /_plugins/_knn/models/_search",
-				"POST /_plugins/_knn/models/_search",
-				"POST /_plugins/_knn/models/_train",
-				"DELETE /_plugins/_knn/models/{model_id}",
-				"GET /_plugins/_knn/models/{model_id}",
-				"POST /_plugins/_knn/models/{model_id}/_train"
-			]
+			"served": 11,
+			"missing": []
 		},
 		{
 			"area": "list",

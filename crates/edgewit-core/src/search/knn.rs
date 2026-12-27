@@ -92,6 +92,7 @@ pub fn compile(ctx: &Context<'_>, query: &Knn) -> Result<Compiled, IndexError> {
             "Field '{path}' is not built for ANN search."
         )));
     }
+    field.ready().map_err(|err| refused(err.reason))?;
     let probe = probe(field, &query.vector).map_err(|err| refused(err.reason))?;
     let within = Within::new(field, query.limit).map_err(|err| refused(err.reason))?;
     let objects = nested::levels(ctx.mappings, "", path);
@@ -178,17 +179,17 @@ fn among(
 
 /// `vector` to measure the vectors of `field` from.
 fn probe(field: &KnnField, vector: &[f32]) -> Result<Probe, IndexError> {
-    let given = match field.data_type {
+    let given = match field.data_type() {
         DataType::Binary => vector.len() * 8,
         _ => vector.len(),
     };
-    if given != field.dimension {
+    if given != field.dimension() {
         return Err(IndexError::illegal_argument(format!(
             "Query vector has invalid dimension: {given}. Dimension should be: {}",
-            field.dimension
+            field.dimension()
         )));
     }
-    let checked = vector.iter().map(|number| match field.data_type {
+    let checked = vector.iter().map(|number| match field.data_type() {
         // Nothing is near one that is not finite.
         DataType::Float => Ok(*number),
         data_type => read::check(data_type, *number),
@@ -223,7 +224,7 @@ impl Within {
                 space.code_name()
             )))
         };
-        if !matches!(limit, Limit::Nearest(_)) && field.data_type == DataType::Binary {
+        if !matches!(limit, Limit::Nearest(_)) && field.data_type() == DataType::Binary {
             return Err(IndexError::illegal_argument(
                 "Radial search is not supported for this configuration: engine=FAISS, data_type=BINARY, method=hnsw, \
                  compression=1x",

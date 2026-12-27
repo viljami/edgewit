@@ -175,3 +175,10 @@ fn an_open_index_has_its_new_limits_for_analyzers() {
 
     assert_eq!(meta.mappings.analyzers.differences().ngrams(), 5);
 }
+
+#[test]
+fn a_catalog_that_cannot_be_read_is_not_taken_for_none() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("catalog.json")).unwrap();
+    assert!(Catalog::open(dir.path()).is_err());
+}

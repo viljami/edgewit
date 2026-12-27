@@ -211,7 +211,7 @@ impl<'a> Compare<'a> {
             vectors,
             sketches,
             words: Vec::new(),
-            vector: vec![0.0; scan.field.data_type.length(scan.field.dimension)],
+            vector: vec![0.0; scan.field.data_type().length(scan.field.dimension())],
         }))
     }
 
@@ -220,7 +220,9 @@ impl<'a> Compare<'a> {
     fn distance(&mut self, doc: DocId) -> Option<f32> {
         if let Some((sketched, sketches)) = &mut self.sketches {
             sketches.read(doc, &mut self.words);
-            let sketches = self.words.chunks(sketch::words(self.scan.field.dimension));
+            let sketches = self
+                .words
+                .chunks(sketch::words(self.scan.field.dimension()));
             let distances = sketches.map(|sketch| sketched.distance(sketch));
             // A document from before there were sketches has none.
             if let Some(nearest) = distances.reduce(f32::min) {
@@ -228,7 +230,7 @@ impl<'a> Compare<'a> {
             }
         }
         self.vectors.read(doc, &mut self.words);
-        let data_type = self.scan.field.data_type;
+        let data_type = self.scan.field.data_type();
         let mut nearest: Option<f32> = None;
         for words in self
             .words
