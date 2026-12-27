@@ -206,7 +206,18 @@ pub const ROUTES: &[(&str, &[&str])] = &[
         &["get", "post"],
     ),
     ("/_plugins/_notifications/features", &["get"]),
+    ("/_plugins/_observability/_local/stats", &["get"]),
+    (
+        "/_plugins/_observability/object",
+        &["delete", "get", "post"],
+    ),
+    (
+        "/_plugins/_observability/object/{id}",
+        &["delete", "get", "put"],
+    ),
     ("/_plugins/_ppl", &["post"]),
+    ("/_plugins/_refresh_search_analyzers", &["post"]),
+    ("/_plugins/_refresh_search_analyzers/{index}", &["post"]),
     ("/_plugins/_replication/_autofollow", &["delete", "post"]),
     ("/_plugins/_replication/autofollow_stats", &["get"]),
     ("/_plugins/_replication/follower_stats", &["get"]),
