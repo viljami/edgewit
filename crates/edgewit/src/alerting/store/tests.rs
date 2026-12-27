@@ -30,8 +30,9 @@ fn monitors_are_there_after_a_restart() {
         next: 5,
         monitors: BTreeMap::from([("m1".to_owned(), stored.clone())]),
         workflows: BTreeMap::from([("w1".to_owned(), stored.clone())]),
-        detectors: BTreeMap::from([("d1".to_owned(), stored)]),
+        detectors: BTreeMap::from([("d1".to_owned(), stored.clone())]),
         rules: BTreeMap::from([("r1".to_owned(), rule)]),
+        correlations: BTreeMap::from([("c1".to_owned(), stored)]),
     };
     save(data.path(), &monitors).expect("a place");
     assert_eq!(load(data.path()).expect("monitors"), monitors);
