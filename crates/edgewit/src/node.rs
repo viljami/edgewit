@@ -77,6 +77,8 @@ pub struct Node {
     pub uploads: Arc<crate::geojson::counts::Counts>,
     /// Wakes the job that reads the databases of datasources (ADR 0441).
     pub datasources: Arc<tokio::sync::Notify>,
+    /// What trains models of vectors (ADR 0442).
+    pub trainer: Arc<crate::vector_models::Trainer>,
     /// How often each API was called (ADR 0397).
     pub usage: Arc<crate::nodes::usage::Usage>,
     /// What learning to rank (ADR 0347) counts.
@@ -141,6 +143,7 @@ impl Default for Node {
             observability: Arc::default(),
             uploads: Arc::default(),
             datasources: Arc::default(),
+            trainer: Arc::default(),
             api: Arc::default(),
             remotes: Arc::default(),
             settings: Arc::default(),
@@ -227,6 +230,7 @@ impl Node {
             observability: Arc::default(),
             uploads: Arc::default(),
             datasources: Arc::default(),
+            trainer: Arc::default(),
             api: Arc::default(),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,

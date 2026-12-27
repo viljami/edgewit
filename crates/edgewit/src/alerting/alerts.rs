@@ -12,7 +12,11 @@ use axum::{
 use edgewit_alerting::{Refusal, alert::Alert, find};
 use serde_json::{Map, Value, json};
 
-use super::{Params, kept, parse, store};
+use super::{
+    Params,
+    kept::{self, OF_MONITORS, Shelf},
+    parse, store,
+};
 use crate::{
     error::OpenSearchError, indices::blocking, internal::Failed, params, render,
     security::audit::now_millis, state::AppState,
@@ -60,17 +64,18 @@ pub async fn list(
     let pretty = render::is_pretty(&query)?;
     let body = find::alerts(&query).map_err(OpenSearchError::from)?;
     let api = state.node.alerting.api()?;
-    let (alerts, total) = found(&api, &body).await?;
+    let (alerts, total) = found(&api, &OF_MONITORS, &body).await?;
     let answer = json!({"alerts": alerts, "totalAlerts": total});
     Ok(render::json(&answer, pretty))
 }
 
 /// The alerts that the search `body` finds, as the API shows them, and how many there are.
-pub(super) async fn found(
+pub(crate) async fn found(
     api: &Router,
+    shelf: &Shelf,
     body: &Value,
 ) -> Result<(Vec<Value>, u64), OpenSearchError> {
-    let found = kept::find(api, body).await.map_err(refused)?;
+    let found = kept::find(api, shelf, body).await.map_err(refused)?;
     let hits = found["hits"]["hits"].as_array().into_iter().flatten();
     let alerts = hits.map(|hit| {
         let mut alert = hit["_source"].clone();
@@ -106,12 +111,14 @@ pub async fn acknowledge(
     params::check(&uri, &query, &["refresh"])?;
     let pretty = render::is_pretty(&query)?;
     let named = named(&body)?;
-    let answer = take_care(&state, &id, ("monitor_id", &named)).await?;
+    let answer = take_care(&state, &OF_MONITORS, &id, ("monitor_id", &named))
+        .await?
+        .1;
     Ok(render::json(&answer, pretty))
 }
 
 /// The ids of the alerts in `body`, each once.
-pub(super) fn named(body: &[u8]) -> Result<Vec<String>, OpenSearchError> {
+pub(crate) fn named(body: &[u8]) -> Result<Vec<String>, OpenSearchError> {
     let body = parse(body)?;
     let named = body["alerts"].as_array().into_iter().flatten();
     let named = named.filter_map(Value::as_str).map(str::to_owned);
@@ -125,24 +132,26 @@ pub(super) fn named(body: &[u8]) -> Result<Vec<String>, OpenSearchError> {
     Ok(named)
 }
 
-/// Acknowledges the alerts that are `named`, whose `field` is `id`, and answers which were.
-pub(super) async fn take_care(
+/// Acknowledges the alerts in `shelf` that are `named`, whose `field` is `id`. Answers those that are there as they were
+/// before, and which were acknowledged.
+pub(crate) async fn take_care(
     state: &AppState,
+    shelf: &'static Shelf,
     id: &str,
     (field, named): (&str, &[String]),
-) -> Result<Value, OpenSearchError> {
+) -> Result<(Vec<Alert>, Value), OpenSearchError> {
     let named: Vec<&str> = named.iter().map(String::as_str).collect();
     let api = state.node.alerting.api()?;
     let busy = state.node.alerting.busy(id);
     let _busy = busy.lock().await;
-    let before = kept::named(&api, id, (field, &named))
+    let before = kept::named(&api, shelf, id, (field, &named))
         .await
         .map_err(refused)?;
     let now = now_millis();
     let (after, answer) = acknowledged(&before, &named, now);
-    let saved = kept::save(&api, &state.engine, (&before, &after), now).await;
+    let saved = kept::save(&api, &state.engine, shelf, (&before, &after), now).await;
     saved.map_err(refused)?;
-    Ok(answer)
+    Ok((before, answer))
 }
 
 /// `alerts` after somebody acknowledged those `named`, and the answer that says which were.

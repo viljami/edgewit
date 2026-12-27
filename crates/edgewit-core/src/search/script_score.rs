@@ -127,13 +127,15 @@ fn target<'a>(ctx: &Context<'a>, script: &'a Script) -> Result<Target<'a>, Index
     let Some(FieldType::Knn(field)) = fields::lookup(ctx.mappings, &name) else {
         return refused(format!("{unfit} field type must be knn_vector."));
     };
-    if !space.measures(field.data_type) {
+    let ready = field.ready();
+    ready.map_err(|err| IndexError::illegal_argument(err.reason))?;
+    if !space.measures(field.data_type()) {
         let types = if space == Space::Hamming {
             "BINARY"
         } else {
             "FLOAT, BYTE, HALF_FLOAT"
         };
-        let given = field.data_type.name().to_uppercase();
+        let given = field.data_type().name().to_uppercase();
         return refused(format!(
             "{unfit} data type should be [{types}] but got {given}"
         ));
@@ -152,7 +154,7 @@ fn vector(field: &KnnField, value: &Value) -> Result<Vec<f32>, IndexError> {
             "[query_value] must be a list of numbers",
         ));
     };
-    let expected = field.data_type.length(field.dimension);
+    let expected = field.data_type().length(field.dimension());
     if items.len() != expected {
         return Err(IndexError::illegal_argument(format!(
             "Object's length={} does not match the expected length={expected}.",
@@ -161,7 +163,7 @@ fn vector(field: &KnnField, value: &Value) -> Result<Vec<f32>, IndexError> {
     }
     let number = |item: &Value| {
         let number = read::number(item)?;
-        match field.data_type {
+        match field.data_type() {
             // Nothing is near one that is not finite.
             DataType::Float => Ok(number),
             data_type => read::check(data_type, number),

@@ -1,0 +1,47 @@
+---
+title: 'The model that learned nothing'
+description: 'Edgewit takes the trained k-NN models of OpenSearch: the same requests, the same answers, and no training.'
+date: 2026-12-27T22:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The script trains a model and then waits for it. On Edgewit it did not have to wait.'
+---
+
+The script had three steps. Put some vectors in an index. Train a model with them. Ask every ten seconds whether the model is
+ready, and then create the real index with it.
+
+On Edgewit it stopped at the second step, with a 400. Now it runs to the end, and the third step never takes a second round.
+
+## What a model is for
+
+A search for the nearest of ten million vectors is slow if it looks at each of them. OpenSearch's method `ivf` sorts them into
+clusters first, and a search looks only into the nearest ones. To know where the clusters are, it needs a sample of the vectors.
+That is the training, and the result is a model:
+
+```sh
+curl -X POST localhost:9200/_plugins/_knn/models/articles-v1/_train -H 'content-type: application/json' -d '{
+  "training_index": "sample", "training_field": "embedding", "dimension": 384,
+  "method": {"name": "ivf", "engine": "faiss", "space_type": "l2", "parameters": {"nlist": 128, "nprobes": 8}}
+}'
+```
+
+A field then names the model instead of a dimension: `{"type": "knn_vector", "model_id": "articles-v1"}`.
+
+## What Edgewit does with it
+
+Edgewit looks at every vector. On the machines it is made for, with up to some hundred thousand of them, that is fast enough,
+and the answer has all of the nearest. So there are no clusters, and nothing to learn.
+
+The model still says something: how long the vectors are, how to measure them, how small to keep them. Edgewit writes that down
+and checks the rest as OpenSearch does. With 100 vectors for 128 clusters the model is `failed`, here and there.
+
+We could have refused the requests, as we did until now. But then a script that works would need a second version, for a step
+that Edgewit does not even need.
+
+## When to leave it out
+
+If you start with Edgewit, give the field its `dimension` and skip the model. The results are the same. With millions of vectors
+and little time for each search, clusters are worth their training, and OpenSearch is the better place for them.
+
+With this, every request of OpenSearch's k-NN plugin has an answer. The guide has the details:
+[Trained models](../../guides/vector-search/#trained-models).

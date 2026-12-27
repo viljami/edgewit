@@ -363,3 +363,37 @@ The answer shows the user name, the backend roles, the attributes and the roles 
 
 An admin sees the domains in force, with their secrets hidden, on the "Authentication" page of Dashboards or with
 `GET /_plugins/_security/api/securityconfig` (23.9.0).
+
+## Change it over the REST API
+
+By default only `config.yml` says how users sign in. From 25.10.0 on, a user with the permission `restapi:admin/config/update` can
+change it while Edgewit runs, on every node of a cluster at once: to add a provider, or to replace a client secret. `all_access` does
+not include the permission, and a role with it can only come from `roles.yml`, as in OpenSearch.
+
+```yaml title="roles.yml"
+sign_in_admin:
+  cluster_permissions: ["restapi:admin/config/update"]
+```
+
+:::caution
+Give this permission only to people who may run the server. They decide who anyone is, so they can become administrators, and they
+can have Edgewit send its environment variables and stored secrets to any address.
+:::
+
+Change one setting with JSON Patch. The paths are those of the answer of `GET`:
+
+```sh
+curl -u "keeper:$PASSWORD" -X PATCH "$EDGEWIT/_plugins/_security/api/securityconfig" -H 'Content-Type: application/json' \
+  -d '[{"op": "replace", "path": "/config/dynamic/http/anonymous_auth_enabled", "value": true}]'
+```
+
+Or replace all of it with `PUT /_plugins/_security/api/securityconfig/config` and the body `{"dynamic": {…}}`.
+
+- **Secrets stay hidden.** Leave `**********` where `GET` shows it, and the secret in that place is kept. `${env.NAME}` works as in
+  the file.
+- **A change that cannot work is refused** with a `400` that says why, such as a missing certificate or no domain that is on. Nothing
+  changes then.
+- **Everybody signs in again** with their next request.
+- **`config.yml` is not read any more** after the first change. The changes are in `sign_in.json` in the `_security` directory of the
+  data directory. If you lock yourself out, stop Edgewit, delete that file on every node, and start again: `config.yml` counts again.
+- With `security.source = "files"` a change is a `403`: edit `config.yml` and restart.

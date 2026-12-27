@@ -1,6 +1,9 @@
 use rstest::rstest;
 
-use super::check_window;
+use serde_json::json;
+
+use super::{CPU, LATENCY, Limits, MEMORY, Metric, check_window};
+use crate::node::Node;
 
 #[rstest]
 #[case::least("1m")]
@@ -36,4 +39,37 @@ fn a_window_may_be(#[case] text: &str) {
 fn a_window_cannot_be(#[case] text: &str, #[case] reason: &str) {
     let refused = check_window("s", text).expect_err("a refusal");
     assert_eq!(refused.body()["error"]["reason"], reason);
+}
+
+#[test]
+fn each_metric_has_its_own_limits() {
+    let node = Node::default();
+    let limits = |metric| Limits::of(&node.settings, metric);
+    let default = Limits {
+        enabled: true,
+        size: 10,
+        window: 300_000,
+    };
+    for metric in Metric::ALL {
+        assert_eq!(limits(metric), default);
+    }
+    let set = json!({LATENCY[0]: "false", CPU[1]: "7", MEMORY[2]: "3601s"});
+    let set = set.as_object().expect("an object");
+    node.settings.set_transient(set);
+    let expected = [
+        Limits {
+            enabled: false,
+            ..default.clone()
+        },
+        Limits {
+            size: 7,
+            ..default.clone()
+        },
+        // Seconds do not count.
+        Limits {
+            window: 3_600_000,
+            ..default
+        },
+    ];
+    assert_eq!(Metric::ALL.map(limits), expected);
 }

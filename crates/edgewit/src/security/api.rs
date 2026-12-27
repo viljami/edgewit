@@ -1,6 +1,6 @@
 //! The security plugin's REST endpoints under `/_plugins/_security/` (and the legacy `/_opendistro/_security/`):
 //! `health`, `authinfo`, `whoami`, `sslinfo`, `tenantinfo`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`, `api/tenancy/config`,
-//! `api/securityconfig`, `api/cache`, and
+//! `api/securityconfig`, `api/cache`, `api/allowlist`, and
 //! `api/{internalusers,roles,rolesmapping,actiongroups,tenants}` with GET, PUT, DELETE and PATCH. The rules are `edgewit_security::rest`'s; this module reads bodies, checks REST API
 //! access, and saves and applies changes one at a time.
 
@@ -73,7 +73,7 @@ pub async fn handle(
     .map(str::to_owned);
     match (parts.as_slice(), &method) {
         (["authinfo"], &Method::GET | &Method::POST) => {
-            let sign_out = layer.sign_out_address(subject).await;
+            let sign_out = layer.methods().sign_out_address(subject).await;
             let config = layer.security.config();
             authinfo(
                 &config,
@@ -102,8 +102,8 @@ pub async fn handle(
         (["api", "certificates" | "ssl", ..], _) => {
             certificates_api::handle(layer, subject, &parts[1..], (request, next)).await
         }
-        (["api", "tenancy", "config"], method) => {
-            super::dashboards_api::config(layer, subject, method)
+        (["api", "tenancy", "config"], _) => {
+            super::dashboards_api::config(layer, subject, request).await
         }
         // It would outlive the ten minutes of the token.
         (["api", "apitokens"], &Method::POST) if super::issue::by_token(&request) => {
@@ -175,8 +175,9 @@ async fn manage(
             audit_api::handle(layer, subject, parts.len() == 3, request).await
         }
         (["api", "securityconfig"] | ["api", "securityconfig", "config"], _) => {
-            super::config_api::handle(layer, subject, parts.len() == 3, &request)
+            super::config_api::handle(layer, subject, parts.len() == 3, request).await
         }
+        (["api", "allowlist"], _) => super::allowlist_api::handle(layer, subject, request).await,
         (["api", "cache"], &Method::DELETE) => super::cache_api::flush(layer, subject, None).await,
         (["api", "cache", "user", name], &Method::DELETE) => {
             super::cache_api::flush(layer, subject, Some(name)).await
@@ -271,9 +272,8 @@ async fn service_token(layer: &Arc<Layer>, subject: &Subject, name: &str) -> Res
 
 /// What `subject` may do with the configuration of the kind `kind`.
 fn caller(subject: &Subject, kind: &str) -> rest::Caller {
-    let action = format!("{REST_ADMIN}{kind}");
     rest::Caller {
-        admin: subject.privileges.allows_cluster(&action),
+        admin: may(subject, kind),
     }
 }
 
@@ -300,11 +300,20 @@ pub(super) fn has_api_access(layer: &Layer, subject: &Subject, endpoint: Option<
         .roles()
         .iter()
         .any(|role| layer.restapi_roles.contains(role))
-        || endpoint.is_some_and(|endpoint| {
-            subject
-                .privileges
-                .allows_cluster(&format!("{REST_ADMIN}{endpoint}"))
-        })
+        || endpoint.is_some_and(|endpoint| may(subject, endpoint))
+}
+
+/// Whether `subject` has the `restapi:admin/…` permission of `endpoint`, which `*` does not include.
+pub(super) fn may(subject: &Subject, endpoint: &str) -> bool {
+    let action = format!("{REST_ADMIN}{endpoint}");
+    subject.privileges.allows_cluster(&action)
+}
+
+/// The 403 when `subject` may not use an `endpoint` that needs a permission of its own: access to the REST API is not
+/// enough.
+pub(super) fn refuse_own(layer: &Layer, subject: &Subject, endpoint: &str) -> Option<Response> {
+    refuse_api(layer, subject, endpoint)
+        .or_else(|| (!may(subject, endpoint)).then(|| reply(&Reply::forbidden("Access denied"))))
 }
 
 /// The 403 when `subject` may not use the REST API's `endpoint`, recorded with the audit events of the REST layer
@@ -334,9 +343,7 @@ pub(super) async fn json_body(request: Request) -> Result<Value, Response> {
         return if method == Method::DELETE {
             Ok(Value::Null)
         } else {
-            Err(reply(&Reply::error(
-                "Request body required for this action.",
-            )))
+            Err(reply(&Reply::error(rest::NO_BODY)))
         };
     }
     serde_json::from_slice(&body)

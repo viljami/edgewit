@@ -1,7 +1,7 @@
 use super::*;
 
 /// A monitor every ten seconds that was enabled at 0.
-fn stored(version: u64, enabled: bool) -> Stored {
+fn stored(seq_no: u64, enabled: bool) -> Stored {
     let monitor = json!({
         "type": "monitor", "name": "errors", "enabled": enabled, "enabled_time": enabled.then_some(0),
         "last_update_time": 0,
@@ -10,15 +10,15 @@ fn stored(version: u64, enabled: bool) -> Stored {
         "triggers": [],
     });
     Stored {
-        version,
-        seq_no: 0,
+        version: 1,
+        seq_no,
         monitor,
         user: None,
     }
 }
 
 fn runs(due: &mut HashMap<String, Due>, stored: &Stored, now: i64) -> Option<i64> {
-    is_due(due, "m1", stored, now).map(|(_, at)| at)
+    is_due(due, "m1", (stored, &BTreeMap::new()), now).map(|(_, at)| at)
 }
 
 #[test]

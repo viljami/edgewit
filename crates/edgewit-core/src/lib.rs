@@ -89,4 +89,5 @@ pub mod unsigned;
 pub mod update;
 pub mod vault;
 pub mod vector;
+pub mod vector_models;
 pub mod wal;

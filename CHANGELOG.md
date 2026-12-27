@@ -8,6 +8,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [25.10.0](https://github.com/viljami/edgewit/compare/v25.9.0...v25.10.0) - 2026-12-27
+
+### Added
+
+- the rest of the security API, and security analytics ([#829](https://github.com/viljami/edgewit/pull/829))
+
+## [25.9.0](https://github.com/viljami/edgewit/compare/v25.8.0...v25.9.0) - 2026-12-27
+
+### Added
+
+- train vector models and name them in fields ([#826](https://github.com/viljami/edgewit/pull/826))
+
+### Changed
+
+- the settings of the top searches have one place for their defaults
+
+### Other
+
+- edgewit-workload has the version of the others
+
 ## [25.8.0](https://github.com/viljami/edgewit/compare/v25.7.0...v25.8.0) - 2026-12-27
 
 ### Added

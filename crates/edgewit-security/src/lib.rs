@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 pub mod action;
+pub mod allowlist;
 pub mod apitoken;
 pub mod audit;
 pub mod authc;

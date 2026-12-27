@@ -39,12 +39,12 @@ tidies:
     - index_patterns: ["copies-*"]
       allowed_actions: [crud, create_index]
 moves:
-  cluster_permissions: [cluster_composite_ops, "indices:data/write/reindex", "cluster:admin/ingest/pipeline/*", "cluster:admin/upload_geojson_action", "restapi:admin/ssl/certs/*"]
+  cluster_permissions: [cluster_composite_ops, "indices:data/write/reindex", "cluster:admin/ingest/pipeline/*", "cluster:admin/upload_geojson_action", "cluster:admin/knn_*", "restapi:admin/ssl/certs/*"]
   index_permissions:
     - index_patterns: ["inbox", "open-*"]
       allowed_actions: [crud, create_index]
 watches:
-  cluster_permissions: ["cluster:admin/opendistro/alerting/*", "cluster:admin/opensearch/alerting/*", "cluster:admin/opendistro/transform/*", "cluster:admin/opendistro/ad/*", "cluster:admin/opensearch/search_relevance/*", "cluster:admin/opensearch/observability/*", "cluster:admin/opensearch/ml/memory/*", "cluster:admin/opensearch/ml/memory_containers/*", "cluster:admin/opensearch/ml/execute"]
+  cluster_permissions: ["cluster:admin/opendistro/alerting/*", "cluster:admin/opensearch/alerting/*", "cluster:admin/opensearch/securityanalytics/*", "cluster:admin/index/correlation/*", "cluster:admin/opendistro/transform/*", "cluster:admin/opendistro/ad/*", "cluster:admin/opensearch/search_relevance/*", "cluster:admin/opensearch/observability/*", "cluster:admin/opensearch/ml/memory/*", "cluster:admin/opensearch/ml/memory_containers/*", "cluster:admin/opensearch/ml/execute"]
 forwards:
   cluster_permissions: ["cluster:admin/edgewit/forward/*"]
   index_permissions:

@@ -79,8 +79,8 @@ impl Identity {
 
 /// Where a request for `path` forwarded to another node goes: `forward`, or [`FORWARD_AS`] when its caller's roles
 /// restrict documents or fields, when it writes a forwarding rule, a monitor, a transform or a detector, which keep
-/// their user (ADR 0129, 0195, 0321, 0346),
-/// when it is a `_reindex`, whose pipelines move documents only where the user may write (ADR 0157), or when it is a
+/// their user (ADR 0129, 0195, 0321, 0346, 0423), when it trains a model with the vectors that the user may read
+/// (ADR 0442), when it is a `_reindex`, whose pipelines move documents only where the user may write (ADR 0157), or when it is a
 /// search, a deletion of a point in time or a run of an agent, whose node checks the user's permissions on its indices
 /// (ADR 0243, 0351). The second adds the caller's identity to `headers`.
 ///
@@ -97,8 +97,10 @@ pub fn outgoing<'a>(
     let keeps_user = [
         crate::forward::PATH,
         crate::alerting::PATH,
+        crate::security_analytics::PATH,
         crate::transforms::PATH,
         crate::detectors::PATH,
+        crate::vector_models::PATH,
     ]
     .iter()
     .any(|start| path.starts_with(start));

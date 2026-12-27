@@ -78,6 +78,7 @@ changelog_include = [
   "edgewit-security",
   "edgewit-transform",
   "edgewit-wordpiece",
+  "edgewit-workload",
   "edgewit-bench",
   "edgewit-e2e",
   "edgewit-testkit-snapshot",
@@ -174,6 +175,10 @@ name = "edgewit-transform"
 version_group = "edgewit"
 
 [[package]]
+name = "edgewit-workload"
+version_group = "edgewit"
+
+[[package]]
 name = "edgewit-testkit-snapshot"
 version_group = "edgewit"
 
@@ -198,6 +203,11 @@ release = false
 git_only = false
 
 [[package]]
-name = "edgewit-workload"
+name = "edgewit-siem"
+release = false
+git_only = false
+
+[[package]]
+name = "edgewit-sigma"
 release = false
 git_only = false

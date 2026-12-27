@@ -1,0 +1,56 @@
+---
+title: 'The room behind the address'
+description: 'Edgewit takes whole GeoJSON files, and its ip2geo processor reads databases of IP addresses that keep themselves up to date, your own included.'
+date: 2026-12-27T21:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The alarm said 10.1.7.23. Somebody had to know that this is the server room.'
+---
+
+The alarm came at 6:40: too many failed sign-ins from `10.1.7.23`. The person on duty had started in May and did not know the
+number. The one who knew it was on a plane.
+
+There was a list, of course. It was a spreadsheet with a network, a site and a room in each line.
+
+## The list comes to the logs
+
+Save it as CSV, put it in a zip archive on any web server, and write a small manifest that says where it is. Then name the
+manifest:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/geospatial/ip2geo/datasource/rooms \
+  -H 'content-type: application/json' \
+  -d '{"endpoint": "https://files.example.com/rooms.json", "update_interval_in_days": 1}'
+```
+
+A pipeline with the processor `ip2geo` now adds what the list knows, and the alarm reads:
+
+```json
+{"ip": "10.1.7.23", "ip2geo": {"site": "Helsinki", "room": "Server room"}}
+```
+
+Edgewit reads the manifest again every day. When the list has changed, the new one replaces the old one in a single step. If the
+new one is broken, the old one stays. No file has to be copied to any node.
+
+For addresses out on the internet, leave the endpoint out. The default is the database of countries and cities that the OpenSearch
+project publishes.
+
+## The map comes in one request
+
+The second list was a map: the floors of the building, drawn in a map tool and saved as GeoJSON. One request makes an index of it:
+
+```sh
+jq '{index: "rooms", type: "geo_shape", data: [.]}' floors.geojson |
+  curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_plugins/geospatial/geojson/_upload \
+    -H 'content-type: application/json' --data-binary @-
+```
+
+Each room is a document with its shape in `location`, and [`geo_shape`](../which-zone-is-this/) finds the room that a point is in.
+
+## What to look out for
+
+Edgewit asks no server inside private networks unless you say so: whoever may name an address could otherwise look around
+in them. If your list is on such a server, change the deny list first. The guide says how:
+[Places that stay up to date](../../guides/ingestion/#places-that-stay-up-to-date).
+
+Both use OpenSearch's requests and give its answers. What differs is in [Compatibility](../../reference/compatibility/).

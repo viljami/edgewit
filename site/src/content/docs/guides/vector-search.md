@@ -185,8 +185,45 @@ curl "localhost:9200/_plugins/_knn/stats/knn_query_requests,knn_query_with_filte
 {"nodes": {"Zx3…": {"knn_query_requests": 120, "knn_query_with_filter_requests": 45}}}
 ```
 
-It has all the names of OpenSearch's plugin. Those about native graphs, trained models and remote builds stay at 0, because
-Edgewit has none.
+It has all the names of OpenSearch's plugin. Those about native graphs and remote builds stay at 0, because Edgewit has
+none.
+
+## Trained models
+
+In OpenSearch, the methods `ivf` and `pq` have to see vectors before they can index any. You train a model with the vectors of one
+index, and the fields of others name it. The same requests work here (25.9.0), so a setup that trains first needs no change:
+
+```bash
+curl -X POST 'localhost:9200/_plugins/_knn/models/articles-v1/_train' -H 'content-type: application/json' -d '{
+  "training_index": "articles",
+  "training_field": "embedding",
+  "dimension": 3,
+  "method": {"name": "ivf", "engine": "faiss", "space_type": "innerproduct", "parameters": {"nlist": 3}}
+}'
+curl 'localhost:9200/_plugins/_knn/models/articles-v1?filter_path=state,error'
+curl -X PUT 'localhost:9200/archive' -H 'content-type: application/json' -d '{
+  "settings": {"index.knn": true},
+  "mappings": {"properties": {"embedding": {"type": "knn_vector", "model_id": "articles-v1"}}}
+}'
+```
+
+```json
+{"state": "created", "error": ""}
+```
+
+Edgewit compares every vector, so there is nothing to learn: the model keeps the dimension, the type, the space and the
+compression that you asked for. That has consequences:
+
+- **Training is over when the answer comes.** The state is `created`, or `failed` if there are fewer vectors than `nlist`. A script that
+  polls for `training` to end sees the end at once.
+- **Results are exact.** `nlist` and `nprobes` are checked and shown, and make a search neither faster nor worse.
+- **An encoder that saves 8 times or more** (`pq`, or `sq` with 4 bits or fewer) gives the fields sketches, as
+  `compression_level` does.
+- **Models of OpenSearch don't come along.** Train them again under the same `model_id`.
+- **A restored index needs its model.** Restore the snapshot with `"include_global_state": true`, or train the model first.
+- **A model stays while a field names it.** Meanwhile, `DELETE` is a 409.
+
+If you start with Edgewit, give the field its `dimension` and leave the model out. You get the same results.
 
 ## Words and meaning in one search
 
@@ -225,5 +262,5 @@ finds. A query that scores a document 0 does not find it, so a `bool` needs more
 
 Mappings and queries work unchanged. What tunes OpenSearch's graphs (`method`, `engine`,
 `method_parameters` and the settings `index.knn.*`) is checked and shown, and changes nothing, as there is no graph.
-`mode: on_disk`, `compression_level` from `8x` and `rescore.oversample_factor` work as above. Trained models (`model_id`, the method `ivf`) are refused. In a
+`mode: on_disk`, `compression_level` from `8x` and `rescore.oversample_factor` work as above. In a
 cluster, upgrade every node before you create an index with vectors: older ones cannot open it.

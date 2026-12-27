@@ -1,6 +1,8 @@
 use rstest::rstest;
+use serde_json::json;
 
 use super::*;
+use crate::vector_models::Trainer;
 
 const PATH: &str = "/_plugins/_knn/stats/x";
 
@@ -44,5 +46,7 @@ fn every_count_replaces_a_zero_of_the_table() {
     for (name, _) in usage::NODE.shown() {
         assert_eq!(table.get(name), Some(&json!(0)), "{name}");
     }
-    assert_eq!(told().len(), table.len());
+    for (name, _) in Trainer::default().shown() {
+        assert_eq!(table.get(name), Some(&json!(0)), "{name}");
+    }
 }

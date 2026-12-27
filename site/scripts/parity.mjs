@@ -7,7 +7,7 @@
 
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -30,8 +30,24 @@ const PROOFS = [
 	{ request: /^GET \/_nodes.*\/usage/, answer: /"rest_actions"/ },
 	{ request: /^GET \/_nodes.*\/hot_threads$/, answer: /^::: / },
 	{ request: /^POST \/_scripts\/painless\/_execute$/, body: { script: { source: '1 + 1' } }, answer: /"result"/ },
-	{ request: / \/_plugins\/_security\/api\/tenancy\/config$/, body: { default_tenant: '' }, answer: /"default_tenant"/ },
-	{ request: /^(PUT|PATCH) \/_plugins\/_security\/api\/securityconfig/, body: {}, answer: /"status":"OK"/ },
+	{ request: /^GET \/_plugins\/_security\/api\/allowlist$/, answer: /"requests"/ },
+	{ request: /^PUT \/_plugins\/_security\/api\/allowlist$/, body: { enabled: false }, answer: /"status":"OK"/ },
+	{
+		request: /^PATCH \/_plugins\/_security\/api\/allowlist$/,
+		body: [{ op: 'add', path: '/config/requests/~1_cat~1nodes', value: ['GET'] }],
+		answer: /"status":"OK"/,
+	},
+	{ request: / \/_plugins\/_security\/api\/tenancy\/config$/, body: { preferred_tenants: ['a'] }, answer: /"preferred_tenants"/ },
+	{
+		request: /^PUT \/_plugins\/_security\/api\/securityconfig/,
+		body: { dynamic: { authc: { internal: { http_authenticator: { type: 'basic' } } } } },
+		answer: /"status":"OK"/,
+	},
+	{
+		request: /^PATCH \/_plugins\/_security\/api\/securityconfig/,
+		body: [{ op: 'replace', path: '/config/dynamic/do_not_fail_on_forbidden', value: true }],
+		answer: /"status":"OK"/,
+	},
 ];
 
 /** An API's path that was read as the name of an index. */
@@ -88,8 +104,20 @@ async function measure(password) {
 
 const dataDir = mkdtempSync(join(tmpdir(), 'edgewit-parity-'));
 const password = `Aa1-${randomUUID()}`;
+// Some requests need a permission that `all_access` leaves out, and that only files give.
+const configDir = join(dataDir, 'security');
+mkdirSync(configDir);
+const roles = { keeper: { cluster_permissions: ['restapi:admin/allowlist', 'restapi:admin/config/update'] } };
+const mappings = { keeper: { users: ['admin'] }, all_access: { backend_roles: ['admin'] } };
+for (const [file, type, entries] of [
+	['roles.yml', 'roles', roles],
+	['roles_mapping.yml', 'rolesmapping', mappings],
+]) {
+	writeFileSync(join(configDir, file), JSON.stringify({ _meta: { type, config_version: 2 }, ...entries }));
+}
 const child = spawn(server, {
 	env: {
+		EDGEWIT_SECURITY__CONFIG_DIR: configDir,
 		EDGEWIT_DATA_DIR: dataDir,
 		EDGEWIT_BIND: `127.0.0.1:${port}`,
 		EDGEWIT_LOG__LEVEL: 'error',

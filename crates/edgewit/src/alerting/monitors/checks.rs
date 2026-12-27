@@ -70,7 +70,7 @@ fn check_indices(engine: &Engine, input: &Input) -> Result<(), OpenSearchError> 
 }
 
 /// Refuses what a document-level monitor cannot look at: patterns, and names that are not in this cluster.
-fn check_watched(engine: &Engine, indices: &[String]) -> Result<(), OpenSearchError> {
+pub(crate) fn check_watched(engine: &Engine, indices: &[String]) -> Result<(), OpenSearchError> {
     engine.check_since("a doc_level_monitor", documents::SINCE)?;
     let is_pattern = |index: &String| {
         index.contains('*') || index.starts_with('<') || index == "_all" || index.is_empty()
@@ -118,7 +118,7 @@ pub(super) async fn queries(
 
 /// Notes from where on the document-level monitor `id` looks at its indices, but at those of `before`: the documents that
 /// are there now are none of its business.
-pub(in crate::alerting) async fn begin(
+pub(crate) async fn begin(
     state: &AppState,
     id: &str,
     monitor: &Monitor,
@@ -138,10 +138,7 @@ pub(in crate::alerting) async fn begin(
 }
 
 /// Forgets how far each of `readers` looked: monitors, and those of workflows.
-pub(in crate::alerting) async fn forget(
-    state: &AppState,
-    readers: &[String],
-) -> Result<(), OpenSearchError> {
+pub(crate) async fn forget(state: &AppState, readers: &[String]) -> Result<(), OpenSearchError> {
     if state.engine.catalog().get(position::INDEX).is_none() {
         return Ok(());
     }
@@ -158,10 +155,20 @@ fn failed(failed: Failed) -> OpenSearchError {
 }
 
 /// The caller, who has to be allowed to search what `monitors` do. None when security is off.
-pub(in crate::alerting) fn authorized<'a>(
+pub(crate) fn authorized<'a>(
     state: &AppState,
     caller: Option<Extension<Caller>>,
     monitors: impl IntoIterator<Item = &'a Monitor>,
+) -> Result<Option<User>, OpenSearchError> {
+    let indices = monitors.into_iter().flat_map(Monitor::indices);
+    may_search(state, caller, indices)
+}
+
+/// The caller, who has to be allowed to search `indices`. None when security is off.
+pub(crate) fn may_search<'a>(
+    state: &AppState,
+    caller: Option<Extension<Caller>>,
+    indices: impl IntoIterator<Item = &'a String>,
 ) -> Result<Option<User>, OpenSearchError> {
     let forwarder = &state.node.forwarder;
     if !forwarder.secured {
@@ -173,11 +180,8 @@ pub(in crate::alerting) fn authorized<'a>(
             "a monitor needs the user who writes it, sign in",
         ));
     };
-    for monitor in monitors {
-        let indices = monitor.indices().iter();
-        for index in indices.filter(|index| !index.contains(':')) {
-            on_behalf::allowed(layer, user.clone(), SEARCH, index)?;
-        }
+    for index in indices.into_iter().filter(|index| !index.contains(':')) {
+        on_behalf::allowed(layer, user.clone(), SEARCH, index)?;
     }
     Ok(Some(user))
 }

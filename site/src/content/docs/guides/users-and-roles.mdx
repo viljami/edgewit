@@ -145,8 +145,10 @@ still refused. An alias gives way to its permitted indices, without its filter.
 | `GET`, `PUT`, `PATCH`, `DELETE /_plugins/_security/api/tenants[/{name}]` | Dashboards tenants |
 | `GET`, `POST /_plugins/_security/api/apitokens`, `DELETE …/apitokens/{id}` | [API keys](#api-keys) |
 | `GET`, `PATCH /_plugins/_security/api/audit`, `PUT …/audit/config` | What the [audit log](../audit-logs/) records |
+| `GET`, `PUT`, `PATCH /_plugins/_security/api/allowlist` | [The only requests that are answered](#answer-only-some-requests) |
 | `GET /_plugins/_security/api/permissionsinfo` | Which of these endpoints you may use |
-| `GET /_plugins/_security/dashboardsinfo`, `GET …/api/tenancy/config` | The multitenancy settings, as Dashboards reads them |
+| `GET /_plugins/_security/dashboardsinfo`, `GET`, `PUT …/api/tenancy/config` | The [multitenancy settings](#dashboards-tenants), as Dashboards reads and changes them |
+| `GET`, `PATCH /_plugins/_security/api/securityconfig`, `PUT …/securityconfig/config` | [How users sign in](../single-sign-on/#change-it-over-the-rest-api) |
 | `GET /_plugins/_security/health` | Open to everyone, for health checks |
 
 The legacy `/_opendistro/_security/` paths work too. Only users with a role in `security.restapi_roles_enabled`
@@ -156,6 +158,45 @@ hashes are never returned.
 Only `GET /_plugins/_security/health` answers without credentials, so load balancers can probe Edgewit before they
 sign in. `GET /` and `GET /_cluster/health` need `cluster:monitor/main` and `cluster:monitor/health`, as in
 OpenSearch: give a monitoring user the action group `cluster_monitor` or the role `readall_and_monitor`.
+
+## Answer only some requests
+
+With an allowlist, Edgewit answers the requests on it and refuses all others, whatever the user's roles allow. Use it for a
+node that serves one purpose, such as an edge device that only takes logs. Put `allowlist.yml` next to the other files in
+`security.config_dir`, in OpenSearch's format:
+
+```yaml
+_meta:
+  type: "allowlist"
+  config_version: 2
+config:
+  enabled: true
+  requests:
+    /_bulk: [POST]
+    /_cluster/health: [GET]
+```
+
+Any other request gets a `403`:
+
+```json
+{"error": "GET /_cat/indices API not allowlisted", "status": "FORBIDDEN"}
+```
+
+- **A path has to match as a whole.** There are no wildcards: `/logs/_search` does not allow `/logs-2/_search`. Parameters
+  after the `?` do not count, and neither does a slash at the end.
+- **Everyone is held to it**, administrators and health checks included. Add `/_plugins/_security/health` if a load
+  balancer asks for it.
+- **To change it over REST**, a user needs a role with the permission `restapi:admin/allowlist`. `all_access` does not
+  include it, and such a role can only come from `roles.yml`, as in OpenSearch. These users can always reach the list
+  itself, so nobody is locked out by a mistake:
+
+```sh
+curl -u "keeper:$PASSWORD" -X PATCH "$EDGEWIT/_plugins/_security/api/allowlist" -H 'Content-Type: application/json' \
+  -d '[{"op": "add", "path": "/config/requests/~1_cat~1indices", "value": ["GET"]}]'
+```
+
+With `security.source = "api"` a change is stored and applies at once, on every node of a cluster. Later starts use the stored
+list and not the file. With `files`, edit `allowlist.yml` and restart.
 
 ## Keep the configuration in files
 
@@ -414,13 +455,21 @@ hr_editor:
   `default_tenant` (`""`, the global tenant), `index` (`.kibana`) and `server_username` (`kibanaserver`, whose
   requests are never redirected). Dashboards reads them from `GET /_plugins/_security/dashboardsinfo`. Turn
   multitenancy off to keep every saved object in `.kibana`.
+- **Change them without a restart (25.10.0):** on the "Dashboards multi-tenancy" page of Dashboards, or as a security admin over the REST API.
+  This makes a team's tenant the first one that opens, and turns private tenants off:
+
+```bash
+curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_security/api/tenancy/config \
+  -H 'Content-Type: application/json' -d '{"default_tenant": "human_resources", "private_tenant_enabled": false}'
+```
+
+`multitenancy_enabled`, `preferred_tenants` and `sign_in_options` work the same way. A setting that was changed here
+wins over `security.dashboards.*` from then on, on every node of a cluster.
 
 ## Not supported yet
 
 - Revocation lists of [client certificates](../more-ways-to-sign-in/#client-certificates).
-- `PUT /_plugins/_security/api/tenancy/config`: the settings come from `security.dashboards.*`.
-- `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/migrate` and `api/validate`.
-- Changes through `api/securityconfig`: they are a `403`, as in OpenSearch by default. Edit `config.yml`.
+- `api/nodesdn`. `api/migrate` and `api/validate` are not in OpenSearch 3.10 either.
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Passwords travel in clear text over plain HTTP. Set `tls.cert_file` and `tls.key_file`

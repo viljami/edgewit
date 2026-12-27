@@ -119,6 +119,11 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::modify_streams(Method::POST, "/_data_stream/_modify", Kind::Metadata)]
 #[case::exclude_by_name(Method::POST, "/_cluster/voting_config_exclusions/n1", Kind::Metadata)]
 #[case::knn_warmup(Method::GET, "/_plugins/_knn/warmup/logs", Kind::Broadcast)]
+#[case::vector_models(Method::POST, "/_plugins/_knn/models/_search", Kind::Local)]
+#[case::vector_model(Method::GET, "/_plugins/_knn/models/m", Kind::Local)]
+#[case::train_a_vector_model(Method::POST, "/_plugins/_knn/models/_train", Kind::Manager)]
+#[case::train_a_named_vector_model(Method::POST, "/_plugins/_knn/models/m/_train", Kind::Manager)]
+#[case::remove_a_vector_model(Method::DELETE, "/_plugins/_knn/models/m", Kind::Manager)]
 #[case::uploaded_maps(Method::GET, "/_plugins/geospatial/_upload/stats", Kind::NodesStats)]
 #[case::upload_a_map(Method::PUT, "/_plugins/geospatial/geojson/_upload", Kind::Local)]
 #[case::datasources(Method::GET, "/_plugins/geospatial/ip2geo/datasource", Kind::Local)]
@@ -196,7 +201,7 @@ fn document(index: &str, id: &str) -> Kind {
 )]
 #[case::detector_stats(Method::GET, "/_plugins/_anomaly_detection/stats", Kind::Manager)]
 #[case::monitor_search(Method::POST, "/_plugins/_alerting/monitors/_search", Kind::Local)]
-#[case::monitor_put(Method::PUT, "/_plugins/_alerting/monitors/m", Kind::Metadata)]
+#[case::monitor_put(Method::PUT, "/_plugins/_alerting/monitors/m", Kind::RemoteMetadata)]
 #[case::monitor_get(Method::GET, "/_plugins/_alerting/monitors/m", Kind::Local)]
 #[case::monitor_run(Method::POST, "/_plugins/_alerting/monitors/m/_execute", Kind::Manager)]
 #[case::monitor_try(Method::POST, "/_plugins/_alerting/monitors/_execute", Kind::Manager)]
@@ -206,9 +211,44 @@ fn document(index: &str, id: &str) -> Kind {
     "/_plugins/_alerting/monitors/m/_acknowledge/alerts",
     Kind::Manager
 )]
-#[case::workflow_new(Method::POST, "/_plugins/_alerting/workflows", Kind::Metadata)]
-#[case::workflow_put(Method::PUT, "/_plugins/_alerting/workflows/w", Kind::Metadata)]
-#[case::workflow_delete(Method::DELETE, "/_plugins/_alerting/workflows/w", Kind::Metadata)]
+#[case::analytics_search(
+    Method::POST,
+    "/_plugins/_security_analytics/rules/_search",
+    Kind::Local
+)]
+#[case::correlation_rule_search(
+    Method::POST,
+    "/_plugins/_security_analytics/correlation/rules/_search",
+    Kind::Local
+)]
+#[case::correlation_rule_new(
+    Method::POST,
+    "/_plugins/_security_analytics/correlation/rules",
+    Kind::RemoteMetadata
+)]
+#[case::analytics_new(
+    Method::POST,
+    "/_plugins/_security_analytics/detectors",
+    Kind::RemoteMetadata
+)]
+#[case::analytics_delete(
+    Method::DELETE,
+    "/_plugins/_security_analytics/rules/r",
+    Kind::RemoteMetadata
+)]
+#[case::analytics_get(Method::GET, "/_plugins/_security_analytics/alerts", Kind::Local)]
+#[case::analytics_acknowledge(
+    Method::POST,
+    "/_plugins/_security_analytics/detectors/d/_acknowledge/alerts",
+    Kind::Manager
+)]
+#[case::workflow_new(Method::POST, "/_plugins/_alerting/workflows", Kind::RemoteMetadata)]
+#[case::workflow_put(Method::PUT, "/_plugins/_alerting/workflows/w", Kind::RemoteMetadata)]
+#[case::workflow_delete(
+    Method::DELETE,
+    "/_plugins/_alerting/workflows/w",
+    Kind::RemoteMetadata
+)]
 #[case::workflow_get(Method::GET, "/_plugins/_alerting/workflows/w", Kind::Local)]
 #[case::workflow_alerts(Method::GET, "/_plugins/_alerting/workflows/alerts", Kind::Local)]
 #[case::workflow_run(

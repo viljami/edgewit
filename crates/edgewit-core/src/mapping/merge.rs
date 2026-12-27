@@ -148,7 +148,9 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
             current.merge(added);
             Ok(())
         }
-        (FieldType::Knn(current), FieldType::Knn(added)) => {
+        (FieldType::Knn(current), FieldType::Knn(added))
+            if current.names_a_model() == added.names_a_model() =>
+        {
             unchanged(path, &current.fixed_params(), &added.fixed_params())
         }
         (FieldType::Object(_), _) | (_, FieldType::Object(_)) => Err(IndexError::illegal_argument(
@@ -182,7 +184,9 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
                 java_double(added.get())
             )))
         }
-        (current, added) if current.name() != added.name() => {
+        (current, added)
+            if current.name() != added.name() || matches!(current, FieldType::Knn(_)) =>
+        {
             Err(IndexError::illegal_argument(format!(
                 "mapper [{path}] cannot be changed from type [{}] to [{}]",
                 current.name(),

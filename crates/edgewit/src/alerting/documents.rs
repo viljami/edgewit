@@ -1,7 +1,10 @@
 //! The runs of document-level monitors (ADR 0309). The documents that an index got since the last run are those with
 //! higher sequence numbers, in each shard. One search with all queries of the monitor finds the ones it is about.
 
-use std::collections::BTreeSet;
+use std::{
+    collections::BTreeSet,
+    time::{Duration, Instant},
+};
 
 use axum::{Router, http::Method};
 use edgewit_alerting::{
@@ -23,6 +26,7 @@ use super::{
 use crate::{
     internal::{Failed, send},
     security::audit::now_millis,
+    security_analytics::{correlate, watch::Held},
     sm_jobs::encode,
 };
 
@@ -32,16 +36,20 @@ const PAGE: usize = 1000;
 /// How many bytes of documents a run keeps for its messages; the next one goes on behind them.
 const MOST_BYTES: usize = 16 * 1024 * 1024;
 
+/// How long a run looks for documents. The next one goes on behind them, so this is shorter than [`PATIENCE`].
+const LOOKS: Duration = Duration::from_secs(15);
+
 /// What a run has seen, and how much more it may.
 struct View {
     seen: Vec<Seen>,
     documents: usize,
     bytes: usize,
+    until: Instant,
 }
 
 impl View {
     fn is_full(&self) -> bool {
-        self.documents == 0 || self.bytes == 0
+        self.documents == 0 || self.bytes == 0 || Instant::now() >= self.until
     }
 }
 
@@ -61,7 +69,7 @@ impl Run<'_> {
             Some((id, _)) => (
                 match part {
                     Some(_) => Vec::new(),
-                    None => kept::passing(self.on.api, id, &triggers).await?,
+                    None => kept::passing(self.on.api, self.on.shelf, id, &triggers).await?,
                 },
                 // Nobody knows how far it looked: it goes on with what comes from now on.
                 kept::positions(self.on.api, &self.reader(id))
@@ -96,12 +104,12 @@ impl Run<'_> {
                 String::new()
             })
         };
-        let mut lines = Lines::default();
+        let mut lines = Lines::on(self.on.shelf);
         let mut outcomes = Vec::new();
         let mut alerts = Vec::new();
+        let mut findings = Vec::new();
         match &looked {
             Ok((seen, positions)) => {
-                let findings;
                 (outcomes, findings) = found.judge_documents(input, seen, &mut make_id);
                 lines.findings(&findings, found.now);
                 lines.positions(&self.reader(id), positions);
@@ -133,6 +141,9 @@ impl Run<'_> {
             self.on.node.alerting.has_run(id, found.now);
             lines.alerts(&open, &alerts, found.now)?;
             lines.write(self.on.api, self.on.engine).await?;
+            if self.rules.is_some() {
+                correlate::run(self.on, &findings).await;
+            }
         }
         came.answer = found.answer(&outcomes);
         Ok(came)
@@ -149,6 +160,7 @@ impl Run<'_> {
             seen: Vec::new(),
             documents: most_documents(self.monitor.triggers.len()),
             bytes: MOST_BYTES,
+            until: Instant::now() + LOOKS,
         };
         for (name, index) in &indices {
             let ends = ends(self.on.api, index).await?;
@@ -187,10 +199,21 @@ impl Run<'_> {
             encode(name)
         );
         let shows_documents = self.monitor.shows_documents();
-        let mut filter = vec![json!({"term": {"_index": index.name}}), input.query()];
+        let mut filter = vec![json!({"term": {"_index": index.name}})];
+        let held = self
+            .rules
+            .map(|rules| Held::new(rules, self.on.engine, &index.name));
+        if held.is_none() {
+            filter.push(input.query());
+        }
         filter.extend(self.only());
         while !view.is_full() {
-            let size = PAGE.min(view.documents);
+            // Most documents are like no rule.
+            let size = if held.is_some() {
+                PAGE
+            } else {
+                PAGE.min(view.documents)
+            };
             let body = json!({
                 "size": size,
                 "query": {"bool": {
@@ -201,21 +224,35 @@ impl Run<'_> {
                 "track_total_hits": false,
                 "seq_no_primary_term": true,
                 "version": true,
-                "_source": shows_documents,
+                "_source": shows_documents || held.is_some(),
             });
             let mut answer = self.ask(Method::POST, &path, Some(&body)).await?;
             let Value::Array(hits) = answer["hits"]["hits"].take() else {
                 return Err(Failed::without_answer("the search has no hits"));
             };
             let is_last = hits.len() < size;
-            for hit in hits {
+            for mut hit in hits {
                 from = hit["_seq_no"].as_i64().unwrap_or(to);
+                let queries = match &held {
+                    None => matched(&hit),
+                    Some(held) => {
+                        // Many rules take a while, and others wait for this thread.
+                        tokio::task::yield_now().await;
+                        held.matched(&hit["_source"])
+                    }
+                };
+                if queries.is_empty() {
+                    continue;
+                }
+                if !shows_documents {
+                    hit["_source"] = Value::Null;
+                }
                 view.documents -= 1;
                 let source = &hit["_source"];
                 if !source.is_null() {
                     view.bytes = view.bytes.saturating_sub(source.to_string().len());
                 }
-                view.seen.push(seen(hit, &index.name));
+                view.seen.push(seen(hit, &index.name, queries));
                 if view.is_full() {
                     return Ok(from);
                 }
@@ -240,12 +277,17 @@ fn ended(alert: &Alert, now: i64) -> Alert {
     alert
 }
 
-/// The document of a hit, with the places of the queries that it matches.
-fn seen(mut hit: Value, index: &str) -> Seen {
+/// The places of the queries that a hit matches.
+fn matched(hit: &Value) -> Vec<usize> {
     let queries = hit["matched_queries"].as_array().into_iter().flatten();
     let queries = queries.filter_map(|name| name.as_str()?.parse().ok());
     let mut queries: Vec<usize> = queries.collect();
     queries.sort_unstable();
+    queries
+}
+
+/// The document of a hit that matches `queries`.
+fn seen(mut hit: Value, index: &str, queries: Vec<usize>) -> Seen {
     let mut sample = json!({"_index": index, "found": true});
     for field in ["_id", "_seq_no", "_primary_term", "_version", "_source"] {
         sample[field] = hit[field].take();
@@ -336,3 +378,6 @@ pub(super) async fn begin(
     lines.positions(id, &positions);
     lines.write(api, engine).await
 }
+
+#[cfg(test)]
+mod tests;

@@ -20,8 +20,8 @@ use serde::Deserialize;
 use tokio::sync::Semaphore;
 
 use super::{
-    Layer,
     fetch::{Fetcher, Kept},
+    methods::Methods,
     sign_in::now,
 };
 
@@ -142,7 +142,7 @@ impl Exchange {
     }
 }
 
-impl Layer {
+impl Methods {
     /// The 401 header that sends a user to the provider of `domain`; `None` while the provider was never reached.
     pub(super) async fn saml_challenge(&self, domain: &Domain, saml: &Saml) -> Option<String> {
         let idp = self.services.idp(&domain.name, None).await?;

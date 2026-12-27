@@ -10,24 +10,33 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         ["_replication", "autofollow_stats" | "follower_stats"] if method == Method::GET => {
             Kind::Manager
         }
+        // It trains one model at a time.
+        ["_knn", "models", ..] if write && segments.last() != Some(&"_search") => Kind::Manager,
         // The manager runs the monitors and workflows, so runs and changes of the alerts keep out of each other's way there.
         ["_alerting", "stats"]
         | ["_alerting", "monitors" | "workflows", "_execute"]
         | ["_alerting", "monitors" | "workflows", _, "_execute"]
         | ["_alerting", "monitors" | "workflows", _, "_acknowledge", "alerts"]
+        | ["_security_analytics", "detectors", _, "_acknowledge", "alerts"]
         // It keeps the tasks of the agents that nobody waits for.
         | ["_ml", "agents", _, "_execute"] => Kind::Manager,
         // Its job reads the databases, and a new datasource wakes it.
         ["geospatial", "ip2geo", ..] if write => Kind::Manager,
         // A model is called from the node that is asked.
         ["_alerting", "monitors", "_search"]
+        | ["_security_analytics", .., "_search"]
         | ["_ism", "explain", ..]
         | ["_ml", .., "_predict" | "_search"]
         // Conversations and what agents remember are documents, which find their node themselves.
         | ["_ml", "_predict" | "memory" | "memory_containers" | "tools", ..]
-        | ["_ml", "mcp"] => Kind::Local,
+        | ["_ml", "mcp"]
+        | ["_knn", "models", _] => Kind::Local,
         ["_anomaly_detection", rest @ ..] => detection(rest, write),
-        ["_search_relevance", "experiments", "schedule", ..] | ["_replication", _, "_start" | "_update"]
+        // Where a new monitor or detector starts is written into an index first.
+        ["_alerting", "monitors" | "workflows", ..]
+        | ["_security_analytics", ..]
+        | ["_search_relevance", "experiments", "schedule", ..]
+        | ["_replication", _, "_start" | "_update"]
             if write =>
         {
             Kind::RemoteMetadata
@@ -39,7 +48,6 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         ]
         | ["_notifications", "configs", ..]
         | ["_query", "settings"]
-        | ["_alerting", "monitors" | "workflows", ..]
             if write =>
         {
             Kind::Metadata

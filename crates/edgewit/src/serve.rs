@@ -213,6 +213,7 @@ async fn connection(
         if let Some(uri) = path::trimmed(request.uri()) {
             *request.uri_mut() = uri;
         }
+        crate::security::allowlist_api::note(&mut request);
         request
     });
     let service = TowerToHyperService::new(app);

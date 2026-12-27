@@ -3,6 +3,7 @@
 
 | `dynamic: true` | maps new fields; `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates tune it | maps new fields with the same types, on one node and in a cluster, and reads `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates as OpenSearch does, `strict_allow_templates` and `false_allow_templates` included (see [Mappings](../../guides/mappings/)) |
 
+| [Security analytics](../../guides/security-analytics/) | ships 2,200 rules; a rule is a query string, so what it finds depends on the mapping; `gt`, `lt`, `windash` and `cidr` on a `keyword` find nothing or too much; threat intelligence; `findings/correlate` also answers findings that only happened at the same time | you bring the rules; a rule is held against the document itself, so it finds what Sigma says (25.10.0); `findings/correlate` answers only what a rule links; a missing name or schedule is a 400 and not a 500 |
 | ML Commons | runs models on its nodes and calls others through connectors; functions may be Painless; owners of models and connectors; a call shows the model as `DEPLOYED`; a request body that is not JSON is sent as it is | calls models [over the network](../../guides/models/) (22.0.0) and runs [small embedding models](../../guides/models-inside-edgewit/) of the kind of BERT (22.7.0), each node its own copy; the built-in functions, others are a 400; no owners, and `model_access_control_enabled: true` is refused; a call changes nothing about a model; a body that is not JSON is a 400 |
 
 | Neural search | asks a model for each document, or for `batch_size` of them; `neural` on a node with the plugin; `skip_existing` compares whole lists | asks for all documents of a `_bulk` together, `batch_size` in a request (22.7.0); `skip_existing` compares each text, and finds documents of the node that runs the pipeline; `neural` in the filter of an alias, in a percolated query and in `filter_query` is a 400 |
@@ -269,6 +270,7 @@
 
 | `_field_caps` with an `index_filter` | each shard's dates are compared with a `range` | the dates of the whole index are (22.11.0) |
 
+| Trained vector models | learn clusters and codes from vectors, in the background, one at a time; others are refused meanwhile | learn nothing, as every vector is compared: `model_blob` is empty, a model is `created` or `failed` when the answer to `_train` comes, and other trainings wait (25.9.0) |
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 
 | Uploads of maps | a pipeline is stored for each upload and deleted afterwards; `data` without a feature leaves an empty index; `metrics` of the statistics lists every upload | no pipeline is stored; an upload that is refused makes no index; `metrics` lists the latest 1000 of each node (25.7.0) |
@@ -287,6 +289,9 @@
 | Failed logins in a cluster | each node counts and blocks a client address on its own | every node counts the failures of all nodes, so a blocked client is blocked everywhere (8.2.0, see [Failed logins](../../guides/authentication/#failed-logins)) |
 
 | `do_not_fail_on_forbidden` | a permission on an alias also counts for its indices by their own names; `_cat/shards` shows every index | the alias only; the permitted indices (23.9.0, see [Leave out forbidden indices](../../guides/users-and-roles/#leave-out-forbidden-indices)) |
+| `api/allowlist` | an administrator with a certificate goes around the list; a request that does not exist is told so; a `replace` of a field that is `false` fails | whoever may change the list can always reach `api/allowlist`, and nothing else goes around it; any request that is not on it is a 403; `replace` works (25.10.0, see [Answer only some requests](../../guides/users-and-roles/#answer-only-some-requests)) |
+| Changes through `api/securityconfig` | takes a configuration with which nobody can sign in | refuses it with a 400 that says why, as it does what it does not support; `**********` in a body keeps the secret in that place (25.10.0, see [Change it over the REST API](../../guides/single-sign-on/#change-it-over-the-rest-api)) |
+
 | `api/securityconfig`, `api/cache/user/{name}` | shows the secrets of `config.yml` to every admin; forgets one user | shows `**********` for them; forgets every sign-in, so the others sign in again with their next request (23.9.0) |
 
 | `_termvectors`, `_mtermvectors` | read stored term vectors if a field has them; 500 for another `version`; a `filter` that is no object never gets an answer | the text is split again; 409 for another `version`; a 400 for that `filter`; 403 for a user whose role hides documents or fields (14.5.0) |

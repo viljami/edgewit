@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::Category;
-use crate::files::{LoadError, check_meta};
+use crate::files::{LoadError, single};
 
 /// The file in `security.config_dir`, and its `_meta.type`.
 pub const FILE: &str = "audit.yml";
@@ -66,16 +66,7 @@ impl Default for AuditConfig {
 ///
 /// Text that is not YAML, a missing or wrong `_meta`, an unknown field or category.
 pub fn parse(text: &str) -> Result<AuditConfig, LoadError> {
-    let mut file: BTreeMap<String, Value> = serde_saphyr::from_str::<Option<_>>(text)
-        .map_err(|err| LoadError(format!("{FILE} is not valid YAML: {err}")))?
-        .unwrap_or_default();
-    check_meta(FILE, META_TYPE, file.remove("_meta"))?;
-    let config = file.remove("config").unwrap_or(Value::Null);
-    if let Some(other) = file.keys().next() {
-        return Err(LoadError(format!(
-            "{FILE}: unknown field [{other}], expected _meta and config"
-        )));
-    }
+    let config = single(FILE, META_TYPE, text)?;
     from_value(config).map_err(|err| LoadError(format!("{FILE}: config: {err}")))
 }
 
