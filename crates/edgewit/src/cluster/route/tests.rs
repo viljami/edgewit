@@ -87,6 +87,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::nodes_info(Method::GET, "/_nodes", Kind::Local)]
 #[case::mget(Method::POST, "/_mget", Kind::Mget)]
 #[case::index_mget(Method::GET, "/logs/_mget", Kind::Mget)]
+#[case::knn_warmup(Method::GET, "/_plugins/_knn/warmup/logs", Kind::Broadcast)]
+#[case::knn_clear_cache(Method::POST, "/_plugins/_knn/clear_cache/logs", Kind::Broadcast)]
 #[case::async_search(Method::POST, "/_plugins/_asynchronous_search", Kind::Search)]
 #[case::async_search_of(Method::POST, "/logs/_plugins/_asynchronous_search", Kind::Search)]
 #[case::async_search_by_id(

@@ -262,3 +262,15 @@ fn memory_containers_need_permissions(
     let path = format!("/_plugins/_ml/memory_containers{path}");
     assert_eq!(classify(method, &path), expected);
 }
+
+#[rstest]
+#[case::warm_up("GET", "warmup", "cluster:admin/knn_warmup_action")]
+#[case::clear_cache("POST", "clear_cache", "cluster:admin/clear_cache_action")]
+fn the_vectors_of_an_index_need_permissions(
+    #[case] method: &str,
+    #[case] endpoint: &str,
+    #[case] action: &'static str,
+) {
+    let path = format!("/_plugins/_knn/{endpoint}/logs");
+    assert_eq!(classify(method, &path), cluster(&[action]));
+}
