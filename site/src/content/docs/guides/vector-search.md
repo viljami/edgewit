@@ -160,7 +160,7 @@ What helps:
 ### Warm up after a restart
 
 After a restart the first search reads the vectors from the disk. To have that done before a user waits for it, warm the index
-up (vNEXT):
+up (23.9.0):
 
 ```bash
 curl "localhost:9200/_plugins/_knn/warmup/articles"

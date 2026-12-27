@@ -344,7 +344,7 @@ For OpenLDAP, use `uid` instead of `sAMAccountName`. Then map the groups in [rol
 | `exclude_roles` | none | Roles that nobody gets |
 
 - **An answer counts for an hour.** A new group or a disabled account takes up to an hour to reach a node where the user
-  signed in before. `DELETE /_plugins/_security/api/cache` (vNEXT), the "Purge cache" button in Dashboards, makes it count
+  signed in before. `DELETE /_plugins/_security/api/cache` (23.9.0), the "Purge cache" button in Dashboards, makes it count
   at once on every node.
 - **When the directory is down,** new sign-ins fail, but do not count as wrong passwords, so nobody is locked out by it. When
   only the directory of `authz` is down, users sign in without its roles.
@@ -362,4 +362,4 @@ curl -H "Authorization: Bearer $TOKEN" localhost:9200/_plugins/_security/authinf
 The answer shows the user name, the backend roles, the attributes and the roles they map to.
 
 An admin sees the domains in force, with their secrets hidden, on the "Authentication" page of Dashboards or with
-`GET /_plugins/_security/api/securityconfig` (vNEXT).
+`GET /_plugins/_security/api/securityconfig` (23.9.0).

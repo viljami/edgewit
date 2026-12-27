@@ -104,7 +104,7 @@ the user may run go through, and the others get a `403` in their place in the an
 ### Leave out forbidden indices
 
 An index pattern in OpenSearch Dashboards often matches indices that some users may not read. To show them the rest instead of
-a `403`, set OpenSearch's `do_not_fail_on_forbidden` in [`config.yml`](../single-sign-on/#set-it-up) (vNEXT):
+a `403`, set OpenSearch's `do_not_fail_on_forbidden` in [`config.yml`](../single-sign-on/#set-it-up) (23.9.0):
 
 ```yaml title="/etc/edgewit/security/config.yml"
 _meta:

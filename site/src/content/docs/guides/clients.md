@@ -37,7 +37,7 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
   curl "http://<host>:9200/logs-*/_search"                        # skips logs-archive
   curl "http://<host>:9200/logs-*/_search?expand_wildcards=all"   # searches it too
   ```
-- **Leave indices out of a wildcard** (vNEXT). After a wildcard, `-` takes a name or another wildcard out:
+- **Leave indices out of a wildcard** (23.9.0). After a wildcard, `-` takes a name or another wildcard out:
 
   ```bash
   curl "http://<host>:9200/logs-*,-logs-test*/_search"          # every logs-* index but the test ones
