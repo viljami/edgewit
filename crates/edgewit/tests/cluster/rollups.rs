@@ -21,11 +21,11 @@ fn job(target: &str) -> Value {
         "metrics": [{"source_field": "value", "metrics": [{"sum": {}}]}]}})
 }
 
-/// 300 hourly readings of three sensors.
+/// 300 hourly readings of three sensors, each with the day of its week.
 async fn readings(cluster: &Cluster) {
     let at = cluster.node("c1");
     let mapping = json!({"mappings": {"properties": {
-        "at": {"type": "date"}, "sensor": {"type": "keyword"}, "value": {"type": "long"}
+        "at": {"type": "date"}, "sensor": {"type": "keyword"}, "value": {"type": "long"}, "day": {"type": "long"}
     }}});
     let mapping = mapping.to_string();
     let (status, answer) = cluster
@@ -33,7 +33,7 @@ async fn readings(cluster: &Cluster) {
         .await;
     assert!(status.is_success(), "{answer}");
     let lines = (0..300).map(|n| {
-        let reading = json!({"at": n * 3_600_000, "sensor": format!("s{}", n % 3), "value": n});
+        let reading = json!({"at": n * 3_600_000, "sensor": format!("s{}", n % 3), "value": n, "day": n / 24 % 7});
         format!("{{\"index\":{{}}}}\n{reading}\n")
     });
     let lines = lines.collect::<Vec<_>>().concat();
@@ -90,8 +90,10 @@ async fn every_node_searches_the_summaries_of_all() {
         {"date_histogram": {"source_field": "at", "fixed_interval": "1d", "timezone": "Europe/Helsinki"}},
         {"terms": {"source_field": "sensor"}}
     ]);
-    daily["rollup"]["metrics"] =
-        json!([{"source_field": "value", "metrics": [{"avg": {}}, {"max": {}}]}]);
+    daily["rollup"]["metrics"] = json!([
+        {"source_field": "value", "metrics": [{"avg": {}}, {"max": {}}]},
+        {"source_field": "day", "metrics": [{"cardinality": {}}]}
+    ]);
     run(&cluster, at, "daily", &daily).await;
     let green = "/_cluster/health/daily?wait_for_status=green";
     cluster.call(at, Method::GET, green, None).await;
@@ -100,9 +102,9 @@ async fn every_node_searches_the_summaries_of_all() {
         .await;
 
     let body = json!({"size": 0, "aggs": {"sensors": {"terms": {"field": "sensor"}, "aggs": {
-        "mean": {"avg": {"field": "value"}}, "most": {"max": {"field": "value"}}
+        "mean": {"avg": {"field": "value"}}, "most": {"max": {"field": "value"}}, "days": {"cardinality": {"field": "day"}}
     }}}});
-    let bucket = |sensor: &str, mean: f64, most: f64| json!({"key": sensor, "doc_count": 100, "mean": {"value": mean}, "most": {"value": most}});
+    let bucket = |sensor: &str, mean: f64, most: f64| json!({"key": sensor, "doc_count": 100, "mean": {"value": mean}, "most": {"value": most}, "days": {"value": 7}});
     let expected = json!([
         bucket("s0", 148.5, 297.0),
         bucket("s1", 149.5, 298.0),

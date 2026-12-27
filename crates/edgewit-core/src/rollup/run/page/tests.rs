@@ -74,6 +74,25 @@ fn a_page_of_a_rollup_index_adds_up_its_documents() {
     );
 }
 
+/// The sketch is asked for under a name that tells the aggregation to show it.
+#[test]
+fn distinct_values_are_kept_as_a_sketch() {
+    let job = job(&json!({"metrics": [
+        {"source_field": "v", "metrics": [{"cardinality": {"precision_threshold": 100}}]}
+    ]}));
+    let name = "\u{0}sketch of v.hll";
+    for (reads, field) in [(SOURCE, "v"), (ROLLED_UP, "v.hll")] {
+        let page = body(&job, reads, None, 7, None);
+        assert_eq!(
+            page["aggs"]["pages"]["aggs"][name],
+            json!({"cardinality": {"field": field, "precision_threshold": 100}})
+        );
+    }
+    let bucket = json!({"key": {}, "doc_count": 1, name: {"value": "BAABAAAAAg=="}});
+    let (made, _) = document(&job, SOURCE, &bucket);
+    assert_eq!(made.source["v.hll"], "BAABAAAAAg==");
+}
+
 #[test]
 fn a_page_without_metrics_has_no_aggregations() {
     let page = body(&job(&json!({"metrics": []})), SOURCE, None, 7, None);

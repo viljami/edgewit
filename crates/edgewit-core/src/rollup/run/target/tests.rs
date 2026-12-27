@@ -65,7 +65,7 @@ fn a_target_is_made_for_its_job() {
         "j",
         &json!({
             "target_index_settings": {"index.number_of_replicas": 0, "index.number_of_shards": 2},
-            "metrics": [{"source_field": "o.v", "metrics": [{"avg": {}}, {"min": {}}]}]
+            "metrics": [{"source_field": "o.v", "metrics": [{"avg": {}}, {"min": {}}, {"cardinality": {"precision_threshold": 100}}]}]
         }),
     );
     assert_eq!(case.prepare(&job).unwrap(), "dst");
@@ -83,7 +83,8 @@ fn a_target_is_made_for_its_job() {
         json!({
             "t": {"properties": {"date_histogram": of("date")}},
             "o": {"properties": {"v": {"properties": {
-                "avg": {"properties": {"sum": of("double"), "value_count": of("long")}}, "min": of("double")
+                "avg": {"properties": {"sum": of("double"), "value_count": of("long")}}, "min": of("double"),
+                "hll": {"type": "hll", "precision": 10}
             }}}},
             "rollup": {"properties": {"_id": of("keyword"), "_doc_count": of("long"), "_schema_version": of("long")}}
         })

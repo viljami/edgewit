@@ -84,11 +84,6 @@ fn parse(changes: &Value) -> Result<Job, IndexError> {
     r#"[{"date_histogram":{"source_field":"ts","fixed_interval":"1h","timezone":"nope"}}]"#,
     "Unknown time-zone ID: nope"
 )]
-#[case::cardinality(
-    "metrics",
-    r#"[{"source_field":"n","metrics":[{"cardinality":{}}]}]"#,
-    "Edgewit does not support the metric [cardinality] in a rollup job"
-)]
 #[case::endless("dimensions", r#"[{"date_histogram":{"source_field":"ts","fixed_interval":"1h"}},{"histogram":{"source_field":"n","interval":"Infinity"}}]"#, "Interval must be a positive decimal")]
 fn what_edgewit_refuses_in_its_own_way(
     #[case] field: &str,
@@ -112,16 +107,17 @@ fn a_body_that_is_no_json_says_where() {
     assert!(refused(b"\xff").starts_with("json_parse_exception invalid utf-8"));
 }
 
-/// A node of an older release reads such a job.
+/// The first release that reads such a job.
 #[rstest]
-#[case::plain(json!({}), true)]
-#[case::cron(json!({"schedule": r#"{"cron":{"expression":"0 1 * * *","timezone":"UTC"}}"#}), false)]
-#[case::late(json!({"schedule": r#"{"interval":{"period":1,"unit":"Days","start_time":1,"schedule_delay":7}}"#}), false)]
-#[case::settings(json!({"target_index_settings": "{}"}), false)]
-#[case::routed(json!({"routing_field": r#""k""#, "dimensions": r#"[{"date_histogram":{"source_field":"ts","fixed_interval":"1h"}},{"terms":{"source_field":"k"}}]"#}), false)]
-#[case::months(json!({"dimensions": r#"[{"date_histogram":{"source_field":"ts","calendar_interval":"1M"}}]"#}), false)]
-fn new_jobs_need_new_nodes(#[case] changes: Value, #[case] is_plain: bool) {
-    assert_eq!(parse(&changes).unwrap().is_plain(), is_plain);
+#[case::plain(json!({}), None)]
+#[case::cron(json!({"schedule": r#"{"cron":{"expression":"0 1 * * *","timezone":"UTC"}}"#}), Some((25, 0)))]
+#[case::late(json!({"schedule": r#"{"interval":{"period":1,"unit":"Days","start_time":1,"schedule_delay":7}}"#}), Some((25, 0)))]
+#[case::settings(json!({"target_index_settings": "{}"}), Some((25, 0)))]
+#[case::routed(json!({"routing_field": r#""k""#, "dimensions": r#"[{"date_histogram":{"source_field":"ts","fixed_interval":"1h"}},{"terms":{"source_field":"k"}}]"#}), Some((25, 0)))]
+#[case::months(json!({"dimensions": r#"[{"date_histogram":{"source_field":"ts","calendar_interval":"1M"}}]"#}), Some((25, 0)))]
+#[case::distinct(json!({"metrics": r#"[{"source_field":"n","metrics":[{"max":{}}]},{"source_field":"k","metrics":[{"cardinality":{}}]}]"#}), Some((25, 1)))]
+fn new_jobs_need_new_nodes(#[case] changes: Value, #[case] since: Option<(u64, u64)>) {
+    assert_eq!(parse(&changes).unwrap().since(), since);
 }
 
 /// As release 24 kept it.
@@ -139,7 +135,7 @@ fn a_job_from_before_is_still_read() {
         "metrics": [{"source_field": "v", "metrics": ["min", "value_count"]}]
     });
     let job: Job = serde_json::from_value(kept.clone()).unwrap();
-    assert!(job.is_plain());
+    assert_eq!(job.since(), None);
     assert_eq!(job.schedule.next_after(5), 7_200_005);
     assert_eq!(
         serde_json::to_value(&job).unwrap(),

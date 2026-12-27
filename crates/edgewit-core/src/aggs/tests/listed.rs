@@ -65,6 +65,7 @@ fn refusal(error: &IndexError) -> String {
 #[case::best_objects(include_str!("best_objects.json"))]
 #[case::found_objects(include_str!("found_objects.json"))]
 #[case::shapes(include_str!("shapes.json"))]
+#[case::sketches(include_str!("sketches.json"))]
 fn answers_are_as_listed(#[case] list: &str) {
     let list: List = serde_json::from_str(list).unwrap();
     let indices = index(&list);

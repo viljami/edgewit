@@ -135,8 +135,9 @@ async fn jobs_and_searches_come_to_what_is_listed() {
     let mut others = Vec::new();
     for runs in list["runs"].as_array().unwrap() {
         run(&name, runs.as_array().unwrap(), &mut others).await;
+        // The next ones may read the targets of these.
+        ok("POST", &format!("/{name}-*/_refresh"), None).await;
     }
-    ok("POST", &format!("/{name}-*/_refresh"), None).await;
     for case in list["searches"].as_array().unwrap() {
         let path = format!("/{}/_search", case[0].as_str().unwrap());
         let (status, answer) = call("POST", &path, Some(&case[1].to_string())).await;
