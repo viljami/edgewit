@@ -40,5 +40,6 @@
 
 | ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), `_batch_predict`, `_train`, `_train_predict` and `_execute` of algorithms such as k-means; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
 | [Anomaly detection](../../guides/anomaly-detection/) | `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index`, the settings `plugins.anomaly_detection.*`; forecasting |
-| [Learning to rank](../../guides/learning-to-rank/) | `script_feature`, `/_plugins/_ltr/{node}/stats` |
-| Other plugins | Flow Framework; threat intelligence, ready-made rules and the alerts of correlation rules of [security analytics](../../guides/security-analytics/); the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
+| [Learning to rank](../../guides/learning-to-rank/) | `script_feature` |
+| [Flow Framework](../../guides/set-up-in-one-go/) | the `use_case` templates `multimodal_search`, `multimodal_search_with_bedrock_titan`, `agentic_search_with_flow_agent`, `agentic_search_with_conversational_agent` and `conversational-search-with-bedrock-rag-tool`; `filter_by_backend_roles` |
+| Other plugins | threat intelligence, ready-made rules and the alerts of correlation rules of [security analytics](../../guides/security-analytics/); the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
