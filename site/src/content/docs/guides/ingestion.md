@@ -223,7 +223,7 @@ index stands.
 
 ### A day, but not an empty one
 
-One condition of a `rollover` is enough, so a quiet stream gets a new index every day. Two options change that (vNEXT):
+One condition of a `rollover` is enough, so a quiet stream gets a new index every day. Two options change that (24.1.0):
 
 ```json
 {"rollover": {

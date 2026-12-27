@@ -142,7 +142,7 @@ estimate, in one of two ways:
 
 A `correlation` near 1 says that both grow together, near -1 that one falls as the other grows, and near 0 that neither
 says much about the other. Only documents with every field count, unless `missing` gives a value: `"missing": {"bytes": 0}`.
-Of several values in a document, `mode` takes the `avg`, `min`, `max`, `sum` or `median`. (vNEXT)
+Of several values in a document, `mode` takes the `avg`, `min`, `max`, `sum` or `median`. (24.1.0)
 
 ## A map
 
