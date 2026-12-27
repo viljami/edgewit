@@ -12,15 +12,19 @@ use crate::{
 
 const PATH: &str = "/_plugins/_observability/object";
 
-/// Waits until the index of the objects can be read. The first request makes it, and in OpenSearch those that come right
-/// after it fail.
+/// Waits until the index of the objects can be read. OpenSearch makes it at the first request, and those that come right
+/// after it fail; Edgewit makes it for the first object.
 async fn ready() {
     static READY: OnceCell<()> = OnceCell::const_new();
     let ready = READY.get_or_init(|| async {
         call("GET", PATH, None).await;
+        let id = unique_name("ready");
+        let first = json!({"objectId": id, "savedQuery": {"name": id}});
+        call("POST", PATH, Some(&first.to_string())).await;
         let health =
             "/_cluster/health/.opensearch-observability?wait_for_status=yellow&timeout=30s";
         ok("GET", health, None).await;
+        delete(&[&id]).await;
     });
     ready.await;
 }
