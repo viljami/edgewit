@@ -4,6 +4,7 @@ use rstest::rstest;
 
 use super::{Access, Body, Required, UNCLASSIFIED, classify, percent_decode};
 
+mod aliases;
 mod every_index;
 
 pub fn cluster(actions: &[&'static str]) -> Access {
@@ -359,6 +360,19 @@ fn resize() -> Access {
 #[case::shrink("POST", "/logs/_shrink/copy", resize())]
 #[case::component_template("PUT", "/_component_template/c", cluster(&["cluster:admin/component_template/put"]))]
 #[case::flush("POST", "/logs/_flush", index("indices:admin/flush", "logs", false))]
+#[case::synced_flush(
+    "POST",
+    "/logs/_flush/synced",
+    index("indices:admin/flush", "logs", false)
+)]
+#[case::synced_flush_all("GET", "/_flush/synced", index("indices:admin/flush", "*", false))]
+#[case::one_setting(
+    "GET",
+    "/logs/_setting/a",
+    index("indices:monitor/settings/get", "logs", false)
+)]
+#[case::open_nothing("POST", "/_open", cluster(&[]))]
+#[case::close_nothing("POST", "/_close", cluster(&[]))]
 #[case::forcemerge("POST", "/_forcemerge", index("indices:admin/forcemerge", "*", false))]
 #[case::cache_clear(
     "POST",
@@ -382,20 +396,6 @@ fn endpoints_need_opensearchs_permissions(
     #[case] expected: Access,
 ) {
     assert_eq!(classify(method, path), expected);
-}
-
-#[test]
-fn changing_an_alias_needs_the_permission_on_index_and_alias() {
-    assert_eq!(
-        classify("PUT", "/logs-1/_alias/logs"),
-        Access::Check(Required {
-            indices: vec![
-                ("indices:admin/aliases", "logs-1".to_owned()),
-                ("indices:admin/aliases", "logs".to_owned()),
-            ],
-            ..Required::default()
-        })
-    );
 }
 
 #[rstest]

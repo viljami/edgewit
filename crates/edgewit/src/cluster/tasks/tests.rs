@@ -27,6 +27,7 @@ use super::{NOT_THE_MANAGER, Priority, Tasks, of_command, of_request, why};
     "cluster_reroute (api)"
 )]
 #[case::aliases("POST", "/_aliases", Priority::Urgent, "index-aliases")]
+#[case::alias_in_the_body("PUT", "/_alias", Priority::Urgent, "index-aliases")]
 #[case::index_template(
     "PUT",
     "/_index_template/t",

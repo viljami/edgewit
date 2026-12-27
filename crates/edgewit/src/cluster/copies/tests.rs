@@ -75,6 +75,9 @@ async fn a_node_that_does_not_answer_fails_its_active_copies() {
     );
     let (status, body) = merged("/logs/_flush", answer(503, &down)).await;
     assert_eq!((status, &body["_shards"]), (StatusCode::OK, &shards));
+    let (status, body) = merged("/logs/_flush/synced", answer(503, &down)).await;
+    let counted = json!({"_shards": {"total": 4, "successful": 2, "failed": 1}});
+    assert_eq!((status, body), (StatusCode::CONFLICT, counted));
 }
 
 #[tokio::test]
