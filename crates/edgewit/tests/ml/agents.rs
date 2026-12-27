@@ -13,7 +13,7 @@ const MEMORY: &str = "/_plugins/_ml/memory";
 
 /// Two pumps, and the model `chat`.
 #[fixture]
-async fn pumps(#[future(awt)] app: App) -> App {
+pub async fn pumps(#[future(awt)] app: App) -> App {
     let body = "{\"model\": \"g\", \"messages\": [{\"role\": \"system\", \"content\": \"${parameters.system_prompt}\"}, \
                 ${parameters._chat_history:-}{\"role\": \"user\", \"content\": \"${parameters.question}\"}\
                 ${parameters._interactions:-}]${parameters.tool_configs:-}}";
@@ -41,7 +41,7 @@ async fn pumps(#[future(awt)] app: App) -> App {
 }
 
 /// Makes an agent with the id `id`.
-async fn make(app: &App, id: &str, mut agent: Value) {
+pub async fn make(app: &App, id: &str, mut agent: Value) {
     agent["agent_id"] = json!(id);
     agent["name"] = json!(id);
     let made = app.done(&format!("POST {AGENTS}/_register"), agent).await;
@@ -49,7 +49,7 @@ async fn make(app: &App, id: &str, mut agent: Value) {
 }
 
 /// Makes the agent `talker`, whose model chooses among tools, and which keeps what is said.
-async fn talker(app: &App) {
+pub async fn talker(app: &App) {
     let agent = json!({
         "type": "conversational", "app_type": "chat", "memory": {"type": "conversation_index"},
         "llm": {"model_id": "chat", "parameters": {"max_iteration": 5}},

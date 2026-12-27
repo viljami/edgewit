@@ -1,0 +1,124 @@
+---
+source: crates/edgewit-e2e/tests/compat/model_limits.rs
+expression: "asked(\"ID\", &requests).await"
+---
+[
+  [
+    "POST /models/_register_meta",
+    null,
+    [
+      500,
+      "i_o_exception",
+      "Model meta request has empty body"
+    ]
+  ],
+  [
+    "POST /models/meta",
+    {
+      "model_config": {
+        "embedding_dimension": 2,
+        "framework_type": "sentence_transformers",
+        "model_type": "bert"
+      },
+      "model_content_hash_value": "ab",
+      "model_format": "TORCH_SCRIPT",
+      "total_chunks": 2,
+      "version": "1"
+    },
+    [
+      400,
+      "illegal_argument_exception",
+      "model name is null"
+    ]
+  ],
+  [
+    "POST /models/_register_meta",
+    {
+      "model_config": {
+        "embedding_dimension": 2,
+        "framework_type": "sentence_transformers",
+        "model_type": "bert"
+      },
+      "model_content_hash_value": "ab",
+      "name": "m",
+      "total_chunks": 2,
+      "version": "1"
+    },
+    [
+      400,
+      "illegal_argument_exception",
+      "model format is null"
+    ]
+  ],
+  [
+    "POST /models/_register_meta",
+    {
+      "model_config": {
+        "embedding_dimension": 2,
+        "framework_type": "sentence_transformers",
+        "model_type": "bert"
+      },
+      "model_format": "TORCH_SCRIPT",
+      "name": "m",
+      "total_chunks": 2,
+      "version": "1"
+    },
+    [
+      400,
+      "illegal_argument_exception",
+      "model content hash value is null"
+    ]
+  ],
+  [
+    "POST /models/_register_meta",
+    {
+      "model_content_hash_value": "ab",
+      "model_format": "TORCH_SCRIPT",
+      "name": "m",
+      "total_chunks": 2,
+      "version": "1"
+    },
+    [
+      400,
+      "illegal_argument_exception",
+      "model config is null"
+    ]
+  ],
+  [
+    "POST /models/_register_meta",
+    {
+      "model_config": {
+        "embedding_dimension": 2,
+        "framework_type": "sentence_transformers",
+        "model_type": "bert"
+      },
+      "model_content_hash_value": "ab",
+      "model_format": "TORCH_SCRIPT",
+      "name": "m",
+      "version": "1"
+    },
+    [
+      400,
+      "illegal_argument_exception",
+      "total chunks field is null"
+    ]
+  ],
+  [
+    "POST /models/nope/upload_chunk/0",
+    {},
+    [
+      500,
+      "m_l_resource_not_found_exception",
+      "Failed to find model"
+    ]
+  ],
+  [
+    "POST /models/nope/chunk/x",
+    {},
+    [
+      400,
+      "number_format_exception",
+      "For input string: \"x\""
+    ]
+  ]
+]

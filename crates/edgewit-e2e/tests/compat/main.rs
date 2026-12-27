@@ -193,6 +193,7 @@ mod metadata_fields;
 mod metadata_queries;
 mod metric_aggs;
 mod mget;
+mod model_limits;
 mod model_stats;
 mod more_like_this;
 mod msearch;

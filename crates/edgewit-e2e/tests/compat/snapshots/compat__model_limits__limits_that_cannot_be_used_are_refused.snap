@@ -1,0 +1,126 @@
+---
+source: crates/edgewit-e2e/tests/compat/model_limits.rs
+expression: "asked(&id, &requests).await"
+---
+[
+  [
+    "POST /controllers/ID",
+    null,
+    [
+      400,
+      "parse_exception",
+      "Create model controller request has empty body"
+    ]
+  ],
+  [
+    "PUT /controllers/ID",
+    null,
+    [
+      400,
+      "parse_exception",
+      "Update model controller request has empty body"
+    ]
+  ],
+  [
+    "PUT /controllers/ID",
+    {
+      "user_rate_limiter": {
+        "ada": {
+          "limit": "1"
+        }
+      }
+    },
+    [
+      409,
+      "status_exception",
+      "Model controller haven't been created for the model. Consider calling create model controller api instead. Model ID: ID"
+    ]
+  ],
+  [
+    "POST /controllers/ID",
+    {
+      "user_rate_limiter": {
+        "ada": {
+          "limit": "-1"
+        }
+      }
+    },
+    [
+      400,
+      "parse_exception",
+      "Limit field must be a positive number."
+    ]
+  ],
+  [
+    "POST /controllers/ID",
+    {
+      "user_rate_limiter": {
+        "ada": {
+          "limit": "x"
+        }
+      }
+    },
+    [
+      400,
+      "parse_exception",
+      "Limit field must be a positive number."
+    ]
+  ],
+  [
+    "POST /controllers/ID",
+    {
+      "user_rate_limiter": {
+        "ada": {
+          "limit": "1",
+          "unit": "NOPE"
+        }
+      }
+    },
+    [
+      400,
+      "illegal_argument_exception",
+      "No enum constant java.util.concurrent.TimeUnit.NOPE"
+    ]
+  ],
+  [
+    "POST /controllers/nope",
+    {
+      "user_rate_limiter": {
+        "ada": {
+          "limit": "1",
+          "unit": "DAYS"
+        }
+      }
+    },
+    [
+      404,
+      "status_exception",
+      "Failed to find model to create the corresponding model controller with the provided model ID"
+    ]
+  ],
+  [
+    "PUT /controllers/nope",
+    {
+      "user_rate_limiter": {
+        "ada": {
+          "limit": "1",
+          "unit": "DAYS"
+        }
+      }
+    },
+    [
+      404,
+      "status_exception",
+      "Failed to find model to create the corresponding model controller with the provided model ID"
+    ]
+  ],
+  [
+    "GET /controllers/ID?x=1",
+    null,
+    [
+      400,
+      "illegal_argument_exception",
+      "request [/_plugins/_ml/controllers/ID] contains unrecognized parameter: [x]"
+    ]
+  ]
+]

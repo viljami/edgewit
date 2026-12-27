@@ -30,6 +30,26 @@ fn document(index: &str, id: &str) -> Kind {
     Kind::Local
 )]
 #[case::call_a_model(Method::POST, "/_plugins/_ml/models/m/_predict", Kind::Local)]
+#[case::hear_a_model(Method::POST, "/_plugins/_ml/models/m/_predict/stream", Kind::Local)]
+#[case::hear_an_agent(Method::POST, "/_plugins/_ml/agents/a/_execute/stream", Kind::Local)]
+#[case::limit_a_model(Method::POST, "/_plugins/_ml/controllers/m", Kind::Metadata)]
+#[case::show_limits(Method::GET, "/_plugins/_ml/controllers/m", Kind::Local)]
+#[case::a_model_called_stats_has_limits(
+    Method::GET,
+    "/_plugins/_ml/controllers/stats",
+    Kind::Local
+)]
+#[case::announce_a_model(Method::POST, "/_plugins/_ml/models/_register_meta", Kind::Metadata)]
+#[case::send_a_chunk(
+    Method::POST,
+    "/_plugins/_ml/models/m/upload_chunk/0",
+    Kind::RemoteMetadata
+)]
+#[case::send_a_chunk_by_its_old_name(
+    Method::POST,
+    "/_plugins/_ml/models/m/chunk/0",
+    Kind::RemoteMetadata
+)]
 #[case::call_for_embeddings(Method::POST, "/_plugins/_ml/_predict/text_embedding/m", Kind::Local)]
 #[case::search_models(Method::POST, "/_plugins/_ml/models/_search", Kind::Local)]
 #[case::begin_a_conversation(Method::POST, "/_plugins/_ml/memory", Kind::Local)]
