@@ -329,7 +329,13 @@ fn security_layer(
         initial_admin.as_deref(),
     )
     .map_err(|err| format!("security: {err}"))?;
-    let authc = sign_in_methods(config)?;
+    let place = edgewit::security::methods::Place {
+        config_dir: config.security.config_dir.clone(),
+        kerberos: config.security.kerberos.clone(),
+        has_client_authority: config.tls.client_ca_file.is_some(),
+    };
+    let methods = edgewit::security::methods::Methods::load(&store, &place)
+        .map_err(|err| format!("security: {err}"))?;
     let users = security_config.internal_users.len();
     let masks = security_config.roles.values().any(|role| {
         role.index_permissions
@@ -349,11 +355,17 @@ fn security_layer(
     // Audit logging (ADR 0076): audit.yml, or the stored audit configuration, sent where security.audit.type says.
     let audit = edgewit::security::store::load_audit(&config.security, &store)
         .map_err(|err| format!("security: {err}"))?;
+    let allowlist = edgewit::security::store::load_allowlist(&config.security, &store)
+        .map_err(|err| format!("security: {err}"))?;
+    let tenancy = store.stored_tenancy();
+    let tenancy = tenancy.map_err(|err| format!("security: the Dashboards settings: {err}"))?;
     Ok(Arc::new(
         edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
-            .with_authc(authc, &config.security.kerberos)?
+            .with_methods(methods, place)
             .on_node(node)
             .with_plugins(plugins)
+            .with_allowlist(allowlist)
+            .with_tenancy(tenancy.unwrap_or_default())
             .with_tokens(
                 edgewit::security::tokens::Tokens::load(
                     &config.data_dir.join(edgewit::security::store::DIR),
@@ -363,25 +375,6 @@ fn security_layer(
             )
             .with_auditor(auditor(audit).map_err(|err| format!("security.audit: {err}"))?),
     ))
-}
-
-/// How users sign in (ADR 0172): `config.yml` in `security.config_dir`, read at every start.
-fn sign_in_methods(
-    config: &edgewit::config::Config,
-) -> Result<edgewit_security::authc::Authc, String> {
-    let Some(dir) = &config.security.config_dir else {
-        return Ok(edgewit_security::authc::Authc::default());
-    };
-    let authc = edgewit_security::authc::read(dir, &|name| std::env::var(name).ok())
-        .map_err(|err| format!("security: {err}"))?;
-    if !authc.unread.is_empty() {
-        tracing::warn!(
-            "config.yml: {:?} have no effect here: Edgewit reads them from its own security.* settings",
-            authc.unread
-        );
-    }
-    edgewit::tls::check_clients(&config.tls, &authc).map_err(|err| format!("security: {err}"))?;
-    Ok(authc)
 }
 
 /// Creates or updates the indices defined by files in `dir`, before the server accepts a request (spec §6).

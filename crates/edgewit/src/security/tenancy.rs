@@ -36,7 +36,7 @@ pub async fn route(
     (required, action): (&Required, &str),
     request: Request,
 ) -> Routed {
-    let dashboards = &layer.dashboards;
+    let dashboards = &layer.dashboards.get();
     if !dashboards.multitenancy_enabled || subject.user.name == dashboards.server_username {
         return Routed::Checked(request);
     }

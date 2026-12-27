@@ -25,7 +25,8 @@ impl Layer {
         value: &str,
         host: Option<std::net::IpAddr>,
     ) -> Option<Arc<Subject>> {
-        let keys = self.authc.on_behalf.as_ref()?;
+        let methods = self.methods();
+        let keys = methods.authc.on_behalf.as_ref()?;
         let user = keys.user(jwt::bearer(value)?, &self.cluster_name, now())?;
         let config = self.security.config();
         Some(Arc::new(self.security.subject(&config, user, host)))
@@ -51,7 +52,8 @@ pub(super) async fn handle(layer: &Layer, subject: &Subject, request: Request) -
     if by_token(&request) {
         return (StatusCode::FORBIDDEN, onbehalf::NO_TOKENS).into_response();
     }
-    let Some(keys) = &layer.authc.on_behalf else {
+    let methods = layer.methods();
+    let Some(keys) = &methods.authc.on_behalf else {
         return (StatusCode::BAD_REQUEST, onbehalf::DISABLED).into_response();
     };
     let body = match api::json_body(request).await {

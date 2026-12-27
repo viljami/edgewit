@@ -238,9 +238,6 @@ async fn tenancy_config_is_shown_to_security_admins_only() {
 
     let admin = sent(fixture.server.get(path), "admin", None).await;
     let reader = sent(fixture.server.get(path), "reader", None).await;
-    let change = sent(fixture.server.put(path), "admin", None)
-        .json(&json!({"default_tenant": "human_resources"}))
-        .await;
 
     assert_eq!(
         admin.json::<Value>(),
@@ -253,5 +250,4 @@ async fn tenancy_config_is_shown_to_security_admins_only() {
         })
     );
     assert_eq!(reader.status_code().as_u16(), 403);
-    assert_eq!(change.status_code().as_u16(), 400);
 }

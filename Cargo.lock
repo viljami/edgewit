@@ -912,6 +912,8 @@ dependencies = [
  "edgewit-objectstore",
  "edgewit-relevance",
  "edgewit-security",
+ "edgewit-siem",
+ "edgewit-sigma",
  "edgewit-testkit-kerberos",
  "edgewit-testkit-ports",
  "edgewit-testkit-saml",
@@ -1241,6 +1243,29 @@ dependencies = [
  "subtle",
  "tempfile",
  "zxcvbn",
+]
+
+[[package]]
+name = "edgewit-siem"
+version = "0.0.0"
+dependencies = [
+ "edgewit-alerting",
+ "edgewit-core",
+ "edgewit-sigma",
+ "rstest",
+ "serde_json",
+]
+
+[[package]]
+name = "edgewit-sigma"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "jiff",
+ "regex",
+ "rstest",
+ "serde-saphyr",
+ "serde_json",
 ]
 
 [[package]]

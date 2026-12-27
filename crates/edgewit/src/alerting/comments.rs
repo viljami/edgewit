@@ -65,7 +65,9 @@ pub async fn create(
     let busy = state.node.alerting.busy(&alert);
     let _busy = busy.lock().await;
     let named = json!({"query": {"term": {"id": alert}}, "size": 1});
-    let found = kept::find(&api, &named).await.map_err(refused)?;
+    let found = kept::find(&api, &kept::OF_MONITORS, &named)
+        .await
+        .map_err(refused)?;
     if found["hits"]["hits"][0].is_null() {
         return Err(not_found("Alert").into());
     }

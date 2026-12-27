@@ -67,6 +67,45 @@ async fn a_monitor_sees_what_the_user_who_wrote_it_may_see() {
     );
 }
 
+/// Where it starts is written into an index before the monitor is kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_monitor_of_new_documents_finds_them() {
+    let cluster = Cluster::start().await;
+    let follower = cluster.follower().await;
+    let put = |id: &'static str| {
+        let path = format!("/people/_doc/{id}?refresh=true");
+        let cluster = &cluster;
+        async move {
+            let (status, answer) = cluster
+                .call(follower, Method::PUT, &path, Some(r#"{"owner":"kirk"}"#))
+                .await;
+            assert_eq!(status, StatusCode::CREATED, "{answer}");
+        }
+    };
+    put("old").await;
+    let monitor = json!({
+        "name": "people",
+        "monitor_type": "doc_level_monitor",
+        "schedule": {"period": {"interval": 1, "unit": "SECONDS"}},
+        "inputs": [{"doc_level_input": {"indices": ["people"], "queries": [
+            {"id": "q", "name": "kirk", "query": "owner:kirk"},
+        ]}}],
+        "triggers": [],
+    });
+    let (status, made) = cluster
+        .call(follower, Method::POST, MONITORS, Some(&monitor.to_string()))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    put("new").await;
+    let findings = "/_plugins/_alerting/findings/_search";
+    for at in 0..cluster.nodes.len() {
+        let is_found = |found: &Value| found["total_findings"] == 1;
+        let found = cluster.wait(at, findings, is_found).await;
+        let finding = &found["findings"][0]["finding"];
+        assert_eq!(finding["related_doc_ids"], json!(["new"]));
+    }
+}
+
 /// Runs the monitor `id`, and tells when it found something.
 fn after(id: &str) -> Value {
     json!({

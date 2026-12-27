@@ -42,7 +42,7 @@ pub struct Security {
 }
 
 /// `security.kerberos.*`, as the plugin has them in `opensearch.yml`.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Kerberos {
     /// The names of this service, such as `HTTP/search.example.com`.
@@ -85,6 +85,7 @@ impl Dashboards {
             default_tenant: self.default_tenant.clone(),
             index: self.index.clone(),
             server_username: self.server_username.clone(),
+            ..tenancy::Dashboards::default()
         }
     }
 }

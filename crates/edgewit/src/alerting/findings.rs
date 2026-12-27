@@ -6,13 +6,17 @@ use axum::{
     http::{Method, Uri},
     response::Response,
 };
-use edgewit_alerting::{Refusal, documents::finding::HISTORY, find};
+use edgewit_alerting::{Refusal, find};
+use edgewit_security::user::User;
 use serde_json::{Value, json};
 
-use super::Params;
+use super::{
+    Params,
+    kept::{self, OF_MONITORS, Shelf},
+};
 use crate::{
     error::OpenSearchError,
-    internal::{Failed, as_user, send, send_with},
+    internal::{Failed, as_user, send_with},
     params, render,
     security::Caller,
     state::AppState,
@@ -55,34 +59,41 @@ pub async fn search(
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let body = find::findings(&query).map_err(OpenSearchError::from)?;
-    let api = state.node.alerting.api()?;
-    let path = format!("/{HISTORY}*/_search?ignore_unavailable=true&expand_wildcards=all");
-    let mut found = send(api.as_ref().clone(), Method::POST, &path, Some(&body))
-        .await
-        .map_err(refused)?;
-    let Value::Array(mut hits) = found["hits"]["hits"].take() else {
-        return Err(refused(Failed::without_answer("the search has no hits")).into());
-    };
-    let findings: Vec<Value> = hits.iter_mut().map(|hit| hit["_source"].take()).collect();
     let user = caller.map(|caller| caller.0.0.user.clone());
-    let wanted: Vec<Value> = findings.iter().flat_map(documents).collect();
-    let mut documents_of = documents_of(&state, &api, user.as_ref(), &wanted)
-        .await
-        .map_err(refused)?
-        .into_iter();
+    let found = found(&state, &OF_MONITORS, user.as_ref(), &body).await;
+    let (findings, total) = found.map_err(refused)?;
     let findings: Vec<Value> = findings
         .into_iter()
-        .map(|finding| {
-            let count = documents(&finding).count();
-            let documents: Vec<Value> = documents_of.by_ref().take(count).collect();
-            json!({"finding": finding, "document_list": documents})
-        })
+        .map(|(finding, documents)| json!({"finding": finding, "document_list": documents}))
         .collect();
-    let answer = json!({
-        "total_findings": found["hits"]["total"]["value"],
-        "findings": findings,
-    });
+    let answer = json!({"total_findings": total, "findings": findings});
     Ok(render::json(&answer, pretty))
+}
+
+/// The findings in `shelf` that the search `body` finds, each with its documents as `user` may read them, and how many
+/// there are.
+pub(crate) async fn found(
+    state: &AppState,
+    shelf: &Shelf,
+    user: Option<&User>,
+    body: &Value,
+) -> Result<(Vec<(Value, Vec<Value>)>, Value), Failed> {
+    let api = state.node.alerting.api().map_err(|error| Failed {
+        status: error.status().as_u16(),
+        reason: error.reason().to_owned(),
+    })?;
+    let mut found = kept::find_findings(&api, shelf, body).await?;
+    let Value::Array(mut hits) = found["hits"]["hits"].take() else {
+        return Err(Failed::without_answer("the search has no hits"));
+    };
+    let findings: Vec<Value> = hits.iter_mut().map(|hit| hit["_source"].take()).collect();
+    let wanted: Vec<Value> = findings.iter().flat_map(documents).collect();
+    let mut shown = documents_of(state, &api, user, &wanted).await?.into_iter();
+    let findings = findings.into_iter().map(|finding| {
+        let count = documents(&finding).count();
+        (finding, shown.by_ref().take(count).collect())
+    });
+    Ok((findings.collect(), found["hits"]["total"]["value"].take()))
 }
 
 /// The documents of a finding, as an `_mget` names them.
@@ -95,7 +106,7 @@ fn documents(finding: &Value) -> impl Iterator<Item = Value> + '_ {
 async fn documents_of(
     state: &AppState,
     api: &axum::Router,
-    user: Option<&edgewit_security::user::User>,
+    user: Option<&User>,
     wanted: &[Value],
 ) -> Result<Vec<Value>, Failed> {
     if wanted.is_empty() {

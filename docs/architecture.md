@@ -517,6 +517,14 @@ another answer (`Makes`), and for `search_pipeline::request::two_phase`, whose n
 `ingest::processor`, `search_pipeline::request` and `search_pipeline::response`. `Pipeline::before` stops at one that waits, as `after`
 does, and `search::piped` goes on there. For such a search `neural_queries::resolved` asks for its `neural` queries after that.
 
+**Security analytics (ADR 0423).** `edgewit-sigma` reads a Sigma rule (`rule`, `detection`, `condition`) into an `expr::Expr` and holds
+a `document::Document` against it. `edgewit-siem` knows what a `Detector` is and which monitor of `edgewit-alerting` it becomes, and how
+its findings and alerts are looked for (`find`). In `crates/edgewit`, `security_analytics` serves `/_plugins/_security_analytics`. Rules and
+detectors are in `alerting::store`, `alerting::run` runs a `watch::Watch` as it runs a monitor, `alerting::documents` holds each new document
+against its rules, and a `kept::Shelf` says which indices the alerts and findings are in. After a run, `security_analytics::correlate` asks
+the correlation rules (ADR 0424) which findings belong together: `edgewit_siem::correlation` makes the searches and, from their
+answers, the `Pair`s.
+
 **Learning to rank (ADR 0347).** `edgewit-ltr` knows the elements of a feature store (`element`, `feature`, `set`, `model`), the
 expressions of derived features (`expression`), the `normalizer`s and the `ranker`s, without IO. In `edgewit-core`, `search::ltr` has
 the queries: `stored` is `sltr`, `inline` is `ltr`, and both become `ranked`, which scores all features of a document and then asks the

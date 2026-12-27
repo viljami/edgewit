@@ -31,7 +31,7 @@
 
 | SQL and PPL | Window functions, full-text functions such as `match`; PPL commands not listed above; an explanation of a `JOIN`, a subquery, `SHOW` or `DESCRIBE`; making data sources; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than `enabled` |
 
-| Security | Revocation lists of client certificates; `api/allowlist`, `api/nodesdn`; changes through `api/securityconfig`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
+| Security | Revocation lists of client certificates; `api/nodesdn`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
 
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
@@ -41,4 +41,4 @@
 | ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), uploads in chunks, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute` of algorithms; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
 | [Anomaly detection](../../guides/anomaly-detection/) | `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index`, the settings `plugins.anomaly_detection.*`; forecasting |
 | [Learning to rank](../../guides/learning-to-rank/) | `script_feature`, `/_plugins/_ltr/{node}/stats` |
-| Other plugins | Flow Framework, security analytics; the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
+| Other plugins | Flow Framework; threat intelligence, ready-made rules and the alerts of correlation rules of [security analytics](../../guides/security-analytics/); the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |

@@ -251,6 +251,67 @@ fn alerting_needs_permissions(#[case] method: &str, #[case] path: &str, #[case] 
 }
 
 #[rstest]
+#[case::alerts("GET", "alerts", "opensearch/securityanalytics/alerts/get")]
+#[case::findings("GET", "findings/_search", "opensearch/securityanalytics/findings/get")]
+#[case::acknowledge(
+    "POST",
+    "detectors/d/_acknowledge/alerts",
+    "opensearch/securityanalytics/alerts/ack"
+)]
+#[case::detector_search(
+    "POST",
+    "detectors/_search",
+    "opensearch/securityanalytics/detector/search"
+)]
+#[case::detector_get("GET", "detectors/d", "opensearch/securityanalytics/detector/get")]
+#[case::detector_new("POST", "detectors", "opensearch/securityanalytics/detector/write")]
+#[case::detector_put("PUT", "detectors/d", "opensearch/securityanalytics/detector/write")]
+#[case::detector_delete(
+    "DELETE",
+    "detectors/d",
+    "opensearch/securityanalytics/detector/delete"
+)]
+#[case::rule_search("POST", "rules/_search", "opensearch/securityanalytics/rule/search")]
+#[case::rule_types(
+    "GET",
+    "rules/categories",
+    "opensearch/securityanalytics/rules/categories"
+)]
+#[case::rule_new("POST", "rules", "opensearch/securityanalytics/rule/write")]
+#[case::rule_put("PUT", "rules/r", "opensearch/securityanalytics/rule/write")]
+#[case::rule_delete("DELETE", "rules/r", "opensearch/securityanalytics/rule/delete")]
+#[case::near(
+    "GET",
+    "findings/correlate",
+    "opensearch/securityanalytics/correlations/findings"
+)]
+#[case::pairs(
+    "GET",
+    "correlations",
+    "opensearch/securityanalytics/correlations/list"
+)]
+#[case::correlation_search(
+    "POST",
+    "correlation/rules/_search",
+    "opensearch/securityanalytics/correlation/rule/search"
+)]
+#[case::correlation_new("POST", "correlation/rules", "index/correlation/rules/create")]
+#[case::correlation_put("PUT", "correlation/rules/r", "index/correlation/rules/create")]
+#[case::correlation_delete("DELETE", "correlation/rules/r", "index/correlation/rules/delete")]
+fn security_analytics_needs_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] action: &str,
+) {
+    let action = format!("cluster:admin/{action}");
+    let path = format!("/_plugins/_security_analytics/{path}");
+    let Access::Check(needed) = classify(method, &path) else {
+        panic!("{path} needs no permission");
+    };
+    assert_eq!(needed.cluster, [action]);
+}
+
+#[rstest]
 #[case::create("POST", "", cluster(&["cluster:admin/opensearch/ml/memory/conversation/create"]))]
 #[case::list("GET", "", cluster(&["cluster:admin/opensearch/ml/memory/conversation/list"]))]
 #[case::search("POST", "/_search", cluster(&["cluster:admin/opensearch/ml/memory/conversation/search"]))]

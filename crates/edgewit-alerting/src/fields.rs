@@ -7,6 +7,10 @@ use crate::Refusal;
 pub type Fields = Map<String, Value>;
 
 /// `value` as an object; `what` names it in the refusal.
+///
+/// # Errors
+///
+/// It is something else.
 pub fn object<'a>(value: &'a Value, what: &str) -> Result<&'a Fields, Refusal> {
     value
         .as_object()
@@ -14,6 +18,10 @@ pub fn object<'a>(value: &'a Value, what: &str) -> Result<&'a Fields, Refusal> {
 }
 
 /// The entries of the list `name`; none without it.
+///
+/// # Errors
+///
+/// It is something else.
 pub fn list<'a>(fields: &'a Fields, name: &str) -> Result<&'a [Value], Refusal> {
     match fields.get(name) {
         None | Some(Value::Null) => Ok(&[]),
@@ -23,6 +31,10 @@ pub fn list<'a>(fields: &'a Fields, name: &str) -> Result<&'a [Value], Refusal> 
 }
 
 /// The text `name`; a number or a boolean counts as its text, as in OpenSearch.
+///
+/// # Errors
+///
+/// It is a list or an object.
 pub fn text(fields: &Fields, name: &str) -> Result<Option<String>, Refusal> {
     match fields.get(name) {
         None | Some(Value::Null) => Ok(None),
@@ -33,10 +45,19 @@ pub fn text(fields: &Fields, name: &str) -> Result<Option<String>, Refusal> {
 }
 
 /// The text `name`, which has to be there.
+///
+/// # Errors
+///
+/// It is missing, or no text.
 pub fn needed(fields: &Fields, name: &str) -> Result<String, Refusal> {
     text(fields, name)?.ok_or_else(|| Refusal::bad(format!("[{name}] is missing")))
 }
 
+/// The flag `name`.
+///
+/// # Errors
+///
+/// It is something else.
 pub fn flag(fields: &Fields, name: &str) -> Result<Option<bool>, Refusal> {
     match fields.get(name) {
         None | Some(Value::Null) => Ok(None),
@@ -53,6 +74,10 @@ pub fn flag(fields: &Fields, name: &str) -> Result<Option<bool>, Refusal> {
 }
 
 /// The script `name`: `{"source": …, "lang": …}` in the language `lang`.
+///
+/// # Errors
+///
+/// It is something else, in another language, or has parameters.
 pub fn script(fields: &Fields, name: &str, lang: &str) -> Result<Option<String>, Refusal> {
     let Some(value) = fields.get(name).filter(|value| !value.is_null()) else {
         return Ok(None);

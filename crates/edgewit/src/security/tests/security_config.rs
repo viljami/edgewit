@@ -30,6 +30,7 @@ async fn an_admin_sees_how_users_sign_in() {
         "default_tenant": "",
         "server_username": "kibanaserver",
         "index": ".kibana",
+        "sign_in_options": [],
         "preferred_tenants": [],
     });
     assert_eq!(dynamic["kibana"], kibana);

@@ -7,10 +7,13 @@
 //! permission. Built-in (static) entries can never be changed: they come with each version.
 
 pub mod account;
+pub mod allowlist;
 pub mod audit;
 pub mod content;
 pub mod patch;
+pub mod securityconfig;
 pub mod service;
+pub mod tenancy;
 
 use std::collections::BTreeSet;
 
@@ -20,6 +23,15 @@ use crate::{
     model::{Kind, SecurityConfig},
     password::Policy,
 };
+
+/// The plugin's message for a change without a body.
+pub const NO_BODY: &str = "Request body required for this action.";
+
+/// The plugin's message for a list with an item that says nothing.
+const BLANK_ITEM: &str = "`null` or blank values are not allowed as json array elements";
+
+/// The plugin's message for a body it cannot read.
+const NOT_PARSEABLE: &str = "Could not parse content of request.";
 
 /// An answer: status and JSON body.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -295,6 +307,37 @@ fn mutable(name: &str, entry: &Value, caller: Caller) -> Result<(), Reply> {
         return Err(Reply::forbidden(&format!("Resource '{name}' is reserved.")));
     }
     Ok(())
+}
+
+/// The fields of `body`, all of which must be `known`, as the plugin's `RequestContentValidator` checks them first.
+fn fields<'a>(body: &'a Value, known: &[&str]) -> Result<&'a Map<String, Value>, Reply> {
+    let content = match body {
+        Value::Object(content) if !content.is_empty() => content,
+        Value::Object(_) => return Err(Reply::error(NO_BODY)),
+        Value::Array(items) if items.is_empty() => return Err(Reply::error(NO_BODY)),
+        _ => return Err(Reply::error(NOT_PARSEABLE)),
+    };
+    let names = content.keys().map(String::as_str);
+    let unknown: Vec<&str> = names.filter(|name| !known.contains(name)).collect();
+    if unknown.is_empty() {
+        Ok(content)
+    } else {
+        Err(Reply::invalid_keys(&unknown))
+    }
+}
+
+/// What the plugin reads as a boolean: one, or its name as a text.
+fn boolean(value: &Value) -> Option<bool> {
+    match value {
+        Value::Bool(value) => Some(*value),
+        Value::String(text) => text.to_ascii_lowercase().parse().ok(),
+        _ => None,
+    }
+}
+
+/// Whether `item` of a list says nothing.
+fn is_blank(item: &Value) -> bool {
+    item.is_null() || item.as_str().is_some_and(|text| text.trim().is_empty())
 }
 
 fn flag(entry: &Value, key: &str) -> bool {

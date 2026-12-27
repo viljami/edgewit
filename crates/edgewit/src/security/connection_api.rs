@@ -115,9 +115,10 @@ pub(super) fn ssl_info(layer: &Layer, request: &Request) -> Response {
 /// `GET|POST /_plugins/_security/tenantinfo`: which index or alias has the saved objects of which tenant.
 pub(super) fn tenant_info(layer: &Layer, subject: &Subject) -> Response {
     let config = layer.security.config();
+    let dashboards = layer.dashboards.get();
     let name = &subject.user.name;
     let mapping = config.roles_mapping.get(DASHBOARDS_ROLE);
-    if *name != layer.dashboards.server_username
+    if *name != dashboards.server_username
         && !mapping.is_some_and(|mapping| mapping.users.contains(name))
     {
         return (StatusCode::FORBIDDEN, "").into_response();
@@ -129,7 +130,7 @@ pub(super) fn tenant_info(layer: &Layer, subject: &Subject) -> Response {
     let tenants: Map<String, Value> = names
         .filter_map(|name| {
             let tenants = config.tenants.keys();
-            let tenant = tenancy::tenant_of(&layer.dashboards.index, name, tenants)?;
+            let tenant = tenancy::tenant_of(&dashboards.index, name, tenants)?;
             Some((name.clone(), tenant.into()))
         })
         .collect();

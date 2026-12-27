@@ -1,5 +1,7 @@
 //! The actions of the APIs that are plugins in OpenSearch, and of Edgewit's own forwarding.
 
+mod security_analytics;
+
 use super::{Access, Body, Required, UNCLASSIFIED, body, cluster, index};
 
 /// The action of `/_plugins/` and then `path`.
@@ -11,6 +13,7 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_sm", "policies", rest @ ..] => snapshot_management(method, rest),
         ["_anomaly_detection", rest @ ..] => anomaly_detection(method, rest),
         ["_alerting", rest @ ..] => alerting(method, rest),
+        ["_security_analytics", rest @ ..] => security_analytics::action(method, rest),
         ["_notifications", rest @ ..] => notifications(method, rest),
         ["_ml", rest @ ..] => ml(method, rest),
         ["_replication", rest @ ..] => replication(rest),

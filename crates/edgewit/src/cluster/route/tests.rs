@@ -194,7 +194,7 @@ fn document(index: &str, id: &str) -> Kind {
 )]
 #[case::detector_stats(Method::GET, "/_plugins/_anomaly_detection/stats", Kind::Manager)]
 #[case::monitor_search(Method::POST, "/_plugins/_alerting/monitors/_search", Kind::Local)]
-#[case::monitor_put(Method::PUT, "/_plugins/_alerting/monitors/m", Kind::Metadata)]
+#[case::monitor_put(Method::PUT, "/_plugins/_alerting/monitors/m", Kind::RemoteMetadata)]
 #[case::monitor_get(Method::GET, "/_plugins/_alerting/monitors/m", Kind::Local)]
 #[case::monitor_run(Method::POST, "/_plugins/_alerting/monitors/m/_execute", Kind::Manager)]
 #[case::monitor_try(Method::POST, "/_plugins/_alerting/monitors/_execute", Kind::Manager)]
@@ -204,9 +204,44 @@ fn document(index: &str, id: &str) -> Kind {
     "/_plugins/_alerting/monitors/m/_acknowledge/alerts",
     Kind::Manager
 )]
-#[case::workflow_new(Method::POST, "/_plugins/_alerting/workflows", Kind::Metadata)]
-#[case::workflow_put(Method::PUT, "/_plugins/_alerting/workflows/w", Kind::Metadata)]
-#[case::workflow_delete(Method::DELETE, "/_plugins/_alerting/workflows/w", Kind::Metadata)]
+#[case::analytics_search(
+    Method::POST,
+    "/_plugins/_security_analytics/rules/_search",
+    Kind::Local
+)]
+#[case::correlation_rule_search(
+    Method::POST,
+    "/_plugins/_security_analytics/correlation/rules/_search",
+    Kind::Local
+)]
+#[case::correlation_rule_new(
+    Method::POST,
+    "/_plugins/_security_analytics/correlation/rules",
+    Kind::RemoteMetadata
+)]
+#[case::analytics_new(
+    Method::POST,
+    "/_plugins/_security_analytics/detectors",
+    Kind::RemoteMetadata
+)]
+#[case::analytics_delete(
+    Method::DELETE,
+    "/_plugins/_security_analytics/rules/r",
+    Kind::RemoteMetadata
+)]
+#[case::analytics_get(Method::GET, "/_plugins/_security_analytics/alerts", Kind::Local)]
+#[case::analytics_acknowledge(
+    Method::POST,
+    "/_plugins/_security_analytics/detectors/d/_acknowledge/alerts",
+    Kind::Manager
+)]
+#[case::workflow_new(Method::POST, "/_plugins/_alerting/workflows", Kind::RemoteMetadata)]
+#[case::workflow_put(Method::PUT, "/_plugins/_alerting/workflows/w", Kind::RemoteMetadata)]
+#[case::workflow_delete(
+    Method::DELETE,
+    "/_plugins/_alerting/workflows/w",
+    Kind::RemoteMetadata
+)]
 #[case::workflow_get(Method::GET, "/_plugins/_alerting/workflows/w", Kind::Local)]
 #[case::workflow_alerts(Method::GET, "/_plugins/_alerting/workflows/alerts", Kind::Local)]
 #[case::workflow_run(
