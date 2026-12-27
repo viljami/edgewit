@@ -18,12 +18,28 @@ const BODIES: &str = include_str!("../../../edgewit-core/src/rollup/bodies.json"
 const RUNS: &str = include_str!("../../../edgewit-core/src/rollup/runs.json");
 const JOBS: &str = "/_plugins/_rollup/jobs";
 
+/// `reason` with the interval units in the order of the list: OpenSearch has another one after every start.
+fn in_order(reason: &str) -> String {
+    const START: &str = ", expects [";
+    const UNITS: [&str; 4] = ["Hours", "Seconds", "Days", "Minutes"];
+    let Some((before, names)) = reason.split_once(START) else {
+        return reason.to_owned();
+    };
+    let mut names: Vec<&str> = names.trim_end_matches(']').split(", ").collect();
+    names.sort_by_key(|name| UNITS.iter().position(|unit| unit == name));
+    format!("{before}{START}{}]", names.join(", "))
+}
+
 /// What the job `id` of `body` is, with a `T` for the times of now, or its error.
 async fn shown(id: &str, body: &str) -> Value {
     let path = format!("{JOBS}/{id}");
     let (status, answer) = call("PUT", &path, Some(body)).await;
     if status != StatusCode::CREATED {
-        return told(&answer["error"]);
+        let mut refused = told(&answer["error"]);
+        if let Some(Value::String(reason)) = refused.get_mut("reason") {
+            *reason = in_order(reason);
+        }
+        return refused;
     }
     let mut shown = ok("GET", &path, None).await["rollup"].take();
     call("DELETE", &path, None).await;
