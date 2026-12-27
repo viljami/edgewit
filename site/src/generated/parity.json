@@ -5,11 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-<<<<<<< HEAD
-	"served": 691,
-=======
-	"served": 682,
->>>>>>> 75b7fb83 (docs(site): limits on models, uploads in chunks, and streams, API parity 682 of 774)
+	"served": 701,
 	"areas": [
 		{
 			"area": "core",
