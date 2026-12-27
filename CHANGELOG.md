@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [23.7.0](https://github.com/viljami/edgewit/compare/v23.6.0...v23.7.0) - 2026-12-27
+
+### Added
+
+- memories of agents run out by rules
+
 ## [23.6.0](https://github.com/viljami/edgewit/compare/v23.5.0...v23.6.0) - 2026-12-26
 
 ### Added
