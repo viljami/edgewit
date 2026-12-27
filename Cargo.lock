@@ -1182,6 +1182,7 @@ dependencies = [
 name = "edgewit-neural-stats"
 version = "25.6.0"
 dependencies = [
+ "rstest",
  "serde_json",
 ]
 
