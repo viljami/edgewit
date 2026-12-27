@@ -148,10 +148,17 @@ fn names(stats: &Map<String, Value>) -> Vec<String> {
 
 #[tokio::test]
 async fn vector_statistics_have_opensearchs_names() {
-    let (cluster, node) = stats("/_plugins/_knn/stats").await;
+    let (mut cluster, node) = stats("/_plugins/_knn/stats").await;
+    // Models of other tests may be there, or not.
+    assert!(
+        cluster
+            .as_object_mut()
+            .unwrap()
+            .remove("model_index_status")
+            .is_some()
+    );
     let nodes = json!({"total": 1, "successful": 1, "failed": 0});
-    let expected =
-        json!({"_nodes": nodes, "circuit_breaker_triggered": false, "model_index_status": null});
+    let expected = json!({"_nodes": nodes, "circuit_breaker_triggered": false});
     assert_eq!(cluster, expected);
     // A cache of another test's vectors has the names of its indices.
     let names = names(&node).into_iter();
