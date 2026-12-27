@@ -49,7 +49,7 @@ fn a_part_of_no_source_is_refused(off: Items, #[case] source: Value, #[case] ans
         Ok(_) => assert!(answers),
         Err(refused) => {
             assert!(!answers);
-            assert_eq!(refused.reason, why);
+            assert_eq!(refused.detail.unwrap().cause.unwrap().reason, why);
         }
     }
 }
