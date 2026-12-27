@@ -3,6 +3,9 @@
 //! tenant goes to the tenant's own index, `.kibana_<hash>_<name>`, once the tenant permission allows it; a request to
 //! another tenant's index is refused. The tenant permission stands in for index permissions on these indices.
 
+pub mod changes;
+
+use self::changes::SignIn;
 use crate::{
     Subject,
     model::SecurityConfig,
@@ -30,6 +33,10 @@ pub struct Dashboards {
     pub index: String,
     /// Dashboards' own server user, whose requests are never sent to a tenant's index.
     pub server_username: String,
+    /// The ways to sign in that Dashboards offers; empty for those its own configuration names.
+    pub sign_in_options: Vec<SignIn>,
+    /// The tenants Dashboards opens for a user who has not chosen one, the first that the user may see.
+    pub preferred_tenants: Vec<String>,
 }
 
 impl Default for Dashboards {
@@ -42,6 +49,8 @@ impl Default for Dashboards {
             default_tenant: String::new(),
             index: ".kibana".to_owned(),
             server_username: "kibanaserver".to_owned(),
+            sign_in_options: Vec::new(),
+            preferred_tenants: Vec::new(),
         }
     }
 }

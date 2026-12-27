@@ -89,6 +89,18 @@ fn merge(defaults: &mut Value, own: Option<&Map<String, Value>>) {
     }
 }
 
+/// Whether `value` holds nothing but what `shown` has.
+#[must_use]
+pub fn is_within(value: &Value, shown: &Value) -> bool {
+    match (value, shown) {
+        (Value::Object(settings), Value::Object(shown)) => settings.iter().all(|(name, value)| {
+            let shown = shown.get(name);
+            shown.is_some_and(|shown| is_within(value, shown))
+        }),
+        _ => value == shown,
+    }
+}
+
 /// Replaces every secret in `value`.
 fn hide(value: &mut Value) {
     match value {
