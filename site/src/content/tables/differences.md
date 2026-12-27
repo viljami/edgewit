@@ -177,6 +177,8 @@
 
 | Going back to an older release | refuses to start: "cannot downgrade a node from version [X] to version [Y]"; `opensearch-node override-version` overrides it | the same refusal, for any newer version (6.1.0); overridden by [editing `node.json`](../../guides/upgrading-a-cluster/#going-back) |
 
+| Names of an alias request | also as query parameters, `PUT /_alias?index=a&name=b` | in the path or the body; as query parameters they are refused |
+
 | Aliases of data streams | a 404; only a template can give backing indices an alias | `_aliases` and `/{stream}/_alias/{name}` take a stream, beside indices too (8.1.0) |
 
 | Data streams | `_data_stream_timestamp` in a mapping | the same answers and errors (6.1.0), without it; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
