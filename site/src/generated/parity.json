@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 671,
+	"served": 626,
 	"areas": [
 		{
 			"area": "core",
@@ -48,25 +48,32 @@
 		{
 			"area": "cluster",
 			"total": 36,
-			"served": 32,
+			"served": 31,
 			"missing": [
 				"GET /_cluster/deployment",
 				"GET /_cluster/deployment/{deployment_id}",
 				"POST /_cluster/deployment/{deployment_id}/{action}",
-				"GET /_cluster/settings/_describe"
+				"GET /_cluster/settings/_describe",
+				"POST /_cluster/voting_config_exclusions/{node_name}"
 			]
 		},
 		{
 			"area": "dangling_indices",
 			"total": 3,
-			"served": 3,
-			"missing": []
+			"served": 0,
+			"missing": [
+				"GET /_dangling",
+				"DELETE /_dangling/{index_uuid}",
+				"POST /_dangling/{index_uuid}"
+			]
 		},
 		{
 			"area": "file_cache",
 			"total": 1,
-			"served": 1,
-			"missing": []
+			"served": 0,
+			"missing": [
+				"POST /_filecache/prune"
+			]
 		},
 		{
 			"area": "flow_framework",
@@ -90,14 +97,24 @@
 		{
 			"area": "geospatial",
 			"total": 8,
-			"served": 8,
-			"missing": []
+			"served": 0,
+			"missing": [
+				"GET /_plugins/geospatial/_upload/stats",
+				"POST /_plugins/geospatial/geojson/_upload",
+				"PUT /_plugins/geospatial/geojson/_upload",
+				"GET /_plugins/geospatial/ip2geo/datasource",
+				"DELETE /_plugins/geospatial/ip2geo/datasource/{name}",
+				"GET /_plugins/geospatial/ip2geo/datasource/{name}",
+				"PUT /_plugins/geospatial/ip2geo/datasource/{name}",
+				"PUT /_plugins/geospatial/ip2geo/datasource/{name}/_settings"
+			]
 		},
 		{
 			"area": "indices",
 			"total": 123,
-			"served": 114,
+			"served": 113,
 			"missing": [
+				"POST /_data_stream/_modify",
 				"POST /_tier/_cancel/{index}",
 				"GET /_tier/all",
 				"GET /_upgrade",
@@ -128,8 +145,10 @@
 		{
 			"area": "insights",
 			"total": 1,
-			"served": 1,
-			"missing": []
+			"served": 0,
+			"missing": [
+				"GET /_insights/top_queries"
+			]
 		},
 		{
 			"area": "ism",
@@ -140,21 +159,30 @@
 		{
 			"area": "knn",
 			"total": 11,
-			"served": 5,
+			"served": 1,
 			"missing": [
 				"GET /_plugins/_knn/models/_search",
 				"POST /_plugins/_knn/models/_search",
 				"POST /_plugins/_knn/models/_train",
 				"DELETE /_plugins/_knn/models/{model_id}",
 				"GET /_plugins/_knn/models/{model_id}",
-				"POST /_plugins/_knn/models/{model_id}/_train"
+				"POST /_plugins/_knn/models/{model_id}/_train",
+				"GET /_plugins/_knn/stats",
+				"GET /_plugins/_knn/stats/{stat}",
+				"GET /_plugins/_knn/{node_id}/stats",
+				"GET /_plugins/_knn/{node_id}/stats/{stat}"
 			]
 		},
 		{
 			"area": "list",
 			"total": 9,
-			"served": 9,
-			"missing": []
+			"served": 5,
+			"missing": [
+				"GET /_list/wlm_stats",
+				"GET /_list/wlm_stats/stats/{workload_group_id}",
+				"GET /_list/wlm_stats/{node_id}/stats",
+				"GET /_list/wlm_stats/{node_id}/stats/{workload_group_id}"
+			]
 		},
 		{
 			"area": "ltr",
@@ -231,16 +259,23 @@
 		{
 			"area": "ppl",
 			"total": 4,
-			"served": 4,
-			"missing": []
+			"served": 1,
+			"missing": [
+				"POST /_plugins/_ppl/_explain",
+				"GET /_plugins/_ppl/stats",
+				"POST /_plugins/_ppl/stats"
+			]
 		},
 		{
 			"area": "query",
 			"total": 5,
-			"served": 3,
+			"served": 0,
 			"missing": [
+				"GET /_plugins/_query/_datasources",
 				"POST /_plugins/_query/_datasources",
-				"PUT /_plugins/_query/_datasources"
+				"PUT /_plugins/_query/_datasources",
+				"DELETE /_plugins/_query/_datasources/{datasource_name}",
+				"GET /_plugins/_query/_datasources/{datasource_name}"
 			]
 		},
 		{
@@ -269,8 +304,14 @@
 		{
 			"area": "rules",
 			"total": 5,
-			"served": 5,
-			"missing": []
+			"served": 0,
+			"missing": [
+				"GET /_rules/{feature_type}/",
+				"PUT /_rules/{feature_type}/",
+				"DELETE /_rules/{feature_type}/{id}",
+				"GET /_rules/{feature_type}/{id}",
+				"PUT /_rules/{feature_type}/{id}"
+			]
 		},
 		{
 			"area": "search_pipeline",
@@ -287,11 +328,8 @@
 		{
 			"area": "security",
 			"total": 88,
-			"served": 71,
+			"served": 74,
 			"missing": [
-				"GET /_plugins/_security/api/allowlist",
-				"PATCH /_plugins/_security/api/allowlist",
-				"PUT /_plugins/_security/api/allowlist",
 				"GET /_plugins/_security/api/cache",
 				"POST /_plugins/_security/api/cache",
 				"PUT /_plugins/_security/api/cache",
@@ -327,14 +365,21 @@
 		{
 			"area": "snapshot",
 			"total": 17,
-			"served": 17,
-			"missing": []
+			"served": 16,
+			"missing": [
+				"GET /_snapshot/{repository}/{snapshot}/{index}/_status"
+			]
 		},
 		{
 			"area": "sql",
 			"total": 6,
-			"served": 6,
-			"missing": []
+			"served": 2,
+			"missing": [
+				"PUT /_plugins/_query/settings",
+				"POST /_plugins/_sql/_explain",
+				"GET /_plugins/_sql/stats",
+				"POST /_plugins/_sql/stats"
+			]
 		},
 		{
 			"area": "tasks",
@@ -357,8 +402,18 @@
 		{
 			"area": "wlm",
 			"total": 9,
-			"served": 9,
-			"missing": []
+			"served": 0,
+			"missing": [
+				"GET /_wlm/stats",
+				"GET /_wlm/stats/{workload_group_id}",
+				"GET /_wlm/workload_group",
+				"PUT /_wlm/workload_group",
+				"DELETE /_wlm/workload_group/{name}",
+				"GET /_wlm/workload_group/{name}",
+				"PUT /_wlm/workload_group/{name}",
+				"GET /_wlm/{node_id}/stats",
+				"GET /_wlm/{node_id}/stats/{workload_group_id}"
+			]
 		}
 	]
 }
