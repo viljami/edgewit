@@ -251,6 +251,33 @@ fn alerting_needs_permissions(#[case] method: &str, #[case] path: &str, #[case] 
 }
 
 #[rstest]
+#[case::alerts("GET", "alerts", "alerts/get")]
+#[case::findings("GET", "findings/_search", "findings/get")]
+#[case::acknowledge("POST", "detectors/d/_acknowledge/alerts", "alerts/ack")]
+#[case::detector_search("POST", "detectors/_search", "detector/search")]
+#[case::detector_get("GET", "detectors/d", "detector/get")]
+#[case::detector_new("POST", "detectors", "detector/write")]
+#[case::detector_put("PUT", "detectors/d", "detector/write")]
+#[case::detector_delete("DELETE", "detectors/d", "detector/delete")]
+#[case::rule_search("POST", "rules/_search", "rule/search")]
+#[case::rule_types("GET", "rules/categories", "rules/categories")]
+#[case::rule_new("POST", "rules", "rule/write")]
+#[case::rule_put("PUT", "rules/r", "rule/write")]
+#[case::rule_delete("DELETE", "rules/r", "rule/delete")]
+fn security_analytics_needs_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] action: &str,
+) {
+    let action = format!("cluster:admin/opensearch/securityanalytics/{action}");
+    let path = format!("/_plugins/_security_analytics/{path}");
+    let Access::Check(needed) = classify(method, &path) else {
+        panic!("{path} needs no permission");
+    };
+    assert_eq!(needed.cluster, [action]);
+}
+
+#[rstest]
 #[case::create("POST", "", cluster(&["cluster:admin/opensearch/ml/memory/conversation/create"]))]
 #[case::list("GET", "", cluster(&["cluster:admin/opensearch/ml/memory/conversation/list"]))]
 #[case::search("POST", "/_search", cluster(&["cluster:admin/opensearch/ml/memory/conversation/search"]))]

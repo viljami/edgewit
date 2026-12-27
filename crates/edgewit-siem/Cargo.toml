@@ -17,3 +17,6 @@ edgewit-alerting = { path = "../edgewit-alerting" }
 edgewit-core = { path = "../edgewit-core" }
 edgewit-sigma = { path = "../edgewit-sigma" }
 serde_json = "1.0.157"
+
+[dev-dependencies]
+rstest = "0.26"
