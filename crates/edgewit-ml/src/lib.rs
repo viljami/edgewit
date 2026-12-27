@@ -2,7 +2,8 @@
 //! connectors, models, their groups and their tasks are ([`connector`], [`model`], [`group`], [`task`]), how they are
 //! kept ([`registry`]), what a model server is asked ([`predict`], [`template`], [`pre`]) and what its answer means
 //! ([`post`], [`tensor`]). A model can also run inside Edgewit ([`local`]), and is then asked for vectors ([`embedding`]),
-//! for words ([`words`]), or how well texts answer a question ([`similarity`]).
+//! for words ([`words`]), or how well texts answer a question ([`similarity`]). A node counts what it does with them
+//! ([`stats`]), and shows how they are doing ([`profile`]).
 //! <https://docs.opensearch.org/3.10/ml-commons-plugin/api/index/>
 
 pub mod action;
@@ -20,9 +21,11 @@ pub mod model;
 pub mod post;
 pub mod pre;
 pub mod predict;
+pub mod profile;
 pub mod registry;
 pub mod served;
 pub mod similarity;
+pub mod stats;
 pub mod table;
 pub mod task;
 pub mod template;

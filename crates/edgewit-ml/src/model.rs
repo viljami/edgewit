@@ -71,6 +71,17 @@ pub enum Source {
     Content(Box<Content>),
 }
 
+impl Source {
+    /// What a model with it does, in capitals; one behind a connector can do anything.
+    #[must_use]
+    pub const fn algorithm(&self) -> &'static str {
+        match self {
+            Self::Content(content) => content.function.name(),
+            Self::ConnectorId(_) | Self::Connector(_) => "REMOTE",
+        }
+    }
+}
+
 /// A request to register a model.
 #[derive(Debug)]
 pub struct Registration {
@@ -355,11 +366,17 @@ impl Model {
         Ok(())
     }
 
+    /// What the model does ([`Source::algorithm`]).
+    #[must_use]
+    pub const fn algorithm(&self) -> &'static str {
+        self.source.algorithm()
+    }
+
     /// The model as the API shows it.
     #[must_use]
     pub fn show(&self) -> Value {
         let mut shown = json!(self);
-        shown["algorithm"] = json!("REMOTE");
+        shown["algorithm"] = json!(self.algorithm());
         shown["model_version"] = json!(self.model_version.to_string());
         shown["is_hidden"] = json!(false);
         if let Source::Connector(connector) = &self.source {

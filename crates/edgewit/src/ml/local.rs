@@ -239,6 +239,15 @@ impl Local {
         held(&self.running).clone()
     }
 
+    /// The models that are in memory, with their bytes.
+    pub(super) fn sizes(&self) -> HashMap<String, usize> {
+        let loaded = held(&self.loaded);
+        let sizes = loaded
+            .iter()
+            .map(|(id, model)| (id.clone(), model.runner.bytes()));
+        sizes.collect()
+    }
+
     /// Forgets the models that `registry` no longer has deployed, and so frees their memory.
     pub(super) fn keep(&self, registry: &Registry) {
         held(&self.loaded).retain(|id, _| {

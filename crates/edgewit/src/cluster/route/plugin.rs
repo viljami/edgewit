@@ -21,6 +21,7 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         | ["_ml", "agents", _, "_execute"] => Kind::Manager,
         // Its job reads the databases, and a new datasource wakes it.
         ["geospatial", "ip2geo", ..] if write => Kind::Manager,
+        ["_ml", rest @ ..] if method == Method::GET && asks_model_nodes(rest) => Kind::NodesStats,
         // A model is called from the node that is asked.
         ["_alerting", "monitors", "_search"]
         | ["_ism", "explain", ..]
@@ -57,6 +58,20 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         // Every data node reads the copies it has.
         ["_knn", "warmup" | "clear_cache", _] | ["_refresh_search_analyzers", _] => Kind::Broadcast,
         _ => Kind::Local,
+    }
+}
+
+/// Whether each node has to answer for its models. What comes before `stats` is a node, unless it is something that has
+/// documents, one of which can be called `stats`.
+fn asks_model_nodes(rest: &[&str]) -> bool {
+    match rest {
+        [
+            "connectors" | "models" | "model_groups" | "tasks" | "agents" | "tools" | "memory"
+            | "memory_containers" | "mcp",
+            ..,
+        ] => false,
+        ["stats" | "profile", ..] | [_, "stats", ..] => true,
+        _ => false,
     }
 }
 
