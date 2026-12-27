@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [25.4.0](https://github.com/viljami/edgewit/compare/v25.3.0...v25.4.0) - 2026-12-27
+
+### Added
+
+- tokens on behalf of users, service accounts and renewed certificates
+- node usage, hot threads, paged lists and saved notebooks
+
 ## [25.3.0](https://github.com/viljami/edgewit/compare/v25.2.0...v25.3.0) - 2026-12-27
 
 ### Added
