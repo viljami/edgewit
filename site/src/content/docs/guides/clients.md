@@ -37,7 +37,7 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
   curl "http://<host>:9200/logs-*/_search"                        # skips logs-archive
   curl "http://<host>:9200/logs-*/_search?expand_wildcards=all"   # searches it too
   ```
-- **Keep an alias out of wildcards** (vNEXT) with `"is_hidden": true`. Its full name still reaches its indices, and `GET /_alias` shows it. An alias
+- **Keep an alias out of wildcards** (23.10.0) with `"is_hidden": true`. Its full name still reaches its indices, and `GET /_alias` shows it. An alias
   is hidden on all its indices or on none:
 
   ```bash

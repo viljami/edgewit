@@ -746,7 +746,7 @@ index, give the field a higher `ignore_above`, or map it without one.
 ## Fields that answers leave out
 
 A document with a vector of 768 numbers is about 8 KB of JSON, and a page of ten hits carries 80 KB that nobody reads. Leave
-the field out of `_source` in the mapping (vNEXT):
+the field out of `_source` in the mapping (23.10.0):
 
 ```bash
 curl -X PUT 'localhost:9200/articles' -H 'content-type: application/json' -d '{
