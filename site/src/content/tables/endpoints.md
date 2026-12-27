@@ -61,6 +61,7 @@
 | `GET`, `PUT /_rules/workload_group`, `GET`, `PUT`, `DELETE /_rules/workload_group/{id}` | [Rules](../../guides/sharing-a-node/#let-rules-choose-the-group) that put searches in workload groups by their indices, users and roles (vNEXT) |
 
 | `GET /_wlm[/{node_id}]/stats[/{workload_group_id}]`, `/_list/wlm_stats` with the same parts | [What each group used](../../guides/sharing-a-node/#see-what-each-group-uses) on each node, as JSON or as a table in pages (vNEXT) |
+| `GET /_insights/top_queries[/{node_id}]` | [The searches that cost most](../../guides/slow-searches/#find-the-searches-that-cost-most), by time, processor or memory (vNEXT) |
 
 | `POST /_plugins/_refresh_search_analyzers/{index}` | [Reads changed files of synonyms and stop words again](../../guides/custom-analyzers/#words-from-files) while the index stays open (25.4.0) |
 
