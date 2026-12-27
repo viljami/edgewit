@@ -490,6 +490,11 @@ call) and `Plan::read` (its answers as `tensor::Output`s, through `pre`, `post` 
 **What a node counts of its models (ADR 0371)** is in `edgewit_ml::stats::Counts`: `predict::ask`, `models`, `local::jobs` and
 `agents::execute` add to it. `ml::stats` and `ml::profile` show it, and `cluster::stats` lays the answers of the nodes over each other.
 
+**What a node counts of neural search (ADR 0372)** is in `edgewit-neural-stats`: `usage` says what a processor or a query is counted as,
+`counts` keeps the counts and `answer` writes them down. Pipelines collect what ran (`ingest::processor::Env::used`,
+`search_pipeline::State::used`), and `nodes::neural_stats::Counter` counts it. `cluster::stats` has each node tell all it knows, and
+`nodes::neural_stats::joined` makes the answer of it.
+
 **Vectors in writes and searches (ADR 0341).** The ingest processors `text_embedding` and `text_chunking` share `processor::texts`,
 the fields that a `field_map` names; `chunker` cuts. A processor asks `ingest::models::Models`, which knows the answers or writes
 down the questions. In `crates/edgewit`, `ingest::apply` runs a document until nothing is asked any more, `ingest::several` does so

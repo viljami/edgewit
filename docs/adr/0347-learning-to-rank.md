@@ -29,7 +29,7 @@ The plugin (Apache 2.0) was read, and about 150 requests were compared with Open
 - `term_stat` counts the words of a shard. OpenSearch counts them for each segment, so its numbers change with a merge.
 - `explain` works with parameters in derived expressions, where OpenSearch fails.
 - Reading and deleting in a store needs a permission, `cluster:admin/ltr/featurestore/list` or `…/data`. OpenSearch asks for none there.
-- `_cachestats` shows zeros, `/_plugins/_ltr/stats` shows the node that is asked, and `/_plugins/_ltr/{node}/stats` is not there.
+- `_cachestats` shows zeros, and `/_plugins/_ltr/stats` showed only the node that is asked until ADR 0372.
 - The query `validating_ltr_query`, which the plugin uses inside, is not public.
 
 ## Consequences
