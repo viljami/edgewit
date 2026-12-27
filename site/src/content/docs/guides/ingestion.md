@@ -533,7 +533,7 @@ Edgewit runs 44 processors:
 |---|---|
 | Fields | `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `dot_expander` |
 | Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `split_to_fields`, `join`, `sort`, `gsub`, `date`, `html_strip` |
-| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `ip2geo` (vNEXT), `geojson-feature` |
+| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `ip2geo` (25.7.0), `geojson-feature` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name`, `hierarchical_routing`, `acl_routing`, `temporal_routing` |
 | Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (22.7.0); `sparse_encoding`: [words that a model finds](../sparse-search/) (22.9.0); `ml_inference`: [ask a model anything](../ask-a-model/) (22.10.0) |
 | Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
@@ -576,7 +576,7 @@ It takes one feature per document. For a file with a `FeatureCollection`, use th
 ### Upload a map
 
 A city publishes its districts as one GeoJSON file. One request makes an index of it, with a document for each district
-(vNEXT):
+(25.7.0):
 
 ```sh
 jq '{index: "districts", type: "geo_shape", data: [.]}' districts.geojson |
@@ -765,7 +765,7 @@ its pipelines stay stored, and their documents are refused with the name of the 
 
 ### Places that stay up to date
 
-`ip2geo` (vNEXT) needs no files. You name a datasource, and the cluster fetches its database, spreads it over the nodes and
+`ip2geo` (25.7.0) needs no files. You name a datasource, and the cluster fetches its database, spreads it over the nodes and
 reads it again every few days:
 
 ```sh
