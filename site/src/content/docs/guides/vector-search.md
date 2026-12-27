@@ -191,7 +191,7 @@ none.
 ## Trained models
 
 In OpenSearch, the methods `ivf` and `pq` have to see vectors before they can index any. You train a model with the vectors of one
-index, and the fields of others name it. The same requests work here (vNEXT), so a setup that trains first needs no change:
+index, and the fields of others name it. The same requests work here (25.9.0), so a setup that trains first needs no change:
 
 ```bash
 curl -X POST 'localhost:9200/_plugins/_knn/models/articles-v1/_train' -H 'content-type: application/json' -d '{
