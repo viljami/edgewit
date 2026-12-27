@@ -1,0 +1,254 @@
+---
+source: crates/edgewit-e2e/tests/compat/mapped_source.rs
+expression: done
+---
+[
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /ID/_settings",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID-clone",
+      "shards_acknowledged": true
+    },
+    "request": "PUT /ID/_clone/ID-clone",
+    "status": 200
+  },
+  {
+    "answer": {
+      "status": "yellow"
+    },
+    "request": "GET /_cluster/health/ID-clone?wait_for_status=green&timeout=30s&filter_path=status",
+    "status": 408
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID-clone",
+            "_score": 1.0,
+            "_source": {
+              "n": 1,
+              "v": [
+                {
+                  "a": "1"
+                },
+                {
+                  "a": "3"
+                }
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID-clone/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /ID/_settings",
+    "status": 200
+  },
+  {
+    "answer": {
+      "created": 2,
+      "deleted": 0,
+      "failures": [],
+      "noops": 0,
+      "requests_per_second": -1.0,
+      "retries": {
+        "bulk": 0,
+        "search": 0
+      },
+      "throttled_until_millis": 0,
+      "total": 2,
+      "updated": 0,
+      "version_conflicts": 0
+    },
+    "request": "POST /_reindex?refresh=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "count": 1
+    },
+    "request": "GET /ID-cop*/_count?q=n:1",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_version": 2,
+      "forced_refresh": true,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 2,
+        "_source": {
+          "n": 5,
+          "v": [
+            {
+              "a": "1"
+            },
+            {
+              "a": "3"
+            }
+          ]
+        },
+        "found": true
+      },
+      "result": "updated"
+    },
+    "request": "POST /ID/_update/1?refresh=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "3",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 3,
+      "_version": 1,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 3,
+        "_source": {
+          "k": "w",
+          "n": 3
+        },
+        "found": true
+      },
+      "result": "created"
+    },
+    "request": "POST /ID/_update/3",
+    "status": 201
+  },
+  {
+    "answer": {
+      "_id": "3",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 3,
+      "_source": {
+        "n": 3
+      },
+      "_version": 1,
+      "found": true
+    },
+    "request": "GET /ID/_doc/3",
+    "status": 200
+  },
+  {
+    "answer": {
+      "errors": false,
+      "items": [
+        {
+          "update": {
+            "_id": "1",
+            "_index": "ID",
+            "_primary_term": 1,
+            "_seq_no": 4,
+            "_version": 3,
+            "forced_refresh": true,
+            "result": "updated",
+            "status": 200
+          }
+        },
+        {
+          "update": {
+            "_id": "4",
+            "_index": "ID",
+            "_primary_term": 1,
+            "_seq_no": 5,
+            "_version": 1,
+            "forced_refresh": true,
+            "result": "created",
+            "status": 201
+          }
+        }
+      ]
+    },
+    "request": "POST /_bulk?refresh=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "deleted": 0,
+      "failures": [],
+      "noops": 0,
+      "requests_per_second": -1.0,
+      "retries": {
+        "bulk": 0,
+        "search": 0
+      },
+      "throttled_until_millis": 0,
+      "total": 1,
+      "updated": 1,
+      "version_conflicts": 0
+    },
+    "request": "POST /ID/_update_by_query?refresh=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "deleted": 1,
+      "failures": [],
+      "noops": 0,
+      "requests_per_second": -1.0,
+      "retries": {
+        "bulk": 0,
+        "search": 0
+      },
+      "throttled_until_millis": 0,
+      "total": 1,
+      "version_conflicts": 0
+    },
+    "request": "POST /ID/_delete_by_query?refresh=true",
+    "status": 200
+  }
+]

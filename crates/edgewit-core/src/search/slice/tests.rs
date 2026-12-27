@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{Part, SEED, encode_id, floor_mod, mix, murmur3, on_shard};
+use super::{ID, Part, SEED, Slice, encode_id, floor_mod, mix, murmur3, on_shard};
 
 /// The `_id`s of a one-shard index in each of three slices, as OpenSearch 3.10.1 splits them.
 #[test]
@@ -56,4 +56,17 @@ fn ids_encode_as_opensearch_indexes_them() {
     assert_eq!(encode_id("123"), [0xfe, 0x12, 0x3f]);
     assert_eq!(encode_id("a b"), [0xff, b'a', b' ', b'b']);
     assert_eq!(encode_id("AAAA"), [0, 0, 0]);
+}
+
+#[rstest]
+#[case::half(0, 2, &[0, 2])]
+#[case::other_half(1, 2, &[1, 3])]
+#[case::more_slices_than_shards(5, 8, &[1])]
+#[case::no_max(0, -1, &[0, 1, 2, 3])]
+#[case::no_id(-1, 2, &[])]
+fn a_slice_reads_these_of_four_shards(#[case] id: i64, #[case] max: i64, #[case] read: &[usize]) {
+    let field = ID.to_owned();
+    let slice = Slice { id, max, field };
+    let places: Vec<usize> = (0..4).filter(|place| slice.reads(*place, 4)).collect();
+    assert_eq!(places, read);
 }

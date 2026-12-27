@@ -251,3 +251,41 @@ async fn a_wildcard_may_reach_no_index(#[case] api: &str, #[case] nothing: Value
         assert_eq!((status, &answer), (StatusCode::OK, &nothing));
     }
 }
+
+/// A `slice` divides the shards that a search of an index reads, those of its `routing` and `preference`.
+#[rstest]
+#[case::first("", json!({"id": 0, "max": 2}), json!([[0], [2]]))]
+#[case::second("", json!({"id": 1, "max": 2}), json!([[1], [3]]))]
+#[case::uneven("", json!({"id": 0, "max": 3}), json!([[0], [3]]))]
+#[case::more_than_shards("", json!({"id": 5, "max": 8}), json!([[1]]))]
+#[case::by_a_field("", json!({"field": "k", "id": 0, "max": 4}), json!([[0]]))]
+#[case::texts("", json!({"id": "0", "max": "2"}), json!([[0], [2]]))]
+#[case::no_max("", json!({"id": 0}), json!([[0], [1], [2], [3]]))]
+#[case::no_id("", json!({"max": 2}), json!([]))]
+#[case::some_shards("?preference=_shards:1,2", json!({"id": 0, "max": 2}), json!([[1]]))]
+#[case::id_too_large("", json!({"id": 3, "max": 2}), json!(["[1:24] [slice] failed to parse field [max]", "max must be greater than id"]))]
+#[case::unknown("", json!({"id": 0, "max": 2, "x": 1}), json!(["[1:26] [slice] unknown field [x]", null]))]
+#[case::number("", json!(1), json!(["Unknown key for a VALUE_NUMBER in [slice].", null]))]
+#[tokio::test]
+async fn a_slice_reads_a_part_of_the_shards(
+    #[case] parameters: &str,
+    #[case] slice: Value,
+    #[case] expected: Value,
+) {
+    let name = unique_name("sliced-shards");
+    let body = json!({"settings": {"number_of_shards": 4, "number_of_replicas": 0}});
+    assert_eq!(put_index(&name, Some(&body)).await.status(), 200);
+    let path = format!("/{name}/_search_shards{parameters}");
+    let asked = json!({"slice": slice}).to_string();
+    let (status, answer) = call("GET", &path, Some(&asked)).await;
+    delete_index_quietly(&name).await;
+    if status == 200 {
+        assert_eq!(json!(numbers(&answer)), expected);
+    } else {
+        let error = &answer["error"];
+        assert_eq!(
+            json!([error["reason"], error["caused_by"]["reason"]]),
+            expected
+        );
+    }
+}

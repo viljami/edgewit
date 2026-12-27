@@ -1,0 +1,242 @@
+---
+source: crates/edgewit-e2e/tests/compat/mapped_source.rs
+expression: done
+---
+[
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /ID/_settings",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID-clone",
+      "shards_acknowledged": true
+    },
+    "request": "PUT /ID/_clone/ID-clone",
+    "status": 200
+  },
+  {
+    "answer": {
+      "status": "yellow"
+    },
+    "request": "GET /_cluster/health/ID-clone?wait_for_status=green&timeout=30s&filter_path=status",
+    "status": 408
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID-clone",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID-clone/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /ID/_settings",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "[ID][1] didn't store _source",
+        "root_cause": [
+          {
+            "reason": "[ID][1] didn't store _source",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /_reindex?refresh=true",
+    "status": 400
+  },
+  {
+    "answer": {
+      "count": 0
+    },
+    "request": "GET /ID-cop*/_count?q=n:1",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "index": "ID",
+        "reason": "[1]: document source missing",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "[1]: document source missing",
+            "shard": "0",
+            "type": "document_source_missing_exception"
+          }
+        ],
+        "shard": "0",
+        "type": "document_source_missing_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /ID/_update/1?refresh=true",
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "3",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_version": 1,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 2,
+        "_source": {
+          "k": "w",
+          "n": 3
+        },
+        "found": true
+      },
+      "result": "created"
+    },
+    "request": "POST /ID/_update/3",
+    "status": 201
+  },
+  {
+    "answer": {
+      "_id": "3",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_version": 1,
+      "found": true
+    },
+    "request": "GET /ID/_doc/3",
+    "status": 200
+  },
+  {
+    "answer": {
+      "errors": true,
+      "items": [
+        {
+          "update": {
+            "_id": "1",
+            "_index": "ID",
+            "error": {
+              "index": "ID",
+              "reason": "[1]: document source missing",
+              "shard": "0",
+              "type": "document_source_missing_exception"
+            },
+            "status": 400
+          }
+        },
+        {
+          "update": {
+            "_id": "4",
+            "_index": "ID",
+            "_primary_term": 1,
+            "_seq_no": 3,
+            "_version": 1,
+            "forced_refresh": true,
+            "result": "created",
+            "status": 201
+          }
+        }
+      ]
+    },
+    "request": "POST /_bulk?refresh=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "[ID][2] didn't store _source",
+        "root_cause": [
+          {
+            "reason": "[ID][2] didn't store _source",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /ID/_update_by_query?refresh=true",
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "deleted": 1,
+      "failures": [],
+      "noops": 0,
+      "requests_per_second": -1.0,
+      "retries": {
+        "bulk": 0,
+        "search": 0
+      },
+      "throttled_until_millis": 0,
+      "total": 1,
+      "version_conflicts": 0
+    },
+    "request": "POST /ID/_delete_by_query?refresh=true",
+    "status": 200
+  }
+]

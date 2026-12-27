@@ -1,0 +1,257 @@
+---
+source: crates/edgewit-e2e/tests/compat/hidden_aliases.rs
+expression: seen
+---
+[
+  [
+    "GET /aID/_count",
+    200,
+    {
+      "count": 2
+    }
+  ],
+  [
+    "GET /aID*/_count",
+    200,
+    {
+      "count": 0
+    }
+  ],
+  [
+    "GET /aID*/_count?expand_wildcards=open,hidden",
+    200,
+    {
+      "count": 2
+    }
+  ],
+  [
+    "GET /aID*/_count?expand_wildcards=hidden",
+    200,
+    {
+      "count": 0
+    }
+  ],
+  [
+    "GET /cID*/_count",
+    200,
+    {
+      "count": 2
+    }
+  ],
+  [
+    "GET /.ID*/_count",
+    200,
+    {
+      "count": 2
+    }
+  ],
+  [
+    "GET /.ID-dot/_count",
+    200,
+    {
+      "count": 2
+    }
+  ],
+  [
+    "GET /ID-*,-aID/_count",
+    200,
+    {
+      "count": 2
+    }
+  ],
+  [
+    "GET /_resolve/index/aID*",
+    200,
+    {
+      "aliases": [],
+      "data_streams": [],
+      "indices": []
+    }
+  ],
+  [
+    "GET /_resolve/index/aID*?expand_wildcards=all",
+    200,
+    {
+      "aliases": [
+        {
+          "indices": [
+            "ID-1",
+            "ID-2"
+          ],
+          "name": "aID"
+        }
+      ],
+      "data_streams": [],
+      "indices": []
+    }
+  ],
+  [
+    "GET /_resolve/index/aID",
+    200,
+    {
+      "aliases": [
+        {
+          "indices": [
+            "ID-1",
+            "ID-2"
+          ],
+          "name": "aID"
+        }
+      ],
+      "data_streams": [],
+      "indices": []
+    }
+  ],
+  [
+    "GET /_resolve/index/.ID*",
+    200,
+    {
+      "aliases": [
+        {
+          "indices": [
+            "ID-1",
+            "ID-2"
+          ],
+          "name": ".ID-dot"
+        }
+      ],
+      "data_streams": [],
+      "indices": []
+    }
+  ],
+  [
+    "GET /aID*/_mapping?expand_wildcards=open",
+    200,
+    {}
+  ],
+  [
+    "GET /_alias/aID*",
+    200,
+    {
+      "ID-1": {
+        "aliases": {
+          "aID": {
+            "is_hidden": true
+          }
+        }
+      },
+      "ID-2": {
+        "aliases": {
+          "aID": {
+            "is_hidden": true
+          }
+        }
+      }
+    }
+  ],
+  [
+    "GET /ID-1/_alias/*,-cID",
+    200,
+    {
+      "ID-1": {
+        "aliases": {
+          ".ID-dot": {
+            "is_hidden": true
+          },
+          "aID": {
+            "is_hidden": true
+          }
+        }
+      }
+    }
+  ],
+  [
+    "GET /aID/_alias",
+    200,
+    {
+      "ID-1": {
+        "aliases": {
+          ".ID-dot": {
+            "is_hidden": true
+          },
+          "aID": {
+            "is_hidden": true
+          },
+          "cID": {
+            "is_hidden": false,
+            "is_write_index": true
+          }
+        }
+      },
+      "ID-2": {
+        "aliases": {
+          ".ID-dot": {
+            "is_hidden": true
+          },
+          "aID": {
+            "is_hidden": true
+          },
+          "cID": {
+            "is_hidden": false,
+            "is_write_index": false
+          }
+        }
+      }
+    }
+  ],
+  [
+    "GET /aID*/_alias",
+    200,
+    {
+      "ID-1": {
+        "aliases": {
+          ".ID-dot": {
+            "is_hidden": true
+          },
+          "aID": {
+            "is_hidden": true
+          },
+          "cID": {
+            "is_hidden": false,
+            "is_write_index": true
+          }
+        }
+      },
+      "ID-2": {
+        "aliases": {
+          ".ID-dot": {
+            "is_hidden": true
+          },
+          "aID": {
+            "is_hidden": true
+          },
+          "cID": {
+            "is_hidden": false,
+            "is_write_index": false
+          }
+        }
+      }
+    }
+  ],
+  [
+    "GET /_cat/aliases/*aID*,cID?h=alias,index,is_write_index&s=alias,index&format=json",
+    200,
+    [
+      {
+        "alias": "aID",
+        "index": "ID-1",
+        "is_write_index": "-"
+      },
+      {
+        "alias": "aID",
+        "index": "ID-2",
+        "is_write_index": "-"
+      },
+      {
+        "alias": "cID",
+        "index": "ID-1",
+        "is_write_index": "true"
+      },
+      {
+        "alias": "cID",
+        "index": "ID-2",
+        "is_write_index": "false"
+      }
+    ]
+  ]
+]

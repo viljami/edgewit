@@ -129,11 +129,6 @@ fn actions_parse_lists_and_single_names() {
     ErrorKind::XContentParseException,
     "[1:22] [aliases] failed to parse field [actions]"
 )]
-#[case::hidden(
-    r#"{"actions":[{"add":{"index":"a","alias":"x","is_hidden":true}}]}"#,
-    ErrorKind::IllegalArgumentException,
-    "alias setting [is_hidden] is not supported by Edgewit"
-)]
 fn actions_refuse_bad_bodies(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason: &str) {
     let err = parse_actions(body.as_bytes()).unwrap_err();
     assert_eq!((err.kind, err.reason.as_str()), (kind, reason));

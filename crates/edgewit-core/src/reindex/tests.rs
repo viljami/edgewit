@@ -1,10 +1,12 @@
 use std::{path::Path, sync::Arc};
 
+use rstest::rstest;
+
 use super::*;
 use crate::{
     bulk::{self, Item},
     catalog::{Catalog, IndexMeta},
-    mapping::Mappings,
+    mapping::{MappingUpdate, Mappings},
     shard::Outcome,
 };
 
@@ -52,6 +54,7 @@ fn request(create: bool, max_docs: Option<u64>) -> Request {
         create,
         pipeline: None,
         routing: Routing::default(),
+        whole: false,
         versions: crate::if_version::IfVersion::default(),
     }
 }
@@ -175,4 +178,45 @@ fn progress_shows_the_counters_and_a_cancel_stops_before_the_next_batch() {
             ..Status::default()
         }
     );
+}
+
+/// What the mappings leave out of `_source` stays behind, but for a resize; an index without `_source` has nothing to copy.
+#[rstest]
+#[case::cut(r#"{"excludes": ["n"]}"#, false, Ok("{}"))]
+#[case::whole(r#"{"excludes": ["n"]}"#, true, Ok(r#"{"n":1}"#))]
+#[case::none(r#"{"enabled": false}"#, false, Err("[src][1] didn't store _source"))]
+#[case::none_whole(r#"{"enabled": false}"#, true, Ok(r#"{"n":1}"#))]
+fn a_copy_has_what_the_mappings_show(
+    #[case] shown: &str,
+    #[case] whole: bool,
+    #[case] expected: Result<&str, &str>,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let mappings = format!(r#"{{"_source": {shown}}}"#);
+    let update = MappingUpdate::from_body(mappings.as_bytes()).unwrap();
+    let catalog = engine.catalog();
+    catalog
+        .update_resolved("src", None, |meta| meta.merge_mappings(&update))
+        .unwrap();
+    let mut request = request(true, Some(1));
+    request.whole = whole;
+    let mut copied = Vec::new();
+    let done = run(
+        &engine,
+        source(&engine),
+        &request,
+        &Progress::default(),
+        &mut |ops| {
+            copied.extend(ops.iter().map(|op| op.payload.clone()));
+            applied(&engine, ops)
+        },
+    );
+    match expected {
+        Ok(text) => {
+            done.unwrap();
+            assert_eq!(copied, [Payload::Source(text.to_owned())]);
+        }
+        Err(reason) => assert_eq!(done.unwrap_err().reason, reason),
+    }
 }
