@@ -121,6 +121,7 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
         pipeline,
         routing,
         versions,
+        whole: false,
     })))
 }
 

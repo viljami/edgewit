@@ -8,6 +8,7 @@ use std::io;
 use tantivy::{DocAddress, Searcher, TantivyDocument, collector::DocSetCollector};
 
 use crate::{
+    catalog::IndexMeta,
     error::IndexError,
     search::{self, Filters, Target, aliased, clauses, compile, metadata::Names, query::Query},
     store::{SchemaFields, StoredDoc, ignored},
@@ -69,6 +70,20 @@ impl Matches {
             let read = batch.iter().map(|address| self.read(*address));
             read.map(|doc| doc.map(&keep)).collect()
         })
+    }
+
+    /// Refuses to copy or rewrite the documents of an index `meta` without `_source` (ADR 0365), when there are any.
+    ///
+    /// # Errors
+    ///
+    /// `illegal_argument_exception` that names the first one, and any tantivy failure.
+    pub fn with_source(self, meta: &IndexMeta) -> Result<Self, IndexError> {
+        match self.found.first() {
+            Some(first) if !meta.mappings.source.enabled => {
+                Err(IndexError::no_source(&meta.name, &self.read(*first)?.0))
+            }
+            _ => Ok(self),
+        }
     }
 
     /// The first document, with its `_ignored`: the one a query for one id finds.

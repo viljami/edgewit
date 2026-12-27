@@ -25,21 +25,27 @@ pub fn parse(value: &Value) -> Result<bool, IndexError> {
                 "unknown parameter [{param}] on mapper [_routing] of type [null]"
             )));
         }
-        required = match value {
-            Value::Bool(flag) => *flag,
-            Value::String(text) if text == "true" => true,
-            Value::String(text) if text == "false" => false,
-            other => {
-                let shown = other
-                    .as_str()
-                    .map_or_else(|| other.to_string(), str::to_owned);
-                return Err(IndexError::illegal_argument(format!(
-                    "Failed to parse value [{shown}] as only [true] or [false] are allowed."
-                )));
-            }
-        };
+        required = flag(value)?;
     }
     Ok(required)
+}
+
+/// A boolean of a metadata field.
+///
+/// # Errors
+///
+/// `illegal_argument_exception` for anything but `true` and `false`, which may be texts.
+pub(crate) fn flag(value: &Value) -> Result<bool, IndexError> {
+    let shown = match value {
+        Value::Bool(flag) => return Ok(*flag),
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    };
+    shown.parse().map_err(|_| {
+        IndexError::illegal_argument(format!(
+            "Failed to parse value [{shown}] as only [true] or [false] are allowed."
+        ))
+    })
 }
 
 /// Adds `_routing` to a rendered mapping when routing is required: OpenSearch leaves out the default, `false`.

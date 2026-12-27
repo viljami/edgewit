@@ -1,7 +1,7 @@
 //! The endpoints of `_termvectors` and `_mtermvectors`. One that names no document in its path answers with what was read,
 //! for [`super::layer`] to ask for.
 
-use std::sync::Arc;
+use std::{io, sync::Arc};
 
 use axum::{
     body::Bytes,
@@ -10,6 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_core::{
+    catalog::IndexMeta,
     engine::Engine,
     error::IndexError,
     if_version::IfVersion,
@@ -262,7 +263,8 @@ async fn of_document(
             return Ok(json!({"_index": meta.name, "_id": id, "_version": 0, "found": false}));
         };
         expected.check(&meta, &id, document.version)?;
-        let words = term_vectors::of((&meta, &shard), asked, (&id, &document.source))?;
+        let source = seen(&meta, document.source)?;
+        let words = term_vectors::of((&meta, &shard), asked, (&id, &source))?;
         Ok(json!({
             "_index": meta.name, "_id": id, "_version": document.version, "found": true, "term_vectors": words,
         }))
@@ -405,4 +407,14 @@ fn version(request: &Request) -> Result<IfVersion, OpenSearchError> {
         expected.set_type(kind)?;
     }
     Ok(expected)
+}
+
+/// The text of `source`, a document of `meta`, with only the fields that requests see and those that are stored.
+fn seen(meta: &IndexMeta, source: String) -> Result<String, IndexError> {
+    let shown = &meta.mappings.source;
+    if shown.is_whole() {
+        return Ok(source);
+    }
+    let document = serde_json::from_str(&source).map_err(io::Error::other)?;
+    Ok(Value::Object(shown.with_stored(document, &meta.mappings)).to_string())
 }

@@ -160,6 +160,24 @@ pub fn restrict_meta(mut meta: IndexMeta, restrictions: &Restrictions) -> IndexM
     meta
 }
 
+/// A stored `_source` as a request sees it: what the mappings show of it (ADR 0365), and of that what [`source`] does.
+/// Empty when the mappings show none.
+#[must_use]
+pub fn shown<'a>(meta: &IndexMeta, bytes: &'a [u8]) -> Cow<'a, [u8]> {
+    let rule = &meta.mappings.source;
+    if rule.is_whole() || !rule.enabled {
+        let bytes = if rule.enabled { bytes } else { b"" };
+        return if bytes.is_empty() {
+            Cow::Borrowed(bytes)
+        } else {
+            source(meta, bytes)
+        };
+    }
+    let text = String::from_utf8_lossy(bytes);
+    let text = rule.text(&text);
+    Cow::Owned(source(meta, text.as_bytes()).into_owned())
+}
+
 /// A stored `_source` as `meta`'s restriction lets it be read: without hidden fields, with masked ones masked.
 #[must_use]
 pub fn source<'a>(meta: &IndexMeta, bytes: &'a [u8]) -> Cow<'a, [u8]> {

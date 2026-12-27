@@ -1,6 +1,6 @@
 //! One batch of writes to a shard, before and while it reaches the WAL.
 
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
 use super::{Outcome, Written, watch};
 use crate::{
@@ -82,6 +82,17 @@ pub(super) struct Batch {
 }
 
 impl super::Inner {
+    /// `doc` as requests see it: without what the mappings leave out of `_source` (ADR 0365).
+    fn seen<'a>(&self, doc: Option<&'a StoredDoc>) -> Option<Cow<'a, StoredDoc>> {
+        let (doc, source) = (doc?, &self.mappings.source);
+        if source.is_whole() {
+            return Some(Cow::Borrowed(doc));
+        }
+        let mut seen = doc.clone();
+        seen.source = source.text(&doc.source).into_owned();
+        Some(Cow::Owned(seen))
+    }
+
     /// Decides one operation of a batch against the state so far and queues its WAL record.
     /// A generated id is new: no lookup, no tombstone (ADR 0083).
     pub(super) fn plan(&mut self, batch: &mut Batch, op: Write<'_>) -> Result<Written, IndexError> {
@@ -101,7 +112,7 @@ impl super::Inner {
             (None, Some(current)) if keeps_routing => current.routing.clone(),
             (given, _) => given,
         };
-        let (external, change) = match decide(current.as_ref())? {
+        let (external, change) = match decide(self.seen(current.as_ref()).as_deref())? {
             Change::Versioned(versioned) => (Some(versioned.0), versioned.1),
             change => (None, change),
         };

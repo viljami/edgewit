@@ -231,6 +231,7 @@ fn copy(
         pipeline: None,
         routing: reindex::Routing::Keep,
         versions: IfVersion::default(),
+        whole: true,
     };
     let mut write = |operations| -> Result<Vec<Applied>, IndexError> {
         crate::reindex::write(engine, None, operations, false, None)

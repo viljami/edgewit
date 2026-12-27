@@ -160,6 +160,12 @@ impl Place {
     pub fn found_in(&self, answer: &Value) -> Result<Value, IndexError> {
         let source = answer.get("_source");
         match &self.wanted {
+            Wanted::Shape(_) if source.is_none() && answer["found"] == true => {
+                let id = &self.id;
+                Err(IndexError::illegal_argument(format!(
+                    "Shape with ID [{id}] source disabled"
+                )))
+            }
             Wanted::Shape(path) => self.shape_in(source, path),
             Wanted::Words(_) => Ok(words_in(self, answer)),
             Wanted::Values(lookup) => Ok(lookup.values_in(answer).into()),

@@ -2,6 +2,7 @@
 
 use std::{sync::Arc, time::Duration};
 
+use axum::http::HeaderValue;
 use edgewit_core::{error::IndexError, progress::Progress};
 use serde_json::{Map, Value};
 
@@ -11,7 +12,10 @@ use super::{
     jobs::{answer, request},
     route::{Context, broadcast, run_here},
 };
-use crate::resize::{cancelled, failed, reindex_body};
+use crate::{
+    reindex::WHOLE,
+    resize::{cancelled, failed, reindex_body},
+};
 
 /// How often a copy looks whether its task was cancelled.
 const CANCEL_CHECK: Duration = Duration::from_millis(250);
@@ -29,11 +33,10 @@ pub(super) async fn copy(
     refresh(context, source).await?;
     // In the background, since a node's part may take longer than one request between nodes may.
     let body = reindex_body(source, target).to_string();
-    let started = reindex(
-        context,
-        request("/_reindex?wait_for_completion=false", body),
-    )
-    .await;
+    let mut request = request("/_reindex?wait_for_completion=false", body);
+    let headers = request.headers_mut();
+    headers.insert(WHOLE, HeaderValue::from_static("true"));
+    let started = reindex(context, request).await;
     if !started.status().is_success() {
         return Err(io(answer(std::future::ready(started))
             .await

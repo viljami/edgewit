@@ -1,10 +1,9 @@
 //! The body of the action `shrink` (ADR 0306), with the index-management plugin's messages.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use super::{ActionKind, bodies, invalid, invalid_field};
 use crate::{
-    alias::Alias,
     error::IndexError,
     ism::shrink::{Shards, Shrink},
     json_tree::{Kind, Node, Pos},
@@ -111,11 +110,6 @@ fn alias(node: &Node) -> Result<Named, IndexError> {
         if is_read {
             settings.insert(key.to_owned(), value.to_value());
         }
-    }
-    // What Edgewit cannot do shows at once.
-    if let Some(hidden) = settings.get("is_hidden") {
-        let hidden = [("is_hidden".to_owned(), json!(hidden))];
-        Alias::of(std::slice::from_ref(&field.name), &hidden)?;
     }
     Ok((field.name.clone(), settings))
 }

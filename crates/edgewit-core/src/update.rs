@@ -229,6 +229,9 @@ impl UpdateRequest {
             document::check(rules, id, &inserted)?;
             return Ok(Change::Index(Value::Object(inserted).to_string()));
         };
+        if !rules.mappings.source.enabled {
+            return Err(IndexError::source_missing(id, index, index_uuid));
+        }
         let original = document::stored(&current.source)?;
         let mut merged = original.clone();
         merge(&mut merged, doc);

@@ -43,9 +43,6 @@ impl AliasChange {
                 "At least one alias needs to be specified.",
             ));
         }
-        // What Edgewit cannot do shows at once; a name or a filter only when the action runs, as in the plugin.
-        let hidden = entry.settings.iter().filter(|(key, _)| key == "is_hidden");
-        Alias::of(&entry.aliases, &hidden.cloned().collect::<Vec<_>>())?;
         Ok(Self {
             adds: entry.verb == Verb::Add,
             aliases: entry.aliases,

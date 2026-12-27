@@ -84,7 +84,8 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::QueryShardException
         | ErrorKind::TooManyClauses
         | ErrorKind::TooManyNestedClauses
-        | ErrorKind::InvalidSnapshotNameException => StatusCode::BAD_REQUEST,
+        | ErrorKind::InvalidSnapshotNameException
+        | ErrorKind::DocumentSourceMissingException => StatusCode::BAD_REQUEST,
         ErrorKind::VersionConflictEngineException
         | ErrorKind::SnapshotInUseDeletionException
         | ErrorKind::UnsupportedWeightedRoutingStateException => StatusCode::CONFLICT,

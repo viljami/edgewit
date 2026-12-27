@@ -201,12 +201,14 @@ impl SourceFilter {
                     (here || !inner.is_empty()).then_some(Value::Object(inner))
                 }
                 Value::Array(items) if items.iter().any(Value::is_object) => {
+                    // An object of a list goes when an exclude may leave nothing of it.
+                    let stays = here && !self.excludes.iter().any(|one| goes_below(one, &full));
                     let items: Vec<Value> = items
                         .into_iter()
                         .filter_map(|item| match item {
                             Value::Object(inner) => {
                                 let inner = self.object(inner, &full, here);
-                                (here || !inner.is_empty()).then_some(Value::Object(inner))
+                                (stays || !inner.is_empty()).then_some(Value::Object(inner))
                             }
                             other => here.then_some(other),
                         })
@@ -220,6 +222,15 @@ impl SourceFilter {
             }
         }
         out
+    }
+}
+
+/// Whether `pattern` can match a field inside the one at `path`.
+fn goes_below(pattern: &str, path: &str) -> bool {
+    let inside = format!("{path}.");
+    match pattern.split_once('*') {
+        Some((head, _)) if head.len() < inside.len() => inside.starts_with(head),
+        _ => pattern.starts_with(&inside),
     }
 }
 

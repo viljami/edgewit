@@ -39,6 +39,15 @@ pub struct Slice {
     pub field: String,
 }
 
+impl Slice {
+    /// Whether it reads the shard at `place` of the `shards` of an index that a request reaches, for `_search_shards`.
+    #[must_use]
+    pub fn reads(&self, place: usize, shards: usize) -> bool {
+        let at = |count| i64::try_from(count).unwrap_or(i64::MAX);
+        on_shard(self.id, self.max, at(place), at(shards)) != Part::None
+    }
+}
+
 /// Parses a `slice` object, with OpenSearch's checks.
 ///
 /// # Errors

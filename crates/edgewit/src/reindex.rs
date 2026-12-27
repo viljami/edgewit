@@ -57,6 +57,9 @@ const PARAMS: &[&str] = &[
     "timeout",
 ];
 
+/// The transport header of a copy of whole documents, which a resize makes.
+pub const WHOLE: &str = "x-edgewit-whole";
+
 /// Handles `POST /_reindex`. A missing `dest` index is created first, with its matching template and the source's
 /// mappings; in a cluster the coordinating node has created it already.
 ///
@@ -92,7 +95,11 @@ pub async fn post(
     };
     let engine = state.engine;
     let request = match request {
-        request::Copy::Local(request) => request,
+        request::Copy::Local(mut request) => {
+            // A node of a cluster takes the header from other nodes only.
+            request.whole = state.cluster.is_some() && headers.contains_key(WHOLE);
+            request
+        }
         request::Copy::Remote(request) => {
             let task = (ACTION, request.to_string());
             let remotes = Arc::clone(&state.node.remotes);

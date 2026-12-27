@@ -462,6 +462,7 @@ fn ids(body: &Node) -> Result<Query, IndexError> {
                     })
                     .collect::<Result<_, _>>()?;
             }
+            ("values", Kind::String(id)) => values = vec![id.clone()],
             ("boost", _) => boost_value = boost("ids", &param.value)?,
             ("_name", _) => {}
             ("values", _) => {
