@@ -1252,6 +1252,7 @@ dependencies = [
  "edgewit-alerting",
  "edgewit-core",
  "edgewit-sigma",
+ "rstest",
  "serde_json",
 ]
 
@@ -1262,6 +1263,7 @@ dependencies = [
  "base64 0.22.1",
  "jiff",
  "regex",
+ "rstest",
  "serde-saphyr",
  "serde_json",
 ]

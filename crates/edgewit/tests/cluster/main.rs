@@ -77,6 +77,7 @@ mod search_replicas;
 mod search_timeout;
 mod searchable;
 mod secured;
+mod security_analytics;
 mod segments;
 mod shard_apis;
 mod shared_security;
