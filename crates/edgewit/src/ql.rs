@@ -26,6 +26,7 @@ use serde_json::Value;
 use crate::{
     cluster::{Cluster, search::error_body},
     error::OpenSearchError,
+    insights::Asked,
     preference::Preference,
     search::{Sent, listening, run, scroll::Holders},
     security::restrictions::{self, Reader},
@@ -109,7 +110,8 @@ impl Runner<'_> {
             preference: Preference::default(),
         };
         let joined = admission::joined(&self.held.node, index);
-        let answer = joined.run(run(self.engine, self.cluster, parsed, sent));
+        let asked = Asked::new(index, &parsed, &sent.raw);
+        let answer = joined.run_noted(asked, run(self.engine, self.cluster, parsed, sent));
         match answer.await {
             Ok(answer) => Ok(answer),
             Err(response) => Err(self.answered(response).await),

@@ -26,6 +26,15 @@ pub use locale::{Locale, language_tag, tag};
 pub(crate) use read::Read;
 pub(crate) use write::iso;
 
+/// The epoch milliseconds of an ISO 8601 `text` with a time and an offset, such as `2026-01-02T03:04:05.678Z`.
+#[must_use]
+pub fn zoned(text: &str) -> Option<i64> {
+    let time = text
+        .contains('T')
+        .then(|| text.parse::<jiff::Timestamp>().ok())?;
+    time.map(jiff::Timestamp::as_millisecond)
+}
+
 /// The most digits of a number of any width, as in Java.
 const MOST_DIGITS: usize = 19;
 

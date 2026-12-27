@@ -28,6 +28,7 @@ use serde_json::{Value, json};
 use crate::{
     cluster::{Cluster, ccs},
     error::OpenSearchError,
+    insights,
     node::Node,
     params,
     preference::Preference,
@@ -230,7 +231,9 @@ async fn run(
         let mut responses = Vec::with_capacity(items.len());
         for item in items {
             responses.push(match item {
-                Ok(item) => one_of((&cluster, &engine, &node), &reader, item, &mut held).await,
+                Ok(item) => {
+                    Box::pin(one_of((&cluster, &engine, &node), &reader, item, &mut held)).await
+                }
                 Err(refused) => refused,
             });
         }
@@ -248,11 +251,12 @@ async fn one_of(
     held: &mut Vec<Held>,
 ) -> Value {
     let started = (Instant::now(), item.phases);
+    let asked = insights::Asked::new(&item.index, &item.parsed, &item.raw);
     let answer = if ccs::names_remote(cluster, &item.index) {
         let ask = ccs::ask(&item.index, &item.raw, item.parsed.dfs);
         let search = ccs::search(cluster, engine, ask, item.parsed, reader.user());
         let search = cancel::within(item.limit, &item.index, Box::pin(search));
-        item.joined.run(search).await
+        item.joined.run_noted(asked, search).await
     } else {
         let index = match options::available(engine, &item.options, &item.index) {
             Ok(Some(index)) => index,
@@ -266,7 +270,7 @@ async fn one_of(
         let at = (cluster, engine, reader);
         let search = crate::cluster::search::answer(at, &index, item.parsed, &item.raw, preference);
         let search = cancel::within(item.limit, &index, Box::pin(search));
-        item.joined.run(search).await
+        item.joined.run_noted(asked, search).await
     };
     match answer {
         Ok(answer) => {

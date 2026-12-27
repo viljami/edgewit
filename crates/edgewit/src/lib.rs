@@ -44,6 +44,7 @@ pub mod indexed_shapes;
 pub mod indices;
 pub mod info;
 pub mod ingest;
+pub mod insights;
 pub mod internal;
 pub mod ip2geo;
 pub mod ism;

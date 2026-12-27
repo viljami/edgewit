@@ -7,7 +7,7 @@ use axum::{
     Router,
     body::Bytes,
     extract::{Request, State},
-    http::{HeaderMap, HeaderName, HeaderValue},
+    http::{HeaderMap, HeaderName, HeaderValue, StatusCode},
     middleware::{self, Next},
     response::Response,
 };
@@ -22,6 +22,7 @@ use edgewit_workload::{
     matching::Search,
     search_settings::{self, CANCEL_AFTER, TIMEOUT},
 };
+use serde_json::Value;
 
 use super::{
     permit::{self, Permit},
@@ -29,6 +30,11 @@ use super::{
 };
 use crate::{
     error::OpenSearchError,
+    insights::{
+        Asked,
+        cost::{Costs, Usage},
+        record::Who,
+    },
     node::Node,
     search::{cancel, timeout},
     security::Caller,
@@ -46,6 +52,8 @@ struct Place {
     user: Option<Arc<Subject>>,
     /// Whether it is a part of a search that was let in.
     is_admitted: bool,
+    /// What the parts of the search cost.
+    costs: Costs,
 }
 
 tokio::task_local! {
@@ -60,13 +68,33 @@ pub(crate) fn layer<S: Clone + Send + Sync + 'static>(
     router.layer(middleware::from_fn_with_state(node, keep))
 }
 
+/// [`layer`] for the requests of other nodes, which hear what their part of a search cost here.
+pub(crate) fn layer_between<S: Clone + Send + Sync + 'static>(
+    router: Router<S>,
+    node: Arc<Node>,
+) -> Router<S> {
+    router.layer(middleware::from_fn_with_state(node, keep_telling))
+}
+
 async fn keep(State(node): State<Arc<Node>>, request: Request, next: Next) -> Response {
+    run_in(Costs::default(), node, request, next).await
+}
+
+async fn keep_telling(State(node): State<Arc<Node>>, request: Request, next: Next) -> Response {
+    let costs = Costs::default();
+    let mut response = run_in(costs.clone(), node, request, next).await;
+    costs.write(response.headers_mut());
+    response
+}
+
+async fn run_in(costs: Costs, node: Arc<Node>, request: Request, next: Next) -> Response {
     let caller = request.extensions().get::<Caller>();
     let place = Place {
         node,
         id: request.headers().get(HEADER).cloned(),
         user: caller.map(|caller| Arc::clone(&caller.0)),
         is_admitted: false,
+        costs,
     };
     CURRENT.scope(place, next.run(request)).await
 }
@@ -77,6 +105,11 @@ pub(crate) fn headers() -> HeaderMap {
     let id = CURRENT.try_with(|place| place.id.clone()).ok().flatten();
     headers.extend(id.map(|id| (HEADER, id)));
     headers
+}
+
+/// Notes what the part of a search cost that `node` did, as the `headers` of its answer say.
+pub(crate) fn note_cost(node: &str, headers: &HeaderMap) {
+    let _ = CURRENT.try_with(|place| place.costs.read(node, headers));
 }
 
 /// A search, and the group that it is in.
@@ -101,6 +134,7 @@ pub(crate) fn joined(node: &Arc<Node>, indices: &str) -> Joined {
         id: None,
         user: None,
         is_admitted: false,
+        costs: Costs::default(),
     });
     if place.id.is_none() && !place.is_admitted {
         place.id = place.found(indices);
@@ -156,6 +190,50 @@ impl Joined {
 
     pub(super) fn group(&self) -> Option<&Group> {
         self.group.as_ref()
+    }
+
+    pub(super) fn costs(&self) -> &Costs {
+        &self.place.costs
+    }
+
+    /// Notes the search `asked`, which cost `usages` and has the `answer`, if it is among the top ones.
+    pub(crate) fn note(&self, asked: &Asked, usages: Vec<Usage>, answer: Option<&Value>) {
+        let node = self.node();
+        let who = || {
+            let who = Who {
+                node: node.id.clone(),
+                group: self.id().to_owned(),
+                label: crate::opaque_id::current(),
+                user: None,
+            };
+            who.with_user(self.place.user.as_deref())
+        };
+        let done = (usages, answer);
+        node.insights.note(&node.settings, asked, who, done);
+    }
+
+    /// [`Self::run`] for the search `asked`, which counts for the top ones.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::run`].
+    pub(crate) fn run_noted(
+        mut self,
+        asked: Asked,
+        search: impl Future<Output = Result<Value, Response>>,
+    ) -> impl Future<Output = Result<Value, Response>> {
+        let costs = Costs::default();
+        self.place.costs = costs.clone();
+        let search = self.clone().run(search);
+        async move {
+            let result = search.await;
+            // An index that is missing is found missing before anything is searched.
+            let is_missing = |refused: &Response| refused.status() == StatusCode::NOT_FOUND;
+            if !result.as_ref().is_err_and(is_missing) {
+                self.note(&asked, costs.take(), result.as_ref().ok());
+            }
+            result
+        }
     }
 
     /// The id that the search counts under.

@@ -14,7 +14,14 @@ use axum::{
 };
 
 use super::{Cluster, discovery::Join, route::Context};
-use crate::workload::between;
+use crate::{insights::between as insights, workload::between};
+
+/// What the nodes ask each other about the searches that run, and about those that cost most.
+fn of_searches() -> Router<Arc<Context>> {
+    Router::new()
+        .route(between::PATH, post(between::endpoint))
+        .route(insights::PATH, post(insights::endpoint))
+}
 
 /// The transport's routes over `context`, with request bodies limited to `max_body_bytes`.
 pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
@@ -104,9 +111,9 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             super::replication::PROPOSE,
             post(super::replication::propose),
         )
-        .route(between::PATH, post(between::endpoint))
+        .merge(of_searches())
         .with_state(Arc::clone(&context));
-    let routes = crate::workload::admission::layer(routes, Arc::clone(&context.node));
+    let routes = crate::workload::admission::layer_between(routes, Arc::clone(&context.node));
     // The parts of a search keep the name that its client gave it, for the slow logs.
     let routes = crate::opaque_id::layer(routes);
     // A forwarded request is an API request: it gets the API's limit, as it would have on the node it came to.

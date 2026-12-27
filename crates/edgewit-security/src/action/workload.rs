@@ -5,6 +5,9 @@ use super::{Access, cluster};
 /// What a node counted of its workload groups.
 pub(super) const STATS: &str = "cluster:monitor/wlm/stats";
 
+/// The searches that took longest or used most, with their sources.
+pub(super) const TOP_QUERIES: &str = "cluster:admin/opensearch/insights/top_queries";
+
 /// The action of `method` on `/_wlm/` and `rest`.
 pub(super) fn action(method: &str, rest: &[&str]) -> Access {
     let action = match (rest, method) {

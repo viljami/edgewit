@@ -11,6 +11,7 @@ use crate::{
     error::OpenSearchError,
     geojson::settings as geojson,
     guards,
+    insights::settings as insights,
     ip2geo::settings as ip2geo,
     memory,
     ml::settings as ml,
@@ -51,6 +52,8 @@ pub(super) enum Kind {
     Text,
     /// A disk watermark: a percentage, a ratio or a byte size (ADR 0054).
     Watermark,
+    /// How long a window of the top searches lasts.
+    Window,
     /// The mode of the workload groups.
     WorkloadMode,
     /// The part of a group's limit, from zero to this, at which something happens.
@@ -205,6 +208,16 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (limits::WAIT, Kind::Length, "1m"),
     (limits::CONCURRENT, Kind::Int(0), "20"),
     (limits::KEEP_FAILURES, Kind::Bool, "false"),
+    (insights::LATENCY[0], Kind::Bool, "true"),
+    (insights::LATENCY[1], Kind::Between(1, 100), "10"),
+    (insights::LATENCY[2], Kind::Window, "5m"),
+    (insights::CPU[0], Kind::Bool, "true"),
+    (insights::CPU[1], Kind::Between(1, 100), "10"),
+    (insights::CPU[2], Kind::Window, "5m"),
+    (insights::MEMORY[0], Kind::Bool, "true"),
+    (insights::MEMORY[1], Kind::Between(1, 100), "10"),
+    (insights::MEMORY[2], Kind::Window, "5m"),
+    (insights::LONGEST_SOURCE, Kind::Int(0), "524288"),
     (workload::MODE, Kind::WorkloadMode, "monitor_only"),
     (workload::INTERVAL, Kind::Int(1000), "1000"),
     (workload::STREAK, Kind::Int(3), "3"),
@@ -266,6 +279,7 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         Kind::Length if units::time_value(name, text)?.is_none() => refused(format!(
             "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"
         )),
+        Kind::Window => insights::check_window(name, text),
         Kind::WorkloadMode => workload::check_mode(text),
         Kind::Threshold(most) => match java_number::parse_double(text) {
             Some(number) => workload::check_threshold(name, number, most),
