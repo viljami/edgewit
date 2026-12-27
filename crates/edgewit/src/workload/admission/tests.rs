@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::*;
-use crate::workload::tests::keep as keep_group;
+use crate::workload::tests::{keep as keep_group, keep_rule};
 
 /// A node with the group `g`, which has `fields`, in the mode `mode`.
 fn node(mode: &str, fields: &Value) -> Arc<Node> {
@@ -37,6 +37,54 @@ fn search(node: &Arc<Node>, id: &str, user: Option<&str>) -> Joined {
         user,
         is_admitted: false,
     })
+}
+
+/// The group of a search of `logs`, which rules put in `al` for the user `al` and in `logs` for all others.
+#[rstest]
+#[case::by_index("enabled", "logs", None, None, "logs")]
+#[case::another_index("enabled", "web", None, None, "DEFAULT_WORKLOAD_GROUP")]
+#[case::no_index("enabled", "", None, None, "DEFAULT_WORKLOAD_GROUP")]
+#[case::by_name("enabled", "logs", None, Some("al"), "al")]
+#[case::by_role("enabled", "logs", None, Some("bob"), "bobs")]
+#[case::another_user("enabled", "logs", None, Some("cy"), "logs")]
+#[case::only_counted("monitor_only", "logs", None, None, "logs")]
+#[case::turned_off("disabled", "logs", None, None, "DEFAULT_WORKLOAD_GROUP")]
+#[case::own_header("enabled", "logs", Some("al"), None, "al")]
+#[case::unknown_header("enabled", "logs", Some("x"), None, "DEFAULT_WORKLOAD_GROUP")]
+#[tokio::test]
+async fn a_rule_puts_a_search_in_a_group(
+    #[case] mode: &str,
+    #[case] indices: &str,
+    #[case] header: Option<&str>,
+    #[case] user: Option<&str>,
+    #[case] group: &str,
+) {
+    let node = node(mode, &json!({}));
+    for (group, attributes) in [
+        ("logs", json!({"index_pattern": ["logs"]})),
+        ("al", json!({"principal": {"username": ["al"]}})),
+        ("bobs", json!({"principal": {"role": ["role-b"]}})),
+    ] {
+        let small = json!({"resource_limits": {"cpu": 0.1}});
+        keep_group(&node.workload, group, &small);
+        keep_rule(&node.workload, group, &attributes);
+    }
+    let mut place = search(&node, "", user).place;
+    place.id = header.and_then(|id| HeaderValue::from_str(id).ok());
+    let found = CURRENT.scope(place, async { joined(&node, indices) });
+    assert_eq!(found.await.id(), group);
+}
+
+/// A part of a search stays in the group that the search is in.
+#[tokio::test]
+async fn a_rule_leaves_a_search_that_was_let_in_where_it_is() {
+    let node = node("enabled", &json!({}));
+    keep_rule(&node.workload, "g", &json!({"index_pattern": ["logs"]}));
+    let mut place = search(&node, "", None).place;
+    place.id = None;
+    place.is_admitted = true;
+    let found = CURRENT.scope(place, async { joined(&node, "logs") });
+    assert_eq!(found.await.id(), edgewit_workload::DEFAULT_GROUP);
 }
 
 /// What `search` answers.
@@ -136,7 +184,7 @@ async fn users_may_have_a_limit_each(
 async fn a_search_within_another_is_let_in_with_it() {
     let node = node("enabled", &json!({"throttling": {"node_limit": 1}}));
     let outer = search(&node, "g", None);
-    let inner = async { answer(joined(&Arc::default())).await.map_err(refused) };
+    let inner = async { answer(joined(&Arc::default(), "")).await.map_err(refused) };
     assert!(outer.run(inner).await.is_ok());
     assert_eq!(node.workload.counts()["g"].total_completions, 1);
 }
