@@ -52,6 +52,31 @@ Some columns are shown only when `h` names them: `creation.date` and `creation.d
 OpenSearch has more columns, such as those about its caches and its JVM. Edgewit answers a column it does not have with a
 400 that names it, so a script finds out at once.
 
+## Thousands of indices
+
+A table of every index gets slow to make and to read. `_list/indices` and `_list/shards` (vNEXT) answer with a page of it:
+
+```sh
+curl 'localhost:9200/_list/indices?h=index,dc&size=2'
+```
+
+```
+sensors-2026.12.21 7900
+sensors-2026.12.22 8000
+next_token MTc5ODI3MjIwMDA1MHxzZW5zb3JzLTIwMjYuMTIuMjI=
+```
+
+Send the token as `next_token` for the next page; the last page has `null`. The oldest index comes first, with `sort=desc` the
+newest. An index made or deleted between two pages moves none of the others.
+
+| | Page without `size` | `size` |
+|---|---|---|
+| `_list/indices` | 500 indices | 1 to 5,000 |
+| `_list/shards` | 2,000 copies | 2,000 to 20,000 |
+
+They take the parameters above. `s` sorts the rows of a page, and `format=json` puts them beside `next_token`, under `indices` or
+`shards`.
+
 ## Questions they answer
 
 | Question | |

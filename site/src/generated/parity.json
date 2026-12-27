@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 579,
+	"served": 603,
 	"areas": [
 		{
 			"area": "core",
@@ -153,10 +153,8 @@
 		{
 			"area": "ism",
 			"total": 19,
-			"served": 18,
-			"missing": [
-				"POST /_plugins/_refresh_search_analyzers/{index}"
-			]
+			"served": 19,
+			"missing": []
 		},
 		{
 			"area": "knn",
@@ -178,13 +176,8 @@
 		{
 			"area": "list",
 			"total": 9,
-			"served": 0,
+			"served": 5,
 			"missing": [
-				"GET /_list",
-				"GET /_list/indices",
-				"GET /_list/indices/{index}",
-				"GET /_list/shards",
-				"GET /_list/shards/{index}",
 				"GET /_list/wlm_stats",
 				"GET /_list/wlm_stats/stats/{workload_group_id}",
 				"GET /_list/wlm_stats/{node_id}/stats",
@@ -248,20 +241,8 @@
 		{
 			"area": "nodes",
 			"total": 20,
-			"served": 9,
-			"missing": [
-				"GET /_cluster/nodes/hot_threads",
-				"GET /_cluster/nodes/{node_id}/hot_threads",
-				"GET /_nodes/hot_threads",
-				"POST /_nodes/reload_secure_settings",
-				"GET /_nodes/usage",
-				"GET /_nodes/usage/{metric}",
-				"GET /_nodes/{node_id}/hot_threads",
-				"GET /_nodes/{node_id}/info/{metric}",
-				"POST /_nodes/{node_id}/reload_secure_settings",
-				"GET /_nodes/{node_id}/usage",
-				"GET /_nodes/{node_id}/usage/{metric}"
-			]
+			"served": 20,
+			"missing": []
 		},
 		{
 			"area": "notifications",
@@ -272,16 +253,8 @@
 		{
 			"area": "observability",
 			"total": 7,
-			"served": 0,
-			"missing": [
-				"GET /_plugins/_observability/_local/stats",
-				"DELETE /_plugins/_observability/object",
-				"GET /_plugins/_observability/object",
-				"POST /_plugins/_observability/object",
-				"DELETE /_plugins/_observability/object/{object_id}",
-				"GET /_plugins/_observability/object/{object_id}",
-				"PUT /_plugins/_observability/object/{object_id}"
-			]
+			"served": 7,
+			"missing": []
 		},
 		{
 			"area": "ppl",

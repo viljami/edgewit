@@ -139,6 +139,9 @@ Since 19.8.0. A list that is too long for the settings, or that several indices 
   `data/analysis`.
 - **A changed file** counts after `POST /{index}/_close` and `_open`, or a restart. Documents keep the words they were indexed
   with. Synonyms that change often fit better in a [set](#change-synonyms-with-a-request), which needs neither.
+- **Without closing the index:** give the filter `"updateable": true` and use its analyzer as a `search_analyzer`. After a change,
+  `POST /_plugins/_refresh_search_analyzers/shop` reads its files again (vNEXT). The answer names the analyzers. An index whose
+  file cannot be read counts as failed and keeps its words.
 - **A missing file** is a 400 when you create the index. When it goes missing later, requests on that index answer 500 with
   the path until the file is back and you close and open the index. Other indices work.
 - **In a cluster** every node needs the same files. [Snapshots](../backups/) do not have them.

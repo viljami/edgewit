@@ -1,0 +1,51 @@
+---
+title: 'The notebook moves in'
+description: 'Edgewit now saves the notebooks, panels, queries and charts of OpenSearch Dashboards Observability.'
+date: 2026-12-27T16:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The logs were in Edgewit. The notes about them were not. One index and seven requests later, they are.'
+---
+
+At 3:10 the pump stopped. At 3:25 somebody had the query that showed why: requests that took longer than a second, all from one
+gateway. At 8:00 the day shift asked for it, and it was in a terminal that had been closed.
+
+OpenSearch Dashboards has a place for such things. Its Observability pages save queries, charts, panels of charts, and
+notebooks that mix them with text. They do it through seven requests of a plugin, and Edgewit answered none of them.
+
+## One document each
+
+Now a saved query looks like this:
+
+```sh
+curl -X POST localhost:9200/_plugins/_observability/object -H 'Content-Type: application/json' -d '{
+  "objectId": "slow-gateway",
+  "savedQuery": {
+    "name": "Slow gateway",
+    "query": "source=logs | where took > 1000 and gateway = \"b2\""
+  }
+}'
+```
+
+The day shift finds it by a word of its name:
+
+```sh
+curl 'localhost:9200/_plugins/_observability/object?name=gateway'
+```
+
+Behind it is one document of the index `.opensearch-observability`, the index that OpenSearch uses. So a snapshot of the logs
+can hold the notes about them, and a snapshot from OpenSearch brings its notebooks along.
+
+## Whose notebook
+
+With security on, an object stays in the tenant where it was made. The night shift's private tenant is private. In a shared one, the
+setting `opensearch.observability.access.filterBy` decides: everybody sees everything, or only what they made, or what somebody
+with the same role made.
+
+## What we compared
+
+We sent the same requests to Edgewit and to OpenSearch 3.10.1: six types of objects, 17 lists, and 22 bodies and lists that are wrong.
+The answers and the error texts are the same. What we have not done yet is click through the pages of Dashboards itself. If
+one of them misbehaves, [tell us](https://github.com/viljami/edgewit/issues).
+
+The guide has every parameter: [Notebooks and panels](../../guides/notebooks-and-panels/).

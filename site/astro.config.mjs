@@ -111,6 +111,7 @@ export default defineConfig({
 						{ label: 'Alerting', slug: 'guides/alerting' },
 						{ label: 'Anomaly detection', slug: 'guides/anomaly-detection' },
 						{ label: 'Notifications', slug: 'guides/notifications' },
+						{ label: 'Notebooks and panels', slug: 'guides/notebooks-and-panels' },
 						{ label: 'Plugins', slug: 'guides/plugins' },
 						{ label: 'Running a cluster', slug: 'guides/clustering' },
 						{ label: 'Upgrading a cluster', slug: 'guides/upgrading-a-cluster' },
