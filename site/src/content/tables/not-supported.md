@@ -31,7 +31,7 @@
 
 | SQL and PPL | Window functions, full-text functions such as `match`; PPL commands not listed above |
 
-| Security | Revocation lists of client certificates; `api/securityconfig`, `allowlist`, `nodesdn`, `ssl`, `cache`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
+| Security | Revocation lists of client certificates; `api/allowlist`, `api/nodesdn`, `api/ssl`; changes through `api/securityconfig`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
 
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
