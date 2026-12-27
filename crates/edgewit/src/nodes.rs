@@ -5,6 +5,8 @@
 pub mod certificates;
 mod filter;
 pub mod hot_threads;
+pub mod knn_stats;
+pub mod prune;
 pub mod reload;
 pub(crate) mod routes;
 pub mod usage;

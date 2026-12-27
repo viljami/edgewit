@@ -5,7 +5,10 @@ use std::collections::BTreeSet;
 use super::{Catalog, IndexMeta, Indices, Reach, resolve_in};
 use crate::{
     alias::{self, Action},
-    data_stream::{self, Backing, Stream},
+    data_stream::{
+        self, Backing, Stream,
+        modify::{self, Change},
+    },
     error::IndexError,
 };
 
@@ -61,8 +64,17 @@ impl Catalog {
         names.map(str::to_owned).collect()
     }
 
+    /// Applies `changes`, all or none, in one commit ([`modify::apply`]).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`modify::apply`], `illegal_state_exception` for names that clash, or `i_o_exception`.
+    pub fn modify_streams(&self, changes: &[Change]) -> Result<(), IndexError> {
+        self.transact(|indices| modify::apply(indices, changes))
+    }
+
     /// Makes the existing indices `names` backing indices as `backing` says, in one commit: a restore puts the indices of
-    /// a data stream back one by one, then calls this. Names that cannot be its backing indices are left as they are.
+    /// a data stream back one by one, then calls this. The backing indices of other streams, by their names, are left as they are.
     ///
     /// # Errors
     ///
@@ -70,7 +82,7 @@ impl Catalog {
     pub fn adopt(&self, backing: &Backing, names: &[String]) -> Result<(), IndexError> {
         self.transact(|indices| {
             for name in names {
-                if data_stream::is_backing_name(name, &backing.stream)
+                if data_stream::stream_of(name).is_none_or(|stream| stream == backing.stream)
                     && let Some(meta) = indices.get_mut(name)
                 {
                     meta.data_stream = Some(backing.clone());

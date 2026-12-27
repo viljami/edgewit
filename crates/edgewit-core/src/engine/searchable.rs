@@ -108,6 +108,15 @@ impl Engine {
     pub fn cache_stats(&self) -> CacheStats {
         self.repositories.cache.stats()
     }
+
+    /// Empties this node's cache of snapshots. Returns how many bytes it held.
+    ///
+    /// # Errors
+    ///
+    /// `i_o_exception` when a file cannot be removed.
+    pub fn prune_cache(&self) -> Result<u64, IndexError> {
+        Ok(self.repositories.cache.get()?.prune()?)
+    }
 }
 
 #[cfg(test)]

@@ -19,6 +19,7 @@ pub mod component_templates;
 pub mod config;
 pub mod contexts;
 pub(crate) mod copies;
+pub mod dangling;
 pub mod data_streams;
 pub mod decommission;
 mod definition_routes;
@@ -300,13 +301,15 @@ fn documented_routes() -> OpenApiRouter<AppState> {
 /// The maintenance and search routes.
 fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     data_streams::routes(plugin_routes::routes(search_routes::routes(
-        definition_routes::routes(maintenance_routes::routes(metrics::routes(router))),
+        definition_routes::routes(maintenance_routes::routes(metrics::routes(
+            dangling::routes(router),
+        ))),
     )))
 }
 
 /// The APIs that copy or rewrite documents in bulk: by query, `_reindex`, snapshots and their repositories, restore.
 fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    router
+    snapshot_status::routes(router)
         .routes(documented(&[Method::POST], routes!(delete_by_query::post)))
         .routes(documented(&[Method::POST], routes!(update_by_query::post)))
         .routes(documented(&[Method::POST], routes!(reindex::post)))
@@ -358,15 +361,6 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
             routes!(repository_verify::verify),
         ))
         .routes(documented(&[Method::PUT], routes!(snapshot_clone::clone)))
-        .routes(documented(&[Method::GET], routes!(snapshot_status::status)))
-        .routes(documented(
-            &[Method::GET],
-            routes!(snapshot_status::running_in),
-        ))
-        .routes(documented(
-            &[Method::GET],
-            routes!(snapshot_status::running),
-        ))
 }
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
@@ -425,6 +419,7 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         &[Method::POST, Method::DELETE],
         routes!(voting::add, voting::clear),
     ))
+    .routes(documented(&[Method::POST], routes!(voting::add_named)))
     .routes(documented(&[Method::GET], routes!(nodes::all)))
     .routes(documented(&[Method::GET], routes!(nodes::one)))
     .routes(documented(&[Method::GET], routes!(nodes::with_metrics)))

@@ -27,7 +27,7 @@ pub(super) fn action(method: &str, rest: &[&str]) -> Access {
         ["voting_config_exclusions"] if method == "DELETE" => {
             "cluster:admin/voting_config/clear_exclusions"
         }
-        ["voting_config_exclusions"] => "cluster:admin/voting_config/add_exclusions",
+        ["voting_config_exclusions", ..] => "cluster:admin/voting_config/add_exclusions",
         _ => UNCLASSIFIED,
     };
     cluster(&[action])

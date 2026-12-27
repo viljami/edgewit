@@ -1,4 +1,6 @@
-//! `_reindex`, `POST /_aliases`, `PUT /{index}/_alias/{name}` and `_plugins/_sql`: one request each, refused whole when any index it names is denied.
+//! `_reindex`, `POST /_aliases`, `PUT /{index}/_alias/{name}`, `POST /_data_stream/_modify` and `_plugins/_sql`: one request each, refused whole when any index it names is denied.
+
+use std::collections::BTreeSet;
 
 use axum::{
     body::Bytes,
@@ -8,6 +10,7 @@ use axum::{
 };
 use edgewit_core::{
     alias::{Action, put},
+    data_stream::modify,
     sql::parser::Statement,
 };
 use edgewit_security::Subject;
@@ -199,6 +202,35 @@ pub async fn alias(
         .collect();
     if lacking.is_empty() {
         audit::granted(ALIASES, &named.each_ref().map(String::as_str));
+        run(parts, bytes, next).await
+    } else {
+        refuse(subject, &lacking)
+    }
+}
+
+/// `POST /_data_stream/_modify`: `indices:admin/data_stream/modify` on every stream and index that an action names. What
+/// the handler cannot read, it refuses.
+pub async fn data_streams(
+    layer: &Layer,
+    subject: &Subject,
+    parts: Parts,
+    bytes: Bytes,
+    next: Next,
+) -> Response {
+    const MODIFY: &str = "indices:admin/data_stream/modify";
+    let Ok(changes) = modify::parse(&bytes) else {
+        return run(parts, bytes, next).await;
+    };
+    let named: BTreeSet<&str> = changes
+        .iter()
+        .flat_map(|change| [change.stream.as_str(), change.index.as_str()])
+        .collect();
+    let lacking: Vec<_> = named
+        .iter()
+        .flat_map(|name| missing(layer, subject, MODIFY, name, true))
+        .collect();
+    if lacking.is_empty() {
+        audit::granted(MODIFY, &Vec::from_iter(named));
         run(parts, bytes, next).await
     } else {
         refuse(subject, &lacking)

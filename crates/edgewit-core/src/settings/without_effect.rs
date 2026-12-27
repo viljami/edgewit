@@ -57,6 +57,12 @@ impl IndexSettings {
             .is_some_and(|value| value == "true")
     }
 
+    /// Sets [`HIDDEN`].
+    pub(crate) fn hide(&mut self, hidden: bool) {
+        self.without_effect
+            .insert(HIDDEN.to_owned(), hidden.to_string());
+    }
+
     /// `index.highlight.max_analyzed_offset`, if the index has it (ADR 0237).
     #[must_use]
     pub fn highlighted(&self) -> Option<usize> {

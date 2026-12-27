@@ -30,6 +30,7 @@ const LEAST: usize = 100;
 mod objects;
 mod parse;
 mod scan;
+pub mod usage;
 
 pub use objects::{Found, Near};
 pub use parse::parse;
@@ -77,6 +78,7 @@ pub enum Limit {
 /// OpenSearch's `query_shard_exception` for a field without vectors and for a vector or a limit that does not fit it, and
 /// those of its filter.
 pub fn compile(ctx: &Context<'_>, query: &Knn) -> Result<Compiled, IndexError> {
+    usage::NODE.query(query);
     let mut found = Gathering::new(ctx.searcher, "the nearest vectors");
     let path = query.field.as_str();
     let refused = |why: String| uncreated::refused(ctx, why);

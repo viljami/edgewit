@@ -91,6 +91,13 @@ impl Parts {
         }
         gone
     }
+
+    /// Forgets every part. Returns their names and bytes.
+    fn clear(&mut self) -> (Vec<String>, u64) {
+        self.order.clear();
+        let names = std::mem::take(&mut self.held).into_keys().collect();
+        (names, std::mem::take(&mut self.stats.used))
+    }
 }
 
 impl Cache {
@@ -170,6 +177,22 @@ impl Cache {
             size: self.size,
             ..self.lock().stats
         }
+    }
+
+    /// Removes every part. Returns the bytes they had; a search that reads one of them keeps it until it ends.
+    ///
+    /// # Errors
+    ///
+    /// A file cannot be removed.
+    pub fn prune(&self) -> io::Result<u64> {
+        let (names, bytes) = self.lock().clear();
+        for name in names {
+            match fs::remove_file(self.dir.join(&name)) {
+                Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+                _ => {}
+            }
+        }
+        Ok(bytes)
     }
 
     fn lock(&self) -> MutexGuard<'_, Parts> {

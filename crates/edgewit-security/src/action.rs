@@ -48,6 +48,8 @@ pub enum Body {
     Reindex,
     /// `POST /_aliases`: `indices:admin/aliases` on every index and alias an action names.
     Aliases,
+    /// `POST /_data_stream/_modify`: `indices:admin/data_stream/modify` on every stream and index an action names.
+    DataStreams,
     /// One alias put by itself: `indices:admin/aliases` on the indices and the alias, which its body may name instead of
     /// the path.
     Alias {
@@ -208,6 +210,12 @@ fn put_alias(index: Option<&str>, name: Option<&str>) -> Access {
 fn system(method: &str, segments: &[&str]) -> Access {
     let reading = matches!(method, "GET" | "HEAD");
     match segments {
+        ["_dangling", rest @ ..] => cluster(&[match (method, rest) {
+            ("DELETE", _) => "cluster:admin/indices/dangling/delete",
+            ("POST", _) => "cluster:admin/indices/dangling/import",
+            _ => "cluster:admin/indices/dangling/list",
+        }]),
+        ["_filecache", "prune"] => cluster(&["cluster:admin/filecache/prune"]),
         ["_nodes", rest @ ..] | ["_cluster", "nodes", rest @ ..] => nodes::action(rest),
         ["_cluster", rest @ ..] => cluster_api::action(method, rest),
         ["_remotestore", "_restore"] => cluster(&["cluster:admin/remotestore/restore"]),
@@ -218,6 +226,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_template", ..] => templates(method, "template"),
         ["_index_template", rest @ ..] => index_templates(method, rest),
         ["_component_template", ..] => templates(method, "component_template"),
+        ["_data_stream", "_modify"] if method == "POST" => body(&[], Body::DataStreams),
         ["_data_stream", rest @ ..] => data_streams(method, rest),
         ["_mapping"] => index("indices:admin/mappings/get", "*"),
         ["_settings", ..] if reading => index("indices:monitor/settings/get", "*"),
@@ -237,19 +246,11 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_scripts", ..] if reading => cluster(&["cluster:admin/script/get"]),
         ["_scripts", ..] if method == "DELETE" => cluster(&["cluster:admin/script/delete"]),
         ["_scripts", ..] => cluster(&["cluster:admin/script/put"]),
-        ["_search", "pipeline", ..] if reading => cluster(&["cluster:admin/search/pipeline/get"]),
-        ["_search", "pipeline", ..] if method == "DELETE" => {
-            cluster(&["cluster:admin/search/pipeline/delete"])
-        }
-        ["_search", "pipeline", ..] => cluster(&["cluster:admin/search/pipeline/put"]),
-        ["_search", "scroll", ..] if method == "DELETE" => {
-            cluster(&["indices:data/read/scroll/clear"])
-        }
-        ["_search", "scroll", ..] => cluster(&["indices:data/read/scroll"]),
-        ["_search", "point_in_time", ..] if method == "DELETE" => {
-            cluster(&["indices:data/read/point_in_time/delete"])
-        }
-        ["_search", "point_in_time", ..] => cluster(&["indices:data/read/point_in_time/readall"]),
+        [
+            "_search",
+            kind @ ("pipeline" | "scroll" | "point_in_time"),
+            ..,
+        ] => kept(method, kind),
         ["_ingest", "pipeline", rest @ ..] => ingest_pipelines(method, rest),
         ["_synonyms", ..] => synonyms(method),
         ["_ingest", "processor", "grok"] => cluster(&["cluster:admin/ingest/processor/grok/get"]),
@@ -306,6 +307,19 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_open" | "_close"] => cluster(&[]),
         _ => cluster(&[UNCLASSIFIED]),
     }
+}
+
+/// What `/_search/{kind}` keeps between searches.
+fn kept(method: &str, kind: &str) -> Access {
+    cluster(&[match (kind, method) {
+        ("pipeline", "GET" | "HEAD") => "cluster:admin/search/pipeline/get",
+        ("pipeline", "DELETE") => "cluster:admin/search/pipeline/delete",
+        ("pipeline", _) => "cluster:admin/search/pipeline/put",
+        ("scroll", "DELETE") => "indices:data/read/scroll/clear",
+        ("scroll", _) => "indices:data/read/scroll",
+        (_, "DELETE") => "indices:data/read/point_in_time/delete",
+        _ => "indices:data/read/point_in_time/readall",
+    }])
 }
 
 fn index_templates(method: &str, rest: &[&str]) -> Access {
@@ -408,7 +422,7 @@ fn data_streams(method: &str, rest: &[&str]) -> Access {
 
 fn snapshots(method: &str, rest: &[&str]) -> Access {
     let action = match (rest, method) {
-        (["_status"] | [_, "_status"] | [_, _, "_status"], "GET") => {
+        (["_status"] | [_, "_status"] | [_, _, "_status"] | [_, _, _, "_status"], "GET") => {
             "cluster:admin/snapshot/status"
         }
         ([] | [_], "GET" | "HEAD") => "cluster:admin/repository/get",

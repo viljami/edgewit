@@ -11,7 +11,7 @@ use axum::{
 };
 use edgewit_core::{
     catalog::IndexMeta,
-    data_stream::{Backing, Stream},
+    data_stream::{Backing, Stream, modify},
     engine::Engine,
     error::IndexError,
 };
@@ -47,12 +47,16 @@ pub(crate) struct Adopted {
 ///
 /// `illegal_argument_exception` naming the release every node needs.
 pub(crate) fn check_nodes(cluster: Option<&Cluster>) -> Result<(), IndexError> {
-    if cluster.is_none_or(|cluster| cluster.state().all_have(SINCE)) {
+    all_have(cluster, SINCE, "use data streams")
+}
+
+fn all_have(cluster: Option<&Cluster>, since: (u64, u64), to: &str) -> Result<(), IndexError> {
+    if cluster.is_none_or(|cluster| cluster.state().all_have(since)) {
         return Ok(());
     }
     Err(IndexError::illegal_argument(format!(
-        "every node must run Edgewit {}.{}.0 or later to use data streams",
-        SINCE.0, SINCE.1
+        "every node must run Edgewit {}.{}.0 or later to {to}",
+        since.0, since.1
     )))
 }
 
@@ -203,6 +207,40 @@ pub async fn delete(
     Ok(render::json(&json!({"acknowledged": true}), pretty))
 }
 
+/// Handles `POST /_data_stream/_modify`: existing indices become backing indices of a data stream, or stop being some.
+///
+/// # Errors
+///
+/// 400 for a body without actions, and for an action that cannot be done; then none is.
+#[utoipa::path(
+    post,
+    path = "/_data_stream/_modify",
+    request_body(content = String, description = "`actions`: a list of `add_backing_index` and `remove_backing_index`, each with a `data_stream` and an `index`.", content_type = "application/json"),
+    responses((status = 200, description = "Every action was applied.", content_type = "application/json"))
+)]
+pub async fn modify(
+    State(engine): State<Arc<Engine>>,
+    State(cluster): State<Option<Arc<Cluster>>>,
+    uri: Uri,
+    Query(query): Params,
+    body: Bytes,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, &["timeout", "cluster_manager_timeout"])?;
+    let pretty = render::is_pretty(&query)?;
+    params::time_value(&query, "timeout")?;
+    blocking(move || {
+        let changes = modify::parse(&body)?;
+        all_have(
+            cluster.as_deref(),
+            modify::SINCE,
+            "change the indices of a data stream",
+        )?;
+        engine.catalog().modify_streams(&changes)
+    })
+    .await?;
+    Ok(render::json(&json!({"acknowledged": true}), pretty))
+}
+
 /// The mappings of `meta` as the mapping APIs show them: a backing index has OpenSearch's `_data_stream_timestamp`,
 /// which names the timestamp field unless it is `@timestamp`.
 pub(crate) fn mappings(meta: &IndexMeta) -> Value {
@@ -239,6 +277,7 @@ pub(crate) fn routes(
             &[Method::DELETE, Method::GET, Method::PUT],
             routes!(get, put, delete),
         ))
+        .routes(documented(&[Method::POST], routes!(modify)))
         .routes(documented(&[Method::GET], routes!(stats::all)))
         .routes(documented(&[Method::GET], routes!(stats::some)))
 }
