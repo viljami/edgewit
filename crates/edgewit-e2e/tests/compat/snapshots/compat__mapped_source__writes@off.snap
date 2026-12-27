@@ -21,10 +21,10 @@ expression: done
   },
   {
     "answer": {
-      "status": "yellow"
+      "status": "green"
     },
     "request": "GET /_cluster/health/ID-clone?wait_for_status=green&timeout=30s&filter_path=status",
-    "status": 408
+    "status": 200
   },
   {
     "answer": {
