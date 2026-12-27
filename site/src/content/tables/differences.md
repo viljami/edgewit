@@ -265,7 +265,7 @@
 
 | `_field_caps` with an `index_filter` | each shard's dates are compared with a `range` | the dates of the whole index are (22.11.0) |
 
-| Trained vector models | learn clusters and codes from vectors, in the background, one at a time; others are refused meanwhile | learn nothing, as every vector is compared: `model_blob` is empty, a model is `created` or `failed` when the answer to `_train` comes, and other trainings wait (vNEXT) |
+| Trained vector models | learn clusters and codes from vectors, in the background, one at a time; others are refused meanwhile | learn nothing, as every vector is compared: `model_blob` is empty, a model is `created` or `failed` when the answer to `_train` comes, and other trainings wait (25.9.0) |
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 
 | Uploads of maps | a pipeline is stored for each upload and deleted afterwards; `data` without a feature leaves an empty index; `metrics` of the statistics lists every upload | no pipeline is stored; an upload that is refused makes no index; `metrics` lists the latest 1000 of each node (25.7.0) |
