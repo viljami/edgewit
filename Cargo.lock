@@ -1144,7 +1144,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-ip2geo"
-version = "25.6.0"
+version = "0.0.0"
 dependencies = [
  "csv",
  "flate2",

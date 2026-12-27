@@ -172,7 +172,8 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-ip2geo"
-version_group = "edgewit"
+release = false
+git_only = false
 
 [[package]]
 name = "edgewit-transform"
