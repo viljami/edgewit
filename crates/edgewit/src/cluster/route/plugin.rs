@@ -22,10 +22,13 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         // Its job reads the databases, and a new datasource wakes it.
         ["geospatial", "ip2geo", ..] if write => Kind::Manager,
         ["_ml", rest @ ..] if method == Method::GET && asks_model_nodes(rest) => Kind::NodesStats,
+        // The chunk of a model is a document, and the last one changes the model.
+        ["_ml", "models", _, "chunk" | "upload_chunk", _] => Kind::RemoteMetadata,
         // A model is called from the node that is asked.
         ["_alerting", "monitors", "_search"]
         | ["_ism", "explain", ..]
         | ["_ml", .., "_predict" | "_search"]
+        | ["_ml", _, _, "_predict" | "_execute", "stream"]
         // Conversations and what agents remember are documents, which find their node themselves.
         | ["_ml", "_predict" | "memory" | "memory_containers" | "tools", ..]
         | ["_ml", "mcp"]
@@ -66,8 +69,8 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
 fn asks_model_nodes(rest: &[&str]) -> bool {
     match rest {
         [
-            "connectors" | "models" | "model_groups" | "tasks" | "agents" | "tools" | "memory"
-            | "memory_containers" | "mcp",
+            "connectors" | "controllers" | "models" | "model_groups" | "tasks" | "agents" | "tools"
+            | "memory" | "memory_containers" | "mcp",
             ..,
         ] => false,
         ["stats" | "profile", ..] | [_, "stats", ..] => true,

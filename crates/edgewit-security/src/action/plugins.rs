@@ -323,9 +323,21 @@ fn ml(method: &str, rest: &[&str]) -> Access {
         (_, ["models", "_undeploy" | "_unload"] | ["models", _, "_undeploy" | "_unload"]) => {
             "cluster:admin/opensearch/ml/undeploy_models"
         }
+        (_, ["models", _, "_predict", "stream"]) => "cluster:admin/opensearch/ml/predict/stream",
+        (_, ["agents", _, "_execute", "stream"]) => "cluster:admin/opensearch/ml/execute/stream",
         (_, ["models", _, "_predict"] | ["_predict", _, _]) => {
             "cluster:admin/opensearch/ml/predict"
         }
+        (_, ["models", "_register_meta" | "meta"]) => {
+            "cluster:admin/opensearch/ml/register_model_meta"
+        }
+        (_, ["models", _, "upload_chunk" | "chunk", _]) => {
+            "cluster:admin/opensearch/ml/upload_model_chunk"
+        }
+        ("GET" | "HEAD", ["controllers", _]) => "cluster:admin/opensearch/ml/controllers/get",
+        ("POST", ["controllers", _]) => "cluster:admin/opensearch/ml/controllers/create",
+        ("PUT", ["controllers", _]) => "cluster:admin/opensearch/ml/controllers/update",
+        ("DELETE", ["controllers", _]) => "cluster:admin/opensearch/ml/controllers/delete",
         ("GET" | "HEAD", ["models", _]) => "cluster:admin/opensearch/ml/models/get",
         ("PUT", ["models", _]) => "cluster:admin/opensearch/ml/models/update",
         ("DELETE", ["models", _]) => "cluster:admin/opensearch/ml/models/delete",

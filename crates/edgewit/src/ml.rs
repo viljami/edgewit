@@ -1,5 +1,5 @@
 //! Connectors and models (ADR 0340, 0342): `_plugins/_ml`, as the ML Commons plugin of OpenSearch answers it. What they are
-//! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`],
+//! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`], [`controllers`],
 //! [`tasks`], [`predict`]), the conversations ([`memory`]), the agents ([`agents`]) and
 //! their memory ([`containers`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]), the
 //! models that run inside Edgewit ([`local`]), and how all of them are doing ([`stats`], [`profile`]).
@@ -8,7 +8,9 @@ pub mod agents;
 pub(crate) mod asked;
 pub mod connectors;
 pub mod containers;
+pub mod controllers;
 pub mod groups;
+mod limits;
 pub mod local;
 pub mod memory;
 pub mod models;
@@ -19,6 +21,7 @@ pub mod send;
 pub mod settings;
 pub mod stats;
 pub mod store;
+pub mod stream;
 pub mod tasks;
 
 use std::sync::{Arc, Mutex};
@@ -51,6 +54,8 @@ pub struct Ml {
     local: local::Local,
     /// What this node did with models.
     pub(crate) counts: Counts,
+    /// How often this node still lets them be called.
+    pub(crate) limits: limits::Limits,
     /// Held while memories that have run out are removed.
     pub(crate) sweeping: Arc<tokio::sync::Mutex<()>>,
 }
@@ -100,6 +105,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(models::deploy)))
         .routes(documented(&[Method::POST], routes!(models::undeploy)))
         .routes(documented(&[Method::POST], routes!(predict::model)))
+        .routes(documented(&[Method::POST], routes!(stream::model)))
         .routes(documented(&[Method::POST], routes!(predict::algorithm)))
         .routes(documented(&[Method::POST], routes!(groups::register)))
         .routes(documented(
@@ -119,6 +125,16 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             routes!(tasks::get, tasks::delete),
         ))
         .merge(old_routes())
+        .merge(chunk_routes())
+        .routes(documented(
+            &[Method::GET, Method::POST, Method::PUT, Method::DELETE],
+            routes!(
+                controllers::get,
+                controllers::create,
+                controllers::update,
+                controllers::delete
+            ),
+        ))
         .merge(watching_routes())
         .merge(memory_routes())
         .merge(agents::routes())
@@ -133,6 +149,16 @@ fn old_routes() -> OpenApiRouter<AppState> {
         .routes(documented(&[Method::POST], routes!(old::load)))
         .routes(documented(&[Method::POST], routes!(old::unload)))
         .routes(documented(&[Method::POST], routes!(old::unload_many)))
+}
+
+/// The routes for models that come in chunks.
+fn chunk_routes() -> OpenApiRouter<AppState> {
+    use models::chunks;
+    OpenApiRouter::new()
+        .routes(documented(&[Method::POST], routes!(chunks::meta)))
+        .routes(documented(&[Method::POST], routes!(chunks::old_meta)))
+        .routes(documented(&[Method::POST], routes!(chunks::chunk)))
+        .routes(documented(&[Method::POST], routes!(chunks::old_chunk)))
 }
 
 /// The routes that say how the models are doing.

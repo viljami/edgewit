@@ -267,6 +267,7 @@ fn reload_security(cluster: &Cluster, changed: &[&str]) {
 /// Brings this node's catalog and shards to `state`.
 pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterState) {
     follow_transient(node, state);
+    node.ml.limits.share(state.live_members().count());
     if !state.metadata.files.is_empty() {
         let before: BTreeSet<String> = engine
             .catalog()

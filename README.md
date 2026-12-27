@@ -42,7 +42,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **[Anomaly detection](https://viljami.github.io/edgewit/guides/anomaly-detection/):** detectors learn what is usual in your measurements and
   say what is not, with the API of OpenSearch's plugin (23.0.0).
 - **[Models over the network](https://viljami.github.io/edgewit/guides/models/):** connectors to OpenAI, Cohere, Amazon Bedrock, or a model server of your own,
-  with the API of OpenSearch's ML Commons plugin (22.0.0), and how often they are called and how long that takes (vNEXT).
+  with the API of OpenSearch's ML Commons plugin (22.0.0), how often they are called and how long that takes, limits for each
+  user, and answers that come bit by bit (vNEXT).
 - **[Search by meaning](https://viljami.github.io/edgewit/guides/semantic-search/):** Edgewit has a model make the vectors of documents and questions, with
   `text_embedding`, `text_chunking` and the `neural` query (22.7.0).
 - **[Rank with a model](https://viljami.github.io/edgewit/guides/reranking/):** the `rerank` processor has a model put the best hits first (22.7.0).
