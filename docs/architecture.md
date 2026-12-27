@@ -272,13 +272,15 @@ the answers are and what a result looks like; neither has IO. `crates/edgewit::d
 now and then in the index `.opendistro-anomaly-checkpoints`, and `past` for a look at old documents. `access` sends their
 requests through the node's own API, as the user who wrote the detector.
 
-## Index rollups (ADR 0013)
+## Index rollups (ADRs 0013, 0393)
 
 `edgewit-core::rollup` parses and renders jobs; `rollup::jobs` keeps them and their state in `rollups.json`
-(`atomic_file::write`, loaded by `Engine::recover`); `Engine::run_rollups` runs due jobs through `rollup::run`
-(pages of source aggregations → `_bulk` into the target). `crates/edgewit::rollups` serves `_plugins/_rollup`;
-`main` ticks the scheduler every second; `search::run_search` sends searches on rollup targets through
-`rollup::search`, which rewrites the request and folds the answer back into the source's shape.
+(`atomic_file::write`, loaded by `Engine::recover`); `Engine::run_rollups` runs due jobs through `rollup::run`: `source`
+finds what to read, `page` asks for buckets with a `composite` aggregation, `target` makes the index or adds the job to
+its mapping, and the summaries go through `_bulk`. `crates/edgewit::rollups` serves `_plugins/_rollup`; `main` ticks the
+scheduler every second. A search on rollup targets is rewritten once, by `rollup::search` before it is sent to the
+shards (`crates/edgewit::search::rolled_up`), and then runs like any other. `aggs::weights` turns the hidden sums of
+`rollup._doc_count` into the counts of the buckets while the shards' answers are put together.
 
 ## Aliases, templates and rollover (ADRs 0014, 0015)
 
