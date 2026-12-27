@@ -100,7 +100,7 @@
 | `_clone`, `_split`, `_shrink` | link the source's files into the new index; to shrink, one node needs a copy of every shard | copy the documents (7.9.0), so `_version` starts at 1 and there are no `index.resize.source.*` settings; the shards may be on any node; a source with a `read` block is refused, and a missing one is a 404 instead of a 500 |
 
 | Hidden indices | `index.hidden` makes wildcards skip an index; `expand_wildcards` picks open, closed and hidden indices | the same (3.56.0; `closed`, `hidden` and `none` without `open` since 12.0.0) |
-| Exclusions, `logs-*,-logs-old` | leave `logs-old` out; `DELETE /_data_stream` passes over them and deletes it too | leave it out everywhere (vNEXT) |
+| Exclusions, `logs-*,-logs-old` | leave `logs-old` out; `DELETE /_data_stream` passes over them and deletes it too | leave it out everywhere (23.9.0) |
 
 | Closed indices | `_recovery` shows them; `_validate/query` checks nothing when it names one | `_recovery` leaves them out; `_validate/query` checks the open ones |
 
@@ -264,7 +264,7 @@
 
 | Failed logins in a cluster | each node counts and blocks a client address on its own | every node counts the failures of all nodes, so a blocked client is blocked everywhere (8.2.0, see [Failed logins](../../guides/authentication/#failed-logins)) |
 
-| `do_not_fail_on_forbidden` | a permission on an alias also counts for its indices by their own names; `_cat/shards` shows every index | the alias only; the permitted indices (vNEXT, see [Leave out forbidden indices](../../guides/users-and-roles/#leave-out-forbidden-indices)) |
-| `api/securityconfig`, `api/cache/user/{name}` | shows the secrets of `config.yml` to every admin; forgets one user | shows `**********` for them; forgets every sign-in, so the others sign in again with their next request (vNEXT) |
+| `do_not_fail_on_forbidden` | a permission on an alias also counts for its indices by their own names; `_cat/shards` shows every index | the alias only; the permitted indices (23.9.0, see [Leave out forbidden indices](../../guides/users-and-roles/#leave-out-forbidden-indices)) |
+| `api/securityconfig`, `api/cache/user/{name}` | shows the secrets of `config.yml` to every admin; forgets one user | shows `**********` for them; forgets every sign-in, so the others sign in again with their next request (23.9.0) |
 
 | `_termvectors`, `_mtermvectors` | read stored term vectors if a field has them; 500 for another `version`; a `filter` that is no object never gets an answer | the text is split again; 409 for another `version`; a 400 for that `filter`; 403 for a user whose role hides documents or fields (14.5.0) |
