@@ -173,7 +173,7 @@ Visualizations (area, bar, line, pie, metric, gauge, table, tag cloud and the ot
 Timeline and dashboards work, and every saved object lives in Edgewit.
 
 Edgewit answers `_plugins/_sql` and `_plugins/_ppl`, in a cluster too (14.8.0), but **Query Workbench** is not tested.
-[Alerting](../alerting/) and [notifications](../notifications/) (10.0.0), [security analytics](../security-analytics/) (vNEXT), [anomaly detection](../anomaly-detection/) (23.0.0), index
+[Alerting](../alerting/) and [notifications](../notifications/) (10.0.0), [security analytics](../security-analytics/) (25.10.0), [anomaly detection](../anomaly-detection/) (23.0.0), index
 management, [snapshots](../backups/), [search experiments](../search-experiments/) (23.3.0) and [saved notebooks and panels](../notebooks-and-panels/) (25.4.0) have the APIs of OpenSearch's plugins;
 their pages in Dashboards are not tested. [Workload management](../sharing-a-node/) has its API too (25.8.0).
 

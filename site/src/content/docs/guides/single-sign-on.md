@@ -366,7 +366,7 @@ An admin sees the domains in force, with their secrets hidden, on the "Authentic
 
 ## Change it over the REST API
 
-By default only `config.yml` says how users sign in. From vNEXT on, a user with the permission `restapi:admin/config/update` can
+By default only `config.yml` says how users sign in. From 25.10.0 on, a user with the permission `restapi:admin/config/update` can
 change it while Edgewit runs, on every node of a cluster at once: to add a provider, or to replace a client secret. `all_access` does
 not include the permission, and a role with it can only come from `roles.yml`, as in OpenSearch.
 
