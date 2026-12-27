@@ -81,16 +81,11 @@ fn a_domain_for_client_certificates_needs_their_authorities() {
     let clients =
         authc("http_authenticator: {type: clientcert}, authentication_backend: {type: noop}");
     let passwords = authc("http_authenticator: {type: basic}");
-    let with = Tls {
-        client_ca_file: Some("/ca.pem".into()),
-        ..Tls::default()
-    };
-    let without = Tls::default();
-    let err = check_clients(&without, &clients).unwrap_err();
+    let err = check_clients(false, &clients).unwrap_err();
     assert_eq!(
         err,
         "config.yml: authc.c: clientcert needs tls.client_ca_file"
     );
-    assert_eq!(check_clients(&with, &clients), Ok(()));
-    assert_eq!(check_clients(&without, &passwords), Ok(()));
+    assert_eq!(check_clients(true, &clients), Ok(()));
+    assert_eq!(check_clients(false, &passwords), Ok(()));
 }
