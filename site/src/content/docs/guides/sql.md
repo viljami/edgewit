@@ -210,7 +210,7 @@ An empty value makes an empty result, a division by zero too.
 
 ## See what a statement does
 
-`_explain` shows how Edgewit answers a statement, without running it (vNEXT). Read the tree from the inside out: each operator works on
+`_explain` shows how Edgewit answers a statement, without running it (25.6.0). Read the tree from the inside out: each operator works on
 the rows of the one inside it, and the innermost is the search.
 
 ```sh
@@ -234,7 +234,7 @@ right above the search when a statement is slow.
 
 ## Count the statements
 
-`GET /_plugins/_sql/stats` answers for the node that you ask (vNEXT):
+`GET /_plugins/_sql/stats` answers for the node that you ask (25.6.0):
 
 - `request_total` and `ppl_request_total` count the statements since the node started.
 - `request_count` and `ppl_request_count` count those of the last whole minute.
@@ -249,7 +249,7 @@ curl -X PUT 'localhost:9200/_plugins/_query/settings' -H 'Content-Type: applicat
 }'
 ```
 
-Every PPL query is a 400 from then on, on each node of the cluster (vNEXT). `plugins.sql.enabled` does the same for SQL, `null` switches the
+Every PPL query is a 400 from then on, on each node of the cluster (25.6.0). `plugins.sql.enabled` does the same for SQL, `null` switches the
 language on again. The user needs `cluster:admin/settings/update`.
 
 ## What does not work yet
