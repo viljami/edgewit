@@ -32,6 +32,8 @@
 
 | Fields that conflict with the mapping | the document is refused | the same; with `index.mapping.ignore_conflicts: true`, which OpenSearch does not have, the field is left out and the rest is indexed (8.0.0, see [Conflicts with the mapping](../../guides/mappings/#conflicts-with-the-mapping)) |
 
+| `_source` in mappings | fields left out are not on disk | the same answers (vNEXT), but the disk keeps the whole document, so nothing is saved there (see [Fields that answers leave out](../../guides/mappings/#fields-that-answers-leave-out)) |
+
 | Metadata names | `_id`, `_source` and eight more are refused in a document and a mapping | the same (8.0.0, see [Upgrading to 8.0](../../project/upgrading-to-8/)); `_doc_count` is a field like any other |
 
 | `hunspell` | the second stem of a word can have the first written over it: `oktat`, `oktatatás` for Hungarian `kioktatást` | `oktat`, `kioktatás`; an error about a dictionary says what is wrong with it (19.8.0) |
