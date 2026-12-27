@@ -91,6 +91,7 @@ fn actions_choose_in_algorithms_and_models(counts: Counts) {
 fn models_that_are_gone_are_forgotten(counts: Counts) {
     let asked = body(&json!({"target_stat_levels": ["model"]}));
     counts.time("a", |times| times.add(None, 1.0, None));
+    assert!(!counts.times("a").is_empty());
     counts.keep(|id| id == "b");
     assert!(counts.times("a").is_empty());
     let shown = counts.show(&asked, NOW).expect("numbers");

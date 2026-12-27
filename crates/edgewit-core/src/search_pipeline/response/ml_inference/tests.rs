@@ -30,6 +30,7 @@ fn all_after(given: &Value, sources: &[Value]) -> Result<Value, String> {
             state: &state,
             search: search.as_object().unwrap(),
             models: &mut models,
+            used: &mut Vec::new(),
         };
         let ran = pipeline.after(&mut found, &mut context, from);
         at = ran.map_err(|failure| failure.reason)?;

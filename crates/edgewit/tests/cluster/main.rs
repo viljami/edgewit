@@ -51,6 +51,7 @@ mod learning_to_rank;
 mod metrics;
 mod ml;
 mod narrowing;
+mod neural_stats;
 mod next_copy;
 mod nodes;
 mod notifications;

@@ -1,0 +1,466 @@
+---
+source: crates/edgewit-e2e/tests/compat/neural_stats.rs
+expression: "Value::Object(all)"
+---
+{
+  "/NODE/stats/agentic_query_requests?include_info=false": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "all_nodes": {
+        "query": {
+          "agentic": {
+            "agentic_query_requests": 0
+          }
+        }
+      },
+      "nodes": {
+        "NODE": {
+          "query": {
+            "agentic": {
+              "agentic_query_requests": 0
+            }
+          }
+        }
+      }
+    },
+    "status": 200
+  },
+  "/aaaaaaaaaaaaaaaaaaaaaa/stats/agentic_query_requests?include_info=false": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "all_nodes": {},
+      "nodes": {}
+    },
+    "status": 200
+  },
+  "/node-1/stats/agentic_query_requests?include_info=false": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "all_nodes": {
+        "query": {
+          "agentic": {
+            "agentic_query_requests": 0
+          }
+        }
+      },
+      "nodes": {
+        "NODE": {
+          "query": {
+            "agentic": {
+              "agentic_query_requests": 0
+            }
+          }
+        }
+      }
+    },
+    "status": 200
+  },
+  "/stats/agentic_query_requests,Cluster_Version": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "all_nodes": {
+        "query": {
+          "agentic": {
+            "agentic_query_requests": 0
+          }
+        }
+      },
+      "info": {
+        "cluster_version": "3.10.1"
+      },
+      "nodes": {
+        "NODE": {
+          "query": {
+            "agentic": {
+              "agentic_query_requests": 0
+            }
+          }
+        }
+      }
+    },
+    "status": 200
+  },
+  "/stats/agentic_query_requests?include_all_nodes=false": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "info": {},
+      "nodes": {
+        "NODE": {
+          "query": {
+            "agentic": {
+              "agentic_query_requests": 0
+            }
+          }
+        }
+      }
+    },
+    "status": 200
+  },
+  "/stats/agentic_query_requests?include_info=false&include_individual_nodes=false": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "all_nodes": {
+        "query": {
+          "agentic": {
+            "agentic_query_requests": 0
+          }
+        }
+      }
+    },
+    "status": 200
+  },
+  "/stats/agentic_query_requests?include_metadata=true&flat_stat_paths=true": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "all_nodes": {
+        "query.agentic.agentic_query_requests": {
+          "minutes_since_last_event": "AGO",
+          "stat_type": "timestamped_event_counter",
+          "trailing_interval_value": 0,
+          "value": 0
+        }
+      },
+      "info": {},
+      "nodes": {
+        "NODE": {
+          "query.agentic.agentic_query_requests": {
+            "minutes_since_last_event": "AGO",
+            "stat_type": "timestamped_event_counter",
+            "trailing_interval_value": 0,
+            "value": 0
+          }
+        }
+      }
+    },
+    "status": 200
+  },
+  "/stats/cluster_version,agentic_context_processors?include_metadata=true": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "all_nodes": {},
+      "info": {
+        "cluster_version": {
+          "stat_type": "info_string",
+          "value": "3.10.1"
+        },
+        "processors": {
+          "search": {
+            "agentic": {
+              "agentic_context_processors": {
+                "stat_type": "info_counter",
+                "value": 0
+              }
+            }
+          }
+        }
+      },
+      "nodes": {
+        "NODE": {}
+      }
+    },
+    "status": 200
+  },
+  "/stats/cluster_version?include_info=false": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "all_nodes": {},
+      "nodes": {
+        "NODE": {}
+      }
+    },
+    "status": 200
+  },
+  "/stats/nope": {
+    "answer": {
+      "error": {
+        "reason": "request [/_plugins/_neural/stats/nope] contains unrecognized stat: [nope]",
+        "root_cause": [
+          {
+            "reason": "request [/_plugins/_neural/stats/nope] contains unrecognized stat: [nope]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "status": 400
+  },
+  "/stats/nope,a.b": {
+    "answer": {
+      "error": {
+        "reason": "request [/_plugins/_neural/stats/nope,a.b] contains unrecognized stats: [a.b], [nope]",
+        "root_cause": [
+          {
+            "reason": "request [/_plugins/_neural/stats/nope,a.b] contains unrecognized stats: [a.b], [nope]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "status": 400
+  },
+  "/stats/nope?x=1": {
+    "answer": {
+      "error": {
+        "reason": "request [/_plugins/_neural/stats/nope] contains unrecognized stat: [nope]",
+        "root_cause": [
+          {
+            "reason": "request [/_plugins/_neural/stats/nope] contains unrecognized stat: [nope]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "status": 400
+  },
+  "/stats/sparse_memory_usage?include_metric=false": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "all_nodes": {},
+      "info": {},
+      "nodes": {
+        "NODE": {}
+      }
+    },
+    "status": 200
+  },
+  "/stats?include_info=maybe": {
+    "answer": {
+      "error": {
+        "reason": "Failed to parse value [maybe] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [maybe] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "status": 400
+  },
+  "/stats?timeout=x": {
+    "answer": {
+      "error": {
+        "reason": "failed to parse setting [NeuralStatsRequest.timeout] with value [x] as a time value: unit is missing or unrecognized",
+        "root_cause": [
+          {
+            "reason": "failed to parse setting [NeuralStatsRequest.timeout] with value [x] as a time value: unit is missing or unrecognized",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "status": 400
+  },
+  "/stats?x=1": {
+    "answer": {
+      "error": {
+        "reason": "request [/_plugins/_neural/stats] contains unrecognized parameter: [x]",
+        "root_cause": [
+          {
+            "reason": "request [/_plugins/_neural/stats] contains unrecognized parameter: [x]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "status": 400
+  },
+  "names, a node": [
+    "memory.sparse.clustered_posting_usage",
+    "memory.sparse.forward_index_usage",
+    "memory.sparse.sparse_memory_usage",
+    "memory.sparse.sparse_memory_usage_percentage",
+    "processors.ingest.semantic_field_chunking_executions",
+    "processors.ingest.semantic_field_executions",
+    "processors.ingest.skip_existing_executions",
+    "processors.ingest.skip_existing_lookup_failures",
+    "processors.ingest.sparse_encoding_executions",
+    "processors.ingest.sparse_encoding_seismic_executions",
+    "processors.ingest.text_chunking_delimiter_executions",
+    "processors.ingest.text_chunking_executions",
+    "processors.ingest.text_chunking_fixed_char_length_executions",
+    "processors.ingest.text_chunking_fixed_token_length_executions",
+    "processors.ingest.text_embedding_executions",
+    "processors.ingest.text_image_embedding_executions",
+    "processors.search.agentic.agentic_context_executions",
+    "processors.search.agentic.agentic_query_translator_executions",
+    "processors.search.hybrid.comb_arithmetic_executions",
+    "processors.search.hybrid.comb_geometric_executions",
+    "processors.search.hybrid.comb_harmonic_executions",
+    "processors.search.hybrid.comb_rrf_executions",
+    "processors.search.hybrid.norm_l2_executions",
+    "processors.search.hybrid.norm_minmax_executions",
+    "processors.search.hybrid.norm_zscore_executions",
+    "processors.search.hybrid.normalization_processor_executions",
+    "processors.search.hybrid.rank_based_normalization_processor_executions",
+    "processors.search.mmr_neural_query_transformer_executions",
+    "processors.search.neural_query_enricher_executions",
+    "processors.search.neural_sparse_two_phase_executions",
+    "processors.search.rerank_by_field_executions",
+    "processors.search.rerank_ml_executions",
+    "query.agentic.agentic_query_requests",
+    "query.hybrid.hybrid_query_fusion_comb_arithmetic_executions",
+    "query.hybrid.hybrid_query_fusion_comb_geometric_executions",
+    "query.hybrid.hybrid_query_fusion_comb_harmonic_executions",
+    "query.hybrid.hybrid_query_fusion_comb_rrf_executions",
+    "query.hybrid.hybrid_query_fusion_norm_l2_executions",
+    "query.hybrid.hybrid_query_fusion_norm_minmax_executions",
+    "query.hybrid.hybrid_query_fusion_norm_rrf_executions",
+    "query.hybrid.hybrid_query_fusion_norm_zscore_executions",
+    "query.hybrid.hybrid_query_requests",
+    "query.hybrid.hybrid_query_with_filter_requests",
+    "query.hybrid.hybrid_query_with_fusion_requests",
+    "query.hybrid.hybrid_query_with_inner_hits_requests",
+    "query.hybrid.hybrid_query_with_pagination_requests",
+    "query.neural.neural_query_against_knn_requests",
+    "query.neural.neural_query_against_semantic_dense_requests",
+    "query.neural.neural_query_against_semantic_sparse_requests",
+    "query.neural.neural_query_requests",
+    "query.neural_sparse.neural_sparse_query_requests",
+    "query.neural_sparse.seismic_query_requests",
+    "semantic_highlighting.semantic_highlighting_batch_request_count",
+    "semantic_highlighting.semantic_highlighting_request_count"
+  ],
+  "names, all nodes": [
+    "memory.sparse.clustered_posting_usage",
+    "memory.sparse.forward_index_usage",
+    "memory.sparse.sparse_memory_usage",
+    "processors.ingest.semantic_field_chunking_executions",
+    "processors.ingest.semantic_field_executions",
+    "processors.ingest.skip_existing_executions",
+    "processors.ingest.skip_existing_lookup_failures",
+    "processors.ingest.sparse_encoding_executions",
+    "processors.ingest.sparse_encoding_seismic_executions",
+    "processors.ingest.text_chunking_delimiter_executions",
+    "processors.ingest.text_chunking_executions",
+    "processors.ingest.text_chunking_fixed_char_length_executions",
+    "processors.ingest.text_chunking_fixed_token_length_executions",
+    "processors.ingest.text_embedding_executions",
+    "processors.ingest.text_image_embedding_executions",
+    "processors.search.agentic.agentic_context_executions",
+    "processors.search.agentic.agentic_query_translator_executions",
+    "processors.search.hybrid.comb_arithmetic_executions",
+    "processors.search.hybrid.comb_geometric_executions",
+    "processors.search.hybrid.comb_harmonic_executions",
+    "processors.search.hybrid.comb_rrf_executions",
+    "processors.search.hybrid.norm_l2_executions",
+    "processors.search.hybrid.norm_minmax_executions",
+    "processors.search.hybrid.norm_zscore_executions",
+    "processors.search.hybrid.normalization_processor_executions",
+    "processors.search.hybrid.rank_based_normalization_processor_executions",
+    "processors.search.mmr_neural_query_transformer_executions",
+    "processors.search.neural_query_enricher_executions",
+    "processors.search.neural_sparse_two_phase_executions",
+    "processors.search.rerank_by_field_executions",
+    "processors.search.rerank_ml_executions",
+    "query.agentic.agentic_query_requests",
+    "query.hybrid.hybrid_query_fusion_comb_arithmetic_executions",
+    "query.hybrid.hybrid_query_fusion_comb_geometric_executions",
+    "query.hybrid.hybrid_query_fusion_comb_harmonic_executions",
+    "query.hybrid.hybrid_query_fusion_comb_rrf_executions",
+    "query.hybrid.hybrid_query_fusion_norm_l2_executions",
+    "query.hybrid.hybrid_query_fusion_norm_minmax_executions",
+    "query.hybrid.hybrid_query_fusion_norm_rrf_executions",
+    "query.hybrid.hybrid_query_fusion_norm_zscore_executions",
+    "query.hybrid.hybrid_query_requests",
+    "query.hybrid.hybrid_query_with_filter_requests",
+    "query.hybrid.hybrid_query_with_fusion_requests",
+    "query.hybrid.hybrid_query_with_inner_hits_requests",
+    "query.hybrid.hybrid_query_with_pagination_requests",
+    "query.neural.neural_query_against_knn_requests",
+    "query.neural.neural_query_against_semantic_dense_requests",
+    "query.neural.neural_query_against_semantic_sparse_requests",
+    "query.neural.neural_query_requests",
+    "query.neural_sparse.neural_sparse_query_requests",
+    "query.neural_sparse.seismic_query_requests",
+    "semantic_highlighting.semantic_highlighting_batch_request_count",
+    "semantic_highlighting.semantic_highlighting_request_count"
+  ],
+  "names, info": [
+    "cluster_version",
+    "index.sparse.sparse_native_engine_fields",
+    "index.sparse.sparse_native_engine_indices",
+    "index.sparse.sparse_vector_fields",
+    "index.sparse.sparse_vector_indices",
+    "processors.ingest.skip_existing_processors",
+    "processors.ingest.sparse_encoding_processors",
+    "processors.ingest.text_chunking_delimiter_processors",
+    "processors.ingest.text_chunking_fixed_char_length_processors",
+    "processors.ingest.text_chunking_fixed_token_length_processors",
+    "processors.ingest.text_chunking_processors",
+    "processors.ingest.text_embedding_processors_in_pipelines",
+    "processors.ingest.text_image_embedding_processors",
+    "processors.search.agentic.agentic_context_processors",
+    "processors.search.agentic.agentic_query_translator_processors",
+    "processors.search.hybrid.comb_arithmetic_processors",
+    "processors.search.hybrid.comb_geometric_processors",
+    "processors.search.hybrid.comb_harmonic_processors",
+    "processors.search.hybrid.comb_rrf_processors",
+    "processors.search.hybrid.norm_l2_processors",
+    "processors.search.hybrid.norm_minmax_processors",
+    "processors.search.hybrid.norm_zscore_processors",
+    "processors.search.hybrid.normalization_processors",
+    "processors.search.hybrid.rank_based_normalization_processors",
+    "processors.search.neural_query_enricher_processors",
+    "processors.search.neural_sparse_two_phase_processors",
+    "processors.search.rerank_by_field_processors",
+    "processors.search.rerank_ml_processors",
+    "query.hybrid.hybrid_fusion_enabled"
+  ],
+  "off": {
+    "answer": "Stats endpoint is disabled",
+    "status": 403
+  }
+}
