@@ -157,6 +157,22 @@ What helps:
 - **More shards** search at the same time, on several cores or nodes. `k` is then for each of them.
 - **Leave vectors out of the answer** with `"_source": {"excludes": ["embedding"]}`.
 
+### Warm up after a restart
+
+After a restart the first search reads the vectors from the disk. To have that done before a user waits for it, warm the index
+up (vNEXT):
+
+```bash
+curl "localhost:9200/_plugins/_knn/warmup/articles"
+```
+
+```json
+{"_shards": {"total": 1, "successful": 1, "failed": 0}}
+```
+
+The vectors then stay in the system's file cache as long as nothing else needs the memory.
+`POST /_plugins/_knn/clear_cache/{index}` answers as OpenSearch does and has nothing to do.
+
 ## Words and meaning in one search
 
 "Pump leaks code E47" should find the note with the code, and also the puddle that nobody gave a code. Since 22.5.0, `hybrid`
