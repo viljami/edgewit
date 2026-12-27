@@ -141,6 +141,35 @@ fn saved_objects_need_permissions(
     assert_eq!(classify(method, &path), cluster(&[action]));
 }
 
+#[test]
+fn uploads_of_maps_need_what_they_do() {
+    let path = "/_plugins/geospatial/geojson/_upload";
+    let needed = cluster(&[
+        "cluster:admin/upload_geojson_action",
+        "cluster:admin/ingest/pipeline/put",
+        "cluster:admin/ingest/pipeline/delete",
+    ]);
+    assert_eq!(classify("PUT", path), needed);
+    let path = "/_plugins/geospatial/_upload/stats";
+    let needed = cluster(&["cluster:admin/geospatial/stats"]);
+    assert_eq!(classify("GET", path), needed);
+}
+
+#[rstest]
+#[case::list("GET", "", "cluster:admin/geospatial/datasource/get")]
+#[case::see("GET", "/d", "cluster:admin/geospatial/datasource/get")]
+#[case::create("PUT", "/d", "cluster:admin/geospatial/datasource/put")]
+#[case::remove("DELETE", "/d", "cluster:admin/geospatial/datasource/delete")]
+#[case::change("PUT", "/d/_settings", "cluster:admin/geospatial/datasource/update")]
+fn datasources_need_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] action: &'static str,
+) {
+    let path = format!("/_plugins/geospatial/ip2geo/datasource{path}");
+    assert_eq!(classify(method, &path), cluster(&[action]));
+}
+
 #[rstest]
 #[case::saved_objects("GET", "/_plugins/_observability/_local/stats")]
 #[case::sql("GET", "/_plugins/_sql/stats")]

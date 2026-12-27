@@ -269,8 +269,10 @@
 
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 
+| Uploads of maps | a pipeline is stored for each upload and deleted afterwards; `data` without a feature leaves an empty index; `metrics` of the statistics lists every upload | no pipeline is stored; an upload that is refused makes no index; `metrics` lists the latest 1000 of each node (vNEXT) |
+| Datasources of `ip2geo` | also read from `file:` addresses; an address that cannot be read is a 500; `_settings` with a manifest without `valid_for_in_days` is a 500 | only from `http` and `https`, and never from link-local addresses; an address that cannot be read is a 400; `_settings` takes such a manifest; `processor.cache_size` changes nothing (vNEXT) |
 | One document into many | a pipeline gives one document for each it gets | the [`split_document`](../../guides/ingestion/#one-document-into-many) processor (9.0.0). OpenSearch refuses a pipeline that has it |
-| Ingest pipelines | every processor, `script` and `if` | 43 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
+| Ingest pipelines | every processor, `script` and `if` | 44 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and `text_image_embedding` are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
 | `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (7.3.0) |
 

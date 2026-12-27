@@ -17,6 +17,8 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         | ["_alerting", "monitors" | "workflows", _, "_acknowledge", "alerts"]
         // It keeps the tasks of the agents that nobody waits for.
         | ["_ml", "agents", _, "_execute"] => Kind::Manager,
+        // Its job reads the databases, and a new datasource wakes it.
+        ["geospatial", "ip2geo", ..] if write => Kind::Manager,
         // A model is called from the node that is asked.
         ["_alerting", "monitors", "_search"]
         | ["_ism", "explain", ..]
@@ -47,7 +49,8 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         ["_asynchronous_search", rest @ ..] => asynchronous(rest),
         ["_knn", "stats", ..]
         | ["_knn", _, "stats", ..]
-        | ["_security", "api", "certificates", ..] => Kind::NodesStats,
+        | ["_security", "api", "certificates", ..]
+        | ["geospatial", "_upload", "stats"] => Kind::NodesStats,
         // Every data node reads the copies it has.
         ["_knn", "warmup" | "clear_cache", _] | ["_refresh_search_analyzers", _] => Kind::Broadcast,
         _ => Kind::Local,

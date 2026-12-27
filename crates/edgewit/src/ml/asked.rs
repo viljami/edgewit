@@ -37,8 +37,9 @@ const AT_ONCE: usize = 8;
 /// wrong for.
 pub(crate) async fn ask(node: &Node, models: &mut Models, caller: Option<&Subject>) {
     let requests = models.requests();
-    let of_memory = |request: &&Request| is_of_memory(&request.wish);
-    let registry = if requests.iter().all(|request| of_memory(&request)) {
+    let without_model =
+        |request: &Request| request.wish == Wish::Place || is_of_memory(&request.wish);
+    let registry = if requests.iter().all(without_model) {
         Ok(Registry::default())
     } else {
         store::load(&node.data_dir).map_err(IndexError::from)
@@ -46,6 +47,10 @@ pub(crate) async fn ask(node: &Node, models: &mut Models, caller: Option<&Subjec
     let answers = requests.iter().map(|request| {
         let registry = registry.as_ref();
         async move {
+            // Whoever may write through the pipeline may know the places, as in OpenSearch.
+            if request.wish == Wish::Place {
+                return crate::ip2geo::places::places(node, request).await;
+            }
             allowed(caller, needed(&request.wish))?;
             if is_of_memory(&request.wish) {
                 return remembered(node, request, caller).await;
@@ -135,7 +140,7 @@ async fn answer(
         ),
         Wish::Answer(function) => return whole(node, registry, request, function).await,
         Wish::Generated => return whole(node, registry, request, "remote").await,
-        Wish::History(_) | Wish::Remembered => return Ok(Vec::new()),
+        Wish::History(_) | Wish::Remembered | Wish::Place => return Ok(Vec::new()),
     };
     let outputs = predict::ask(node, registry, &request.model, question).await?;
     read(&outputs)

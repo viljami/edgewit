@@ -5,17 +5,21 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 656,
+	"served": 652,
 	"areas": [
 		{
 			"area": "core",
 			"total": 99,
-			"served": 95,
+			"served": 91,
 			"missing": [
+				"POST /_bulk/stream",
+				"PUT /_bulk/stream",
 				"GET /_scripts/painless/_context",
 				"GET /_scripts/painless/_execute",
 				"POST /_scripts/painless/_execute",
-				"GET /favicon.ico"
+				"GET /favicon.ico",
+				"POST /{index}/_bulk/stream",
+				"PUT /{index}/_bulk/stream"
 			]
 		},
 		{
@@ -27,23 +31,29 @@
 		{
 			"area": "block_cache",
 			"total": 1,
-			"served": 1,
-			"missing": []
+			"served": 0,
+			"missing": [
+				"POST /_blockcache/prune"
+			]
 		},
 		{
 			"area": "cat",
 			"total": 36,
-			"served": 36,
-			"missing": []
+			"served": 34,
+			"missing": [
+				"GET /_cat/pit_segments",
+				"GET /_cat/pit_segments/_all"
+			]
 		},
 		{
 			"area": "cluster",
 			"total": 36,
-			"served": 33,
+			"served": 32,
 			"missing": [
 				"GET /_cluster/deployment",
 				"GET /_cluster/deployment/{deployment_id}",
-				"POST /_cluster/deployment/{deployment_id}/{action}"
+				"POST /_cluster/deployment/{deployment_id}/{action}",
+				"GET /_cluster/settings/_describe"
 			]
 		},
 		{
@@ -80,28 +90,23 @@
 		{
 			"area": "geospatial",
 			"total": 8,
-			"served": 0,
-			"missing": [
-				"GET /_plugins/geospatial/_upload/stats",
-				"POST /_plugins/geospatial/geojson/_upload",
-				"PUT /_plugins/geospatial/geojson/_upload",
-				"GET /_plugins/geospatial/ip2geo/datasource",
-				"DELETE /_plugins/geospatial/ip2geo/datasource/{name}",
-				"GET /_plugins/geospatial/ip2geo/datasource/{name}",
-				"PUT /_plugins/geospatial/ip2geo/datasource/{name}",
-				"PUT /_plugins/geospatial/ip2geo/datasource/{name}/_settings"
-			]
+			"served": 8,
+			"missing": []
 		},
 		{
 			"area": "indices",
 			"total": 123,
-			"served": 118,
+			"served": 114,
 			"missing": [
 				"POST /_tier/_cancel/{index}",
 				"GET /_tier/all",
+				"GET /_upgrade",
+				"POST /_upgrade",
 				"GET /{index}/_tier",
 				"POST /{index}/_tier/hot",
-				"POST /{index}/_tier/warm"
+				"POST /{index}/_tier/warm",
+				"GET /{index}/_upgrade",
+				"POST /{index}/_upgrade"
 			]
 		},
 		{

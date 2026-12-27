@@ -9,10 +9,7 @@ use std::{
     time::Duration,
 };
 
-use axum::{
-    body::Bytes,
-    http::{HeaderMap, Method, StatusCode, Uri, header},
-};
+use axum::http::{HeaderMap, StatusCode, Uri, header};
 use edgewit_ml::Refusal;
 use http_body_util::BodyExt as _;
 use regex::Regex;
@@ -20,11 +17,7 @@ use ring::digest::{Context, SHA256};
 use tokio::time::timeout;
 
 use super::blocking;
-use crate::{
-    ml::Ml,
-    notifications::connect::{Failure, Stream},
-    outbound::exchange,
-};
+use crate::{ml::Ml, notifications::connect::Failure, outbound::get};
 
 /// How often a server may send on to another address.
 const MOST_MOVES: usize = 5;
@@ -177,34 +170,18 @@ impl Ml {
         address: &Address,
         url: &Uri,
     ) -> Result<axum::http::Response<hyper::body::Incoming>, Refusal> {
-        let is_encrypted = match url.scheme_str() {
-            Some("https") => true,
-            Some("http") => false,
-            _ => return Err(failed("its address has to be [https], [http] or [file]")),
-        };
-        let host = url.host().unwrap_or_default();
-        let port = url
-            .port_u16()
-            .unwrap_or(if is_encrypted { 443 } else { 80 });
-        let opened = self
-            .connections
-            .open_within(host, port, PATIENCE, address.is_private);
-        let stream = opened.await.map_err(|failure| match failure {
+        if !matches!(url.scheme_str(), Some("https" | "http")) {
+            return Err(failed("its address has to be [https], [http] or [file]"));
+        }
+        let answer = get(&self.connections, url, PATIENCE, address.is_private).await;
+        answer.map_err(|failure| match failure {
             Failure::Private => failed(format!(
-                "{host} has a private address: see [{}]",
+                "{} has a private address: see [{}]",
+                url.host().unwrap_or_default(),
                 crate::ml::settings::PRIVATE
             )),
-            Failure::Other(why) => failed(why),
-        })?;
-        let stream: Box<dyn Stream> = if is_encrypted {
-            let encrypted = self.connections.encrypt(host, stream).await;
-            Box::new(encrypted.map_err(failed)?)
-        } else {
-            Box::new(stream)
-        };
-        let answer = exchange(stream, url, Method::GET, HeaderMap::new(), Bytes::new());
-        let answer = timeout(PATIENCE, answer).await.map_err(failed)?;
-        answer.map_err(failed)
+            failure => failed(failure.why()),
+        })
     }
 }
 
