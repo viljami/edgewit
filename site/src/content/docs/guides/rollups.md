@@ -82,7 +82,7 @@ delete the index.
 | `source_index` | The index to read. Wildcards and commas work. It may be the target of another job: hours become days |
 | `target_index` | The index to write. It is created if it is not there. `{{ctx.source_index}}-hourly` puts the name of the source in it |
 | `dimensions` | What to group by: first a `date_histogram`, then any `terms` and `histogram` |
-| `metrics` | What to keep of each number: `min`, `max`, `sum`, `avg` and `value_count` |
+| `metrics` | What to keep of each number: `min`, `max`, `sum`, `avg` and `value_count`; or of any field, [`cardinality`](#count-each-visitor-once) |
 | `schedule` | When to run: an `interval`, or a `cron` expression with a `timezone` |
 | `page_size` | How many summaries to compute at once, up to 10,000. Take fewer on a small machine |
 | `continuous` | Whether to go on after the first run. `false` without it |
@@ -106,8 +106,8 @@ everything in the first half.
 
 `size` must be 0, because the readings are not there.
 
-- **Aggregations:** `terms`, `histogram` and `date_histogram` on the dimensions; `min`, `max`, `sum`, `avg` and
-  `value_count` on what the job keeps. [Pipeline aggregations](../aggregations/) such as `max_bucket` and `derivative`
+- **Aggregations:** `terms`, `histogram` and `date_histogram` on the dimensions; `min`, `max`, `sum`, `avg`,
+  `value_count` and `cardinality` on what the job keeps. [Pipeline aggregations](../aggregations/) such as `max_bucket` and `derivative`
   work on top.
 - **Queries:** `term` and `terms` on a `terms` dimension, `range` on any dimension, `match_phrase`, and `query_string`
   that names its fields, such as `sensor.keyword:attic`. Combine them with `bool`, `boosting`, `dis_max` and `constant_score`.
@@ -121,6 +121,37 @@ Could not find a rollup job that can answer this query because [missing max aggr
 Several jobs may write to the same target, such as one by hour and one by day. The one with the widest buckets that
 can answer does. Send a query with such searches, if only `match_all`: without one, OpenSearch and Edgewit read the
 summaries of every job.
+
+## Count each visitor once
+
+Visitors of the hours do not add up to those of the day: who came at eight and at nine is one visitor. The metric
+`cardinality` (vNEXT) keeps a sketch of who was there, a HyperLogLog++, and sketches can be put together:
+
+```json
+"metrics": [{"source_field": "visitor", "metrics": [{"cardinality": {"precision_threshold": 1000}}]}]
+```
+
+Ask as you would ask the readings, for any stretch of time:
+
+```json
+{"size": 0, "aggs": {"visitors": {"cardinality": {"field": "visitor"}}}}
+```
+
+The answer is what a `cardinality` with the same `precision_threshold` over the readings says. The threshold also sets
+the size of each summary:
+
+| `precision_threshold` | Exact up to | Typical error past it | A sketch takes at most |
+|---|---|---|---|
+| 100 | 192 values | 3.3% | 1 KB |
+| 1,000 | 1,536 | 1.1% | 8 KB |
+| 3,000, the default | 3,072 | 0.8% | 16 KB |
+
+Choose it once. A daily job that reads the target of an hourly one needs the same threshold, and a job's metrics cannot
+change.
+
+The target keeps the sketch in `visitor.hll`, a field of the type `hll`. You can write such a field yourself, with
+`{"type": "hll", "precision": 13}` in the mapping and sketches in Base64 from another index of the same precision. Only
+`cardinality` makes sense of it.
 
 ## See how far it is
 
@@ -160,5 +191,4 @@ A changed job starts from the beginning unless the body has the `metadata_id` th
 Take a rollup for measurements over time. Take a [transform](../transforms/) for documents about things, such as one for
 each customer with what they spent: its target is a plain index that any search reads.
 
-Compared with OpenSearch, the metric `cardinality` is missing. The other differences are in the
-[compatibility table](../../reference/compatibility/).
+The differences from OpenSearch are in the [compatibility table](../../reference/compatibility/).
