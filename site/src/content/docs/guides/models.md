@@ -115,6 +115,33 @@ you have one) in `credential`, and `region` and `service_name` in `parameters`:
 | `retry_backoff_policy` | `constant` | `constant`, `exponential_equal_jitter` or `exponential_full_jitter` |
 | `retry_timeout_seconds` | 30 | How long all retries may take together |
 
+## How the models are doing
+
+Each node counts what it does with its models from its start on: how often a model was called, and how often that failed.
+
+```sh
+curl localhost:9200/_plugins/_ml/stats
+curl localhost:9200/_plugins/_ml/stats/ml_request_count,ml_failure_count
+```
+
+The profile of the models that a node can call says how long the last 100 calls took, in milliseconds:
+
+```sh
+curl localhost:9200/_plugins/_ml/profile/models/embedder
+```
+
+```json
+{"nodes": {"…": {"models": {"embedder": {
+  "model_state": "DEPLOYED", "worker_nodes": ["…"], "target_worker_nodes": ["…"],
+  "model_inference_stats": {"count": 100, "max": 212.4, "min": 38.1, "average": 61.7, "p50": 55.2, "p90": 90.3, "p99": 180.9},
+  "predict_request_stats": {"count": 100, "max": 212.6, "min": 38.2, "average": 61.8, "p50": 55.3, "p90": 90.4, "p99": 181.1}
+}}}}}
+```
+
+`model_inference_stats` is what the model took when it answered, and `predict_request_stats` the whole request, also when it failed.
+With `?view=model` the nodes are listed under each model. `GET /_plugins/_ml/profile/tasks` shows models that are being registered or
+deployed.
+
 ## Keep keys safe
 
 - **A credential is never shown again.** Not in the connector, not in a search, not to an administrator. To change it, send
@@ -135,6 +162,7 @@ you have one) in `credential`, and `region` and `service_name` in `parameters`:
 | `cluster:admin/opensearch/ml/register_model`, `…/models/*`, `…/deploy_model`, `…/undeploy_models` | Work with models |
 | `cluster:admin/opensearch/ml/register_model_group`, `…/update_model_group`, `…/model_groups/*` | Work with model groups |
 | `cluster:admin/opensearch/ml/tasks/*` | Read and remove tasks |
+| `cluster:admin/opensearch/ml/stats/nodes`, `…/profile/nodes` | See how the models are doing |
 
 A user who may call models may call each of them: there are no owners of models and connectors, and the settings that would
 turn that on are refused.

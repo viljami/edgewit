@@ -5,7 +5,11 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 677,
+<<<<<<< HEAD
+	"served": 671,
+=======
+	"served": 654,
+>>>>>>> 03fea4ca (docs(site): how the models are doing)
 	"areas": [
 		{
 			"area": "core",
@@ -90,8 +94,17 @@
 		{
 			"area": "geospatial",
 			"total": 8,
-			"served": 8,
-			"missing": []
+			"served": 0,
+			"missing": [
+				"GET /_plugins/geospatial/_upload/stats",
+				"POST /_plugins/geospatial/geojson/_upload",
+				"PUT /_plugins/geospatial/geojson/_upload",
+				"GET /_plugins/geospatial/ip2geo/datasource",
+				"DELETE /_plugins/geospatial/ip2geo/datasource/{name}",
+				"GET /_plugins/geospatial/ip2geo/datasource/{name}",
+				"PUT /_plugins/geospatial/ip2geo/datasource/{name}",
+				"PUT /_plugins/geospatial/ip2geo/datasource/{name}/_settings"
+			]
 		},
 		{
 			"area": "indices",
@@ -140,8 +153,15 @@
 		{
 			"area": "knn",
 			"total": 11,
-			"served": 11,
-			"missing": []
+			"served": 5,
+			"missing": [
+				"GET /_plugins/_knn/models/_search",
+				"POST /_plugins/_knn/models/_search",
+				"POST /_plugins/_knn/models/_train",
+				"DELETE /_plugins/_knn/models/{model_id}",
+				"GET /_plugins/_knn/models/{model_id}",
+				"POST /_plugins/_knn/models/{model_id}/_train"
+			]
 		},
 		{
 			"area": "list",
@@ -152,16 +172,13 @@
 		{
 			"area": "ltr",
 			"total": 47,
-			"served": 45,
-			"missing": [
-				"GET /_plugins/_ltr/{node_id}/stats",
-				"GET /_plugins/_ltr/{node_id}/stats/{stat}"
-			]
+			"served": 47,
+			"missing": []
 		},
 		{
 			"area": "ml",
 			"total": 89,
-			"served": 62,
+			"served": 76,
 			"missing": [
 				"POST /_plugins/_ml/_execute/{algorithm_name}",
 				"POST /_plugins/_ml/_train/{algorithm_name}",
@@ -171,37 +188,18 @@
 				"GET /_plugins/_ml/controllers/{model_id}",
 				"POST /_plugins/_ml/controllers/{model_id}",
 				"PUT /_plugins/_ml/controllers/{model_id}",
-				"POST /_plugins/_ml/memory_containers/{memory_container_id}/memories/sessions",
 				"POST /_plugins/_ml/models/_register_meta",
-				"POST /_plugins/_ml/models/_unload",
-				"POST /_plugins/_ml/models/_upload",
 				"POST /_plugins/_ml/models/meta",
-				"POST /_plugins/_ml/models/{model_id}/_load",
 				"POST /_plugins/_ml/models/{model_id}/_predict/stream",
-				"POST /_plugins/_ml/models/{model_id}/_unload",
 				"POST /_plugins/_ml/models/{model_id}/chunk/{chunk_number}",
-				"POST /_plugins/_ml/models/{model_id}/upload_chunk/{chunk_number}",
-				"GET /_plugins/_ml/profile",
-				"GET /_plugins/_ml/profile/models",
-				"GET /_plugins/_ml/profile/models/{model_id}",
-				"GET /_plugins/_ml/profile/tasks",
-				"GET /_plugins/_ml/profile/tasks/{task_id}",
-				"GET /_plugins/_ml/stats",
-				"GET /_plugins/_ml/stats/{stat}",
-				"GET /_plugins/_ml/{node_id}/stats",
-				"GET /_plugins/_ml/{node_id}/stats/{stat}"
+				"POST /_plugins/_ml/models/{model_id}/upload_chunk/{chunk_number}"
 			]
 		},
 		{
 			"area": "neural",
 			"total": 4,
-			"served": 0,
-			"missing": [
-				"GET /_plugins/_neural/stats",
-				"GET /_plugins/_neural/stats/{stat}",
-				"GET /_plugins/_neural/{node_id}/stats",
-				"GET /_plugins/_neural/{node_id}/stats/{stat}"
-			]
+			"served": 4,
+			"missing": []
 		},
 		{
 			"area": "nodes",
@@ -224,16 +222,23 @@
 		{
 			"area": "ppl",
 			"total": 4,
-			"served": 4,
-			"missing": []
+			"served": 1,
+			"missing": [
+				"POST /_plugins/_ppl/_explain",
+				"GET /_plugins/_ppl/stats",
+				"POST /_plugins/_ppl/stats"
+			]
 		},
 		{
 			"area": "query",
 			"total": 5,
-			"served": 3,
+			"served": 0,
 			"missing": [
+				"GET /_plugins/_query/_datasources",
 				"POST /_plugins/_query/_datasources",
-				"PUT /_plugins/_query/_datasources"
+				"PUT /_plugins/_query/_datasources",
+				"DELETE /_plugins/_query/_datasources/{datasource_name}",
+				"GET /_plugins/_query/_datasources/{datasource_name}"
 			]
 		},
 		{
@@ -326,8 +331,13 @@
 		{
 			"area": "sql",
 			"total": 6,
-			"served": 6,
-			"missing": []
+			"served": 2,
+			"missing": [
+				"PUT /_plugins/_query/settings",
+				"POST /_plugins/_sql/_explain",
+				"GET /_plugins/_sql/stats",
+				"POST /_plugins/_sql/stats"
+			]
 		},
 		{
 			"area": "tasks",
