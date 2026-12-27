@@ -291,5 +291,14 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_plugins/_transform/{id}/_stop", &["post"]),
     ("/_plugins/geospatial/_upload/stats", &["get"]),
     ("/_plugins/geospatial/geojson/_upload", &["post", "put"]),
+    ("/_plugins/geospatial/ip2geo/datasource", &["get"]),
+    (
+        "/_plugins/geospatial/ip2geo/datasource/{name}",
+        &["delete", "get", "put"],
+    ),
+    (
+        "/_plugins/geospatial/ip2geo/datasource/{name}/_settings",
+        &["put"],
+    ),
     ("/_plugins/ubi/initialize", &["post"]),
 ];

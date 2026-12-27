@@ -44,6 +44,7 @@ mod hybrid;
 mod import;
 mod inactive;
 mod index_blocks;
+mod ip2geo;
 mod ism_actions;
 mod joined;
 mod learning_to_rank;

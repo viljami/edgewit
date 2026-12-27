@@ -151,6 +151,7 @@ mod ingest_processors;
 mod ingest_user_agent;
 mod intervals;
 mod ip;
+mod ip2geo;
 mod ism;
 mod ism_actions;
 mod ism_filter;

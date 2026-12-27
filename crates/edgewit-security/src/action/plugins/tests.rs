@@ -155,6 +155,21 @@ fn uploads_of_maps_need_what_they_do() {
     assert_eq!(classify("GET", path), needed);
 }
 
+#[rstest]
+#[case::list("GET", "", "cluster:admin/geospatial/datasource/get")]
+#[case::see("GET", "/d", "cluster:admin/geospatial/datasource/get")]
+#[case::create("PUT", "/d", "cluster:admin/geospatial/datasource/put")]
+#[case::remove("DELETE", "/d", "cluster:admin/geospatial/datasource/delete")]
+#[case::change("PUT", "/d/_settings", "cluster:admin/geospatial/datasource/update")]
+fn datasources_need_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] action: &'static str,
+) {
+    let path = format!("/_plugins/geospatial/ip2geo/datasource{path}");
+    assert_eq!(classify(method, &path), cluster(&[action]));
+}
+
 #[test]
 fn the_counts_of_saved_objects_need_no_permission() {
     let path = "/_plugins/_observability/_local/stats";
