@@ -62,3 +62,40 @@ async fn an_agent_finds_what_its_user_may_read_on_every_node() {
         assert_eq!(owners(&task["response"]), of_kirk);
     }
 }
+
+/// The cluster's state changes while agents begin. None of their tasks is lost to a state that did not have it yet.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_task_outlives_the_changes_around_it() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    cluster.call(at, Method::PUT, "/notes", Some("{}")).await;
+    let find = json!({"index": "notes", "query": {"size": 1}}).to_string();
+    let agent = json!({"name": "finder", "agent_id": "finder", "type": "flow", "tools": [
+        {"type": "SearchIndexTool", "parameters": {"input": find}},
+    ]});
+    let register = "/_plugins/_ml/agents/_register";
+    let agent = agent.to_string();
+    let (status, answer) = cluster.call(at, Method::POST, register, Some(&agent)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+
+    let run = "/_plugins/_ml/agents/finder/_execute?async=true";
+    let begin = async || {
+        let given = r#"{"parameters": {}}"#;
+        let (status, begun) = cluster.call(at, Method::POST, run, Some(given)).await;
+        assert_eq!(status, StatusCode::OK, "{begun}");
+        begun["task_id"].as_str().expect("an id").to_owned()
+    };
+    let change = async |n: usize| {
+        let alias = format!("/notes/_alias/a{n}");
+        cluster.call(at, Method::PUT, &alias, None).await;
+    };
+    let runs = futures_util::future::join_all((0..24).map(|_| begin()));
+    let changes = futures_util::future::join_all((0..24).map(change));
+    let (tasks, _) = tokio::join!(runs, changes);
+    for task in tasks {
+        let path = format!("/_plugins/_ml/tasks/{task}");
+        cluster
+            .wait(at, &path, |task| task["state"] == "COMPLETED")
+            .await;
+    }
+}

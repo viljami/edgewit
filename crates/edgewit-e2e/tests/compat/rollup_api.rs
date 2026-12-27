@@ -279,6 +279,19 @@ fn assert_same(expected: &Value, actual: &Value, path: &str) {
     }
 }
 
+/// The finished job `id`. OpenSearch says that it has finished a moment before it disables it.
+async fn disabled(id: &str) -> Value {
+    let mut job = Value::Null;
+    for _ in 0..40 {
+        job = call(Method::GET, &jobs(id), None).await.1;
+        if job["rollup"]["enabled"] == false {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    job
+}
+
 #[tokio::test]
 async fn a_rollup_index_answers_aggregations_as_its_source_does() {
     let source = unique_name("rollup-src");
@@ -324,7 +337,7 @@ async fn a_rollup_index_answers_aggregations_as_its_source_does() {
         2 * 24 * 6 * 3 - 124
     );
     assert_eq!(metadata["stats"]["rollups_indexed"], 2 * 24 * 3);
-    let (_, finished) = call(Method::GET, &jobs(&id), None).await;
+    let finished = disabled(&id).await;
     // Created, given its metadata id by the first run, and disabled after it.
     assert_eq!(
         (&finished["_version"], &finished["rollup"]["enabled"]),

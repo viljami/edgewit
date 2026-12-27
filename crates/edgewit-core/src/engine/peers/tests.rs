@@ -15,6 +15,7 @@ use crate::{
     error::IndexError,
     ism::Policy,
     progress::Progress,
+    rollup::run::Document,
     routing::Placement,
     settings::HIDDEN,
 };
@@ -32,7 +33,7 @@ impl Peers for Oldest {
         unreachable!()
     }
 
-    fn index(&self, _: &str, _: Vec<(String, Value)>) -> Result<(), String> {
+    fn index(&self, _: &str, _: Vec<Document>) -> Result<(), String> {
         unreachable!()
     }
 

@@ -5,13 +5,14 @@ use std::sync::Arc;
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{job_of, search};
+use super::{fields::Fields, pick, rewrite};
 use crate::{
     catalog::{Catalog, IndexMeta},
-    engine::Engine,
-    error::ErrorKind,
+    engine::{Engine, index_from},
+    error::{ErrorKind, IndexError},
     mapping::Mappings,
     rollup::Job,
+    search::{SearchResult, request},
     shard::Change,
 };
 
@@ -70,14 +71,35 @@ fn source_search(engine: &Engine, body: &Value) -> Value {
     )
 }
 
+/// The aggregations of a search on `expr`, rewritten for one of `jobs`.
 fn rollup_search(
     engine: &Engine,
-    job: &Job,
+    expr: &str,
+    jobs: &[Job],
     body: &Value,
-) -> Result<Value, crate::error::IndexError> {
-    let targets = engine.targets("dst").unwrap();
-    search(&targets, job, body.to_string().as_bytes())
-        .map(|result| Value::Object(result.aggregations.unwrap_or_default()))
+) -> Result<SearchResult, IndexError> {
+    let targets = engine.targets(expr).unwrap();
+    let mut indices: Vec<&IndexMeta> = targets.iter().map(|(meta, _)| meta).collect();
+    indices.dedup_by(|one, other| one.name == other.name);
+    let text = body.to_string();
+    let node = request::body(text.as_bytes())?;
+    let mut parsed = request::search(node.as_ref(), None, None)?;
+    rewrite(&indices, jobs, &mut parsed, text.as_bytes())?;
+    crate::search::search(&targets, &parsed)
+}
+
+fn aggregations(found: SearchResult) -> Value {
+    Value::Object(found.aggregations.unwrap_or_default())
+}
+
+/// The error as OpenSearch gives it for a shard.
+fn refusal(error: &IndexError) -> Value {
+    let cause = error
+        .detail
+        .as_ref()
+        .and_then(|detail| detail.cause.as_ref());
+    let cause = cause.map_or(error, |cause| cause);
+    json!({"status": 400, "type": cause.kind.as_str(), "reason": cause.reason})
 }
 
 /// Equal, with floats compared to a relative 1e-9.
@@ -128,22 +150,22 @@ fn a_rollup_search_answers_as_the_source_does(#[case] body: Value) {
     let dir = tempfile::tempdir().unwrap();
     let (engine, job) = rolled_up(dir.path());
     let expected = source_search(&engine, &body);
-    let actual = rollup_search(&engine, &job, &body).unwrap();
-    assert_same(&expected, &actual, "aggregations");
+    let found = rollup_search(&engine, "dst", &[job], &body).unwrap();
+    assert_same(&expected, &aggregations(found), "aggregations");
 }
 
 #[rstest]
 #[case::no_size(json!({"aggs": {}}), "Rollup search must have size explicitly set to 0, but found -1")]
 #[case::size(json!({"size": 10}), "Rollup search must have size explicitly set to 0, but found 10")]
-#[case::percentiles(json!({"size": 0, "aggs": {"p": {"percentiles": {"field": "v"}}}}), "The percentiles aggregation is not currently supported in rollups")]
-#[case::finer(json!({"size": 0, "aggs": {"h": {"date_histogram": {"field": "t", "fixed_interval": "30m"}}}}), "Edgewit can aggregate rollup job [h] only into date histogram intervals that are multiples of its own")]
-#[case::not_a_dimension(json!({"size": 0, "query": {"term": {"v": 1}}}), "The field [v] is not a dimension of rollup job [h]")]
-#[case::not_kept(json!({"size": 0, "aggs": {"m": {"min": {"field": "s"}}}}), "Rollup job [h] does not keep [min] for field [s]")]
-#[case::full_text(json!({"size": 0, "query": {"match": {"s": "s0"}}}), "The match query is not currently supported in rollups")]
+#[case::bare_words(json!({"size": 0, "query": {"query_string": {"query": "s0"}}}), BARE)]
+#[case::bare_beside_named(json!({"size": 0, "query": {"query_string": {"query": "s:s0 s1"}}}), BARE)]
+#[case::every_field(json!({"size": 0, "query": {"query_string": {"query": "s0", "fields": ["*"]}}}), BARE)]
+#[case::no_fields(json!({"size": 0, "query": {"query_string": {"query": "s0", "fields": []}}}), BARE)]
+#[case::values(json!({"size": 0, "query": {"range": {"v": {"gte": 5}}}}), "Could not find a rollup job that can answer this query because [missing grouping on v]")]
 fn what_a_rollup_cannot_answer_is_refused(#[case] body: Value, #[case] reason: &str) {
     let dir = tempfile::tempdir().unwrap();
     let (engine, job) = rolled_up(dir.path());
-    let err = rollup_search(&engine, &job, &body).unwrap_err();
+    let err = rollup_search(&engine, "dst", &[job], &body).unwrap_err();
     assert_eq!(
         (err.kind, err.reason.as_str(), err.index.as_deref()),
         (
@@ -157,21 +179,177 @@ fn what_a_rollup_cannot_answer_is_refused(#[case] body: Value, #[case] reason: &
     assert_eq!(cause.reason, reason);
 }
 
+/// What Edgewit says of a text whose words have no field.
+const BARE: &str = "Edgewit needs the fields of a [query_string] on a rollup index: name them in [query], [default_field] or [fields], without wildcards";
+
 #[test]
 fn rollup_and_plain_indices_cannot_be_searched_together() {
     let dir = tempfile::tempdir().unwrap();
     let (engine, job) = rolled_up(dir.path());
-    let jobs = [job.clone()];
+    let body = json!({"size": 0, "aggs": {"n": {"value_count": {"field": "v"}}}});
+    let reason = |expr: &str, jobs: &[Job]| {
+        let error = rollup_search(&engine, expr, jobs, &body).unwrap_err();
+        refusal(&error)["reason"].clone()
+    };
+    assert_eq!(reason("src,dst", &[job]), "Not all indices have rollup job");
+    let found = rollup_search(&engine, "src", &[], &body).unwrap();
+    assert_eq!(aggregations(found)["n"], json!({"value": 740}));
+}
+
+/// The target of an older release does not name its jobs.
+#[test]
+fn a_target_without_jobs_has_those_that_write_to_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, job) = rolled_up(dir.path());
+    let names = ["dst".to_owned()];
+    let forget = |meta: &mut IndexMeta| {
+        meta.mappings.meta = None;
+        Ok(())
+    };
+    engine.catalog().update(&names, forget).unwrap();
+    let body = json!({"size": 0, "aggs": {"n": {"value_count": {"field": "v"}}}});
+    let mut other = job.clone();
+    other.target_index = "else".to_owned();
+    let error = rollup_search(&engine, "dst", &[other.clone()], &body).unwrap_err();
     assert_eq!(
-        job_of(&engine.targets("src").unwrap(), &jobs).unwrap(),
-        None
+        refusal(&error)["reason"],
+        "No rollup job associated with target_index"
     );
+    let found = rollup_search(&engine, "dst", &[other, job], &body).unwrap();
+    assert_eq!(aggregations(found)["n"], json!({"value": 740}));
+}
+
+/// Of two jobs the one with the wider buckets, and with the same width the last by its id, as in OpenSearch.
+#[test]
+fn the_job_with_the_fewest_documents_answers() {
+    let dates = |interval: &str| {
+        json!({"source_index": "a", "target_index": "b", "description": "", "page_size": 1,
+        "schedule": {"interval": {"period": 1, "unit": "Days"}},
+        "dimensions": [{"date_histogram": {"source_field": "t", "fixed_interval": interval}}]})
+    };
+    let job = |id: &str, interval: &str| {
+        let body = json!({"rollup": dates(interval)}).to_string();
+        Job::parse(id, body.as_bytes(), 0).unwrap()
+    };
+    let mut asked = Fields::default();
+    asked.path("t", super::fields::Use::AnyGroups);
+    let picked = |jobs: Vec<Job>| pick(&[jobs], &asked).unwrap().id.clone();
     assert_eq!(
-        job_of(&engine.targets("dst").unwrap(), &jobs).unwrap(),
-        Some(job)
+        picked(vec![job("a", "1h"), job("b", "1d"), job("c", "2h")]),
+        "b"
     );
-    let mixed = job_of(&engine.targets("src,dst").unwrap(), &jobs).unwrap_err();
-    assert_eq!(mixed.reason, "Not all indices have rollup job");
-    let orphan = job_of(&engine.targets("dst").unwrap(), &[]).unwrap_err();
-    assert_eq!(orphan.reason, "Not all indices have rollup job");
+    assert_eq!(picked(vec![job("b", "1h"), job("a", "60m")]), "b");
+    assert_eq!(picked(vec![job("a", "x"), job("b", "1h")]), "b");
+}
+
+/// Nor is a job picked: every summary is a document then.
+#[test]
+fn a_search_that_names_no_field_stays_as_it_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, job) = rolled_up(dir.path());
+    let target = engine.catalog().get("dst").unwrap();
+    for query in [json!({}), json!({"query": {"match_all": {}}})] {
+        let mut body = query;
+        body["size"] = json!(0);
+        let text = body.to_string();
+        let node = request::body(text.as_bytes()).unwrap();
+        let mut parsed = request::search(node.as_ref(), None, None).unwrap();
+        let jobs = std::slice::from_ref(&job);
+        let sent = rewrite(&[&target], jobs, &mut parsed, text.as_bytes()).unwrap();
+        assert_eq!(sent, None, "{body}");
+    }
+}
+
+/// OpenSearch 3.10.1 fails an order by an average with a 500.
+#[test]
+fn buckets_are_ordered_by_an_average() {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, job) = rolled_up(dir.path());
+    let body = json!({"size": 0, "aggs": {"s": {
+        "terms": {"field": "s", "order": {"m": "desc"}}, "aggs": {"m": {"avg": {"field": "v"}}}
+    }}});
+    let expected = source_search(&engine, &body);
+    let found = rollup_search(&engine, "dst", &[job], &body).unwrap();
+    assert_same(&expected, &aggregations(found), "aggregations");
+}
+
+/// Jobs that OpenSearch 3.10.1 ran over the same documents, with what came of each, and searches of their targets with
+/// its answers. The compat tests ask it again.
+const LIST: &str = include_str!("../runs.json");
+
+/// An engine with the indices of the list, the runs one after the other, and what each came to.
+fn listed(engine: &Engine, list: &Value) -> Vec<String> {
+    let create = |name: &str, body: &Value| {
+        let meta = index_from(name, body.to_string().as_bytes()).unwrap();
+        engine.catalog().create(meta).unwrap();
+    };
+    create("rl-source", &json!({"mappings": list["mappings"]}));
+    for (name, body) in list["indices"].as_object().unwrap() {
+        create(name, body);
+    }
+    let (_, shard) = engine.index_for("rl-source", "0").unwrap();
+    for (id, document) in list["documents"].as_array().unwrap().iter().enumerate() {
+        let source = document.to_string();
+        let written = shard.write(&id.to_string(), |_| Ok(Change::Index(source)));
+        written.unwrap();
+    }
+    shard.refresh().unwrap();
+    let mut others = Vec::new();
+    for (at, runs) in list["runs"].as_array().unwrap().iter().enumerate() {
+        for run in runs.as_array().unwrap() {
+            let name = run[0].as_str().unwrap();
+            let mut job = json!({
+                "source_index": "rl-source", "target_index": format!("rl-t-{name}"), "description": "d",
+                "page_size": 100, "schedule": {"interval": {"period": 1, "unit": "Minutes", "start_time": 0}}
+            });
+            for (key, value) in run[1].as_object().unwrap() {
+                job[key] = value.clone();
+            }
+            let body = json!({ "rollup": job }).to_string();
+            let job = Job::parse(&format!("rl-{name}"), body.as_bytes(), 0).unwrap();
+            engine.rollups().create(job, 0).unwrap();
+        }
+        engine.run_rollups(i64::try_from(at + 1).unwrap() * HOUR);
+        for run in runs.as_array().unwrap() {
+            let id = format!("rl-{}", run[0].as_str().unwrap());
+            let state = engine.rollups().get(&id).unwrap().explain()["rollup_metadata"].clone();
+            let found = json!({
+                "status": state["status"], "failure": state["failure_reason"],
+                "pages": state["stats"]["pages_processed"], "documents": state["stats"]["documents_processed"],
+                "rollups": state["stats"]["rollups_indexed"],
+            });
+            if found != run[2] {
+                others.push(format!("{id}\n  {}\n  {found}", run[2]));
+            }
+        }
+    }
+    others
+}
+
+#[test]
+fn jobs_and_searches_come_to_what_is_listed() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::new(
+        Arc::new(Catalog::open(dir.path()).unwrap()),
+        dir.path(),
+        15 << 20,
+    );
+    engine.recover().unwrap();
+    let list: Value = serde_json::from_str(LIST).unwrap();
+    let mut others = listed(&engine, &list);
+    // The server reads the values of a lookup before the search.
+    let is_lookup = |body: &Value| body.pointer("/query/terms/k/index").is_some();
+    let searches = list["searches"].as_array().unwrap().iter();
+    for case in searches.filter(|case| !is_lookup(&case[1])) {
+        let found = match rollup_search(&engine, case[0].as_str().unwrap(), &[], &case[1]) {
+            Ok(found) => {
+                json!({"total": found.total.map(|(total, _)| total), "aggregations": found.aggregations})
+            }
+            Err(error) => refusal(&error),
+        };
+        if found != case[2] {
+            others.push(format!("{} {}\n  {}\n  {found}", case[0], case[1], case[2]));
+        }
+    }
+    assert!(others.is_empty(), "{}", others.join("\n"));
 }

@@ -1,7 +1,7 @@
 use rstest::rstest;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::{error::IndexError, ism::Policy};
+use crate::ism::Policy;
 
 /// Actions of a policy with OpenSearch 3.10.1's answer: how the policy shows them, or the error with its cause and place.
 /// The compat tests ask OpenSearch the same list again.
@@ -15,19 +15,7 @@ fn policy(action: &str) -> String {
     )
 }
 
-pub(in crate::ism) fn told(error: &IndexError) -> Value {
-    let mut told = json!({"type": error.kind.as_str(), "reason": error.reason});
-    let detail = error.detail.as_deref();
-    if let Some(cause) =
-        detail.and_then(|detail| detail.caused_by.as_ref().or(detail.cause.as_ref()))
-    {
-        told["cause"] = json!(cause.reason);
-    }
-    if let Some(at) = detail.and_then(|detail| detail.position) {
-        told["at"] = json!([at.line, at.col]);
-    }
-    told
-}
+pub(in crate::ism) use crate::error::told::listed as told;
 
 #[test]
 fn an_action_is_read_as_listed() {
@@ -49,15 +37,19 @@ fn an_action_is_read_as_listed() {
     assert!(others.is_empty(), "{}", others.join("\n"));
 }
 
-/// OpenSearch takes both; Edgewit's rollup jobs have neither.
+/// OpenSearch takes both, and then fails to make the job.
 #[rstest]
-#[case("routing_field", r#""host""#)]
-#[case("target_index_settings", "{}")]
-fn a_rollup_says_what_edgewit_does_not_support(#[case] key: &str, #[case] value: &str) {
-    let action = format!("{{\"rollup\": {{\"ism_rollup\": {{\"{key}\": {value}}}}}}}");
+#[case("number_of_shards", " did you mean [index.number_of_shards]?")]
+#[case("index.foo", "")]
+fn a_rollup_has_settings_that_an_index_can_have(#[case] name: &str, #[case] hint: &str) {
+    let action = format!(
+        r#"{{"rollup": {{"ism_rollup": {{"description": "d", "target_index": "t", "page_size": 5,
+        "dimensions": [{{"date_histogram": {{"source_field": "ts", "fixed_interval": "1h"}}}}],
+        "target_index_settings": {{"{name}": 2}}}}}}}}"#
+    );
     let error = Policy::parse("p", policy(&action).as_bytes(), 0).unwrap_err();
-    let text = format!("Edgewit does not support [{key}] in a rollup job");
-    assert_eq!(error.reason, text);
+    let text = format!("unknown setting [{name}]{hint}");
+    assert!(error.reason.starts_with(&text), "{}", error.reason);
 }
 
 /// OpenSearch passes over it, and then misses the `count`.

@@ -126,8 +126,98 @@ fn explain_is_null_before_the_first_run() {
     let jobs = loaded(dir.path());
     let entry = jobs.create(job("a", NOW), NOW).unwrap();
     assert_eq!(
-        entry.explain(3_600_000),
+        entry.explain(),
         serde_json::json!({"metadata_id": null, "rollup_metadata": null})
+    );
+}
+
+#[test]
+fn a_job_is_replaced_by_a_new_version_of_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let jobs = loaded(dir.path());
+    let missing = jobs.replace(job("a", NOW), (0, 1), NOW).unwrap_err();
+    assert_eq!(
+        (missing.kind, missing.reason.as_str()),
+        (ErrorKind::StatusException, "Rollup not found")
+    );
+    jobs.create(job("a", NOW), NOW).unwrap();
+    jobs.finish_run("a", NOW, |entry| {
+        entry.meta.metadata_id = Some("m".to_owned());
+        entry.meta.status = Some(Status::Finished);
+    })
+    .unwrap();
+    let old = jobs.get("a").unwrap();
+    let seq_no = i64::try_from(old.seq_no).unwrap();
+
+    let mut other = job("a", NOW);
+    (other.continuous, other.target_index) = (true, "else".to_owned());
+    let refused = jobs.replace(other, (seq_no, 1), NOW).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.reason.as_str()),
+        (
+            ErrorKind::RefusedStatusException,
+            "Not allowed to modify [continuous, target_index]"
+        )
+    );
+    for (version, given) in [
+        ((seq_no + 1, 1), "required seqNo [2], primary term [1]"),
+        ((seq_no, 2), "required seqNo [1], primary term [2]"),
+        ((-1, 1), "required seqNo [-1], primary term [1]"),
+    ] {
+        let refused = jobs.replace(job("a", NOW), version, NOW).unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::VersionConflictEngineException);
+        let why = format!(
+            "[a]: version conflict, {given}. current document has seqNo [1] and primary term [1]"
+        );
+        assert_eq!(refused.reason, why);
+    }
+    assert_eq!(jobs.get("a").unwrap(), old, "none of them changed it");
+
+    let mut new = job("a", NOW + 5);
+    (new.page_size, new.metadata_id) = (20, Some("m".to_owned()));
+    let kept = jobs.replace(new.clone(), (seq_no, 1), NOW).unwrap();
+    assert_eq!((kept.version, kept.seq_no), (3, 2));
+    assert_eq!(
+        kept.meta.status,
+        Some(Status::Finished),
+        "it names its state"
+    );
+    assert_eq!(kept.meta.next_run, NOW + 5);
+    assert_eq!(jobs.get("a").unwrap(), kept);
+    let mut other = new.clone();
+    other.metadata_id = Some("n".to_owned());
+    for (seq_no, new) in [
+        (2, other),
+        (
+            3,
+            Job {
+                metadata_id: None,
+                ..new
+            },
+        ),
+    ] {
+        let fresh = jobs.replace(new, (seq_no, 1), NOW).unwrap();
+        assert_eq!((fresh.meta.status, fresh.meta.metadata_id), (None, None));
+    }
+}
+
+#[test]
+fn the_end_of_a_window_without_an_interval_is_unknown() {
+    let dir = tempfile::tempdir().unwrap();
+    let jobs = loaded(dir.path());
+    let mut entry = jobs.create(job("a", NOW), NOW).unwrap();
+    entry.job.continuous = true;
+    entry.meta.metadata_id = Some("m".to_owned());
+    entry.meta.next_window_start = Some(0);
+    let window = |entry: &Entry| entry.explain()["rollup_metadata"]["continuous"].clone();
+    assert_eq!(
+        window(&entry),
+        serde_json::json!({"next_window_start_time": 0, "next_window_end_time": 3_600_000})
+    );
+    entry.job.dimensions.clear();
+    assert_eq!(
+        window(&entry),
+        serde_json::json!({"next_window_start_time": 0, "next_window_end_time": null})
     );
 }
 

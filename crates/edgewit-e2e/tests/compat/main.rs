@@ -240,6 +240,8 @@ mod resize_refusals;
 mod rewrite;
 mod rollover;
 mod rollup_api;
+mod rollup_jobs;
+mod rollup_listed;
 mod root;
 mod routing;
 mod routing_aliases;
