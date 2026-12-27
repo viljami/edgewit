@@ -796,7 +796,7 @@ curl 'localhost:9200/articles/_search' -H 'content-type: application/json' -d '{
 - **`_source` is left out** unless the request asks for it too. `"stored_fields": "_none_"` leaves out `_id` as well.
 - **A document read by its id** has them with `?stored_fields=title,tags`, also in `_mget` and `_explain`.
 - **It takes no disk.** Edgewit reads the value from the document it keeps, so in new mappings you can leave `store` out and
-  ask for [`fields`](../search/) or `_source`.
+  ask for [`fields`](../formats-in-hits/) or `_source`.
 
 ## One bad value
 
