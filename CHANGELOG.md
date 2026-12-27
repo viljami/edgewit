@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [23.9.0](https://github.com/viljami/edgewit/compare/v23.8.0...v23.9.0) - 2026-12-27
+
+### Added
+
+- every node forgets its sign-ins on request, and the sign-in configuration is shown
+- answers without forbidden indices, and vectors read into memory before the first search
+
+### Fixed
+
+- Dashboards learns that forbidden indices are left out
+- exclusions in index names leave indices out, and /_all needs a permission
+
 ## [23.8.0](https://github.com/viljami/edgewit/compare/v23.7.0...v23.8.0) - 2026-12-27
 
 ### Added
