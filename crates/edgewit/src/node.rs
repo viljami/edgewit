@@ -7,7 +7,7 @@ use std::{
     io,
     net::SocketAddr,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
 use serde::{Deserialize, Serialize};
@@ -36,6 +36,8 @@ pub struct Node {
     pub pressure: Arc<crate::pressure::Pressure>,
     /// The asynchronous searches that this node runs and the results it keeps (ADR 0320).
     pub async_searches: Arc<crate::async_search::AsyncSearches>,
+    /// The tasks of this node, once its API is built: a shutdown stops them (ADR 0396).
+    pub tasks: OnceLock<Arc<crate::tasks::Tasks>>,
     /// What this node knows about the nodes it asked to search (ADR 0210).
     pub adaptive: Arc<crate::adaptive::Adaptive>,
     /// How many searches the nodes of each zone get (ADR 0211).
@@ -118,6 +120,7 @@ impl Default for Node {
             settings: Arc::default(),
             pipelines: Arc::default(),
             data_dir: PathBuf::from("."),
+            tasks: OnceLock::new(),
             started: now_millis(),
         }
     }
@@ -163,6 +166,7 @@ impl Node {
                 &config.indexing_pressure.memory.limit,
             )),
             adaptive: Arc::default(),
+            tasks: OnceLock::new(),
             weighted: Arc::new(crate::weighted::Store::load(&config.data_dir)?),
             decommission: Arc::new(crate::decommission::Store::load(&config.data_dir)?),
             forwarder: Arc::new(crate::forward::Forwarder::new(config).map_err(io::Error::other)?),

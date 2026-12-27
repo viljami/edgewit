@@ -7,6 +7,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/tasks/>
 
 pub mod api;
+pub mod rethrottle;
 
 use std::{
     collections::BTreeMap,
@@ -17,7 +18,7 @@ use std::{
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
-use edgewit_core::progress::{Progress, Status};
+use edgewit_core::progress::{Progress, Rate};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
@@ -212,6 +213,37 @@ impl Tasks {
             .collect()
     }
 
+    /// Forgets the result of task `id`.
+    pub fn delete(&self, id: u64) -> Deletion {
+        let mut entries = self.entries();
+        match entries.get(&id) {
+            None => Deletion::Missing,
+            Some(entry) if entry.finished.is_none() => Deletion::Running,
+            Some(_) => {
+                entries.remove(&id);
+                Deletion::Deleted
+            }
+        }
+    }
+
+    /// Sets the rate of the running bulk jobs that `wanted` accepts by id and parent, and returns them as they are now.
+    pub fn rethrottle(
+        &self,
+        rate: Rate,
+        wanted: impl Fn(u64, Option<&str>) -> bool,
+    ) -> BTreeMap<u64, Value> {
+        let entries = self.entries();
+        let running = entries.iter().filter(|(id, entry)| {
+            entry.finished.is_none() && wanted(**id, entry.parent.as_deref())
+        });
+        running
+            .filter_map(|(id, entry)| {
+                entry.progress.as_ref()?.pace().set(rate);
+                Some((*id, self.info(*id, entry, Detail::Detailed)))
+            })
+            .collect()
+    }
+
     /// Sets the description of task `id`, which a parent task takes from its part on this node (ADR 0098).
     pub fn describe(&self, id: u64, description: String) {
         if let Some(entry) = self.entries().get_mut(&id) {
@@ -238,7 +270,7 @@ impl Tasks {
         });
         if detail == Detail::Detailed {
             if let Some(progress) = &entry.progress {
-                out["status"] = status(progress.status());
+                out["status"] = status(progress);
             }
             out["description"] = entry.description.as_str().into();
         }
@@ -261,6 +293,14 @@ impl Tasks {
     }
 }
 
+/// What became of a request to forget a task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Deletion {
+    Deleted,
+    Running,
+    Missing,
+}
+
 /// A task just started: its id, and the progress its work reports to.
 #[derive(Debug)]
 pub struct Started {
@@ -270,8 +310,9 @@ pub struct Started {
 
 /// A by-query or reindex task's `status`, as OpenSearch shows it.
 #[must_use]
-pub fn status(status: Status) -> Value {
-    json!({
+pub fn status(progress: &Progress) -> Value {
+    let status = progress.status();
+    let mut shown = json!({
         "total": status.total,
         "updated": status.updated,
         "created": status.created,
@@ -280,10 +321,9 @@ pub fn status(status: Status) -> Value {
         "version_conflicts": status.version_conflicts,
         "noops": status.noops,
         "retries": {"bulk": 0, "search": 0},
-        "throttled_millis": 0,
-        "requests_per_second": -1.0,
-        "throttled_until_millis": 0,
-    })
+    });
+    rethrottle::show(progress, &mut shown);
+    shown
 }
 
 #[cfg(test)]

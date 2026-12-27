@@ -20,6 +20,7 @@ use edgewit_core::{
     bulk::{self, Operation, Payload, source_line},
     engine::{Engine, peers::Peers},
     error::{ErrorKind, IndexError},
+    progress::Progress,
     reindex::{self, Applied, Failure, Reindexed},
     restrict::restrict_meta,
 };
@@ -38,7 +39,7 @@ use crate::{
         restrictions::{self, Reader},
     },
     state::AppState,
-    tasks,
+    tasks::{self, rethrottle},
 };
 
 /// The action of the task a reindex runs as.
@@ -86,6 +87,7 @@ pub async fn post(
     let pretty = render::is_pretty(&query)?;
     let refresh = params::boolean(&query, "refresh")?.unwrap_or(false);
     let wait = tasks::api::waits(&query)?;
+    let rate = rethrottle::check(&query)?;
     let started = Instant::now();
     let reader = Reader::new(caller.as_deref());
     let request = request::parse(&query, &body)?;
@@ -105,6 +107,7 @@ pub async fn post(
             let remotes = Arc::clone(&state.node.remotes);
             let runtime = tokio::runtime::Handle::current();
             let work: tasks::api::Work = Box::new(move |progress| {
+                progress.pace().set(rate);
                 let peers = engine.peers();
                 let done = remotes.copy(&runtime, &request, progress, &mut |operations| {
                     write(
@@ -115,13 +118,14 @@ pub async fn post(
                         Some(&ingest),
                     )
                 })?;
-                Ok(done.respond(started))
+                Ok(done.respond(progress, started))
             });
             return tasks::api::run(&state.tasks, (wait, &headers), task, pretty, work).await;
         }
     };
     let description = format!("reindex from [{}] to [{}]", request.source, request.dest);
     let work: tasks::api::Work = Box::new(move |progress| {
+        progress.pace().set(rate);
         let peers = engine.peers();
         if peers.is_none()
             && let Some((dest, create)) = missing_dest(&engine, &reader, &body)
@@ -138,7 +142,7 @@ pub async fn post(
                 Some(&ingest),
             )
         })?;
-        Ok(respond(&done, started))
+        Ok(respond(&done, progress, started))
     });
     let task = (ACTION, description);
     tasks::api::run(&state.tasks, (wait, &headers), task, pretty, work).await
@@ -285,7 +289,7 @@ fn applied<'a>(items: impl Iterator<Item = &'a Value>) -> Vec<Applied> {
 }
 
 /// The response's status and body.
-fn respond(done: &Reindexed, started: Instant) -> (StatusCode, Value) {
+fn respond(done: &Reindexed, progress: &Progress, started: Instant) -> (StatusCode, Value) {
     let failures: Vec<Value> = done
         .failures
         .iter()
@@ -300,7 +304,7 @@ fn respond(done: &Reindexed, started: Instant) -> (StatusCode, Value) {
         ("version_conflicts", done.version_conflicts),
         ("noops", done.noops),
     ];
-    let (status, mut body) = answer(counters, &failures, started);
+    let (status, mut body) = answer(counters, &failures, (progress, started));
     if done.cancelled {
         body["canceled"] = CANCELED.into();
     }

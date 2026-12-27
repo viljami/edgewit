@@ -204,16 +204,6 @@ fn put_alias(index: Option<&str>, name: Option<&str>) -> Access {
     body(&[], Body::Alias { index, name })
 }
 
-/// `/_tasks…`.
-fn tasks(rest: &[&str]) -> Access {
-    cluster(match rest {
-        [] => &["cluster:monitor/tasks/lists"],
-        ["_cancel"] | [_, "_cancel"] => &["cluster:admin/tasks/cancel"],
-        [_] => &["cluster:monitor/task/get"],
-        _ => &[UNCLASSIFIED],
-    })
-}
-
 /// Endpoints whose first segment starts with `_`.
 fn system(method: &str, segments: &[&str]) -> Access {
     let reading = matches!(method, "GET" | "HEAD");
@@ -222,10 +212,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_remotestore", "_restore"] => cluster(&["cluster:admin/remotestore/restore"]),
         ["_remotestore", "stats", ..] => cluster(&["cluster:monitor/_remotestore/stats"]),
         ["_remote", "info"] => cluster(&["cluster:monitor/remote/info"]),
-        ["_nodes", rest @ ..] if rest.contains(&"stats") => {
-            cluster(&["cluster:monitor/nodes/stats"])
-        }
-        ["_nodes", ..] => cluster(&["cluster:monitor/nodes/info"]),
+        ["_nodes", rest @ ..] => nodes::action(rest),
         ["_prometheus", "metrics"] => cluster(&["cluster:monitor/prometheus/metrics"]),
         ["_cat", rest @ ..] => cat(rest),
         ["_template", ..] => templates(method, "template"),
@@ -266,7 +253,12 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_ingest", "pipeline", rest @ ..] => ingest_pipelines(method, rest),
         ["_synonyms", ..] => synonyms(method),
         ["_ingest", "processor", "grok"] => cluster(&["cluster:admin/ingest/processor/grok/get"]),
-        ["_tasks", rest @ ..] => tasks(rest),
+        ["_tasks", rest @ ..] => nodes::tasks(method, rest),
+        [
+            "_reindex" | "_update_by_query" | "_delete_by_query",
+            _,
+            "_rethrottle",
+        ] => cluster(&["cluster:admin/reindex/rethrottle"]),
         ["_refresh"] => index("indices:admin/refresh", "*"),
         ["_flush"] | ["_flush", "synced"] => index("indices:admin/flush", "*"),
         ["_forcemerge"] => index("indices:admin/forcemerge", "*"),
@@ -471,6 +463,7 @@ pub fn percent_decode(segment: &str) -> String {
 
 mod cluster_api;
 mod metrics;
+mod nodes;
 mod plugins;
 pub use metrics::METRICS;
 

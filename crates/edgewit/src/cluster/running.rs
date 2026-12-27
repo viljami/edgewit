@@ -1,6 +1,7 @@
 //! The tasks API in a cluster (ADR 0098). `GET /_tasks` and `POST /_tasks/_cancel` run on every live node and merge
 //! their `nodes`, so a list shows the parts a background request runs on other nodes and `group_by=parents` puts them
-//! under their parent. `GET /_tasks/{id}` and `POST /_tasks/{id}/_cancel` run on the node the id names.
+//! under their parent. `GET` and `DELETE /_tasks/{id}`, `POST /_tasks/{id}/_cancel` and
+//! `_rethrottle` run on the node the id names.
 
 use std::{sync::Arc, time::Duration};
 
@@ -30,7 +31,7 @@ pub(super) async fn run(context: &Arc<Context>, request: Request) -> Response {
         (Method::GET, ["_tasks"]) => everywhere(context, request, true).await,
         (Method::GET, ["_cat", "tasks"]) => table(context, request).await,
         (Method::POST, ["_tasks", "_cancel"]) => everywhere(context, request, false).await,
-        (_, ["_tasks", id] | ["_tasks", id, "_cancel"]) => {
+        (_, ["_tasks", id] | ["_tasks", id, "_cancel"] | [_, id, "_rethrottle"]) => {
             let node = id.split_once(':').map_or(*id, |(node, _)| node).to_owned();
             on_node(context, request, &node).await
         }

@@ -1,11 +1,16 @@
 //! The live state of a long request (`_reindex`, `_delete_by_query`, `_update_by_query`): its counters so far, which
-//! the tasks API shows as the task's `status`, and whether it was asked to stop, which it checks between batches.
+//! the tasks API shows as the task's `status`, whether it was asked to stop, which it checks between batches, and how
+//! long it waits between them (ADR 0396).
 //! <https://docs.opensearch.org/3.10/api-reference/tasks/>
+
+mod pace;
 
 use std::sync::{
     Mutex, PoisonError,
     atomic::{AtomicBool, Ordering},
 };
+
+pub use pace::{Pace, Rate, Throttle};
 
 /// A request's counters, as a task's `status` reports them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -24,12 +29,20 @@ pub struct Status {
 pub struct Progress {
     cancelled: AtomicBool,
     status: Mutex<Status>,
+    pace: Pace,
 }
 
 impl Progress {
-    /// Asks the request to stop before its next batch.
+    /// Asks the request to stop before its next batch, and ends a wait for it.
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Relaxed);
+        self.pace.set(Rate::UNLIMITED);
+    }
+
+    /// The wait between batches.
+    #[must_use]
+    pub fn pace(&self) -> &Pace {
+        &self.pace
     }
 
     /// Whether the request was asked to stop.

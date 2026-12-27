@@ -16,11 +16,14 @@ use edgewit_cluster::Member;
 use edgewit_core::progress::Status;
 use serde_json::{Value, json};
 
-use super::route::{Context, forward, forward_for, run_here, sum_into};
+use super::{
+    route::{Context, forward, forward_for, run_here, sum_into},
+    throttled::{Told, shared, sharers, whole},
+};
 use crate::tasks::{Outcome, PARENT, Tasks, api::kept};
 
 /// How long the coordinator waits for a node's part of a background task.
-const PART_TIMEOUT: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+pub(super) const PART_TIMEOUT: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 /// How often the coordinator looks whether its task was cancelled.
 const CANCEL_CHECK: Duration = Duration::from_millis(250);
@@ -70,13 +73,22 @@ pub fn replaced(uri: &Uri, name: &str, value: &str) -> Option<Uri> {
 }
 
 /// Starts the request as a parent task here and its parts on every data node, and answers the parent's id.
-pub(super) async fn run(context: &Arc<Context>, parts: Parts, body: Bytes) -> Response {
+pub(super) async fn run(context: &Arc<Context>, mut parts: Parts, body: Bytes) -> Response {
     let Some(action) = action(parts.uri.path()) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let tasks = Arc::clone(&context.cluster.running);
     let parent = tasks.start(action, String::new(), true);
     let parent_id = format!("{}:{}", tasks.node(), parent.id);
+    let others: Vec<Member> = context
+        .cluster
+        .state()
+        .live_members()
+        .filter(|member| member.is_data() && member.id != context.cluster.local.id)
+        .cloned()
+        .collect();
+    let mut told = Told::new(&parts.uri, &parent_id);
+    parts.uri = shared(&parts.uri, sharers(context, &others));
     let part = Part {
         parts,
         body,
@@ -98,15 +110,9 @@ pub(super) async fn run(context: &Arc<Context>, parts: Parts, body: Bytes) -> Re
         tasks.describe(parent.id, description.to_owned());
     }
     let pretty = last(&part.parts.uri, "pretty").is_some_and(|value| value != "false");
-    let others: Vec<Member> = context
-        .cluster
-        .state()
-        .live_members()
-        .filter(|member| member.is_data() && member.id != context.cluster.local.id)
-        .cloned()
-        .collect();
     let context = Arc::clone(context);
     let progress = parent.progress.unwrap_or_default();
+    progress.pace().set(told.rate());
     let id = parent.id;
     tokio::spawn(async move {
         let parts = async {
@@ -131,12 +137,15 @@ pub(super) async fn run(context: &Arc<Context>, parts: Parts, body: Bytes) -> Re
                     // Repeated, so a part that starts after the cancel is cancelled too.
                     if progress.is_cancelled() {
                         cancel(&context, &part.parent, &others).await;
+                    } else {
+                        told.follow(&progress, &context, &others).await;
                     }
                 }
             }
         };
-        let outcome = merged(outcomes);
-        if let Ok(response) = &outcome {
+        let mut outcome = merged(outcomes);
+        if let Ok(response) = &mut outcome {
+            whole(response, progress.pace().throttle().rate);
             progress.set(counted(response));
         }
         context.cluster.running.finish(id, Some(outcome));

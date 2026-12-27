@@ -117,8 +117,8 @@ pub struct Copied {
 impl Copied {
     /// The response's status and body.
     #[must_use]
-    pub fn respond(&self, started: Instant) -> (StatusCode, Value) {
-        let (mut status, mut body) = super::respond(&self.done, started);
+    pub fn respond(&self, progress: &Progress, started: Instant) -> (StatusCode, Value) {
+        let (mut status, mut body) = super::respond(&self.done, progress, started);
         body["retries"]["search"] = self.retries.into();
         if self.timed_out {
             status = StatusCode::REQUEST_TIMEOUT;
@@ -226,7 +226,8 @@ fn pages(
         if page.hits.is_empty() {
             return Ok(());
         }
-        left -= page.hits.len() as u64;
+        let batch = page.hits.len();
+        left -= batch as u64;
         copied.done.batches += 1;
         let operations = page
             .hits
@@ -238,6 +239,7 @@ fn pages(
         if !going || left == 0 {
             return Ok(());
         }
+        progress.pace().wait_after(batch);
         page = runtime.block_on(scroll.next())?;
     }
 }

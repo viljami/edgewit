@@ -9,7 +9,7 @@ use crate::{
     if_match::IfMatch,
     matches::Matches,
     progress::{Progress, Status},
-    search::{Filters, Target, query::Query},
+    search::{Filters, Target, limits, query::Query},
     settings::Level,
     shard::{Change, Decide},
 };
@@ -72,13 +72,16 @@ pub struct Request {
     pub query: Query,
     /// Stop after this many matches.
     pub max_docs: Option<u64>,
+    /// `scroll_size`: how many documents a batch has at most.
+    pub batch: usize,
     /// `conflicts=proceed`: count conflicts and go on; otherwise stop after the batch with the first one.
     pub proceed: bool,
 }
 
 /// Deletes, or writes again, the documents `request.query` matches in `targets`, this node's primaries of the
-/// indices the request names, through the `filters` of their aliases. Refreshes each index afterwards when `refresh` is set. Keeps its
-/// counters in `progress` after each batch, and stops before the next one once `progress` is cancelled.
+/// indices the request names, through the `filters` of their aliases. Refreshes each index afterwards when `refresh` is
+/// set. Keeps its counters in `progress` after each batch, waits as its pace asks, and stops before the next one once
+/// `progress` is cancelled.
 ///
 /// # Errors
 ///
@@ -92,6 +95,8 @@ pub fn run(
     let mut outcome = Deleted::default();
     let mut left = request.max_docs.unwrap_or(u64::MAX);
     let mut batches = 0;
+    let mut done = 0;
+    fits(targets, request.batch)?;
     for target in targets {
         let (meta, shard) = target;
         if left == 0 {
@@ -109,7 +114,7 @@ pub fn run(
         left -= found;
         outcome.total += found;
         progress.set(outcome.status(batches));
-        for batch in matches.batches(BATCH_SIZE, |(id, doc)| (id, doc.seq_no)) {
+        for batch in matches.batches(request.batch, |(id, doc)| (id, doc.seq_no)) {
             if progress.is_cancelled() {
                 outcome.cancelled = true;
                 break;
@@ -147,6 +152,10 @@ pub fn run(
             if !outcome.conflicts.is_empty() {
                 break;
             }
+            done += batch.len() as u64;
+            if Some(done) != request.max_docs {
+                progress.pace().wait_after(batch.len());
+            }
         }
         if refresh {
             shard.refresh_copies()?;
@@ -157,6 +166,17 @@ pub fn run(
     }
     outcome.batches = batches;
     Ok(outcome)
+}
+
+/// Refuses a batch of more documents than a search of one of `targets` may find.
+fn fits(targets: &[Target], batch: usize) -> Result<(), IndexError> {
+    for (meta, _) in targets {
+        let limit = meta.settings.limits.result_window();
+        if u64::try_from(batch).unwrap_or(u64::MAX) > limit {
+            return Err(limits::batch_too_large(limit, batch).on_shard(&meta.name));
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

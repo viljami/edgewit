@@ -182,6 +182,8 @@ pub fn app_in_cluster(
         || Arc::new(tasks::Tasks::new(&node.id)),
         |cluster| Arc::clone(&cluster.running),
     );
+    // A node has one set of tasks, and one API.
+    node.tasks.get_or_init(|| Arc::clone(&tasks));
     let pressure = Arc::clone(&node.pressure);
     let router = Router::from(documented_routes())
         .route(
@@ -305,8 +307,23 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(documented(&[Method::POST], routes!(delete_by_query::post)))
         .routes(documented(&[Method::POST], routes!(update_by_query::post)))
         .routes(documented(&[Method::POST], routes!(reindex::post)))
+        .routes(documented(
+            &[Method::POST],
+            routes!(tasks::rethrottle::reindex),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(tasks::rethrottle::update_by_query),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(tasks::rethrottle::delete_by_query),
+        ))
         .routes(documented(&[Method::GET], routes!(tasks::api::list)))
-        .routes(documented(&[Method::GET], routes!(tasks::api::get)))
+        .routes(documented(
+            &[Method::GET, Method::DELETE],
+            routes!(tasks::api::get, tasks::api::delete),
+        ))
         .routes(documented(&[Method::POST], routes!(tasks::api::cancel_all)))
         .routes(documented(&[Method::POST], routes!(tasks::api::cancel)))
         .routes(documented(&[Method::GET], routes!(snapshots::get_all)))

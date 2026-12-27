@@ -15,10 +15,11 @@ use axum::{
 };
 use edgewit_cluster::Member;
 use edgewit_core::{engine::Engine, error::IndexError};
+use futures_util::future::{join, join_all};
 use serde_json::Value;
 use tower::ServiceExt;
 
-use super::{Cluster, STATE_VERSION};
+use super::{Cluster, STATE_VERSION, throttled};
 use crate::{copies::Indices, error::OpenSearchError, node::Node, security::identity};
 
 mod document;
@@ -139,7 +140,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         }
         ["_search", "scroll" | "point_in_time", ..] => Kind::Held,
         [_, "_plugins", "_asynchronous_search"] => Kind::Search,
-        ["_tasks", ..] | ["_cat", "tasks"] => Kind::Tasks,
+        ["_tasks", ..] | ["_cat", "tasks"] | [_, _, "_rethrottle"] => Kind::Tasks,
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
             Kind::Search
@@ -284,13 +285,21 @@ pub async fn run_here(context: &Context, request: Request) -> Response {
 
 /// `_refresh`, `_delete_by_query`, `_update_by_query`, `_reindex`, `_stats`: here, then on each other data node.
 pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Response {
-    let (parts, body) = request.into_parts();
+    let (mut parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     if super::background::asked(&parts.uri) {
         return super::background::run(context, parts, body).await;
     }
+    let state = context.cluster.state();
+    let others: Vec<Member> = state
+        .live_members()
+        .filter(|member| member.is_data() && member.id != context.cluster.local.id)
+        .cloned()
+        .collect();
+    let limit = throttled::limit(&parts.uri);
+    parts.uri = throttled::shared(&parts.uri, throttled::sharers(context, &others));
     let rebuild = || {
         let mut request = Request::new(Body::from(body.clone()));
         *request.method_mut() = parts.method.clone();
@@ -299,23 +308,26 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
         *request.extensions_mut() = parts.extensions.clone();
         request
     };
-    let mut here = run_here(context, rebuild()).await;
+    let ask_others = |timeout| {
+        let others = others.iter();
+        join_all(others.map(|member| forward_for(context, member, rebuild(), timeout)))
+    };
+    let (mut here, early) = if limit.is_some() {
+        // The parts share a rate, so they have to run at the same time.
+        let others = ask_others(super::background::PART_TIMEOUT);
+        let (here, others) = join(run_here(context, rebuild()), others).await;
+        (here, Some(others))
+    } else {
+        (run_here(context, rebuild()).await, None)
+    };
     let copies = here.extensions_mut().remove::<Indices>();
     if copies.is_none() && !here.status().is_success() {
         return here;
     }
-    let state = context.cluster.state();
-    let others: Vec<Member> = state
-        .live_members()
-        .filter(|member| member.is_data() && member.id != context.cluster.local.id)
-        .cloned()
-        .collect();
-    let answers = futures_util::future::join_all(
-        others
-            .iter()
-            .map(|member| forward(context, member, rebuild())),
-    )
-    .await;
+    let answers = match early {
+        Some(answers) => answers,
+        None => ask_others(FORWARD_TIMEOUT).await,
+    };
     if let Some(indices) = copies {
         let others = others.iter().zip(answers);
         return super::copies::merge(&state, &parts.uri, indices, here, others).await;
@@ -335,6 +347,9 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
         if let Ok(other) = serde_json::from_slice::<Value>(&bytes) {
             sum_into(&mut merged, other);
         }
+    }
+    if let Some(rate) = limit {
+        throttled::whole(&mut merged, rate);
     }
     let mut response = Response::from_parts(head, Body::from(merged.to_string()));
     response.headers_mut().remove(header::CONTENT_LENGTH);
