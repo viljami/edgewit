@@ -3,14 +3,12 @@
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
-use axum::{
-    Router,
-    http::{Extensions, Method},
-};
+use axum::{Router, http::Method};
 use edgewit_alerting::{
-    alert::{Alert, State},
+    alert::Alert,
     monitor::{Input, Kind, Monitor, body},
     run::{Fate, Found, Outcome},
+    workflow::Workflow,
 };
 use edgewit_core::{engine::Engine, id};
 use edgewit_notifications::message::Message;
@@ -19,15 +17,17 @@ use serde_json::{Value, json};
 use tokio::{sync::Semaphore, time::timeout};
 
 use super::{
-    kept,
+    comments,
+    kept::{self, Lines},
     store::{self, Stored},
+    workflows::run::{Part, Place},
 };
 use crate::{
     forward::run::Source,
     indices::blocking,
-    internal::{Failed, send_with},
+    internal::{Failed, as_user, send_with},
     node::Node,
-    security::{self, RunAs, audit::now_millis},
+    security::audit::now_millis,
     sm_jobs::encode,
 };
 
@@ -41,7 +41,7 @@ const TIDY: i64 = 60 * 60 * 1000;
 const AT_ONCE: usize = 4;
 
 /// How long the search of a monitor may take.
-const PATIENCE: Duration = Duration::from_secs(30);
+pub(super) const PATIENCE: Duration = Duration::from_secs(30);
 
 /// The most buckets of a composite aggregation that a run looks at.
 const MAX_BUCKETS: usize = 10_000;
@@ -53,11 +53,39 @@ pub fn start(source: Source, api: Router) {
     tokio::spawn(job(source, api));
 }
 
-/// When a monitor is due, as long as it stays the same.
+/// When a monitor or a workflow is due, as long as it stays the same.
 struct Due {
     version: u64,
-    monitor: Arc<Monitor>,
+    job: Job,
     at: Option<i64>,
+}
+
+/// What the job runs.
+#[derive(Clone)]
+enum Job {
+    Monitor(Arc<Monitor>),
+    Workflow(Arc<Workflow>),
+}
+
+impl Job {
+    fn read(stored: &Stored) -> Result<Self, String> {
+        if stored.monitor["type"] == "workflow" {
+            let workflow = Workflow::read(&stored.monitor);
+            let workflow = workflow.map_err(|refused| format!("{refused:?}"))?;
+            return Ok(Self::Workflow(Arc::new(workflow)));
+        }
+        let monitor = Monitor::read(&stored.monitor).map_err(|refusal| refusal.reason)?;
+        Ok(Self::Monitor(Arc::new(monitor)))
+    }
+
+    /// When it runs next after `now`; `None` while it is off.
+    fn next(&self, now: i64) -> Option<i64> {
+        let (enabled, schedule) = match self {
+            Self::Monitor(monitor) => (monitor.enabled, &monitor.schedule),
+            Self::Workflow(workflow) => (workflow.enabled, &workflow.schedule),
+        };
+        schedule.next(enabled?, now)
+    }
 }
 
 async fn job(source: Source, api: Arc<Router>) {
@@ -83,15 +111,16 @@ async fn job(source: Source, api: Arc<Router>) {
         let is_tidy = tidied.is_some_and(|(next, at)| next == stored.next && now < at + TIDY);
         if !is_tidy && stored.next > 0 {
             source.node.alerting.forget(&stored);
-            let known: Vec<&String> = stored.monitors.keys().collect();
-            match kept::tidy(&api, &source.engine, &known, now).await {
+            match kept::tidy(&api, &source.engine, &stored, now).await {
                 Ok(()) => tidied = Some((stored.next, now)),
                 Err(failed) => tracing::warn!("alerting: cannot tidy up: {}", failed.reason),
             }
         }
-        due.retain(|id, _| stored.monitors.contains_key(id));
-        for (id, stored) in stored.monitors {
-            let Some((monitor, end)) = is_due(&mut due, &id, &stored, now) else {
+        let mut jobs = stored.monitors;
+        jobs.extend(stored.workflows);
+        due.retain(|id, _| jobs.contains_key(id));
+        for (id, stored) in jobs {
+            let Some((job, end)) = is_due(&mut due, &id, &stored, now) else {
                 continue;
             };
             let (source, api, slots) = (source.clone(), Arc::clone(&api), Arc::clone(&slots));
@@ -104,73 +133,95 @@ async fn job(source: Source, api: Arc<Router>) {
                 let Ok(_busy) = busy.try_lock() else {
                     return;
                 };
-                let run = Run {
+                let on = On {
                     node: &source.node,
                     engine: &source.engine,
                     api: &api,
-                    id: Some((&id, stored.version)),
-                    monitor: &monitor,
                     user: stored.user.as_ref(),
                     is_dry: false,
                 };
-                if let Err(failed) = run.at(end).await {
-                    tracing::warn!(
-                        "alerting: the monitor [{id}] did not run: {}",
-                        failed.reason
-                    );
+                let id = (id.as_str(), stored.version);
+                let ran = match &job {
+                    Job::Monitor(monitor) => on.monitor(Some(id), monitor).at(end).await,
+                    Job::Workflow(workflow) => on.workflow(id, workflow).at(end).await,
+                };
+                if let Err(failed) = ran {
+                    tracing::warn!("alerting: [{}] did not run: {}", id.0, failed.reason);
                 }
             });
         }
     }
 }
 
-/// The monitor `id`, and the time of its run, when that has come.
+/// The monitor or workflow `id`, and the time of its run, when that has come.
 fn is_due(
     due: &mut HashMap<String, Due>,
     id: &str,
     stored: &Stored,
     now: i64,
-) -> Option<(Arc<Monitor>, i64)> {
+) -> Option<(Job, i64)> {
     if due.get(id).is_none_or(|due| due.version != stored.version) {
-        let monitor = match Monitor::read(&stored.monitor) {
-            Ok(monitor) => Arc::new(monitor),
-            Err(refusal) => {
-                tracing::warn!(
-                    "alerting: cannot use the monitor [{id}]: {}",
-                    refusal.reason
-                );
+        let job = match Job::read(stored) {
+            Ok(job) => job,
+            Err(reason) => {
+                tracing::warn!("alerting: cannot use [{id}]: {reason}");
                 return None;
             }
         };
-        let since = monitor.enabled;
         let new = Due {
             version: stored.version,
-            at: since.and_then(|since| monitor.schedule.next(since, now)),
-            monitor,
+            at: job.next(now),
+            job,
         };
         due.insert(id.to_owned(), new);
     }
     let due = due.get_mut(id)?;
     let at = due.at.filter(|at| *at <= now)?;
-    due.at = due
-        .monitor
-        .enabled
-        .and_then(|since| due.monitor.schedule.next(since, now));
-    Some((Arc::clone(&due.monitor), at))
+    due.at = due.job.next(now);
+    Some((due.job.clone(), at))
 }
 
-/// One run of a monitor.
-pub(super) struct Run<'a> {
+/// Where and how something runs.
+#[derive(Clone, Copy)]
+pub(super) struct On<'a> {
     pub node: &'a Node,
     pub engine: &'a Engine,
     pub api: &'a Router,
-    /// The id and version of a monitor that is stored; its alerts are kept.
-    pub id: Option<(&'a str, u64)>,
-    pub monitor: &'a Monitor,
     /// Who it searches as when security is on.
     pub user: Option<&'a User>,
     /// Whether nothing is sent or kept.
     pub is_dry: bool,
+}
+
+impl<'a> On<'a> {
+    /// A run of `monitor`. The `id` and version are those of one that is stored; its alerts are kept.
+    pub fn monitor(self, id: Option<(&'a str, u64)>, monitor: &'a Monitor) -> Run<'a> {
+        Run {
+            on: self,
+            id,
+            monitor,
+            part: None,
+        }
+    }
+}
+
+/// One run of a monitor.
+pub(super) struct Run<'a> {
+    pub on: On<'a>,
+    pub id: Option<(&'a str, u64)>,
+    pub monitor: &'a Monitor,
+    /// The run of a workflow that this is a part of.
+    pub part: Option<Part<'a>>,
+}
+
+/// What came of a run.
+pub(super) struct Came {
+    /// What `_execute` answers.
+    pub answer: Value,
+    /// The ids of the alerts that a workflow asks about.
+    pub alerts: Vec<String>,
+    /// The documents that a document-level monitor found, each as its index and its id.
+    pub found: Vec<Place>,
 }
 
 impl Run<'_> {
@@ -180,13 +231,26 @@ impl Run<'_> {
     ///
     /// Its alerts cannot be read or kept. A search that fails makes an alert instead.
     pub async fn at(&self, end: i64) -> Result<Value, Failed> {
-        let open = match self.id {
-            Some((id, _)) => kept::open(self.api, id).await?,
-            None => Vec::new(),
+        self.come(end).await.map(|came| came.answer)
+    }
+
+    /// Runs it as [`Self::at`] does, with what a workflow needs to know.
+    pub(super) async fn come(&self, end: i64) -> Result<Came, Failed> {
+        if let Some(Input::Documents(input)) = &self.monitor.input {
+            return self.over_documents(input, end).await;
+        }
+        let mut open = match self.id {
+            Some((id, _)) if self.audit().is_none() => kept::open(self.on.api, id).await?,
+            _ => Vec::new(),
         };
+        let mut triggers = self.monitor.triggers.iter();
+        if triggers.any(|trigger| !trigger.actions.is_empty()) {
+            let settings = &self.on.node.settings;
+            comments::add(self.on.api, settings, &mut open).await?;
+        }
         let start = self.monitor.schedule.start_of(end);
         let (id, version) = self.id.unwrap_or_default();
-        let execution = format!("{id}_{end}_{}", new_id()?);
+        let execution = self.execution(end)?;
         let result = match timeout(PATIENCE, self.look(start, end)).await {
             Ok(found) => found.map_err(|failed| failed.reason),
             Err(_) => Err(format!("no answer within {} seconds", PATIENCE.as_secs())),
@@ -211,45 +275,58 @@ impl Run<'_> {
         if let Some(failed) = without_id {
             return Err(failed);
         }
+        if let Some(part) = self.audit() {
+            let alerts = self.note(part, &mut outcomes, Lines::default(), found.now);
+            return Ok(Came {
+                alerts: alerts.await?,
+                answer: found.answer(&outcomes),
+                found: Vec::new(),
+            });
+        }
         for outcome in &mut outcomes {
-            self.tell(outcome).await;
+            self.on.tell(outcome).await;
             outcome.settle();
         }
-        if let Some((id, _)) = self.id.filter(|_| !self.is_dry) {
+        if let Some((id, _)) = self.id.filter(|_| !self.on.is_dry) {
             let mut alerts: Vec<Alert> = outcomes
                 .iter()
                 .flat_map(|outcome| outcome.alerts.iter().cloned())
                 .collect();
-            alerts.extend(self.without_trigger(&open, found.now));
+            alerts.extend(kept::without_trigger(
+                &open,
+                &self.monitor.triggers,
+                found.now,
+            ));
             // First, so that who sees the alerts also sees that it ran.
-            self.node.alerting.has_run(id, found.now);
-            kept::save(self.api, self.engine, (&open, &alerts), found.now).await?;
+            self.on.node.alerting.has_run(id, found.now);
+            let (api, engine) = (self.on.api, self.on.engine);
+            kept::save(api, engine, (&open, &alerts), found.now).await?;
         }
-        Ok(found.answer(&outcomes))
-    }
-
-    /// The alerts of `open` whose trigger is no longer in the monitor: they end.
-    fn without_trigger(&self, open: &[Alert], now: i64) -> Vec<Alert> {
-        let triggers = &self.monitor.triggers;
-        let is_gone = |alert: &&Alert| !triggers.iter().any(|one| one.id == alert.trigger_id);
-        let mut gone: Vec<Alert> = open.iter().filter(is_gone).cloned().collect();
-        for alert in &mut gone {
-            alert.ends(State::Deleted, now);
-        }
-        gone
+        Ok(Came {
+            answer: found.answer(&outcomes),
+            alerts: Vec::new(),
+            found: Vec::new(),
+        })
     }
 
     /// What the monitor looks at, for the time from `start` to `end`.
     async fn look(&self, start: i64, end: i64) -> Result<Value, Failed> {
         match &self.monitor.input {
-            None => Ok(Value::Null),
+            // Documents are looked at one by one: [`Self::over_documents`].
+            None | Some(Input::Documents(_)) => Ok(Value::Null),
             Some(Input::Api { path, .. }) => self.ask(Method::GET, &format!("/{path}"), None).await,
             Some(Input::Search {
                 indices, template, ..
             }) => {
                 let indices: Vec<String> = indices.iter().map(|index| encode(index)).collect();
                 let path = format!("/{}/_search", indices.join(","));
-                let body = body(template, start, end).map_err(Failed::without_answer)?;
+                let mut body = body(template, start, end).map_err(Failed::without_answer)?;
+                if let Some(only) = self.only() {
+                    let query = body["query"].take();
+                    let query = Some(query).filter(|query| !query.is_null());
+                    let query = query.unwrap_or_else(|| json!({"match_all": {}}));
+                    body["query"] = json!({"bool": {"must": query, "filter": only}});
+                }
                 self.search(&path, body).await
             }
         }
@@ -298,27 +375,20 @@ impl Run<'_> {
     }
 
     /// Sends a request to the API with the permissions of the monitor's user.
-    async fn ask(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Value, Failed> {
-        let mut extensions = Extensions::new();
-        let forwarder = &self.node.forwarder;
-        let mut api = self.api.clone();
-        if forwarder.secured {
-            let layer = forwarder.security.get();
-            let layer = layer.ok_or_else(|| Failed::without_answer("security is not ready"))?;
-            let user = self.user.cloned().ok_or_else(|| {
-                Failed::without_answer(
-                    "the monitor was written while security was off: write it again",
-                )
-            })?;
-            let subject = layer.security.subject(&layer.security.config(), user, None);
-            extensions.insert(RunAs(Arc::new(subject)));
-            api = security::protect(api, Arc::clone(layer));
-        }
+    pub(super) async fn ask(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<&Value>,
+    ) -> Result<Value, Failed> {
+        let (api, extensions) = as_user(self.on.node, self.on.api, self.on.user, "monitor")?;
         send_with(api, method, path, body, extensions).await
     }
+}
 
+impl On<'_> {
     /// Sends the messages of `outcome` that do not wait.
-    async fn tell(&self, outcome: &mut Outcome) {
+    pub(super) async fn tell(&self, outcome: &mut Outcome) {
         let is_ready = |fate: &Fate| *fate == Fate::Ready;
         if !outcome
             .messages
@@ -369,7 +439,7 @@ impl Run<'_> {
     }
 }
 
-fn new_id() -> Result<String, Failed> {
+pub(super) fn new_id() -> Result<String, Failed> {
     id::generate().map_err(Failed::without_answer)
 }
 

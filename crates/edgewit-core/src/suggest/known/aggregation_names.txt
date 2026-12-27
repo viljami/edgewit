@@ -21,6 +21,7 @@ geo_bounds
 geo_centroid
 geo_distance
 geohash_grid
+geohex_grid
 geotile_grid
 global
 histogram

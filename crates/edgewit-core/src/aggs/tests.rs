@@ -18,8 +18,10 @@ mod buckets;
 mod framed;
 mod frames;
 mod late;
+mod listed;
 mod many_values;
 mod samples;
+pub(super) mod visits;
 mod widths;
 
 const MEMORY: usize = 15 << 20;
@@ -127,6 +129,18 @@ fn metrics_reduce_across_indices(indices: Indices) {
             "s": {"count": 4, "min": 1.0, "max": 10.0, "avg": 4.25, "sum": 17.0},
             "c": {"value": 3}
         })
+    );
+}
+
+/// Values of one bucket from two shards.
+#[rstest]
+fn histograms_reduce_across_indices(indices: Indices) {
+    let asked = json!({"p": {"percentiles": {"field": "n", "percents": [50, 75, 100], "hdr": {}}}});
+    let got = indices.aggregate("a,b", &asked).unwrap();
+    let whole = |percent: &str| got["p"]["values"][percent].as_f64().unwrap().floor();
+    assert_eq!(
+        json!(["50.0", "75.0", "100.0"].map(whole)),
+        json!([2.0, 4.0, 10.0])
     );
 }
 

@@ -13,6 +13,8 @@ workspace = true
 [dependencies]
 base64 = "0.22"
 jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+# General categories of characters, for Java's breaks between sentences and words (ADR 0294). Already in the tree through idna.
+icu_properties = "2.4.0"
 getrandom = { version = "0.4", features = ["std"] }
 num-traits = "0.2.19"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
@@ -37,10 +39,17 @@ sha2 = "0.10.9"
 sha3 = "0.10.9"
 maxminddb = "0.34"
 earcut = "0.4.12"
+# The hexagons of `geohex_grid` (ADR 0299).
+h3o = "0.12"
 # Java's StrictMath, for distances equal to the last digit (ADR 0228).
 libm = "0.2.16"
 # Dictionaries for the `hunspell` token filter (ADR 0267).
 edgewit-hunspell = { path = "../edgewit-hunspell" }
+edgewit-wordpiece = { path = "../edgewit-wordpiece" }
+# Paths and templates of what models are asked, for the `ml_inference` processors (ADR 0345).
+edgewit-ml = { path = "../edgewit-ml" }
+# Features and models of learning to rank (ADR 0347).
+edgewit-ltr = { path = "../edgewit-ltr" }
 # Patterns for the `hyphenation_decompounder` token filter (ADR 0269). Both already in the tree.
 encoding_rs = "0.8.35"
 roxmltree = "0.21.3"

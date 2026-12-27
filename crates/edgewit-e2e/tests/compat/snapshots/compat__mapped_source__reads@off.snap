@@ -1,0 +1,404 @@
+---
+source: crates/edgewit-e2e/tests/compat/mapped_source.rs
+expression: fetched
+---
+[
+  {
+    "answer": {
+      "ID": {
+        "mappings": {
+          "_source": {
+            "full_name": "_source",
+            "mapping": {
+              "_source": {
+                "enabled": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "request": "GET /ID/_mapping/field/_source",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "found": true
+    },
+    "request": "GET /ID/_doc/1",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "found": true
+    },
+    "request": "GET /ID/_doc/1?_source_includes=n,k",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Source not found [ID]/[1]",
+        "root_cause": [
+          {
+            "reason": "Source not found [ID]/[1]",
+            "type": "resource_not_found_exception"
+          }
+        ],
+        "type": "resource_not_found_exception"
+      },
+      "status": 404
+    },
+    "request": "GET /ID/_source/1",
+    "status": 404
+  },
+  {
+    "answer": null,
+    "request": "HEAD /ID/_source/1",
+    "status": 404
+  },
+  {
+    "answer": null,
+    "request": "HEAD /ID/_doc/1",
+    "status": 200
+  },
+  {
+    "answer": {
+      "docs": [
+        {
+          "_id": "1",
+          "_index": "ID",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_version": 1,
+          "found": true
+        },
+        {
+          "_id": "3",
+          "_index": "ID",
+          "found": false
+        }
+      ]
+    },
+    "request": "GET /ID/_mget",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_version": 1,
+      "found": true,
+      "term_vectors": {
+        "st": {
+          "terms": {
+            "stored": {
+              "term_freq": 1,
+              "tokens": [
+                {
+                  "end_offset": 6,
+                  "position": 0,
+                  "start_offset": 0
+                }
+              ]
+            },
+            "text": {
+              "term_freq": 1,
+              "tokens": [
+                {
+                  "end_offset": 11,
+                  "position": 1,
+                  "start_offset": 7
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "request": "GET /ID/_termvectors/1?fields=t,st&field_statistics=false",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "unable to fetch fields from _source field: _source is disabled in the mappings for index [ID]",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "unable to fetch fields from _source field: _source is disabled in the mappings for index [ID]",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "unable to fetch fields from _source field: _source is disabled in the mappings for index [ID]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Unable to retrieve the requested [fields] since _source is disabled in the mappings for index [ID]",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "Unable to retrieve the requested [fields] since _source is disabled in the mappings for index [ID]",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Unable to retrieve the requested [fields] since _source is disabled in the mappings for index [ID]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "k": [
+                "x"
+              ],
+              "n": [
+                1
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": null,
+            "highlight": {
+              "st": [
+                "<em>stored</em> text"
+              ]
+            },
+            "sort": [
+              1
+            ]
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": null,
+            "sort": [
+              2
+            ]
+          }
+        ],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0,
+            "inner_hits": {
+              "v": {
+                "hits": {
+                  "hits": [
+                    {
+                      "_id": "1",
+                      "_index": "ID",
+                      "_nested": {
+                        "field": "v",
+                        "offset": 1
+                      },
+                      "_score": 1.0
+                    }
+                  ],
+                  "max_score": 1.0,
+                  "total": {
+                    "relation": "eq",
+                    "value": 1
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0,
+            "inner_hits": {
+              "v": {
+                "hits": {
+                  "hits": [
+                    {
+                      "_id": "1",
+                      "_index": "ID",
+                      "_nested": {
+                        "field": "v",
+                        "offset": 1
+                      },
+                      "_score": 1.0,
+                      "fields": {
+                        "v.b": [
+                          "4"
+                        ]
+                      }
+                    }
+                  ],
+                  "max_score": 1.0,
+                  "total": {
+                    "relation": "eq",
+                    "value": 1
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Shape with ID [1] source disabled",
+        "root_cause": [
+          {
+            "reason": "Shape with ID [1] source disabled",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  }
+]

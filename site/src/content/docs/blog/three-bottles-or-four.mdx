@@ -1,0 +1,55 @@
+---
+title: 'Three bottles or four'
+description: Edgewit takes the version of another system with a write, so a change that arrives late no longer replaces a newer one.
+date: 2026-12-26T18:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: A shop sells a bottle. The database says three are left, the search says four. Both got every message.
+---
+
+A shop has four bottles of olive oil and sells one. Its database counts two changes of the row, and a connector copies
+each to the search index:
+
+| Row version | `left` |
+|---|---|
+| 16 | 4 |
+| 17 | 3 |
+
+The first request times out, the second gets through, and the connector sends the first again. Nothing is lost, and
+the search shows four bottles.
+
+Since 23.0.0 a write can carry the number that the database gave the change:
+
+```sh
+curl -XPOST 'localhost:9200/stock/_bulk' -H 'content-type: application/x-ndjson' --data-binary '
+{"index":{"_id":"42","version":17,"version_type":"external"}}
+{"left":3}
+{"index":{"_id":"42","version":16,"version_type":"external"}}
+{"left":4}
+'
+```
+
+The first item is a 201. The second is a 409, and three bottles stay three:
+
+```text
+[42]: version conflict, current version [17] is higher or equal to the one provided [16]
+```
+
+For the connector a 409 is good news: the index already has something newer, and there is nothing to send again.
+
+## The row that came back
+
+Deletes need a number too. Say the shop drops the product with version 18, and version 17 is sent once more. Without
+numbers the bottle is back on the shelf, with no row behind it. With them Edgewit compares 17 with the version of the
+delete and answers 409.
+
+## Which number
+
+Any whole number that grows with each change of a row works: a version column, the offset of a record in a Kafka
+partition, a time in milliseconds. `external_gte` takes the same number twice, for connectors that count a repeated
+write as a success. `_reindex` takes `version_type` as well, so an index can be copied while the connector writes to
+the copy.
+
+Edgewit's log on disk has kept a version with each write from the start, so there is nothing to convert.
+[The ingestion guide](../../guides/ingestion/#keep-the-order-of-another-system) has the rules, and [Upgrading to
+23.0](../../project/upgrading-to-23/) what else that release changes.

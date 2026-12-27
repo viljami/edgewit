@@ -116,6 +116,7 @@ fn an_explanation_multiplies_the_boost_of_a_match_with_the_count_of_each_word() 
 
 #[rstest]
 #[case::nothing_asked(json!({}), &[("1", 1.0), ("2", 1.0), ("3", 1.0)])]
+#[case::clauses_that_are_null(json!({"must": null, "filter": null}), &[("1", 1.0), ("2", 1.0), ("3", 1.0)])]
 #[case::nothing_asked_with_a_boost(json!({"boost": 2}), &[("1", 2.0), ("2", 2.0), ("3", 2.0)])]
 #[case::nothing_asked_with_a_minimum(
     json!({"minimum_should_match": 1}),

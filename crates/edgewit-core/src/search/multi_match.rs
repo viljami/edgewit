@@ -10,10 +10,10 @@ use super::{
     cross_fields,
     dis_max::DisMax,
     full_text::{
-        LongSynonyms, Match, MatchPhrase, Operator, long_synonyms, no_null, operator, slop, text,
-        zero_terms,
+        LongSynonyms, Match, MatchPhrase, Operator, flag, long_synonyms, no_null, operator, scalar,
+        slop, text, zero_terms,
     },
-    fuzzy,
+    fuzzy, given,
     phrase_prefix::{MAX_EXPANSIONS, PhrasePrefix},
     query::{Bool, Query, boost, not_negative, object, unsupported},
     refused::Refused,
@@ -21,7 +21,7 @@ use super::{
 };
 use crate::{
     error::IndexError,
-    fields, java_hash,
+    fields, java_hash, java_number,
     json_tree::{Kind, Node},
     mapping::Mappings,
 };
@@ -126,10 +126,10 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     for param in object("multi_match", body)? {
         let value = no_null("multi_match", param)?;
         match param.name.as_str() {
-            "query" => parsed.query = value.to_value(),
+            "query" => parsed.query = scalar("multi_match", param)?.to_value(),
             "fields" => parsed.fields = field_list("multi_match", value)?,
             "type" => parsed.kind = kind(value)?,
-            "tie_breaker" => parsed.tie_breaker = Some(number(value)?),
+            "tie_breaker" => parsed.tie_breaker = Some(given::float(value)?),
             "operator" => parsed.operator = operator(value)?,
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
             "analyzer" => parsed.analyzer = Some(text(value)),
@@ -140,9 +140,12 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
                 }
             }
             "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
-            "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
+            "lenient" => parsed.lenient = Some(flag(value)?),
             "boost" => parsed.boost = boost("multi_match", value)?,
-            "cutoff_frequency" => unfit = Some("cutoff_frequency"),
+            "cutoff_frequency" => {
+                given::float(value)?;
+                unfit = Some("cutoff_frequency");
+            }
             "auto_generate_synonyms_phrase_query" => parsed.long_synonyms = long_synonyms(value)?,
             "_name" => {}
             _ if fuzzy.set("multi_match", param)? => {}
@@ -155,10 +158,10 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             body.end,
         ));
     }
-    let bad_rewrite = fuzzy.refused();
+    let refused = fuzzy.refused().or_else(|| too_high(parsed.tie_breaker));
     parsed.max_expansions = fuzzy.max_expansions();
     parsed.fuzzy = fuzzy.finish("multi_match")?;
-    let refused = match unfit {
+    let unfit = match unfit {
         _ if parsed.fuzzy.is_some()
             && (parsed.kind.is_phrase() || parsed.kind == Type::CrossFields) =>
         {
@@ -167,28 +170,39 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         Some("slop") if parsed.kind == Type::BoolPrefix => "[slop]",
         Some(_) if parsed.kind == Type::BoolPrefix => "[cutoff_frequency]",
         _ => {
-            return Ok(match bad_rewrite {
+            return Ok(match refused {
                 Some(reason) => Refused::query(None, reason),
                 None => Query::MultiMatch(parsed),
             });
         }
     };
     Err(IndexError::parsing(
-        format!("{refused} not allowed for type [{}]", parsed.kind.name()),
+        format!("{unfit} not allowed for type [{}]", parsed.kind.name()),
         body.end,
     ))
 }
+
+/// What Lucene says of a `tie_breaker` that is none.
+pub(super) fn too_high(tie_breaker: Option<f32>) -> Option<String> {
+    let is_one = tie_breaker.is_none_or(|share| (0.0..=1.0).contains(&share));
+    (!is_one).then(|| "tieBreakerMultiplier must be in [0, 1]".to_owned())
+}
+
 /// `fields`: one name or a list, each `name` or `name^boost`. A repeated name keeps its last boost.
 ///
 /// # Errors
 ///
 /// OpenSearch's for a boost that is no number, or below 0.
 pub(super) fn field_list(query: &str, node: &Node) -> Result<Vec<(String, f32)>, IndexError> {
-    let names: Vec<String> = match &node.kind {
-        Kind::Array(items) => items.iter().map(text).collect(),
-        _ => vec![text(node)],
+    let nodes = match &node.kind {
+        Kind::Array(items) => items.as_slice(),
+        _ => std::slice::from_ref(node),
     };
-    weighted(query, names)
+    let mut fields = Vec::new();
+    for node in nodes {
+        weigh(query, &text(node), &mut fields).map_err(|error| error.read_until(node.pos))?;
+    }
+    Ok(fields)
 }
 
 /// The fields that `names` write with their boosts.
@@ -197,27 +211,31 @@ pub(super) fn field_list(query: &str, node: &Node) -> Result<Vec<(String, f32)>,
 ///
 /// OpenSearch's for a boost that is no number, or below zero.
 pub(super) fn weighted(query: &str, names: Vec<String>) -> Result<Vec<(String, f32)>, IndexError> {
-    let mut fields: Vec<(String, f32)> = Vec::new();
+    let mut fields = Vec::new();
     for name in names {
-        let before = |name: &str| fields.iter().position(|(other, _)| other == name);
-        let (name, at, weight) = if let Some((name, weight)) = name.rsplit_once('^') {
-            let weight = weight
-                .parse()
-                .map_err(|_| IndexError::number_format(weight))?;
-            (name.to_owned(), before(name), not_negative(query, weight)?)
-        } else {
-            let at = before(&name);
-            // The query strings multiply by the weight from before when this one is bare.
-            let kept = at.filter(|_| query != "multi_match");
-            let weight = kept.map_or(1.0, |at| fields[at].1);
-            (name, at, weight)
-        };
-        if let Some(at) = at {
-            fields.remove(at);
-        }
-        fields.push((name, weight));
+        weigh(query, &name, &mut fields)?;
     }
     Ok(fields)
+}
+
+/// Adds the field that `name` writes with its boost to `fields`.
+fn weigh(query: &str, name: &str, fields: &mut Vec<(String, f32)>) -> Result<(), IndexError> {
+    let before = |name: &str| fields.iter().position(|(other, _)| other == name);
+    let (name, at, weight) = if let Some((name, weight)) = name.split_once('^') {
+        let weight = weight.parse().map_err(|_| java_number::refusal(weight))?;
+        (name, before(name), not_negative(query, weight)?)
+    } else {
+        let at = before(name);
+        // The query strings multiply by the weight from before when this one is bare.
+        let kept = at.filter(|_| query != "multi_match");
+        let weight = kept.map_or(1.0, |at| fields[at].1);
+        (name, at, weight)
+    };
+    if let Some(at) = at {
+        fields.remove(at);
+    }
+    fields.push((name.to_owned(), weight));
+    Ok(())
 }
 
 /// The `type` of a query.
@@ -232,16 +250,9 @@ pub(super) fn kind(node: &Node) -> Result<Type, IndexError> {
         "cross_fields" => Ok(Type::CrossFields),
         _ => Err(IndexError::parse(format!(
             "failed to parse [multi_match] query type [{name}]. unknown type."
-        ))),
+        ))
+        .read_at(node.pos)),
     }
-}
-
-/// A float given as a number or a string.
-fn number(node: &Node) -> Result<f32, IndexError> {
-    let text = text(node);
-    text.trim()
-        .parse()
-        .map_err(|_| IndexError::number_format(&text))
 }
 
 /// The fields `query` searches on a shard, with their boosts: patterns expanded over the mapped fields, and the
@@ -367,6 +378,25 @@ pub fn as_bool(ctx: &Context<'_>, query: &MultiMatch) -> Option<Bool> {
             .collect(),
         boost: query.boost,
         ..Bool::default()
+    })
+}
+
+/// `query` as the queries it stands for, or `None` when it has an error.
+pub(super) fn as_queries(ctx: &Context<'_>, query: &MultiMatch) -> Option<Query> {
+    if let Some(name) = &query.analyzer {
+        super::text::named_analyzer(ctx, "multi_match", "analyzer", name).ok()?;
+    }
+    if let Some(summed) = as_bool(ctx, query) {
+        return Some(Query::Bool(summed));
+    }
+    let mut queries = queries(ctx.mappings, query);
+    if queries.len() <= 1 {
+        return Some(queries.pop().unwrap_or(Query::MatchNone));
+    }
+    Some(Query::DisMax {
+        queries,
+        tie_breaker: query.tie_breaker.unwrap_or(0.0),
+        boost: 1.0,
     })
 }
 

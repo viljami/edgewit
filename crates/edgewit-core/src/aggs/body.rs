@@ -8,6 +8,7 @@ use super::{
     request::{AggKind, Calendar, Metric, RangeSpec, Source},
     sample::DIVERSIFIED,
     significant::{self, text::NAME as TEXT},
+    value_type::ValueType,
 };
 use crate::{
     error::IndexError,
@@ -40,6 +41,9 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
         match field.name.as_str() {
             "field" => source.field = Some(text(name, field)?),
             "missing" if name != TEXT => source.missing = Some(missing(name, field)?),
+            "value_type" | "valueType" if name != TEXT => {
+                source.value_type = Some(ValueType::parse(name, field)?);
+            }
             "format" if formats(name) => source.format = Some(text(name, field)?),
             _ => rest.push(field),
         }
@@ -58,6 +62,7 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
         "ip_range" => super::ip_range::parse(&rest)?,
         "geohash_grid" => super::grid::parse(Grid::Geohash, called, &rest)?,
         "geotile_grid" => super::grid::parse(Grid::Tile, called, &rest)?,
+        "geohex_grid" => super::grid::parse(Grid::Hexagon, called, &rest)?,
         "auto_date_histogram" => super::auto_dates::parse(called, &rest)?,
         "variable_width_histogram" => super::varied::parse(called, &rest)?,
         _ if significant::is(name) => significant::parse(name, called, &rest)?,
@@ -108,7 +113,7 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
 
 /// Whether `name` is a type that [`body`] reads.
 fn is_known(name: &str) -> bool {
-    const KNOWN: [&str; 24] = [
+    const KNOWN: [&str; 25] = [
         "auto_date_histogram",
         "cardinality",
         "date_histogram",
@@ -119,6 +124,7 @@ fn is_known(name: &str) -> bool {
         "geo_centroid",
         "geo_distance",
         "geohash_grid",
+        "geohex_grid",
         "geotile_grid",
         "histogram",
         "ip_range",
@@ -148,6 +154,7 @@ fn formats(name: &str) -> bool {
             | "geo_centroid"
             | "geo_distance"
             | "geohash_grid"
+            | "geohex_grid"
             | "geotile_grid"
             | "ip_range"
     )

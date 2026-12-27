@@ -75,12 +75,12 @@ fn evaluate(expression: &str, now: i64) -> Option<String> {
         let (date, operations) = math.split_once("||").unwrap_or((math, ""));
         let anchor = match pattern.parse(date)? {
             Parsed::Instant(millis) | Parsed::Offset(millis, _) => millis,
-            Parsed::Local(local) => zone.to_utc(local),
+            Parsed::Local(local) => zone.instant(local, None),
         };
         (anchor, operations)
     };
     let instant = date_math::apply(anchor, operations, false, &zone)?;
-    Some(pattern.format(instant, zone.offset_at(instant)))
+    Some(pattern.format(instant, &zone))
 }
 
 #[cfg(test)]

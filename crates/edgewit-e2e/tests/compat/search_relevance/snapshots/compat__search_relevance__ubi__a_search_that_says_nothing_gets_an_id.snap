@@ -1,0 +1,15 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_relevance/ubi.rs
+expression: "shown(&document, &[])"
+---
+{
+  "application": null,
+  "client_id": "",
+  "query": null,
+  "query_attributes": {},
+  "query_id": "[uuid]",
+  "query_response_hit_ids": null,
+  "query_response_id": "[uuid]",
+  "timestamp": "[time]",
+  "user_query": ""
+}

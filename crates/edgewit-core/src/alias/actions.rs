@@ -1,14 +1,18 @@
 //! `POST /_aliases` (T-147): add, remove and `remove_index` actions, applied together or not at all.
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/update-alias/>
 
-use serde_json::Value;
-
-use super::{Alias, KEYS, validate_name};
+use super::{
+    Alias,
+    asked::asks_for,
+    entry::{self, Entry, Verb},
+    validate_name,
+};
 use crate::{
-    catalog::{IndexMeta, Indices, check_blocks, glob_matches},
+    catalog::{IndexMeta, Indices, as_sent, check_blocks},
     data_stream::{self, aliases::Targets},
     error::{ErrorKind, IndexError},
-    json_tree::{self, Field, Kind, Node, Pos},
+    json_tree::{self, Kind, Node, Pos},
+    search::params::{item, refused},
     settings::Level,
     suggest,
 };
@@ -49,117 +53,77 @@ pub fn parse_actions(body: &[u8]) -> Result<Vec<Action>, IndexError> {
     };
     let text = str::from_utf8(body).map_err(|err| not_json(err.to_string()))?;
     let body = json_tree::parse(text).map_err(not_json)?;
-    let mut actions: &[Node] = &[];
-    for field in body.fields().unwrap_or_default() {
+    let mut actions = Vec::new();
+    let Some(fields) = body.fields() else {
+        let what = format!("Expected START_OBJECT but was: {}", body.token());
+        return Err(IndexError::x_content(body.pos, "aliases", &what, None));
+    };
+    for field in fields {
         if field.name != "actions" {
             return Err(suggest::unknown_field("aliases", field));
         }
-        actions = match &field.value.kind {
+        let given = match &field.value.kind {
             Kind::Array(items) => items,
-            _ => std::slice::from_ref(&field.value),
+            Kind::Object(_) => std::slice::from_ref(&field.value),
+            _ => return Err(refused("aliases", field)),
         };
+        // What an action lacks shows once all are read.
+        let entries = given.iter().map(read).collect::<Result<Vec<_>, _>>()?;
+        for entry in entries {
+            let lacks = |what| misread((IndexError::illegal_argument(what), field.value.closes()));
+            if entry.indices.is_empty() {
+                return Err(lacks("One of [index] or [indices] is required"));
+            }
+            if entry.verb != Verb::RemoveIndex && entry.aliases.is_empty() {
+                return Err(lacks("One of [alias] or [aliases] is required"));
+            }
+            actions.push(entry);
+        }
     }
     if actions.is_empty() {
         return Err(IndexError::illegal_argument("No action specified"));
     }
-    actions.iter().map(parse_action).collect()
+    actions.into_iter().map(build).collect()
 }
 
-/// The error of `parser` for `why`, which it met in the value of its field `name`.
-fn failed(parser: &str, name: &str, at: Pos, why: IndexError) -> IndexError {
-    let what = format!("failed to parse field [{name}]");
-    IndexError::x_content(at, parser, &what, Some(why))
+fn misread((why, at): (IndexError, Pos)) -> IndexError {
+    let what = "failed to parse field [actions]";
+    IndexError::x_content(at, "aliases", what, Some(why))
 }
 
-fn parse_action(action: &Node) -> Result<Action, IndexError> {
-    let Some(action) = action.fields().and_then(<[Field]>::first) else {
-        return Err(IndexError::illegal_argument(
-            "[alias_action] malformed action",
-        ));
-    };
-    let (kind, at) = (action.name.as_str(), action.value.pos);
-    if !matches!(kind, "add" | "remove" | "remove_index") {
-        let why = suggest::unknown_field("alias_action", action);
-        return Err(failed("aliases", "actions", at, why));
+fn read(action: &Node) -> Result<Entry, IndexError> {
+    if let (Kind::Array(_), Err(why)) = (&action.kind, item(action)) {
+        return Err(misread((why, action.pos)));
     }
-    let fields = action.value.fields().ok_or_else(|| {
-        let token = action.value.token();
-        let what = format!("{kind} doesn't support values of type: {token}");
-        let why = IndexError::x_content(at, "alias_action", &what, None);
-        failed("aliases", "actions", at, why)
-    })?;
-    let mut indices = Vec::new();
-    let mut aliases = Vec::new();
-    let mut settings = Vec::new();
-    let mut must_exist = None;
-    for field in fields {
-        let (key, value) = (&field.name, field.value.to_value());
-        match key.as_str() {
-            "index" => indices.push(string(key, &value)?),
-            "indices" => indices.extend(strings(key, &value)?),
-            "alias" if kind != "remove_index" => aliases.push(string(key, &value)?),
-            "aliases" if kind != "remove_index" => aliases.extend(strings(key, &value)?),
-            "must_exist" if kind == "remove" => must_exist = value.as_bool(),
-            name if kind == "add" && KEYS.contains(&name) => settings.push((key, value)),
-            _ => {
-                let at = field.value.pos;
-                let why = if key.starts_with("alias") && kind == "remove_index" {
-                    let why = format!("[{key}] is unsupported for [REMOVE_INDEX]");
-                    failed(kind, key, at, IndexError::illegal_argument(why))
-                } else {
-                    suggest::unknown_field(kind, field)
-                };
-                let why = failed("alias_action", kind, at, why);
-                return Err(failed("aliases", "actions", at, why));
-            }
-        }
-    }
-    if indices.is_empty() {
-        return Err(IndexError::illegal_argument(
-            "One of [index] or [indices] is required",
-        ));
-    }
-    if kind != "remove_index" && aliases.is_empty() {
-        return Err(IndexError::illegal_argument(
-            "One of [alias] or [aliases] is required",
-        ));
-    }
-    Ok(match kind {
-        "add" => {
+    entry::read(action).map_err(|wrong| misread((*wrong.why, wrong.at)))
+}
+
+fn build(entry: Entry) -> Result<Action, IndexError> {
+    let Entry {
+        verb,
+        indices,
+        aliases,
+        settings,
+        must_exist,
+    } = entry;
+    Ok(match verb {
+        Verb::Add => {
             for name in &aliases {
                 validate_name(name)?;
             }
-            let mut alias = Alias::default();
-            for (key, value) in settings {
-                alias.set(&aliases.join(","), key, &value)?;
-            }
             Action::Add {
+                alias: Alias::of(&aliases, &settings)?,
                 indices,
                 aliases,
-                alias,
             }
         }
-        "remove" => Action::Remove {
+        Verb::Remove => Action::Remove {
             indices,
             aliases,
             must_exist,
         },
-        _ => Action::RemoveIndex { indices },
+        Verb::RemoveIndex => Action::RemoveIndex { indices },
     })
-}
-
-fn string(key: &str, value: &Value) -> Result<String, IndexError> {
-    value
-        .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| IndexError::illegal_argument(format!("[{key}] must be a string")))
-}
-
-fn strings(key: &str, value: &Value) -> Result<Vec<String>, IndexError> {
-    match value {
-        Value::Array(items) => items.iter().map(|item| string(key, item)).collect(),
-        other => Ok(vec![string(key, other)?]),
-    }
 }
 
 /// Applies `actions` to `indices` in order. `check_deletable` vets the indices a `remove_index` deletes. Returns the
@@ -240,11 +204,7 @@ pub fn apply(
 ///
 /// A data stream named as it is also loses those its template gave its backing indices.
 pub(crate) fn remove(indices: &mut Indices, targets: &Targets, patterns: &[String]) -> bool {
-    let picked = |alias: &str| {
-        patterns
-            .iter()
-            .any(|pattern| pattern == "_all" || glob_matches(pattern, alias))
-    };
+    let picked = |alias: &str| asks_for(patterns.iter().map(String::as_str), alias);
     let mut removed = data_stream::aliases::remove(indices, &targets.streams, picked);
     removed |= data_stream::aliases::remove(indices, &targets.matched, picked);
     let backing = data_stream::aliases::backing(indices, &targets.streams);
@@ -261,14 +221,7 @@ pub(crate) fn remove(indices: &mut Indices, targets: &Targets, patterns: &[Strin
 /// What an action's `index` or `indices` name: names, aliases or globs of indices, or data streams, but no backing index
 /// of one.
 fn resolve(indices: &Indices, targets: &[String]) -> Result<Targets, IndexError> {
-    let mut found = Targets::default();
-    for target in targets {
-        let more = data_stream::aliases::targets(indices, target)?;
-        found.indices.extend(more.indices);
-        found.streams.extend(more.streams);
-        found.matched.extend(more.matched);
-        found.unmatched = found.unmatched.or(more.unmatched);
-    }
+    let found = data_stream::aliases::of_action(indices, &targets.join(","))?;
     data_stream::check_no_alias(indices, &found.indices)?;
     check_targets(indices, &found)?;
     Ok(found)
@@ -281,7 +234,7 @@ fn resolve(indices: &Indices, targets: &[String]) -> Result<Targets, IndexError>
 /// `index_not_found_exception` for the wildcard, or those of [`check_blocks`].
 pub(crate) fn check_targets(indices: &Indices, targets: &Targets) -> Result<(), IndexError> {
     if let Some(glob) = &targets.unmatched {
-        return Err(IndexError::not_found(glob));
+        return Err(IndexError::not_found(&as_sent(glob)));
     }
     let mut names = data_stream::aliases::backing(indices, &targets.streams);
     names.extend(targets.indices.iter().cloned());

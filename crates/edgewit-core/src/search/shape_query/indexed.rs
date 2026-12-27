@@ -1,15 +1,18 @@
 //! `indexed_shape`, a query whose shape is in a document, and `percolate` with the `id` of one. The server reads the document
 //! before it parses the search, on whatever node that is, and puts the shape or the document into the request ([`fill`]).
-//! So it does for the documents of a `more_like_this`, whose words it puts there, and for the values of a `terms` lookup.
+//! So it does for the documents of a `more_like_this`, whose words it puts there, for the values of a `terms` lookup, and for
+//! the model of an `sltr`.
 
+use edgewit_ltr::element;
 use serde_json::{Value, json};
 
 use crate::{
     error::{ErrorKind, IndexError},
-    geo::shape::{self, Geometry, Reading},
+    geo::shape::{self, Geometry, Reading, Surface},
     json_tree::{self, Field, Kind, Node, Pos},
     search::{
         compile::text,
+        ltr::stored,
         more_like_this,
         terms_lookup::{Lookup, Of},
     },
@@ -25,7 +28,7 @@ const LIKE: &str = "more_like_this";
 /// The query whose values may be in documents.
 const TERMS: &str = "terms";
 /// Where [`fill`] puts the shape or the document. OpenSearch passes over names it does not know, so nobody else's is ever read.
-pub(in crate::search) const FOUND: &str = "_edgewit_shape";
+pub const FOUND: &str = "_edgewit_shape";
 
 /// Where [`fill`] puts why there is none: the type of the error, and its reason.
 pub(in crate::search) const REFUSED: &str = "_edgewit_refused";
@@ -53,6 +56,8 @@ enum Wanted {
     Words(Box<Request>),
     /// The values of a `terms` query.
     Values(Box<Lookup>),
+    /// All of it, which is a model or a set of features.
+    Features(stored::Wanted),
 }
 
 /// The text of the parameter `name` of the object `node`.
@@ -96,6 +101,18 @@ impl Place {
         })
     }
 
+    /// The model or the features that the `sltr` query `node` names, if it does.
+    fn of_features(node: &Node) -> Option<Self> {
+        let wanted = stored::wanted(node)?;
+        Some(Self {
+            index: wanted.index.clone(),
+            id: element::id(wanted.kind, &wanted.name),
+            routing: None,
+            wanted: Wanted::Features(wanted),
+            at: node.pos,
+        })
+    }
+
     /// The documents that the field `node` of a `terms` query names, if it does.
     fn of_values(node: &Node) -> Option<Self> {
         let lookup = Lookup::of_field(node)?;
@@ -120,6 +137,12 @@ impl Place {
         }
     }
 
+    /// Whether it is in a feature store, which every search may use, whoever may read the store.
+    #[must_use]
+    pub const fn is_of_store(&self) -> bool {
+        matches!(self.wanted, Wanted::Features(_))
+    }
+
     /// What to ask `_termvectors` for, when the request wants the words of the document.
     #[must_use]
     pub fn words(&self) -> Option<&Request> {
@@ -137,9 +160,16 @@ impl Place {
     pub fn found_in(&self, answer: &Value) -> Result<Value, IndexError> {
         let source = answer.get("_source");
         match &self.wanted {
+            Wanted::Shape(_) if source.is_none() && answer["found"] == true => {
+                let id = &self.id;
+                Err(IndexError::illegal_argument(format!(
+                    "Shape with ID [{id}] source disabled"
+                )))
+            }
             Wanted::Shape(path) => self.shape_in(source, path),
             Wanted::Words(_) => Ok(words_in(self, answer)),
             Wanted::Values(lookup) => Ok(lookup.values_in(answer).into()),
+            Wanted::Features(wanted) => source.cloned().ok_or_else(|| wanted.unknown()),
             Wanted::Whole(version) => {
                 let named = format!("indexed document [{}/{}]", self.index, self.id);
                 let source = source.ok_or_else(|| {
@@ -210,7 +240,7 @@ pub fn may_be_in(body: &[u8]) -> bool {
         body.windows(name.len())
             .any(|window| window == name.as_bytes())
     };
-    has(PARAM) || has(PERCOLATE) || has(LIKE) || has(TERMS) && has("path")
+    has(PARAM) || has(PERCOLATE) || has(LIKE) || has(stored::NAME) || has(TERMS) && has("path")
 }
 
 /// The documents that `request` names, in the order of the request; none in one that is no JSON.
@@ -236,6 +266,10 @@ fn collect(node: &Node, out: &mut Vec<Place>) {
                     out.extend(Place::of_shape(&param.value));
                 } else if param.name == PERCOLATE
                     && let Some(place) = Place::of_document(&param.value)
+                {
+                    out.push(place);
+                } else if param.name == stored::NAME
+                    && let Some(place) = Place::of_features(&param.value)
                 {
                     out.push(place);
                 } else if param.name == LIKE {
@@ -344,6 +378,7 @@ pub(super) fn given(node: &Node) -> Result<Option<Geometry>, IndexError> {
         (Some(_), Some(found)) => {
             // As a field reads it.
             let how = Reading {
+                on: Surface::Globe,
                 right: true,
                 coerce: true,
                 ignore_z: true,

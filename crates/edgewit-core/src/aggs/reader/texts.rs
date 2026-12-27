@@ -2,9 +2,9 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use tantivy::{DocId, columnar::StrColumn};
+use tantivy::DocId;
 
-use crate::{aggs::values::Val, breaker, stop::Pace};
+use crate::{aggs::values::Val, breaker, search::column::Keywords, stop::Pace};
 
 /// All texts are read once one in so many of them has been asked for. A text read alone takes about as long as 50 in a
 /// row, but those that no bucket needs take memory.
@@ -26,7 +26,7 @@ pub(super) struct Texts {
 
 impl Texts {
     /// Replaces `values` with the texts of `doc`, each once and in order. False when the column has too many to keep.
-    pub(super) fn read(&mut self, column: &StrColumn, doc: DocId, values: &mut Vec<Val>) -> bool {
+    pub(super) fn read(&mut self, column: &Keywords, doc: DocId, values: &mut Vec<Val>) -> bool {
         if column.num_terms() > KEPT {
             return false;
         }
@@ -39,7 +39,7 @@ impl Texts {
     }
 
     /// The text of the ordinal `ord` of `column`.
-    pub(super) fn get(&mut self, column: &StrColumn, ord: u64) -> Arc<str> {
+    pub(super) fn get(&mut self, column: &Keywords, ord: u64) -> Arc<str> {
         let place = usize::try_from(ord).unwrap_or(usize::MAX);
         if let Some(text) = self.all.get(place).or_else(|| self.some.get(&ord)) {
             return Arc::clone(text);
@@ -62,7 +62,7 @@ impl Texts {
 }
 
 /// Gives `take` the text of each ordinal that `counts` has a count for, with the count, in order.
-pub fn each(column: &StrColumn, counts: &[u32], mut take: impl FnMut(&str, u32)) {
+pub fn each(column: &Keywords, counts: &[u32], mut take: impl FnMut(&str, u32)) {
     if counts.is_empty() {
         return;
     }
@@ -96,7 +96,7 @@ pub fn each(column: &StrColumn, counts: &[u32], mut take: impl FnMut(&str, u32))
 }
 
 /// Every text of `column`, or none when the search has no time left or the column cannot be read.
-fn every(column: &StrColumn) -> Option<Vec<Arc<str>>> {
+fn every(column: &Keywords) -> Option<Vec<Arc<str>>> {
     let mut texts = Vec::with_capacity(column.num_terms());
     let mut stream = column.dictionary().stream().ok()?;
     let mut pace = Pace::default();

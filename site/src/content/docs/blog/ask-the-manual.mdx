@@ -1,0 +1,55 @@
+---
+title: 'Ask the manual'
+description: 'Edgewit has a language model answer questions out of the hits of a search, with the same requests as OpenSearch. In a long conversation it remembers what was said last.'
+date: 2026-12-29T08:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Nobody wants ten links about pumps. They want to know why this one stopped.'
+---
+
+Pump 4 stopped. The mechanic types `why does the pump stop` and gets ten pages of a manual. The answer is on the second one, in the
+middle, and their hands are oily.
+
+Now the search can read the pages for them. One more part in the request, and a language model gets the question with the hits:
+
+```json
+{ "query": { "match": { "text": "why does the pump stop" } },
+  "ext": { "generative_qa_parameters": { "llm_question": "Why does the pump stop?", "context_size": 3 } } }
+```
+
+The answer stands in the response next to the hits, so whoever doubts it can look.
+
+## What the model is told
+
+There is no magic in between. This is all that the model gets:
+
+> **system:** You help mechanics. Answer only from the search results, and say so when they do not have the answer.
+>
+> **user:** SEARCH RESULT 1: Close valve A first. Open the screw on top of the pump until water comes without bubbles.<br/>
+> SEARCH RESULT 2: The pump needs 1.5 bar. Below 1 bar it stops by itself.<br/>
+> QUESTION: Why does the pump stop?<br/>
+> ANSWER:
+
+The first line is ours. The rest is OpenSearch's, word for word, so a prompt that you tuned there works here.
+
+It also shows what matters most: the search. If the page about pressure is not among the hits, no model in the world finds it. So
+first [search by meaning](../../guides/semantic-search/), [let a model rank](../../guides/reranking/), and
+[measure whether it helped](../../guides/search-experiments/). Then let it talk.
+
+## The eleventh question
+
+"And how do I fix that?" needs the question before. So a search can name a conversation, and the model gets the last ten messages of
+it, together with the new hits.
+
+We sent one conversation to OpenSearch 3.10.1 too, allowed the model two earlier messages, and looked at what it received. It got the first
+two of the conversation, the newer one first. With the usual ten, the model knows at the eleventh question how the talk began, and
+nothing of what was just said. Edgewit sends the latest, in the order in which people said them.
+
+## Whose conversation
+
+What people ask a machine is private. With security on, a conversation is only there for the user who began it. Everybody else gets a 401,
+administrators too. A search through conversations finds your own, and cannot count those of others.
+
+The question and the hits do go to whoever runs the model. With Ollama or llama.cpp on a machine in the next room, that is you.
+
+The [guide](../../guides/answers-from-documents/) has everything to copy, from the key to the first answer. It is in Edgewit 23.5.0.

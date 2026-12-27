@@ -73,16 +73,69 @@ config:
 }
 
 #[rstest]
-#[case::anonymous(
-    "{http: {anonymous_auth_enabled: true}}",
-    "http.anonymous_auth_enabled is not supported"
+#[case::on("{anonymous_auth_enabled: true}", true)]
+#[case::off("{anonymous_auth_enabled: false}", false)]
+#[case::unset("{}", false)]
+fn anonymous_requests_are_for_the_file_to_allow(#[case] http: &str, #[case] expected: bool) {
+    let authc = parsed(&format!(
+        "config: {{dynamic: {{http: {http}, authc: {{b: {{http_authenticator: {{type: basic}}}}}}}}}}"
+    ));
+    assert_eq!(authc.expect("a domain").anonymous, expected);
+    assert!(!Authc::default().anonymous);
+}
+
+#[rstest]
+#[case::proxy("proxy", "")]
+#[case::extended("extended-proxy", ", attr_header_prefix: x-ext-")]
+fn a_proxy_signs_users_in(#[case] kind: &str, #[case] more: &str) {
+    let authc = parsed(&format!(
+        "config: {{dynamic: {{http: {{xff: {{enabled: true}}}}, authc: {{p: {{http_authenticator: {{type: {kind}, \
+         config: {{user_header: x-user{more}}}}}, authentication_backend: {{type: noop}}}}}}}}}}"
+    ))
+    .expect("a proxy");
+    assert!(authc.xff.is_some());
+    assert!(matches!(authc.domains[0].method, Method::Proxy(_)));
+    assert!(parsed(SHIPPED).expect("the shipped file").xff.is_none());
+}
+
+#[test]
+fn a_kerberos_ticket_signs_users_in() {
+    let authc = parsed(
+        "config: {dynamic: {authc: {k: {http_authenticator: {type: kerberos}, authentication_backend: {type: noop}}}}}",
+    )
+    .expect("kerberos");
+    assert!(authc.domains[0].challenge);
+    assert!(matches!(authc.domains[0].method, Method::Kerberos(_)));
+}
+
+#[test]
+fn a_client_certificate_signs_users_in() {
+    let file = |setting: &str| {
+        parsed(&format!(
+            "config: {{dynamic: {{authc: {{c: {{http_authenticator: {{type: clientcert, config: {{{setting}: cn}}}}, \
+             authentication_backend: {{type: noop}}}}}}}}}}"
+        ))
+    };
+    let authc = file("username_attribute").expect("a client certificate");
+    assert!(matches!(authc.domains[0].method, Method::ClientCert(_)));
+    let refusal = file("name_attribute").expect_err("no such setting");
+    assert!(refusal.contains("name_attribute"), "{refusal}");
+}
+
+#[rstest]
+#[case::proxy_without_addresses(
+    "{authc: {p: {http_authenticator: {type: proxy, config: {user_header: x}}, authentication_backend: {type: noop}}}}",
+    "authc.p: a proxy needs http.xff.enabled"
 )]
-#[case::proxies("{http: {xff: {enabled: true}}}", "http.xff.enabled is not supported")]
+#[case::addresses(
+    "{http: {xff: {enabled: true, internalProxies: '('}}}",
+    "http.xff.internalProxies: "
+)]
 #[case::off("{disable_rest_auth: true}", "disable_rest_auth is not supported")]
 #[case::none("{authc: {}}", "no authentication domain in authc is on")]
-#[case::kerberos(
-    "{authc: {k: {http_authenticator: {type: kerberos}, authentication_backend: {type: noop}}}}",
-    "authc.k: the http_authenticator [kerberos] with the authentication_backend [noop] is not supported"
+#[case::another_way(
+    "{authc: {k: {http_authenticator: {type: hosts}, authentication_backend: {type: noop}}}}",
+    "authc.k: the http_authenticator [hosts] with the authentication_backend [noop] is not supported"
 )]
 #[case::tokens_of_internal_users(
     "{authc: {j: {http_authenticator: {type: jwt}}}}",
@@ -167,4 +220,21 @@ fn roles_from_elsewhere_are_refused(#[case] backend: &str, #[case] why: &str) {
     );
     let refusal = parsed(&text).expect_err("refused");
     assert!(refusal.contains(why), "{refusal}");
+}
+
+#[rstest]
+#[case::unset("", OnForbidden::Refuse)]
+#[case::on("do_not_fail_on_forbidden: true", OnForbidden::LeaveOut)]
+#[case::empty(
+    "do_not_fail_on_forbidden: true\n    do_not_fail_on_forbidden_empty: true",
+    OnForbidden::LeaveOutAll
+)]
+#[case::empty_alone("do_not_fail_on_forbidden_empty: true", OnForbidden::Refuse)]
+fn forbidden_indices_are_refused_or_left_out(#[case] said: &str, #[case] expected: OnForbidden) {
+    let domain = "{http_authenticator: {type: basic}, authentication_backend: {type: internal}}";
+    let file = format!("config:\n  dynamic:\n    authc: {{basic: {domain}}}\n    {said}\n");
+    let authc = parsed(&file);
+    let authc = authc.expect("a file");
+    assert_eq!(authc.on_forbidden, expected);
+    assert!(authc.unread.is_empty());
 }

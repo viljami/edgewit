@@ -12,7 +12,7 @@ use super::{
     },
     marker::Token,
     phrase::matching,
-    terms::{Word, starting_with},
+    terms::{Place, Word, starting_with},
 };
 use crate::mapping::Mappings;
 
@@ -97,8 +97,8 @@ fn of_like(mappings: &Mappings, like: &Like) -> Part<Placed> {
     )
 }
 
-/// Sets in `marked` the tokens of every place `span` is at.
-pub fn mark(span: &Part<Word>, tokens: &[Token<'_>], marked: &mut [bool]) {
+/// Gives `take` every place in `tokens` that `span` is at.
+pub fn places(span: &Part<Word>, tokens: &[Token<'_>], take: &mut impl FnMut(Place<'_>)) {
     let places = span.clone().found(&mut |word| {
         let found = matching(tokens, |token| word.is(token)).into_iter();
         let found = found.map(|at| {
@@ -107,7 +107,12 @@ pub fn mark(span: &Part<Word>, tokens: &[Token<'_>], marked: &mut [bool]) {
         });
         found.collect()
     });
-    for at in places.into_iter().flat_map(|found| found.marks) {
-        marked[at] = true;
+    let position = |at: i32| usize::try_from(at).unwrap_or(0);
+    for found in places {
+        take(Place {
+            first: position(found.start),
+            last: position(found.end - 1),
+            tokens: &found.marks,
+        });
     }
 }

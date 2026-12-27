@@ -3,9 +3,7 @@
 
 use std::{cell::RefCell, collections::HashMap};
 
-use tantivy::columnar::StrColumn;
-
-use super::{Columns, text_of};
+use super::{Columns, Keywords, text_of};
 use crate::restrict::Masked;
 
 /// So many texts are kept masked for the documents that come after. A hash takes about as long as reading a text.
@@ -21,7 +19,7 @@ pub(super) struct Cover {
 
 impl Cover {
     /// The masked text of the ordinal `ord` of `column`.
-    pub(super) fn text(&self, column: &StrColumn, ord: u64) -> Option<String> {
+    pub(super) fn text(&self, column: &Keywords, ord: u64) -> Option<String> {
         let mut known = self.known.borrow_mut();
         if let Some(text) = known.get(&ord) {
             return Some(text.clone());

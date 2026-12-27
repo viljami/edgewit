@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use rstest::rstest;
 
 use super::*;
@@ -10,7 +12,7 @@ fn oversampled(size: &Value, options: &Value) -> (Value, State) {
     if !size.is_null() {
         body.insert("size".to_owned(), size.clone());
     }
-    let mut state = State::new();
+    let mut state = State::default();
     step.run(&mut body, &mut state).unwrap();
     (body["size"].clone(), state)
 }
@@ -27,12 +29,34 @@ fn a_search_asks_for_more(#[case] size: Value, #[case] factor: Value, #[case] ex
     let (more, state) = oversampled(&size, &json!({"sample_factor": factor}));
     assert_eq!(more, json!(expected));
     let asked = size.as_u64().unwrap_or(10);
-    assert_eq!(state, State::from([("original_size".to_owned(), asked)]));
+    assert_eq!(
+        state.sizes,
+        BTreeMap::from([("original_size".to_owned(), asked)])
+    );
 }
 
 #[test]
 fn the_size_is_kept_under_its_prefix() {
     let options = json!({"sample_factor": 2, "context_prefix": "p"});
     let (_, state) = oversampled(&json!(1), &options);
-    assert_eq!(state, State::from([("p.original_size".to_owned(), 1)]));
+    assert_eq!(
+        state.sizes,
+        BTreeMap::from([("p.original_size".to_owned(), 1)])
+    );
+}
+
+/// As in OpenSearch, which has a processor of that name that does nothing.
+#[test]
+fn question_rewrite_changes_nothing() {
+    let parsed = |options: Value| {
+        let options = options.as_object().unwrap().clone();
+        parse(&mut Config::new("question_rewrite", None, options))
+    };
+    let step = parsed(json!({"model_id": "m"})).unwrap();
+    let mut body = json!({"size": 1}).as_object().unwrap().clone();
+    let before = body.clone();
+    step.run(&mut body, &mut State::default()).unwrap();
+    assert_eq!(body, before);
+    let refused = parsed(json!({})).unwrap_err();
+    assert_eq!(refused.reason, "[model_id] required property is missing");
 }

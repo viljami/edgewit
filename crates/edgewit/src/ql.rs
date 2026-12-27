@@ -44,6 +44,7 @@ pub(crate) struct Runner<'a> {
 }
 
 mod scan;
+pub(crate) mod select;
 
 impl Runner<'_> {
     /// `error` as the language answers it.

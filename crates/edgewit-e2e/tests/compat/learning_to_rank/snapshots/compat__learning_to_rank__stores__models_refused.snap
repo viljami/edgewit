@@ -1,0 +1,45 @@
+---
+source: crates/edgewit-e2e/tests/compat/learning_to_rank/stores.rs
+expression: refused
+---
+[
+  [
+    405,
+    [
+      [
+        "illegal_argument_exception",
+        "Element of type [model] are not updatable, please create a new one instead."
+      ],
+      [
+        null,
+        null
+      ]
+    ]
+  ],
+  [
+    400,
+    [
+      [
+        "illegal_argument_exception",
+        "Error while parsing model [x] with type [zz]"
+      ],
+      [
+        "illegal_argument_exception",
+        "Unsupported LtrRanker format/type [zz]"
+      ]
+    ]
+  ],
+  [
+    400,
+    [
+      [
+        "illegal_argument_exception",
+        "Error while parsing model [x] with type [model/linear]"
+      ],
+      [
+        "parsing_exception",
+        "Feature [zz] is unknown."
+      ]
+    ]
+  ]
+]

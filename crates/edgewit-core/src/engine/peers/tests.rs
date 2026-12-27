@@ -168,11 +168,25 @@ fn new_ism_actions_need_every_node(
 }
 
 #[rstest]
+#[case::an_older_node((23, 3), Some("a thing needs every node of the cluster to run Edgewit 23.4 or later"))]
+#[case::new_nodes_only((23, 4), None)]
+fn a_thing_needs_every_node(#[case] version: (u64, u64), #[case] refused: Option<&str>) {
+    let dir = tempfile::tempdir().unwrap();
+    let checked = engine(dir.path(), version).check_since("a thing", (23, 4));
+    let reason = checked.err().map(|error| error.reason);
+    assert_eq!(reason.as_deref(), refused);
+}
+
+#[rstest]
 #[case::budget((7, 13), json!({"max_total_size": "1gb"}), Some("the ISM condition [max_total_size] needs every node of the cluster to run Edgewit 7.14 or later"))]
 #[case::free_space((7, 13), json!({"min_free_disk": "5%"}), Some("the ISM condition [min_free_disk] needs every node of the cluster to run Edgewit 7.14 or later"))]
 #[case::an_old_condition((7, 13), json!({"min_size": "1gb"}), None)]
 #[case::new_nodes_only((7, 14), json!({"max_total_size": "1gb"}), None)]
-fn a_disk_budget_needs_every_node(
+#[case::state_age((23, 3), json!({"min_state_age": "1d"}), Some("the ISM condition [min_state_age] needs every node of the cluster to run Edgewit 23.4 or later"))]
+#[case::alias((23, 3), json!({"no_alias": true}), Some("the ISM condition [no_alias] needs every node of the cluster to run Edgewit 23.4 or later"))]
+#[case::cron((23, 3), json!({"cron": {"cron": {"expression": "0 0 * * *", "timezone": "UTC"}}}), Some("the ISM condition [cron] needs every node of the cluster to run Edgewit 23.4 or later"))]
+#[case::alias_and_new_nodes((23, 4), json!({"no_alias": true}), None)]
+fn new_conditions_need_every_node(
     #[case] version: (u64, u64),
     #[case] conditions: Value,
     #[case] refused: Option<&str>,
@@ -262,4 +276,28 @@ fn a_keyword_without_an_index_has_terms_while_an_older_node_looks_for_them(
         .unwrap();
     let mappings = engine.catalog().get("logs").unwrap().mappings;
     assert_eq!(mappings.has_terms("k"), has_terms);
+}
+
+/// An older node would drop both from what it writes.
+#[rstest]
+#[case::an_older_node((23, 1), true)]
+#[case::new_nodes_only((23, 4), false)]
+fn error_notifications_and_changes_of_policy_need_every_node(
+    #[case] version: (u64, u64),
+    #[case] refused: bool,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), version);
+    let body = json!({"policy": {
+        "description": "d", "default_state": "s", "states": [{"name": "s"}],
+        "error_notification": {"channel": {"id": "c"}, "message_template": {"source": "x"}}
+    }});
+    let policy = Policy::parse("p", body.to_string().as_bytes(), 0).unwrap();
+    let policy = engine.check_policy(&policy);
+    let request = engine.check_ism("[a]");
+    for (result, what) in [(policy, "[error_notification]"), (request, "[a]")] {
+        let needs = "needs every node of the cluster to run Edgewit 23.4 or later";
+        let expected = refused.then(|| format!("{what} {needs}"));
+        assert_eq!(result.err().map(|error| error.reason), expected);
+    }
 }

@@ -1,4 +1,5 @@
-//! The processors that change the hits of a search: `rename_field`, `truncate_hits`, `collapse`, `sort` and `split`. A
+//! The processors that change the hits of a search: `rename_field`, `truncate_hits`, `collapse`, `sort`,
+//! `split` and [`rerank`], and [`rag`], which has a model answer a question out of them. A
 //! field is one of `_source` by its whole name, and one of `fields`.
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/search-processors/>
 
@@ -7,7 +8,11 @@ use std::{collections::HashSet, fmt::Debug};
 use fancy_regex::Regex;
 use serde_json::{Map, Value, json};
 
-use super::{State, original_size, unknown};
+mod ml_inference;
+mod rag;
+mod rerank;
+
+use super::{Context, original_size, unknown};
 use crate::{
     error::{ErrorKind, IndexError},
     ingest::{
@@ -25,12 +30,12 @@ const NOT_GIVEN: i32 = i32::MIN;
 
 /// One change of an answer.
 pub trait Step: Debug + Send + Sync {
-    /// Changes `answer`, that of a `_search`.
+    /// Changes `answer`, that of a `_search`. A step that has to ask a model leaves it as it is, and runs again.
     ///
     /// # Errors
     ///
     /// The change is not possible.
-    fn run(&self, answer: &mut Value, state: &State) -> Result<(), IndexError>;
+    fn run(&self, answer: &mut Value, context: &mut Context<'_>) -> Result<(), IndexError>;
 }
 
 /// The step of the processor type `config.kind()`, from its own options.
@@ -82,6 +87,9 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
                 },
             })
         }
+        "ml_inference" => ml_inference::parse(config)?,
+        rag::NAME => Box::new(rag::parse(config)?),
+        "rerank" => Box::new(rerank::parse(config)?),
         kind => return Err(unknown(kind)),
     })
 }
@@ -112,7 +120,7 @@ struct Rename {
 }
 
 impl Step for Rename {
-    fn run(&self, answer: &mut Value, _: &State) -> Result<(), IndexError> {
+    fn run(&self, answer: &mut Value, _: &mut Context<'_>) -> Result<(), IndexError> {
         // As in OpenSearch, one hit with the field excuses those after it.
         let mut found = false;
         for hit in hits(answer) {
@@ -142,8 +150,11 @@ struct Truncate {
 }
 
 impl Step for Truncate {
-    fn run(&self, answer: &mut Value, state: &State) -> Result<(), IndexError> {
-        let Some(size) = self.size.or_else(|| state.get(&self.kept).copied()) else {
+    fn run(&self, answer: &mut Value, context: &mut Context<'_>) -> Result<(), IndexError> {
+        let Some(size) = self
+            .size
+            .or_else(|| context.state.sizes.get(&self.kept).copied())
+        else {
             return Err(IndexError::of(
                 ErrorKind::IllegalStateException,
                 format!(
@@ -160,7 +171,7 @@ impl Step for Truncate {
     }
 }
 
-/// Keeps the hits `wanted` selects by their place. OpenSearch then shows an empty `profile`.
+/// Keeps the hits `wanted` selects by their place.
 fn keep(answer: &mut Value, mut wanted: impl FnMut(usize, &mut Value) -> bool) {
     if let Value::Array(hits) = &mut answer["hits"]["hits"] {
         let mut at = 0;
@@ -169,6 +180,11 @@ fn keep(answer: &mut Value, mut wanted: impl FnMut(usize, &mut Value) -> bool) {
             wanted(at - 1, hit)
         });
     }
+    remade(answer);
+}
+
+/// Notes that OpenSearch made a new `answer`, which has an empty `profile`.
+fn remade(answer: &mut Value) {
     if let Value::Object(answer) = answer {
         answer
             .entry("profile")
@@ -181,7 +197,7 @@ fn keep(answer: &mut Value, mut wanted: impl FnMut(usize, &mut Value) -> bool) {
 struct Collapse(String);
 
 impl Step for Collapse {
-    fn run(&self, answer: &mut Value, _: &State) -> Result<(), IndexError> {
+    fn run(&self, answer: &mut Value, _: &mut Context<'_>) -> Result<(), IndexError> {
         let mut seen = HashSet::new();
         keep(answer, |_, hit| {
             let value = match &hit["fields"][&self.0] {
@@ -209,7 +225,7 @@ enum Change {
 }
 
 impl Step for Changed {
-    fn run(&self, answer: &mut Value, _: &State) -> Result<(), IndexError> {
+    fn run(&self, answer: &mut Value, _: &mut Context<'_>) -> Result<(), IndexError> {
         for hit in hits(answer) {
             for (is_source, part) in parts(hit) {
                 let changed = match (part.get(&self.field), is_source) {

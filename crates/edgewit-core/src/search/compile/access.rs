@@ -1,11 +1,12 @@
 //! Which fields a query may search (ADR 0112): a field with `index: false` is searched through its doc values, and one
 //! without those either, or a `text` field, not at all.
 
-use super::{Context, shard_error};
+use super::Context;
 use crate::{
     error::{ErrorKind, IndexError},
     fields,
     mapping::{FieldType, Mappings, typing::Typed},
+    search::uncreated,
 };
 
 /// Whether queries can find values of `field`, mapped at `path`.
@@ -16,6 +17,8 @@ pub fn is_searchable(mappings: &Mappings, path: &str, field: &FieldType) -> bool
         FieldType::Object(_)
         | FieldType::GeoPoint
         | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
         | FieldType::Binary(_)
         | FieldType::Knn(_) => true,
         // OpenSearch does not look whether the runs of words are indexed, and finds nothing.
@@ -38,9 +41,9 @@ pub fn searched<'a>(ctx: &Context<'a>, path: &str) -> Result<Option<&'a FieldTyp
             } else {
                 "it is both not indexed, and does not have doc_values enabled."
             };
-            Err(shard_error(
+            Err(uncreated::refused(
                 ctx,
-                format!("failed to create query: Cannot search on field [{path}] since {why}"),
+                format!("Cannot search on field [{path}] since {why}"),
             ))
         }
         field => Ok(field),
@@ -66,9 +69,9 @@ pub fn check_phrase(ctx: &Context<'_>, path: &str, tokens: usize) -> Result<(), 
 #[must_use]
 pub fn no_phrases(ctx: &Context<'_>, path: &str, kind: &str) -> IndexError {
     let reason = format!(
-        "failed to create query: Can only use {kind} queries on text fields - not on [{path}] which is of type [prefix]"
+        "Can only use {kind} queries on text fields - not on [{path}] which is of type [prefix]"
     );
-    shard_error(ctx, reason)
+    uncreated::refused(ctx, reason)
 }
 
 /// OpenSearch's error for a phrase on a field that has no positions.
@@ -77,5 +80,5 @@ pub fn no_positions(ctx: &Context<'_>, path: &str) -> IndexError {
     let reason =
         format!("field:[{path}] was indexed without position data; cannot run PhraseQuery");
     let cause = IndexError::of(ErrorKind::IllegalStateException, reason.clone());
-    shard_error(ctx, format!("failed to create query: {reason}")).with_caused_by(cause)
+    uncreated::by(ctx, cause)
 }

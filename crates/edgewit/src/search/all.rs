@@ -1,8 +1,6 @@
 //! `GET|POST /_search` and `GET|POST /_count`: a search or count over every index, as `/_all/_search` is; `/_search`
 //! is also the path a `pit` search takes (ADR 0034).
 
-use std::sync::Arc;
-
 use axum::{
     Extension,
     body::Bytes,
@@ -10,12 +8,9 @@ use axum::{
     http::{Method, Uri},
     response::Response,
 };
-use edgewit_core::engine::Engine;
 
 use super::Request;
 use crate::{
-    cluster::Cluster,
-    contexts::Contexts,
     security::{Caller, restrictions::Reader, user_name},
     state::AppState,
 };
@@ -50,18 +45,14 @@ fn request(
     responses((status = 200, description = "The hits, `hits.total` and `max_score`."))
 )]
 pub async fn post(
-    State(engine): State<Arc<Engine>>,
-    State(contexts): State<Arc<Contexts>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    State(state): State<AppState>,
     caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     super::run_search(
-        engine,
-        contexts,
-        cluster,
+        &state,
         request(Method::POST, uri, query, body, caller.as_deref()),
     )
     .await
@@ -78,18 +69,14 @@ pub async fn post(
     responses((status = 200, description = "The hits, `hits.total` and `max_score`."))
 )]
 pub async fn get(
-    State(engine): State<Arc<Engine>>,
-    State(contexts): State<Arc<Contexts>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    State(state): State<AppState>,
     caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     super::run_search(
-        engine,
-        contexts,
-        cluster,
+        &state,
         request(Method::GET, uri, query, body, caller.as_deref()),
     )
     .await

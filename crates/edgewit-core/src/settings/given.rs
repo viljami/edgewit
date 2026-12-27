@@ -2,7 +2,24 @@
 
 use serde_json::Value;
 
-use crate::analysis::definitions;
+use super::IndexSettings;
+use crate::{analysis::definitions, error::IndexError};
+
+/// The settings of a request, and what is wrong with them.
+pub struct Given {
+    pub settings: IndexSettings,
+    /// The settings that cannot be read, by name, and why.
+    pub wrong: Vec<(String, IndexError)>,
+    /// Those that only OpenSearch itself may set.
+    pub private: Vec<String>,
+}
+
+/// The errors of several settings as OpenSearch gives them: the first, with the others as `suppressed`.
+pub fn joined(wrong: Vec<(String, IndexError)>) -> Option<IndexError> {
+    let mut errors = wrong.into_iter().map(|(_, error)| error);
+    let first = errors.next()?;
+    Some(first.suppressing(errors.collect()))
+}
 
 /// `value`'s settings with `index.`-prefixed keys; `None` for a JSON `null`.
 pub fn flat(value: &Value) -> Vec<(String, Option<String>)> {

@@ -22,11 +22,15 @@ pub mod filters;
 pub mod finish;
 pub mod geo_distance;
 pub mod grid;
+pub mod hdr;
 pub mod histogram;
 pub mod include;
 pub mod ip_range;
 pub mod joined;
+pub mod kahan;
 pub mod keyed;
+pub mod late;
+pub mod leaves;
 pub mod limit;
 pub mod marks;
 pub mod measure;
@@ -51,6 +55,7 @@ pub mod tally;
 pub mod tdigest;
 pub mod terms;
 pub mod top_hits;
+pub mod value_type;
 pub mod values;
 pub mod varied;
 pub mod weighted;
@@ -68,7 +73,16 @@ use crate::{
     stop,
 };
 use plan::Plan;
+use request::AggKind;
 use state::State;
+
+/// Whether any of `aggs`, or of those inside them, makes several of its buckets one after its shards have run.
+#[must_use]
+pub fn merges_buckets(aggs: &[Agg]) -> bool {
+    aggs.iter().any(|agg| {
+        matches!(agg.kind, AggKind::AutoDates(_) | AggKind::Varied(_)) || merges_buckets(&agg.subs)
+    })
+}
 
 /// The shards' states reduced into one, as OpenSearch's coordinating node does, in shard order.
 pub struct Reduction<'a> {

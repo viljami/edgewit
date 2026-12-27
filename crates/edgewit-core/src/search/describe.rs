@@ -32,7 +32,7 @@ mod columns;
 mod full_text;
 mod multi;
 pub mod places;
-mod points;
+pub(super) mod points;
 mod presence;
 mod range;
 mod ranges;
@@ -144,13 +144,15 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             ),
             query.boost,
         ),
+        Query::Ltr(query) => super::ltr::describe(mappings, query),
         Query::RankFeature(query) => super::rank_feature::describe(mappings, query),
+        Query::NeuralSparse(query) => super::neural_sparse::describe(mappings, query),
         Query::DistanceFeature(query) => super::distance_feature::describe(mappings, query),
         Query::Percolate(query) => super::percolate::describe(mappings, query),
         Query::Related(query) => super::related::describe::related(mappings, query),
         Query::ParentId(query) => super::related::describe::children(mappings, query),
         Query::Geo { field, .. } => format!("geo({field})"),
-        Query::Shape(query) => boosted(format!("geo_shape({})", query.field), query.boost),
+        Query::Shape(query) => boosted(format!("{}({})", query.name(), query.field), query.boost),
     }
 }
 

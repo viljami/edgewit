@@ -1,0 +1,91 @@
+---
+source: crates/edgewit-e2e/tests/compat/memory_containers.rs
+expression: refused
+---
+{
+  "a blank query": [
+    400,
+    "illegal_argument_exception",
+    "query cannot be null or blank"
+  ],
+  "a model that is not there": [
+    400,
+    "illegal_argument_exception",
+    "LLM model with ID nope not found"
+  ],
+  "a role of two words": [
+    400,
+    "parse_exception",
+    "Backend role contains invalid characters. Only alphanumeric characters and :+=,.@-_/ are allowed: a b"
+  ],
+  "another strategy": [
+    400,
+    "illegal_argument_exception",
+    "Invalid memory type: ZZ. Must be SEMANTIC, USER_PREFERENCE, or SUMMARY"
+  ],
+  "another type of memory": [
+    400,
+    "illegal_argument_exception",
+    "Invalid working memory type: zz. Must be one of: CONVERSATIONAL, DATA"
+  ],
+  "no dimension": [
+    400,
+    "illegal_argument_exception",
+    "Dimension is required for TEXT_EMBEDDING"
+  ],
+  "no embedding": [
+    400,
+    "status_exception",
+    "This memory container does not have an embedding model configured. Semantic search requires a memory container with an embedding model (TEXT_EMBEDDING or SPARSE_ENCODING). Please update the memory container configuration to add an embedding model."
+  ],
+  "no embedding for both": [
+    400,
+    "status_exception",
+    "This memory container does not have an embedding model configured. Hybrid search requires a memory container with an embedding model (TEXT_EMBEDDING or SPARSE_ENCODING). Please update the memory container configuration to add an embedding model."
+  ],
+  "no embedding model": [
+    400,
+    "illegal_argument_exception",
+    "Embedding model ID is required when embedding model type is provided"
+  ],
+  "no model to learn with": [
+    400,
+    "illegal_argument_exception",
+    "infer=true requires llm_model_id to be configured in memory storage"
+  ],
+  "no name": [
+    400,
+    "illegal_argument_exception",
+    "name is null"
+  ],
+  "no query": [
+    400,
+    "action_request_validation_exception",
+    "Validation Failed: 1: Query is required;"
+  ],
+  "no such kind": [
+    400,
+    "illegal_argument_exception",
+    "Invalid memory type: zz. Must be one of: sessions, working, long-term, history"
+  ],
+  "no such memory": [
+    404,
+    "status_exception",
+    "Memory not found"
+  ],
+  "nothing to learn from": [
+    400,
+    "illegal_argument_exception",
+    "No messages provided when inferring memory"
+  ],
+  "strategies without models": [
+    400,
+    "illegal_argument_exception",
+    "Strategies require both an LLM model and embedding model to be configured. Missing: LLM model and embedding model. Strategies use LLM for fact extraction and embedding model for semantic search."
+  ],
+  "too many facts": [
+    400,
+    "illegal_argument_exception",
+    "Maximum infer size cannot exceed 10"
+  ]
+}

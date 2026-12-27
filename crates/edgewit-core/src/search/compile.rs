@@ -18,6 +18,7 @@ use tantivy::{
 use super::{
     column::{ColumnQuery, Num, Test, among::Among},
     query::Query,
+    uncreated,
 };
 use crate::{
     error::{ErrorKind, IndexError},
@@ -35,12 +36,15 @@ pub(super) type Compiled = Box<dyn TantivyQuery>;
 /// OpenSearch's shard-level errors: `query_shard_exception` for a value its field cannot hold, `parse_exception`
 /// for a date that does not parse.
 pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError> {
-    let rewritten =
-        super::metadata::rewritten(ctx.names, query).map_err(|reason| shard_error(ctx, reason))?;
+    let rewritten = super::metadata::rewritten(ctx.names, query).map_err(|why| match why.kind {
+        ErrorKind::QueryShardException => shard_error(ctx, why.reason),
+        _ => uncreated::by(ctx, why),
+    })?;
     if let Some(query) = rewritten {
         return compile(&query, ctx);
     }
     super::expensive::check(ctx, query)?;
+    super::unmapped::check_query(ctx, query)?;
     super::unreadable::query(ctx, query)?;
     match ctx.profile {
         Some(profile) => profile.compile(query, ctx),
@@ -95,13 +99,18 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::Geo {
             field,
             shape,
+            ignore_unmapped,
             boost,
         } => match fields::lookup(ctx.mappings, field) {
             Some(FieldType::GeoPoint) => column(field, Test::Geo(shape.clone()), *boost),
             Some(FieldType::GeoShape(_)) => {
                 constant(super::shape_query::meeting(field, shape), *boost)
             }
-            None => Box::new(EmptyQuery),
+            None if *ignore_unmapped => Box::new(EmptyQuery),
+            None => {
+                let why = format!("failed to find geo field [{field}]");
+                return Err(shard_error(ctx, why));
+            }
             Some(other) => {
                 return Err(shard_error(
                     ctx,
@@ -128,8 +137,10 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::Fuzzy(query) => super::fuzzy::compile(ctx, query)?,
         Query::Knn(query) => super::knn::compile(ctx, query)?,
         Query::RankFeature(query) => super::rank_feature::compile(ctx, query)?,
+        Query::NeuralSparse(query) => super::neural_sparse::compile(ctx, query)?,
         Query::DistanceFeature(query) => super::distance_feature::compile(ctx, query)?,
         Query::ScriptScore(query) => super::script_score::compile(ctx, query)?,
+        Query::Ltr(query) => super::ltr::compile(ctx, query)?,
         Query::Nested(query) => super::nested::compile(ctx, query)?,
         Query::QueryString(query) => {
             if query.listed {
@@ -149,11 +160,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
 fn check_boosts(ctx: &Context<'_>, fields: &[(String, f32)]) -> Result<(), IndexError> {
     let mut boosts = fields.iter().filter_map(|(name, _)| name.split_once('^'));
     match boosts.next() {
-        Some((_, boost)) => {
-            let reason = IndexError::number_format(boost).reason;
-            let reason = format!("failed to create query: {reason}");
-            Err(shard_error(ctx, reason))
-        }
+        Some((_, boost)) => Err(uncreated::by(ctx, IndexError::number_format(boost))),
         None => Ok(()),
     }
 }
@@ -235,10 +242,10 @@ fn boolean_value(ctx: &Context<'_>, value: &Value) -> Result<bool, IndexError> {
     match fields::coerce(&FieldType::Boolean, value) {
         // An empty text is `false` in a document only.
         Some(Indexed::Bool(flag)) if value.as_str() != Some("") => Ok(flag),
-        _ => Err(shard_error(
+        _ => Err(uncreated::refused(
             ctx,
             format!(
-                "failed to create query: Can't parse boolean value [{}], expected [true] or [false]",
+                "Can't parse boolean value [{}], expected [true] or [false]",
                 text(value)
             ),
         )),
@@ -270,6 +277,8 @@ pub(super) fn term(
         FieldType::Ip => ip_term(ctx, path, value, boost)?,
         FieldType::GeoPoint
         | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
         | FieldType::Knn(_)
         | FieldType::Binary(_)
         | FieldType::RankFeature
@@ -356,10 +365,8 @@ fn not_exact(ctx: &Context<'_>, path: &str, field: &FieldType) -> IndexError {
     let why = match field {
         FieldType::Binary(_) => "Binary fields do not support searching".to_owned(),
         FieldType::RankFeature | FieldType::RankFeatures => {
-            format!(
-                "failed to create query: Queries on [{}] fields are not supported",
-                field.name()
-            )
+            let why = format!("Queries on [{}] fields are not supported", field.name());
+            return uncreated::refused(ctx, why);
         }
         FieldType::Percolator => {
             "Percolator fields are not searchable directly, use a percolate query instead"
@@ -377,12 +384,9 @@ fn not_exact(ctx: &Context<'_>, path: &str, field: &FieldType) -> IndexError {
 
 /// OpenSearch's error for a query value that is no address.
 fn not_an_ip(ctx: &Context<'_>, value: &Value) -> IndexError {
-    shard_error(
+    uncreated::refused(
         ctx,
-        format!(
-            "failed to create query: '{}' is not an IP string literal.",
-            text(value)
-        ),
+        format!("'{}' is not an IP string literal.", text(value)),
     )
 }
 
@@ -411,6 +415,8 @@ fn terms(
         }
         FieldType::GeoPoint
         | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
         | FieldType::Knn(_)
         | FieldType::Binary(_)
         | FieldType::RankFeature
@@ -454,7 +460,7 @@ pub mod completion;
 mod context;
 mod date;
 mod exists;
-mod flag;
+pub(super) mod flag;
 mod number;
 mod range;
 pub mod ranges;

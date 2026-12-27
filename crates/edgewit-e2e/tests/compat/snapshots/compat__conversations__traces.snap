@@ -1,0 +1,26 @@
+---
+source: crates/edgewit-e2e/tests/compat/conversations.rs
+expression: "shown(&traces, &ids)"
+---
+{
+  "traces": [
+    {
+      "create_time": "[time]",
+      "input": "one",
+      "memory_id": "[id]",
+      "message_id": "[another]",
+      "parent_message_id": "[first]",
+      "trace_number": 1,
+      "updated_time": "[time]"
+    },
+    {
+      "create_time": "[time]",
+      "input": "two",
+      "memory_id": "[id]",
+      "message_id": "[another]",
+      "parent_message_id": "[first]",
+      "trace_number": 2,
+      "updated_time": "[time]"
+    }
+  ]
+}

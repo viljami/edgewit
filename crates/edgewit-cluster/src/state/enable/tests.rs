@@ -1,9 +1,11 @@
+mod of_index;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use rstest::rstest;
 use serde_json::Map;
 
-use super::{ALLOCATION, Allocation, Enable, REBALANCE, Rebalance};
+use super::{ALLOCATION, Allocation, Enable, OfIndex, REBALANCE, Rebalance};
 use crate::state::{
     ClusterState, Command, CopyOf, IndexShards, Member, Metadata,
     diff::MetadataDiff,
@@ -51,6 +53,11 @@ impl Log {
 
     /// Publishes `enable` and an index of `shards` shards and `replicas` replicas.
     fn publish(&mut self, enable: Enable, shards: u32, replicas: u32) {
+        self.publish_with(enable, OfIndex::default(), shards, replicas);
+    }
+
+    /// The same with what the index says for itself.
+    fn publish_with(&mut self, enable: Enable, of_index: OfIndex, shards: u32, replicas: u32) {
         self.apply(&Command::Metadata(Metadata {
             enable,
             indices: BTreeMap::from([(
@@ -59,6 +66,7 @@ impl Log {
                     name: "logs".to_owned(),
                     shards,
                     replicas,
+                    enable: of_index,
                     delayed_ms: DELAY,
                     ..IndexShards::default()
                 },

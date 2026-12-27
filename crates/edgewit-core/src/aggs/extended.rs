@@ -26,7 +26,7 @@ pub fn fields(
         let value = value(stat, n, sum, squares, sigma).filter(|_| count > 0);
         out.insert(
             name.into(),
-            value.map_or(Value::Null, super::render::number),
+            value.map_or(Value::Null, super::render::measured),
         );
         if let Some(text) = value.and_then(|value| text(stat, value)) {
             texts.insert(format!("{name}{suffix}"), text);
@@ -70,8 +70,10 @@ pub fn fields(
 /// sum of their `squares`; `None` for a name that is not one of them.
 #[must_use]
 pub fn value(stat: &str, n: f64, sum: f64, squares: f64, sigma: Option<f64>) -> Option<f64> {
-    let population = ((squares - sum * sum / n) / n).max(0.0);
-    let sampling = ((squares - sum * sum / n) / (n - 1.0)).max(0.0);
+    let spread = squares - sum * sum / n;
+    // `max(0.0)` would hide the `NaN` of a sum that is too large, or of the sampling variance of one value.
+    let variance = |of: f64| if spread / of < 0.0 { 0.0 } else { spread / of };
+    let (population, sampling) = (variance(n), variance(n - 1.0));
     let avg = sum / n;
     let sigma = sigma.unwrap_or(2.0);
     Some(match stat {

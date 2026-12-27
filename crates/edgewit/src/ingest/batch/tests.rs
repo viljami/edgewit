@@ -2,6 +2,7 @@
 
 use axum::http::StatusCode;
 use axum_test::TestServer;
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::ingest::tests::server;
@@ -133,20 +134,23 @@ async fn a_part_that_fails_keeps_the_whole_document_out() {
     missing.assert_status(StatusCode::NOT_FOUND);
 }
 
+#[rstest]
+#[case::condition("if_seq_no=0&if_primary_term=1", json!({"_id": "x", "if_seq_no": 0, "if_primary_term": 1}))]
+#[case::version("version=2&version_type=external", json!({"_id": "x", "version": 2, "version_type": "external"}))]
 #[tokio::test]
-async fn a_conditional_write_cannot_be_split() {
+async fn a_conditional_write_cannot_be_split(#[case] url: &str, #[case] line: Value) {
     let (server, _dir) = server();
     pipelines(&server).await;
-    let reason = "a document written with [if_seq_no] and [if_primary_term] cannot be split";
+    let reason = "a document written with [if_seq_no] and [if_primary_term], or with a [version], cannot be split";
     let source = json!({"events": [{"n": 1}]});
     let one = server
-        .put("/logs/_doc/x?pipeline=split&if_seq_no=0&if_primary_term=1")
+        .put(&format!("/logs/_doc/x?pipeline=split&{url}"))
         .json(&source)
         .await;
     one.assert_status(StatusCode::BAD_REQUEST);
     assert_eq!(one.json::<Value>()["error"]["reason"], reason);
 
-    let action = json!({"index": {"_id": "x", "if_seq_no": 0, "if_primary_term": 1}});
+    let action = json!({"index": line});
     let many = server
         .post("/logs/_bulk?pipeline=split")
         .text(format!("{action}\n{source}\n"))

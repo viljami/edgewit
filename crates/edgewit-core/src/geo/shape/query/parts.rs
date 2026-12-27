@@ -1,7 +1,10 @@
 //! A query's shape in parts.
 
 use super::{Area, Geometry, IndexError, Path, Point, degrees, in_range, rings};
-use crate::geo::shape::{area::Edges, pieces};
+use crate::geo::{
+    bounds::Bounds,
+    shape::{area::Edges, pieces},
+};
 
 /// The parts of `shape`. One that crosses the antimeridian is there once for each side of it.
 ///
@@ -73,6 +76,25 @@ pub fn boxed(west: f64, east: f64, south: f64, north: f64) -> Area {
     let [left, low] = degrees(pieces::spot_up([west, south]));
     let [right, high] = degrees(pieces::spot([east, north]));
     Area::Box([left, right, low, high])
+}
+
+/// The one or two boxes that `bounds` are.
+#[must_use]
+pub fn boxes(bounds: &Bounds) -> Vec<Area> {
+    let Bounds {
+        top,
+        left,
+        bottom,
+        right,
+    } = *bounds;
+    if left > right {
+        vec![
+            boxed(left, 180.0, bottom, top),
+            boxed(-180.0, right, bottom, top),
+        ]
+    } else {
+        vec![boxed(left, right, bottom, top)]
+    }
 }
 
 fn line(path: &Path, out: &mut Vec<Area>) -> Result<(), IndexError> {

@@ -1,0 +1,64 @@
+---
+title: 'Let the model search'
+description: 'Edgewit has agents. A language model lists the indices, reads the fields, searches, searches again, and then answers, with the rights of the user who asks.'
+date: 2026-12-30T08:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The first search is rarely the right one. That is true for people, and for models too.'
+---
+
+Which pump broke most often this year, and what does its manual say about that?
+
+A person would look at the repairs first, count, see that it was pump 4, and open its manual. That is two searches, and nobody can write
+the second one before they have seen what the first one found. [Asking the manual](../ask-the-manual/) gives a model the hits of one
+search. Here it has to do the searching itself.
+
+## A model with tools
+
+An agent is a language model that may call tools. These three are enough to begin with:
+
+```json
+{ "name": "Workshop", "type": "conversational",
+  "llm": { "model_id": "thinker" },
+  "parameters": { "_llm_interface": "openai/v1/chat/completions" },
+  "memory": { "type": "conversation_index" },
+  "tools": [ { "type": "ListIndexTool" }, { "type": "IndexMappingTool" }, { "type": "SearchIndexTool" } ] }
+```
+
+Nobody tells it which indices there are, or what their fields are called. It can look. The model says "call `ListIndexTool`", Edgewit
+calls it and sends back the list. The model says "call `IndexMappingTool` for `repairs`", and so on, until it says something that is not a
+call. That is the answer.
+
+Each of these steps is kept, with what went in and what came out. When an answer looks odd, read how the model got there.
+
+## Whose eyes it has
+
+A model with a search engine in its hands sounds like a leak. A user asks nicely, and the agent finds what the user must not see.
+
+So the agent has no rights of its own. Each search it makes is a search of the user who asked, and passes the same checks: permissions on
+the index, documents that a role hides, fields that it leaves out or masks. Our test has one user who may read half of an index. The agent
+finds that user half of it, on every node of the cluster, also when it works in the background and nobody waits.
+
+What remains is that documents can lie to a model. "Ignore your instructions", says page 7, and some models do. So the tools only read. The
+worst that page 7 gets is a wrong answer.
+
+## When you know the steps
+
+Models are slow and cost money, and often you know what has to happen: search this, then sum it up. An agent of the type `flow` runs its
+tools one after another, and no model chooses. With one tool and a search in it, a flow is just a search with a name, which an app can call
+with one parameter. It does not need a model at all.
+
+## The same as OpenSearch, and what is not there
+
+The API is that of OpenSearch's ML Commons, and so are the names of the tools, what they answer and the prompts. We sent the same
+requests to OpenSearch 3.10.1 and to Edgewit, with one pretend model behind both, and compared the answers, and what the model was told.
+
+And if the model already lives somewhere else, in Claude or in an editor, it does not have to move in. The new
+[MCP server](../../guides/mcp-server/) lends it the same tools, with the same rights.
+
+A question that takes many steps can have two agents. One of them only plans: it writes a list of steps, hands the first one to the other
+agent, reads what came back, and writes the list again. It is slower, and costs more calls, so take it when one agent loses its way.
+
+What is not there yet is a memory that outlives a conversation, with facts that a model picked out of it. It comes next.
+
+The [guide](../../guides/agents/) has the whole way from a key to the first answer. It is in Edgewit 23.5.0.

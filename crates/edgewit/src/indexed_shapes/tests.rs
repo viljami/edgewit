@@ -1,5 +1,7 @@
 //! Which requests are filled with the shapes of documents, and how the documents are read.
 
+use std::sync::Arc;
+
 use axum::{
     Json, Router,
     body::Bytes,
@@ -44,7 +46,7 @@ fn server() -> TestServer {
     let router = Router::new()
         .route("/{index}/_doc/{id}", get(document))
         .fallback(async |body: Bytes| body);
-    TestServer::new(layer(router))
+    TestServer::new(layer(router, Arc::default()))
 }
 
 async fn sent(path: &str, body: &str) -> String {
@@ -132,6 +134,9 @@ async fn other_requests_pass_as_they_are() {
 #[case("/_search", true)]
 #[case("/a,b/_search", true)]
 #[case("/a/_count", true)]
+#[case("/_plugins/_asynchronous_search", true)]
+#[case("/a/_plugins/_asynchronous_search", true)]
+#[case("/_plugins/_asynchronous_search/stats", false)]
 #[case("/_msearch", true)]
 #[case("/a/_delete_by_query", true)]
 #[case("/a/_update_by_query", true)]

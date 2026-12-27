@@ -93,6 +93,7 @@ curl 'localhost:9200/_msearch/template' -H 'Content-Type: application/x-ndjson' 
 | `_msearch/template` | `indices:data/read/msearch/template` on the cluster, then as `_msearch` |
 | `_render/template` | `indices:data/read/search/template/render` on the cluster |
 | `_scripts` | `cluster:admin/script/put`, `get` and `delete` on the cluster |
+| `_script_language`, `_script_context` | `cluster:admin/script_language/get`, `cluster:admin/script_context/get` on the cluster |
 
 A template does not widen what its user may read: hidden documents and fields stay hidden. It is no fence either. Someone who may
 use `_search/template` can send a template of their own.

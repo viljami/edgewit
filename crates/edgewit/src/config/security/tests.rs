@@ -123,3 +123,20 @@ fn dashboards_tenants_are_set_from_the_environment() {
     assert_eq!(dashboards.index, ".dashboards");
     assert_eq!(dashboards.server_username, "dashboards");
 }
+
+#[rstest]
+#[case::edgewit(&[
+    ("EDGEWIT_SECURITY__KERBEROS__ACCEPTOR_PRINCIPAL", "HTTP/a, HTTP/b"),
+    ("EDGEWIT_SECURITY__KERBEROS__ACCEPTOR_KEYTAB_FILEPATH", "/http.keytab"),
+])]
+#[case::opensearch(&[
+    ("plugins.security.kerberos.acceptor_principal", "HTTP/a, HTTP/b"),
+    ("plugins.security.kerberos.acceptor_keytab_filepath", "/http.keytab"),
+])]
+fn the_service_in_kerberos_comes_from_the_environment(#[case] vars: &[(&str, &str)]) {
+    let vars = [&[("EDGEWIT_DATA_DIR", "/d")], vars].concat();
+    let kerberos = load_env(&vars).expect("settings").security.kerberos;
+    assert_eq!(kerberos.acceptor_principal, ["HTTP/a", "HTTP/b"]);
+    let file = kerberos.acceptor_keytab_filepath;
+    assert_eq!(file, Some(PathBuf::from("/http.keytab")));
+}

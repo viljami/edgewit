@@ -1,0 +1,71 @@
+---
+title: 'Six amps is not too much'
+description: 'A pump that draws six amperes is fine at noon and a problem at three in the morning. No limit tells the two apart. Edgewit can now learn what is usual, and say what is not.'
+date: 2026-12-26T23:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Two amps at night, nine by day, and one night six. Which limit would you have set?'
+---
+
+A pump draws two amperes at night, when it only keeps the pressure, and eight or nine from six in the morning until eight in the
+evening. You want to know when something is wrong with it, so you set a limit: warn above eleven.
+
+On the night to the eighteenth it draws six amperes, for half an hour, at three. Somebody opened a valve, or a pipe leaks. Six is
+less than on any afternoon. The limit says nothing.
+
+## Let it learn the pump
+
+Edgewit now has OpenSearch's anomaly detection. You say what to look at, and how often:
+
+```json
+POST _plugins/_anomaly_detection/detectors
+{
+  "name": "pump",
+  "time_field": "at",
+  "indices": ["readings"],
+  "feature_attributes": [{
+    "feature_name": "amps",
+    "feature_enabled": true,
+    "aggregation_query": { "amps": { "avg": { "field": "amps" } } }
+  }],
+  "detection_interval": { "period": { "interval": 10, "unit": "Minutes" } }
+}
+```
+
+There is no limit in it. We gave it three weeks of such a pump, 3024 intervals, and asked it to go through them once. It took
+three seconds, and this is all it had to say:
+
+| When | Amperes | Expected | Grade | Confidence |
+|---|---|---|---|---|
+| 1st, 06:00 | 7.93 | 2.05 | 1.00 | 0.28 |
+| 18th, 03:00 | 5.75 | 2.02 | 0.56 | 0.99 |
+
+The second line is the night we were after. The first is its first morning: it had only seen a quiet pump, and then the pump started.
+It was as surprised as you would be, and it says that it is not sure of itself yet, with a confidence of 0.28. The next twenty mornings
+did not surprise it any more.
+
+## How it knows
+
+The model is a random cut forest: fifty trees that each cut the numbers they have seen into boxes, at random places. A number that ends
+up alone in a box after a few cuts is unlike the others. It looks at the last eight intervals together, so it knows that six after a row
+of twos is something else than six on the way from two to eight.
+
+It is small. A model takes less than half a megabyte, and a new interval about a millisecond. There is no training that you have to
+start, no graphics card, and nothing leaves the machine. That is why we like it at the edge.
+
+We did not want something that is like the forest in OpenSearch. We wanted the same one. So we ran the library that OpenSearch uses
+over sixteen streams of numbers, wrote down every score, threshold and expected value, and wrote ours until all of them were equal.
+
+## One for each pump
+
+You do not have one pump. With `"category_field": ["pump"]`, each one is compared with itself: the small one at the end of the pipe is
+not odd because it is small. `_topAnomalies` says which of them had the worst week.
+
+Send `_start` without any times, and the detector watches what comes in. It keeps what it has learned through a restart, and looks at
+what it missed. With a [monitor](../../guides/alerting/) over its results, the message about the night to the eighteenth is on your phone at
+ten past three.
+
+If you have some months of measurements in an index, start with those. Let a detector go through them, and look at the worst five. You
+will know what two of them were. The other three are the reason to do it.
+
+The guide is [Anomaly detection](../../guides/anomaly-detection/).

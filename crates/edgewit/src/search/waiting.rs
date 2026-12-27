@@ -47,7 +47,7 @@ pub(crate) async fn searching<T: Send + 'static>(
 pub(crate) async fn refusable<T: Send + 'static>(
     search: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, OpenSearchError> {
-    let search = crate::security::audit::carried(search);
+    let search = crate::opaque_id::carried(crate::security::audit::carried(search));
     let slot = pool::node().enter().await.map_err(|Refused(reason)| {
         OpenSearchError::from(
             IndexError::of(ErrorKind::RejectedExecutionException, reason).on_no_shard(),

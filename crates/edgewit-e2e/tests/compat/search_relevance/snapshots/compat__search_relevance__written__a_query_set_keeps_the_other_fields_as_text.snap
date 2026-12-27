@@ -1,0 +1,25 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_relevance/written.rs
+expression: "one(\"/query_sets\", &id).await"
+---
+{
+  "description": "some",
+  "id": "[its id]",
+  "name": "words",
+  "querySetQueries": [
+    {
+      "customFields": {},
+      "queryText": "red shoe"
+    },
+    {
+      "customFields": {
+        "empty": "",
+        "n": "5",
+        "referenceAnswer": "x"
+      },
+      "queryText": "blue ä"
+    }
+  ],
+  "sampling": "manual",
+  "timestamp": "[time]"
+}

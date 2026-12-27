@@ -146,6 +146,8 @@ fn check_field(meta: &IndexMeta, field: &str) -> Result<(), IndexError> {
             | FieldType::DateNanos(_)
             | FieldType::GeoPoint
             | FieldType::GeoShape(_)
+            | FieldType::XyPoint
+            | FieldType::XyShape(_)
             | FieldType::Range(_)
     );
     if is_refused || fields::is_reserved(field) || mappings.is_joined(field) {

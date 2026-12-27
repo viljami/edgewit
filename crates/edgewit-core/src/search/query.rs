@@ -7,12 +7,14 @@ use serde_json::Value;
 use crate::{
     aggs::render::java_double,
     error::{ErrorKind, IndexError},
-    json_tree::{Field, Kind, Node},
+    json_tree::{Field, Kind, Node, Pos},
     suggest,
 };
 
 pub use range::Range;
 use range::range;
+
+use super::given;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Query {
@@ -68,6 +70,8 @@ pub enum Query {
     Geo {
         field: String,
         shape: crate::geo::Shape,
+        /// An index without the field has no matches; it refuses the query otherwise.
+        ignore_unmapped: bool,
         boost: f32,
     },
     /// `geo_shape` and `geo_polygon`.
@@ -87,12 +91,16 @@ pub enum Query {
     Knn(super::knn::Knn),
     /// Documents with a number to score by.
     RankFeature(super::rank_feature::RankFeature),
+    /// Documents with some of the words that a query weighs.
+    NeuralSparse(super::neural_sparse::NeuralSparse),
     DistanceFeature(super::distance_feature::DistanceFeature),
     /// Documents whose children or whose parent match a query.
     Related(super::related::Related),
     /// The children of one document.
     ParentId(super::related::ParentId),
     ScriptScore(Box<super::script_score::ScriptScore>),
+    /// The queries of learning to rank.
+    Ltr(Box<super::ltr::Ltr>),
     /// Documents whose saved query matches a document.
     Percolate(super::percolate::Percolate),
     Intervals(super::intervals::Intervals),
@@ -128,17 +136,16 @@ pub struct Bool {
 /// `illegal_argument_exception`.
 pub fn parse(node: &Node) -> Result<Query, IndexError> {
     let Some(fields) = node.fields() else {
-        return Err(IndexError::parsing(
-            "[_na] query malformed, must start with start_object",
-            node.pos,
-        ));
+        // OpenSearch looks one token further.
+        return Err(malformed(one_further(node)));
     };
     let Some(first) = fields.first() else {
         return Err(IndexError::illegal_argument(format!(
             "query malformed, empty clause found at [{}:{}]",
             node.pos.line,
             node.pos.col + 1
-        )));
+        ))
+        .read_at(node.end));
     };
     if let Some(second) = fields.get(1) {
         return Err(IndexError::parsing(
@@ -149,18 +156,38 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
             second.pos,
         ));
     }
-    let query = clause(first)?;
+    // Most of OpenSearch's queries check what they were given once they are read, and `neural_sparse` one token later.
+    let end = match first.name.as_str() {
+        super::neural_sparse::NAME => node.end,
+        _ => first.value.end,
+    };
+    let query = shape::misplaced(first)
+        .map_or_else(|| clause(first), Err)
+        .and_then(|query| unnamed::refused(first).map_or(Ok(query), Err))
+        .map_err(|error| error.read_until(end))?;
     super::named::note(first, &query);
     Ok(query)
 }
 
+/// The query that `param` of a `query` is, which takes no text or number for one.
+pub(super) fn inner(query: &str, param: &Field) -> Result<Query, IndexError> {
+    match param.value.kind {
+        Kind::Object(_) | Kind::Array(_) | Kind::Null => parse(&param.value),
+        _ => Err(unsupported(query, param)),
+    }
+}
+
 fn clause(clause: &Field) -> Result<Query, IndexError> {
     let body = &clause.value;
+    if body.fields().is_none() {
+        return object(&clause.name, body).map(|_| Query::MatchNone);
+    }
     match clause.name.as_str() {
         "match_all" => match_all(body),
         "match_none" => super::match_none::parse(body),
         "dis_max" => super::dis_max::parse(body),
         "boosting" => super::boosting::parse(body),
+        "hybrid" => super::hybrid::wrapped(body),
         "function_score" => super::function_score::parse(body),
         "term" => term(body),
         "terms" => super::terms_lookup::terms(body),
@@ -187,12 +214,15 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "match_phrase_prefix" => super::phrase_prefix::parse(body),
         "nested" => super::nested::parse(body),
         "knn" => super::knn::parse(body),
+        super::neural::NAME => super::neural::parse(body),
+        super::neural_sparse::NAME => super::neural_sparse::parse(body),
         "rank_feature" => super::rank_feature::parse(body),
         "distance_feature" => super::distance_feature::parse(body),
         "has_child" => super::related::has_child(body),
         "has_parent" => super::related::has_parent(body),
         "parent_id" => super::related::parent_id(body),
         "script_score" => super::script_score::parse(body),
+        name if super::ltr::NAMES.contains(&name) => super::ltr::parse(name, body),
         "percolate" => super::percolate::parse(body),
         "intervals" => super::intervals::parse(body),
         name @ ("span_term" | "span_multi" | "span_near" | "span_gap" | "span_or" | "span_not"
@@ -204,6 +234,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "geo_bounding_box" => super::geo_query::bounding_box(body),
         "geo_distance" => super::geo_query::distance(body),
         "geo_shape" => super::shape_query::parse(body),
+        "xy_shape" => super::shape_query::parse_plane(body),
         "geo_polygon" => super::shape_query::parse_polygon(body),
         name => Err(suggest::unregistered(
             "unknown query",
@@ -226,15 +257,22 @@ pub(super) fn object<'a>(query: &str, body: &'a Node) -> Result<&'a [Field], Ind
 
 /// The error of a `query` with an object parser, which it wraps.
 fn unknown_field(query: &str, field: &Field) -> IndexError {
-    let cause = suggest::unknown_field(query, field);
-    IndexError::parsing(cause.reason.clone(), field.pos).with_caused_by(cause)
+    wrapped(suggest::unknown_field(query, field), &field.value)
+}
+
+/// The error of an object parser at `node`, as the queries give it that pass it on.
+fn wrapped(cause: IndexError, node: &Node) -> IndexError {
+    IndexError::parsing(cause.reason.clone(), node.pos).with_caused_by(cause)
 }
 
 pub(super) fn unsupported(query: &str, field: &Field) -> IndexError {
-    IndexError::parsing(
-        format!("[{query}] query does not support [{}]", field.name),
-        field.value.pos,
-    )
+    unsupported_at(query, field, field.value.pos)
+}
+
+/// [`unsupported`] where OpenSearch has read on to `pos`.
+pub(super) fn unsupported_at(query: &str, field: &Field, pos: Pos) -> IndexError {
+    let why = format!("[{query}] query does not support [{}]", field.name);
+    IndexError::parsing(why, pos)
 }
 
 /// A `boost`: a number, or a string holding one.
@@ -244,22 +282,16 @@ pub(super) fn unsupported(query: &str, field: &Field) -> IndexError {
 /// Java's `number_format_exception` for another value, and OpenSearch's `illegal_argument_exception` for one below 0 and
 /// `query_shard_exception` for one without an end.
 pub(super) fn boost(query: &str, node: &Node) -> Result<f32, IndexError> {
-    let number = match &node.kind {
-        Kind::Number(number) => number.as_f64(),
-        Kind::String(text) => text.trim().parse().ok(),
-        _ => None,
-    };
-    let boost = number
-        .map(to_f32)
-        .ok_or_else(|| IndexError::number_format(&super::compile::text(&node.to_value())))
-        .and_then(|boost| not_negative(query, boost));
+    let boost = given::float(node).and_then(|boost| not_negative(query, boost));
     // These three are read by a parser that names the field.
-    let names_field = matches!(query, "bool" | "ids" | "match_all");
     let boost = boost.map_err(|err| {
-        if names_field {
+        let failed = |err| {
             IndexError::x_content(node.pos, query, "failed to parse field [boost]", Some(err))
-        } else {
-            err
+        };
+        match query {
+            "bool" => failed(err),
+            "ids" | "match_all" => wrapped(failed(err), node),
+            _ => err,
         }
     })?;
     if boost.is_finite() {
@@ -288,32 +320,8 @@ pub(super) fn not_negative(query: &str, boost: f32) -> Result<f32, IndexError> {
 pub(super) fn float(query: &str, param: &Field) -> Result<f32, IndexError> {
     match &param.value.kind {
         Kind::Array(_) | Kind::Object(_) => Err(unsupported(query, param)),
-        kind => {
-            let text = super::compile::text(&param.value.to_value());
-            let number = match kind {
-                Kind::Number(_) | Kind::String(_) => text.trim().parse().ok(),
-                _ => None,
-            };
-            number.ok_or_else(|| IndexError::number_format(&text))
-        }
+        _ => given::float(&param.value),
     }
-}
-
-/// The one query of `node`: a query, or a list whose last one OpenSearch takes.
-pub(super) fn one_of(node: &Node) -> Result<Option<Query>, IndexError> {
-    match &node.kind {
-        Kind::Array(items) => Ok(items
-            .iter()
-            .map(parse)
-            .collect::<Result<Vec<_>, _>>()?
-            .pop()),
-        _ => parse(node).map(Some),
-    }
-}
-
-/// The nearest `f32`, as Java's `floatValue` reads a boost.
-fn to_f32(number: f64) -> f32 {
-    number.to_string().parse().unwrap_or(f32::MAX)
 }
 
 fn match_all(body: &Node) -> Result<Query, IndexError> {
@@ -340,13 +348,58 @@ pub(super) fn single_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field,
                 "[{query}] query doesn't support multiple fields, found [{}] and [{}]",
                 field.name, second.name
             ),
-            second.pos,
+            second.value.pos,
         ));
     }
     Ok(field)
 }
 
+/// OpenSearch's error for something at `pos` that is no query.
+pub(super) fn malformed(pos: Pos) -> IndexError {
+    IndexError::parsing("[_na] query malformed, must start with start_object", pos)
+}
+
+/// Whether OpenSearch finds nothing at `node`: it is `null` or an empty list.
+pub(super) fn is_nothing(node: &Node) -> bool {
+    match &node.kind {
+        Kind::Array(items) => items.is_empty(),
+        kind => *kind == Kind::Null,
+    }
+}
+
+/// Where OpenSearch stands after it has read one token of the value at `node`.
+pub(super) fn one_further(node: &Node) -> Pos {
+    match &node.kind {
+        Kind::Array(items) => items.first().map_or(node.end, |item| item.pos),
+        _ => node.pos,
+    }
+}
+
+/// Refuses a list in place of the value of the first field, for which OpenSearch then looks for another field.
+///
+/// # Errors
+///
+/// OpenSearch's `parsing_exception`.
+pub(super) fn no_list(query: &str, body: &Node) -> Result<(), IndexError> {
+    match body.fields().and_then(<[Field]>::first) {
+        Some(field) if matches!(field.value.kind, Kind::Array(_)) => {
+            let name = &field.name;
+            let why = format!(
+                "[{query}] query doesn't support multiple fields, found [{name}] and [null]"
+            );
+            Err(IndexError::parsing(why, one_further(&field.value)))
+        }
+        _ => Ok(()),
+    }
+}
+
 fn term(body: &Node) -> Result<Query, IndexError> {
+    if let Some(Field { value, .. }) = body.fields().and_then(<[Field]>::first)
+        && let Kind::Array(_) = value.kind
+    {
+        let why = "[term] query does not support array of values";
+        return Err(IndexError::parsing(why, value.pos));
+    }
     let field = single_field("term", body)?;
     let (mut boost_value, mut case_insensitive) = (1.0, false);
     let value = match field.value.fields() {
@@ -364,6 +417,9 @@ fn term(body: &Node) -> Result<Query, IndexError> {
                 }
             }
             value.ok_or_else(|| IndexError::illegal_argument("value cannot be null"))?
+        }
+        None if field.value.kind == Kind::Null => {
+            return Err(IndexError::illegal_argument("field name is null or empty"));
         }
         None => field.value.to_value(),
     };
@@ -395,14 +451,23 @@ fn ids(body: &Node) -> Result<Query, IndexError> {
             ("values", Kind::Array(items)) => {
                 values = items
                     .iter()
-                    .map(|item| match item.to_value() {
-                        Value::String(text) => text,
-                        other => other.to_string(),
+                    .map(|item| {
+                        super::params::item(item).map_err(|why| {
+                            let what = "failed to parse field [values]";
+                            wrapped(
+                                IndexError::x_content(item.pos, "ids", what, Some(why)),
+                                item,
+                            )
+                        })
                     })
-                    .collect();
+                    .collect::<Result<_, _>>()?;
             }
+            ("values", Kind::String(id)) => values = vec![id.clone()],
             ("boost", _) => boost_value = boost("ids", &param.value)?,
             ("_name", _) => {}
+            ("values", _) => {
+                return Err(wrapped(super::params::refused("ids", param), &param.value));
+            }
             _ => return Err(unknown_field("ids", param)),
         }
     }
@@ -414,5 +479,7 @@ fn ids(body: &Node) -> Result<Query, IndexError> {
 
 mod bool_query;
 mod range;
+mod shape;
 #[cfg(test)]
 mod tests;
+mod unnamed;

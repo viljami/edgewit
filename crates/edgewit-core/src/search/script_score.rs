@@ -9,11 +9,12 @@ use tantivy::{DocAddress, query::EnableScoring};
 
 use super::{
     boolean::scores,
-    compile::{self, Compiled, Context, shard_error},
+    compile::{self, Compiled, Context},
     gathered::Gathering,
     knn,
     nested::{levels, objects::Objects},
     query::Query,
+    uncreated,
 };
 use crate::{
     error::IndexError,
@@ -62,8 +63,7 @@ pub fn compile(ctx: &Context<'_>, query: &ScriptScore) -> Result<Compiled, Index
         let why = format!("Unknown script name {}", query.script.source);
         return Err(IndexError::illegal_argument(why));
     }
-    let refused =
-        |err: IndexError| shard_error(ctx, format!("failed to create query: {}", err.reason));
+    let refused = |err: IndexError| uncreated::by(ctx, err);
     let mut found = Gathering::new(ctx.searcher, "knn_score");
     let (path, field, space, vector) = target(ctx, &query.script).map_err(refused)?;
     let probe = Probe::new(space, vector);

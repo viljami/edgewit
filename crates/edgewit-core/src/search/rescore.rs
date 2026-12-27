@@ -11,7 +11,7 @@ use super::{
     collect::{Collected, Hit, best},
     compile::Context,
     query::{self, Query},
-    request::{SortSpec, unknown_key},
+    request::{SortSpec, is_default, unknown_key},
     sort::{Key, SortField},
 };
 use crate::{
@@ -194,7 +194,7 @@ fn weight(field: &Field) -> Result<f32, IndexError> {
 
 fn refused(field: &Field, cause: IndexError) -> IndexError {
     let what = format!("failed to parse field [{}]", field.name);
-    let pos = cause.position().unwrap_or(field.value.pos);
+    let pos = cause.place().unwrap_or(field.value.pos);
     IndexError::x_content(pos, PARSER, &what, Some(cause))
 }
 
@@ -208,8 +208,7 @@ pub fn check(rescores: &[Rescore], sort: &[SortSpec], ctx: &Context<'_>) -> Resu
     if rescores.is_empty() {
         return Ok(());
     }
-    let by_score = |spec: &SortSpec| spec.field == "_score" && spec.descending;
-    if !matches!(sort, []) && !matches!(sort, [only] if by_score(only)) {
+    if !is_default(sort) {
         return Err(IndexError::illegal_argument(
             "Cannot use [sort] option in conjunction with [rescore].",
         ));

@@ -84,7 +84,7 @@ pub async fn get(
         body["_ignored"] = ignored.into();
     }
     body["found"] = true.into();
-    if filter.enabled {
+    if let (true, Some(source)) = (filter.enabled, source) {
         body["_source"] = Value::Object(filter.apply(source));
     }
     Ok(render::json(&body, pretty))
@@ -109,16 +109,17 @@ pub async fn head(
     Query(query): Params,
 ) -> Result<Response, Response> {
     let read = params::check(&uri, &query, READ_PARAMS).and_then(|()| Read::parse(&query));
-    exists(engine, caller, path, (&uri, &query), read).await
+    exists(engine, caller, path, (&uri, &query), read, |_| true).await
 }
 
-/// The answer to a `HEAD` of a document: its status alone.
+/// The answer to a `HEAD` of a document: its status alone, by whether it is there and `is_it`.
 async fn exists(
     engine: Arc<Engine>,
     caller: Option<Extension<Caller>>,
     Path((index, id)): Path<(String, String)>,
     (uri, query): (&Uri, &[(String, String)]),
     read: Result<Read, OpenSearchError>,
+    is_it: fn(&Doc) -> bool,
 ) -> Result<Response, Response> {
     let read = match read {
         Ok(read)
@@ -131,8 +132,10 @@ async fn exists(
     };
     let reader = Reader::new(caller.as_deref());
     match lookup(engine, reader, (index, id), read).await {
-        Ok((_, _, Some(_))) => Ok(bodiless(StatusCode::OK, "application/json; charset=UTF-8")),
-        Ok((_, _, None)) => Err(bodiless(
+        Ok((_, _, Some(doc))) if is_it(&doc) => {
+            Ok(bodiless(StatusCode::OK, "application/json; charset=UTF-8"))
+        }
+        Ok(_) => Err(bodiless(
             StatusCode::NOT_FOUND,
             "application/json; charset=UTF-8",
         )),
@@ -170,7 +173,8 @@ struct Doc {
     routing: Option<String>,
     /// The fields with values that did not fit them.
     ignored: Vec<String>,
-    source: Map<String, Value>,
+    /// `None` when the mappings turn `_source` off.
+    source: Option<Map<String, Value>>,
 }
 
 /// What a read asks for besides its document.

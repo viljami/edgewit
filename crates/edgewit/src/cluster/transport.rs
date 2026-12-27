@@ -104,6 +104,8 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             post(super::replication::propose),
         )
         .with_state(Arc::clone(&context));
+    // The parts of a search keep the name that its client gave it, for the slow logs.
+    let routes = crate::opaque_id::layer(routes);
     // A forwarded request is an API request: it gets the API's limit, as it would have on the node it came to.
     let forwarded = Router::new()
         .route("/_cluster_internal/forward/{*path}", any(forward))

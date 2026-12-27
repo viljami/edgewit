@@ -1,0 +1,37 @@
+---
+source: crates/edgewit-e2e/tests/compat/learning_to_rank/stores.rs
+expression: "mapping[&index]"
+---
+{
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "feature": {
+        "enabled": false,
+        "type": "object"
+      },
+      "featureset": {
+        "enabled": false,
+        "type": "object"
+      },
+      "model": {
+        "enabled": false,
+        "type": "object"
+      },
+      "name": {
+        "analyzer": "keyword",
+        "fields": {
+          "prefix": {
+            "analyzer": "name_prefix",
+            "search_analyzer": "name_prefix_search",
+            "type": "text"
+          }
+        },
+        "type": "text"
+      },
+      "type": {
+        "type": "keyword"
+      }
+    }
+  }
+}

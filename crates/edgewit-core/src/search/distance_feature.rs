@@ -10,8 +10,9 @@ use tantivy::{
 
 use super::{
     column::{Columns, Num, Test, scan},
-    compile::{self, Compiled, Context, shard_error},
+    compile::{self, Compiled, Context},
     describe::boosted,
+    uncreated,
 };
 use crate::{
     aggs::{render::java_double, zone::Zone},
@@ -89,14 +90,8 @@ enum At {
 /// `parse_exception` for an origin that is no date or place, and its `illegal_state_exception` for a field without
 /// `doc_values`.
 pub fn compile(ctx: &Context<'_>, query: &DistanceFeature) -> Result<Compiled, IndexError> {
-    let measured = measured(ctx.mappings, ctx.now, query).map_err(|error| {
-        // The root cause of an origin that is none is the parser's own error.
-        if error.kind == ErrorKind::ParseException {
-            error
-        } else {
-            shard_error(ctx, format!("failed to create query: {}", error.reason))
-        }
-    })?;
+    let measured =
+        measured(ctx.mappings, ctx.now, query).map_err(|error| uncreated::by(ctx, error))?;
     let Some((path, measure)) = measured else {
         return Ok(Box::new(EmptyQuery));
     };
@@ -176,8 +171,7 @@ fn measured(
                     return Err(failed(&why));
                 }
             }
-            let pivot = geo::metres(&query.pivot)
-                .ok_or_else(|| IndexError::number_format(query.pivot.trim()))?;
+            let pivot = geo::distance::metres(&query.pivot)?;
             if pivot.is_nan() || pivot <= 0.0 {
                 let pivot = java_double(pivot);
                 return Err(failed(&format!("pivotDistance must be > 0, got {pivot}")));

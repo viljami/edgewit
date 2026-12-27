@@ -1,5 +1,5 @@
-//! The connections that messages go through: to an address that was checked, over TLS that trusts the system's
-//! authorities and those of `notifications.ca_file`.
+//! The connections that messages and calls of models go through: to an address that was checked, over TLS that trusts
+//! the system's authorities and those of `notifications.ca_file` or `ml.ca_file`.
 
 use std::{
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
@@ -30,6 +30,15 @@ pub trait Stream: AsyncRead + AsyncWrite + Unpin + Send {}
 
 impl<S: AsyncRead + AsyncWrite + Unpin + Send> Stream for S {}
 
+/// Why there is no connection.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Failure {
+    /// The host is in a private network, where nothing may be sent.
+    Private,
+    /// Anything else.
+    Other(String),
+}
+
 /// Something nothing is sent to.
 #[derive(Debug, PartialEq, Eq)]
 enum Denied {
@@ -51,6 +60,8 @@ impl Denied {
 /// Opens connections.
 #[derive(Debug, Default)]
 pub struct Connector {
+    /// The part of the configuration that this is, as errors name it.
+    section: &'static str,
     denied: Vec<Denied>,
     ca_file: Option<PathBuf>,
     /// Made when it is first needed: the system's authorities take memory that a node without channels can spare.
@@ -64,13 +75,27 @@ impl Connector {
     ///
     /// The authorities cannot be read.
     pub fn new(config: &Notifications) -> Result<Self, String> {
+        Self::of(
+            "notifications",
+            &config.host_deny_list,
+            config.ca_file.as_ref(),
+        )
+    }
+
+    /// The connector of the part `section` of the configuration, which denies `hosts` and trusts `ca_file` too.
+    ///
+    /// # Errors
+    ///
+    /// The authorities cannot be read.
+    pub fn of(
+        section: &'static str,
+        hosts: &[String],
+        ca_file: Option<&PathBuf>,
+    ) -> Result<Self, String> {
         let connector = Self {
-            denied: config
-                .host_deny_list
-                .iter()
-                .map(|entry| Denied::of(entry))
-                .collect(),
-            ca_file: config.ca_file.clone(),
+            section,
+            denied: hosts.iter().map(|entry| Denied::of(entry)).collect(),
+            ca_file: ca_file.cloned(),
             tls: OnceLock::new(),
         };
         if connector.ca_file.is_some() {
@@ -85,30 +110,61 @@ impl Connector {
     ///
     /// Why it cannot be reached, or that it may not be.
     pub async fn open(&self, host: &str, port: u16) -> Result<TcpStream, String> {
+        let opened = self.open_within(host, port, PATIENCE, true).await;
+        opened.map_err(|failure| match failure {
+            Failure::Private => self.refused(host),
+            Failure::Other(why) => why,
+        })
+    }
+
+    /// Connects to `host`, which has `patience` to take the connection, and may be in a private network when `private`
+    /// says so.
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot be reached, or that it may not be.
+    pub async fn open_within(
+        &self,
+        host: &str,
+        port: u16,
+        patience: Duration,
+        private: bool,
+    ) -> Result<TcpStream, Failure> {
         let bare = host.trim_start_matches('[').trim_end_matches(']');
         let name = bare.trim_end_matches('.').to_lowercase();
         if self.denied.contains(&Denied::Host(name)) {
-            return Err(refused(host));
+            return Err(Failure::Other(self.refused(host)));
         }
-        let found = timeout(PATIENCE, lookup_host((bare, port))).await;
+        let found = timeout(patience, lookup_host((bare, port))).await;
         let addresses: Vec<SocketAddr> = match found {
             Ok(Ok(found)) => found.collect(),
-            Ok(Err(_)) => return Err(format!("{host}: Name or service not known")),
-            Err(_) => return Err(format!("{host}: the name was not found in time")),
+            Ok(Err(_)) => {
+                return Err(Failure::Other(format!("{host}: Name or service not known")));
+            }
+            Err(_) => {
+                return Err(Failure::Other(format!(
+                    "{host}: the name was not found in time"
+                )));
+            }
         };
         // The one that is checked is the one that is used, so the name cannot point elsewhere in between.
         if addresses.iter().any(|address| self.denies(address.ip())) {
-            return Err(refused(host));
+            return Err(Failure::Other(self.refused(host)));
+        }
+        if !private && addresses.iter().any(|address| is_private(address.ip())) {
+            return Err(Failure::Private);
         }
         let mut why = "it has no address".to_owned();
         for address in addresses {
-            why = match timeout(PATIENCE, TcpStream::connect(address)).await {
+            why = match timeout(patience, TcpStream::connect(address)).await {
                 Ok(Ok(stream)) => return Ok(stream),
                 Ok(Err(err)) => err.to_string(),
-                Err(_) => format!("no answer within {} seconds", PATIENCE.as_secs()),
+                Err(_) => format!("no answer within {} seconds", patience.as_secs()),
             };
         }
-        Err(format!("Connect to {host}:{port} failed: {why}"))
+        Err(Failure::Other(format!(
+            "Connect to {host}:{port} failed: {why}"
+        )))
     }
 
     /// Whether nothing is sent to `address`: it is on the list, or on the link, where a cloud keeps the credentials of
@@ -161,8 +217,8 @@ impl Connector {
                 let mut roots = RootCertStore::empty();
                 roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
                 if let Some(file) = &self.ca_file {
-                    let setting = "notifications.ca_file";
-                    for cert in certificates(file, setting)? {
+                    let setting = format!("{}.ca_file", self.section);
+                    for cert in certificates(file, &setting)? {
                         roots
                             .add(cert)
                             .map_err(|err| format!("{setting} {}: {err}", file.display()))?;
@@ -177,10 +233,32 @@ impl Connector {
             })
             .clone()
     }
+
+    fn refused(&self, host: &str) -> String {
+        format!("{host} is denied: see {}.host_deny_list", self.section)
+    }
 }
 
-fn refused(host: &str) -> String {
-    format!("{host} is denied: see notifications.host_deny_list")
+/// Whether `address` is this machine or in a network that the internet does not reach.
+fn is_private(address: IpAddr) -> bool {
+    match address.to_canonical() {
+        IpAddr::V4(address) => {
+            let [first, second, ..] = address.octets();
+            // Between a provider and its customers: 100.64.0.0/10.
+            let is_shared = first == 100 && second & 0xc0 == 64;
+            address.is_private()
+                || address.is_loopback()
+                || address.is_link_local()
+                || address.is_unspecified()
+                || is_shared
+        }
+        IpAddr::V6(address) => {
+            address.is_loopback()
+                || address.is_unspecified()
+                || address.is_unique_local()
+                || address.is_unicast_link_local()
+        }
+    }
 }
 
 #[cfg(test)]

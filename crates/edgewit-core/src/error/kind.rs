@@ -15,9 +15,12 @@ pub enum ErrorKind {
     StrictDynamicMappingException,
     VersionConflictEngineException,
     DocumentMissingException,
+    DocumentSourceMissingException,
     /// A write or read of an index whose `_routing` is required, without a `routing` (400, ADR 0097).
     RoutingMissingException,
     ActionRequestValidationException,
+    /// Parts of a query that do not go together, or places that are not on the map (ADR 0284).
+    QueryValidationException,
     /// Edgewit's or OpenSearch's own check of a change, such as the shard limit (ADR 0133).
     ValidationException,
     XContentParseException,
@@ -47,6 +50,9 @@ pub enum ErrorKind {
     MustacheException,
     /// Java errors as the cause of another one.
     IndexOutOfBoundsException,
+    ArrayIndexOutOfBoundsException,
+    /// Lucene's error for the syntax of a `query_string`.
+    SyntaxException,
     ArithmeticException,
     ClassCastException,
     NullPointerException,
@@ -177,14 +183,16 @@ impl ErrorKind {
             Self::InvalidIndexNameException => "invalid_index_name_exception",
             Self::MapperParsingException => "mapper_parsing_exception",
             Self::MapperException => "mapper_exception",
-            Self::ParseException => "parse_exception",
+            Self::ParseException | Self::SyntaxException => "parse_exception",
             Self::ResourceAlreadyExistsException => "resource_already_exists_exception",
             Self::SettingsException => "settings_exception",
             Self::StrictDynamicMappingException => "strict_dynamic_mapping_exception",
             Self::VersionConflictEngineException => "version_conflict_engine_exception",
             Self::DocumentMissingException => "document_missing_exception",
+            Self::DocumentSourceMissingException => "document_source_missing_exception",
             Self::RoutingMissingException => "routing_missing_exception",
             Self::ActionRequestValidationException => "action_request_validation_exception",
+            Self::QueryValidationException => "query_validation_exception",
             Self::ValidationException => "validation_exception",
             Self::XContentParseException => "x_content_parse_exception",
             Self::NamedObjectNotFoundException => "named_object_not_found_exception",
@@ -208,6 +216,7 @@ impl ErrorKind {
             Self::ScriptException => "script_exception",
             Self::MustacheException => "mustache_exception",
             Self::IndexOutOfBoundsException => "index_out_of_bounds_exception",
+            Self::ArrayIndexOutOfBoundsException => "array_index_out_of_bounds_exception",
             Self::ArithmeticException => "arithmetic_exception",
             Self::TooComplexToDeterminizeException => "too_complex_to_determinize_exception",
             Self::ClassCastException => "class_cast_exception",

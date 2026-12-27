@@ -1,6 +1,7 @@
 //! How far places are from one, for the `geo_distance` aggregation.
 
 use super::{EARTH_RADIUS, Point};
+use crate::{error::IndexError, java_number};
 
 /// The units of `unit`, with their length in metres.
 const UNITS: [(&[&str], f64); 9] = [
@@ -22,6 +23,34 @@ pub fn unit(name: &str) -> Option<f64> {
         .iter()
         .find(|(names, _)| names.contains(&name))
         .map(|(_, metres)| *metres)
+}
+
+/// A distance such as `200km` or `12.5mi` in metres; a bare number is metres.
+///
+/// # Errors
+///
+/// Java's `NumberFormatException` for a number that is none.
+pub fn metres(text: &str) -> Result<f64, IndexError> {
+    metres_in(text, 1.0)
+}
+
+/// As [`metres`], where a bare number is in units of `unit` metres.
+///
+/// # Errors
+///
+/// Those of [`metres`].
+pub fn metres_in(text: &str, unit: f64) -> Result<f64, IndexError> {
+    let text = text.trim();
+    let named = UNITS
+        .iter()
+        .flat_map(|(names, metres)| names.iter().map(move |name| (*name, *metres)))
+        .filter(|(name, _)| text.ends_with(name))
+        .max_by_key(|(name, _)| name.len());
+    let (number, unit) = named.map_or((text, unit), |(name, metres)| {
+        (&text[..text.len() - name.len()], metres)
+    });
+    let number = java_number::parse_double(number).ok_or_else(|| java_number::refusal(number))?;
+    Ok(number * unit)
 }
 
 /// Distances from a place, in a unit.

@@ -35,9 +35,9 @@ fn segment() -> (Index, Field) {
 
 fn clauses(reader: &SegmentReader, field: Field, count: usize) -> Vec<Bounded> {
     let inverted = reader.inverted_index(field).unwrap();
-    WORDS[..count]
-        .iter()
-        .map(|&(word, weight)| {
+    (0..count)
+        .map(|at| {
+            let (word, weight) = WORDS[at % WORDS.len()];
             let term = Term::from_field_text(field, word);
             let postings = inverted
                 .read_postings(&term, IndexRecordOption::WithFreqs)
@@ -73,6 +73,7 @@ fn best(mut hits: Vec<(f32, DocId)>, keep: usize) -> Vec<(f32, DocId)> {
 #[rstest]
 #[case::two(2)]
 #[case::three(3)]
+#[case::many(20)]
 fn skipping_keeps_the_same_best_hits(#[case] count: usize) {
     let (index, field) = segment();
     let searcher = index.reader().unwrap().searcher();
@@ -92,6 +93,7 @@ fn skipping_keeps_the_same_best_hits(#[case] count: usize) {
     let mut called = 0;
     run(
         clauses(reader, field, count),
+        reader.max_doc(),
         None,
         &cache,
         f32::NEG_INFINITY,
@@ -110,8 +112,10 @@ fn skipping_keeps_the_same_best_hits(#[case] count: usize) {
     assert!(called < every.len() / 2, "{called} of {}", every.len());
 }
 
-#[test]
-fn without_a_threshold_every_match_is_passed() {
+#[rstest]
+#[case::bounded_by_blocks(true)]
+#[case::bounded_by_weights(false)]
+fn without_a_threshold_every_match_is_passed(#[case] by_blocks: bool) {
     let (index, field) = segment();
     let searcher = index.reader().unwrap().searcher();
     let reader = searcher.segment_reader(0);
@@ -127,8 +131,15 @@ fn without_a_threshold_every_match_is_passed() {
         scorer.advance();
     }
     let mut passed = Vec::new();
+    let mut clauses = clauses(reader, field, 3);
+    if !by_blocks {
+        for clause in &mut clauses {
+            clause.blocks.clear();
+        }
+    }
     run(
-        clauses(reader, field, 3),
+        clauses,
+        reader.max_doc(),
         None,
         &cache,
         f32::NEG_INFINITY,
@@ -138,6 +149,67 @@ fn without_a_threshold_every_match_is_passed() {
         },
     );
     assert_eq!(passed, every);
+}
+
+#[test]
+fn a_bound_is_that_of_the_blocks_a_window_reaches() {
+    let mut docs = ClauseDocs::new(Vec::new(), Clause::default(), 9.0, None);
+    docs.doc = 0;
+    let mut lane = Lane {
+        docs,
+        bounds: vec![(10, 1.0), (20, 3.0), (30, 2.0)],
+        at: 0,
+        max: 0.0,
+    };
+    // The start of a window, the end of its block, and the bounds up to documents 10, 11 and 30.
+    for (start, end, bounds) in [
+        (0, Some(10), [1.0, 3.0, 3.0]),
+        (10, Some(10), [1.0, 3.0, 3.0]),
+        (11, Some(20), [3.0, 3.0, 3.0]),
+        (21, Some(30), [2.0, 2.0, 2.0]),
+        (31, None, [0.0, 0.0, 0.0]),
+    ] {
+        assert_eq!(lane.block_end(start), end, "from {start}");
+        let found = [10, 11, 30].map(|end| lane.bound(end).to_bits());
+        assert_eq!(found, bounds.map(f32::to_bits), "from {start}");
+    }
+    lane.docs.doc = 31;
+    assert_eq!(lane.bound(30).to_bits(), 0.0_f32.to_bits());
+    lane.bounds.clear();
+    assert_eq!(lane.bound(31).to_bits(), 9.0_f32.to_bits());
+}
+
+/// Reading on goes a stretch of documents at a time, a seek past it straight to a document: both find the same.
+#[rstest]
+#[case::one_by_one(2, 1)]
+#[case::leaps_within_a_stretch(7, 50)]
+#[case::leaps_past_it(3, 5_000)]
+fn reading_on_finds_what_seeking_does(#[case] every: u32, #[case] leap: u32) {
+    let (index, field) = segment();
+    let searcher = index.reader().unwrap().searcher();
+    let reader = searcher.segment_reader(0);
+    let cache = norm_cache(3);
+    let scorer = || {
+        let docs = clauses(reader, field, 3).into_iter();
+        TextScorer::new(docs.map(|clause| clause.docs).collect(), 1, None, &cache)
+    };
+    let (mut read, mut sought) = (scorer(), scorer());
+    let mut steps = 0;
+    while sought.doc() != TERMINATED {
+        steps += 1;
+        let target = sought.doc() + if steps % every == 0 { leap } else { 1 };
+        sought.seek(target);
+        if target == read.doc() + 1 {
+            read.advance();
+        } else {
+            read.seek(target);
+        }
+        assert_eq!(
+            (read.doc(), read.score().to_bits()),
+            (sought.doc(), sought.score().to_bits())
+        );
+    }
+    assert_eq!(read.advance(), TERMINATED);
 }
 
 /// One segment where document `d` holds the phrase `x y` up to 9 times in its first thousand documents and up to 5
@@ -209,6 +281,7 @@ fn a_phrase_skips_by_its_terms_bounds() {
     let mut called = 0;
     run(
         vec![phrase(reader, field)],
+        reader.max_doc(),
         None,
         &cache,
         f32::NEG_INFINITY,

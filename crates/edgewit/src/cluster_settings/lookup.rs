@@ -26,6 +26,13 @@ impl Store {
         values.get(name).map(text)
     }
 
+    /// A setting's value as text, or its default.
+    #[must_use]
+    pub fn value(&self, name: &str) -> String {
+        self.get(name)
+            .unwrap_or_else(|| default_of(name).to_owned())
+    }
+
     /// Whether the boolean setting `name`, or its default, is `true`.
     #[must_use]
     pub fn is_on(&self, name: &str) -> bool {

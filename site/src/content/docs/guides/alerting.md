@@ -49,13 +49,14 @@ curl -X POST 'localhost:9200/_plugins/_alerting/monitors/<id>/_execute?dryrun=tr
 
 Without `dryrun`, messages are sent and alerts are opened.
 
-## The three kinds
+## The four kinds
 
 | `monitor_type` | Looks at | Trigger |
 |---|---|---|
 | `query_level_monitor` | The result of a search | `query_level_trigger`: one alert |
 | `bucket_level_monitor` | The buckets of an aggregation, all pages of a `composite` too | `bucket_level_trigger`: one alert for each bucket, such as each host |
 | `cluster_metrics_monitor` | `_cluster/health`, `_cluster/stats`, `_cluster/settings` or `_nodes/stats` | `query_level_trigger` |
+| `doc_level_monitor` (23.5.0) | Each document written since the last run | `document_level_trigger`: one alert for each document |
 
 A `schedule` is a `period` or a `cron` expression with a `timezone`:
 `{"cron": {"expression": "0 9 * * 1-5", "timezone": "Europe/Helsinki"}}`.
@@ -97,6 +98,91 @@ A `schedule` is a `period` or a `cron` expression with a `timezone`:
 With `per_execution`, one message names all new hosts. Leave `action_execution_policy` out to get a message for each host. When more
 than 50 hosts have alerts, you get one message about all of them anyway, as in OpenSearch.
 
+## One alert for each document
+
+Some events matter one by one: a sign-in to the root account, a changed firewall rule. A document-level monitor holds every new
+document against a list of queries, in the syntax of
+[`query_string`](https://docs.opensearch.org/latest/query-dsl/full-text/query-string/). Its triggers name the queries:
+
+```json
+{
+  "name": "Sign-ins",
+  "monitor_type": "doc_level_monitor",
+  "enabled": true,
+  "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
+  "inputs": [{"doc_level_input": {
+    "indices": ["auth-logs"],
+    "queries": [
+      {"id": "1", "name": "root", "query": "user:root", "tags": ["risky"]},
+      {"id": "2", "name": "abroad", "query": "NOT country:FI", "tags": ["risky"]},
+      {"id": "3", "name": "failed", "query": "outcome:failure"}
+    ]
+  }}],
+  "triggers": [{"document_level_trigger": {
+    "name": "risky and it worked",
+    "severity": "1",
+    "condition": {"script": {"source": "query[tag=risky] && !query[name=failed]", "lang": "painless"}},
+    "actions": [{
+      "name": "tell",
+      "destination_id": "ops-slack",
+      "message_template": {"source": "{{#ctx.alerts}}{{#sample_documents}}{{_source.user}} from {{_source.country}}{{/sample_documents}}{{/ctx.alerts}}"}
+    }]
+  }}]
+}
+```
+
+- A condition joins `query[name=…]`, `query[id=…]` and `query[tag=…]` with `&&`, `||`, `!` and parentheses. `return true` picks every
+  document that matches any query.
+- The monitor starts with what is written after you save it. Each run goes on where the last one ended, also after a restart or a failed
+  search. `_execute?dryrun=true` tries it on all documents.
+- Name indices, aliases or data streams in full. Patterns such as `logs-*` are refused, as in OpenSearch.
+- A document-level alert stays `ACTIVE` until you acknowledge it. It then moves to the history.
+
+Every match is also kept as a *finding* for 60 days, even when the monitor has no trigger:
+
+```sh
+curl 'localhost:9200/_plugins/_alerting/findings/_search?searchString=risky'
+```
+
+A finding names the queries that matched, and shows the document to those who may read its index.
+
+## One alert when several monitors agree
+
+Failed sign-ins happen every day, and so do new administrators. Both in the same minute should wake somebody. A *workflow*, which
+Dashboards calls a composite monitor, runs monitors that you already have and looks at which of them found something:
+
+```sh
+curl -X POST localhost:9200/_plugins/_alerting/workflows -H 'Content-Type: application/json' -d '{
+  "name": "Break-in",
+  "enabled": true,
+  "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
+  "inputs": [{"composite_input": {"sequence": {"delegates": [
+    {"order": 1, "monitor_id": "<failed sign-ins>"},
+    {"order": 2, "monitor_id": "<new administrators>"}
+  ]}}}],
+  "triggers": [{"chained_alert_trigger": {
+    "name": "both at once",
+    "severity": "1",
+    "condition": {"script": {
+      "source": "monitor[id=<failed sign-ins>] && monitor[id=<new administrators>]", "lang": "painless"
+    }},
+    "actions": [{
+      "name": "wake somebody",
+      "destination_id": "ops-slack",
+      "message_template": {"source": "{{ctx.monitor.name}}: {{ctx.alertGeneratingMonitors}}"}
+    }]
+  }}]
+}'
+```
+
+- **Set the monitors to `"enabled": false`** if they should only run in the workflow. One that is on also runs by itself, and tells by itself.
+- **The monitors send nothing** as a part of the workflow. What each found is kept in the history as an alert in the state `AUDIT`.
+- **See the alerts** with `GET /_plugins/_alerting/workflows/alerts?workflowIds=<id>&getAssociatedAlerts=true`, and acknowledge them with
+  `POST /_plugins/_alerting/workflows/<id>/_acknowledge/alerts`.
+- **Narrow the search step by step:** with `"chained_monitor_findings": {"monitor_id": "<first>"}`, a delegate looks only at the documents that
+  an earlier document-level monitor found.
+- A monitor that a workflow runs cannot be deleted. `DELETE …/workflows/<id>?deleteDelegateMonitors=true` removes both.
+
 ## Conditions and messages
 
 A condition is a short script over `ctx`. Edgewit runs comparisons, arithmetic, `&&`, `||`, `!`, `? :`, `if`, variables,
@@ -110,6 +196,7 @@ monitor, not when it should have warned you.
 | `ctx.periodStart`, `ctx.periodEnd` | The time of this run |
 | `ctx.error` | Why the search failed |
 | `ctx.newAlerts`, `ctx.dedupedAlerts`, `ctx.completedAlerts` | The buckets, in messages of a bucket-level trigger |
+| `ctx.alerts` | In messages of a document-level trigger: each with `related_doc_ids`, `finding_ids`, `associated_queries` and `sample_documents` |
 
 Messages are mustache templates over the same names, with everything that
 [search templates](../search-templates/#what-a-template-can-hold) have.
@@ -133,8 +220,34 @@ curl -X POST localhost:9200/_plugins/_alerting/monitors/<id>/_acknowledge/alerts
 | `COMPLETED` | The trigger no longer fires |
 | `ERROR` | The search or the condition failed; `error_message` says why |
 | `DELETED` | The monitor or its trigger is gone |
+| `AUDIT` | A monitor found it as a part of a workflow |
 
 Alerts that are over are kept for 60 days.
+
+## Write down what you tried
+
+Who takes over at eight should not start from nothing. A comment on an alert says what was tried:
+
+```sh
+curl -X POST localhost:9200/_plugins/_alerting/comments/<alert id> \
+  -H 'Content-Type: application/json' -d '{"content": "Restarted the proxy. Errors go down, watch it until nine."}'
+
+curl localhost:9200/_plugins/_alerting/comments/_search \
+  -H 'Content-Type: application/json' -d '{"query": {"term": {"entity_id": "<alert id>"}}}'
+```
+
+- `PUT` and `DELETE /_plugins/_alerting/comments/<comment id>` change and remove one. With security on, only its author and users with the
+  role `all_access` may.
+- Messages of query- and bucket-level triggers can show the three newest:
+  `{{#ctx.alert.comments}}{{user}}: {{content}} {{/ctx.alert.comments}}`.
+- An alert takes 500 comments of 2000 characters. They are kept for 60 days, also after the alert is over.
+
+| Setting | Default |
+|---|---|
+| `plugins.alerting.comments_enabled` | `true` |
+| `plugins.alerting.max_comment_character_length` | `2000` |
+| `plugins.alerting.max_comments_per_alert` | `500` |
+| `plugins.alerting.max_comments_per_notification` | `3` |
 
 ## Who may do what
 
@@ -144,6 +257,11 @@ Alerts that are over are kept for 60 days.
 | `cluster:admin/opendistro/alerting/monitor/{get,search,delete}` | See, find and remove monitors |
 | `cluster:admin/opendistro/alerting/monitor/execute` | Run one now |
 | `cluster:admin/opendistro/alerting/alerts/{get,ack}` | See and acknowledge alerts |
+| `cluster:admin/opensearch/alerting/findings/get` | See findings |
+| `cluster:admin/opensearch/alerting/workflow/{write,get,execute,delete}` | Make, change, see, run and remove workflows |
+| `cluster:admin/opensearch/alerting/workflow_alerts/get` | See the alerts of workflows |
+| `cluster:admin/opendistro/alerting/chained_alerts/ack` | Acknowledge the alerts of workflows |
+| `cluster:admin/opensearch/alerting/comments/{write,search,delete}` | Write, find and remove comments |
 
 A monitor searches as the user who last wrote it, with the roles that user has at that moment, and they must be allowed to
 search its indices. Fields and documents hidden from the user are hidden from the monitor. If you turn security on after
@@ -161,9 +279,10 @@ node it is and when each monitor last ran.
 
 ## Limits
 
-- Document-level, PPL and composite monitors, comments and destinations are not supported; they are refused.
-- There can be 1000 monitors with 10 triggers each. Four run at once, and a search has 30 seconds.
-- A monitor has at most 10,000 alerts. A run that would make more fails.
+- PPL monitors and destinations are not supported; they are refused.
+- There can be 1000 monitors and 1000 workflows with 10 triggers each. Four run at once, and a search has 30 seconds.
+- A monitor has at most 10,000 alerts. A run that would make more fails. A document-level run tells of the first 10,000 documents, and
+  the next run goes on from there.
 - A message has at most 1 MiB, and all messages of a run 16 MiB. One that is longer is not sent, and `_execute` shows why.
 - All monitors together have at most 10 MiB.
 - Runs that were missed while Edgewit was off are not made up for.

@@ -10,11 +10,11 @@ use super::{
     bm25::f32_of,
     boolean::align,
     compile::{self, Compiled, Context},
-    query::{self, Query, float, object, one_of, unsupported},
+    query::{self, Query, float, object, unsupported},
 };
 use crate::{
     error::IndexError,
-    json_tree::{Kind, Node},
+    json_tree::{Field, Kind, Node},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -39,8 +39,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             continue;
         }
         match param.name.as_str() {
-            "positive" => positive = one_of(&param.value)?,
-            "negative" => negative = one_of(&param.value)?,
+            "positive" => positive = clause(param)?,
+            "negative" => negative = clause(param)?,
             "negative_boost" => negative_boost = float(NAME, param)?,
             "boost" => boost = query::boost(NAME, &param.value)?,
             "_name" => {}
@@ -67,6 +67,25 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         negative_boost,
         boost,
     })))
+}
+
+/// The query, or the last of a list, that `param` is.
+fn clause(param: &Field) -> Result<Option<Query>, IndexError> {
+    let items = match &param.value.kind {
+        Kind::Array(items) => items.as_slice(),
+        _ => std::slice::from_ref(&param.value),
+    };
+    let mut clause = None;
+    for item in items {
+        if !matches!(item.kind, Kind::Object(_)) {
+            return Err(IndexError::parsing(
+                format!("[boosting] query does not support [{}]", param.name),
+                item.pos,
+            ));
+        }
+        clause = Some(query::parse(item)?);
+    }
+    Ok(clause)
 }
 
 /// `query` on a shard.
@@ -137,8 +156,8 @@ impl DemotedWeight {
         Ok(Lowered {
             positive: self.positive.scorer(reader, 1.0)?,
             negative: self.negative.scorer(reader, 1.0)?,
-            negative_boost: f64::from(self.negative_boost),
-            boost: f64::from(boost * self.boost),
+            negative_boost: self.negative_boost,
+            boost: boost * self.boost,
         })
     }
 }
@@ -147,8 +166,8 @@ impl DemotedWeight {
 struct Lowered {
     positive: Box<dyn Scorer>,
     negative: Box<dyn Scorer>,
-    negative_boost: f64,
-    boost: f64,
+    negative_boost: Score,
+    boost: Score,
 }
 
 impl DocSet for Lowered {
@@ -173,13 +192,16 @@ impl Scorer for Lowered {
     /// As Lucene's `FunctionScoreQuery`: the positive query's own score, then the factors in `f64`.
     fn score(&mut self) -> Score {
         let doc = self.positive.doc();
-        let factor = if align(self.negative.as_mut(), doc) == doc {
-            self.negative_boost
-        } else {
-            1.0
-        };
-        f32_of(f64::from(self.positive.score()) * factor * self.boost)
+        let is_lowered = align(self.negative.as_mut(), doc) == doc;
+        let by = is_lowered.then_some(self.negative_boost);
+        lowered(self.positive.score(), by, self.boost)
     }
+}
+
+/// `score`, multiplied with what lowers it and with `boost`.
+pub fn lowered(score: Score, by: Option<Score>, boost: Score) -> Score {
+    let by = by.map_or(1.0, f64::from);
+    f32_of(f64::from(score) * by * f64::from(boost))
 }
 
 impl Weight for DemotedWeight {

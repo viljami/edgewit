@@ -1,6 +1,7 @@
 use rstest::rstest;
+use serde_json::Value;
 
-use super::{hash, in_map_order};
+use super::{copied, hash, in_map_order};
 
 /// Hashes from Java.
 #[rstest]
@@ -27,6 +28,23 @@ fn keys_come_in_the_order_of_a_java_map(#[case] keys: &[&str], #[case] expected:
     let mut keys = keys.to_vec();
 
     in_map_order(&mut keys, |key| key);
+
+    assert_eq!(keys, expected);
+}
+
+/// The orders are those of Java 25 for the first words of the list.
+#[rstest]
+#[case::two(&["beta", "alpha"])]
+#[case::three(&["delta", "beta", "alpha"])]
+#[case::six(&["epsilon", "delta", "eta", "beta", "alpha", "g"])]
+#[case::twelve(&["epsilon", "iota", "lambda", "eta", "alpha", "g", "ip", "delta", "mu", "kappa", "beta", "gamma"])]
+fn a_copy_is_no_larger_than_its_entries_need(#[case] expected: &[&str]) {
+    let map = expected
+        .iter()
+        .map(|key| ((*key).to_owned(), Value::Null))
+        .collect();
+
+    let keys: Vec<&str> = copied(&map).into_iter().map(|(key, _)| key).collect();
 
     assert_eq!(keys, expected);
 }

@@ -2,16 +2,17 @@
 
 use std::sync::Arc;
 
+use super::super::geo_query::validated;
 use super::{ShapeQuery, Validation, Wanted, failed};
 use crate::{
     error::IndexError,
     geo::{
         self, Point, Refusal,
-        shape::{area::Area, query::ring_of},
+        shape::{Surface, area::Area, query::ring_of},
     },
     json_tree::{Field, Kind, Node},
     search::{
-        compile::{Context, shard_error, text},
+        compile::{Context, shard_error},
         full_text::flag,
         query::{Query, boost, object, unsupported},
     },
@@ -69,19 +70,8 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         wanted: Wanted::Corners(Arc::new(points), validation),
         boost: weight,
         ignore_unmapped,
+        on: Surface::Globe,
     }))
-}
-
-fn validated(value: &Node) -> Result<Validation, IndexError> {
-    let given = text(&value.to_value());
-    match given.to_uppercase().as_str() {
-        "STRICT" => Ok(Validation::Strict),
-        "IGNORE_MALFORMED" => Ok(Validation::IgnoreMalformed),
-        "COERCE" => Ok(Validation::Coerce),
-        _ => Err(IndexError::illegal_argument(format!(
-            "operator needs to be either [COERCE, IGNORE_MALFORMED, STRICT], but not [{given}]"
-        ))),
-    }
 }
 
 fn corners(params: &[Field]) -> Result<Vec<Point>, IndexError> {

@@ -1,0 +1,59 @@
+---
+title: 'You do not have to wait'
+description: 'Edgewit now has OpenSearch''s asynchronous search: start a search, get an id, close the laptop, and fetch the result later.'
+date: 2026-12-26T18:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A search over five years of readings takes longer than your proxy has patience. Now it can go on without you.'
+---
+
+Say a report over five years of readings takes four minutes. The proxy in front of the server gives up after one. Edgewit
+notices that nobody listens any more and stops the search, which is right for a dashboard somebody closed, and wrong for
+the report. So the report never comes.
+
+## Start it and leave
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST \
+  'localhost:9200/readings/_plugins/_asynchronous_search?keep_on_completion=true' \
+  -H 'content-type: application/json' -d '{
+  "size": 0,
+  "aggs": {"by_month": {
+    "date_histogram": {"field": "@timestamp", "calendar_interval": "month"},
+    "aggs": {"worst": {"percentiles": {"field": "co2"}}}
+  }}
+}'
+```
+
+After a second the answer is there, and it says `"state": "RUNNING"` and an `id`. Close the laptop. Later, from any machine
+and through any node of the cluster:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" "localhost:9200/_plugins/_asynchronous_search/$ID"
+```
+
+The result is the one that `_search` would have given. It stays for a day, or for as long as `keep_alive` says, and it
+survives a restart, because it is a file on the disk. With encryption on, the file is encrypted.
+
+A search that turns out quick costs nothing extra: if it is done within the first second, the first answer has the result.
+
+## Changed your mind?
+
+`DELETE` with the same id stops the search on every node that works on it. That matters on a small machine, where a
+forgotten search takes the processor from the next one. Three more things keep them in check: at most 20 run at a time on
+a node, none runs for more than 12 hours, and a search whose client leaves before it got the id is stopped, since nobody
+could ever ask for it. The first two are settings.
+
+## Yours alone
+
+A result can hold what only you may see. It opens for users who have all the backend roles of the one who sent the search.
+Everybody else gets a 404, as if there was nothing.
+
+## The same as OpenSearch, with one thing missing
+
+The requests, the answers and the errors are those of OpenSearch's plugin, compared with version 3.10.1, so its clients
+work without a change. What Edgewit does not show yet is a part of the result while the search still runs. You see that it
+runs, and then you see all of it.
+
+The [guide](../../guides/long-searches/) has the parameters, the limits and the permissions. To try it on data that you
+already have, take the slowest panel of your slowest dashboard.

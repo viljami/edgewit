@@ -1,5 +1,6 @@
 //! The security plugin's REST endpoints under `/_plugins/_security/` (and the legacy `/_opendistro/_security/`):
-//! `health`, `authinfo`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`, `api/tenancy/config`, and
+//! `health`, `authinfo`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`, `api/tenancy/config`,
+//! `api/securityconfig`, `api/cache`, and
 //! `api/{internalusers,roles,rolesmapping,actiongroups,tenants}` with GET, PUT, DELETE and PATCH. The rules are `edgewit_security::rest`'s; this module reads bodies, checks REST API
 //! access, and saves and applies changes one at a time.
 
@@ -12,7 +13,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_security::{
-    Kind, SecurityConfig, Subject, apitoken, privileges::REST_ADMIN, rest, rest::Reply, validate,
+    Kind, SecurityConfig, Subject, apitoken, certificate::Certificate, privileges::REST_ADMIN,
+    rest, rest::Reply, validate,
 };
 use serde_json::{Value, json};
 
@@ -76,6 +78,10 @@ pub async fn handle(
                 &config,
                 subject,
                 peer,
+                request
+                    .extensions()
+                    .get::<Arc<Certificate>>()
+                    .map(Arc::as_ref),
                 tenant.as_deref(),
                 sign_out.as_deref(),
             )
@@ -116,6 +122,13 @@ pub async fn handle(
         }),
         (["api", "audit"] | ["api", "audit", "config"], _) => {
             audit_api::handle(layer, subject, parts.len() == 3, request).await
+        }
+        (["api", "securityconfig"] | ["api", "securityconfig", "config"], _) => {
+            super::config_api::handle(layer, subject, parts.len() == 3, &request)
+        }
+        (["api", "cache"], &Method::DELETE) => super::cache_api::flush(layer, subject, None).await,
+        (["api", "cache", "user", name], &Method::DELETE) => {
+            super::cache_api::flush(layer, subject, Some(name)).await
         }
         (["api", kind] | ["api", kind, _], _) if Kind::from_segment(kind).is_some() => {
             let kind = Kind::from_segment(kind).unwrap_or(Kind::Roles);
@@ -272,12 +285,13 @@ where
     reply(&answer)
 }
 
-/// `GET|POST /_plugins/_security/authinfo`, for a request that asked for the tenant `tenant` by a user
+/// `GET|POST /_plugins/_security/authinfo`, for a request that asked for the tenant `tenant` with `certificate` by a user
 /// who signs out of its identity provider at `sign_out`.
 fn authinfo(
     config: &SecurityConfig,
     subject: &Subject,
     peer: Option<SocketAddr>,
+    certificate: Option<&Certificate>,
     tenant: Option<&str>,
     sign_out: Option<&str>,
 ) -> Response {
@@ -293,8 +307,8 @@ fn authinfo(
             "custom_attribute_names": rest::account::attribute_names(subject),
             "roles": subject.roles(),
             "tenants": edgewit_security::tenants::map(config, subject),
-            "principal": null,
-            "peer_certificates": "0",
+            "principal": certificate.map(|certificate| &certificate.principal),
+            "peer_certificates": certificate.map_or(0, |certificate| certificate.chain).to_string(),
             "sso_logout_url": sign_out,
         }),
     })

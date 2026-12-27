@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/exclusions.rs
+expression: answers
+---
+{
+  "-ID-a": "404 no such index [-ID-a]",
+  "ID-*,-": "404 no such index []",
+  "ID-*,--ID-a": "404 no such index [-ID-a]",
+  "ID-*,-ID-*": "200",
+  "ID-*,-ID-a*": "200 ID-b ID-c ID-h .ds-ID-s-000001",
+  "ID-*,-ID-a*,ID-ab": "200 ID-ab ID-b ID-c ID-h .ds-ID-s-000001",
+  "ID-*,-ID-ab": "200 ID-a ID-b ID-c ID-h .ds-ID-s-000001",
+  "ID-*,-ID-c": "200 ID-a ID-ab ID-b ID-h .ds-ID-s-000001",
+  "ID-*,-ID-h": "200 ID-a ID-ab ID-b ID-c .ds-ID-s-000001",
+  "ID-*,-ID-none": "404 no such index [ID-none]",
+  "ID-*,-ID-none*": "200 ID-a ID-ab ID-b ID-c ID-h .ds-ID-s-000001",
+  "ID-*,-ID-s": "200 ID-a ID-ab ID-b ID-c ID-h .ds-ID-s-000001",
+  "ID-*,-ID-s*": "200 ID-a ID-ab ID-b ID-c ID-h",
+  "ID-*,-ID-via": "200 ID-a ID-ab ID-b ID-c ID-h .ds-ID-s-000001",
+  "ID-*,-_x": "404 no such index [_x]",
+  "ID-*,-other-ID*": "200 ID-a ID-ab ID-c ID-h .ds-ID-s-000001",
+  "ID-a,-ID-a": "404 no such index [-ID-a]",
+  "ID-a,ID-*,-ID-a": "200 ID-ab ID-b ID-c ID-h .ds-ID-s-000001",
+  "ID-none,ID-*,-ID-a": "404 no such index [ID-none]",
+  "ID-via,ID-*,-ID-a*": "200 ID-a ID-b ID-c ID-h .ds-ID-s-000001",
+  "none-ID-*,-ID-a": "200",
+  "other-ID*,-ID-b": "200",
+  "other-ID*,-other-ID": "200 ID-b",
+  "other-ID,ID-*,-ID-b": "200 ID-a ID-ab ID-b ID-c ID-h .ds-ID-s-000001"
+}

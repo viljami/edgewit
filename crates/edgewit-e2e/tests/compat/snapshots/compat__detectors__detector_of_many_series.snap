@@ -1,0 +1,78 @@
+---
+source: crates/edgewit-e2e/tests/compat/detectors.rs
+expression: read
+---
+{
+  "_id": "[string]",
+  "_primary_term": 1,
+  "_seq_no": "[integer]",
+  "_version": 1,
+  "anomaly_detector": {
+    "category_field": [
+      "host"
+    ],
+    "description": "readings",
+    "detection_interval": {
+      "period": {
+        "interval": 1,
+        "unit": "Minutes"
+      }
+    },
+    "detector_type": "MULTI_ENTITY",
+    "feature_attributes": [
+      {
+        "aggregation_query": {
+          "v": {
+            "avg": {
+              "field": "v"
+            }
+          }
+        },
+        "feature_enabled": true,
+        "feature_id": "[string]",
+        "feature_name": "v"
+      }
+    ],
+    "filter_query": {
+      "match_all": {
+        "boost": 1.0
+      }
+    },
+    "history": 50,
+    "imputation_option": {
+      "default_fill": [
+        {
+          "data": 3.0,
+          "feature_name": "v"
+        }
+      ],
+      "method": "FIXED_VALUES"
+    },
+    "indices": "the index",
+    "last_update_time": "[integer]",
+    "name": "the index",
+    "recency_emphasis": 100,
+    "rules": [
+      {
+        "action": "IGNORE_ANOMALY",
+        "conditions": [
+          {
+            "feature_name": "v",
+            "operator": "LTE",
+            "threshold_type": "ACTUAL_OVER_EXPECTED_MARGIN",
+            "value": 2.0
+          }
+        ]
+      }
+    ],
+    "schema_version": 0,
+    "shingle_size": 4,
+    "time_field": "t",
+    "window_delay": {
+      "period": {
+        "interval": 2,
+        "unit": "Minutes"
+      }
+    }
+  }
+}

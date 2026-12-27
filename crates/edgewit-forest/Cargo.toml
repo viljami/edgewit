@@ -1,0 +1,19 @@
+[package]
+name = "edgewit-forest"
+description = "Random cut forests that find what is unusual in a stream of numbers, as OpenSearch's anomaly detection does (library)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+num-traits = "0.2"
+serde = { version = "1.0.230", features = ["derive"] }
+
+[dev-dependencies]
+rstest = "0.26"
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }

@@ -4,6 +4,7 @@ use rstest::rstest;
 
 use super::{TABLE, named, snake};
 use crate::{
+    aggs::zone::Zone,
     date_format::{Fill, check, parse},
     date_render::{render, render_at},
 };
@@ -132,7 +133,7 @@ fn ends(#[case] name: &str, #[case] text: &str, #[case] expected: Option<i64>) {
 #[case::seconds("epoch_second", 7_200_000, "1580725230.5")]
 #[case::micros("epoch_micros", 0, "1580725230500000")]
 fn dates_as_text(#[case] name: &str, #[case] offset: i64, #[case] expected: &str) {
-    assert_eq!(render_at(name, MONDAY, offset), expected);
+    assert_eq!(render_at(name, MONDAY, &Zone::Fixed(offset)), expected);
 }
 
 #[rstest]

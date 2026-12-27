@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{
     IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat,
-    lenient, without_effect,
+    joined, lenient, queries, sorted, storage, without_effect,
 };
 use crate::{analysis::definitions, error::IndexError, mapping::Mappings, similarity};
 
@@ -95,8 +95,11 @@ impl IndexSettings {
                     || without_effect::is_fixed(key)
                     || (!closed
                         && (lenient::has(key)
+                            || storage::is_static(key)
+                            || queries::is_static(key)
                             || key.starts_with(definitions::PREFIX)
-                            || key.starts_with(similarity::PREFIX)))
+                            || key.starts_with(similarity::PREFIX)
+                            || key.starts_with(sorted::PREFIX)))
             })
             .collect();
         if !fixed.is_empty() {
@@ -105,14 +108,21 @@ impl IndexSettings {
                 fixed.join(", ")
             )));
         }
-        for (key, value) in &update.settings {
-            self.set(key, value.as_deref())?;
+        let is_final =
+            |(key, _): &&(String, _)| key.starts_with(sorted::PREFIX) || storage::is_final(key);
+        if let Some((key, _)) = update.settings.iter().find(is_final) {
+            let reason = format!("final {name} setting [{key}], not updateable");
+            return Err(IndexError::settings(reason));
+        }
+        if let Some(refused) = joined(self.set_all(&update.settings)) {
+            return Err(refused);
         }
         for (key, value) in &update.analysis {
             self.analysis.set(key, value);
         }
         self.expand_replicas();
         self.check_search_replicas()?;
+        self.check_active_copies()?;
         self.check_mappings(mappings)
     }
 }

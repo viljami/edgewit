@@ -1,0 +1,5 @@
+---
+source: crates/edgewit-e2e/tests/compat/storage_settings.rs
+expression: told(&answer)
+---
+illegal_argument_exception forceMergeDeletesPctAllowed must be between 0.0 and 100.0 inclusive (got 100.5)

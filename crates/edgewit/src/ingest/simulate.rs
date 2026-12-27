@@ -11,17 +11,23 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
+    engine::Engine,
     error::IndexError,
     ingest::{
         self,
         document::Document,
         java,
+        models::Models,
         processor::{Env, Flow, Status, Trace},
     },
 };
 use serde_json::{Map, Value, json};
 
-use super::Ingest;
+use super::{
+    Ingest,
+    apply::{ROUNDS, too_many_rounds},
+    models::Indices,
+};
 use crate::{error::OpenSearchError, indices::blocking, params, render};
 
 const PARAMS: &[&str] = &["verbose"];
@@ -43,13 +49,14 @@ type Params = Query<Vec<(String, String)>>;
     responses((status = 200, description = "`docs`: each document after the pipeline, or its error."))
 )]
 pub async fn stored(
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
+    State(engine): State<Arc<Engine>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Params,
     body: Bytes,
 ) -> Result<Response, Response> {
-    run(ingest, Some(id), &uri, &query, body).await
+    run((ingest, engine), Some(id), &uri, &query, body).await
 }
 
 /// Handles `POST /_ingest/pipeline/_simulate`: the body's `pipeline` runs.
@@ -63,16 +70,17 @@ pub async fn stored(
     responses((status = 200, description = "`docs`: each document after the pipeline, or its error."))
 )]
 pub async fn inline(
-    State(ingest): State<Ingest>,
+    ingest: Ingest,
+    State(engine): State<Arc<Engine>>,
     uri: Uri,
     Query(query): Params,
     body: Bytes,
 ) -> Result<Response, Response> {
-    run(ingest, None, &uri, &query, body).await
+    run((ingest, engine), None, &uri, &query, body).await
 }
 
 async fn run(
-    ingest: Ingest,
+    (ingest, engine): (Ingest, Arc<Engine>),
     id: Option<String>,
     uri: &Uri,
     query: &[(String, String)],
@@ -81,13 +89,15 @@ async fn run(
     params::check(uri, query, PARAMS)?;
     let pretty = render::is_pretty(query)?;
     let verbose = params::boolean(query, "verbose")?.unwrap_or(false);
-    let answer = blocking(move || simulate(&ingest, id.as_deref(), &body, verbose)).await?;
+    let answer =
+        blocking(move || simulate(&ingest, &engine, id.as_deref(), &body, verbose)).await?;
     Ok(render::json(&answer, pretty))
 }
 
 /// The `_simulate` answer for `body`.
 fn simulate(
     ingest: &Ingest,
+    engine: &Engine,
     id: Option<&str>,
     body: &[u8],
     verbose: bool,
@@ -121,16 +131,34 @@ fn simulate(
         }
         None => return Err(missing("docs")),
     };
+    let indices = Indices(engine);
     let lookup = |stored: &str| ingest.pipelines.pipeline(stored).ok().flatten();
     let mut results = Vec::with_capacity(docs.len());
+    let mut models = Models::default();
     for doc in docs {
-        let mut doc = document(doc)?;
-        let mut env = Env {
-            trace: verbose.then(Vec::new),
-            ..Env::new(&lookup)
+        let given = document(doc)?;
+        let mut rounds = 0;
+        // Again each time that models were asked, with their answers.
+        let (doc, outcome, trace) = loop {
+            let mut doc = given.clone();
+            let mut env = Env {
+                trace: verbose.then(Vec::new),
+                models: Some(&mut models),
+                target: Some(&indices),
+                ..Env::new(&lookup)
+            };
+            let outcome = pipeline.run(&id, &mut doc, &mut env);
+            let trace = env.trace;
+            if !models.take_wait() {
+                break (doc, outcome, trace);
+            }
+            if rounds == ROUNDS {
+                break (doc, Err(too_many_rounds()), None);
+            }
+            rounds += 1;
+            ingest.models.ask(&mut models, ingest.caller.as_deref());
         };
-        let outcome = pipeline.run(&id, &mut doc, &mut env);
-        if let Some(trace) = env.trace {
+        if let Some(trace) = trace {
             let steps: Vec<Value> = trace.iter().map(step).collect();
             results.push(json!({"processor_results": steps}));
             continue;

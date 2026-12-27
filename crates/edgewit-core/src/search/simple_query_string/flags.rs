@@ -1,5 +1,7 @@
 //! The `flags` of a `simple_query_string`: which of its operators are read.
 
+use num_traits::AsPrimitive;
+
 use crate::{
     error::IndexError,
     json_tree::{Kind, Node},
@@ -42,9 +44,11 @@ impl Flags {
     ///
     /// OpenSearch's `illegal_argument_exception` for a name it does not have.
     pub fn parse(node: &Node) -> Result<Self, IndexError> {
-        if let Kind::Number(number) = &node.kind
-            && let Some(bits) = number.as_i64()
-        {
+        if let Kind::Number(number) = &node.kind {
+            let bits = number.as_i64().unwrap_or_else(|| {
+                let bits = number.as_f64().unwrap_or_default();
+                bits.as_()
+            });
             let bits = u16::try_from(bits & i64::from(Self::ALL.0)).unwrap_or(0);
             return Ok(Self(bits));
         }
@@ -70,7 +74,8 @@ impl Flags {
                 _ => {
                     return Err(IndexError::illegal_argument(format!(
                         "Unknown simple_query_string flag [{name}]"
-                    )));
+                    ))
+                    .read_at(node.pos));
                 }
             };
             flags = flags.with(flag);

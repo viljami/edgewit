@@ -7,7 +7,7 @@ use edgewit_core::{
 };
 use serde_json::{Value, json};
 
-use super::{fill, liked, refused_by};
+use super::{Reads, fill, liked, refused_by};
 
 /// How many hits a lookup asks for first: what `index.max_result_window` is without a setting.
 const HITS: usize = 10_000;
@@ -20,7 +20,7 @@ const MOST: usize = 65_536;
 ///
 /// The answer to a caller who is not known.
 pub async fn read(
-    reads: &Router,
+    reads: &Reads,
     parts: &Parts,
     lookup: &Lookup,
 ) -> Result<Option<Result<Value, IndexError>>, Response> {
@@ -33,15 +33,15 @@ pub async fn read(
     // The query may have a lookup itself.
     let query = Box::pin(fill(reads, parts, &lookup.index, &query.to_string())).await?;
     let query: Value = serde_json::from_str(&query).unwrap_or_default();
-    let mut answer = search(reads, parts, lookup, (&query, HITS)).await?;
+    let mut answer = search(&reads.router, parts, lookup, (&query, HITS)).await?;
     let mut limit = HITS;
     if let Some(window) = window(&answer) {
         limit = window;
-        answer = search(reads, parts, lookup, (&query, limit)).await?;
+        answer = search(&reads.router, parts, lookup, (&query, limit)).await?;
     }
     // An index with a larger window gives more.
     if let Some(all) = total(&answer).filter(|total| *total > HITS && limit == HITS) {
-        let larger = search(reads, parts, lookup, (&query, all.min(MOST))).await?;
+        let larger = search(&reads.router, parts, lookup, (&query, all.min(MOST))).await?;
         if let Some(window) = window(&larger) {
             limit = window;
         } else {

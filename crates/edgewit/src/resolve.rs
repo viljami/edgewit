@@ -13,8 +13,8 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
-    alias,
-    catalog::{Catalog, IndexMeta, States, glob_matches},
+    alias::{self, Alias},
+    catalog::{Catalog, IndexMeta, States, glob_matches, parts},
 };
 use serde_json::{Value, json};
 
@@ -59,11 +59,12 @@ pub async fn get(
 
 fn resolve(catalog: &Catalog, expr: &str) -> Value {
     let all = catalog.list();
-    let mut aliases: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut aliases: BTreeMap<&str, (&Alias, BTreeSet<&str>)> = BTreeMap::new();
     for meta in &all {
         for (owner, owned) in alias::owners(meta) {
-            for (alias, _) in owned {
-                aliases.entry(alias).or_default().insert(owner);
+            for (name, alias) in owned {
+                let (_, owners) = aliases.entry(name).or_insert((alias, BTreeSet::new()));
+                owners.insert(owner);
             }
         }
     }
@@ -71,19 +72,41 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
     for (name, meta) in all.iter().filter_map(|meta| Some((meta.stream()?, meta))) {
         streams.entry(name).or_default().push(meta);
     }
-    let (mut indices, mut named, mut streamed) =
-        (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+    let mut indices: BTreeSet<&str> = BTreeSet::new();
+    let (mut named, mut streamed) = (indices.clone(), indices.clone());
     let stateless =
-        |pattern: &&str| States::of(pattern).is_some_and(|states| !states.open && !states.closed);
-    for pattern in expr.split(',').filter(|pattern| !stateless(pattern)) {
-        if pattern.contains('*') {
+        |pattern: &str| States::of(pattern).is_some_and(|states| !states.open && !states.closed);
+    for part in parts(expr).filter(|part| !stateless(part.text)) {
+        let pattern = part.text;
+        if part.excluded {
+            let glob = pattern.contains('*');
+            indices.retain(|name| {
+                *name != pattern
+                    && !(glob
+                        && all
+                            .iter()
+                            .any(|meta| meta.name == *name && meta.shown_to(pattern)))
+            });
+            named.retain(|alias| !glob_matches(pattern, alias));
+            streamed.retain(|name| !glob_matches(pattern, name));
+        } else if pattern.contains('*') {
             indices.extend(
                 all.iter()
                     .filter(|meta| meta.shown_to(pattern))
                     .map(|meta| meta.name.as_str()),
             );
-            named.extend(aliases.keys().filter(|alias| glob_matches(pattern, alias)));
-            streamed.extend(streams.keys().filter(|name| glob_matches(pattern, name)));
+            named.extend(
+                aliases
+                    .iter()
+                    .filter(|(name, (alias, _))| alias.shown_to(name, pattern))
+                    .map(|(name, _)| *name),
+            );
+            streamed.extend(
+                streams
+                    .keys()
+                    .copied()
+                    .filter(|name| glob_matches(pattern, name)),
+            );
         } else if let Some(meta) = all.iter().find(|meta| meta.name == pattern) {
             indices.insert(meta.name.as_str());
         } else if let Some((alias, _)) = aliases.get_key_value(pattern) {
@@ -113,12 +136,15 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
         .collect();
     let aliases: Vec<Value> = named
         .iter()
-        .map(|alias| json!({"name": alias, "indices": aliases.get(*alias)}))
+        .filter_map(|name| {
+            let (_, owners) = aliases.get(name)?;
+            Some(json!({"name": name, "indices": owners}))
+        })
         .collect();
     let streams: Vec<Value> = streamed
         .iter()
         .filter_map(|name| {
-            let members = streams.get(*name)?;
+            let members = streams.get(name)?;
             let backing = members.first()?.data_stream.as_ref()?;
             Some(json!({
                 "name": name,

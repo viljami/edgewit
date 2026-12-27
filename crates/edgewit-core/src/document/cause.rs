@@ -53,10 +53,14 @@ pub(crate) fn of_number_or_text(field: &FieldType, value: &Value) -> IndexError 
 }
 
 /// OpenSearch's error for a `value` that its JSON parser reads no number from.
-pub(super) fn no_number(value: &Value) -> IndexError {
+pub(crate) fn no_number(value: &Value) -> IndexError {
+    no_token(token(value))
+}
+
+/// As [`no_number`], for the `token` that the parser is at.
+pub(crate) fn no_token(token: &str) -> IndexError {
     coercion(format!(
-        "Current token ({}) not numeric, cannot use numeric value accessors",
-        token(value)
+        "Current token ({token}) not numeric, cannot use numeric value accessors"
     ))
 }
 
@@ -141,16 +145,7 @@ fn date(field: &FieldType, value: &Value) -> Option<IndexError> {
     if let Some(moment) = date_format::moment(format, value) {
         return moment.in_nanos().err();
     }
-    let (_, format) = date_format::split_locale(format);
-    let why = format!(
-        "failed to parse date field [{}] with format [{format}]",
-        preview(value)
-    );
-    let cause = IndexError::of_kind(
-        ErrorKind::DateTimeParseException,
-        "Failed to parse with all enclosed parsers",
-    );
-    Some(IndexError::illegal_argument(why).with_caused_by(cause))
+    Some(date_format::unreadable(&preview(value), format))
 }
 
 /// Checks one `geo_point`, with OpenSearch's error and its cause.

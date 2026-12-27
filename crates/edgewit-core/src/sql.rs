@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use crate::search::validate::java_name;
+use crate::error::java_name;
 
 pub mod catalog;
 pub mod cursor;
@@ -13,11 +13,14 @@ pub mod expression;
 pub mod filter;
 pub mod format;
 pub mod grouped;
+pub mod join;
 pub mod kind;
 pub mod lexer;
+pub mod memory;
 pub mod parser;
 pub mod rows;
 pub mod scan;
+pub mod subquery;
 
 /// An error as the SQL plugin answers it: a status, `type`, `reason` and `details`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,10 +46,12 @@ impl Failure {
     #[must_use]
     pub fn of(status: u16, body: &Value) -> Self {
         let error = &body["error"];
-        let cause = match &error["root_cause"][0] {
-            root if root.is_object() && error["type"] == "search_phase_execution_exception" => root,
-            _ => error,
-        };
+        let is_of_shards = error["type"] == "search_phase_execution_exception";
+        // A search that failed while its shards' answers were put together has no root cause, only what caused it.
+        let cause = [&error["root_cause"][0], &error["caused_by"]]
+            .into_iter()
+            .find(|cause| is_of_shards && cause.is_object())
+            .unwrap_or(error);
         let text = |name: &str| cause[name].as_str().map(str::to_owned);
         Self {
             status,
@@ -103,6 +108,17 @@ impl SqlError {
         Self::semantic(format!(
             "can't resolve Symbol(namespace=FIELD_NAME, name={name}) in type env"
         ))
+    }
+
+    /// A name that fields of several tables have.
+    #[must_use]
+    pub fn ambiguous(name: &str) -> Self {
+        Self::engine(&Failure {
+            status: 400,
+            kind: "verification_exception".to_owned(),
+            reason: format!("Field name [{name}] is ambiguous"),
+            index: None,
+        })
     }
 
     /// A request the SQL plugin refuses before reading the statement, such as an unknown `format`.

@@ -8,6 +8,7 @@ use tantivy::{
     columnar::{Cardinality, Column},
 };
 
+use super::late::Documents;
 use super::{
     filter::Matching,
     histogram::limits::Span as Limits,
@@ -27,7 +28,7 @@ use slotting::{Rule, Slotting, slotting};
 use texts::Texts;
 
 use crate::search::column::{
-    Columns,
+    Columns, Keywords,
     spans::{self, FINE, Span},
 };
 
@@ -44,6 +45,10 @@ pub struct Reader {
     pub slots: Vec<(usize, i64)>,
     /// Documents counted per slot while a block is added, zero between blocks.
     pub tally: Vec<u64>,
+    /// A block's slots, when the values are only counted while the search runs ([`super::leaves`]).
+    pub leaves: Option<Vec<u32>>,
+    /// The documents that were counted, when they are read again ([`super::late`]).
+    pub documents: Option<Documents>,
     /// Counts for the whole segment, when it has any ([`super::tally`]).
     pub whole: Option<Tally>,
     /// The slots a counted block reached, in the order it first reached them, each with a value in it.
@@ -67,6 +72,8 @@ pub struct Reader {
     picks: bool,
     /// Whether each ordinal gets one, once known.
     picked: Vec<Option<bool>>,
+    /// Whether `subs` are open for the whole segment, for `nested` and `reverse_nested` (`objects::kept`).
+    pub is_kept: bool,
     /// The way to the documents of `subs`, for `nested` and `reverse_nested`.
     pub steps: Vec<Step>,
     /// The scores of the block, for a sampler.
@@ -93,56 +100,94 @@ impl Reader {
         segment: SegmentOrdinal,
         lasting: bool,
     ) -> tantivy::Result<Vec<Self>> {
-        aggs.iter()
-            .zip(plans)
-            .map(|(agg, plan)| {
-                let columns = plan.columns(reader)?;
-                let slotting = slotting(agg, &plan.typed, &columns);
-                let spans = match (slotting, columns.only_i64()) {
-                    (Slotting::Numbers { rule, .. }, Some(column))
-                        if lasting
-                            && !matches!(rule, Rule::Identity)
-                            && column.get_cardinality() == Cardinality::Full =>
-                    {
-                        Some(spans::fine(reader, &plan.path, column))
-                    }
-                    _ => None,
-                };
-                Ok(Self {
-                    segment,
-                    slotting,
-                    known: Known::of(agg, plan, columns.only_text()),
-                    spans,
-                    columns,
-                    values: Vec::new(),
-                    slots: Vec::new(),
-                    tally: Vec::new(),
-                    whole: None,
-                    touched: Vec::new(),
-                    firsts: Vec::new(),
-                    raws: Vec::new(),
-                    ords: Vec::new(),
-                    texts: RefCell::default(),
-                    gathers: super::nested::has_reverse(&agg.subs),
-                    matching: Vec::new(),
-                    marks: Marks::default(),
-                    picks: plan.accept.is_some() || !plan.hard.is_open(),
-                    picked: Vec::new(),
-                    steps: Vec::new(),
-                    scored: None,
-                    relations: match &plan.way {
-                        Some(way) => Relations::open(reader, way)?,
-                        None => None,
-                    },
-                    source: None,
-                    subs: if super::nested::is_apart(&agg.kind) {
-                        Vec::new()
-                    } else {
-                        Self::open(&agg.subs, &plan.subs, reader, segment, lasting)?
-                    },
-                })
-            })
-            .collect()
+        let mut readers = Self::open_on(aggs, plans, &|plan| plan.columns(reader), segment)?;
+        Self::settle(&mut readers, plans, reader, lasting)?;
+        Ok(readers)
+    }
+
+    /// The readers of `aggs`, resolved as `plans`, on documents or objects whose values `columns` gives. `segment` tells
+    /// them from others.
+    ///
+    /// # Errors
+    ///
+    /// Those of `columns`.
+    pub fn open_on(
+        aggs: &[Agg],
+        plans: &[Plan],
+        columns: &dyn Fn(&Plan) -> tantivy::Result<Columns>,
+        segment: SegmentOrdinal,
+    ) -> tantivy::Result<Vec<Self>> {
+        let readers = aggs.iter().zip(plans).map(|(agg, plan)| {
+            let subs = if super::nested::is_apart(&agg.kind) {
+                Vec::new()
+            } else {
+                Self::open_on(&agg.subs, &plan.subs, columns, segment)?
+            };
+            Ok(Self::new(agg, plan, columns(plan)?, segment, subs))
+        });
+        readers.collect()
+    }
+
+    fn new(
+        agg: &Agg,
+        plan: &Plan,
+        columns: Columns,
+        segment: SegmentOrdinal,
+        subs: Vec<Self>,
+    ) -> Self {
+        Self {
+            segment,
+            slotting: slotting(agg, &plan.typed, &columns),
+            known: Known::of(agg, plan, columns.only_text()),
+            spans: None,
+            columns,
+            values: Vec::new(),
+            slots: Vec::new(),
+            tally: Vec::new(),
+            leaves: None,
+            documents: None,
+            whole: None,
+            touched: Vec::new(),
+            firsts: Vec::new(),
+            raws: Vec::new(),
+            ords: Vec::new(),
+            texts: RefCell::default(),
+            gathers: super::nested::has_reverse(&agg.subs),
+            matching: Vec::new(),
+            marks: Marks::default(),
+            picks: plan.accept.is_some() || !plan.hard.is_open(),
+            picked: Vec::new(),
+            is_kept: false,
+            steps: Vec::new(),
+            scored: None,
+            relations: None,
+            source: None,
+            subs,
+        }
+    }
+
+    /// Gives `readers`, those of `plans`, what only a segment has: its relations, and when it is `lasting` its spans.
+    fn settle(
+        readers: &mut [Self],
+        plans: &[Plan],
+        segment: &SegmentReader,
+        lasting: bool,
+    ) -> tantivy::Result<()> {
+        for (reader, plan) in readers.iter_mut().zip(plans) {
+            if let (Slotting::Numbers { rule, .. }, Some(column)) =
+                (reader.slotting, reader.columns.only_i64())
+                && lasting
+                && !matches!(rule, Rule::Identity)
+                && column.get_cardinality() == Cardinality::Full
+            {
+                reader.spans = Some(spans::fine(segment, &plan.path, column));
+            }
+            if let Some(way) = &plan.way {
+                reader.relations = Relations::open(segment, way)?;
+            }
+            Self::settle(&mut reader.subs, &plan.subs, segment, lasting)?;
+        }
+        Ok(())
     }
 
     /// Fills `values` with the values of `doc`, or the `missing` value when it has none.
@@ -243,7 +288,7 @@ impl Reader {
                 let Some(column) = self
                     .columns
                     .only_text()
-                    .map(|text| text.ords())
+                    .map(Keywords::ords)
                     .filter(|c| single(c))
                 else {
                     return false;
@@ -445,6 +490,7 @@ fn single<T: PartialOrd + Copy + std::fmt::Debug + Send + Sync + 'static>(
 }
 
 mod known;
+mod leaf;
 mod slotting;
 pub mod texts;
 

@@ -14,6 +14,7 @@ use tantivy::{
 use super::{
     bm25::f32_of,
     compile::{Compiled, Context, compile},
+    gathered::Gathered,
     minimum,
     nested::candidates,
     query::{Bool, Query},
@@ -21,6 +22,7 @@ use super::{
 use crate::error::IndexError;
 use crate::stop::Pace;
 use inline::{lone_clause, pure_disjunction};
+pub use rewrite::conjunction_terms;
 
 /// Compiles a `bool` query.
 ///
@@ -148,7 +150,8 @@ fn built(mut clauses: rewrite::Clauses, boost: f32, is_lone_filter: bool) -> Com
 }
 
 /// A compiled `bool`.
-/// Whether every document `query` matches gets the same score: a constant-score query, a column test, or a `bool`
+/// Whether every document `query` matches gets the same score: a constant-score query, a column test, a join without
+/// scores, or a `bool`
 /// without `should` clauses whose `must` clauses all score constantly.
 #[must_use]
 pub fn constant_score(query: &dyn TantivyQuery) -> bool {
@@ -156,6 +159,9 @@ pub fn constant_score(query: &dyn TantivyQuery) -> bool {
         || query.downcast_ref::<super::column::ColumnQuery>().is_some()
     {
         return true;
+    }
+    if let Some(gathered) = query.downcast_ref::<Gathered>() {
+        return gathered.constant;
     }
     query.downcast_ref::<SumBool>().is_some_and(|bool| {
         bool.should.is_empty()

@@ -1,0 +1,50 @@
+---
+source: crates/edgewit-e2e/tests/compat/index_sort.rs
+expression: shown
+---
+{
+  "ids": [
+    "0",
+    "11",
+    "22",
+    "1",
+    "12",
+    "23",
+    "2",
+    "13",
+    "3",
+    "14",
+    "4",
+    "15",
+    "5",
+    "16",
+    "6",
+    "17",
+    "7",
+    "18",
+    "8",
+    "19",
+    "9",
+    "20",
+    "10",
+    "21"
+  ],
+  "sort": [
+    {
+      "field": "ip",
+      "missing": "SortField.STRING_LAST",
+      "mode": "min",
+      "reverse": false
+    },
+    {
+      "field": "l",
+      "missing": "9223372036854775807",
+      "mode": "min",
+      "reverse": false
+    }
+  ],
+  "total": {
+    "relation": "gte",
+    "value": 7
+  }
+}

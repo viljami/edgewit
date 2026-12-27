@@ -6,7 +6,7 @@ use rstest::rstest;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Definitions, Formula, Similarity};
+use super::{Definitions, Formula, Length, Similarity, Weighing};
 use crate::{
     catalog::{Catalog, IndexMeta},
     create_body::CreateBody,
@@ -225,4 +225,14 @@ fn a_node_that_starts_again() {
     let meta = again.get("i").unwrap();
     let formula = Formula::JelinekMercer { lambda: 0.5 };
     assert_eq!(meta.mappings.weighing("o.t").formula, formula);
+}
+
+/// Searches skip blocks of documents only where a word cannot score more than their bounds say.
+#[rstest]
+#[case::bm25(Formula::default(), Length::Places, true)]
+#[case::every_text_alike(Formula::default(), Length::One, true)]
+#[case::other_lengths(Formula::default(), Length::Words, false)]
+#[case::other_formula(Formula::Dirichlet { mu: 2000.0 }, Length::Places, false)]
+fn what_blocks_bound(#[case] formula: Formula, #[case] length: Length, #[case] expected: bool) {
+    assert_eq!(Weighing { formula, length }.is_bounded(), expected);
 }

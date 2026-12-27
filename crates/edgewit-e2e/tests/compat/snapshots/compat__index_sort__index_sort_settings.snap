@@ -1,0 +1,163 @@
+---
+source: crates/edgewit-e2e/tests/compat/index_sort.rs
+expression: answers
+---
+[
+  [
+    {
+      "field": [
+        "d",
+        "n"
+      ],
+      "missing": [
+        "_first",
+        "_last"
+      ],
+      "mode": [
+        "max",
+        "min"
+      ],
+      "order": [
+        "desc",
+        "asc"
+      ]
+    },
+    {
+      "field": [
+        "d",
+        "n"
+      ],
+      "missing": [
+        "_first",
+        "_last"
+      ],
+      "mode": [
+        "max",
+        "min"
+      ],
+      "order": [
+        "desc",
+        "asc"
+      ]
+    }
+  ],
+  [
+    {
+      "field": "d,n",
+      "order": "DESC,asc"
+    },
+    {
+      "field": "d,n",
+      "order": "DESC,asc"
+    }
+  ],
+  [
+    {
+      "field": [
+        "n",
+        "n"
+      ]
+    },
+    {
+      "field": [
+        "n",
+        "n"
+      ]
+    }
+  ],
+  [
+    {
+      "field": []
+    },
+    {
+      "field": []
+    }
+  ],
+  [
+    {
+      "order": "desc"
+    },
+    "illegal_argument_exception: index.sort.field:[] index.sort.order:[desc], size mismatch"
+  ],
+  [
+    {
+      "field": "n",
+      "order": "x"
+    },
+    "illegal_argument_exception: Illegal sort order:x"
+  ],
+  [
+    {
+      "field": [
+        "n",
+        "d"
+      ],
+      "order": "desc"
+    },
+    "illegal_argument_exception: index.sort.field:[n, d] index.sort.order:[desc], size mismatch"
+  ],
+  [
+    {
+      "mode": "min"
+    },
+    "illegal_argument_exception: index.sort.field:[] index.sort.mode:[MIN], size mismatch"
+  ],
+  [
+    {
+      "field": "n",
+      "mode": "avg"
+    },
+    "illegal_argument_exception: Illegal index sort mode:[AVG], must be one of [MAX, MIN]"
+  ],
+  [
+    {
+      "field": "n",
+      "mode": "x"
+    },
+    "illegal_argument_exception: Illegal sort mode: x"
+  ],
+  [
+    {
+      "field": [
+        "n",
+        "d"
+      ],
+      "mode": [
+        "max"
+      ]
+    },
+    "illegal_argument_exception: index.sort.field:[n, d] index.sort.mode:[MAX], size mismatch"
+  ],
+  [
+    {
+      "missing": "_last"
+    },
+    "illegal_argument_exception: index.sort.field:[] index.sort.missing:[_last], size mismatch"
+  ],
+  [
+    {
+      "field": "n",
+      "missing": "5"
+    },
+    "illegal_argument_exception: Illegal missing value:[5], must be one of [_last, _first]"
+  ],
+  [
+    {
+      "field": [
+        "n",
+        "d"
+      ],
+      "missing": [
+        "_last"
+      ]
+    },
+    "illegal_argument_exception: index.sort.field:[n, d] index.sort.missing:[_last], size mismatch"
+  ],
+  [
+    {
+      "field": "n",
+      "zz": 1
+    },
+    "settings_exception: unknown setting [index.sort.zz] please check that any required plugins are installed, or check the breaking changes documentation for removed settings"
+  ]
+]

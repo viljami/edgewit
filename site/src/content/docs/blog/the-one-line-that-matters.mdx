@@ -1,0 +1,91 @@
+---
+title: 'The one line that matters'
+description: 'Document-level and composite monitors come to Edgewit: a message for the one log line that matches your rules, or only when several monitors agree.'
+date: 2026-12-26T23:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Ten thousand people sign in on a Monday. One of them is not who they say.'
+---
+
+Ten thousand people sign in on a Monday. One of them is not who they say.
+
+A count does not find that one. Edgewit's [first monitors](../the-quiet-watcher/) counted: more than ten errors, a freezer
+above -15 °C. Edgewit 23.5.0 adds the kind that reads every line. A *document-level monitor* holds each new document against a list of
+rules, up to 1000 of them, and opens an alert for the one that matches.
+
+## Rules with names
+
+```json
+{
+  "name": "Sign-ins",
+  "monitor_type": "doc_level_monitor",
+  "enabled": true,
+  "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
+  "inputs": [{"doc_level_input": {"indices": ["auth-logs"], "queries": [
+    {"id": "1", "name": "root", "query": "user:root", "tags": ["risky"]},
+    {"id": "2", "name": "night", "query": "hour:<5", "tags": ["risky"]},
+    {"id": "3", "name": "failed", "query": "outcome:failure"}
+  ]}}],
+  "triggers": [{"document_level_trigger": {
+    "name": "risky and it worked",
+    "severity": "1",
+    "condition": {"script": {"source": "query[tag=risky] && !query[name=failed]", "lang": "painless"}},
+    "actions": [{
+      "name": "tell",
+      "destination_id": "ops-slack",
+      "message_template": {"source": "{{#ctx.alerts}}{{#sample_documents}}{{_source.user}} at {{_source.hour}}{{/sample_documents}}{{/ctx.alerts}}"}
+    }]
+  }}]
+}
+```
+
+Root signs in at three in the morning, and the password is right. The message says so within a minute. A failed attempt sends nothing.
+
+## Nothing twice, nothing missed
+
+The monitor remembers how far it has read in each shard. A run reads what came after, writes its alerts, and moves the mark in the same
+request. If the power goes in between, the mark is where it was, and the next run reads those lines again.
+
+## Two small signs
+
+A failed sign-in is a typing mistake. A new administrator is a normal Tuesday. Both in the same minute are neither.
+
+A *workflow* runs monitors in order and keeps them quiet. Its own trigger decides:
+
+```json
+"condition": {"script": {"source": "monitor[id=failed] && monitor[id=new-admin]", "lang": "painless"}}
+```
+
+One message arrives instead of two, and it names both monitors. What each of them found stays in the history beside it.
+
+## For who comes next
+
+The alert of three o'clock is still open at eight, and somebody else is at the desk. A comment on it says what was tried:
+
+```sh
+curl -X POST localhost:9200/_plugins/_alerting/comments/<alert id> \
+  -H 'Content-Type: application/json' -d '{"content": "Locked the account. Its owner is on a plane until ten."}'
+```
+
+The next message can show it: `{{#ctx.alert.comments}}{{user}}: {{content}}{{/ctx.alert.comments}}`.
+
+## What matched last Tuesday
+
+Every match is kept for 60 days as a *finding*, with or without a message:
+
+```sh
+curl 'localhost:9200/_plugins/_alerting/findings/_search?searchString=risky'
+```
+
+A finding holds the names of the rules and the id of the document. The document itself is shown only to people who may read its index.
+
+## Copied from OpenSearch, checked against it
+
+The requests, answers and error texts are those of OpenSearch's alerting plugin. The same tests run against OpenSearch 3.10.1 and
+Edgewit. Two things differ on purpose:
+
+- OpenSearch saves a rule that it cannot read, and that rule never matches. Edgewit refuses it while you are still looking at the screen.
+- In a workflow, a monitor can look at only the documents that an earlier one found. OpenSearch 3.10.1 documents this for rules over documents
+  and then searches them all. Edgewit does what the documentation says.
+
+The [alerting guide](../../guides/alerting/#one-alert-for-each-document) has the rest.

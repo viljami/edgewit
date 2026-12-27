@@ -64,7 +64,7 @@
 
 | `GET [/{index}]/_segments`, `/_shard_stores` | The segments of each shard copy; the nodes that hold the copies of shards that are not `green`, or of all with `status=all` (14.1.0) |
 
-| `GET`, `POST [/{index}]/_search_shards` | The shard copies a search reads, for a `preference` and `routing` (14.1.0) |
+| `GET`, `POST [/{index}]/_search_shards` | The shard copies a search reads, for a `preference`, a `routing` (14.1.0) and a `slice` (vNEXT) |
 
 | `PUT`, `POST`, `GET /{index}/_mapping`, `GET /_mapping` | Add fields; get mappings. `_mappings` is the same (14.11.0) |
 
@@ -72,7 +72,7 @@
 
 | `PUT`, `GET [/{index}]/_settings`, `GET [/{index}]/_settings/{name}` | Get and change index settings, with `flat_settings`; without an index, those of every index (14.11.0) |
 
-| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) and [aggregates](../../guides/sql/#groups), with `DISTINCT`, `WHERE`, `GROUP BY`, `HAVING` and `ORDER BY` on fields and expressions, `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
+| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) and [aggregates](../../guides/sql/#groups), with `DISTINCT`, `WHERE`, `GROUP BY`, `HAVING` and `ORDER BY` on fields and expressions, [`JOIN`](../../guides/sql/#joins) and [subqueries](../../guides/sql/#subqueries), `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
 
 | `POST /_plugins/_sql/close` | Frees a cursor that `fetch_size` opened |
 
@@ -86,11 +86,11 @@
 
 | `GET`, `POST [/{index}]/_analyze` | The tokens of a text: the built-in analyzers, those of the index, a field's analyzer, a `normalizer` (7.12.0), or a `tokenizer` with `char_filter`s and `filter`s (7.7.0), with offsets, types, positions and `explain` |
 
-| `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped` and `ignore_unavailable` |
+| `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped`, `ignore_unavailable` and an `index_filter` in the body (22.11.0) |
 
 | `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics, with [`groups`](../../guides/slow-searches/#which-page-searches-the-most) of searches (19.1.0) |
 
-| `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases of indices, with a filter, a write index or a `routing` (7.9.0), and of data streams (8.1.0); `is_hidden` is a 400 |
+| `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases of indices, with a filter, a write index or a `routing` (7.9.0), of data streams (8.1.0), and hidden from wildcards with `is_hidden` (vNEXT) |
 
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates, with `composed_of` |
 
@@ -108,7 +108,7 @@
 
 | `POST /{alias}/_rollover[/{new_index}]`, `POST /{stream}/_rollover` | Rollover of an alias, or of a data stream (6.1.0), with conditions |
 
-| `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document |
+| `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document, also with the [`version` of another system](../../guides/ingestion/#keep-the-order-of-another-system) and with `require_alias` (23.0.0) |
 
 | `PUT`, `POST /{index}/_create/{id}` | Create only; `409` if it exists |
 
@@ -118,13 +118,13 @@
 
 | `GET`, `POST [/{index}]/_mget` | Multi-get, with the same parameters |
 
-| `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0) |
+| `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0); `_source` answers with the document (22.2.0) |
 
 | `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0). A document written since the last refresh is a version conflict, here and in `_update_by_query` (15.1.0) |
 
 | `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (7.6.0) |
 
-| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline` and `routing` (7.6.0), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
+| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline`, `routing` (7.6.0) and `version_type` (23.0.0), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
 
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs` (under `path.repo`), `s3` (Amazon S3 or a store that speaks its API, such as MinIO), `azure` and `gcs`; credentials come from environment variables, never from repository settings |
 
@@ -136,7 +136,7 @@
 
 | `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `include_global_state`, `index_settings` and `ignore_index_settings`; with `"storage_type": "remote_snapshot"` the index is [searched from the snapshot](../../guides/backups/#search-a-snapshot-without-restoring-it) (7.13.0) |
 
-| `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0) |
+| `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0), `version`, `version_type`, `op_type` and `require_alias` (23.0.0); an `update` with `_source` answers with its document (22.2.0) |
 
 | `POST [/{index}]/_otlp/v1/metrics` | [OpenTelemetry metrics](../../guides/metrics/), a document for each data point (10.0.0). Not in OpenSearch |
 
@@ -157,22 +157,37 @@
 | `GET`, `POST [/{index}]/_rank_eval` | [How well searches rank](../../guides/measuring-a-ranking/) rated documents: `precision`, `recall`, `mean_reciprocal_rank`, `dcg`, `expected_reciprocal_rank`, with templates (19.3.0) |
 
 | `PUT`, `POST /_scripts/{id}[/{context}]`, `GET`, `DELETE /_scripts/{id}` | Stored search templates; `lang` is `mustache` (13.2.0) |
+| `GET /_script_language`, `GET /_script_context` | The script languages, what each is for, and the methods of its scripts (23.8.0) |
 
-| `PUT`, `GET`, `DELETE /_search/pipeline/{id}`, `GET /_search/pipeline` | [Search pipelines](../../guides/search-pipelines/) with seven processors, `?search_pipeline=` and `index.search.default_pipeline` (14.3.0) |
+| `PUT`, `GET`, `DELETE /_search/pipeline/{id}`, `GET /_search/pipeline` | [Search pipelines](../../guides/search-pipelines/) with fifteen processors, `?search_pipeline=` and `index.search.default_pipeline` (14.3.0) |
 
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 
 | `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. A pipeline can [split a document into many](../../guides/ingestion/#one-document-into-many) (9.0.0). See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
 
+| `POST [/{index}]/_plugins/_asynchronous_search`, `GET`, `DELETE /_plugins/_asynchronous_search/{id}`, `GET /_plugins/_asynchronous_search[/_nodes/{node}]/stats` | [Searches that go on without their client](../../guides/long-searches/), with a result to fetch later (22.3.0) |
+
 | `/_plugins/_rollup/jobs/…` | Index rollups |
 
-| `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); the conditions `max_total_size` and `min_free_disk` (7.14.0) |
+| `/_plugins/_transform/…` | [Transforms](../../guides/transforms/): a document for each group of documents, once or continuously, with `_preview` and `_explain` (22.5.0) |
 
-| `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0) |
+| `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); `alias`, `allocation`, `notification`, `rollup`, `transform` and `shrink` (23.1.0); the conditions `max_total_size` and `min_free_disk` (7.14.0), `cron`, `no_alias` and `min_state_age` (23.4.0); `change_policy`, `retry`, `simulate` and `error_notification` (23.4.0) |
+
+| `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0), over each new document, with findings, workflows of monitors, and comments on alerts (23.5.0) |
+| `/_plugins/_anomaly_detection/…` | [Anomaly detection](../../guides/anomaly-detection/): detectors that watch documents come in or look at old ones, with `_preview`, `_validate`, `_profile`, `stats` and `_topAnomalies` (23.0.0) |
+| `GET /_plugins/_knn/warmup/{index}`, `POST /_plugins/_knn/clear_cache/{index}` | [Warm up](../../guides/vector-search/#warm-up-after-a-restart) vectors: read them into memory before the first search (23.9.0) |
+| `/_ltr/…`, `/_plugins/_ltr/stats` | [Learning to rank](../../guides/learning-to-rank/): feature stores with features, sets and models, for the queries `sltr`, `ltr`, `match_explorer` and `term_stat` (23.2.0) |
+| `/_plugins/_ml/agents/…`, `/_plugins/_ml/tools/…` | [Agents](../../guides/agents/) and their tools: make, change, search, remove and run them (23.5.0) |
+| `/_plugins/_ml/memory_containers/…` | [The memory of agents](../../guides/agent-memory/): containers, what is said, the facts out of it, and searches for them (23.5.0) |
+| `POST /_plugins/_ml/memory_containers/_retention/…`, `…/{id}/_retention/_dry_run` | [Memories that run out](../../guides/agent-memory/#memories-that-run-out): what would go, and a run now (23.7.0) |
+| `/_plugins/_ml/mcp`, `/_plugins/_ml/mcp/tools/…` | [The MCP server](../../guides/mcp-server/), and the tools that it lends to other programs (23.5.0) |
+| `/_plugins/_ml/memory/…` | [Conversations](../../guides/answers-from-documents/#a-conversation) and their messages: begin, list, change, search, remove (23.5.0) |
+| `/_plugins/_search_relevance/…`, `/_plugins/ubi/initialize` | [Search experiments](../../guides/search-experiments/): query sets, search configurations, judgments by hand, from clicks and by a language model, experiments that compare or measure searches, their schedules, and `stats` (23.3.0) |
+| `/_plugins/_ml/…` | [Models over the network](../../guides/models/) (22.0.0) and [inside Edgewit](../../guides/models-inside-edgewit/) (22.7.0): connectors, models, model groups and tasks, and `_predict` |
 | `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0) |
 
 | `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count` |
 
 | `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name |
 
-| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `GET api/tenancy/config`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |
+| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `GET api/tenancy/config`; `GET api/securityconfig`; `DELETE api/cache`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |

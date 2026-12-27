@@ -97,6 +97,8 @@ edgewit --config edgewit.toml
 | `security.enabled` | `EDGEWIT_SECURITY__ENABLED`, `DISABLE_SECURITY_PLUGIN=true` or `plugins.security.disabled` | `true` | Internal users and roles on every request, as OpenSearch's security plugin. The other `security.*` keys are in [Users and roles](../users-and-roles/#settings) |
 | `tls.cert_file` | `EDGEWIT_TLS__CERT_FILE` | unset | PEM certificate chain; with `tls.key_file`, Edgewit serves only HTTPS |
 | `tls.key_file` | `EDGEWIT_TLS__KEY_FILE` | unset | PEM private key of that certificate |
+| `tls.client_ca_file` | `EDGEWIT_TLS__CLIENT_CA_FILE` | unset | PEM authorities whose [client certificates](../more-ways-to-sign-in/#client-certificates) Edgewit accepts (22.4.0) |
+| `tls.client_auth` | `EDGEWIT_TLS__CLIENT_AUTH` | `optional` | `required` lets only clients with such a certificate in (22.4.0) |
 | `retention.check_interval_secs` | `EDGEWIT_RETENTION__CHECK_INTERVAL_SECS` | `3600` | How often indices with `index.data.retention` are swept for expired documents |
 | `ism.job_interval_secs` | `EDGEWIT_ISM__JOB_INTERVAL_SECS` | `300` | How often each index managed by an ISM policy takes its next step (OpenSearch's `job_interval`) |
 | `cluster.name` | `EDGEWIT_CLUSTER__NAME` or `cluster.name` | `edgewit` | Reported by `GET /`, `_cluster/health` and the node APIs. Not empty, no `:` |
@@ -114,6 +116,11 @@ edgewit --config edgewit.toml
 | `path.analysis` | `EDGEWIT_PATH__ANALYSIS` or `path.analysis` | `<data_dir>/analysis` | Directory of the files that analyzers read: [lists of words and rules](../custom-analyzers/#words-from-files), and [Hunspell dictionaries](../custom-analyzers/#dictionaries) in `hunspell/<locale>/` (19.8.0) |
 | `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories `fs` snapshot repositories may live in; none until set |
 | `forward.targets.<name>.url`, `.username`, `.password`, `.password_file`, `.ca_file` | `EDGEWIT_FORWARD__TARGETS__<NAME>__URL`, … | none | The OpenSearch clusters that [forwarding rules](../forwarding/) may send to (6.1.0) |
+| `ml.host_deny_list` | `EDGEWIT_ML__HOST_DENY_LIST` (comma list) | empty | Hosts, addresses and networks at which no [model](../models/) is called (22.0.0) |
+| `ml.ca_file` | `EDGEWIT_ML__CA_FILE` | none | PEM file of authorities that calls of models trust besides the system's (22.0.0) |
+| `ml.model_memory_mb` | `EDGEWIT_ML__MODEL_MEMORY_MB` | `0` | MiB that [models inside Edgewit](../models-inside-edgewit/) may take together; none run with `0` (22.7.0) |
+| `ml.model_path` | `EDGEWIT_ML__MODEL_PATH` | none | Directory whose models can be registered with a `file://` URL (22.7.0) |
+| `ml.model_repository` | `EDGEWIT_ML__MODEL_REPOSITORY` | OpenSearch's server | Where pretrained models are fetched from (22.7.0) |
 | `notifications.email.<name>.host`, `.username`, `.password`, `.password_file` | `EDGEWIT_NOTIFICATIONS__EMAIL__<NAME>__HOST`, … | none | The login at the mail server `host`, which sends [notifications](../notifications/) (10.0.0; `host` is needed since 11.0.0) |
 | `notifications.host_deny_list` | `EDGEWIT_NOTIFICATIONS__HOST_DENY_LIST` (comma list) or `opensearch.notifications.core.http.host_deny_list` | empty | Hosts, addresses and networks that get no notification (10.0.0) |
 | `notifications.ca_file` | `EDGEWIT_NOTIFICATIONS__CA_FILE` | none | PEM file of authorities that notifications trust besides the system's (10.0.0) |
@@ -204,7 +211,63 @@ the ones in force.
 
 `codec`, `translog.durability`, `translog.sync_interval`, `priority` and
 `append_only.enabled: false` are accepted, checked and shown, and change nothing: templates written for OpenSearch
-apply as they are. Any other setting is refused with OpenSearch's `settings_exception`.
+apply as they are. So are the 62 settings that tune how OpenSearch stores, merges, caches and recovers its files, such as
+`gc_deletes`, `merge.policy.max_merged_segment`, `store.preload` and `translog.flush_threshold_size` (20.1.0). Any other
+setting is refused with OpenSearch's `settings_exception`.
+
+### Refuse searches with a wrong field name
+
+A search that names a field the index does not have finds nothing, so a typo looks like missing data. An index can answer
+with an error instead (20.2.0):
+
+```sh
+curl -X PUT localhost:9200/logs -H 'Content-Type: application/json' -d '{
+  "settings": {"index.query.parse.allow_unmapped_fields": false},
+  "mappings": {"properties": {"status": {"type": "integer"}}}
+}'
+
+curl localhost:9200/logs/_search -H 'Content-Type: application/json' -d '{"query": {"term": {"staus": 500}}}'
+# 400 query_shard_exception: No field mapping can be found for the field with name [staus]
+```
+
+- It holds for queries, sorts, `collapse`, `fields` and aggregations. Patterns such as `*_id` pass.
+- An existing index takes it while it is closed.
+
+More settings say what holds when a request does not (20.2.0):
+
+| Setting | Default | What it does |
+|---|---|---|
+| `index.query_string.lenient` | `false` | `true` leaves out a field that cannot hold the text, such as `status:abc`, instead of failing the search |
+| `index.query.max_nested_depth` | 20 | how many `nested` queries may be in each other |
+| `index.analyze.max_token_count` | 10,000 | the most tokens that `_analyze` makes |
+| `index.write.wait_for_active_shards` | 1 | how many copies of a shard a write waits for: a number, or `all` |
+
+### Find slow searches and writes
+
+A slow log names the searches that take too long. Set how long that is, for the time to find the hits (`query`) and to
+read them (`fetch`) on one shard (20.1.0):
+
+```sh
+curl -X PUT localhost:9200/logs/_settings -H 'Content-Type: application/json' -d '{
+  "index.search.slowlog.threshold.query.warn": "1s",
+  "index.search.slowlog.threshold.fetch.warn": "500ms",
+  "index.indexing.slowlog.threshold.index.warn": "100ms"
+}'
+```
+
+Each one above is a line in the server's log, with the text OpenSearch writes to its `_index_search_slowlog.log`:
+
+```text
+WARN index.search.slowlog.query: [logs][0] took[1.2s], took_millis[1234], total_hits[7 hits], stats[],
+  search_type[QUERY_THEN_FETCH], total_shards[1], source[{"query":{"wildcard":{"message":"*timeout*"}}}], id[dashboard-7]
+```
+
+- `id` is the `X-Opaque-Id` header of the request, so a client that sends one can be found.
+- There are thresholds for `warn`, `info`, `debug` and `trace`; the highest one passed gives the level. `0` logs everything,
+  `-1` nothing, which is the default.
+- The lines are written whatever `log.level` is. `index.search.slowlog.level: INFO` leaves `debug` and `trace` out.
+- A slow write shows the first 1,000 characters of its document. `index.indexing.slowlog.source` takes another number,
+  `true` for all and `false` for none.
 
 ### Block an index
 
@@ -271,7 +334,11 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `search.allow_expensive_queries` | `true` | Whether [queries that read many words](#refuse-slow-queries) run (19.6.0) |
 | `search.max_buckets` | `65535` | The most buckets in one answer |
 | `search.default_search_timeout` | `-1` (none) | The `timeout` of searches that give none |
+| `search.cancel_after_time_interval` | `-1` (none) | After how long a search fails (23.8.0); a search can have its own in the URL |
+| `search.phase_took_enabled` | `false` | Whether every search shows `phase_took` (23.8.0); Edgewit has one phase, `query` |
 | `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn |
+| `plugins.alerting.*` | see the guide | [Comments on alerts](../alerting/#write-down-what-you-tried) (23.5.0) |
+| `plugins.asynchronous_search.*` | see the guide | The limits of [searches that go on without their client](../long-searches/#limits) (22.3.0) |
 | `cluster.routing.allocation.disk.watermark.low`, `high`, `flood_stage` | `85%`, `90%`, `95%` | When a disk gets no new copies, gives copies away, and turns its indices read-only |
 | `cluster.routing.allocation.disk.threshold_enabled` | `true` | Whether the watermarks apply |
 | `cluster.info.update.interval` | `30s` | How often disks are measured |
@@ -290,6 +357,20 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.blocks.read_only_allow_delete` | `false` | Refuses every change but deleting an index |
 | `action.destructive_requires_name` | `false` | Refuses to delete, close or open indices by wildcard or `_all` |
 | `cluster.max_shards_per_node` | `1000` | The most shard copies of open indices, for each data node |
+| `plugins.ml_commons.trusted_connector_endpoints_regex` | the services OpenSearch trusts | The URLs of [models](../models/#a-model-server-of-your-own), as regular expressions (22.0.0) |
+| `plugins.ml_commons.connector.private_ip_enabled` | `false` | Whether models are called in private networks (22.0.0) |
+| `plugins.ml_commons.model_auto_deploy.enable` | `true` | Whether models over the network can be called without deploying them first (22.0.0) |
+| `plugins.ml_commons.allow_registering_model_via_url` | `false` | Whether [models of your own](../models-inside-edgewit/#on-a-machine-without-internet) can be registered (22.7.0) |
+| `plugins.ml_commons.trusted_url_regex` | any web address or file | The addresses that they may come from, as a regular expression (22.7.0) |
+| `plugins.ml_commons.agent_framework_enabled` | `true` | Whether there are [agents](../agents/) and their tools (23.5.0) |
+| `plugins.ml_commons.agentic_memory_enabled` | `true` | Whether there are [containers for the memory of agents](../agent-memory/) (23.5.0) |
+| `plugins.ml_commons.memory.retention_enabled` | `false` | Whether [memories run out](../agent-memory/#memories-that-run-out) (23.7.0) |
+| `plugins.ml_commons.memory.retention_job_interval_hours`, `….retention_job_throttle_seconds` | `24`, `5` | The hours between two runs, 1 to 168, and the seconds that a run rests after each container that lost something, 1 to 60 (23.7.0) |
+| `plugins.ml_commons.memory.default_session_retention_days`, `….default_session_max_count`, `….default_long_term_max_count`, `….default_history_max_count` | `-1` | The limits for containers without a `retention_policy`; `-1` is none (23.7.0) |
+| `plugins.ml_commons.memory.orphan_ttl_days`, `….working_memory_ttl_days` | `7`, `-1` | After how many days words go whose conversation is gone, and those in containers without conversations; `-1` is never (23.7.0) |
+| `plugins.ml_commons.mcp_server_enabled` | `false` | Whether there is an [MCP server](../mcp-server/) (23.5.0) |
+| `plugins.ml_commons.memory_feature_enabled`, `plugins.ml_commons.rag_pipeline_feature_enabled` | `true` | Whether there are [conversations, and answers from documents](../answers-from-documents/) (23.5.0) |
+| `plugins.ml_commons.remote_inference.enabled` | `true` | Whether models are called at all (22.0.0) |
 | `cluster.remote.<alias>.*` | none | Remote clusters for [cross-cluster search and replication](../remote-clusters/) |
 
 Any other setting is refused with a 400. So is `indices.recovery.max_bytes_per_sec`: a shard's writes wait while its
@@ -310,7 +391,7 @@ curl -X PUT localhost:9200/logs/_doc/1 -H 'content-type: application/json' -d '{
 ```
 
 - Searches, `_refresh`, snapshots, the audit log and the security API go on.
-- ISM, rollups, retention and replication from other clusters wait. With `read_only_allow_delete`, retention goes on.
+- ISM, rollups, transforms, retention and replication from other clusters wait. With `read_only_allow_delete`, retention goes on.
 - Set it back to `null` in a request of its own. A request that changes another setting as well is refused.
 
 Make clients name what they delete:
@@ -361,7 +442,7 @@ goes on:
 
 | What is limited | Default | Past it | Change it with |
 |---|---|---|---|
-| Memory of the running searches, and of the answers that `_msearch` and `_mget` put together | 60% of the node's memory | 429 `circuit_breaking_exception` | `indices.breaker.request.limit` (cluster) |
+| Memory of the running searches, of the answers that `_msearch` and `_mget` put together, and of the [groups of SQL and PPL](../sql/#groups) | 60% of the node's memory | 429 `circuit_breaking_exception` | `indices.breaker.request.limit` (cluster) |
 | Bodies of the document writes in flight | 10% of the node's memory | 429 `rejected_execution_exception` | `indexing_pressure.memory.limit` (config, at start) |
 | Searches running, and waiting | 1.5 per core plus 1, and 1000 | 429 `search_phase_execution_exception` | `thread_pool.search.size` (config), `thread_pool.search.queue_size` (cluster) |
 | Clauses in one query, all its `bool`s together | 1024 | 400 `too_many_clauses` or `too_many_nested_clauses` | `indices.query.bool.max_clause_count` (cluster) |
@@ -379,6 +460,8 @@ goes on:
 - **A 429 is safe to send again** after a pause.
 - **`timed_out: true`** means the total and the aggregations cover only the documents seen so far. Scrolls and `_count`
   ignore `search.default_search_timeout`.
+- **All or nothing:** `cancel_after_time_interval=5s` in the URL fails a search that takes longer, with a 500, instead of
+  showing a part of the answer (23.8.0).
 - **A search stops** when its client closes the connection.
 - **In a cluster,** the node that holds a shard's primary refuses writes past its own limit too (5.1.0). A `_bulk` then
   answers 200 with a 429 for each document of that shard: send only those again. What replicas write is not counted.

@@ -5,18 +5,20 @@
 use tantivy::DocId;
 
 use super::{
-    auto_dates,
+    auto_dates, digests,
     distinct::Distinct,
+    hdr::Hdr,
     histogram::{
         keys::{self, Grid, goes_on},
         limits::Span,
     },
     joined,
+    kahan::Kahan,
     keyed::Keyed,
     plan::Plan,
     points::Points,
     reader::Reader,
-    request::{Agg, AggKind},
+    request::{Agg, AggKind, Sketch},
     sample::Sample,
     significant,
     tdigest::Digest,
@@ -24,33 +26,10 @@ use super::{
     varied::Clusters,
     weighted::Weighted,
 };
-use crate::{breaker, search::suggest};
-
-/// A sum with Kahan compensation, as OpenSearch's `CompensatedSum`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct Kahan {
-    pub value: f64,
-    delta: f64,
-}
-
-impl Kahan {
-    /// Whether the sum is a whole number below 2^52 with nothing to compensate, so whole numbers add to it exactly.
-    #[must_use]
-    pub fn exact_whole(&self) -> bool {
-        self.delta == 0.0 && self.value.fract() == 0.0 && self.value.abs() < 4_503_599_627_370_496.0
-    }
-
-    pub fn add(&mut self, x: f64) {
-        if !x.is_finite() {
-            self.value += x;
-        } else if self.value.is_finite() {
-            let corrected = x + self.delta;
-            let updated = self.value + corrected;
-            self.delta = corrected - (updated - self.value);
-            self.value = updated;
-        }
-    }
-}
+use crate::{
+    breaker,
+    search::{hybrid::gathered::Legs, suggest},
+};
 
 /// The state of one aggregation.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -90,6 +69,11 @@ pub enum State {
     Varied(Box<Clusters>),
     /// `significant_terms`.
     Significant(Box<significant::Found>),
+    /// No aggregation: what each query of a `hybrid` kept, which travels as [`State::Suggested`] does. Whatever travels
+    /// comes before the two that do not, or postcard counts the kinds differently on both sides.
+    Legs(Legs),
+    /// `percentiles` and `percentile_ranks` with `hdr`.
+    Hdr(Box<Hdr>),
     /// A sampler while the search runs. What a shard sends is its bucket, as [`State::Ranges`].
     #[serde(skip)]
     Sample(Box<Sample>),
@@ -132,7 +116,17 @@ impl State {
                 max: f64::NEG_INFINITY,
                 squares: (*metric == super::request::Metric::ExtendedStats).then(Kahan::default),
             },
-            AggKind::Percentiles { compression, .. }
+            AggKind::Percentiles {
+                sketch: Sketch::Hdr(digits),
+                ..
+            } => {
+                breaker::grew(size_of::<Hdr>());
+                Self::Hdr(Box::new(Hdr::new(*digits)))
+            }
+            AggKind::Percentiles {
+                sketch: Sketch::Digest(compression),
+                ..
+            }
             | AggKind::MedianAbsoluteDeviation { compression } => Self::Percentiles(if shard {
                 breaker::grew(size_of::<Digest>());
                 vec![Digest::new(*compression)]
@@ -253,6 +247,7 @@ impl State {
                 breaker::grew(more.iter().map(Digest::kept_bytes).sum());
                 digests.extend(more);
             }
+            (Self::Hdr(histogram), Self::Hdr(more)) => histogram.merge(*more),
             (Self::Cardinality(distinct), Self::Cardinality(more)) => distinct.merge(more),
             (Self::Weighted(weighted), Self::Weighted(more)) => weighted.merge(&more),
             (Self::Points(points), Self::Points(more)) => points.merge(&more),
@@ -261,7 +256,8 @@ impl State {
             (Self::Joined(found), Self::Joined(more)) => found.merge(more),
             (Self::Sample(sample), Self::Sample(more)) => sample.merge(*more, agg),
             (Self::Significant(found), Self::Significant(more)) => found.merge(*more, agg),
-            (Self::Buckets(buckets), Self::Buckets(more)) => {
+            (Self::Buckets(buckets), Self::Buckets(mut more)) => {
+                buckets.leaves.merge(std::mem::take(&mut more.leaves));
                 for (key, bucket) in more.into_sorted() {
                     if breaker::tripped() {
                         return;
@@ -378,6 +374,11 @@ fn collect_one(
                 }
             }
         }
+        State::Hdr(histogram) => {
+            for x in values.iter().filter_map(Val::number) {
+                digests::count(histogram, x);
+            }
+        }
         State::Cardinality(distinct) => {
             for value in values {
                 distinct.insert(value.key());
@@ -405,7 +406,8 @@ fn collect_one(
         | State::Varied(_)
         | State::Significant(_)
         | State::Sample(_)
-        | State::Joined(_) => {}
+        | State::Joined(_)
+        | State::Legs(_) => {}
         State::Weighted(weighted) => {
             if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
                 weights.read_values(plan, doc);
@@ -414,9 +416,7 @@ fn collect_one(
         }
         State::Points(points) => {
             for value in values {
-                if let Val::Point(point) = value {
-                    points.add(point);
-                }
+                points.see(value);
             }
         }
         State::Ranges(buckets) => {

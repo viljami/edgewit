@@ -3,7 +3,7 @@
 use super::{Column, Expression, Item, Parser, Token, is_reserved};
 use crate::sql::{SqlError, expression::Expr};
 
-impl Parser {
+impl Parser<'_> {
     pub(super) fn column(&mut self) -> Result<Column, SqlError> {
         let item = self.item()?;
         let alias = if self.is_alias() {
@@ -32,10 +32,7 @@ impl Parser {
             return Ok(Item::Field(name));
         }
         let from = self.tokens[start].1;
-        let end = self
-            .tokens
-            .get(self.at)
-            .map_or(self.text.chars().count(), |(_, next)| *next);
+        let end = self.tokens.get(self.at).map_or(self.end, |(_, next)| *next);
         let name: String = self.text.chars().skip(from).take(end - from).collect();
         Ok(Item::Expression(Expression {
             expr,

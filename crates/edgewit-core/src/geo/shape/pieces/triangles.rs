@@ -39,20 +39,34 @@ pub(super) fn area(rings: &[Vec<Spot>], out: &mut Vec<Piece>) -> Result<(), Inde
         return Ok(());
     }
     rings.retain(|ring| twice_area(ring) != 0);
-    if crossing::is_in(&rings) {
-        return Err(crossing());
-    }
-    let (area, triangles) = match cut(&rings) {
-        Some(found) => found,
-        None => cut(&joined(&rings)).ok_or_else(crossing)?,
-    };
-    for corners in triangles {
-        let [a, b, c] = corners;
-        let sides = [(a, b), (b, c), (c, a)].map(|(from, to)| area.has_edge(from, to));
-        let [a, b, c] = corners.map(|at| area.spots[at]);
+    for ([a, b, c], sides) in of(&rings)? {
         turned(&[(a, sides[0]), (b, sides[1]), (c, sides[2])], out);
     }
     Ok(())
+}
+
+/// The corners of a triangle, and which of its sides, from each corner to the next, are edges of the area.
+type Cut = ([[i64; 2]; 3], [bool; 3]);
+
+/// The triangles of the area between the first of `rings` and the others, its holes.
+///
+/// # Errors
+///
+/// OpenSearch's for edges that cross.
+pub(super) fn of(rings: &[Vec<[i64; 2]>]) -> Result<Vec<Cut>, IndexError> {
+    if crossing::is_in(rings) {
+        return Err(crossing());
+    }
+    let (area, triangles) = match cut(rings) {
+        Some(found) => found,
+        None => cut(&joined(rings)).ok_or_else(crossing)?,
+    };
+    let told = triangles.into_iter().map(|corners| {
+        let [a, b, c] = corners;
+        let sides = [(a, b), (b, c), (c, a)].map(|(from, to)| area.has_edge(from, to));
+        (corners.map(|at| area.spots[at]), sides)
+    });
+    Ok(told.collect())
 }
 
 /// The triangles of `rings`; `None` when they do not cover the area.
@@ -99,7 +113,7 @@ fn crossing() -> IndexError {
 }
 
 /// Whether the places lie on one line.
-fn is_straight(ring: &[[i64; 2]]) -> bool {
+pub(super) fn is_straight(ring: &[[i64; 2]]) -> bool {
     let Some((first, rest)) = ring.split_first() else {
         return true;
     };
@@ -130,7 +144,7 @@ fn turned(corners: &[Corner<i64>], out: &mut Vec<Piece>) {
 
 /// The places where a ring bends, compared before they are rounded: one on the way, or at the tip of a spike, is left out.
 /// A ring that is a line stays as it is.
-fn bent(ring: &[Spot]) -> Vec<Spot> {
+pub(super) fn bent(ring: &[Spot]) -> Vec<Spot> {
     let mut spots: VecDeque<Spot> = VecDeque::with_capacity(ring.len());
     for spot in ring {
         while spots.len() > 1 && is_on_the_way(&spots, spots.len() - 1, *spot) {
@@ -157,12 +171,14 @@ fn is_on_the_way(spots: &VecDeque<Spot>, at: usize, next: Spot) -> bool {
     turn.abs() <= 0.0
 }
 
-/// The places of a ring in steps, without those that the place before falls together with.
+/// The places of a ring in steps.
 fn stepped(ring: &[Spot]) -> Vec<[i64; 2]> {
-    let mut spots: Vec<[i64; 2]> = ring
-        .iter()
-        .map(|[x, y]| [steps(*x, 0), steps(*y, 1)])
-        .collect();
+    without_repeats(ring.iter().map(|[x, y]| [steps(*x, 0), steps(*y, 1)]))
+}
+
+/// The places of a ring without those that the place before falls together with.
+pub(super) fn without_repeats(ring: impl Iterator<Item = [i64; 2]>) -> Vec<[i64; 2]> {
+    let mut spots: Vec<[i64; 2]> = ring.collect();
     spots.dedup();
     if spots.len() > 1 && spots.first() == spots.last() {
         spots.pop();
@@ -175,7 +191,7 @@ fn cross(a: [i64; 2], b: [i64; 2], c: [i64; 2]) -> i128 {
     by(a[0], b[0]) * by(a[1], c[1]) - by(a[0], c[0]) * by(a[1], b[1])
 }
 
-fn twice_area(ring: &[[i64; 2]]) -> i128 {
+pub(super) fn twice_area(ring: &[[i64; 2]]) -> i128 {
     let sum: i128 = edges(ring).map(|(a, b)| cross([0, 0], a, b)).sum();
     sum.abs()
 }

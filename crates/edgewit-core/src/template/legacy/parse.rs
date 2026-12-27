@@ -6,13 +6,12 @@ use super::LegacyTemplate;
 use crate::{
     analysis::params,
     error::{ErrorKind, IndexError},
-    json_tree::{self, Field, Kind, Node},
-    name::INVALID_CHARS_LIST,
-    template::body::{check_analyzers, check_mappings, set_template},
+    json_tree,
+    template::{
+        body::{check_parts, check_values, flatten},
+        checks::check,
+    },
 };
-
-/// The characters that a pattern may not have, but for `*`.
-const INVALID: [char; 9] = [' ', '"', '\\', '<', '|', ',', '>', '/', '?'];
 
 /// Parses the body for template `name`; a body without an `order` has the one given.
 ///
@@ -32,7 +31,6 @@ pub fn parse(name: &str, body: &[u8], order: i32) -> Result<LegacyTemplate, Inde
         order,
         ..LegacyTemplate::default()
     };
-    let mut parts: Vec<Field> = Vec::new();
     for field in fields {
         let value = field.value.to_value();
         match field.name.as_str() {
@@ -70,7 +68,9 @@ pub fn parse(name: &str, body: &[u8], order: i32) -> Result<LegacyTemplate, Inde
             "aliases" if has_no_alias(&value) => {
                 return Err(IndexError::illegal_argument("No alias is specified"));
             }
-            "settings" | "mappings" | "aliases" => parts.push(field.clone()),
+            "settings" => template.parts.settings = Some(flatten(&value)),
+            "mappings" => template.parts.mappings = Some(value),
+            "aliases" => template.parts.aliases = value.as_object().cloned(),
             key => {
                 return Err(IndexError::parse(format!(
                     "unknown key [{key}] in the template "
@@ -81,16 +81,10 @@ pub fn parse(name: &str, body: &[u8], order: i32) -> Result<LegacyTemplate, Inde
     if template.parts.index_patterns.is_empty() {
         return Err(IndexError::validation("index patterns are missing"));
     }
-    let own = Node {
-        pos: node.pos,
-        end: node.end,
-        kind: Kind::Object(parts),
-    };
-    set_template(&mut template.parts, &own)?;
-    checked(name, &template)?;
+    check_values(&template.parts)?;
+    check(name, &mut template.parts)?;
     show_aliases(&mut template);
-    check_mappings(&template.parts)?;
-    check_analyzers(&template.parts)?;
+    check_parts(&template.parts)?;
     Ok(template)
 }
 
@@ -128,70 +122,6 @@ fn whole(value: &Value) -> Result<i32, IndexError> {
 fn has_no_alias(aliases: &Value) -> bool {
     let mut each = aliases.as_object().into_iter().flat_map(Map::values);
     each.any(|alias| !alias.is_object())
-}
-
-/// Checks the name, the patterns and the names of the aliases.
-fn checked(name: &str, template: &LegacyTemplate) -> Result<(), IndexError> {
-    let mut broken = Vec::new();
-    for (sign, shown) in [
-        (' ', "a space"),
-        (',', "a ','"),
-        ('#', "a '#'"),
-        ('*', "a '*'"),
-    ] {
-        if name.contains(sign) {
-            broken.push(format!("name must not contain {shown}"));
-        }
-    }
-    if name.starts_with('_') {
-        broken.push("name must not start with '_'".to_owned());
-    }
-    if name.to_lowercase() != name {
-        broken.push("name must be lower cased".to_owned());
-    }
-    let patterns = &template.parts.index_patterns;
-    for pattern in patterns {
-        if pattern.contains(' ') {
-            broken.push(format!(
-                "index_patterns [{pattern}] must not contain a space"
-            ));
-        }
-        for sign in [',', '#'] {
-            if pattern.contains(sign) {
-                broken.push(format!(
-                    "index_pattern [{pattern}] must not contain a '{sign}'"
-                ));
-            }
-        }
-        if pattern.starts_with('_') {
-            broken.push(format!("index_pattern [{pattern}] must not start with '_'"));
-        }
-        if pattern.contains(INVALID) {
-            broken.push(format!(
-                "index_pattern [{pattern}] must not contain the following characters {INVALID_CHARS_LIST}"
-            ));
-        }
-    }
-    if template.parts.is_global() && template.parts.hides() {
-        broken.push("global templates may not specify the setting index.hidden".to_owned());
-    }
-    if !broken.is_empty() {
-        let numbered = broken.iter().zip(1..);
-        let list: Vec<String> = numbered.map(|(why, at)| format!("{at}: {why};")).collect();
-        let list = list.concat();
-        return Err(IndexError::of(
-            ErrorKind::InvalidIndexTemplateException,
-            format!("index_template [{name}] invalid, cause [Validation Failed: {list}]"),
-        ));
-    }
-    let mut aliases = template.parts.aliases.iter().flat_map(Map::keys);
-    match aliases.find(|alias| patterns.contains(alias)) {
-        Some(alias) => Err(IndexError::illegal_argument(format!(
-            "alias [{alias}] cannot be the same as any pattern in [{}]",
-            patterns.join(", ")
-        ))),
-        None => Ok(()),
-    }
 }
 
 /// Leaves out what OpenSearch does not keep of a legacy template's aliases.

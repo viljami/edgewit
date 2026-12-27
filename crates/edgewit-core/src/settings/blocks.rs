@@ -217,6 +217,18 @@ impl Blocks {
         }
     }
 
+    /// Whether the block `write` is on.
+    #[must_use]
+    pub fn stops_writes(&self) -> bool {
+        self.write == Some(true)
+    }
+
+    /// Whether the block `read` is on, as while an index is filled as the copy of another.
+    #[must_use]
+    pub fn stops_reads(&self) -> bool {
+        self.read == Some(true)
+    }
+
     /// Whether the index has only its search copies.
     #[must_use]
     pub fn is_search_only(&self) -> bool {

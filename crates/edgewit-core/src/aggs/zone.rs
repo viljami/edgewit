@@ -31,6 +31,19 @@ impl Default for Zone {
 impl Zone {
     pub const UTC: Self = Self::Fixed(0);
 
+    /// What [`Zone::parse`] reads as this zone.
+    #[must_use]
+    pub fn id(&self) -> String {
+        match self {
+            Self::Fixed(millis) => {
+                let minutes = millis.abs() / 60_000;
+                let sign = if *millis < 0 { '-' } else { '+' };
+                format!("{sign}{:02}:{:02}", minutes / 60, minutes % 60)
+            }
+            Self::Named(zone) => zone.iana_name().unwrap_or("UTC").to_owned(),
+        }
+    }
+
     /// Reads a zone id as `java.time.ZoneId.of` does; `None` when it names no zone.
     #[must_use]
     pub fn parse(id: &str) -> Option<Self> {
@@ -54,8 +67,19 @@ impl Zone {
     ///
     /// `illegal_argument_exception` with Java's reason when `id` names no zone.
     pub fn of_query(id: &str) -> Result<Self, IndexError> {
-        Self::parse(id)
-            .ok_or_else(|| IndexError::illegal_argument(format!("java.time.{}", java_reason(id))))
+        Self::parsed(id).map_err(|error| {
+            let why = IndexError::illegal_argument(format!("java.time.{}", java_reason(id)));
+            why.with_caused_by(error)
+        })
+    }
+
+    /// The `time_zone` with this `id`.
+    ///
+    /// # Errors
+    ///
+    /// Java's when it names no zone.
+    pub fn parsed(id: &str) -> Result<Self, IndexError> {
+        Self::parse(id).ok_or_else(|| java_error(id))
     }
 
     /// The `time_zone` that `field` gives an aggregation of type `agg`: a zone's id, or a number of hours from UTC.
@@ -72,16 +96,7 @@ impl Zone {
             }
             _ => return Err(body::mistyped(agg, field)),
         };
-        Self::parse(&id).ok_or_else(|| {
-            let reason = java_reason(&id);
-            let (class, why) = reason.split_once(": ").unwrap_or(("", &reason));
-            let kind = if class.ends_with("RulesException") {
-                ErrorKind::ZoneRulesException
-            } else {
-                ErrorKind::DateTimeException
-            };
-            body::refused(agg, field, field.value.pos, IndexError::of(kind, why))
-        })
+        Self::parse(&id).ok_or_else(|| body::refused(agg, field, field.value.pos, java_error(&id)))
     }
 
     /// The offset from UTC, in milliseconds, at the instant `utc`.
@@ -96,7 +111,7 @@ impl Zone {
     }
 
     /// The instant a local time names: the earlier one when clocks go back, the first after the gap when they go
-    /// forward, as `java.time` resolves them.
+    /// forward, as the start of a day or another interval has it.
     #[must_use]
     pub fn to_utc(&self, local: i64) -> i64 {
         match self {
@@ -113,9 +128,9 @@ impl Zone {
     }
 
     /// The instant a local time names, as `ZonedDateTime.ofLocal` has it: of a time that clocks repeat, the one with
-    /// the offset `preferred` or else the earlier one, and a time that they skip moves on by what they skip.
+    /// the offset `preferred`, if any, or else the earlier one, and a time that they skip moves on by what they skip.
     #[must_use]
-    pub fn instant(&self, local: i64, preferred: i64) -> i64 {
+    pub fn instant(&self, local: i64, preferred: Option<i64>) -> i64 {
         let tz = match self {
             Self::Fixed(offset) => return local - offset,
             Self::Named(tz) => tz,
@@ -128,7 +143,9 @@ impl Zone {
         local
             - match ambiguous.offset() {
                 AmbiguousOffset::Unambiguous { offset } => millis(offset),
-                AmbiguousOffset::Fold { after, .. } if millis(after) == preferred => preferred,
+                AmbiguousOffset::Fold { after, .. } if preferred == Some(millis(after)) => {
+                    millis(after)
+                }
                 AmbiguousOffset::Fold { before, .. } | AmbiguousOffset::Gap { before, .. } => {
                     millis(before)
                 }
@@ -146,6 +163,18 @@ impl Zone {
 }
 
 /// The exception `java.time.ZoneId.of` throws for an `id` that names no zone.
+fn java_error(id: &str) -> IndexError {
+    let reason = java_reason(id);
+    let (class, why) = reason.split_once(": ").unwrap_or(("", &reason));
+    let kind = if class.ends_with("RulesException") {
+        ErrorKind::ZoneRulesException
+    } else {
+        ErrorKind::DateTimeException
+    };
+    IndexError::of(kind, why)
+}
+
+/// That exception as Java shows it, without the package that it is in.
 fn java_reason(id: &str) -> String {
     let hours = id
         .strip_prefix(['+', '-'])
@@ -159,6 +188,16 @@ fn java_reason(id: &str) -> String {
     }
     if id.len() < 2 || id.starts_with(['+', '-']) {
         return format!("DateTimeException: Invalid ID for ZoneOffset, invalid format: {id}");
+    }
+    let is_name = |(at, letter): (usize, char)| {
+        letter.is_ascii_alphabetic()
+            || letter == '/' && at > 0
+            || at > 0 && (letter.is_ascii_digit() || "~._+-".contains(letter))
+    };
+    if !id.chars().enumerate().all(is_name) {
+        return format!(
+            "DateTimeException: Invalid ID for region-based ZoneId, invalid format: {id}"
+        );
     }
     format!("zone.ZoneRulesException: Unknown time-zone ID: {id}")
 }

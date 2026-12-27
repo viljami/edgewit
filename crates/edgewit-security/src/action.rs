@@ -98,7 +98,7 @@ pub fn classify(method: &str, path: &str) -> Access {
             Access::SecurityApi(rest.iter().map(|part| (*part).to_owned()).collect())
         }
         [""] => cluster(&["cluster:monitor/main"]),
-        [first, ..] if first.starts_with('_') => system(method, &segments),
+        [first, ..] if first.starts_with('_') && *first != "_all" => system(method, &segments),
         [target] => match method {
             "PUT" => index("indices:admin/create", target),
             "DELETE" => index("indices:admin/delete", target),
@@ -132,6 +132,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
             Body::Msearch { default_index },
         ),
         ("_search" | "_count", []) => index("indices:data/read/search", target),
+        ("_plugins", ["_asynchronous_search"]) => plugins::asynchronous_search(target),
         ("_rank_eval", []) => index("indices:data/read/rank_eval", target),
         ("_search", ["template"]) => index("indices:data/read/search/template", target),
         ("_msearch", ["template"]) => cluster(&["indices:data/read/msearch/template"]),
@@ -211,6 +212,8 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_component_template", ..] => templates(method, "component_template"),
         ["_data_stream", rest @ ..] => data_streams(method, rest),
         ["_mapping"] => index("indices:admin/mappings/get", "*"),
+        ["_settings", ..] if reading => index("indices:monitor/settings/get", "*"),
+        ["_settings"] => index("indices:admin/settings/update", "*"),
         ["_mapping", "field", _] => index("indices:admin/mappings/fields/get", "*"),
         ["_field_caps"] => index("indices:data/read/field_caps", "*"),
         ["_analyze"] => index("indices:admin/analyze", "*"),
@@ -221,6 +224,8 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_mtermvectors"] => cluster(&["indices:data/read/mtv"]),
         ["_msearch", "template"] => cluster(&["indices:data/read/msearch/template"]),
         ["_render", "template", ..] => cluster(&["indices:data/read/search/template/render"]),
+        ["_script_language"] => cluster(&["cluster:admin/script_language/get"]),
+        ["_script_context"] => cluster(&["cluster:admin/script_context/get"]),
         ["_scripts", ..] if reading => cluster(&["cluster:admin/script/get"]),
         ["_scripts", ..] if method == "DELETE" => cluster(&["cluster:admin/script/delete"]),
         ["_scripts", ..] => cluster(&["cluster:admin/script/put"]),
@@ -283,6 +288,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_resolve", "index", name] => index("indices:admin/resolve/index", name),
         ["_snapshot", rest @ ..] => snapshots(method, rest),
         ["_plugins", rest @ ..] => plugins::action(method, rest),
+        ["_ltr", rest @ ..] => plugins::ltr(method, rest),
         ["_edgewit", target, "_changes"] => index("indices:data/read/changes", target),
         ["_edgewit", "_forward", rest @ ..] => cluster(&[plugins::forwarding(method, rest)]),
         ["_edgewit", ..] => cluster(&["cluster:monitor/main"]),

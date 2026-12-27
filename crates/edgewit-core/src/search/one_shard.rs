@@ -12,13 +12,14 @@ use super::{
         gate::{Gate, is_counted},
     },
     compile::{Compiled, Context},
-    filtered, hit_count, limits,
+    filtered, hit_count, hybrid, limits,
     nested::inner_hits,
     query::Query,
     request::SearchRequest,
     rescore, slice,
     sort::{Documents, Key, SortField, pick},
     statistics::Peers,
+    unmapped,
 };
 use crate::{
     aggs::{
@@ -29,11 +30,14 @@ use crate::{
     breaker::Charge,
     catalog::IndexMeta,
     error::IndexError,
+    kept_order,
     shard::Shard,
     stop,
+    store::schema,
 };
 
 /// How one shard's hits are collected.
+#[derive(Clone, Copy)]
 pub(super) struct Plan<'a> {
     pub fields: &'a [SortField],
     pub keep: usize,
@@ -43,6 +47,8 @@ pub(super) struct Plan<'a> {
     /// The shard's place for `_shard_doc` ([`collect::TopHits::place`]).
     pub place: usize,
     pub peers: Peers<'a>,
+    /// Whether the buckets of the shard become the answer as they are.
+    pub is_alone: bool,
     /// What the whole search keeps in memory.
     pub charge: &'a Arc<Charge>,
     /// With `profile`, what times each aggregation.
@@ -60,6 +66,9 @@ pub(super) fn collect_target(
     aggs: Option<&[aggs::Agg]>,
     plan: &Plan<'_>,
 ) -> Result<(Collected, Option<ShardAggs>), IndexError> {
+    if let Some(hybrid) = &request.hybrid {
+        return hybrid::gathered::collect(hybrid, (meta, shard), request, aggs, plan);
+    }
     aggs::composite::check_size(aggs.unwrap_or_default())?;
     aggs::terms::check(aggs.unwrap_or_default(), &meta.settings.limits)?;
     let named = aggs.map(|aggs| aliased::aggs(aggs, meta));
@@ -70,6 +79,7 @@ pub(super) fn collect_target(
         ..Context::of((meta, shard), &searcher, plan.now)
     };
     limits::check_windows(request, &ctx)?;
+    unmapped::check(&ctx, request, aggs)?;
     rescore::check(&request.rescore, &request.sort, &ctx)?;
     let groups = groups(request, meta)?;
     let narrow = &request.narrow;
@@ -89,14 +99,13 @@ pub(super) fn collect_target(
     };
     let place = (shard.number(), meta.settings.number_of_shards);
     let query = slice::restrict(query, request.slice.as_ref(), &ctx, place)?;
-    let bases = shard.bases(&searcher)?;
+    let bases = Arc::new(shard.bases(&searcher)?);
     // A total of collected documents has them all.
     let uncounted = if gate.as_ref().is_some_and(|gate| !gate.counted) {
         0
     } else {
         hit_count::uncounted(&effective, ctx.mappings, &searcher)
     };
-    let bases = Arc::new(bases);
     let fields = Arc::new(pick(&ctx, plan.fields, Documents::Matching(&effective))?);
     let collector = TopHits {
         fields: Arc::clone(&fields),
@@ -108,6 +117,7 @@ pub(super) fn collect_target(
         place: plan.place,
         bases: Arc::clone(&bases),
         constant: boolean::constant_score(&*query),
+        sorted: schema::order_of(searcher.schema()).is_some() && is_kept_order(meta, &fields)?,
         // Past `track_total_hits` (plus the matches the count leaves out) the total shows only a lower bound.
         count: request
             .track_total_hits
@@ -117,16 +127,7 @@ pub(super) fn collect_target(
         groups: groups.clone(),
     };
     let aggregation = aggs
-        .map(|aggs| {
-            let plans = aggs::plan::resolve(aggs, &meta.mappings, meta.masked_fields.as_ref())?;
-            aggs::filter::check_globals(aggs)?;
-            aggs::composite::check_parents(aggs)?;
-            let aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge)
-                .timed(plan.clocks)
-                .numbered(&bases)
-                .on(meta, &ctx)?;
-            Ok::<_, IndexError>((plans, aggregating))
-        })
+        .map(|aggs| aggregation(aggs, plan, meta, &ctx, &bases))
         .transpose()?;
     let aggregating = aggregation.as_ref().map(|(_, aggregating)| aggregating);
     let mut collected = if let Some(gate) = gate {
@@ -155,13 +156,45 @@ pub(super) fn collect_target(
                 bases: &bases,
                 charge: plan.charge,
                 visible: request.filters.get(&meta.name),
+                is_alone: plan.is_alone,
             };
             finish(aggs.unwrap_or_default(), &plans, &mut states, &of)?;
-            plan.charge.check("aggregations")?;
-            Ok::<_, IndexError>((plans, states))
+            plan.charge.check("aggregations").map(|()| (plans, states))
         })
         .transpose()?;
     Ok((collected, states))
+}
+
+/// What `aggs` mean on the shard of `ctx`, an index of `meta`, and what collects them.
+fn aggregation(
+    aggs: &[aggs::Agg],
+    plan: &Plan<'_>,
+    meta: &IndexMeta,
+    ctx: &Context<'_>,
+    bases: &Arc<Vec<u64>>,
+) -> Result<(Vec<aggs::plan::Plan>, aggs::Aggregating), IndexError> {
+    let plans = aggs::plan::resolve(aggs, &meta.mappings, meta.masked_fields.as_ref())?;
+    aggs::filter::check_globals(aggs)?;
+    aggs::composite::check_parents(aggs)?;
+    let mut aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge)
+        .timed(plan.clocks)
+        .numbered(bases)
+        .on(meta, ctx)?;
+    if plan.is_alone {
+        aggregating = aggregating.alone(ctx.searcher)?;
+    }
+    Ok((plans, aggregating))
+}
+
+/// Whether the index of `meta` keeps its documents as `fields` sorts them.
+fn is_kept_order(meta: &IndexMeta, fields: &[SortField]) -> Result<bool, IndexError> {
+    let order = &meta.mappings.order;
+    if order.is_empty() || fields.is_empty() {
+        return Ok(false);
+    }
+    // Of all fields: one that the user may not see does not order what they sort by.
+    let kept = kept_order::fields(order, meta.mappings.all_fields())?;
+    Ok(SortField::follow(&kept, fields))
 }
 
 /// What tells the groups of a `collapse` apart.

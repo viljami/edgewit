@@ -13,12 +13,17 @@ What we build is in `docs/spec.md`.
 | `edgewit-objectstore` | Snapshot repositories in object stores (ADR 0068 to 0071): `s3`, `azure` and `gcs` with signed requests, behind `edgewit-core`'s `snapshot::store`. |
 | `edgewit-metrics` | Metrics as clients send them, and the document of each data point (ADRs 0175, 0190): `wire` reads protobuf where it is, `otlp` OpenTelemetry's requests in protobuf and JSON, `remote_write` Prometheus's, `document` has the fields. No HTTP. |
 | `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
+| `edgewit-ml` | Connectors and models as OpenSearch's ML Commons plugin has them (ADR 0340): their configuration, the requests a model server gets, and what its answers mean. No HTTP. |
+| `edgewit-encoder` | Runs small models (BERT and its relatives) on the processor (ADR 0342, ADR 0343): reads archives with ONNX or TorchScript weights, cuts texts, computes vectors, scores for pairs of texts, and the words that stand for a text (ADR 0344). |
+| `edgewit-wordpiece` | Cuts words into the pieces of a vocabulary as BERT does, and has BERT's vocabulary with the weight of each piece (ADR 0344). For the analyzers of `edgewit-core` and the tokenizers of `edgewit-encoder`. |
+| `edgewit-find` | Searches over a list of documents in memory, for the plugins' `_search` (ADR 0340). |
 | `edgewit-sidecar` | **Example, not a workspace member** (ADR 0030): binary `edgewit-sidecar` streams NATS JetStream (`nats`) or Apache Iggy (`iggy`) into `_bulk`, acknowledging each message after Edgewit did. Not built by CI, not in the image. |
 | `edgewit-security` | Users, roles, role mappings and action groups as OpenSearch's security plugin has them (ADR 0032): the YAML files, privileges, passwords, which permission each endpoint needs, and the security REST API's resources. No HTTP. |
 | `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
 | `edgewit-bench` | The memory and comparison benchmarks (`docs/benchmarks.md`). Never shipped. |
 | `edgewit-testkit-snapshot` | Test-only helper for the compat tests' snapshots. Never shipped. |
 | `edgewit-testkit-mmdb` | Test-only writer of small MaxMind databases (ADR 0154). Never shipped. |
+| `edgewit-testkit-kerberos` | Test-only: the keytab of a service, and the Kerberos tokens of its users (ADR 0313). Never shipped. |
 | `edgewit-testkit-ports` | Test-only: ports for the servers tests start, below those the kernel gives to connections. Never shipped. |
 
 ## `crates/edgewit` foundation modules (M1)
@@ -30,7 +35,7 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 | `lib.rs` | `pub fn app() -> axum::Router`: every route plus the fallbacks | T-002 |
 | `main.rs` | Startup: `--version`, config, logging, bind, `serve` | T-002, then T-005/T-006 |
 | `serve` | Accept loop: hyper-util auto builder (HTTP/1.1 + h2c) with `TokioTimer`, so hyper's header-read timeout runs; `serve_tls` adds a rustls handshake first | T-002, ADR 0021 |
-| `tls` | The rustls acceptor from `tls.cert_file` and `tls.key_file` (ALPN `h2`, `http/1.1`) | ADR 0021 |
+| `tls` | The rustls acceptor from `tls.cert_file` and `tls.key_file` (ALPN `h2`, `http/1.1`), and the check of client certificates | ADR 0021, ADR 0312 |
 | `info` | `GET`/`HEAD /`; `OPENSEARCH_VERSION` and build metadata | T-002 |
 | `render` | JSON responses, `?pretty` | T-002 |
 | `error` | `OpenSearchError` (spec §5 error shape), unknown-route and 405 fallbacks | T-003 |
@@ -101,6 +106,7 @@ column scans in `column`), collects and orders hits (`collect`, `sort`) and coun
 the response (`render`). `search::search` runs its `Matching` collector next to the hits collector.
 `histogram` parses both histograms, `histogram::keys` gives the buckets that a value or a range is in, `histogram::limits` resolves
 `extended_bounds` and `hard_bounds`, and `order` parses the `order` of every aggregation that has one (ADR 0225).
+`value_type` says what values are read as when a request names a type (ADR 0292).
 `date_render` writes dates in a field's format. For Grafana (M11, ADR 0027): `extended` renders `extended_stats`;
 `pipeline` runs the pipeline aggregations over the finished answer (ADR 0148): `arrange` orders and checks them, `path`
 reads a `buckets_path`, `parent` changes the buckets it stands in and `sibling` sums up those beside it, with `moving`
@@ -112,7 +118,7 @@ reads a `buckets_path`, `parent` changes the buckets it stands in and `sibling` 
 
 `ip_range`, `geo_distance`, `grid` (`geohash_grid` and `geotile_grid`), `rare_terms` and `adjacency` parse those buckets
 (ADR 0215). `plan::place` turns a point into its distance or cell, `reader::known` reads a segment's addresses and points
-once, and `top_hits::condition` writes the query of a bucket's documents.
+once, and `top_hits::condition` writes the query of a bucket's documents. For the objects of a `nested` bucket, `top_hits::scope` keeps their query beside it and `top_hits::objects` puts the inner hits of the documents in one order; `top_hits::picked` lists the documents of a sample (ADR 0357).
 
 `auto_dates` widens the buckets of an `auto_date_histogram` while it collects, `varied` clusters the numbers of a
 `variable_width_histogram`, and the `reduce` of each brings the shards' buckets together (ADR 0216).
@@ -125,24 +131,28 @@ of texts into one of numbers.
 value of a `significant_terms` or `significant_text`, `significant::heuristic` scores them, and `sample` runs the
 aggregations inside a `sampler` or `diversified_sampler` on its best documents. `significant::text` reads the words.
 
-`digests` answers `percentiles`, `percentile_ranks` and `median_absolute_deviation` from a `tdigest`, `points` holds
+`digests` answers `percentiles`, `percentile_ranks` and `median_absolute_deviation` from a `tdigest` or, with
+`hdr`, from the histogram in `hdr` (ADR 0356), `points` holds
 `geo_bounds` and `geo_centroid`, `weighted` holds `weighted_avg`, and `measure` gives the one number of a metric that
 orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
 
 ## Grafana's requests (M11, ADR 0027)
 
-`edgewit-core::field_caps` answers `_field_caps` from the mappings (`crates/edgewit` `field_caps`);
+`edgewit-core::field_caps` answers `_field_caps` from the mappings (`crates/edgewit` `field_caps`), and `search::can_match`
+says which indices its `index_filter` leaves out;
 `crates/edgewit` `settings::get_named` serves `GET /{index}/_settings/{name}` and `flat_settings`;
 `search::nested` finds the documents that may match a `nested` query (`candidates`), reads their objects into an index in
 memory (`objects`, `store::memory`), runs the inner query there and joins its scores (`joined`); `inner_hits` does it
-again for the hits shown (ADR 0117). Where each object has one value of a field, `aligned` answers from the columns
-instead, `aligned::proven` remembers where that is, and `aligned::worth` adds up the scores (ADR 0219). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
-`aggs::objects` runs them over the objects of each block of documents. `mapping::nesting` tells whether documents, or the objects of a field,
+again for the hits shown (ADR 0117). `aligned` answers from the columns
+instead, `search::column::objects` tells which values are whose (ADR 0278), or, for older documents, `aligned::proven` remembers where that is, and `aligned::worth` adds up the scores (ADR 0219). `aligned::plain` puts what `query_string`, `multi_match` and `match` stand for in their place, and `aligned::words` finds the keywords of a pattern (ADR 0279). The functions of `function_score` read the values of documents or of objects (`function_score::leaf::Values`, ADR 0280). A `nested` query inside another is a plan inside a plan (`aligned::inside`), whose objects `Objects::between` leads to; sorts take the same steps in `aligned::down`, and aggregations in `aggs::objects::kept` (ADR 0281). For text, `store::text::objects` keeps how many positions each object takes, and
+`bm25::by_object` scores each object by the words within them (ADR 0274), and `bm25::object_counts` counts the objects that have
+a word (ADR 0276). `aggs::nested` parses and checks the `nested` and `reverse_nested` aggregations, and
+`aggs::objects` runs them: `kept` over the columns of a segment's objects, which `store::objects` tells apart and `search::column::objects` opens (ADR 0277), with `search::nested::aligned::objects::Asked` for the queries inside (ADR 0282), and otherwise over the objects of each block of documents. `mapping::nesting` tells whether documents, or the objects of a field,
 have a field, and `search::outside` leaves out of a query what they do not have (ADR 0241).
 
 `mapping::join` reads a `join` field and names its hidden fields, and `document::joined` checks the relation of a document (ADR 0232).
-`search::related` finds children by their parents and parents by their children: `ids` numbers the ids it meets over the segments, and
-`tally` counts and scores the matches of each. `aggs::joined` keeps the documents of a bucket while a search runs, and leads to their
+`search::related` finds children by their parents and parents by their children: `ids` numbers the ids it meets over the segments, or all of the
+shard when many documents match (`ids::ordinals`, ADR 0275), and `tally` counts and scores the matches of each. `aggs::joined` keeps the documents of a bucket while a search runs, and leads to their
 relatives once it has.
 
 `search::intervals` finds words by where they are (ADR 0245): `parse` reads the rules, `build` turns them into `source`s with the analyzers and the
@@ -152,6 +162,7 @@ words of a shard, `places` walks the places of a source in a document, and `quer
 rules into a `spans::part::Part`. `spans::found` says where such a part is in a document, for `bm25::spans`, which scores it, and for `highlight::spans`, which marks it.
 Phrases with synonyms of several words (`search::spans`) are parts too.
 
+`kept_order` gives each document of an index with `index.sort` a key, which `store` keeps in the column `_order` and tantivy sorts segments by (ADR 0273).
 `search::combined_fields` turns a query into a word for each clause (ADR 0248), and `bm25::combined` scores such a word in several fields as if they were one.
 
 `search::more_like_this` turns a query into the words that tell what it likes from other documents (ADR 0249): `items` counts the words of documents, and `choose` picks the best on each
@@ -162,7 +173,7 @@ from a date or a place.
 
 `search::rewrite` scores the terms that a pattern or a fuzzy term finds, as its `rewrite` says (ADR 0252), and `search::refused` is a query that fails on a shard because its method is none.
 
-`search::percolate` runs saved queries on the documents of a request (ADR 0240): `check` refuses a query that would not run when it is
+`search::percolate` runs saved queries on the documents of a request (ADR 0240; on fields that the index lacks, ADR 0291): `check` refuses a query that would not run when it is
 saved, `words` says which words it needs, `documents` puts the documents into an index in memory (`store::memory`), `saved` reads
 the queries worth a try, and `shown` adds slots and highlights to the hits. `shape_query::indexed` finds the documents that a request
 names, and the server's `indexed_shapes` reads them.
@@ -181,7 +192,8 @@ as a `_search` or `_msearch`. `rank_eval` does the same for `_rank_eval` (ADR 02
 `edgewit_core::rank_eval`; `sent_on` has what the two share.
 
 `search_pipeline` has the processors of search pipelines (ADR 0228), `request` and `response`, and `store` keeps the pipelines. In
-`crates/edgewit`, `search::piped` runs one around a search, on the body as JSON and on the rendered answer.
+`crates/edgewit`, `search::piped` runs one around a search, on the body as JSON and on the rendered answer. `Pipeline::model_for` says
+which model `neural_query_enricher` gives a `neural` query.
 
 `term_vectors` lists the words of a document (ADR 0227): `request` reads what is asked, `values` finds the values of a field, `split`
 analyzes them, and `best` keeps the words that `filter` wants. In `crates/edgewit`, `term_vectors::layer` sends each of several
@@ -198,7 +210,7 @@ them on a segment, and `scorer` joins their values with the query's score.
 `edgewit-core::mapping::options` keeps the field parameters that change nothing visible;
 `mapping::dynamic` and `document` follow `dynamic` and `enabled` per object. `search::highlight` marks the
 matched words of each hit's `_source` (`highlight::terms` finds what the query looks for in each field,
-`highlight::phrase` the words that stand together as a phrase, `highlight::marker` cuts the fragments); `search::{simple_query_string, phrase_prefix,
+`highlight::phrase` the words that stand together as a phrase, `highlight::marker` puts a field together; `highlight::passages` cuts it into fragments at the sentences and words of `highlight::breaks`, `highlight::plain` as `type: plain` does); `search::{simple_query_string, phrase_prefix,
 constant_score}` parse the queries Dashboards sends; `aggs::zone` gives `date_histogram` its `time_zone`
 and `aggs::meta` shows each aggregation's `meta`. `crates/edgewit` adds `filter_path` (a layer over every route),
 `resolve` (`_resolve/index`), `cat::{templates, plugins}`, `GET /_mapping`, `GET /_aliases`, `spellings` (a layer outside of all others
@@ -234,6 +246,31 @@ the `q` URL parameter into a `query_string` body before `_search` or `_count` re
 with retention (`Shard::expire` → `Store::expire`: count, one `delete_query`, commit, so fully expired segments are
 dropped). `edgewit`'s `main` runs it every `retention.check_interval_secs`. `crates/edgewit::settings` serves
 `GET`/`PUT /{index}/_settings`; `settings::Update` parses the body and `IndexSettings::update` applies it.
+
+## Asynchronous search (ADR 0320)
+
+`crates/edgewit::async_search` keeps the searches that run in memory (`AsyncSearches`) and their results in
+`<data_dir>/async_searches` (`kept`); `api` serves `_plugins/_asynchronous_search`. A submit makes the same
+`search::prepared::Prepared` as `_search`, runs it in a task and waits for it; dropping the task stops the search.
+`cluster::async_search` sends a request to the node that the id names, and `cluster::stats` fans the stats out.
+
+## Index transforms (ADR 0321)
+
+`crates/edgewit-transform` knows what a transform is, when it is due, what it searches and which documents it makes of
+the answers; it has no IO. `crates/edgewit::transforms` serves `_plugins/_transform` (`api`, `listed`), keeps the
+transforms and how far they are in `<data_dir>/_transform/transforms.json` (`store`), and starts those that are due on the
+cluster manager (`job`). A run (`run`) sends searches and `_bulk` requests through the node's own API as the user who wrote
+the transform (`internal::as_user`, as a run of a monitor does).
+
+## Anomaly detection (ADR 0346)
+
+`crates/edgewit-forest` is a random cut forest that says how odd each row of numbers is, equal to the Java library of
+OpenSearch; it knows nothing of documents. `crates/edgewit-detector` knows what a detector is, what it searches, which rows
+the answers are and what a result looks like; neither has IO. `crates/edgewit::detectors` serves
+`_plugins/_anomaly_detection` and keeps detectors, jobs and tasks in `<data_dir>/_anomaly_detection/detectors.json`
+(`store`). On the cluster manager, `job` starts what is due: `live` for one that watches, with its models in memory and
+now and then in the index `.opendistro-anomaly-checkpoints`, and `past` for a look at old documents. `access` sends their
+requests through the node's own API, as the user who wrote the detector.
 
 ## Index rollups (ADR 0013)
 
@@ -378,7 +415,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Users, roles, audit log, API keys, tenants (ADR 0032, 0040, 0076, 0089, 0091) | `restrict` applies `dls`, `fls` and masks; the model is in `edgewit-security` | `security` and its modules |
 | Ingest pipelines (ADR 0042, 0043, 0153, 0154, 0157) | `ingest` | `ingest` |
 | Synonyms sets (ADR 0161) | `synonyms`, `catalog::synonyms` | `synonyms` |
-| SQL and PPL (ADR 0046 to 0050, 0235, 0236, 0238, 0239) | `sql`, `ppl` | `ql`, `sql`, `ppl` |
+| SQL and PPL (ADR 0046 to 0050, 0235, 0236, 0238, 0239, 0330 to 0332) | `sql`, `ppl` | `ql`, `sql`, `ppl` |
 | Snapshot policies (ADR 0072) | `sm` | `sm`, `sm_jobs` |
 | Tasks (ADR 0041, 0098) | `progress` | `tasks`, `cluster::background`, `cluster::tasks` |
 | Remote clusters, search across them, replication (ADR 0085 to 0090, 0101) | | `remote`, `cluster::ccs`, `ccr` |
@@ -417,6 +454,88 @@ The binary's global allocator is mimalloc 3 (`main.rs`, ADR 0029), which reads t
 exit 1) → `definitions::read_dir` and `apply` when `index_definitions_dir` is set (errors: stderr, exit 1) → `Node::load` (errors: stderr, exit 1) → in a cluster, `cluster::launch::launch`, which first moves a single node's indices aside (`cluster::import::prepare`; errors: stderr, exit 1) → `protect` loads the security files and creates the first `admin` (no user at all: stderr, exit 1) → bind `config.bind` → log `listening on <addr>` at info → spawn
 recovery (`Engine::recover`; failure: stderr, exit 1) and the refresh, retention, rollup, ISM and snapshot management schedulers → serve → after serving stops,
 `Engine::commit_all` (spec §3 D7).
+
+## Models over the network (ADR 0340)
+
+`crates/edgewit-ml` has the rules of `_plugins/_ml` without HTTP: `registry::Registry` (connectors, models, groups, tasks and what
+one allows of another), `connector`, `template` (filling in `${parameters.…}` and `${credential.…}`), `predict::plan` (the requests of a
+call) and `Plan::read` (its answers as `tensor::Output`s, through `pre`, `post` and `jsonpath`). `crates/edgewit::ml` serves it:
+`store` keeps the `Registry` in `_ml/ml.json` (one of `cluster::sync::FILES`), `settings` checks URLs against the trusted ones,
+`send` calls the servers through `notifications::connect::Connector` and `outbound::exchange`, which notifications use too, and
+`predict::ask` is what other parts of the node call. `crates/edgewit-find` searches documents in memory for `_ml` and
+`_alerting`.
+
+**Vectors in writes and searches (ADR 0341).** The ingest processors `text_embedding` and `text_chunking` share `processor::texts`,
+the fields that a `field_map` names; `chunker` cuts. A processor asks `ingest::models::Models`, which knows the answers or writes
+down the questions. In `crates/edgewit`, `ingest::apply` runs a document until nothing is asked any more, `ingest::several` does so
+for the operations of a `_bulk` together, and `ingest::models::Asker` asks. `neural_queries::layer`, outside users and roles, finds
+the `neural` queries of a request (`search::neural::each`), asks `_predict` and puts `knn` queries in their place.
+
+**Models inside Edgewit (ADR 0342).** `edgewit-encoder` turns a text into a vector: `package::unpack` takes the two files out of an
+archive, `weights` reads the numbers (`onnx` through `protobuf`, `torch` through `pickle`), `tokenizer` cuts, `network` computes and
+`pooling` makes one vector. In `crates/edgewit`, `ml::local::Local` keeps the models in memory within `ml.model_memory_mb`, loads
+one when it is first called, and gives texts their turns; `local::jobs` registers and deploys beside the requests and writes what
+became of it into the task; `local::files` has the files of this node, `local::download` fetches them from checked addresses. A
+background task frees what the cluster no longer has.
+
+**Hits ranked by a model (ADR 0343).** `search_pipeline::response::rerank` is a response processor that asks `ingest::models::Models`,
+as an ingest processor does. `Pipeline::after` stops at a processor that waits and says where; `search::piped` in `crates/edgewit`
+has `ml::asked` ask the models and goes on there. `edgewit-encoder`'s `ranker` runs a network on a pair of texts and then the head
+that makes a score.
+
+**Search by words that a model finds (ADR 0344).** `search::neural_sparse` reads the query (`parse`), takes its words from the query or an
+analyzer, and `scorer` sums up what they weigh in the columns of a `rank_features` field, 4096 documents at a time. `features::path` is
+where the index has a name. `prune` cuts weak words, for the ingest processor `sparse_encoding`, which is `text_embedding` with
+another answer (`Makes`), and for `search_pipeline::request::two_phase`, whose note in the query `neural_sparse::part` reads. In
+`crates/edgewit`, `neural_queries::asking` says what a `neural` and a `neural_sparse` query ask and where the answer goes. `edgewit-encoder`'s
+`sparse` runs a network with the head that guesses words, and `lookup` only a tokenizer with a table.
+
+**Ask a model anything (ADR 0345).** `inference` reads the options that the three `ml_inference` processors share, makes the body of a
+`_predict` with the paths and templates of `edgewit-ml`, and finds the parts of the answer (`answer`). The processors themselves are in
+`ingest::processor`, `search_pipeline::request` and `search_pipeline::response`. `Pipeline::before` stops at one that waits, as `after`
+does, and `search::piped` goes on there. For such a search `neural_queries::resolved` asks for its `neural` queries after that.
+
+**Learning to rank (ADR 0347).** `edgewit-ltr` knows the elements of a feature store (`element`, `feature`, `set`, `model`), the
+expressions of derived features (`expression`), the `normalizer`s and the `ranker`s, without IO. In `edgewit-core`, `search::ltr` has
+the queries: `stored` is `sltr`, `inline` is `ltr`, and both become `ranked`, which scores all features of a document and then asks the
+ranker; `logging` shows those scores, and `explorer` and `term_stat` count `words`. In `crates/edgewit`, `ltr` serves `/_ltr` with
+ordinary requests to the node's own API (`internal`), and `indexed_shapes` reads the element of an `sltr` query, as the node itself,
+and puts it into the query before the shards see it.
+
+**Measuring search quality (ADR 0348).** `edgewit-relevance` counts, without IO: `sample`s of queries, ratings from `clicks`, the
+`metrics` of hits, the `likeness` of two lists, the `variants` of a hybrid search and the `signature` of what an experiment used. In
+`crates/edgewit`, `relevance` serves `/_plugins/_search_relevance`; its `store` asks the node's own API (`internal`) twice over: as the
+node for the indices of the plugin, and as the user for what experiments search. `run` does an experiment in a task of its own.
+For ratings by a language model (ADR 0349), the crate writes the `prompt`, reads the `answer` and puts what was `rated` together, and
+`relevance::models` asks `_plugins/_ml` as the user. `schedules` keeps when experiments run in a file that the cluster shares, `job` runs
+them on the cluster manager, and `stats` counts.
+`edgewit-core` reads `ext.ubi` (`search::ubi`), and `ubi` in `crates/edgewit` takes it out of the search before other nodes see it and
+writes the document when the answer is there, for `_search` and `_msearch`.
+
+**Answers from documents (ADR 0350).** `search::generative` reads `ext.generative_qa_parameters`. `search_pipeline::response::rag` is a
+processor that waits up to three times: for the conversation, for the answer and for the place where it is kept. Its `prompt` says what
+the model is told, and its `provider` how the server wants it and where its answer is. In `crates/edgewit`, `ml::asked` grants those
+wishes, the ones about conversations with `ml::memory`, which keeps them in two hidden indices with requests to the node's own API
+(`internal`) and serves `_plugins/_ml/memory`.
+
+**Agents (ADR 0351).** `edgewit-agents` has no IO: `catalog` lists the tools, `interface` says how a model is told about them and where its
+answer calls one, `prompt` writes what the model reads, `chat` goes from an answer to the next call or to the end, `plan` from a step to a new plan, and `search`, `texts`
+and `output` read a tool's parameters and write what it found. `edgewit-ml` keeps the agents (`agent`, `registry::agents`). In
+`crates/edgewit`, `ml::agents::run` goes through the tools, `plan` lets another agent do each step, `tools` runs each as the user who asks, with requests to the node's own API,
+`talk` keeps the conversation (`ml::memory::chat`), and `execute` answers at once or leaves the answer in a task.
+The MCP server (ADR 0352) lends the same tools to other programs: `edgewit_agents::mcp` reads and writes its messages, `edgewit-ml` keeps
+what is served (`served`), and `ml::agents::server` answers.
+
+**The memory of agents (ADR 0353).** `edgewit-agent-memory` has no IO: `container` and `config` read what a container is, `access` who may
+use it, `kind` and `index` name its indices and write their mappings. `entry` reads what is added, `strategy` which facts to look for,
+`learn` asks the model for them, `decide` has it compare them with the known ones and writes the changes, `find` writes searches and
+`change` what a request may change. In `crates/edgewit`, `ml::containers` serves `_plugins/_ml/memory_containers` and reads and writes
+with requests to the node's own API: `add` keeps something, `learn` goes on after the answer. `ml::narrow` holds a search to documents
+that its user may see, for containers and conversations.
+
+Memories run out (ADR 0370) by the rules in `retention`: `expiry` writes the queries for what is too old or too many, and `report` is what
+goes or would go. `ml::containers::retention` serves `_retention/_dry_run` and `_retention/_execute`; its `sweep` walks through one container,
+counting or deleting, and its `job` does that for all of them on the cluster manager (`Source::start_jobs`).
 
 ## Decisions
 

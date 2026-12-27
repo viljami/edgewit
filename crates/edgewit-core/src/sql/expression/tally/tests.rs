@@ -54,7 +54,7 @@ fn of_rows(call: &Call, dialect: Dialect, rows: &[Value]) -> Value {
     let mut tally = Tally::new(call);
     for row in rows {
         let added = tally.add(call, &Context::new(dialect), &|name| row[name].clone());
-        assert_eq!(added, Ok(()));
+        assert!(added.is_ok(), "{added:?}");
     }
     tally.value(call)
 }
@@ -202,4 +202,42 @@ fn what_one_bucket_knows_is_as_the_search_answers(
     );
 
     assert_eq!(tally.value(&call), expected);
+}
+
+/// The bytes of a text and its place, once for a value that is kept once, and nothing where nothing more is kept.
+#[rstest]
+#[case::a_count("count(k)", Dialect::Sql, &[0, 0, 0, 0, 0])]
+#[case::values_once("count(DISTINCT k)", Dialect::Sql, &[49, 49, 0, 49, 50])]
+#[case::values_in_order("values(k)", Dialect::Ppl, &[49, 49, 0, 49, 50])]
+#[case::every_value("list(k)", Dialect::Ppl, &[49, 49, 49, 49, 50])]
+#[case::the_last("last(k)", Dialect::Ppl, &[1, 0, 0, 0, 1])]
+fn a_row_tells_what_it_adds(
+    #[case] text: &str,
+    #[case] dialect: Dialect,
+    #[case] expected: &[usize],
+) {
+    let call = call(text, dialect);
+    let mut tally = Tally::new(&call);
+
+    let grown =
+        rows().map(|row| tally.add(&call, &Context::new(dialect), &|name| row[name].clone()));
+
+    let expected: Vec<_> = expected.iter().copied().map(Ok).collect();
+    assert_eq!(grown.to_vec(), expected);
+}
+
+#[test]
+fn a_percentile_tells_how_its_digest_grows() {
+    let call = call("percentile(n, 50)", Dialect::Sql);
+    let mut tally = Tally::new(&call);
+    let start = tally.size();
+    assert!(start > size_of::<Tally>());
+
+    let grown: usize = (0..5_000)
+        .map(|n| tally.add(&call, &Context::new(Dialect::Sql), &|_| json!(n)))
+        .map(Result::unwrap_or_default)
+        .sum();
+
+    assert!(grown > 0);
+    assert_eq!(tally.size(), start + grown);
 }

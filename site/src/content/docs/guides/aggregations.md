@@ -108,6 +108,23 @@ All four work on fields of single values too.
 
 `key` is the average of the bucket. Four views are fast, and two are slow in their own way.
 
+## Percentiles
+
+`percentiles` says how slow the slowest requests are, `percentile_ranks` how many were faster than a limit. Both
+estimate, in one of two ways:
+
+```json
+{"size": 0, "aggs": {
+  "p": {"percentiles": {"field": "ms", "percents": [50, 99], "hdr": {"number_of_significant_value_digits": 3}}},
+  "under_a_second": {"percentile_ranks": {"field": "ms", "values": [1000], "hdr": {}}}
+}}
+```
+
+| | How exact | For |
+|---|---|---|
+| `tdigest`, the default | best near 0 and 100; a higher `compression` than 100 is closer | any numbers |
+| `hdr` (23.6.0) | `3` digits: within 0.1 % of a value that occurs, at every percent | numbers from 0 up, such as latencies |
+
 ## A map
 
 `geotile_grid` counts the documents in each tile of a web map. The key is `zoom/x/y`, as in the URL of the tile.
@@ -128,6 +145,47 @@ All four work on fields of single values too.
 `precision` goes from 0, the whole world, to 29. `bounds` keeps the part of the map on screen: `{"top_left": "61,24",
 "bottom_right": "60,25"}`. `geohash_grid` names its cells by geohash, with a `precision` of 1 to 12 letters or a size
 such as `"10km"`.
+
+A square tile near Helsinki covers a quarter of the ground that one on the equator does. The hexagons of `geohex_grid`
+(22.8.0) shrink to half at most, wherever they are, and each has its six neighbours at about the same distance. `precision` goes from 0,
+with 4,357,000 km² each on average, over 5, the default, with 253 km², to 15, with 0.9 m². The key is the cell's address in
+[H3](https://h3geo.org), which map libraries draw:
+
+```json
+{"aggs": {"cells": {"geohex_grid": {"field": "at", "precision": 5}}}}
+```
+
+| `key` | `doc_count` |
+|---|---|
+| `851126d3fffffff` | 3 |
+| `85112497fffffff` | 1 |
+| `85089d07fffffff` | 1 |
+| `8508996bfffffff` | 1 |
+
+`size`, `bounds` and aggregations inside work as with the tiles.
+
+### Areas and routes
+
+On a `geo_shape` field (23.6.0), `geotile_grid` and `geohash_grid` count a shape in every cell it reaches, and
+`geo_bounds` finds the box around all of them. Two delivery areas and a ferry route:
+
+```json
+{"size": 0, "aggs": {
+  "tiles": {
+    "geotile_grid": {"field": "area", "precision": 10},
+    "aggs": {"names": {"terms": {"field": "name"}}}
+  },
+  "around": {"geo_bounds": {"field": "area"}}
+}}
+```
+
+| `key` | `doc_count` | `names` |
+|---|---|---|
+| `10/583/296` | 3 | centre, ferry, harbour |
+| `10/582/296` | 2 | centre, harbour |
+
+`around` goes from 60.19 N, 24.90 E to 60.10 N, 25.02 E. A fine grid over a large area has many cells:
+100 km by 100 km in the middle of Finland reach about 50 tiles at `precision` 10, and four times as many at each step up.
 
 ### Every tile, in pages
 
@@ -171,6 +229,24 @@ Four views come from within 50 km of Helsinki, two from between 50 and 200 km.
 ```
 
 `office` has 3 and `vpn` 2. A range takes `from` and `to` in place of a `mask`, and IPv6 addresses.
+
+## Numbers as text, and fields that are not there
+
+`value_type` says what the values are. With `string`, `terms` counts numbers by their text, so `include` can be a
+pattern (since 21.0.0):
+
+```json
+{"aggs": {"errors": {"terms": {"field": "status", "value_type": "string", "include": "[45].*"}}}}
+```
+
+`"404"` and `"500"` have one view each. On a field that an index does not have, `value_type` says how to read `missing`:
+
+```json
+{"aggs": {"load": {"avg": {"field": "bytes", "value_type": "long", "missing": 0}}}}
+```
+
+The average is `0.0`. Other types are `double`, `date`, `boolean` and `ip`. One that does not fit the field is a 400, such
+as `long` on a `keyword`.
 
 ## Rare values
 

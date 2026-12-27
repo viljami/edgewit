@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/agents.rs
+expression: answer
+---
+{
+  "error": {
+    "details": "Tool type not found",
+    "reason": "Invalid Request",
+    "type": "IllegalArgumentException"
+  },
+  "status": 400
+}

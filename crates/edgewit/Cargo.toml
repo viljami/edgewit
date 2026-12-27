@@ -23,6 +23,17 @@ edgewit-cluster = { path = "../edgewit-cluster" }
 edgewit-core = { path = "../edgewit-core" }
 # Notification channels: their configuration, messages and mail (ADR 0194).
 edgewit-alerting = { path = "../edgewit-alerting" }
+# Searches over monitors, connectors and models (ADR 0340).
+edgewit-encoder = { path = "../edgewit-encoder" }
+edgewit-find = { path = "../edgewit-find" }
+# Connectors and models: what they are, and the requests and answers of a model server (ADR 0340).
+edgewit-ml = { path = "../edgewit-ml" }
+edgewit-detector = { path = "../edgewit-detector" }
+edgewit-agent-memory = { path = "../edgewit-agent-memory" }
+edgewit-agents = { path = "../edgewit-agents" }
+edgewit-ltr = { path = "../edgewit-ltr" }
+edgewit-relevance = { path = "../edgewit-relevance" }
+edgewit-transform = { path = "../edgewit-transform" }
 edgewit-notifications = { path = "../edgewit-notifications" }
 edgewit-metrics = { path = "../edgewit-metrics" }
 edgewit-objectstore = { path = "../edgewit-objectstore" }
@@ -107,6 +118,7 @@ workspace = true
 h2 = "0.4"
 http = "1"
 edgewit-testkit-ports = { path = "../edgewit-testkit-ports" }
+edgewit-testkit-kerberos = { path = "../edgewit-testkit-kerberos" }
 edgewit-testkit-saml = { path = "../edgewit-testkit-saml" }
 edgewit-testkit-snapshot = { path = "../edgewit-testkit-snapshot" }
 axum-test = "21.1.0"

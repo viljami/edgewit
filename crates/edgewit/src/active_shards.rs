@@ -1,6 +1,7 @@
 //! `wait_for_active_shards` on writes (ADR 0024): how many copies of the shard, the primary included, must be active
 //! before a write goes ahead. Waits up to the write's `timeout` (one minute by default), then fails with OpenSearch's
-//! `unavailable_shards_exception`. The default, 1, needs only the primary. A write still reaches every in-sync replica
+//! `unavailable_shards_exception`. A write that does not say it waits for as many as its index says, which is only the
+//! primary by default. A write still reaches every in-sync replica
 //! before it is acknowledged, as in OpenSearch.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/index-document/>
 
@@ -9,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use edgewit_core::{catalog::IndexMeta, error::IndexError, shard::Shard};
+use edgewit_core::{catalog::IndexMeta, error::IndexError, settings::ActiveCopies, shard::Shard};
 
 use crate::{error::OpenSearchError, params};
 
@@ -51,6 +52,19 @@ pub(crate) struct ActiveShards {
 enum Wanted {
     All,
     Count(u64),
+    /// As many as `index.write.wait_for_active_shards` says (ADR 0287).
+    Setting,
+}
+
+impl Wanted {
+    /// What is wanted on the index `meta`.
+    fn on(self, meta: &IndexMeta) -> Self {
+        match (self, meta.settings.active_copies()) {
+            (Self::Setting, ActiveCopies::All) => Self::All,
+            (Self::Setting, ActiveCopies::Count(count)) => Self::Count(count.into()),
+            (given, _) => given,
+        }
+    }
 }
 
 impl ActiveShards {
@@ -58,7 +72,7 @@ impl ActiveShards {
     pub(crate) fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
         let timeout = WriteTimeout::parse(query)?;
         let wanted = match params::last(query, "wait_for_active_shards") {
-            None | Some("index-setting") => Wanted::Count(1),
+            None | Some("index-setting") => Wanted::Setting,
             Some(value) if value.eq_ignore_ascii_case("all") => Wanted::All,
             Some(value) => match value.parse::<i64>() {
                 Ok(count) if count < 0 => {
@@ -83,12 +97,10 @@ impl ActiveShards {
     ///
     /// `unavailable_shards_exception` once the timeout passes first.
     pub(crate) fn wait(&self, meta: &IndexMeta, shard: &Shard) -> Result<(), IndexError> {
-        let (needed, shown) = match self.wanted {
-            Wanted::All => (
-                1 + u64::from(meta.settings.number_of_replicas),
-                "ALL".to_owned(),
-            ),
+        let copies = 1 + u64::from(meta.settings.number_of_replicas);
+        let (needed, shown) = match self.wanted.on(meta) {
             Wanted::Count(count) => (count, count.to_string()),
+            _ => (copies, "ALL".to_owned()),
         };
         let started = Instant::now();
         loop {

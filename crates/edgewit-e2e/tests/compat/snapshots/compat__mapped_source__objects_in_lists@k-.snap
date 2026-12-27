@@ -1,0 +1,33 @@
+---
+source: crates/edgewit-e2e/tests/compat/mapped_source.rs
+expression: "got[\"_source\"]"
+---
+{
+  "l": [
+    {
+      "x": 1
+    },
+    {
+      "w": 1,
+      "x": 2
+    },
+    {}
+  ],
+  "m": [
+    {
+      "x": 1
+    }
+  ],
+  "o": {
+    "p": [
+      {
+        "x": 1
+      },
+      {
+        "y": {
+          "x": 1
+        }
+      }
+    ]
+  }
+}

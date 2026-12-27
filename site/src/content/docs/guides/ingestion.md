@@ -54,6 +54,26 @@ Leave `refresh` unset: documents become searchable within the index's `refresh_i
 Items of one request are applied in order. Requests sent at the same time are not ordered against each other. To
 keep the order of a stream, send one request at a time per stream or partition, and acknowledge in order.
 
+### Keep the order of another system
+
+A connector that copies a database can send two changes of a row in the wrong order, for instance after a retry. Give each write the row's own version, and the late one is refused:
+
+```bash
+curl -X PUT "http://localhost:9200/stock/_doc/42?version=17&version_type=external" \
+  -H 'content-type: application/json' -d '{"left": 3}'
+# {"_index":"stock","_id":"42","_version":17,"result":"created", ...}
+
+curl -X PUT "http://localhost:9200/stock/_doc/42?version=16&version_type=external" \
+  -H 'content-type: application/json' -d '{"left": 4}'
+# 409: [42]: version conflict, current version [17] is higher or equal to the one provided [16]
+```
+
+- The version is any whole number from 0 that grows with each change: a row version, a log position, a time in milliseconds.
+- `external_gte` also takes the version that the document has, so that a repeated write succeeds.
+- In `_bulk`, put both into the action line: `{"index": {"_id": "42", "version": 17, "version_type": "external"}}`. Treat a 409 as done: the index has something newer.
+- Send deletes with a version too. A late write after the delete is refused while Edgewit remembers the deleted document.
+- `_reindex` with `"dest": {"index": "new", "version_type": "external"}` copies documents with their versions, and leaves those that are newer in `new`.
+
 ### What each answer means
 
 | Answer | Meaning | What to do |
@@ -81,6 +101,23 @@ OpenSearch. Nothing of a refused request is written, unless it was sent without 
 `_bulk` can also answer 200 with a 429 for some of its items, when the node that holds their shard is busy (5.1.0):
 send those items again. Waiting for
 each answer before sending the next request, and waiting longer after a 429, is all the flow control a producer needs.
+
+### Read the document that an update leaves
+
+An update with `_source` answers with the document, so a counter or a status needs no read after the write (22.2.0). `_source` takes what a search takes: `true`, a field, a list, or `includes` and `excludes`:
+
+```bash
+curl -X POST 'localhost:9200/orders/_bulk?filter_path=items.update.get' -H 'content-type: application/x-ndjson' --data-binary '
+{"update": {"_id": "17"}}
+{"doc": {"status": "sent"}, "_source": ["status", "customer"]}
+'
+```
+
+```json
+{"items": [{"update": {"get": {"_seq_no": 8, "_primary_term": 1, "found": true, "_source": {"customer": "ada", "status": "sent"}}}}]}
+```
+
+It is the document as this update left it, whatever was written since. `POST /{index}/_update/{id}` takes `_source` in its body too.
 
 ## An example: the sidecar
 
@@ -215,6 +252,141 @@ and let `hot` lead to it with `"state_name": "warm"` and `"min_rollover_age": "1
 - A closed index has no document count and no size, so leave a state that closes it by age.
 - In a cluster, every node must run 7.11.0 or later before a policy may name them.
 
+### Move, summarize and tell
+
+An index can leave a summary behind, change its alias and tell a channel before it goes (23.1.0):
+
+```json
+{
+  "name": "warm",
+  "actions": [
+    {"alias": {"actions": [{"remove": {"alias": "logs-hot"}}, {"add": {"alias": "logs-warm"}}]}},
+    {"rollup": {"ism_rollup": {
+      "description": "Bytes per hour and host",
+      "target_index": "logs-hourly",
+      "page_size": 200,
+      "dimensions": [
+        {"date_histogram": {"source_field": "@timestamp", "fixed_interval": "60m", "timezone": "UTC"}},
+        {"terms": {"source_field": "host"}}
+      ],
+      "metrics": [{"source_field": "bytes", "metrics": [{"sum": {}}, {"max": {}}]}]
+    }}},
+    {"notification": {
+      "channel": {"id": "ops"},
+      "message_template": {"source": "{{ctx.index}} is summarized in logs-hourly"}
+    }}
+  ],
+  "transitions": [{"state_name": "gone", "conditions": {"min_rollover_age": "7d"}}]
+}
+```
+
+| Action | What it does |
+|---|---|
+| `alias` | Adds aliases to the index and removes them. The changes happen together or not at all. They name no index: it is always the one under the policy |
+| `allocation` | Sets the node attributes that the shards `require`, `include` or `exclude`, as in [`index.routing.allocation`](../clustering/) |
+| `rollup` | Makes a rollup job of the index, runs it once, and goes on when it has finished |
+| `transform` | The same with a [transform](../transforms/), under `ism_transform` |
+| `shrink` | Copies the index into one with fewer shards, below |
+| `notification` | Sends a message to a [channel](../notifications/). `ctx` holds what `explain` shows of the index |
+
+- The jobs run with the permissions of the user who wrote the policy. If that user may not read the index or write the
+  target, the action fails, and `explain` says so.
+- Several indices can share one `target_index`. Each index gets a job of its own, which stays listed under
+  `_plugins/_rollup/jobs` or `_plugins/_transform`.
+- `notification` also takes OpenSearch's `destination` with the address of a Slack, Chime or other webhook in it. Everyone
+  who may read policies can read that address, so prefer a channel.
+- In a cluster, every node must run 23.1.0 or later before a policy may name them.
+
+#### Fewer shards for old data
+
+Four shards share the writes of a busy day. A week later they only cost memory, and every search asks all four. `shrink`
+makes one of them:
+
+```json
+{"shrink": {
+  "num_new_shards": 1,
+  "target_index_name_template": {"source": "small-{{ctx.index}}"},
+  "switch_aliases": true
+}}
+```
+
+- Say how many shards you want with one of `num_new_shards`, `max_shard_size` (`"30gb"`) or `percentage_of_source_shards`
+  (`0.5`). The copy gets the nearest number that divides the old one: 5 asked of 12 gives 4.
+- Choose a name that the `index_patterns` of the policy leave out. The default, `<index>_shrunken`, matches `logs-*`, and the
+  policy would start again on the copy.
+- The index must be green. Without replicas, add `"force_unsafe": true`.
+- Writes stop while the copy is made. Then the old index takes them again, and the copy keeps its write block.
+- The old index stays until you delete it, for example with a `delete` action in the next state. Check that searches use the
+  copy by then: `switch_aliases` moves the aliases, and `aliases` gives the copy new ones.
+
+### Try a policy first
+
+`simulate` shows what a policy would do next with your indices, and does nothing (23.4.0). Give it a stored `policy_id`, or the
+`policy` itself:
+
+```http
+POST _plugins/_ism/simulate
+{"policy_id": "logs", "indices": ["logs-*"]}
+```
+
+```json
+{"simulate_results": [{
+  "index_name": "logs-2026-12-21", "index_uuid": "…", "policy_id": "logs", "is_managed": true,
+  "current_state": "hot", "current_action": "transition",
+  "transition_evaluation": [{
+    "state_name": "gone", "condition_met": false,
+    "condition_type": "min_index_age", "current_value": "5.2d", "required_value": "7d"
+  }],
+  "next_state": null
+}]}
+```
+
+`next_state` is where the first condition that is met leads. While the state still has actions to do, the answer shows the
+next one as `current_action` and no transitions. `max_total_size` and `min_free_disk` look at every disk, so they are judged
+only when the policy runs.
+
+### Change a policy under way
+
+An index keeps the version of the policy that it started with. `PUT` a better version, then hand it to the indices that are
+under way (23.4.0):
+
+```http
+POST _plugins/_ism/change_policy/logs-*
+{"policy_id": "logs", "include": [{"state": "hot"}]}
+```
+
+- The index stays in the state it is in and goes on by the new version when ISM runs next. If the actions of that state are not
+  the same kinds as before, it finishes them first.
+- `"state": "warm"` sends it to that state instead.
+- `include` picks the indices in these states. Without it, every index that the path names changes.
+- An index that has completed its policy does not take the change, as in OpenSearch: `remove` it and `add` it again.
+
+When an action has failed for the last time, the index waits for you. Say so in the policy, beside `states`, and a
+[channel](../notifications/) hears of it:
+
+```json
+"error_notification": {
+  "channel": {"id": "ops"},
+  "message_template": {"source": "{{ctx.index}} is stuck in {{ctx.state.name}}: {{ctx.info.message}}"}
+}
+```
+
+Remove the cause, then let the index try again. `{"state": "warm"}` as the body starts from that state:
+
+```http
+POST _plugins/_ism/retry/logs-2026-12-21
+```
+
+Change the policy of a failed index after the retry, not before: a failed index does not take the change.
+
+A state can also end by three more conditions:
+
+| Condition | The state ends |
+|---|---|
+| `{"min_state_age": "2d"}` | when the index has been in it for two days |
+| `{"no_alias": true}` | when no alias points to the index. `false` waits for one |
+| `{"cron": {"cron": {"expression": "0 3 * * SUN", "timezone": "Europe/Helsinki"}}}` | at the next Sunday, 03:00, after its actions are done |
+
 ### Keep a disk from filling up
 
 Seven days of logs fit on the disk until a busy week. Two conditions of Edgewit's own delete the oldest indices by the
@@ -278,14 +450,15 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_doc?pipeline=log
 Try a pipeline on sample documents first with `POST /_ingest/pipeline/logs/_simulate` (add `?verbose=true` to see
 each processor's output). `index.final_pipeline` runs after the others and may not move a document to another index.
 
-Edgewit runs 34 processors:
+Edgewit runs 43 processors:
 
 | For | Processors |
 |---|---|
 | Fields | `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `dot_expander` |
-| Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `join`, `sort`, `gsub`, `date`, `html_strip` |
-| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip` |
-| Ids and routing | `fingerprint`, `community_id`, `date_index_name` |
+| Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `split_to_fields`, `join`, `sort`, `gsub`, `date`, `html_strip` |
+| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `geojson-feature` |
+| Ids and routing | `fingerprint`, `community_id`, `date_index_name`, `hierarchical_routing`, `acl_routing`, `temporal_routing` |
+| Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (22.7.0); `sparse_encoding`: [words that a model finds](../sparse-search/) (22.9.0); `ml_inference`: [ask a model anything](../ask-a-model/) (22.10.0) |
 | Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
 
 `date` reads every [format of a date field](../mappings/#date-formats). The names of months are `Jan` to `Dec`, for `MMMM` too, unless `locale` names
@@ -306,6 +479,22 @@ With security on, a pipeline moves a document only to an index its user may writ
 A pipeline may set `_index`, `_id` and `_routing`, which `date_index_name` does for daily indices. In a cluster the node you
 write to runs the pipelines and then sends the document to its shard, so spread your writes over the nodes. This needs
 7.13.0 on every node: with an older one in the cluster, a pipeline that sets `_index` or `_id` is a 400.
+
+### Features of a map
+
+Map tools write places as GeoJSON features, with what is known of a place under `properties`. `geojson-feature` (22.8.0) makes
+the properties fields of the document and puts the geometry into the field you name, such as a `geo_shape`:
+
+```json
+{ "geojson-feature": { "field": "area" } }
+```
+
+| | Document |
+|---|---|
+| Sent | `{"type": "Feature", "properties": {"name": "Harbour"}, "geometry": {"type": "Point", "coordinates": [24.96, 60.16]}}` |
+| Indexed | `{"name": "Harbour", "area": {"type": "Point", "coordinates": [24.96, 60.16]}}` |
+
+It takes one feature per document. For a file with a `FeatureCollection`, send its features one by one with `_bulk`.
 
 ### One document into many
 
@@ -346,6 +535,36 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT 'localhost:9200/sensors/_doc/m1?pipelin
   writes together (10.0.0), so a node with 1 GB has room for about 100 MB. `if_seq_no` is a 400, and `foreach` cannot contain the processor.
 - **In a cluster,** every node must run 9.0.0 or later first.
 
+### Documents that belong together, on one shard
+
+A search asks every shard. When an index has 20 of them and a user only ever searches one customer's files, 19 answer with
+nothing. Three processors (since 22.6.0) give each document a `_routing` made from one of its fields, so that what is read together
+lives together:
+
+| Processor | Documents share a shard when they have the same | Example |
+|---|---|---|
+| `hierarchical_routing` | first `anchor_depth` (2) segments of `path_field` | `/acme/finance/2026/q1.pdf` and `/acme/finance/plan.pdf` |
+| `acl_routing` | value of `acl_field` | `"team": "sales"` |
+| `temporal_routing` | `hour`, `day`, `week` or `month` (`granularity`) of `timestamp_field` | `2026-12-26T06:15:00Z` and `2026-12-26` |
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_ingest/pipeline/files -H 'content-type: application/json' -d '{
+  "processors": [ { "hierarchical_routing": { "path_field": "path", "anchor_depth": 1 } } ]
+}'
+```
+
+The [search processors of the same names](../search-pipelines/#ask-only-the-shards-that-know) then read the field from the query and
+ask one shard.
+
+- `path_separator` is `/` when nothing else is said. Separators at the ends and repeated ones do not count.
+- `temporal_routing` reads the time with `format` (`strict_date_optional_time`), on the clock that the text names: `23:30-05:00` is
+  hour 23. Weeks are ISO weeks, such as `2026-W52`. `hash_bucket: true` routes by a number in place of the name.
+- `acl_routing` writes to `target_field` when it is given.
+- `override_existing: false` leaves a `_routing` that the write came with.
+- **`GET`, `_update` and `DELETE` by id need the document's `_routing`,** which every hit shows.
+- **Shards fill unevenly.** All writes of today go to one shard when the routing is the day. Take values that share the load, or
+  let `index.routing_partition_size` spread each over several shards.
+
 ### Parsing log lines
 
 `grok`, `dissect`, `kv`, `csv` and `html_strip` turn a raw line into fields. `grok` knows OpenSearch's 312 patterns
@@ -361,7 +580,8 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_ingest/pipeline/access 
 }'
 ```
 
-`dissect` is faster than `grok` when the line has fixed delimiters (`%{ts} %{level} %{msg}`). `fingerprint` hashes
+`split_to_fields` (since 22.6.0) names the parts of a list in a text: `"target_fields": ["country", "city"]` makes two fields of
+`Finland,Helsinki`. `dissect` is faster than `grok` when the line has fixed delimiters (`%{ts} %{level} %{msg}`). `fingerprint` hashes
 fields into a stable id, and `community_id` gives a network flow the id Zeek and Suricata use. `date_index_name` sends
 each document to a dated index such as `logs-2026-12-01`. `_reindex` runs a pipeline on stored documents with
 `"dest": {"index": "...", "pipeline": "..."}`. Grok runs on Rust's `fancy-regex`, so rare Oniguruma syntax may match

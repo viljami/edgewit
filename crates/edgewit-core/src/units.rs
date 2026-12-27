@@ -1,8 +1,10 @@
 //! OpenSearch's time and byte-size values (`TimeValue`, `ByteSizeValue`), as rollover conditions and ISM transitions
 //! take them.
 
+mod size;
 mod time;
 
+pub use size::{byte_size, parsed_size};
 pub use time::time_value;
 
 /// A time value such as `30d`, `12h`, `5m`, `10s` or `100ms`, in milliseconds. Units are case-insensitive; a bare
@@ -75,14 +77,67 @@ pub fn bytes_text(bytes: u64) -> String {
         scale = scale.saturating_mul(1024);
         unit += 1;
     }
-    // Tenths of the unit, rounded half up, in whole numbers so no float is needed.
+    // Whole tenths of the unit: the rest is left out, as in Java.
     let (bytes, scale) = (u128::from(bytes), u128::from(scale));
-    let tenths = (bytes * 10 + scale / 2) / scale;
+    let tenths = bytes * 10 / scale;
     let (whole, tenth) = (tenths / 10, tenths % 10);
     if tenth == 0 {
         format!("{whole}{}", UNITS[unit])
     } else {
         format!("{whole}.{tenth}{}", UNITS[unit])
+    }
+}
+
+/// A time as OpenSearch's `TimeValue` writes it: one decimal of the largest unit, without a trailing `.0` (`1.5h`, `59.9s`,
+/// `3ms`).
+#[must_use]
+pub fn time_text(ms: i64) -> String {
+    const UNITS: [(i64, &str); 4] = [
+        (86_400_000, "d"),
+        (3_600_000, "h"),
+        (60_000, "m"),
+        (1000, "s"),
+    ];
+    let unit = UNITS.iter().find(|(length, _)| ms >= *length);
+    let Some((length, unit)) = unit else {
+        return format!("{ms}ms");
+    };
+    let (whole, tenth) = (ms / length, ms % length * 10 / length);
+    if tenth == 0 {
+        format!("{whole}{unit}")
+    } else {
+        format!("{whole}.{tenth}{unit}")
+    }
+}
+
+/// The units of time above a nanosecond, in nanoseconds, longest first.
+pub const TIME_UNITS: [(u64, &str); 6] = [
+    (86_400_000_000_000, "d"),
+    (3_600_000_000_000, "h"),
+    (60_000_000_000, "m"),
+    (1_000_000_000, "s"),
+    (1_000_000, "ms"),
+    (1000, "micros"),
+];
+
+/// A length of time as OpenSearch's `TimeValue` writes it: the largest unit it reaches, with one decimal when needed
+/// (`150ms`, `1.5s`, `247.9micros`).
+#[must_use]
+pub fn nanos_text(nanos: u64) -> String {
+    for (size, unit) in TIME_UNITS {
+        if nanos >= size {
+            let tenths = nanos / (size / 10);
+            return if tenths.is_multiple_of(10) {
+                format!("{}{unit}", tenths / 10)
+            } else {
+                format!("{}.{}{unit}", tenths / 10, tenths % 10)
+            };
+        }
+    }
+    if nanos == 0 {
+        "0s".to_owned()
+    } else {
+        format!("{nanos}nanos")
     }
 }
 

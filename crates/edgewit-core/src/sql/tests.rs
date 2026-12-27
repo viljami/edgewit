@@ -37,6 +37,8 @@ fn a_failure_names_what_the_shards_failed_for() {
         "reason": "all shards failed", "root_cause": [cause]}, "status": 400});
     let whole = json!({"error": {"type": "index_closed_exception", "reason": "closed",
         "index": "logs", "root_cause": [{"type": "other", "reason": "other"}]}, "status": 400});
+    let reduced = json!({"error": {"type": "search_phase_execution_exception", "reason": "", "root_cause": [],
+        "caused_by": {"type": "circuit_breaking_exception", "reason": "too large"}}, "status": 429});
     let bare = json!({"error": {"type": "search_phase_execution_exception",
         "reason": "all shards failed", "root_cause": []}, "status": 503});
     let failure = |kind: &str, reason: &str, status, index: Option<&str>| Failure {
@@ -53,6 +55,10 @@ fn a_failure_names_what_the_shards_failed_for() {
     assert_eq!(
         Failure::of(400, &whole),
         failure("index_closed_exception", "closed", 400, Some("logs"))
+    );
+    assert_eq!(
+        Failure::of(429, &reduced),
+        failure("circuit_breaking_exception", "too large", 429, None)
     );
     assert_eq!(
         Failure::of(503, &bare),

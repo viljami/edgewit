@@ -144,6 +144,7 @@ fn apply_one(catalog: &Catalog, definition: &Definition) -> Result<Applied, Inde
         options: mappings.options.clone(),
         detection: mappings.detection.clone(),
         routing_required: Some(mappings.routing_required),
+        source: (!mappings.source.is_whole()).then(|| mappings.source.clone()),
     };
     let mut merged = existing.mappings.clone();
     merged.check_nesting(&update)?;

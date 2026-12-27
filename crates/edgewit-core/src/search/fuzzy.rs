@@ -14,15 +14,16 @@ use super::{
     compile::{Compiled, Context, shard_error},
     dis_max::DisMax,
     full_text::{one_field, text},
-    query::{Query, boost, unsupported},
+    query::{self, Query, boost, unsupported},
     refused::Refused,
     rewrite::{self, Method},
+    uncreated,
 };
 use crate::{
     analysis::Analyzer,
     error::IndexError,
     fields,
-    json_tree::Node,
+    json_tree::{Kind, Node},
     mapping::{FieldType, Mappings},
 };
 
@@ -81,6 +82,7 @@ impl Fuzzy {
 ///
 /// OpenSearch's errors for several fields, an unknown parameter, a missing value or an invalid fuzziness.
 pub fn parse(body: &Node) -> Result<Query, IndexError> {
+    query::no_list("fuzzy", body)?;
     let field = one_field("fuzzy", body)?;
     let mut parsed = Fuzzy {
         fields: vec![(field.name.clone(), 1.0)],
@@ -102,6 +104,11 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
                             format!("[fuzzy] unexpected token [VALUE_NULL] after [{name}]"),
                             node.pos,
                         ));
+                    }
+                    "value" if matches!(node.kind, Kind::Array(_) | Kind::Object(_)) => {
+                        let token = node.token();
+                        let why = format!("[fuzzy] unexpected token [{token}] after [value]");
+                        return Err(IndexError::parsing(why, node.pos));
                     }
                     "value" => value = Some(text(node)),
                     "boost" => parsed.boost = boost("fuzzy", node)?,
@@ -192,7 +199,7 @@ fn targets<'q>(
 }
 
 fn failed(ctx: &Context<'_>, reason: &str) -> IndexError {
-    shard_error(ctx, format!("failed to create query: {reason}"))
+    uncreated::refused(ctx, reason)
 }
 
 /// The rule for the terms of `query`, and how they are scored.

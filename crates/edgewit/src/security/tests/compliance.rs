@@ -232,6 +232,31 @@ async fn reads_of_watched_fields_are_recorded(
     assert_eq!(event["audit_request_layer"], Value::Null);
 }
 
+/// A search in the background is recorded once, when it finds the documents, whoever reads its result later.
+#[tokio::test]
+async fn a_search_in_the_background_is_recorded_once() {
+    let (fixture, mut receive) = watched_reads(&["read_watched_fields: {'logs-*': [msg]}"]).await;
+    let path = "/_plugins/_asynchronous_search";
+    let query = "keep_on_completion=true&wait_for_completion_timeout=10s";
+    let submit = format!("/logs-a{path}?{query}");
+
+    let answer = send(&fixture.server, "admin", "POST", &submit, Some(json!({}))).await;
+    let id = answer["id"].as_str().expect("an id");
+    send(
+        &fixture.server,
+        "admin",
+        "GET",
+        &format!("{path}/{id}"),
+        None,
+    )
+    .await;
+
+    let reads = of(&events(&mut receive), "COMPLIANCE_DOC_READ");
+    assert_eq!(categories(&reads), ["COMPLIANCE_DOC_READ"]);
+    assert_eq!(reads[0]["audit_trace_doc_id"], "1");
+    assert_eq!(reads[0]["audit_request_effective_user"], "admin");
+}
+
 #[rstest]
 #[case::metadata_only(&["read_watched_fields: {'logs-*': [msg]}", "read_metadata_only: true"], Some(r#"{"field_names":["msg"]}"#))]
 #[case::ignored_user(&["read_watched_fields: {'logs-*': [msg]}", "read_ignore_users: [reader]"], None)]

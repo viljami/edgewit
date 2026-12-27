@@ -117,10 +117,6 @@ fn templates_are_read_again() {
     r#"{"index_patterns": "a", "version": 2147483648}"#,
     "Malformed [version] value, should be an integer"
 )]
-#[case::alias_parameter(
-    r#"{"index_patterns": "a", "aliases": {"q": {"foo": 1}}}"#,
-    "unknown field [foo]"
-)]
 fn a_body_is_refused(#[case] body: &str, #[case] reason: &str) {
     let error = parse("t", body.as_bytes(), 0).unwrap_err();
     assert!(error.reason.starts_with(reason), "{}", error.reason);

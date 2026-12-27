@@ -8,7 +8,7 @@ use std::{
     sync::{Arc, PoisonError},
 };
 
-use edgewit_alerting::Refusal;
+use edgewit_alerting::{Refusal, workflow::Workflow};
 use edgewit_core::atomic_file;
 use edgewit_security::user::User;
 use serde::{Deserialize, Serialize};
@@ -28,8 +28,22 @@ pub struct Monitors {
     /// The number of the next change.
     pub next: u64,
     pub monitors: BTreeMap<String, Stored>,
+    /// The workflows by their ids (ADR 0354).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub workflows: BTreeMap<String, Stored>,
 }
 
+impl Monitors {
+    /// The workflows that run the monitor `id`, with their ids.
+    pub fn workflows_with(&self, id: &str) -> impl Iterator<Item = (&String, Workflow)> {
+        let workflows = self.workflows.iter();
+        let read =
+            workflows.filter_map(|(of, stored)| Some((of, Workflow::read(&stored.monitor).ok()?)));
+        read.filter(move |(_, workflow)| workflow.runs(id))
+    }
+}
+
+/// A monitor or a workflow.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stored {
     pub version: u64,

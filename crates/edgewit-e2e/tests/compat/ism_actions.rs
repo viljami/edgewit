@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::{
     call::{call, ok, refused},
     index::unique_name,
-    ism::{POLICIES, create_policy},
+    ism::{POLICIES, put_config},
 };
 
 fn policy(action: &Value) -> String {
@@ -52,7 +52,7 @@ fn policy(action: &Value) -> String {
 #[tokio::test]
 async fn an_action_is_stored_and_shown(#[case] given: Value, #[case] mut shown: Value) {
     let path = format!("{POLICIES}/{}", unique_name("ism-action"));
-    let (status, created) = create_policy(&path, &policy(&given)).await;
+    let (status, created) = put_config(&path, &policy(&given)).await;
     assert_eq!(status, StatusCode::CREATED, "{created}");
 
     let stored = ok("GET", &path, None).await;
@@ -161,7 +161,7 @@ async fn replica_count_needs_its_number() {
 async fn a_closed_index_is_not_managed() {
     let index = unique_name("ism-closed");
     let path = format!("{POLICIES}/{index}");
-    let (status, created) = create_policy(&path, &policy(&json!({"open": {}}))).await;
+    let (status, created) = put_config(&path, &policy(&json!({"open": {}}))).await;
     assert_eq!(status, StatusCode::CREATED, "{created}");
     ok("PUT", &format!("/{index}"), None).await;
     ok("POST", &format!("/{index}/_close"), None).await;

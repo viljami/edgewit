@@ -1,0 +1,22 @@
+[
+["null", null],
+["{}", {"type": "illegal_argument_exception", "reason": "ErrorNotification message template is null"}],
+["[]", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_OBJECT] but found [START_ARRAY]", "at": [1, 55]}],
+["\"x\"", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_OBJECT] but found [VALUE_STRING]", "at": [1, 55]}],
+["{\"channel\": {\"id\": \"c\"}, \"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"channel": {"id": "c"}, "message_template": {"source": "{{ctx.index}}", "lang": "mustache"}}],
+["{\"destination\": {\"slack\": {\"url\": \"https://h.example.com/x\"}}, \"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"destination": {"slack": {"url": "https://h.example.com/x"}}, "message_template": {"source": "{{ctx.index}}", "lang": "mustache"}}],
+["{\"destination\": {\"chime\": {\"url\": \"https://h.example.com/x\"}}, \"channel\": {\"id\": \"c\"}, \"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"type": "illegal_argument_exception", "reason": "ErrorNotification can only contain a single destination or channel"}],
+["{\"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"type": "illegal_argument_exception", "reason": "ErrorNotification must contain a destination or channel"}],
+["{\"channel\": {\"id\": \"c\"}}", {"type": "illegal_argument_exception", "reason": "ErrorNotification message template is null"}],
+["{\"channel\": null, \"destination\": null, \"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"type": "illegal_argument_exception", "reason": "ErrorNotification must contain a destination or channel"}],
+["{\"channel\": null, \"destination\": {\"chime\": {\"url\": \"https://h.example.com/x\"}}, \"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"destination": {"chime": {"url": "https://h.example.com/x"}}, "message_template": {"source": "{{ctx.index}}", "lang": "mustache"}}],
+["{\"channel\": {\"id\": \"c\"}, \"message_template\": \"x\"}", {"channel": {"id": "c"}, "message_template": {"source": "x", "lang": "mustache"}}],
+["{\"channel\": {\"id\": \"\"}, \"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"type": "illegal_argument_exception", "reason": "Channel ID cannot be empty"}],
+["{\"channel\": {\"id\": \"c\"}, \"message_template\": {\"source\": \"{{ctx.index}}\"}, \"x\": 1}", {"type": "illegal_argument_exception", "reason": "Invalid field: [x] found in ErrorNotification."}],
+["{\"channel\": {\"id\": \"c\"}, \"message_template\": {\"source\": \"x\", \"lang\": \"painless\"}}", {"type": "illegal_argument_exception", "reason": "ErrorNotification message template must be a mustache script"}],
+["{\"channel\": {\"id\": \"c\"}, \"message_template\": {\"source\": \"x\", \"params\": {\"a\": 1}}}", {"channel": {"id": "c"}, "message_template": {"source": "x", "lang": "mustache", "params": {"a": 1}}}],
+["{\"destination\": {\"custom_webhook\": {}}, \"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"type": "illegal_argument_exception", "reason": "Url or Host name must be provided."}],
+["{\"destination\": {}, \"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"type": "illegal_argument_exception", "reason": "Must specify a destination type"}],
+["{\"channel\": {}, \"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"type": "illegal_argument_exception", "reason": "Channel ID is null"}],
+["{\"channel\": \"c\", \"message_template\": {\"source\": \"{{ctx.index}}\"}}", {"type": "parsing_exception", "reason": "Failed to parse object: expecting token of type [START_OBJECT] but found [VALUE_STRING]", "at": [1, 67]}]
+]

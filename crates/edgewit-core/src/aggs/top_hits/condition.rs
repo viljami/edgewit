@@ -4,9 +4,13 @@ use num_traits::AsPrimitive;
 use serde_json::{Map, Value, json};
 
 use crate::{
-    aggs::request::{Agg, AggKind},
+    aggs::{
+        grid::Cells,
+        request::{Agg, AggKind},
+        values::{Typed, Val},
+    },
     date_format,
-    geo::{self, Point, bounds::Bounds},
+    geo::{self, bounds::Bounds, shape},
     ip, json_tree,
     mapping::DEFAULT_DATE_FORMAT,
     search::{self, query::Query},
@@ -25,7 +29,11 @@ pub(super) fn condition(
         AggKind::Adjacency(matrix) => return Some(matrix.query(bucket.get("key")?.as_str()?)),
         _ => {}
     }
-    let dsl = condition_dsl(agg, bucket, length)?;
+    query(&condition_dsl(agg, bucket, length)?)
+}
+
+/// The query that `dsl` says.
+pub(super) fn query(dsl: &Value) -> Option<Query> {
     let node = json_tree::parse(&dsl.to_string()).ok()?;
     search::query::parse(&node).ok()
 }
@@ -199,11 +207,23 @@ fn holds(agg: &Agg, bucket: &Value, length: Option<&str>, missing: &Value) -> bo
         AggKind::GeoDistance(rings) => {
             place().is_some_and(|place| between(rings.distance.to(&place)))
         }
-        AggKind::Grid(cells) => place().is_some_and(|place: Point| {
-            *key == cells.grid.name(cells.grid.cell(&place, cells.precision))
-        }),
+        AggKind::Grid(cells) => match place() {
+            Some(place) => *key == cells.grid.name(cells.grid.cell(&place, cells.precision)),
+            None => reaches(cells, key, missing).unwrap_or(false),
+        },
         _ => false,
     }
+}
+
+/// Whether the shape `missing` reaches the cell called `key`.
+fn reaches(cells: &Cells, key: &Value, missing: &Value) -> Option<bool> {
+    let Val::Text(code) = Typed::Pieces.read(missing)? else {
+        return None;
+    };
+    let (precision, cell) = cells.grid.named(key.as_str()?)?;
+    let grid = cells.grid;
+    let cells = shape::cells::Cells { grid, precision };
+    Some(cells.reaches(cell, &shape::pieces::decode(&code), None))
 }
 
 /// The date `text` in milliseconds.
@@ -214,3 +234,6 @@ fn moment(text: &str) -> Option<f64> {
 fn as_f64(millis: i64) -> f64 {
     millis.as_()
 }
+
+#[cfg(test)]
+mod tests;

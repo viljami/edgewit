@@ -11,7 +11,7 @@ use axum::{
 };
 use edgewit_core::{
     error::{ErrorKind, IndexError},
-    search::{self, validate::shown},
+    search::{self, validate::unparsed},
 };
 use serde_json::{Map, Value, json};
 
@@ -197,7 +197,7 @@ async fn answer(
             return Err(OpenSearchError::from(error).into());
         }
         Err(error) if explain => {
-            let answer = json!({"valid": false, "error": shown(&error)});
+            let answer = json!({"valid": false, "error": unparsed(error)});
             return Ok(render::json(&answer, pretty));
         }
         Err(_) => return Ok(render::json(&json!({"valid": false}), pretty)),

@@ -36,8 +36,7 @@ impl Expander<'_> {
 
     /// `*` on the listed fields: the documents that have one, scored as a word that each field has.
     pub(super) fn any(&self, boost: f32) -> Query {
-        let searched =
-            |field: &FieldType| !matches!(field, FieldType::GeoPoint | FieldType::GeoShape(_));
+        let searched = |field: &FieldType| !field.is_place();
         let fields = self.weighted(None, searched).into_iter();
         self.best_of(
             fields

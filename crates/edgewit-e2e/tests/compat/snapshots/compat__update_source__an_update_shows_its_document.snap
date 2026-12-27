@@ -1,0 +1,593 @@
+---
+source: crates/edgewit-e2e/tests/compat/update_source.rs
+expression: t.finish().await
+---
+[
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          },
+          "e": [
+            {
+              "f": 1,
+              "g": 2
+            }
+          ],
+          "n": 1
+        },
+        "found": true
+      },
+      "result": "updated"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":true,\"doc\":{\"n\":1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":false,\"doc\":{\"n\":1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:12] [UpdateRequest] _source doesn't support values of type: VALUE_NULL",
+        "root_cause": [
+          {
+            "reason": "[1:12] [UpdateRequest] _source doesn't support values of type: VALUE_NULL",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":null,\"doc\":{\"n\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "a": 1
+        },
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":\"a\",\"doc\":{\"n\":1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {},
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":\"true\",\"doc\":{\"n\":1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:12] [UpdateRequest] _source doesn't support values of type: VALUE_NUMBER",
+        "root_cause": [
+          {
+            "reason": "[1:12] [UpdateRequest] _source doesn't support values of type: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":1,\"doc\":{\"n\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "a": 1,
+          "e": [
+            {
+              "f": 1
+            }
+          ]
+        },
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":[\"a\",\"e.f\"],\"doc\":{\"n\":1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:13] [UpdateRequest] failed to parse field [_source]",
+        "root_cause": [
+          {
+            "col": 13,
+            "line": 1,
+            "reason": "Unknown key for a VALUE_NUMBER in [null].",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":[1],\"doc\":{\"n\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "a": 1,
+          "b": {
+            "c": 2,
+            "d": 3
+          },
+          "e": [
+            {
+              "f": 1,
+              "g": 2
+            }
+          ],
+          "n": 1
+        },
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":{},\"doc\":{\"n\":1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "b": {
+            "d": 3
+          }
+        },
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":{\"excludes\":[\"b.c\"],\"includes\":[\"b\"]},\"doc\":{\"n\":1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "a": 1
+        },
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":{\"include\":\"a\"},\"doc\":{\"n\":1}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:17] [UpdateRequest] failed to parse field [_source]",
+        "root_cause": [
+          {
+            "col": 17,
+            "line": 1,
+            "reason": "Unknown key for a VALUE_NUMBER in [x].",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":{\"x\":1},\"doc\":{\"n\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:24] [UpdateRequest] failed to parse field [_source]",
+        "root_cause": [
+          {
+            "col": 24,
+            "line": 1,
+            "reason": "Unknown key for a VALUE_NUMBER in [includes].",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":{\"includes\":1},\"doc\":{\"n\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:46] [UpdateRequest] failed to parse field [_source]",
+        "root_cause": [
+          {
+            "reason": "[1:46] [UpdateRequest] failed to parse field [_source]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1 {\"_source\":{\"excludes\":[\"a\"],\"includes\":[\"a\"]},\"doc\":{\"n\":1}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "_id": "2",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_shards": {
+        "failed": 0,
+        "successful": 1,
+        "total": 2
+      },
+      "_version": 1,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 2,
+        "_source": {
+          "q": 1
+        },
+        "found": true
+      },
+      "result": "created"
+    },
+    "location": "/{index}/_doc/2",
+    "request": "POST /{index}/_update/2 {\"_source\":\"q\",\"doc\":{\"a\":1},\"upsert\":{\"q\":1,\"r\":2}}",
+    "status": 201
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?_source=false {\"doc\": {}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "e": [
+            {
+              "f": 1,
+              "g": 2
+            }
+          ]
+        },
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?_source=false {\"doc\": {}, \"_source\": \"e\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?_source=false {\"doc\": {}, \"_source\": false}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "a": 1
+        },
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?_source=a {\"doc\": {}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "e": [
+            {
+              "f": 1,
+              "g": 2
+            }
+          ]
+        },
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?_source=a {\"doc\": {}, \"_source\": \"e\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?_source=a {\"doc\": {}, \"_source\": false}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "b": {
+            "c": 2,
+            "d": 3
+          }
+        },
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?_source_includes=b {\"doc\": {}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 1,
+        "_source": {
+          "e": [
+            {
+              "f": 1,
+              "g": 2
+            }
+          ]
+        },
+        "found": true
+      },
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?_source_includes=b {\"doc\": {}, \"_source\": \"e\"}",
+    "status": 200
+  },
+  {
+    "body": {
+      "_id": "1",
+      "_index": "{index}",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_shards": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "_version": 2,
+      "result": "noop"
+    },
+    "location": null,
+    "request": "POST /{index}/_update/1?_source_includes=b {\"doc\": {}, \"_source\": false}",
+    "status": 200
+  }
+]

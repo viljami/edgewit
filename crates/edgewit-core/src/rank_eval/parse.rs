@@ -6,17 +6,14 @@ use serde_json::{Map, Value, json};
 
 use super::{
     RankEval, Rated, Request, Search,
-    build::{Read, Shape, at},
     metric::{Kind as Measure, Metric},
     template::{self, Source},
 };
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind, Node, Pos},
-    search::{
-        params,
-        request::{self, first_value},
-    },
+    object_shape::{Read, Shape, at},
+    search::request::{self, first_value},
 };
 
 const RANK_EVAL: Shape = Shape {
@@ -135,7 +132,7 @@ fn request(node: &Node) -> Read<Request> {
                 }
             }
             "template_id" => parts.template_id = Some(REQUEST.text(field)?),
-            "summary_fields" => parts.summary_fields = texts(field)?,
+            "summary_fields" => parts.summary_fields = REQUEST.texts(field)?,
             "request" | "params" => return Err(REQUEST.refused(field)),
             _ => return Err(REQUEST.unknown(field)),
         }
@@ -226,16 +223,6 @@ fn stood(error: &IndexError) -> Option<Pos> {
 }
 
 /// A text, or a list of values as text.
-fn texts(field: &Field) -> Read<Vec<String>> {
-    match &field.value.kind {
-        Kind::Array(nodes) => nodes
-            .iter()
-            .map(|node| params::text(node).map_err(|why| REQUEST.failed(field, at(node.pos, why))))
-            .collect(),
-        _ => Ok(vec![REQUEST.text(field)?]),
-    }
-}
-
 #[derive(Default)]
 struct RatedParts {
     index: String,

@@ -7,9 +7,9 @@ use super::{
     describe::{describe, expanded},
     filtered,
     nested::Nesting,
-    now,
+    now, uncreated,
 };
-use crate::error::IndexError;
+use crate::error::{ErrorKind, IndexError};
 
 /// One shard's answer: the query as Lucene shows it, or why it does not build there.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,6 +49,10 @@ pub fn validate(
         };
         let result =
             compile::compile(query, &ctx).map(|_| describe(&expanded(query, &ctx), &meta.mappings));
+        let result = result.map_err(|error| match error.kind {
+            ErrorKind::QueryShardException => error,
+            _ => uncreated::by(&ctx, error),
+        });
         checked.push(Checked {
             index: meta.name.clone(),
             uuid: meta.uuid.clone(),
@@ -59,24 +63,29 @@ pub fn validate(
     checked
 }
 
-/// OpenSearch's Java name of an error type: `query_shard_exception` is `QueryShardException`.
+/// An error of a body that does not parse as `_validate/query?explain=true` shows it, with all its causes.
 #[must_use]
-pub fn java_name(kind: &str) -> String {
-    kind.split('_')
-        .map(|part| {
-            let mut chars = part.chars();
-            chars.next().map_or_else(String::new, |first| {
-                first.to_uppercase().chain(chars).collect()
-            })
-        })
-        .collect()
+pub fn unparsed(error: IndexError) -> String {
+    of_body(error).detailed()
 }
 
-/// An error as `_validate/query?explain=true` shows it: `ParsingException[reason]`.
+/// `error`, of reading a body that has only a query, under OpenSearch's `parsing_exception` when the query's parser has
+/// not given one itself. One of an index that the query names stays as it is.
 #[must_use]
-pub fn shown(error: &IndexError) -> String {
-    format!("{}[{}]", java_name(error.kind.as_str()), error.reason)
+pub fn of_body(error: IndexError) -> IndexError {
+    if matches!(
+        error.kind,
+        ErrorKind::ParsingException
+            | ErrorKind::IndexNotFoundException
+            | ErrorKind::IndexClosedException
+            | ErrorKind::SecurityException
+    ) {
+        return error;
+    }
+    let why = "Failed to parse";
+    let failed = match error.place() {
+        Some(pos) => IndexError::parsing(why, pos),
+        None => IndexError::of(ErrorKind::ParsingException, why),
+    };
+    failed.with_caused_by(error)
 }
-
-#[cfg(test)]
-mod tests;

@@ -1,0 +1,324 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_query/inside.rs
+expression: answers
+---
+[
+  {
+    "aggs": {
+      "b": {
+        "aggs": {
+          "d": {
+            "avg": {
+              "field": "items.p"
+            }
+          }
+        },
+        "filter": {
+          "match": {
+            "items.x": "red oak"
+          }
+        }
+      }
+    },
+    "answer": {
+      "b": {
+        "d": {
+          "value": 2.3857142857142857
+        },
+        "doc_count": 70
+      },
+      "doc_count": 91
+    }
+  },
+  {
+    "aggs": {
+      "b": {
+        "aggs": {
+          "c": {
+            "reverse_nested": {}
+          }
+        },
+        "filter": {
+          "match_phrase": {
+            "items.x": "red oak"
+          }
+        }
+      }
+    },
+    "answer": {
+      "b": {
+        "c": {
+          "doc_count": 24
+        },
+        "doc_count": 27
+      },
+      "doc_count": 91
+    }
+  },
+  {
+    "aggs": {
+      "b": {
+        "aggs": {
+          "d": {
+            "avg": {
+              "field": "items.p"
+            }
+          }
+        },
+        "filter": {
+          "bool": {
+            "must_not": {
+              "match": {
+                "items.x": "oak"
+              }
+            }
+          }
+        }
+      }
+    },
+    "answer": {
+      "b": {
+        "d": {
+          "value": 2.155555555555555
+        },
+        "doc_count": 45
+      },
+      "doc_count": 91
+    }
+  },
+  {
+    "aggs": {
+      "b": {
+        "aggs": {
+          "d": {
+            "avg": {
+              "field": "items.p"
+            }
+          }
+        },
+        "filters": {
+          "filters": {
+            "part": {
+              "nested": {
+                "path": "items.parts",
+                "query": {
+                  "range": {
+                    "items.parts.v": {
+                      "lt": 2
+                    }
+                  }
+                }
+              }
+            },
+            "start": {
+              "prefix": {
+                "items.x": "r"
+              }
+            },
+            "word": {
+              "term": {
+                "items.x": "rod"
+              }
+            }
+          }
+        }
+      }
+    },
+    "answer": {
+      "b": {
+        "buckets": {
+          "part": {
+            "d": {
+              "value": 2.425
+            },
+            "doc_count": 40
+          },
+          "start": {
+            "d": {
+              "value": 2.3333333333333335
+            },
+            "doc_count": 72
+          },
+          "word": {
+            "d": {
+              "value": 2.2857142857142856
+            },
+            "doc_count": 21
+          }
+        }
+      },
+      "doc_count": 91
+    }
+  },
+  {
+    "aggs": {
+      "b": {
+        "aggs": {
+          "c": {
+            "filter": {
+              "nested": {
+                "path": "items.parts",
+                "query": {
+                  "match": {
+                    "items.parts.w": "red"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "terms": {
+          "field": "items.k"
+        }
+      }
+    },
+    "answer": {
+      "b": {
+        "buckets": [
+          {
+            "c": {
+              "doc_count": 15
+            },
+            "doc_count": 28,
+            "key": "red"
+          },
+          {
+            "c": {
+              "doc_count": 10
+            },
+            "doc_count": 25,
+            "key": "rod"
+          },
+          {
+            "c": {
+              "doc_count": 12
+            },
+            "doc_count": 19,
+            "key": "oak"
+          },
+          {
+            "c": {
+              "doc_count": 11
+            },
+            "doc_count": 19,
+            "key": "red oak"
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "doc_count": 91
+    }
+  },
+  {
+    "aggs": {
+      "b": {
+        "aggs": {
+          "d": {
+            "avg": {
+              "field": "items.p"
+            }
+          }
+        },
+        "filter": {
+          "bool": {
+            "must": {
+              "match": {
+                "items.x": "red"
+              }
+            },
+            "must_not": {
+              "nested": {
+                "path": "items.parts",
+                "query": {
+                  "range": {
+                    "items.parts.v": {
+                      "lt": 2
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "answer": {
+      "b": {
+        "d": {
+          "value": 2.3846153846153846
+        },
+        "doc_count": 26
+      },
+      "doc_count": 91
+    }
+  },
+  {
+    "aggs": {
+      "b": {
+        "aggs": {
+          "c": {
+            "filter": {
+              "match": {
+                "items.parts.w": "red"
+              }
+            }
+          }
+        },
+        "nested": {
+          "path": "items.parts"
+        }
+      }
+    },
+    "answer": {
+      "b": {
+        "c": {
+          "doc_count": 75
+        },
+        "doc_count": 175
+      },
+      "doc_count": 91
+    }
+  },
+  {
+    "aggs": {
+      "b": {
+        "max": {
+          "field": "n"
+        }
+      },
+      "c": {
+        "terms": {
+          "field": "n"
+        }
+      },
+      "d": {
+        "missing": {
+          "field": "n"
+        }
+      },
+      "e": {
+        "value_count": {
+          "field": "items.parts.v"
+        }
+      }
+    },
+    "answer": {
+      "b": {
+        "value": null
+      },
+      "c": {
+        "buckets": [],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      },
+      "d": {
+        "doc_count": 91
+      },
+      "doc_count": 91,
+      "e": {
+        "value": 0
+      }
+    }
+  }
+]

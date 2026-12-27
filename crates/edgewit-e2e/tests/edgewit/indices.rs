@@ -15,7 +15,7 @@ use crate::{
         assert_fresh_index_identity, delete_index_quietly, get_index, index_setting, put_index,
         unique_name,
     },
-    rejection::refused_create,
+    rejection::refused_create_root_cause,
 };
 
 /// Values that change per index or per run; `get_shows_index_identity_settings` asserts them explicitly.
@@ -98,18 +98,17 @@ async fn get_shows_index_identity_settings() {
     );
 }
 
-/// Spec §4: bodies OpenSearch accepts but Edgewit refuses (no hidden aliases).
+/// Spec §3: bodies OpenSearch accepts but Edgewit refuses (it has no second copy of a document for recovery).
 #[rstest]
-#[case::hidden_alias(
-    r#"{"aliases":{"a":{"is_hidden":true}}}"#,
-    "alias setting [is_hidden] is not supported by Edgewit"
-)]
+#[case::recovery_source(r#"{"mappings":{"_source":{"recovery_source_enabled":false}}}"#)]
+#[case::recovery_excludes(r#"{"mappings":{"_source":{"recovery_source_excludes":["a"]}}}"#)]
 #[tokio::test]
-async fn create_rejects_body_beyond_edgewit_limits(#[case] body: &str, #[case] reason: &str) {
-    let refusal = refused_create("beyond-limits", body).await;
+async fn create_rejects_body_beyond_edgewit_limits(#[case] body: &str) {
+    let refusal = refused_create_root_cause("beyond-limits", body).await;
 
-    assert_eq!(refusal.error_type, "illegal_argument_exception", "{body}");
-    assert_eq!(refusal.reason, reason, "{body}");
+    assert_eq!(refusal.error_type, "mapper_parsing_exception", "{body}");
+    let why = "of [_source]: it always keeps the whole document for recovery";
+    assert!(refusal.reason.contains(why), "{}", refusal.reason);
 }
 
 #[rstest]

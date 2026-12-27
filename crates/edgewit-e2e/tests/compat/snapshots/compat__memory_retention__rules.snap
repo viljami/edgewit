@@ -1,0 +1,141 @@
+---
+source: crates/edgewit-e2e/tests/compat/memory_retention.rs
+expression: all
+---
+{
+  "a limit less": "[updated]",
+  "a rule": "[updated]",
+  "a run with a body": [
+    400,
+    [
+      "status_exception",
+      "_execute does not accept a request body; it always runs cluster-wide."
+    ]
+  ],
+  "all of it": [
+    200,
+    {
+      "configuration": {
+        "disable_history": false,
+        "disable_session": false,
+        "index_prefix": "ID",
+        "retention_policy": {
+          "history": {
+            "max_count": 5
+          },
+          "long-term": {},
+          "sessions": {
+            "max_count": null,
+            "retention_days": 3
+          }
+        },
+        "use_system_index": false
+      },
+      "created_time": "[time]",
+      "last_updated_time": "[time]",
+      "name": "a"
+    }
+  ],
+  "another kind": "[updated]",
+  "another memory": [
+    400,
+    [
+      "illegal_argument_exception",
+      "unknown memory type: zz"
+    ]
+  ],
+  "days of history": [
+    400,
+    [
+      "illegal_argument_exception",
+      "retention_days is not supported for history memory type"
+    ]
+  ],
+  "new words that are pinned": [
+    400,
+    [
+      "status_exception",
+      "pinned field is not supported for working memory type. To preserve a conversation, pin the session instead."
+    ]
+  ],
+  "no days": [
+    400,
+    [
+      "illegal_argument_exception",
+      "retention_days must be a positive integer or null"
+    ]
+  ],
+  "no such container": [
+    404,
+    [
+      "status_exception",
+      "Failed to find memory container with the provided memory container id: nope"
+    ]
+  ],
+  "none by choice": [
+    200,
+    {
+      "configuration": {
+        "disable_history": false,
+        "disable_session": false,
+        "index_prefix": "ID",
+        "retention_policy": null,
+        "use_system_index": false
+      },
+      "created_time": "[time]",
+      "last_updated_time": "[time]",
+      "name": "a"
+    }
+  ],
+  "nothing": "[updated]",
+  "pinned words": [
+    404,
+    [
+      "status_exception",
+      "Memory not found"
+    ]
+  ],
+  "what was said": [
+    400,
+    [
+      "illegal_argument_exception",
+      "Working memory retention cannot be configured directly. Working memory is deleted when its parent session expires. To control message lifetime, configure retention on \"sessions\" instead."
+    ]
+  ],
+  "what would go then": [
+    200,
+    {
+      "container_id": "ID",
+      "effective_policy": {},
+      "evaluated_at": "[time]",
+      "pinned_would_skip": 0,
+      "policy_source": "none",
+      "total_would_delete": 0,
+      "warnings": [
+        "container has no retention policy and no cluster defaults apply; nothing would be deleted"
+      ],
+      "would_delete": {
+        "history": {
+          "by_reason": {},
+          "total": 0
+        },
+        "long_term": {
+          "by_reason": {},
+          "total": 0
+        },
+        "sessions": {
+          "by_reason": {},
+          "total": 0
+        },
+        "working_memory": {
+          "by_reason": {
+            "cascade": 0,
+            "orphan": 0,
+            "ttl": 0
+          },
+          "total": 0
+        }
+      }
+    }
+  ]
+}

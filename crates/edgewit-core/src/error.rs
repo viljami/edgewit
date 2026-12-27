@@ -3,6 +3,7 @@
 
 use crate::json_tree::Pos;
 
+pub use java::{is_of_opensearch, java_name};
 pub use kind::ErrorKind;
 pub use resource::ResourceType;
 
@@ -30,6 +31,8 @@ pub struct IndexError {
 pub struct Detail {
     /// Where in the request body a parse error is (`line`, `col`), as OpenSearch reports it.
     pub position: Option<Pos>,
+    /// Where the reader was when a plain error came up, which only a parser around it shows.
+    pub reader: Option<Pos>,
     /// The error this one wraps, shown in full as the root cause: a search's shard failure, or the parse error under
     /// an `x_content_parse_exception`.
     pub cause: Option<IndexError>,
@@ -234,13 +237,9 @@ impl IndexError {
     /// [`IndexError::validation`] with every failure found, numbered from 1.
     #[must_use]
     pub fn validations(failures: &[String]) -> Self {
-        let numbered = failures
-            .iter()
-            .zip(1..)
-            .map(|(failure, n)| format!("{n}: {failure};"));
         Self::of_kind(
             ErrorKind::ActionRequestValidationException,
-            format!("Validation Failed: {}", numbered.collect::<String>()),
+            numbered(failures),
         )
     }
 
@@ -281,7 +280,7 @@ impl IndexError {
         match cause {
             Some(cause) if cause.is_of_read() => cause,
             // A plain Java exception to OpenSearch, which does not look into it for the root cause.
-            Some(cause) if cause.kind.is_plain() => error.with_caused_by(cause),
+            Some(cause) if cause.kind.is_plain() => error.with_caused_by(cause).read_at(pos),
             cause => Self {
                 detail: cause.map(|cause| {
                     // The innermost parser that failed is the root cause.
@@ -296,7 +295,8 @@ impl IndexError {
                     })
                 }),
                 ..error
-            },
+            }
+            .read_at(pos),
         }
     }
 
@@ -366,7 +366,9 @@ impl IndexError {
     /// This error, which stands for `errors`: OpenSearch shows them as `suppressed`.
     #[must_use]
     pub fn suppressing(mut self, errors: Vec<Self>) -> Self {
-        self.detail.get_or_insert_with(Box::default).suppressed = errors;
+        if !errors.is_empty() {
+            self.detail.get_or_insert_with(Box::default).suppressed = errors;
+        }
         self
     }
 
@@ -381,12 +383,6 @@ impl IndexError {
     #[must_use]
     pub fn metadata(&self) -> &[(&'static str, String)] {
         self.detail.as_ref().map_or(&[], |detail| &detail.metadata)
-    }
-
-    /// Where in the request body this error is, if it says.
-    #[must_use]
-    pub fn position(&self) -> Option<Pos> {
-        self.detail.as_ref().and_then(|detail| detail.position)
     }
 
     /// OpenSearch's `unavailable_shards_exception`: shard `number` of `index` has no live node (ADR 0022).
@@ -465,8 +461,20 @@ impl From<std::io::Error> for IndexError {
     }
 }
 
+/// Every failure of a validation, numbered from 1: `Validation Failed: 1: <failure>;2: <failure>;`.
+#[must_use]
+pub fn numbered(failures: &[String]) -> String {
+    let each = failures.iter().zip(1..);
+    let listed: Vec<String> = each.map(|(why, n)| format!("{n}: {why};")).collect();
+    format!("Validation Failed: {}", listed.concat())
+}
+
 mod carried;
 mod document;
+mod java;
 mod kind;
+mod place;
 mod resource;
 mod search;
+#[cfg(test)]
+pub mod told;

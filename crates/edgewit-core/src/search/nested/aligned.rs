@@ -2,60 +2,49 @@
 //! after the other. When each object has one value of a field, or none has any, the third value is the third object's
 //! ([`proven`] knows of which documents that is so). The inner query then runs on the columns of such a document, and its
 //! `_source` stays unread.
+//!
+//! A `nested` query inside is a plan of its own on the objects inside (ADR 0281).
+
+use std::sync::Arc;
 
 use tantivy::{DocAddress, DocId, Score, SegmentReader};
 
-use super::{Nested, ScoreMode, levels};
+use super::{MOST_OBJECTS, Nested, Nesting, ScoreMode, levels, weighed};
 use crate::{
     error::IndexError,
-    search::{
-        column::{Columns, Test, each::Tests},
-        compile::{Context, tested},
-        minimum::minimum_should_match,
-        query::{Bool, Query},
-    },
+    search::{column::objects::Objects, compile::Context, function_score::leaf::Source},
     stop::Pace,
 };
-use proven::Proven;
-use worth::{Reading, Worth};
+use check::{Check, Known, check};
+use inside::{Inside, Scored};
+use plain::plain;
+use segment::Segment;
+use texts::Texts;
+use worth::{At, Reading, Worth};
 
+mod check;
+pub mod down;
+mod inside;
+pub mod objects;
+pub mod plain;
 mod proven;
+mod segment;
+mod texts;
+mod words;
 mod worth;
-
-/// What the inner query asks of an object.
-enum Check {
-    Every,
-    /// One of the tests of a field.
-    Value(usize, Vec<Test>),
-    All(Vec<Self>),
-    Any(Vec<Self>),
-    Not(Box<Self>),
-}
 
 /// The inner query of a `nested` query that columns can answer.
 pub struct Plan {
     /// The fields it reads.
     pub fields: Vec<String>,
+    texts: Texts,
     /// What a matching object meets, and then each `should` clause that counts for its score.
     checks: Vec<Check>,
+    /// Each with its weight.
+    functions: Vec<(Source, Option<f32>)>,
+    /// What the objects inside meet.
+    inside: Vec<Inside>,
     worth: Worth,
-}
-
-/// A segment as a plan reads it.
-struct Segment {
-    proven: Vec<Proven>,
-    columns: Vec<Columns>,
-    /// The checks, with their tests as this segment has them.
-    checks: Vec<Resolved>,
-}
-
-/// A [`Check`] on one segment.
-enum Resolved {
-    Every,
-    Value(usize, Tests),
-    All(Vec<Self>),
-    Any(Vec<Self>),
-    Not(Box<Self>),
 }
 
 /// What the columns told.
@@ -72,82 +61,67 @@ pub type Places = (Vec<(DocAddress, u64)>, Vec<DocAddress>);
 /// How columns answer `nested`; `None` when they cannot, or when it has an error.
 #[must_use]
 pub fn plan(ctx: &Context<'_>, nested: &Nested, is_scored: bool) -> Option<Plan> {
-    if ctx.nesting.scope.is_some() || levels(ctx.mappings, "", &nested.path).len() != 1 {
+    if ctx.nesting.scope.is_some() || levels(ctx.mappings, "", &nested.path).is_empty() {
         return None;
     }
-    let mut fields = Vec::new();
-    let mut checks = vec![check(ctx, nested, &nested.query, &mut fields)?];
+    let nested = &Nested {
+        query: Box::new(plain(ctx, &nested.query)?),
+        ..nested.clone()
+    };
+    let (is_weighed, tell_words) = weighed::words(ctx, nested);
+    let ctx = &Context {
+        nesting: Nesting {
+            counts_objects: is_scored && tell_words,
+            ..ctx.nesting
+        },
+        ..*ctx
+    };
+    on_objects(ctx, nested, is_scored, is_scored && is_weighed)
+}
+
+/// The plan for the inner query of `nested`, which has none that stands for others.
+fn on_objects(
+    ctx: &Context<'_>,
+    nested: &Nested,
+    is_scored: bool,
+    is_weighed: bool,
+) -> Option<Plan> {
+    let mut known = Known::default();
+    let mut checks = vec![check(ctx, &nested.path, &nested.query, &mut known)?];
+    if is_weighed
+        && !known.texts.is_empty()
+        && !ctx.nesting.counts_objects()
+        && weighed::counts_all(ctx)
+    {
+        // The words of every object count for the scores.
+        return None;
+    }
     let worth = if is_scored {
         let mut reading = Reading {
             ctx,
             nested,
-            fields: &mut fields,
+            known: &mut known,
             checks: &mut checks,
+            is_weighed,
         };
         reading.worth(&nested.query, 1.0)?
     } else {
         Worth::Same(0.0)
     };
-    // Without a value, nothing tells how many objects there are.
-    (!fields.is_empty()).then_some(Plan {
+    let Known {
         fields,
+        texts,
+        functions,
+        inside,
+    } = known;
+    Some(Plan {
+        fields,
+        texts,
         checks,
+        functions,
+        inside,
         worth,
     })
-}
-
-fn check(
-    ctx: &Context<'_>,
-    nested: &Nested,
-    query: &Query,
-    fields: &mut Vec<String>,
-) -> Option<Check> {
-    let mut all = |queries: &[Query]| -> Option<Vec<Check>> {
-        let checks = queries
-            .iter()
-            .map(|query| check(ctx, nested, query, fields));
-        checks.collect()
-    };
-    match query {
-        Query::MatchAll { .. } => Some(Check::Every),
-        Query::ConstantScore { filter, .. } => check(ctx, nested, filter, fields),
-        Query::Bool(bool) => {
-            let mut every = all(&bool.must)?;
-            every.extend(all(&bool.filter)?);
-            let should = all(&bool.should)?;
-            match least(bool) {
-                0 => {}
-                1 if !should.is_empty() => every.push(Check::Any(should)),
-                _ => return None,
-            }
-            if !bool.must_not.is_empty() {
-                every.push(Check::Not(Box::new(Check::Any(all(&bool.must_not)?))));
-            }
-            Some(Check::All(every))
-        }
-        _ => {
-            let (field, tests) = tested::tests(ctx, query)?;
-            if levels(ctx.mappings, "", field).last() != Some(&&*nested.path) {
-                return None;
-            }
-            let place = fields.iter().position(|known| known == field);
-            let place = place.unwrap_or_else(|| {
-                fields.push(field.to_owned());
-                fields.len() - 1
-            });
-            Some(Check::Value(place, tests))
-        }
-    }
-}
-
-/// How many `should` clauses of `bool` must match.
-fn least(bool: &Bool) -> usize {
-    match &bool.minimum_should_match {
-        Some(spec) => minimum_should_match(spec, bool.should.len()),
-        None => {
-            usize::from(bool.must.is_empty() && bool.filter.is_empty() && !bool.should.is_empty())
-        }
-    }
 }
 
 impl Plan {
@@ -206,7 +180,11 @@ impl Plan {
         let mut unread = Vec::new();
         let mut pace = Pace::default();
         for docs in parents.chunk_by(|a, b| a.segment_ord == b.segment_ord) {
-            let segment = Segment::open(self, ctx.searcher.segment_reader(docs[0].segment_ord))?;
+            let reader = ctx.searcher.segment_reader(docs[0].segment_ord);
+            let Some(segment) = Segment::open(self, ctx, &nested.path, reader)? else {
+                unread.extend(docs);
+                continue;
+            };
             for &at in docs {
                 if pace.late() {
                     return Ok(unread);
@@ -219,17 +197,18 @@ impl Plan {
                 {
                     proven::learn(ctx, nested, self, &segment.proven, &segment.columns, at)?;
                 }
-                if !segment
+                let is_known = segment
                     .proven
                     .iter()
-                    .all(|proven| proven.known(doc) == Some(true))
-                {
+                    .all(|proven| proven.known(doc) == Some(true));
+                if !is_known || !segment.go(doc) {
                     unread.push(at);
                     continue;
                 }
-                match segment.objects(doc) {
-                    Some(count) => visit(&segment, at, count),
-                    None => unread.push(at),
+                match segment.count(doc) {
+                    Some(0) => {}
+                    Some(count) if count <= MOST_OBJECTS => visit(&segment, at, count),
+                    _ => unread.push(at),
                 }
             }
         }
@@ -238,80 +217,64 @@ impl Plan {
 
     /// The score of `doc`, which has `count` objects, or `None` when none of them matches.
     fn score(&self, segment: &Segment, doc: DocId, count: usize, mode: ScoreMode) -> Option<Score> {
+        let scores = self.scores(segment, doc, count);
+        (!scores.is_empty()).then(|| mode.join(scores.into_iter().map(|(_, score)| score)))
+    }
+
+    /// The objects of `doc`, which has `count`, that match: the place of each, and its score.
+    fn scores(&self, segment: &Segment, doc: DocId, count: usize) -> Scored {
+        if count == 0 {
+            return Vec::new();
+        }
         let every = u64::MAX >> (64 - count);
         let mut met = segment
             .checks
             .iter()
             .map(|check| segment.met(check, doc, every) & every);
-        let matching = met.next().filter(|matching| *matching != 0)?;
+        let Some(matching) = met.next().filter(|matching| *matching != 0) else {
+            return Vec::new();
+        };
         let met: Vec<u64> = std::iter::once(matching).chain(met).collect();
+        let inside = self.inside.iter().zip(&segment.inside);
+        let inside: Vec<Scored> = inside
+            .map(|(inside, (_, segment))| inside.scores(segment, doc))
+            .collect();
         let objects = (0..count).filter(|object| matching >> object & 1 == 1);
-        let scores = objects.map(|object| self.worth.score(&|check| met[check] >> object & 1 == 1));
-        let scores: Vec<Score> = scores.collect();
-        Some(mode.join(scores.into_iter()))
+        let first = segment.first(doc);
+        let scores = objects.map(|place| {
+            let at = At {
+                plan: self,
+                segment,
+                met: &met,
+                inside: &inside,
+                doc,
+                place,
+                first,
+            };
+            (place, self.worth.score(&at))
+        });
+        scores.collect()
     }
 }
 
-impl Segment {
-    fn open(plan: &Plan, reader: &SegmentReader) -> Result<Self, IndexError> {
-        let columns = plan.fields.iter().map(|field| Columns::open(reader, field));
-        let columns: Vec<Columns> = columns
-            .collect::<Result<_, _>>()
-            .map_err(std::io::Error::other)?;
-        Ok(Self {
-            proven: plan
-                .fields
-                .iter()
-                .map(|field| Proven::of(reader, field))
-                .collect(),
-            checks: plan
-                .checks
-                .iter()
-                .map(|check| resolved(check, &columns))
-                .collect(),
-            columns,
-        })
+/// The objects at `path` in the segment `reader`, when the documents tell how many they have. A user who does not see
+/// every field may see fewer.
+///
+/// # Errors
+///
+/// Any tantivy failure.
+pub fn told_objects(
+    ctx: &Context<'_>,
+    path: &str,
+    reader: &SegmentReader,
+) -> tantivy::Result<Option<Arc<Objects>>> {
+    if !ctx.mappings.shows_all_values() {
+        return Ok(None);
     }
-
-    /// How many objects `doc` has, or `None` when it has no value in any of the columns.
-    fn objects(&self, doc: DocId) -> Option<usize> {
-        let counts = self.columns.iter().map(|columns| columns.count(doc));
-        counts.max().filter(|count| *count > 0)
+    let levels = levels(ctx.mappings, "", path);
+    // One that is in no object of the field around it is none.
+    if levels.len() > 1 && Objects::between(reader, &levels)?.is_none() {
+        return Ok(None);
     }
-
-    /// Which of the objects of `doc` meet `check`, a bit for each; `every` has one for each there is.
-    fn met(&self, check: &Resolved, doc: DocId, every: u64) -> u64 {
-        match check {
-            Resolved::Every => every,
-            Resolved::Value(field, tests) => tests.met(&self.columns[*field], doc),
-            Resolved::All(checks) => checks.iter().fold(every, |met, check| {
-                if met == 0 {
-                    0
-                } else {
-                    met & self.met(check, doc, every)
-                }
-            }),
-            Resolved::Any(checks) => {
-                let met = checks.iter().map(|check| self.met(check, doc, every));
-                met.fold(0, |all, met| all | met)
-            }
-            Resolved::Not(check) => !self.met(check, doc, every),
-        }
-    }
-}
-
-fn resolved(check: &Check, columns: &[Columns]) -> Resolved {
-    let all = |checks: &[Check]| {
-        checks
-            .iter()
-            .map(|check| resolved(check, columns))
-            .collect()
-    };
-    match check {
-        Check::Every => Resolved::Every,
-        Check::Value(field, tests) => Resolved::Value(*field, Tests::of(&columns[*field], tests)),
-        Check::All(checks) => Resolved::All(all(checks)),
-        Check::Any(checks) => Resolved::Any(all(checks)),
-        Check::Not(check) => Resolved::Not(Box::new(resolved(check, columns))),
-    }
+    Objects::of(reader, path)
 }

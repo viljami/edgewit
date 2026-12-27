@@ -5,7 +5,8 @@ description: Keep embeddings in knn_vector fields and find the nearest ones with
 
 An embedding model turns a text or a picture into a list of numbers, a vector, so that things that mean the same get
 vectors close to each other. Edgewit keeps such vectors in `knn_vector` fields and finds the nearest ones with
-OpenSearch's `knn` query (12.1.0). You make the vectors yourself, with any model, for the documents and for the query.
+OpenSearch's `knn` query (12.1.0). You can make the vectors yourself, with any model, for the documents and for the
+query, or have [Edgewit ask a model](../semantic-search/) for both (22.7.0).
 
 ## Create an index
 
@@ -156,9 +157,58 @@ What helps:
 - **More shards** search at the same time, on several cores or nodes. `k` is then for each of them.
 - **Leave vectors out of the answer** with `"_source": {"excludes": ["embedding"]}`.
 
+### Warm up after a restart
+
+After a restart the first search reads the vectors from the disk. To have that done before a user waits for it, warm the index
+up (23.9.0):
+
+```bash
+curl "localhost:9200/_plugins/_knn/warmup/articles"
+```
+
+```json
+{"_shards": {"total": 1, "successful": 1, "failed": 0}}
+```
+
+The vectors then stay in the system's file cache as long as nothing else needs the memory.
+`POST /_plugins/_knn/clear_cache/{index}` answers as OpenSearch does and has nothing to do.
+
+## Words and meaning in one search
+
+"Pump leaks code E47" should find the note with the code, and also the puddle that nobody gave a code. Since 22.5.0, `hybrid`
+runs both searches and joins their scores:
+
+```sh
+curl 'localhost:9200/notes/_search' -H 'Content-Type: application/json' -d '{
+  "query": { "hybrid": { "queries": [
+    { "match": { "text": "pump leaks code E47" } },
+    { "knn": { "meaning": { "vector": [0.9, 0.2, 0.1], "k": 10 } } }
+  ] } },
+  "search_pipeline": { "phase_results_processors": [
+    { "normalization-processor": { "combination": { "parameters": { "weights": [0.3, 0.7] } } } }
+  ] }
+}'
+```
+
+Here the words count for 0.3 and the meaning for 0.7. A `bool` would add the raw scores: those of words have no upper end, a
+vector's stop at 1, so the words win.
+
+How the scores are joined belongs to a [search pipeline](../search-pipelines/#join-the-scores-of-a-hybrid), which can be the
+default of the index. The query itself takes:
+
+| | |
+|---|---|
+| `queries` | One to five, of any kind |
+| `filter` | One query that all of them keep to. The nearest vectors are the nearest of what it leaves |
+| `weights` | One for each query, together 1. They count before those of the pipeline |
+| `pagination_depth` | How many hits each query gives on a shard. Needed with `from`, up to 10,000. Without it, `size` |
+
+`hybrid` is the whole query of a search, not a clause in another one. Total and aggregations count what any of the queries
+finds. A query that scores a document 0 does not find it, so a `bool` needs more than a `filter`.
+
 ## Coming from OpenSearch
 
 Mappings and queries work unchanged. What tunes OpenSearch's graphs (`method`, `engine`,
 `method_parameters` and the settings `index.knn.*`) is checked and shown, and changes nothing, as there is no graph.
-`mode: on_disk`, `compression_level` from `8x` and `rescore.oversample_factor` work as above. Trained models (`model_id`, the method `ivf`) are refused, and `neural` and `hybrid` queries are not there. In a
+`mode: on_disk`, `compression_level` from `8x` and `rescore.oversample_factor` work as above. Trained models (`model_id`, the method `ivf`) are refused. In a
 cluster, upgrade every node before you create an index with vectors: older ones cannot open it.

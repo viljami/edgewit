@@ -5,6 +5,7 @@ pub mod adaptive;
 pub mod alerting;
 pub mod aliases;
 pub mod analyze;
+pub mod async_search;
 pub mod auto_create;
 pub mod bulk;
 pub mod cat;
@@ -22,6 +23,7 @@ pub mod data_streams;
 pub mod decommission;
 mod definition_routes;
 pub mod delete_by_query;
+pub mod detectors;
 mod documented;
 pub mod documents;
 pub mod encryption;
@@ -40,11 +42,13 @@ pub mod indexed_shapes;
 pub mod indices;
 pub mod info;
 pub mod ingest;
-mod internal;
+pub mod internal;
 pub mod ism;
+pub mod knn_cache;
 pub mod legacy_templates;
 pub mod limits;
 pub mod logging;
+pub mod ltr;
 pub mod maintenance;
 mod maintenance_routes;
 pub mod manager_timeout;
@@ -52,7 +56,9 @@ pub mod mappings;
 mod memory;
 pub mod metrics;
 pub mod mget;
+pub mod ml;
 pub mod msearch;
+pub mod neural_queries;
 pub mod node;
 pub mod nodes;
 pub mod nodes_stats;
@@ -60,6 +66,7 @@ pub mod notifications;
 pub mod opaque_id;
 pub mod open_close;
 pub mod openapi;
+mod outbound;
 pub mod params;
 pub mod pending_tasks;
 mod plugin_routes;
@@ -74,6 +81,7 @@ pub mod rank_eval;
 pub mod recovery;
 pub mod refresh;
 pub mod reindex;
+pub mod relevance;
 pub mod remote;
 pub mod remote_store;
 pub mod render;
@@ -106,6 +114,7 @@ pub mod sm;
 pub mod sm_jobs;
 pub mod snapshot_clone;
 pub mod snapshot_create;
+pub mod snapshot_patterns;
 pub mod snapshot_status;
 pub mod snapshot_takers;
 pub mod snapshots;
@@ -119,6 +128,8 @@ pub mod tasks;
 pub mod templates;
 pub mod term_vectors;
 pub mod tls;
+pub mod transforms;
+pub mod ubi;
 pub mod update;
 pub mod update_by_query;
 pub mod voting;
@@ -339,9 +350,11 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    let router = decommission::routes(weighted::routes(router));
-    cat::routes::routes(alerting::routes(notifications::routes(forward::routes(
-        ccr::routes(router),
+    let router = relevance::routes(ltr::routes(detectors::routes(decommission::routes(
+        weighted::routes(router),
+    ))));
+    cat::routes::routes(ml::routes(transforms::routes(alerting::routes(
+        notifications::routes(forward::routes(ccr::routes(router))),
     ))))
     .routes(documented(
         &[Method::GET, Method::POST],

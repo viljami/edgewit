@@ -8,6 +8,8 @@ use tokio::{
 
 use super::serve;
 
+mod clients;
+
 #[tokio::test]
 async fn serve_answers_http1_requests_on_the_listener() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

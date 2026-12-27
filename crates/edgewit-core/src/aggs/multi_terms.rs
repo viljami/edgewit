@@ -10,7 +10,9 @@ use serde_json::{Map, Value};
 use super::{
     body,
     composite::{Composite, Row, SourceSpec},
+    render::java_double,
     request::{AggKind, Order},
+    value_type::ValueType,
 };
 use crate::{
     error::IndexError,
@@ -53,7 +55,7 @@ pub fn parse(name: &str, node: &Node) -> Result<AggKind, IndexError> {
                     ));
                 }
                 for (number, item) in items.iter().enumerate() {
-                    let (mut kind, source) = body::body("terms", "", item)?;
+                    let (mut kind, source) = body::body("terms", "", &known(item))?;
                     if let AggKind::Terms {
                         size,
                         min_doc_count,
@@ -143,6 +145,18 @@ pub fn render(
     out
 }
 
+/// `item` without a `value_type` of a name that OpenSearch does not know, which it passes over here alone.
+fn known(item: &Node) -> Node {
+    let mut item = item.clone();
+    if let Kind::Object(fields) = &mut item.kind {
+        fields.retain(|field| {
+            let name = field.value.as_str();
+            field.name != "value_type" || name.is_none_or(|name| ValueType::named(name).is_some())
+        });
+    }
+    item
+}
+
 fn count(bucket: &Map<String, Value>) -> u64 {
     bucket.get("doc_count").and_then(Value::as_u64).unwrap_or(0)
 }
@@ -152,6 +166,9 @@ fn joined(key: &[Value]) -> String {
     key.iter()
         .map(|value| match value {
             Value::String(text) => text.clone(),
+            Value::Number(number) if number.is_f64() => {
+                number.as_f64().map_or_else(String::new, java_double)
+            }
             other => other.to_string(),
         })
         .collect::<Vec<_>>()

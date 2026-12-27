@@ -52,7 +52,7 @@ pub async fn reindex(
     }
 }
 
-/// `_plugins/_sql`: `indices:data/read/search` on the index a `SELECT` reads, `indices:admin/mappings/get` on the
+/// `_plugins/_sql`: `indices:data/read/search` on every index a `SELECT` reads, `indices:admin/mappings/get` on the
 /// indices `SHOW TABLES` and `DESCRIBE` list. A body without a statement that
 /// parses is passed on: the handler refuses it before reading any index.
 pub async fn sql(
@@ -70,11 +70,18 @@ pub async fn sql(
         return run(parts, bytes, next).await;
     };
     let action = match &statement {
-        Statement::Select(select) if !select.reads() => return run(parts, bytes, next).await,
+        Statement::Select(_) if statement.indices().is_empty() => {
+            return run(parts, bytes, next).await;
+        }
         Statement::Select(_) => "indices:data/read/search",
         Statement::ShowTables(_) | Statement::Describe { .. } => "indices:admin/mappings/get",
     };
-    let lacking = missing(layer, subject, action, &statement.index(), false);
+    // Every index of a join and of its subqueries.
+    let mut lacking = Vec::new();
+    for index in statement.indices() {
+        lacking.extend(missing(layer, subject, action, &index, false));
+    }
+    lacking.dedup();
     if lacking.is_empty() {
         run(parts, bytes, next).await
     } else {

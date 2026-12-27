@@ -10,6 +10,8 @@ use crate::{
     analysis::{params, registry::Analyzers},
     decimal::Factor,
     error::IndexError,
+    java_hash,
+    kept_order::Order,
     similarity::Similarities,
 };
 
@@ -30,6 +32,7 @@ pub use root::{Detection, Dynamic, Restricted};
 pub use shape::ShapeField;
 pub use templates::DynamicTemplate;
 pub use text::{Seeks, TextField};
+pub use unmapped::Unmapped;
 pub(crate) use values::{exact, uncoerced};
 
 /// OpenSearch's date format when a date field gives none; GET does not show it.
@@ -59,6 +62,9 @@ pub struct Mappings {
     /// `_routing.required` ([`routing`], ADR 0097).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub routing_required: bool,
+    /// What requests see of a document (ADR 0365).
+    #[serde(default, skip_serializing_if = "source::Shown::is_whole")]
+    pub source: source::Shown,
     /// Whether the index follows its fields' `index`, `doc_values` and `ignore_above` ([`access`], ADR 0112). One from
     /// a release that did not keeps every value searchable until it is reindexed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -69,6 +75,9 @@ pub struct Mappings {
     /// The analyzers of the index, which its settings define.
     #[serde(skip, default = "Analyzers::builtin")]
     pub analyzers: Arc<Analyzers>,
+    /// The order in which the index keeps its documents, which its settings define.
+    #[serde(skip)]
+    pub order: Order,
     /// The similarities of the index, which its settings define.
     #[serde(skip)]
     pub similarities: Arc<Similarities>,
@@ -78,6 +87,9 @@ pub struct Mappings {
     /// What searches its vectors, which its settings keep (`index.knn`).
     #[serde(skip)]
     pub knn: SearchedBy,
+    /// What a saved query takes a field for that they do not have, which its settings keep.
+    #[serde(skip)]
+    pub unmapped: Unmapped,
     /// What a search of a restricted user leaves out of them. Never stored.
     #[serde(skip)]
     pub restricted: Option<Restricted>,
@@ -97,6 +109,7 @@ pub struct MappingUpdate {
     pub options: Options,
     pub detection: Detection,
     pub routing_required: Option<bool>,
+    pub source: Option<source::Shown>,
 }
 
 impl MappingUpdate {
@@ -136,9 +149,10 @@ impl MappingUpdate {
                     join::settle(&mut update.properties, &mut update.options)?;
                 }
                 "_meta" if value.is_object() => update.meta = Some(value.clone()),
+                "_source" => update.source = Some(source::Shown::parse(value)?),
                 "_routing" => update.routing_required = Some(routing::parse(value)?),
                 key if update.detection.set(key, value)? => {}
-                _ => unsupported.push(format!("{key} : {value}")),
+                _ => unsupported.push(format!("{key} : {}", java_hash::shown(value))),
             }
         }
         if !unsupported.is_empty() {
@@ -161,6 +175,9 @@ impl MappingUpdate {
             out.insert("_meta".to_owned(), meta.clone());
         }
         routing::render(self.routing_required == Some(true), &mut out);
+        if let Some(source) = &self.source {
+            source.render(&mut out);
+        }
         self.detection.render(&mut out);
         out.insert(
             "properties".to_owned(),
@@ -208,6 +225,10 @@ pub enum FieldType {
     FlatObject,
     /// Points, lines and areas on the map ([`crate::geo::shape`]).
     GeoShape(ShapeField),
+    /// A place on a flat map ([`crate::geo::shape::plane`]).
+    XyPoint,
+    /// Points, lines and areas on a flat map.
+    XyShape(ShapeField),
     /// Ranges, whose ends are of this type ([`crate::ranges`]).
     Range(Box<FieldType>),
     /// A number that a `rank_feature` query scores by ([`crate::features`]).
@@ -236,6 +257,7 @@ impl Mappings {
             options: update.options,
             detection: update.detection,
             routing_required: update.routing_required.unwrap_or(false),
+            source: update.source.unwrap_or_default(),
             ..Self::default()
         })
     }
@@ -253,6 +275,7 @@ impl Mappings {
         }
         if let Some(root) = out.as_object_mut() {
             routing::render(self.routing_required, root);
+            self.source.render(root);
             self.detection.render(root);
         }
         if !self.properties.is_empty() {
@@ -269,20 +292,20 @@ fn parse_properties(
     prefix: &str,
     options: &mut Options,
 ) -> Result<Properties, IndexError> {
-    let fields = value.as_object().ok_or_else(|| {
-        IndexError::mapper_parsing(format!(
-            "Expected map for property [properties] but got [{value}]"
-        ))
-    })?;
+    let fields = match value {
+        Value::Object(fields) => fields,
+        // As in OpenSearch, which reads what an empty PHP array becomes.
+        Value::Array(items) if items.is_empty() => return Ok(Properties::new()),
+        _ => return Err(IndexError::parse("properties must be a map type")),
+    };
     let mut properties = Properties::new();
     for (name, field) in fields {
+        if field.as_array().is_some_and(Vec::is_empty) {
+            continue;
+        }
+        let name = field_name(name)?;
         let mut path = name.rsplit('.');
         let leaf = path.next().unwrap_or_default();
-        if leaf.is_empty() || name.starts_with('.') || name.contains("..") {
-            return Err(IndexError::mapper_parsing(format!(
-                "field name [{name}] cannot contain an empty segment"
-            )));
-        }
         let mut field = parse_field(leaf, &format!("{prefix}{name}"), field, options)?;
         let mut field_name = leaf;
         for parent in path {
@@ -292,6 +315,20 @@ fn parse_properties(
         insert_field(&mut properties, field_name, field)?;
     }
     Ok(properties)
+}
+
+/// The name of a field without the dots at its end, which OpenSearch does not see.
+fn field_name(name: &str) -> Result<&str, IndexError> {
+    let seen = name.trim_end_matches('.');
+    if seen.is_empty() && !name.is_empty() {
+        return Err(IndexError::mapper_parsing(format!(
+            "Invalid field name {name}"
+        )));
+    }
+    if seen.split('.').any(str::is_empty) {
+        return Err(IndexError::illegal_argument("name cannot be empty string"));
+    }
+    Ok(seen)
 }
 
 /// Adds `field` under `name`, merging two objects field by field. A field defined twice with different types is
@@ -344,12 +381,14 @@ pub mod multi;
 mod nesting;
 mod normalizer;
 mod options;
+mod plane;
 mod relation;
 mod render;
 mod root;
 pub mod routing;
 mod scaled;
 mod shape;
+pub mod source;
 mod templates;
 #[cfg(test)]
 mod tests;
@@ -357,6 +396,7 @@ mod text;
 mod token_count;
 mod types;
 pub mod typing;
+mod unmapped;
 mod values;
 mod wildcard;
 pub mod words;

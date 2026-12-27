@@ -1,7 +1,11 @@
 //! The `nested` query: its conditions hold within one object, with the scores and `inner_hits` of the objects that match.
 //! <https://docs.opensearch.org/3.10/query-dsl/joining/nested/>
 
+mod functions;
+mod inside;
+mod patterns;
 mod unmatched;
+mod words;
 
 use std::fmt::Write as _;
 

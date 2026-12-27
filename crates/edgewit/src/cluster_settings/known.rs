@@ -5,10 +5,14 @@ use edgewit_core::{error::IndexError, java_number, units};
 
 use super::lookup::MAX_SHARDS;
 use crate::{
+    alerting::comments,
+    async_search::limits,
     auto_create,
     error::OpenSearchError,
     guards, memory,
-    search::{pool, timeout},
+    ml::settings as ml,
+    relevance::settings as relevance,
+    search::{cancel, phases, pool, timeout},
 };
 
 /// How a setting's value is checked.
@@ -17,14 +21,22 @@ pub(super) enum Kind {
     Bool,
     /// A whole number at least this, no larger than Java's `int`.
     Int(i32),
+    /// A whole number from the first to the second.
+    Between(i32, i32),
     /// A number at least this.
     Double(f64),
     /// One of these words.
     OneOf(&'static [&'static str]),
     /// A time value such as `30s`, or `-1`.
     Time,
+    /// A time value that is not negative.
+    Length,
     /// `true`, `false` or a list of index patterns (ADR 0124).
     AutoCreate,
+    /// Only `false`: Edgewit does not have what `true` turns on.
+    Off,
+    /// A list of regular expressions (ADR 0340).
+    Expressions,
     /// Any text: a byte size or a percentage.
     Text,
     /// A disk watermark: a percentage, a ratio or a byte size (ADR 0054).
@@ -108,8 +120,49 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (MAX_CLAUSES, Kind::Int(1), "1024"),
     (ALLOW_EXPENSIVE, Kind::Bool, "true"),
     (timeout::DEFAULT, Kind::Time, "-1"),
+    (cancel::DEFAULT, Kind::Time, "-1"),
+    (phases::DEFAULT, Kind::Bool, "false"),
     ("search.max_buckets", Kind::Int(0), "65535"),
     (pool::QUEUE_SIZE, Kind::Int(i32::MIN), "1000"),
+    (relevance::ENABLED, Kind::Bool, "true"),
+    (relevance::SCHEDULES, Kind::Bool, "true"),
+    (relevance::SCHEDULE_TIMEOUT, Kind::Time, "60m"),
+    (relevance::SCHEDULE_INTERVAL, Kind::Time, "1s"),
+    (relevance::STATS, Kind::Bool, "true"),
+    (relevance::MOST_QUERIES, Kind::Int(i32::MIN), "1000"),
+    (ml::TRUSTED, Kind::Expressions, ml::DEFAULT_TRUSTED),
+    (ml::PRIVATE, Kind::Bool, "false"),
+    (ml::AUTO_DEPLOY, Kind::Bool, "true"),
+    (ml::REMOTE, Kind::Bool, "true"),
+    (ml::CONVERSATIONS, Kind::Bool, "true"),
+    (ml::GENERATED, Kind::Bool, "true"),
+    (ml::AGENTS, Kind::Bool, "true"),
+    (ml::AGENT_MEMORY, Kind::Bool, "true"),
+    (ml::RETENTION, Kind::Bool, "false"),
+    (ml::RETENTION_HOURS, Kind::Between(1, 168), "24"),
+    (ml::RETENTION_REST, Kind::Between(1, 60), "5"),
+    (ml::ORPHAN_DAYS, Kind::Between(1, 365), "7"),
+    (ml::WORDS_DAYS, Kind::Between(-1, 365), "-1"),
+    (ml::SESSION_DAYS, Kind::Between(-1, 3650), "-1"),
+    (ml::MOST_SESSIONS, Kind::Between(-1, 1_000_000), "-1"),
+    (ml::MOST_FACTS, Kind::Between(-1, 1_000_000), "-1"),
+    (ml::MOST_HISTORY, Kind::Between(-1, 10_000_000), "-1"),
+    (ml::MCP, Kind::Bool, "false"),
+    (ml::VIA_URL, Kind::Bool, "false"),
+    (ml::TRUSTED_URL, Kind::Text, ml::DEFAULT_TRUSTED_URL),
+    (ml::ML_NODES, Kind::Bool, "true"),
+    (ml::MEMORY, Kind::Int(0), "90"),
+    (ml::MODEL_ACCESS, Kind::Off, "false"),
+    (ml::CONNECTOR_ACCESS, Kind::Off, "false"),
+    (comments::ENABLED, Kind::Bool, "true"),
+    (comments::LONGEST, Kind::Int(0), "2000"),
+    (comments::MOST, Kind::Int(0), "500"),
+    (comments::SHOWN, Kind::Int(0), "3"),
+    (limits::KEEP_ALIVE, Kind::Length, "5d"),
+    (limits::RUNNING_TIME, Kind::Length, "12h"),
+    (limits::WAIT, Kind::Length, "1m"),
+    (limits::CONCURRENT, Kind::Int(0), "20"),
+    (limits::KEEP_FAILURES, Kind::Bool, "false"),
 ];
 
 /// How fast OpenSearch copies a shard to another node. Edgewit refuses it (ADR 0133).
@@ -132,20 +185,33 @@ fn unreadable(name: &str, text: &str) -> OpenSearchError {
     .into()
 }
 
+/// Refuses a value that is no whole number from `min` to `max`.
+fn whole(name: &str, text: &str, min: i32, max: i32) -> Result<(), OpenSearchError> {
+    let number: i32 = text.parse().map_err(|_| unreadable(name, text))?;
+    let limit = if number < min {
+        format!(">= {min}")
+    } else if number > max {
+        format!("<= {max}")
+    } else {
+        return Ok(());
+    };
+    Err(OpenSearchError::illegal_argument(format!(
+        "Failed to parse value [{text}] for setting [{name}] must be {limit}"
+    )))
+}
+
 /// Refuses a value its setting does not take, with OpenSearch's wording.
 pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
     let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
     match kind {
-        Kind::Bool if !matches!(text, "true" | "false") => refused(format!(
+        Kind::Off if text == "true" => refused(format!(
+            "[{name}] cannot be true: Edgewit does not limit who may use a connector or a model"
+        )),
+        Kind::Bool | Kind::Off if !matches!(text, "true" | "false") => refused(format!(
             "Failed to parse value [{text}] as only [true] or [false] are allowed."
         )),
-        Kind::Int(min) => match text.parse::<i32>() {
-            Err(_) => Err(unreadable(name, text)),
-            Ok(number) if number < min => refused(format!(
-                "Failed to parse value [{text}] for setting [{name}] must be >= {min}"
-            )),
-            Ok(_) => Ok(()),
-        },
+        Kind::Int(min) => whole(name, text, min, i32::MAX),
+        Kind::Between(min, max) => whole(name, text, min, max),
         Kind::Double(min) => match java_number::parse_double(text) {
             None => Err(unreadable(name, text)),
             Some(number) if number < min => refused(format!(
@@ -168,6 +234,9 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
             "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
         )),
         Kind::Time => Ok(units::time_value(name, text).map(|_| ())?),
+        Kind::Length if units::time_value(name, text)?.is_none() => refused(format!(
+            "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"
+        )),
         Kind::AutoCreate => auto_create::check(text).or_else(refused),
         _ => Ok(()),
     }

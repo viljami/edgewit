@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::{body, calendar::Rounding, histogram::Frame};
+use super::{body, calendar::Rounding, histogram::Frame, value_type::ValueType};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind},
@@ -50,6 +50,15 @@ impl Metric {
     }
 }
 
+/// How `percentiles` remembers its values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Sketch {
+    /// `tdigest`, with its `compression`.
+    Digest(f64),
+    /// `hdr`, with the digits it keeps.
+    Hdr(u8),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum AggKind {
     Metric(Metric),
@@ -58,7 +67,7 @@ pub enum AggKind {
         of: Vec<f64>,
         is_ranks: bool,
         keyed: bool,
-        compression: f64,
+        sketch: Sketch,
     },
     MedianAbsoluteDeviation {
         compression: f64,
@@ -100,7 +109,7 @@ pub enum AggKind {
     },
     IpRange(super::ip_range::IpRanges),
     GeoDistance(Box<super::geo_distance::Rings>),
-    /// `geohash_grid` or `geotile_grid`.
+    /// `geohash_grid`, `geotile_grid` or `geohex_grid`.
     Grid(super::grid::Cells),
     RareTerms(super::rare_terms::Rare),
     /// `significant_terms` or `significant_text`.
@@ -270,6 +279,8 @@ pub struct Source {
     pub field: Option<String>,
     pub missing: Option<Value>,
     pub format: Option<String>,
+    /// What the values are taken for.
+    pub value_type: Option<ValueType>,
     /// `extended_stats`' `sigma`, the number of standard deviations its bounds lie from the average (default 2).
     pub sigma: Option<f64>,
     /// Whether the documents without a value have a bucket of their own: `missing_bucket` of a `composite`.

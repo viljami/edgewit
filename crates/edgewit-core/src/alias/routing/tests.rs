@@ -40,6 +40,9 @@ fn indices() -> BTreeMap<String, IndexMeta> {
 #[case::a_pattern_follows_no_alias("on*", None, json!({}))]
 #[case::a_pattern_too("one,tw*", Some("9"), json!({"a": ["9"]}))]
 #[case::every_index("*", None, json!({}))]
+#[case::without_the_index("one,a*,-a", None, json!({"a": ["1"]}))]
+#[case::without_the_alias("one,a*,-one", None, json!({}))]
+#[case::without_an_alias("one,p*,-plain", None, json!({"a": ["1"]}))]
 #[case::all("_all", Some("1"), json!({"a": ["1"], "b": ["1"]}))]
 #[case::an_empty_routing_reads_nothing("a", Some(""), json!({"a": []}))]
 fn a_search_follows_its_aliases(

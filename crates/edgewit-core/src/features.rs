@@ -10,6 +10,14 @@ use crate::{aggs::render::java_double, error::IndexError, java_number, search::s
 /// How many bits of a `float` are cut.
 const CUT: u32 = 15;
 
+/// The path in the index of the number called `name` in the `rank_features` field `field`. A dot in the name is no step
+/// into an object, and a backslash would hide what is after it.
+#[must_use]
+pub fn path(field: &str, name: &str) -> String {
+    let name = name.replace('.', "\u{2}").replace('\\', "\u{3}");
+    format!("{field}.{name}")
+}
+
 /// The number in `value`, a number or a text, as Java's `floatValue` reads it.
 ///
 /// # Errors

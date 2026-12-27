@@ -69,7 +69,7 @@ fn of_type(kind: &str, skips: Skips) -> Option<Map<String, Value>> {
             json!({"null_value": null, "print_format": "strict_date_optional_time", "skip_list": false}),
         ],
         "ip" => vec![column, checked, json!({"null_value": null})],
-        "geo_point" => vec![
+        "geo_point" | "xy_point" => vec![
             boosted,
             column,
             checked,
@@ -80,6 +80,12 @@ fn of_type(kind: &str, skips: Skips) -> Option<Map<String, Value>> {
             column,
             checked,
             json!({"coerce": false, "ignore_z_value": true, "orientation": "RIGHT"}),
+        ],
+        "xy_shape" => vec![
+            boosted,
+            column,
+            checked,
+            json!({"doc_values": false, "coerce": false, "ignore_z_value": true, "orientation": "RIGHT"}),
         ],
         "date_range" => vec![
             boosted,

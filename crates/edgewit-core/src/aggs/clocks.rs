@@ -88,6 +88,7 @@ fn collector(agg: &Agg, mappings: &Mappings) -> &'static str {
         "ip_range" => "BinaryRangeAggregator",
         "geohash_grid" => "GeoHashGridAggregator",
         "geotile_grid" => "GeoTileGridAggregator",
+        "geohex_grid" => "GeoHexGridAggregator",
         "rare_terms" => "RareTermsAggregator",
         "significant_text" => "MapStringTermsAggregator",
         "sampler" => "SamplerAggregator",

@@ -262,7 +262,7 @@ fn cell(node: &Node) -> Result<i64, IndexError> {
     if let Ok(length) = text.parse() {
         return Ok(length);
     }
-    let metres = geo::metres(text).ok_or_else(|| IndexError::number_format(text))?;
+    let metres = geo::distance::metres(text)?;
     let length = hash::length_for(metres);
     if length > hash::LONGEST {
         return Err(IndexError::illegal_argument(format!(

@@ -10,6 +10,8 @@ use tantivy::{
     tokenizer::{Token, TokenStream, Tokenizer, TokenizerManager},
 };
 
+use objects::InObjects;
+
 use crate::{analysis::Analyzer, fields::Indexed, geo::shape::pieces::Indexable};
 
 /// The JSON field of analyzed `text` tokens.
@@ -20,6 +22,9 @@ pub const NORMS: &str = "_norms";
 pub const SHARED: char = '\u{1E}';
 /// End the names in [`NORMS`] of the west, east, south and north of a path's shapes, whose pieces are under the path itself.
 pub const SIDES: [&str; 4] = ["\u{1E}w", "\u{1E}e", "\u{1E}s", "\u{1E}n"];
+/// End the names in [`NORMS`] of two numbers for each `nested` object with a path's texts (ADR 0274): how many positions
+/// its texts take after those of the object before, and their length.
+pub const OBJECTS: [&str; 2] = ["\u{1E}p", "\u{1E}l"];
 /// The tokenizer of [`TEXT`].
 pub const TOKENIZER: &str = "edgewit_positioned";
 
@@ -57,8 +62,16 @@ pub fn json_objects(values: &[(String, Indexed)]) -> Option<(OwnedValue, OwnedVa
     }
     let mut texts = Vec::new();
     let mut norms = Vec::new();
+    let mut in_objects = objects::of(values);
     for (path, (analyzer, values)) in by_path {
-        let (encoded, length, shared) = encode(&values, analyzer);
+        let mut objects = in_objects.remove(path);
+        let (encoded, length, shared) = encode(&values, analyzer, objects.as_mut());
+        for (name, numbers) in OBJECTS
+            .iter()
+            .zip(objects.and_then(InObjects::told).into_iter().flatten())
+        {
+            norms.push((format!("{path}{name}"), numbers));
+        }
         // A value with no tokens still has a length (0), so `exists` matches it, as Lucene's norms do.
         texts.push((path.to_owned(), OwnedValue::Str(encoded)));
         norms.push((path.to_owned(), OwnedValue::I64(i64::from(length))));
@@ -100,12 +113,23 @@ fn shapes(values: &[(String, Indexed)], norms: &mut Vec<(String, OwnedValue)>) {
 
 /// One path's values as positioned tokens, and its length: how many positions have tokens, and how many tokens share the
 /// position of the one before. Lucene leaves these out of the length of a document, but not of the average one.
-fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32, u32) {
+/// `objects` learn where theirs are.
+fn encode(
+    values: &[&str],
+    analyzer: &Analyzer,
+    mut objects: Option<&mut InObjects>,
+) -> (String, u32, u32) {
     let mut encoded = String::new();
     let (mut length, mut shared) = (0_u32, 0_u32);
     let mut last = None;
     let mut seen = BTreeSet::new();
-    analyzer.each_of_values(values, |_, token| {
+    if analyzer.keeps_once() {
+        // A word is kept for the first of the objects that have it.
+        if let Some(objects) = &mut objects {
+            objects.give_up();
+        }
+    }
+    analyzer.each_of_values(values, |value, token| {
         if analyzer.keeps_once() && !seen.insert(token.text.clone()) {
             return;
         }
@@ -127,11 +151,14 @@ fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32, u32) {
                 .filter(|&c| c != TOKEN_SEP && c != POSITION_SEP),
         );
         // The length of a text whose words are kept once is how many it has, wherever they are.
+        let mut counted = times;
         if last == Some(token.position) && !analyzer.keeps_once() {
             shared += 1;
-            length += times - 1;
-        } else {
-            length += times;
+            counted -= 1;
+        }
+        length += counted;
+        if let Some(objects) = &mut objects {
+            objects.add(value, token.position, counted);
         }
         last = Some(token.position);
     });
@@ -193,6 +220,8 @@ impl TokenStream for PositionedStream<'_> {
         &mut self.token
     }
 }
+
+mod objects;
 
 #[cfg(test)]
 mod tests;

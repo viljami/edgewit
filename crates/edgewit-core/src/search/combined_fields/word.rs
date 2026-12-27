@@ -37,7 +37,7 @@ pub fn compile(ctx: &Context<'_>, word: &Word) -> Result<Compiled, IndexError> {
     for (path, weight) in &word.fields {
         let own = stats_of(ctx, path);
         let term = text_term(ctx, path, &word.word);
-        let of_field = held_by(ctx, stats.weighing, &term);
+        let of_field = held_by(ctx, path, stats.weighing, &term);
         held.documents = held.documents.max(of_field.documents);
         held.occurrences = combined::added(held.occurrences, of_field.occurrences, *weight);
         stats.doc_count = stats.doc_count.max(own.doc_count);

@@ -1,13 +1,18 @@
 //! Monitors and alerts (ADR 0195): `_plugins/_alerting`, as the plugin of OpenSearch answers it. What a monitor is and
-//! what a run of it makes of its alerts is `edgewit-alerting`; here are the API of the monitors ([`monitors`]) and the
-//! alerts ([`alerts`]), the file of the monitors ([`store`]), the indices of the alerts ([`kept`]) and the runs
-//! ([`run`]).
+//! what a run of it makes of its alerts is `edgewit-alerting`; here are the API of the monitors ([`monitors`]), the alerts
+//! ([`alerts`]) and the findings ([`findings`]), the file of the monitors ([`store`]), the indices of the others
+//! ([`kept`]) and the runs ([`run`]), with those over new documents apart ([`documents`]). [`workflows`] run monitors in order, and
+//! people write [`comments`] on alerts.
 
 pub mod alerts;
+pub mod comments;
+mod documents;
+pub mod findings;
 pub(crate) mod kept;
 pub mod monitors;
 pub mod run;
 pub mod store;
+pub mod workflows;
 
 use std::{
     collections::HashMap,
@@ -66,7 +71,8 @@ impl Alerting {
 
     /// Forgets the monitors that are not in `known`.
     fn forget(&self, known: &store::Monitors) {
-        let is_known = |id: &String| known.monitors.contains_key(id);
+        let is_known =
+            |id: &String| known.monitors.contains_key(id) || known.workflows.contains_key(id);
         let mut busy = self.busy.lock().unwrap_or_else(PoisonError::into_inner);
         busy.retain(|id, _| is_known(id));
         let mut ran = self.ran.lock().unwrap_or_else(PoisonError::into_inner);
@@ -91,6 +97,26 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::GET], routes!(alerts::list)))
         .routes(documented(&[Method::POST], routes!(alerts::acknowledge)))
         .routes(documented(&[Method::GET], routes!(alerts::stats)))
+        .routes(documented(&[Method::GET], routes!(findings::search)))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(comments::search, comments::search_post),
+        ))
+        .routes(documented(
+            &[Method::POST, Method::PUT, Method::DELETE],
+            routes!(comments::create, comments::update, comments::delete),
+        ))
+        .routes(documented(&[Method::POST], routes!(workflows::create)))
+        .routes(documented(
+            &[Method::GET, Method::PUT, Method::DELETE],
+            routes!(workflows::get, workflows::update, workflows::delete),
+        ))
+        .routes(documented(&[Method::POST], routes!(workflows::execute)))
+        .routes(documented(&[Method::GET], routes!(workflows::alerts::list)))
+        .routes(documented(
+            &[Method::POST],
+            routes!(workflows::alerts::acknowledge),
+        ))
 }
 
 /// The JSON of a request's body.

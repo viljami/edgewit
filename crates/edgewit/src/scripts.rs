@@ -14,6 +14,8 @@ use serde_json::json;
 
 use crate::{indices::blocking, params, render};
 
+pub mod languages;
+
 /// `cluster_manager_timeout` is that of [`crate::manager_timeout`].
 const PUT_PARAMS: &[&str] = &["context", "cluster_manager_timeout", "timeout"];
 const GET_PARAMS: &[&str] = &["cluster_manager_timeout"];

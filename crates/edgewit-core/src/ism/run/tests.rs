@@ -7,7 +7,7 @@ use rstest::rstest;
 use super::*;
 use crate::{
     catalog::Catalog,
-    ism::{Policy, budget::Storage, force_merge::Merge},
+    ism::{Policy, budget::Storage, calls::tests::asks_nothing, force_merge::Merge},
     sm::run::Listed,
 };
 
@@ -56,6 +56,8 @@ impl Disks for Repository<'_> {
         unreachable!("the policies have no disk budget")
     }
 }
+
+asks_nothing!(Repository<'_>);
 
 /// Runs `logs` under the policy `old` to the start of its snapshot, during which `then` happens: its entry afterwards.
 fn snapshotted(then: impl Fn(&Engine, &IndexMeta)) -> Managed {
@@ -123,7 +125,7 @@ fn action(index: usize, step: &str, status: &str) -> Managed {
         }),
         action: Some(ActionMeta {
             name: "snapshot".to_owned(),
-            start_time: 0,
+            start_time: Some(0),
             index,
             failed: false,
         }),
@@ -146,7 +148,10 @@ fn action(index: usize, step: &str, status: &str) -> Managed {
 #[case::failed(Managed { failed: true, ..action(0, snapshot::ATTEMPT, "failed") }, false)]
 #[case::done(Managed { policy_completed: true, ..action(0, snapshot::ATTEMPT, "completed") }, false)]
 fn whether_a_snapshot_is_next(#[case] managed: Managed, #[case] next: bool) {
-    assert_eq!(takes_snapshot(&managed), next);
+    assert_eq!(goes_out(&managed), next);
 }
 
-mod actions;
+pub(super) mod actions;
+mod asks;
+mod change;
+mod shrink;

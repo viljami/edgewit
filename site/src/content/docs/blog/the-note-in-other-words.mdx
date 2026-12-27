@@ -1,0 +1,84 @@
+---
+title: 'The note in other words'
+description: 'Edgewit now makes the vectors for semantic search itself: of each document as it comes in, and of each question. What used to be a program beside the server is a pipeline and a query.'
+date: 2026-12-26T12:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Somebody searches for "engine is overheating". The note says "Motor too hot to touch after an hour". Until now, a program of yours had to stand between the two.'
+---
+
+Somebody searches the notes of a building for "engine is overheating". The note that helps says "Motor too hot to touch after
+an hour".
+
+[Edgewit finds it](../search-by-meaning/) when both are vectors, made by a model that knows that a motor is an engine. That part
+has worked since 12.1. The part we did not talk about much was the program in between. It took each note, asked the model, put
+the vector into the document, and only then wrote it. It did the same for each search. It had to know the model, hold its key, and
+wait when the model was busy. Every application that wrote or searched needed it.
+
+That program is gone. Edgewit asks the model.
+
+## Say once what gets a vector
+
+```json
+PUT _ingest/pipeline/embed
+{
+  "processors": [
+    { "text_embedding": { "model_id": "embedder", "field_map": { "note": "note_vector" }, "batch_size": 32 } }
+  ]
+}
+```
+
+Make that the default pipeline of the index, and whoever writes a note writes a note:
+
+```json
+POST notes/_doc
+{ "note": "Motor too hot to touch after an hour" }
+```
+
+## Ask in words
+
+```json
+POST notes/_search
+{ "query": { "neural": { "note_vector": { "query_text": "engine is overheating", "model_id": "embedder", "k": 5 } } } }
+```
+
+A search pipeline can fill in `model_id`. The application then sends a text and a field, and does not know that there is a model.
+
+`embedder` is a model [behind a connector](../../guides/models/): at OpenAI, Cohere or Amazon Bedrock, or on a machine in your own
+network, where the notes stay. The key is in one place, and Edgewit never shows it again.
+
+## A model is far away
+
+The hard part was waiting. Edgewit's pipelines are fast because they do nothing but compute: a document goes in, a document comes
+out. A model takes a tenth of a second for an answer. A thousand notes, one after the other, are 100 seconds of doing nothing.
+
+So a document does not wait in its pipeline. The first time through, the processor writes down which texts it needs and gives up.
+When enough documents have done so, Edgewit asks the model for all their texts, several requests at once. Then those documents go
+through the pipeline again, and this time the answers are there. Running a pipeline twice costs microseconds.
+
+We wrote 1,000 notes with one `_bulk`, to a model server that takes 100 ms for each answer:
+
+| Documents in a request | Requests | Time |
+|---|---|---|
+| 1, OpenSearch's default | 1,000 | 14.6 s |
+| 32 | 32 | 1.4 s |
+
+`batch_size` is the one option worth remembering. `skip_existing` is the second: a document that is written again with the same text
+keeps its vector, and the model is not asked, or paid, twice.
+
+## Long texts, in parts
+
+One vector for a manual of 80 pages says "this is a manual". `text_chunking` cuts it first, after so many words, so many
+characters, or at each empty line. Each part gets its own vector, and the manual is found by the page that answers the question.
+
+## As in OpenSearch, and where not
+
+`text_embedding`, `text_chunking`, `neural` and `neural_query_enricher` are those of OpenSearch's neural search plugin. We sent
+about 150 requests to OpenSearch 3.10.1 and to Edgewit, wrong ones too, and compared the answers. Where Edgewit differs on
+purpose, the [compatibility page](../../reference/compatibility/) says so.
+
+One limit to know: a partial update with `_update` does not run pipelines in Edgewit yet, so a text that is changed that way keeps its
+old vector. Write the whole document.
+
+What comes next is on the [roadmap](../../project/roadmap/): models that run inside Edgewit, for the places where there is no
+network to reach another one. The guide to [search by meaning](../../guides/semantic-search/) has everything you need to start.

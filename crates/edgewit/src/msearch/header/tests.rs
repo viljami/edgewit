@@ -11,6 +11,8 @@ fn header(index: &str) -> Header {
         routing: None,
         search_type: None,
         options: Vec::new(),
+        limit: None,
+        phases: false,
     }
 }
 
@@ -78,12 +80,22 @@ fn options_without_an_effect_are_taken() {
         "request_cache": true,
         "allow_partial_search_results": "false",
         "ccs_minimize_roundtrips": false,
-        "phase_took": "true",
-        "cancel_after_time_interval": "5s",
         "preference": "_local",
     });
     assert_eq!(read(&sent.to_string(), "logs").unwrap(), header("logs"));
-    assert!(read(r#"{"cancel_after_time_interval":5}"#, "logs").is_ok());
+}
+
+#[rstest]
+#[case::text(json!("5ms"), json!("true"))]
+#[case::number(json!(5), json!(true))]
+fn a_limit_and_the_phases_are_read(#[case] limit: Value, #[case] phases: Value) {
+    let sent = json!({"cancel_after_time_interval": limit, "phase_took": phases});
+    let expected = Header {
+        limit: Some(Duration::from_millis(5)),
+        phases: true,
+        ..header("logs")
+    };
+    assert_eq!(read(&sent.to_string(), "logs").unwrap(), expected);
 }
 
 /// OpenSearch 3.10's refusals, and the cause it gives.
@@ -97,7 +109,7 @@ fn options_without_an_effect_are_taken() {
 #[case::cancel(json!({"cancel_after_time_interval": "x"}), "failed to parse setting [XContentMapValues.nodeTimeValue] with value [x] as a time value: unit is missing or unrecognized", None)]
 #[case::states(json!({"expand_wildcards": 1}), "No valid expand wildcard value [1]", None)]
 #[case::key(json!({"size": 1}), "key [size] is not supported in the metadata section", None)]
-#[case::no_object(json!([]), "the header must be an object", None)]
+#[case::no_object(json!([1]), "the header must be an object", None)]
 fn a_header_with_a_mistake_is_refused(
     #[case] sent: Value,
     #[case] reason: &str,

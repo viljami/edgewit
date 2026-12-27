@@ -2,7 +2,7 @@
 
 use tantivy::query::{AllQuery, BooleanQuery, EmptyQuery, Occur};
 
-use super::{Compiled, Context, access::is_searchable, constant, shard_error};
+use super::{Compiled, Context, access::is_searchable, constant};
 use crate::search::{
     column::{ColumnQuery, Test},
     multi_match::expand,
@@ -12,6 +12,7 @@ use crate::{
     error::IndexError,
     fields,
     mapping::{FieldType, Mappings, Properties, typing::Typed},
+    search::uncreated,
     store::{FIELDS, NORMS},
 };
 
@@ -27,8 +28,8 @@ pub fn query(ctx: &Context<'_>, path: &str, boost: f32) -> Result<Compiled, Inde
         ..*ctx
     };
     if let Some(FieldType::RankFeatures) = fields::lookup(ctx.mappings, path) {
-        let why = "failed to create query: [rank_features] fields do not support [exists] queries";
-        return Err(shard_error(ctx, why.to_owned()));
+        let why = "[rank_features] fields do not support [exists] queries";
+        return Err(uncreated::refused(ctx, why));
     }
     if let Some(parts) = ctx.mappings.typed_parts(path) {
         match parts.on {
@@ -39,7 +40,7 @@ pub fn query(ctx: &Context<'_>, path: &str, boost: f32) -> Result<Compiled, Inde
             }
             Typed::Runs(_) => return Ok(Box::new(EmptyQuery)),
             Typed::Starts(_) => {
-                return Err(shard_error(ctx, "failed to create query: null".to_owned()));
+                return Err(uncreated::refused(ctx, "null".to_owned()));
             }
         }
     }
@@ -52,7 +53,7 @@ pub fn exists(ctx: &Context<'_>, path: &str, boost: f32) -> Compiled {
     if in_every_document(path) {
         return constant(Box::new(AllQuery), boost);
     }
-    if !path.contains('*') && fields::lookup(ctx.mappings, path).is_none() {
+    if !path.contains('*') && fields::mapped(ctx.mappings, path).is_none() {
         return Box::new(EmptyQuery);
     }
     any_of(ctx, leaves(ctx.mappings, path), boost)

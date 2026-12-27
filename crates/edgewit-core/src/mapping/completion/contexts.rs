@@ -118,7 +118,7 @@ fn precision(value: &Value) -> Result<i32, IndexError> {
         return length.ok_or_else(|| IndexError::number_format(&params::text(value)));
     }
     let text = params::text(value);
-    let metres = geo::metres(&text).ok_or_else(|| IndexError::number_format(&text))?;
+    let metres = geo::distance::metres(&text)?;
     let length = geo::hash::length_for(metres);
     // The cells are as large as the distance at most.
     let shorter = geo::hash::diagonal(length) < metres;

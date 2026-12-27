@@ -1,0 +1,127 @@
+---
+source: crates/edgewit-e2e/tests/compat/learning_to_rank.rs
+expression: shown
+---
+{
+  "named": [
+    [
+      "2",
+      [
+        {
+          "first": [
+            {
+              "name": "title",
+              "value": 0.382
+            },
+            {
+              "name": "body",
+              "value": 0.4252
+            },
+            {
+              "name": "both",
+              "value": 1.6184
+            }
+          ],
+          "of": [
+            {
+              "name": "title",
+              "value": 0.382
+            },
+            {
+              "name": "body",
+              "value": 0.4252
+            },
+            {
+              "name": "both",
+              "value": 1.6184
+            }
+          ]
+        }
+      ],
+      [
+        "of"
+      ]
+    ],
+    [
+      "4",
+      [
+        {
+          "first": [
+            {
+              "name": "title"
+            },
+            {
+              "name": "body"
+            },
+            {
+              "name": "both",
+              "value": 0.5
+            }
+          ],
+          "of": [
+            {
+              "name": "title",
+              "value": 0.0
+            },
+            {
+              "name": "body",
+              "value": 0.0
+            },
+            {
+              "name": "both",
+              "value": 0.5
+            }
+          ]
+        }
+      ],
+      [
+        "of"
+      ]
+    ]
+  ],
+  "rescored": [
+    [
+      "2",
+      [
+        {
+          "rescore[0]": [
+            {
+              "name": "title",
+              "value": 0.382
+            },
+            {
+              "name": "body",
+              "value": 0.4252
+            },
+            {
+              "name": "both",
+              "value": 1.6184
+            }
+          ]
+        }
+      ],
+      null
+    ],
+    [
+      "3",
+      [
+        {
+          "rescore[0]": [
+            {
+              "name": "title"
+            },
+            {
+              "name": "body",
+              "value": 0.253
+            },
+            {
+              "name": "both",
+              "value": 0.7255
+            }
+          ]
+        }
+      ],
+      null
+    ]
+  ]
+}

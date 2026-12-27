@@ -5,6 +5,8 @@
 
 pub mod apply;
 pub mod batch;
+pub(crate) mod models;
+mod several;
 pub mod simulate;
 
 use std::{convert::Infallible, sync::Arc};
@@ -48,6 +50,8 @@ pub struct Ingest {
     pub(crate) caller: Option<Arc<Subject>>,
     /// What the write counts for in the node's memory; `None` for one of the node itself.
     pub(crate) held: Option<Arc<Held>>,
+    /// The models that processors ask.
+    pub(crate) models: models::Asker,
 }
 
 /// Where a write is when its pipelines would run (ADR 0157).
@@ -74,6 +78,7 @@ impl FromRef<AppState> for Ingest {
             auto_create: AutoCreate::from_ref(state),
             caller: None,
             held: None,
+            models: models::Asker(Arc::clone(&state.node)),
         }
     }
 }

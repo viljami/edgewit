@@ -140,7 +140,7 @@ impl Shared {
 
     fn read(&mut self, param: &Field) -> Result<(), IndexError> {
         match param.name.as_str() {
-            _ if param.value.kind == Kind::Null => {}
+            _ if query::is_nothing(&param.value) => {}
             "query" if param.value.fields().is_some() => {
                 let (query, found) = named::collecting(|| query::parse(&param.value));
                 self.query = Some(query?);
@@ -153,6 +153,13 @@ impl Shared {
             "ignore_unmapped" if is_value(param) => self.ignore_unmapped = flag(param)?,
             "boost" if is_value(param) => self.boost = boost(self.name, &param.value)?,
             "_name" if is_value(param) => {}
+            "query" => {
+                return Err(query::unsupported_at(
+                    self.name,
+                    param,
+                    query::one_further(&param.value),
+                ));
+            }
             _ => return Err(unsupported(self.name, param)),
         }
         Ok(())

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use http::{Method, StatusCode};
 use serde_json::json;
 
-use super::{Cluster, slow};
+use super::{Cluster, cpu, slow};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn every_node_stops_at_the_timeout_and_when_the_client_leaves() {
@@ -37,6 +37,20 @@ async fn every_node_stops_at_the_timeout_and_when_the_client_leaves() {
     assert_eq!(refused["error"]["caused_by"]["reason"], "Time exceeded");
 
     let forever = slow::search(&json!({}));
+    let path = "/slow/_search?cancel_after_time_interval=300ms";
+    let (status, refused) = cluster.call(at, Method::POST, path, Some(&forever)).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{refused}");
+    let several = format!("{{\"cancel_after_time_interval\": \"300ms\"}}\n{forever}\n");
+    let (_, answer) = cluster
+        .call(at, Method::POST, "/slow/_msearch", Some(&several))
+        .await;
+    for error in [&refused["error"], &answer["responses"][0]["error"]] {
+        assert_eq!(
+            error["failed_shards"][0]["reason"]["reason"],
+            "cancelled task with reason: Cancellation timeout of 300ms is expired"
+        );
+    }
+
     let left = cluster.try_call(at, Method::POST, "/slow/_search", Some(&forever));
     let left = tokio::time::timeout(Duration::from_millis(500), left).await;
     assert!(left.is_err(), "the search ended before its client left");
@@ -47,7 +61,7 @@ async fn every_node_stops_at_the_timeout_and_when_the_client_leaves() {
             .iter()
             .map(|node| {
                 let child = node.child.as_ref().expect("a running node");
-                slow::cpu_ticks(child.id().expect("a process id"))
+                cpu::ticks(child.id().expect("a process id"))
             })
             .collect()
     };

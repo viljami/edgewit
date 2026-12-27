@@ -103,3 +103,48 @@ async fn an_index_limit_of_shards_per_node_is_shown_and_changes_on_an_open_index
     delete_index_quietly(&name).await;
     assert_eq!((created, changed), (json!("2"), json!("3")));
 }
+
+/// `index.routing.{allocation,rebalance}.enable` (ADR 0308).
+#[rstest]
+#[case::a_word(json!("x"), "X")]
+#[case::empty(json!(""), "")]
+#[case::a_number(json!(1), "1")]
+#[case::replicas_are_not_allocated_alone(json!("some"), "SOME")]
+#[tokio::test]
+async fn an_index_enables_only_known_copies(#[case] value: Value, #[case] shown: &str) {
+    for kind in ["allocation", "rebalance"] {
+        let setting = format!("index.routing.{kind}.enable");
+        let body = json!({"settings": {setting: value}}).to_string();
+        let refusal = refused("PUT", &format!("/{}", unique_name("enable")), Some(&body)).await;
+        let reason = format!("Illegal {kind}.enable value [{shown}]");
+        let kind = "illegal_argument_exception".to_owned();
+        assert_eq!(refusal, (400, kind, reason));
+    }
+}
+
+#[tokio::test]
+async fn what_an_index_enables_is_shown_as_given_and_changes_on_an_open_index() {
+    let name = unique_name("enable");
+    let (allocation, rebalance) = (
+        "index.routing.allocation.enable",
+        "index.routing.rebalance.enable",
+    );
+    let body = json!({"settings": {"number_of_replicas": 0, allocation: "PRIMARIES", rebalance: "replicas"}});
+    assert!(put_index(&name, Some(&body)).await.status().is_success());
+    let path = format!("/{name}/_settings?flat_settings=true&include_defaults=true");
+    let shown = |settings: &Value, part: &str| {
+        let settings = &settings[&name][part];
+        [allocation, rebalance].map(|key| settings[key].clone())
+    };
+    let created = ok("GET", &path, None).await;
+    let change = json!({allocation: null, rebalance: "none"}).to_string();
+    ok("PUT", &format!("/{name}/_settings"), Some(&change)).await;
+    let changed = ok("GET", &path, None).await;
+    delete_index_quietly(&name).await;
+    assert_eq!(
+        shown(&created, "settings"),
+        [json!("PRIMARIES"), json!("replicas")]
+    );
+    assert_eq!(shown(&changed, "settings"), [Value::Null, json!("none")]);
+    assert_eq!(shown(&changed, "defaults"), [json!("all"), Value::Null]);
+}

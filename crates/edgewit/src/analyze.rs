@@ -96,7 +96,8 @@ async fn answer(
 ) -> Result<Response, Response> {
     params::check(uri, query, &[])?;
     let pretty = render::is_pretty(query)?;
-    let request = analysis::request::parse(body, index.is_some()).map_err(OpenSearchError::from)?;
+    let mut request =
+        analysis::request::parse(body, index.is_some()).map_err(OpenSearchError::from)?;
     let answer = blocking(move || {
         let meta = match (catalog, index) {
             (Some(catalog), Some(index)) => {
@@ -106,6 +107,9 @@ async fn answer(
             }
             _ => None,
         };
+        if let Some(meta) = &meta {
+            request.max_tokens = meta.settings.max_tokens();
+        }
         analysis::run::analyze(&request, meta.as_ref().map(|meta| &meta.mappings))
     })
     .await?;

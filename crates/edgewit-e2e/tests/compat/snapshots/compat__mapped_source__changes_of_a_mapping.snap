@@ -1,0 +1,91 @@
+---
+source: crates/edgewit-e2e/tests/compat/mapped_source.rs
+expression: changes
+---
+[
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID",
+      "shards_acknowledged": true
+    },
+    "request": "PUT /ID",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Mapper for [_source] conflicts with existing mapper:\n\tCannot update parameter [excludes] from [[a, b.*]] to [[]]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [_source] conflicts with existing mapper:\n\tCannot update parameter [excludes] from [[a, b.*]] to [[]]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Mapper for [_source] conflicts with existing mapper:\n\tCannot update parameter [enabled] from [true] to [false]\n\tCannot update parameter [includes] from [[]] to [[c]]\n\tCannot update parameter [excludes] from [[a, b.*]] to [[]]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [_source] conflicts with existing mapper:\n\tCannot update parameter [enabled] from [true] to [false]\n\tCannot update parameter [includes] from [[]] to [[c]]\n\tCannot update parameter [excludes] from [[a, b.*]] to [[]]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "ID": {
+        "mappings": {
+          "_source": {
+            "excludes": [
+              "a",
+              "b.*"
+            ]
+          },
+          "properties": {
+            "a": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    },
+    "request": "GET /ID/_mapping",
+    "status": 200
+  }
+]

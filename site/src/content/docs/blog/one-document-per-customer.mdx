@@ -1,0 +1,62 @@
+---
+title: 'One document per customer'
+description: 'Edgewit now has OpenSearch''s index transforms: a small index with one document for each customer, sensor or day, kept up to date as new documents come.'
+date: 2026-12-26T21:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Your index knows every sale. The question is about customers. A transform keeps the answer ready, and works only on what changed.'
+---
+
+An index of sales answers questions about sales. Then somebody asks for the ten customers who spent the most and have not
+been back since October. That is a question about customers, and there is no document about a customer. You can compute it
+from every sale, each time, or keep a second index by hand and hope that nothing ever goes out of step.
+
+## Let the index do it
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT \
+  localhost:9200/_plugins/_transform/customers \
+  -H 'content-type: application/json' -d '{"transform": {
+  "description": "What each customer bought",
+  "source_index": "sales",
+  "target_index": "customers",
+  "continuous": true,
+  "schedule": {"interval": {"period": 1, "unit": "Minutes"}},
+  "page_size": 1000,
+  "groups": [{"terms": {"source_field": "customer"}}],
+  "aggregations": {
+    "spent": {"sum": {"field": "price"}},
+    "last_seen": {"max": {"field": "at"}}
+  }
+}}'
+```
+
+A minute later there is an index `customers` with a document for each one: what they spent, when they were last seen, and
+how many sales that is. It is a plain index. The question from above is a `range` on `last_seen` and a `sort` on `spent`,
+and it takes a millisecond.
+
+## Only what changed
+
+Every minute the transform looks at what was written since the last time. A hundred new sales by thirty customers mean
+thirty documents to compute again. The others stay as they are. That is what makes it fit a small machine: the work
+follows the new documents, not the size of the index.
+
+It does not lose its place either. How far it is lives on the disk, so a restart goes on from there, and in a cluster
+another node takes over when the manager goes away.
+
+## It sees what you see
+
+A transform reads with the rights of the user who wrote it, and with the ones that user has today. If a role hides a field
+or some of the documents, they are not in the target. A summary is a popular way for data to leave the place where it was
+protected, and here it cannot.
+
+## Try before you write
+
+`POST /_plugins/_transform/_preview` takes the same body and shows the first ten documents, without writing any. It is the
+quickest way to find out that you wanted `avg` and not `sum`.
+
+The API, the answers and the documents are those of OpenSearch, compared with version 3.10.1. One aggregation is missing,
+`scripted_metric`. The [guide](../../guides/transforms/) has the schedules, the groups and the permissions.
+
+Which question do you ask your sales, readings or logs every week? It probably has a noun in it that has no document yet.
+Preview that one.

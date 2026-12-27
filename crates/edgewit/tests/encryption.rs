@@ -230,6 +230,7 @@ fn a_node_with_data_encrypts_it_at_the_first_start_with_a_key(place: Place) {
 /// People put them there themselves, before and after the first start.
 #[rstest]
 #[case::databases_of_the_geoip_processor("ingest-geoip", "a.mmdb")]
+#[case::models("_ml/models/0", "model.onnx")]
 #[case::dictionaries_of_analyzers("analysis/hunspell/en", "en.dic")]
 fn files_of_people_stay_as_they_are(place: Place, #[case] folder: &str, #[case] file: &str) {
     let folder = format!("data/{folder}");

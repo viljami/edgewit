@@ -1,11 +1,49 @@
 //! The fixed tantivy schema of every index (ADR 0006, 0008).
 
-use tantivy::schema::{
-    FAST, Field, IndexRecordOption, JsonObjectOptions, STORED, Schema, TextFieldIndexing,
-    TextOptions,
+use tantivy::{
+    IndexSortByField, Order,
+    schema::{
+        FAST, Field, IndexRecordOption, JsonObjectOptions, STORED, Schema, TextFieldIndexing,
+        TextOptions,
+    },
 };
 
 use super::{FIELDS, NORMS, SEQ_NO, TEXT, text};
+use crate::{kept_order, search::sort::SortField};
+
+/// The key that the documents of an index with `index.sort` are ordered by (ADR 0273).
+const ORDER: &str = "_order";
+
+/// How tantivy orders the documents of an index with [`ORDER`].
+pub(super) fn by_order() -> IndexSortByField {
+    IndexSortByField {
+        field: ORDER.to_owned(),
+        order: Order::Asc,
+    }
+}
+
+/// The key's field, when `schema` has one.
+pub(crate) fn order_of(schema: &Schema) -> Option<Field> {
+    schema.get_field(ORDER).ok()
+}
+
+/// What [`fixed`] has, and the key of an index that is ordered by `fields`, if any.
+pub(super) fn ordered(fields: &[SortField]) -> Schema {
+    let (fixed, _) = fixed();
+    if fields.is_empty() {
+        return fixed;
+    }
+    let mut schema = Schema::builder();
+    for (_, entry) in fixed.fields() {
+        schema.add_field(entry.clone());
+    }
+    if kept_order::is_number(fields) {
+        schema.add_u64_field(ORDER, FAST);
+    } else {
+        schema.add_bytes_field(ORDER, FAST);
+    }
+    schema.build()
+}
 
 /// The schema and its fields: `_id`, `_source`, `_version`, `_seq_no`, [`FIELDS`], [`TEXT`] and [`NORMS`].
 pub(super) fn fixed() -> (Schema, [Field; 7]) {

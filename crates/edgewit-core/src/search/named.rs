@@ -54,6 +54,7 @@ const BY_FIELD: &[&str] = &[
     "regexp",
     "fuzzy",
     "terms_set",
+    "neural_sparse",
 ];
 
 thread_local! {

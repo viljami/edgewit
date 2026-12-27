@@ -18,6 +18,10 @@ use super::{
     collect::{Hit, best},
     collect_target,
     highlight::Markers,
+    hybrid::{
+        fused::{Found, fuse, higher},
+        gathered::Legs,
+    },
     nested::inner_hits,
     now,
     profile::{self, Profile},
@@ -34,6 +38,7 @@ use crate::{
     catalog::IndexMeta,
     error::IndexError,
     shard::Shard,
+    slow_log::searches::Times,
     stop,
 };
 
@@ -208,6 +213,7 @@ fn placed(
     let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
     let searchers = statistics::searchers(targets, request);
     let mut markers = Markers::of(request);
+    let mut times = Times::new(targets, request);
     let mut partials = Vec::with_capacity(targets.len());
     for (target, (meta, shard)) in targets.iter().enumerate() {
         if target > 0 && stop::now() {
@@ -223,21 +229,30 @@ fn placed(
             target,
             place: places.get(target).copied().unwrap_or(target),
             peers: Peers::of(request, &searchers),
+            is_alone: false,
             charge: &charge,
             clocks: None,
         };
         let started = std::time::Instant::now();
         let result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
-        shard.counters.query(started.elapsed(), &request.stats);
+        let took = started.elapsed();
+        shard.counters.query(took, &request.stats);
         let (collected, shard_aggs) = result.map_err(|err| err.on_shard(&meta.name))?;
+        times.searched(took, collected.total);
+        let fetching = std::time::Instant::now();
         let mut hits = collected.hits;
-        best(&fields, &mut hits, keep);
+        let legs = collected.legs;
+        // Of a `hybrid` the shard cannot say which hits are the best.
+        if legs.is_none() {
+            best(&fields, &mut hits, keep);
+        }
         let mut shown = hits
             .iter()
             .map(|hit| render_hit(targets, request, &fields, hit, field_sorted, &mut markers))
             .collect::<Result<Vec<_>, IndexError>>()?;
         inner_hits::add(targets, &request.hits_query(), &hits, now, &mut shown)?;
         annotate::add(targets, request, &hits, now, &mut shown)?;
+        times.fetched(fetching.elapsed(), hits.iter().map(|hit| hit.target));
         let hits = hits
             .iter()
             .zip(shown)
@@ -264,7 +279,7 @@ fn placed(
             },
             max_score: collected.max_score,
             hits,
-            aggs: shard_aggs.map(|(_, states)| states),
+            aggs: with_legs(shard_aggs.map(|(_, states)| states), legs),
         });
     }
     Ok(partials)
@@ -294,6 +309,31 @@ pub fn reduce(
     })
 }
 
+/// `states` with the `legs` of a `hybrid` after them.
+fn with_legs(states: Option<Vec<State>>, legs: Option<Legs>) -> Option<Vec<State>> {
+    let Some(legs) = legs else {
+        return states;
+    };
+    let mut states = states.unwrap_or_default();
+    states.push(State::Legs(legs));
+    Some(states)
+}
+
+/// What each query of a `hybrid` kept on each shard, where [`with_legs`] put it.
+fn legs_of(partials: &mut [ShardPartial]) -> Vec<Legs> {
+    let take = |partial: &mut ShardPartial| {
+        let states = partial.aggs.as_mut()?;
+        match states.pop_if(|state| matches!(state, State::Legs(_))) {
+            Some(State::Legs(legs)) => Some(legs),
+            _ => None,
+        }
+    };
+    let legs = partials
+        .iter_mut()
+        .map(|partial| take(partial).unwrap_or_default());
+    legs.collect()
+}
+
 /// Leaves the first of the sorted `hits`, as each was `rendered`, for each value of `field`.
 fn keep_best(hits: &mut Vec<Hit>, rendered: &HashMap<(usize, u64), String>, field: &str) {
     let mut seen = std::collections::HashSet::new();
@@ -313,6 +353,7 @@ fn reduced(
 ) -> Result<SearchResult, IndexError> {
     let charge = Charge::new();
     let suggest = suggested(&mut partials, request)?;
+    let legs = legs_of(&mut partials);
     let window = request.from.saturating_add(request.size);
     let first = partials
         .first()
@@ -343,10 +384,7 @@ fn reduced(
         }
         total += partial.total.count;
         stopped |= partial.total.stopped;
-        max_score = match (max_score, partial.max_score) {
-            (Some(a), Some(b)) => Some(f32::max(a, b)),
-            (a, b) => a.or(b),
-        };
+        max_score = higher(max_score, partial.max_score);
         for hit in std::mem::take(&mut partial.hits) {
             rendered.insert((target, hit.global), hit.rendered);
             hits.push(Hit {
@@ -360,6 +398,8 @@ fn reduced(
             });
         }
     }
+    let found = Found { total, max_score };
+    let Found { total, max_score } = fuse(request, &mut hits, legs, found)?;
     match &request.collapse {
         Some(collapse) => {
             best(&fields, &mut hits, usize::MAX);
@@ -375,10 +415,13 @@ fn reduced(
             let text = rendered
                 .remove(&(hit.target, hit.global))
                 .unwrap_or_default();
-            serde_json::from_str(&text).unwrap_or(Value::Null)
+            let mut shown: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+            if request.hybrid.is_some() && scoring {
+                shown["_score"] = score_value(hit.score);
+            }
+            shown
         })
         .collect();
-    let show_max = request.size > 0 && scoring;
     let mut aggregations = aggregated
         .map(|reduction| reduction.finish(&charge))
         .transpose()?;
@@ -396,7 +439,9 @@ fn reduced(
     }
     Ok(SearchResult {
         total: request.shown_total(total),
-        max_score: max_score.filter(|_| show_max).map(score_value),
+        max_score: max_score
+            .filter(|_| request.shows_max_score())
+            .map(score_value),
         hits: page,
         shards: partials.len(),
         aggregations,

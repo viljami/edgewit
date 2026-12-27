@@ -12,6 +12,16 @@ const PREFIX: &str = "EDGEWIT_NOTIFICATIONS__EMAIL__";
 
 const FIELDS: &[&str] = &["host", "username", "password", "password_file"];
 
+/// What a list of hosts may hold.
+pub(super) const HOSTS: &str = "lists hosts, addresses, and networks such as 10.0.0.0/8";
+
+/// Whether an entry of a list of hosts is neither a host nor a network.
+pub(super) fn is_wrong(hosts: &[String]) -> bool {
+    hosts.iter().any(|entry| {
+        entry.is_empty() || (entry.contains('/') && edgewit_core::ip::cidr(entry).is_none())
+    })
+}
+
 /// `notifications.*`.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -57,12 +67,8 @@ impl Notifications {
     /// Why these settings cannot work: the key at fault and the reason.
     #[must_use]
     pub fn check(&self, data_dir: &Path) -> Option<(String, String)> {
-        let wrong = |entry: &&String| {
-            entry.is_empty() || (entry.contains('/') && edgewit_core::ip::cidr(entry).is_none())
-        };
-        if self.host_deny_list.iter().any(|entry| wrong(&entry)) {
-            let reason = "lists hosts, addresses, and networks such as 10.0.0.0/8";
-            return Some(("notifications.host_deny_list".to_owned(), reason.to_owned()));
+        if is_wrong(&self.host_deny_list) {
+            return Some(("notifications.host_deny_list".to_owned(), HOSTS.to_owned()));
         }
         self.email.iter().find_map(|(name, account)| {
             let (field, reason) = account.check(data_dir)?;

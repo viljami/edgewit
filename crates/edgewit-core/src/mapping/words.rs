@@ -406,9 +406,14 @@ impl Mappings {
     #[must_use]
     pub fn keeps_offsets(&self, path: &str) -> bool {
         self.param(path, INDEX_OPTIONS).and_then(Value::as_str) == Some("offsets")
-            || self
-                .term_vector(path)
-                .is_some_and(|kept| kept.contains("offsets"))
+            || self.keeps_vectors(path)
+    }
+
+    /// Whether OpenSearch keeps the words of each document of the `text` field at `path`, and where they stand in it.
+    #[must_use]
+    pub fn keeps_vectors(&self, path: &str) -> bool {
+        self.term_vector(path)
+            .is_some_and(|kept| kept.contains("offsets"))
     }
 
     /// What `term_vector` keeps of each word of the `text` field at `path`; `None` when it keeps nothing.

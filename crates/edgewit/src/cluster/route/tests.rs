@@ -13,6 +13,14 @@ fn document(index: &str, id: &str) -> Kind {
 
 #[rstest]
 #[case::create_index(Method::PUT, "/logs", Kind::Metadata)]
+#[case::make_a_connector(Method::POST, "/_plugins/_ml/connectors/_create", Kind::Metadata)]
+#[case::deploy_a_model(Method::POST, "/_plugins/_ml/models/m/_deploy", Kind::Metadata)]
+#[case::show_a_model(Method::GET, "/_plugins/_ml/models/m", Kind::Local)]
+#[case::call_a_model(Method::POST, "/_plugins/_ml/models/m/_predict", Kind::Local)]
+#[case::call_for_embeddings(Method::POST, "/_plugins/_ml/_predict/text_embedding/m", Kind::Local)]
+#[case::search_models(Method::POST, "/_plugins/_ml/models/_search", Kind::Local)]
+#[case::begin_a_conversation(Method::POST, "/_plugins/_ml/memory", Kind::Local)]
+#[case::change_a_message(Method::PUT, "/_plugins/_ml/memory/message/m", Kind::Local)]
 #[case::explain(Method::GET, "/logs/_explain/1", document("logs", "1"))]
 #[case::term_vectors(Method::POST, "/logs/_termvectors/1", document("logs", "1"))]
 #[case::term_vectors_of_a_body(Method::POST, "/logs/_termvectors", Kind::Local)]
@@ -79,7 +87,103 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::nodes_info(Method::GET, "/_nodes", Kind::Local)]
 #[case::mget(Method::POST, "/_mget", Kind::Mget)]
 #[case::index_mget(Method::GET, "/logs/_mget", Kind::Mget)]
+#[case::knn_warmup(Method::GET, "/_plugins/_knn/warmup/logs", Kind::Broadcast)]
+#[case::knn_clear_cache(Method::POST, "/_plugins/_knn/clear_cache/logs", Kind::Broadcast)]
+#[case::async_search(Method::POST, "/_plugins/_asynchronous_search", Kind::Search)]
+#[case::async_search_of(Method::POST, "/logs/_plugins/_asynchronous_search", Kind::Search)]
+#[case::async_search_by_id(
+    Method::GET,
+    "/_plugins/_asynchronous_search/x",
+    Kind::AsyncSearch { id: "x".to_owned() }
+)]
+#[case::transform_put(Method::PUT, "/_plugins/_transform/t", Kind::Metadata)]
+#[case::transform_stop(Method::POST, "/_plugins/_transform/t/_stop", Kind::Metadata)]
+#[case::transform_explain(Method::GET, "/_plugins/_transform/t/_explain", Kind::Local)]
+#[case::transform_list(Method::GET, "/_plugins/_transform", Kind::Local)]
+#[case::transform_preview(Method::POST, "/_plugins/_transform/_preview", Kind::Search)]
+#[case::transform_preview_at_root(Method::POST, "/_plugins/_transform", Kind::Search)]
+#[case::detector_create(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors",
+    Kind::RemoteMetadata
+)]
+#[case::detector_replace(
+    Method::PUT,
+    "/_plugins/_anomaly_detection/detectors/d",
+    Kind::RemoteMetadata
+)]
+#[case::detector_start(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/d/_start",
+    Kind::RemoteMetadata
+)]
+#[case::detector_get(Method::GET, "/_plugins/_anomaly_detection/detectors/d", Kind::Local)]
+#[case::detector_search(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/_search",
+    Kind::Local
+)]
+#[case::detector_validate(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/_validate/model",
+    Kind::Local
+)]
+#[case::detector_preview(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/d/_preview",
+    Kind::Local
+)]
+#[case::detector_top(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/d/results/_topAnomalies",
+    Kind::Local
+)]
+#[case::detector_results_delete(
+    Method::DELETE,
+    "/_plugins/_anomaly_detection/detectors/results",
+    Kind::Local
+)]
+#[case::detector_profile(
+    Method::GET,
+    "/_plugins/_anomaly_detection/detectors/d/_profile",
+    Kind::Manager
+)]
+#[case::detector_stats(Method::GET, "/_plugins/_anomaly_detection/stats", Kind::Manager)]
+#[case::monitor_search(Method::POST, "/_plugins/_alerting/monitors/_search", Kind::Local)]
+#[case::monitor_put(Method::PUT, "/_plugins/_alerting/monitors/m", Kind::Metadata)]
+#[case::monitor_get(Method::GET, "/_plugins/_alerting/monitors/m", Kind::Local)]
+#[case::monitor_run(Method::POST, "/_plugins/_alerting/monitors/m/_execute", Kind::Manager)]
+#[case::monitor_try(Method::POST, "/_plugins/_alerting/monitors/_execute", Kind::Manager)]
+#[case::monitor_stats(Method::GET, "/_plugins/_alerting/stats", Kind::Manager)]
+#[case::monitor_acknowledge(
+    Method::POST,
+    "/_plugins/_alerting/monitors/m/_acknowledge/alerts",
+    Kind::Manager
+)]
+#[case::workflow_new(Method::POST, "/_plugins/_alerting/workflows", Kind::Metadata)]
+#[case::workflow_put(Method::PUT, "/_plugins/_alerting/workflows/w", Kind::Metadata)]
+#[case::workflow_delete(Method::DELETE, "/_plugins/_alerting/workflows/w", Kind::Metadata)]
+#[case::workflow_get(Method::GET, "/_plugins/_alerting/workflows/w", Kind::Local)]
+#[case::workflow_alerts(Method::GET, "/_plugins/_alerting/workflows/alerts", Kind::Local)]
+#[case::workflow_run(
+    Method::POST,
+    "/_plugins/_alerting/workflows/w/_execute",
+    Kind::Manager
+)]
+#[case::workflow_acknowledge(
+    Method::POST,
+    "/_plugins/_alerting/workflows/w/_acknowledge/alerts",
+    Kind::Manager
+)]
+#[case::comment(Method::POST, "/_plugins/_alerting/comments/a", Kind::Local)]
+#[case::async_search_stats(Method::GET, "/_plugins/_asynchronous_search/stats", Kind::NodesStats)]
+#[case::async_search_stats_of(
+    Method::GET,
+    "/_plugins/_asynchronous_search/_nodes/n1/stats",
+    Kind::NodesStats
+)]
 #[case::ism_policy(Method::PUT, "/_plugins/_ism/policies/p", Kind::Metadata)]
+#[case::ism_change(Method::POST, "/_plugins/_ism/change_policy/logs", Kind::Metadata)]
 #[case::ism_explain(Method::GET, "/_plugins/_ism/explain/logs", Kind::Local)]
 #[case::rollup_job(Method::PUT, "/_plugins/_rollup/jobs/j", Kind::Metadata)]
 #[case::rollup_start(Method::POST, "/_plugins/_rollup/jobs/j/_start", Kind::Metadata)]

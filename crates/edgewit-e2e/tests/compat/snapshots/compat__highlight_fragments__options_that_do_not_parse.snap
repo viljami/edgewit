@@ -1,0 +1,562 @@
+---
+source: crates/edgewit-e2e/tests/compat/highlight_fragments.rs
+expression: answers(&highlights).await
+---
+[
+  {
+    "body": {
+      "error": {
+        "reason": "[1:63] [highlight] failed to parse field [tags_schema]",
+        "root_cause": [
+          {
+            "reason": "[1:63] [highlight] failed to parse field [tags_schema]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{}},\"tags_schema\":\"bogus\"},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 67,
+        "line": 1,
+        "reason": "pre_tags are set but post_tags are not set",
+        "root_cause": [
+          {
+            "col": 67,
+            "line": 1,
+            "reason": "pre_tags are set but post_tags are not set",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{}},\"pre_tags\":[\"<a>\"]},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:56] [highlight] type doesn't support values of type: VALUE_NUMBER",
+        "root_cause": [
+          {
+            "reason": "[1:56] [highlight] type doesn't support values of type: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{}},\"type\":1},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:49] [highlight] unknown field [max_analyzed_offset] did you mean [max_analyzer_offset]?",
+        "root_cause": [
+          {
+            "reason": "[1:49] [highlight] unknown field [max_analyzed_offset] did you mean [max_analyzer_offset]?",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{}},\"max_analyzed_offset\":5},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:40] [highlight] fields doesn't support values of type: VALUE_NUMBER",
+        "root_cause": [
+          {
+            "reason": "[1:40] [highlight] fields doesn't support values of type: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":1},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:45] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:45] [highlight_field] Expected START_OBJECT but was: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":1}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:41] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:41] [fields] can be a single object with any number of fields or an array where each entry is an object with a single field",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":[1]},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:42] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:42] [fields] can be a single object with any number of fields or an array where each entry is an object with a single field",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":[{}]},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:49] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:49] [fields] can be a single object with any number of fields or an array where each entry is an object with a single field",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":[{\"k\":{},\"t\":{}}]},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "col": 30,
+        "line": 1,
+        "reason": "Unknown key for a START_ARRAY in [highlight].",
+        "root_cause": [
+          {
+            "col": 30,
+            "line": 1,
+            "reason": "Unknown key for a START_ARRAY in [highlight].",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":[],\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:77] [highlight] failed to parse field [pre_tags]",
+        "root_cause": [
+          {
+            "reason": "[1:77] [highlight] failed to parse field [pre_tags]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{}},\"post_tags\":\"a\",\"pre_tags\":[[]]},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:65] [highlight] fragment_size doesn't support values of type: START_ARRAY",
+        "root_cause": [
+          {
+            "reason": "[1:65] [highlight] fragment_size doesn't support values of type: START_ARRAY",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{}},\"fragment_size\":[1]},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:60] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:46] [highlight_field] unknown field [tags_schema]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"tags_schema\":\"styled\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:56] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:46] [highlight_field] unknown field [encoder]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"encoder\":\"html\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:64] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "col": 64,
+            "line": 1,
+            "reason": "pre_tags are set but post_tags are not set",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"pre_tags\":[\"<a>\"]}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:57] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:57] [highlight_field] pre_tags doesn't support values of type: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"pre_tags\":1}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:62] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:62] [highlight_field] failed to parse field [no_match_size]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"no_match_size\":\"x\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:62] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:62] [highlight_field] no_match_size doesn't support values of type: VALUE_NULL",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"no_match_size\":null}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:53] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:53] [highlight_field] type doesn't support values of type: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"type\":1}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:54] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:54] [highlight_field] order doesn't support values of type: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"order\":1}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:59] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:59] [highlight_field] fragmenter doesn't support values of type: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"fragmenter\":1}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:65] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:65] [highlight_field] failed to parse field [boundary_scanner]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"boundary_scanner\":\"bogus\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:66] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:66] [highlight_field] failed to parse field [boundary_max_scan]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"boundary_max_scan\":\"x\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:68] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:68] [highlight_field] failed to parse field [require_field_match]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"require_field_match\":\"x\"}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:63] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:63] [highlight_field] matched_fields doesn't support values of type: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"matched_fields\":1}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:64] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:64] [highlight_field] highlight_query doesn't support values of type: START_ARRAY",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"highlight_query\":[]}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:65] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "reason": "[1:65] [highlight_field] failed to parse field [highlight_query]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"highlight_query\":{}}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:73] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "col": 73,
+            "line": 1,
+            "reason": "unknown query [bogus]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"highlight_query\":{\"bogus\":{}}}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:87] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "col": 87,
+            "line": 1,
+            "reason": "[match] query does not support [bogus]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"highlight_query\":{\"match\":{\"t\":{\"bogus\":1,\"query\":\"x\"}}}}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:89] [highlight] failed to parse field [fields]",
+        "root_cause": [
+          {
+            "col": 89,
+            "line": 1,
+            "reason": "unknown query [bogus]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=error,status,hits.hits.highlight {\"_source\":false,\"highlight\":{\"fields\":{\"t\":{\"highlight_query\":{\"bool\":{\"must\":{\"bogus\":{}}}}}}},\"query\":{\"multi_match\":{\"fields\":[\"t\",\"k\"],\"query\":\"fox\"}}}",
+    "status": 400
+  }
+]

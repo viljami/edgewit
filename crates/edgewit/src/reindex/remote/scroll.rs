@@ -41,6 +41,8 @@ pub(super) struct Hit {
     pub id: String,
     #[serde(rename = "_routing")]
     pub routing: Option<String>,
+    #[serde(rename = "_version")]
+    pub version: Option<u64>,
     /// The document as the remote keeps it.
     #[serde(rename = "_source")]
     pub source: Option<Box<RawValue>>,
@@ -125,6 +127,7 @@ impl<'a> Scroll<'a> {
             "query": search.get("query").cloned().unwrap_or_else(|| json!({"match_all": {}})),
             "sort": ["_doc"],
             "_source": search.get("_source").cloned().unwrap_or(Value::Bool(true)),
+            "version": true,
         });
         self.page(&path, body.to_string()).await
     }

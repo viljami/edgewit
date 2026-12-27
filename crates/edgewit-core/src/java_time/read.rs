@@ -1,6 +1,9 @@
 //! Reading text with a pattern.
 
-use super::{Item, Locale, Number, Parsed, Pattern, Sign, ZoneForm, resolve::Fields};
+use super::{
+    Item, Locale, Number, Parsed, Pattern, Sign, ZoneForm, fields::Fields, offset,
+    resolve::first_short_week_year, zone_name,
+};
 use crate::{aggs::zone::Zone, date_format::Fill};
 
 /// A date read from text, and the nanoseconds past its millisecond.
@@ -28,7 +31,10 @@ impl Pattern {
         if !rest.is_empty() {
             return None;
         }
-        reader.fields.resolve(self.style, fill, self.locale.week)
+        let by_day_of_year = has_day_of_year(&self.items);
+        reader
+            .fields
+            .resolve(self.style, fill, self.locale.week, by_day_of_year)
     }
 }
 
@@ -75,32 +81,54 @@ impl Reader {
                 self.any_case = true;
                 Some(text)
             }
-            Item::ShortYear => {
+            Item::ShortYear(field) => {
                 let (digits, rest) = digits(text, 2, 2)?;
-                self.fields.year = digits.parse::<i64>().ok().map(|year| 2000 + year);
+                let first = match field {
+                    'x' => first_short_week_year(self.locale.week),
+                    _ => 2000,
+                };
+                let year = first + (digits.parse::<i64>().ok()? - first).rem_euclid(100);
+                self.fields.agree_on(*field, year)?;
                 Some(rest)
             }
             Item::Fraction { least, most } => {
                 let (digits, rest) = digits(text, *least, *most)?;
-                self.fields.nanos = format!("{digits:0<9}").parse().ok();
+                let nanos = format!("{digits:0<9}").parse().ok()?;
+                self.fields.agree_on('n', nanos)?;
                 Some(rest)
             }
-            Item::Name('M', width) => {
-                let (at, rest) = named(text, self.locale.months(*width))?;
-                self.fields.month = Some(i64::try_from(at).ok()? + 1);
+            Item::Name(letter, width) => {
+                let (at, rest) = named(text, self.locale.names(*letter, *width))?;
+                let (field, first) = match letter {
+                    'G' => ('G', 0),
+                    'Q' | 'q' => ('Q', 1),
+                    'M' | 'L' => ('M', 1),
+                    _ => ('E', 1),
+                };
+                self.fields
+                    .agree_on(field, i64::try_from(at).ok()? + first)?;
                 Some(rest)
             }
-            Item::Name(_, width) => named(text, self.locale.days(*width)).map(|(_, rest)| rest),
             Item::Half => {
-                let (half, rest) = named(text, self.locale.halves())?;
-                self.fields.pm = Some(half == 1);
+                let (half, rest) = named(text, self.locale.names('a', 1))?;
+                self.fields.agree_on('a', i64::try_from(half).ok()?)?;
                 Some(rest)
             }
             Item::Offset(letter, width) => {
-                let (offset, rest) = offset(*letter, *width, text)?;
-                self.fields.zone = Some(Zone::Fixed(offset));
-                self.fields.is_offset = true;
+                let (offset, rest) = offset::read(*letter, *width, text)?;
+                (*self.fields.offset.get_or_insert(offset) == offset).then_some(rest)
+            }
+            Item::ZoneId | Item::ZoneName => {
+                let names = (*item == Item::ZoneName).then_some(self.locale);
+                let (zone, rest) = zone_name::read(text, names)?;
+                self.fields.zone = Some(zone);
                 Some(rest)
+            }
+            Item::Padded(width, item) => {
+                let (padded, rest) = text.split_at_checked(*width)?;
+                let left =
+                    self.sequence(std::slice::from_ref(item), padded.trim_start_matches(' '))?;
+                left.is_empty().then_some(rest)
             }
             Item::Zone(form) => {
                 let (zone, rest) = zone(*form, text, self.any_case)?;
@@ -136,7 +164,7 @@ impl Reader {
             return None;
         }
         let value = value * sign.unwrap_or(1);
-        *self.fields.slot(number.field)? = Some(value);
+        self.fields.agree_on(number.field, value)?;
         Some(rest)
     }
 }
@@ -147,7 +175,7 @@ fn reserved(after: &[Item]) -> usize {
         .iter()
         .map_while(|item| match item {
             Item::Number(number) => number.fixed(),
-            Item::ShortYear => Some(2),
+            Item::ShortYear(_) => Some(2),
             Item::Fraction { least, most } => (least == most).then_some(*least),
             _ => None,
         })
@@ -155,7 +183,7 @@ fn reserved(after: &[Item]) -> usize {
 }
 
 /// From `least` to `most` ASCII digits at the start of `text`, as many as there are, and the text after them.
-fn digits(text: &str, least: usize, most: usize) -> Option<(&str, &str)> {
+pub(super) fn digits(text: &str, least: usize, most: usize) -> Option<(&str, &str)> {
     let len = text
         .bytes()
         .take(most)
@@ -164,29 +192,24 @@ fn digits(text: &str, least: usize, most: usize) -> Option<(&str, &str)> {
     (len >= least && len > 0).then(|| text.split_at(len))
 }
 
-/// The position of the longest name in `names` that `text` starts with, and the text after it.
+/// The position of the longest name in `names` that `text` starts with, the last of equal ones as in Java, and the
+/// text after it.
 fn named<'t>(text: &'t str, names: &[&str]) -> Option<(usize, &'t str)> {
     let found = names
         .iter()
         .enumerate()
         .filter_map(|(at, name)| Some((at, text.strip_prefix(name)?)));
-    found.min_by_key(|(_, rest)| rest.len())
+    found.rev().min_by_key(|(_, rest)| rest.len())
 }
 
-/// An offset at the start of `text` in milliseconds, and the text after it. `Z`: `+HHMM` (`ZZZZZ`: `+HH:MM` or `Z`);
-/// `X`: `Z`, `+HH` or `+HHMM` (`XX`: `+HHMM`, `XXX`: `+HH:MM`); `x` as `X` without `Z`.
-fn offset(letter: char, width: usize, text: &str) -> Option<(i64, &str)> {
-    let zulu = matches!((letter, width), ('X', _) | ('Z', 5));
-    if zulu && let Some(rest) = text.strip_prefix('Z') {
-        return Some((0, rest));
-    }
-    let (sign, hours, rest) = hours(text)?;
-    let (minutes, rest) = match (letter, width) {
-        ('Z', 1..=3) | ('X' | 'x', 2) => digits(rest, 2, 2)?,
-        ('X' | 'x', 1) => digits(rest, 2, 2).unwrap_or(("0", rest)),
-        _ => digits(rest.strip_prefix(':')?, 2, 2)?,
-    };
-    Some((sign * seconds(hours, minutes, "0")? * 1000, rest))
+/// Whether one of `items` reads the day of the year.
+fn has_day_of_year(items: &[Item]) -> bool {
+    items.iter().any(|item| match item {
+        Item::Number(number) => number.field == 'D',
+        Item::Optional(section) => has_day_of_year(section),
+        Item::Padded(_, item) => has_day_of_year(std::slice::from_ref(item)),
+        _ => false,
+    })
 }
 
 /// A sign and two digits at the start of `text`, and the text after them.
@@ -198,14 +221,6 @@ fn hours(text: &str) -> Option<(i64, &str, &str)> {
     };
     let (hours, rest) = digits(&text[1..], 2, 2)?;
     Some((sign, hours, rest))
-}
-
-/// The seconds of an offset; Java takes up to 18 hours.
-fn seconds(hours: &str, minutes: &str, seconds: &str) -> Option<i64> {
-    let [hours, minutes, seconds] = [hours, minutes, seconds].map(|part| part.parse::<i64>().ok());
-    let (minutes, seconds) = (minutes?, seconds?);
-    let total = (hours? * 60 + minutes) * 60 + seconds;
-    (minutes <= 59 && seconds <= 59 && total <= 18 * 3600).then_some(total)
 }
 
 /// The zone at the start of `text` in `form`, and the text after it. A name takes all of the text.
@@ -243,6 +258,6 @@ fn zone(form: ZoneForm, text: &str, any_case: bool) -> Option<(Zone, &str)> {
         let (minute, rest) = digits(rest, 2, 2).unwrap_or(("0", rest));
         (minute, "0", rest)
     };
-    let offset = sign * seconds(hour, minute, second)? * 1000;
+    let offset = sign * offset::millis(hour, minute, second)?;
     Some((Zone::Fixed(offset), rest))
 }

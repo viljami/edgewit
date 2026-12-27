@@ -239,14 +239,17 @@ impl Walk<'_> {
                 self.sub_fields(field.fields(), full, at, &value)
             });
         }
-        if matches!(field, FieldType::GeoPoint)
+        if matches!(field, FieldType::GeoPoint | FieldType::XyPoint)
             && let Some(value) = one_point(field, value)
         {
-            return if self.mappings.skips_malformed(full) {
-                Ok(())
-            } else {
-                cause::geo_point(full, value)
+            return match field {
+                _ if self.mappings.skips_malformed(full) => Ok(()),
+                FieldType::XyPoint => self.flat_point(full, value),
+                _ => cause::geo_point(full, value),
             };
+        }
+        if matches!(field, FieldType::XyPoint) && value.as_array().is_some_and(Vec::is_empty) {
+            return self.no_flat_point(full);
         }
         match field {
             FieldType::Completion(field) => return completion::check(field, full, value),
@@ -283,7 +286,9 @@ impl Walk<'_> {
             }
             _ if matches!(field, FieldType::RankFeature) => self.feature(full, value),
             _ if let FieldType::Range(ends) = field => self.range(field, ends, full, value),
-            _ if let FieldType::GeoShape(field) = field => self.shape(field, full, value),
+            _ if let FieldType::GeoShape(shape) | FieldType::XyShape(shape) = field => {
+                self.shape((field, shape), full, value)
+            }
             _ if fields::is_number(field)
                 && !self.mappings.coerces(full)
                 && let Some(why) = uncoerced(field, value) =>
@@ -442,7 +447,7 @@ fn parent(path: &str) -> &str {
     if path.is_empty() { "_doc" } else { path }
 }
 
-/// What of a `geo_point` field's `value` is read as one point; `None` for a list of points and for no value. A `null` in a
+/// What of a `geo_point` or an `xy_point` field's `value` is read as one point; `None` for a list of points and for no value. A `null` in a
 /// list is one, and no point.
 fn one_point<'a>(field: &FieldType, value: &'a Value) -> Option<&'a Value> {
     match value {
@@ -461,7 +466,7 @@ fn is_empty(value: &Value) -> bool {
         .is_some_and(|items| items.iter().all(is_empty))
 }
 
-mod cause;
+pub(crate) mod cause;
 mod features;
 mod fits;
 mod joined;

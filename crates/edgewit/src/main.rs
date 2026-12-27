@@ -130,7 +130,7 @@ async fn serve() -> ExitCode {
     tracing::info!("listening on {}{https}", config.bind);
     let cluster = cluster.map(|context| Arc::clone(&context.cluster));
     background::spawn(&engine, &node, &config, cluster);
-    let app = with_requests_read(app, &config, &node);
+    let app = with_requests_read(app, &config, &node, &engine);
     edgewit::serve_limited(
         listener,
         app,
@@ -163,10 +163,9 @@ fn single_node_api(
         node: Arc::clone(&node),
         cluster: None,
     };
-    tokio::spawn(edgewit::forward::run::run(source.clone()));
     let api = edgewit::app_with(Arc::clone(engine), Arc::clone(&node));
     tokio::spawn(edgewit::sm_jobs::scheduler(Arc::clone(engine), api.clone()));
-    edgewit::alerting::run::start(source, api.clone());
+    source.start_jobs(&api);
     tokio::spawn(background::ism_scheduler(
         Arc::clone(engine),
         node,
@@ -209,6 +208,10 @@ fn tls_and_warnings(
         ),
         (config.encryption.key_file.as_deref(), "encryption.key_file"),
         (
+            config.security.kerberos.acceptor_keytab_filepath.as_deref(),
+            "security.kerberos.acceptor_keytab_filepath",
+        ),
+        (
             config.encryption.repository_key_file.as_deref(),
             "encryption.repository_key_file",
         ),
@@ -234,10 +237,12 @@ fn tls_and_warnings(
 fn with_requests_read(
     app: axum::Router,
     config: &edgewit::config::Config,
-    node: &edgewit::node::Node,
+    node: &Arc<edgewit::node::Node>,
+    engine: &Arc<Engine>,
 ) -> axum::Router {
-    // Outside users and roles, which check the documents it reads.
-    let app = edgewit::indexed_shapes::layer(app);
+    // Outside users and roles, which check the documents and the models that these ask.
+    let app = edgewit::indexed_shapes::layer(app, Arc::clone(node));
+    let app = edgewit::neural_queries::layer(app, Arc::clone(engine));
     let app = edgewit::spellings::layer(edgewit::wildcards::layer(app));
     let app = edgewit::search_templates::layer(app);
     let app = edgewit::rank_eval::layer(app);
@@ -311,7 +316,7 @@ fn security_layer(
         initial_admin.as_deref(),
     )
     .map_err(|err| format!("security: {err}"))?;
-    let authc = sign_in_methods(&config.security)?;
+    let authc = sign_in_methods(config)?;
     let users = security_config.internal_users.len();
     let masks = security_config.roles.values().any(|role| {
         role.index_permissions
@@ -333,7 +338,7 @@ fn security_layer(
         .map_err(|err| format!("security: {err}"))?;
     Ok(Arc::new(
         edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
-            .with_authc(authc)?
+            .with_authc(authc, &config.security.kerberos)?
             .with_plugins(plugins)
             .with_tokens(
                 edgewit::security::tokens::Tokens::load(
@@ -348,9 +353,9 @@ fn security_layer(
 
 /// How users sign in (ADR 0172): `config.yml` in `security.config_dir`, read at every start.
 fn sign_in_methods(
-    security: &edgewit::config::security::Security,
+    config: &edgewit::config::Config,
 ) -> Result<edgewit_security::authc::Authc, String> {
-    let Some(dir) = &security.config_dir else {
+    let Some(dir) = &config.security.config_dir else {
         return Ok(edgewit_security::authc::Authc::default());
     };
     let authc = edgewit_security::authc::read(dir, &|name| std::env::var(name).ok())
@@ -361,6 +366,7 @@ fn sign_in_methods(
             authc.unread
         );
     }
+    edgewit::tls::check_clients(&config.tls, &authc).map_err(|err| format!("security: {err}"))?;
     Ok(authc)
 }
 

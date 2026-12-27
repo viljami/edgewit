@@ -9,6 +9,7 @@ pub mod bm25;
 pub mod boolean;
 pub mod boosting;
 pub mod by_word;
+pub mod can_match;
 pub mod clauses;
 pub mod collapse;
 pub mod collect;
@@ -24,19 +25,24 @@ pub mod distance_feature;
 pub mod exists;
 pub mod expensive;
 pub mod explain;
+mod ext;
 pub mod fetch_fields;
 mod finish;
 pub mod full_text;
 pub mod function_score;
 pub mod fuzzy;
 mod gathered;
+pub mod generative;
 pub mod geo_query;
+pub mod given;
 pub mod heap;
 pub mod highlight;
 pub mod hit_count;
+pub mod hybrid;
 pub mod intervals;
 pub mod knn;
 pub mod limits;
+pub mod ltr;
 pub mod lucene_regex;
 pub mod match_none;
 pub mod metadata;
@@ -46,6 +52,8 @@ pub mod multi_match;
 pub mod named;
 pub mod narrow;
 pub mod nested;
+pub mod neural;
+pub mod neural_sparse;
 mod normalized;
 mod one_shard;
 pub mod outside;
@@ -63,6 +71,8 @@ pub mod ranges;
 pub mod rank_feature;
 pub mod refused;
 pub mod related;
+pub(crate) mod uncreated;
+pub(crate) mod unmapped;
 mod unreadable;
 
 mod render_hit;
@@ -86,6 +96,7 @@ pub mod term_pattern;
 pub mod terms_lookup;
 pub mod text;
 pub mod typed_keys;
+pub mod ubi;
 pub mod validate;
 pub mod wrapper;
 
@@ -104,6 +115,7 @@ use self::{
     collect::{Hit, best},
     finish::finish,
     highlight::Markers,
+    hybrid::fused::{Found, fuse, higher},
     nested::inner_hits,
     one_shard::{Plan, collect_target},
     query::Query,
@@ -118,6 +130,7 @@ use crate::{
     catalog::IndexMeta,
     error::{ErrorKind, IndexError},
     shard::Shard,
+    slow_log::searches::Times,
     stop,
 };
 
@@ -227,12 +240,14 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     let mut hits = Vec::new();
     let (mut total, mut stopped) = (0, false);
     let mut max_score = None;
+    let mut legs = Vec::new();
     // How each target sorts: one may hold a field as an address or a `float` where another does not.
     let mut sorts: Vec<Vec<SortField>> = Vec::with_capacity(targets.len());
     // `top_hits` runs after the buckets are known (T-153); the engine gets the rest.
     let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
     let mut aggregated = engine_aggs.as_deref().map(Reduction::new);
     let searchers = statistics::searchers(targets, request);
+    let mut times = Times::new(targets, request);
     for (target, (meta, shard)) in targets.iter().enumerate() {
         // The first shard always says how the values show, however late the search is.
         if target > 0 && stop::now() {
@@ -247,14 +262,18 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
             target,
             place: target,
             peers: Peers::of(request, &searchers),
+            is_alone: targets.len() == 1
+                && !aggs::merges_buckets(engine_aggs.as_deref().unwrap_or_default()),
             charge: &charge,
             clocks: None,
         };
         let before = charge.held();
         let started = std::time::Instant::now();
         let shard_result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
-        shard.counters.query(started.elapsed(), &request.stats);
+        let took = started.elapsed();
+        shard.counters.query(took, &request.stats);
         let (collected, shard_aggs) = shard_result.map_err(|err| err.on_shard(&meta.name))?;
+        times.searched(took, collected.total);
         if let (Some(reduction), Some((plans, states))) = (&mut aggregated, shard_aggs) {
             if targets.len() == 1 {
                 reduction.only(plans, states);
@@ -268,18 +287,19 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         }
         total += collected.total;
         stopped |= collected.stopped;
-        max_score = match (max_score, collected.max_score) {
-            (Some(a), Some(b)) => Some(f32::max(a, b)),
-            (a, b) => a.or(b),
-        };
+        max_score = higher(max_score, collected.max_score);
         hits.extend(collected.hits);
+        legs.extend(collected.legs);
         sorts.push(fields);
     }
+    let found = Found { total, max_score };
+    let Found { total, max_score } = fuse(request, &mut hits, legs, found)?;
     best(sorts.first().map_or(&[], Vec::as_slice), &mut hits, keep);
     let page: Vec<Hit> = hits
         .into_iter()
         .skip(usize::try_from(request.from).unwrap_or(usize::MAX))
         .collect();
+    let fetching = std::time::Instant::now();
     let mut markers = Markers::of(request);
     let mut rendered = page
         .iter()
@@ -294,15 +314,13 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
     inner_hits::add(targets, &request.hits_query(), &page, now, &mut rendered)?;
     annotate::add(targets, request, &page, now, &mut rendered)?;
     collapse::add_groups(targets, request, &mut rendered)?;
+    times.fetched(fetching.elapsed(), page.iter().map(|hit| hit.target));
     charge.check("inner_hits")?;
-    let show_max = request.size > 0 && scoring;
     Ok(SearchResult {
         total: request.shown_total(total),
-        max_score: if show_max {
-            max_score.map(score_value)
-        } else {
-            None
-        },
+        max_score: max_score
+            .filter(|_| request.shows_max_score())
+            .map(score_value),
         hits: rendered,
         shards: targets.len(),
         aggregations: finish(targets, request, aggregated, &charge)?,
@@ -320,13 +338,11 @@ fn sort_specs(first: &str, request: &SearchRequest) -> Result<Vec<SortSpec>, Ind
         let why = "`from` parameter must be set to 0 when `search_after` is used.";
         return Err(IndexError::of(ErrorKind::SearchException, why).on_shard(first));
     }
+    if request.search_after.is_some() && request::is_default(&request.sort) {
+        let why = "Sort must contain at least one field.";
+        return Err(IndexError::illegal_argument(why).on_shard(first));
+    }
     let specs = if request.sort.is_empty() {
-        if request.search_after.is_some() {
-            return Err(
-                IndexError::illegal_argument("Sort must contain at least one field.")
-                    .on_shard(first),
-            );
-        }
         vec![SortSpec::new("_score", true)]
     } else {
         request.sort.clone()

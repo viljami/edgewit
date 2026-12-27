@@ -9,14 +9,18 @@ use axum::{
 };
 use edgewit_core::bulk::Parser;
 use edgewit_security::Subject;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
-use super::{Layer, denied, missing, run, run_and_merge};
+use super::{Layer, denied, indices, missing, run, run_and_merge};
 use crate::{
     error::OpenSearchError,
     msearch::header::{self, Header},
     render,
-    security::restrictions::{UPDATE_REFUSED, restricted},
+    search::pit,
+    security::{
+        permitted,
+        restrictions::{UPDATE_REFUSED, restricted},
+    },
 };
 
 pub const BULK_ITEM: &str = "indices:data/write/bulk[s]";
@@ -181,22 +185,33 @@ pub async fn msearch(
     let lines: Vec<&str> = text.lines().collect();
     let mut kept = String::with_capacity(text.len());
     let mut answers = Vec::new();
+    let mut changed = false;
     for (at, pair) in lines.chunks_exact(2).enumerate() {
         let default = default_index.unwrap_or("_all");
-        let Ok(Header { index, .. }) = header::read(pair[0], default) else {
+        let Ok(read) = header::read(pair[0], default) else {
             return run(parts, bytes, next).await;
         };
-        let lacking = missing(layer, subject, SEARCH, &index, false);
-        if lacking.is_empty() {
-            kept.push_str(pair[0]);
+        let allowed = {
+            let (catalog, privileges) = (layer.engine.catalog(), &subject.privileges);
+            indices::missing(catalog, privileges, SEARCH, &read.index, false).is_empty()
+        };
+        let narrowed = if allowed {
+            None
+        } else {
+            on_permitted(layer, subject, pair, &read)
+        };
+        if allowed || narrowed.is_some() {
+            changed |= narrowed.is_some();
+            kept.push_str(narrowed.as_deref().unwrap_or(pair[0]));
             kept.push('\n');
             kept.push_str(pair[1]);
             kept.push('\n');
         } else {
+            let lacking = missing(layer, subject, SEARCH, &read.index, false);
             answers.push((at, denied(subject, &lacking)));
         }
     }
-    if answers.is_empty() {
+    if answers.is_empty() && !changed {
         return run(parts, bytes, next).await;
     }
     if kept.is_empty() {
@@ -207,6 +222,32 @@ pub async fn msearch(
         );
     }
     run_and_merge(parts, kept.into_bytes(), next, "responses", answers, |_| {}).await
+}
+
+/// The header of the search `pair`, which `header` was read from, on the indices `subject` may search, where the
+/// configuration lets it leave out the others (ADR 0362). A search of a point in time names none.
+fn on_permitted(
+    layer: &Layer,
+    subject: &Subject,
+    pair: &[&str],
+    header: &Header,
+) -> Option<String> {
+    if !header.names_indices
+        && matches!(
+            pit::take(&Bytes::copy_from_slice(pair[1].as_bytes())),
+            Ok(Some(_))
+        )
+    {
+        return None;
+    }
+    let index = permitted::of(layer, subject, SEARCH, &header.index)?;
+    let mut line = match serde_json::from_str(pair[0]) {
+        Ok(Value::Object(line)) => line,
+        _ => Map::new(),
+    };
+    line.remove("indices");
+    line.insert("index".to_owned(), index.into());
+    Some(Value::Object(line).to_string())
 }
 
 /// A whole-request 403, for callers that refuse instead of filtering.

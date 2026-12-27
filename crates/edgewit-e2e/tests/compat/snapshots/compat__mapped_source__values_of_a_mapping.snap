@@ -1,0 +1,546 @@
+---
+source: crates/edgewit-e2e/tests/compat/mapped_source.rs
+expression: taken
+---
+[
+  {
+    "_source": {},
+    "answers": [
+      {
+        "answer": {
+          "acknowledged": true,
+          "index": "ID",
+          "shards_acknowledged": true
+        },
+        "request": "PUT /ID",
+        "status": 200
+      },
+      {
+        "answer": {
+          "ID": {
+            "mappings": {}
+          }
+        },
+        "request": "GET /ID/_mapping",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "_source": null,
+    "answers": [
+      {
+        "answer": {
+          "error": {
+            "caused_by": {
+              "reason": "[_parent] must be an object containing [type]",
+              "type": "illegal_argument_exception"
+            },
+            "reason": "Failed to parse mapping [_doc]: [_parent] must be an object containing [type]",
+            "root_cause": [
+              {
+                "reason": "Failed to parse mapping [_doc]: [_parent] must be an object containing [type]",
+                "type": "mapper_parsing_exception"
+              }
+            ],
+            "type": "mapper_parsing_exception"
+          },
+          "status": 400
+        },
+        "request": "PUT /ID",
+        "status": 400
+      },
+      {
+        "answer": {
+          "error": {
+            "index": "ID",
+            "reason": "no such index [ID]",
+            "resource.id": "ID",
+            "resource.type": "index_or_alias",
+            "root_cause": [
+              {
+                "index": "ID",
+                "reason": "no such index [ID]",
+                "resource.id": "ID",
+                "resource.type": "index_or_alias",
+                "type": "index_not_found_exception"
+              }
+            ],
+            "type": "index_not_found_exception"
+          },
+          "status": 404
+        },
+        "request": "GET /ID/_mapping",
+        "status": 404
+      }
+    ]
+  },
+  {
+    "_source": true,
+    "answers": [
+      {
+        "answer": {
+          "error": {
+            "caused_by": {
+              "reason": "[_parent] must be an object containing [type]",
+              "type": "illegal_argument_exception"
+            },
+            "reason": "Failed to parse mapping [_doc]: [_parent] must be an object containing [type]",
+            "root_cause": [
+              {
+                "reason": "Failed to parse mapping [_doc]: [_parent] must be an object containing [type]",
+                "type": "mapper_parsing_exception"
+              }
+            ],
+            "type": "mapper_parsing_exception"
+          },
+          "status": 400
+        },
+        "request": "PUT /ID",
+        "status": 400
+      },
+      {
+        "answer": {
+          "error": {
+            "index": "ID",
+            "reason": "no such index [ID]",
+            "resource.id": "ID",
+            "resource.type": "index_or_alias",
+            "root_cause": [
+              {
+                "index": "ID",
+                "reason": "no such index [ID]",
+                "resource.id": "ID",
+                "resource.type": "index_or_alias",
+                "type": "index_not_found_exception"
+              }
+            ],
+            "type": "index_not_found_exception"
+          },
+          "status": 404
+        },
+        "request": "GET /ID/_mapping",
+        "status": 404
+      }
+    ]
+  },
+  {
+    "_source": [
+      "a"
+    ],
+    "answers": [
+      {
+        "answer": {
+          "error": {
+            "caused_by": {
+              "reason": "[_parent] must be an object containing [type]",
+              "type": "illegal_argument_exception"
+            },
+            "reason": "Failed to parse mapping [_doc]: [_parent] must be an object containing [type]",
+            "root_cause": [
+              {
+                "reason": "Failed to parse mapping [_doc]: [_parent] must be an object containing [type]",
+                "type": "mapper_parsing_exception"
+              }
+            ],
+            "type": "mapper_parsing_exception"
+          },
+          "status": 400
+        },
+        "request": "PUT /ID",
+        "status": 400
+      },
+      {
+        "answer": {
+          "error": {
+            "index": "ID",
+            "reason": "no such index [ID]",
+            "resource.id": "ID",
+            "resource.type": "index_or_alias",
+            "root_cause": [
+              {
+                "index": "ID",
+                "reason": "no such index [ID]",
+                "resource.id": "ID",
+                "resource.type": "index_or_alias",
+                "type": "index_not_found_exception"
+              }
+            ],
+            "type": "index_not_found_exception"
+          },
+          "status": 404
+        },
+        "request": "GET /ID/_mapping",
+        "status": 404
+      }
+    ]
+  },
+  {
+    "_source": {
+      "enabled": "false"
+    },
+    "answers": [
+      {
+        "answer": {
+          "acknowledged": true,
+          "index": "ID",
+          "shards_acknowledged": true
+        },
+        "request": "PUT /ID",
+        "status": 200
+      },
+      {
+        "answer": {
+          "ID": {
+            "mappings": {
+              "_source": {
+                "enabled": false
+              }
+            }
+          }
+        },
+        "request": "GET /ID/_mapping",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "_source": {
+      "enabled": "x"
+    },
+    "answers": [
+      {
+        "answer": {
+          "error": {
+            "caused_by": {
+              "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+              "type": "illegal_argument_exception"
+            },
+            "reason": "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed.",
+            "root_cause": [
+              {
+                "reason": "Failed to parse mapping [_doc]: Failed to parse value [x] as only [true] or [false] are allowed.",
+                "type": "mapper_parsing_exception"
+              }
+            ],
+            "type": "mapper_parsing_exception"
+          },
+          "status": 400
+        },
+        "request": "PUT /ID",
+        "status": 400
+      },
+      {
+        "answer": {
+          "error": {
+            "index": "ID",
+            "reason": "no such index [ID]",
+            "resource.id": "ID",
+            "resource.type": "index_or_alias",
+            "root_cause": [
+              {
+                "index": "ID",
+                "reason": "no such index [ID]",
+                "resource.id": "ID",
+                "resource.type": "index_or_alias",
+                "type": "index_not_found_exception"
+              }
+            ],
+            "type": "index_not_found_exception"
+          },
+          "status": 404
+        },
+        "request": "GET /ID/_mapping",
+        "status": 404
+      }
+    ]
+  },
+  {
+    "_source": {
+      "enabled": null
+    },
+    "answers": [
+      {
+        "answer": {
+          "error": {
+            "caused_by": {
+              "reason": "[enabled] on mapper [_source] of type [null] must not have a [null] value",
+              "type": "mapper_parsing_exception"
+            },
+            "reason": "Failed to parse mapping [_doc]: [enabled] on mapper [_source] of type [null] must not have a [null] value",
+            "root_cause": [
+              {
+                "reason": "[enabled] on mapper [_source] of type [null] must not have a [null] value",
+                "type": "mapper_parsing_exception"
+              }
+            ],
+            "type": "mapper_parsing_exception"
+          },
+          "status": 400
+        },
+        "request": "PUT /ID",
+        "status": 400
+      },
+      {
+        "answer": {
+          "error": {
+            "index": "ID",
+            "reason": "no such index [ID]",
+            "resource.id": "ID",
+            "resource.type": "index_or_alias",
+            "root_cause": [
+              {
+                "index": "ID",
+                "reason": "no such index [ID]",
+                "resource.id": "ID",
+                "resource.type": "index_or_alias",
+                "type": "index_not_found_exception"
+              }
+            ],
+            "type": "index_not_found_exception"
+          },
+          "status": 404
+        },
+        "request": "GET /ID/_mapping",
+        "status": 404
+      }
+    ]
+  },
+  {
+    "_source": {
+      "excludes": null
+    },
+    "answers": [
+      {
+        "answer": {
+          "error": {
+            "caused_by": {
+              "reason": "[excludes] on mapper [_source] of type [null] must not have a [null] value",
+              "type": "mapper_parsing_exception"
+            },
+            "reason": "Failed to parse mapping [_doc]: [excludes] on mapper [_source] of type [null] must not have a [null] value",
+            "root_cause": [
+              {
+                "reason": "[excludes] on mapper [_source] of type [null] must not have a [null] value",
+                "type": "mapper_parsing_exception"
+              }
+            ],
+            "type": "mapper_parsing_exception"
+          },
+          "status": 400
+        },
+        "request": "PUT /ID",
+        "status": 400
+      },
+      {
+        "answer": {
+          "error": {
+            "index": "ID",
+            "reason": "no such index [ID]",
+            "resource.id": "ID",
+            "resource.type": "index_or_alias",
+            "root_cause": [
+              {
+                "index": "ID",
+                "reason": "no such index [ID]",
+                "resource.id": "ID",
+                "resource.type": "index_or_alias",
+                "type": "index_not_found_exception"
+              }
+            ],
+            "type": "index_not_found_exception"
+          },
+          "status": 404
+        },
+        "request": "GET /ID/_mapping",
+        "status": 404
+      }
+    ]
+  },
+  {
+    "_source": {
+      "excludes": []
+    },
+    "answers": [
+      {
+        "answer": {
+          "acknowledged": true,
+          "index": "ID",
+          "shards_acknowledged": true
+        },
+        "request": "PUT /ID",
+        "status": 200
+      },
+      {
+        "answer": {
+          "ID": {
+            "mappings": {}
+          }
+        },
+        "request": "GET /ID/_mapping",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "_source": {
+      "excludes": [
+        1,
+        "b"
+      ]
+    },
+    "answers": [
+      {
+        "answer": {
+          "acknowledged": true,
+          "index": "ID",
+          "shards_acknowledged": true
+        },
+        "request": "PUT /ID",
+        "status": 200
+      },
+      {
+        "answer": {
+          "ID": {
+            "mappings": {
+              "_source": {
+                "excludes": [
+                  "1",
+                  "b"
+                ]
+              }
+            }
+          }
+        },
+        "request": "GET /ID/_mapping",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "_source": {
+      "enabled": true,
+      "excludes": [
+        "a.b"
+      ],
+      "includes": [
+        "a"
+      ]
+    },
+    "answers": [
+      {
+        "answer": {
+          "acknowledged": true,
+          "index": "ID",
+          "shards_acknowledged": true
+        },
+        "request": "PUT /ID",
+        "status": 200
+      },
+      {
+        "answer": {
+          "ID": {
+            "mappings": {
+              "_source": {
+                "excludes": [
+                  "a.b"
+                ],
+                "includes": [
+                  "a"
+                ]
+              }
+            }
+          }
+        },
+        "request": "GET /ID/_mapping",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "_source": {
+      "enabled": false,
+      "excludes": [
+        "a"
+      ]
+    },
+    "answers": [
+      {
+        "answer": {
+          "acknowledged": true,
+          "index": "ID",
+          "shards_acknowledged": true
+        },
+        "request": "PUT /ID",
+        "status": 200
+      },
+      {
+        "answer": {
+          "ID": {
+            "mappings": {
+              "_source": {
+                "enabled": false,
+                "excludes": [
+                  "a"
+                ]
+              }
+            }
+          }
+        },
+        "request": "GET /ID/_mapping",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "_source": {
+      "compress": true
+    },
+    "answers": [
+      {
+        "answer": {
+          "error": {
+            "caused_by": {
+              "reason": "unknown parameter [compress] on mapper [_source] of type [null]",
+              "type": "mapper_parsing_exception"
+            },
+            "reason": "Failed to parse mapping [_doc]: unknown parameter [compress] on mapper [_source] of type [null]",
+            "root_cause": [
+              {
+                "reason": "unknown parameter [compress] on mapper [_source] of type [null]",
+                "type": "mapper_parsing_exception"
+              }
+            ],
+            "type": "mapper_parsing_exception"
+          },
+          "status": 400
+        },
+        "request": "PUT /ID",
+        "status": 400
+      },
+      {
+        "answer": {
+          "error": {
+            "index": "ID",
+            "reason": "no such index [ID]",
+            "resource.id": "ID",
+            "resource.type": "index_or_alias",
+            "root_cause": [
+              {
+                "index": "ID",
+                "reason": "no such index [ID]",
+                "resource.id": "ID",
+                "resource.type": "index_or_alias",
+                "type": "index_not_found_exception"
+              }
+            ],
+            "type": "index_not_found_exception"
+          },
+          "status": 404
+        },
+        "request": "GET /ID/_mapping",
+        "status": 404
+      }
+    ]
+  }
+]

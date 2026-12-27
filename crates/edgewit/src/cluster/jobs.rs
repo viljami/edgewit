@@ -282,7 +282,7 @@ pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) 
         let failures = join(tokio::task::spawn_blocking(move || {
             let storage = || block_on(super::disk::storage(&nodes));
             let now = edgewit_core::search::now();
-            crate::sm_jobs::ism_tick(&nodes.engine, &router, &merges, &storage, now)
+            crate::sm_jobs::ism_tick(&nodes.engine, &nodes.node, &router, &merges, &storage, now)
         }))
         .await;
         for failure in failures {

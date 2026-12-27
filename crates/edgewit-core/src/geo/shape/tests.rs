@@ -4,13 +4,16 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Reading, area::Area, pieces::Indexable, query::parts, read, read_query, shown};
+use super::{
+    Reading, Surface, area::Area, pieces::Indexable, query::parts, read, read_query, shown,
+};
 use crate::error::IndexError;
 
 const PLAIN: Reading = Reading {
     right: true,
     coerce: false,
     ignore_z: true,
+    on: Surface::Globe,
 };
 
 /// The type and the reason of the error and of those that caused it.

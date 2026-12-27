@@ -66,7 +66,15 @@ pub async fn get(
         ))
         .into());
     };
-    let source = Value::Object(filter.apply(doc.source));
+    let Some(source) = doc.source else {
+        let missing = format!("Source not found [{name}]/[{id}]");
+        return Err(OpenSearchError::from(IndexError::of(
+            ErrorKind::ResourceNotFoundException,
+            missing,
+        ))
+        .into());
+    };
+    let source = Value::Object(filter.apply(source));
     Ok(render::json(&source, pretty))
 }
 
@@ -89,7 +97,10 @@ pub async fn head(
     axum::extract::Query(query): Params,
 ) -> Result<Response, Response> {
     let read = parse(&uri, &query);
-    exists(engine, caller, path, (&uri, &query), read).await
+    exists(engine, caller, path, (&uri, &query), read, |doc| {
+        doc.source.is_some()
+    })
+    .await
 }
 
 fn parse(uri: &Uri, query: &[(String, String)]) -> Result<Read, OpenSearchError> {

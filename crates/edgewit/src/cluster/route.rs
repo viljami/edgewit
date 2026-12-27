@@ -24,11 +24,13 @@ use crate::{copies::Indices, error::OpenSearchError, node::Node, security::ident
 mod document;
 mod escape;
 mod manager;
+mod plugin;
 mod sum;
 use document::{auto_id, document};
 pub use escape::{percent_decode, rewritten, routing};
-pub(crate) use manager::changing;
+pub(crate) use manager::{changing, changing_state};
 pub(super) use manager::{metadata, metadata_now};
+use plugin::classify_plugin;
 pub use sum::sum_into;
 
 /// The transport path a forwarded request is sent to, followed by its own path.
@@ -81,6 +83,10 @@ pub enum Kind {
     Snapshot,
     /// Runs on every node it selects.
     NodesStats,
+    /// One asynchronous search: on the node that has it (ADR 0320).
+    AsyncSearch {
+        id: String,
+    },
     /// `_snapshot/{repository}/_verify`: every live node checks the shared repository.
     Verify,
     /// A scroll or point in time: on the node holding it, on every node for `_all` (ADR 0094, ADR 0095).
@@ -101,31 +107,13 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ["_cluster", "reroute"] | ["_remotestore", "_restore"] if method == Method::POST => {
             Kind::Metadata
         }
-        ["_cluster" | "_cat", "pending_tasks"]
-        | [
-            "_plugins",
-            "_replication",
-            "autofollow_stats" | "follower_stats",
-        ] if method == Method::GET => Kind::Manager,
+        ["_plugins", plugin @ ..] => classify_plugin(method, plugin, write),
+        ["_cluster" | "_cat", "pending_tasks"] if method == Method::GET => Kind::Manager,
         ["_ingest" | "_search", "pipeline", _] | ["_synonyms", _] | ["_synonyms", _, _]
             if matches!(*method, Method::PUT | Method::DELETE) =>
         {
             Kind::Metadata
         }
-        // The manager runs the monitors, so runs and changes of the alerts keep out of each other's way there.
-        ["_plugins", "_alerting", "stats"]
-        | ["_plugins", "_alerting", "monitors", "_execute"]
-        | ["_plugins", "_alerting", "monitors", _, "_execute"]
-        | [
-            "_plugins",
-            "_alerting",
-            "monitors",
-            _,
-            "_acknowledge",
-            "alerts",
-        ] => Kind::Manager,
-        ["_plugins", "_alerting", "monitors", "_search"] => Kind::Local,
-        ["_plugins", "_replication", _, "_start"] if write => Kind::RemoteMetadata,
         ["_index_template", "_simulate_index", _] | ["_index_template", "_simulate", ..]
             if *method == Method::POST =>
         {
@@ -139,17 +127,13 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         | ["_cluster", "voting_config_exclusions"]
         | ["_cluster", "routing" | "decommission", ..]
         | ["_snapshot", _]
-        | ["_plugins", "_ism" | "_rollup" | "_sm" | "_replication", ..]
         | ["_edgewit", "_forward", ..]
-        | ["_plugins", "_notifications", "configs", ..]
-        | ["_plugins", "_alerting", "monitors", ..]
             if write =>
         {
             Kind::Metadata
         }
         ["_search", "scroll" | "point_in_time", ..] => Kind::Held,
-        ["_plugins", "_sql"] | ["_plugins", "_sql", "close"] => Kind::Sql,
-        ["_plugins", "_ppl"] => Kind::Search,
+        [_, "_plugins", "_asynchronous_search"] => Kind::Search,
         ["_tasks", ..] | ["_cat", "tasks"] => Kind::Tasks,
         ["_bulk"] | [_, "_bulk"] => Kind::Bulk,
         ["_search" | "_count" | "_msearch"] | [_, "_search" | "_count" | "_msearch"] => {
@@ -209,7 +193,7 @@ pub fn router(context: Arc<Context>) -> Router {
 }
 
 /// The headers with which a node says more of a request than a client may.
-const BETWEEN_NODES: [&str; 6] = [
+const BETWEEN_NODES: [&str; 7] = [
     // Which part of a snapshot a node does.
     crate::snapshot_create::PART,
     // The cluster manager's replay, which alone writes to a follower index (ADR 0087).
@@ -222,6 +206,8 @@ const BETWEEN_NODES: [&str; 6] = [
     super::ingest::DONE,
     // The step of a `_scale` (ADR 0144).
     crate::scale::STEP,
+    // The copy of a resize, of whole documents (ADR 0365).
+    crate::reindex::WHOLE,
 ];
 
 /// Handles a client's request.
@@ -256,6 +242,7 @@ async fn coordinate(context: &Arc<Context>, mut request: Request) -> Response {
         Kind::Reindex => super::copy::reindex(context, request).await,
         Kind::Snapshot => super::copy::snapshot(context, request).await,
         Kind::NodesStats => super::stats::nodes(context, request).await,
+        Kind::AsyncSearch { id } => super::async_search::run(context, request, &id).await,
         Kind::Verify => super::verify::run(context, request).await,
         Kind::Held => super::held::route::run(context, request).await,
         Kind::Sql => super::held::route::sql(context, request).await,

@@ -10,7 +10,7 @@ use tantivy::{
 use super::*;
 
 /// One segment with a document for each of `values`, an object of fields.
-pub(super) fn segment(values: impl Iterator<Item = Value>) -> SegmentReader {
+pub(in crate::search) fn segment(values: impl Iterator<Item = Value>) -> SegmentReader {
     let mut schema = Schema::builder();
     let field = schema.add_json_field(FIELDS, JsonObjectOptions::default().set_fast("raw"));
     let index = Index::create_in_ram(schema.build());

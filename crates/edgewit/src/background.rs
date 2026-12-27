@@ -20,6 +20,8 @@ pub fn spawn(
         Arc::clone(engine),
         cluster,
     ));
+    tokio::spawn(edgewit::async_search::sweeper(Arc::clone(node)));
+    tokio::spawn(edgewit::ml::local::cleaner(Arc::clone(node)));
     if !clustered {
         tokio::spawn(rollup_scheduler(Arc::clone(engine), Arc::clone(node)));
     }
@@ -106,7 +108,7 @@ pub async fn ism_scheduler(
                 let disk = edgewit::sm_jobs::local_storage(&engine, &node.data_dir);
                 Ok(vec![disk])
             };
-            edgewit::sm_jobs::ism_tick(&engine, &api, &merges, &disk, now_ms)
+            edgewit::sm_jobs::ism_tick(&engine, &node, &api, &merges, &disk, now_ms)
         })
         .await
         {

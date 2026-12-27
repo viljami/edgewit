@@ -1,17 +1,27 @@
 //! A segment's matches gathered with their scores, read back in document order.
 
+use std::sync::Arc;
+
 use tantivy::{DocId, DocSet, Score, TERMINATED, query::Scorer};
 
 /// Documents and their scores, in order.
 pub struct Scored {
-    docs: Vec<(DocId, Score)>,
+    docs: Arc<Vec<(DocId, Score)>>,
+    /// What every score is multiplied by.
+    boost: Score,
     at: usize,
 }
 
 impl Scored {
     #[must_use]
     pub fn new(docs: Vec<(DocId, Score)>) -> Self {
-        Self { docs, at: 0 }
+        Self::shared(Arc::new(docs), 1.0)
+    }
+
+    /// Of documents that others read too, with their scores multiplied by `boost`.
+    #[must_use]
+    pub const fn shared(docs: Arc<Vec<(DocId, Score)>>, boost: Score) -> Self {
+        Self { docs, boost, at: 0 }
     }
 }
 
@@ -38,6 +48,8 @@ impl DocSet for Scored {
 
 impl Scorer for Scored {
     fn score(&mut self) -> Score {
-        self.docs.get(self.at).map_or(0.0, |(_, score)| *score)
+        self.docs
+            .get(self.at)
+            .map_or(0.0, |(_, score)| score * self.boost)
     }
 }

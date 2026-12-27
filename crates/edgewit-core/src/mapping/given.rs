@@ -69,8 +69,9 @@ fn has(kind: &str, field: &FieldType, param: &str) -> bool {
     let is_word = kind == "keyword" || matches!(field, FieldType::Text(_));
     match param {
         copies::PARAM | META => true,
-        // The two refuse `null` before they look at the name, but for the parameters that they read themselves.
-        _ if ["geo_point", "geo_shape"].contains(&kind) => {
+        values::NULL if matches!(field, FieldType::XyPoint) => false,
+        // These refuse `null` before they look at the name, but for the parameters that they read themselves.
+        _ if field.is_place() => {
             !["coerce", "ignore_malformed", IGNORE_Z, "orientation"].contains(&param)
         }
         values::COERCE => has_coerce(field),
@@ -96,12 +97,22 @@ fn is_date(field: &FieldType) -> bool {
 
 pub(super) fn null(param: &str, name: &str, kind: &str) -> IndexError {
     IndexError::mapper_parsing(match kind {
-        "geo_point" | "geo_shape" => format!("[{param}] must not have a [null] value"),
+        "geo_point" | "geo_shape" | "xy_point" | "xy_shape" => {
+            format!("[{param}] must not have a [null] value")
+        }
         _ => format!("[{param}] on mapper [{name}] of type [{kind}] must not have a [null] value"),
     })
 }
 
 /// A flag, as OpenSearch reads one.
+/// [`flag`] of the setting `key`, which OpenSearch names in its error.
+pub(super) fn named_flag(key: &str, value: &Value) -> Result<bool, IndexError> {
+    flag(value).map_err(|why| {
+        IndexError::illegal_argument(format!("Could not convert [{key}] to boolean"))
+            .with_caused_by(why)
+    })
+}
+
 pub(super) fn flag(value: &Value) -> Result<bool, IndexError> {
     let given = params::text(value);
     given.parse().map_err(|_| {

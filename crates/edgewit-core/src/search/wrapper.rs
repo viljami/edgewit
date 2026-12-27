@@ -53,7 +53,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             "Current token ({found}) not VALUE_STRING or VALUE_EMBEDDED_OBJECT, cannot access as binary"
         )));
     };
-    let json = base64::decode(text).map_err(not_json)?;
+    let json = base64::decode(text).map_err(|why| not_json(why).read_at(param.value.pos))?;
     if let Some(second) = params.get(1) {
         let reason = "[wrapper] malformed query, expected [END_OBJECT] but found [FIELD_NAME]";
         return Err(IndexError::parsing(reason, second.pos));

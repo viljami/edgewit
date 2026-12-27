@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Bounds, Point, Refusal, Shape, metres, parse, parse_wrapped};
+use super::{Bounds, Point, Refusal, Shape, parse, parse_wrapped};
 
 #[rstest]
 #[case::object(json!({"lat": 60.1699, "lon": 24.9384}), 60.1699, 24.9384)]
@@ -99,16 +99,6 @@ fn a_box_across_the_antimeridian_wraps() {
         lon: -175.0
     }));
     assert!(!shape.contains(&Point { lat: 0.0, lon: 0.0 }));
-}
-
-#[rstest]
-#[case::km("200km", 200_000.0)]
-#[case::metres_word("15meters", 15.0)]
-#[case::bare("12", 12.0)]
-#[case::miles("1mi", 1609.344)]
-#[case::nautical("2nmi", 3704.0)]
-fn a_distance_reads_in_metres(#[case] text: &str, #[case] expected: f64) {
-    assert_eq!(metres(text), Some(expected));
 }
 
 #[rstest]

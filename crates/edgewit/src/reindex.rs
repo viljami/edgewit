@@ -57,6 +57,9 @@ const PARAMS: &[&str] = &[
     "timeout",
 ];
 
+/// The transport header of a copy of whole documents, which a resize makes.
+pub const WHOLE: &str = "x-edgewit-whole";
+
 /// Handles `POST /_reindex`. A missing `dest` index is created first, with its matching template and the source's
 /// mappings; in a cluster the coordinating node has created it already.
 ///
@@ -92,7 +95,11 @@ pub async fn post(
     };
     let engine = state.engine;
     let request = match request {
-        request::Copy::Local(request) => request,
+        request::Copy::Local(mut request) => {
+            // A node of a cluster takes the header from other nodes only.
+            request.whole = state.cluster.is_some() && headers.contains_key(WHOLE);
+            request
+        }
         request::Copy::Remote(request) => {
             let task = (ACTION, request.to_string());
             let remotes = Arc::clone(&state.node.remotes);
@@ -231,6 +238,13 @@ pub(crate) fn ndjson(operations: &[Operation]) -> String {
         }
         if let Some(routing) = &operation.routing {
             meta["routing"] = routing.as_str().into();
+        }
+        if let Some((version, kind)) = operation.if_match.version.named() {
+            meta["version"] = version.into();
+            meta["version_type"] = kind.into();
+        }
+        if operation.if_match.alias_only {
+            meta["require_alias"] = true.into();
         }
         let action = json!({operation.action.as_str(): meta});
         lines.push_str(&action.to_string());

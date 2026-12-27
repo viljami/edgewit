@@ -37,6 +37,23 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
   curl "http://<host>:9200/logs-*/_search"                        # skips logs-archive
   curl "http://<host>:9200/logs-*/_search?expand_wildcards=all"   # searches it too
   ```
+- **Keep an alias out of wildcards** (vNEXT) with `"is_hidden": true`. Its full name still reaches its indices, and `GET /_alias` shows it. An alias
+  is hidden on all its indices or on none:
+
+  ```bash
+  curl -X POST "http://<host>:9200/_aliases" -H 'Content-Type: application/json' -d '{
+    "actions": [{ "add": { "index": "logs-2026", "alias": "logs-internal", "is_hidden": true } }]
+  }'
+  ```
+- **Leave indices out of a wildcard** (23.9.0). After a wildcard, `-` takes a name or another wildcard out:
+
+  ```bash
+  curl "http://<host>:9200/logs-*,-logs-test*/_search"          # every logs-* index but the test ones
+  curl -X DELETE "http://<host>:9200/logs-*,-logs-2026-*"       # keeps those of 2026
+  ```
+
+  Earlier versions refused an excluded name with a 404, but passed over an excluded wildcard: that `DELETE` deleted the
+  indices of 2026 too.
 - **Say which indices a wildcard reaches** (12.0.0). `expand_wildcards` takes `open`, `closed`, `hidden`, `all` and `none`, and
   works on changes too:
 
@@ -137,7 +154,8 @@ Edgewit accepts it. Other tools (Logstash, Data Prepper) should work for the API
 
 ## OpenSearch Dashboards
 
-[OpenSearch Dashboards](https://docs.opensearch.org/3.10/dashboards/) 3.10 runs on Edgewit. This is the setup CI tests:
+[OpenSearch Dashboards](https://docs.opensearch.org/3.10/dashboards/) 3.10 runs on Edgewit. To have users sign in, set it up with
+[OpenID Connect](../single-sign-on/#sign-in-to-opensearch-dashboards) or [SAML](../single-sign-on/#saml). This is the setup CI tests:
 Dashboards without its security plugin, on an Edgewit started with `DISABLE_SECURITY_PLUGIN=true` on a network nothing
 else reaches:
 
@@ -156,7 +174,7 @@ Timeline and dashboards work, and every saved object lives in Edgewit.
 
 Edgewit answers `_plugins/_sql` and `_plugins/_ppl`, in a cluster too (14.8.0), but **Query Workbench** is not tested.
 [Alerting](../alerting/) and [notifications](../notifications/) have the plugins' APIs (10.0.0); their pages in Dashboards
-are not tested. Anomaly detection and the other plugins need OpenSearch plugins that Edgewit does not have.
+are not tested. The other plugins need OpenSearch plugins that Edgewit does not have.
 
 A test in Edgewit's CI starts this Dashboards in Docker, waits until it is green, saves and loads index patterns,
 visualizations and a dashboard, and runs Discover's search, a visualization's aggregation and a Timeline expression

@@ -9,10 +9,15 @@ use tantivy::{
 };
 
 use crate::{
-    geo::shape::{
-        area::Area,
-        pieces::{self, Piece},
-        query::Relation,
+    geo::{
+        bounds::Bounds,
+        shape::{
+            Surface,
+            area::Area,
+            cells::Cells,
+            pieces::{self, Piece},
+            query::Relation,
+        },
     },
     search::column::Columns,
     stop::Pace,
@@ -22,17 +27,36 @@ use crate::{
 #[derive(Debug, Clone)]
 pub struct ShapesQuery {
     path: String,
-    parts: Arc<[Area]>,
-    relation: Relation,
+    wanted: Wanted,
+    on: Surface,
+}
+
+/// Which shapes match.
+#[derive(Debug, Clone)]
+enum Wanted {
+    /// Those that lie so to the parts of a shape.
+    Parts(Arc<[Area]>, Relation),
+    /// Those that a grid counts in a cell, when they have a place in the box.
+    Cell(Cells, i64, Option<Bounds>),
 }
 
 impl ShapesQuery {
     #[must_use]
-    pub fn new(path: &str, parts: Vec<Area>, relation: Relation) -> Self {
+    pub fn new(path: &str, parts: Vec<Area>, relation: Relation, on: Surface) -> Self {
         Self {
             path: path.to_owned(),
-            parts: parts.into(),
-            relation,
+            wanted: Wanted::Parts(parts.into(), relation),
+            on,
+        }
+    }
+
+    /// The shapes on the Earth that `cells` counts in `cell`, with a place in `bounds`.
+    #[must_use]
+    pub fn in_cell(path: &str, cells: Cells, cell: i64, bounds: Option<Bounds>) -> Self {
+        Self {
+            path: path.to_owned(),
+            wanted: Wanted::Cell(cells, cell, bounds),
+            on: Surface::Globe,
         }
     }
 }
@@ -81,7 +105,7 @@ struct ShapeScan {
 }
 
 impl ShapeScan {
-    /// The box around the shapes of `doc`, in degrees; `None` without a shape.
+    /// The box around the shapes of `doc`; `None` without a shape.
     fn bounds(&self, doc: DocId) -> Option<[f64; 4]> {
         let mut out = [0; 4];
         for (index, column) in self.sides.iter().enumerate() {
@@ -95,10 +119,8 @@ impl ShapeScan {
             out[index] = i32::try_from(step?).ok()?;
         }
         let [west, east, south, north] = out;
-        let ([west, south], [east, north]) = (
-            pieces::degrees([west, south]),
-            pieces::degrees([east, north]),
-        );
+        let on = self.query.on;
+        let ([west, south], [east, north]) = (on.place([west, south]), on.place([east, north]));
         Some([west, east, south, north])
     }
 
@@ -106,15 +128,17 @@ impl ShapeScan {
         let Some(bounds) = self.bounds(doc) else {
             return false;
         };
-        let ShapesQuery {
-            parts, relation, ..
-        } = &self.query;
-        if !relation.may_hold(parts, bounds) {
+        if let Wanted::Parts(parts, relation) = &self.query.wanted
+            && !relation.may_hold(parts, bounds)
+        {
             return *relation == Relation::Disjoint && !parts.is_empty();
         }
         let texts = self.shapes.texts(doc);
         let pieces: Vec<Piece> = texts.iter().flat_map(|text| pieces::decode(text)).collect();
-        relation.holds(parts, &pieces)
+        match &self.query.wanted {
+            Wanted::Parts(parts, relation) => relation.holds(parts, &pieces, self.query.on),
+            Wanted::Cell(cells, cell, area) => cells.reaches(*cell, &pieces, area.as_ref()),
+        }
     }
 
     /// Stands on the first match from `doc` on.

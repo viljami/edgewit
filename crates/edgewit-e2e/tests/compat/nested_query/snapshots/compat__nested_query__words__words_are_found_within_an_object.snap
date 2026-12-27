@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_query/words.rs
+expression: lines
+---
+[
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"match\":{\"items.x\":{\"operator\":\"and\",\"query\":\"red oak\"}}}}}}} => 4 0:0.00000 1:0.00000 2:0.00000 3:0.00000",
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"match\":{\"items.x\":{\"operator\":\"and\",\"query\":\"oak lamp\"}}}}}}} => 2 1:0.00000 2:0.00000",
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"match_phrase\":{\"items.x\":{\"query\":\"red oak\",\"slop\":0}}}}}}} => 2 0:0.00000 3:0.00000",
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"match_phrase\":{\"items.x\":{\"query\":\"oak lamp\",\"slop\":0}}}}}}} => 1 1:0.00000",
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"match_phrase\":{\"items.x\":{\"query\":\"oak lamp\",\"slop\":50}}}}}}} => 2 1:0.00000 2:0.00000",
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"match_phrase\":{\"items.x\":{\"query\":\"red oak\",\"slop\":200}}}}}}} => 4 0:0.00000 1:0.00000 2:0.00000 3:0.00000",
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"match_phrase\":{\"items.x\":{\"query\":\"red lamp\",\"slop\":1}}}}}}} => 1 2:0.00000",
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"match\":{\"items.x\":{\"minimum_should_match\":2,\"query\":\"red oak lamp\"}}}}}}} => 4 0:0.00000 1:0.00000 2:0.00000 3:0.00000",
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"must\":[{\"match\":{\"items.x\":{\"operator\":\"and\",\"query\":\"lamp\"}}}],\"must_not\":[{\"match\":{\"items.x\":{\"operator\":\"and\",\"query\":\"red\"}}}]}}}}}} => 1 0:0.00000",
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"must\":[{\"match\":{\"items.x\":{\"operator\":\"and\",\"query\":\"oak\"}}},{\"range\":{\"items.p\":{\"gte\":2}}}]}}}}}} => 1 2:0.00000",
+  "{\"bool\":{\"filter\":{\"nested\":{\"path\":\"items\",\"query\":{\"bool\":{\"must_not\":[{\"match\":{\"items.x\":{\"operator\":\"and\",\"query\":\"oak\"}}}]}}}}}} => 4 0:0.00000 1:0.00000 2:0.00000 3:0.00000"
+]

@@ -6,11 +6,15 @@ use tantivy::{
     tokenizer::{TokenStream, Tokenizer},
 };
 
-use super::{Positioned, encode, json_objects};
+use super::{Positioned, json_objects};
 use crate::{
     analysis::{Analyzer, definitions::Definitions, differences::Differences, registry::Analyzers},
     fields::Indexed,
 };
+
+fn encode(values: &[&str], analyzer: &Analyzer) -> (String, u32, u32) {
+    super::encode(values, analyzer, None)
+}
 
 fn named(name: &str) -> Analyzer {
     Analyzer::named(name).unwrap()

@@ -1,0 +1,6 @@
+---
+source: crates/edgewit-e2e/tests/compat/knn_cache.rs
+expression: "answers.join(\"\\n\")"
+---
+warmup: 200 {"failed":0,"successful":3,"total":3}
+clear_cache: 200 {"failed":0,"successful":3,"total":3}

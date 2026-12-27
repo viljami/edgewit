@@ -214,6 +214,28 @@ GET /vans/_search
 - Every match scores 0, as in OpenSearch, unless the query has a `boost`.
 - The caller needs the right to read the document of an `indexed_shape`, and sees no more of it than elsewhere.
 
+## Places on a floor plan
+
+`geo_point` and `geo_shape` know only the Earth, whose longitude ends at 180. For a warehouse, a game board or a drawing, use
+`xy_point` and `xy_shape` (22.8.0), whose coordinates are plain numbers in any unit:
+
+```json
+PUT /robots
+{ "mappings": { "properties": { "at": { "type": "xy_point" } } } }
+
+PUT /robots/_doc/r2?refresh=true
+{ "at": { "x": 1250, "y": 480.5 } }
+
+GET /robots/_search
+{ "query": { "xy_shape": { "at": { "shape": "POLYGON ((1000 0, 2000 0, 2000 900, 1000 900, 1000 0))" } } } }
+```
+
+- A point can also be `[1250, 480.5]`, `"1250,480.5"`, WKT or GeoJSON, and a field can have a list of them.
+- An `xy_shape` holds lines and areas. The `xy_shape` query takes the four relations of the table above on one, and an
+  `indexed_shape`. On an `xy_point` it takes areas, and `intersects` only.
+- A circle's `radius` is in the units of the map: `"radius": "5"`.
+- Numbers keep about seven digits: 16,777,217 becomes 16,777,216.
+
 ## Opening hours, bookings and other ranges
 
 A field can hold a range instead of one value: `integer_range`, `long_range`, `float_range`, `double_range`, `date_range` or
@@ -335,7 +357,8 @@ function says how a number S becomes a score:
 | `sigmoid` | `S^exponent / (S^exponent + pivot^exponent)`, below 1 | you have trained `pivot` and `exponent` |
 | `linear` | `S` | the number is a score already |
 
-`boost` multiplies it. With `"positive_score_impact": false`, less is better, as for a loading time; `log` is refused there.
+`boost` multiplies it. To rank by many names at once, each with a weight, use [`neural_sparse`](../sparse-search/).
+With `"positive_score_impact": false`, less is better, as for a loading time; `log` is refused there.
 
 A number must be above 0, and a document has one per field. The index keeps it to 0.4 %. These fields only rank: to sort, filter or
 aggregate by clicks, add a [sub-field](#one-value-read-in-several-ways) of type `long`.
@@ -378,6 +401,18 @@ A `strict_` name wants every digit (`2026-02-03`); the same name without it also
 Patterns read and write dates exactly as OpenSearch does. `MM` is exactly two digits and `M` any number of digits,
 `MMM` is `Jan`, `YYYY-'W'ww` is a week such as `2026-W06`, `[ HH:mm]` is an optional part, and `Z` is an offset such as `+0200` (`XXX` reads `+02:00` or `Z`).
 A pattern Java would refuse gets OpenSearch's error, such as `Invalid format: [yyyy-bb]: Unknown pattern letter: b`.
+
+Letters beyond the usual ones (23.0.0), with what they write for the same instant:
+
+| Pattern | Writes |
+|---|---|
+| `uuuu-MM-dd'T'HH:mm[VV]` | `2026-02-03T10:20Z`, and reads `2026-02-03T10:20Europe/Helsinki` |
+| `yyyy 'Q'Q` | `2026 Q1` |
+| `yyyy-MM-dd kk:mm OOOO` | `2026-02-03 10:20 GMT` |
+| `d.M.yyyy G` | `3.2.2026 CE` |
+
+With `uuuu` for the year, the parts of a date have to agree: `uuuu-MM-dd E` refuses `2026-02-03 Mon`, because that day is a Tuesday. `yyyy-MM-dd E` passes over the weekday, as in OpenSearch.
+Three forms are not read: `B`, `v` and `zzzz`.
 
 ### Months in another language
 
@@ -551,7 +586,7 @@ GET /products/_search
 
 - A sub-field reads the value as it was sent, and its value must fit too, unless it has `ignore_malformed`.
 - A `geo_point` gives its geohash, so a `prefix` query on `place.hash` finds what is near. A `completion` field gives its texts, and
-  a `geo_shape` nothing.
+  a `geo_shape`, an `xy_point` and an `xy_shape` nothing.
 - You can add a sub-field later. Documents that are there have it once they are written again, for example with
   `_update_by_query`.
 - In a cluster, upgrade every node first: an older release cannot read such a mapping.
@@ -708,6 +743,39 @@ indices follow them, and so do the ones you reindex or restore from a snapshot. 
 create a new one with the same mappings and copy the documents with `_reindex`. To keep long strings searchable in a new
 index, give the field a higher `ignore_above`, or map it without one.
 
+## Fields that answers leave out
+
+A document with a vector of 768 numbers is about 8 KB of JSON, and a page of ten hits carries 80 KB that nobody reads. Leave
+the field out of `_source` in the mapping (vNEXT):
+
+```bash
+curl -X PUT 'localhost:9200/articles' -H 'content-type: application/json' -d '{
+  "settings": { "index.knn": true },
+  "mappings": {
+    "_source": { "excludes": ["embedding", "internal.*"] },
+    "properties": {
+      "title": { "type": "text" },
+      "embedding": { "type": "knn_vector", "dimension": 768 }
+    }
+  }
+}'
+```
+
+| In `_source` | Requests see |
+|---|---|
+| `"excludes": ["embedding", "internal.*"]` | everything else |
+| `"includes": ["title", "author.*"]` | only these |
+| `"enabled": false` | no `_source` at all |
+
+Searches find documents by the fields left out, sort by them and count them, and `docvalue_fields` shows their values. To mark
+words in such a field with [`highlight`](../highlighting/), give it `"store": true`.
+
+- **An update loses them.** `_update` starts from what it sees and writes the document without the rest, as in OpenSearch. So does
+  `_reindex`. Send whole documents to such an index. With `"enabled": false`, `_update`, `_update_by_query` and `_reindex` are a `400`.
+- **It saves no disk.** Edgewit keeps the whole document in the shard, because replicas, `_shrink` and `nested` queries read it.
+- **It hides nothing from anyone.** Use [field-level security](../users-and-roles/) for that.
+- **It is fixed** once the index has one. An index without one can get one later.
+
 ## One bad value
 
 A sensor that sends `"n/a"` for a temperature loses the whole reading: the value does not fit a `float`, and the document
@@ -801,15 +869,28 @@ GET /orders/_search
 This finds orders with one red item under 20, not those with a red item for 50 and a blue one for 10. `inner_hits` shows
 which items they were, and `score_mode` how their scores make the order's (`avg`, `sum`, `min`, `max` or `none`).
 
-On 200,000 orders of five items each, a query for red items under 20 finds 23,483 orders in 44 ms; the first one after a
-restart takes a second. To be that fast, a query
+On 200,000 orders of five items each, a query for red items under 20 finds 23,483 orders in 44 ms. To be that fast, a query
 
-- is made of `term`, `terms`, `range`, `exists`, `match_all`, `bool` and `constant_score`, on `keyword`, `ip`, `date`,
-  `boolean` and number fields, with at most one `should` clause needed;
-- meets orders whose items each have exactly one value of the field, or all none, and which have 64 items or fewer.
+- is made of `term`, `terms`, `range`, `exists`, `match_all`, `bool`, `constant_score` and `dis_max`, on text, `keyword`, `ip`,
+  `date`, `boolean` and number fields;
+- may have `prefix`, `wildcard`, `regexp` and `fuzzy` on `keyword` fields and on text (19.16.0);
+- may write these as `match`, `match_phrase`, `multi_match`, `query_string` or `simple_query_string` (19.16.0);
+- may change scores with `function_score` or `boosting` (19.16.0), but not with a `min_score`;
+- may ask for objects in the items with a `nested` query inside, for orders written since 19.17.0;
+- meets orders of 64 items or fewer, written since 19.15.0.
 
-For other queries and orders, Edgewit reads the items from `_source`: text in the query above makes it 3.2 seconds. A
-`filter` beside the `nested` query leaves fewer orders to read.
+In older orders, each item must have exactly one value of the field, or all none, and the first query after a restart takes
+a second to find out. `POST /orders/_update_by_query` writes them again.
+
+Text is as quick to find with `match`, `match_phrase` and `term`, however many texts an item has (19.13.0). On 200,000 orders of
+up to nine items, a word in an item with a `range` beside it finds 66,916 orders in 0.1 seconds, where 19.11 took 4.8. That
+holds for orders written since 19.13.0.
+
+Items are scored as OpenSearch scores them, by how many items have a word (19.14.0). On a shard of more than 10,000 orders, this
+needs all of them written since 19.13; else a word counts once for each order.
+
+For other queries and orders, Edgewit reads the items from `_source`. A `filter` beside the `nested` query leaves fewer
+orders to read.
 
 To count objects instead of documents, aggregate inside a `nested` aggregation, and go back to the orders with
 `reverse_nested` (5.0.0):
@@ -823,6 +904,49 @@ GET /orders/_search
 ```
 
 Each color shows how many items have it, their average price, and in how many orders they are.
+
+On a million items of 200,000 orders, colors with an average price take 21 ms (19.15.0), where 19.13 took 4.1 seconds. That
+holds for orders written since 19.15.0; `POST /orders/_update_by_query` writes the older ones again. A `filter`
+inside may ask for words of a text and for objects in the items (19.18.0); if it does, orders of more than 64 items are read from
+`_source`. On a million items, a `match` in a `filter` with an average price takes 118 ms.
+
+### The best items of a bucket
+
+`top_hits` inside shows items instead of orders (23.8.0). Here, the cheapest of each color:
+
+```json
+GET /orders/_search
+{ "size": 0, "aggs": { "items": { "nested": { "path": "items" }, "aggs": {
+  "colors": { "terms": { "field": "items.color" }, "aggs": {
+    "cheapest": { "top_hits": { "size": 1, "sort": [ { "items.price": "asc" } ] } } } } } } } }
+```
+
+```json
+{ "_index": "orders", "_id": "7", "_nested": { "field": "items", "offset": 1 },
+  "_score": null, "_source": { "color": "red", "price": 9 }, "sort": [ 9 ] }
+```
+
+`_id` is the order, and `offset` the place of the item in it, from 0. Under `reverse_nested`, the hits are orders again.
+
+### Lists in lists
+
+Items can have lists of their own. Map `items.parts` as `nested` too, and go from one to the other in a query or an
+aggregation:
+
+```json
+GET /orders/_search
+{ "query": { "nested": { "path": "items", "query": { "bool": { "must": [
+    { "term": { "items.color": "red" } },
+    { "nested": { "path": "items.parts", "query": { "term": { "items.parts.material": "oak" } } } } ] } } } },
+  "aggs": { "items": { "nested": { "path": "items" }, "aggs": {
+    "colors": { "terms": { "field": "items.color" }, "aggs": {
+      "parts": { "nested": { "path": "items.parts" }, "aggs": {
+        "weight": { "avg": { "field": "items.parts.weight" } } } } } } } } } }
+```
+
+This finds orders with a red item that has an oak part, and gives the average weight of the parts of each color. On 625,018
+parts in 249,924 items, such a query takes 13 to 67 ms and such an aggregation 20 to 40, where 19.16 took 0.4 to 6.5
+seconds (19.17.0). Orders written before that need `POST /orders/_update_by_query`.
 
 Objects that change on their own, such as the offers of a product, are better off as
 [documents with a parent](../parents-and-children/).
@@ -865,6 +989,21 @@ GET /logs-*/_mapping/field/message,host.*
 Use it to compare one field over many indices. An index that does not have the field answers `"mappings": {}`.
 With
 `?include_defaults=true` each field also shows the parameters it leaves at their defaults (19.1.0).
+
+## Which fields do these indices have
+
+`_field_caps` lists fields by name or pattern over many indices, with their types and whether they can be searched and
+aggregated. With daily indices, an `index_filter` asks only those of the days you look at (22.11.0):
+
+```sh
+curl -X POST 'localhost:9200/logs-*/_field_caps?fields=*' -H 'Content-Type: application/json' -d '{
+  "index_filter": {"range": {"@timestamp": {"gte": "now-1d"}}}
+}'
+```
+
+The answer's `indices` leaves out those whose dates all lie before yesterday. The filter does not look for documents
+otherwise: an index stays unless its mapping, its name or its dates rule out a match. `{"term": {"status": 500}}` leaves
+out the indices without a field `status`, not those without a 500.
 
 ## How large mappings may grow
 

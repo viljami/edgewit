@@ -29,7 +29,8 @@
 //!   off (ADR 0141).
 //! - The copies that only search are allocated apart ([`super::search`]).
 //! - `cluster.routing.allocation.enable` says which copies may be put on a node at all, and
-//!   `cluster.routing.rebalance.enable` which may move only to even out counts (ADR 0133). While no replica may be
+//!   `cluster.routing.rebalance.enable` which may move only to even out counts (ADR 0133); an index may say both for
+//!   itself (ADR 0308). While no replica may be
 //!   allocated, one on a node that left waits for it however long it is away: no other node could take it.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -38,7 +39,7 @@ use super::{
     ClusterState, Copies, Move,
     awareness::{Placing, Spread},
     disk::Level,
-    enable::Copy,
+    enable::{Copy, Enable},
     load::Load,
     search, searchable,
 };
@@ -160,7 +161,13 @@ impl ClusterState {
 
 /// Brings the allocation in line with the members, the live set and the metadata.
 pub fn allocate(state: &mut ClusterState) {
-    let enable = state.enable();
+    let enables = state.enables();
+    let enables: BTreeMap<String, Enable> = state
+        .metadata
+        .indices
+        .keys()
+        .map(|uuid| (uuid.clone(), enables.of(uuid)))
+        .collect();
     let indices = &state.metadata.indices;
     state
         .allocation
@@ -168,6 +175,7 @@ pub fn allocate(state: &mut ClusterState) {
     let live = |node: &String| state.live.contains(node) && state.members.contains_key(node);
     let (left, clock, members) = (&state.left, state.clock, &state.members);
     for (uuid, index) in indices {
+        let enable = enables[uuid];
         let waits = |node: &String| {
             members.contains_key(node)
                 && left.get(node).is_some_and(|at| {
@@ -200,6 +208,7 @@ pub fn allocate(state: &mut ClusterState) {
     let rules = Rules::new(state, &load);
     let mut allocation = std::mem::take(&mut state.allocation);
     for (uuid, index) in &state.metadata.indices {
+        let enable = enables[uuid];
         let wanted = usize::try_from(index.replicas).unwrap_or(usize::MAX);
         let Some(shards) = allocation.get_mut(uuid) else {
             continue;
@@ -249,9 +258,9 @@ pub fn allocate(state: &mut ClusterState) {
         return;
     }
     if load.by_index() {
-        balance::balance(state, &load, &rules, enable);
+        balance::balance(state, &load, &rules);
     } else {
-        by_count::rebalance(state, &load, &rules, enable);
+        by_count::rebalance(state, &load, &rules, state.enable());
     }
 }
 

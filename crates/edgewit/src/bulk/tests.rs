@@ -87,6 +87,7 @@ fn item(result: Result<Written, IndexError>) -> Item {
         id: "1".to_owned(),
         copies: 1,
         result,
+        seen: None,
     }
 }
 

@@ -56,7 +56,7 @@ fn server() -> TestServer {
         .route("/{index}/_search", post(search))
         .route("/{index}/_doc/{id}", get(document))
         .fallback(async |body: Bytes| body);
-    TestServer::new(layer(router))
+    TestServer::new(layer(router, std::sync::Arc::default()))
 }
 
 /// What a `_count` is given for a lookup with `params`.

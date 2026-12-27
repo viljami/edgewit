@@ -1,0 +1,50 @@
+---
+source: crates/edgewit-e2e/tests/compat/source_shapes.rs
+expression: "answers(\"_search\", &bodies).await"
+---
+{"_source":{"includes":"k"}}
+  {"k":"a"}
+{"_source":{"include":"k"}}
+  {"k":"a"}
+{"_source":{"excludes":"o","includes":["k","o"]}}
+  400 Bad Request illegal_argument_exception The same entry [o] cannot be both included and excluded in _source.
+{"_source":{"exclude":["k"]}}
+  {"n":1,"o":{"a":1}}
+{"_source":{"includes":[]}}
+  {"k":"a","n":1,"o":{"a":1}}
+{"_source":{}}
+  {"k":"a","n":1,"o":{"a":1}}
+{"_source":[]}
+  {"k":"a","n":1,"o":{"a":1}}
+{"_source":["k"]}
+  {"k":"a"}
+{"_source":"k"}
+  {"k":"a"}
+{"_source":true}
+  {"k":"a","n":1,"o":{"a":1}}
+{"_source":false}
+  none
+{"_source":1}
+  400 Bad Request parsing_exception@1:12 Expected one of [VALUE_BOOLEAN, VALUE_STRING, START_ARRAY, START_OBJECT] but found [VALUE_NUMBER]
+{"_source":null}
+  400 Bad Request parsing_exception@1:12 Unknown key for a VALUE_NULL in [_source].
+{"_source":{"bogus":1}}
+  400 Bad Request parsing_exception@1:21 Unknown key for a VALUE_NUMBER in [bogus].
+{"_source":{"bogus":["k"]}}
+  400 Bad Request parsing_exception@1:21 Unknown key for a START_ARRAY in [bogus].
+{"_source":{"includes":1}}
+  400 Bad Request parsing_exception@1:24 Unknown key for a VALUE_NUMBER in [includes].
+{"_source":{"includes":[1]}}
+  400 Bad Request parsing_exception@1:25 Unknown key for a VALUE_NUMBER in [null].
+{"_source":{"includes":[null]}}
+  400 Bad Request parsing_exception@1:25 Unknown key for a VALUE_NULL in [null].
+{"_source":{"includes":null}}
+  400 Bad Request parsing_exception@1:24 Unknown key for a VALUE_NULL in [includes].
+{"_source":{"excludes":[{}]}}
+  400 Bad Request parsing_exception@1:25 Unknown key for a START_OBJECT in [null].
+{"_source":{"includes":["k"],"zz":true}}
+  400 Bad Request parsing_exception@1:35 Unknown key for a VALUE_BOOLEAN in [zz].
+{"_source":[["k"]]}
+  400 Bad Request parsing_exception@1:13 Unknown key for a START_ARRAY in [null].
+{"_source":"false"}
+  {}

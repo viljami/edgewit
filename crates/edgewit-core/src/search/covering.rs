@@ -18,6 +18,7 @@ use super::{
     function_score::leaf,
     limits,
     query::{self, Query, object, unsupported},
+    uncreated,
 };
 use crate::{
     aggs::script::{DocScript, Val},
@@ -217,8 +218,7 @@ fn minimum(ctx: &Context<'_>, needed: &Needed) -> Result<Minimum, IndexError> {
         }
         Needed::Unsaid => {
             let reason = "No minimum should match has been specified";
-            let error = shard_error(ctx, format!("failed to create query: {reason}"));
-            Err(error.with_caused_by(IndexError::of(ErrorKind::IllegalStateException, reason)))
+            Err(uncreated::state(ctx, reason))
         }
     }
 }
@@ -361,7 +361,7 @@ impl Weight for CoveringWeight {
 
 /// [`Minimum`] on a segment.
 enum Open<'a> {
-    Field(Columns),
+    Field(Box<Columns>),
     Script(&'a DocScript, Vec<(&'a str, Columns)>),
 }
 
@@ -369,7 +369,7 @@ impl Minimum {
     fn open(&self, reader: &SegmentReader) -> tantivy::Result<Open<'_>> {
         let open = |field: &OnShard| Columns::in_millis(reader, &field.path, field.dates);
         Ok(match self {
-            Self::Field(field) => Open::Field(open(field)?),
+            Self::Field(field) => Open::Field(Box::new(open(field)?)),
             Self::Script(script, fields) => {
                 let fields = fields
                     .iter()
