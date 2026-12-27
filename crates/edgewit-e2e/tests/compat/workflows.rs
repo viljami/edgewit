@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use crate::{
     alerting::created,
     call::{call, ok},
+    document_monitors::QUERIES,
     index::{delete_index_quietly, put_index, unique_name},
 };
 
@@ -99,6 +100,7 @@ async fn alerts(id: &str) -> Value {
 
 #[tokio::test]
 async fn an_alert_goes_from_active_to_completed() {
+    let _alone = QUERIES.lock().await;
     let (index, monitors) = watched(["region:west", "status:>400"]).await;
     let [west, err] = &monitors;
     let triggers = json!([
@@ -200,6 +202,7 @@ async fn an_alert_goes_from_active_to_completed() {
 
 #[tokio::test]
 async fn a_workflow_is_made_shown_changed_and_deleted() {
+    let _alone = QUERIES.lock().await;
     let (index, monitors) = watched(["region:west", "status:>400"]).await;
     let [west, _] = &monitors;
     let mut body = workflow(
