@@ -111,6 +111,8 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_plugins/_ism/remove/{index}", &["post"]),
     ("/_plugins/_ism/retry/{index}", &["post"]),
     ("/_plugins/_ism/simulate", &["post"]),
+    ("/_plugins/_knn/clear_cache/{index}", &["post"]),
+    ("/_plugins/_knn/warmup/{index}", &["get"]),
     ("/_plugins/_ltr/stats", &["get"]),
     ("/_plugins/_ml/_predict/{algorithm}/{id}", &["post"]),
     ("/_plugins/_ml/agents/_register", &["post"]),

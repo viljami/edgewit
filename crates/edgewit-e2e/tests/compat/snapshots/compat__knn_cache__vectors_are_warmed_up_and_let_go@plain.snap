@@ -1,0 +1,6 @@
+---
+source: crates/edgewit-e2e/tests/compat/knn_cache.rs
+expression: "answers.join(\"\\n\")"
+---
+warmup: 500 k_n_n_invalid_indices_exception: Warm up request rejected. One or more indices have 'index.knn' set to false.
+clear_cache: 500 k_n_n_invalid_indices_exception: ClearCache request rejected. One or more indices have 'index.knn' set to false.

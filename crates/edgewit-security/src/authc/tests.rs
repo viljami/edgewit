@@ -221,3 +221,20 @@ fn roles_from_elsewhere_are_refused(#[case] backend: &str, #[case] why: &str) {
     let refusal = parsed(&text).expect_err("refused");
     assert!(refusal.contains(why), "{refusal}");
 }
+
+#[rstest]
+#[case::unset("", OnForbidden::Refuse)]
+#[case::on("do_not_fail_on_forbidden: true", OnForbidden::LeaveOut)]
+#[case::empty(
+    "do_not_fail_on_forbidden: true\n    do_not_fail_on_forbidden_empty: true",
+    OnForbidden::LeaveOutAll
+)]
+#[case::empty_alone("do_not_fail_on_forbidden_empty: true", OnForbidden::Refuse)]
+fn forbidden_indices_are_refused_or_left_out(#[case] said: &str, #[case] expected: OnForbidden) {
+    let domain = "{http_authenticator: {type: basic}, authentication_backend: {type: internal}}";
+    let file = format!("config:\n  dynamic:\n    authc: {{basic: {domain}}}\n    {said}\n");
+    let authc = parsed(&file);
+    let authc = authc.expect("a file");
+    assert_eq!(authc.on_forbidden, expected);
+    assert!(authc.unread.is_empty());
+}

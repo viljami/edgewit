@@ -155,6 +155,7 @@ mod join;
 mod join_aggregations;
 mod join_queries;
 mod keyword_columns;
+mod knn_cache;
 mod knn_nested;
 mod knn_query;
 mod knn_vector;

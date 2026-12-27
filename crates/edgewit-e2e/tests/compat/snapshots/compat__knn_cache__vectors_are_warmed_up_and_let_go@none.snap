@@ -1,0 +1,6 @@
+---
+source: crates/edgewit-e2e/tests/compat/knn_cache.rs
+expression: "answers.join(\"\\n\")"
+---
+warmup: 404 index_not_found_exception: no such index [ID-none]
+clear_cache: 404 index_not_found_exception: no such index [ID-none]
