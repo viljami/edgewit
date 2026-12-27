@@ -32,7 +32,7 @@
 
 | Fields that conflict with the mapping | the document is refused | the same; with `index.mapping.ignore_conflicts: true`, which OpenSearch does not have, the field is left out and the rest is indexed (8.0.0, see [Conflicts with the mapping](../../guides/mappings/#conflicts-with-the-mapping)) |
 
-| `store: true` | a second copy of the value on disk | `stored_fields` shows the same values (vNEXT), read from the document; it takes no disk. Values that several fields copy to one come in the order of the fields' names |
+| `store: true` | a second copy of the value on disk | `stored_fields` shows the same values (24.0.0), read from the document; it takes no disk. Values that several fields copy to one come in the order of the fields' names |
 | `_source` in mappings | fields left out are not on disk | the same answers (23.10.0), but the disk keeps the whole document, so nothing is saved there (see [Fields that answers leave out](../../guides/mappings/#fields-that-answers-leave-out)) |
 
 | Metadata names | `_id`, `_source` and eight more are refused in a document and a mapping | the same (8.0.0, see [Upgrading to 8.0](../../project/upgrading-to-8/)); `_doc_count` is a field like any other |
