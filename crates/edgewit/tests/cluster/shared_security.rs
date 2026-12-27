@@ -156,8 +156,8 @@ async fn every_node_answers_only_what_is_allowed() {
     assert_eq!(status, StatusCode::OK, "{answer}");
     let refused = health_everywhere(&mut cluster, admin).await;
     assert_eq!(refused, vec![StatusCode::FORBIDDEN; count]);
-    let stats = cluster.get(coordinator, "/_nodes/stats").await;
-    assert_eq!(stats["_nodes"]["successful"], count, "{stats}");
+    let nodes = cluster.get(coordinator, "/_nodes/stats").await;
+    assert_eq!(nodes["_nodes"]["successful"], count, "{nodes}");
 }
 
 /// `DELETE api/cache` reaches every node (ADR 0364) as a file, which each forgets its sign-ins for.
