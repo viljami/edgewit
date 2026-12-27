@@ -4,7 +4,7 @@
 
 use serde_json::{Map, Value};
 
-use super::Reply;
+use super::{Reply, service};
 use crate::{
     model::{Kind, Role, SecurityConfig},
     password::{self, Policy},
@@ -145,6 +145,9 @@ fn user(ctx: &Context<'_>, content: &mut Map<String, Value>) -> Result<(), Reply
         return Err(Reply::bad_request(
             "The account name must not contain ':', '*' or '?', and must not start and end with '/'.",
         ));
+    }
+    if service::is_service(&Value::Object(content.clone())) {
+        service::lock(name, content, ctx.existing)?;
     }
     if let Some(Value::String(new)) = content.remove("password") {
         ctx.policy

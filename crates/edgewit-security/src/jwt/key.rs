@@ -105,6 +105,16 @@ impl Key {
         })
     }
 
+    /// The secret `bytes`, for HS512 alone; `None` when it has less than the 512 bits that this needs.
+    #[must_use]
+    pub fn hs512(bytes: Vec<u8>) -> Option<Self> {
+        (bytes.len() >= 64).then(|| Self {
+            material: Material::Secret(bytes),
+            id: None,
+            algorithm: Some("HS512".to_owned()),
+        })
+    }
+
     /// The secret that the text `secret` stands for, long enough for HS512.
     #[must_use]
     pub fn from_secret(secret: &str) -> Self {

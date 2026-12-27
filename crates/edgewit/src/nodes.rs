@@ -2,6 +2,7 @@
 //! OpenSearch Dashboards read it to check the node's version and HTTP address.
 //! <https://docs.opensearch.org/3.10/api-reference/nodes-apis/nodes-info/>
 
+pub mod certificates;
 mod filter;
 pub mod hot_threads;
 pub mod reload;

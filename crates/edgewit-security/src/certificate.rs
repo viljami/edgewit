@@ -1,11 +1,14 @@
 //! What a client certificate (RFC 5280) says about its owner, with the names written as OpenSearch writes them. The
 //! signature is checked before, by the TLS handshake.
 
+mod details;
+
 use std::{
     fmt::Write as _,
     net::{Ipv4Addr, Ipv6Addr},
 };
 
+pub use self::details::Details;
 use crate::der::{CONTEXT_0, INTEGER, OBJECT_ID, OCTET_STRING, Reader, SEQUENCE, SET};
 
 /// The extensions of a certificate, `[3]`.
@@ -31,6 +34,8 @@ pub struct Certificate {
     pub principal: String,
     /// How many certificates the client sent.
     pub chain: usize,
+    /// The whole subject of each of them.
+    pub subjects: Vec<String>,
     /// The type and the value of each part of the subject, in the same order. Of a part with several, the first.
     parts: Vec<(String, String)>,
     alternatives: Vec<(Alternative, String)>,
@@ -54,6 +59,10 @@ impl Certificate {
         (!parts.is_empty()).then(|| Self {
             principal: texts.join(","),
             chain: chain.len(),
+            subjects: chain
+                .iter()
+                .filter_map(|certificate| details::subject(certificate.as_ref()))
+                .collect(),
             parts: parts.into_iter().filter_map(first).collect(),
             alternatives: alternatives(content).unwrap_or_default(),
         })

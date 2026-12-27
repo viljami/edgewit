@@ -170,6 +170,16 @@ impl<'a> Token<'a> {
         })
     }
 
+    /// Whether it has the claim `name`.
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.claims.contains_key(name)
+    }
+
+    /// The claim `name`, if it is a text.
+    pub(crate) fn text(&self, name: &str) -> Option<&str> {
+        self.claims.get(name)?.as_str()
+    }
+
     /// The claim at `path`; `None` for an empty path.
     fn claim(&self, path: &[String]) -> Option<&Value> {
         let (first, rest) = path.split_first()?;

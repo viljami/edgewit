@@ -26,6 +26,8 @@ use tokio::{
 use tokio_rustls::TlsAcceptor;
 use tower::ServiceExt;
 
+use crate::tls::session::Session;
+
 /// How long to wait after a failed `accept` (for example, out of file descriptors) before trying again.
 const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
 
@@ -148,6 +150,14 @@ struct Serving {
     permit: OwnedSemaphorePermit,
 }
 
+/// What the handshake of a TLS connection brought.
+#[derive(Clone)]
+struct Secured {
+    session: Session,
+    /// The certificate of the client, if it showed one.
+    shown: Option<Arc<Certificate>>,
+}
+
 fn spawn_connection(
     stream: TcpStream,
     peer: SocketAddr,
@@ -169,9 +179,12 @@ fn spawn_connection(
                 if let Ok(Ok(stream)) =
                     tokio::time::timeout(HANDSHAKE_LIMIT, acceptor.accept(stream)).await
                 {
-                    let chain = stream.get_ref().1.peer_certificates();
+                    let session = stream.get_ref().1;
+                    let chain = session.peer_certificates();
                     let shown = chain.and_then(Certificate::new).map(Arc::new);
-                    connection(stream, (peer, shown), app, connections, watcher).await;
+                    let session = Session::new(session);
+                    let secured = Some(Secured { session, shown });
+                    connection(stream, (peer, secured), app, connections, watcher).await;
                 }
             }
         }
@@ -180,18 +193,22 @@ fn spawn_connection(
 }
 
 /// Serves one connection. Every request carries the client's address as [`ConnectInfo`], as `axum::serve` gives it,
-/// for the security layer's host role mappings (ADR 0032), and the certificate that the client showed (ADR 0312).
+/// for the security layer's host role mappings (ADR 0032), and over TLS its [`Session`] and the certificate that the
+/// client showed (ADR 0312).
 async fn connection(
     io: impl AsyncRead + AsyncWrite + Unpin + Send + 'static,
-    (peer, shown): (SocketAddr, Option<Arc<Certificate>>),
+    (peer, secured): (SocketAddr, Option<Secured>),
     app: Router,
     connections: Connections,
     watcher: hyper_util::server::graceful::Watcher,
 ) {
     let app = app.map_request(move |mut request: Request<_>| {
         request.extensions_mut().insert(ConnectInfo(peer));
-        if let Some(certificate) = &shown {
-            request.extensions_mut().insert(Arc::clone(certificate));
+        if let Some(Secured { session, shown }) = &secured {
+            request.extensions_mut().insert(session.clone());
+            if let Some(certificate) = shown {
+                request.extensions_mut().insert(Arc::clone(certificate));
+            }
         }
         if let Some(uri) = path::trimmed(request.uri()) {
             *request.uri_mut() = uri;

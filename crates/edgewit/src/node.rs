@@ -14,7 +14,10 @@ use serde::{Deserialize, Serialize};
 
 use edgewit_core::ingest::store::Pipelines;
 
-use crate::config::{Config, cluster};
+use crate::{
+    config::{Config, cluster},
+    tls::renew::{Certificates, Identity},
+};
 
 /// The file under `data_dir` that keeps the generated ids across restarts.
 const NODE_FILE: &str = "node.json";
@@ -36,6 +39,8 @@ pub struct Node {
     pub pressure: Arc<crate::pressure::Pressure>,
     /// The asynchronous searches that this node runs and the results it keeps (ADR 0320).
     pub async_searches: Arc<crate::async_search::AsyncSearches>,
+    /// The certificates it shows, where `security.enabled` lets administrators see and renew them (ADR 0399).
+    pub certificates: Option<Arc<Certificates>>,
     /// The tasks of this node, once its API is built: a shutdown stops them (ADR 0396).
     pub tasks: OnceLock<Arc<crate::tasks::Tasks>>,
     /// What this node knows about the nodes it asked to search (ADR 0210).
@@ -126,6 +131,7 @@ impl Default for Node {
             settings: Arc::default(),
             pipelines: Arc::default(),
             data_dir: PathBuf::from("."),
+            certificates: None,
             tasks: OnceLock::new(),
             started: now_millis(),
         }
@@ -142,6 +148,17 @@ fn pipelines(config: &Config) -> Pipelines {
 }
 
 impl Node {
+    /// Notes that this node shows the certificate `identity` where `place` says.
+    pub fn shows(
+        &self,
+        place: impl FnOnce(&Certificates) -> &OnceLock<Arc<Identity>>,
+        identity: Arc<Identity>,
+    ) {
+        if let Some(certificates) = &self.certificates {
+            let _ = place(certificates).set(identity);
+        }
+    }
+
     /// The identity the config describes, with the ids from `data_dir/node.json`, generated and written on the first
     /// start.
     ///
@@ -172,6 +189,7 @@ impl Node {
                 &config.indexing_pressure.memory.limit,
             )),
             adaptive: Arc::default(),
+            certificates: config.security.enabled.then(Arc::default),
             tasks: OnceLock::new(),
             weighted: Arc::new(crate::weighted::Store::load(&config.data_dir)?),
             decommission: Arc::new(crate::decommission::Store::load(&config.data_dir)?),

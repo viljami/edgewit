@@ -18,6 +18,9 @@ use super::route::{Context, forward, run_here, sum_into};
 /// Where the stats of asynchronous searches are, by node.
 const ASYNC_SEARCH: &str = "/_plugins/_asynchronous_search/_nodes";
 
+/// Where the certificates of the nodes are (ADR 0399).
+const CERTIFICATES: &str = "/_plugins/_security/api/certificates";
+
 /// Whether the path of `segments` asks something of each node of `_nodes`.
 pub(super) fn asks_nodes(segments: &[&str]) -> bool {
     Asked::of(segments).is_some_and(|asked| asked.base == NODES)
@@ -54,6 +57,12 @@ impl<'a> Asked<'a> {
             ["_plugins", _, what @ "stats"] => (ASYNC_SEARCH, None, *what, [].as_slice()),
             ["_plugins", _, "_nodes", filter, what @ "stats"] => {
                 (ASYNC_SEARCH, Some(*filter), *what, [].as_slice())
+            }
+            ["_plugins", "_security", "api", "certificates"] => {
+                (CERTIFICATES, None, "", [].as_slice())
+            }
+            ["_plugins", "_security", "api", "certificates", filter] => {
+                (CERTIFICATES, Some(*filter), "", [].as_slice())
             }
             _ => return None,
         };
@@ -97,8 +106,10 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let rest = rest
+    let rest = [&[what], rest]
+        .concat()
         .iter()
+        .filter(|segment| !segment.is_empty())
         .fold(String::new(), |path, segment| path + "/" + segment);
     let query = parts
         .uri
@@ -110,7 +121,7 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
     let answers = futures_util::future::join_all(selected.iter().map(|member| {
         let mut request = Request::new(Body::from(body.clone()));
         *request.method_mut() = parts.method.clone();
-        *request.uri_mut() = format!("{base}/{}/{what}{rest}{query}", member.id)
+        *request.uri_mut() = format!("{base}/{}{rest}{query}", member.id)
             .parse()
             .unwrap_or_default();
         *request.headers_mut() = parts.headers.clone();

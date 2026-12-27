@@ -1,6 +1,6 @@
 //! Strict query parameters: each route accepts only its documented parameters, like OpenSearch.
 
-use axum::http::Uri;
+use axum::{extract::Query, http::Uri};
 use edgewit_core::{
     catalog::{States, as_sent},
     error::IndexError,
@@ -18,6 +18,12 @@ const TAKEN: &[&str] = &["error_trace", "filter_path", "human"];
 
 /// Which indices a wildcard reaches ([`crate::wildcards`]).
 pub(crate) const EXPAND_WILDCARDS: &str = "expand_wildcards";
+
+/// The parameters in the query of `uri`; none when it cannot be read.
+#[must_use]
+pub fn pairs(uri: &Uri) -> Vec<(String, String)> {
+    Query::try_from_uri(uri).map_or_else(|_| Vec::new(), |Query(pairs)| pairs)
+}
 
 /// The value of the last `name` in the query, as OpenSearch reads repeated parameters.
 #[must_use]
