@@ -26,6 +26,7 @@ Eight requests of OpenSearch 3.10.1 that operators and their tools send had no h
 - `oldest_lucene_segment_version` is the version of the library that wrote the segments, tantivy, as in `_segments`.
 - `_upgrade` counts each copy once. OpenSearch counts each primary twice among the successful ones.
 - `_describe` shows the settings that Edgewit has. For `cluster.info.update.interval` it leaves out the minimum of 10 seconds, which Edgewit does not enforce.
+  Two whole numbers of `ip2geo` are of the type `integer` instead of `long`, and its time limit is shown without the minimum of 1 second.
 - `POST /_cluster/deployment`, `_remotestore/metadata`, `_tier` and the settings of a replicated index are not part of this.
 
 ## Consequences
