@@ -19,7 +19,7 @@ pub mod settings;
 pub mod store;
 pub mod tasks;
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use axum::{
     body::Bytes,
@@ -47,6 +47,8 @@ pub struct Ml {
     file: Mutex<()>,
     trusted: settings::Trusted,
     local: local::Local,
+    /// Held while memories that have run out are removed.
+    pub(crate) sweeping: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl Ml {

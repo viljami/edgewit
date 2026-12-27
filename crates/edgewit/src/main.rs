@@ -163,13 +163,9 @@ fn single_node_api(
         node: Arc::clone(&node),
         cluster: None,
     };
-    tokio::spawn(edgewit::forward::run::run(source.clone()));
     let api = edgewit::app_with(Arc::clone(engine), Arc::clone(&node));
     tokio::spawn(edgewit::sm_jobs::scheduler(Arc::clone(engine), api.clone()));
-    edgewit::alerting::run::start(source.clone(), api.clone());
-    edgewit::transforms::job::start(source.clone(), api.clone());
-    edgewit::relevance::job::start(source.clone());
-    edgewit::detectors::job::start(source, api.clone());
+    source.start_jobs(&api);
     tokio::spawn(background::ism_scheduler(
         Arc::clone(engine),
         node,

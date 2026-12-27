@@ -6,7 +6,9 @@ use serde_json::{Value, json};
 use crate::{
     CONTAINER, CREATED, EMBEDDING, MEMORY, NAMESPACE, OWNER, SESSION, TAGS, UPDATED,
     config::{Config, Embedding},
+    expiry::{BASELINE, PINNED},
     kind::Kind,
+    retention::{COUNT, DAYS, POLICY},
 };
 
 /// The index with the containers.
@@ -44,7 +46,11 @@ fn owner() -> Value {
 #[must_use]
 pub fn containers() -> Value {
     let (number, flag) = (json!({"type": "integer"}), json!({"type": "boolean"}));
+    let limits = json!({"properties": {DAYS: number, COUNT: number}});
     let configuration = json!({
+        POLICY: {"properties": {
+            "sessions": limits, "long-term": limits, "history": {"properties": {COUNT: number}},
+        }},
         "index_prefix": word(), "llm_id": word(), "embedding_model_type": word(),
         "embedding_model_id": word(), "embedding_dimension": number, "max_infer_size": number,
         "disable_history": flag, "disable_session": flag, "use_system_index": flag,
@@ -57,7 +63,7 @@ pub fn containers() -> Value {
         "name": text(), "description": text(), "owner": owner(),
         "backend_roles": {"type": "text", "fields": {"keyword": word()}},
         CREATED: time(), UPDATED: time(), "tenant_id": word(),
-        "configuration": {"properties": configuration},
+        "configuration": {"properties": configuration}, BASELINE: time(),
     }})
 }
 
@@ -86,7 +92,7 @@ pub fn body(config: &Config, kind: Kind, replicas: u64) -> Value {
         fields["tenant_id"] = word();
     }
     if kind != Kind::Working {
-        fields["pinned"] = json!({"type": "boolean"});
+        fields[PINNED] = json!({"type": "boolean"});
     }
     let (version, own) = match kind {
         Kind::Sessions => (

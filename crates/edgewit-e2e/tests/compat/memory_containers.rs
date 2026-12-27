@@ -189,11 +189,6 @@ async fn requests_are_refused() {
             json!({"name": "a", "backend_roles": ["a b"]}),
         ),
         (
-            "memories that run out",
-            "POST /_create",
-            json!({"name": "a", "configuration": {"retention_policy": {"sessions": {"retention_days": 1}}}}),
-        ),
-        (
             "nothing to learn from",
             "POST /ID/memories",
             json!({"infer": true}),

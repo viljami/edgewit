@@ -27,7 +27,7 @@ ML Commons (Apache 2.0) was read, and 179 requests went to OpenSearch 3.10.1 and
 
 ## Documented divergences
 
-- **Not supported yet:** retention (`retention_policy`, `pinned`, `_retention/…`). It is refused with the 403 that OpenSearch has while its setting is off, which is the default there.
+- **Not supported at first:** retention (`retention_policy`, `pinned`, `_retention/…`). ADR 0370 adds it.
 - **The model can only change or remove facts that it was shown.** OpenSearch follows any id that the model writes.
 - **Each entry of the history names its own fact.** OpenSearch mixes the ids up when one answer adds, changes and removes.
 - **Every failure to learn is in the history** with its reason. OpenSearch only logs some.

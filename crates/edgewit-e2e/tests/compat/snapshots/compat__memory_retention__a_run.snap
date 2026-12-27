@@ -1,0 +1,10 @@
+---
+source: crates/edgewit-e2e/tests/compat/memory_retention.rs
+expression: run
+---
+{
+  "acknowledged": true,
+  "message": "Memory retention job triggered. Deletions run asynchronously per configured retention policy.",
+  "status": "triggered",
+  "triggered": true
+}

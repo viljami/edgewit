@@ -21,6 +21,8 @@ pub(super) enum Kind {
     Bool,
     /// A whole number at least this, no larger than Java's `int`.
     Int(i32),
+    /// A whole number from the first to the second.
+    Between(i32, i32),
     /// A number at least this.
     Double(f64),
     /// One of these words.
@@ -136,6 +138,15 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (ml::GENERATED, Kind::Bool, "true"),
     (ml::AGENTS, Kind::Bool, "true"),
     (ml::AGENT_MEMORY, Kind::Bool, "true"),
+    (ml::RETENTION, Kind::Bool, "false"),
+    (ml::RETENTION_HOURS, Kind::Between(1, 168), "24"),
+    (ml::RETENTION_REST, Kind::Between(1, 60), "5"),
+    (ml::ORPHAN_DAYS, Kind::Between(1, 365), "7"),
+    (ml::WORDS_DAYS, Kind::Between(-1, 365), "-1"),
+    (ml::SESSION_DAYS, Kind::Between(-1, 3650), "-1"),
+    (ml::MOST_SESSIONS, Kind::Between(-1, 1_000_000), "-1"),
+    (ml::MOST_FACTS, Kind::Between(-1, 1_000_000), "-1"),
+    (ml::MOST_HISTORY, Kind::Between(-1, 10_000_000), "-1"),
     (ml::MCP, Kind::Bool, "false"),
     (ml::VIA_URL, Kind::Bool, "false"),
     (ml::TRUSTED_URL, Kind::Text, ml::DEFAULT_TRUSTED_URL),
@@ -174,6 +185,21 @@ fn unreadable(name: &str, text: &str) -> OpenSearchError {
     .into()
 }
 
+/// Refuses a value that is no whole number from `min` to `max`.
+fn whole(name: &str, text: &str, min: i32, max: i32) -> Result<(), OpenSearchError> {
+    let number: i32 = text.parse().map_err(|_| unreadable(name, text))?;
+    let limit = if number < min {
+        format!(">= {min}")
+    } else if number > max {
+        format!("<= {max}")
+    } else {
+        return Ok(());
+    };
+    Err(OpenSearchError::illegal_argument(format!(
+        "Failed to parse value [{text}] for setting [{name}] must be {limit}"
+    )))
+}
+
 /// Refuses a value its setting does not take, with OpenSearch's wording.
 pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
     let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
@@ -184,13 +210,8 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         Kind::Bool | Kind::Off if !matches!(text, "true" | "false") => refused(format!(
             "Failed to parse value [{text}] as only [true] or [false] are allowed."
         )),
-        Kind::Int(min) => match text.parse::<i32>() {
-            Err(_) => Err(unreadable(name, text)),
-            Ok(number) if number < min => refused(format!(
-                "Failed to parse value [{text}] for setting [{name}] must be >= {min}"
-            )),
-            Ok(_) => Ok(()),
-        },
+        Kind::Int(min) => whole(name, text, min, i32::MAX),
+        Kind::Between(min, max) => whole(name, text, min, max),
         Kind::Double(min) => match java_number::parse_double(text) {
             None => Err(unreadable(name, text)),
             Some(number) if number < min => refused(format!(

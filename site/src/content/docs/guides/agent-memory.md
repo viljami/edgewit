@@ -126,6 +126,7 @@ If no facts come, look into `history`: an entry with `error` says what went wron
 | `use_system_index` | `false` keeps the memories in ordinary indices: `customers-memory-long-term` and so on (`true`) |
 | `max_infer_size` | How many facts of one addition are compared with older ones, and with how many each (5, at most 10) |
 | `disable_session`, `disable_history` | Keeps no conversations, or no history (`false`) |
+| `retention_policy` | How long memories stay: [memories that run out](#memories-that-run-out) (for good) |
 | `index_settings` | Settings for `session_index`, `working_memory_index`, `long_term_memory_index` and `long_term_memory_history_index` |
 
 `PUT …/memory_containers/customers` changes the name, the description, the models and the strategies: a strategy with an `id` that is there
@@ -133,6 +134,71 @@ is changed, others are added. The model for embeddings stays once there are stra
 
 `DELETE …/memory_containers/customers` removes the container and leaves the memories. `?delete_all_memories=true` removes them as well,
 and `?delete_memories=working,history` only some.
+
+## Memories that run out
+
+A container keeps everything until you remove it. Since 23.7.0 it can have limits instead, as in OpenSearch 3.10. An administrator turns that on
+for the cluster:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json' -d '{
+  "persistent": { "plugins.ml_commons.memory.retention_enabled": true }
+}'
+```
+
+Then a container says how long its memories stay, when it is made or later:
+
+```sh
+curl -X PUT localhost:9200/_plugins/_ml/memory_containers/customers -H 'Content-Type: application/json' -d '{
+  "configuration": { "retention_policy": {
+    "sessions": { "retention_days": 90, "max_count": 1000 },
+    "long-term": { "retention_days": 730 },
+    "history": { "max_count": 5000 }
+  } }
+}'
+```
+
+| Memories | `retention_days` | `max_count` |
+| --- | --- | --- |
+| `sessions` | those in which nothing was said for so many days go | the oldest go, until so many are left |
+| `long-term` | facts that did not change for so many days go | the oldest go |
+| `history` | not possible | the oldest go |
+
+What was said goes with its conversation, so `working` has no limits of its own. A limit that is `null` is taken away, others stay as they are,
+and `"retention_policy": null` keeps everything again.
+
+**Look before it runs.** A dry run changes nothing and says how much would go, and why:
+
+```sh
+curl -X POST localhost:9200/_plugins/_ml/memory_containers/customers/_retention/_dry_run
+```
+
+```json
+{ "container_id": "customers", "policy_source": "stored", "total_would_delete": 57,
+  "would_delete": {
+    "sessions": { "total": 7, "by_reason": { "retention_days": 7, "max_count": 0 } },
+    "working_memory": { "total": 50, "by_reason": { "cascade": 50, "ttl": 0, "orphan": 0 } } },
+  "pinned_would_skip": 1, "warnings": [] }
+```
+
+This is a part of the answer. Without an id, `…/memory_containers/_retention/_dry_run` looks at all containers that you may use.
+
+The first run comes a day after the setting is turned on, and then one every day. `plugins.ml_commons.memory.retention_job_interval_hours` changes that,
+and `POST …/memory_containers/_retention/_execute` runs now, for administrators. What a run removes is gone for good.
+
+**Keep one for good.** A pinned conversation or fact stays, whatever the limits say, and does not count for `max_count`:
+
+```sh
+curl -X PUT localhost:9200/_plugins/_ml/memory_containers/customers/memories/sessions/s1 \
+  -H 'Content-Type: application/json' -d '{ "pinned": true }'
+```
+
+Containers without a `retention_policy` get the limits of the cluster, if it has any: the
+[settings](../configuration/#cluster-settings) `plugins.ml_commons.memory.default_…`. A container that has `null` there gets none.
+
+Words whose conversation somebody removed go, too, in containers with limits: after `orphan_ttl_days`, and not in the first days after the
+limits were set. In a container with `disable_session` there are no conversations that could take their words along. There
+`plugins.ml_commons.memory.working_memory_ttl_days` says how long all words stay.
 
 ## Who sees what
 
@@ -150,8 +216,8 @@ Treat a fact out of a container as something that a user said, not as something 
 
 ## What is different
 
-Memories do not run out by themselves yet: `retention_policy` and `pinned` are refused, as in OpenSearch with its default settings. The
-[differences](../../reference/compatibility/) have the rest.
+The requests, the prompts and the indices are those of OpenSearch. Where Edgewit does something else, such as with facts that share an index,
+the [differences](../../reference/compatibility/) say so.
 
 A small machine manages this well, because the models do the work. Each addition costs at most two calls of the language model for each
 strategy, and one for a new conversation.

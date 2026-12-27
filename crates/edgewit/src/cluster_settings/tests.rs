@@ -54,6 +54,7 @@ fn values_are_kept_as_text_and_null_removes() {
 #[case::not_there(json!({"persistent": {"plugins.ml_commons.model_access_control_enabled": true}}), "persistent", "[plugins.ml_commons.model_access_control_enabled] cannot be true: Edgewit does not limit who may use a connector or a model")]
 #[case::not_a_bool_either(json!({"persistent": {"plugins.ml_commons.model_access_control_enabled": "x"}}), "persistent", "Failed to parse value [x] as only [true] or [false] are allowed.")]
 #[case::below_minimum(json!({"persistent": {"cluster.max_shards_per_node": 0}}), "persistent", "Failed to parse value [0] for setting [cluster.max_shards_per_node] must be >= 1")]
+#[case::above_maximum(json!({"persistent": {"plugins.ml_commons.memory.retention_job_interval_hours": 169}}), "persistent", "Failed to parse value [169] for setting [plugins.ml_commons.memory.retention_job_interval_hours] must be <= 168")]
 #[case::not_a_number(json!({"persistent": {"search.max_buckets": "many"}}), "persistent", "Failed to parse value [many] for setting [search.max_buckets]")]
 #[case::not_a_fraction(json!({"persistent": {"cluster.routing.weighted.default_weight": "x"}}), "persistent", "Failed to parse value [x] for setting [cluster.routing.weighted.default_weight]")]
 #[case::a_fraction_below_minimum(json!({"persistent": {"cluster.routing.weighted.default_weight": 0.9}}), "persistent", "Failed to parse value [0.9] for setting [cluster.routing.weighted.default_weight] must be >= 1.0")]

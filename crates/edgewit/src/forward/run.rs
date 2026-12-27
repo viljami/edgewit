@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use axum::http::StatusCode;
+use axum::{Router, http::StatusCode};
 use edgewit_core::{
     catalog::IndexMeta,
     changes::{Cursor, MAX_SIZE, Page, Position},
@@ -100,6 +100,16 @@ pub async fn run(source: Source) {
 }
 
 impl Source {
+    /// Starts all jobs that one node runs for all, through `api`: that of the whole cluster, without sign-in.
+    pub fn start_jobs(self, api: &Router) {
+        tokio::spawn(run(self.clone()));
+        crate::alerting::run::start(self.clone(), api.clone());
+        crate::transforms::job::start(self.clone(), api.clone());
+        crate::relevance::job::start(self.clone());
+        crate::ml::containers::retention::job::start(self.clone());
+        crate::detectors::job::start(self, api.clone());
+    }
+
     /// Whether this node runs the job now.
     pub(crate) fn active(&self) -> bool {
         let forwarder = &self.node.forwarder;

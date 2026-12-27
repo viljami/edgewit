@@ -1,13 +1,15 @@
 //! The memory of agents (ADR 0353): containers with conversations, what was said in them, and the facts that a language model
 //! found there, as `_plugins/_ml/memory_containers` of OpenSearch keeps them, in the same indices. What they are and what a
 //! model is asked is `edgewit-agent-memory`; here is who may get at a container, and the requests to the node's own API that
-//! read and write. The API is in [`api`], [`memories`] and [`find`]; [`add`] and [`learn`] are what an addition does.
+//! read and write. The API is in [`api`], [`memories`] and [`find`]; [`add`] and [`learn`] are what an addition does, and
+//! [`retention`] removes what has run out.
 
 mod add;
 pub mod api;
 pub mod find;
 mod learn;
 pub mod memories;
+pub mod retention;
 
 use std::sync::Arc;
 
@@ -77,6 +79,9 @@ pub(super) fn routes() -> OpenApiRouter<AppState> {
             &SEARCHED,
             routes!(find::hybrid, find::hybrid_post),
         ))
+        .routes(documented(&[Method::POST], routes!(retention::execute)))
+        .routes(documented(&[Method::POST], routes!(retention::dry_run_all)))
+        .routes(documented(&[Method::POST], routes!(retention::dry_run)))
 }
 
 /// A request.
@@ -197,6 +202,17 @@ impl Containers {
             node,
             own,
             user,
+        })
+    }
+
+    /// All of them, for the node itself.
+    fn of_node(node: &Arc<Node>) -> Result<Self, Failed> {
+        let api = node.api.with_neural(node.api.get()?);
+        Ok(Self {
+            node: Arc::clone(node),
+            own: (api.clone(), Extensions::new()),
+            api,
+            user: None,
         })
     }
 
