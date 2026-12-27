@@ -1435,6 +1435,29 @@
         "summary": "Handles `POST /_cluster/voting_config_exclusions`: the nodes named stop voting; they stay members."
       }
     },
+    "/_cluster/voting_config_exclusions/{node_name}": {
+      "post": {
+        "description": "# Errors\n\nThose of [`add`].",
+        "operationId": "add_named",
+        "parameters": [
+          {
+            "description": "The nodes to exclude, by name.",
+            "in": "path",
+            "name": "node_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The nodes no longer vote."
+          }
+        },
+        "summary": "Handles `POST /_cluster/voting_config_exclusions/{node_name}`, the older form of [`add`]."
+      }
+    },
     "/_component_template": {
       "get": {
         "description": "# Errors\n\n400 for an unrecognized parameter.",
@@ -1578,6 +1601,71 @@
         "summary": "Handles `POST /_count`."
       }
     },
+    "/_dangling": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`dangling_indices`, an empty list."
+          }
+        },
+        "summary": "Handles `GET /_dangling`."
+      }
+    },
+    "/_dangling/{index_uuid}": {
+      "delete": {
+        "description": "# Errors\n\n400: there is no such index.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The uuid of a dangling index.",
+            "in": "path",
+            "name": "index_uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "There is no such index."
+          }
+        },
+        "summary": "Handles `DELETE /_dangling/{index_uuid}`."
+      },
+      "post": {
+        "description": "# Errors\n\n400: there is no such index.",
+        "operationId": "import",
+        "parameters": [
+          {
+            "description": "The uuid of a dangling index.",
+            "in": "path",
+            "name": "index_uuid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "There is no such index."
+          }
+        },
+        "summary": "Handles `POST /_dangling/{index_uuid}`."
+      }
+    },
     "/_data_stream": {
       "get": {
         "description": "# Errors\n\n400 for an unrecognized parameter.",
@@ -1591,6 +1679,32 @@
           }
         },
         "summary": "Handles `GET /_data_stream`: every data stream."
+      }
+    },
+    "/_data_stream/_modify": {
+      "post": {
+        "description": "# Errors\n\n400 for a body without actions, and for an action that cannot be done; then none is.",
+        "operationId": "modify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "`actions`: a list of `add_backing_index` and `remove_backing_index`, each with a `data_stream` and an `index`.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Every action was applied."
+          }
+        },
+        "summary": "Handles `POST /_data_stream/_modify`: existing indices become backing indices of a data stream, or stop being some."
       }
     },
     "/_data_stream/_stats": {
@@ -2023,6 +2137,32 @@
           }
         },
         "summary": "Handles `POST /_field_caps`, as `GET`."
+      }
+    },
+    "/_filecache/prune": {
+      "post": {
+        "description": "# Errors\n\n400 for an unrecognized parameter, a bad `timeout`, and for `nodes` none of which is a `warm` one.",
+        "operationId": "files",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns; every `warm` node without it.",
+            "in": "query",
+            "name": "nodes",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`total_pruned_bytes`, and what each node pruned."
+          }
+        },
+        "summary": "Handles `POST /_filecache/prune`."
       }
     },
     "/_flush": {
@@ -5597,6 +5737,41 @@
         "summary": "Handles `POST /_plugins/_knn/clear_cache/{index}`."
       }
     },
+    "/_plugins/_knn/stats": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or a bad `timeout`.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "How often every node searched vectors."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_knn/stats`."
+      }
+    },
+    "/_plugins/_knn/stats/{stat}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`], and a 400 for an unknown name.",
+        "operationId": "stat",
+        "parameters": [
+          {
+            "description": "Names of statistics, or `_all`.",
+            "in": "path",
+            "name": "stat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The statistics named, of every node."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_knn/stats/{stat}`."
+      }
+    },
     "/_plugins/_knn/warmup/{index}": {
       "get": {
         "description": "# Errors\n\n404 for a missing index, 500 for one without `index.knn`.",
@@ -5618,6 +5793,61 @@
           }
         },
         "summary": "Handles `GET /_plugins/_knn/warmup/{index}`."
+      }
+    },
+    "/_plugins/_knn/{node_id}/stats": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "of_nodes",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How often the matching nodes searched vectors."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_knn/{node_id}/stats`."
+      }
+    },
+    "/_plugins/_knn/{node_id}/stats/{stat}": {
+      "get": {
+        "description": "# Errors\n\nAs [`stat`].",
+        "operationId": "of_nodes_stat",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Names of statistics, or `_all`.",
+            "in": "path",
+            "name": "stat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The statistics named, of the matching nodes."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_knn/{node_id}/stats/{stat}`."
       }
     },
     "/_plugins/_ltr/stats": {
@@ -10808,6 +11038,50 @@
           }
         },
         "summary": "Handles `GET /_snapshot/{repository}/{snapshot}/_status`."
+      }
+    },
+    "/_snapshot/{repository}/{snapshot}/{index}/_status": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter and for several snapshots, 404 for a missing repository, snapshot or index.",
+        "operationId": "of_indices",
+        "parameters": [
+          {
+            "description": "The repository.",
+            "in": "path",
+            "name": "repository",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "One snapshot.",
+            "in": "path",
+            "name": "snapshot",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of index names, or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`snapshots`: the shards and files of the indices."
+          }
+        },
+        "summary": "Handles `GET /_snapshot/{repository}/{snapshot}/{index}/_status`: only what the snapshot has of some indices\n(ADR 0401)."
       }
     },
     "/_stats": {
