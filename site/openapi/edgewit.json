@@ -1673,6 +1673,29 @@
         "summary": "Handles `GET /_data_stream/{name}/_stats`: `name` is a comma list of names and `*` globs."
       }
     },
+    "/_delete_by_query/{task_id}/_rethrottle": {
+      "post": {
+        "description": "# Errors\n\nThose of [`reindex`].",
+        "operationId": "delete_by_query",
+        "parameters": [
+          {
+            "description": "`<node id>:<number>`, as the request that started it answered.",
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task with its new rate, by node; `node_failures` when it is not running."
+          }
+        },
+        "summary": "Handles `POST /_delete_by_query/{task_id}/_rethrottle`."
+      }
+    },
     "/_edgewit/_forward": {
       "get": {
         "description": "# Errors\n\n400 for an unknown parameter.",
@@ -8970,6 +8993,29 @@
         "summary": "Handles `POST /_reindex`. A missing `dest` index is created first, with its matching template and the source's\nmappings; in a cluster the coordinating node has created it already."
       }
     },
+    "/_reindex/{task_id}/_rethrottle": {
+      "post": {
+        "description": "# Errors\n\nA 400 for a malformed id, an unknown parameter, or a missing or bad `requests_per_second`.",
+        "operationId": "reindex",
+        "parameters": [
+          {
+            "description": "`<node id>:<number>`, as the request that started it answered.",
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task with its new rate, by node; `node_failures` when it is not running."
+          }
+        },
+        "summary": "Handles `POST /_reindex/{task_id}/_rethrottle`."
+      }
+    },
     "/_remote/info": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter.",
@@ -10348,6 +10394,27 @@
       }
     },
     "/_tasks/{task_id}": {
+      "delete": {
+        "description": "# Errors\n\nA 400 for a malformed id or an unknown parameter, a 404 for a task this node does not keep, a 409 for one that runs.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "`<node id>:<number>`.",
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          }
+        },
+        "summary": "Handles `DELETE /_tasks/{task_id}`: forgets the result of a task that is done."
+      },
       "get": {
         "description": "# Errors\n\nA 400 for a malformed id, a 404 for a task this node neither runs nor keeps, a 504 when the wait runs out.",
         "operationId": "get",
@@ -10533,6 +10600,29 @@
           }
         },
         "summary": "Handles `PUT /_template/{name}`: creates or replaces the template; with `?create=true` only creates."
+      }
+    },
+    "/_update_by_query/{task_id}/_rethrottle": {
+      "post": {
+        "description": "# Errors\n\nThose of [`reindex`].",
+        "operationId": "update_by_query",
+        "parameters": [
+          {
+            "description": "`<node id>:<number>`, as the request that started it answered.",
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task with its new rate, by node; `node_failures` when it is not running."
+          }
+        },
+        "summary": "Handles `POST /_update_by_query/{task_id}/_rethrottle`."
       }
     },
     "/_validate/query": {

@@ -49,7 +49,7 @@
 
 | `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins`, `/_cat/tasks` (14.1.0), and `/_cat`, which lists them (14.1.0) | `_cat` APIs, as text or `?format=json`, with `v`, `h`, `s`, `help` and `bytes`. In a cluster `_cat/segments` and `_cat/recovery` list the copies of every node (12.1.0) |
 
-| `GET /_tasks`, `GET /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (3.45.0); results are kept in memory, not in a `.tasks` index |
+| `GET /_tasks`, `GET`, `DELETE /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (3.45.0); results are kept in memory, not in a `.tasks` index |
 
 | `PUT`, `GET`, `HEAD`, `DELETE /{index}` | Create, get, check and delete indices |
 
@@ -119,6 +119,8 @@
 | `GET`, `POST [/{index}]/_mget` | Multi-get, with the same parameters |
 
 | `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0); `_source` answers with the document (22.2.0) |
+
+| `POST /_reindex/{task_id}/_rethrottle`, the same under `_update_by_query` and `_delete_by_query` | Give a running job another [`requests_per_second`](../../guides/ingestion/#copy-and-rewrite-gently) (vNEXT) |
 
 | `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0). A document written since the last refresh is a version conflict, here and in `_update_by_query` (15.1.0) |
 
