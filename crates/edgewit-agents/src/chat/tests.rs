@@ -108,6 +108,24 @@ fn a_model_with_an_interface_gets_messages() {
     );
 }
 
+#[rstest]
+#[case::with_an_interface_whole(&[OPENAI], openai_call(), "inference_results")]
+#[case::without_one_the_first_part(&[], written("find"), "first")]
+fn a_model_sees_a_tool_that_brought_several_parts(
+    #[case] asked: &[(&str, &str)],
+    #[case] call: Value,
+    #[case] start: &str,
+) {
+    let mut chat = begin(asked).unwrap();
+    hear(&mut chat, call);
+    let parts = ["first", "second"].map(|text| json!({"name": text, "result": text}));
+    chat.learn(Ok(Output::Parts(parts.to_vec())), false)
+        .unwrap();
+    let last = chat.last();
+    assert!(last.trim_start_matches("{\"").starts_with(start), "{last}");
+    assert_eq!(last.contains("second"), start != "first", "{last}");
+}
+
 #[test]
 fn a_model_is_told_why_a_tool_failed() {
     let mut chat = begin(&[OPENAI]).unwrap();
