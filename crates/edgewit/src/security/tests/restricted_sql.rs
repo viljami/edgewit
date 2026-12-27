@@ -135,3 +135,28 @@ async fn sql_cursor_pages_only_own_documents_for_their_owner() {
         .collect();
     assert_eq!(owners, [&json!("kirk"), &json!("kirk")], "{first} {second}");
 }
+
+#[rstest]
+#[case::own("_sql", "SELECT owner FROM people", StatusCode::OK)]
+#[case::hidden_field("_sql", "SELECT ssn FROM people", StatusCode::BAD_REQUEST)]
+#[case::other_index("_sql", "SELECT k FROM secrets", StatusCode::FORBIDDEN)]
+#[case::own_ppl("_ppl", "source=people | fields owner", StatusCode::OK)]
+#[case::hidden_field_ppl("_ppl", "source=people | fields ssn", StatusCode::BAD_REQUEST)]
+#[case::other_index_ppl("_ppl", "source=secrets", StatusCode::FORBIDDEN)]
+#[tokio::test]
+async fn an_explanation_needs_what_the_statement_needs(
+    #[case] language: &str,
+    #[case] statement: &str,
+    #[case] status: StatusCode,
+) {
+    let (fixture, (name, value)) = people().await;
+
+    let response = fixture
+        .server
+        .post(&format!("/_plugins/{language}/_explain"))
+        .add_header(name, value)
+        .json(&json!({"query": statement}))
+        .await;
+
+    assert_eq!(response.status_code(), status, "{}", response.text());
+}

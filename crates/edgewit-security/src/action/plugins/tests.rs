@@ -141,10 +141,35 @@ fn saved_objects_need_permissions(
     assert_eq!(classify(method, &path), cluster(&[action]));
 }
 
-#[test]
-fn the_counts_of_saved_objects_need_no_permission() {
-    let path = "/_plugins/_observability/_local/stats";
-    assert_eq!(classify("GET", path), cluster(&[]));
+#[rstest]
+#[case::saved_objects("GET", "/_plugins/_observability/_local/stats")]
+#[case::sql("GET", "/_plugins/_sql/stats")]
+#[case::ppl("POST", "/_plugins/_ppl/stats")]
+fn counts_need_no_permission(#[case] method: &str, #[case] path: &str) {
+    assert_eq!(classify(method, path), cluster(&[]));
+}
+
+#[rstest]
+#[case::settings("PUT", "settings", "cluster:admin/settings/update")]
+#[case::list("GET", "_datasources", "cluster:admin/opensearch/ql/datasources/read")]
+#[case::get(
+    "GET",
+    "_datasources/x",
+    "cluster:admin/opensearch/ql/datasources/read"
+)]
+#[case::delete(
+    "DELETE",
+    "_datasources/x",
+    "cluster:admin/opensearch/ql/datasources/delete"
+)]
+#[case::unknown("GET", "settings", UNCLASSIFIED)]
+fn what_sql_and_ppl_share_needs_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] action: &'static str,
+) {
+    let path = format!("/_plugins/_query/{path}");
+    assert_eq!(classify(method, &path), cluster(&[action]));
 }
 
 #[test]

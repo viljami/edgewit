@@ -1,0 +1,43 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_plugin.rs
+expression: "names[0]"
+---
+[
+  "active_async_query_sessions_count",
+  "active_async_query_statements_count",
+  "async_query_cancel_api_failed_request_count_cuserr",
+  "async_query_cancel_api_failed_request_count_syserr",
+  "async_query_cancel_api_request_count",
+  "async_query_create_api_failed_request_count_cuserr",
+  "async_query_create_api_failed_request_count_syserr",
+  "async_query_create_api_request_count",
+  "async_query_get_api_failed_request_count_cuserr",
+  "async_query_get_api_failed_request_count_syserr",
+  "async_query_get_api_request_count",
+  "circuit_breaker",
+  "datasource_create_request_count",
+  "datasource_delete_request_count",
+  "datasource_failed_request_count_cuserr",
+  "datasource_failed_request_count_syserr",
+  "datasource_get_request_count",
+  "datasource_patch_request_count",
+  "datasource_put_request_count",
+  "default_cursor_request_count",
+  "default_cursor_request_total",
+  "emr_batch_jobs_creation_count",
+  "emr_cancel_job_request_failure_count",
+  "emr_get_job_request_failure_count",
+  "emr_interactive_jobs_creation_count",
+  "emr_start_job_request_failure_count",
+  "emr_streaming_jobs_creation_count",
+  "failed_request_count_cb",
+  "failed_request_count_cuserr",
+  "failed_request_count_syserr",
+  "ppl_failed_request_count_cuserr",
+  "ppl_failed_request_count_syserr",
+  "ppl_request_count",
+  "ppl_request_total",
+  "request_count",
+  "request_total",
+  "streaming_job_housekeeper_task_failure_count"
+]
