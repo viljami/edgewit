@@ -102,6 +102,29 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ),
     ("/_plugins/_asynchronous_search/stats", &["get"]),
     ("/_plugins/_asynchronous_search/{id}", &["delete", "get"]),
+    ("/_plugins/_flow_framework/workflow", &["post"]),
+    (
+        "/_plugins/_flow_framework/workflow/_search",
+        &["get", "post"],
+    ),
+    ("/_plugins/_flow_framework/workflow/_steps", &["get"]),
+    (
+        "/_plugins/_flow_framework/workflow/state/_search",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_flow_framework/workflow/{id}",
+        &["delete", "get", "put"],
+    ),
+    (
+        "/_plugins/_flow_framework/workflow/{id}/_deprovision",
+        &["post"],
+    ),
+    (
+        "/_plugins/_flow_framework/workflow/{id}/_provision",
+        &["post"],
+    ),
+    ("/_plugins/_flow_framework/workflow/{id}/_status", &["get"]),
     ("/_plugins/_ism/add", &["post"]),
     ("/_plugins/_ism/add/{index}", &["post"]),
     ("/_plugins/_ism/change_policy", &["post"]),

@@ -32,6 +32,16 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::call_a_model(Method::POST, "/_plugins/_ml/models/m/_predict", Kind::Local)]
 #[case::hear_a_model(Method::POST, "/_plugins/_ml/models/m/_predict/stream", Kind::Local)]
 #[case::hear_an_agent(Method::POST, "/_plugins/_ml/agents/a/_execute/stream", Kind::Local)]
+#[case::set_things_up(
+    Method::POST,
+    "/_plugins/_flow_framework/workflow/w/_provision",
+    Kind::Manager
+)]
+#[case::what_was_set_up(
+    Method::GET,
+    "/_plugins/_flow_framework/workflow/w/_status",
+    Kind::Manager
+)]
 #[case::limit_a_model(Method::POST, "/_plugins/_ml/controllers/m", Kind::Metadata)]
 #[case::show_limits(Method::GET, "/_plugins/_ml/controllers/m", Kind::Local)]
 #[case::a_model_called_stats_has_limits(

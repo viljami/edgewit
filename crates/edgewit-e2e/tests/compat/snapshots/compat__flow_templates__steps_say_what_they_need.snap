@@ -1,0 +1,257 @@
+---
+source: crates/edgewit-e2e/tests/compat/flow_templates.rs
+expression: steps
+---
+{
+  "create_connector": {
+    "inputs": [
+      "actions",
+      "credential",
+      "description",
+      "name",
+      "parameters",
+      "protocol",
+      "version"
+    ],
+    "outputs": [
+      "connector_id"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ],
+    "timeout": "1m"
+  },
+  "create_index": {
+    "inputs": [
+      "configurations",
+      "index_name"
+    ],
+    "outputs": [
+      "index_name"
+    ],
+    "required_plugins": []
+  },
+  "create_ingest_pipeline": {
+    "inputs": [
+      "configurations",
+      "pipeline_id"
+    ],
+    "outputs": [
+      "pipeline_id"
+    ],
+    "required_plugins": []
+  },
+  "create_search_pipeline": {
+    "inputs": [
+      "configurations",
+      "pipeline_id"
+    ],
+    "outputs": [
+      "pipeline_id"
+    ],
+    "required_plugins": []
+  },
+  "create_tool": {
+    "inputs": [
+      "type"
+    ],
+    "outputs": [
+      "tools"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ]
+  },
+  "delete_agent": {
+    "inputs": [
+      "agent_id"
+    ],
+    "outputs": [
+      "agent_id"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ]
+  },
+  "delete_connector": {
+    "inputs": [
+      "connector_id"
+    ],
+    "outputs": [
+      "connector_id"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ]
+  },
+  "delete_model": {
+    "inputs": [
+      "model_id"
+    ],
+    "outputs": [
+      "model_id"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ]
+  },
+  "deploy_model": {
+    "inputs": [
+      "model_id"
+    ],
+    "outputs": [
+      "model_id"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ],
+    "timeout": "15s"
+  },
+  "noop": {
+    "inputs": [],
+    "outputs": [],
+    "required_plugins": []
+  },
+  "register_agent": {
+    "inputs": [
+      "name",
+      "type"
+    ],
+    "outputs": [
+      "agent_id"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ]
+  },
+  "register_local_custom_model": {
+    "inputs": [
+      "embedding_dimension",
+      "framework_type",
+      "function_name",
+      "model_content_hash_value",
+      "model_format",
+      "model_type",
+      "name",
+      "url",
+      "version"
+    ],
+    "outputs": [
+      "model_id",
+      "register_model_status"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ],
+    "timeout": "1m"
+  },
+  "register_local_pretrained_model": {
+    "inputs": [
+      "model_format",
+      "name",
+      "version"
+    ],
+    "outputs": [
+      "model_id",
+      "register_model_status"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ],
+    "timeout": "1m"
+  },
+  "register_local_sparse_encoding_model": {
+    "inputs": [
+      "model_format",
+      "name",
+      "version"
+    ],
+    "outputs": [
+      "function_name",
+      "model_content_hash_value",
+      "model_id",
+      "register_model_status",
+      "url"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ],
+    "timeout": "1m"
+  },
+  "register_model_group": {
+    "inputs": [
+      "name"
+    ],
+    "outputs": [
+      "model_group_id",
+      "model_group_status"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ]
+  },
+  "register_remote_model": {
+    "inputs": [
+      "connector_id",
+      "name"
+    ],
+    "outputs": [
+      "model_id",
+      "register_model_status"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ]
+  },
+  "reindex": {
+    "inputs": [
+      "destination_index",
+      "source_index"
+    ],
+    "outputs": [
+      "reindex"
+    ],
+    "required_plugins": []
+  },
+  "undeploy_model": {
+    "inputs": [
+      "model_id"
+    ],
+    "outputs": [
+      "success"
+    ],
+    "required_plugins": [
+      "opensearch-ml"
+    ]
+  },
+  "update_index": {
+    "inputs": [
+      "configurations",
+      "index_name"
+    ],
+    "outputs": [
+      "index_name"
+    ],
+    "required_plugins": []
+  },
+  "update_ingest_pipeline": {
+    "inputs": [
+      "configurations",
+      "pipeline_id"
+    ],
+    "outputs": [
+      "pipeline_id"
+    ],
+    "required_plugins": []
+  },
+  "update_search_pipeline": {
+    "inputs": [
+      "configurations",
+      "pipeline_id"
+    ],
+    "outputs": [
+      "pipeline_id"
+    ],
+    "required_plugins": []
+  }
+}

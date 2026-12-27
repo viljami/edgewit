@@ -367,7 +367,7 @@ fn a_model_is_registered_in_the_group_that_it_names() {
 fn a_kind_has_a_most() {
     let mut app = app();
     let connector = app.registry.connector("c").unwrap().clone();
-    for count in 1..crate::table::MAX - 1 {
+    for count in 1..edgewit_find::table::MAX - 1 {
         app.registry
             .connectors
             .put(&format!("c{count}"), connector.clone());

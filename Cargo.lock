@@ -1136,6 +1136,7 @@ name = "edgewit-flow"
 version = "25.9.0"
 dependencies = [
  "edgewit-find",
+ "rstest",
  "serde",
  "serde_json",
 ]

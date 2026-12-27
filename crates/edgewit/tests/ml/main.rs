@@ -12,6 +12,7 @@ mod answers;
 mod containers;
 mod controllers;
 mod embedding;
+mod flows;
 mod inference;
 mod local;
 mod mcp;

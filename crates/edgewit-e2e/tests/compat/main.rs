@@ -107,6 +107,7 @@ mod field_parameters;
 mod field_parameters_documents;
 mod filter_aggs;
 mod flat_object;
+mod flow_templates;
 mod full_text;
 mod fuzzy;
 mod generated;

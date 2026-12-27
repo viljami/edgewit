@@ -1,0 +1,98 @@
+---
+source: crates/edgewit-e2e/tests/compat/flow_templates.rs
+expression: all
+---
+[
+  [
+    "POST FLOW?provision=true&wait_for_completion_timeout=20s",
+    400,
+    {
+      "error": "WorkflowStepException during step p, No processor type exists with name [nix], restStatus: BAD_REQUEST"
+    }
+  ],
+  [
+    "POST FLOW?provision=true&wait_for_completion_timeout=20s",
+    404,
+    {
+      "error": "WorkflowStepException during step m, Failed to find model, restStatus: NOT_FOUND"
+    }
+  ],
+  [
+    "PUT /_ingest/pipeline/NAME",
+    200,
+    {
+      "acknowledged": true
+    }
+  ],
+  [
+    "POST FLOW",
+    201,
+    {
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "POST FLOW/ID/_provision?wait_for_completion_timeout=20s",
+    400,
+    {
+      "error": "WorkflowStepException during step p, No processor type exists with name [nix], restStatus: BAD_REQUEST"
+    }
+  ],
+  [
+    "GET FLOW/ID/_status?all=true",
+    200,
+    {
+      "error": "WorkflowStepException during step p, No processor type exists with name [nix], restStatus: BAD_REQUEST",
+      "provisioning_progress": "FAILED",
+      "state": "FAILED",
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "POST FLOW/ID/_provision",
+    400,
+    {
+      "error": "The workflow provisioning state is FAILED and can not be provisioned unless its state is NOT_STARTED: ID. Deprovision the workflow to reset the state."
+    }
+  ],
+  [
+    "POST FLOW/ID/_deprovision",
+    200,
+    {
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "GET FLOW/ID/_status?all=true",
+    200,
+    {
+      "provisioning_progress": "NOT_STARTED",
+      "state": "NOT_STARTED",
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "DELETE FLOW/ID",
+    200,
+    {
+      "_id": "ID",
+      "_index": ".plugins-flow-framework-templates",
+      "forced_refresh": true,
+      "result": "deleted"
+    }
+  ],
+  [
+    "POST FLOW",
+    400,
+    {
+      "error": "Duplicate node id a."
+    }
+  ],
+  [
+    "DELETE /_ingest/pipeline/NAME",
+    200,
+    {
+      "acknowledged": true
+    }
+  ]
+]
