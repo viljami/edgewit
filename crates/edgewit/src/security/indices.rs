@@ -14,7 +14,7 @@ const SEARCHES: &[&str] = &[
 ];
 
 /// The actions that list aliases.
-const ALIASES: &[&str] = &["indices:admin/aliases/get", "indices:admin/aliases/exists"];
+pub(super) const ALIASES: &[&str] = &["indices:admin/aliases/get", "indices:admin/aliases/exists"];
 
 /// The actions of `action` (and of creating the index, for a write that `creates`) that `privileges` lack on
 /// `expression`.
@@ -54,8 +54,17 @@ pub fn missing(
 
 /// Whether `part` of a search names a remote cluster's indices, `cluster:index`: that cluster checks them with its
 /// own roles (ADR 0086), as OpenSearch leaves them out of the local check. No local index or alias name holds `:`.
-fn remote(action: &str, part: &str) -> bool {
+pub(super) fn remote(action: &str, part: &str) -> bool {
     SEARCHES.contains(&action) && !part.starts_with('<') && part.contains(':')
+}
+
+/// Whether `privileges` allow `action` on the index `name`. A permission on a data stream covers its backing indices.
+pub(super) fn allows(catalog: &Catalog, privileges: &Privileges, action: &str, name: &str) -> bool {
+    privileges.allows_index(action, name)
+        || catalog.get(name).is_some_and(|meta| {
+            meta.stream()
+                .is_some_and(|stream| privileges.allows_index(action, stream))
+        })
 }
 
 /// Whether `action` is allowed on `part`, and whether `part` names no index, alias or data stream. The exclusions
@@ -66,14 +75,7 @@ fn check_part<'a>(
     action: &str,
     (part, later): (&str, impl Iterator<Item = Part<'a>>),
 ) -> (bool, bool) {
-    // A permission on a data stream covers its backing indices.
-    let index = |name: &str| {
-        privileges.allows_index(action, name)
-            || catalog.get(name).is_some_and(|meta| {
-                meta.stream()
-                    .is_some_and(|stream| privileges.allows_index(action, stream))
-            })
-    };
+    let index = |name: &str| allows(catalog, privileges, action, name);
     let all = |names: &[String]| names.iter().all(|name| index(name));
     let glob = part == "_all" || part.contains('*');
     if glob {

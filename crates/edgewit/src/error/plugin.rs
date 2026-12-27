@@ -27,6 +27,15 @@ impl OpenSearchError {
 }
 
 impl OpenSearchError {
+    /// An error of a kind that only a plugin has.
+    pub(crate) fn plugin(status: StatusCode, kind: &'static str, reason: String) -> Self {
+        Self {
+            status,
+            kind,
+            ..Self::illegal_argument(reason)
+        }
+    }
+
     /// The error with another reason; its cause keeps its own.
     #[must_use]
     pub(crate) fn saying(mut self, reason: String) -> Self {

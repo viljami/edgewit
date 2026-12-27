@@ -43,6 +43,8 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         ["_sql"] | ["_sql", "close"] => Kind::Sql,
         ["_ppl"] => Kind::Search,
         ["_asynchronous_search", rest @ ..] => asynchronous(rest),
+        // Every data node reads the copies it has.
+        ["_knn", "warmup" | "clear_cache", _] => Kind::Broadcast,
         _ => Kind::Local,
     }
 }
