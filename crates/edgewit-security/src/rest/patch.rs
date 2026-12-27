@@ -29,6 +29,9 @@ pub fn parse(body: &Value) -> Result<Vec<Operation>, String> {
     let Value::Array(items) = body else {
         return Err("Wrong request body".to_owned());
     };
+    if items.is_empty() {
+        return Err("Wrong request body".to_owned());
+    }
     items
         .iter()
         .map(|item| {
