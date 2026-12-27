@@ -359,7 +359,12 @@ impl Scope {
     }
 
     /// `GRANTED_PRIVILEGES` for `action`, and `INDEX_EVENT` too when it is an `indices:admin/*` action.
+    ///
+    /// Without an `action` nothing is recorded: who reads the body tells of those that it needs.
     pub fn granted(&self, action: &str, expressions: &[&str]) {
+        if action.is_empty() {
+            return;
+        }
         self.privilege(Category::GrantedPrivileges, action, expressions);
         if action.starts_with("indices:admin/") {
             self.privilege(Category::IndexEvent, action, expressions);

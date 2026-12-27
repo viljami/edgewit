@@ -16,6 +16,7 @@ use edgewit_core::{
     ism::{
         ActionKind, Policy,
         change::{Request, start_state},
+        filter::Filter,
         indices,
         run::simulate,
     },
@@ -23,6 +24,8 @@ use edgewit_core::{
 };
 use edgewit_transform::definition::Definition;
 use serde_json::{Map, Value, json};
+
+pub mod nameless;
 
 use crate::{
     error::OpenSearchError, indices::blocking, params, render, rollups::answer, security::Caller,
@@ -355,7 +358,7 @@ pub async fn explain_all(
 ) -> Result<Response, Response> {
     let show = show_policy(&query)?;
     answer(&uri, &query, &["show_policy"], move || {
-        indices::explain(&engine, None, show)
+        indices::explain(&engine, None, show, &Filter::default())
     })
     .await
 }
@@ -379,7 +382,62 @@ pub async fn explain(
 ) -> Result<Response, Response> {
     let show = show_policy(&query)?;
     answer(&uri, &query, &["show_policy"], move || {
-        indices::explain(&engine, Some(&index), show)
+        indices::explain(&engine, Some(&index), show, &Filter::default())
+    })
+    .await
+}
+
+/// Handles `POST /_plugins/_ism/explain`: the managed indices that the body's `filter` keeps.
+///
+/// # Errors
+///
+/// 400 for an unknown parameter or a refused body.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_ism/explain",
+    responses((status = 200, description = "Where each of these indices is.", content_type = "application/json"))
+)]
+pub async fn explain_all_kept(
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    explain_kept(engine, (&uri, &query), None, &body).await
+}
+
+/// Handles `POST /_plugins/_ism/explain/{index}`: as `GET`, without the managed indices that the body's `filter` leaves
+/// out.
+///
+/// # Errors
+///
+/// As `GET`, and 400 for a refused body.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_ism/explain/{index}",
+    params(("index" = String, Path, description = "Indices, aliases or globs.")),
+    responses((status = 200, description = "Where each index is.", content_type = "application/json"))
+)]
+pub async fn explain_some_kept(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    explain_kept(engine, (&uri, &query), Some(index), &body).await
+}
+
+async fn explain_kept(
+    engine: Arc<Engine>,
+    (uri, query): (&Uri, &[(String, String)]),
+    index: Option<String>,
+    body: &[u8],
+) -> Result<Response, Response> {
+    let filter = Filter::parse(body).map_err(OpenSearchError::from)?;
+    let show = show_policy(query)?;
+    answer(uri, query, &["show_policy"], move || {
+        indices::explain(&engine, index.as_deref(), show, &filter)
     })
     .await
 }

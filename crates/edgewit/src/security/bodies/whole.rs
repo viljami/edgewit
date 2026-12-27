@@ -1,4 +1,4 @@
-//! `_reindex`, `POST /_aliases` and `_plugins/_sql`: one request each, refused whole when any index it names is denied.
+//! `_reindex`, `POST /_aliases`, `PUT /{index}/_alias/{name}` and `_plugins/_sql`: one request each, refused whole when any index it names is denied.
 
 use axum::{
     body::Bytes,
@@ -6,12 +6,18 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use edgewit_core::sql::parser::Statement;
+use edgewit_core::{
+    alias::{Action, put},
+    sql::parser::Statement,
+};
 use edgewit_security::Subject;
 use serde_json::Value;
 
 use super::{Layer, items::refuse, missing, run};
-use crate::error::OpenSearchError;
+use crate::{error::OpenSearchError, security::audit};
+
+/// The action of a change of aliases.
+const ALIASES: &str = "indices:admin/aliases";
 
 /// `_reindex`: `indices:data/read/search` on `source.index`, `indices:data/write/index` on `dest.index` (and
 /// `indices:admin/create` when it does not exist). With `source.remote` the source is an index of another cluster,
@@ -136,6 +142,7 @@ pub async fn aliases(
         _ => return run(parts, bytes, next).await,
     };
     let mut lacking = Vec::new();
+    let mut named = Vec::new();
     for action in actions {
         let Some((kind, fields)) = action.as_object().and_then(|action| action.iter().next())
         else {
@@ -144,7 +151,7 @@ pub async fn aliases(
         let permission = if kind == "remove_index" {
             "indices:admin/delete"
         } else {
-            "indices:admin/aliases"
+            ALIASES
         };
         for key in ["index", "indices", "alias", "aliases"] {
             let Some(value) = fields.get(key) else {
@@ -157,9 +164,41 @@ pub async fn aliases(
                 .into_response();
             };
             lacking.extend(missing(layer, subject, permission, &expression, false));
+            named.push(expression);
         }
     }
     if lacking.is_empty() {
+        let named: Vec<&str> = named.iter().map(String::as_str).collect();
+        audit::granted(ALIASES, &named);
+        run(parts, bytes, next).await
+    } else {
+        refuse(subject, &lacking)
+    }
+}
+
+/// `PUT /{index}/_alias/{name}` and its other forms: `indices:admin/aliases` on the indices and on the alias, whether the
+/// path or the body names them. What the handler cannot read, it refuses.
+pub async fn alias(
+    layer: &Layer,
+    subject: &Subject,
+    (index, name): (Option<&str>, Option<&str>),
+    parts: Parts,
+    bytes: Bytes,
+    next: Next,
+) -> Response {
+    let Ok(Action::Add {
+        indices, aliases, ..
+    }) = put::read(index, name, &bytes)
+    else {
+        return run(parts, bytes, next).await;
+    };
+    let named = [indices.join(","), aliases.join(",")];
+    let lacking: Vec<_> = named
+        .iter()
+        .flat_map(|names| missing(layer, subject, ALIASES, names, false))
+        .collect();
+    if lacking.is_empty() {
+        audit::granted(ALIASES, &named.each_ref().map(String::as_str));
         run(parts, bytes, next).await
     } else {
         refuse(subject, &lacking)

@@ -4,7 +4,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/clear-index-cache/>
 //!
 //! A refresh already commits tantivy and deletes the WAL it covers (D5), which is what OpenSearch's flush does, so a
-//! flush is a refresh. Edgewit keeps no query, request or fielddata cache to clear: `_cache/clear` checks the indices
+//! flush is a refresh. OpenSearch kept `_flush/synced` as a flush with a shorter answer. Edgewit keeps no query, request or fielddata cache to clear: `_cache/clear` checks the indices
 //! and answers.
 
 use edgewit_core::settings::Level;
@@ -18,7 +18,7 @@ use axum::{
 use edgewit_core::engine::Engine;
 
 use crate::{
-    copies,
+    copies::{self, Style},
     index_options::{self, Closed},
     indices::{blocking, reject_path},
     params, render,
@@ -27,6 +27,7 @@ use crate::{
 #[derive(Clone, Copy)]
 enum Operation {
     Flush,
+    SyncedFlush,
     ForceMerge,
     ClearCache,
 }
@@ -35,6 +36,7 @@ impl Operation {
     fn params(self) -> &'static [&'static str] {
         match self {
             Self::Flush => &["force", "wait_if_ongoing"],
+            Self::SyncedFlush => &[],
             Self::ForceMerge => &[
                 "max_num_segments",
                 "only_expunge_deletes",
@@ -75,7 +77,7 @@ async fn run(
         None => 1,
     };
     let done = blocking(move || match operation {
-        Operation::Flush => engine.refresh(&index),
+        Operation::Flush | Operation::SyncedFlush => engine.refresh(&index),
         Operation::ForceMerge => engine.force_merge(&index, max_segments),
         Operation::ClearCache => {
             engine.catalog().resolve_for(&index, Level::MetadataRead)?;
@@ -83,7 +85,11 @@ async fn run(
         }
     })
     .await?;
-    Ok(copies::answer(done, false, pretty))
+    let style = match operation {
+        Operation::SyncedFlush => Style::Synced,
+        _ => Style::Told,
+    };
+    Ok(copies::answer(done, style, pretty))
 }
 
 /// Handles `GET|POST /_flush`: every index.
@@ -124,6 +130,53 @@ pub async fn flush(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     run(engine, Operation::Flush, &method, Some(index), &uri, &query).await
+}
+
+/// Handles `GET|POST /_flush/synced`: a flush of every index that only counts the copies.
+///
+/// # Errors
+///
+/// 400 for a bad parameter, 409 when a copy failed, 503 during recovery.
+#[utoipa::path(
+    method(get, post),
+    path = "/_flush/synced",
+    responses(
+        (status = 200, description = "Flushed; `_shards` counts the copies."),
+        (status = 409, description = "Some copies failed; `_shards` counts them."),
+    )
+)]
+pub async fn synced_flush_all(
+    State(engine): State<Arc<Engine>>,
+    method: Method,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    run(engine, Operation::SyncedFlush, &method, None, &uri, &query).await
+}
+
+/// Handles `GET|POST /{index}/_flush/synced`.
+///
+/// # Errors
+///
+/// As `/_flush/synced`, and 404 for a missing index.
+#[utoipa::path(
+    method(get, post),
+    path = "/{index}/_flush/synced",
+    params(("index" = String, Path, description = "An index expression: names, `*` wildcards, commas or `_all`.")),
+    responses(
+        (status = 200, description = "Flushed; `_shards` counts the copies."),
+        (status = 409, description = "Some copies failed; `_shards` counts them."),
+    )
+)]
+pub async fn synced_flush(
+    State(engine): State<Arc<Engine>>,
+    method: Method,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    let index = Some(index);
+    run(engine, Operation::SyncedFlush, &method, index, &uri, &query).await
 }
 
 /// Handles `POST /_forcemerge`: every index, merged to `max_num_segments` segments per shard (default 1).

@@ -48,6 +48,12 @@ pub enum Body {
     Reindex,
     /// `POST /_aliases`: `indices:admin/aliases` on every index and alias an action names.
     Aliases,
+    /// One alias put by itself: `indices:admin/aliases` on the indices and the alias, which its body may name instead of
+    /// the path.
+    Alias {
+        index: Option<String>,
+        name: Option<String>,
+    },
     /// `_plugins/_sql`: `indices:data/read/search` on the index the statement reads.
     Sql,
     /// `_plugins/_ppl`: `indices:data/read/search` on the index the query reads.
@@ -138,7 +144,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_msearch", ["template"]) => cluster(&["indices:data/read/msearch/template"]),
         ("_search", ["point_in_time"]) => index("indices:data/read/point_in_time/create", target),
         ("_refresh", []) => index("indices:admin/refresh", target),
-        ("_flush", []) => index("indices:admin/flush", target),
+        ("_flush", [] | ["synced"]) => index("indices:admin/flush", target),
         ("_close", []) => index("indices:admin/close", target),
         ("_scale", []) => index("indices:admin/scale/search_only", target),
         ("_block", [_]) => index("indices:admin/block/add", target),
@@ -158,6 +164,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_mapping", []) => index("indices:admin/mapping/put", target),
         ("_mapping", ["field", _]) => index("indices:admin/mappings/fields/get", target),
         ("_settings", [] | [_]) if method == "GET" => index("indices:monitor/settings/get", target),
+        ("_setting", [_]) => index("indices:monitor/settings/get", target),
         ("_settings", []) => index("indices:admin/settings/update", target),
         ("_field_caps", []) => index("indices:data/read/field_caps", target),
         ("_analyze", []) => index("indices:admin/analyze", target),
@@ -180,17 +187,31 @@ fn aliases_of(method: &str, target: &str, alias: Option<&str>) -> Access {
     match method {
         "GET" => index("indices:admin/aliases/get", target),
         "HEAD" => index("indices:admin/aliases/exists", target),
-        _ => {
-            let mut indices = vec![("indices:admin/aliases", target.to_owned())];
-            if let Some(alias) = alias {
-                indices.push(("indices:admin/aliases", alias.to_owned()));
-            }
-            Access::Check(Required {
-                indices,
-                ..Required::default()
-            })
-        }
+        "DELETE" => Access::Check(Required {
+            indices: [Some(target), alias]
+                .into_iter()
+                .flatten()
+                .map(|name| ("indices:admin/aliases", name.to_owned()))
+                .collect(),
+            ..Required::default()
+        }),
+        _ => put_alias(Some(target), alias),
     }
+}
+
+fn put_alias(index: Option<&str>, name: Option<&str>) -> Access {
+    let [index, name] = [index, name].map(|part| part.map(str::to_owned));
+    body(&[], Body::Alias { index, name })
+}
+
+/// `/_tasks…`.
+fn tasks(rest: &[&str]) -> Access {
+    cluster(match rest {
+        [] => &["cluster:monitor/tasks/lists"],
+        ["_cancel"] | [_, "_cancel"] => &["cluster:admin/tasks/cancel"],
+        [_] => &["cluster:monitor/task/get"],
+        _ => &[UNCLASSIFIED],
+    })
 }
 
 /// Endpoints whose first segment starts with `_`.
@@ -245,13 +266,9 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_ingest", "pipeline", rest @ ..] => ingest_pipelines(method, rest),
         ["_synonyms", ..] => synonyms(method),
         ["_ingest", "processor", "grok"] => cluster(&["cluster:admin/ingest/processor/grok/get"]),
-        ["_tasks"] => cluster(&["cluster:monitor/tasks/lists"]),
-        ["_tasks", "_cancel"] | ["_tasks", _, "_cancel"] => {
-            cluster(&["cluster:admin/tasks/cancel"])
-        }
-        ["_tasks", _] => cluster(&["cluster:monitor/task/get"]),
+        ["_tasks", rest @ ..] => tasks(rest),
         ["_refresh"] => index("indices:admin/refresh", "*"),
-        ["_flush"] => index("indices:admin/flush", "*"),
+        ["_flush"] | ["_flush", "synced"] => index("indices:admin/flush", "*"),
         ["_forcemerge"] => index("indices:admin/forcemerge", "*"),
         ["_cache", "clear"] => index("indices:admin/cache/clear", "*"),
         ["_stats", ..] => index("indices:monitor/stats", "*"),
@@ -281,6 +298,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_reindex"] => body(&["indices:data/write/reindex"], Body::Reindex),
         ["_aliases"] if reading => index("indices:admin/aliases/get", "*"),
         ["_aliases"] => body(&[], Body::Aliases),
+        ["_alias" | "_aliases", rest @ ..] if !reading => put_alias(None, rest.first().copied()),
         ["_plugins", "_sql"] => body(&["cluster:admin/opensearch/ql/sql/query"], Body::Sql),
         ["_plugins", "_ppl"] => body(&["cluster:admin/opensearch/ppl"], Body::Ppl),
         ["_plugins", "_sql", "close"] => cluster(&["cluster:admin/opensearch/ql/sql/query"]),
@@ -292,6 +310,8 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_edgewit", target, "_changes"] => index("indices:data/read/changes", target),
         ["_edgewit", "_forward", rest @ ..] => cluster(&[plugins::forwarding(method, rest)]),
         ["_edgewit", ..] => cluster(&["cluster:monitor/main"]),
+        // Refused for want of an index before anyone looks at permissions.
+        ["_open" | "_close"] => cluster(&[]),
         _ => cluster(&[UNCLASSIFIED]),
     }
 }

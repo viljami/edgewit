@@ -120,10 +120,15 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             Kind::Local
         }
         [
-            "_index_template" | "_component_template" | "_template" | "_data_stream" | "_scripts",
+            "_index_template"
+            | "_component_template"
+            | "_template"
+            | "_data_stream"
+            | "_scripts"
+            | "_alias"
+            | "_aliases",
             ..,
         ]
-        | ["_aliases"]
         | ["_cluster", "voting_config_exclusions"]
         | ["_cluster", "routing" | "decommission", ..]
         | ["_snapshot", _]
@@ -140,13 +145,13 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             Kind::Search
         }
         ["_refresh" | "_stats" | "_flush" | "_forcemerge"]
-        | ["_stats" | "_cache", _]
+        | ["_stats" | "_cache" | "_flush", _]
         | [
             _,
             "_refresh" | "_delete_by_query" | "_update_by_query" | "_stats" | "_flush"
             | "_forcemerge",
         ]
-        | [_, "_stats" | "_cache", _] => Kind::Broadcast,
+        | [_, "_stats" | "_cache" | "_flush", _] => Kind::Broadcast,
         [name, "_scale"] if !name.starts_with('_') && method == Method::POST => Kind::Scale,
         ["_reindex"] if method == Method::POST => Kind::Reindex,
         // The repository's directory is the same on every node: any node cleans it up or clones a snapshot.

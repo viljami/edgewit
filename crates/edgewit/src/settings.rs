@@ -78,6 +78,29 @@ pub async fn get_named(
     settings(catalog, index, Some(name), &uri, &query).await
 }
 
+/// Handles `GET /{index}/_setting/{name}`, the same as with `_settings`.
+///
+/// # Errors
+///
+/// As `GET /{index}/_settings`.
+#[utoipa::path(
+    get,
+    path = "/{index}/_setting/{name}",
+    params(
+        ("index" = String, Path, description = "A comma list of index names, `*` wildcards or `_all`."),
+        ("name" = String, Path, description = "A comma list of setting names or `*` wildcards."),
+    ),
+    responses((status = 200, description = "Each index's matching settings.", content_type = "application/json"))
+)]
+pub async fn get_named_singular(
+    catalog: State<Arc<Catalog>>,
+    path: Path<(String, String)>,
+    uri: Uri,
+    query: Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    get_named(catalog, path, uri, query).await
+}
+
 async fn settings(
     catalog: Arc<Catalog>,
     index: String,

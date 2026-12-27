@@ -5,10 +5,10 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     documented, index_blocks, knn_cache, maintenance, open_close, resize, scale, segments,
-    shard_stores, state::AppState,
+    settings, shard_stores, state::AppState,
 };
 
-/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_scale`, `_clone`, `_split`, `_shrink` and
+/// `_flush`, `_flush/synced`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_scale`, `_clone`, `_split`, `_shrink` and
 /// `_plugins/_knn/`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
@@ -19,6 +19,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(maintenance::flush),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(maintenance::synced_flush_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(maintenance::synced_flush),
         ))
         .routes(documented(
             &[Method::POST],
@@ -42,8 +50,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::GET], routes!(segments::some)))
         .routes(documented(&[Method::GET], routes!(shard_stores::all)))
         .routes(documented(&[Method::GET], routes!(shard_stores::some)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(settings::get_named_singular),
+        ))
         .routes(documented(&[Method::POST], routes!(open_close::close)))
         .routes(documented(&[Method::POST], routes!(open_close::open)))
+        .routes(documented(&[Method::POST], routes!(open_close::close_none)))
+        .routes(documented(&[Method::POST], routes!(open_close::open_none)))
         .routes(documented(&[Method::PUT], routes!(index_blocks::put)))
         .routes(documented(&[Method::POST], routes!(scale::post)))
         .routes(documented(

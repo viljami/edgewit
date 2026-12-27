@@ -1,4 +1,5 @@
-//! Index aliases (T-147): `POST /_aliases`, `PUT|POST|DELETE /{index}/_alias/{name}`, and `GET|HEAD` on `/_alias`.
+//! Index aliases (T-147): `POST /_aliases`, `PUT|POST|DELETE /{index}/_alias/{name}`, and `GET|HEAD` on `/_alias`. Their
+//! other paths are in [`forms`].
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/alias/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/update-alias/>
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/get-alias/>
@@ -13,7 +14,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_core::{
-    alias::{self, Action, Alias, asked},
+    alias::{self, asked},
     catalog::{Catalog, IndexMeta},
     engine::Engine,
 };
@@ -25,6 +26,9 @@ use crate::{
     indices::{blocking, bodiless, reject_path},
     params, render,
 };
+
+pub mod forms;
+pub(crate) mod routes;
 
 /// Accepted and ignored (ADR 0002): a single node has no cluster manager to wait for.
 const UPDATE_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout"];
@@ -59,7 +63,8 @@ pub async fn update(
     Ok(acknowledged(pretty))
 }
 
-/// Handles `PUT /{index}/_alias/{name}`: adds alias `name` to every index `{index}` resolves to.
+/// Handles `PUT /{index}/_alias/{name}`: adds alias `name` to every index `{index}` resolves to. An `index` and an
+/// `alias` in the body go before those in the path.
 ///
 /// # Errors
 ///
@@ -81,25 +86,19 @@ pub async fn put(
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::PUT, uri.path(), &index)?;
-    params::check(&uri, &query, UPDATE_PARAMS)?;
-    let pretty = render::is_pretty(&query)?;
-    alias::validate_name(&name).map_err(OpenSearchError::from)?;
-    let settings = if body.iter().all(u8::is_ascii_whitespace) {
-        Alias::default()
-    } else {
-        let value: Value = serde_json::from_slice(&body).map_err(|err| {
-            OpenSearchError::from(edgewit_core::error::IndexError::of(
-                edgewit_core::error::ErrorKind::JsonParseException,
-                format!("failed to parse the request body: {err}"),
-            ))
-        })?;
-        Alias::parse(&name, &value).map_err(OpenSearchError::from)?
-    };
-    let action = Action::Add {
-        indices: vec![index],
-        aliases: vec![name],
-        alias: settings,
-    };
+    add(engine, (&uri, &query), (Some(&index), Some(&name)), &body).await
+}
+
+/// Adds the alias that the path, by its `index` and `name`, and the body describe.
+async fn add(
+    engine: Arc<Engine>,
+    (uri, query): (&Uri, &[(String, String)]),
+    (index, name): (Option<&str>, Option<&str>),
+    body: &[u8],
+) -> Result<Response, Response> {
+    params::check(uri, query, UPDATE_PARAMS)?;
+    let pretty = render::is_pretty(query)?;
+    let action = alias::put::read(index, name, body).map_err(OpenSearchError::from)?;
     blocking(move || engine.update_aliases(&[action])).await?;
     Ok(acknowledged(pretty))
 }

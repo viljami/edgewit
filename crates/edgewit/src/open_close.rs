@@ -8,12 +8,13 @@ use std::sync::Arc;
 use axum::{
     extract::{Path, Query, State},
     http::{Method, Uri},
-    response::Response,
+    response::{IntoResponse, Response},
 };
-use edgewit_core::engine::Engine;
+use edgewit_core::{engine::Engine, error::IndexError};
 use serde_json::{Map, Value, json};
 
 use crate::{
+    error::OpenSearchError,
     index_options::{Closed, available_or_none},
     indices::{blocking, reject_path},
     params, render,
@@ -90,4 +91,32 @@ pub async fn open(
         &json!({"acknowledged": true, "shards_acknowledged": true}),
         pretty,
     ))
+}
+
+/// Refuses to open or close indices that the path does not name, once the parameters are checked.
+fn no_index(uri: &Uri, query: &[(String, String)]) -> Response {
+    match params::check(uri, query, PARAMS) {
+        Ok(()) => OpenSearchError::from(IndexError::validation("index is missing")).into_response(),
+        Err(refused) => refused.into_response(),
+    }
+}
+
+/// Handles `POST /_close`, which OpenSearch refuses for want of an index.
+#[utoipa::path(
+    post,
+    path = "/_close",
+    responses((status = 400, description = "The path names no index."))
+)]
+pub async fn close_none(uri: Uri, Query(query): Query<Vec<(String, String)>>) -> Response {
+    no_index(&uri, &query)
+}
+
+/// Handles `POST /_open`, which OpenSearch refuses for want of an index.
+#[utoipa::path(
+    post,
+    path = "/_open",
+    responses((status = 400, description = "The path names no index."))
+)]
+pub async fn open_none(uri: Uri, Query(query): Query<Vec<(String, String)>>) -> Response {
+    no_index(&uri, &query)
 }

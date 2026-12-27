@@ -14,6 +14,7 @@ pub mod actions;
 pub mod asked;
 pub mod entry;
 pub mod named;
+pub mod put;
 pub mod routing;
 
 use crate::{

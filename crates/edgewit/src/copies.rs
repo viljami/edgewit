@@ -36,6 +36,17 @@ pub(crate) struct Failure {
     pub reason: Value,
 }
 
+/// What a failed copy does to an answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Style {
+    /// Nothing: a 200 that names the failures.
+    Told,
+    /// Gives it the failure's status, as OpenSearch's `_refresh` does.
+    Status,
+    /// Makes it a 409 that only counts, as OpenSearch's `_flush/synced` does.
+    Synced,
+}
+
 impl Counted {
     /// Counts `copies` failed copies of `index`.
     pub(crate) fn fail(&mut self, index: &str, copies: u64, failure: Failure) {
@@ -44,8 +55,7 @@ impl Counted {
     }
 
     /// The answer about `indices`. A copy that is on no node, or was moving, is neither successful nor failed.
-    /// With `status`, a failure gives the answer its status, as OpenSearch's `_refresh` does.
-    pub(crate) fn answer(self, indices: &[IndexMeta], status: bool, pretty: bool) -> Response {
+    pub(crate) fn answer(self, indices: &[IndexMeta], style: Style, pretty: bool) -> Response {
         let total: u64 = indices
             .iter()
             .map(|meta| {
@@ -58,7 +68,7 @@ impl Counted {
         let successful = self.done.min(total - failed);
         let mut shards = json!({"total": total, "successful": successful, "failed": failed});
         let first = self.failures.values().next().map(|failure| failure.status);
-        if first.is_some() {
+        if first.is_some() && style != Style::Synced {
             shards["failures"] = self
                 .failures
                 .into_iter()
@@ -72,13 +82,18 @@ impl Counted {
                 })
                 .collect();
         }
-        let code = first.filter(|_| status).unwrap_or(StatusCode::OK);
+        let code = match style {
+            Style::Told => None,
+            Style::Status => first,
+            Style::Synced => (failed > 0).then_some(StatusCode::CONFLICT),
+        };
+        let code = code.unwrap_or(StatusCode::OK);
         (code, render::json(&json!({"_shards": shards}), pretty)).into_response()
     }
 }
 
 /// This node's answer.
-pub(crate) fn answer(ran: Ran, status: bool, pretty: bool) -> Response {
+pub(crate) fn answer(ran: Ran, style: Style, pretty: bool) -> Response {
     let mut counted = Counted {
         done: ran.done,
         ..Counted::default()
@@ -98,7 +113,7 @@ pub(crate) fn answer(ran: Ran, status: bool, pretty: bool) -> Response {
         };
         counted.fail(&index, 1, failure);
     }
-    let mut response = counted.answer(&ran.indices, status, pretty);
+    let mut response = counted.answer(&ran.indices, style, pretty);
     let indices = Indices(Arc::new(ran.indices));
     response.extensions_mut().insert(indices);
     response

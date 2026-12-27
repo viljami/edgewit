@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     change,
+    filter::Filter,
     managed::{Managed, unmanaged},
     store::Changed,
 };
@@ -105,6 +106,7 @@ pub fn explain(
     engine: &Engine,
     expr: Option<&str>,
     show_policy: bool,
+    filter: &Filter,
 ) -> Result<Value, IndexError> {
     let names = match expr {
         Some(expr) => engine.catalog().resolve(expr).map_err(|err| {
@@ -125,16 +127,20 @@ pub fn explain(
     let mut total = 0;
     for meta in metas(engine, &names) {
         match engine.ism().managed(&meta)? {
-            Some(managed) => {
+            Some(managed) if !filter.keeps(&managed.explain(&meta.name, false)) => {}
+            Some(managed) if filter.asks_for(&managed.policy_id) => {
                 total += 1;
                 out.insert(meta.name.clone(), managed.explain(&meta.name, show_policy));
             }
-            None if expr.is_some() => {
+            _ if expr.is_some() => {
                 out.insert(meta.name.clone(), unmanaged());
             }
-            None => {}
+            _ => {}
         }
     }
     out.insert("total_managed_indices".to_owned(), json!(total));
     Ok(Value::Object(out))
 }
+
+#[cfg(test)]
+mod tests;
