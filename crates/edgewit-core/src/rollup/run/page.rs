@@ -2,7 +2,10 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::rollup::{Dimension, Job, Metric, SCHEMA_VERSION};
+use crate::{
+    aggs::distinct::SKETCH,
+    rollup::{Dimension, Job, Metric, MetricField, SCHEMA_VERSION, metric::THRESHOLD},
+};
 
 /// The count of a rollup document's own documents.
 pub const DOC_COUNT: &str = "rollup._doc_count";
@@ -41,8 +44,8 @@ impl Reads {
         }
     }
 
-    /// The aggregation of `field` whose value the target has as `field.name`.
-    fn metric(self, field: &str, name: &str) -> Value {
+    /// The aggregation of `field` for `metric` whose value the target has as `field.name`.
+    fn metric(self, field: &str, metric: Metric, name: &str) -> Value {
         let kind = match name {
             "min" | "max" => name,
             "value_count" | "avg.value_count" if !self.rolled_up => "value_count",
@@ -53,18 +56,33 @@ impl Reads {
         } else {
             field.to_owned()
         };
+        if let Metric::Cardinality {
+            precision_threshold,
+        } = metric
+        {
+            return json!({metric.name(): {"field": field, THRESHOLD: precision_threshold}});
+        }
         json!({ kind: {"field": field} })
     }
 }
 
+impl MetricField {
+    /// The metrics with each of the names under which the target keeps them.
+    pub(super) fn parts(&self) -> impl Iterator<Item = (Metric, &'static str)> {
+        let metrics = self.metrics.iter();
+        metrics.flat_map(|metric| parts(*metric).iter().map(|part| (*metric, *part)))
+    }
+}
+
 /// The names under which the target keeps `metric`.
-pub fn parts(metric: Metric) -> &'static [&'static str] {
+fn parts(metric: Metric) -> &'static [&'static str] {
     match metric {
         Metric::Min => &["min"],
         Metric::Max => &["max"],
         Metric::Sum => &["sum"],
         Metric::Avg => &["avg.sum", "avg.value_count"],
         Metric::ValueCount => &["value_count"],
+        Metric::Cardinality { .. } => &["hll"],
     }
 }
 
@@ -84,10 +102,10 @@ pub fn body(
         .collect();
     let mut aggs = Map::new();
     for field in &job.metrics {
-        for part in field.metrics.iter().flat_map(|metric| parts(*metric)) {
+        for (metric, part) in field.parts() {
             let name = format!("{}.{part}", field.source_field);
-            // A name of an aggregation has no brackets, a name of a field may.
-            aggs.insert(named(&name), reads.metric(&field.source_field, part));
+            let agg = reads.metric(&field.source_field, metric, part);
+            aggs.insert(named(metric, &name), agg);
         }
     }
     if reads.rolled_up {
@@ -109,8 +127,14 @@ pub fn body(
     body
 }
 
-fn named(path: &str) -> String {
-    path.replace(['[', ']', '>'], "_")
+/// The name of the aggregation for `metric` whose value goes to `path`: it has no brackets, which the name of a field may
+/// have.
+fn named(metric: Metric, path: &str) -> String {
+    let name = path.replace(['[', ']', '>'], "_");
+    match metric {
+        Metric::Cardinality { .. } => format!("{SKETCH}{name}"),
+        _ => name,
+    }
 }
 
 fn source(dimension: &Dimension, reads: Reads) -> Value {
@@ -141,9 +165,9 @@ pub fn document(job: &Job, reads: Reads, bucket: &Value) -> (Document, u64) {
     let keys = &bucket["key"];
     let mut source = keys.as_object().cloned().unwrap_or_default();
     for field in &job.metrics {
-        for part in field.metrics.iter().flat_map(|metric| parts(*metric)) {
+        for (metric, part) in field.parts() {
             let name = format!("{}.{part}", field.source_field);
-            let value = bucket[named(&name)]["value"].clone();
+            let value = bucket[named(metric, &name)]["value"].clone();
             source.insert(name, value);
         }
     }

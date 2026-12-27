@@ -99,7 +99,9 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
         Some(FieldType::Text(_)) => {}
         None | Some(FieldType::Object(_)) => return Ok(Box::new(EmptyQuery)),
         Some(_) if query.lenient => return Ok(Box::new(EmptyQuery)),
-        Some(FieldType::Keyword) if positions(ctx, query) > 1 => {
+        Some(FieldType::Keyword | FieldType::Binary(_) | FieldType::Hll(_))
+            if is_phrase(ctx, &query.field, query.analyzer.as_deref(), &query.query) =>
+        {
             return Err(no_positions(ctx, &query.field));
         }
         Some(other) => {
@@ -149,14 +151,18 @@ pub fn compile(ctx: &Context<'_>, query: &PhrasePrefix) -> Result<Compiled, Inde
     lenient(super::places::compile(ctx, &phrase), query.lenient)
 }
 
-/// How many positions the analyzer that `query` names makes of its text.
-fn positions(ctx: &Context<'_>, query: &PhrasePrefix) -> u32 {
-    let named = query.analyzer.as_deref();
-    let analyzer = match named {
-        Some(name) => ctx.mappings.analyzers.analyzer(name),
-        None => ctx.mappings.keyword_analyzer(&query.field),
+/// Whether `text` is several words to the `analyzer` that the query names, or to the one of the field at `path`: a
+/// phrase, which a field without the places of its words cannot be searched for.
+pub(super) fn is_phrase(ctx: &Context<'_>, path: &str, analyzer: Option<&str>, text: &str) -> bool {
+    let analyzers = &ctx.mappings.analyzers;
+    let analyzer = match (analyzer, fields::lookup(ctx.mappings, path)) {
+        (Some(name), _) => analyzers.analyzer(name),
+        (None, Some(FieldType::Binary(_) | FieldType::Hll(_))) => {
+            Some(analyzers.default_analyzer())
+        }
+        (None, _) => ctx.mappings.keyword_analyzer(path),
     };
-    let tokens = analyzer.map(|analyzer| analyzer.analyze(&query.query));
+    let tokens = analyzer.map(|analyzer| analyzer.analyze(text));
     let last = tokens.as_ref().and_then(|tokens| tokens.last());
-    last.map_or(0, |last| last.position + 1)
+    last.is_some_and(|last| last.position > 0)
 }

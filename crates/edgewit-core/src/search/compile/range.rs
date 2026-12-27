@@ -74,7 +74,10 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         return ranges::between(ctx, ends, range);
     }
     let test = match field {
-        FieldType::Text(_) | FieldType::Completion(_) | FieldType::Binary(_)
+        FieldType::Text(_)
+        | FieldType::Completion(_)
+        | FieldType::Binary(_)
+        | FieldType::Hll(_)
             if range.is_unbounded() =>
         {
             return Ok(exists(ctx, path, range.boost));
@@ -99,6 +102,7 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         | FieldType::XyShape(_)
         | FieldType::Completion(_)
         | FieldType::Binary(_)
+        | FieldType::Hll(_)
         | FieldType::RankFeature
         | FieldType::RankFeatures
         | FieldType::Percolator

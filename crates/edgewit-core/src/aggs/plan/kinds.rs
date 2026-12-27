@@ -8,6 +8,7 @@ use crate::{
     },
     date_format::check_given,
     error::{ErrorKind, IndexError},
+    fields::no_sketched_values,
     mapping::{DEFAULT_DATE_FORMAT, FieldType},
 };
 
@@ -23,6 +24,9 @@ pub fn check(agg: &Agg, path: &str, kind: &str, typed: Typed) -> Result<Typed, I
     }
     if typed == Typed::Range {
         return check_ranges(agg, path, kind).map(|()| typed);
+    }
+    if typed == Typed::Sketch {
+        return check_sketch(agg, path, kind).map(|()| typed);
     }
     let given = match (&agg.kind, &typed) {
         (AggKind::Missing | AggKind::Metric(Metric::ValueCount), _) => return Ok(typed),
@@ -105,6 +109,21 @@ fn check_ranges(agg: &Agg, path: &str, kind: &str) -> Result<(), IndexError> {
     Ok(())
 }
 
+/// Refuses an aggregation of sketches that is no `cardinality`.
+fn check_sketch(agg: &Agg, path: &str, kind: &str) -> Result<(), IndexError> {
+    match agg.kind {
+        // The latter is refused as one that no query finds.
+        AggKind::Cardinality { .. } | AggKind::Significant(_) => Ok(()),
+        AggKind::WeightedAvg(_) => Err(not_a_number(path, kind)),
+        AggKind::Missing
+        | AggKind::Metric(Metric::ValueCount)
+        | AggKind::Terms { .. }
+        | AggKind::RareTerms(_)
+        | AggKind::Sampler(_) => Err(no_sketched_values()),
+        _ => Err(unsupported(agg, path, kind)),
+    }
+}
+
 fn unsupported(agg: &Agg, path: &str, kind: &str) -> IndexError {
     IndexError::illegal_argument(format!(
         "Field [{path}] of type [{kind}] is not supported for aggregation [{}]",
@@ -119,9 +138,12 @@ fn unsupported(agg: &Agg, path: &str, kind: &str) -> IndexError {
 /// OpenSearch's `illegal_argument_exception`.
 pub fn check_weight(typed: &Typed, path: &str, kind: &str) -> Result<(), IndexError> {
     match typed {
-        Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape | Typed::Range => {
-            Err(not_a_number(path, kind))
-        }
+        Typed::Keyword
+        | Typed::Ip
+        | Typed::GeoPoint
+        | Typed::Shape
+        | Typed::Sketch
+        | Typed::Range => Err(not_a_number(path, kind)),
         _ => Ok(()),
     }
 }
@@ -189,6 +211,7 @@ pub fn decimal(
         | Typed::Ip
         | Typed::GeoPoint
         | Typed::Shape
+        | Typed::Sketch
         | Typed::Range => Err(IndexError::illegal_argument(format!(
             "Field [{path}] of type [{kind}] does not support custom formats"
         ))),

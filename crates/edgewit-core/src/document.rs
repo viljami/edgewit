@@ -286,6 +286,7 @@ impl Walk<'_> {
             }
             _ if self.mappings.is_version(full) => self.version(field, full, value),
             _ if matches!(field, FieldType::RankFeature) => self.feature(full, value),
+            _ if let FieldType::Hll(precision) = field => self.sketch(*precision, full, value),
             _ if let FieldType::Range(ends) = field => self.range(field, ends, full, value),
             _ if let FieldType::GeoShape(shape) | FieldType::XyShape(shape) = field => {
                 self.shape((field, shape), full, value)
@@ -478,6 +479,7 @@ mod preview;
 mod ranges;
 mod rules;
 mod shapes;
+mod sketches;
 pub(crate) mod spread;
 mod too_long;
 mod vectors;

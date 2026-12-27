@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    FieldType, Mappings, Options, Properties,
+    FieldType, Mappings, Options, Properties, given,
     match_only::{self, MATCH_ONLY},
     multi, options,
     typing::{self, Typed},
@@ -352,22 +352,7 @@ fn last(path: &str) -> &str {
 
 /// A field's `position_increment_gap`; `None` for -1, which stands for the analyzer's.
 fn gap(value: &Value, path: &str) -> Result<Option<i32>, IndexError> {
-    let gap = match value {
-        Value::Number(number) => {
-            let number = number.as_f64().unwrap_or_default();
-            if number.fract() != 0.0 {
-                let why = format!("{number} is not an integer value");
-                return Err(IndexError::illegal_argument(why));
-            }
-            // A whole number has no fraction in Rust's text of it either: `3.0` is `3`.
-            let whole = number.to_string().parse();
-            whole.map_err(|_| IndexError::illegal_argument("integer overflow"))?
-        }
-        other => {
-            let text = params::text(other);
-            text.parse().map_err(|_| IndexError::number_format(&text))?
-        }
-    };
+    let gap = given::int(value)?;
     if gap < -1 {
         return Err(IndexError::mapper_parsing(format!(
             "[position_increment_gap] on field [{path}] must be 0 or more in Edgewit, got [{gap}]"

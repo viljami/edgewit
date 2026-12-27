@@ -23,13 +23,14 @@ use super::{
     sample::Sample,
     significant,
     tdigest::Digest,
-    values::{Key, Val, to_f64},
+    values::{Key, Typed, Val, to_f64},
     varied::Clusters,
     weighted::Weighted,
 };
 use crate::{
     breaker,
     search::{hybrid::gathered::Legs, suggest},
+    sketch::Stored,
 };
 
 /// The state of one aggregation.
@@ -386,7 +387,14 @@ fn collect_one(
         }
         State::Cardinality(distinct) => {
             for value in values {
-                distinct.insert(value.key());
+                match value {
+                    Val::Text(text) if plan.typed == Typed::Sketch => {
+                        if let Some(sketch) = Stored::of_text(text) {
+                            distinct.add(sketch);
+                        }
+                    }
+                    _ => distinct.insert(value.key()),
+                }
             }
         }
         State::Buckets(buckets) => {

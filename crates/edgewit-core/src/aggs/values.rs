@@ -19,6 +19,7 @@ use crate::{
     },
     mapping::FieldType,
     search::column::{Columns, Num},
+    sketch::Stored,
     unsigned,
 };
 
@@ -34,6 +35,8 @@ pub enum Typed {
     GeoPoint,
     /// A `geo_shape`: whether there is one.
     Shape,
+    /// The sketch of many values, for a `cardinality` ([`crate::sketch`]).
+    Sketch,
     /// The same, as its pieces ([`crate::geo::shape::pieces`]).
     Pieces,
     /// Ranges ([`crate::ranges`]): those of a document are one value.
@@ -58,6 +61,7 @@ impl Typed {
     pub fn of(field: Option<&FieldType>, format: Option<&str>) -> Self {
         match field {
             Some(FieldType::Keyword | FieldType::Binary(_)) => Self::Keyword,
+            Some(FieldType::Hll(_)) => Self::Sketch,
             Some(FieldType::Ip) => Self::Ip,
             Some(FieldType::GeoPoint) => Self::GeoPoint,
             Some(FieldType::GeoShape(_)) => Self::Shape,
@@ -98,7 +102,7 @@ impl Typed {
             Self::Unmapped => {}
             // OpenSearch reads keywords and ips from sorted-set doc values: each value of a document once, in
             // byte order.
-            Self::Keyword | Self::Ip | Self::Range | Self::Pieces => {
+            Self::Keyword | Self::Ip | Self::Range | Self::Pieces | Self::Sketch => {
                 let mut texts = columns.texts(doc);
                 texts.sort_unstable();
                 texts.dedup();
@@ -150,6 +154,7 @@ impl Typed {
         match self {
             Self::Shape | Self::Range => None,
             Self::Pieces => shape(value).ok(),
+            Self::Sketch => Stored::of_text(&text).map(|_| Val::Text(text.into())),
             Self::Unmapped | Self::Keyword | Self::Written => Some(Val::Text(text.into())),
             Self::GeoPoint => geo::parse(&text.into(), "missing").ok().map(Val::Point),
             Self::Ip => crate::ip::encode(&text).map(|text| Val::Text(text.into())),
@@ -188,6 +193,9 @@ impl Typed {
                 let cause = shape(value).err();
                 Some(IndexError::parse(why).with_caused_by(cause?))
             }
+            Self::Sketch => Some(IndexError::illegal_argument(format!(
+                "the missing value [{text}] is not an HLL++ sketch in Base64"
+            ))),
             Self::GeoPoint => match geo::parse(&text.into(), "missing") {
                 Err(Refusal::Malformed(why) | Refusal::OutOfRange(why)) => {
                     Some(IndexError::parse(why))

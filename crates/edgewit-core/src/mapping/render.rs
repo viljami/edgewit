@@ -3,7 +3,7 @@
 use serde_json::{Map, Value, json};
 
 use super::{
-    DEFAULT_DATE_FORMAT, FieldType, Options, Properties, binary, given as shared, join, plane,
+    DEFAULT_DATE_FORMAT, FieldType, Options, Properties, binary, given as shared, hll, join, plane,
     shape,
 };
 use crate::{date_format::split_locale, fields::date_format};
@@ -41,14 +41,17 @@ pub(super) fn render_properties(properties: &Properties, prefix: &str, options: 
                 FieldType::GeoShape(field) => field.render(shape::SHAPE),
                 FieldType::XyShape(field) => field.render(plane::SHAPE),
                 FieldType::Knn(field) => field.render(),
+                FieldType::Hll(precision) => hll::render(*precision),
                 leaf => json!({ "type": leaf.name() }),
             };
             if let (Some(given), Value::Object(shown)) = (given, &mut shown) {
-                if let FieldType::Binary(_) = field.main() {
-                    shown.extend(binary::shown(given));
-                    shown.extend(shared::shown(given));
-                } else {
-                    shown.extend(given.clone());
+                match field.main() {
+                    FieldType::Binary(_) => {
+                        shown.extend(binary::shown(given));
+                        shown.extend(shared::shown(given));
+                    }
+                    FieldType::Hll(_) => shown.extend(shared::shown(given)),
+                    _ => shown.extend(given.clone()),
                 }
             }
             if let FieldType::Multi(_) = field {

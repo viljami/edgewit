@@ -3,13 +3,14 @@
 use super::{
     CompletionField, FieldType, Properties, TextField,
     flat::FLAT,
+    hll::HLL,
     match_only::MATCH_ONLY,
     plane,
     shape::{SHAPE, ShapeField},
     typing,
     wildcard::WILDCARD,
 };
-use crate::{decimal::Factor, error::IndexError};
+use crate::{decimal::Factor, error::IndexError, sketch::DEFAULT_PRECISION};
 
 /// OpenSearch 3.10's field types that Edgewit does not support.
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
@@ -42,6 +43,7 @@ impl FieldType {
             typing::TYPE => Self::Text(TextField::of_typing()),
             "completion" => Self::Completion(CompletionField::default()),
             "binary" => Self::Binary(false),
+            HLL => Self::Hll(DEFAULT_PRECISION),
             FLAT => Self::FlatObject,
             SHAPE => Self::GeoShape(ShapeField::default()),
             plane::POINT => Self::XyPoint,
@@ -94,6 +96,7 @@ impl FieldType {
             Self::Knn(_) => "knn_vector",
             Self::Object(_) => "object",
             Self::Binary(_) => "binary",
+            Self::Hll(_) => HLL,
             Self::FlatObject => FLAT,
             Self::GeoShape(_) => SHAPE,
             Self::XyPoint => plane::POINT,

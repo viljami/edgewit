@@ -85,7 +85,8 @@ impl IndexError {
         let reason = format!("{prefix}{}", self.reason);
         let is_plain = matches!(
             self.kind,
-            ErrorKind::IllegalArgumentException
+            ErrorKind::ArithmeticException
+                | ErrorKind::IllegalArgumentException
                 | ErrorKind::IllegalStateException
                 | ErrorKind::NullPointerException
                 | ErrorKind::NumberFormatException
@@ -331,9 +332,12 @@ impl IndexError {
     }
 
     /// A search failure on the shard of `index`: OpenSearch's `search_phase_execution_exception` "all shards failed"
-    /// with this error as the shard's reason (ADR 0008).
+    /// with this error as the shard's reason (ADR 0008). One of the search as a whole stays what it is.
     #[must_use]
     pub fn on_shard(self, index: &str) -> Self {
+        if self.kind == ErrorKind::SearchPhaseExecutionException {
+            return self;
+        }
         Self {
             index: Some(index.to_owned()),
             detail: Some(Box::new(Detail {

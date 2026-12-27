@@ -34,6 +34,7 @@ pub(crate) fn fits(field: &FieldType, value: &Value) -> bool {
         FieldType::GeoPoint => crate::geo::parse(value, "").is_ok(),
         FieldType::Binary(true) => value.as_str().and_then(binary::decode).is_some(),
         FieldType::RankFeature => value.is_number() || value.is_string(),
+        FieldType::Hll(_) => value.is_string(),
         FieldType::FlatObject | FieldType::RankFeatures | FieldType::Percolator => {
             value.is_object()
         }

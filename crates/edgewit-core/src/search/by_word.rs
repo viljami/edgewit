@@ -78,14 +78,7 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
             words(mappings.analyzers.analyzer(name)?)
         }
         (FieldType::Text(field), None) => words(field.search_analyzer()),
-        // Which the field's type refuses.
-        (FieldType::Completion(_), _) if query.last_is_prefix => {
-            let start = starting_with(&query.field, text, query.boost);
-            return Some(Query::TermPattern(start));
-        }
-        (FieldType::Binary(_) | FieldType::RankFeature | FieldType::RankFeatures, _)
-            if query.last_is_prefix && Analyzer::standard().ends_with_word(&text) =>
-        {
+        _ if query.last_is_prefix && refuses_starts(field, &text) => {
             let start = starting_with(&query.field, text, query.boost);
             return Some(Query::TermPattern(start));
         }
@@ -131,6 +124,18 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
         Operator::Or => all.should = clauses,
     }
     Some(Query::Bool(all))
+}
+
+/// Whether the type of `field` refuses a query for what starts with the last word of `text`.
+fn refuses_starts(field: &FieldType, text: &str) -> bool {
+    match field {
+        FieldType::Completion(_) => true,
+        FieldType::Binary(_)
+        | FieldType::Hll(_)
+        | FieldType::RankFeature
+        | FieldType::RankFeatures => Analyzer::standard().ends_with_word(text),
+        _ => false,
+    }
 }
 
 /// A query whose text has no words.
@@ -357,6 +362,7 @@ fn holds_values(field: &FieldType) -> bool {
         FieldType::Text(_)
             | FieldType::Completion(_)
             | FieldType::Binary(_)
+            | FieldType::Hll(_)
             | FieldType::RankFeature
             | FieldType::RankFeatures
             | FieldType::Percolator

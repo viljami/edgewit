@@ -4,7 +4,9 @@ use serde_json::{Map, Value, json};
 
 use super::{java_double, measured, number};
 use crate::aggs::{
-    digests, extended,
+    digests,
+    distinct::SKETCH,
+    extended,
     plan::Plan,
     request::{Agg, AggKind, Metric, Sketch},
     state::State,
@@ -75,6 +77,11 @@ pub fn shown(agg: &Agg, plan: &Plan, state: &mut State) -> Option<Value> {
         (AggKind::MedianAbsoluteDeviation { compression }, State::Percentiles(shards)) => {
             let value = digests::deviation(shards, *compression);
             Value::Object(single(plan, value, !value.is_nan()))
+        }
+        (AggKind::Cardinality { .. }, State::Cardinality(distinct))
+            if agg.name.starts_with(SKETCH) =>
+        {
+            json!({"value": distinct.text()})
         }
         (AggKind::Cardinality { .. }, State::Cardinality(distinct)) => {
             json!({"value": distinct.count()})

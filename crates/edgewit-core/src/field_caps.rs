@@ -211,6 +211,7 @@ fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
             && !matches!(
                 field,
                 FieldType::Binary(_)
+                    | FieldType::Hll(_)
                     | FieldType::Knn(_)
                     | FieldType::RankFeatures
                     | FieldType::Percolator

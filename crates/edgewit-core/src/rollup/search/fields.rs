@@ -107,7 +107,8 @@ fn place(job: &Job, field: &str, wanted: Use) -> Option<String> {
         Use::Metric(name) => {
             let mut kept = job.metrics.iter().filter(|kept| kept.source_field == field);
             let has = |kept: &MetricField| kept.metrics.iter().any(|metric| metric.name() == name);
-            kept.any(has).then(|| format!("{field}.{name}"))
+            let kept_as = if name == "cardinality" { "hll" } else { name };
+            kept.any(has).then(|| format!("{field}.{kept_as}"))
         }
     }
 }

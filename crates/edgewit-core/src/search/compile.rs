@@ -284,6 +284,7 @@ pub(super) fn term(
         | FieldType::XyShape(_)
         | FieldType::Knn(_)
         | FieldType::Binary(_)
+        | FieldType::Hll(_)
         | FieldType::RankFeature
         | FieldType::RankFeatures
         | FieldType::Percolator => {
@@ -371,6 +372,9 @@ fn not_exact(ctx: &Context<'_>, path: &str, field: &FieldType) -> IndexError {
             let why = format!("Queries on [{}] fields are not supported", field.name());
             return uncreated::refused(ctx, why);
         }
+        FieldType::Hll(_) => {
+            return uncreated::refused(ctx, "Term queries are not supported on [hll] fields");
+        }
         FieldType::Percolator => {
             "Percolator fields are not searchable directly, use a percolate query instead"
                 .to_owned()
@@ -422,6 +426,7 @@ fn terms(
         | FieldType::XyShape(_)
         | FieldType::Knn(_)
         | FieldType::Binary(_)
+        | FieldType::Hll(_)
         | FieldType::RankFeature
         | FieldType::RankFeatures
         | FieldType::Percolator => {

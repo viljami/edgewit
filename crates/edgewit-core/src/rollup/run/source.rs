@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use super::{failure, page::Reads};
+use super::{failure, page::Reads, target::owners};
 use crate::{
     catalog::IndexMeta,
     engine::{
@@ -12,7 +12,7 @@ use crate::{
         peers::{Peers, aggregate},
     },
     fields,
-    rollup::Job,
+    rollup::{Dimension, Job, Metric, MetricField},
     search,
 };
 
@@ -78,29 +78,56 @@ impl<'a> Source<'a> {
                     self.first().name
                 ));
             }
-            let mut missing = Vec::new();
-            for dimension in &job.dimensions {
-                if fields::lookup(&index.mappings, &reads.dimension(dimension)).is_none() {
-                    missing.push(format!("missing field {}", dimension.source_field()));
-                }
-            }
-            for field in &job.metrics {
-                let mut paths = field
-                    .metrics
-                    .iter()
-                    .flat_map(|metric| reads.metrics(&field.source_field, *metric));
-                if !paths.all(|path| fields::lookup(&index.mappings, &path).is_some()) {
-                    missing.push(format!("missing field {}", field.source_field));
-                }
-            }
+            let missing = missing(job, |field| has_field(index, field));
             if !missing.is_empty() {
-                let missing = missing.join(", ");
+                let missing: Vec<String> = missing
+                    .iter()
+                    .map(|field| format!("missing field {field}"))
+                    .collect();
                 return Err(format!(
-                    "Invalid mappings for index [{name}] because [{missing}]"
+                    "Invalid mappings for index [{name}] because [{}]",
+                    missing.join(", ")
+                ));
+            }
+            if reads.rolled_up {
+                check_kept(index, job, reads)?;
+            }
+        }
+        if reads.rolled_up {
+            self.check_thresholds(job)?;
+        }
+        Ok(reads)
+    }
+
+    /// Refuses a job with another `precision_threshold` than those that made the source: sketches of different precisions
+    /// do not merge.
+    fn check_thresholds(&self, job: &Job) -> Result<(), String> {
+        let kept = self.indices.iter().flat_map(owners);
+        let kept: Vec<MetricField> = kept
+            .filter_map(|(_, made)| MetricField::all(&made["metrics"]))
+            .flatten()
+            .collect();
+        let mut others = Vec::new();
+        for field in &job.metrics {
+            let name = &field.source_field;
+            let made = kept.iter().filter(|kept| kept.source_field == *name);
+            let made = made.filter_map(MetricField::threshold);
+            if let Some(wanted) = field.threshold()
+                && let Some(made) = made.into_iter().find(|made| *made != wanted)
+            {
+                others.push(format!(
+                    "field [{name}]: source uses precisionThreshold {made}, but target specifies precisionThreshold {wanted}"
                 ));
             }
         }
-        Ok(reads)
+        if others.is_empty() {
+            return Ok(());
+        }
+        Err(format!(
+            "Cardinality precisionThreshold mismatch for {}. Use matching precisionThreshold values for multi-tier \
+             rollup compatibility.",
+            others.join("; ")
+        ))
     }
 
     /// The aggregations of the search `body` of the source, which has no hits.
@@ -115,4 +142,60 @@ impl<'a> Source<'a> {
         }
         answer
     }
+}
+
+/// The fields of `job` for which `is_there` says no: those of its dimensions, then those of its metrics.
+fn missing(job: &Job, is_there: impl Fn(&str) -> bool) -> Vec<&str> {
+    let dimensions = job.dimensions.iter().map(Dimension::source_field);
+    let metrics = job.metrics.iter().map(|field| field.source_field.as_str());
+    let fields = dimensions.chain(metrics);
+    fields.filter(|field| !is_there(field)).collect()
+}
+
+/// Whether `index` has the field or the object `path`.
+fn has_field(index: &IndexMeta, path: &str) -> bool {
+    let is_in = |field: &String| {
+        let rest = field.strip_prefix(path);
+        rest.is_some_and(|rest| rest.starts_with('.'))
+    };
+    fields::lookup(&index.mappings, path).is_some() || index.mappings.properties.keys().any(is_in)
+}
+
+/// Refuses a job that needs what the jobs that made the rollup index `index` did not keep.
+fn check_kept(index: &IndexMeta, job: &Job, reads: Reads) -> Result<(), String> {
+    let has = |path: &String| fields::lookup(&index.mappings, path).is_some();
+    let dimensions = job.dimensions.iter();
+    let dimensions = dimensions.filter(|dimension| !has(&reads.dimension(dimension)));
+    let dimensions: Vec<&str> = dimensions.map(Dimension::source_field).collect();
+    if !dimensions.is_empty() {
+        return Err(format!(
+            "Cannot rollup on dimension fields [{}] that don't exist in source rollup",
+            dimensions.join(", ")
+        ));
+    }
+    let (mut fields, mut metrics) = (Vec::new(), Vec::new());
+    for field in &job.metrics {
+        let name = &field.source_field;
+        let is_kept = |metric: &Metric| reads.metrics(name, *metric).iter().all(has);
+        let others = field.metrics.iter().filter(|metric| !is_kept(metric));
+        let others: Vec<&str> = others.map(|metric| metric.name()).collect();
+        if Metric::ALL.iter().any(is_kept) {
+            metrics.extend(others);
+        } else {
+            fields.push(name.as_str());
+        }
+    }
+    if !fields.is_empty() {
+        return Err(format!(
+            "Cannot rollup on metric fields [{}] that don't exist in source rollup",
+            fields.join(", ")
+        ));
+    }
+    if !metrics.is_empty() {
+        return Err(format!(
+            "Target rollup requests metrics [{}] that are not available in source rollup",
+            metrics.join(", ")
+        ));
+    }
+    Ok(())
 }

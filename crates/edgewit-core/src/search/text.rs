@@ -12,9 +12,11 @@ use tantivy::{
 use super::{
     bm25::{Clause, Stats, TextQuery},
     by_word::{self, by_word},
-    compile::{self, Compiled, Context, shard_error},
+    compile::{self, Compiled, Context, access::no_positions, shard_error},
     full_text::{Match, MatchPhrase, Operator},
-    minimum, pairs, unreadable,
+    minimum, pairs,
+    phrase_prefix::is_phrase,
+    unreadable,
 };
 use crate::{
     analysis::{Analyzer, Token},
@@ -154,11 +156,18 @@ pub fn match_phrase(
     if let Some(words) = by_word::phrase(ctx.mappings, query) {
         return lenient(compile::compile(&words, ctx), query.lenient);
     }
+    let analyzer = query.analyzer.as_deref();
+    if let Some(FieldType::Binary(_) | FieldType::Hll(_)) =
+        fields::lookup(ctx.mappings, &query.field)
+        && is_phrase(ctx, &query.field, analyzer, &compile::text(&query.query))
+    {
+        return lenient(Err(no_positions(ctx, &query.field)), query.lenient);
+    }
     let analysis = Analysis {
         name: "match_phrase",
         field: &query.field,
         query: &query.query,
-        analyzer: query.analyzer.as_deref(),
+        analyzer,
         boost: query.boost,
         zero_terms_all: query.zero_terms_all,
         lenient: query.lenient,

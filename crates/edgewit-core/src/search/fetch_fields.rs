@@ -242,6 +242,7 @@ fn given(
     Ok(match field {
         FieldType::Completion(_) => Some(as_given(mappings, source, target)),
         FieldType::Binary(_)
+        | FieldType::Hll(_)
         | FieldType::Knn(_)
         | FieldType::RankFeatures
         | FieldType::Percolator

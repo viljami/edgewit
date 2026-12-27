@@ -96,9 +96,12 @@ impl Mappings {
                 continue;
             }
             let mut fixed: Vec<(&str, String, String)> = Vec::new();
-            let is_binary = |field: &FieldType| matches!(field, FieldType::Binary(_));
-            // One that is `binary` on one side only changes its type, which is refused as such.
-            let comparable = given.is_none_or(|given| is_binary(given) == is_binary(field));
+            let kept_as = |field: &FieldType| match field {
+                FieldType::Binary(_) | FieldType::Hll(_) => field.name(),
+                _ => "",
+            };
+            // One that keeps these in its own way on one side only changes its type, which is refused as such.
+            let comparable = given.is_none_or(|given| kept_as(given) == kept_as(field));
             if self.follows_options && comparable {
                 let (current, given) = (self.options.get(&path), update.options.get(&path));
                 fixed.extend(["index", "doc_values"].map(|param| {
@@ -128,6 +131,9 @@ impl Mappings {
                 });
                 let pairs = from.into_iter().zip(to);
                 fixed.extend(pairs.map(|((param, from), (_, to))| (param, from, to)));
+            }
+            if let (FieldType::Hll(from), Some(FieldType::Hll(to))) = (field, given) {
+                fixed.push(("precision", from.to_string(), to.to_string()));
             }
             if given == Some(field) {
                 let name = |options| normalizer::name_of(options, &path).to_owned();

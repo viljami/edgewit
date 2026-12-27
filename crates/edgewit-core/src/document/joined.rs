@@ -47,10 +47,15 @@ impl Walk<'_> {
         let Some(field) = twice else {
             return Ok(());
         };
-        Err(IndexError::illegal_argument(format!(
-            "DocValuesField \"{field}\" appears more than once in this document (only one value is allowed per field)"
-        )))
+        Err(twice_in(&field))
     }
+}
+
+/// OpenSearch's error for a second value of `field` in a document, whose column holds one.
+pub(super) fn twice_in(field: &str) -> IndexError {
+    IndexError::illegal_argument(format!(
+        "DocValuesField \"{field}\" appears more than once in this document (only one value is allowed per field)"
+    ))
 }
 
 fn each(

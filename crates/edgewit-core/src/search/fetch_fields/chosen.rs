@@ -103,6 +103,9 @@ pub(super) fn resolve<'a>(
                 "Field [{leaf}] of type [flat_object] doesn't support formats."
             )));
         }
+        if docvalues && matches!(field, FieldType::Hll(_)) {
+            return Err(fields::no_sketched_values());
+        }
         if docvalues && matches!(field, FieldType::GeoShape(_) | FieldType::Range(_)) {
             return Err(IndexError::illegal_argument(format!(
                 "Field [{leaf}] of type [{}] is not supported in [docvalue_fields] by Edgewit",
@@ -134,7 +137,12 @@ fn check_format(
     let target = mappings.target(leaf);
     let kind = fields::mapped_name(mappings, &target, field);
     let why = match field {
-        FieldType::Binary(_) | FieldType::RankFeatures | FieldType::Percolator if !docvalues => {
+        FieldType::Binary(_)
+        | FieldType::Hll(_)
+        | FieldType::RankFeatures
+        | FieldType::Percolator
+            if !docvalues =>
+        {
             " doesn't support formats.".to_owned()
         }
         FieldType::GeoShape(_) | FieldType::XyShape(_) | FieldType::Binary(_) => return Ok(()),
