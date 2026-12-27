@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [25.1.0](https://github.com/viljami/edgewit/compare/v25.0.0...v25.1.0) - 2026-12-27
+
+### Added
+
+- distinct counts in rollup jobs, and the field type hll ([#806](https://github.com/viljami/edgewit/pull/806))
+
 ## [25.0.0](https://github.com/viljami/edgewit/compare/v24.1.0...v25.0.0) - 2026-12-27
 
 ### Added
