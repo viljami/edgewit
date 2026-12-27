@@ -98,3 +98,30 @@ async fn a_detector_is_refused(
     let refused = app.refused("POST ~/detectors", Some(body)).await;
     assert_eq!(refused, (status, told.to_owned()));
 }
+
+/// The job reads what has another number again, so none is used twice.
+#[tokio::test]
+async fn every_change_has_a_higher_number() {
+    let app = App::start().await;
+    let rule = app.rule("Failed", FAILED).await;
+    let mut last = -1;
+    for name in ["one", "two", "three"] {
+        let id = id_of(
+            &app.ok("POST ~/detectors", Some(detector(name, &[&rule])))
+                .await,
+        );
+        let correlation = json!({"name": "a rule"});
+        app.ok("PUT ~/correlation/rules/c", Some(correlation)).await;
+        for kind in ["detectors", "correlation/rules"] {
+            let all = json!({"query": {"match_all": {}}});
+            let found = app.ok(&format!("POST ~/{kind}/_search"), Some(all)).await;
+            let number = found["hits"]["hits"][0]["_seq_no"]
+                .as_i64()
+                .expect("a number");
+            assert!(number > last, "{kind}: {number} after {last}");
+            last = number;
+        }
+        app.ok(&format!("DELETE ~/detectors/{id}"), None).await;
+        app.ok("DELETE ~/correlation/rules/c", None).await;
+    }
+}
