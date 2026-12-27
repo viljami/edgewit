@@ -14,6 +14,7 @@ use edgewit_alerting::{
     trigger::Trigger,
 };
 use edgewit_core::{date_render, engine::Engine};
+use edgewit_siem::correlation;
 use serde_json::{Value, json};
 
 pub use lines::{Lines, create};
@@ -61,6 +62,13 @@ pub async fn find(api: &Router, shelf: &Shelf, body: &Value) -> Result<Value, Fa
 pub async fn find_findings(api: &Router, shelf: &Shelf, body: &Value) -> Result<Value, Failed> {
     let findings = shelf.findings;
     let path = format!("/{findings}*/_search?ignore_unavailable=true&expand_wildcards=all");
+    send(api.clone(), Method::POST, &path, Some(body)).await
+}
+
+/// Finds pairs of findings with the search `body`.
+pub async fn find_pairs(api: &Router, body: &Value) -> Result<Value, Failed> {
+    let pairs = correlation::HISTORY;
+    let path = format!("/{pairs}*/_search?ignore_unavailable=true&expand_wildcards=all");
     send(api.clone(), Method::POST, &path, Some(body)).await
 }
 
@@ -191,7 +199,7 @@ pub fn without_trigger(open: &[Alert], triggers: &[Trigger], now: i64) -> Vec<Al
     gone
 }
 
-/// Ends the alerts whose monitor is gone, and deletes the months whose alerts, findings and comments are older than [`KEPT`].
+/// Ends the alerts whose monitor is gone, and deletes the months whose alerts, findings, pairs and comments are older than [`KEPT`].
 pub async fn tidy(api: &Router, engine: &Engine, known: &Monitors, now: i64) -> Result<(), Failed> {
     for (shelf, before) in [
         (&OF_MONITORS, left_behind(api, known).await?),
@@ -216,15 +224,17 @@ pub async fn tidy(api: &Router, engine: &Engine, known: &Monitors, now: i64) -> 
     Ok(())
 }
 
-/// Whether the index `name` has the alerts, findings or comments of a month that ended longer than [`KEPT`] before `now`.
+/// Whether the index `name` has the alerts, findings, pairs or comments of a month that ended longer than [`KEPT`] before `now`.
 fn is_old(name: &str, now: i64) -> bool {
     let of_shelves = [&OF_MONITORS, &OF_DETECTORS].into_iter();
     let of_shelves = of_shelves.flat_map(|shelf| [shelf.history, shelf.findings]);
-    of_shelves.chain([comment::HISTORY]).any(|start| {
-        // A month later than the oldest that is kept sorts after it.
-        let oldest = history_at(start, now - KEPT);
-        name.starts_with(start) && name.len() == oldest.len() && *name < *oldest
-    })
+    of_shelves
+        .chain([comment::HISTORY, correlation::HISTORY])
+        .any(|start| {
+            // A month later than the oldest that is kept sorts after it.
+            let oldest = history_at(start, now - KEPT);
+            name.starts_with(start) && name.len() == oldest.len() && *name < *oldest
+        })
 }
 
 #[cfg(test)]

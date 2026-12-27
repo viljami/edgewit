@@ -40,6 +40,9 @@ pub struct Monitors {
     /// Those rules by their ids.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rules: BTreeMap<String, StoredRule>,
+    /// The rules that say which findings belong together, by their ids (ADR 0424).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub correlations: BTreeMap<String, Stored>,
 }
 
 impl Monitors {
@@ -62,7 +65,7 @@ pub struct StoredRule {
     pub text: String,
 }
 
-/// A monitor, a workflow or a detector.
+/// A monitor, a workflow, a detector or a correlation rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stored {
     pub version: u64,

@@ -160,6 +160,16 @@ pub(crate) fn authorized<'a>(
     caller: Option<Extension<Caller>>,
     monitors: impl IntoIterator<Item = &'a Monitor>,
 ) -> Result<Option<User>, OpenSearchError> {
+    let indices = monitors.into_iter().flat_map(Monitor::indices);
+    may_search(state, caller, indices)
+}
+
+/// The caller, who has to be allowed to search `indices`. None when security is off.
+pub(crate) fn may_search<'a>(
+    state: &AppState,
+    caller: Option<Extension<Caller>>,
+    indices: impl IntoIterator<Item = &'a String>,
+) -> Result<Option<User>, OpenSearchError> {
     let forwarder = &state.node.forwarder;
     if !forwarder.secured {
         return Ok(None);
@@ -170,11 +180,8 @@ pub(crate) fn authorized<'a>(
             "a monitor needs the user who writes it, sign in",
         ));
     };
-    for monitor in monitors {
-        let indices = monitor.indices().iter();
-        for index in indices.filter(|index| !index.contains(':')) {
-            on_behalf::allowed(layer, user.clone(), SEARCH, index)?;
-        }
+    for index in indices.into_iter().filter(|index| !index.contains(':')) {
+        on_behalf::allowed(layer, user.clone(), SEARCH, index)?;
     }
     Ok(Some(user))
 }

@@ -1,8 +1,10 @@
 //! Security analytics as OpenSearch's plugin does it (ADR 0423): what a detector is and which monitor it becomes
-//! ([`detector`]), and how its findings and alerts are looked for and shown ([`find`]). The rules are `edgewit-sigma`, and
-//! the runs are those of `edgewit-alerting`. It does not search, send or keep anything, and it is told the time.
+//! ([`detector`]), how its findings and alerts are looked for and shown ([`find`]), and which findings belong together
+//! ([`correlation`], ADR 0424). The rules are `edgewit-sigma`, and the runs are those of `edgewit-alerting`. It does not
+//! search, send or keep anything, and it is told the time.
 //! <https://docs.opensearch.org/3.10/security-analytics/>
 
+pub mod correlation;
 pub mod detector;
 pub mod find;
 

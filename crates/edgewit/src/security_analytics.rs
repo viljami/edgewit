@@ -1,8 +1,11 @@
 //! Security analytics (ADR 0423): `_plugins/_security_analytics`, as OpenSearch's plugin answers it. What a Sigma rule is
 //! and which documents it is about is `edgewit-sigma`, and what a detector is `edgewit-siem`. Here are the API of the
-//! rules ([`rules`]), of the detectors ([`detectors`]), and of what they found ([`found`]), and a detector that is ready
-//! to run ([`watch`]). The file, the runs and the indices are those of [`crate::alerting`].
+//! rules ([`rules`]), of the detectors ([`detectors`]), of what they found ([`found`]) and of which findings belong
+//! together ([`correlations`], ADR 0424), a detector that is ready to run ([`watch`]), and what happens to its findings
+//! ([`correlate`]). The file, the runs and the indices are those of [`crate::alerting`].
 
+pub(crate) mod correlate;
+pub mod correlations;
 pub mod detectors;
 pub mod found;
 pub mod rules;
@@ -49,6 +52,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(found::acknowledge)))
         .routes(documented(&[Method::GET], routes!(found::alerts)))
         .routes(documented(&[Method::GET], routes!(found::findings)))
+        .routes(documented(&[Method::POST], routes!(correlations::create)))
+        .routes(documented(
+            &[Method::PUT, Method::DELETE],
+            routes!(correlations::update, correlations::delete),
+        ))
+        .routes(documented(&[Method::POST], routes!(correlations::search)))
+        .routes(documented(&[Method::GET], routes!(correlations::list)))
+        .routes(documented(&[Method::GET], routes!(correlations::near)))
 }
 
 /// Something that is kept, as a search shows it: its version, its sequence number and its source.
