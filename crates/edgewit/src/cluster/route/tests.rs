@@ -204,6 +204,16 @@ fn document(index: &str, id: &str) -> Kind {
     "/_plugins/_security_analytics/rules/_search",
     Kind::Local
 )]
+#[case::correlation_rule_search(
+    Method::POST,
+    "/_plugins/_security_analytics/correlation/rules/_search",
+    Kind::Local
+)]
+#[case::correlation_rule_new(
+    Method::POST,
+    "/_plugins/_security_analytics/correlation/rules",
+    Kind::RemoteMetadata
+)]
 #[case::analytics_new(
     Method::POST,
     "/_plugins/_security_analytics/detectors",

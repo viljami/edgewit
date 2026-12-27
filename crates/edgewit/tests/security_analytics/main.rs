@@ -12,6 +12,7 @@ use edgewit_core::{catalog::Catalog, engine::Engine};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+mod correlations;
 mod detectors;
 mod found;
 mod rules;

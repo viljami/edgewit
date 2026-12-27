@@ -279,6 +279,16 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_plugins/_security/api/certificates", &["get"]),
     ("/_plugins/_security/api/certificates/{node_id}", &["get"]),
     ("/_plugins/_security_analytics/alerts", &["get"]),
+    ("/_plugins/_security_analytics/correlation/rules", &["post"]),
+    (
+        "/_plugins/_security_analytics/correlation/rules/_search",
+        &["post"],
+    ),
+    (
+        "/_plugins/_security_analytics/correlation/rules/{id}",
+        &["delete", "put"],
+    ),
+    ("/_plugins/_security_analytics/correlations", &["get"]),
     ("/_plugins/_security_analytics/detectors", &["post"]),
     ("/_plugins/_security_analytics/detectors/_search", &["post"]),
     (
@@ -290,6 +300,7 @@ pub const ROUTES: &[(&str, &[&str])] = &[
         &["post"],
     ),
     ("/_plugins/_security_analytics/findings/_search", &["get"]),
+    ("/_plugins/_security_analytics/findings/correlate", &["get"]),
     ("/_plugins/_security_analytics/rules", &["post"]),
     ("/_plugins/_security_analytics/rules/_search", &["post"]),
     ("/_plugins/_security_analytics/rules/categories", &["get"]),

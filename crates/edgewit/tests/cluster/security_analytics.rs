@@ -87,3 +87,75 @@ async fn a_detector_sees_what_the_user_who_wrote_it_may_see() {
         "{answer}"
     );
 }
+
+/// Kirk may see neither the documents of others nor any `ssn`, and so his rules put nothing together by them.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_correlation_rule_sees_what_the_user_who_wrote_it_may_see() {
+    let mut cluster = Cluster::start_as(secured::secured, Some(secured::login("admin"))).await;
+    let follower = cluster.follower().await;
+    secured::people(&cluster, follower).await;
+    let path = format!("{PATH}/rules?category=linux");
+    let text = rule("owner");
+    let (status, made) = cluster
+        .call(follower, Method::POST, &path, Some(&text))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    let detector = json!({
+        "name": "people",
+        "detector_type": "linux",
+        "schedule": {"period": {"interval": 1, "unit": "SECONDS"}},
+        "inputs": [{"detector_input": {"indices": ["people"], "custom_rules": [{"id": made["_id"]}]}}],
+        "triggers": [],
+    });
+    let path = format!("{PATH}/detectors");
+    let (status, made) = cluster
+        .call(follower, Method::POST, &path, Some(&detector.to_string()))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+
+    let correlation = |field: &str| {
+        let query = json!({"index": "people", "category": "linux", "field": field});
+        json!({"name": "same value", "correlate": [query]}).to_string()
+    };
+    let rules = format!("{PATH}/correlation/rules");
+    cluster.auth = Some(secured::login("kirk"));
+    for field in ["owner", "ssn"] {
+        let path = format!("{rules}/{field}");
+        let (status, made) = cluster
+            .call(follower, Method::PUT, &path, Some(&correlation(field)))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{made}");
+    }
+    cluster.auth = Some(secured::login("uhura"));
+    let (status, answer) = cluster
+        .call(follower, Method::POST, &rules, Some(&correlation("owner")))
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(
+        answer.to_string().contains("indices:data/read/search"),
+        "{answer}"
+    );
+
+    cluster.auth = Some(secured::login("admin"));
+    for (id, owner) in [
+        ("11", "spock"),
+        ("12", "spock"),
+        ("13", "kirk"),
+        ("14", "kirk"),
+    ] {
+        let document = json!({"owner": owner, "ssn": "ssn"}).to_string();
+        let path = format!("/people/_doc/{id}?refresh=true");
+        let (status, answer) = cluster
+            .call(follower, Method::PUT, &path, Some(&document))
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{answer}");
+    }
+    let correlations = format!("{PATH}/correlations?start_timestamp=0");
+    for at in 0..cluster.nodes.len() {
+        let is_found = |found: &Value| found["findings"][0].is_object();
+        let found = cluster.wait(at, &correlations, is_found).await;
+        let pairs = found["findings"].as_array().expect("a list");
+        assert_eq!(pairs.len(), 1, "{found}");
+        assert_eq!(pairs[0]["rules"], json!(["owner"]));
+    }
+}
