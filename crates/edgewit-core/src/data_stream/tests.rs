@@ -177,3 +177,16 @@ fn a_name_too_long_for_its_backing_index_is_refused() {
     assert_eq!(refusal.kind, ErrorKind::InvalidIndexNameException);
     assert_eq!(refusal.index_uuid.as_deref(), Some("_na_"));
 }
+
+/// OpenSearch 3.10.1 passes over the exclusions when it deletes data streams, and deletes those too.
+#[rstest]
+#[case::name("web", true)]
+#[case::wildcard("w*", true)]
+#[case::excluded("*,-web", false)]
+#[case::excluded_by_a_wildcard("web,*,-w*", false)]
+#[case::added_again("*,-w*,web", true)]
+#[case::another_excluded("*,-we", true)]
+#[case::a_name_with_a_sign("-web,*", true)]
+fn a_list_names_a_stream(#[case] expr: &str, #[case] expected: bool) {
+    assert_eq!(names_stream(expr, "web"), expected);
+}

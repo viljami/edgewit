@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/exclusions.rs
+expression: answers
+---
+{
+  "-ID-a": "404 no such index [-ID-a]",
+  "ID-*,-": "404 no such index []",
+  "ID-*,--ID-a": "404 no such index [-ID-a]",
+  "ID-*,-ID-*": "404 no such index [null]",
+  "ID-*,-ID-a*": "200 2 documents",
+  "ID-*,-ID-a*,ID-ab": "200 4 documents",
+  "ID-*,-ID-ab": "200 4 documents",
+  "ID-*,-ID-c": "200 6 documents",
+  "ID-*,-ID-h": "200 6 documents",
+  "ID-*,-ID-none": "404 no such index [ID-none]",
+  "ID-*,-ID-none*": "404 no such index [ID-none*]",
+  "ID-*,-ID-s": "200 6 documents",
+  "ID-*,-ID-s*": "200 6 documents",
+  "ID-*,-ID-via": "200 6 documents",
+  "ID-*,-_x": "404 no such index [_x]",
+  "ID-*,-other-ID*": "200 4 documents",
+  "ID-a,-ID-a": "404 no such index [-ID-a]",
+  "ID-a,ID-*,-ID-a": "200 4 documents",
+  "ID-none,ID-*,-ID-a": "404 no such index [ID-none]",
+  "ID-via,ID-*,-ID-a*": "200 4 documents",
+  "none-ID-*,-ID-a": "404 no such index [none-ID-*]",
+  "other-ID*,-ID-b": "404 no such index [null]",
+  "other-ID*,-other-ID": "200 2 documents",
+  "other-ID,ID-*,-ID-b": "200 5 documents"
+}

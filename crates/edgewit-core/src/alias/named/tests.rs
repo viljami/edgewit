@@ -30,6 +30,9 @@ fn indices() -> BTreeMap<String, IndexMeta> {
 #[case::the_index_too("one,a", json!(["one"]), Value::Null)]
 #[case::a_pattern_over_aliases("o*", json!(["one", "other"]), json!({"bool": {"should": [{"term": {"x": 1}}, {"term": {"y": 1}}]}}))]
 #[case::every_index("_all", json!([]), Value::Null)]
+#[case::without_the_index("one,a*,-a", json!(["one"]), json!({"term": {"x": 1}}))]
+#[case::without_an_alias("o*,-other", json!(["one"]), json!({"term": {"x": 1}}))]
+#[case::without_the_plain_alias("one,p*,-plain", json!(["one"]), json!({"term": {"x": 1}}))]
 fn an_expression_reaches_an_index(
     #[case] expr: &str,
     #[case] aliases: Value,
