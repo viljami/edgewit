@@ -19,6 +19,7 @@ mod foreach;
 mod geoip;
 mod grok;
 mod html;
+mod ip2geo;
 mod json;
 mod kv;
 pub(crate) mod list;
@@ -33,12 +34,14 @@ mod text_embedding;
 mod texts;
 mod user_agent;
 
+pub use self::ip2geo::wrong_name as wrong_datasource_name;
+
 use std::{fmt::Debug, sync::Arc};
 
 use serde_json::{Map, Value};
 
 use super::{Pipeline, config::Config, document::Document, geo::Databases, java, models::Models};
-use crate::error::IndexError;
+use crate::error::{ErrorKind, IndexError};
 
 /// What a document does after a processor.
 #[derive(Debug, Clone, PartialEq)]
@@ -155,6 +158,18 @@ impl<'a> Env<'a> {
             models: None,
             target: None,
         }
+    }
+
+    /// What models say, for a processor that has to ask them.
+    ///
+    /// # Errors
+    ///
+    /// Nobody asks them for whoever runs the processor.
+    fn models(&mut self) -> Result<&mut Models, IndexError> {
+        self.models.as_deref_mut().ok_or_else(|| {
+            let why = "no model can be asked here";
+            IndexError::of(ErrorKind::IllegalStateException, why)
+        })
     }
 
     fn record(&mut self, processor: &Processor, status: Status, doc: Option<&Document>) {
@@ -432,6 +447,7 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
         "date_index_name" => date_index::parse(config)?,
         "user_agent" => user_agent::parse(config)?,
         "geoip" => geoip::parse(config, databases)?,
+        "ip2geo" => ip2geo::parse(config)?,
         "hierarchical_routing" => routing::hierarchical(config)?,
         "acl_routing" => routing::acl(config)?,
         "temporal_routing" => routing::temporal(config)?,
@@ -459,7 +475,7 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
 }
 
 /// Processor types OpenSearch 3.10 has that Edgewit does not run.
-const SUPPORTED_ELSEWHERE: &[&str] = &["ip2geo", "text_image_embedding"];
+const SUPPORTED_ELSEWHERE: &[&str] = &["text_image_embedding"];
 
 #[cfg(test)]
 pub(super) mod tests;

@@ -71,7 +71,7 @@ Still missing:
 | Learning to rank: `script_feature`, `/_plugins/_ltr/{node}/stats` | `_ltr` | Stores, models, `sltr`, `ltr`, feature logs, `match_explorer` and `term_stat` are done in 23.2.0 (ADR 0347) |
 | k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187), `warmup` and `clear_cache` too (23.9.0, ADR 0363), and `stats` (25.5.0, ADR 0401) |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
-| Flow Framework, geospatial (`ip2geo`, GeoJSON uploads), workload management, query insights, security analytics, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric`. The saved objects of observability are done in 25.4.0 (ADR 0398) |
+| Flow Framework, workload management, query insights, security analytics, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric`. The saved objects of observability are done in 25.4.0 (ADR 0398), and GeoJSON uploads (ADR 0440) and datasources of `ip2geo` (ADR 0441) in vNEXT |
 
 ## 6. Security (after M19)
 

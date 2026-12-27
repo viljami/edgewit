@@ -28,6 +28,9 @@ const CERTIFICATES: &str = "/_plugins/_security/api/certificates";
 /// Empties the caches of snapshots.
 const PRUNE: &str = "/_filecache/prune";
 
+/// The uploads of maps that each node answered (ADR 0440).
+const UPLOADS: &str = "/_plugins/geospatial/_upload/stats";
+
 /// Whether the path of `segments` asks something of each node of `_nodes`.
 pub(super) fn asks_nodes(segments: &[&str]) -> bool {
     Asked::of(segments).is_some_and(|asked| asked.base == NODES)
@@ -102,8 +105,10 @@ fn members(context: &Context, filter: Option<&str>) -> Vec<Member> {
 
 /// Runs what a request asks of nodes on each one it selects.
 pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
-    if request.uri().path() == PRUNE {
-        return empty_caches(context, request).await;
+    match request.uri().path() {
+        PRUNE => return empty_caches(context, request).await,
+        UPLOADS => return uploads(context, request).await,
+        _ => {}
     }
     let (parts, body) = request.into_parts();
     let path = parts.uri.path().trim_start_matches('/');
@@ -125,11 +130,8 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
         .iter()
         .filter(|segment| !segment.is_empty())
         .fold(String::new(), |path, segment| path + "/" + segment);
-    let query = parts
-        .uri
-        .query()
-        .map(|query| format!("?{query}"))
-        .unwrap_or_default();
+    let query = parts.uri.query().map(|query| format!("?{query}"));
+    let query = query.unwrap_or_default();
     let cluster = &context.cluster;
     let selected = members(context, filter);
     let answers = futures_util::future::join_all(selected.iter().map(|member| {
@@ -203,6 +205,39 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
     response.into_response()
 }
 
+/// What `selected` answer to `ask`, added up, with those that did not answer; `Err` with an answer that refuses it.
+async fn added(
+    context: &Arc<Context>,
+    selected: &[Member],
+    ask: impl Fn(&Member) -> Request,
+) -> Result<(Value, Vec<String>), Response> {
+    let mut merged = Value::Null;
+    let mut failed = Vec::new();
+    for member in selected {
+        let answer = if member.id == context.cluster.local.id {
+            run_here(context, ask(member)).await
+        } else {
+            forward(context, member, ask(member)).await
+        };
+        if answer.status().is_client_error() {
+            return Err(answer);
+        }
+        let is_done = answer.status().is_success();
+        let bytes = to_bytes(answer.into_body(), usize::MAX).await;
+        let told = bytes.ok().filter(|_| is_done);
+        match told.and_then(|bytes| serde_json::from_slice(&bytes).ok()) {
+            Some(told) if merged.is_null() => merged = told,
+            Some(told) => sum_into(&mut merged, told),
+            None => failed.push(member.id.clone()),
+        }
+    }
+    if merged.is_null() {
+        let why = format!("the nodes {failed:?} did not answer");
+        return Err((StatusCode::SERVICE_UNAVAILABLE, why).into_response());
+    }
+    Ok((merged, failed))
+}
+
 /// Empties the cache of each `warm` node that `request` names.
 async fn empty_caches(context: &Arc<Context>, request: Request) -> Response {
     let query = params::pairs(request.uri());
@@ -223,33 +258,24 @@ async fn empty_caches(context: &Arc<Context>, request: Request) -> Response {
             .unwrap_or_default();
         asked
     };
-    let mut merged = Value::Null;
-    let mut failed = Vec::new();
-    for member in &selected {
-        let answer = if member.id == context.cluster.local.id {
-            run_here(context, ask(member)).await
-        } else {
-            forward(context, member, ask(member)).await
-        };
-        if answer.status().is_client_error() {
-            return answer;
-        }
-        let is_done = answer.status().is_success();
-        let bytes = to_bytes(answer.into_body(), usize::MAX).await;
-        let told = bytes.ok().filter(|_| is_done);
-        match told.and_then(|bytes| serde_json::from_slice(&bytes).ok()) {
-            Some(told) if merged.is_null() => merged = told,
-            Some(told) => sum_into(&mut merged, told),
-            None => failed.push(member.id.as_str()),
-        }
-    }
-    if merged.is_null() {
-        let why = format!("the nodes {failed:?} did not answer");
-        return (StatusCode::SERVICE_UNAVAILABLE, why).into_response();
-    }
+    let (mut merged, failed) = match added(context, &selected, ask).await {
+        Ok(added) => added,
+        Err(answer) => return answer,
+    };
     merged["summary"]["total_nodes_targeted"] = selected.len().into();
     merged["summary"]["failed_nodes"] = failed.len().into();
     render::json(&merged, render::is_pretty(&query).unwrap_or(false))
+}
+
+/// The uploads of maps of every node. One that does not answer is left out, as in OpenSearch.
+async fn uploads(context: &Arc<Context>, request: Request) -> Response {
+    let query = params::pairs(request.uri());
+    let (parts, _) = request.into_parts();
+    let ask = |_: &Member| Request::from_parts(parts.clone(), Body::empty());
+    match added(context, &members(context, None), ask).await {
+        Ok((merged, _)) => render::json(&merged, render::is_pretty(&query).unwrap_or(false)),
+        Err(answer) => answer,
+    }
 }
 
 /// The texts of `answers` one after the other; this node's own answer to `request` when one is refused. A node that does

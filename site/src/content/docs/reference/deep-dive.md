@@ -46,7 +46,7 @@ Quickwit on the same data.
 - **Search:** structured, full-text, fuzzy, regular expression, query string and geo queries, [vectors](../../guides/vector-search/), 35 language analyzers, [custom
   analyzers](../../guides/custom-analyzers/), 28 bucket, 16 metric and 15 pipeline aggregations, scroll and point in time.
 - **[SQL and PPL](../../guides/sql/)**, with joins and subqueries in SQL.
-- **Ingest pipelines** with 43 processors, `grok` and `dissect` among them.
+- **Ingest pipelines** with 44 processors, `grok` and `dissect` among them.
 - **Lifecycle:** Index State Management, index rollups, [transforms](../../guides/transforms/), data retention, and scheduled
   [snapshots](../../guides/backups/) to a directory, S3, Azure or Google Cloud.
 - **[Models](../../guides/models/),** in Edgewit or over the network: search by meaning, ranking, answers, agents and their memory.

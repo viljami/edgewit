@@ -227,7 +227,7 @@ pub async fn get(
                 !values.persistent.contains_key(*name) && !values.transient.contains_key(*name)
             })
             .map(|(name, kind, default)| {
-                let list = matches!(kind, Kind::Expressions)
+                let list = matches!(kind, Kind::Expressions | Kind::Networks)
                     .then(|| serde_json::from_str(default).ok())
                     .flatten();
                 ((*name).to_owned(), list.unwrap_or_else(|| json!(default)))
@@ -381,6 +381,10 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
             }
             if matches!(kind, Kind::Expressions) {
                 let kept = crate::ml::settings::check(&name, &value)?;
+                return Ok((name, kept));
+            }
+            if matches!(kind, Kind::Networks) {
+                let kept = crate::ip2geo::settings::check(&name, &value)?;
                 return Ok((name, kept));
             }
             let text = lookup::text(&value);

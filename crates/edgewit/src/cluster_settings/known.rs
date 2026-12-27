@@ -9,7 +9,10 @@ use crate::{
     async_search::limits,
     auto_create,
     error::OpenSearchError,
-    guards, memory,
+    geojson::settings as geojson,
+    guards,
+    ip2geo::settings as ip2geo,
+    memory,
     ml::settings as ml,
     observability::settings as observability,
     ql,
@@ -41,6 +44,8 @@ pub(super) enum Kind {
     Off,
     /// A list of regular expressions (ADR 0340).
     Expressions,
+    /// A list of networks and addresses (ADR 0441).
+    Networks,
     /// Any text: a byte size or a percentage.
     Text,
     /// A disk watermark: a percentage, a ratio or a byte size (ADR 0054).
@@ -152,6 +157,16 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
         Kind::Expressions,
         observability::DEFAULT_IGNORED,
     ),
+    (geojson::POINTS, Kind::Int(i32::MIN), "10000"),
+    (geojson::HOLES, Kind::Int(i32::MIN), "1000"),
+    (geojson::SHAPES, Kind::Int(i32::MIN), "100"),
+    (geojson::DEPTH, Kind::Int(i32::MIN), "5"),
+    (ip2geo::ENDPOINT, Kind::Text, ip2geo::DEFAULT_ENDPOINT),
+    (ip2geo::INTERVAL, Kind::Int(1), "3"),
+    (ip2geo::BATCH, Kind::Int(1), "10000"),
+    (ip2geo::TIMEOUT, Kind::Time, "30s"),
+    (ip2geo::CACHE, Kind::Int(0), "1000"),
+    (ip2geo::DENIED, Kind::Networks, ip2geo::DEFAULT_DENIED),
     (ml::TRUSTED, Kind::Expressions, ml::DEFAULT_TRUSTED),
     (ml::PRIVATE, Kind::Bool, "false"),
     (ml::AUTO_DEPLOY, Kind::Bool, "true"),
