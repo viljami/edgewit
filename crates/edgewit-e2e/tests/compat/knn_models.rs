@@ -17,7 +17,11 @@ const INVALID: &str = "validation_exception";
 const WRONG: &str = "action_request_validation_exception";
 
 /// OpenSearch trains one model at a time, and refuses others meanwhile. Edgewit lets them wait.
-const BUSY: &str = "Validation Failed: 1: Cluster does not have capacity to train;";
+/// The cluster says so, or the node when two trainings reach it at once.
+const BUSY: [&str; 2] = [
+    "Validation Failed: 1: Cluster does not have capacity to train;",
+    "Validation Failed: 1: Unable to run training job: No training capacity on node.;",
+];
 
 /// An index with 40 vectors of 4 dimensions in `v`.
 async fn vectors() -> String {
@@ -50,7 +54,7 @@ async fn asked(index: &str, id: &str, more: &Value) -> (u16, Value) {
     let body = body.to_string();
     loop {
         let (status, answer) = call("POST", &format!("{PATH}/{id}/_train"), Some(&body)).await;
-        if answer["error"]["reason"] != BUSY {
+        if BUSY.iter().all(|busy| answer["error"]["reason"] != *busy) {
             return (status.as_u16(), answer);
         }
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -72,6 +76,19 @@ async fn trained(index: &str, id: &str, more: &Value) -> Value {
             return model;
         }
         tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+}
+
+/// The status of a write to a field with a model. OpenSearch says that a model is `created` a moment before the index
+/// knows it, and refuses the write until then.
+async fn written(path: &str, document: &str) -> u16 {
+    loop {
+        let (status, answer) = call("PUT", path, Some(document)).await;
+        let why = answer["error"]["caused_by"]["reason"].as_str();
+        if !why.is_some_and(|why| why.ends_with("is not created.")) {
+            return status.as_u16();
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
 }
 
@@ -110,7 +127,7 @@ async fn a_model_is_trained_used_and_deleted() {
     for (id, first) in [("a", 1), ("b", 5)] {
         let document = json!({"v": [first, 2, 3, 4]}).to_string();
         let write = format!("/{user}/_doc/{id}?refresh");
-        assert_eq!(call("PUT", &write, Some(&document)).await.0, 201);
+        assert_eq!(written(&write, &document).await, 201);
     }
     let write = format!("/{user}/_doc/c");
     let (status, short) = call("PUT", &write, Some(r#"{"v": [1, 2]}"#)).await;
