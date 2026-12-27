@@ -105,6 +105,8 @@ async fn an_alias_is_hidden_on_all_its_indices_or_on_none() {
                 "/_aliases",
                 json!({"actions": [add("ID-1", json!(true)), add("ID-2", json!(true))]}),
             ),
+            // An error names several indices of the same kind in any order.
+            ("DELETE", "/ID-2/_alias/aID", json!(null)),
             ("PUT", "/ID-3", json!({"aliases": {"aID": {}}})),
             ("GET", "/_alias/aID,bID", json!(null)),
             // Once it is gone from the other index, it can be shown again.
