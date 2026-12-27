@@ -16,7 +16,7 @@ pub use trigger::Trigger;
 use crate::{Kind, Refusal};
 
 /// The first release with detectors.
-pub const SINCE: (u64, u64) = (25, 8);
+pub const SINCE: (u64, u64) = (25, 9);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Detector {

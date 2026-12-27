@@ -1,4 +1,4 @@
-//! The actions of security analytics (ADR 0423).
+//! The actions of security analytics (ADR 0423 and 0424).
 
 use crate::action::{Access, UNCLASSIFIED, cluster};
 
@@ -9,6 +9,17 @@ pub(super) fn action(method: &str, rest: &[&str]) -> Access {
         ("GET", ["findings", "_search"]) => {
             "cluster:admin/opensearch/securityanalytics/findings/get"
         }
+        ("GET", ["findings", "correlate"]) => {
+            "cluster:admin/opensearch/securityanalytics/correlations/findings"
+        }
+        ("GET", ["correlations"]) => "cluster:admin/opensearch/securityanalytics/correlations/list",
+        ("POST", ["correlation", "rules", "_search"]) => {
+            "cluster:admin/opensearch/securityanalytics/correlation/rule/search"
+        }
+        ("POST", ["correlation", "rules"]) | ("PUT", ["correlation", "rules", _]) => {
+            "cluster:admin/index/correlation/rules/create"
+        }
+        ("DELETE", ["correlation", "rules", _]) => "cluster:admin/index/correlation/rules/delete",
         ("POST", ["detectors", _, "_acknowledge", "alerts"]) => {
             "cluster:admin/opensearch/securityanalytics/alerts/ack"
         }

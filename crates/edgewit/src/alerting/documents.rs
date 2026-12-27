@@ -26,7 +26,7 @@ use super::{
 use crate::{
     internal::{Failed, send},
     security::audit::now_millis,
-    security_analytics::watch::Held,
+    security_analytics::{correlate, watch::Held},
     sm_jobs::encode,
 };
 
@@ -107,9 +107,9 @@ impl Run<'_> {
         let mut lines = Lines::on(self.on.shelf);
         let mut outcomes = Vec::new();
         let mut alerts = Vec::new();
+        let mut findings = Vec::new();
         match &looked {
             Ok((seen, positions)) => {
-                let findings;
                 (outcomes, findings) = found.judge_documents(input, seen, &mut make_id);
                 lines.findings(&findings, found.now);
                 lines.positions(&self.reader(id), positions);
@@ -141,6 +141,9 @@ impl Run<'_> {
             self.on.node.alerting.has_run(id, found.now);
             lines.alerts(&open, &alerts, found.now)?;
             lines.write(self.on.api, self.on.engine).await?;
+            if self.rules.is_some() {
+                correlate::run(self.on, &findings).await;
+            }
         }
         came.answer = found.answer(&outcomes);
         Ok(came)

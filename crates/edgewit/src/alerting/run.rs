@@ -208,7 +208,7 @@ fn is_due(
 
 /// Where and how something runs.
 #[derive(Clone, Copy)]
-pub(super) struct On<'a> {
+pub(crate) struct On<'a> {
     pub node: &'a Node,
     pub engine: &'a Engine,
     pub api: &'a Router,
@@ -222,7 +222,7 @@ pub(super) struct On<'a> {
 
 impl<'a> On<'a> {
     /// A run of `monitor`. The `id` and version are those of one that is stored; its alerts are kept.
-    pub fn monitor(self, id: Option<(&'a str, u64)>, monitor: &'a Monitor) -> Run<'a> {
+    pub(super) fn monitor(self, id: Option<(&'a str, u64)>, monitor: &'a Monitor) -> Run<'a> {
         Run {
             on: self,
             id,

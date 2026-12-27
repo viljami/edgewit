@@ -1,4 +1,4 @@
-//! What a run leaves behind, written with one `_bulk`: alerts, findings, and how far it looked.
+//! What a run leaves behind, written with one `_bulk`: alerts, findings, those that belong together, and how far it looked.
 
 use std::collections::BTreeMap;
 
@@ -11,6 +11,7 @@ use edgewit_alerting::{
     },
 };
 use edgewit_core::engine::Engine;
+use edgewit_siem::correlation::{self, Pair};
 use serde_json::{Value, json};
 
 use super::{OF_MONITORS, Shelf, history_at};
@@ -51,6 +52,14 @@ impl Lines {
         let index = history_at(self.shelf.findings, now);
         for finding in findings {
             self.put(&index, finding::index, &finding.id, &finding.body);
+        }
+    }
+
+    /// Findings that belong together.
+    pub fn pairs<'a>(&mut self, pairs: impl IntoIterator<Item = &'a Pair>, now: i64) {
+        let index = history_at(correlation::HISTORY, now);
+        for pair in pairs {
+            self.put(&index, correlation::index, &pair.id(), &pair.render());
         }
     }
 
