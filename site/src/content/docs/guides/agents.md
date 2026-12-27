@@ -182,6 +182,24 @@ agent asks the model at least three times, and with every step at least twice mo
 An agent that searches ten times takes a while. `POST …/_execute?async=true` answers at once with a `task_id`, and
 `GET /_plugins/_ml/tasks/<task_id>` has the answer in `response` when `state` is `COMPLETED`.
 
+## Read along
+
+`POST …/_execute/stream` answers with events while the agent works: what the model writes, which tool it wants, what the tool brings, and the
+answer. `plugins.ml_commons.stream_enabled` has to be `true` in the cluster settings.
+
+```sh
+curl -N -X POST localhost:9200/_plugins/_ml/agents/workshop/_execute/stream -H 'Content-Type: application/json' -d '{
+  "parameters": { "question": "Which pump leaks?" }
+}'
+```
+
+```text
+data: {"inference_results":[{"output":[{"name":"memory_id","result":"…"},{"name":"parent_interaction_id","result":"…"},{"dataAsMap":{"content":"Pump 7","is_last":false},"name":"response"}]}]}
+```
+
+Put the `content` of the events together, up to the one with `is_last: true`. This works with models of OpenAI, Gemini and Claude on Bedrock
+([more about streams](../models/#read-the-answer-while-it-is-written)). Agents whose model does not choose the tools say everything at the end.
+
 ## Who may do what
 
 The agent has the rights of the user who asks. Whatever the model wants, it finds only the indices, documents and fields that this
@@ -189,7 +207,7 @@ The agent has the rights of the user who asks. Whatever the model wants, it find
 
 | To | A role needs |
 |---|---|
-| run agents and tools | `cluster:admin/opensearch/ml/execute`, `…/ml/predict` when a model is asked, `…/ml/memory/*` for conversations, `…/ml/connectors/execute` for `ConnectorTool`, and to read the indices |
+| run agents and tools | `cluster:admin/opensearch/ml/execute`, `…/ml/predict` when a model is asked, both with `/stream` to read along, `…/ml/memory/*` for conversations, `…/ml/connectors/execute` for `ConnectorTool`, and to read the indices |
 | make and change them | `cluster:admin/opensearch/ml/agents/*` |
 
 :::caution

@@ -231,6 +231,9 @@
 | `/_plugins/_ml/mcp`, `/_plugins/_ml/mcp/tools/…` | [The MCP server](../../guides/mcp-server/), and the tools that it lends to other programs (23.5.0) |
 | `/_plugins/_ml/memory/…` | [Conversations](../../guides/answers-from-documents/#a-conversation) and their messages: begin, list, change, search, remove (23.5.0) |
 | `/_plugins/_search_relevance/…`, `/_plugins/ubi/initialize` | [Search experiments](../../guides/search-experiments/): query sets, search configurations, judgments by hand, from clicks and by a language model, experiments that compare or measure searches, their schedules, and `stats` (23.3.0) |
+| `GET`, `POST`, `PUT`, `DELETE /_plugins/_ml/controllers/{id}` | [Limits](../../guides/models/#limit-the-calls) on how often each user calls a model (vNEXT) |
+| `POST /_plugins/_ml/models/_register_meta`, `…/models/{id}/upload_chunk/{number}` | [Models that a client sends in chunks](../../guides/models-inside-edgewit/#sent-by-a-client) (vNEXT) |
+| `POST /_plugins/_ml/models/{id}/_predict/stream`, `…/agents/{id}/_execute/stream` | Answers of [models](../../guides/models/#read-the-answer-while-it-is-written) and [agents](../../guides/agents/#read-along) while they are written (vNEXT) |
 | `GET /_plugins/_ml/stats`, `GET /_plugins/_ml/profile` | [How the models are doing](../../guides/models/#how-the-models-are-doing): calls, failures and how long they take (vNEXT) |
 | `GET /_plugins/_neural/stats` | [How often neural search is used](../../guides/semantic-search/#how-often-it-is-used): its processors and queries on each node, and how many pipelines have them (vNEXT) |
 | `/_plugins/_ml/…` | [Models over the network](../../guides/models/) (22.0.0) and [inside Edgewit](../../guides/models-inside-edgewit/) (22.7.0): connectors, models, model groups and tasks, and `_predict` |
