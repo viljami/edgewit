@@ -145,3 +145,63 @@ async fn a_script_has_a_longest_size() {
     assert_eq!(put(65_536).await, (400, reason));
     let _ = call("DELETE", &format!("/_scripts/{id}"), None).await;
 }
+
+/// Edgewit lists fewer languages and contexts than OpenSearch, but shows each as OpenSearch does.
+#[tokio::test]
+async fn languages_and_contexts_are_shown_as_opensearch_shows_them() {
+    let (status, shown) = call("GET", "/_script_language", None).await;
+    assert_eq!(status, 200);
+    assert_eq!(shown["types_allowed"], json!(["inline", "stored"]));
+    let contexts_of = |language: &str| {
+        let all = shown["language_contexts"].as_array().unwrap();
+        let found = all.iter().find(|entry| entry["language"] == language);
+        found.unwrap()["contexts"].as_array().unwrap().clone()
+    };
+    assert_eq!(contexts_of("knn"), [json!("score")]);
+    assert_eq!(contexts_of("mustache"), [json!("template")]);
+    let shared = ["aggregation_selector", "bucket_aggregation"];
+    for (language, contexts) in [
+        ("expression", shared.as_slice()),
+        (
+            "painless",
+            &[&shared[..], &["moving-function", "trigger"]].concat(),
+        ),
+    ] {
+        let listed = contexts_of(language);
+        assert!(
+            contexts
+                .iter()
+                .all(|context| listed.contains(&json!(context)))
+        );
+    }
+
+    let (status, shown) = call("GET", "/_script_context", None).await;
+    assert_eq!(status, 200);
+    let named = |name: &str| {
+        let all = shown["contexts"].as_array().unwrap();
+        all.iter().find(|entry| entry["name"] == name).unwrap()["methods"].clone()
+    };
+    assert_json_snapshot!(
+        "script_contexts",
+        json!({
+            "aggregation_selector": named("aggregation_selector"),
+            "bucket_aggregation": named("bucket_aggregation"),
+            "moving-function": named("moving-function"),
+            "score": named("score"),
+            "template": named("template"),
+            "trigger": named("trigger"),
+        })
+    );
+
+    for path in ["/_script_language?x=1", "/_script_context?x=1"] {
+        let (status, answer) = call("GET", path, None).await;
+        assert_eq!(status, 400);
+        let plain = path.trim_end_matches("?x=1");
+        assert_eq!(
+            refusal(&answer),
+            format!(
+                "illegal_argument_exception: request [{plain}] contains unrecognized parameter: [x]"
+            )
+        );
+    }
+}
