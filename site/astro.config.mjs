@@ -110,6 +110,7 @@ export default defineConfig({
 						{ label: 'Moving from OpenSearch', slug: 'guides/moving-from-opensearch' },
 						{ label: 'Forwarding to OpenSearch', slug: 'guides/forwarding' },
 						{ label: 'Alerting', slug: 'guides/alerting' },
+						{ label: 'Security analytics', slug: 'guides/security-analytics' },
 						{ label: 'Anomaly detection', slug: 'guides/anomaly-detection' },
 						{ label: 'Notifications', slug: 'guides/notifications' },
 						{ label: 'Notebooks and panels', slug: 'guides/notebooks-and-panels' },
