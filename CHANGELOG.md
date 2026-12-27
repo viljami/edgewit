@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [25.0.0](https://github.com/viljami/edgewit/compare/v24.1.0...v25.0.0) - 2026-12-27
+
+### Added
+
+- [**breaking**] rollup jobs by cron, month and time zone, searched on every node
+
 ## [24.1.0](https://github.com/viljami/edgewit/compare/v24.0.0...v24.1.0) - 2026-12-27
 
 ### Added
