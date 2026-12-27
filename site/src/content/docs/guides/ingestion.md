@@ -571,7 +571,36 @@ the properties fields of the document and puts the geometry into the field you n
 | Sent | `{"type": "Feature", "properties": {"name": "Harbour"}, "geometry": {"type": "Point", "coordinates": [24.96, 60.16]}}` |
 | Indexed | `{"name": "Harbour", "area": {"type": "Point", "coordinates": [24.96, 60.16]}}` |
 
-It takes one feature per document. For a file with a `FeatureCollection`, send its features one by one with `_bulk`.
+It takes one feature per document. For a file with a `FeatureCollection`, use the next section.
+
+### Upload a map
+
+A city publishes its districts as one GeoJSON file. One request makes an index of it, with a document for each district
+(vNEXT):
+
+```sh
+jq '{index: "districts", type: "geo_shape", data: [.]}' districts.geojson |
+  curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_plugins/geospatial/geojson/_upload \
+    -H 'content-type: application/json' --data-binary @-
+```
+
+```json
+{"took": 12, "errors": false, "total": 60, "success": 60, "failure": 0}
+```
+
+The shape is in the field `location` and the properties are fields beside it, so [a search by
+place](../mappings/#shapes-on-the-map) or a region map in Dashboards can use the index right away.
+
+- **`POST` makes a new index,** and is a 400 when it is there. `PUT` adds to an index, or makes it.
+- **`field` gives the shapes another field** than `location`. For points, `"type": "geo_point"` lets you search by distance.
+- **A feature's `id` is the document's `_id`,** so a second upload with `PUT` replaces the district instead of adding it twice.
+- **A feature that fails doesn't stop the others.** `failures` has its `id` and why.
+- **An upload has up to 10,000 features** and 100 MB. Cut a larger file into several. The settings
+  `plugins.geospatial.geojson.max_…` limit single shapes: 10,000 corners and 1,000 holes by default.
+- **With security on,** a user needs `cluster:admin/upload_geojson_action`, `cluster:admin/ingest/pipeline/put` and
+  `cluster:admin/ingest/pipeline/delete`, as in OpenSearch, and the right to write to the index.
+
+`GET /_plugins/geospatial/_upload/stats` counts the uploads of all nodes since they started.
 
 ### One document into many
 

@@ -67,6 +67,8 @@ pub struct Node {
     pub relevance: Arc<crate::relevance::Counts>,
     /// What the API of the saved objects of Dashboards counts.
     pub observability: Arc<crate::observability::counts::Counts>,
+    /// The uploads of maps (ADR 0440).
+    pub uploads: Arc<crate::geojson::counts::Counts>,
     /// How often each API was called (ADR 0397).
     pub usage: Arc<crate::nodes::usage::Usage>,
     /// What learning to rank (ADR 0347) counts.
@@ -126,6 +128,7 @@ impl Default for Node {
             schedules: Arc::default(),
             relevance: Arc::default(),
             observability: Arc::default(),
+            uploads: Arc::default(),
             api: Arc::default(),
             remotes: Arc::default(),
             settings: Arc::default(),
@@ -207,6 +210,7 @@ impl Node {
             schedules: Arc::default(),
             relevance: Arc::default(),
             observability: Arc::default(),
+            uploads: Arc::default(),
             api: Arc::default(),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,

@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "25.3.0"
+    "version": "25.5.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9734,6 +9734,46 @@
           }
         },
         "summary": "Handles `POST /_plugins/_transform/{id}/_stop`: turns the transform off. A run ends soon, and goes on from there\nafter `_start`."
+      }
+    },
+    "/_plugins/geospatial/_upload/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter it does not have.",
+        "operationId": "stats",
+        "responses": {
+          "200": {
+            "description": "`total`, and in `metrics` the latest uploads one by one."
+          }
+        },
+        "summary": "Handles `GET /_plugins/geospatial/_upload/stats`: the uploads since the nodes began."
+      }
+    },
+    "/_plugins/geospatial/geojson/_upload": {
+      "post": {
+        "description": "# Errors\n\n400 for a body that cannot be read, an index that is there, or a type that no field has.",
+        "operationId": "create",
+        "responses": {
+          "200": {
+            "description": "How many documents were written, and why the others were not."
+          },
+          "400": {
+            "description": "A body that cannot be read, or the index is there."
+          }
+        },
+        "summary": "Handles `POST /_plugins/geospatial/geojson/_upload`: writes the features to a new index."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a body that cannot be read, or a type that no field has.",
+        "operationId": "add",
+        "responses": {
+          "200": {
+            "description": "How many documents were written, and why the others were not."
+          },
+          "400": {
+            "description": "A body that cannot be read."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/geospatial/geojson/_upload`: writes the features to an index, which is made when it is not\nthere."
       }
     },
     "/_plugins/ubi/initialize": {

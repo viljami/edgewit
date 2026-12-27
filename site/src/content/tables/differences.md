@@ -267,6 +267,7 @@
 
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 
+| Uploads of maps | a pipeline is stored for each upload and deleted afterwards; `data` without a feature leaves an empty index; `metrics` of the statistics lists every upload | no pipeline is stored; an upload that is refused makes no index; `metrics` lists the latest 1000 of each node (vNEXT) |
 | One document into many | a pipeline gives one document for each it gets | the [`split_document`](../../guides/ingestion/#one-document-into-many) processor (9.0.0). OpenSearch refuses a pipeline that has it |
 | Ingest pipelines | every processor, `script` and `if` | 43 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 

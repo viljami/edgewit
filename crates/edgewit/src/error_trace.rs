@@ -92,7 +92,7 @@ fn describe(error: &mut Value) {
 }
 
 /// `[index/uuid][[index][shard]] Class[reason]; nested: Class[reason];`, or `None` for what is no error.
-fn line(error: &Map<String, Value>) -> Option<String> {
+pub(crate) fn line(error: &Map<String, Value>) -> Option<String> {
     let text = |name: &str| error.get(name).and_then(Value::as_str);
     let mut line = match (text("index"), text("index_uuid"), text("shard")) {
         (Some(index), Some(uuid), Some(shard)) => format!("[{index}/{uuid}][[{index}][{shard}]] "),
