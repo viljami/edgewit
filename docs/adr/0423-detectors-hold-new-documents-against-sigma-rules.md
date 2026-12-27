@@ -35,7 +35,7 @@ Edgewit has document-level monitors (ADR 0309). A device at the edge is where so
 
 - Conditions that count documents (`| count() by user > 3`): a rule is about one document. A 400 says so. A monitor over buckets counts.
 - Threat intelligence, custom types of logs, and the mappings API.
-- Correlations between findings come next.
+- Correlations between findings: [ADR 0424](0424-correlation-rules-put-findings-together.md).
 
 ## Differences that stay
 
