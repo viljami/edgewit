@@ -265,6 +265,12 @@ each search under an `edgewit-core::meter::Meter`, which `stop` and `breaker` fe
 `rules` serves `_rules`. A search without the header is put in a group by them: `admission::joined` gets the indices as the request
 names them, and `edgewit-workload::matching` finds the group.
 
+### Top searches (ADR 0412)
+
+`crates/edgewit::insights` serves `_insights/top_queries` (`api`, and `between` for the other nodes). A search runs through
+`admission::Joined::run_noted`, which collects what its parts cost (`cost`): `workload::jobs` adds the meter of each part, and a
+part on another node comes back in the header `x-edgewit-cost`. `top` keeps the highest of a window and of the one before, without IO.
+
 ## Index transforms (ADR 0321)
 
 `crates/edgewit-transform` knows what a transform is, when it is due, what it searches and which documents it makes of
