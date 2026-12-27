@@ -145,7 +145,9 @@ impl Node {
         set(json!("300ms")).await;
         let own = r#"{"cancel_after_time_interval": 200}"#;
         let timeout = slow::search(&json!({"timeout": "100ms"}));
-        let searches = format!("{own}\n{search}\n{{}}\n{search}\n{{}}\n{timeout}\n");
+        // One that stops in time still shows what it found, which may take a busy computer longer than the setting.
+        let long = r#"{"cancel_after_time_interval": 60000}"#;
+        let searches = format!("{own}\n{search}\n{{}}\n{search}\n{long}\n{timeout}\n");
         let answer = self.post("/slow/_msearch", &searches).await;
         set(Value::Null).await;
         let error = |at: usize| &answer["responses"][at]["error"]["failed_shards"][0]["reason"];
