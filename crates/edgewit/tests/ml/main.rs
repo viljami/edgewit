@@ -10,6 +10,7 @@ mod agents;
 mod agents_meaning;
 mod answers;
 mod containers;
+mod controllers;
 mod embedding;
 mod inference;
 mod local;
@@ -24,6 +25,8 @@ mod retention;
 mod setup;
 mod sparse;
 mod stats;
+mod stream;
+mod uploads;
 
 const CONNECTORS: &str = "/_plugins/_ml/connectors";
 const MODELS: &str = "/_plugins/_ml/models";

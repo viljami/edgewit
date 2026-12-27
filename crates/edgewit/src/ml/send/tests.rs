@@ -84,7 +84,9 @@ impl World {
         let url = format!("http://127.0.0.1:{}{path}", self.port);
         let connector = connector(&url, &more);
         let input = Input::Parameters(std::collections::BTreeMap::new());
-        self.ml.call(&self.settings, &connector, &input).await
+        self.ml
+            .call(&self.settings, &connector, &input, &|| Ok(()))
+            .await
     }
 
     fn heard(&self) -> Vec<(String, HeaderMap, String)> {
@@ -299,7 +301,7 @@ async fn a_server_with_tls_needs_a_known_authority(#[case] known: bool) {
     trust(&settings, true);
     let connector = connector(&format!("https://localhost:{port}/"), &json!({}));
     let input = Input::Parameters(std::collections::BTreeMap::new());
-    let answer = ml.call(&settings, &connector, &input).await;
+    let answer = ml.call(&settings, &connector, &input, &|| Ok(())).await;
     if known {
         assert_eq!(count(&answer.expect("an answer")), Some(&json!(7)));
     } else {

@@ -2,7 +2,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use axum::{Json, Router, extract::State, http::HeaderMap, http::Method, routing::post};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::{HeaderMap, Method},
+    response::{IntoResponse as _, Response},
+    routing::post,
+};
 use axum_test::TestServer;
 use edgewit::{
     config,
@@ -85,12 +91,22 @@ async fn chat(
     Json(json!({"choices": [{"message": answer}]}))
 }
 
-/// Answers an agent that plans, or one that uses tools: calls the tool that the question names, such as `CALL find {"a":1}`, and then says what it brought.
-async fn agent(
+/// The answer of [`agent`], bit by bit when it is asked for that.
+async fn agent_server(
     State(heard): State<Heard>,
     headers: HeaderMap,
     Json(body): Json<Value>,
-) -> Json<Value> {
+) -> Response {
+    let is_streamed = body["stream"] == true;
+    let answer = agent(&heard, headers, body);
+    if is_streamed {
+        return crate::stream::events(&answer).into_response();
+    }
+    Json(answer).into_response()
+}
+
+/// Answers an agent that plans, or one that uses tools: calls the tool that the question names, such as `CALL find {"a":1}`, and then says what it brought.
+fn agent(heard: &Heard, headers: HeaderMap, body: Value) -> Value {
     let messages = body["messages"].as_array().cloned().unwrap_or_default();
     heard.lock().expect("a lock").push((headers, body));
     let last = messages.last().cloned().unwrap_or_default();
@@ -105,7 +121,7 @@ async fn agent(
         let plan = json!({"steps": [step], "result": result}).to_string();
         let message = json!({"role": "assistant", "content": plan});
         let usage = json!({"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12});
-        return Json(json!({"choices": [{"message": message}], "usage": usage}));
+        return json!({"choices": [{"message": message}], "usage": usage});
     }
     let (message, end) = match text.strip_prefix("CALL ") {
         Some(call) if last["role"] == "user" => {
@@ -122,7 +138,7 @@ async fn agent(
         ),
     };
     let usage = json!({"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12});
-    Json(json!({"choices": [{"message": message, "finish_reason": end}], "usage": usage}))
+    json!({"choices": [{"message": message, "finish_reason": end}], "usage": usage})
 }
 
 pub fn serve(data: &TempDir) -> TestServer {
@@ -162,7 +178,7 @@ pub async fn app() -> App {
         .route("/rerank", post(scores))
         .route("/echo", post(echo))
         .route("/chat", post(chat))
-        .route("/agent", post(agent))
+        .route("/agent", post(agent_server))
         .route("/remember", post(crate::remembering::remember))
         .with_state(Arc::clone(&heard));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")

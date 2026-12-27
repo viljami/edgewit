@@ -1,0 +1,148 @@
+---
+source: crates/edgewit-e2e/tests/compat/model_limits.rs
+expression: all
+---
+[
+  [
+    "POST /controllers/ID",
+    {
+      "user_rate_limiter": {
+        "ada": {
+          "limit": "2",
+          "unit": "MINUTES"
+        }
+      }
+    },
+    [
+      200,
+      {
+        "model_id": "ID",
+        "status": "CREATED"
+      }
+    ]
+  ],
+  [
+    "GET /controllers/ID",
+    null,
+    [
+      200,
+      {
+        "model_id": "ID",
+        "user_rate_limiter": {
+          "ada": {
+            "limit": "2",
+            "unit": "MINUTES"
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "POST /controllers/ID",
+    {
+      "user_rate_limiter": {
+        "bob": {
+          "limit": 3,
+          "unit": "DAYS"
+        }
+      }
+    },
+    [
+      200,
+      {
+        "model_id": "ID",
+        "status": "UPDATED"
+      }
+    ]
+  ],
+  [
+    "PUT /controllers/ID",
+    {
+      "user_rate_limiter": {
+        "bob": {
+          "limit": "4"
+        }
+      }
+    },
+    [
+      200,
+      {
+        "_id": "ID",
+        "_index": ".plugins-ml-controller",
+        "forced_refresh": true,
+        "result": "updated"
+      }
+    ]
+  ],
+  [
+    "PUT /controllers/ID",
+    {
+      "user_rate_limiter": {
+        "cy": {
+          "limit": "1.5",
+          "unit": "HOURS"
+        }
+      }
+    },
+    [
+      200,
+      {
+        "_id": "ID",
+        "_index": ".plugins-ml-controller",
+        "forced_refresh": true,
+        "result": "updated"
+      }
+    ]
+  ],
+  [
+    "GET /controllers/ID",
+    null,
+    [
+      200,
+      {
+        "model_id": "ID",
+        "user_rate_limiter": {
+          "bob": {
+            "limit": "4",
+            "unit": "DAYS"
+          },
+          "cy": {
+            "limit": "1.5",
+            "unit": "HOURS"
+          }
+        }
+      }
+    ]
+  ],
+  [
+    "DELETE /controllers/ID",
+    null,
+    [
+      200,
+      {
+        "_id": "ID",
+        "_index": ".plugins-ml-controller",
+        "forced_refresh": true,
+        "result": "deleted"
+      }
+    ]
+  ],
+  [
+    "GET /controllers/ID",
+    null,
+    [
+      404,
+      "status_exception",
+      "Failed to find model controller with the provided model ID"
+    ]
+  ],
+  [
+    "DELETE /controllers/ID",
+    null,
+    [
+      404,
+      "status_exception",
+      "Failed to find model controller"
+    ]
+  ]
+]

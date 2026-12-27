@@ -1,0 +1,58 @@
+---
+source: crates/edgewit-e2e/tests/compat/model_limits.rs
+expression: all
+---
+[
+  [
+    "POST /models/nope/_predict/stream",
+    {
+      "parameters": {
+        "question": "x"
+      }
+    },
+    [
+      500,
+      "illegal_state_exception",
+      "Streaming is currently disabled. To enable it, update the setting \"plugins.ml_commons.stream_enabled\" to true."
+    ]
+  ],
+  [
+    "POST /agents/nope/_execute/stream",
+    {
+      "parameters": {
+        "question": "x"
+      }
+    },
+    [
+      500,
+      "illegal_state_exception",
+      "Streaming is currently disabled. To enable it, update the setting \"plugins.ml_commons.stream_enabled\" to true."
+    ]
+  ],
+  [
+    "POST /models/nope/_predict/stream",
+    {
+      "parameters": {
+        "question": "x"
+      }
+    },
+    [
+      404,
+      "status_exception",
+      "Failed to find model"
+    ]
+  ],
+  [
+    "POST /agents/nope/_execute/stream",
+    {
+      "parameters": {
+        "question": "x"
+      }
+    },
+    [
+      404,
+      "status_exception",
+      "Failed to find agent with the provided agent id: nope"
+    ]
+  ]
+]
