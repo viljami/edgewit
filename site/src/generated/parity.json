@@ -5,21 +5,17 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 652,
+	"served": 668,
 	"areas": [
 		{
 			"area": "core",
 			"total": 99,
-			"served": 91,
+			"served": 95,
 			"missing": [
-				"POST /_bulk/stream",
-				"PUT /_bulk/stream",
 				"GET /_scripts/painless/_context",
 				"GET /_scripts/painless/_execute",
 				"POST /_scripts/painless/_execute",
-				"GET /favicon.ico",
-				"POST /{index}/_bulk/stream",
-				"PUT /{index}/_bulk/stream"
+				"GET /favicon.ico"
 			]
 		},
 		{
@@ -31,30 +27,20 @@
 		{
 			"area": "block_cache",
 			"total": 1,
-			"served": 0,
-			"missing": [
-				"POST /_blockcache/prune"
-			]
+			"served": 1,
+			"missing": []
 		},
 		{
 			"area": "cat",
 			"total": 36,
-			"served": 34,
-			"missing": [
-				"GET /_cat/pit_segments",
-				"GET /_cat/pit_segments/_all"
-			]
+			"served": 36,
+			"missing": []
 		},
 		{
 			"area": "cluster",
 			"total": 36,
-			"served": 32,
-			"missing": [
-				"GET /_cluster/deployment",
-				"GET /_cluster/deployment/{deployment_id}",
-				"POST /_cluster/deployment/{deployment_id}/{action}",
-				"GET /_cluster/settings/_describe"
-			]
+			"served": 36,
+			"missing": []
 		},
 		{
 			"area": "dangling_indices",
@@ -96,17 +82,13 @@
 		{
 			"area": "indices",
 			"total": 123,
-			"served": 114,
+			"served": 118,
 			"missing": [
 				"POST /_tier/_cancel/{index}",
 				"GET /_tier/all",
-				"GET /_upgrade",
-				"POST /_upgrade",
 				"GET /{index}/_tier",
 				"POST /{index}/_tier/hot",
-				"POST /{index}/_tier/warm",
-				"GET /{index}/_upgrade",
-				"POST /{index}/_upgrade"
+				"POST /{index}/_tier/warm"
 			]
 		},
 		{
@@ -262,10 +244,8 @@
 		{
 			"area": "replication",
 			"total": 11,
-			"served": 10,
-			"missing": [
-				"PUT /_plugins/_replication/{index}/_update"
-			]
+			"served": 11,
+			"missing": []
 		},
 		{
 			"area": "rollups",

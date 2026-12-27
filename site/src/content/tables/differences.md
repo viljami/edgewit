@@ -81,6 +81,8 @@
 
 | A node of a decommissioned zone | has no cluster manager and answers most requests with a 503 | passes requests on to the other nodes (11.0.0). A request that would leave no node to vote is a 400, and there is no `FAILED` status |
 
+| Draining nodes for a deployment | a single node leaves new indices red; an attribute that is `null` is a 500 | a single node still takes new indices; such an attribute is a 400, and so is a drain while a node of an older version is in the cluster (vNEXT) |
+
 | A node that dies during searches | the next copy of its shards is asked; a shard without one is in `_shards.failed` | the same (7.2.0), after looking for a copy for up to 2 seconds |
 
 | A refresh that fails on a copy | in `_shards.failed`, with the failure's status; a failed primary counts its replicas as failed too | the same (7.2.1), but each copy is counted by its own result; copies on a node that does not answer fail with a 503 |
