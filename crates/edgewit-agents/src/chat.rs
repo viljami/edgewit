@@ -267,6 +267,13 @@ impl Chat {
         &self.info
     }
 
+    /// The part of the answer with the tokens that it took, when the request wants it.
+    #[must_use]
+    pub fn usage(&self, usage: &Usage) -> Option<Value> {
+        let is_wanted = is_on(&self.params, "include_token_usage");
+        usage.show().filter(|_| is_wanted)
+    }
+
     /// The parts of the agent's answer: `ids`, then the `answer`, or also every step when the request wants them.
     #[must_use]
     pub fn parts(&self, ids: Vec<Value>, answer: &str, usage: &Usage) -> Vec<Value> {
@@ -278,10 +285,7 @@ impl Chat {
             let map = json!({"response": answer, "additional_info": self.info});
             parts.push(json!({"name": "response", "dataAsMap": map}));
         }
-        let usage = usage
-            .show()
-            .filter(|_| is_on(&self.params, "include_token_usage"));
-        parts.extend(usage);
+        parts.extend(self.usage(usage));
         parts
     }
 }

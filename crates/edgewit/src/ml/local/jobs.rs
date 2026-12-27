@@ -43,6 +43,16 @@ fn check_address(node: &Node, wanted: &Registration) -> Result<(), Refusal> {
     node.ml.local.address(&node.settings, false).check(url)
 }
 
+/// Refuses a model that this node cannot run.
+///
+/// # Errors
+///
+/// Its configuration asks for something that Edgewit does not have, or this node runs no models.
+pub fn check(node: &Node, wanted: &Registration) -> Result<(), Refusal> {
+    node.ml.local.check_on()?;
+    configured(wanted.config.as_ref()).map(drop)
+}
+
 /// Begins to register the model that `body` describes, and to deploy it afterwards with `deploy`.
 ///
 /// # Errors
@@ -54,8 +64,7 @@ pub async fn register(
     deploy: bool,
 ) -> Result<Value, OpenSearchError> {
     let wanted = Registration::read(body)?;
-    state.node.ml.local.check_on()?;
-    configured(wanted.config.as_ref())?;
+    check(&state.node, &wanted)?;
     check_address(&state.node, &wanted)?;
     let (wanted, task) = begin(state, move |registry, at| {
         let task = registry.accept(&wanted, at)?;

@@ -29,7 +29,7 @@ use crate::{
 };
 
 /// The answer of an agent that failed.
-fn failed(fault: &Fault, pretty: bool) -> Response {
+pub(super) fn failed(fault: &Fault, pretty: bool) -> Response {
     let status = StatusCode::from_u16(fault.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let mut response = render::json(&fault.body(), pretty).into_response();
     *response.status_mut() = status;

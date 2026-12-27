@@ -35,7 +35,10 @@ fn of_cluster(registry: &Registry) -> Map<String, Value> {
         ("ml_connector_index_status", status(connectors)),
         ("ml_config_index_status", status(connectors)),
         ("ml_task_index_status", status(registry.tasks.entries.len())),
-        ("ml_controller_index_status", status(0)),
+        (
+            "ml_controller_index_status",
+            status(registry.controllers.entries.len()),
+        ),
         ("ml_model_count", json!(models)),
         ("ml_connector_count", json!(connectors)),
     ]
@@ -58,7 +61,9 @@ impl Ml {
                 ModelState::Deployed => true,
                 // A call deploys it, which only its server has to know.
                 ModelState::Registered => !self.counts.times(id).is_empty(),
-                ModelState::Undeployed | ModelState::DeployFailed => false,
+                ModelState::Registering | ModelState::Undeployed | ModelState::DeployFailed => {
+                    false
+                }
             };
             is_here.then_some((id.as_str(), model, bytes))
         });

@@ -8,14 +8,19 @@ use axum::{
 };
 use edgewit_ml::{
     Refusal,
-    model::Model,
+    model::{Model, Source},
     registry::{self, At, Registry},
 };
 use serde_json::{Map, Value, json};
 
+pub mod chunks;
 pub mod old;
 
-use super::{Params, Searched, checked, local::jobs, parse, store, trust};
+use super::{
+    Params, Searched, checked,
+    local::{chunks as sent, jobs},
+    parse, store, trust,
+};
 use crate::{error::OpenSearchError, params, render, state::AppState};
 
 /// What the counts call models behind connectors.
@@ -142,8 +147,20 @@ pub async fn delete(
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
-    let answer = store::change(&state, move |registry, _| registry.delete_model(&id)).await?;
-    tokio::spawn(async move { jobs::tidy(&state).await });
+    let gone = id.clone();
+    let (answer, was_sent) = store::change(&state, move |registry, _| {
+        let content = registry.models.get(&id).map(|model| &model.source);
+        let was_sent =
+            matches!(content, Some(Source::Content(content)) if content.total_chunks.is_some());
+        Ok((registry.delete_model(&id)?, was_sent))
+    })
+    .await?;
+    tokio::spawn(async move {
+        jobs::tidy(&state).await;
+        if was_sent {
+            sent::forget(&state.node, &gone).await;
+        }
+    });
     Ok(render::json(&answer, pretty))
 }
 
