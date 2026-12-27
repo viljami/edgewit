@@ -92,11 +92,11 @@
 
 | `PUT`, `GET [/{index}]/_settings`, `GET [/{index}]/_settings/{name}`, `GET /{index}/_setting/{name}` (25.2.0) | Get and change index settings, with `flat_settings`; without an index, those of every index (14.11.0) |
 
-| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) and [aggregates](../../guides/sql/#groups), with `DISTINCT`, `WHERE`, `GROUP BY`, `HAVING` and `ORDER BY` on fields and expressions, [`JOIN`](../../guides/sql/#joins) and [subqueries](../../guides/sql/#subqueries), `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
+| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) and [aggregates](../../guides/sql/#groups), with `DISTINCT`, `WHERE`, `GROUP BY`, `HAVING` and `ORDER BY` on fields and expressions, [full-text functions](../../guides/sql/#search-the-text) such as `match`, `_score` and `highlight` (vNEXT), [`JOIN`](../../guides/sql/#joins) and [subqueries](../../guides/sql/#subqueries), `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
 
 | `POST /_plugins/_sql/close` | Frees a cursor that `fetch_size` opened |
 
-| `POST /_plugins/_ppl` | PPL `source=` with `where`, `fields`, `sort`, `head`, `rename`, `stats ... by` with [`span`](../../guides/sql/#groups), `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
+| `POST /_plugins/_ppl` | PPL `source=` with `where`, also with [full-text functions](../../guides/sql/#search-the-text) (vNEXT), `fields`, `sort`, `head`, `rename`, `stats ... by` with [`span`](../../guides/sql/#groups), `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
 
 | `POST /_plugins/_sql/_explain`, `/_plugins/_ppl/_explain` | [What a statement searches](../../guides/sql/#see-what-a-statement-does), and what is done with the hits (25.6.0) |
 

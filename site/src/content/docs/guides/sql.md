@@ -97,6 +97,40 @@ beside it.
   `NULLS LAST` choose.
 - `SELECT DISTINCT host, status` answers each pair once.
 
+## Search the text
+
+*From vNEXT.* `LIKE` compares a text as a whole. `match` searches its words, as a search does, with the analyzer of the field:
+
+```sql
+SELECT url, _score, highlight(message) FROM requests
+WHERE match(message, 'connection refused', operator='and') AND status >= 500
+```
+
+| Function | Finds |
+|---|---|
+| `match(field, 'a b')` | documents with one of the words, or with all of them: `operator='and'` |
+| `match_phrase(field, 'a b')` | the words side by side, or up to `slop=2` apart |
+| `match_phrase_prefix`, `match_bool_prefix` | the same two, the last word unfinished |
+| `multi_match([title^2, body], 'a b')` | words in several fields, a hit in `title` counting twice |
+| `simple_query_string([title, body], 'a + b')`, `query_string([title], 'a AND b')` | what the syntax of a search box says |
+| `query('title:a AND body:b')` | the same, with the fields in the text (SQL only) |
+| `wildcard_query(field, 'a%')` | a pattern with `%` and `_`, or `*` and `?` (SQL only) |
+
+They take the parameters of the queries they are named after, such as `fuzziness='AUTO'`, `boost=2` and `analyzer='english'`. They stand in a
+`WHERE`, with `AND`, `OR` and `NOT` beside any other condition, and in the `FILTER(WHERE …)` of an aggregate.
+
+**The best first.** In SQL, order by the score: `ORDER BY _score DESC`. Without that order, `_score` is `NULL`. In a `WHERE` with `AND` every document has
+the score 0, in OpenSearch too, so put a full-text condition alone where the order matters. `score(match(title, 'fox'), 2)` doubles a score.
+
+PPL's rows come best first without being asked:
+
+```
+source=requests | where match(message, 'refused') | fields url, _score | head 5
+```
+
+**What was found.** `highlight(message)` answers the parts of the text with the words marked, `highlight(message, pre_tags='<b>', post_tags='</b>')` with marks of
+your own, and `highlight('*')` those of every field.
+
 ## Groups
 
 ```sql

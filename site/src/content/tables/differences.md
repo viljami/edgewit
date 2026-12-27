@@ -293,6 +293,11 @@
 
 | `_plugins/_ppl/_explain` | shows the plans of Calcite, its second engine; `format=yaml` and the modes `simple`, `cost` and `extended` show them in other forms | shows the operators that run, as OpenSearch does with `plugins.calcite.enabled: false`; the other forms are a 400 (25.6.0) |
 | `_plugins/_sql/_explain` | a computed condition, order or group is a script in the search | an operator above the search (25.6.0) |
+
+| SQL and PPL: `match(…) OR` a computed condition | a document that only the computed condition finds has the score 1 | the score 0, last in PPL (vNEXT) |
+
+| PPL: `head 2 \| where match(…)` | searches first, then takes two rows | a 500: the function cannot be pushed down (vNEXT) |
+
 | Workload groups | need a plugin that the default distribution lacks; `memory` is a share of the Java heap; `total_completions` counts one for each shard; a body without a name or limits is a 500 | [built in](../../guides/sharing-a-node/); a share of the node's memory; one for each node's part of a search; a 400 (25.8.0) |
 | Rules of workload groups | hold after up to 5 seconds; without the security plugin `principal` is refused, and with it turned off no rule holds | hold at once; without security, a rule with `principal` fits no search and the others work (25.8.0) |
 | Query insights | keeps the top searches of each day in an index; one entry per shard in `task_resource_usages`; `grouping`, `exporter` and live queries | keeps the last two windows in memory; one entry per node; the time of a search is not split into phases (25.8.0) |

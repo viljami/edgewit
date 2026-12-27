@@ -29,7 +29,7 @@
 
 | ISM | the actions `search_only`, `stop_replication` and `convert_index_to_remote` |
 
-| SQL and PPL | Window functions, full-text functions such as `match`; PPL commands not listed above; an explanation of a `JOIN`, a subquery, `SHOW` or `DESCRIBE`; making data sources; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than `enabled` |
+| SQL and PPL | Window functions; search terms after PPL's `source=`; PPL commands not listed above; an explanation of a `JOIN`, a subquery, `SHOW` or `DESCRIBE`; making data sources; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than `enabled` |
 
 | Security | Revocation lists of client certificates; `api/allowlist`, `api/nodesdn`; changes through `api/securityconfig`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
 
