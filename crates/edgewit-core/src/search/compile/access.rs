@@ -24,8 +24,14 @@ pub fn is_searchable(mappings: &Mappings, path: &str, field: &FieldType) -> bool
         // OpenSearch does not look whether the runs of words are indexed, and finds nothing.
         FieldType::Text(text) if matches!(text.typed, Some(Typed::Runs(_))) => true,
         FieldType::Text(_) | FieldType::Range(_) => mappings.is_indexed(path),
-        _ => mappings.is_indexed(path) || mappings.has_doc_values(path),
+        _ => is_kept(mappings, path),
     }
+}
+
+/// Whether the index has the values of the field at `path` in either way.
+#[must_use]
+pub fn is_kept(mappings: &Mappings, path: &str) -> bool {
+    mappings.is_indexed(path) || mappings.has_doc_values(path)
 }
 
 /// The mapped field at `path`, for a query that searches its values.
@@ -36,6 +42,10 @@ pub fn is_searchable(mappings: &Mappings, path: &str, field: &FieldType) -> bool
 pub fn searched<'a>(ctx: &Context<'a>, path: &str) -> Result<Option<&'a FieldType>, IndexError> {
     match fields::lookup(ctx.mappings, path) {
         Some(field) if !is_searchable(ctx.mappings, path, field) => {
+            if ctx.mappings.is_version(path) {
+                let why = format!("Field [{path}] is neither indexed nor has doc_values enabled");
+                return Err(uncreated::refused(ctx, why));
+            }
             let why = if matches!(field, FieldType::Text(_) | FieldType::Range(_)) {
                 "it is not indexed."
             } else {
@@ -48,6 +58,22 @@ pub fn searched<'a>(ctx: &Context<'a>, path: &str) -> Result<Option<&'a FieldTyp
         }
         field => Ok(field),
     }
+}
+
+/// Checks that a `kind` of query, one for the terms of a pattern, can look at those of the field at `path`: the column of
+/// a `version` has none.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception` for a `version` field that is not indexed.
+pub fn check_words(ctx: &Context<'_>, path: &str, kind: &str) -> Result<(), IndexError> {
+    if kind == "term" || !ctx.mappings.is_version(path) || ctx.mappings.is_indexed(path) {
+        return searched(ctx, path).map(|_| ());
+    }
+    let (first, rest) = kind.split_at(1);
+    let kind = first.to_uppercase() + rest;
+    let why = format!("{kind} queries require the field to be indexed");
+    Err(uncreated::refused(ctx, why))
 }
 
 /// Checks that the `text` field at `path` can be searched for a phrase of `tokens` tokens.

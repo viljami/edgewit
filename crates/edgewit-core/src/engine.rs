@@ -372,32 +372,6 @@ impl Engine {
         index_from(name, &merged)?.with_own_store()
     }
 
-    /// Index `name`'s creation date (epoch milliseconds), its searchable document count and its size on disk in
-    /// bytes, for rollover conditions and ISM transitions.
-    ///
-    /// # Errors
-    ///
-    /// `index_not_found_exception`, or `i_o_exception` when its shard cannot be opened.
-    pub fn stats_of(&self, name: &str) -> Result<(u64, u64, u64), IndexError> {
-        let meta = self
-            .catalog
-            .get(name)
-            .ok_or_else(|| IndexError::not_found(name))?;
-        if let Some(peers) = self.peers() {
-            let (docs, bytes) = peers.stats(&meta)?;
-            return Ok((meta.creation_date, docs, bytes));
-        }
-        let mut docs = 0;
-        for number in 0..meta.settings.number_of_shards {
-            docs += self.open_shard(&meta, number)?.searcher().num_docs();
-        }
-        Ok((
-            meta.creation_date,
-            docs,
-            dir_size(&self.indices_dir.join(&meta.uuid)),
-        ))
-    }
-
     /// The ISM policies and managed indices (T-151).
     #[must_use]
     pub fn ism(&self) -> &crate::ism::store::Store {
@@ -463,8 +437,10 @@ mod search_targets;
 mod searchable;
 mod segments;
 mod shards;
+mod sizes;
 mod templated;
 pub(crate) use cluster::dir_size;
+pub use sizes::{Held, IndexStats};
 mod dynamic;
 mod gates;
 mod jobs;

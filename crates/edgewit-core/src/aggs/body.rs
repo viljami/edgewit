@@ -24,16 +24,16 @@ use crate::{
 /// OpenSearch's parse errors for the body.
 pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), IndexError> {
     let Some(fields) = node.fields() else {
-        let why = if is_known(name) {
-            let token = node.token();
-            format!("Expected [START_OBJECT] under [{name}], but got a [{token}] in [{called}]")
-        } else {
-            return Err(unknown_type(name, node.pos));
-        };
+        let token = node.token();
+        let why =
+            format!("Expected [START_OBJECT] under [{name}], but got a [{token}] in [{called}]");
         return Err(IndexError::parsing(why, node.pos));
     };
     if name == "weighted_avg" {
         return super::weighted::parse(node);
+    }
+    if name == "matrix_stats" {
+        return Ok((super::matrix::parse(called, node)?, Source::default()));
     }
     let mut source = Source::default();
     let mut rest = Vec::new();
@@ -109,38 +109,6 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
         )));
     }
     Ok((kind, source))
-}
-
-/// Whether `name` is a type that [`body`] reads.
-fn is_known(name: &str) -> bool {
-    const KNOWN: [&str; 25] = [
-        "auto_date_histogram",
-        "cardinality",
-        "date_histogram",
-        "date_range",
-        DIVERSIFIED,
-        "extended_stats",
-        "geo_bounds",
-        "geo_centroid",
-        "geo_distance",
-        "geohash_grid",
-        "geohex_grid",
-        "geotile_grid",
-        "histogram",
-        "ip_range",
-        "median_absolute_deviation",
-        "missing",
-        "percentile_ranks",
-        "percentiles",
-        "range",
-        "rare_terms",
-        "stats",
-        "terms",
-        "value_count",
-        "variable_width_histogram",
-        "weighted_avg",
-    ];
-    KNOWN.contains(&name) || significant::is(name) || Metric::named(name).is_some()
 }
 
 /// Whether an aggregation of type `name` takes a `format`.

@@ -233,6 +233,9 @@ fn of_agg(agg: &Agg, subs: &[Agg], result: &Value, path: &[String]) -> Result<Fo
             },
         };
     }
+    if let AggKind::Matrix(_) = agg.kind {
+        return super::super::matrix::led_to(agg, path).map(Found::Other);
+    }
     if agg.kind.is_single() {
         return match (path, result) {
             ([], _) => Ok(Found::Other(class::result(agg, result))),

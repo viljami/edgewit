@@ -67,6 +67,7 @@ pub mod search;
 pub mod search_pipeline;
 pub mod search_template;
 pub mod searchable;
+pub mod semver;
 pub mod settings;
 pub mod shard;
 pub mod similarity;

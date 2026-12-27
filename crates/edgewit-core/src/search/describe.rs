@@ -36,6 +36,7 @@ pub(super) mod points;
 mod presence;
 mod range;
 mod ranges;
+mod version;
 
 pub(super) use multi::only;
 
@@ -73,7 +74,9 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         Query::Range(asked) if presence::is_unmapped(mappings, &asked.field) => presence::nothing(),
         Query::Range(asked) => {
             let asked = normalized::range(mappings, asked);
-            boosted(range::range(mappings, &asked), asked.boost)
+            let shown = version::range(mappings, &asked);
+            let shown = shown.unwrap_or_else(|| range::range(mappings, &asked));
+            boosted(shown, asked.boost)
         }
         Query::Exists { field, boost } => boosted(presence::exists(mappings, field), *boost),
         Query::Ids { values, boost } => boosted(ids(values), *boost),
@@ -206,6 +209,9 @@ fn terms(mappings: &Mappings, field: &str, values: &[Value]) -> String {
         .map(|value| mappings.normalize(field, text(value)))
         .collect();
     let listed: Vec<String> = listed.into_iter().collect();
+    if let Some(shown) = version::terms(mappings, field, &listed.join(" ")) {
+        return shown;
+    }
     if mappings.is_wildcard(field) {
         return wild(field, &listed.join("|"));
     }
@@ -258,8 +264,9 @@ fn term(mappings: &Mappings, field: &str, value: &Value) -> String {
         return presence::nothing();
     }
     let of_field = mappings.boost(field);
-    if let Some(shown) =
-        ranges::term(mappings, field, value).or_else(|| points::term(mappings, field, value))
+    if let Some(shown) = ranges::term(mappings, field, value)
+        .or_else(|| points::term(mappings, field, value))
+        .or_else(|| version::term(mappings, field, value))
     {
         return boosted(shown, of_field);
     }

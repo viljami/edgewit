@@ -178,10 +178,10 @@ fn targets<'q>(
                 ));
             }
         };
-        match super::compile::access::searched(ctx, path) {
+        match super::compile::access::check_words(ctx, path, "fuzzy") {
             Err(_) if query.lenient => continue,
             checked => checked?,
-        };
+        }
         targets.push(Target {
             field,
             path,

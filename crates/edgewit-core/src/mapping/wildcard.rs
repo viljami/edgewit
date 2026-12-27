@@ -14,6 +14,7 @@ use super::{
     normalizer,
     options::{self, Options},
     token_count::{self, TOKEN_COUNT},
+    version::VERSION,
 };
 use crate::error::IndexError;
 
@@ -22,7 +23,7 @@ pub(super) const WILDCARD: &str = "wildcard";
 /// The field that a type kept in the options, `kind`, is one of, marked at `path`; `None` for the other types.
 pub(super) fn mark(options: &mut Options, path: &str, kind: &str) -> Option<FieldType> {
     let field = match kind {
-        WILDCARD | CONSTANT | JOIN => FieldType::Keyword,
+        WILDCARD | CONSTANT | JOIN | VERSION => FieldType::Keyword,
         TOKEN_COUNT => FieldType::Integer,
         _ => return None,
     };
@@ -31,6 +32,9 @@ pub(super) fn mark(options: &mut Options, path: &str, kind: &str) -> Option<Fiel
     if kind == WILDCARD {
         // `GET` shows it always, as OpenSearch does.
         given.insert("doc_values".to_owned(), true.into());
+    }
+    if kind == VERSION {
+        given.insert("index".to_owned(), true.into());
     }
     Some(field)
 }
@@ -43,6 +47,7 @@ pub(super) fn name_of(options: &Options, path: &str, field: &FieldType) -> &'sta
         Some(CONSTANT) => CONSTANT,
         Some(JOIN) => JOIN,
         Some(PARENT) => PARENT,
+        Some(VERSION) => VERSION,
         _ => field.name(),
     }
 }

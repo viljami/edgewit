@@ -65,6 +65,7 @@ fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Valu
             let rows = rings.shown().zip(buckets);
             ranges::listed(agg, plan, rows, rings.keyed, charge)?
         }
+        (AggKind::Matrix(matrix), State::Matrix(seen)) => seen.shown(matrix)?,
         (AggKind::Composite(_), State::Ranges(found)) => composite::page::noted(&found),
         (AggKind::Filters(filters), State::Ranges(found)) => {
             buckets::filters(agg, plan, filters, found, charge)?

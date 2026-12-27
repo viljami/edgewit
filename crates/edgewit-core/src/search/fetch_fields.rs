@@ -352,6 +352,7 @@ fn key(value: &Indexed) -> (f64, String) {
         Indexed::Keyword(text) | Indexed::Column(text) | Indexed::Text(text, _) => {
             (0.0, text.clone())
         }
+        Indexed::Version(version) => (0.0, version.key()),
         Indexed::Shape(_) | Indexed::Range(_) | Indexed::Vector { .. } | Indexed::Object(_) => {
             (0.0, String::new())
         }
@@ -392,6 +393,7 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         Indexed::Keyword(text) | Indexed::Column(text) | Indexed::Text(text, _) => {
             Value::String(text.clone())
         }
+        Indexed::Version(version) => version.key().into(),
         Indexed::Vector {
             data_type, vector, ..
         } => encode(*data_type, vector).into(),

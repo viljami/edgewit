@@ -250,8 +250,9 @@ impl Columns {
                 _ => {}
             }
         }
-        if root == FIELDS && columns.is_empty() {
-            columns.text = texts::without_terms(reader, path)?;
+        // Beside words, a column of `NORMS` has those that order the documents.
+        if root == FIELDS && (columns.is_empty() || columns.only_text().is_some()) {
+            columns.text = texts::without_terms(reader, path)?.or(columns.text);
         }
         Ok(columns)
     }

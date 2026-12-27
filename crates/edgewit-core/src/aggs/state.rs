@@ -15,6 +15,7 @@ use super::{
     joined,
     kahan::Kahan,
     keyed::Keyed,
+    matrix,
     plan::Plan,
     points::Points,
     reader::Reader,
@@ -74,6 +75,8 @@ pub enum State {
     Legs(Legs),
     /// `percentiles` and `percentile_ranks` with `hdr`.
     Hdr(Box<Hdr>),
+    /// `matrix_stats`.
+    Matrix(Box<matrix::Seen>),
     /// A sampler while the search runs. What a shard sends is its bucket, as [`State::Ranges`].
     #[serde(skip)]
     Sample(Box<Sample>),
@@ -134,6 +137,7 @@ impl State {
                 Vec::new()
             }),
             AggKind::WeightedAvg(_) => Self::Weighted(Weighted::default()),
+            AggKind::Matrix(_) => Self::Matrix(Box::default()),
             AggKind::GeoBounds { .. } | AggKind::GeoCentroid => {
                 breaker::grew(size_of::<Points>());
                 Self::Points(Box::default())
@@ -250,6 +254,7 @@ impl State {
             (Self::Hdr(histogram), Self::Hdr(more)) => histogram.merge(*more),
             (Self::Cardinality(distinct), Self::Cardinality(more)) => distinct.merge(more),
             (Self::Weighted(weighted), Self::Weighted(more)) => weighted.merge(&more),
+            (Self::Matrix(seen), Self::Matrix(more)) => seen.merge(*more),
             (Self::Points(points), Self::Points(more)) => points.merge(&more),
             (Self::Auto(found), Self::Auto(more)) => found.merge(*more, agg),
             (Self::Varied(found), Self::Varied(more)) => found.merge(*more, agg),
@@ -412,6 +417,11 @@ fn collect_one(
             if let (Some(weights), Some(plan)) = (reader.subs.first_mut(), plan.subs.first()) {
                 weights.read_values(plan, doc);
                 weighted.add(values, &weights.values);
+            }
+        }
+        State::Matrix(seen) => {
+            if let AggKind::Matrix(matrix) = &agg.kind {
+                seen.see(matrix, &plan.subs, &mut reader.subs, doc);
             }
         }
         State::Points(points) => {

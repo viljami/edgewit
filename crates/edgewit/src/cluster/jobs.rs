@@ -12,7 +12,10 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
-    catalog::IndexMeta, engine::peers::Peers, error::IndexError, progress::Progress,
+    catalog::IndexMeta,
+    engine::{Held, peers::Peers},
+    error::IndexError,
+    progress::Progress,
 };
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
@@ -51,7 +54,7 @@ impl Gateway {
 }
 
 impl Peers for Gateway {
-    fn stats(&self, meta: &IndexMeta) -> Result<(u64, u64), IndexError> {
+    fn stats(&self, meta: &IndexMeta) -> Result<Vec<Held>, IndexError> {
         let context = &self.context;
         let stats = block_on(shards::gather(
             &context.cluster,
@@ -59,18 +62,17 @@ impl Peers for Gateway {
         ))
         .map_err(|_| std::io::Error::other("the shards' sizes cannot be read"))?;
         let cluster = context.cluster.state();
-        let (mut docs, mut bytes) = (0, 0);
-        for number in 0..meta.settings.number_of_shards {
+        let held = |number| {
             let started = cluster
                 .copies(&meta.uuid, number)
                 .and_then(|copies| copies.primary.clone())
                 .and_then(|node| stats.get(&(meta.uuid.clone(), number, node)));
-            if let Some(figures) = started {
-                docs += figures.docs;
-                bytes += figures.bytes;
-            }
-        }
-        Ok((docs, bytes))
+            started.map_or_else(Held::default, |figures| Held {
+                docs: figures.docs,
+                bytes: figures.bytes,
+            })
+        };
+        Ok((0..meta.settings.number_of_shards).map(held).collect())
     }
 
     fn aggregate(&self, expr: &str, body: &Value) -> Result<Map<String, Value>, String> {

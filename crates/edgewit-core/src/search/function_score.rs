@@ -172,7 +172,7 @@ pub fn compile(ctx: &Context<'_>, query: &FunctionScore) -> Result<Compiled, Ind
     }))
 }
 
-mod decay;
+pub(crate) mod decay;
 mod field_value;
 pub(super) mod leaf;
 mod parse;

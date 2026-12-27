@@ -41,8 +41,8 @@ impl Facts {
         now_ms: i64,
     ) -> Result<Self, IndexError> {
         let (docs, bytes) = if state.transitions.iter().any(Transition::counts) {
-            let (_, docs, bytes) = engine.stats_of(&meta.name)?;
-            (docs, bytes)
+            let held = engine.stats_of(&meta.name)?;
+            (held.docs(), held.bytes())
         } else {
             (0, 0)
         };

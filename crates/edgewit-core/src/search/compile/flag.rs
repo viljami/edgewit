@@ -43,19 +43,19 @@ pub(super) fn score(ctx: &Context<'_>, path: &str, flag: bool) -> f32 {
     weight(ctx, [doc_count, sum_total_term_freq, with_value], 1.0)
 }
 
-/// How many documents have a text in the field `path`, which is no `text`, and how many texts these are: one each.
+/// How many documents have a text in the field `path`, which is no `text`, and how many different ones each has, added up.
 pub(in crate::search) fn with_texts(ctx: &Context<'_>, path: &str) -> Counts {
     let read = |searcher: &Searcher| {
         let readers = searcher.segment_readers().iter();
-        let held = readers.map(|reader| with_value(reader, path).unwrap_or(0));
-        let held = held.sum();
-        Ok::<_, Infallible>([held, held, 0])
+        let held = readers.map(|reader| with_value(reader, path).unwrap_or_default());
+        let [documents, texts] = held.fold([0, 0], |[a, b], [c, d]| [a + c, b + d]);
+        Ok::<_, Infallible>([documents, texts, 0])
     };
     let Ok(counts) = ctx.counted(|| Key::Keyword(path.to_owned()), read);
     counts
 }
 
-/// The same of a match of `term` at `path`, where each document has one text at most.
+/// The same of a match of `term` at `path`, a field of whole texts.
 pub(super) fn of_term(ctx: &Context<'_>, path: &str, term: &Term, boost: f32) -> f32 {
     let [doc_count, held, _] = with_texts(ctx, path);
     weight(ctx, [doc_count, held, doc_freq(ctx, term)], boost)

@@ -6,7 +6,7 @@ use std::{fmt::Debug, sync::Arc};
 
 use serde_json::{Map, Value};
 
-use super::Engine;
+use super::{Engine, Held};
 use crate::{
     alias::{Action, Alias},
     catalog::IndexMeta,
@@ -24,13 +24,13 @@ const COLUMNS_ALONE: (u64, u64) = (14, 6);
 
 /// The cluster as seen by the engine of the node that runs ISM and rollups.
 pub trait Peers: Send + Sync + Debug {
-    /// The documents and bytes of `meta`'s primary shards, wherever they are. A primary that is away counts nothing, as
+    /// What `meta`'s primary shards hold, wherever they are. A primary that is away counts nothing, as
     /// in OpenSearch: an index that lost one can still be rolled over.
     ///
     /// # Errors
     ///
     /// The shards' sizes cannot be read.
-    fn stats(&self, meta: &IndexMeta) -> Result<(u64, u64), IndexError>;
+    fn stats(&self, meta: &IndexMeta) -> Result<Vec<Held>, IndexError>;
 
     /// The `aggregations` of a search of `expr` with `body`, over every shard.
     ///

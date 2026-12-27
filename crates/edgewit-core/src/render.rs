@@ -88,7 +88,10 @@ pub fn index(meta: &IndexMeta) -> Value {
         settings["plugins"]["rollup_index"] = json!("true");
     }
     if let Some(alias) = &meta.settings.rollover_alias {
-        settings["plugins"]["index_state_management"] = json!({ "rollover_alias": alias });
+        settings["plugins"]["index_state_management"]["rollover_alias"] = json!(alias);
+    }
+    if let Some(skip) = meta.settings.rollover_skip {
+        settings["plugins"]["index_state_management"]["rollover_skip"] = json!(skip.to_string());
     }
     if meta.closed {
         settings["verified_before_close"] = json!("true");

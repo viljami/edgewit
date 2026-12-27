@@ -3,6 +3,7 @@
 mod bodies;
 mod condition;
 mod fields;
+mod rollover;
 mod shrink;
 
 use serde_json::{Map, Value};
@@ -10,7 +11,7 @@ use serde_json::{Map, Value};
 pub(super) use self::bodies::{list, misplaced};
 use self::fields::nothing;
 use super::{
-    Action, ActionKind, IsmTemplate, Retry, Rollover, Snapshot, State, Transition, budget,
+    Action, ActionKind, IsmTemplate, Retry, Snapshot, State, Transition, budget,
     notification::Notification,
 };
 use crate::{
@@ -140,7 +141,7 @@ pub(super) fn parse_action(action: &Node) -> Result<Action, IndexError> {
             "replica_count" => ActionKind::ReplicaCount(fields::REPLICAS.parse(node)?),
             "index_priority" => ActionKind::IndexPriority(fields::PRIORITY.parse(node)?),
             "force_merge" => ActionKind::ForceMerge(fields::SEGMENTS.parse(node)?),
-            "rollover" => ActionKind::Rollover(parse_rollover(node)?),
+            "rollover" => ActionKind::Rollover(rollover::read(node)?),
             "snapshot" => ActionKind::Snapshot(parse_snapshot(node)?),
             "alias" => bodies::alias(node)?,
             "allocation" => bodies::allocation(node)?,
@@ -218,32 +219,6 @@ fn backoff(text: &str) -> Result<String, IndexError> {
         "No enum constant org.opensearch.indexmanagement.spi.indexstatemanagement.model.ActionRetry.Backoff.{}",
         text.to_uppercase()
     )))
-}
-
-fn parse_rollover(node: &Node) -> Result<Rollover, IndexError> {
-    let mut rollover = Rollover::default();
-    for field in bodies::object(node)? {
-        let (key, value) = (field.name.as_str(), &field.value);
-        match key {
-            "min_size" => {
-                let refusal = "RolloverAction minSize value must be greater than 0";
-                rollover.min_size = Some(size(key, value, refusal)?);
-            }
-            "min_primary_shard_size" => {
-                let refusal =
-                    "RolloverActionConfig minPrimaryShardSize value must be greater than 0";
-                rollover.min_primary_shard_size = Some(size(key, value, refusal)?);
-            }
-            "min_doc_count" => {
-                let refusal = "RolloverAction minDocs value must be greater than 0";
-                rollover.min_doc_count = Some(count(value, 1, refusal)?);
-            }
-            "min_index_age" => rollover.min_index_age = Some(time(key, value)?),
-            "copy_alias" => rollover.copy_alias = given::flag(value)?,
-            _ => return Err(invalid_field(key, "RolloverAction")),
-        }
-    }
-    Ok(rollover)
 }
 
 fn parse_transition(node: &Node) -> Result<Transition, IndexError> {

@@ -197,6 +197,7 @@ fn resolve_in(aggs: &[Agg], mappings: &Mappings, scope: &str) -> Result<Vec<Plan
         if let AggKind::Composite(composite) = &agg.kind {
             composite.check()?;
         }
+        super::matrix::check(agg, mappings)?;
         plan(agg, mappings, scope)
     });
     let plans: Vec<Plan> = resolved.collect::<Result<_, _>>()?;

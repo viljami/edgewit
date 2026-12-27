@@ -34,7 +34,7 @@ pub enum Shape {
 
 /// Which of a document's distances counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mode {
+pub enum Mode {
     Min,
     Max,
     Avg,
@@ -123,7 +123,11 @@ impl Shape {
 }
 
 impl Mode {
-    fn parse(name: &str) -> Result<Self, IndexError> {
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_argument_exception` for an unknown name.
+    pub fn parse(name: &str) -> Result<Self, IndexError> {
         Ok(match name.to_lowercase().as_str() {
             "min" => Self::Min,
             "max" => Self::Max,
@@ -149,7 +153,8 @@ impl Mode {
     }
 
     /// One of `distances`; 0 without any, so that a document without the field scores highest.
-    fn select(self, mut distances: Vec<f64>) -> f64 {
+    #[must_use]
+    pub fn select(self, mut distances: Vec<f64>) -> f64 {
         distances.sort_by(f64::total_cmp);
         let (Some(least), Some(most)) = (distances.first(), distances.last()) else {
             return 0.0;
