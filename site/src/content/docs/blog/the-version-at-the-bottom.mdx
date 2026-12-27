@@ -7,6 +7,12 @@ tags: [release]
 excerpt: 'Of 2,479 errors, the broken version had the fewest. One aggregation shows it alone.'
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Since then">
+[`children` and `parent`](../../guides/parents-and-children/) are there too (14.9.0), so Edgewit has every bucket aggregation of OpenSearch.
+</Aside>
+
 A shop answers 200,000 requests a day, and 2,479 of them with a 500. Which version of the app is to blame? The obvious
 question is a `terms` aggregation on the errors:
 

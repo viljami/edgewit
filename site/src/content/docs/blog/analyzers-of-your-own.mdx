@@ -7,6 +7,13 @@ tags: [release]
 excerpt: 'A part number has four spellings and one bearing. The settings that find it in OpenSearch now find it in Edgewit, word for word.'
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Since then">
+All 15 tokenizers of OpenSearch are in (12.2.0), and 65 of its 67 token filters. The other two need scripts. Lists of words can also
+come from [files](../../guides/custom-analyzers/#words-from-files) (19.8.0).
+</Aside>
+
 The label says `SKF-6204/2RS`. The buyer types `SKF62042RS`, or `6204`, or `2rs`. A standard analyzer has no idea that these
 belong together.
 

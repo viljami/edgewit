@@ -32,6 +32,46 @@ const TAGS = [
 		test: (path) => path.startsWith('/_edgewit'),
 	},
 	{
+		name: 'Machine learning',
+		description: 'Connectors, models, agents and their memory, under `/_plugins/_ml/`.',
+		test: (path) => /^\/(_plugins\/_ml)(\/|$)/.test(path),
+	},
+	{
+		name: 'Search quality',
+		description: 'Search experiments, learning to rank and user behavior insights.',
+		test: (path) => /^\/(_plugins\/_search_relevance|_plugins\/ubi|_plugins\/_ltr|_ltr)(\/|$)/.test(path),
+	},
+	{
+		name: 'Alerting',
+		description: 'Monitors, anomaly detectors and the channels that messages go to.',
+		test: (path) => /^\/(_plugins\/_alerting|_plugins\/_anomaly_detection|_plugins\/_notifications)(\/|$)/.test(path),
+	},
+	{
+		name: 'Index management',
+		description: 'Lifecycle policies, rollups, transforms, snapshot policies and replication from another cluster.',
+		test: (path) => /^\/(_plugins\/_ism|_plugins\/_rollup|_plugins\/_transform|_plugins\/_sm|_plugins\/_replication)(\/|$)/.test(path),
+	},
+	{
+		name: 'SQL and PPL',
+		description: 'Queries in SQL and in the Piped Processing Language.',
+		test: (path) => /^\/(_plugins\/_sql|_plugins\/_ppl)(\/|$)/.test(path),
+	},
+	{
+		name: 'Snapshots',
+		description: 'Repositories, snapshots, and shards in object storage.',
+		test: (path) => /^\/(_snapshot|_remotestore)(\/|$)/.test(path),
+	},
+	{
+		name: 'Ingest',
+		description: 'Ingest pipelines, and metrics from OpenTelemetry and Prometheus.',
+		test: (path) => /^\/_ingest\/|\/(_otlp|_prometheus)\//.test(path),
+	},
+	{
+		name: 'Nodes and _cat',
+		description: 'Nodes, tasks, and the tables of `_cat`.',
+		test: (path) => /^\/(_cat|_nodes|_tasks)(\/|$)/.test(path),
+	},
+	{
 		name: 'Bulk',
 		description: 'NDJSON `index`, `create`, `update` and `delete` actions, streamed with backpressure.',
 		docs: `${OPENSEARCH_DOCS}/document-apis/bulk/`,
@@ -41,17 +81,19 @@ const TAGS = [
 		name: 'Search',
 		description: 'Structured and full-text queries, sorting, paging and aggregations.',
 		docs: `${OPENSEARCH_DOCS}/search-apis/search/`,
-		test: (path) => path.endsWith('/_search') || path.endsWith('/_count'),
+		test: (path) =>
+			/\/(_search|_count|_msearch|_search_shards|_field_caps|_rank_eval|_render|_validate|_explain|_knn|_asynchronous_search)(\/|$)/.test(path),
 	},
 	{
 		name: 'Documents',
-		description: 'Index, create, get, update and delete single documents.',
+		description: 'Index, create, get, update and delete documents, one by one or by a query.',
 		docs: `${OPENSEARCH_DOCS}/document-apis/index/`,
-		test: (path) => /\/_(doc|create|update)(\/|$)/.test(path),
+		test: (path) =>
+			/\/_(doc|create|update|source|mget|reindex|delete_by_query|update_by_query|m?termvectors)(\/|$)/.test(path),
 	},
 	{
 		name: 'Indices',
-		description: 'Create, inspect and delete indices; mappings; refresh; `_cat/indices`.',
+		description: 'Indices, their mappings, settings, aliases and templates; data streams; synonyms; refresh.',
 		docs: `${OPENSEARCH_DOCS}/index-apis/index/`,
 		test: () => true,
 	},
@@ -139,7 +181,8 @@ document.tags = TAGS.map(({ name, description, docs }) => ({
 document.info.description = [
 	document.info.description,
 	`Every endpoint follows the OpenSearch documentation of the version \`GET /\` reports (${OPENSEARCH_VERSION}). ` +
-		'This reference is generated from the routes the server registers, so it lists exactly the endpoints that exist. ' +
+		'This reference is generated from the routes the server registers, so it lists only endpoints that exist. ' +
+		'Those of the security plugin, `/_plugins/_security/…`, are in the guide to users and roles. ' +
 		'A running server serves the same document at `/_edgewit/openapi.json` and an interactive page at `/_edgewit/docs`.',
 ].join('\n\n');
 document.servers = [{ url: 'http://localhost:9200', description: 'A local Edgewit' }];

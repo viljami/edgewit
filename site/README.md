@@ -22,20 +22,26 @@ npm run build      # static site in dist/
 | Sidebar, site URL | `astro.config.mjs` |
 | Benchmark numbers | `src/generated/benchmark.json`, generated; rendered by `src/components/` |
 | API reference | generated from `openapi/edgewit.json` |
+| OpenSearch API parity | `src/generated/parity.json`, generated; shown on the home page, the compatibility page and the README's badge (`parity.svg`) |
 
 ## Updating generated content
 
-Neither the API reference nor the benchmark numbers are written by hand.
+The API reference, the parity with OpenSearch's API and the benchmark numbers are not written by hand.
 
 - **API reference:** `npm run openapi` builds the server, starts it on a temporary data directory, saves
   `GET /_edgewit/openapi.json` to `openapi/edgewit.json`, and tidies it for the site (tags, unique operation ids,
   short summaries). To improve a description, change the handler's doc comment in `crates/edgewit`.
+- **OpenSearch API parity:** `npm run openapi` also runs `scripts/parity.mjs` (`npm run parity` alone, after a
+  `cargo build`). It starts the server, sends it every request of OpenSearch's official specification and counts those
+  that a handler answers. So a new endpoint raises the number by itself. The list of requests is
+  `openapi/opensearch-operations.json`. When Edgewit follows a new OpenSearch version, write it anew with
+  `scripts/opensearch-operations.py`, and give a new area its name in `src/components/parity.ts`.
 - **Benchmark numbers:** after a new `bench/compare/results/*.md` lands and `docs/benchmarks.md` links it as "The
   latest is ...", run `npm run bench`. The release post, the benchmarks page and the home page read every number from
   the JSON it writes. To use other files: `node scripts/bench-to-json.mjs <latest.md> [<baseline.md>]` (paths from the
   repository root). Ingest and memory numbers come from the newest of the two files that has an ingest table.
 
-CI does both before every build, so a deployed site always matches the commit it was built from.
+CI does all of this before every build, so a deployed site always matches the commit it was built from.
 
 ## Adding a change to the releases page
 

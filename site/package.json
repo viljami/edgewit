@@ -9,7 +9,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "bench": "node scripts/bench-to-json.mjs",
-    "openapi": "sh scripts/openapi.sh && node scripts/openapi-tidy.mjs"
+    "openapi": "sh scripts/openapi.sh && node scripts/openapi-tidy.mjs && npm run parity",
+    "parity": "node scripts/parity.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "0.43.3",

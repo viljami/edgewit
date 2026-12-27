@@ -9,6 +9,11 @@ excerpt: Find orders with one red item under 20, see which item it was, and coun
 
 import { Aside } from '@astrojs/starlight/components';
 
+<Aside type="note" title="Since then">
+Most `nested` queries no longer read `_source` (13.0.0): one that matches 23,483 of 200,000 documents takes 44 ms, before 1,881. Nor do
+queries for text in documents written since 19.13.0. The times below are those of 5.0.
+</Aside>
+
 An order has a list of items, a log line a list of tags with values, a trace a list of spans. "Orders with a red item
 under 20" is a question about one item, not about the order: a red shirt for 50 beside a blue hat for 10 is not an answer.
 OpenSearch has the `nested` field type for this. Edgewit accepted `nested` from the start, but ran the query on the whole

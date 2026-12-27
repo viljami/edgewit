@@ -4,7 +4,7 @@ description: Change every search of an index on the server. Add a filter, rename
 ---
 
 A search pipeline sits between an application and its indices. It changes a search before it runs, and the answer before it is
-sent. Edgewit has OpenSearch's pipelines with fifteen of its processors.
+sent. Edgewit has OpenSearch's pipelines with 18 of its processors.
 
 ## Hide what is discontinued
 
@@ -177,5 +177,5 @@ the pipeline sees only what the caller may see.
 
 ## Limits
 
-- `script` and `retrieval_augmented_generation` are refused when the pipeline is stored.
+- `script`, `hybrid_score_explanation`, `agentic_query_translator` and `agentic_context` are refused when the pipeline is stored.
 - **In a cluster,** upgrade every node before you store a pipeline.

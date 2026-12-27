@@ -19,8 +19,8 @@ Edgewit beside OpenSearch, not instead of it.
 | Vector or semantic search | For thousands to some hundred thousand vectors on a shard | [Vector search](../../guides/vector-search/) is exact and needs no memory of its own (12.1.0). The vectors come from a [model](../../guides/semantic-search/), also [inside Edgewit](../../guides/models-inside-edgewit/) (22.7.0), or you bring them. For millions, use OpenSearch |
 | Hundreds of nodes, or petabytes | No | Use OpenSearch |
 
-The [compatibility page](../../reference/compatibility/#not-supported-yet) lists every missing feature, and the
-[roadmap](../../project/roadmap/) says which come next.
+The [compatibility page](../../reference/compatibility/#not-supported-yet) lists the missing features, and its [table of
+the API](../../reference/compatibility/#api-parity) every request that Edgewit does not answer.
 
 ## Try it without risk
 

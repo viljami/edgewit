@@ -7,6 +7,13 @@ tags: [release]
 excerpt: 'A search for talo now finds taloissamme. Edgewit has 34 of OpenSearch''s 35 language analyzers, and gives the same stem for every word we compared. The 35th, Thai, came later.'
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Since then">
+The 35th, [Thai](../a-language-without-spaces/), is there (9.0.0), and so are [custom analyzers](../analyzers-of-your-own/),
+`stopwords` and `stem_exclusion` (7.7.0).
+</Aside>
+
 A Finnish house can be *talo*, *talon*, *talossa* or *taloissamme*. A search that compares whole words finds one of
 them. A language analyzer reduces each to its stem, `talo`, when it indexes a document and again when it reads a query,
 so one form finds the others.

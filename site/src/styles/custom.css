@@ -39,3 +39,48 @@
 .bench-table td.num {
 	white-space: nowrap;
 }
+
+.parity {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1rem 2rem;
+	margin-block: 0 2.5rem;
+	padding: 1.5rem;
+	border: 1px solid var(--sl-color-gray-5);
+	border-radius: 0.5rem;
+}
+.parity p {
+	margin: 0;
+}
+.parity-number {
+	font-size: clamp(3rem, 10vw, 4.5rem);
+	font-weight: 700;
+	line-height: 1;
+	color: var(--sl-color-text-accent);
+	font-variant-numeric: tabular-nums;
+}
+.parity-text {
+	flex: 1 1 18rem;
+	display: grid;
+	gap: 0.6rem;
+}
+.parity-title {
+	font-size: var(--sl-text-h4);
+	font-weight: 600;
+	color: var(--sl-color-white);
+}
+.parity-bar {
+	height: 0.5rem;
+	border-radius: 0.25rem;
+	background: var(--sl-color-gray-5);
+	overflow: hidden;
+}
+.parity-bar span {
+	display: block;
+	height: 100%;
+	background: var(--sl-color-accent);
+}
+.parity a {
+	color: var(--sl-color-text-accent);
+}

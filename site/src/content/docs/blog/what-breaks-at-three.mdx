@@ -7,6 +7,12 @@ tags: [release]
 excerpt: 'One in a hundred checkouts of a shop fails. The average hides when. Three statements over 50,000 requests lead to an hour of the night.'
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Since then">
+`JOIN` and subqueries work (22.1.0). Window functions are still missing.
+</Aside>
+
 A shop keeps its requests of November in an index: when, which path, the status, and how many milliseconds. We made up 50,000 of
 them and hid a fault inside. This is how to find it.
 

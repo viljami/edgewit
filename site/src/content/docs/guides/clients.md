@@ -173,8 +173,9 @@ Visualizations (area, bar, line, pie, metric, gauge, table, tag cloud and the ot
 Timeline and dashboards work, and every saved object lives in Edgewit.
 
 Edgewit answers `_plugins/_sql` and `_plugins/_ppl`, in a cluster too (14.8.0), but **Query Workbench** is not tested.
-[Alerting](../alerting/) and [notifications](../notifications/) have the plugins' APIs (10.0.0); their pages in Dashboards
-are not tested. The other plugins need OpenSearch plugins that Edgewit does not have.
+[Alerting](../alerting/) and [notifications](../notifications/) (10.0.0), [anomaly detection](../anomaly-detection/) (23.0.0), index
+management, [snapshots](../backups/) and [search experiments](../search-experiments/) (23.3.0) have the APIs of OpenSearch's plugins;
+their pages in Dashboards are not tested. Security analytics, observability and workload management need plugins that Edgewit does not have.
 
 A test in Edgewit's CI starts this Dashboards in Docker, waits until it is green, saves and loads index patterns,
 visualizations and a dashboard, and runs Discover's search, a visualization's aggregation and a Timeline expression
@@ -194,8 +195,8 @@ data source with these settings:
 - **Logs:** set the message and level fields if you use Explore's logs view.
 
 **Save & test** should answer "Index OK. Time field name OK." Lucene queries work in dashboards, Explore and alert
-rules, with every metric and bucket type the data source offers except `geohash_grid` and `nested`, which need field
-types Edgewit does not have. Use Lucene queries: CI does not test the data source's **PPL** mode. Scripts in **Moving Function** and
+rules, with every metric and bucket type the data source offers. CI runs all of them through Grafana but `geohash_grid` and `nested`,
+which Edgewit answers since 13.0.0 and 5.0.0. Use Lucene queries: CI does not test the data source's **PPL** mode either. Scripts in **Moving Function** and
 **Bucket Script** may use arithmetic on their variables and `MovingFunctions`, which covers the data source's own
 defaults.
 
