@@ -209,6 +209,7 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (workload::INTERVAL, Kind::Int(1000), "1000"),
     (workload::STREAK, Kind::Int(3), "3"),
     (workload::MOST, Kind::Int(i32::MIN), "100"),
+    (workload::MOST_RULES, Kind::Between(10, 500), "200"),
     (workload::CPU_REJECTION, Kind::Threshold(0.9), "0.8"),
     (workload::CPU_CANCELLATION, Kind::Threshold(0.95), "0.9"),
     (workload::MEMORY_REJECTION, Kind::Threshold(0.9), "0.8"),

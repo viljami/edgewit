@@ -87,7 +87,12 @@ impl Prepared {
             (id, keep)
         });
         accepted::check(&request.query)?;
-        let joined = admission::joined(&held.node);
+        let index = if request.indexless {
+            ""
+        } else {
+            &request.index
+        };
+        let joined = admission::joined(&held.node, index);
         let limit = joined.limit(cancel::asked(&request.query)?);
         let phases = phases::asked(&request.query)?;
         let as_int = options::total_as_int(&request.query)?;

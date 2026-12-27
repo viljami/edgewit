@@ -9,7 +9,9 @@ use std::{
 };
 
 use edgewit_core::error::IndexError;
-use edgewit_workload::{DEFAULT_GROUP, group::Group, groups::Groups, permits::Permits};
+use edgewit_workload::{
+    DEFAULT_GROUP, group::Group, groups::Groups, permits::Permits, rules::Rules,
+};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -26,6 +28,8 @@ pub const FILE: &str = "workload.json";
 pub struct Kept {
     #[serde(default)]
     pub groups: Groups,
+    #[serde(default)]
+    pub rules: Rules,
 }
 
 /// Workload management on this node.

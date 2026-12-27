@@ -69,6 +69,7 @@ pub async fn open(
     };
     let mut context = Context::open(Vec::new(), BTreeMap::new(), keep, Some(scroll));
     context.owner = owner;
+    context.asked.clone_from(&held.index);
     context.held = Some(held);
     body["_scroll_id"] = Value::String(parts::keep((cluster, engine), context).await?);
     Ok(body)

@@ -19,6 +19,7 @@ use edgewit_security::Subject;
 use edgewit_workload::{
     group::{Group, Mode},
     limits::Resource,
+    matching::Search,
     search_settings::{self, CANCEL_AFTER, TIMEOUT},
 };
 
@@ -79,6 +80,7 @@ pub(crate) fn headers() -> HeaderMap {
 }
 
 /// A search, and the group that it is in.
+#[derive(Clone)]
 pub(crate) struct Joined {
     place: Place,
     group: Option<Group>,
@@ -90,16 +92,41 @@ pub(super) fn current() -> Option<Joined> {
     Some(Joined::at(place))
 }
 
-/// The group of the search that starts here, on `node`.
-pub(crate) fn joined(node: &Arc<Node>) -> Joined {
-    current().unwrap_or_else(|| {
-        Joined::at(Place {
-            node: Arc::clone(node),
-            id: None,
-            user: None,
-            is_admitted: false,
-        })
-    })
+/// The group of the search of `indices`, a list as in its request, that starts here, on `node`: the one that its header
+/// names, or else the one that the rules find.
+pub(crate) fn joined(node: &Arc<Node>, indices: &str) -> Joined {
+    let place = CURRENT.try_with(Clone::clone).ok();
+    let mut place = place.unwrap_or_else(|| Place {
+        node: Arc::clone(node),
+        id: None,
+        user: None,
+        is_admitted: false,
+    });
+    if place.id.is_none() && !place.is_admitted {
+        place.id = place.found(indices);
+    }
+    Joined::at(place)
+}
+
+impl Place {
+    /// The id of the group that the rules put a search of `indices` in.
+    fn found(&self, indices: &str) -> Option<HeaderValue> {
+        let kept = self.node.workload.kept();
+        if kept.rules.is_empty() || Management::of(&self.node.settings) == Management::Disabled {
+            return None;
+        }
+        let principals = self.user.as_ref().map(|user| {
+            let roles = user.roles().iter().map(|role| format!("role|{role}"));
+            let name = format!("username|{}", user.user.name);
+            std::iter::once(name).chain(roles).collect()
+        });
+        let indices = indices.split(',').filter(|index| !index.is_empty());
+        let search = Search {
+            principals,
+            indices: indices.map(str::to_owned).collect(),
+        };
+        HeaderValue::from_str(kept.rules.group_of(&search)?).ok()
+    }
 }
 
 /// OpenSearch's 429.
@@ -132,7 +159,7 @@ impl Joined {
     }
 
     /// The id that the search counts under.
-    pub(super) fn id(&self) -> &str {
+    pub(crate) fn id(&self) -> &str {
         self.group
             .as_ref()
             .map_or(edgewit_workload::DEFAULT_GROUP, |group| &group.id)

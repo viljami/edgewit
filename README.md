@@ -126,7 +126,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-ml`, `crates/edgewit-encoder` | Connectors to models, and models that run inside Edgewit |
 | `crates/edgewit-agents`, `crates/edgewit-agent-memory` | Agents, and what they remember |
 | `crates/edgewit-ltr`, `crates/edgewit-relevance` | Learning to rank, and measuring search quality |
-| `crates/edgewit-workload` | Groups of searches, and what each may use |
+| `crates/edgewit-workload` | Groups of searches, what each may use, and the rules that put searches in them |
 | `crates/edgewit-find` | Searches over a few documents in memory, such as monitors and models |
 | `crates/edgewit-objectstore` | Snapshot repositories in S3, Azure and Google Cloud |
 | `crates/edgewit-metrics` | Reads OpenTelemetry and Prometheus metrics, one document for each data point |

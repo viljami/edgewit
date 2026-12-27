@@ -18,3 +18,13 @@ pub(super) fn action(method: &str, rest: &[&str]) -> Access {
     };
     cluster(&[action])
 }
+
+/// The action of `method` on `/_rules/` and `rest`.
+pub(super) fn rules(method: &str, rest: &[&str]) -> Access {
+    cluster(&[match (method, rest) {
+        ("GET" | "HEAD", _) => "cluster:admin/opensearch/rule/_get",
+        ("DELETE", _) => "cluster:admin/opensearch/rule/_delete",
+        (_, [_, _, ..]) => "cluster:admin/opensearch/rule/_update",
+        _ => "cluster:admin/opensearch/rule/_create",
+    }])
+}
