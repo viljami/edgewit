@@ -349,11 +349,14 @@ fn security_layer(
     // Audit logging (ADR 0076): audit.yml, or the stored audit configuration, sent where security.audit.type says.
     let audit = edgewit::security::store::load_audit(&config.security, &store)
         .map_err(|err| format!("security: {err}"))?;
+    let allowlist = edgewit::security::store::load_allowlist(&config.security, &store)
+        .map_err(|err| format!("security: {err}"))?;
     Ok(Arc::new(
         edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
             .with_authc(authc, &config.security.kerberos)?
             .on_node(node)
             .with_plugins(plugins)
+            .with_allowlist(allowlist)
             .with_tokens(
                 edgewit::security::tokens::Tokens::load(
                     &config.data_dir.join(edgewit::security::store::DIR),

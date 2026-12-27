@@ -7,6 +7,7 @@
 //! permission. Built-in (static) entries can never be changed: they come with each version.
 
 pub mod account;
+pub mod allowlist;
 pub mod audit;
 pub mod content;
 pub mod patch;
@@ -20,6 +21,12 @@ use crate::{
     model::{Kind, SecurityConfig},
     password::Policy,
 };
+
+/// The plugin's message for a change without a body.
+pub const NO_BODY: &str = "Request body required for this action.";
+
+/// The plugin's message for a list with an item that says nothing.
+const BLANK_ITEM: &str = "`null` or blank values are not allowed as json array elements";
 
 /// An answer: status and JSON body.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -295,6 +302,20 @@ fn mutable(name: &str, entry: &Value, caller: Caller) -> Result<(), Reply> {
         return Err(Reply::forbidden(&format!("Resource '{name}' is reserved.")));
     }
     Ok(())
+}
+
+/// What the plugin reads as a boolean: one, or its name as a text.
+fn boolean(value: &Value) -> Option<bool> {
+    match value {
+        Value::Bool(value) => Some(*value),
+        Value::String(text) => text.to_ascii_lowercase().parse().ok(),
+        _ => None,
+    }
+}
+
+/// Whether `item` of a list says nothing.
+fn is_blank(item: &Value) -> bool {
+    item.is_null() || item.as_str().is_some_and(|text| text.trim().is_empty())
 }
 
 fn flag(entry: &Value, key: &str) -> bool {

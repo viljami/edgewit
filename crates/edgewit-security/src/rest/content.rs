@@ -115,9 +115,7 @@ fn check_keys(ctx: &Context<'_>, content: &Map<String, Value>) -> Result<(), Rep
                     .iter()
                     .any(|item| item.as_str().is_none_or(|s| s.trim().is_empty()))
                 {
-                    return Err(Reply::error(
-                        "`null` or blank values are not allowed as json array elements",
-                    ));
+                    return Err(Reply::error(super::BLANK_ITEM));
                 }
                 None
             }
