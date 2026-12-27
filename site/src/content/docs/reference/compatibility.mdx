@@ -17,7 +17,7 @@ test that fails on OpenSearch is a wrong test. A version in parentheses is the r
 
 <Table name="endpoints" />
 
-Index paths take comma lists, `*` wildcards and `_all`, as in OpenSearch. The full, generated list with parameters
+Index paths take comma lists, `*` wildcards, `_all` and [exclusions](../../guides/clients/) such as `logs-*,-logs-old` (vNEXT), as in OpenSearch. The full, generated list with parameters
 is in the [API reference](../../api/).
 
 Edgewit adds a few endpoints of its own under `/_edgewit/`, a prefix OpenSearch never uses: the OpenAPI document

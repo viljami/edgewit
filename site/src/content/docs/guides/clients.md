@@ -37,6 +37,15 @@ The examples below leave out `-u "admin:$EDGEWIT_PASSWORD"` to stay short; add i
   curl "http://<host>:9200/logs-*/_search"                        # skips logs-archive
   curl "http://<host>:9200/logs-*/_search?expand_wildcards=all"   # searches it too
   ```
+- **Leave indices out of a wildcard** (vNEXT). After a wildcard, `-` takes a name or another wildcard out:
+
+  ```bash
+  curl "http://<host>:9200/logs-*,-logs-test*/_search"          # every logs-* index but the test ones
+  curl -X DELETE "http://<host>:9200/logs-*,-logs-2026-*"       # keeps those of 2026
+  ```
+
+  Earlier versions refused an excluded name with a 404, but passed over an excluded wildcard: that `DELETE` deleted the
+  indices of 2026 too.
 - **Say which indices a wildcard reaches** (12.0.0). `expand_wildcards` takes `open`, `closed`, `hidden`, `all` and `none`, and
   works on changes too:
 
