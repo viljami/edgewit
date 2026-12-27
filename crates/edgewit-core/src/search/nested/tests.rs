@@ -129,6 +129,20 @@ fn text_scores_alike_whether_few_or_many_objects_are_read() {
 }
 
 #[test]
+fn objects_have_the_id_that_a_search_shows() {
+    let index = index(&[json!({"c": {"k": "a"}})]);
+    let nested = json!({"path": "c", "query": {"match_all": {}}, "inner_hits": {}});
+    let object = |stored: Value| {
+        let body = json!({"query": {"nested": nested}, "stored_fields": stored});
+        let hits = index.search(&body, Restriction::default()).hits;
+        hits[0]["inner_hits"]["c"]["hits"]["hits"][0]["_id"].clone()
+    };
+
+    assert_eq!(object(json!("_none_")), Value::Null);
+    assert_eq!(object(json!([])), json!("0"));
+}
+
+#[test]
 fn deleted_documents_have_no_objects() {
     let index = index(&[json!({"c": {"k": "a"}}), json!({"c": {"k": "a"}})]);
     let (_, shard) = index.engine.index_for("a", "0").unwrap();

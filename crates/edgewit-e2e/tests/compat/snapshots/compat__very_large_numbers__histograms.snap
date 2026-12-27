@@ -1,0 +1,217 @@
+---
+source: crates/edgewit-e2e/tests/compat/very_large_numbers.rs
+expression: answers(asked).await
+---
+[
+  {
+    "answer": {
+      "reason": "Failed to advance histogram bucket key [9.007199254740992E15] with interval [1.0]",
+      "type": "illegal_argument_exception"
+    },
+    "asked": {
+      "histogram": {
+        "field": "long",
+        "interval": 1
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 9007199254740992.0
+        },
+        {
+          "doc_count": 1,
+          "key": 9007199254740994.0
+        },
+        {
+          "doc_count": 3,
+          "key": 9007199254740996.0
+        },
+        {
+          "doc_count": 1,
+          "key": 9007199254740998.0
+        },
+        {
+          "doc_count": 3,
+          "key": 9007199254741000.0
+        },
+        {
+          "doc_count": 1,
+          "key": 9007199254741002.0
+        },
+        {
+          "doc_count": 3,
+          "key": 9007199254741004.0
+        },
+        {
+          "doc_count": 1,
+          "key": 9007199254741006.0
+        },
+        {
+          "doc_count": 3,
+          "key": 9007199254741008.0
+        },
+        {
+          "doc_count": 1,
+          "key": 9007199254741010.0
+        },
+        {
+          "doc_count": 2,
+          "key": 9007199254741012.0
+        }
+      ]
+    },
+    "asked": {
+      "histogram": {
+        "field": "long",
+        "interval": 1,
+        "min_doc_count": 1
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 9007199254740990.0
+        },
+        {
+          "doc_count": 1,
+          "key": 9007199254740992.0
+        },
+        {
+          "doc_count": 4,
+          "key": 9007199254740996.0
+        },
+        {
+          "doc_count": 3,
+          "key": 9007199254741000.0
+        },
+        {
+          "doc_count": 4,
+          "key": 9007199254741002.0
+        },
+        {
+          "doc_count": 1,
+          "key": 9007199254741004.0
+        },
+        {
+          "doc_count": 4,
+          "key": 9007199254741008.0
+        },
+        {
+          "doc_count": 2,
+          "key": 9007199254741012.0
+        }
+      ]
+    },
+    "asked": {
+      "histogram": {
+        "field": "long",
+        "interval": 3
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 9007199254740990.0
+        },
+        {
+          "doc_count": 4,
+          "key": 9007199254740996.0
+        },
+        {
+          "doc_count": 7,
+          "key": 9007199254741000.0
+        },
+        {
+          "doc_count": 4,
+          "key": 9007199254741004.0
+        },
+        {
+          "doc_count": 3,
+          "key": 9007199254741010.0
+        },
+        {
+          "doc_count": 0,
+          "key": 9007199254741016.0
+        },
+        {
+          "doc_count": 0,
+          "key": 9007199254741020.0
+        },
+        {
+          "doc_count": 0,
+          "key": 9007199254741024.0
+        },
+        {
+          "doc_count": 0,
+          "key": 9007199254741030.0
+        },
+        {
+          "doc_count": 0,
+          "key": 9007199254741036.0
+        },
+        {
+          "doc_count": 0,
+          "key": 9007199254741040.0
+        }
+      ]
+    },
+    "asked": {
+      "histogram": {
+        "extended_bounds": {
+          "max": 9007199254741040,
+          "min": 9007199254740990
+        },
+        "field": "long",
+        "interval": 5
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 2,
+          "key": 9007199254740990.0,
+          "key_as_string": "9007199254740990.0"
+        },
+        {
+          "doc_count": 4,
+          "key": 9007199254740996.0,
+          "key_as_string": "9007199254740996.0"
+        },
+        {
+          "doc_count": 7,
+          "key": 9007199254741000.0,
+          "key_as_string": "9007199254741000.0"
+        },
+        {
+          "doc_count": 4,
+          "key": 9007199254741004.0,
+          "key_as_string": "9007199254741004.0"
+        },
+        {
+          "doc_count": 3,
+          "key": 9007199254741010.0,
+          "key_as_string": "9007199254741010.0"
+        }
+      ]
+    },
+    "asked": {
+      "histogram": {
+        "field": "long",
+        "format": "0.0",
+        "interval": 5
+      }
+    }
+  }
+]

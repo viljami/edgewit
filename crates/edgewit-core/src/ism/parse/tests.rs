@@ -60,17 +60,46 @@ fn a_rollup_says_what_edgewit_does_not_support(#[case] key: &str, #[case] value:
     assert_eq!(error.reason, text);
 }
 
-/// OpenSearch refuses both; stored policies of Edgewit may have them.
-#[rstest]
-#[case("null", 0)]
-#[case(r#"{"close": {}}"#, 1)]
-fn actions_may_be_no_list(#[case] actions: &str, #[case] count: usize) {
-    let policy = format!(
-        "{{\"policy\": {{\"description\": \"x\", \"default_state\": \"s\", \
-         \"states\": [{{\"name\": \"s\", \"actions\": {actions}}}]}}}}"
+/// OpenSearch passes over it, and then misses the `count`.
+#[test]
+fn an_unknown_name_in_a_retry_is_refused() {
+    let action = r#"{"retry": {"count": 1, "tries": 2}, "delete": {}}"#;
+    let error = Policy::parse("p", policy(action).as_bytes(), 0).unwrap_err();
+    assert_eq!(error.reason, "Invalid field: [tries] found in ActionRetry.");
+}
+
+/// Edgewit's own condition.
+#[test]
+fn a_total_size_is_more_than_nothing() {
+    let transition =
+        r#""transitions": [{"state_name": "s", "conditions": {"max_total_size": "0b"}}]"#;
+    let policy = policy(r#"{"delete": {}}"#).replace(r#""transitions": []"#, transition);
+    let error = Policy::parse("p", policy.as_bytes(), 0).unwrap_err();
+    assert_eq!(
+        error.reason,
+        "Transition total size condition must be greater than 0"
     );
-    let policy = Policy::parse("p", policy.as_bytes(), 0).unwrap();
-    assert_eq!(policy.states[0].actions.len(), count);
+}
+
+/// States with OpenSearch 3.10.1's answers, as in [`LIST`].
+#[test]
+fn a_state_is_read_as_listed() {
+    let list: Vec<(String, Value)> = serde_json::from_str(include_str!("states.json")).unwrap();
+    let mut others = Vec::new();
+    for (given, expected) in &list {
+        let policy = format!(
+            "{{\"policy\": {{\"description\": \"x\", \"default_state\": \"s\", \"states\": \
+             [{{\"name\": \"s\", {given}}}]}}}}"
+        );
+        let found = match Policy::parse("p", policy.as_bytes(), 0) {
+            Ok(policy) => policy.render(1)["states"][0].clone(),
+            Err(error) => told(&error),
+        };
+        if found != *expected {
+            others.push(format!("{given}\n  {expected}\n  {found}"));
+        }
+    }
+    assert!(others.is_empty(), "{}", others.join("\n"));
 }
 
 /// Conditions of a transition and `error_notification` with OpenSearch 3.10.1's answers, as in [`LIST`].

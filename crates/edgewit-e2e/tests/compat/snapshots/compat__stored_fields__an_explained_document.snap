@@ -1,0 +1,286 @@
+---
+source: crates/edgewit-e2e/tests/compat/stored_fields.rs
+expression: found
+---
+[
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "_source": {
+          "k": "b",
+          "n": 1
+        },
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&_source=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "_source": {
+          "n": 1
+        },
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&_source=n",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "_source": {
+          "k": "b",
+          "n": 1
+        },
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&_source=",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&_source=false",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "_source": {
+          "n": 1
+        },
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&_source_includes=n",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "_source": {
+          "k": "b"
+        },
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&_source_excludes=n",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "fields": {
+          "k": [
+            "b"
+          ]
+        },
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&stored_fields=k",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_seq_no": 0,
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&stored_fields=",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&stored_fields=*",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&stored_fields=_none_",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "_source": {
+          "k": "b",
+          "n": 1
+        },
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&stored_fields=_source",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "_source": {
+          "n": 1
+        },
+        "fields": {
+          "k": [
+            "b"
+          ]
+        },
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&stored_fields=k&_source=n",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "fields": {
+          "k": [
+            "b"
+          ]
+        },
+        "found": true
+      },
+      "matched": true
+    },
+    "request": "GET /ID/_explain/0?routing=r&stored_fields=k&_source=false",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "field [o] isn't a leaf field",
+        "root_cause": [
+          {
+            "reason": "field [o] isn't a leaf field",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "request": "GET /ID/_explain/0?routing=r&stored_fields=o",
+    "status": 400
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "get": {
+        "_primary_term": 1,
+        "_routing": "r",
+        "_seq_no": 0,
+        "_source": {
+          "n": 1
+        },
+        "found": true
+      },
+      "matched": false
+    },
+    "request": "GET /ID/_explain/0?routing=r&_source=n",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "nope",
+      "_index": "ID",
+      "matched": false
+    },
+    "request": "GET /ID/_explain/nope?_source=n",
+    "status": 404
+  }
+]

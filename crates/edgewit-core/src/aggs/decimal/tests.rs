@@ -172,3 +172,19 @@ fn shows_exponents_as_java_does(#[case] pattern: &str, #[case] shown: &str) {
 fn shows_whole_numbers(#[case] pattern: &str, #[case] value: i64, #[case] shown: &str) {
     assert_eq!(Decimal::parse(pattern).unwrap().show_whole(value), shown);
 }
+
+/// As Java 25 writes them: fewer digits the wider the step between two doubles is.
+#[rstest]
+#[case::every_number(9_007_199_254_740_991.0, "9007199254740991.0")]
+#[case::no_longer_every(9_007_199_254_740_992.0, "9007199254740992.0")]
+#[case::all_digits(180_143_985_094_820_064.0, "180143985094820064.0")]
+#[case::one_less(288_230_376_151_711_744.0, "288230376151711740.0")]
+#[case::one_less_rounded_up(1_152_921_504_606_846_976.0, "1152921504606846980.0")]
+#[case::two_less(2_305_843_009_213_693_952.0, "2305843009213694000.0")]
+#[case::two_less_rounded_down(4_611_686_018_427_387_904.0, "4611686018427387900.0")]
+#[case::the_last_of_a_long(9_223_372_036_854_774_784.0, "9223372036854774800.0")]
+#[case::past_a_long(9_223_372_036_854_775_808.0, "9223372036854776000.0")]
+#[case::unsigned(18_446_744_073_709_551_616.0, "18446744073709552000.0")]
+fn very_large_numbers_end_in_zeros(#[case] value: f64, #[case] shown: &str) {
+    assert_eq!(Decimal::parse("0.0").unwrap().show(value), shown);
+}

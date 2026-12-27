@@ -38,7 +38,7 @@ fn lasting(value: Value) -> Value {
 }
 
 /// Asks each of `requests`, with `ID` for the name `id`, and gives the answers in order with their status.
-async fn answers(id: &str, requests: &[(&str, &str, Value)]) -> Vec<Value> {
+pub async fn answers(id: &str, requests: &[(&str, &str, Value)]) -> Vec<Value> {
     let mut answers = Vec::new();
     for (method, path, body) in requests {
         let body = match body {

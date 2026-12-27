@@ -1,0 +1,412 @@
+---
+source: crates/edgewit-e2e/tests/compat/very_large_numbers.rs
+expression: answers(asked).await
+---
+[
+  {
+    "answer": {
+      "value": 0.0,
+      "value_as_string": "0.0"
+    },
+    "asked": {
+      "min": {
+        "field": "unsigned"
+      }
+    }
+  },
+  {
+    "answer": {
+      "value": 0.0,
+      "value_as_string": "0.0"
+    },
+    "asked": {
+      "min": {
+        "field": "unsigned",
+        "format": "#,##0.0"
+      }
+    }
+  },
+  {
+    "answer": {
+      "value": 18446744073709552000.0,
+      "value_as_string": "1.8446744073709552E19"
+    },
+    "asked": {
+      "max": {
+        "field": "unsigned"
+      }
+    }
+  },
+  {
+    "answer": {
+      "value": 18446744073709552000.0,
+      "value_as_string": "18,446,744,073,709,552,000.0"
+    },
+    "asked": {
+      "max": {
+        "field": "unsigned",
+        "format": "#,##0.0"
+      }
+    }
+  },
+  {
+    "answer": {
+      "value": 9223372036854776000.0,
+      "value_as_string": "9.223372036854776E18"
+    },
+    "asked": {
+      "avg": {
+        "field": "unsigned"
+      }
+    }
+  },
+  {
+    "answer": {
+      "value": 9223372036854776000.0,
+      "value_as_string": "9,223,372,036,854,776,000.0"
+    },
+    "asked": {
+      "avg": {
+        "field": "unsigned",
+        "format": "#,##0.0"
+      }
+    }
+  },
+  {
+    "answer": {
+      "value": 184467440737095500000.0,
+      "value_as_string": "1.844674407370955E20"
+    },
+    "asked": {
+      "sum": {
+        "field": "unsigned"
+      }
+    }
+  },
+  {
+    "answer": {
+      "value": 184467440737095500000.0,
+      "value_as_string": "184,467,440,737,095,500,000.0"
+    },
+    "asked": {
+      "sum": {
+        "field": "unsigned",
+        "format": "#,##0.0"
+      }
+    }
+  },
+  {
+    "answer": {
+      "avg": 9223372036854776000.0,
+      "avg_as_string": 9223372036854776000.0,
+      "count": 20,
+      "max": 18446744073709552000.0,
+      "max_as_string": 18446744073709552000.0,
+      "min": 0.0,
+      "min_as_string": 0.0,
+      "sum": 184467440737095500000.0,
+      "sum_as_string": 184467440737095500000.0
+    },
+    "asked": {
+      "stats": {
+        "field": "unsigned"
+      }
+    }
+  },
+  {
+    "answer": {
+      "avg": 9223372036854776000.0,
+      "avg_as_string": "9,223,372,036,854,776,000.0",
+      "count": 20,
+      "max": 18446744073709552000.0,
+      "max_as_string": "18,446,744,073,709,552,000.0",
+      "min": 0.0,
+      "min_as_string": "0.0",
+      "sum": 184467440737095500000.0,
+      "sum_as_string": "184,467,440,737,095,500,000.0"
+    },
+    "asked": {
+      "stats": {
+        "field": "unsigned",
+        "format": "#,##0.0"
+      }
+    }
+  },
+  {
+    "answer": {
+      "avg": 9223372036854776000.0,
+      "avg_as_string": 9223372036854776000.0,
+      "count": 20,
+      "max": 18446744073709552000.0,
+      "max_as_string": 18446744073709552000.0,
+      "min": 0.0,
+      "min_as_string": 0.0,
+      "std_deviation": 9223372036854776000.0,
+      "std_deviation_as_string": "9.223372036854776E18",
+      "std_deviation_bounds": {
+        "lower": -9223372036854776000.0,
+        "lower_population": -9223372036854776000.0,
+        "lower_sampling": -9702588049226330000.0,
+        "upper": 27670116110564327000.0,
+        "upper_population": 27670116110564327000.0,
+        "upper_sampling": 28149332122935880000.0
+      },
+      "std_deviation_bounds_as_string": {
+        "lower": "-9.223372036854776E18",
+        "lower_population": "-9.223372036854776E18",
+        "lower_sampling": "-9.70258804922633E18",
+        "upper": "2.7670116110564327E19",
+        "upper_population": "2.7670116110564327E19",
+        "upper_sampling": "2.814933212293588E19"
+      },
+      "std_deviation_population": 9223372036854776000.0,
+      "std_deviation_population_as_string": "9.223372036854776E18",
+      "std_deviation_sampling": 9462980043040553000.0,
+      "std_deviation_sampling_as_string": "9.462980043040553E18",
+      "sum": 184467440737095500000.0,
+      "sum_as_string": 184467440737095500000.0,
+      "sum_of_squares": 3402823669209384600000000000000000000000.0,
+      "sum_of_squares_as_string": 3402823669209384600000000000000000000000.0,
+      "variance": 85070591730234620000000000000000000000.0,
+      "variance_as_string": 85070591730234620000000000000000000000.0,
+      "variance_population": 85070591730234620000000000000000000000.0,
+      "variance_population_as_string": 85070591730234620000000000000000000000.0,
+      "variance_sampling": 89547991294983800000000000000000000000.0,
+      "variance_sampling_as_string": 89547991294983800000000000000000000000.0
+    },
+    "asked": {
+      "extended_stats": {
+        "field": "unsigned"
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 10,
+          "key": 0.0,
+          "key_as_string": "0.0"
+        },
+        {
+          "doc_count": 10,
+          "key": 10000000000000000000.0,
+          "key_as_string": "1.0E19"
+        }
+      ]
+    },
+    "asked": {
+      "histogram": {
+        "field": "unsigned",
+        "interval": 10000000000000000000.0
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 10,
+          "key": 0.0,
+          "key_as_string": "0"
+        },
+        {
+          "doc_count": 10,
+          "key": 10000000000000000000.0,
+          "key_as_string": "10000000000000000000"
+        }
+      ]
+    },
+    "asked": {
+      "histogram": {
+        "field": "unsigned",
+        "format": "0",
+        "interval": 10000000000000000000.0
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 0
+        },
+        {
+          "doc_count": 1,
+          "key": 2
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 18
+    },
+    "asked": {
+      "terms": {
+        "field": "unsigned",
+        "size": 2
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 18446744073709551534,
+          "key_as_string": "18446744073709551534"
+        },
+        {
+          "doc_count": 1,
+          "key": 18446744073709551532,
+          "key_as_string": "18446744073709551532"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 18
+    },
+    "asked": {
+      "terms": {
+        "field": "unsigned",
+        "format": "0.0",
+        "order": {
+          "_key": "desc"
+        },
+        "size": 2
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 3,
+          "key": "*-5.0",
+          "to": 5.0,
+          "to_as_string": 5.0
+        },
+        {
+          "doc_count": 10,
+          "from": 10000000000000000000.0,
+          "from_as_string": 10000000000000000000.0,
+          "key": "1.0E19-*"
+        }
+      ]
+    },
+    "asked": {
+      "range": {
+        "field": "unsigned",
+        "ranges": [
+          {
+            "to": 5
+          },
+          {
+            "from": 10000000000000000000.0
+          }
+        ]
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 3,
+          "key": "*-5.0",
+          "to": 5.0,
+          "to_as_string": "5.0"
+        },
+        {
+          "doc_count": 10,
+          "from": 10000000000000000000.0,
+          "from_as_string": "10000000000000000000.0",
+          "key": "10000000000000000000.0-*"
+        }
+      ]
+    },
+    "asked": {
+      "range": {
+        "field": "unsigned",
+        "format": "0.0",
+        "ranges": [
+          {
+            "to": 5
+          },
+          {
+            "from": 10000000000000000000.0
+          }
+        ]
+      }
+    }
+  },
+  {
+    "answer": {
+      "doc_count": 0,
+      "none": {
+        "value": null
+      },
+      "nothing": {
+        "avg": null,
+        "count": 0,
+        "max": null,
+        "min": null,
+        "sum": 0.0
+      }
+    },
+    "asked": {
+      "aggs": {
+        "none": {
+          "max": {
+            "field": "unsigned"
+          }
+        },
+        "nothing": {
+          "stats": {
+            "field": "unsigned"
+          }
+        }
+      },
+      "filter": {
+        "term": {
+          "long": 1
+        }
+      }
+    }
+  },
+  {
+    "answer": {
+      "value": 180143985094820100.0,
+      "value_as_string": "180,143,985,094,820,064"
+    },
+    "asked": {
+      "sum": {
+        "field": "long",
+        "format": "#,##0.###"
+      }
+    }
+  },
+  {
+    "answer": {
+      "buckets": [
+        {
+          "doc_count": 1,
+          "key": 9007199254740993,
+          "key_as_string": "9007199254740993.0"
+        },
+        {
+          "doc_count": 1,
+          "key": 9007199254740994,
+          "key_as_string": "9007199254740994.0"
+        }
+      ],
+      "doc_count_error_upper_bound": 0,
+      "sum_other_doc_count": 18
+    },
+    "asked": {
+      "terms": {
+        "field": "long",
+        "format": "0.0",
+        "size": 2
+      }
+    }
+  }
+]

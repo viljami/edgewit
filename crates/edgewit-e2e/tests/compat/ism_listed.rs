@@ -17,6 +17,7 @@ const ACTIONS: &str = include_str!("../../../edgewit-core/src/ism/parse/actions.
 const CONDITIONS: &str = include_str!("../../../edgewit-core/src/ism/parse/conditions.json");
 const ERROR_NOTIFICATIONS: &str =
     include_str!("../../../edgewit-core/src/ism/parse/error_notifications.json");
+const STATES: &str = include_str!("../../../edgewit-core/src/ism/parse/states.json");
 const REQUESTS: &str = include_str!("../../../edgewit-core/src/ism/change/requests.json");
 const TRANSFORMS: &str = include_str!("../../../edgewit/src/ism/transforms.json");
 
@@ -54,6 +55,12 @@ async fn a_condition_is_read_and_shown_as_listed() {
         "\"actions\": [], \"transitions\": [{\"state_name\": \"s\", \"conditions\": GIVEN}]";
     let shown = "/states/0/transitions/0/conditions";
     in_a_policy(CONDITIONS, ("", transitions), shown, true).await;
+}
+
+/// ADR 0369.
+#[tokio::test]
+async fn a_state_is_read_and_shown_as_listed() {
+    in_a_policy(STATES, ("", "GIVEN"), "/states/0", true).await;
 }
 
 #[tokio::test]
