@@ -369,6 +369,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `plugins.ml_commons.allow_registering_model_via_url` | `false` | Whether [models of your own](../models-inside-edgewit/#on-a-machine-without-internet) can be registered (22.7.0) |
 | `plugins.ml_commons.trusted_url_regex` | any web address or file | The addresses that they may come from, as a regular expression (22.7.0) |
 | `plugins.ml_commons.agent_framework_enabled` | `true` | Whether there are [agents](../agents/) and their tools (23.5.0) |
+| `plugins.neural_search.stats_enabled` | `false` | Whether nodes [count how often neural search is used](../semantic-search/#how-often-it-is-used) (vNEXT) |
 | `plugins.ml_commons.agentic_memory_enabled` | `true` | Whether there are [containers for the memory of agents](../agent-memory/) (23.5.0) |
 | `plugins.ml_commons.memory.retention_enabled` | `false` | Whether [memories run out](../agent-memory/#memories-that-run-out) (23.7.0) |
 | `plugins.ml_commons.memory.retention_job_interval_hours`, `….retention_job_throttle_seconds` | `24`, `5` | The hours between two runs, 1 to 168, and the seconds that a run rests after each container that lost something, 1 to 60 (23.7.0) |
