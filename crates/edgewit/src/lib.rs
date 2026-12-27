@@ -109,6 +109,7 @@ pub mod search_templates;
 pub mod searchable;
 pub mod secret_file;
 pub mod security;
+pub mod security_analytics;
 pub mod segments;
 mod sent_on;
 mod serve;
@@ -370,7 +371,7 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     let router = relevance::routes(ltr::routes(detectors::routes(decommission::routes(
         weighted::routes(router),
     ))));
-    let router = nodes::routes::routes(router);
+    let router = security_analytics::routes(nodes::routes::routes(router));
     cat::routes::routes(ml::routes(transforms::routes(alerting::routes(
         notifications::routes(observability::routes(geojson::routes(ip2geo::routes(
             forward::routes(ccr::routes(router)),

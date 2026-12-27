@@ -24,40 +24,77 @@ use crate::{
     sm_jobs::encode,
 };
 
+/// The indices of the alerts and findings of monitors, or of the detectors of security analytics.
+#[derive(Debug)]
+pub struct Shelf {
+    /// The alerts that are open.
+    open: &'static str,
+    /// The start of the names of those with the alerts that are over, one for each month.
+    history: &'static str,
+    /// The start of the names of those with the findings of each month.
+    findings: &'static str,
+}
+
+pub static OF_MONITORS: Shelf = Shelf {
+    open: OPEN,
+    history: HISTORY,
+    findings: finding::HISTORY,
+};
+
+pub static OF_DETECTORS: Shelf = Shelf {
+    open: ".opensearch-sap-alerts",
+    history: ".opensearch-sap-alerts-history-",
+    findings: ".opensearch-sap-findings-",
+};
+
 /// How long alerts are kept after they are over.
 const KEPT: i64 = 60 * 24 * 60 * 60 * 1000;
 
 /// Finds alerts with the search `body`, in all their indices. Without the indices there are none.
-pub async fn find(api: &Router, body: &Value) -> Result<Value, Failed> {
-    let path = format!("/{OPEN},{HISTORY}*/_search?ignore_unavailable=true&expand_wildcards=all");
+pub async fn find(api: &Router, shelf: &Shelf, body: &Value) -> Result<Value, Failed> {
+    let Shelf { open, history, .. } = shelf;
+    let path = format!("/{open},{history}*/_search?ignore_unavailable=true&expand_wildcards=all");
+    send(api.clone(), Method::POST, &path, Some(body)).await
+}
+
+/// Finds findings with the search `body`.
+pub async fn find_findings(api: &Router, shelf: &Shelf, body: &Value) -> Result<Value, Failed> {
+    let findings = shelf.findings;
+    let path = format!("/{findings}*/_search?ignore_unavailable=true&expand_wildcards=all");
     send(api.clone(), Method::POST, &path, Some(body)).await
 }
 
 /// The alerts of the monitor `id` that are not over.
 pub async fn open(api: &Router, id: &str) -> Result<Vec<Alert>, Failed> {
     let body = json!({"query": {"term": {"monitor_id": id}}, "size": MAX_ALERTS});
-    read(api, &body).await
+    read(api, &OF_MONITORS, &body).await
 }
 
 /// Those that are `named` and whose `field` is `id`: of a monitor or a workflow.
 pub async fn named(
     api: &Router,
+    shelf: &Shelf,
     id: &str,
     (field, named): (&str, &[&str]),
 ) -> Result<Vec<Alert>, Failed> {
     let of_monitor = json!({"term": {field: id}});
     let query = json!({"bool": {"filter": [of_monitor, {"terms": {"id": named}}]}});
-    read(api, &json!({"query": query, "size": MAX_ALERTS})).await
+    read(api, shelf, &json!({"query": query, "size": MAX_ALERTS})).await
 }
 
 /// The open alerts of a document-level monitor that its next run may end: about failures, and of triggers that are none
 /// of `triggers`. There can be any number of the others.
-pub async fn passing(api: &Router, id: &str, triggers: &[&str]) -> Result<Vec<Alert>, Failed> {
+pub async fn passing(
+    api: &Router,
+    shelf: &Shelf,
+    id: &str,
+    triggers: &[&str],
+) -> Result<Vec<Alert>, Failed> {
     let query = json!({"bool": {
         "filter": {"term": {"monitor_id": id}},
         "must_not": {"terms": {"trigger_id": triggers}},
     }});
-    read(api, &json!({"query": query, "size": MAX_ALERTS})).await
+    read(api, shelf, &json!({"query": query, "size": MAX_ALERTS})).await
 }
 
 /// How far the monitor `id` looked; `None` when nobody knows.
@@ -73,7 +110,12 @@ pub async fn positions(api: &Router, id: &str) -> Result<Option<Positions>, Fail
 /// The alerts of the workflow `id` that are not over.
 pub async fn of_workflow(api: &Router, id: &str) -> Result<Vec<Alert>, Failed> {
     let query = json!({"bool": {"filter": [of_workflows(), {"term": {"workflow_id": id}}]}});
-    read(api, &json!({"query": query, "size": MAX_ALERTS})).await
+    read(
+        api,
+        &OF_MONITORS,
+        &json!({"query": query, "size": MAX_ALERTS}),
+    )
+    .await
 }
 
 /// The open alerts whose monitor or workflow is none of `known`, at most [`MAX_ALERTS`] of them.
@@ -88,7 +130,24 @@ pub async fn left_behind(api: &Router, known: &Monitors) -> Result<Vec<Alert>, F
         "must_not": {"terms": {"workflow_id": workflows}},
     }});
     let query = json!({"bool": {"should": [of_none, of_no_workflow]}});
-    read(api, &json!({"query": query, "size": MAX_ALERTS})).await
+    read(
+        api,
+        &OF_MONITORS,
+        &json!({"query": query, "size": MAX_ALERTS}),
+    )
+    .await
+}
+
+/// The open alerts whose detector is none of `known`, at most [`MAX_ALERTS`] of them.
+pub async fn left_by_detectors(api: &Router, known: &Monitors) -> Result<Vec<Alert>, Failed> {
+    let detectors: Vec<&String> = known.detectors.keys().collect();
+    let query = json!({"bool": {"must_not": {"terms": {"monitor_id": detectors}}}});
+    read(
+        api,
+        &OF_DETECTORS,
+        &json!({"query": query, "size": MAX_ALERTS}),
+    )
+    .await
 }
 
 /// Finds the alerts of workflows, which have no monitor.
@@ -96,8 +155,8 @@ fn of_workflows() -> Value {
     json!({"term": {"monitor_id": ""}})
 }
 
-async fn read(api: &Router, body: &Value) -> Result<Vec<Alert>, Failed> {
-    let path = format!("/{OPEN}/_search?ignore_unavailable=true");
+async fn read(api: &Router, shelf: &Shelf, body: &Value) -> Result<Vec<Alert>, Failed> {
+    let path = format!("/{}/_search?ignore_unavailable=true", shelf.open);
     let answer = send(api.clone(), Method::POST, &path, Some(body)).await?;
     let hits = answer["hits"]["hits"].as_array().into_iter().flatten();
     hits.map(|hit| serde_json::from_value(hit["_source"].clone()).map_err(Failed::without_answer))
@@ -108,10 +167,11 @@ async fn read(api: &Router, body: &Value) -> Result<Vec<Alert>, Failed> {
 pub async fn save(
     api: &Router,
     engine: &Engine,
+    shelf: &'static Shelf,
     (before, after): (&[Alert], &[Alert]),
     now: i64,
 ) -> Result<(), Failed> {
-    let mut lines = Lines::default();
+    let mut lines = Lines::on(shelf);
     lines.alerts(before, after, now)?;
     lines.write(api, engine).await
 }
@@ -133,12 +193,16 @@ pub fn without_trigger(open: &[Alert], triggers: &[Trigger], now: i64) -> Vec<Al
 
 /// Ends the alerts whose monitor is gone, and deletes the months whose alerts, findings and comments are older than [`KEPT`].
 pub async fn tidy(api: &Router, engine: &Engine, known: &Monitors, now: i64) -> Result<(), Failed> {
-    let before = left_behind(api, known).await?;
-    let mut after = before.clone();
-    for alert in &mut after {
-        alert.ends(State::Deleted, now);
+    for (shelf, before) in [
+        (&OF_MONITORS, left_behind(api, known).await?),
+        (&OF_DETECTORS, left_by_detectors(api, known).await?),
+    ] {
+        let mut after = before.clone();
+        for alert in &mut after {
+            alert.ends(State::Deleted, now);
+        }
+        save(api, engine, shelf, (&before, &after), now).await?;
     }
-    save(api, engine, (&before, &after), now).await?;
     let indices = engine.catalog().list();
     for index in indices.iter().filter(|index| is_old(&index.name, now)) {
         send(
@@ -154,13 +218,13 @@ pub async fn tidy(api: &Router, engine: &Engine, known: &Monitors, now: i64) -> 
 
 /// Whether the index `name` has the alerts, findings or comments of a month that ended longer than [`KEPT`] before `now`.
 fn is_old(name: &str, now: i64) -> bool {
-    [HISTORY, finding::HISTORY, comment::HISTORY]
-        .into_iter()
-        .any(|start| {
-            // A month later than the oldest that is kept sorts after it.
-            let oldest = history_at(start, now - KEPT);
-            name.starts_with(start) && name.len() == oldest.len() && *name < *oldest
-        })
+    let of_shelves = [&OF_MONITORS, &OF_DETECTORS].into_iter();
+    let of_shelves = of_shelves.flat_map(|shelf| [shelf.history, shelf.findings]);
+    of_shelves.chain([comment::HISTORY]).any(|start| {
+        // A month later than the oldest that is kept sorts after it.
+        let oldest = history_at(start, now - KEPT);
+        name.starts_with(start) && name.len() == oldest.len() && *name < *oldest
+    })
 }
 
 #[cfg(test)]

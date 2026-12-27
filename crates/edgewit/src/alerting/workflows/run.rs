@@ -205,7 +205,8 @@ impl Sequence<'_> {
                     .flat_map(|outcome| outcome.alerts.iter().cloned()),
             );
             self.on.node.alerting.has_run(self.id, chain.now);
-            kept::save(self.on.api, self.on.engine, (&open, &alerts), chain.now).await?;
+            let (api, engine) = (self.on.api, self.on.engine);
+            kept::save(api, engine, self.on.shelf, (&open, &alerts), chain.now).await?;
         }
         Ok(chain.answer(&outcomes, now_millis()))
     }

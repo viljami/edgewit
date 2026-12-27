@@ -10,7 +10,7 @@ use edgewit_alerting::{Refusal, find};
 use serde_json::{Value, json};
 
 use crate::{
-    alerting::{Params, alerts, store},
+    alerting::{Params, alerts, kept::OF_MONITORS, store},
     error::OpenSearchError,
     params, render,
     state::AppState,
@@ -61,7 +61,7 @@ pub async fn list(
     let pretty = render::is_pretty(&query)?;
     let body = find::of_workflows(&query).map_err(OpenSearchError::from)?;
     let api = state.node.alerting.api()?;
-    let (found, total) = alerts::found(&api, &body).await?;
+    let (found, total) = alerts::found(&api, &OF_MONITORS, &body).await?;
     let mut associated = Vec::new();
     // Java's own reading of a flag: anything but `true` is none.
     let wants = params::last(&query, "getAssociatedAlerts");
@@ -69,7 +69,7 @@ pub async fn list(
         let ids = found.iter().map(|alert| &alert["associated_alert_ids"]);
         let ids: Vec<&Value> = ids.filter_map(Value::as_array).flatten().collect();
         let body = json!({"query": {"terms": {"id": ids}}, "size": 10_000, "version": true});
-        (associated, _) = alerts::found(&api, &body).await?;
+        (associated, _) = alerts::found(&api, &OF_MONITORS, &body).await?;
     }
     let answer = json!({"alerts": found, "associatedAlerts": associated, "totalAlerts": total});
     Ok(render::json(&answer, pretty))
@@ -109,6 +109,8 @@ pub async fn acknowledge(
         };
         return Err(OpenSearchError::from(refusal).into());
     }
-    let answer = alerts::take_care(&state, &id, ("workflow_id", &named)).await?;
+    let answer = alerts::take_care(&state, &OF_MONITORS, &id, ("workflow_id", &named))
+        .await?
+        .1;
     Ok(render::json(&answer, pretty))
 }
