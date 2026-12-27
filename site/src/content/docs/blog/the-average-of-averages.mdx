@@ -1,0 +1,71 @@
+---
+title: 'The average of averages'
+description: Rollup jobs in Edgewit now follow months, time zones and cron, and searches on their summaries run on every node, with OpenSearch's rollup API.
+date: 2026-12-27T12:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: Between eight and nine the attic reported twice, 18.5 and 19.5 degrees. Between nine and ten it reported once, 21. What was the average?
+---
+
+Between eight and nine the attic reported twice: 18.5 and 19.5 degrees. Between nine and ten it reported once: 21.
+
+You keep a summary for each hour and drop the readings. So you have 19 for the first hour, 21 for the second, and
+someone asks for the average of the morning. It is not 20. Three readings add up to 59, and 59 / 3 is 19.67.
+
+An average forgets how many numbers it came from. A summary must not.
+
+## What a summary keeps
+
+A rollup job in Edgewit writes this for the attic's first hour:
+
+```json
+{
+  "at.date_histogram": 1796112000000,
+  "sensor.terms": "attic",
+  "temperature.avg.sum": 38.0,
+  "temperature.avg.value_count": 2,
+  "rollup._doc_count": 2
+}
+```
+
+It keeps the sum and the count, not the average. A search divides at the end, after it has added up the hours, the
+shards and the nodes. You do not have to know: you ask the summaries what you asked the readings.
+
+```json
+{"size": 0, "aggs": {"mean": {"avg": {"field": "temperature"}}}}
+```
+
+## 504,000 readings, 8,400 summaries
+
+50 sensors wrote their temperature and humidity every minute for a week. An hourly job turned 504,000 documents into
+8,400, and 18.2 MB into 1.6 MB. We asked both indices for the average temperature and the highest humidity of each sensor
+on each day. The 350 pairs of numbers were the same.
+
+## When does a month begin?
+
+The first rollup jobs of Edgewit were made for one dashboard: hours in UTC, and a job every so many minutes. A
+month was refused, because months differ in length, and so was Helsinki, where March has one hour less.
+
+vNEXT has the rest of
+[OpenSearch's jobs](https://docs.opensearch.org/3.10/im-plugin/index-rollups/index/):
+
+- **Months, quarters and years, in a time zone.** Helsinki's March starts at 22:00 UTC on the last day of February, and is
+  743 hours long.
+- **Cron.** `0 3 * * *` with a `timezone` runs at three at night, there.
+- **Jobs on top of jobs.** The target of the hourly job can be the source of the monthly one. The sums and counts add up,
+  so nothing is lost on the way.
+- **Two jobs, one target.** Of an hourly and a monthly job, the monthly one answers for the year: 12 documents instead of
+  8,760.
+- **Every node.** A search on summaries now runs on all nodes of a cluster that have them. Until now one node needed all
+  shards.
+
+We held 300 job bodies, 39 runs and 154 searches against OpenSearch 3.10.1, down to the text of each refusal, and keep
+them as tests.
+
+## One thing that differs on purpose
+
+OpenSearch keeps minimum, maximum and sum as `float`, and gives back 29.799999237060547 for a reading of 29.8. Edgewit
+gives back 29.8.
+
+[The guide](../../guides/rollups/) starts with four readings and three summaries. If you have rollup jobs already,
+[Upgrading to 25.0](../../project/upgrading-to-25/) has the few requests that are refused now.

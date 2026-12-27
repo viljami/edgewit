@@ -315,7 +315,7 @@ An index can leave a summary behind, change its alias and tell a channel before 
 |---|---|
 | `alias` | Adds aliases to the index and removes them. The changes happen together or not at all. They name no index: it is always the one under the policy |
 | `allocation` | Sets the node attributes that the shards `require`, `include` or `exclude`, as in [`index.routing.allocation`](../clustering/) |
-| `rollup` | Makes a rollup job of the index, runs it once, and goes on when it has finished |
+| `rollup` | Makes a [rollup job](../rollups/) of the index, runs it once, and goes on when it has finished |
 | `transform` | The same with a [transform](../transforms/), under `ism_transform` |
 | `shrink` | Copies the index into one with fewer shards, below |
 | `notification` | Sends a message to a [channel](../notifications/). `ctx` holds what `explain` shows of the index |
