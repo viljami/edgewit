@@ -179,6 +179,11 @@ fn an_open_index_has_its_new_limits_for_analyzers() {
 #[test]
 fn a_catalog_that_cannot_be_read_is_not_taken_for_none() {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::create_dir(dir.path().join("catalog.json")).unwrap();
-    assert!(Catalog::open(dir.path()).is_err());
+    let catalog = Catalog::open(dir.path()).unwrap();
+    catalog.create(IndexMeta::new("a").unwrap()).unwrap();
+    let file = dir.path().join("catalog.json");
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    assert!(catalog.reload().is_err());
+    assert!(catalog.contains("a"));
 }

@@ -427,3 +427,40 @@ fn parameters_of_every_field_are_those_of_a_vector_too() {
       refused: unknown parameter [null_value] on mapper [v] of type [knn_vector]
     "#);
 }
+
+/// A model stays with its field, and a field that has none gets none.
+#[rstest]
+#[case::the_same(json!({"model_id": "m"}), json!({"model_id": "m"}), Ok(()))]
+#[case::another(
+    json!({"model_id": "m"}),
+    json!({"model_id": "o"}),
+    Err("Mapper for [v] conflicts with existing mapper:\n\tCannot update parameter [model_id] from [m] to [o]")
+)]
+#[case::none(
+    json!({"model_id": "m"}),
+    json!({"dimension": 4}),
+    Err("mapper [v] cannot be changed from type [knn_vector] to [knn_vector]")
+)]
+#[case::one(
+    json!({"dimension": 4}),
+    json!({"model_id": "m"}),
+    Err("mapper [v] cannot be changed from type [knn_vector] to [knn_vector]")
+)]
+fn a_model_cannot_be_changed(
+    #[case] before: Value,
+    #[case] after: Value,
+    #[case] expected: Result<(), &str>,
+) {
+    let mapping = |field: &Value| {
+        let mut field = field.clone();
+        field["type"] = "knn_vector".into();
+        json!({"properties": {"v": field}})
+    };
+    let body = json!({"settings": {"index.knn": true}, "mappings": mapping(&before)});
+    let mut mappings = CreateBody::parse(body.to_string().as_bytes())
+        .unwrap()
+        .mappings;
+    let update = MappingUpdate::parse(&mapping(&after)).unwrap();
+    let answer = mappings.merge(&update).map_err(|err| err.reason);
+    assert_eq!(answer, expected.map_err(str::to_owned));
+}
