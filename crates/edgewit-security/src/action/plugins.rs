@@ -267,6 +267,9 @@ fn containers(method: &str, rest: &[&str]) -> &'static str {
         ("PUT", [_]) => "cluster:admin/opensearch/ml/memory_containers/update",
         ("DELETE", [_]) => "cluster:admin/opensearch/ml/memory_containers/delete",
         ("POST", [_, "memories"]) => "cluster:admin/opensearch/ml/memory_containers/memories/add",
+        ("POST", [_, "memories", "sessions"]) => {
+            "cluster:admin/opensearch/ml/memory_containers/sessions/create"
+        }
         (_, [_, "memories", _, "_search"]) => {
             "cluster:admin/opensearch/ml/memory_containers/memories/search"
         }
@@ -300,10 +303,10 @@ fn ml(method: &str, rest: &[&str]) -> Access {
         ("GET" | "HEAD", ["connectors", _]) => "cluster:admin/opensearch/ml/connectors/get",
         ("PUT", ["connectors", _]) => "cluster:admin/opensearch/ml/connectors/update",
         ("DELETE", ["connectors", _]) => "cluster:admin/opensearch/ml/connectors/delete",
-        (_, ["models", "_register"]) => "cluster:admin/opensearch/ml/register_model",
+        (_, ["models", "_register" | "_upload"]) => "cluster:admin/opensearch/ml/register_model",
         (_, ["models", "_search"]) => "cluster:admin/opensearch/ml/models/search",
-        (_, ["models", _, "_deploy"]) => "cluster:admin/opensearch/ml/deploy_model",
-        (_, ["models", "_undeploy"] | ["models", _, "_undeploy"]) => {
+        (_, ["models", _, "_deploy" | "_load"]) => "cluster:admin/opensearch/ml/deploy_model",
+        (_, ["models", "_undeploy" | "_unload"] | ["models", _, "_undeploy" | "_unload"]) => {
             "cluster:admin/opensearch/ml/undeploy_models"
         }
         (_, ["models", _, "_predict"] | ["_predict", _, _]) => {
@@ -337,6 +340,10 @@ fn ml(method: &str, rest: &[&str]) -> Access {
         (_, ["mcp", "tools", ..]) => "cluster:admin/opensearch/ml/mcp_tools/list",
         (_, ["tools"]) => "cluster:admin/opensearch/ml/tools/list",
         (_, ["tools", _]) => "cluster:admin/opensearch/ml/tools/get",
+        ("GET" | "HEAD", ["profile", ..]) => "cluster:admin/opensearch/ml/profile/nodes",
+        ("GET" | "HEAD", ["stats", ..] | [_, "stats"] | [_, "stats", _]) => {
+            "cluster:admin/opensearch/ml/stats/nodes"
+        }
         _ => UNCLASSIFIED,
     }])
 }

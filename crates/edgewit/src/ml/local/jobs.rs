@@ -65,7 +65,10 @@ pub async fn register(
     let answer = begun(&task, false);
     let state = state.clone();
     tokio::spawn(async move {
+        let function = wanted.source.algorithm();
         let done = registered(&state, &task, wanted).await;
+        let counts = &state.node.ml.counts;
+        counts.count(function, None, "register", done.is_err());
         let id = ended(&state, &task, done).await;
         if let Some(id) = id.filter(|_| deploy)
             && let Err(err) = self::deploy(&state, id).await
@@ -183,7 +186,10 @@ async fn deployed(state: &AppState, task: &str, id: &str) -> Result<(), OpenSear
     let node = &state.node;
     let registry = store::read(state).await?;
     let model = registry.model(id)?;
-    node.ml.local.runner(node, id, model).await?;
+    let loaded = node.ml.local.runner(node, id, model).await;
+    let counts = &node.ml.counts;
+    counts.count(model.algorithm(), Some(id), "deploy", loaded.is_err());
+    loaded?;
     let (id, task) = (id.to_owned(), task.to_owned());
     store::change_later(state, move |registry, at| registry.deployed(&task, &id, at)).await
 }

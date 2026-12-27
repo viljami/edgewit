@@ -210,5 +210,41 @@ impl Entry {
     }
 }
 
+/// The fields of a conversation that are kept as they come.
+const KEPT: [&str; 3] = ["metadata", "agents", "additional_info"];
+
+/// What a request to begin a conversation in the container `container` says: the id that it wants, and the document. What
+/// has to be an object and is none is an empty one, as in OpenSearch.
+///
+/// # Errors
+///
+/// It is no object.
+pub fn new_session(
+    body: &Value,
+    container: &str,
+    owner: Option<&str>,
+    now: i64,
+) -> Result<(Option<String>, Value), Refusal> {
+    let fields = object(body, "sessions")?;
+    let mut document = json!({CONTAINER: container, CREATED: now, UPDATED: now});
+    if let Ok(Some(summary)) = text(fields, "summary") {
+        document["summary"] = summary.into();
+    }
+    for name in KEPT {
+        if let Some(value) = fields.get(name) {
+            document[name] = value.as_object().cloned().unwrap_or_default().into();
+        }
+    }
+    if fields.contains_key(NAMESPACE) {
+        let namespace = texts(fields, NAMESPACE).ok().flatten().unwrap_or_default();
+        document[NAMESPACE] = json!(namespace);
+    }
+    if let Some(owner) = owner {
+        document[OWNER] = owner.into();
+    }
+    let id = text(fields, SESSION).ok().flatten();
+    Ok((id.filter(|id| !id.trim().is_empty()), document))
+}
+
 #[cfg(test)]
 mod tests;
