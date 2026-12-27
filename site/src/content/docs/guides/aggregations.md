@@ -123,7 +123,7 @@ estimate, in one of two ways:
 | | How exact | For |
 |---|---|---|
 | `tdigest`, the default | best near 0 and 100; a higher `compression` than 100 is closer | any numbers |
-| `hdr` (vNEXT) | `3` digits: within 0.1 % of a value that occurs, at every percent | numbers from 0 up, such as latencies |
+| `hdr` (23.6.0) | `3` digits: within 0.1 % of a value that occurs, at every percent | numbers from 0 up, such as latencies |
 
 ## A map
 
@@ -166,7 +166,7 @@ with 4,357,000 km² each on average, over 5, the default, with 253 km², to 15, 
 
 ### Areas and routes
 
-On a `geo_shape` field (vNEXT), `geotile_grid` and `geohash_grid` count a shape in every cell it reaches, and
+On a `geo_shape` field (23.6.0), `geotile_grid` and `geohash_grid` count a shape in every cell it reaches, and
 `geo_bounds` finds the box around all of them. Two delivery areas and a ferry route:
 
 ```json

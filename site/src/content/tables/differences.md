@@ -221,7 +221,7 @@
 | `hard_bounds` with only `min` or only `max` in `date_histogram` | a 500 when the query finds every document | works (14.0.0) |
 
 | `value_type: string` on dates, booleans, places and ranges | a 500 without a reason for dates, booleans and any `format`; the stored bytes as keys for places and ranges | a 400 that names the field (21.0.0) |
-| `hdr` in `percentiles` and `percentile_ranks` | a 500 for a negative value, and for values too far apart | a 400 that names the negative value; any two values fit (vNEXT) |
+| `hdr` in `percentiles` and `percentile_ranks` | a 500 for a negative value, and for values too far apart | a 400 that names the negative value; any two values fit (23.6.0) |
 | `bucket_sort` in a `geohex_grid` | has no effect | sorts and cuts the buckets, as in the other grids (22.8.0) |
 | `geotile_grid` in a `composite` | a document with two places in one tile counts twice in it | counts once (19.4.0) |
 
