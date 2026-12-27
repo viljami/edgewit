@@ -111,6 +111,36 @@ By any of these, so most indices work as they are:
 A value matches as a whole and with its case. Say `user|contains: adm` or `user: 'adm*'` for a part. The modifiers `contains`, `startswith`, `endswith`, `all`,
 `re`, `cidr`, `base64`, `base64offset`, `wide`, `windash`, `lt`, `lte`, `gt` and `gte` work.
 
+## See what belongs together
+
+One failed sign-in is noise. After a DNS question for a strange name from the same address, it is a story. A correlation rule
+says which findings belong together. This one is about an address that is in both logs, `source.ip` in one and `client` in the other, within ten
+minutes:
+
+```sh
+curl -X POST localhost:9200/_plugins/_security_analytics/correlation/rules -H 'Content-Type: application/json' -d '{
+  "name": "Same address in DNS and sign-ins",
+  "time_window": 600000,
+  "correlate": [
+    {"index": "logins", "category": "linux", "field": "source.ip"},
+    {"index": "dns", "category": "dns", "field": "client"}
+  ]
+}'
+```
+
+`category` is the type of the detector that found it, so each type of logs needs a detector. `query` in place of `field`, or with it, narrows the documents:
+`"query": "user:root"`. The rule looks at what is found from then on.
+
+List the pairs of a time, in milliseconds since 1970, or ask what is linked to one finding, also through others:
+
+```sh
+curl "localhost:9200/_plugins/_security_analytics/correlations?start_timestamp=$(date -d '1 hour ago' +%s000)"
+curl 'localhost:9200/_plugins/_security_analytics/findings/correlate?finding=<id>&detector_type=linux'
+```
+
+The second has a `score` for each finding, which is 1 for the same second and falls with the time between them. Look further than five minutes with
+`time_window`.
+
 ## Change a rule
 
 A rule that a detector uses changes only with `forced=true`; the detector then uses the new one.
@@ -129,9 +159,11 @@ curl -X PUT 'localhost:9200/_plugins/_security_analytics/rules/<id>?category=lin
 | `cluster:admin/opensearch/securityanalytics/detector/{write,get,search,delete}` | Write, see, find and remove detectors |
 | `cluster:admin/opensearch/securityanalytics/findings/get` | See findings |
 | `cluster:admin/opensearch/securityanalytics/alerts/{get,ack}` | See and acknowledge alerts |
+| `cluster:admin/index/correlation/rules/{create,delete}`, `cluster:admin/opensearch/securityanalytics/correlation/rule/search` | Write, remove and find correlation rules |
+| `cluster:admin/opensearch/securityanalytics/correlations/{list,findings}` | See which findings belong together |
 
-A detector searches as the user who last wrote it, and that user must be allowed to search its indices. Documents and fields that are
-hidden from the user are hidden from the detector.
+A detector and a correlation rule search as the user who last wrote them, and that user must be allowed to search their indices.
+Documents and fields that are hidden from the user are hidden from them.
 
 :::caution
 Whoever may see findings and alerts sees that a rule matched, and in which index, whatever roles they have. The document itself is shown
@@ -141,7 +173,8 @@ only to those who may read it.
 ## Limits
 
 - Rules that count documents, such as `selection | count() by user > 3`, are refused. A [monitor over buckets](../alerting/) counts.
-- Threat intelligence, correlations between findings, custom types of logs and the mappings API are not there.
+- Threat intelligence, custom types of logs and the mappings API are not there. A correlation rule makes no alerts: a `trigger` in it is refused.
 - A detector has at most 1000 rules and 10 triggers. There can be 5000 rules and 1000 detectors, and together with all monitors they have at most 10 MiB.
 - A run looks at documents for 15 seconds, and the next one goes on where it stopped. More rules make a run slower.
-- Findings and alerts that are over are kept for 60 days.
+- There can be 100 correlation rules with at most 10 queries. A rule looks at the last 1000 findings around a new one, and links it to at most 100.
+- Findings, pairs of them and alerts that are over are kept for 60 days.

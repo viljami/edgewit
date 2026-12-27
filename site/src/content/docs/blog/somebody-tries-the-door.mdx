@@ -1,0 +1,73 @@
+---
+title: 'Somebody tries the door at night'
+description: 'Edgewit now has security analytics: detectors hold every new log line against Sigma rules, on the device itself, and correlation rules say which findings belong together.'
+date: 2026-12-27T23:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The line to the centre is down, and somebody tries passwords on the box in the pump house. Who notices?'
+---
+
+It is three at night, and the line from the pump house to the centre is down. Somebody tries passwords on the box: `root`, `admin`, `root`.
+Each attempt is a line in a log that waits for the connection to come back. In the morning a server far away will read it and
+raise an alarm, about something that ended hours ago.
+
+Edgewit already has the log. Now it also reads it.
+
+## A rule that others know too
+
+[Sigma](https://sigmahq.io/) is the format in which security people share what to look for. A rule is a short YAML file:
+
+```yaml
+title: Failed sign-in as an administrator
+logsource: {product: linux, service: sshd}
+detection:
+  failed:
+    event: failed
+    user: [root, admin]
+  office:
+    source.ip|cidr: 10.0.0.0/8
+  condition: failed and not office
+level: high
+```
+
+That is the heart of it; a complete rule also says who wrote it, when, and why. Post it, name it in a detector, and from then on every new
+document is held against it on the box itself. A match is a finding. A finding can become an alert, and the alert a message to a
+[channel](../../guides/notifications/) that the box can still reach.
+
+[SigmaHQ](https://github.com/SigmaHQ/sigma) has thousands of rules. Edgewit ships none of them: they would be old on the day of the release, and most are about
+Windows. You pick the ten that fit your device.
+
+## It means what it says
+
+The API is that of OpenSearch's security analytics plugin, and so are the bodies and the answers. What happens inside is not.
+The plugin turns a rule into a query string, and what a query string finds depends on how the field is mapped. We compared the two with
+the same rules and documents, and with OpenSearch 3.10.1 `cidr` on a `keyword` field found nothing, and `not` around another `not` found
+too much.
+
+Edgewit holds the rule against the document itself. It reads each new document once and tries all rules of the detector on it, so there is
+no search for each rule, and `cidr` means a range of addresses whatever the mapping says.
+
+## Two small things that are one big thing
+
+One failed sign-in is noise. The same address asked the DNS server for a strange name four minutes before: now it is a story. A
+correlation rule says that these belong together:
+
+```json
+{
+  "name": "Same address in DNS and sign-ins",
+  "time_window": 600000,
+  "correlate": [
+    {"index": "logins", "category": "linux", "field": "source.ip"},
+    {"index": "dns", "category": "dns", "field": "client"}
+  ]
+}
+```
+
+Ask `findings/correlate` about the sign-in, and the DNS question comes back, with everything else that is linked to it. The rule reads with
+the permissions of whoever wrote it, so it cannot tell somebody what is in a log they may not see.
+
+## What is not there
+
+Threat intelligence feeds, rules that count (`more than ten in a minute`; a [monitor](../../guides/alerting/) does that), and alerts of correlation rules.
+
+[Security analytics](../../guides/security-analytics/) goes through all of it, from the first rule to the first alert.

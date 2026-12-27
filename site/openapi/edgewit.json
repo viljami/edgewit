@@ -2588,6 +2588,91 @@
         "summary": "Handles `GET /_ingest/processor/grok`: the built-in grok patterns by name. `s` sorts them in OpenSearch; Edgewit\nalways answers them sorted."
       }
     },
+    "/_insights/top_queries": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that cannot be.",
+        "operationId": "all",
+        "parameters": [
+          {
+            "description": "`latency` (the default), `cpu` or `memory`.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only searches that started at this time or later. Needs `to`.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only searches that started at this time or before.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the search with this id.",
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`false` leaves out the source and what each part cost.",
+            "in": "query",
+            "name": "verbose",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`top_queries`: the highest first."
+          },
+          "400": {
+            "description": "A parameter that cannot be."
+          }
+        },
+        "summary": "Handles `GET /_insights/top_queries`: the searches that took longest, or used most, in the last two windows."
+      }
+    },
+    "/_insights/top_queries/{node_id}": {
+      "get": {
+        "description": "# Errors\n\nAs without nodes.",
+        "operationId": "on_node",
+        "parameters": [
+          {
+            "description": "Node ids, names or filters, comma-separated.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`top_queries`: the highest first."
+          }
+        },
+        "summary": "Handles `GET /_insights/top_queries/{node_id}`: those that the nodes were asked for."
+      }
+    },
     "/_list": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter.",
@@ -2668,6 +2753,96 @@
           }
         },
         "summary": "Handles `GET /_list/shards/{index}`. A name of nothing is passed over, and a wildcard finds only open indices."
+      }
+    },
+    "/_list/wlm_stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that is unknown or cannot be, and for a token whose group is gone.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "A page of what each node counted of each workload group."
+          }
+        },
+        "summary": "Handles `GET /_list/wlm_stats`."
+      }
+    },
+    "/_list/wlm_stats/stats/{workload_group_id}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "of_group",
+        "parameters": [
+          {
+            "description": "A comma list of the ids of groups, or `_all`.",
+            "in": "path",
+            "name": "workload_group_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of what each node counted of these groups."
+          }
+        },
+        "summary": "Handles `GET /_list/wlm_stats/stats/{workload_group_id}`."
+      }
+    },
+    "/_list/wlm_stats/{node_id}/stats": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "on_node",
+        "parameters": [
+          {
+            "description": "A comma list of nodes, as in `GET /_nodes/{node_id}`.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of what these nodes counted of each group."
+          }
+        },
+        "summary": "Handles `GET /_list/wlm_stats/{node_id}/stats`."
+      }
+    },
+    "/_list/wlm_stats/{node_id}/stats/{workload_group_id}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "of_group_on_node",
+        "parameters": [
+          {
+            "description": "A comma list of nodes, as in `GET /_nodes/{node_id}`.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of the ids of groups, or `_all`.",
+            "in": "path",
+            "name": "workload_group_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of what these nodes counted of these groups."
+          }
+        },
+        "summary": "Handles `GET /_list/wlm_stats/{node_id}/stats/{workload_group_id}`."
       }
     },
     "/_ltr": {
@@ -9485,6 +9660,117 @@
         "summary": "Handles `GET /_plugins/_security_analytics/alerts`: the alerts of detectors, open ones and those that are over."
       }
     },
+    "/_plugins/_security_analytics/correlation/rules": {
+      "post": {
+        "description": "# Errors\n\n400 for a rule that cannot be used, 403 when the user may not search its indices.",
+        "operationId": "create",
+        "responses": {
+          "201": {
+            "description": "The rule, with its `_id`."
+          },
+          "400": {
+            "description": "A rule that cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_security_analytics/correlation/rules`: adds a rule, which looks at what is found from now on."
+      }
+    },
+    "/_plugins/_security_analytics/correlation/rules/_search": {
+      "post": {
+        "description": "# Errors\n\n400 for a query that is not supported here.",
+        "operationId": "search",
+        "responses": {
+          "200": {
+            "description": "The rules as search hits."
+          },
+          "400": {
+            "description": "A query that is not supported here."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_security_analytics/correlation/rules/_search`: finds rules with a query over their fields."
+      }
+    },
+    "/_plugins/_security_analytics/correlation/rules/{id}": {
+      "delete": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_security_analytics/correlation/rules/{id}`, whether there is such a rule or not. What it\nput together stays."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of `POST`.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rule."
+          },
+          "400": {
+            "description": "A rule that cannot be used."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_security_analytics/correlation/rules/{id}`: replaces a rule, or makes one with this id."
+      }
+    },
+    "/_plugins/_security_analytics/correlations": {
+      "get": {
+        "description": "# Errors\n\n400 for a time that is no number.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "From when on, in milliseconds since 1970; five minutes ago by default.",
+            "in": "query",
+            "name": "start_timestamp",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Until when; now by default.",
+            "in": "query",
+            "name": "end_timestamp",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`findings`: the pairs, each with the rules that put it together."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_security_analytics/correlations`: the pairs of findings that belong together."
+      }
+    },
     "/_plugins/_security_analytics/detectors": {
       "post": {
         "description": "# Errors\n\n400 for a detector that cannot be used, 404 for an index that is not there, 403 when the user may not search it.",
@@ -9739,6 +10025,61 @@
           }
         },
         "summary": "Handles `GET /_plugins/_security_analytics/findings/_search`: which documents matched rules, each as this user may read\nit."
+      }
+    },
+    "/_plugins/_security_analytics/findings/correlate": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that is missing or cannot be used, 404 without the finding.",
+        "operationId": "near",
+        "parameters": [
+          {
+            "description": "The id of the finding.",
+            "in": "query",
+            "name": "finding",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The type of the logs of its detector, such as `linux`.",
+            "in": "query",
+            "name": "detector_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How far around it to look, in milliseconds; five minutes by default.",
+            "in": "query",
+            "name": "time_window",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many pairs to look at, 10 by default.",
+            "in": "query",
+            "name": "nearby_findings",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`findings`, each with its `score` between 0 and 1 and the rules."
+          },
+          "404": {
+            "description": "No such finding."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_security_analytics/findings/correlate`: the findings that belong together with one, also\nthrough others, those that are closest in time first."
       }
     },
     "/_plugins/_security_analytics/rules": {
@@ -10938,6 +11279,193 @@
           }
         },
         "summary": "Handles `GET /_resolve/index/{name}`."
+      }
+    },
+    "/_rules/{feature_type}": {
+      "get": {
+        "description": "# Errors\n\n404 for anything but `workload_group`, 400 for a parameter that cannot be.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "`workload_group`.",
+            "in": "path",
+            "name": "feature_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rules with one of these values.",
+            "in": "query",
+            "name": "index_pattern",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rules with one of these users.",
+            "in": "query",
+            "name": "principal.username",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rules with one of these roles.",
+            "in": "query",
+            "name": "principal.role",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rules after this id: `search_after` of the page before.",
+            "in": "query",
+            "name": "search_after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`rules`, and `search_after` when there may be more."
+          },
+          "404": {
+            "description": "There are no rules for this feature."
+          }
+        },
+        "summary": "Handles `GET /_rules/{feature_type}`: the rules, by their ids, 50 at a time."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a rule that cannot be or that overlaps with another, 404 for anything but `workload_group`, 429 for one too many.",
+        "operationId": "put_new",
+        "parameters": [
+          {
+            "description": "`workload_group`.",
+            "in": "path",
+            "name": "feature_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rule, with its `id`."
+          },
+          "400": {
+            "description": "A rule that cannot be, or one for searches that another rule is for."
+          },
+          "429": {
+            "description": "There are as many rules as `wlm.autotagging.max_rules` allows."
+          }
+        },
+        "summary": "Handles `PUT /_rules/{feature_type}`: makes a rule. The same rule again replaces itself."
+      }
+    },
+    "/_rules/{feature_type}/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 for anything but `workload_group`.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "`workload_group`.",
+            "in": "path",
+            "name": "feature_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The id of a rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`: whether there was such a rule."
+          }
+        },
+        "summary": "Handles `DELETE /_rules/{feature_type}/{id}`."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without the rule.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "`workload_group`.",
+            "in": "path",
+            "name": "feature_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The id of a rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`rules`: the rule."
+          },
+          "404": {
+            "description": "There is no such rule."
+          }
+        },
+        "summary": "Handles `GET /_rules/{feature_type}/{id}`."
+      },
+      "put": {
+        "description": "# Errors\n\n404 without the rule, and those of [`put_new`].",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "`workload_group`.",
+            "in": "path",
+            "name": "feature_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The id of a rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The changed rule."
+          },
+          "404": {
+            "description": "There is no such rule."
+          }
+        },
+        "summary": "Handles `PUT /_rules/{feature_type}/{id}`: changes what the body names."
       }
     },
     "/_script_context": {
@@ -12418,6 +12946,226 @@
           }
         },
         "summary": "Handles `POST /_validate/query`, as `GET`."
+      }
+    },
+    "/_wlm/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that is unknown or cannot be.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "By node and by workload group, how many searches ended, were refused, stopped and throttled, and what they use."
+          }
+        },
+        "summary": "Handles `GET /_wlm/stats`."
+      }
+    },
+    "/_wlm/stats/{workload_group_id}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "of_group",
+        "parameters": [
+          {
+            "description": "A comma list of the ids of groups, or `_all`.",
+            "in": "path",
+            "name": "workload_group_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What `GET /_wlm/stats` says of these groups."
+          }
+        },
+        "summary": "Handles `GET /_wlm/stats/{workload_group_id}`."
+      }
+    },
+    "/_wlm/workload_group": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "`workload_groups`: every group."
+          }
+        },
+        "summary": "Handles `GET /_wlm/workload_group`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`put_new`].",
+        "operationId": "post_new",
+        "responses": {
+          "200": {
+            "description": "The group, as `PUT` answers it."
+          }
+        },
+        "summary": "Handles `POST /_wlm/workload_group`, the same as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a body that cannot be read or a name that is taken, 500 while `wlm.workload_group.mode` is not `enabled`.",
+        "operationId": "put_new",
+        "responses": {
+          "200": {
+            "description": "The group, with the `_id` for the header `workloadGroupId` of its searches."
+          },
+          "400": {
+            "description": "A body that cannot be read, a name that is taken, or limits that add up to more than the node has."
+          }
+        },
+        "summary": "Handles `PUT /_wlm/workload_group`: makes a group of searches that share limits."
+      }
+    },
+    "/_wlm/workload_group/{name}": {
+      "delete": {
+        "description": "# Errors\n\n404 without the group, 500 while rules name it or `wlm.workload_group.mode` is not `enabled`.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The name of a group.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          },
+          "404": {
+            "description": "There is no such group."
+          }
+        },
+        "summary": "Handles `DELETE /_wlm/workload_group/{name}`. Searches that name it count as those without a group from then on."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without the group, 400 for a name that no group can have.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The name of a group.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`workload_groups`: the group."
+          },
+          "404": {
+            "description": "There is no such group."
+          }
+        },
+        "summary": "Handles `GET /_wlm/workload_group/{name}`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`put`].",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The name of a group.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The changed group, as `PUT` answers it."
+          }
+        },
+        "summary": "Handles `POST /_wlm/workload_group/{name}`, the same as `PUT`."
+      },
+      "put": {
+        "description": "# Errors\n\n404 without the group, and those of [`put_new`].",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The name of a group.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The changed group."
+          },
+          "404": {
+            "description": "There is no such group."
+          }
+        },
+        "summary": "Handles `PUT /_wlm/workload_group/{name}`: changes what the body names."
+      }
+    },
+    "/_wlm/{node_id}/stats": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "on_node",
+        "parameters": [
+          {
+            "description": "A comma list of nodes, as in `GET /_nodes/{node_id}`.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What `GET /_wlm/stats` says of these nodes."
+          }
+        },
+        "summary": "Handles `GET /_wlm/{node_id}/stats`."
+      }
+    },
+    "/_wlm/{node_id}/stats/{workload_group_id}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "of_group_on_node",
+        "parameters": [
+          {
+            "description": "A comma list of nodes, as in `GET /_nodes/{node_id}`.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A comma list of the ids of groups, or `_all`.",
+            "in": "path",
+            "name": "workload_group_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What `GET /_wlm/stats` says of these groups on these nodes."
+          }
+        },
+        "summary": "Handles `GET /_wlm/{node_id}/stats/{workload_group_id}`."
       }
     },
     "/{alias}/_rollover": {
