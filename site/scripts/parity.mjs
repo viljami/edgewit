@@ -37,8 +37,17 @@ const PROOFS = [
 		body: [{ op: 'add', path: '/config/requests/~1_cat~1nodes', value: ['GET'] }],
 		answer: /"status":"OK"/,
 	},
-	{ request: / \/_plugins\/_security\/api\/tenancy\/config$/, body: { default_tenant: '' }, answer: /"default_tenant"/ },
-	{ request: /^(PUT|PATCH) \/_plugins\/_security\/api\/securityconfig/, body: {}, answer: /"status":"OK"/ },
+	{ request: / \/_plugins\/_security\/api\/tenancy\/config$/, body: { preferred_tenants: ['a'] }, answer: /"preferred_tenants"/ },
+	{
+		request: /^PUT \/_plugins\/_security\/api\/securityconfig/,
+		body: { dynamic: { authc: { internal: { http_authenticator: { type: 'basic' } } } } },
+		answer: /"status":"OK"/,
+	},
+	{
+		request: /^PATCH \/_plugins\/_security\/api\/securityconfig/,
+		body: [{ op: 'replace', path: '/config/dynamic/do_not_fail_on_forbidden', value: true }],
+		answer: /"status":"OK"/,
+	},
 ];
 
 /** An API's path that was read as the name of an index. */
@@ -98,7 +107,7 @@ const password = `Aa1-${randomUUID()}`;
 // Some requests need a permission that `all_access` leaves out, and that only files give.
 const configDir = join(dataDir, 'security');
 mkdirSync(configDir);
-const roles = { keeper: { cluster_permissions: ['restapi:admin/allowlist'] } };
+const roles = { keeper: { cluster_permissions: ['restapi:admin/allowlist', 'restapi:admin/config/update'] } };
 const mappings = { keeper: { users: ['admin'] }, all_access: { backend_roles: ['admin'] } };
 for (const [file, type, entries] of [
 	['roles.yml', 'roles', roles],

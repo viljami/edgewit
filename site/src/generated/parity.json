@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 626,
+	"served": 650,
 	"areas": [
 		{
 			"area": "core",
@@ -48,32 +48,25 @@
 		{
 			"area": "cluster",
 			"total": 36,
-			"served": 31,
+			"served": 32,
 			"missing": [
 				"GET /_cluster/deployment",
 				"GET /_cluster/deployment/{deployment_id}",
 				"POST /_cluster/deployment/{deployment_id}/{action}",
-				"GET /_cluster/settings/_describe",
-				"POST /_cluster/voting_config_exclusions/{node_name}"
+				"GET /_cluster/settings/_describe"
 			]
 		},
 		{
 			"area": "dangling_indices",
 			"total": 3,
-			"served": 0,
-			"missing": [
-				"GET /_dangling",
-				"DELETE /_dangling/{index_uuid}",
-				"POST /_dangling/{index_uuid}"
-			]
+			"served": 3,
+			"missing": []
 		},
 		{
 			"area": "file_cache",
 			"total": 1,
-			"served": 0,
-			"missing": [
-				"POST /_filecache/prune"
-			]
+			"served": 1,
+			"missing": []
 		},
 		{
 			"area": "flow_framework",
@@ -112,9 +105,8 @@
 		{
 			"area": "indices",
 			"total": 123,
-			"served": 113,
+			"served": 114,
 			"missing": [
-				"POST /_data_stream/_modify",
 				"POST /_tier/_cancel/{index}",
 				"GET /_tier/all",
 				"GET /_upgrade",
@@ -159,18 +151,14 @@
 		{
 			"area": "knn",
 			"total": 11,
-			"served": 1,
+			"served": 5,
 			"missing": [
 				"GET /_plugins/_knn/models/_search",
 				"POST /_plugins/_knn/models/_search",
 				"POST /_plugins/_knn/models/_train",
 				"DELETE /_plugins/_knn/models/{model_id}",
 				"GET /_plugins/_knn/models/{model_id}",
-				"POST /_plugins/_knn/models/{model_id}/_train",
-				"GET /_plugins/_knn/stats",
-				"GET /_plugins/_knn/stats/{stat}",
-				"GET /_plugins/_knn/{node_id}/stats",
-				"GET /_plugins/_knn/{node_id}/stats/{stat}"
+				"POST /_plugins/_knn/models/{model_id}/_train"
 			]
 		},
 		{
@@ -259,23 +247,16 @@
 		{
 			"area": "ppl",
 			"total": 4,
-			"served": 1,
-			"missing": [
-				"POST /_plugins/_ppl/_explain",
-				"GET /_plugins/_ppl/stats",
-				"POST /_plugins/_ppl/stats"
-			]
+			"served": 4,
+			"missing": []
 		},
 		{
 			"area": "query",
 			"total": 5,
-			"served": 0,
+			"served": 3,
 			"missing": [
-				"GET /_plugins/_query/_datasources",
 				"POST /_plugins/_query/_datasources",
-				"PUT /_plugins/_query/_datasources",
-				"DELETE /_plugins/_query/_datasources/{datasource_name}",
-				"GET /_plugins/_query/_datasources/{datasource_name}"
+				"PUT /_plugins/_query/_datasources"
 			]
 		},
 		{
@@ -328,7 +309,7 @@
 		{
 			"area": "security",
 			"total": 88,
-			"served": 74,
+			"served": 77,
 			"missing": [
 				"GET /_plugins/_security/api/cache",
 				"POST /_plugins/_security/api/cache",
@@ -340,9 +321,6 @@
 				"GET /_plugins/_security/api/nodesdn/{cluster_name}",
 				"PATCH /_plugins/_security/api/nodesdn/{cluster_name}",
 				"PUT /_plugins/_security/api/nodesdn/{cluster_name}",
-				"PATCH /_plugins/_security/api/securityconfig",
-				"PUT /_plugins/_security/api/securityconfig/config",
-				"PUT /_plugins/_security/api/tenancy/config",
 				"GET /_plugins/_security/api/validate"
 			]
 		},
@@ -365,21 +343,14 @@
 		{
 			"area": "snapshot",
 			"total": 17,
-			"served": 16,
-			"missing": [
-				"GET /_snapshot/{repository}/{snapshot}/{index}/_status"
-			]
+			"served": 17,
+			"missing": []
 		},
 		{
 			"area": "sql",
 			"total": 6,
-			"served": 2,
-			"missing": [
-				"PUT /_plugins/_query/settings",
-				"POST /_plugins/_sql/_explain",
-				"GET /_plugins/_sql/stats",
-				"POST /_plugins/_sql/stats"
-			]
+			"served": 6,
+			"missing": []
 		},
 		{
 			"area": "tasks",
