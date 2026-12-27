@@ -54,3 +54,22 @@ fn a_page_needs_what_the_whole_table_needs(#[case] page: &str, #[case] table: &s
 fn a_refresh_of_analyzers_is_of_an_index(#[case] path: &str, #[case] expected: Access) {
     assert_eq!(classify("POST", path), expected);
 }
+
+#[rstest]
+#[case::dangling("GET", "/_dangling", "cluster:admin/indices/dangling/list")]
+#[case::import("POST", "/_dangling/u", "cluster:admin/indices/dangling/import")]
+#[case::delete("DELETE", "/_dangling/u", "cluster:admin/indices/dangling/delete")]
+#[case::prune("POST", "/_filecache/prune", "cluster:admin/filecache/prune")]
+#[case::indices_of_a_snapshot("GET", "/_snapshot/r/s/i/_status", "cluster:admin/snapshot/status")]
+#[case::exclude_a_node(
+    "POST",
+    "/_cluster/voting_config_exclusions/n1",
+    "cluster:admin/voting_config/add_exclusions"
+)]
+fn what_nodes_hold_needs_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] action: &'static str,
+) {
+    assert_eq!(classify(method, path), cluster(&[action]));
+}

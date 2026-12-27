@@ -104,7 +104,23 @@ async fn it_reads_as_the_index_did() {
     let stats: Value = server.get("/_nodes/stats/file_cache").await.json();
     let nodes = stats["nodes"].as_object().unwrap();
     let cache = &nodes.values().next().unwrap()["aggregate_file_cache"];
-    assert!(cache["used_in_bytes"].as_u64() > Some(0), "{stats}");
+    let used = cache["used_in_bytes"].as_u64();
+    assert!(used > Some(0), "{stats}");
+
+    let pruned: Value = server.post("/_filecache/prune?nodes=_local").await.json();
+    assert_eq!(pruned["total_pruned_bytes"].as_u64(), used, "{pruned}");
+    let node = pruned["nodes"]
+        .as_object()
+        .unwrap()
+        .values()
+        .next()
+        .unwrap();
+    assert_eq!(node["pruned_bytes"].as_u64(), used);
+    assert_eq!(node["cache_capacity"], cache["total_in_bytes"]);
+    let again: Value = server.post("/_filecache/prune").await.json();
+    assert_eq!(again["total_pruned_bytes"], 0);
+    let search: Value = server.get("/cold/_search?q=n:3").await.json();
+    assert_eq!(search["hits"]["total"]["value"], 1, "{search}");
 }
 
 #[tokio::test]

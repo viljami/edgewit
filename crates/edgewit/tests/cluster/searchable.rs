@@ -106,6 +106,15 @@ async fn a_snapshot_is_searched_on_warm_nodes_whichever_are_left() {
         .await;
     answers(&cluster, at).await;
 
+    let prune = "/_filecache/prune";
+    let (_, pruned) = cluster.call(at, Method::POST, prune, None).await;
+    assert_eq!(pruned["summary"]["total_nodes_targeted"], 1, "{pruned}");
+    assert!(pruned["total_pruned_bytes"].as_u64() > Some(0), "{pruned}");
+    let of_data = "/_filecache/prune?nodes=n1";
+    let (status, refused) = cluster.call(at, Method::POST, of_data, None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+    answers(&cluster, at).await;
+
     // With a replica, each shard has a copy on both.
     cluster.restart(warm[0]);
     let replicas = Some(r#"{"index.number_of_replicas":1}"#);
@@ -119,6 +128,14 @@ async fn a_snapshot_is_searched_on_warm_nodes_whichever_are_left() {
         })
         .await;
     answers(&cluster, at).await;
+    let (_, pruned) = cluster.call(at, Method::POST, prune, None).await;
+    let summary = &pruned["summary"];
+    assert_eq!(summary["total_nodes_targeted"], 2, "{pruned}");
+    assert_eq!(summary["successful_nodes"], 2, "{pruned}");
+    assert_eq!(
+        pruned["nodes"].as_object().map(serde_json::Map::len),
+        Some(2)
+    );
     let recovery = cluster.get(at, "/cold/_recovery").await;
     let shards = recovery["cold"]["shards"].as_array().expect("shards");
     let primary = shards.iter().find(|shard| shard["primary"] == true);

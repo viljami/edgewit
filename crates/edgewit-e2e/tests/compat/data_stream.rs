@@ -77,7 +77,7 @@ impl Recorder {
         let _changing = changing_cluster().await;
         for path in [
             "/_data_stream/ID*",
-            "/ID*,.ds-ID*?expand_wildcards=all",
+            "/ID*,old-ID*,.ds-ID*?expand_wildcards=all",
             "/_index_template/ID*",
         ] {
             let _ = call("DELETE", &self.named(path), None).await;
@@ -449,5 +449,43 @@ async fn index_apis(#[case] name: &str, #[case] requests: &[&str]) {
 ])]
 #[tokio::test]
 async fn rollover(#[case] name: &str, #[case] requests: &[&str]) {
+    insta::assert_snapshot!(name, record(requests).await);
+}
+
+#[rstest]
+#[case("modify", &[
+    r#"PUT /old-ID {"settings":{"number_of_replicas":0},"mappings":{"properties":{"@timestamp":{"type":"date"}}}}"#,
+    r#"PUT /old-ID/_doc/9?refresh=true {"@timestamp":1,"n":9}"#,
+    "POST /$S/_rollover",
+    r#"POST /_data_stream/_modify?timeout=5s {"actions":[{"add_backing_index":{"data_stream":"$S","index":"old-ID"}}]}"#,
+    r#"POST /_data_stream/_modify {"actions":[{"add_backing_index":{"data_stream":"$S","index":"old-ID"}}]}"#,
+    "GET /_data_stream/$S",
+    "GET /old-ID/_settings",
+    r#"POST /$S/_search {"sort":"@timestamp"}"#,
+    r#"POST /_data_stream/_modify {"actions":[{"remove_backing_index":{"data_stream":"$S","index":"$B"}},{"remove_backing_index":{"data_stream":"$S","index":"old-ID"}}]}"#,
+    "GET /_data_stream/$S",
+    "GET /old-ID/_settings",
+    "GET /$S/_count",
+    r#"POST /_data_stream/_modify {"actions":[{"add_backing_index":{"data_stream":"$S","index":"$B"}}]}"#,
+    "POST /$S/_rollover",
+    "GET /_data_stream/$S",
+])]
+#[case("modify_refused", &[
+    "PUT /old-ID",
+    r#"POST /_data_stream/_modify {"actions":[{"add_backing_index":{"data_stream":"$S","index":"old-ID"}}]}"#,
+    r#"POST /_data_stream/_modify {"actions":[{"add_backing_index":{"data_stream":"$S","index":"none-ID"}}]}"#,
+    r#"POST /_data_stream/_modify {"actions":[{"add_backing_index":{"data_stream":"ID-c","index":"old-ID"}}]}"#,
+    r#"POST /_data_stream/_modify {"actions":[{"remove_backing_index":{"data_stream":"$S","index":"$B"}}]}"#,
+    "POST /$S/_rollover",
+    r#"POST /_data_stream/_modify {"actions":[{"remove_backing_index":{"data_stream":"$S","index":".ds-ID-a-000002"}}]}"#,
+    r#"POST /_data_stream/_modify {"actions":[{"remove_backing_index":{"data_stream":"$S","index":"old-ID"}}]}"#,
+    "POST /_data_stream/_modify",
+    r#"POST /_data_stream/_modify {"actions":[]}"#,
+    r#"POST /_data_stream/_modify {"actions":{}}"#,
+    "POST /_data_stream/_modify?timeout=x {}",
+    "POST /_data_stream/_modify?x=1 {}",
+])]
+#[tokio::test]
+async fn modify(#[case] name: &str, #[case] requests: &[&str]) {
     insta::assert_snapshot!(name, record(requests).await);
 }

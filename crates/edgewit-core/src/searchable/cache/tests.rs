@@ -147,3 +147,17 @@ fn the_parts_are_encrypted_with_the_data_directory() {
         assert_eq!(cache.stats().used, bytes.len() as u64);
     }
 }
+
+#[test]
+fn a_pruned_part_is_read_again() {
+    let dir = TempDir::new().unwrap();
+    let cache = Cache::open(dir.path(), 100).unwrap();
+    let held = cache.part("one", || Ok(b"one".to_vec())).unwrap();
+    read(&cache, "three");
+    assert_eq!(cache.prune().unwrap(), 8);
+    assert_eq!((cache.stats().used, files(&dir)), (0, 0));
+    assert_eq!(held.read_bytes(0..3).unwrap().as_slice(), b"one");
+    assert_eq!(read(&cache, "one"), b"one");
+    assert_eq!((cache.stats().used, files(&dir)), (3, 1));
+    assert_eq!(cache.prune().unwrap(), 3);
+}

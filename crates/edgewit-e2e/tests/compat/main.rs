@@ -232,6 +232,7 @@ mod range_fields;
 mod range_histograms;
 mod rank_eval;
 mod rank_features;
+mod rare_requests;
 mod refresh;
 mod refresh_analyzers;
 mod refresh_interval;

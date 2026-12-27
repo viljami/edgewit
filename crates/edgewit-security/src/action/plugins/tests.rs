@@ -287,13 +287,15 @@ fn memory_containers_need_permissions(
 }
 
 #[rstest]
-#[case::warm_up("GET", "warmup", "cluster:admin/knn_warmup_action")]
-#[case::clear_cache("POST", "clear_cache", "cluster:admin/clear_cache_action")]
-fn the_vectors_of_an_index_need_permissions(
+#[case::warm_up("GET", "warmup/logs", "cluster:admin/knn_warmup_action")]
+#[case::clear_cache("POST", "clear_cache/logs", "cluster:admin/clear_cache_action")]
+#[case::stats("GET", "stats", "cluster:admin/knn_stats_action")]
+#[case::one_stat_of_nodes("GET", "n1/stats/hit_count", "cluster:admin/knn_stats_action")]
+fn vectors_need_permissions(
     #[case] method: &str,
     #[case] endpoint: &str,
     #[case] action: &'static str,
 ) {
-    let path = format!("/_plugins/_knn/{endpoint}/logs");
+    let path = format!("/_plugins/_knn/{endpoint}");
     assert_eq!(classify(method, &path), cluster(&[action]));
 }
