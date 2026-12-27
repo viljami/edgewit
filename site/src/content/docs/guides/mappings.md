@@ -879,7 +879,7 @@ inside may ask for words of a text and for objects in the items (19.18.0); if it
 
 ### The best items of a bucket
 
-`top_hits` inside shows items instead of orders (vNEXT). Here, the cheapest of each color:
+`top_hits` inside shows items instead of orders (23.8.0). Here, the cheapest of each color:
 
 ```json
 GET /orders/_search
