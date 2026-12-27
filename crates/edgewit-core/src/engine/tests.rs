@@ -245,8 +245,7 @@ fn every_shard_is_recovered_after_a_restart() {
             "{id}"
         );
     }
-    let (_, docs, _) = second.stats_of("many").unwrap();
-    assert_eq!(docs, 20);
+    assert_eq!(second.stats_of("many").unwrap().docs(), 20);
 }
 
 #[test]

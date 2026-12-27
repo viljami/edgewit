@@ -154,4 +154,5 @@ fn whether_a_snapshot_is_next(#[case] managed: Managed, #[case] next: bool) {
 pub(super) mod actions;
 mod asks;
 mod change;
+mod rollover;
 mod shrink;

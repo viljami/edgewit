@@ -9,7 +9,7 @@ use crate::mapping::Skips;
 fn every_type_as_recorded() {
     let recorded: Vec<[Value; 2]> =
         serde_json::from_str(include_str!("tests/recorded.json")).unwrap();
-    assert_eq!(recorded.len(), 34);
+    assert_eq!(recorded.len(), 35);
     for [definition, shown] in recorded {
         let found = filled(&definition, Skips::default());
         assert_eq!(found, shown, "{definition}");

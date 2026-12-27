@@ -1,6 +1,7 @@
 //! Aggregations held against the answers of OpenSearch 3.10.1: `value_type` and results that JSON has no number for
-//! (ADR 0292), `hdr` and aggregations on shapes (ADR 0356), `top_hits` on objects and samples (ADR 0357). The compat tests
-//! `value_types`, `hdr_percentiles`, `shape_aggs` and `best_objects` hold OpenSearch and Edgewit against the same lists.
+//! (ADR 0292), `hdr` and aggregations on shapes (ADR 0356), `top_hits` on objects and samples (ADR 0357) and
+//! `matrix_stats` (ADR 0391). The compat tests `value_types`, `hdr_percentiles`, `matrix_stats`, `shape_aggs` and
+//! `best_objects` hold OpenSearch and Edgewit against the same lists.
 
 use serde::Deserialize;
 
@@ -60,6 +61,7 @@ fn refusal(error: &IndexError) -> String {
 #[rstest]
 #[case::value_type(include_str!("value_type.json"))]
 #[case::hdr(include_str!("hdr.json"))]
+#[case::matrix(include_str!("matrix.json"))]
 #[case::best_objects(include_str!("best_objects.json"))]
 #[case::found_objects(include_str!("found_objects.json"))]
 #[case::shapes(include_str!("shapes.json"))]

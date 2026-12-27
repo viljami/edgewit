@@ -11,6 +11,7 @@ fn mappings() -> Mappings {
         "t": {"type": "text", "analyzer": "whitespace"},
         "k": {"type": "keyword"},
         "n": {"type": "long"},
+        "v": {"type": "version"},
     }}))
     .expect("mappings")
 }
@@ -151,6 +152,8 @@ fn explain_of_a_named_analyzer_shows_only_the_attributes_asked_for() {
 #[case(json!({"field": "t", "text": "a"}), false, "analysis based on a specific field requires an index")]
 #[case(json!({"field": "n", "text": "a"}), true,
     "Can't process field [n], Analysis requests are only supported on tokenized fields")]
+#[case(json!({"field": "v", "text": "a"}), true,
+    "Can't process field [v], Analysis requests are only supported on tokenized fields")]
 #[case(json!({"tokenizer": {"type": "classic", "max_token_length": 0}, "text": "a"}), false,
     "maxTokenLength must be greater than zero")]
 #[case(json!({"tokenizer": {"type": "uax_url_email", "max_token_length": 1_048_577}, "text": "a"}), false,

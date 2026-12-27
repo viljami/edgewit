@@ -131,6 +131,7 @@ fn the_profile_names_what_collects(indices: Indices) {
         "a": {"histogram": {"field": "i", "interval": 1}},
         "b": {"date_histogram": {"field": "r", "calendar_interval": "day"}},
         "c": {"histogram": {"field": "n", "interval": 1}},
+        "d": {"matrix_stats": {"fields": ["n"]}},
     }});
     let node = json_tree::parse(&body.to_string()).unwrap();
     let request = request::search(Some(&node), None, None).unwrap();
@@ -143,7 +144,8 @@ fn the_profile_names_what_collects(indices: Indices) {
         [
             "RangeHistogramAggregator",
             "DateRangeHistogramAggregator",
-            "NumericHistogramAggregator"
+            "NumericHistogramAggregator",
+            "MatrixStatsAggregator"
         ]
     );
 }

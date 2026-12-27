@@ -8,8 +8,9 @@ use serde_json::{Value, json};
 
 use crate::{
     call::{call, ok, refused},
-    index::unique_name,
+    index::{delete_index_quietly, unique_name},
     ism::{POLICIES, put_config},
+    mapped_source::answers,
 };
 
 fn policy(action: &Value) -> String {
@@ -181,4 +182,34 @@ async fn a_closed_index_is_not_managed() {
     );
     call("DELETE", &format!("/{index}"), None).await;
     call("DELETE", &path, None).await;
+}
+
+/// The index settings that the action `rollover` reads.
+#[tokio::test]
+async fn an_index_says_how_it_rolls_over() {
+    let id = unique_name("rolls");
+    let plugin = "plugins.index_state_management";
+    let alias = format!("{plugin}.rollover_alias");
+    let skip = format!("{plugin}.rollover_skip");
+    let shown = "/ID/_settings?filter_path=*.settings.index.plugins";
+    let requests = [
+        (
+            "PUT",
+            "/ID",
+            json!({"settings": {&alias: "a", &skip: true}}),
+        ),
+        ("GET", shown, Value::Null),
+        ("PUT", "/ID/_settings", json!({&skip: "x"})),
+        (
+            "PUT",
+            "/ID/_settings",
+            json!({&alias: null, &skip: "false"}),
+        ),
+        ("GET", shown, Value::Null),
+        ("PUT", "/ID/_settings", json!({&skip: null})),
+        ("GET", shown, Value::Null),
+    ];
+    let found = answers(&id, &requests).await;
+    delete_index_quietly(&id).await;
+    insta::assert_json_snapshot!(found);
 }

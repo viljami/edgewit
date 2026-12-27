@@ -1,0 +1,86 @@
+---
+source: crates/edgewit-e2e/tests/compat/ism_actions.rs
+expression: found
+---
+[
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID",
+      "shards_acknowledged": true
+    },
+    "request": "PUT /ID",
+    "status": 200
+  },
+  {
+    "answer": {
+      "ID": {
+        "settings": {
+          "index": {
+            "plugins": {
+              "index_state_management": {
+                "rollover_alias": "a",
+                "rollover_skip": "true"
+              }
+            }
+          }
+        }
+      }
+    },
+    "request": "GET /ID/_settings?filter_path=*.settings.index.plugins",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "request": "PUT /ID/_settings",
+    "status": 400
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /ID/_settings",
+    "status": 200
+  },
+  {
+    "answer": {
+      "ID": {
+        "settings": {
+          "index": {
+            "plugins": {
+              "index_state_management": {
+                "rollover_skip": "false"
+              }
+            }
+          }
+        }
+      }
+    },
+    "request": "GET /ID/_settings?filter_path=*.settings.index.plugins",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /ID/_settings",
+    "status": 200
+  },
+  {
+    "answer": {},
+    "request": "GET /ID/_settings?filter_path=*.settings.index.plugins",
+    "status": 200
+  }
+]

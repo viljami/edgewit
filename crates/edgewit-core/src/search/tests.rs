@@ -41,6 +41,7 @@ mod strict_numbers;
 mod text_order;
 mod typed;
 mod unsigned;
+mod versions;
 mod word_parameters;
 mod words_and_values;
 

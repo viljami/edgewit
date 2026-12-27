@@ -1,0 +1,1132 @@
+---
+source: crates/edgewit-e2e/tests/compat/version_field.rs
+expression: found
+---
+[
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID",
+      "shards_acknowledged": true
+    },
+    "body": {
+      "mappings": {
+        "properties": {
+          "a": {
+            "copy_to": "c",
+            "type": "version"
+          },
+          "c": {
+            "type": "version"
+          },
+          "k": {
+            "fields": {
+              "v": {
+                "type": "version"
+              }
+            },
+            "type": "keyword"
+          },
+          "nd": {
+            "doc_values": false,
+            "type": "version"
+          },
+          "ni": {
+            "index": false,
+            "type": "version"
+          },
+          "nn": {
+            "doc_values": false,
+            "index": false,
+            "type": "version"
+          },
+          "o": {
+            "properties": {
+              "v": {
+                "type": "version"
+              }
+            },
+            "type": "object"
+          },
+          "s": {
+            "meta": {
+              "unit": "x"
+            },
+            "store": true,
+            "type": "version"
+          }
+        }
+      },
+      "settings": {
+        "number_of_replicas": 0,
+        "number_of_shards": 1
+      }
+    },
+    "request": "PUT /ID",
+    "status": 200
+  },
+  {
+    "answer": {
+      "ID": {
+        "mappings": {
+          "properties": {
+            "a": {
+              "copy_to": [
+                "c"
+              ],
+              "index": true,
+              "type": "version"
+            },
+            "c": {
+              "index": true,
+              "type": "version"
+            },
+            "k": {
+              "fields": {
+                "v": {
+                  "index": true,
+                  "type": "version"
+                }
+              },
+              "type": "keyword"
+            },
+            "nd": {
+              "doc_values": false,
+              "index": true,
+              "type": "version"
+            },
+            "ni": {
+              "index": false,
+              "type": "version"
+            },
+            "nn": {
+              "doc_values": false,
+              "index": false,
+              "type": "version"
+            },
+            "o": {
+              "properties": {
+                "v": {
+                  "index": true,
+                  "type": "version"
+                }
+              }
+            },
+            "s": {
+              "index": true,
+              "meta": {
+                "unit": "x"
+              },
+              "store": true,
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "body": null,
+    "request": "GET /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "unknown parameter [null_value] on mapper [null_value] of type [version]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [null_value] on mapper [null_value] of type [version]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "null_value": {
+              "null_value": "1.0.0",
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "unknown parameter [ignore_above] on mapper [ignore_above] of type [version]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [ignore_above] on mapper [ignore_above] of type [version]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "ignore_above": {
+              "ignore_above": 3,
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "unknown parameter [normalizer] on mapper [normalizer] of type [version]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [normalizer] on mapper [normalizer] of type [version]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "normalizer": {
+              "normalizer": "lowercase",
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "unknown parameter [ignore_malformed] on mapper [ignore_malformed] of type [version]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [ignore_malformed] on mapper [ignore_malformed] of type [version]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "ignore_malformed": {
+              "ignore_malformed": true,
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "unknown parameter [norms] on mapper [norms] of type [version]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [norms] on mapper [norms] of type [version]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "norms": {
+              "norms": true,
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "boost": {
+              "boost": 2,
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "similarity": {
+              "similarity": "boolean",
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "index": {
+              "index": "x",
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "[doc_values] on mapper [doc_values] of type [version] must not have a [null] value",
+        "root_cause": [
+          {
+            "reason": "[doc_values] on mapper [doc_values] of type [version] must not have a [null] value",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "doc_values": {
+              "doc_values": null,
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "doc_values": {
+              "doc_values": true,
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "store": {
+              "store": "false",
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "p": {
+          "properties": {
+            "fields": {
+              "fields": {
+                "t": {
+                  "type": "text"
+                }
+              },
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Mapper for [a] conflicts with existing mapper:\n\tCannot update parameter [index] from [true] to [false]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [a] conflicts with existing mapper:\n\tCannot update parameter [index] from [true] to [false]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "a": {
+          "index": false,
+          "type": "version"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Mapper for [a] conflicts with existing mapper:\n\tCannot update parameter [store] from [false] to [true]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [a] conflicts with existing mapper:\n\tCannot update parameter [store] from [false] to [true]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "a": {
+          "store": true,
+          "type": "version"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "mapper [a] cannot be changed from type [version] to [keyword]",
+        "root_cause": [
+          {
+            "reason": "mapper [a] cannot be changed from type [version] to [keyword]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "a": {
+          "type": "keyword"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "ID": {
+        "mappings": {
+          "properties": {
+            "a": {
+              "copy_to": [
+                "c"
+              ],
+              "index": true,
+              "type": "version"
+            },
+            "c": {
+              "index": true,
+              "type": "version"
+            },
+            "k": {
+              "fields": {
+                "v": {
+                  "index": true,
+                  "type": "version"
+                }
+              },
+              "type": "keyword"
+            },
+            "nd": {
+              "doc_values": false,
+              "index": true,
+              "type": "version"
+            },
+            "ni": {
+              "index": false,
+              "type": "version"
+            },
+            "nn": {
+              "doc_values": false,
+              "index": false,
+              "type": "version"
+            },
+            "o": {
+              "properties": {
+                "v": {
+                  "index": true,
+                  "type": "version"
+                }
+              }
+            },
+            "p": {
+              "properties": {
+                "boost": {
+                  "index": true,
+                  "type": "version"
+                },
+                "doc_values": {
+                  "index": true,
+                  "type": "version"
+                },
+                "fields": {
+                  "fields": {
+                    "t": {
+                      "type": "text"
+                    }
+                  },
+                  "index": true,
+                  "type": "version"
+                },
+                "similarity": {
+                  "index": true,
+                  "type": "version"
+                },
+                "store": {
+                  "index": true,
+                  "type": "version"
+                }
+              }
+            },
+            "s": {
+              "index": true,
+              "meta": {
+                "unit": "x"
+              },
+              "store": true,
+              "type": "version"
+            }
+          }
+        }
+      }
+    },
+    "body": null,
+    "request": "GET /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "ID": {
+        "mappings": {
+          "s": {
+            "full_name": "s",
+            "mapping": {
+              "s": {
+                "doc_values": true,
+                "index": true,
+                "meta": {
+                  "unit": "x"
+                },
+                "store": true,
+                "type": "version"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body": null,
+    "request": "GET /ID/_mapping/field/s?include_defaults",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "Invalid semantic version format: [1.0]",
+          "type": "illegal_argument_exception"
+        },
+        "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: '1.0'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: '1.0'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "a": "1.0"
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "Invalid semantic version format: [v1.0.0]",
+          "type": "illegal_argument_exception"
+        },
+        "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: 'v1.0.0'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: 'v1.0.0'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "a": "v1.0.0"
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "Version string cannot be null or empty",
+          "type": "illegal_argument_exception"
+        },
+        "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: ''",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: ''",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "a": ""
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "Invalid semantic version format: [1.0.0-01]",
+          "type": "illegal_argument_exception"
+        },
+        "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: '1.0.0-01'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: '1.0.0-01'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "a": "1.0.0-01"
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "For input string: \"99999999999\"",
+            "type": "number_format_exception"
+          },
+          "reason": "Invalid version numbers in: 99999999999.0.0",
+          "type": "illegal_argument_exception"
+        },
+        "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: '99999999999.0.0'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: '99999999999.0.0'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "a": "99999999999.0.0"
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "Invalid semantic version format: [1.5]",
+          "type": "illegal_argument_exception"
+        },
+        "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: '1.5'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: '1.5'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "a": 1.5
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "Invalid semantic version format: [true]",
+          "type": "illegal_argument_exception"
+        },
+        "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: 'true'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: 'true'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "a": true
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "Invalid semantic version format: [a.b]",
+          "type": "illegal_argument_exception"
+        },
+        "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: 'a b'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: 'a b'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "a": "a b"
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "Invalid semantic version format: [x]",
+          "type": "illegal_argument_exception"
+        },
+        "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: 'x'",
+        "root_cause": [
+          {
+            "reason": "failed to parse field [a] of type [version] in document with id '1'. Preview of field's value: 'x'",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "a": [
+        "1.0.0",
+        "x"
+      ]
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "result": "created"
+    },
+    "body": {
+      "a": "1.0.0",
+      "s": " 1 2 3 "
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 201
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "fields": {
+        "s": [
+          "1.2.3"
+        ]
+      },
+      "found": true
+    },
+    "body": null,
+    "request": "GET /ID/_doc/1?realtime=false&refresh=true&stored_fields=s",
+    "status": 200
+  },
+  {
+    "answer": {
+      "fields": {
+        "a": {
+          "version": {
+            "aggregatable": true,
+            "searchable": true,
+            "type": "version"
+          }
+        },
+        "nd": {
+          "version": {
+            "aggregatable": false,
+            "searchable": true,
+            "type": "version"
+          }
+        },
+        "ni": {
+          "version": {
+            "aggregatable": true,
+            "searchable": false,
+            "type": "version"
+          }
+        },
+        "nn": {
+          "version": {
+            "aggregatable": false,
+            "searchable": false,
+            "type": "version"
+          }
+        }
+      },
+      "indices": [
+        "ID"
+      ]
+    },
+    "body": null,
+    "request": "GET /ID/_field_caps?fields=a,ni,nd,nn",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_version": 1,
+      "found": true,
+      "term_vectors": {}
+    },
+    "body": null,
+    "request": "GET /ID/_termvectors/1?fields=a",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Can't process field [a], Analysis requests are only supported on tokenized fields",
+        "root_cause": [
+          {
+            "reason": "Can't process field [a], Analysis requests are only supported on tokenized fields",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "field": "a",
+      "text": "1.0.0"
+    },
+    "request": "POST /ID/_analyze",
+    "status": 400
+  },
+  {
+    "answer": {
+      "explanations": [
+        {
+          "explanation": "IndexOrDocValuesQuery(indexQuery=a:1.0.0, dvQuery=a._normalized:[[31 2e 30 2e 30] TO [31 2e 30 2e 30]])",
+          "index": "ID",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "body": {
+      "query": {
+        "term": {
+          "a": "1.0.0"
+        }
+      }
+    },
+    "request": "POST /ID/_validate/query?explain=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "explanations": [
+        {
+          "explanation": "nd:1.0.0",
+          "index": "ID",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "body": {
+      "query": {
+        "term": {
+          "nd": "1.0.0"
+        }
+      }
+    },
+    "request": "POST /ID/_validate/query?explain=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "explanations": [
+        {
+          "explanation": "ni._normalized:[[31 2e 30 2e 30] TO [31 2e 30 2e 30]]",
+          "index": "ID",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "body": {
+      "query": {
+        "term": {
+          "ni": "1.0.0"
+        }
+      }
+    },
+    "request": "POST /ID/_validate/query?explain=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "explanations": [
+        {
+          "explanation": "IndexOrDocValuesQuery(indexQuery=a:(1.0.0 2.0.0), dvQuery=a._normalized:(1.0.0 2.0.0))",
+          "index": "ID",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "body": {
+      "query": {
+        "terms": {
+          "a": [
+            "2.0.0",
+            "1.0.0"
+          ]
+        }
+      }
+    },
+    "request": "POST /ID/_validate/query?explain=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "explanations": [
+        {
+          "explanation": "IndexOrDocValuesQuery(indexQuery=a._normalized:{00000000000000000001.00000000000000000000.00000000000000000000~ TO 00000000000000000002.00000000000000000000.00000000000000000000-rc], dvQuery=a._normalized:{[30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 31 2e 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 2e 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 7e] TO [30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 32 2e 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 2e 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 2d 72 63]])",
+          "index": "ID",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "body": {
+      "query": {
+        "range": {
+          "a": {
+            "gt": "1.0.0",
+            "lte": "2.0.0-Rc"
+          }
+        }
+      }
+    },
+    "request": "POST /ID/_validate/query?explain=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "explanations": [
+        {
+          "explanation": "nd._normalized:[00000000000000000001.00000000000000000000.00000000000000000000~ TO *]",
+          "index": "ID",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "body": {
+      "query": {
+        "range": {
+          "nd": {
+            "gte": "1.0.0"
+          }
+        }
+      }
+    },
+    "request": "POST /ID/_validate/query?explain=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "explanations": [
+        {
+          "explanation": "ni._normalized:{* TO [30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 31 2e 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 2e 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 7e]}",
+          "index": "ID",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "body": {
+      "query": {
+        "range": {
+          "ni": {
+            "lt": "1.0.0"
+          }
+        }
+      }
+    },
+    "request": "POST /ID/_validate/query?explain=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "explanations": [
+        {
+          "explanation": "ConstantScore(FieldExistsQuery [field=a])",
+          "index": "ID",
+          "valid": true
+        }
+      ],
+      "valid": true
+    },
+    "body": {
+      "query": {
+        "range": {
+          "a": {}
+        }
+      }
+    },
+    "request": "POST /ID/_validate/query?explain=true",
+    "status": 200
+  }
+]

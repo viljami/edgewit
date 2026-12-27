@@ -2,7 +2,6 @@ use rstest::rstest;
 use serde_json::json;
 
 use super::{ActionKind, Condition, Policy};
-use crate::rollover::Condition as RolloverCondition;
 
 fn parse(body: &serde_json::Value) -> Result<Policy, String> {
     Policy::parse("p", body.to_string().as_bytes(), 7).map_err(|err| err.reason)
@@ -46,31 +45,6 @@ fn a_policy_is_parsed_and_rendered_with_the_plugins_defaults() {
             ],
             "ism_template": [{"index_patterns": ["logs-*"], "priority": 0, "last_updated_time": 7}],
         })
-    );
-}
-
-#[test]
-fn rollover_action_conditions_become_rollover_thresholds() {
-    let policy = parse(&json!({"policy": {"description": "d", "default_state": "hot", "states": [{"name": "hot",
-        "actions": [{"rollover": {"min_index_age": "1m", "min_doc_count": 2, "min_size": "1kb"}}]}]}}))
-    .unwrap();
-    let ActionKind::Rollover(rollover) = &policy.states[0].actions[0].kind else {
-        panic!("a rollover action");
-    };
-    assert_eq!(
-        rollover.conditions(),
-        [
-            RolloverCondition::MaxAge {
-                text: "1m".to_owned(),
-                ms: 60_000
-            },
-            RolloverCondition::MaxDocs(2),
-            RolloverCondition::MaxSize {
-                key: "max_size".to_owned(),
-                text: "1kb".to_owned(),
-                bytes: 1024
-            },
-        ]
     );
 }
 

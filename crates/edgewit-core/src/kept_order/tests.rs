@@ -20,7 +20,7 @@ fn mappings() -> Mappings {
         "nd": {"type": "long", "doc_values": false}, "hf": {"type": "half_float"}, "ul": {"type": "unsigned_long"},
         "sf": {"type": "scaled_float", "scaling_factor": 10}, "w": {"type": "wildcard"}, "r": {"type": "ip_range"},
         "c": {"type": "constant_keyword", "value": "x"}, "tc": {"type": "token_count", "analyzer": "standard"},
-        "fo": {"type": "flat_object"},
+        "fo": {"type": "flat_object"}, "v": {"type": "version"},
     }});
     Mappings::parse(&mapping).unwrap()
 }
@@ -43,6 +43,7 @@ fn entries(sort: &Value) -> Vec<Entry> {
 #[case::other_name("a", None)]
 #[case::in_an_object("o.n", None)]
 #[case::words("tc", None)]
+#[case::version("v", None)]
 #[case::missing("zz", Some("unknown index sort field:[zz]"))]
 #[case::object("o", Some("unknown index sort field:[o]"))]
 #[case::objects("ne", Some("unknown index sort field:[ne]"))]
@@ -128,6 +129,7 @@ fn ordered(sort: &Value, sources: &[Value]) -> Vec<usize> {
 #[case::texts(json!({"field": "k"}), json!([{"k": "b"}, {}, {"k": "ab"}, {"k": "a"}, {"k": ""}, {"k": "a\0"}, {"k": "é"}]), &[4, 3, 5, 2, 0, 6, 1])]
 #[case::texts_descending(json!({"field": "k", "order": "desc"}), json!([{"k": "b"}, {}, {"k": "ab"}, {"k": "a"}, {"k": ""}, {"k": "a\0"}]), &[0, 2, 5, 3, 4, 1])]
 #[case::no_text_first(json!({"field": "k", "order": "desc", "missing": "_first"}), json!([{"k": "b"}, {}, {"k": "c"}]), &[1, 2, 0])]
+#[case::versions(json!({"field": "v"}), json!([{"v": "10.0.0"}, {}, {"v": "2.0.0"}, {"v": "2.0.0-rc.1"}]), &[3, 2, 0, 1])]
 #[case::two(json!({"field": ["k", "n"], "order": ["asc", "desc"]}), json!([{"k": "a", "n": 1}, {"k": "a\0", "n": 9}, {"k": "a", "n": 2}, {"n": 3}, {"k": "", "n": 0}]), &[4, 2, 0, 1, 3])]
 #[case::two_descending(json!({"field": ["k", "k"], "order": ["desc", "asc"]}), json!([{"k": "a"}, {"k": "ab"}, {"k": "a\0b"}]), &[1, 2, 0])]
 #[case::number_first(json!({"field": ["n", "k"]}), json!([{"n": 2, "k": "a"}, {"n": -1, "k": "b"}, {"n": -1, "k": "a"}]), &[2, 1, 0])]

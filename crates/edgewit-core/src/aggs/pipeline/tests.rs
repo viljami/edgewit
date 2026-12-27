@@ -405,3 +405,13 @@ fn a_sibling_inside_one_bucket_and_inside_each_of_many() {
     assert_eq!(shown["f"]["m"], json!({"value": 6.0}));
     assert_eq!(shown["r"]["buckets"]["*-1.0"]["m"], json!({"value": 8.0}));
 }
+
+/// OpenSearch names its Java class, which is not where those of the other aggregations are.
+#[test]
+fn a_sibling_needs_buckets() {
+    let body = json!({"m": {"matrix_stats": {"fields": ["n"]}}, "x": {"max_bucket": {"buckets_path": "m"}}});
+    let refused = arranged(&body).unwrap_err();
+    let why = "The first aggregation in buckets_path must be a multi-bucket aggregation for aggregation [x] found \
+               :org.opensearch.search.aggregations.matrix.stats.MatrixStatsAggregationBuilder for buckets path: m";
+    assert!(refused.reason.contains(why), "{}", refused.reason);
+}

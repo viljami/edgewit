@@ -16,7 +16,7 @@ use crate::{
 /// are for what it asks the API and the channels.
 pub(in crate::ism) struct Case {
     pub engine: Engine,
-    index: IndexMeta,
+    pub index: IndexMeta,
     pub now: Cell<i64>,
     merges: RefCell<Vec<Merge>>,
     pub answers: RefCell<Vec<Result<Value, Refused>>>,
@@ -307,57 +307,6 @@ fn an_action_ends_at_its_timeout() {
     assert_eq!(case.run(), ended);
     let managed = case.managed();
     assert!(managed.failed && managed.action.expect("an action").failed);
-}
-
-#[test]
-fn a_rollover_waits_for_its_condition_and_happens_once() {
-    let waits = case(&json!([{"rollover": {"min_doc_count": 1}}]), writes);
-    let pending = [
-        "attempt_rollover",
-        "condition_not_met",
-        "Pending rollover of index",
-    ];
-    assert_eq!(waits.run(), pending);
-    let conditions = &waits.managed().info["conditions"];
-    let expected = json!({"min_doc_count": {"condition": 1, "current": 0}});
-    assert_eq!(conditions, &expected);
-
-    let rolls = case(
-        &json!([{"rollover": {"min_index_age": "1s"}}, {"rollover": {}}]),
-        writes,
-    );
-    let done = "Successfully rolled over index";
-    assert_eq!(rolls.run(), ["attempt_rollover", "completed", done]);
-    let managed = rolls.managed();
-    assert_eq!(
-        managed.rolled_over_index_name.as_deref(),
-        Some("logs-000002")
-    );
-    assert_eq!(managed.rollover_time, Some(rolls.now.get()));
-    let again = "Index has already been rolled over";
-    assert_eq!(rolls.run(), ["attempt_rollover", "completed", again]);
-    assert_eq!(
-        rolls.engine.catalog().write_index("write").unwrap(),
-        "logs-000002"
-    );
-}
-
-#[test]
-fn a_rollover_needs_an_alias_that_writes_to_the_index() {
-    let rollover = json!([{"rollover": {}}]);
-    let bare = case(&rollover, |_| {});
-    let reason = "Missing rollover_alias index setting";
-    assert_eq!(bare.run(), ["attempt_rollover", "failed", reason]);
-    assert_eq!(bare.managed().consumed_retries, 1);
-
-    let old = case(&rollover, |index| {
-        index.settings.rollover_alias = Some("write".to_owned());
-    });
-    let mut other = IndexMeta::new("logs-2").unwrap();
-    writes(&mut other);
-    old.engine.catalog().create(other).unwrap();
-    let reason = "Rollover alias [write] does not point to as its write index";
-    assert_eq!(old.run(), ["attempt_rollover", "failed", reason]);
 }
 
 #[test]

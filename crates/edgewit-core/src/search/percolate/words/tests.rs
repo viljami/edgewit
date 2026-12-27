@@ -16,7 +16,7 @@ fn mappings() -> Mappings {
         "mappings": {"properties": {
             "t": {"type": "text", "fields": {"raw": {"type": "keyword"}}},
             "u": {"type": "text"}, "e": {"type": "text", "analyzer": "english"}, "s": {"type": "text", "analyzer": "colors"},
-            "k": {"type": "keyword"}, "n": {"type": "integer"}, "f": {"type": "float"}, "b": {"type": "boolean"},
+            "k": {"type": "keyword"}, "v": {"type": "version"}, "n": {"type": "integer"}, "f": {"type": "float"}, "b": {"type": "boolean"},
             "ip": {"type": "ip"}, "al": {"type": "alias", "path": "k"}, "p": {"type": "search_as_you_type"},
             "o": {"type": "nested", "properties": {"k": {"type": "keyword"}}},
         }},
@@ -178,6 +178,7 @@ fn a_very_long_word_is_not_kept() {
 fn a_document_has_the_words_of_its_values() {
     let source = json!({
         "t": "Red fox", "e": "the foxes", "k": ["a", "b"], "n": "5", "f": 1.5, "b": true, "o": [{"k": "c"}],
+        "v": "1.0.0-RC",
     });
     let values = fields::indexed(&mappings(), "1", &source.to_string());
     let words = values.iter().flat_map(|(path, value)| of(path, value));
@@ -194,7 +195,8 @@ fn a_document_has_the_words_of_its_values() {
             "o.k=c",
             "t.raw=Red fox",
             "t=fox",
-            "t=red"
+            "t=red",
+            "v=1.0.0-RC"
         ]
     );
 }
