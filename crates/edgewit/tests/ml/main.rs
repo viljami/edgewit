@@ -15,6 +15,7 @@ mod inference;
 mod local;
 mod mcp;
 mod memory;
+mod neural_stats;
 mod plans;
 mod refusals;
 mod remembering;

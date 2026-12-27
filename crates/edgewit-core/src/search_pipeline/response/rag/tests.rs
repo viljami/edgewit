@@ -30,6 +30,7 @@ fn run(options: &Value, asked: &Value, said: &Value) -> Ran {
             state: &state,
             search: search.as_object().unwrap(),
             models: &mut models,
+            used: &mut Vec::new(),
         };
         at = match pipeline.after(&mut found, &mut context, from) {
             Ok(at) => at,

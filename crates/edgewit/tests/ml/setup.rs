@@ -10,6 +10,7 @@ use edgewit::{
     forward::run::Source,
     ml::{Ml, containers::retention},
     node::Node,
+    nodes::neural_stats::Counter,
 };
 use edgewit_core::{catalog::Catalog, engine::Engine};
 use rstest::fixture;
@@ -138,6 +139,7 @@ pub fn serve_with(data: &TempDir, config: &config::ml::Ml) -> TestServer {
         ..Node::default()
     };
     let engine = Arc::new(engine);
+    let counter = Counter::of(&node);
     let node = Arc::new(node);
     let app = edgewit::app_with(Arc::clone(&engine), Arc::clone(&node));
     let source = Source {
@@ -148,7 +150,7 @@ pub fn serve_with(data: &TempDir, config: &config::ml::Ml) -> TestServer {
     retention::job::start(source.clone());
     // It also lets the node ask itself.
     job::start(source, app.clone());
-    TestServer::new(edgewit::neural_queries::layer(app, engine))
+    TestServer::new(edgewit::neural_queries::layer(app, engine, counter))
 }
 
 /// A node that trusts the model server.

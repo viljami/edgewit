@@ -14,6 +14,7 @@ use tempfile::TempDir;
 
 use super::{HASH, MAPPING, ROLES, Settings, USERS};
 use crate::config::security::Kerberos;
+use crate::nodes::neural_stats::Counter;
 use crate::{
     node::Node,
     security::{
@@ -147,10 +148,11 @@ pub fn fixture_with_tokens(
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);
     }
+    let counter = Counter::of(&node);
     let app = crate::app_with(Arc::clone(&engine), Arc::new(node));
     let protected = protect(app, Arc::new(layer));
     let protected = crate::indexed_shapes::layer(protected, Arc::default());
-    let protected = crate::neural_queries::layer(protected, engine);
+    let protected = crate::neural_queries::layer(protected, engine, counter);
     let protected = crate::wildcards::layer(protected.layer(middleware::map_request(connected)));
     let app = crate::term_vectors::layer(crate::rank_eval::layer(crate::search_templates::layer(
         protected,
