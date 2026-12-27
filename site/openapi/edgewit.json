@@ -7224,6 +7224,38 @@
         "summary": "Handles `POST /_plugins/_ml/memory_containers/{id}/memories/long-term/_semantic_search`: the search of `GET`."
       }
     },
+    "/_plugins/_ml/memory_containers/{id}/memories/sessions": {
+      "post": {
+        "description": "# Errors\n\n400 without a body or for a container that keeps no conversations, 404 without the container, 403 when it is for others.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "description": "The container.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its `session_id`, and whether it was `created` or `exists`."
+          },
+          "400": {
+            "description": "There can be none."
+          },
+          "403": {
+            "description": "The container is for others."
+          },
+          "404": {
+            "description": "No such container."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/memory_containers/{id}/memories/sessions`: begins a conversation, with a `session_id` of its\nown or a new one."
+      }
+    },
     "/_plugins/_ml/memory_containers/{id}/memories/{type}/_delete_by_query": {
       "post": {
         "description": "# Errors\n\n400 without a query, 404 without the container, 403 when it is for others.",
@@ -7660,6 +7692,36 @@
         "summary": "Handles `POST /_plugins/_ml/models/_undeploy`: stops the calls of the models in `model_ids`."
       }
     },
+    "/_plugins/_ml/models/_unload": {
+      "post": {
+        "description": "# Errors\n\nThose of `_undeploy`.",
+        "operationId": "unload_many",
+        "responses": {
+          "200": {
+            "description": "As `_undeploy`."
+          },
+          "400": {
+            "description": "It names no model."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/_unload`: the old name of `_undeploy` for several models."
+      }
+    },
+    "/_plugins/_ml/models/_upload": {
+      "post": {
+        "description": "# Errors\n\nThose of `_register`.",
+        "operationId": "upload",
+        "responses": {
+          "200": {
+            "description": "As `_register`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/_upload`: the old name of `_register`."
+      }
+    },
     "/_plugins/_ml/models/{id}": {
       "delete": {
         "description": "# Errors\n\n400 while it is deployed, 404 without it.",
@@ -7766,6 +7828,32 @@
         "summary": "Handles `POST /_plugins/_ml/models/{id}/_deploy`: lets a model be called."
       }
     },
+    "/_plugins/_ml/models/{id}/_load": {
+      "post": {
+        "description": "# Errors\n\nThose of `_deploy`.",
+        "operationId": "load",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As `_deploy`."
+          },
+          "404": {
+            "description": "No such model."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/{id}/_load`: the old name of `_deploy`."
+      }
+    },
     "/_plugins/_ml/models/{id}/_predict": {
       "post": {
         "description": "# Errors\n\n400 for a call that cannot be made, 404 without the model, and the status of a model server that refuses.",
@@ -7822,6 +7910,209 @@
           }
         },
         "summary": "Handles `POST /_plugins/_ml/models/{id}/_undeploy`: stops the calls of a model."
+      }
+    },
+    "/_plugins/_ml/models/{id}/_unload": {
+      "post": {
+        "description": "# Errors\n\nThose of `_undeploy`.",
+        "operationId": "unload",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As `_undeploy`."
+          },
+          "404": {
+            "description": "No such model."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/{id}/_unload`: the old name of `_undeploy`."
+      }
+    },
+    "/_plugins/_ml/profile": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that cannot be read.",
+        "operationId": "all",
+        "parameters": [
+          {
+            "description": "`node` lists the models under each node, `model` the nodes under each model.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The models and the tasks."
+          },
+          "400": {
+            "description": "The body cannot be read."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/profile`: the models that each node can call, how long their last calls took, and the tasks\nthat are under way. A body can ask for some of that."
+      }
+    },
+    "/_plugins/_ml/profile/models": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that cannot be read.",
+        "operationId": "models",
+        "parameters": [
+          {
+            "description": "As without `models`.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The models."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/profile/models`: the models that each node can call."
+      }
+    },
+    "/_plugins/_ml/profile/models/{model_id}": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that cannot be read.",
+        "operationId": "some_models",
+        "parameters": [
+          {
+            "description": "The models, with commas between them.",
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "As without `models`.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Those of them that a node can call."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/profile/models/{model_id}`: some of the models."
+      }
+    },
+    "/_plugins/_ml/profile/tasks": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that cannot be read.",
+        "operationId": "tasks",
+        "parameters": [
+          {
+            "description": "As without `tasks`.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tasks."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/profile/tasks`: the tasks that are under way."
+      }
+    },
+    "/_plugins/_ml/profile/tasks/{task_id}": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that cannot be read.",
+        "operationId": "some_tasks",
+        "parameters": [
+          {
+            "description": "The tasks, with commas between them.",
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "As without `tasks`.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Those of them that are under way."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/profile/tasks/{task_id}`: some of the tasks."
+      }
+    },
+    "/_plugins/_ml/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that asks for something that there is not.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The numbers of the cluster and of each node."
+          },
+          "400": {
+            "description": "The body asks for something that there is not."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/stats`: how many models and connectors there are, and how often each node called, deployed\nand undeployed models. A body can ask for some of that."
+      }
+    },
+    "/_plugins/_ml/stats/{stat}": {
+      "get": {
+        "description": "# Errors\n\n400 for a number that there is not.",
+        "operationId": "some",
+        "parameters": [
+          {
+            "description": "The numbers, with commas between them.",
+            "in": "path",
+            "name": "stat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Those numbers."
+          },
+          "400": {
+            "description": "No such number."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/stats/{stat}`: some of the numbers."
       }
     },
     "/_plugins/_ml/tasks/_search": {
@@ -7964,6 +8255,67 @@
           }
         },
         "summary": "Handles `GET /_plugins/_ml/tools/{name}`: a tool."
+      }
+    },
+    "/_plugins/_ml/{node_id}/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that asks for something that there is not.",
+        "operationId": "of_nodes",
+        "parameters": [
+          {
+            "description": "The nodes, with commas between them.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The numbers of the cluster and of those nodes."
+          },
+          "400": {
+            "description": "The body asks for something that there is not."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/{node_id}/stats`: the numbers of the cluster and of some nodes."
+      }
+    },
+    "/_plugins/_ml/{node_id}/stats/{stat}": {
+      "get": {
+        "description": "# Errors\n\n400 for a number that there is not.",
+        "operationId": "some_of_nodes",
+        "parameters": [
+          {
+            "description": "The nodes, with commas between them.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The numbers, with commas between them.",
+            "in": "path",
+            "name": "stat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Those numbers."
+          },
+          "400": {
+            "description": "No such number."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/{node_id}/stats/{stat}`: some of the numbers of some nodes."
       }
     },
     "/_plugins/_notifications/channels": {
