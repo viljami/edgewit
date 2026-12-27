@@ -410,6 +410,8 @@ fn endpoints_need_opensearchs_permissions(
 #[case::aliases("POST", "/_aliases", &[], Body::Aliases)]
 #[case::sql("POST", "/_plugins/_sql", &["cluster:admin/opensearch/ql/sql/query"], Body::Sql)]
 #[case::ppl("POST", "/_plugins/_ppl", &["cluster:admin/opensearch/ppl"], Body::Ppl)]
+#[case::explained_sql("POST", "/_plugins/_sql/_explain", &["cluster:admin/opensearch/ql/sql/query"], Body::Sql)]
+#[case::explained_ppl("POST", "/_plugins/_ppl/_explain", &["cluster:admin/opensearch/ppl"], Body::Ppl)]
 fn requests_that_name_indices_in_their_body_are_checked_item_by_item(
     #[case] method: &str,
     #[case] path: &str,

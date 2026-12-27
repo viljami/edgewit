@@ -41,3 +41,17 @@ fn putting_an_alias_is_checked_with_its_body(
         })
     );
 }
+
+#[rstest]
+#[case::all("/_alias")]
+#[case::one("/_alias/logs")]
+#[case::plural("/_aliases")]
+fn reading_aliases_needs_the_permission_on_the_indices_shown(#[case] path: &str) {
+    assert_eq!(
+        classify("GET", path),
+        Access::Check(Required {
+            indices: vec![("indices:admin/aliases/get", "*".to_owned())],
+            ..Required::default()
+        })
+    );
+}
