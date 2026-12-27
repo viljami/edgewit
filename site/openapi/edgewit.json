@@ -8977,6 +8977,41 @@
         ]
       }
     },
+    "/_plugins/_security/api/certificates": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or another `cert_type`.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The certificates of every node."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_security/api/certificates`."
+      }
+    },
+    "/_plugins/_security/api/certificates/{node_id}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "of_nodes",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The certificates of the matching nodes."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_security/api/certificates/{node_id}`."
+      }
+    },
     "/_plugins/_sm/policies": {
       "get": {
         "description": "# Errors\n\n400 for an unknown parameter.",

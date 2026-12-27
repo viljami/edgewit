@@ -64,6 +64,39 @@ Basic credentials travel in clear text over plain HTTP. Turn on HTTPS with `tls.
 front of Edgewit works too.
 </Aside>
 
+## Renew a certificate
+
+Certificates of Let's Encrypt last 90 days, and those of many companies less. Put the new files where the old ones were and tell
+Edgewit to read them (vNEXT):
+
+```sh
+curl -u certs:$PASSWORD -X PUT https://search.example.com:9200/_plugins/_security/api/ssl/http/reloadcerts
+```
+
+```json
+{"message": "updated http certs"}
+```
+
+New connections get the new certificate, and those that are open go on. In a cluster, ask each node at its own address, and
+do the same with `…/api/ssl/transport/reloadcerts` for the certificate between the nodes. The authorities in `client_ca_file`
+and `ca_file` still take a restart.
+
+The new certificate must be valid now and have the same subject, issuer and alternative names as the old one. Otherwise the
+answer is a 400 that says what differs, and the old one stays.
+
+To see until when the certificates of all nodes are valid:
+
+```sh
+curl -u certs:$PASSWORD https://search.example.com:9200/_plugins/_security/api/certificates
+```
+
+Both need a permission that not even `all_access` includes. Give it in `roles.yml`, and map the role to your user:
+
+```yaml
+certificates:
+  cluster_permissions: ['restapi:admin/ssl/certs/*']
+```
+
 ## Running without security
 
 `DISABLE_SECURITY_PLUGIN=true` turns security off, as it does for OpenSearch's image (`plugins.security.disabled=true`

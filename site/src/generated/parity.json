@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 603,
+	"served": 623,
 	"areas": [
 		{
 			"area": "core",
@@ -328,21 +328,14 @@
 		{
 			"area": "security",
 			"total": 88,
-			"served": 51,
+			"served": 71,
 			"missing": [
-				"GET /_opendistro/_security/sslinfo",
-				"GET /_plugins/_security/api/_upgrade_check",
-				"POST /_plugins/_security/api/_upgrade_perform",
 				"GET /_plugins/_security/api/allowlist",
 				"PATCH /_plugins/_security/api/allowlist",
 				"PUT /_plugins/_security/api/allowlist",
 				"GET /_plugins/_security/api/cache",
 				"POST /_plugins/_security/api/cache",
 				"PUT /_plugins/_security/api/cache",
-				"GET /_plugins/_security/api/certificates",
-				"GET /_plugins/_security/api/certificates/{node_id}",
-				"POST /_plugins/_security/api/generateonbehalfoftoken",
-				"POST /_plugins/_security/api/internalusers/{username}/authtoken",
 				"POST /_plugins/_security/api/migrate",
 				"GET /_plugins/_security/api/nodesdn",
 				"PATCH /_plugins/_security/api/nodesdn",
@@ -352,21 +345,8 @@
 				"PUT /_plugins/_security/api/nodesdn/{cluster_name}",
 				"PATCH /_plugins/_security/api/securityconfig",
 				"PUT /_plugins/_security/api/securityconfig/config",
-				"GET /_plugins/_security/api/ssl/certs",
-				"PUT /_plugins/_security/api/ssl/http/reloadcerts",
-				"PUT /_plugins/_security/api/ssl/transport/reloadcerts",
 				"PUT /_plugins/_security/api/tenancy/config",
-				"GET /_plugins/_security/api/user",
-				"DELETE /_plugins/_security/api/user/{username}",
-				"GET /_plugins/_security/api/user/{username}",
-				"PUT /_plugins/_security/api/user/{username}",
-				"POST /_plugins/_security/api/user/{username}/authtoken",
-				"GET /_plugins/_security/api/validate",
-				"GET /_plugins/_security/tenantinfo",
-				"POST /_plugins/_security/tenantinfo",
-				"GET /_plugins/_security/whoami",
-				"POST /_plugins/_security/whoami",
-				"GET /_plugins/_security/whoamiprotected"
+				"GET /_plugins/_security/api/validate"
 			]
 		},
 		{
