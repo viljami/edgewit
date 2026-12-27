@@ -458,6 +458,8 @@ Keep keys out of images and repositories: mount them as secrets. The transport i
 so an Edgewit node only ever talks to other Edgewit nodes.
 </Aside>
 
+[Renew these certificates](../authentication/#renew-a-certificate) without a restart, node by node (vNEXT).
+
 Without transport TLS, a node whose transport listens on an address other machines can reach logs a warning at
 startup: whoever can reach port 9300 can join as a node. Two limits hold either way. A node that is already a member keeps its address: a join that would move it elsewhere is refused while it still
 answers at the old one. And the transport takes no request body over twice `limits.max_body_bytes` (a request

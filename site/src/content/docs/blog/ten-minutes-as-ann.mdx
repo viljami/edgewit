@@ -1,0 +1,55 @@
+---
+title: 'Ten minutes as Ann'
+description: 'Edgewit gives services tokens that act for a user, accounts without a password, and new certificates without a restart.'
+date: 2026-12-27T19:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The assistant needed what Ann may see, and nothing else. It had the password of the admin user.'
+---
+
+Ann asked the assistant which of her customers had not paid. It searched the invoices and gave her eleven names. Four of them
+were not her customers.
+
+The assistant had made no mistake. It signed in as `admin`, because one account had to do for everybody who might ask, and `admin`
+sees every invoice. Edgewit could not know that Ann was behind the question.
+
+## A token of hers
+
+Now the assistant's web page asks for a token when Ann signs in:
+
+```sh
+curl -u ann:$ANN_PASSWORD -X POST localhost:9200/_plugins/_security/api/generateonbehalfoftoken \
+  -H 'Content-Type: application/json' \
+  -d '{"description": "invoice questions", "service": "assistant", "durationSeconds": 300}'
+```
+
+The assistant searches with `Authorization: Bearer …`. It finds seven names, the same that Ann finds herself. After 300 seconds
+it finds nothing. No token lasts longer than ten minutes, and none can make another token, an API key or a new password.
+
+OpenSearch has the same request, with the same settings in `config.yml` and the same format of the token.
+
+## A job without anybody
+
+The report that runs at 4:00 has no Ann. It gets an account that is marked as a service. Nobody can choose its password, so
+nobody can choose `reports2026`:
+
+```sh
+curl -u admin:$PASSWORD -X POST localhost:9200/_plugins/_security/api/internalusers/nightly/authtoken
+```
+
+The answer has 32 random letters and digits, once. Ask again, and the old ones stop working.
+
+## The certificate at midnight
+
+Something else in the same corner used to wake people up. A certificate of Let's Encrypt lasts 90 days, and a new one meant a
+restart of Edgewit. Now it takes a request:
+
+```sh
+curl -u certs:$PASSWORD -X PUT https://search.example.com:9200/_plugins/_security/api/ssl/http/reloadcerts
+```
+
+New connections get the new certificate. Those that are open go on, and so do the searches in them. If the new files are for
+another name, or have expired already, Edgewit keeps the old certificate and says what is wrong.
+
+The guides have the settings and the permissions: [Services that act for people](../../guides/services/) and
+[Renew a certificate](../../guides/authentication/#renew-a-certificate).
