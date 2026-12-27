@@ -77,6 +77,8 @@ fn fields_take_what_their_model_gives_once_it_is_there() {
     // A catalog that is opened again knows it too, and shows the fields as they were given.
     let again = Catalog::open(dir.path()).unwrap();
     assert_eq!(dimensions(&again, "before"), [3; 4]);
+    again.create(index("later", "m")).unwrap();
+    assert_eq!(dimensions(&again, "later"), [3; 4]);
     let shown = again.get("before").unwrap().mappings.render();
     let given = json!({"type": "knn_vector", "model_id": "m"});
     assert_eq!(shown["properties"]["v"], given);
