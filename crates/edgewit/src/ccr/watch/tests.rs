@@ -2,6 +2,7 @@ use serde_json::json;
 
 use super::{Stat, Stats, due, key};
 use crate::ccr::rules::Rule;
+use crate::ccr::settings::Own;
 
 fn rule(name: &str) -> Rule {
     Rule {
@@ -10,6 +11,7 @@ fn rule(name: &str) -> Rule {
         pattern: "logs-*".to_owned(),
         follower_index_pattern: Some("copy-{{leader_index}}".to_owned()),
         user: None,
+        settings: Own::new(),
     }
 }
 

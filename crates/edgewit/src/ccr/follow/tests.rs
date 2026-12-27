@@ -1,6 +1,7 @@
 use rstest::rstest;
 
 use super::{Step, apply};
+use crate::ccr::settings::Own;
 use crate::ccr::store::{Follower, Status};
 
 fn follower(status: Status) -> Follower {
@@ -13,6 +14,7 @@ fn follower(status: Status) -> Follower {
         leader_visible: 9,
         user: None,
         generation: 1,
+        settings: Own::new(),
     }
 }
 

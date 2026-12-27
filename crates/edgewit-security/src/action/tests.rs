@@ -170,6 +170,9 @@ fn resize() -> Access {
 #[case::cat_allocation("GET", "/_cat/allocation/n1", cluster(&["cluster:monitor/state", "cluster:monitor/nodes/stats"]))]
 #[case::cluster_state("GET", "/_cluster/state/metadata/logs", cluster(&["cluster:monitor/state"]))]
 #[case::cat_snapshots("GET", "/_cat/snapshots/r1", cluster(&["cluster:admin/snapshot/get"]))]
+#[case::deployments("GET", "/_cluster/deployment", cluster(&["cluster:monitor/deployment/get"]))]
+#[case::a_deployment("GET", "/_cluster/deployment/a", cluster(&["cluster:monitor/deployment/get"]))]
+#[case::drain_nodes("POST", "/_cluster/deployment/a/drain", cluster(&["cluster:admin/deployment/transition"]))]
 #[case::take_a_zone_out("PUT", "/_cluster/decommission/awareness/zone/a", cluster(&["cluster:admin/decommission/awareness/put"]))]
 #[case::read_the_status("GET", "/_cluster/decommission/awareness/zone/_status", cluster(&["cluster:admin/decommission/awareness/get"]))]
 #[case::bring_a_zone_back("DELETE", "/_cluster/decommission/awareness", cluster(&["cluster:admin/decommission/awareness/delete"]))]
@@ -219,6 +222,11 @@ fn resize() -> Access {
     "GET",
     "/_plugins/_replication/copy/_status",
     index("indices:admin/plugins/replication/index/status_check", "copy", false)
+)]
+#[case::replication_update(
+    "PUT",
+    "/_plugins/_replication/copy/_update",
+    index("indices:admin/plugins/replication/index/update", "copy", false)
 )]
 #[case::autofollow_add("POST", "/_plugins/_replication/_autofollow", cluster(&["cluster:admin/plugins/replication/autofollow/update"]))]
 #[case::autofollow_stats("GET", "/_plugins/_replication/autofollow_stats", cluster(&["indices:admin/plugins/replication/autofollow/stats"]))]

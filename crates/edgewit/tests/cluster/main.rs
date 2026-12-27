@@ -25,6 +25,7 @@ mod conversations;
 mod cpu;
 mod data_streams;
 mod decommission;
+mod deployments;
 mod detectors;
 mod disk;
 mod disk_budget;

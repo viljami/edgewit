@@ -234,6 +234,11 @@ fn document(index: &str, id: &str) -> Kind {
     "/_plugins/_replication/copy/_start",
     Kind::RemoteMetadata
 )]
+#[case::replication_update(
+    Method::PUT,
+    "/_plugins/_replication/copy/_update",
+    Kind::RemoteMetadata
+)]
 #[case::autofollow_add(Method::POST, "/_plugins/_replication/_autofollow", Kind::Metadata)]
 #[case::autofollow_stats(Method::GET, "/_plugins/_replication/autofollow_stats", Kind::Manager)]
 #[case::follower_stats(Method::GET, "/_plugins/_replication/follower_stats", Kind::Manager)]
@@ -241,6 +246,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::replication_status(Method::GET, "/_plugins/_replication/copy/_status", Kind::Local)]
 #[case::sm_explain(Method::GET, "/_plugins/_sm/policies/p/_explain", Kind::Local)]
 #[case::exclude(Method::POST, "/_cluster/voting_config_exclusions", Kind::Metadata)]
+#[case::drain_nodes(Method::POST, "/_cluster/deployment/a/drain", Kind::Metadata)]
+#[case::deployments(Method::GET, "/_cluster/deployment", Kind::Local)]
 #[case::take_a_zone_out(Method::PUT, "/_cluster/decommission/awareness/zone/a", Kind::Metadata)]
 #[case::bring_a_zone_back(Method::DELETE, "/_cluster/decommission/awareness", Kind::Metadata)]
 #[case::read_how_far_it_is(
