@@ -24,12 +24,8 @@ impl Format {
             None | Some("jdbc") => Ok(Self::Jdbc),
             Some("csv") => Ok(Self::Csv),
             Some("raw") => Ok(Self::Raw),
-            Some("json" | "yaml" | "viz") => Err(SqlError::illegal_argument(format!(
+            Some(_) => Err(SqlError::illegal_argument(format!(
                 "Failed to create executor due to unknown response format: {}",
-                name.unwrap_or_default()
-            ))),
-            Some(_) => Err(SqlError::unsupported(&format!(
-                "The response format [{}]",
                 name.unwrap_or_default()
             ))),
         }

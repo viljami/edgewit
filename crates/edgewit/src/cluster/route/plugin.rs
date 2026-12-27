@@ -36,6 +36,7 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
             ..,
         ]
         | ["_notifications", "configs", ..]
+        | ["_query", "settings"]
         | ["_alerting", "monitors" | "workflows", ..]
             if write =>
         {

@@ -298,7 +298,7 @@ pub fn of_request(method: &str, path: &str) -> (Priority, String) {
             (Priority::High, format!("put-mapping [{index}]"))
         }
         (_, [index, "_settings"]) => (Priority::Urgent, format!("update-settings [[{index}]]")),
-        (_, ["_cluster", "settings"]) => {
+        (_, ["_cluster", "settings"] | ["_plugins", "_query", "settings"]) => {
             (Priority::Immediate, "cluster_update_settings".to_owned())
         }
         (_, ["_cluster", "reroute"]) => (Priority::Immediate, "cluster_reroute (api)".to_owned()),

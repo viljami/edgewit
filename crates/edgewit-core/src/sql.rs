@@ -9,6 +9,7 @@ use crate::error::java_name;
 pub mod catalog;
 pub mod cursor;
 pub mod dsl;
+pub mod explain;
 pub mod expression;
 pub mod filter;
 pub mod format;

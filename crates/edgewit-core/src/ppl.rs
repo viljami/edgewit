@@ -11,6 +11,7 @@ use crate::{
     sql::{Failure, SqlError, kind::Kind, rows::Column},
 };
 
+pub mod explain;
 pub mod parser;
 pub mod plan;
 pub mod table;
