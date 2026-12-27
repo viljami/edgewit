@@ -72,6 +72,8 @@
 
 | `POST [/{index}]/_flush`, `/_flush/synced` (25.2.0), `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
 
+| `GET`, `POST [/{index}]/_upgrade` | What an older version wrote: nothing, because Edgewit reads its segments as they are. `POST` commits, and names the version of each index (vNEXT) |
+
 | `GET [/{index}]/_segments`, `/_shard_stores` | The segments of each shard copy; the nodes that hold the copies of shards that are not `green`, or of all with `status=all` (14.1.0) |
 
 | `GET`, `POST [/{index}]/_search_shards` | The shard copies a search reads, for a `preference`, a `routing` (14.1.0) and a `slice` (23.10.0) |
@@ -158,6 +160,10 @@
 
 | `GET /_snapshot/{repository}/{snapshot}/{index}/_status` | The status of some indices of a snapshot (25.5.0) |
 
+| `GET /_cat/pit_segments[/_all]` | [The segments that points in time hold](../../guides/cat/#disk-space-that-points-in-time-hold) (vNEXT) |
+
+| `POST /_blockcache/prune` | Names the `warm` nodes; none has the cache that a plugin of OpenSearch brings (vNEXT) |
+
 | `POST /_filecache/prune` | [Empty the cache](../../guides/backups/) of searchable snapshots (25.5.0) |
 
 | `GET /_dangling`, `POST`, `DELETE /_dangling/{index_uuid}` | An empty list: no index of a node is unknown to its cluster (25.5.0) |
@@ -165,6 +171,8 @@
 | `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `include_global_state`, `index_settings` and `ignore_index_settings`; with `"storage_type": "remote_snapshot"` the index is [searched from the snapshot](../../guides/backups/#search-a-snapshot-without-restoring-it) (7.13.0) |
 
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0), `version`, `version_type`, `op_type` and `require_alias` (23.0.0); an `update` with `_source` answers with its document (22.2.0) |
+
+| `POST`, `PUT [/{index}]/_bulk/stream` | [A `_bulk` that stays open](../../guides/ingestion/#one-request-that-stays-open): each batch is answered while the client still sends, by `batch_size` and `batch_interval` (vNEXT). Needs no plugin |
 
 | `POST [/{index}]/_otlp/v1/metrics` | [OpenTelemetry metrics](../../guides/metrics/), a document for each data point (10.0.0). Not in OpenSearch |
 

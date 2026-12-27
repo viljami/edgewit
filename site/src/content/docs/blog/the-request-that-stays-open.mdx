@@ -1,0 +1,58 @@
+---
+title: 'The request that stays open'
+description: 'Edgewit takes documents over one bulk request that never has to end, and answers each batch while the next one is on its way.'
+date: 2026-12-27T20:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'How many documents belong in one bulk request? A door sensor has one, and does not know when the next one comes.'
+---
+
+A door sensor sends one line when somebody comes in. At nine in the morning that is forty lines in a minute. At night it is none.
+
+How many of them belong in one bulk request? Wait for a hundred, and the first visitor of the night shows up in the search at breakfast.
+Send each alone, and every line needs a request of its own.
+
+Now the sensor can leave the question open, and the request too:
+
+```bash
+tail -F door.ndjson | curl -sN -X POST "http://localhost:9200/_bulk/stream" -T - \
+  -H 'content-type: application/x-ndjson'
+```
+
+`door.ndjson` holds what any bulk request holds: a line that says what to do, and a line with the document. `tail` hands over each new pair,
+and `curl` keeps the connection.
+
+## The answer comes first
+
+The server does not wait for the end, because there is none. It writes what arrived, and answers on the same connection:
+
+```json
+{"took":3,"errors":false,"items":[{"create":{"_index":"door","_id":"1","result":"created","status":201}}]}
+```
+
+One line for each batch, in the order of the batches. When the line is there, the document is on disk. If the network drops, the sensor sends
+again whatever got no answer. With `create` and an `_id` of its own, a document that did arrive the first time is refused the second time, and
+the index still holds it once.
+
+## At nine in the morning
+
+Forty lines in a minute do not need forty writes. Two parameters say how long a batch may grow:
+
+```text
+/_bulk/stream?batch_size=500&batch_interval=2s
+```
+
+Five hundred operations or two seconds, whichever comes first. The visitor at night is found two seconds later, and the morning rush costs
+30 writes a minute at most.
+
+## Where a line ends
+
+HTTP cuts a long body into chunks, and a proxy on the way may cut it again, in the middle of a document if it likes.
+
+We sent 23 kinds of streams to OpenSearch 3.10.1. It reads each chunk by itself. When the action came in one chunk and its document in the next, the
+document was gone, and the answer did not mention it. Edgewit reads lines, wherever the cuts are.
+
+There is one more difference. OpenSearch needs a plugin and another HTTP server for this. Edgewit needs neither.
+
+The [guide](../../guides/ingestion/#one-request-that-stays-open) has the parameters and what happens to a line that cannot be read. It is in
+Edgewit vNEXT.

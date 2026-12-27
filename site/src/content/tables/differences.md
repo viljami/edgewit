@@ -189,6 +189,8 @@
 
 | `retry_on_conflict` | an update that lost a race is tried again | accepted (3.50.0); a document's updates run one after the other, so an update never loses a race |
 
+| `_bulk/stream` | needs a plugin and `http.type: reactor-netty4`; reads each HTTP chunk on its own and drops an action whose document comes in the next one; `batch_size` counts chunks | works as installed; reads lines across chunks; `batch_size` counts operations (vNEXT) |
+| `_upgrade` | counts each primary twice among the `successful` copies | counts it once (vNEXT) |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed. A cluster reads the whole body first, so it refuses all of a malformed one (7.2.3) |
 
 | OpenTelemetry metrics | through Data Prepper, into `metrics-otel-v1` | `/_otlp/v1/metrics` takes them, into a data stream of that name with the same fields, without those that are empty; no gRPC, logs or traces (10.0.0) |
