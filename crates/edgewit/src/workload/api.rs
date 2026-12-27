@@ -37,14 +37,18 @@ fn check_mode(node: &Node, what: &str) -> Result<(), IndexError> {
     Err(IndexError::of(ErrorKind::IllegalStateException, reason))
 }
 
-/// What `body` asks for.
-fn read(body: &[u8]) -> Result<Asked, IndexError> {
+/// `body`, which must be there.
+pub(super) fn body(body: &[u8]) -> Result<Value, IndexError> {
     if body.trim_ascii().is_empty() {
         return Err(IndexError::parse("request body is required"));
     }
-    let body: Value = serde_json::from_slice(body)
-        .map_err(|err| IndexError::of(ErrorKind::JsonParseException, err.to_string()))?;
-    Asked::read(&body)
+    serde_json::from_slice(body)
+        .map_err(|err| IndexError::of(ErrorKind::JsonParseException, err.to_string()))
+}
+
+/// What `body` asks for.
+fn read(sent: &[u8]) -> Result<Asked, IndexError> {
+    Asked::read(&body(sent)?)
 }
 
 async fn create(
@@ -229,7 +233,7 @@ pub async fn get(
 ///
 /// # Errors
 ///
-/// 404 without the group, 500 while `wlm.workload_group.mode` is not `enabled`.
+/// 404 without the group, 500 while rules name it or `wlm.workload_group.mode` is not `enabled`.
 #[utoipa::path(
     delete,
     path = "/_wlm/workload_group/{name}",
@@ -251,7 +255,11 @@ pub async fn delete(
     let node = state.node;
     blocking(move || {
         check_mode(&node, "delete_workload_group")?;
-        node.workload.change(|kept| kept.groups.delete(&name))
+        node.workload.change(|kept| {
+            let id = &kept.groups.named(&name)?.id;
+            kept.rules.check_unused(&name, id)?;
+            kept.groups.delete(&name)
+        })
     })
     .await?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))

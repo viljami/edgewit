@@ -108,7 +108,7 @@ impl Runner<'_> {
             reader: self.reader.clone(),
             preference: Preference::default(),
         };
-        let joined = admission::joined(&self.held.node);
+        let joined = admission::joined(&self.held.node, index);
         let answer = joined.run(run(self.engine, self.cluster, parsed, sent));
         match answer.await {
             Ok(answer) => Ok(answer),

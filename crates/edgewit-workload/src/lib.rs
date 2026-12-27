@@ -6,7 +6,10 @@ pub mod asked;
 pub mod group;
 pub mod groups;
 pub mod limits;
+pub mod matching;
 pub mod permits;
+pub mod rule;
+pub mod rules;
 pub mod search_settings;
 pub mod throttling;
 

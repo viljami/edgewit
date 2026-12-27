@@ -382,7 +382,7 @@ fn unsettled(state: &ClusterState) -> Option<&'static str> {
 }
 
 /// Milliseconds since the Unix epoch as OpenSearch writes `unassigned_info.at`.
-fn time(ms: u64) -> String {
+pub(crate) fn time(ms: u64) -> String {
     edgewit_core::date_render::render(
         "strict_date_optional_time",
         i64::try_from(ms).unwrap_or(i64::MAX),

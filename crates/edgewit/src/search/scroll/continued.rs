@@ -35,7 +35,8 @@ pub(crate) async fn page_of(
     number: u64,
     keep_alive: Option<std::time::Duration>,
 ) -> Result<Value, Response> {
-    let joined = admission::joined(node);
+    let asked = contexts.get(number).map(|context| context.asked);
+    let joined = admission::joined(node, &asked.unwrap_or_default());
     let held = cluster
         .as_ref()
         .and_then(|_| contexts.touch(number, keep_alive))

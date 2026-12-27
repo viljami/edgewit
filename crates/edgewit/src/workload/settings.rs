@@ -13,6 +13,8 @@ pub const INTERVAL: &str = "wlm.workload_group.enforcement_interval";
 pub const STREAK: &str = "wlm.workload_group.duress_streak";
 /// How many groups there may be.
 pub const MOST: &str = "node.workload_group.max_count";
+/// How many rules there may be.
+pub const MOST_RULES: &str = "wlm.autotagging.max_rules";
 /// Which part of a group's limit it may use before searches are refused, and before they are stopped.
 pub const CPU_REJECTION: &str = "wlm.workload_group.node.cpu_rejection_threshold";
 pub const CPU_CANCELLATION: &str = "wlm.workload_group.node.cpu_cancellation_threshold";

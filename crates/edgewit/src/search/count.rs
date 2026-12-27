@@ -120,7 +120,12 @@ pub async fn count_get(
 
 /// Counts what `request` matches, on this node or over the cluster.
 pub(super) async fn count(state: AppState, request: Request) -> Result<Response, Response> {
-    let joined = admission::joined(&state.node);
+    let index = if request.indexless {
+        ""
+    } else {
+        &request.index
+    };
+    let joined = admission::joined(&state.node, index);
     let counted = counted(state.engine, state.cluster, request);
     joined.run(counted).await
 }

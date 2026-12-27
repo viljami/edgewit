@@ -1,5 +1,5 @@
-//! Workload management (ADR 0410): searches in groups that share the node, each up to its limits. What a group is, is in
-//! `edgewit-workload`; here are the API ([`api`], [`stats`]), the file and the numbers of the node ([`state`]), who gets
+//! Workload management (ADRs 0410 and 0411): searches in groups that share the node, each up to its limits. What a group is, is in
+//! `edgewit-workload`; here are the API ([`api`], [`rules`], [`stats`]), the file and the numbers of the node ([`state`]), who gets
 //! in ([`admission`]) and what the searches cost while they run ([`jobs`]).
 //! <https://docs.opensearch.org/3.10/tuning-your-cluster/availability-and-recovery/workload-management/wlm-feature-overview/>
 
@@ -13,12 +13,13 @@ pub mod api;
 pub(crate) mod between;
 pub(crate) mod jobs;
 mod permit;
+pub mod rules;
 pub mod settings;
 pub mod state;
 pub mod stats;
 pub(crate) mod tally;
 
-/// `_wlm`.
+/// `_wlm` and `_rules`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
         .routes(documented(
@@ -28,6 +29,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(
             &[Method::GET, Method::PUT, Method::POST, Method::DELETE],
             routes!(api::get, api::put, api::post, api::delete),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::PUT],
+            routes!(rules::list, rules::put_new),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::PUT, Method::DELETE],
+            routes!(rules::get, rules::put, rules::delete),
         ))
         .routes(documented(&[Method::GET], routes!(stats::all)))
         .routes(documented(&[Method::GET], routes!(stats::of_group)))

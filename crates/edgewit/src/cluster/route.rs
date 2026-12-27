@@ -127,7 +127,8 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             | "_data_stream"
             | "_scripts"
             | "_alias"
-            | "_aliases",
+            | "_aliases"
+            | "_rules",
             ..,
         ]
         | [

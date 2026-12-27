@@ -199,6 +199,7 @@ fn open(
     let sorted = tie_break(&mut parsed);
     let mut context = Context::open(targets, filters, keep_alive, None);
     context.owner = owner;
+    index.clone_into(&mut context.asked);
     let result = pinned::with(&context.pins, || search::search(&context.targets, &parsed))?;
     let (mut body, after) = page(result, sorted);
     parsed.aggs = None;
