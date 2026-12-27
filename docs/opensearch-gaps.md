@@ -37,7 +37,7 @@ templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_sh
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
 | `_cat/pit_segments` | Occasional |
 | The index setting `index.codec.compression_level` | Refused with a 400, `unknown setting`, as OpenSearch does with every codec it has without plugins. `index.percolator.map_unmapped_fields_as_text` is done (20.3.0, ADR 0291), and so are `index.routing.allocation.enable` and `index.routing.rebalance.enable` (23.4.0, ADR 0308) |
-| ISM's other actions, conditions and requests | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152), `alias`, `allocation`, `notification`, `rollup`, `transform` and `shrink` in 23.1.0 (ADR 0305, 0306), the `cron`, `no_alias` and `min_state_age` conditions, `error_notification`, `change_policy`, `retry` and `simulate` in 23.4.0 (ADR 0307), `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` in 24.1.0 (ADR 0392) |
+| ISM's other actions, conditions and requests | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152), `alias`, `allocation`, `notification`, `rollup` (jobs like OpenSearch's in vNEXT, ADR 0393), `transform` and `shrink` in 23.1.0 (ADR 0305, 0306), the `cron`, `no_alias` and `min_state_age` conditions, `error_notification`, `change_policy`, `retry` and `simulate` in 23.4.0 (ADR 0307), `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` in 24.1.0 (ADR 0392) |
 
 ## 4. Mappings and queries
 

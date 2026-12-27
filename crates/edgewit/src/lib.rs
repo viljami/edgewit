@@ -69,6 +69,7 @@ pub mod openapi;
 mod outbound;
 pub mod params;
 pub mod pending_tasks;
+mod plugin_list;
 mod plugin_routes;
 pub mod plugins;
 pub mod ppl;

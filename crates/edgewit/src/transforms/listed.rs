@@ -1,21 +1,26 @@
 //! Reading transforms: the list of them, one of them, and how far they are.
 
-use std::{cmp::Ordering, sync::Weak};
+use std::sync::Weak;
 
 use axum::{
     extract::{Path, Query, State},
     http::Uri,
     response::Response,
 };
-use edgewit_core::catalog::glob_matches;
-use edgewit_transform::{Refusal, state::Checkpoints};
+use edgewit_transform::state::Checkpoints;
 use serde_json::{Map, Value, json};
 
 use super::{
     source,
     store::{self, Entry, Stored},
 };
-use crate::{error::OpenSearchError, params, render, state::AppState};
+use crate::{
+    error::OpenSearchError,
+    params,
+    plugin_list::{PARAMS, Wanted, named},
+    render,
+    state::AppState,
+};
 
 type Params = Query<Vec<(String, String)>>;
 
@@ -41,106 +46,19 @@ pub async fn list(
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
-    let allowed = ["search", "from", "size", "sortField", "sortDirection"];
-    params::check(&uri, &query, &allowed)?;
+    params::check(&uri, &query, &PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    let wanted = Wanted::read(&query)?;
+    let wanted = Wanted::read(&query, "transform.transform_id.keyword")?;
     let stored = store::read(&state.node).await?;
-    let answer = wanted.of(&stored).map_err(OpenSearchError::from)?;
+    let answer = listed(&wanted, &stored)?;
     Ok(render::json(&answer, pretty))
 }
 
-/// Which transforms a list shows.
-struct Wanted<'a> {
-    search: &'a str,
-    from: usize,
-    size: usize,
-    /// The path of the field to sort by.
-    field: &'a str,
-    descending: bool,
-}
-
-impl<'a> Wanted<'a> {
-    fn read(query: &'a [(String, String)]) -> Result<Self, OpenSearchError> {
-        let number = |name: &str, default: i32| {
-            let number = params::int(query, name)?.unwrap_or(default);
-            usize::try_from(number).map_err(|_| {
-                OpenSearchError::illegal_argument(format!(
-                    "[{name}] parameter cannot be negative, found [{number}]"
-                ))
-            })
-        };
-        let text = |name: &str, default: &'a str| params::last(query, name).unwrap_or(default);
-        let direction = text("sortDirection", "asc").to_uppercase();
-        if direction != "ASC" && direction != "DESC" {
-            return Err(OpenSearchError::illegal_argument(format!(
-                "No enum constant org.opensearch.search.sort.SortOrder.{direction}"
-            )));
-        }
-        Ok(Self {
-            search: text("search", ""),
-            from: number("from", 0)?,
-            size: number("size", 20)?,
-            field: text("sortField", "transform.transform_id.keyword"),
-            descending: direction == "DESC",
-        })
-    }
-
-    fn of(&self, stored: &Stored) -> Result<Value, Refusal> {
-        let pattern = format!("*{}*", self.search.trim());
-        let mut found: Vec<(&String, &Entry)> = stored
-            .transforms
-            .iter()
-            .filter(|(id, _)| glob_matches(&pattern, id))
-            .collect();
-        let field = self.field.strip_suffix(".keyword").unwrap_or(self.field);
-        let path = format!("/{}", field.replace('.', "/"));
-        let value = |entry: &Entry| {
-            json!({"transform": entry.transform})
-                .pointer(&path)
-                .cloned()
-        };
-        if let Some((_, first)) = found.first()
-            && value(first).is_none()
-        {
-            return Err(Refusal {
-                status: 400,
-                kind: "query_shard_exception",
-                reason: format!("No mapping found for [{}] in order to sort on", self.field),
-            });
-        }
-        found.sort_by(|(_, one), (_, other)| {
-            let order = compare(value(one).as_ref(), value(other).as_ref());
-            if self.descending {
-                order.reverse()
-            } else {
-                order
-            }
-        });
-        let total = found.len();
-        let page = found.into_iter().skip(self.from).take(self.size);
-        let page: Vec<Value> = page
-            .map(|(id, entry)| {
-                let mut shown = entry.show(id);
-                shown.as_object_mut().map(|shown| shown.remove("_version"));
-                shown
-            })
-            .collect();
-        Ok(json!({"total_transforms": total, "transforms": page}))
-    }
-}
-
-/// The order of two values of a field: numbers by their value, others as text.
-fn compare(one: Option<&Value>, other: Option<&Value>) -> Ordering {
-    let number = |value: Option<&Value>| value.and_then(Value::as_i64);
-    if let (Some(one), Some(other)) = (number(one), number(other)) {
-        return one.cmp(&other);
-    }
-    let text = |value: Option<&Value>| match value {
-        Some(Value::String(text)) => text.clone(),
-        value => value.map(Value::to_string).unwrap_or_default(),
-    };
-    text(one).cmp(&text(other))
+/// The transforms of `stored` that `wanted` asks for.
+fn listed(wanted: &Wanted<'_>, stored: &Stored) -> Result<Value, OpenSearchError> {
+    let shown = |(id, entry): (&String, &Entry)| (id.clone(), entry.show(id));
+    let (total, page) = wanted.of(stored.transforms.iter().map(shown).collect())?;
+    Ok(json!({"total_transforms": total, "transforms": page}))
 }
 
 /// Handles `GET /_plugins/_transform/{id}`.
@@ -192,17 +110,12 @@ pub async fn explain(
     let pretty = render::is_pretty(&query)?;
     let stored = store::read(&state.node).await?;
     let mut answer = Map::new();
-    for asked in ids.split(',').filter(|id| !id.is_empty()) {
-        if !asked.contains('*') {
-            answer.insert(asked.to_owned(), Value::Null);
-        }
-    }
-    for (id, entry) in &stored.transforms {
-        // As in OpenSearch, a name finds every transform that contains it.
-        let is_asked = |asked: &str| glob_matches(&format!("*{asked}*"), id);
-        if !ids.split(',').any(is_asked) {
+    let (found, plain) = named(&ids, stored.transforms.keys());
+    answer.extend(plain.into_iter().map(|name| (name, Value::Null)));
+    for id in found {
+        let Some(entry) = stored.transforms.get(id) else {
             continue;
-        }
+        };
         let newest = newest(&state, entry).await;
         answer.insert(id.clone(), entry.state.explain(id, newest.as_ref()));
     }

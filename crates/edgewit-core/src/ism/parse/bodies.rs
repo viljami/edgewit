@@ -12,33 +12,12 @@ use crate::{
         notification::{Notification, Target},
         script::Script,
     },
-    json_tree::{Field, Kind, Node, Pos},
+    json_tree::{Kind, Node},
     rollup,
     search::{given, params::text},
 };
 
-type Fields<'a> = Result<&'a [Field], IndexError>;
-
-pub(in crate::ism) fn misplaced(expected: &str, node: &Node) -> IndexError {
-    mistaken(expected, node.token(), node.pos)
-}
-
-pub(super) fn mistaken(expected: &str, found: &str, at: Pos) -> IndexError {
-    let what =
-        format!("Failed to parse object: expecting token of type [{expected}] but found [{found}]");
-    IndexError::parsing(what, at)
-}
-
-pub(super) fn object(node: &Node) -> Fields<'_> {
-    node.fields().ok_or_else(|| misplaced("START_OBJECT", node))
-}
-
-pub(in crate::ism) fn list(node: &Node) -> Result<&[Node], IndexError> {
-    match &node.kind {
-        Kind::Array(items) => Ok(items),
-        _ => Err(misplaced("START_ARRAY", node)),
-    }
-}
+pub(in crate::ism) use crate::search::given::{list, misplaced, mistaken, object};
 
 /// The body of the action `config` with the one field `name`, or the error `missing`.
 fn only<'a>(
@@ -269,7 +248,11 @@ fn job(
             return Err(unknown(key));
         }
         let read = match key {
-            "description" | "target_index" | "source_index" => json!(text(value)?),
+            // OpenSearch takes this one for none.
+            "routing_field" if value.kind == Kind::Null => continue,
+            "description" | "target_index" | "source_index" | "routing_field" => {
+                json!(text(value)?)
+            }
             "page_size" => json!(given::int(value)?),
             "dimensions" | "metrics" | "groups" => {
                 list(value)?;
@@ -298,13 +281,10 @@ pub(super) fn rollup(body: &Node) -> Result<ActionKind, IndexError> {
         "RollupAction",
         "RollupAction rollup is null",
     )?;
-    let unknown = |key: &str| match key {
-        "routing_field" | "target_index_settings" => {
-            invalid(format!("Edgewit does not support [{key}] in a rollup job"))
-        }
-        _ => invalid(format!(
+    let unknown = |key: &str| {
+        invalid(format!(
             "Invalid field, [{key}] not supported in ISM Rollup."
-        )),
+        ))
     };
     let allowed = [
         "description",
@@ -313,44 +293,12 @@ pub(super) fn rollup(body: &Node) -> Result<ActionKind, IndexError> {
         "page_size",
         "dimensions",
         "metrics",
+        "routing_field",
+        "target_index_settings",
     ];
     let mut job = job(body, &allowed, unknown, "Target Index")?;
-    let dimensions = job.get("dimensions").and_then(Value::as_array);
-    let is_date = |dimension: &&Value| dimension.get("date_histogram").is_some();
-    let dates = dimensions.into_iter().flatten().filter(is_date).count();
-    if dates != 1 {
-        return Err(invalid(
-            "Must specify precisely one date histogram dimension",
-        ));
-    }
-    if dimensions
-        .and_then(|given| given.first())
-        .is_none_or(|first| !is_date(&first))
-    {
-        return Err(invalid("The first dimension must be a date histogram"));
-    }
-    // The rest is as in a rollup job, whose indices are known only when the action runs.
-    let mut whole = job.clone();
-    whole.insert("source_index".to_owned(), json!("source"));
-    whole.insert("target_index".to_owned(), json!("target"));
-    whole.insert(
-        "schedule".to_owned(),
-        json!({"interval": {"period": 1, "unit": "Minutes"}}),
-    );
-    let whole = json!({"rollup": whole}).to_string();
-    let mut shown = rollup::Job::parse("", whole.as_bytes(), 0)?.render(None);
-    // The rollup API itself still takes such a field.
-    let metrics = shown["metrics"].as_array().into_iter().flatten();
-    if let Some(field) = metrics
-        .filter(|field| field["metrics"] == json!([]))
-        .find_map(|field| field["source_field"].as_str())
-    {
-        return Err(invalid(format!(
-            "Must specify at least one metric to aggregate on for {field}"
-        )));
-    }
-    for key in ["dimensions", "metrics"] {
-        job.insert(key.to_owned(), shown[key].take());
+    for (key, shown) in rollup::parts(body)? {
+        job.insert(key.to_owned(), shown);
     }
     Ok(ActionKind::Rollup(Value::Object(job)))
 }

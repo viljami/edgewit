@@ -88,7 +88,10 @@ pub async fn put(
     let allowed = ["if_seq_no", "if_primary_term", "refresh"];
     params::check(&uri, &query, &allowed)?;
     let pretty = render::is_pretty(&query)?;
-    let expected = match (long(&query, "if_seq_no")?, long(&query, "if_primary_term")?) {
+    let expected = match (
+        params::long(&query, "if_seq_no")?,
+        params::long(&query, "if_primary_term")?,
+    ) {
         (None, None) => None,
         (seq_no, term) => Some((seq_no.unwrap_or(-2), term.unwrap_or(0))),
     };
@@ -430,18 +433,6 @@ fn authorized(
         on_behalf::allowed(layer, user.clone(), action, &transform.target_index)?;
     }
     Ok(Some(user))
-}
-
-/// The parameter `name` as a whole number.
-fn long(query: &[(String, String)], name: &str) -> Result<Option<i64>, OpenSearchError> {
-    let parsed = params::last(query, name).map(|text| {
-        text.parse().map_err(|_| {
-            OpenSearchError::illegal_argument(format!(
-                "Failed to parse long parameter [{name}] with value [{text}]"
-            ))
-        })
-    });
-    parsed.transpose()
 }
 
 #[cfg(test)]

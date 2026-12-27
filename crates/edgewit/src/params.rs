@@ -66,6 +66,25 @@ pub fn int(params: &[(String, String)], name: &str) -> Result<Option<i32>, OpenS
         .transpose()
 }
 
+/// The last `name` as a whole number, like OpenSearch's `paramAsLong`.
+///
+/// # Errors
+///
+/// A 400 when the value is no Java `long`.
+pub fn long(params: &[(String, String)], name: &str) -> Result<Option<i64>, OpenSearchError> {
+    last(params, name)
+        .map(|value| {
+            value.parse().map_err(|_| {
+                IndexError::illegal_argument(format!(
+                    "Failed to parse long parameter [{name}] with value [{value}]"
+                ))
+                .with_caused_by(IndexError::number_format(value))
+                .into()
+            })
+        })
+        .transpose()
+}
+
 /// Checks the last `name` as OpenSearch's `TimeValue.parseTimeValue` does ([`units::time_value`]). [`duration`] reads
 /// the accepted value.
 ///

@@ -1,414 +1,177 @@
-//! Searches on a rollup index (ADR 0013): the request is written in the source index's terms, rewritten to read the
-//! rollup documents (`<field>.date_histogram`, `<field>.min`, …), and the answer is put back in the source's shape,
-//! with bucket counts from `rollup._doc_count` and averages weighted by their counts, as OpenSearch's rollup search
-//! does.
+//! Searches on a rollup index (ADR 0013, 0393). The request is in the terms of the source, and is rewritten to read the
+//! documents of a job: `<field>.date_histogram`, `<field>.min`, …. The buckets count the documents behind them
+//! ([`crate::aggs::weights`]), and averages go by the number of values, as in OpenSearch's rollup search.
 
-use serde_json::{Map, Value, json};
+mod aggs;
+mod fields;
+mod query;
+mod words;
 
-use super::{Job, Metric, calendar_ms, fixed_ms};
+use serde_json::{Value, json};
+
+use self::fields::Fields;
+use super::{Dimension, Job, run::owners};
 use crate::{
+    aggs::calendar,
+    catalog::IndexMeta,
     error::{ErrorKind, IndexError},
-    search::{self as engine_search, SearchResult, Target, request},
+    json_tree::{self, Node},
+    search::request::{self, SearchRequest},
 };
 
-/// The hidden sub-aggregation that counts a bucket's source documents.
-const DOC_COUNT: &str = "__doc_count";
-/// A bucket aggregation's size on the rollup index: its buckets are re-ordered by their source counts before the
-/// requested size is applied.
-const ALL_TERMS: u64 = 10_000;
-
-/// How to put one aggregation's answer back in the source's shape.
-#[derive(Debug, Clone, PartialEq)]
-enum Plan {
-    /// Bucket counts come from the hidden sum; `Some(size)` re-orders terms by count and cuts to `size`.
-    Buckets {
-        terms_by_count: Option<usize>,
-        children: Vec<(String, Plan)>,
-    },
-    /// `value_count`, read as a sum: shown as an integer.
-    Count,
-    /// `avg`: the sum under the name, the count under `<name>__count`.
-    Avg,
-    Plain,
-}
-
-fn unsupported(reason: impl Into<String>) -> IndexError {
-    IndexError::illegal_argument(reason)
-}
-
-/// Runs `body` (with the URL's `size`) on rollup indices whose job is `job`.
+/// Rewrites `parsed`, the search of `body` on `indices`, if one of them is a rollup index. The body to send to other
+/// nodes instead, when it changes.
 ///
 /// # Errors
 ///
-/// What a rollup search refuses (a size other than 0, a field or aggregation the job does not keep) is an
-/// `illegal_argument_exception` on the first index's shard, as OpenSearch fails it; then the errors of a search.
-pub fn search(targets: &[Target], job: &Job, body: &[u8]) -> Result<SearchResult, IndexError> {
-    let first = targets.first().map_or("", |(meta, _)| meta.name.as_str());
-    let (body, plans) = rewrite(body, job).map_err(|err| {
+/// What a rollup search refuses, as OpenSearch fails it on a shard: a size other than 0, indices without a job, a query
+/// or an aggregation that no job can answer.
+pub fn rewrite(
+    indices: &[&IndexMeta],
+    jobs: &[Job],
+    parsed: &mut SearchRequest,
+    body: &[u8],
+) -> Result<Option<Vec<u8>>, IndexError> {
+    let Some(first) = indices.iter().find(|meta| meta.settings.rollup_index) else {
+        return Ok(None);
+    };
+    let node = request::body(body)?;
+    let rewritten = rewritten(indices, jobs, node.as_ref(), parsed.size).map_err(|err| {
         if err.kind == ErrorKind::IllegalArgumentException {
-            err.on_shard(first)
+            err.on_shard(&first.name)
         } else {
             err
         }
     })?;
-    let text = body.to_string();
-    let node = request::body(text.as_bytes())?;
-    let parsed = request::search(node.as_ref(), None, Some(0))?;
-    let mut result = engine_search::search(targets, &parsed)?;
-    if let Some(aggregations) = &mut result.aggregations {
-        finish(aggregations, &plans);
-    }
-    Ok(result)
+    let Some(rewritten) = rewritten else {
+        return Ok(None);
+    };
+    let text = rewritten.to_string().into_bytes();
+    let node = request::body(&text)?;
+    let read = request::search(node.as_ref(), None, None)?;
+    (parsed.query, parsed.aggs) = (read.query, read.aggs);
+    Ok(Some(text))
 }
 
-/// `body` on the rollup index: its query and aggregations on the job's paths, and the plans that turn the answer
-/// back into the source's shape. A missing size is OpenSearch's -1.
-fn rewrite(body: &[u8], job: &Job) -> Result<(Value, Vec<(String, Plan)>), IndexError> {
-    let mut body: Value = if body.iter().all(u8::is_ascii_whitespace) {
-        json!({})
-    } else {
-        serde_json::from_slice(body).map_err(|err| IndexError::parse(err.to_string()))?
+fn refused(why: impl Into<String>) -> IndexError {
+    IndexError::illegal_argument(why)
+}
+
+/// The body for the documents of the job that answers `body`, `None` when it asks for no field.
+fn rewritten(
+    indices: &[&IndexMeta],
+    jobs: &[Job],
+    body: Option<&Node>,
+    size: u64,
+) -> Result<Option<Value>, IndexError> {
+    let field = |name: &str| {
+        let mut fields = body.and_then(Node::fields).unwrap_or_default().iter();
+        fields.find(|field| field.name == name)
     };
-    let size = body.get("size").and_then(Value::as_i64).unwrap_or(-1);
     if size != 0 {
-        return Err(unsupported(format!(
-            "Rollup search must have size explicitly set to 0, but found {size}"
+        // OpenSearch's default is "none given" until a search runs.
+        let given = field("size").map_or("-1".to_owned(), |_| size.to_string());
+        return Err(refused(format!(
+            "Rollup search must have size explicitly set to 0, but found {given}"
         )));
     }
-    let Some(object) = body.as_object_mut() else {
-        return Err(IndexError::parse("request body must be a JSON object"));
-    };
-    if let Some(query) = object.get_mut("query") {
-        *query = rewrite_query(query, job)?;
-    }
-    let mut plans = Vec::new();
-    for key in ["aggs", "aggregations"] {
-        if let Some(Value::Object(aggs)) = object.get_mut(key) {
-            plans = rewrite_aggs(aggs, job)?;
+    let kept: Vec<Vec<Job>> = indices.iter().map(|index| jobs_of(index, jobs)).collect();
+    for (index, kept) in indices.iter().zip(&kept) {
+        if !index.settings.rollup_index {
+            return Err(refused("Not all indices have rollup job"));
+        }
+        if kept.is_empty() {
+            return Err(refused("No rollup job associated with target_index"));
         }
     }
-    Ok((body, plans))
+    let read = |fields: &mut Fields<'_>| -> Result<Value, IndexError> {
+        let mut read = json!({});
+        if let Some(query) = field("query") {
+            read["query"] = query::rewrite(&query.value, fields)?;
+        }
+        if let Some(aggs) = field("aggs").or_else(|| field("aggregations")) {
+            read["aggs"] = aggs::rewrite(&aggs.value, fields)?;
+        }
+        Ok(read)
+    };
+    let mut asked = Fields::default();
+    read(&mut asked)?;
+    if asked.is_empty() {
+        return Ok(None);
+    }
+    let job = pick(&kept, &asked)?;
+    let mut rewritten = body.map_or_else(|| json!({}), Node::to_value);
+    if let Some(body) = rewritten.as_object_mut() {
+        body.remove("aggregations");
+    }
+    let mut read = read(&mut Fields::of(job))?;
+    if let Some(query) = read.get_mut("query") {
+        // Without a query OpenSearch reads the documents of every job.
+        *query = json!({"bool": {
+            "must": [query.take()],
+            "filter": [{"term": {"rollup._id": job.id}}],
+        }});
+    }
+    if let (Value::Object(body), Value::Object(read)) = (&mut rewritten, read) {
+        body.extend(read);
+    }
+    Ok(Some(rewritten))
 }
 
-/// The job's dimension on `field` of kind `kind` (any kind for `None`), as its rollup path.
-fn dimension(job: &Job, field: &str, kind: Option<&str>) -> Result<String, IndexError> {
-    job.dimensions
+/// The jobs whose documents `index` has. A target from before release 25 does not say which, so it has those of `jobs`
+/// that write to it.
+fn jobs_of(index: &IndexMeta, jobs: &[Job]) -> Vec<Job> {
+    let read = |(id, job): (&String, &Value)| {
+        let node = json_tree::parse(&job.to_string()).ok()?;
+        Job::read(id, &node, 0).ok()
+    };
+    let own: Vec<Job> = owners(index).filter_map(read).collect();
+    if !own.is_empty() {
+        return own;
+    }
+    let to_it = |job: &&Job| job.target_index == index.name;
+    jobs.iter().filter(to_it).cloned().collect()
+}
+
+/// The job that has every field `asked` for: of several the one with the widest interval, which has the fewest documents, and
+/// the last by its id when they are as wide.
+fn pick<'a>(kept: &'a [Vec<Job>], asked: &Fields<'_>) -> Result<&'a Job, IndexError> {
+    let mut able: Vec<&Job> = kept
         .iter()
-        .find(|dimension| {
-            dimension.source_field() == field && kind.is_none_or(|kind| kind == dimension.kind())
-        })
-        .map(|dimension| format!("{field}.{}", dimension.kind()))
-        .ok_or_else(|| {
-            unsupported(format!(
-                "The field [{field}] is not a {}dimension of rollup job [{}]",
-                kind.map_or(String::new(), |kind| format!("{kind} ")),
-                job.id
-            ))
-        })
-}
-
-fn rewrite_query(query: &Value, job: &Job) -> Result<Value, IndexError> {
-    let Some((kind, inner)) = query.as_object().and_then(|map| map.iter().next()) else {
-        return Ok(query.clone());
-    };
-    Ok(match kind.as_str() {
-        "match_all" | "match_none" => query.clone(),
-        "bool" => {
-            let mut out = Map::new();
-            for (clause, value) in inner.as_object().into_iter().flatten() {
-                let value = match value {
-                    Value::Array(items) => Value::Array(
-                        items
-                            .iter()
-                            .map(|item| rewrite_query(item, job))
-                            .collect::<Result<_, _>>()?,
-                    ),
-                    Value::Object(_) => rewrite_query(value, job)?,
-                    other => other.clone(),
-                };
-                out.insert(clause.clone(), value);
-            }
-            json!({ "bool": out })
-        }
-        "range" | "term" | "terms" => {
-            let mut out = Map::new();
-            for (field, value) in inner.as_object().into_iter().flatten() {
-                let key = if field == "boost" {
-                    field.clone()
-                } else {
-                    dimension(job, field, None)?
-                };
-                out.insert(key, value.clone());
-            }
-            json!({ kind: out })
-        }
-        "exists" => {
-            let field = inner["field"].as_str().unwrap_or_default();
-            json!({"exists": {"field": dimension(job, field, None)?}})
-        }
-        _ => {
-            return Err(unsupported(format!(
-                "The {kind} query is not currently supported in rollups"
-            )));
-        }
+        .flatten()
+        .filter(|job| asked.are_in(job))
+        .collect();
+    able.sort_by(|a, b| a.id.cmp(&b.id));
+    let widest = able.into_iter().reduce(
+        |kept, job| {
+            if width(kept) > width(job) { kept } else { job }
+        },
+    );
+    widest.ok_or_else(|| {
+        let missing = kept
+            .last()
+            .map_or_else(String::new, |jobs| asked.missing(jobs));
+        refused(format!(
+            "Could not find a rollup job that can answer this query because [{missing}]"
+        ))
     })
 }
 
-/// The job's metric `metric` on `field` as its rollup path.
-fn metric(job: &Job, field: &str, metric: Metric) -> Result<String, IndexError> {
-    let kept = job
-        .metrics
-        .iter()
-        .filter(|kept| kept.source_field == field)
-        .flat_map(|kept| kept.metrics.iter().copied())
-        .collect::<Vec<_>>();
-    let path = match metric {
-        Metric::ValueCount if kept.contains(&Metric::ValueCount) => format!("{field}.value_count"),
-        Metric::ValueCount if kept.contains(&Metric::Avg) => format!("{field}.avg.value_count"),
-        Metric::Avg if kept.contains(&Metric::Avg) => format!("{field}.avg.sum"),
-        other if kept.contains(&other) => format!("{field}.{}", other.name()),
-        other => {
-            return Err(unsupported(format!(
-                "Rollup job [{}] does not keep [{}] for field [{field}]",
-                job.id,
-                other.name()
-            )));
+/// About how many milliseconds a bucket of `job` covers.
+fn width(job: &Job) -> i64 {
+    let mut dimensions = job.dimensions.iter();
+    let width = dimensions.find_map(|dimension| match dimension {
+        Dimension::DateHistogram {
+            interval_kind,
+            interval,
+            ..
+        } => {
+            let interval = calendar::parse(interval_kind, interval).ok()?;
+            Some(calendar::next(interval, 0))
         }
-    };
-    Ok(path)
-}
-
-/// Rewrites every aggregation in `aggs` in place and returns how to finish each.
-fn rewrite_aggs(
-    aggs: &mut Map<String, Value>,
-    job: &Job,
-) -> Result<Vec<(String, Plan)>, IndexError> {
-    let mut plans = Vec::new();
-    let mut added = Map::new();
-    for (name, agg) in aggs.iter_mut() {
-        let Some(object) = agg.as_object_mut() else {
-            continue;
-        };
-        let children = match object
-            .remove("aggs")
-            .or_else(|| object.remove("aggregations"))
-        {
-            Some(Value::Object(mut children)) => {
-                let plans = rewrite_aggs(&mut children, job)?;
-                Some((children, plans))
-            }
-            _ => None,
-        };
-        let Some((kind, body)) = object.iter_mut().next() else {
-            continue;
-        };
-        let field = body["field"].as_str().unwrap_or_default().to_owned();
-        let kind = kind.clone();
-        let plan = match kind.as_str() {
-            "terms" | "date_histogram" | "histogram" => {
-                body["field"] = json!(dimension(job, &field, Some(&kind))?);
-                if kind == "date_histogram" {
-                    check_interval(job, body)?;
-                }
-                let terms_by_count = if kind == "terms" {
-                    let wanted = body["size"].as_u64().unwrap_or(10);
-                    match body.get("order") {
-                        None => {}
-                        Some(order) if order.get("_key").is_some() => {}
-                        Some(order) if order.get("_count").is_some_and(|dir| dir == "desc") => {}
-                        Some(_) => {
-                            return Err(unsupported(
-                                "Edgewit orders terms on a rollup index only by _count descending or by _key",
-                            ));
-                        }
-                    }
-                    body["size"] = json!(ALL_TERMS.max(wanted));
-                    body.get("order")
-                        .is_none_or(|order| order.get("_count").is_some())
-                        .then(|| usize::try_from(wanted).unwrap_or(usize::MAX))
-                } else {
-                    None
-                };
-                let (mut children, child_plans) = children.unwrap_or_default();
-                children.insert(
-                    DOC_COUNT.to_owned(),
-                    json!({"sum": {"field": "rollup._doc_count"}}),
-                );
-                object.insert("aggs".to_owned(), Value::Object(children));
-                Plan::Buckets {
-                    terms_by_count,
-                    children: child_plans,
-                }
-            }
-            "min" | "max" | "sum" | "value_count" | "avg" => {
-                if children.is_some() {
-                    return Err(unsupported(format!(
-                        "[{kind}] cannot have sub-aggregations"
-                    )));
-                }
-                let wanted = match kind.as_str() {
-                    "min" => Metric::Min,
-                    "max" => Metric::Max,
-                    "sum" => Metric::Sum,
-                    "avg" => Metric::Avg,
-                    _ => Metric::ValueCount,
-                };
-                let path = metric(job, &field, wanted)?;
-                *agg = json!({"sum": {"field": path}});
-                match wanted {
-                    Metric::Min => *agg = json!({"min": {"field": path}}),
-                    Metric::Max => *agg = json!({"max": {"field": path}}),
-                    _ => {}
-                }
-                match wanted {
-                    Metric::ValueCount => Plan::Count,
-                    Metric::Avg => {
-                        let count = metric(job, &field, Metric::ValueCount)?;
-                        added.insert(format!("{name}__count"), json!({"sum": {"field": count}}));
-                        Plan::Avg
-                    }
-                    _ => Plan::Plain,
-                }
-            }
-            other => {
-                return Err(unsupported(format!(
-                    "The {other} aggregation is not currently supported in rollups"
-                )));
-            }
-        };
-        plans.push((name.clone(), plan));
-    }
-    aggs.extend(added);
-    Ok(plans)
-}
-
-/// A rollup's buckets can only be merged: the requested interval must be a multiple of the job's.
-fn check_interval(job: &Job, body: &Value) -> Result<(), IndexError> {
-    let (_, width) = job.date_histogram();
-    let requested = body["fixed_interval"]
-        .as_str()
-        .and_then(fixed_ms)
-        .or_else(|| body["calendar_interval"].as_str().and_then(calendar_ms));
-    match requested {
-        Some(ms) if ms % width == 0 => Ok(()),
-        _ => Err(unsupported(format!(
-            "Edgewit can aggregate rollup job [{}] only into date histogram intervals that are multiples of its own",
-            job.id
-        ))),
-    }
-}
-
-/// Puts the answer back in the source's shape.
-fn finish(aggs: &mut Map<String, Value>, plans: &[(String, Plan)]) {
-    for (name, plan) in plans {
-        match plan {
-            Plan::Plain => {}
-            Plan::Count => {
-                if let Some(agg) = aggs.get_mut(name) {
-                    agg["value"] = json!(integer(&agg["value"]));
-                }
-            }
-            Plan::Avg => {
-                let count = aggs
-                    .remove(&format!("{name}__count"))
-                    .map_or(0, |agg| integer(&agg["value"]));
-                if let Some(agg) = aggs.get_mut(name) {
-                    let sum = agg["value"].as_f64().unwrap_or(0.0);
-                    agg["value"] = if count == 0 {
-                        Value::Null
-                    } else {
-                        json!(sum / f64::from(u32::try_from(count).unwrap_or(u32::MAX)))
-                    };
-                }
-            }
-            Plan::Buckets {
-                terms_by_count,
-                children,
-            } => {
-                if let Some(agg) = aggs.get_mut(name) {
-                    finish_buckets(agg, *terms_by_count, children);
-                }
-            }
-        }
-    }
-}
-
-fn finish_buckets(agg: &mut Value, terms_by_count: Option<usize>, children: &[(String, Plan)]) {
-    let Some(buckets) = agg["buckets"].as_array_mut() else {
-        return;
-    };
-    for bucket in buckets.iter_mut() {
-        if let Some(object) = bucket.as_object_mut() {
-            let count = object
-                .remove(DOC_COUNT)
-                .map_or(0, |sum| integer(&sum["value"]));
-            object.insert("doc_count".to_owned(), json!(count));
-            finish(object, children);
-        }
-    }
-    if let Some(size) = terms_by_count {
-        buckets.sort_by(|a, b| {
-            let count = |bucket: &Value| bucket["doc_count"].as_u64().unwrap_or(0);
-            count(b).cmp(&count(a)).then_with(|| key_order(a, b))
-        });
-        let other: u64 = buckets
-            .iter()
-            .skip(size)
-            .map(|bucket| bucket["doc_count"].as_u64().unwrap_or(0))
-            .sum();
-        buckets.truncate(size);
-        agg["sum_other_doc_count"] = json!(other);
-    }
-}
-
-/// Ties in count go by key, ascending, as OpenSearch orders them.
-fn key_order(a: &Value, b: &Value) -> std::cmp::Ordering {
-    match (&a["key"], &b["key"]) {
-        (Value::Number(x), Value::Number(y)) => x
-            .as_f64()
-            .unwrap_or(0.0)
-            .total_cmp(&y.as_f64().unwrap_or(0.0)),
-        (x, y) => x.as_str().unwrap_or("").cmp(y.as_str().unwrap_or("")),
-    }
-}
-
-/// A sum of counts, which the search renders as a float.
-fn integer(value: &Value) -> u64 {
-    value
-        .as_u64()
-        .or_else(|| value.as_f64().and_then(|n| format!("{n:.0}").parse().ok()))
-        .unwrap_or(0)
-}
-
-/// The job that fills every target, when all are rollup indices of jobs with the same dimensions and metrics.
-///
-/// # Errors
-///
-/// `illegal_argument_exception` "Not all indices have rollup job" when only some targets are rollup indices or a
-/// rollup index has no job.
-pub fn job_of(targets: &[Target], jobs: &[Job]) -> Result<Option<Job>, IndexError> {
-    let rollups = targets
-        .iter()
-        .filter(|(meta, _)| meta.settings.rollup_index)
-        .count();
-    if rollups == 0 {
-        return Ok(None);
-    }
-    let mut found: Option<&Job> = None;
-    for (meta, _) in targets {
-        let job = jobs
-            .iter()
-            .find(|job| job.target_index == meta.name)
-            .filter(|_| meta.settings.rollup_index)
-            .ok_or_else(|| unsupported("Not all indices have rollup job"))?;
-        if let Some(first) = found
-            && (first.dimensions != job.dimensions || first.metrics != job.metrics)
-        {
-            return Err(unsupported("Not all indices have the same rollup job"));
-        }
-        found.get_or_insert(job);
-    }
-    Ok(found.cloned())
+        _ => None,
+    });
+    width.unwrap_or(0)
 }
 
 #[cfg(test)]

@@ -2,10 +2,8 @@
 
 use super::{bodies, budget, count, invalid, invalid_field, size, time};
 use crate::{
-    error::IndexError,
-    ism::condition::{Condition, Times},
-    json_tree::{Kind, Node},
-    search::{given, params::text},
+    error::IndexError, ism::condition::Condition, json_tree::Node, search::given,
+    sm::cron::times::Times,
 };
 
 /// Reads the object `conditions`, which has at most one of them.
@@ -55,29 +53,5 @@ fn times(node: &Node) -> Result<Times, IndexError> {
         }
         other => return Err(invalid(format!("Unknown schedule type {other}"))),
     }
-    if matches!(kind.value.kind, Kind::Array(_)) {
-        return Err(invalid("Unknown cron field cron"));
-    }
-    let (mut expression, mut timezone, mut delay) = (None, None, None);
-    for field in bodies::object(&kind.value)? {
-        match field.name.as_str() {
-            "expression" => expression = Some(text(&field.value)?),
-            "timezone" => timezone = Some(text(&field.value)?),
-            "schedule_delay" => delay = Some(given::int(&field.value)?.into()),
-            other => return Err(invalid(format!("Unknown cron field {other}"))),
-        }
-    }
-    let times = Times {
-        expression: expression.ok_or_else(|| invalid("Expression must not be null"))?,
-        timezone: timezone.ok_or_else(|| invalid("A cron schedule needs a timezone"))?,
-        delay,
-    };
-    let parts = times.expression.split_whitespace().count();
-    if parts != 5 {
-        return Err(invalid(format!(
-            "Cron expression contains {parts} parts but we expect one of [5]"
-        )));
-    }
-    times.next_after(0).map_err(invalid)?;
-    Ok(times)
+    Times::read(&kind.value)
 }

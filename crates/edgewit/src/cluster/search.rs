@@ -42,7 +42,7 @@ use crate::{
     adaptive::Load,
     error::OpenSearchError,
     preference::{Only, Pick, Preference},
-    search::{listening, pool, refusable, searching},
+    search::{listening, pool, refusable, rolled_up, searching},
     security::{identity::Identity, restrictions::Reader},
 };
 
@@ -154,20 +154,11 @@ pub async fn answer(
 ) -> Result<Value, Response> {
     crate::search::pit::outside(&parsed, index).map_err(OpenSearchError::from)?;
     let only = preference.only();
-    // Rollups run on one node, over its primaries.
-    let one_node = engine
-        .catalog()
-        .resolve(index)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|name| engine.catalog().get(name))
-        .any(|meta| meta.settings.rollup_index);
-    let pick = if one_node {
-        Pick::Primary
-    } else {
-        preference.copy.clone()
-    };
-    let mut plan = plan(cluster, engine, index, &only, &pick).map_err(OpenSearchError::from)?;
+    let rewritten = rolled_up::rewrite(engine, index, &mut parsed, raw);
+    let rewritten = rewritten.map_err(OpenSearchError::from)?;
+    let raw = rewritten.as_deref().unwrap_or(raw);
+    let mut plan =
+        plan(cluster, engine, index, &only, &preference.copy).map_err(OpenSearchError::from)?;
     secured::prepare(cluster, &mut plan, reader, raw)?;
     let request = ShardSearch {
         index: index.to_owned(),
@@ -181,14 +172,7 @@ pub async fn answer(
     // The cluster state may name this node for a shard a moment before it holds it.
     let all_here = plan.is_held_by(engine, &cluster.local.id);
     // Another copy may have room for what this node would refuse.
-    if (all_here && !pool::node().is_full()) || one_node {
-        if !all_here {
-            return Err(OpenSearchError::illegal_argument(
-                "rollup searches need every searched shard on the coordinating node in this \
-                 version (ADR 0022)",
-            )
-            .into());
-        }
+    if all_here && !pool::node().is_full() {
         let (engine, index, raw) = (Arc::clone(engine), index.to_owned(), raw.to_vec());
         let reader = reader.clone();
         let asking = cluster.adaptive.ask(&cluster.local.id, plan.shards());

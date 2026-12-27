@@ -1,10 +1,9 @@
 //! What a transition waits for.
 
-use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::sm::cron::Cron;
+use crate::sm::cron::times::Times;
 
 /// The first release that knows the conditions of ADR 0307 and `error_notification`: an older node cannot read a
 /// policy with them.
@@ -31,34 +30,6 @@ pub enum Condition {
     /// Edgewit's: a disk with a copy of the index has less than this free, a size or a percentage, and the older
     /// indices of the policy do not make up for it (ADR 0165).
     MinFreeDisk(String),
-}
-
-/// The times that a cron expression names in a time zone, each `delay` milliseconds later.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Times {
-    pub expression: String,
-    pub timezone: String,
-    pub delay: Option<i64>,
-}
-
-impl Times {
-    /// Why the expression or the time zone cannot be used, or the first of the times after `after_ms`.
-    pub(super) fn next_after(&self, after_ms: i64) -> Result<Option<i64>, String> {
-        let cron = Cron::parse(&self.expression)?;
-        let zone = TimeZone::get(&self.timezone)
-            .map_err(|_| format!("Unknown time-zone ID: {}", self.timezone))?;
-        let delay = self.delay.unwrap_or_default();
-        let next = cron.next_after(after_ms.saturating_sub(delay), &zone);
-        Ok(next.map(|next| next.saturating_add(delay)))
-    }
-
-    fn render(&self) -> Value {
-        let mut cron = json!({"expression": self.expression, "timezone": self.timezone});
-        if let Some(delay) = self.delay {
-            cron["schedule_delay"] = json!(delay);
-        }
-        json!({"cron": cron})
-    }
 }
 
 impl Condition {

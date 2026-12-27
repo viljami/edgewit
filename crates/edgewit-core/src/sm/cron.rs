@@ -3,6 +3,8 @@
 //! (`JAN`) and day (`MON`) names; Sunday is `0` or `7`. When both day fields are restricted, a day matching either
 //! runs, as in Vixie cron.
 
+pub mod times;
+
 use jiff::{
     ToSpan,
     civil::{Date, DateTime},

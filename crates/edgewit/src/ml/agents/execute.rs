@@ -85,7 +85,7 @@ pub async fn agent(
 async fn later(state: &AppState, run: Run, asked: Asked) -> Result<Value, OpenSearchError> {
     let place = asked.place();
     let kept = place.clone().unwrap_or_default();
-    let task = jobs::begin(state, move |registry, at| {
+    let task = jobs::begin_later(state, move |registry, at| {
         Ok(((), registry.begin_agent(kept, at)?))
     });
     let ((), task) = task.await?;

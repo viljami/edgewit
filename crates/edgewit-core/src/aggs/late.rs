@@ -17,6 +17,7 @@ use super::{
     request::{AggKind, Order},
     sample,
     state::{Bucket, State},
+    weights,
 };
 use crate::{breaker, error::IndexError, stop};
 
@@ -83,6 +84,7 @@ fn waits(agg: &Agg, plan: &Plan, searcher: &Searcher) -> tantivy::Result<bool> {
         || *min_doc_count == 0
         || plan.missing.is_some()
         || sample::is_in(&agg.subs)
+        || agg.subs.iter().any(weights::is_hidden)
     {
         return Ok(false);
     }

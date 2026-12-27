@@ -93,6 +93,15 @@ pub(in crate::ml) async fn begin<T: Send + 'static>(
     .await
 }
 
+/// [`begin`] for a request that does not hold the metadata lock. In a cluster the new task is published at once: a state
+/// that came in between and does not have it would take it away.
+pub(in crate::ml) async fn begin_later<T: Send + 'static>(
+    state: &AppState,
+    edit: impl FnOnce(&mut Registry, At) -> Result<(T, String), Refusal> + Send + 'static,
+) -> Result<(T, String), OpenSearchError> {
+    store::published(state, begin(state, edit)).await
+}
+
 /// Notes that `task` is over; when it failed, also why.
 async fn ended<T>(state: &AppState, task: &str, done: Result<T, OpenSearchError>) -> Option<T> {
     let done = match done {
