@@ -19,6 +19,7 @@ indices that an index pattern matches. Edgewit logged that the setting has no ef
   reads the same ones, and the check of document- and field-level security comes after it. As in OpenSearch, an alias gives way to its
   permitted indices and its filter no longer applies: the user may read those indices without it anyway.
 - **A search of a point in time** names no index and is not rewritten.
+- **`dashboardsinfo`** says so in `not_fail_on_forbidden_enabled`, which OpenSearch Dashboards reads at sign-in.
 
 ## Checked
 
