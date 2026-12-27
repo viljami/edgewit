@@ -287,3 +287,6 @@ fn touch(kept: &mut Monitors, id: &str, edit: impl FnOnce(&mut Detector)) -> Res
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
