@@ -1,0 +1,21 @@
+---
+source: crates/edgewit-e2e/tests/compat/memory_sessions.rs
+expression: "Value::Object(refused)"
+---
+{
+  "no body": [
+    400,
+    "illegal_argument_exception",
+    "Request body is required"
+  ],
+  "no container": [
+    404,
+    "status_exception",
+    "Memory container not found"
+  ],
+  "no sessions": [
+    400,
+    "status_exception",
+    "Session is disabled for this container"
+  ]
+}
