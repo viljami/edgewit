@@ -1,5 +1,7 @@
 //! Calls of models: `_plugins/_ml/models/{id}/_predict` and `_plugins/_ml/_predict/{algorithm}/{id}`.
 
+use std::time::{Duration, Instant};
+
 use axum::{
     body::Bytes,
     extract::{Path, Query, State},
@@ -47,8 +49,35 @@ pub async fn ask(
     question: Question<'_>,
 ) -> Result<Vec<Output>, OpenSearchError> {
     let called = registry.called(id, node.settings.is_on(settings::AUTO_DEPLOY))?;
+    let model = registry.model(id)?;
+    let counts = &node.ml.counts;
+    let _running = counts.begin();
+    let mut taken = None;
+    let begun = Instant::now();
+    let said = said(node, (id, called), question, &mut taken).await;
+    let is_failed = said.is_err();
+    counts.count(model.algorithm(), Some(id), "predict", is_failed);
+    let taken = taken.map(millis);
+    counts.time(id, |times| {
+        times.add(model.last_deployed_time, millis(begun.elapsed()), taken);
+    });
+    said
+}
+
+fn millis(time: Duration) -> f64 {
+    time.as_secs_f64() * 1000.0
+}
+
+/// What `called`, the model `id`, says to `question`, and how long it takes to answer once the question is read.
+async fn said(
+    node: &Node,
+    (id, called): (&str, Called<'_>),
+    question: Question<'_>,
+    taken: &mut Option<Duration>,
+) -> Result<Vec<Output>, OpenSearchError> {
     let read = |body| parse(body, "request body is required");
-    Ok(match called {
+    let begun;
+    let said = match called {
         Called::Connector(connector) => {
             let input = match question {
                 Question::Body { algorithm, body } => input(algorithm, &read(body)?)?,
@@ -58,6 +87,7 @@ pub async fn ask(
                 }
                 Question::Scores(call) => predict::similarity(call.query, call.texts),
             };
+            begun = Instant::now();
             node.ml.call(&node.settings, connector, &input).await?
         }
         Called::Model(model) => {
@@ -74,9 +104,12 @@ pub async fn ask(
                 Question::Words(call) => Work::Find(call),
                 Question::Scores(call) => Work::Compare(call),
             };
+            begun = Instant::now();
             node.ml.local.call(node, id, model, work).await?
         }
-    })
+    };
+    *taken = Some(begun.elapsed());
+    Ok(said)
 }
 
 async fn answered(

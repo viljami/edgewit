@@ -10,6 +10,7 @@ pub mod find;
 mod learn;
 pub mod memories;
 pub mod retention;
+pub mod sessions;
 
 use std::sync::Arc;
 
@@ -59,6 +60,7 @@ pub(super) fn routes() -> OpenApiRouter<AppState> {
             routes!(api::get, api::update, api::delete),
         ))
         .routes(documented(&[Method::POST], routes!(memories::add)))
+        .routes(documented(&[Method::POST], routes!(sessions::create)))
         .routes(documented(
             &ONE,
             routes!(memories::get, memories::update, memories::delete),
