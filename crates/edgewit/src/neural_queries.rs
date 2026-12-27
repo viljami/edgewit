@@ -22,6 +22,7 @@ use edgewit_core::{
     search::neural,
     search_pipeline::Pipeline,
 };
+use edgewit_neural_stats::usage::{self, Usage};
 use edgewit_security::Subject;
 use futures_util::{StreamExt as _, stream};
 use serde_json::{Map, Value};
@@ -34,6 +35,7 @@ use crate::{
     limits::is_too_large,
     ml::asked,
     node::Node,
+    nodes::neural_stats::Counter,
     params,
     search::piped::Asked,
     sent_on,
@@ -55,13 +57,15 @@ type Answer = Result<Value, (String, String, u16)>;
 struct Context {
     router: Router,
     engine: Arc<Engine>,
+    counter: Counter,
 }
 
 /// `router` behind this module. It goes outside users and roles, which check each call of a model.
-pub fn layer(router: Router, engine: Arc<Engine>) -> Router {
+pub fn layer(router: Router, engine: Arc<Engine>, counter: Counter) -> Router {
     let context = Arc::new(Context {
         router: router.clone(),
         engine,
+        counter,
     });
     Router::new()
         .fallback_service(router)
@@ -173,6 +177,22 @@ impl Search {
         asked
     }
 
+    /// What its queries are counted as.
+    fn usage(&self) -> Vec<Usage> {
+        let found = self.found.iter().flatten();
+        found.map(Asking::usage).collect()
+    }
+
+    /// What the queries are counted as that get a vector out of `answers`, those of the models to `asked`.
+    fn vectors(&self, asked: &[Asking], answers: &[Answer]) -> Vec<Usage> {
+        let found = self.found.iter().flatten();
+        let answered = found.filter(|asking| {
+            let at = asked.iter().position(|other| other.is_same(asking));
+            asking.usage() == usage::NEURAL && at.is_some_and(|at| answers[at].is_ok())
+        });
+        answered.map(|_| usage::NEURAL_VECTOR).collect()
+    }
+
     /// The search with `answers`, those of the models to `asked`.
     fn answered(mut self, asked: &[Asking], answers: &[Answer]) -> Value {
         let mut found = self.found.iter();
@@ -230,6 +250,7 @@ impl Context {
         let Some(mut search) = Search::read(text) else {
             return Ok(None);
         };
+        self.counter.add(&search.usage());
         let pipeline = search.pipeline(&self.engine, (named, index));
         let pipeline = pipeline.as_ref().map(Option::as_ref).map_err(Clone::clone);
         // What the queries are is known only when that has run: see [`resolved`].
@@ -247,6 +268,7 @@ impl Context {
         let answers: Vec<_> = answers.collect();
         let answers: Vec<_> = stream::iter(answers).buffered(AT_ONCE).collect().await;
         let answers = answers.into_iter().collect::<Result<Vec<Answer>, _>>()?;
+        self.counter.add(&search.vectors(&asked, &answers));
         Ok(Some(search.answered(&asked, &answers).to_string()))
     }
 }
@@ -272,6 +294,7 @@ pub(crate) async fn resolved(
     asked::ask(node, &mut models, caller).await;
     let answers = asked.iter().map(|asking| known(&mut models, asking));
     let answers: Vec<_> = answers.collect();
+    Counter::of(node).add(&read.vectors(&asked, &answers));
     match read.answered(&asked, &answers) {
         Value::Object(search) => search,
         _ => search,

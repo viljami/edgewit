@@ -14,6 +14,9 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_notifications", rest @ ..] => notifications(method, rest),
         ["_ml", rest @ ..] => ml(method, rest),
         ["_replication", rest @ ..] => replication(rest),
+        ["_neural", "stats", ..] | ["_neural", _, "stats", ..] => {
+            cluster(&["cluster:admin/neural_stats_action"])
+        }
         ["_ltr", ..] => cluster(&["cluster:admin/ltr/stats"]),
         ["_search_relevance", rest @ ..] => search_relevance(method, rest),
         ["_observability", rest @ ..] => cluster(&[match (method, rest) {

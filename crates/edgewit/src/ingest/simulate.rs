@@ -141,7 +141,9 @@ fn simulate(
         // Again each time that models were asked, with their answers.
         let (doc, outcome, trace) = loop {
             let mut doc = given.clone();
+            let mut used = Vec::new();
             let mut env = Env {
+                used: Some(&mut used),
                 trace: verbose.then(Vec::new),
                 models: Some(&mut models),
                 target: Some(&indices),
@@ -150,6 +152,7 @@ fn simulate(
             let outcome = pipeline.run(&id, &mut doc, &mut env);
             let trace = env.trace;
             if !models.take_wait() {
+                ingest.models.count(&used);
                 break (doc, outcome, trace);
             }
             if rounds == ROUNDS {
