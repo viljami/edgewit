@@ -2,7 +2,7 @@ use axum::http::Method;
 use rstest::rstest;
 use serde_json::json;
 
-use super::{Kind, classify, percent_decode, rewritten, sum_into};
+use super::{Kind, classify, fill, percent_decode, rewritten, sum_into};
 
 fn document(index: &str, id: &str) -> Kind {
     Kind::Document {
@@ -19,6 +19,16 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::explain_sql(Method::POST, "/_plugins/_sql/_explain", Kind::Local)]
 #[case::save_a_notebook(Method::POST, "/_plugins/_observability/object", Kind::Local)]
 #[case::show_a_model(Method::GET, "/_plugins/_ml/models/m", Kind::Local)]
+#[case::count_models(Method::GET, "/_plugins/_ml/stats/ml_request_count", Kind::NodesStats)]
+#[case::count_models_of_nodes(Method::GET, "/_plugins/_ml/n1/stats", Kind::NodesStats)]
+#[case::watch_models(Method::GET, "/_plugins/_ml/profile/models/m", Kind::NodesStats)]
+#[case::a_model_called_stats(Method::GET, "/_plugins/_ml/models/stats", Kind::Local)]
+#[case::load_a_model(Method::POST, "/_plugins/_ml/models/m/_load", Kind::Metadata)]
+#[case::begin_a_session(
+    Method::POST,
+    "/_plugins/_ml/memory_containers/c/memories/sessions",
+    Kind::Local
+)]
 #[case::call_a_model(Method::POST, "/_plugins/_ml/models/m/_predict", Kind::Local)]
 #[case::call_for_embeddings(Method::POST, "/_plugins/_ml/_predict/text_embedding/m", Kind::Local)]
 #[case::search_models(Method::POST, "/_plugins/_ml/models/_search", Kind::Local)]
@@ -277,6 +287,19 @@ fn requests_are_routed_by_what_they_touch(
 #[case::bad_hex("%zz", "%zz")]
 fn percent_escapes_are_decoded(#[case] text: &str, #[case] expected: &str) {
     assert_eq!(percent_decode(text), expected);
+}
+
+#[test]
+fn only_what_is_missing_is_filled_in() {
+    let mut into = json!({"count": 2, "nodes": {"a": {"x": [1]}}});
+    fill(
+        &mut into,
+        json!({"count": 3, "more": true, "nodes": {"a": {"x": [2], "y": 1}, "b": {}}}),
+    );
+    assert_eq!(
+        into,
+        json!({"count": 2, "more": true, "nodes": {"a": {"x": [1], "y": 1}, "b": {}}})
+    );
 }
 
 #[test]
