@@ -147,7 +147,8 @@ still refused. An alias gives way to its permitted indices, without its filter.
 | `GET`, `PATCH /_plugins/_security/api/audit`, `PUT …/audit/config` | What the [audit log](../audit-logs/) records |
 | `GET`, `PUT`, `PATCH /_plugins/_security/api/allowlist` | [The only requests that are answered](#answer-only-some-requests) |
 | `GET /_plugins/_security/api/permissionsinfo` | Which of these endpoints you may use |
-| `GET /_plugins/_security/dashboardsinfo`, `GET …/api/tenancy/config` | The multitenancy settings, as Dashboards reads them |
+| `GET /_plugins/_security/dashboardsinfo`, `GET`, `PUT …/api/tenancy/config` | The [multitenancy settings](#dashboards-tenants), as Dashboards reads and changes them |
+| `GET`, `PATCH /_plugins/_security/api/securityconfig`, `PUT …/securityconfig/config` | [How users sign in](../single-sign-on/#change-it-over-the-rest-api) |
 | `GET /_plugins/_security/health` | Open to everyone, for health checks |
 
 The legacy `/_opendistro/_security/` paths work too. Only users with a role in `security.restapi_roles_enabled`
@@ -454,13 +455,21 @@ hr_editor:
   `default_tenant` (`""`, the global tenant), `index` (`.kibana`) and `server_username` (`kibanaserver`, whose
   requests are never redirected). Dashboards reads them from `GET /_plugins/_security/dashboardsinfo`. Turn
   multitenancy off to keep every saved object in `.kibana`.
+- **Change them without a restart (vNEXT):** on the "Dashboards multi-tenancy" page of Dashboards, or as a security admin over the REST API.
+  This makes a team's tenant the first one that opens, and turns private tenants off:
+
+```bash
+curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_security/api/tenancy/config \
+  -H 'Content-Type: application/json' -d '{"default_tenant": "human_resources", "private_tenant_enabled": false}'
+```
+
+`multitenancy_enabled`, `preferred_tenants` and `sign_in_options` work the same way. A setting that was changed here
+wins over `security.dashboards.*` from then on, on every node of a cluster.
 
 ## Not supported yet
 
 - Revocation lists of [client certificates](../more-ways-to-sign-in/#client-certificates).
-- `PUT /_plugins/_security/api/tenancy/config`: the settings come from `security.dashboards.*`.
 - `api/nodesdn`. `api/migrate` and `api/validate` are not in OpenSearch 3.10 either.
-- Changes through `api/securityconfig`: they are a `403`, as in OpenSearch by default. Edit `config.yml`.
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Passwords travel in clear text over plain HTTP. Set `tls.cert_file` and `tls.key_file`
