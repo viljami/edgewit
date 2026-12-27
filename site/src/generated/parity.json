@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 672,
+	"served": 691,
 	"areas": [
 		{
 			"area": "core",
@@ -128,10 +128,8 @@
 		{
 			"area": "insights",
 			"total": 1,
-			"served": 0,
-			"missing": [
-				"GET /_insights/top_queries"
-			]
+			"served": 1,
+			"missing": []
 		},
 		{
 			"area": "ism",
@@ -155,13 +153,8 @@
 		{
 			"area": "list",
 			"total": 9,
-			"served": 5,
-			"missing": [
-				"GET /_list/wlm_stats",
-				"GET /_list/wlm_stats/stats/{workload_group_id}",
-				"GET /_list/wlm_stats/{node_id}/stats",
-				"GET /_list/wlm_stats/{node_id}/stats/{workload_group_id}"
-			]
+			"served": 9,
+			"missing": []
 		},
 		{
 			"area": "ltr",
@@ -254,14 +247,8 @@
 		{
 			"area": "rules",
 			"total": 5,
-			"served": 0,
-			"missing": [
-				"GET /_rules/{feature_type}/",
-				"PUT /_rules/{feature_type}/",
-				"DELETE /_rules/{feature_type}/{id}",
-				"GET /_rules/{feature_type}/{id}",
-				"PUT /_rules/{feature_type}/{id}"
-			]
+			"served": 5,
+			"missing": []
 		},
 		{
 			"area": "search_pipeline",
@@ -348,18 +335,8 @@
 		{
 			"area": "wlm",
 			"total": 9,
-			"served": 0,
-			"missing": [
-				"GET /_wlm/stats",
-				"GET /_wlm/stats/{workload_group_id}",
-				"GET /_wlm/workload_group",
-				"PUT /_wlm/workload_group",
-				"DELETE /_wlm/workload_group/{name}",
-				"GET /_wlm/workload_group/{name}",
-				"PUT /_wlm/workload_group/{name}",
-				"GET /_wlm/{node_id}/stats",
-				"GET /_wlm/{node_id}/stats/{workload_group_id}"
-			]
+			"served": 9,
+			"missing": []
 		}
 	]
 }
