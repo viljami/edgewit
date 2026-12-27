@@ -334,8 +334,8 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `search.allow_expensive_queries` | `true` | Whether [queries that read many words](#refuse-slow-queries) run (19.6.0) |
 | `search.max_buckets` | `65535` | The most buckets in one answer |
 | `search.default_search_timeout` | `-1` (none) | The `timeout` of searches that give none |
-| `search.cancel_after_time_interval` | `-1` (none) | After how long a search fails (vNEXT); a search can have its own in the URL |
-| `search.phase_took_enabled` | `false` | Whether every search shows `phase_took` (vNEXT); Edgewit has one phase, `query` |
+| `search.cancel_after_time_interval` | `-1` (none) | After how long a search fails (23.8.0); a search can have its own in the URL |
+| `search.phase_took_enabled` | `false` | Whether every search shows `phase_took` (23.8.0); Edgewit has one phase, `query` |
 | `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn |
 | `plugins.alerting.*` | see the guide | [Comments on alerts](../alerting/#write-down-what-you-tried) (23.5.0) |
 | `plugins.asynchronous_search.*` | see the guide | The limits of [searches that go on without their client](../long-searches/#limits) (22.3.0) |
@@ -461,7 +461,7 @@ goes on:
 - **`timed_out: true`** means the total and the aggregations cover only the documents seen so far. Scrolls and `_count`
   ignore `search.default_search_timeout`.
 - **All or nothing:** `cancel_after_time_interval=5s` in the URL fails a search that takes longer, with a 500, instead of
-  showing a part of the answer (vNEXT).
+  showing a part of the answer (23.8.0).
 - **A search stops** when its client closes the connection.
 - **In a cluster,** the node that holds a shard's primary refuses writes past its own limit too (5.1.0). A `_bulk` then
   answers 200 with a 429 for each document of that shard: send only those again. What replicas write is not counted.
