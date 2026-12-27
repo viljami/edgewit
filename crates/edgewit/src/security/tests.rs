@@ -1,5 +1,4 @@
-//! The security layer in front of the whole API: credentials, permissions, item checks in bodies and the security
-//! plugin's REST API (ADR 0032). Every password and hash here is fake.
+//! The security layer in front of the API: credentials, permissions, bodies, REST API (ADR 0032). Every secret is fake.
 
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum_test::{TestResponse, TestServer};
@@ -462,6 +461,7 @@ fn the_initial_admin_password_comes_from_either_variable(
     assert_eq!(found.as_deref(), expected);
 }
 
+mod alias_put;
 mod api_keys;
 mod async_search;
 mod audit;
