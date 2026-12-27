@@ -8,7 +8,7 @@ job reads an index and writes one summary for each bucket of time and each senso
 their minimum, maximum, sum and average. Searches on the summaries are written as if the readings were still there.
 
 The API is that of [OpenSearch's index rollups](https://docs.opensearch.org/3.10/im-plugin/index-rollups/index/). Cron
-schedules, months, time zones, changes of a job and searches on every node came with vNEXT.
+schedules, months, time zones, changes of a job and searches on every node came with 25.0.0.
 
 ## Try it first
 

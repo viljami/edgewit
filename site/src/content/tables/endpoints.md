@@ -167,7 +167,7 @@
 
 | `POST [/{index}]/_plugins/_asynchronous_search`, `GET`, `DELETE /_plugins/_asynchronous_search/{id}`, `GET /_plugins/_asynchronous_search[/_nodes/{node}]/stats` | [Searches that go on without their client](../../guides/long-searches/), with a result to fetch later (22.3.0) |
 
-| `/_plugins/_rollup/jobs/…` | [Rollups](../../guides/rollups/): summaries of old measurements that answer the same aggregations, with `_start`, `_stop` and `_explain`; by cron, by month and in a time zone, on every node (vNEXT) |
+| `/_plugins/_rollup/jobs/…` | [Rollups](../../guides/rollups/): summaries of old measurements that answer the same aggregations, with `_start`, `_stop` and `_explain`; by cron, by month and in a time zone, on every node (25.0.0) |
 
 | `/_plugins/_transform/…` | [Transforms](../../guides/transforms/): a document for each group of documents, once or continuously, with `_preview` and `_explain` (22.5.0) |
 
