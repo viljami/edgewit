@@ -470,7 +470,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/b
 ## Copy and rewrite gently
 
 `_reindex`, `_update_by_query` and `_delete_by_query` run as fast as the disk allows, and searches get slower meanwhile. Give
-them a rate (vNEXT):
+them a rate (25.3.0):
 
 ```sh
 curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_update_by_query?scroll_size=100&requests_per_second=500&wait_for_completion=false'

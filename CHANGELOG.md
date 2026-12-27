@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [25.3.0](https://github.com/viljami/edgewit/compare/v25.2.0...v25.3.0) - 2026-12-27
+
+### Added
+
+- slow bulk jobs down to requests_per_second
+
 ## [25.2.0](https://github.com/viljami/edgewit/compare/v25.1.0...v25.2.0) - 2026-12-27
 
 ### Added
