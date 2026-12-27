@@ -21,11 +21,11 @@ curl 'localhost:9200/shop/_search?filter_path=profile' -H 'content-type: applica
 ```
 
 A search that is slow because it reads a lot can [run while you do something else](../long-searches/), and a group for it keeps it from
-[slowing down the others](../sharing-a-node/) (vNEXT).
+[slowing down the others](../sharing-a-node/) (25.8.0).
 
 ## Find the searches that cost most
 
-Edgewit remembers the searches that took longest, without any setup (vNEXT):
+Edgewit remembers the searches that took longest, without any setup (25.8.0):
 
 ```bash
 curl 'localhost:9200/_insights/top_queries'
