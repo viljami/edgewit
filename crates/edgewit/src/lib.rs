@@ -136,6 +136,7 @@ pub mod transforms;
 pub mod ubi;
 pub mod update;
 pub mod update_by_query;
+pub mod upgrade;
 pub mod voting;
 pub mod weighted;
 pub mod wildcards;
@@ -265,6 +266,14 @@ fn documented_routes() -> OpenApiRouter<AppState> {
     .routes(documented(
         &[Method::PUT, Method::POST],
         routes!(bulk::put, bulk::post),
+    ))
+    .routes(documented(
+        &[Method::PUT, Method::POST],
+        routes!(bulk::stream::put_all, bulk::stream::post_all),
+    ))
+    .routes(documented(
+        &[Method::PUT, Method::POST],
+        routes!(bulk::stream::put, bulk::stream::post),
     ))
     .routes(documented(
         &[Method::GET, Method::POST],

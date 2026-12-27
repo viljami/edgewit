@@ -261,6 +261,21 @@ impl Contexts {
         removed
     }
 
+    /// Every open point in time and part of one with its number, and its id unless it is a part, oldest first.
+    pub fn pinned(&self) -> Vec<(u64, Option<String>, Context)> {
+        let open = self.lock();
+        let contexts = open.by_id.iter();
+        let mut pinned: Vec<(u64, Option<String>, Context)> = contexts
+            .filter(|(_, context)| context.scroll.is_none())
+            .map(|(number, context)| {
+                let id = (!context.part).then(|| self.encode(PIT_PREFIX, *number));
+                (*number, id, context.clone())
+            })
+            .collect();
+        pinned.sort_by_key(|(number, ..)| *number);
+        pinned
+    }
+
     /// The open points in time with their ids, oldest first.
     pub fn pits(&self) -> Vec<(String, Context)> {
         let open = self.lock();

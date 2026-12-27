@@ -42,6 +42,7 @@ pub(super) async fn merge(
     let style = match uri.path().rsplit('/').next() {
         Some("_refresh") => Style::Status,
         Some("synced") => Style::Synced,
+        Some("_upgrade") => Style::Upgraded,
         _ if uri.path().contains("/_refresh_search_analyzers/") => Style::Analyzers,
         _ => Style::Told,
     };

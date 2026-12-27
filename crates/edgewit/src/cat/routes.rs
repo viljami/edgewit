@@ -7,7 +7,7 @@ use crate::{cat, documented, state::AppState};
 
 /// Adds every `_cat` route to `router`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    paged(router)
+    segments(paged(router))
         .routes(documented(&[Method::GET], routes!(cat::list::list)))
         .routes(documented(&[Method::GET], routes!(cat::tasks::tasks)))
         .routes(documented(&[Method::GET], routes!(cat::all)))
@@ -90,6 +90,20 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(
             &[Method::GET],
+            routes!(cat::recovery::recovery_all),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::recovery::recovery_some),
+        ))
+        .routes(documented(&[Method::GET], routes!(cat::templates::some)))
+}
+
+/// The segments of indices and of points in time.
+fn segments(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(
+            &[Method::GET],
             routes!(cat::segments::segments_all),
         ))
         .routes(documented(
@@ -98,13 +112,12 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(
             &[Method::GET],
-            routes!(cat::recovery::recovery_all),
+            routes!(cat::pit_segments::of_some),
         ))
         .routes(documented(
             &[Method::GET],
-            routes!(cat::recovery::recovery_some),
+            routes!(cat::pit_segments::of_all),
         ))
-        .routes(documented(&[Method::GET], routes!(cat::templates::some)))
 }
 
 /// `_list`, the tables in pages.

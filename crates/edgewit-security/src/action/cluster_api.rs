@@ -6,6 +6,7 @@ use super::{Access, UNCLASSIFIED, cluster};
 pub(super) fn action(method: &str, rest: &[&str]) -> Access {
     let reading = matches!(method, "GET" | "HEAD");
     let action = match rest {
+        ["settings", "_describe"] => "cluster:monitor/settings/describe",
         ["settings"] if reading => "cluster:monitor/state",
         ["settings"] => "cluster:admin/settings/update",
         ["state", ..] => "cluster:monitor/state",

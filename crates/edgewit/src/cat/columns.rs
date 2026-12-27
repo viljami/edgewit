@@ -317,6 +317,32 @@ pub(super) const SEGMENTS: Table = Table {
     ],
 };
 
+/// Those of [`SEGMENTS`], and the node.
+pub(super) const PIT_SEGMENTS: Table = Table {
+    api: "pit_segments",
+    columns: &[
+        Column::left("index", "i,idx", "index name"),
+        Column::left("shard", "s,sh", "shard name"),
+        Column::left("prirep", "p,pr,primaryOrReplica", "primary or replica"),
+        Column::left("ip", "", "ip of node where it lives"),
+        Column::left("id", "", "unique id of node where it lives").hidden(),
+        Column::left("segment", "seg", "segment name"),
+        Column::right("generation", "g,gen", "segment generation"),
+        Column::right("docs.count", "dc,docsCount", "number of docs in segment"),
+        Column::right(
+            "docs.deleted",
+            "dd,docsDeleted",
+            "number of deleted docs in segment",
+        ),
+        Column::right("size", "si", "segment size in bytes"),
+        Column::right("size.memory", "sm,sizeMemory", "segment memory in bytes"),
+        Column::left("committed", "ic,isCommitted", "is segment committed"),
+        Column::left("searchable", "is,isSearchable", "is segment searched"),
+        Column::left("version", "v,ver", "version"),
+        Column::left("compound", "ico,isCompound", "is segment compound"),
+    ],
+};
+
 pub(super) const RECOVERY: Table = Table {
     api: "recovery",
     columns: &[

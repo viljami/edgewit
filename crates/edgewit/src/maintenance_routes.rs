@@ -4,8 +4,8 @@ use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    documented, index_blocks, knn_cache, maintenance, open_close, resize, scale, search_analyzers,
-    segments, settings, shard_stores, state::AppState,
+    cluster_settings, documented, index_blocks, knn_cache, maintenance, open_close, resize, scale,
+    search_analyzers, segments, settings, shard_stores, state::AppState, upgrade,
 };
 
 /// `_flush`, `_flush/synced`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_scale`, `_clone`, `_split`, `_shrink` and
@@ -56,11 +56,23 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(knn_cache::clear_cache)))
         .routes(documented(&[Method::GET], routes!(segments::all)))
         .routes(documented(&[Method::GET], routes!(segments::some)))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(upgrade::status_of_all, upgrade::upgrade_all),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(upgrade::status_of_some, upgrade::upgrade_some),
+        ))
         .routes(documented(&[Method::GET], routes!(shard_stores::all)))
         .routes(documented(&[Method::GET], routes!(shard_stores::some)))
         .routes(documented(
             &[Method::GET],
             routes!(settings::get_named_singular),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cluster_settings::describe::describe),
         ))
         .routes(documented(&[Method::POST], routes!(open_close::close)))
         .routes(documented(&[Method::POST], routes!(open_close::open)))

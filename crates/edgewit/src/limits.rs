@@ -13,6 +13,8 @@ use axum::{
 };
 use http_body_util::{LengthLimitError, Limited};
 
+use crate::bulk::stream::is_stream;
+
 /// `router` with request bodies limited to `max_body_bytes`. A `Content-Length` over the limit is refused before the
 /// body is read; a body without one (chunked) is refused once it passes the limit.
 pub fn limit_body(router: Router, max_body_bytes: u64) -> Router {
@@ -20,6 +22,10 @@ pub fn limit_body(router: Router, max_body_bytes: u64) -> Router {
 }
 
 async fn limit(State(max): State<u64>, request: Request, next: Next) -> Response {
+    // It has no end, and never more in memory than a batch and an operation.
+    if is_stream(request.uri().path()) {
+        return next.run(request).await;
+    }
     let declared = request
         .headers()
         .get(header::CONTENT_LENGTH)

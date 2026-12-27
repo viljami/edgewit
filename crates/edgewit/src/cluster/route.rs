@@ -156,13 +156,14 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             | "_forcemerge",
         ]
         | [_, "_stats" | "_cache" | "_flush", _] => Kind::Broadcast,
+        ["_upgrade"] | [_, "_upgrade"] if method == Method::POST => Kind::Broadcast,
         [name, "_scale"] if !name.starts_with('_') && method == Method::POST => Kind::Scale,
         ["_reindex"] if method == Method::POST => Kind::Reindex,
         // The repository's directory is the same on every node: any node cleans it up or clones a snapshot.
         ["_snapshot", _, "_cleanup"] | ["_snapshot", _, _, "_clone", _] => Kind::Local,
         ["_snapshot", _, "_verify"] if method == Method::POST => Kind::Verify,
         ["_snapshot", _, _] if matches!(*method, Method::PUT | Method::POST) => Kind::Snapshot,
-        ["_filecache", "prune"] => Kind::NodesStats,
+        ["_filecache" | "_blockcache", "prune"] => Kind::NodesStats,
         segments if super::stats::asks_nodes(segments) => Kind::NodesStats,
         ["_mget"] | [_, "_mget"] => Kind::Mget,
         [name] if !name.starts_with('_') && matches!(*method, Method::PUT | Method::DELETE) => {

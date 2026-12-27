@@ -12,7 +12,7 @@ use axum::{
 use edgewit_core::error::java_name;
 use serde_json::{Map, Value};
 
-use crate::{filter_path::rewritten, params};
+use crate::{bulk::stream::is_stream, filter_path::rewritten, params};
 
 const NAME: &str = "error_trace";
 
@@ -30,6 +30,10 @@ pub fn layer<S: Clone + Send + Sync + 'static>(router: Router<S>) -> Router<S> {
 }
 
 async fn trace(mut request: Request, next: Next) -> Response {
+    // Each of its answers is traced on its own.
+    if is_stream(request.uri().path()) {
+        return next.run(request).await;
+    }
     let query: Vec<(String, String)> =
         Query::try_from_uri(request.uri()).map_or_else(|_| Vec::new(), |Query(query)| query);
     let traced = match params::boolean(&query, NAME) {

@@ -17,7 +17,7 @@ use super::{Cluster, discovery::Join, route::Context};
 
 /// The transport's routes over `context`, with request bodies limited to `max_body_bytes`.
 pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
-    let routes = Router::new()
+    let routes = followed()
         .route("/_raft/{kind}", post(raft))
         .route("/_cluster_internal/hello", post(hello))
         .route("/_cluster_internal/join", post(join))
@@ -56,19 +56,6 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
         .route(super::feed::PATH_AS, post(super::feed::endpoint_as))
         .route(super::validate::PATH, post(super::validate::endpoint))
         .route(super::held::PATH, post(super::held::endpoint))
-        .route(crate::ccr::leader::INDEX, post(crate::ccr::leader::index))
-        .route(
-            crate::ccr::report::LEADER_STATS,
-            post(crate::ccr::report::node_leader_stats),
-        )
-        .route(
-            crate::ccr::leader::INDICES,
-            post(crate::ccr::leader::indices),
-        )
-        .route(
-            crate::ccr::leader::CHANGES,
-            post(crate::ccr::leader::changes),
-        )
         .route(super::global::PATH, post(super::global::endpoint))
         .route(super::shared::PATH, post(super::shared::endpoint))
         .route(super::logins::PATH, post(super::logins::endpoint))
@@ -87,6 +74,10 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
         .route(
             super::shards::segments::PATH,
             post(super::shards::segments::endpoint),
+        )
+        .route(
+            super::shards::pinned::PATH,
+            post(super::shards::pinned::endpoint),
         )
         .route(super::segments::COMMIT, post(super::segments::commit))
         .route(
@@ -118,6 +109,24 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
         .merge(crate::limits::limit_body(forwarded, max_body_bytes))
         // `limits::limit_body` replaces axum's 2 MB default.
         .layer(axum::extract::DefaultBodyLimit::disable())
+}
+
+/// What the nodes of a leader index are asked for.
+fn followed() -> Router<Arc<Context>> {
+    Router::new()
+        .route(crate::ccr::leader::INDEX, post(crate::ccr::leader::index))
+        .route(
+            crate::ccr::report::LEADER_STATS,
+            post(crate::ccr::report::node_leader_stats),
+        )
+        .route(
+            crate::ccr::leader::INDICES,
+            post(crate::ccr::leader::indices),
+        )
+        .route(
+            crate::ccr::leader::CHANGES,
+            post(crate::ccr::leader::changes),
+        )
 }
 
 /// The body limit of the transport's own requests for an API limit of `max_body_bytes`. A primary's writes carry the documents of one `_bulk` with each source escaped as a JSON string,

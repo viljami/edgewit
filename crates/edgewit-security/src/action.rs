@@ -130,6 +130,8 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_source", [_]) => index("indices:data/read/get", target),
         ("_create", [_]) => write("indices:data/write/index", target),
         ("_update", [_]) => write("indices:data/write/update", target),
+        // Each batch is a `_bulk` of its own.
+        ("_bulk", ["stream"]) => cluster(&["indices:data/write/bulk"]),
         ("_bulk", []) => body(&["indices:data/write/bulk"], Body::Bulk { default_index }),
         ("_otlp", ["v1", "metrics"]) | ("_prometheus", ["api", "v1", "write"]) => {
             metrics::writes(target)
@@ -159,6 +161,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_cache", ["clear"]) => index("indices:admin/cache/clear", target),
         ("_stats", [] | [_]) => index("indices:monitor/stats", target),
         ("_segments", []) => index("indices:monitor/segments", target),
+        ("_upgrade", []) => index(upgrade(method), target),
         ("_shard_stores", []) => index("indices:monitor/shard_stores", target),
         ("_search_shards", []) => index("indices:admin/shards/search_shards", target),
         ("_recovery", []) => index("indices:monitor/recovery", target),
@@ -216,6 +219,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
             _ => "cluster:admin/indices/dangling/list",
         }]),
         ["_filecache", "prune"] => cluster(&["cluster:admin/filecache/prune"]),
+        ["_blockcache", "prune"] => cluster(&["cluster:admin/blockcache/prune"]),
         ["_nodes", rest @ ..] | ["_cluster", "nodes", rest @ ..] => nodes::action(rest),
         ["_cluster", rest @ ..] => cluster_api::action(method, rest),
         ["_remotestore", "_restore"] => cluster(&["cluster:admin/remotestore/restore"]),
@@ -266,9 +270,11 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_cache", "clear"] => index("indices:admin/cache/clear", "*"),
         ["_stats", ..] => index("indices:monitor/stats", "*"),
         ["_segments"] => index("indices:monitor/segments", "*"),
+        ["_upgrade"] => index(upgrade(method), "*"),
         ["_shard_stores"] => index("indices:monitor/shard_stores", "*"),
         ["_search_shards"] => index("indices:admin/shards/search_shards", "*"),
         ["_recovery"] => index("indices:monitor/recovery", "*"),
+        ["_bulk", "stream"] => cluster(&["indices:data/write/bulk"]),
         ["_bulk"] => body(
             &["indices:data/write/bulk"],
             Body::Bulk {
@@ -366,6 +372,9 @@ fn cat(rest: &[&str]) -> Access {
         ["segments", target] => index("indices:monitor/segments", target),
         ["segment_replication"] => index("indices:monitor/segment_replication", "*"),
         ["segment_replication", target] => index("indices:monitor/segment_replication", target),
+        ["pit_segments"] | ["pit_segments", "_all"] => {
+            cluster(&["indices:monitor/point_in_time/segments"])
+        }
         ["recovery"] => index("indices:monitor/recovery", "*"),
         ["recovery", target] => index("indices:monitor/recovery", target),
         ["templates", ..] => cluster(&[
@@ -378,6 +387,15 @@ fn cat(rest: &[&str]) -> Access {
         ["count", target] => index("indices:data/read/search", target),
         ["aliases", ..] => index("indices:admin/aliases/get", "*"),
         _ => cluster(&[UNCLASSIFIED]),
+    }
+}
+
+/// `_upgrade`, and what it would do.
+fn upgrade(method: &str) -> &'static str {
+    if method == "POST" {
+        "indices:admin/upgrade"
+    } else {
+        "indices:monitor/upgrade"
     }
 }
 

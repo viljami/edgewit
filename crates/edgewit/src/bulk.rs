@@ -3,6 +3,8 @@
 //! is written, which is the backpressure: the client's sends wait on TCP flow control.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/bulk/>
 
+pub mod stream;
+
 use std::{
     sync::Arc,
     time::{Duration, Instant},

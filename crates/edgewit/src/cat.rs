@@ -10,6 +10,7 @@ pub mod count;
 pub mod list;
 pub mod node_info;
 pub mod paged;
+pub mod pit_segments;
 pub mod plugins;
 pub mod recovery;
 pub mod routes;

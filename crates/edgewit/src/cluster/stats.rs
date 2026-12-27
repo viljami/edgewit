@@ -25,9 +25,6 @@ const KNN: &str = "/_plugins/_knn";
 /// Where the certificates of the nodes are (ADR 0399).
 const CERTIFICATES: &str = "/_plugins/_security/api/certificates";
 
-/// Empties the caches of snapshots.
-const PRUNE: &str = "/_filecache/prune";
-
 /// Whether the path of `segments` asks something of each node of `_nodes`.
 pub(super) fn asks_nodes(segments: &[&str]) -> bool {
     Asked::of(segments).is_some_and(|asked| asked.base == NODES)
@@ -102,7 +99,7 @@ fn members(context: &Context, filter: Option<&str>) -> Vec<Member> {
 
 /// Runs what a request asks of nodes on each one it selects.
 pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
-    if request.uri().path() == PRUNE {
+    if [prune::FILES, prune::BLOCKS].contains(&request.uri().path()) {
         return empty_caches(context, request).await;
     }
     let (parts, body) = request.into_parts();
@@ -206,19 +203,21 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
 /// Empties the cache of each `warm` node that `request` names.
 async fn empty_caches(context: &Arc<Context>, request: Request) -> Response {
     let query = params::pairs(request.uri());
-    let mut selected = members(context, prune::wanted(&query));
+    let path = request.uri().path().to_owned();
+    let names = prune::names(&path);
+    let mut selected = members(context, prune::wanted(&query, names));
     selected.retain(Member::is_warm);
     if selected.is_empty() {
         // This node's own answer: it is none of them either.
         return run_here(context, request).await;
     }
-    let timeout = params::last(&query, "timeout")
-        .map(|timeout| format!("&timeout={timeout}"))
-        .unwrap_or_default();
+    let bare = params::without(request.uri(), names);
+    let bare = bare.as_ref().unwrap_or(request.uri()).query();
+    let others = bare.map(|query| format!("&{query}")).unwrap_or_default();
     let (parts, _) = request.into_parts();
     let ask = |member: &Member| {
         let mut asked = Request::from_parts(parts.clone(), Body::empty());
-        *asked.uri_mut() = format!("{PRUNE}?nodes={}{timeout}", member.id)
+        *asked.uri_mut() = format!("{path}?nodes={}{others}", member.id)
             .parse()
             .unwrap_or_default();
         asked
