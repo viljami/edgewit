@@ -1,0 +1,113 @@
+---
+source: crates/edgewit-e2e/tests/compat/model_stats.rs
+expression: "Value::Object(found)"
+---
+{
+  "/_local/stats": [
+    [
+      "ml_config_index_status",
+      "ml_connector_count",
+      "ml_connector_index_status",
+      "ml_controller_index_status",
+      "ml_model_count",
+      "ml_model_index_status",
+      "ml_task_index_status",
+      "nodes"
+    ],
+    [
+      "algorithms",
+      "ml_circuit_breaker_trigger_count",
+      "ml_deployed_model_count",
+      "ml_executing_task_count",
+      "ml_failure_count",
+      "ml_request_count",
+      "models"
+    ]
+  ],
+  "/_local/stats/ml_failure_count": [
+    [
+      "nodes"
+    ],
+    [
+      "algorithms",
+      "ml_failure_count",
+      "models"
+    ]
+  ],
+  "/nope/stats": [
+    [
+      "ml_config_index_status",
+      "ml_connector_count",
+      "ml_connector_index_status",
+      "ml_controller_index_status",
+      "ml_model_count",
+      "ml_model_index_status",
+      "ml_task_index_status"
+    ],
+    null
+  ],
+  "/nope/stats/ml_failure_count": [
+    [],
+    null
+  ],
+  "/stats": [
+    [
+      "ml_config_index_status",
+      "ml_connector_count",
+      "ml_connector_index_status",
+      "ml_controller_index_status",
+      "ml_model_count",
+      "ml_model_index_status",
+      "ml_task_index_status",
+      "nodes"
+    ],
+    [
+      "algorithms",
+      "ml_circuit_breaker_trigger_count",
+      "ml_deployed_model_count",
+      "ml_executing_task_count",
+      "ml_failure_count",
+      "ml_request_count",
+      "models"
+    ]
+  ],
+  "/stats/": [
+    [
+      "ml_config_index_status",
+      "ml_connector_count",
+      "ml_connector_index_status",
+      "ml_controller_index_status",
+      "ml_model_count",
+      "ml_model_index_status",
+      "ml_task_index_status",
+      "nodes"
+    ],
+    [
+      "algorithms",
+      "ml_circuit_breaker_trigger_count",
+      "ml_deployed_model_count",
+      "ml_executing_task_count",
+      "ml_failure_count",
+      "ml_request_count",
+      "models"
+    ]
+  ],
+  "/stats/ML_TASK_INDEX_STATUS,ml_request_count": [
+    [
+      "ml_task_index_status",
+      "nodes"
+    ],
+    [
+      "algorithms",
+      "ml_request_count",
+      "models"
+    ]
+  ],
+  "/stats/ml_model_count": [
+    [
+      "ml_connector_count",
+      "ml_model_count"
+    ],
+    null
+  ]
+}

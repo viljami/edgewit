@@ -1,0 +1,121 @@
+---
+source: crates/edgewit-e2e/tests/compat/model_stats.rs
+expression: refused
+---
+[
+  [
+    "GET /stats/nope",
+    null,
+    400,
+    "illegal_argument_exception",
+    "Wrong ML cluster level stat"
+  ],
+  [
+    "GET /stats/ml_failure_count,nope",
+    null,
+    400,
+    "illegal_argument_exception",
+    "Wrong ML cluster level stat"
+  ],
+  [
+    "GET /stats?x=1",
+    null,
+    400,
+    "illegal_argument_exception",
+    "request [/_plugins/_ml/stats] contains unrecognized parameter: [x]"
+  ],
+  [
+    "GET /stats",
+    {
+      "target_stat_levels": [
+        "nope"
+      ]
+    },
+    400,
+    "illegal_argument_exception",
+    "Wrong ML stat level"
+  ],
+  [
+    "GET /stats",
+    {
+      "cluster_level_stats": [
+        "nope"
+      ]
+    },
+    400,
+    "illegal_argument_exception",
+    "Wrong ML cluster level stat"
+  ],
+  [
+    "GET /stats",
+    {
+      "node_level_stats": [
+        "nope"
+      ]
+    },
+    400,
+    "illegal_argument_exception",
+    "Wrong ML node level stat"
+  ],
+  [
+    "GET /stats",
+    {
+      "action_level_stats": [
+        "nope"
+      ]
+    },
+    400,
+    "illegal_argument_exception",
+    "Wrong ML action level stat"
+  ],
+  [
+    "GET /stats",
+    {
+      "actions": [
+        "nope"
+      ]
+    },
+    400,
+    "illegal_argument_exception",
+    "Wrong action name"
+  ],
+  [
+    "GET /stats",
+    {
+      "algorithms": [
+        "nope"
+      ]
+    },
+    400,
+    "illegal_argument_exception",
+    "Wrong function name"
+  ],
+  [
+    "GET /profile?x=1",
+    null,
+    400,
+    "illegal_argument_exception",
+    "request [/_plugins/_ml/profile] contains unrecognized parameter: [x]"
+  ],
+  [
+    "POST /models/_unload",
+    null,
+    400,
+    "illegal_argument_exception",
+    "Must set specific model ids to undeploy"
+  ],
+  [
+    "POST /models/_undeploy",
+    null,
+    400,
+    "illegal_argument_exception",
+    "Must set specific model ids to undeploy"
+  ],
+  [
+    "POST /models/nope/_load",
+    null,
+    404,
+    "status_exception",
+    "Failed to find model"
+  ]
+]
