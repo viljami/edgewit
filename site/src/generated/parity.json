@@ -5,7 +5,11 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
+<<<<<<< HEAD
 	"served": 691,
+=======
+	"served": 682,
+>>>>>>> 75b7fb83 (docs(site): limits on models, uploads in chunks, and streams, API parity 682 of 774)
 	"areas": [
 		{
 			"area": "core",
@@ -165,21 +169,11 @@
 		{
 			"area": "ml",
 			"total": 89,
-			"served": 76,
+			"served": 86,
 			"missing": [
 				"POST /_plugins/_ml/_execute/{algorithm_name}",
 				"POST /_plugins/_ml/_train/{algorithm_name}",
-				"POST /_plugins/_ml/_train_predict/{algorithm_name}",
-				"POST /_plugins/_ml/agents/{agent_id}/_execute/stream",
-				"DELETE /_plugins/_ml/controllers/{model_id}",
-				"GET /_plugins/_ml/controllers/{model_id}",
-				"POST /_plugins/_ml/controllers/{model_id}",
-				"PUT /_plugins/_ml/controllers/{model_id}",
-				"POST /_plugins/_ml/models/_register_meta",
-				"POST /_plugins/_ml/models/meta",
-				"POST /_plugins/_ml/models/{model_id}/_predict/stream",
-				"POST /_plugins/_ml/models/{model_id}/chunk/{chunk_number}",
-				"POST /_plugins/_ml/models/{model_id}/upload_chunk/{chunk_number}"
+				"POST /_plugins/_ml/_train_predict/{algorithm_name}"
 			]
 		},
 		{

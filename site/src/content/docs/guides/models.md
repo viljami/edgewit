@@ -142,6 +142,63 @@ curl localhost:9200/_plugins/_ml/profile/models/embedder
 With `?view=model` the nodes are listed under each model. `GET /_plugins/_ml/profile/tasks` shows models that are being registered or
 deployed.
 
+## Limit the calls
+
+A limit on the model holds for everybody together. Calls beyond it are a 429, also those of pipelines, searches and agents:
+
+```sh
+curl -X PUT localhost:9200/_plugins/_ml/models/embedder -H 'Content-Type: application/json' -d '{
+  "rate_limiter": { "limit": "600", "unit": "MINUTES" }
+}'
+```
+
+The controller of a model has a limit for each [user](../users-and-roles/) by name. Who is not in it has none:
+
+```sh
+curl -X POST localhost:9200/_plugins/_ml/controllers/embedder -H 'Content-Type: application/json' -d '{
+  "user_rate_limiter": {
+    "maija": { "limit": "20", "unit": "MINUTES" },
+    "nightly-import": { "limit": "50000", "unit": "DAYS" }
+  }
+}'
+```
+
+That many calls may come at once, and new ones grow back evenly: with 20 a minute, one every three seconds. A `unit` is `SECONDS`, `MINUTES`,
+`HOURS` or `DAYS`. In a cluster every node lets its share through. `PUT` changes the users that it names, and `GET` and `DELETE` show and
+remove the controller.
+
+## Read the answer while it is written
+
+A chat model writes for seconds. With `_predict/stream` its words come as it writes them. Turn that on first:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json' -d '{
+  "persistent": { "plugins.ml_commons.stream_enabled": true }
+}'
+curl -N -X POST localhost:9200/_plugins/_ml/models/writer/_predict/stream -H 'Content-Type: application/json' -d '{
+  "parameters": { "question": "Why do pumps hum?", "_llm_interface": "openai/v1/chat/completions" }
+}'
+```
+
+```text
+data: {"inference_results":[{"output":[{"dataAsMap":{"content":"Most","is_last":false},"name":"response"}]}]}
+
+data: {"inference_results":[{"output":[{"dataAsMap":{"content":" pumps","is_last":false},"name":"response"}]}]}
+
+data: {"inference_results":[{"output":[{"dataAsMap":{"content":"","is_last":true},"name":"response"}]}]}
+```
+
+`_llm_interface` says how the model streams. It can be a parameter of the connector as well:
+
+| `_llm_interface` | The connector's `url` |
+|---|---|
+| `openai/v1/chat/completions` | That of the chat completions of OpenAI, or of a server that speaks like it: vLLM, Ollama, LM Studio |
+| `gemini/v1beta/generatecontent` | The one that ends with `:streamGenerateContent?alt=sse` |
+| `bedrock/converse`, `bedrock/converse/claude` | The one that ends with `/converse`; Edgewit calls `/converse-stream` instead |
+
+When something fails on the way, the last event is `{"error": "…"}`. A proxy in front of Edgewit must not collect the events: in nginx, set
+`proxy_buffering off`. [Agents](../agents/#read-along) stream too.
+
 ## Keep keys safe
 
 - **A credential is never shown again.** Not in the connector, not in a search, not to an administrator. To change it, send
@@ -157,11 +214,12 @@ deployed.
 
 | Permission | Lets a user |
 |---|---|
-| `cluster:admin/opensearch/ml/predict` | Call models |
+| `cluster:admin/opensearch/ml/predict`, `…/predict/stream` | Call models, and read along |
 | `cluster:admin/opensearch/ml/create_connector`, `…/connectors/*` | Make, read, change and remove connectors |
 | `cluster:admin/opensearch/ml/register_model`, `…/models/*`, `…/deploy_model`, `…/undeploy_models` | Work with models |
 | `cluster:admin/opensearch/ml/register_model_group`, `…/update_model_group`, `…/model_groups/*` | Work with model groups |
 | `cluster:admin/opensearch/ml/tasks/*` | Read and remove tasks |
+| `cluster:admin/opensearch/ml/controllers/*` | Limit how often each user calls a model |
 | `cluster:admin/opensearch/ml/stats/nodes`, `…/profile/nodes` | See how the models are doing |
 
 A user who may call models may call each of them: there are no owners of models and connectors, and the settings that would
@@ -171,5 +229,5 @@ turn that on are refused.
 
 - Functions written in Painless are refused, as [everywhere](../../reference/compatibility/).
 - `google_cloud`, `mcp_sse` and `mcp_streamable_http` are refused as protocols.
-- There are no batches and no streams.
+- There are no batches.
 - All connectors and models together have at most 10 MiB, and an answer at most 100 MiB.
