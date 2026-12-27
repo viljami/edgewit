@@ -202,6 +202,7 @@ mod nested_aggs;
 mod nested_query;
 mod nested_scope;
 mod nested_sort;
+mod neural_stats;
 mod nodes_apis;
 mod nodes_stats;
 mod normalizer_queries;

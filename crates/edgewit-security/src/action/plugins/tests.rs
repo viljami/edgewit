@@ -21,6 +21,9 @@ use super::super::{
 #[case::caches("GET", "/_ltr/_cachestats", cluster(&["cluster:admin/ltr/caches/stats"]))]
 #[case::clear("POST", "/_ltr/films/_clearcache", cluster(&["cluster:admin/ltr/caches"]))]
 #[case::stats("GET", "/_plugins/_ltr/stats/stores", cluster(&["cluster:admin/ltr/stats"]))]
+#[case::stats_of_nodes("GET", "/_plugins/_ltr/n1/stats", cluster(&["cluster:admin/ltr/stats"]))]
+#[case::neural_stats("GET", "/_plugins/_neural/stats", cluster(&["cluster:admin/neural_stats_action"]))]
+#[case::neural_stats_of_nodes("GET", "/_plugins/_neural/n1/stats/x", cluster(&["cluster:admin/neural_stats_action"]))]
 #[case::store_create("PUT", "/_ltr", index("indices:admin/create", ".ltrstore", false))]
 #[case::named_store_create(
     "PUT",

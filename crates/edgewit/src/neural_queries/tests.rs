@@ -75,7 +75,8 @@ async fn server() -> (TestServer, TempDir) {
             post(words),
         )
         .fallback(async |body: Bytes| body);
-    (TestServer::new(layer(router, engine)), dir)
+    let counter = Counter::of(&crate::node::Node::default());
+    (TestServer::new(layer(router, engine, counter)), dir)
 }
 
 async fn sent(path: &str, body: &str) -> String {
