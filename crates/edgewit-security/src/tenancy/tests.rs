@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rstest::rstest;
 
-use super::{Dashboards, Decision, alias, decide, java_hash};
+use super::{Dashboards, Decision, alias, decide, java_hash, tenant_of};
 use crate::{
     SecurityConfig, Subject, fixtures, mask, model::Tenant, privileges::Privileges, user::User,
 };
@@ -188,4 +188,20 @@ fn the_private_tenant_can_be_turned_off() {
         decided,
         Decision::Deny("The private tenant feature is disabled.")
     );
+}
+
+/// OpenSearch 3.10.1's answers to `tenantinfo`.
+#[rstest]
+#[case::a_tenant(".kibana_-152937574_admintenant", Some("admin_tenant"))]
+#[case::a_user(".kibana_-1509574745_u", Some("__private__"))]
+#[case::another_name_for_the_hash(".kibana_-152937574_admin", Some("__private__"))]
+#[case::the_global_tenant(".kibana_1", None)]
+#[case::an_index_behind_an_alias(".kibana_1509574745_u_1", None)]
+#[case::no_hash(".kibana_x_u", None)]
+#[case::another_index("logs_-152937574_admintenant", None)]
+#[case::a_line_at_the_end(".kibana_-152937574_admintenant_", Some("admin_tenant"))]
+#[case::no_name(".kibana_-152937574_", None)]
+fn an_index_names_its_tenant(#[case] name: &str, #[case] expected: Option<&str>) {
+    let tenants = ["admin_tenant".to_owned(), "test".to_owned()];
+    assert_eq!(tenant_of(".kibana", name, tenants.iter()), expected);
 }

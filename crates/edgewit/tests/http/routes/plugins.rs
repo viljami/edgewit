@@ -267,6 +267,8 @@ pub const ROUTES: &[(&str, &[&str])] = &[
         "/_plugins/_search_relevance/{things}/{id}",
         &["delete", "get"],
     ),
+    ("/_plugins/_security/api/certificates", &["get"]),
+    ("/_plugins/_security/api/certificates/{node_id}", &["get"]),
     ("/_plugins/_sm/policies", &["get"]),
     ("/_plugins/_sm/policies/{names}/_explain", &["get"]),
     (

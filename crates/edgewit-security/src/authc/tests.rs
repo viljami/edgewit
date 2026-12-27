@@ -238,3 +238,31 @@ fn forbidden_indices_are_refused_or_left_out(#[case] said: &str, #[case] expecte
     assert_eq!(authc.on_forbidden, expected);
     assert!(authc.unread.is_empty());
 }
+
+#[rstest]
+#[case::left_out("{}", Ok(false))]
+#[case::off("{enabled: false, signing_key: '%', x: 1}", Ok(false))]
+#[case::on(
+    "{enabled: true, signing_key: '${env.KEY}${env.KEY:-}'}",
+    Err("signing_key is not in Base64")
+)]
+#[case::a_short_key(
+    "{enabled: true, signing_key: '${env.KEY}'}",
+    Err("signing_key is too short: it needs 512 bits")
+)]
+#[case::no_variable(
+    "{enabled: true, signing_key: '${env.NONE}'}",
+    Err("the environment variable NONE is not set")
+)]
+fn tokens_on_behalf_of_users_need_keys(
+    #[case] section: &str,
+    #[case] expected: Result<bool, &str>,
+) {
+    let authc = "authc: {basic: {http_authenticator: {type: basic}, authentication_backend: {type: intern}}}";
+    let text = format!("config: {{dynamic: {{on_behalf_of: {section}, {authc}}}}}");
+    let expected = expected.map_err(|why| format!("config.yml: on_behalf_of: {why}"));
+    assert_eq!(
+        parsed(&text).map(|authc| authc.on_behalf.is_some()),
+        expected
+    );
+}

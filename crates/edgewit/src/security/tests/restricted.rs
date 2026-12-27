@@ -26,7 +26,12 @@ fn own_documents() -> Value {
     })
 }
 
-pub(super) async fn admin(server: &TestServer, method: &str, path: &str, body: &Value) {
+pub(in crate::security) async fn admin(
+    server: &TestServer,
+    method: &str,
+    path: &str,
+    body: &Value,
+) {
     let (name, value) = as_user("admin");
     let request = match method {
         "PUT" => server.put(path),

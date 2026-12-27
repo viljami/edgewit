@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::{Policy, Refusal, Strength, hash, is_supported, verify};
+use super::{Policy, Refusal, Strength, hash, is_supported, sign, verify};
 use crate::fixtures::{HASH, PASSWORD};
 
 #[test]
@@ -74,4 +74,14 @@ fn refusals_read_as_opensearch_words_them() {
         Refusal::SimilarToUserName.to_string(),
         "Password is similar to user name"
     );
+}
+
+#[test]
+fn every_letter_and_digit_is_equally_likely() {
+    let mut counts = std::collections::BTreeMap::new();
+    for sign in (0..=u8::MAX).filter_map(sign) {
+        *counts.entry(sign).or_insert(0) += 1;
+    }
+    assert_eq!(counts.len(), 62);
+    assert!(counts.values().all(|count| *count == 4), "{counts:?}");
 }

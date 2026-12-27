@@ -3,6 +3,7 @@
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum_test::{TestResponse, TestServer};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use edgewit_security::action::{Access, UNCLASSIFIED, classify};
 use rstest::rstest;
 use serde_json::{Value, json};
 
@@ -81,7 +82,7 @@ async fn indices(server: &TestServer) {
     }
 }
 
-fn reason(response: &TestResponse) -> String {
+pub(super) fn reason(response: &TestResponse) -> String {
     response.json::<Value>()["error"]["reason"]
         .as_str()
         .unwrap_or_default()
@@ -428,11 +429,9 @@ fn every_documented_endpoint_has_a_permission() {
             ("PATCH", item.patch.is_some()),
         ];
         for (method, _) in methods.iter().filter(|(_, present)| *present) {
-            let access = edgewit_security::action::classify(method, &concrete);
-            if let edgewit_security::action::Access::Check(required) = &access
-                && required
-                    .cluster
-                    .contains(&edgewit_security::action::UNCLASSIFIED)
+            let access = classify(method, &concrete);
+            if let Access::Check(required) = &access
+                && required.cluster.contains(&UNCLASSIFIED)
             {
                 unclassified.push(format!("{method} {path}"));
             }
@@ -479,11 +478,12 @@ mod lockout;
 mod masked;
 mod metrics;
 mod models;
+mod on_behalf;
 mod pipelines;
 mod proxied;
 mod rank_eval;
 mod remote_reindex;
-mod restricted;
+pub(super) mod restricted;
 mod restricted_requests;
 mod restricted_sql;
 mod saved_objects;

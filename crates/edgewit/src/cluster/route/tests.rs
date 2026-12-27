@@ -158,6 +158,12 @@ fn document(index: &str, id: &str) -> Kind {
     "/_plugins/_anomaly_detection/detectors/d/_profile",
     Kind::Manager
 )]
+#[case::certificates(Method::GET, "/_plugins/_security/api/certificates", Kind::NodesStats)]
+#[case::certificates_of(
+    Method::GET,
+    "/_plugins/_security/api/certificates/n1",
+    Kind::NodesStats
+)]
 #[case::detector_stats(Method::GET, "/_plugins/_anomaly_detection/stats", Kind::Manager)]
 #[case::monitor_search(Method::POST, "/_plugins/_alerting/monitors/_search", Kind::Local)]
 #[case::monitor_put(Method::PUT, "/_plugins/_alerting/monitors/m", Kind::Metadata)]
