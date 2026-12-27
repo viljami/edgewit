@@ -3,7 +3,7 @@
 //! `security.dashboards.*`, so `PUT api/tenancy/config` is refused rather than changing nothing.
 
 use axum::{http::Method, response::Response};
-use edgewit_security::{Subject, rest::Reply};
+use edgewit_security::{Subject, authc::OnForbidden, rest::Reply};
 use serde_json::json;
 
 use super::{Layer, api};
@@ -24,7 +24,7 @@ pub fn info(layer: &Layer, subject: &Subject) -> Response {
         status: 200,
         body: json!({
             "user_name": subject.user.name,
-            "not_fail_on_forbidden_enabled": false,
+            "not_fail_on_forbidden_enabled": layer.authc.on_forbidden != OnForbidden::Refuse,
             "opensearch_dashboards_mt_enabled": dashboards.multitenancy_enabled,
             "opensearch_dashboards_index": dashboards.index,
             "opensearch_dashboards_server_user": dashboards.server_username,
