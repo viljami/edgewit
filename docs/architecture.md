@@ -254,6 +254,14 @@ dropped). `edgewit`'s `main` runs it every `retention.check_interval_secs`. `cra
 `search::prepared::Prepared` as `_search`, runs it in a task and waits for it; dropping the task stops the search.
 `cluster::async_search` sends a request to the node that the id names, and `cluster::stats` fans the stats out.
 
+## Workload management (ADR 0410)
+
+`crates/edgewit-workload` knows what a group of searches is, which requests for one are refused, and who may run one more
+search (`permits`); it has no IO. `crates/edgewit::workload` serves `_wlm` (`api`, `stats`; `cat::workload` the table) and keeps the
+groups in `<data_dir>/workload.json` (`state`). `admission` reads the header of a request, holds or refuses the search and passes
+the header on to other nodes; `permit` takes a place, from another node when the limit is shared (`between`). `jobs` runs
+each search under an `edgewit-core::meter::Meter`, which `stop` and `breaker` feed, and stops those of a group past its limits.
+
 ## Index transforms (ADR 0321)
 
 `crates/edgewit-transform` knows what a transform is, when it is due, what it searches and which documents it makes of
