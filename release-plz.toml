@@ -70,6 +70,7 @@ changelog_include = [
   "edgewit-forest",
   "edgewit-hunspell",
   "edgewit-ltr",
+  "edgewit-neural-stats",
   "edgewit-metrics",
   "edgewit-ml",
   "edgewit-notifications",
@@ -136,6 +137,10 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-ltr"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-neural-stats"
 version_group = "edgewit"
 
 [[package]]
