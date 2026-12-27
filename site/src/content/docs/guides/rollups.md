@@ -125,7 +125,7 @@ summaries of every job.
 ## Count each visitor once
 
 Visitors of the hours do not add up to those of the day: who came at eight and at nine is one visitor. The metric
-`cardinality` (vNEXT) keeps a sketch of who was there, a HyperLogLog++, and sketches can be put together:
+`cardinality` (25.1.0) keeps a sketch of who was there, a HyperLogLog++, and sketches can be put together:
 
 ```json
 "metrics": [{"source_field": "visitor", "metrics": [{"cardinality": {"precision_threshold": 1000}}]}]
