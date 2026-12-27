@@ -19,6 +19,7 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         | ["_ml", "agents", _, "_execute"] => Kind::Manager,
         // A model is called from the node that is asked.
         ["_alerting", "monitors", "_search"]
+        | ["_ism", "explain", ..]
         | ["_ml", .., "_predict" | "_search"]
         // Conversations and what agents remember are documents, which find their node themselves.
         | ["_ml", "_predict" | "memory" | "memory_containers" | "tools", ..]

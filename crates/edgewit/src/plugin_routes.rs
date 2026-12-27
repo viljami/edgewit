@@ -24,16 +24,32 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(sm::start)))
         .routes(documented(&[Method::POST], routes!(sm::stop)))
         .routes(documented(&[Method::GET], routes!(sm::explain)))
-        .routes(documented(&[Method::GET], routes!(ism::list_policies)))
+        .routes(documented(
+            &[Method::GET, Method::PUT],
+            routes!(ism::list_policies, ism::nameless::put_policy),
+        ))
         .routes(documented(
             &[Method::GET, Method::PUT, Method::DELETE],
             routes!(ism::get_policy, ism::put_policy, ism::delete_policy),
         ))
         .routes(documented(&[Method::POST], routes!(ism::add)))
+        .routes(documented(&[Method::POST], routes!(ism::nameless::add)))
         .routes(documented(&[Method::POST], routes!(ism::remove)))
+        .routes(documented(&[Method::POST], routes!(ism::nameless::remove)))
         .routes(documented(&[Method::POST], routes!(ism::change_policy)))
+        .routes(documented(
+            &[Method::POST],
+            routes!(ism::nameless::change_policy),
+        ))
         .routes(documented(&[Method::POST], routes!(ism::retry)))
+        .routes(documented(&[Method::POST], routes!(ism::nameless::retry)))
         .routes(documented(&[Method::POST], routes!(ism::simulate)))
-        .routes(documented(&[Method::GET], routes!(ism::explain_all)))
-        .routes(documented(&[Method::GET], routes!(ism::explain)))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(ism::explain_all, ism::explain_all_kept),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(ism::explain, ism::explain_some_kept),
+        ))
 }

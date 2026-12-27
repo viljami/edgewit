@@ -286,6 +286,9 @@ pub fn of_command(command: &Command) -> (Priority, String) {
 pub fn of_request(method: &str, path: &str) -> (Priority, String) {
     let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
     match (method, segments.as_slice()) {
+        (_, ["_alias" | "_aliases", ..] | [_, "_alias" | "_aliases", ..]) => {
+            (Priority::Urgent, "index-aliases".to_owned())
+        }
         ("PUT", [index]) => (
             Priority::Urgent,
             format!("create-index [{index}], cause [api]"),
@@ -300,9 +303,6 @@ pub fn of_request(method: &str, path: &str) -> (Priority, String) {
         }
         (_, ["_cluster", "reroute"]) => (Priority::Immediate, "cluster_reroute (api)".to_owned()),
         (_, ["_remotestore", _]) => (Priority::Normal, "restore[remote_store]".to_owned()),
-        (_, ["_aliases"] | [_, "_alias" | "_aliases", ..]) => {
-            (Priority::Urgent, "index-aliases".to_owned())
-        }
         ("PUT", ["_index_template", name]) => (
             Priority::Urgent,
             format!("create-index-template-v2 [{name}], cause [api]"),

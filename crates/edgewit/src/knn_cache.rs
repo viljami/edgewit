@@ -34,7 +34,7 @@ async fn run(
         Operation::WarmUp => engine.warm_vectors(&index),
         Operation::ClearCache => engine.on_copies(&index, |_| Ok(())),
     });
-    Ok(copies::answer(done.await?, false, pretty))
+    Ok(copies::answer(done.await?, copies::Style::Told, pretty))
 }
 
 /// Refuses indices without `index.knn`.

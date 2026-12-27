@@ -159,8 +159,12 @@ impl Change {
         let Access::Check(required) = action::classify(method.as_str(), &path) else {
             return None;
         };
-        if matches!(required.body, Some(action::Body::Aliases)) {
-            return Some(Self::Cluster);
+        match required.body {
+            Some(action::Body::Alias {
+                index: Some(expr), ..
+            }) => return Some(Self::Indices(expr)),
+            Some(action::Body::Aliases | action::Body::Alias { .. }) => return Some(Self::Cluster),
+            _ => {}
         }
         let named = required.indices.into_iter().next();
         let action = required

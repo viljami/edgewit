@@ -108,5 +108,5 @@ async fn refresh(
     let index = index_options::available_or_none(engine.catalog(), query, &index, Closed::LeftOut)?;
     let pretty = render::is_pretty(query)?;
     let refreshed = blocking(move || engine.refresh(&index)).await?;
-    Ok(copies::answer(refreshed, true, pretty))
+    Ok(copies::answer(refreshed, copies::Style::Status, pretty))
 }

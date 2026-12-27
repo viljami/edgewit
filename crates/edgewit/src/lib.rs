@@ -434,7 +434,7 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 /// The template (T-149), rollover (T-150) and alias routes (T-147), and the plugin routes (`_plugins/…`).
 fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    router
+    aliases::routes::routes(router)
         .routes(documented(
             &[
                 Method::GET,
@@ -467,30 +467,4 @@ fn alias_and_plugin_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<App
         .routes(documented(&[Method::GET], routes!(resolve::get)))
         .routes(documented(&[Method::POST], routes!(rollover::post)))
         .routes(documented(&[Method::POST], routes!(rollover::post_named)))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(aliases::get_aliases, aliases::update),
-        ))
-        .routes(documented(
-            &[
-                Method::GET,
-                Method::HEAD,
-                Method::PUT,
-                Method::POST,
-                Method::DELETE,
-            ],
-            routes!(
-                aliases::get,
-                aliases::head,
-                aliases::put,
-                aliases::post,
-                aliases::delete
-            ),
-        ))
-        .routes(documented(&[Method::GET], routes!(aliases::get_all)))
-        .routes(documented(
-            &[Method::GET, Method::HEAD],
-            routes!(aliases::get_named, aliases::head_named),
-        ))
-        .routes(documented(&[Method::GET], routes!(aliases::get_of_index)))
 }

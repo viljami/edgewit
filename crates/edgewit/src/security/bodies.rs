@@ -6,7 +6,7 @@
 //!   `indices:data/read/search`. A denied item is taken out of the body before the request runs, and its 403
 //!   `security_exception` is put back in the answer at its place, so the allowed items run as they would have.
 //! - A document that an ingest pipeline moves to another index is checked again there ([`allow_write`]).
-//! - `_reindex`, `POST /_aliases` and `_plugins/_sql` are one request each: a denied index refuses all of it.
+//! - `_reindex`, `POST /_aliases`, `PUT /{index}/_alias/{name}` with its other forms and `_plugins/_sql` are one request each: a denied index refuses all of it.
 //!
 //! The body is read whole first, which a `_bulk` otherwise streams (ADR 0007): with security on, a `_bulk` holds up to
 //! `limits.max_body_bytes` in memory. A body this module cannot read is passed on unchanged only where the endpoint
@@ -58,6 +58,10 @@ pub async fn check(
         }
         Body::Reindex => whole::reindex(layer, subject, parts, bytes, next).await,
         Body::Aliases => whole::aliases(layer, subject, parts, bytes, next).await,
+        Body::Alias { index, name } => {
+            let named = (index.as_deref(), name.as_deref());
+            whole::alias(layer, subject, named, parts, bytes, next).await
+        }
         Body::Sql => whole::sql(layer, subject, parts, bytes, next).await,
         Body::Ppl => whole::ppl(layer, subject, parts, bytes, next).await,
     }

@@ -11,7 +11,7 @@ use edgewit_core::catalog::IndexMeta;
 use serde_json::Value;
 
 use super::background::last;
-use crate::copies::{Counted, Failure, Indices, named};
+use crate::copies::{Counted, Failure, Indices, Style, named};
 
 /// The cluster's answer to `uri` about `indices`, from this node's own and the `others`'.
 pub(super) async fn merge(
@@ -39,9 +39,13 @@ pub(super) async fn merge(
             unanswered(&mut counted, state, &indices, member, (status, &body));
         }
     }
-    let refresh = uri.path().ends_with("_refresh");
+    let style = match uri.path().rsplit('/').next() {
+        Some("_refresh") => Style::Status,
+        Some("synced") => Style::Synced,
+        _ => Style::Told,
+    };
     let pretty = last(uri, "pretty").is_some_and(|value| value != "false");
-    counted.answer(&indices, refresh, pretty)
+    counted.answer(&indices, style, pretty)
 }
 
 /// Adds the `_shards` of a node's answer.
