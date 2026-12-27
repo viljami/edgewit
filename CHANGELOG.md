@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [25.8.0](https://github.com/viljami/edgewit/compare/v25.7.0...v25.8.0) - 2026-12-27
+
+### Added
+
+- list the searches that took longest or used most
+- rules that put searches in workload groups
+- groups of searches with limits on processors, memory and searches at once
+
 ## [25.7.0](https://github.com/viljami/edgewit/compare/v25.6.0...v25.7.0) - 2026-12-27
 
 ### Added

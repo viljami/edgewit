@@ -338,8 +338,8 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `search.cancel_after_time_interval` | `-1` (none) | After how long a search fails (23.8.0); a search can have its own in the URL |
 | `search.phase_took_enabled` | `false` | Whether every search shows `phase_took` (23.8.0); Edgewit has one phase, `query` |
 | `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn |
-| `search.insights.top_queries.*` | see the guide | Which [expensive searches](../slow-searches/#find-the-searches-that-cost-most) are remembered (vNEXT) |
-| `wlm.workload_group.*`, `wlm.autotagging.max_rules`, `node.workload_group.max_count` | see the guide | How [groups of searches](../sharing-a-node/#settings) and the rules for them are limited (vNEXT) |
+| `search.insights.top_queries.*` | see the guide | Which [expensive searches](../slow-searches/#find-the-searches-that-cost-most) are remembered (25.8.0) |
+| `wlm.workload_group.*`, `wlm.autotagging.max_rules`, `node.workload_group.max_count` | see the guide | How [groups of searches](../sharing-a-node/#settings) and the rules for them are limited (25.8.0) |
 | `plugins.alerting.*` | see the guide | [Comments on alerts](../alerting/#write-down-what-you-tried) (23.5.0) |
 | `plugins.asynchronous_search.*` | see the guide | The limits of [searches that go on without their client](../long-searches/#limits) (22.3.0) |
 | `cluster.routing.allocation.disk.watermark.low`, `high`, `flood_stage` | `85%`, `90%`, `95%` | When a disk gets no new copies, gives copies away, and turns its indices read-only |

@@ -5,7 +5,7 @@ description: Put searches in groups, so that a heavy report cannot slow down the
 
 A monthly report reads a year of data. While it runs, the page that shows whether the door is locked waits. Workload
 management gives each kind of search its share of the node: a part of the processors and the memory, and a number of searches
-at once (vNEXT). The API is that of OpenSearch's workload management, which there needs a plugin that its default distribution
+at once (25.8.0). The API is that of OpenSearch's workload management, which there needs a plugin that its default distribution
 does not have.
 
 ## Make a group
@@ -54,7 +54,7 @@ limited.
 
 ## Let rules choose the group
 
-A program that cannot send the header needs a rule (vNEXT). This one puts every search of an index that starts with `reports-` in
+A program that cannot send the header needs a rule (25.8.0). This one puts every search of an index that starts with `reports-` in
 the group:
 
 ```bash
