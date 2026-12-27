@@ -186,7 +186,7 @@ impl Runner<'_> {
 }
 
 /// Runs `work` in its turn among the node's searches.
-async fn off<T: Send + 'static>(
+pub(super) async fn off<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, SqlError> + Send + 'static,
 ) -> Result<T, SqlError> {
     match listening(work).await {

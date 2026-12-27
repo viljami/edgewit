@@ -41,10 +41,7 @@ impl Table {
                 let value = bound.evaluate(&context, &field)?;
                 row.insert(name.clone(), value);
             }
-            for fields in [&mut self.columns, &mut self.available] {
-                fields.retain(|shown| shown.name != *name);
-                fields.push(column(name.clone(), bound.kind.clone()));
-            }
+            self.set(name, bound.kind.clone());
         }
         Ok(self)
     }

@@ -5,7 +5,11 @@ use std::iter::Peekable;
 
 use serde_json::{Map, Value, json};
 
-use super::{parser::Command, plan::Plan, table::Table};
+use super::{
+    command::{Command, Fill},
+    plan::Plan,
+    table::Table,
+};
 use crate::{
     mapping::Mappings,
     sql::{
@@ -109,6 +113,81 @@ fn step<'a>(
             json!({"commandType": if *rare { "RARE" } else { "TOP" }, "noOfResults": count,
                    "fields": listed(fields), "groupBy": listed(by)}),
         ),
+        other => return of_rows(other),
+    })
+}
+
+/// The step of a command that OpenSearch has only with Calcite, whose plans look otherwise.
+fn of_rows(command: &Command) -> Option<Step> {
+    Some(match command {
+        Command::Reverse => Step::new("ReverseOperator", json!({})),
+        Command::Eventstats(stats) => {
+            let groups: Vec<String> = stats.group.iter().map(ToString::to_string).collect();
+            Step::new(
+                "WindowOperator",
+                json!({"function": aggregates(&stats.columns), "partitionBy": listed(&groups)}),
+            )
+        }
+        Command::Regex {
+            field,
+            pattern,
+            is_kept,
+        } => Step::new(
+            "RegexOperator",
+            json!({"field": field, "pattern": pattern, "negated": !is_kept}),
+        ),
+        Command::Parse {
+            source,
+            pattern,
+            is_grok,
+        } => Step::new(
+            "ParseOperator",
+            json!({"method": if *is_grok { "grok" } else { "regex" }, "field": source.to_string(), "pattern": pattern}),
+        ),
+        Command::Rex(rex) => Step::new(
+            "RexOperator",
+            json!({"mode": if rex.is_sed { "sed" } else { "extract" }, "field": rex.field, "pattern": rex.pattern}),
+        ),
+        Command::Replace { pairs, fields } => {
+            let pairs: Map<String, Value> = pairs
+                .iter()
+                .map(|(from, to)| (from.clone(), to.clone().into()))
+                .collect();
+            Step::new(
+                "ReplaceOperator",
+                json!({"replacements": pairs, "fields": listed(fields)}),
+            )
+        }
+        Command::Fillnull(Fill::All(value)) => {
+            Step::new("FillNullOperator", json!({"value": value.to_string()}))
+        }
+        Command::Fillnull(Fill::Each(each)) => {
+            let values: Map<String, Value> = each
+                .iter()
+                .map(|(field, value)| (field.clone(), value.to_string().into()))
+                .collect();
+            Step::new("FillNullOperator", json!({ "values": values }))
+        }
+        Command::Trendline { trends, .. } => {
+            let computations: Vec<Value> = trends
+                .iter()
+                .map(|trend| {
+                    json!({"computationType": if trend.is_weighted { "wma" } else { "sma" },
+                           "numberOfDataPoints": trend.points, "dataField": trend.field, "alias": trend.name})
+                })
+                .collect();
+            Step::new("TrendlineOperator", json!({ "computations": computations }))
+        }
+        Command::Totals(totals) => Step::new(
+            "TotalsOperator",
+            json!({"row": totals.row, "column": totals.column, "fields": listed(&totals.fields)}),
+        ),
+        Command::Flatten { field, .. } => Step::new("FlattenOperator", json!({ "field": field })),
+        Command::Transpose { rows, column } => Step::new(
+            "TransposeOperator",
+            json!({"rows": rows, "columnName": column}),
+        ),
+        _ => return None,
     })
 }
 

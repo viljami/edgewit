@@ -9,7 +9,7 @@ use super::{ClusterState, Member};
 
 /// The first version that keeps primaries off nodes that are drained; the cluster manager publishes them once every
 /// member runs it.
-pub const SINCE: (u64, u64) = (25, 9);
+pub const SINCE: (u64, u64) = (25, 11);
 
 /// OpenSearch's reason against a primary on a drained node.
 pub(super) const REFUSAL: &str =

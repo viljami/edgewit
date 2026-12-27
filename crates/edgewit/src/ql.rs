@@ -49,6 +49,7 @@ pub(crate) struct Runner<'a> {
 pub(crate) mod counts;
 pub mod datasources;
 pub mod explain;
+mod pipeline;
 mod scan;
 pub(crate) mod select;
 pub mod settings;

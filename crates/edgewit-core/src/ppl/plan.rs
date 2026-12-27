@@ -2,11 +2,13 @@
 //! SQL statement; else the source's condition and the `where` commands right after it, a `sort` and a `head`. The
 //! commands after that run on the rows ([`super::table`]).
 
+pub use reading::{Reading, needed};
 use scope::Scope;
 
 use super::{
+    command::{Command, named::renamed},
     field_not_found,
-    parser::{Command, Query},
+    parser::Query,
 };
 use crate::{
     mapping::Mappings,
@@ -18,6 +20,7 @@ use crate::{
     },
 };
 
+mod reading;
 mod scope;
 
 /// The search's statement, and the commands left for the rows.
@@ -25,6 +28,28 @@ mod scope;
 pub struct Plan {
     pub select: Select,
     pub rest: Vec<Command>,
+}
+
+/// `query` on an index with `mappings`: the names of its fields without the index or the alias that may stand before them.
+/// After the first command that brings rows of another search, the table knows them.
+#[must_use]
+pub fn unqualified(mut query: Query, mappings: &Mappings) -> Query {
+    let table = query.alias.clone();
+    let table = table.unwrap_or_else(|| query.index.clone());
+    let known = |name: &str| {
+        let own = name.strip_prefix(&table)?.strip_prefix('.')?;
+        let is_own = rows::known(name, mappings).is_none() && rows::known(own, mappings).is_some();
+        is_own.then(|| own.to_owned())
+    };
+    query.filter = query.filter.map(|filter| renamed(&filter, &known));
+    let own = query.commands.iter().take_while(|command| {
+        command.searches().is_empty() && !matches!(command, Command::AppendPipe(_))
+    });
+    let own = own.count();
+    for command in &mut query.commands[..own] {
+        *command = command.clone().known(&known);
+    }
+    query
 }
 
 /// Splits `query` into its search and the rest.
@@ -50,9 +75,17 @@ pub fn plan(query: &Query) -> Result<Plan, SqlError> {
         filter,
         ..Select::default()
     };
-    if let Some(Command::Sort(order)) = commands.peek() {
+    if let Some(Command::Sort(order)) = commands.peek()
+        && order.iter().all(|by| matches!(by.expr, Expr::Field(_)))
+    {
         select.order.clone_from(order);
         commands.next();
+        while let Some(Command::Reverse) = commands.peek() {
+            for by in &mut select.order {
+                *by = by.reversed();
+            }
+            commands.next();
+        }
     }
     if let Some(Command::Head { count, from }) = commands.peek() {
         select.limit = Some(*count);

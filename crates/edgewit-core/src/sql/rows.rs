@@ -127,7 +127,7 @@ impl Computed {
 }
 
 /// Checks that `expr`, typed as `bound`, is true or false of a row.
-pub(super) fn check_condition(expr: &Expr, bound: &Bound) -> Result<(), SqlError> {
+pub(crate) fn check_condition(expr: &Expr, bound: &Bound) -> Result<(), SqlError> {
     let kind = bound.kind.core();
     if matches!(kind, "BOOLEAN" | "UNDEFINED") || matches!(expr, Expr::Regexp(..)) {
         return Ok(());

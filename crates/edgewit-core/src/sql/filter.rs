@@ -99,7 +99,7 @@ pub(super) fn asked(expr: &Expr) -> Expr {
 }
 
 /// What `join` joins in `expr`, in order: a chain parses as a pair in a pair, one for each operator.
-pub(super) fn parts(expr: &Expr, join: Join) -> Vec<&Expr> {
+pub(crate) fn parts(expr: &Expr, join: Join) -> Vec<&Expr> {
     let mut found = Vec::new();
     let mut rest = expr;
     while let Expr::Join(joined, left, right) = rest

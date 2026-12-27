@@ -59,6 +59,15 @@ impl Percent {
 }
 
 impl Function {
+    /// Whether PPL's `eventstats` has the function.
+    #[must_use]
+    pub fn is_of_window(self) -> bool {
+        !matches!(
+            self,
+            Self::Percentile(_) | Self::First | Self::Last | Self::List | Self::Values
+        )
+    }
+
     /// The function that `name` names in `dialect`, and whether it is of each value once. A percentile is the median
     /// until its percent is read.
     #[must_use]
