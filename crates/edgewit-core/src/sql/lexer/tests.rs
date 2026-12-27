@@ -23,6 +23,10 @@ fn name(text: &str) -> Token {
     Token::Number("1.5e3".into()), Token::Number("2E-1".into()), Token::Number("3".into()), name("e"),
 ])]
 #[case::a_remainder("n%2", vec![name("n"), Token::Symbol("%"), Token::Number("2".into())])]
+#[case::escaped_quotes(r#"'it\'s' "a\"b""#, vec![Token::Text("it's".into()), Token::Text("a\"b".into())])]
+#[case::an_escaped_escape(r"'a\\b'", vec![Token::Text(r"a\b".into())])]
+#[case::an_expression(r"'\d+\%'", vec![Token::Text(r"\d+\%".into())])]
+#[case::no_escape_in_a_name(r"`a\`", vec![Token::Quoted(r"a\".into())])]
 #[case::a_pattern("SHOW TABLES LIKE a%", vec![name("SHOW"), name("TABLES"), name("LIKE"), name("a%")])]
 fn tokens_are_read(#[case] sql: &str, #[case] expected: Vec<Token>) {
     let read: Vec<Token> = tokens(sql)
@@ -36,6 +40,7 @@ fn tokens_are_read(#[case] sql: &str, #[case] expected: Vec<Token>) {
 
 #[rstest]
 #[case::open_string("SELECT 'a", 7)]
+#[case::open_escape(r"SELECT 'a\", 7)]
 #[case::unknown("SELECT #", 7)]
 fn bad_characters_are_placed(#[case] sql: &str, #[case] at: usize) {
     assert_eq!(tokens(sql), Err(at));

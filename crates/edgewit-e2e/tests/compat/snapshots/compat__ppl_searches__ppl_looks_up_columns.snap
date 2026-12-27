@@ -1,0 +1,109 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_searches.rs
+expression: "answers.join(\"\\n\").replace(&prefix, \"\")"
+---
+source=rows | fields id, k | lookup colors k
+    k,hex,id,n,w
+    string,string,int,bigint,double [["blue",null,null,null,null],["blue",null,null,null,null],["red","e00",2,101,null],["red","e00",2,101,null],["red","f00",1,100,1.5],["red","f00",1,100,1.5],[null,null,null,null,null]]
+source=rows | fields id, k, n | lookup colors k
+    k,hex,id,n,w
+    string,string,int,bigint,double [["blue",null,null,null,null],["blue",null,null,null,null],["red","e00",2,101,null],["red","e00",2,101,null],["red","f00",1,100,1.5],["red","f00",1,100,1.5],[null,null,null,null,null]]
+source=rows | fields id, k, n | lookup colors k replace n
+    id,k,n
+    int,string,bigint [[1,"red",100],[1,"red",101],[2,"blue",null],[3,"red",100],[3,"red",101],[4,null,null],[5,"blue",null]]
+source=rows | fields id, k, n | lookup colors k append n
+    id,k,n
+    int,string,bigint [[1,"red",5],[1,"red",5],[2,"blue",null],[3,"red",7],[3,"red",7],[4,null,1],[5,"blue",9]]
+source=rows | fields id, k, n | lookup colors k output n
+    id,k,n
+    int,string,bigint [[1,"red",100],[1,"red",101],[2,"blue",null],[3,"red",100],[3,"red",101],[4,null,null],[5,"blue",null]]
+source=rows | fields id, k, n | lookup colors k replace hex
+    id,k,n,hex
+    int,string,bigint,string [[1,"red",5,"e00"],[1,"red",5,"f00"],[2,"blue",null,null],[3,"red",7,"e00"],[3,"red",7,"f00"],[4,null,1,null],[5,"blue",9,null]]
+source=rows | fields id, k, n | lookup colors k replace hex as color
+    id,k,n,color
+    int,string,bigint,string [[1,"red",5,"e00"],[1,"red",5,"f00"],[2,"blue",null,null],[3,"red",7,"e00"],[3,"red",7,"f00"],[4,null,1,null],[5,"blue",9,null]]
+source=rows | fields id, k, n | lookup colors k replace hex as k
+    id,n,k
+    int,bigint,string [[1,5,"e00"],[1,5,"f00"],[2,null,null],[3,7,"e00"],[3,7,"f00"],[4,1,null],[5,9,null]]
+source=rows | fields id, k, n | lookup colors k append hex as k
+    id,n,k
+    int,bigint,string [[1,5,"red"],[1,5,"red"],[2,null,"blue"],[3,7,"red"],[3,7,"red"],[4,1,null],[5,9,"blue"]]
+source=rows | fields id, k, n | lookup colors k replace hex, w as weight
+    id,k,n,weight,hex
+    int,string,bigint,double,string [[1,"red",5,1.5,"f00"],[1,"red",5,null,"e00"],[2,"blue",null,null,null],[3,"red",7,1.5,"f00"],[3,"red",7,null,"e00"],[4,null,1,null,null],[5,"blue",9,null,null]]
+source=rows | fields id, k, n | lookup colors id
+    id,hex,k,n,w
+    int,string,string,bigint,double [[1,"f00","red",100,1.5],[2,"e00","red",101,null],[3,"0f0","green",102,2.5],[4,"000",null,1,null],[5,null,null,null,null]]
+source=rows | fields id, k, n | lookup colors id, k
+    id,k,hex,n,w
+    int,string,string,bigint,double [[1,"red","f00",100,1.5],[2,"blue",null,null,null],[3,"red",null,null,null],[4,null,null,null,null],[5,"blue",null,null,null]]
+source=rows | fields id, k, n | lookup colors id replace k
+    id,n,k
+    int,bigint,string [[1,5,"red"],[2,null,"red"],[3,7,"green"],[4,1,null],[5,9,null]]
+source=rows | fields id, k, n | lookup colors id append k
+    id,n,k
+    int,bigint,string [[1,5,"red"],[2,null,"blue"],[3,7,"red"],[4,1,null],[5,9,"blue"]]
+source=rows | fields id, k, n | lookup colors id append n
+    id,k,n
+    int,string,bigint [[1,"red",5],[2,"blue",101],[3,"red",7],[4,null,1],[5,"blue",9]]
+source=rows | fields id, k, n | lookup colors id as n
+    id,hex,k,n,w
+    int,string,string,bigint,double [[1,null,null,null,null],[2,null,null,null,null],[3,null,null,null,null],[4,"f00","red",100,1.5],[5,null,null,null,null]]
+source=rows | fields id, k, n | lookup colors id as n replace hex
+    id,k,n,hex
+    int,string,bigint,string [[1,"red",5,null],[2,"blue",null,null],[3,"red",7,null],[4,null,1,"f00"],[5,"blue",9,null]]
+source=rows | fields n, k | lookup colors id as n replace hex
+    n,k,hex
+    bigint,string,string [[1,null,"f00"],[5,"red",null],[7,"red",null],[9,"blue",null],[null,"blue",null]]
+source=rows | fields id, k, n | lookup numbers id replace k
+    id,n,k
+    int,bigint,bigint [[1,5,7],[2,null,null],[3,7,null],[4,1,null],[5,9,null]]
+source=rows | fields id, k, n | lookup numbers id append z as k
+    id,n,k
+    int,bigint,string [[1,5,"red"],[2,null,"blue"],[3,7,"red"],[4,1,null],[5,9,"blue"]]
+source=rows | lookup colors k replace hex | fields id, hex, o, p
+    id,hex,o,p
+    int,string,struct,double [[1,"e00",{"a":1,"c":"x"},1.5],[1,"f00",{"a":1,"c":"x"},1.5],[2,null,{"a":2},2.25],[3,"e00",{"c":"y"},null],[3,"f00",{"c":"y"},null],[4,null,null,4.0],[5,null,{"a":5,"c":"z"},0.5]]
+source=rows | fields id, k | lookup colors k | where hex = 'f00'
+    k,hex,id,n,w
+    string,string,int,bigint,double [["red","f00",1,100,1.5],["red","f00",1,100,1.5]]
+source=rows | fields id, k | lookup colors k | stats count() by hex
+    count(),hex
+    bigint,string [[2,"e00"],[2,"f00"],[3,null]]
+source=rows | fields id, k | lookup colors id replace _id
+    id,k,_id
+    int,string,string [[1,"red","1"],[2,"blue","2"],[3,"red","3"],[4,null,"4"],[5,"blue",null]]
+source=rows | fields id, k | lookup colors k as k replace hex
+    id,k,hex
+    int,string,string [[1,"red","e00"],[1,"red","f00"],[2,"blue",null],[3,"red","e00"],[3,"red","f00"],[4,null,null],[5,"blue",null]]
+source=rows | fields id, o.c | lookup second u as o.c replace v
+    id,o.c,v
+    int,string,bigint [[1,"x",2],[2,null,null],[3,"y",4],[4,null,null],[5,"z",null]]
+source=rows | sort - id | fields id, k | lookup colors id replace w
+    id,k,w
+    int,string,double [[1,"red",1.5],[2,"blue",null],[3,"red",2.5],[4,null,null],[5,"blue",null]]
+source=rows | fields id | lookup colors id replace hex, hex as h2
+    id,h2
+    int,string [[1,"f00"],[2,"e00"],[3,"0f0"],[4,"000"],[5,null]]
+source=rows | fields id, k | lookup colors k, id as id replace n
+    id,k,n
+    int,string,bigint [[1,"red",100],[2,"blue",null],[3,"red",null],[4,null,null],[5,"blue",null]]
+source=rows | lookup colors k | head 2
+    p,b,t,k,o,ts,hex,id,n,w
+    double,boolean,string,string,struct,timestamp,string,int,bigint,double [[1.5,true,"GET /a?x=1 200","red",{"a":1,"c":"x"},"2024-01-01 10:00:00","e00",2,101,null],[1.5,true,"GET /a?x=1 200","red",{"a":1,"c":"x"},"2024-01-01 10:00:00","f00",1,100,1.5]]
+source=rows | lookup colors id
+    p,b,t,id,o,ts,hex,k,n,w
+    double,boolean,string,int,struct,timestamp,string,string,bigint,double [[0.5,false,null,5,{"a":5,"c":"z"},"2024-01-05 10:00:00",null,null,null,null],[1.5,true,"GET /a?x=1 200",1,{"a":1,"c":"x"},"2024-01-01 10:00:00","f00","red",100,1.5],[2.25,false,"POST /b 404",2,{"a":2},"2024-01-02 10:00:00","e00","red",101,null],[4.0,true,"nothing here",4,null,"2024-01-04 10:00:00","000",null,1,null],[null,null,"GET /c 500",3,{"c":"y"},"2024-01-03 10:00:00","0f0","green",102,2.5]]
+source=rows | fields id, k | lookup colors k replace hex as id
+    k,id
+    string,string [["blue",null],["blue",null],["red","e00"],["red","e00"],["red","f00"],["red","f00"],[null,null]]
+source=rows | fields id, k, n | lookup colors k append hex, n, w as id
+    k,hex,id,n
+    string,string,double,bigint [["blue",null,2.0,null],["blue",null,5.0,9],["red","e00",1.0,5],["red","e00",3.0,7],["red","f00",1.0,5],["red","f00",3.0,7],[null,null,4.0,1]]
+source=rows | fields id, k, n | lookup colors k append n, hex as k
+    id,k,n
+    int,string,bigint [[1,"red",5],[1,"red",5],[2,"blue",null],[3,"red",7],[3,"red",7],[4,null,1],[5,"blue",9]]
+source=rows | fields id, k, n | lookup colors k append id
+    k,n,id
+    string,bigint,int [["blue",9,5],["blue",null,2],["red",5,1],["red",5,1],["red",7,3],["red",7,3],[null,1,4]]

@@ -4,10 +4,7 @@ use serde_json::json;
 use super::{check, plan};
 use crate::{
     mapping::{FieldType, Mappings},
-    ppl::{
-        field_not_found,
-        parser::{Command, parse},
-    },
+    ppl::{command::Command, field_not_found, parser::parse},
     sql::{
         expression::{Dialect, Expr, Join},
         grouped::Grouping,
@@ -161,4 +158,18 @@ fn what_a_hit_has_besides_its_fields_is_known() {
         checked("source=a | sort _scores"),
         Err(field_not_found("_scores"))
     );
+}
+
+#[test]
+fn the_search_turns_an_order_around() {
+    let found = planned("source=a | sort n, - k | reverse | head 2");
+
+    let order: Vec<_> = found
+        .select
+        .order
+        .iter()
+        .map(|by| (by.field.as_str(), by.ascending, by.nulls_first))
+        .collect();
+    assert_eq!(order, [("n", false, false), ("k", true, true)]);
+    assert_eq!((found.select.limit, found.rest.len()), (Some(2), 0));
 }

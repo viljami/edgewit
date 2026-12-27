@@ -51,6 +51,7 @@ fn a_pipeline_is_read() {
         query,
         Ok(Query {
             index: owned("logs-*,other"),
+            alias: None,
             filter: Some(compared("k", Op::Eq, json!("a"))),
             commands: vec![
                 Command::Where(Expr::Join(
@@ -137,7 +138,10 @@ fn head_takes_ten_by_default() {
 #[case::unknown("source=a | bogus", syntax("bogus", "source=a | bogus"))]
 #[case::empty("", syntax("<EOF>", ""))]
 #[case::early_end("source=a | where", syntax("<EOF>", "source=a | where"))]
-#[case::later("source=a | parse k '(?<x>.*)'", unsupported("The [parse] command"))]
+#[case::later(
+    "source=a | streamstats count()",
+    unsupported("The [streamstats] command")
+)]
 fn bad_queries_are_refused(#[case] query: &str, #[case] error: SqlError) {
     assert_eq!(parse(query), Err(error));
 }

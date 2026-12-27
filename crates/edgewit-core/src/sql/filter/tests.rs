@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use super::{Filter, filter};
 use crate::{
     mapping::Mappings,
-    ppl::parser::{Command, parse},
+    ppl::{command::Command, parser::parse},
     sql::{
         SqlError,
         expression::{Context, Dialect, Expr},

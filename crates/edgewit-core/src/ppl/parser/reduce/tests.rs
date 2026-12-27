@@ -2,10 +2,7 @@ use rstest::rstest;
 use serde_json::json;
 
 use crate::{
-    ppl::{
-        parser::{Command, parse},
-        syntax,
-    },
+    ppl::{command::Command, parser::parse, syntax},
     sql::{
         SqlError,
         expression::{Arith, Expr},

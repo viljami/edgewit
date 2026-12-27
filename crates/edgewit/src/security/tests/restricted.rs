@@ -218,6 +218,39 @@ async fn a_count_counts_only_own_documents(#[case] path: &str, #[case] pointer: 
 #[case::grouped("source=people | stats count() by owner", StatusCode::OK, json!([[2, "kirk"]]))]
 #[case::hidden_field("source=people | fields ssn", StatusCode::BAD_REQUEST, Value::Null)]
 #[case::other_index("source=secrets", StatusCode::FORBIDDEN, Value::Null)]
+#[case::joined("source=people | join left=l right=r on l._id = r._id people | fields l.owner", StatusCode::OK, json!([["kirk"], ["kirk"]]))]
+#[case::hidden_in_a_join(
+    "source=people | join ssn people",
+    StatusCode::BAD_REQUEST,
+    Value::Null
+)]
+#[case::joined_index(
+    "source=people | join owner secrets",
+    StatusCode::FORBIDDEN,
+    Value::Null
+)]
+#[case::looked_up(
+    "source=people | lookup secrets k as owner",
+    StatusCode::FORBIDDEN,
+    Value::Null
+)]
+#[case::below(
+    "source=people | append [source=secrets]",
+    StatusCode::FORBIDDEN,
+    Value::Null
+)]
+#[case::in_a_pipeline(
+    "source=people | appendpipe [append [source=secrets]]",
+    StatusCode::FORBIDDEN,
+    Value::Null
+)]
+#[case::in_a_join(
+    "source=people | join owner [source=people | union secrets]",
+    StatusCode::FORBIDDEN,
+    Value::Null
+)]
+#[case::first("| union people, secrets", StatusCode::FORBIDDEN, Value::Null)]
+#[case::beside("source=people | fields owner | appendcol [stats count() as own] | head 1", StatusCode::OK, json!([["kirk", 2]]))]
 #[tokio::test]
 async fn ppl_reads_only_own_documents_without_hidden_fields(
     #[case] query: &str,

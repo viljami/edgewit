@@ -215,7 +215,7 @@ async fn docs() -> String {
 }
 
 /// `answer` in a line: its rows and the types of its columns, or its error.
-fn line((status, body): &(StatusCode, Value)) -> String {
+pub fn line((status, body): &(StatusCode, Value)) -> String {
     let error = &body["error"];
     if !status.is_success() {
         return format!(

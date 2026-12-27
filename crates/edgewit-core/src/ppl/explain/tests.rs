@@ -40,6 +40,42 @@ fn between(commands: &str) -> Value {
 #[case::filtered("where m > 1", json!([["FilterOperator", {"conditions": ">(m, 1)"}]]))]
 #[case::removed("fields - n", json!([["RemoveOperator", {"removeList": "[n]"}]]))]
 #[case::renamed("rename n as x", json!([["RenameOperator", {"mapping": {"n": "x"}}]]))]
+#[case::turned_around("where m > 1 | reverse", json!([["ReverseOperator", {}], ["FilterOperator", {"conditions": ">(m, 1)"}]]))]
+#[case::beside_the_rows(
+    "eventstats sum(m) as s by k",
+    json!([["WindowOperator", {"function": ["s"], "partitionBy": "[k]"}]])
+)]
+#[case::found("regex k != 'a'", json!([["RegexOperator", {"field": "k", "pattern": "a", "negated": true}]]))]
+#[case::parsed(
+    "parse k '(?<x>.)'",
+    json!([["ParseOperator", {"method": "regex", "field": "k", "pattern": "(?<x>.)"}]])
+)]
+#[case::grokked(
+    "grok k '%{WORD:x}'",
+    json!([["ParseOperator", {"method": "grok", "field": "k", "pattern": "%{WORD:x}"}]])
+)]
+#[case::changed(
+    "rex field=k mode=sed 's/a/b/'",
+    json!([["RexOperator", {"mode": "sed", "field": "k", "pattern": "s/a/b/"}]])
+)]
+#[case::replaced(
+    "replace 'a' with 'b' in k",
+    json!([["ReplaceOperator", {"replacements": {"a": "b"}, "fields": "[k]"}]])
+)]
+#[case::filled("fields m | fillnull with 0", json!([["FillNullOperator", {"value": "0"}], ["ProjectOperator", {"fields": "[m]"}]]))]
+#[case::filled_one_by_one("fillnull using m = 0", json!([["FillNullOperator", {"values": {"m": "0"}}]]))]
+#[case::smoothed(
+    "trendline wma(2, m) as t",
+    json!([["TrendlineOperator", {"computations": [
+        {"computationType": "wma", "numberOfDataPoints": 2, "dataField": "m", "alias": "t"},
+    ]}]])
+)]
+#[case::added_up(
+    "addtotals m",
+    json!([["TotalsOperator", {"row": "Total", "column": false, "fields": "[m]"}]])
+)]
+#[case::flat("flatten k", json!([["FlattenOperator", {"field": "k"}]]))]
+#[case::turned("transpose 2", json!([["TransposeOperator", {"rows": 2, "columnName": "column"}]]))]
 #[case::ordered(
     "sort - m, k",
     json!([["SortOperator", {"sortList": {

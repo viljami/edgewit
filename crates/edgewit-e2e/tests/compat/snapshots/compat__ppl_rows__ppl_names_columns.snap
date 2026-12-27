@@ -1,0 +1,181 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_rows.rs
+expression: "answers.join(\"\\n\").replace(&index, \"rows\")"
+---
+source=rows
+    p,b,t,id,k,n,o,ts
+    double,boolean,string,int,string,bigint,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | table id n k
+    id,n,k
+    int,bigint,string [[1,5,"red"],[2,null,"blue"],[3,7,"red"],[4,1,null],[5,9,"blue"]]
+source=rows | table id, n, k
+    id,n,k
+    int,bigint,string [[1,5,"red"],[2,null,"blue"],[3,7,"red"],[4,1,null],[5,9,"blue"]]
+source=rows | table id, n k
+    id,n,k
+    int,bigint,string [[1,5,"red"],[2,null,"blue"],[3,7,"red"],[4,1,null],[5,9,"blue"]]
+source=rows | fields id n
+    id,n
+    int,bigint [[1,5],[2,null],[3,7],[4,1],[5,9]]
+source=rows | table - n
+    p,b,t,id,k,o,ts
+    double,boolean,string,int,string,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | fields - n p
+    b,t,id,k,o,ts
+    boolean,string,int,string,struct,timestamp [[true,"GET /a?x=1 200",1,"red",{"a":1,"c":"x"},"2024-01-01 10:00:00"],[false,"POST /b 404",2,"blue",{"a":2},"2024-01-02 10:00:00"],[null,"GET /c 500",3,"red",{"c":"y"},"2024-01-03 10:00:00"],[true,"nothing here",4,null,null,"2024-01-04 10:00:00"],[false,null,5,"blue",{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | table + id n
+    id,n
+    int,bigint [[1,5],[2,null],[3,7],[4,1],[5,9]]
+source=rows | fields o*
+    o,o.a,o.c
+    struct,bigint,string [[{"a":1,"c":"x"},1,"x"],[{"a":2},2,null],[{"c":"y"},null,"y"],[null,null,null],[{"a":5,"c":"z"},5,"z"]]
+source=rows | fields *
+    p,b,t,id,k,n,o,ts
+    double,boolean,string,int,string,bigint,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | fields - o*
+    p,b,t,id,k,n,ts
+    double,boolean,string,int,string,bigint,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,"2024-01-05 10:00:00"]]
+source=rows | fields *s, id
+    ts,id
+    timestamp,int [["2024-01-01 10:00:00",1],["2024-01-02 10:00:00",2],["2024-01-03 10:00:00",3],["2024-01-04 10:00:00",4],["2024-01-05 10:00:00",5]]
+source=rows | fields id, i*
+    id
+    int [[1],[2],[3],[4],[5]]
+source=rows | fields `o.a`, id
+    o.a,id
+    bigint,int [[1,1],[2,2],[null,3],[null,4],[5,5]]
+source=rows | fields id, id
+    id
+    int [[1],[2],[3],[4],[5]]
+source=rows | fields - _id
+    p,b,t,id,k,n,o,ts
+    double,boolean,string,int,string,bigint,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | fields - o.a, o.c
+    p,b,t,id,k,n,o,ts
+    double,boolean,string,int,string,bigint,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | fields - o.a
+    p,b,t,id,k,n,o,ts
+    double,boolean,string,int,string,bigint,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | fields - o
+    p,b,t,id,k,n,o.a,o.c,ts
+    double,boolean,string,int,string,bigint,bigint,string,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,1,"x","2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,2,null,"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,null,"y","2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,5,"z","2024-01-05 10:00:00"]]
+source=rows | fields - id, n, p, k, t, ts, b, o
+    o.a,o.c
+    bigint,string [[1,"x"],[2,null],[null,"y"],[null,null],[5,"z"]]
+source=rows | rename n as m, m as q | fields id, q
+    id,q
+    int,bigint [[1,5],[2,null],[3,7],[4,1],[5,9]]
+source=rows | rename o* as x* | fields x*
+    x,x.a,x.c
+    struct,bigint,string [[{"a":1,"c":"x"},1,"x"],[{"a":2},2,null],[{"c":"y"},null,"y"],[null,null,null],[{"a":5,"c":"z"},5,"z"]]
+source=rows | rename * as x_*
+    x_p,x_b,x_t,x_id,x_k,x_n,x_o,x_ts
+    double,boolean,string,int,string,bigint,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | rename *s as *z | fields tz
+    tz
+    timestamp [["2024-01-01 10:00:00"],["2024-01-02 10:00:00"],["2024-01-03 10:00:00"],["2024-01-04 10:00:00"],["2024-01-05 10:00:00"]]
+source=rows | rename k* as * | fields id
+    id
+    int [[1],[2],[3],[4],[5]]
+source=rows | rename zz* as y*
+    p,b,t,id,k,n,o,ts
+    double,boolean,string,int,string,bigint,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | rename zz as y
+    p,b,t,id,k,n,o,ts
+    double,boolean,string,int,string,bigint,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | rename zz as n | fields id, p
+    id,p
+    int,double [[1,1.5],[2,2.25],[3,null],[4,4.0],[5,0.5]]
+source=rows | rename n as p | fields id, p
+    id,p
+    int,bigint [[1,5],[2,null],[3,7],[4,1],[5,9]]
+source=rows | flatten o | fields id, a, c
+    id,a,c
+    int,bigint,string [[1,1,"x"],[2,2,null],[3,null,"y"],[4,null,null],[5,5,"z"]]
+source=rows | flatten o
+    p,b,t,id,k,n,o,ts,a,c
+    double,boolean,string,int,string,bigint,struct,timestamp,bigint,string [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00",1,"x"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00",2,null],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00",null,"y"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00",null,null],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00",5,"z"]]
+source=rows | flatten o as (x, y) | fields x, y
+    x,y
+    bigint,string [[1,"x"],[2,null],[null,"y"],[null,null],[5,"z"]]
+source=rows | flatten n
+    p,b,t,id,k,n,o,ts
+    double,boolean,string,int,string,bigint,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | flatten zz
+    p,b,t,id,k,n,o,ts
+    double,boolean,string,int,string,bigint,struct,timestamp [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00"],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00"],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00"],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00"]]
+source=rows | fields id, o | flatten o
+    id,o
+    int,struct [[1,{"a":1,"c":"x"}],[2,{"a":2}],[3,{"c":"y"}],[4,null],[5,{"a":5,"c":"z"}]]
+source=rows | fields id, o.a | flatten o
+    id,o.a,a
+    int,bigint,bigint [[1,1,1],[2,2,2],[3,null,null],[4,null,null],[5,5,5]]
+source=rows | eval a = 1 | flatten o | fields id, a
+    id,a
+    int,int [[1,1],[2,1],[3,1],[4,1],[5,1]]
+source=rows | fields id, k | transpose
+    column,row 1,row 2,row 3,row 4,row 5
+    string,string,string,string,string,string [["id","1","2","3","4","5"],["k","red","blue","red",null,"blue"]]
+source=rows | fields id, k | transpose 3
+    column,row 1,row 2,row 3
+    string,string,string,string [["id","1","2","3"],["k","red","blue","red"]]
+source=rows | fields id, k | transpose 3 column_name='f'
+    f,row 1,row 2,row 3
+    string,string,string,string [["id","1","2","3"],["k","red","blue","red"]]
+source=rows | fields id, k | transpose column_name='f' 2
+    f,row 1,row 2
+    string,string,string [["id","1","2"],["k","red","blue"]]
+source=rows | fields id, p, b, ts | transpose 2
+    column,row 1,row 2
+    string,string,string [["p","1.5","2.25"],["b","TRUE","FALSE"],["id","1","2"],["ts","2024-01-01 10:00:00","2024-01-02 10:00:00"]]
+source=rows | rename t as a, k as b | rename a as c, zz as b | fields c
+    c
+    string [["GET /a?x=1 200"],["POST /b 404"],["GET /c 500"],["nothing here"],[null]]
+source=rows | rename t as a, k as b | rename a* as b* | fields id, b
+    id,b
+    int,string [[1,"GET /a?x=1 200"],[2,"POST /b 404"],[3,"GET /c 500"],[4,"nothing here"],[5,null]]
+source=rows | rename o.a as x | fields x, o
+    x,o
+    bigint,struct [[1,{"a":1,"c":"x"}],[2,{"a":2}],[null,{"c":"y"}],[null,null],[5,{"a":5,"c":"z"}]]
+source=rows | rename o as x | fields x, x.a
+    x,x.a
+    struct,bigint [[{"a":1,"c":"x"},1],[{"a":2},2],[{"c":"y"},null],[null,null],[{"a":5,"c":"z"},5]]
+source=rows | rename o as x | fields x, o.a
+    x,o.a
+    struct,bigint [[{"a":1,"c":"x"},1],[{"a":2},2],[{"c":"y"},null],[null,null],[{"a":5,"c":"z"},5]]
+source=rows | rename _id as x | fields id, x
+    id,x
+    int,string [[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"]]
+source=rows | rename n as `new name` | fields `new name`
+    new name
+    bigint [[5],[null],[7],[1],[9]]
+source=rows | rename n as m k as q | fields m, q
+    m,q
+    bigint,string [[5,"red"],[null,"blue"],[7,"red"],[1,null],[9,"blue"]]
+source=rows | rename k as k | fields k
+    k
+    string [["red"],["blue"],["red"],[null],["blue"]]
+source=rows | fields k, *
+    k,p,b,t,id,n,o,o.a,o.c,ts
+    string,double,boolean,string,int,bigint,struct,bigint,string,timestamp [["red",1.5,true,"GET /a?x=1 200",1,5,{"a":1,"c":"x"},1,"x","2024-01-01 10:00:00"],["blue",2.25,false,"POST /b 404",2,null,{"a":2},2,null,"2024-01-02 10:00:00"],["red",null,null,"GET /c 500",3,7,{"c":"y"},null,"y","2024-01-03 10:00:00"],[null,4.0,true,"nothing here",4,1,null,null,null,"2024-01-04 10:00:00"],["blue",0.5,false,null,5,9,{"a":5,"c":"z"},5,"z","2024-01-05 10:00:00"]]
+source=rows | fields t *d
+    t,id
+    string,int [["GET /a?x=1 200",1],["POST /b 404",2],["GET /c 500",3],["nothing here",4],[null,5]]
+source=rows | fields *o*, id
+    o,o.a,o.c,id
+    struct,bigint,string,int [[{"a":1,"c":"x"},1,"x",1],[{"a":2},2,null,2],[{"c":"y"},null,"y",3],[null,null,null,4],[{"a":5,"c":"z"},5,"z",5]]
+source=rows | fields `k*`
+    k
+    string [["red"],["blue"],["red"],[null],["blue"]]
+source=rows | fields - k, o* id
+    p,b,t,n,ts
+    double,boolean,string,bigint,timestamp [[1.5,true,"GET /a?x=1 200",5,"2024-01-01 10:00:00"],[2.25,false,"POST /b 404",null,"2024-01-02 10:00:00"],[null,null,"GET /c 500",7,"2024-01-03 10:00:00"],[4.0,true,"nothing here",1,"2024-01-04 10:00:00"],[0.5,false,null,9,"2024-01-05 10:00:00"]]
+source=rows | rename n as `m`, `k` as z | fields m, z
+    m,z
+    bigint,string [[5,"red"],[null,"blue"],[7,"red"],[1,null],[9,"blue"]]
+source=rows | flatten o.a | fields id
+    id
+    int [[1],[2],[3],[4],[5]]
+source=rows | rename o as x | fields x.a, o.a
+    x.a,o.a
+    bigint,bigint [[1,1],[2,2],[null,null],[null,null],[5,5]]
