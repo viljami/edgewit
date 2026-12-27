@@ -1,7 +1,11 @@
 //! The runs of monitors: the job that runs each when it is due, on a single node or on the cluster manager, and one
 //! run, from the search to the messages.
 
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{Router, http::Method};
 use edgewit_alerting::{
@@ -13,13 +17,14 @@ use edgewit_alerting::{
 use edgewit_core::{engine::Engine, id};
 use edgewit_notifications::message::Message;
 use edgewit_security::user::User;
+use edgewit_sigma::rule::Rule;
 use serde_json::{Value, json};
 use tokio::{sync::Semaphore, time::timeout};
 
 use super::{
     comments,
-    kept::{self, Lines},
-    store::{self, Stored},
+    kept::{self, Lines, OF_DETECTORS, OF_MONITORS, Shelf},
+    store::{self, Stored, StoredRule},
     workflows::run::{Part, Place},
 };
 use crate::{
@@ -28,6 +33,7 @@ use crate::{
     internal::{Failed, as_user, send_with},
     node::Node,
     security::audit::now_millis,
+    security_analytics::watch::Watch,
     sm_jobs::encode,
 };
 
@@ -55,20 +61,31 @@ pub fn start(source: Source, api: Router) {
 
 /// When a monitor or a workflow is due, as long as it stays the same.
 struct Due {
-    version: u64,
+    /// The sequence number of the change that made it.
+    seq_no: u64,
     job: Job,
     at: Option<i64>,
 }
+
+/// The rules of detectors by their ids.
+type Rules = BTreeMap<String, StoredRule>;
 
 /// What the job runs.
 #[derive(Clone)]
 enum Job {
     Monitor(Arc<Monitor>),
     Workflow(Arc<Workflow>),
+    Detector(Arc<Watch>),
 }
 
 impl Job {
-    fn read(stored: &Stored) -> Result<Self, String> {
+    /// The job that is `stored`; `rules` are those of all detectors.
+    fn read(stored: &Stored, rules: &Rules) -> Result<Self, String> {
+        if stored.monitor["type"] == "detector" {
+            let watch = Watch::read(&stored.monitor, rules);
+            let watch = watch.map_err(|refusal| refusal.reason)?;
+            return Ok(Self::Detector(Arc::new(watch)));
+        }
         if stored.monitor["type"] == "workflow" {
             let workflow = Workflow::read(&stored.monitor);
             let workflow = workflow.map_err(|refused| format!("{refused:?}"))?;
@@ -83,6 +100,7 @@ impl Job {
         let (enabled, schedule) = match self {
             Self::Monitor(monitor) => (monitor.enabled, &monitor.schedule),
             Self::Workflow(workflow) => (workflow.enabled, &workflow.schedule),
+            Self::Detector(watch) => (watch.monitor.enabled, &watch.monitor.schedule),
         };
         schedule.next(enabled?, now)
     }
@@ -116,11 +134,13 @@ async fn job(source: Source, api: Arc<Router>) {
                 Err(failed) => tracing::warn!("alerting: cannot tidy up: {}", failed.reason),
             }
         }
+        let rules = stored.rules;
         let mut jobs = stored.monitors;
         jobs.extend(stored.workflows);
+        jobs.extend(stored.detectors);
         due.retain(|id, _| jobs.contains_key(id));
         for (id, stored) in jobs {
-            let Some((job, end)) = is_due(&mut due, &id, &stored, now) else {
+            let Some((job, end)) = is_due(&mut due, &id, (&stored, &rules), now) else {
                 continue;
             };
             let (source, api, slots) = (source.clone(), Arc::clone(&api), Arc::clone(&slots));
@@ -139,11 +159,16 @@ async fn job(source: Source, api: Arc<Router>) {
                     api: &api,
                     user: stored.user.as_ref(),
                     is_dry: false,
+                    shelf: match job {
+                        Job::Detector(_) => &OF_DETECTORS,
+                        Job::Monitor(_) | Job::Workflow(_) => &OF_MONITORS,
+                    },
                 };
                 let id = (id.as_str(), stored.version);
                 let ran = match &job {
                     Job::Monitor(monitor) => on.monitor(Some(id), monitor).at(end).await,
                     Job::Workflow(workflow) => on.workflow(id, workflow).at(end).await,
+                    Job::Detector(watch) => on.detector(id, watch).at(end).await,
                 };
                 if let Err(failed) = ran {
                     tracing::warn!("alerting: [{}] did not run: {}", id.0, failed.reason);
@@ -157,11 +182,11 @@ async fn job(source: Source, api: Arc<Router>) {
 fn is_due(
     due: &mut HashMap<String, Due>,
     id: &str,
-    stored: &Stored,
+    (stored, rules): (&Stored, &Rules),
     now: i64,
 ) -> Option<(Job, i64)> {
-    if due.get(id).is_none_or(|due| due.version != stored.version) {
-        let job = match Job::read(stored) {
+    if due.get(id).is_none_or(|due| due.seq_no != stored.seq_no) {
+        let job = match Job::read(stored, rules) {
             Ok(job) => job,
             Err(reason) => {
                 tracing::warn!("alerting: cannot use [{id}]: {reason}");
@@ -169,7 +194,7 @@ fn is_due(
             }
         };
         let new = Due {
-            version: stored.version,
+            seq_no: stored.seq_no,
             at: job.next(now),
             job,
         };
@@ -191,6 +216,8 @@ pub(super) struct On<'a> {
     pub user: Option<&'a User>,
     /// Whether nothing is sent or kept.
     pub is_dry: bool,
+    /// Where the alerts and findings are kept.
+    pub shelf: &'static Shelf,
 }
 
 impl<'a> On<'a> {
@@ -201,6 +228,15 @@ impl<'a> On<'a> {
             id,
             monitor,
             part: None,
+            rules: None,
+        }
+    }
+
+    /// A run of a detector, by its id and version.
+    fn detector(self, id: (&'a str, u64), watch: &'a Watch) -> Run<'a> {
+        Run {
+            rules: Some(&watch.rules),
+            ..self.monitor(Some(id), &watch.monitor)
         }
     }
 }
@@ -212,6 +248,8 @@ pub(super) struct Run<'a> {
     pub monitor: &'a Monitor,
     /// The run of a workflow that this is a part of.
     pub part: Option<Part<'a>>,
+    /// What documents are held against instead of the queries of the monitor, in their order.
+    pub rules: Option<&'a [Rule]>,
 }
 
 /// What came of a run.
@@ -300,7 +338,7 @@ impl Run<'_> {
             // First, so that who sees the alerts also sees that it ran.
             self.on.node.alerting.has_run(id, found.now);
             let (api, engine) = (self.on.api, self.on.engine);
-            kept::save(api, engine, (&open, &alerts), found.now).await?;
+            kept::save(api, engine, self.on.shelf, (&open, &alerts), found.now).await?;
         }
         Ok(Came {
             answer: found.answer(&outcomes),

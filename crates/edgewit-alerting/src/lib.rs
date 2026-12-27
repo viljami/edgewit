@@ -9,7 +9,7 @@ pub mod buckets;
 pub mod comment;
 pub mod condition;
 pub mod documents;
-mod fields;
+pub mod fields;
 pub mod find;
 pub mod monitor;
 pub mod run;

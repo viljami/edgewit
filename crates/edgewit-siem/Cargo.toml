@@ -1,0 +1,19 @@
+[package]
+name = "edgewit-siem"
+description = "Security analytics as OpenSearch's plugin models them: detectors that hold new documents against Sigma rules, and their findings and alerts, without HTTP, searches or a clock (library)."
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# What a detector becomes: a monitor of new documents, with its schedule, its messages and its alerts.
+edgewit-alerting = { path = "../edgewit-alerting" }
+# Times as OpenSearch shows them.
+edgewit-core = { path = "../edgewit-core" }
+edgewit-sigma = { path = "../edgewit-sigma" }
+serde_json = "1.0.157"

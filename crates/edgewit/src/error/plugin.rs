@@ -109,6 +109,31 @@ impl From<edgewit_alerting::Refusal> for OpenSearchError {
     }
 }
 
+impl From<edgewit_siem::Refusal> for OpenSearchError {
+    fn from(refusal: edgewit_siem::Refusal) -> Self {
+        let of = |kind| Self {
+            status: StatusCode::from_u16(refusal.status)
+                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            kind,
+            ..Self::illegal_argument(refusal.reason.clone())
+        };
+        match refusal.kind {
+            edgewit_siem::Kind::Argument => of("illegal_argument_exception"),
+            edgewit_siem::Kind::Status => of("status_exception"),
+            edgewit_siem::Kind::Plugin => of("security_analytics_exception"),
+            edgewit_siem::Kind::Validation => of("action_request_validation_exception"),
+            edgewit_siem::Kind::Wrapped => Self {
+                detail: Some(Box::new(Detail {
+                    cause: Some(of("status_exception")),
+                    caused_by: Some(of("status_exception")),
+                    ..Detail::default()
+                })),
+                ..of("security_analytics_exception")
+            },
+        }
+    }
+}
+
 impl From<workflow::Refused> for OpenSearchError {
     fn from(refused: workflow::Refused) -> Self {
         match refused {
