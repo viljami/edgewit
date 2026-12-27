@@ -15,6 +15,7 @@ pub enum ErrorKind {
     StrictDynamicMappingException,
     VersionConflictEngineException,
     DocumentMissingException,
+    DocumentSourceMissingException,
     /// A write or read of an index whose `_routing` is required, without a `routing` (400, ADR 0097).
     RoutingMissingException,
     ActionRequestValidationException,
@@ -188,6 +189,7 @@ impl ErrorKind {
             Self::StrictDynamicMappingException => "strict_dynamic_mapping_exception",
             Self::VersionConflictEngineException => "version_conflict_engine_exception",
             Self::DocumentMissingException => "document_missing_exception",
+            Self::DocumentSourceMissingException => "document_source_missing_exception",
             Self::RoutingMissingException => "routing_missing_exception",
             Self::ActionRequestValidationException => "action_request_validation_exception",
             Self::QueryValidationException => "query_validation_exception",

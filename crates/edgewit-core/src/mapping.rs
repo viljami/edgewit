@@ -62,6 +62,9 @@ pub struct Mappings {
     /// `_routing.required` ([`routing`], ADR 0097).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub routing_required: bool,
+    /// What requests see of a document (ADR 0365).
+    #[serde(default, skip_serializing_if = "source::Shown::is_whole")]
+    pub source: source::Shown,
     /// Whether the index follows its fields' `index`, `doc_values` and `ignore_above` ([`access`], ADR 0112). One from
     /// a release that did not keeps every value searchable until it is reindexed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -106,6 +109,7 @@ pub struct MappingUpdate {
     pub options: Options,
     pub detection: Detection,
     pub routing_required: Option<bool>,
+    pub source: Option<source::Shown>,
 }
 
 impl MappingUpdate {
@@ -145,6 +149,7 @@ impl MappingUpdate {
                     join::settle(&mut update.properties, &mut update.options)?;
                 }
                 "_meta" if value.is_object() => update.meta = Some(value.clone()),
+                "_source" => update.source = Some(source::Shown::parse(value)?),
                 "_routing" => update.routing_required = Some(routing::parse(value)?),
                 key if update.detection.set(key, value)? => {}
                 _ => unsupported.push(format!("{key} : {}", java_hash::shown(value))),
@@ -170,6 +175,9 @@ impl MappingUpdate {
             out.insert("_meta".to_owned(), meta.clone());
         }
         routing::render(self.routing_required == Some(true), &mut out);
+        if let Some(source) = &self.source {
+            source.render(&mut out);
+        }
         self.detection.render(&mut out);
         out.insert(
             "properties".to_owned(),
@@ -249,6 +257,7 @@ impl Mappings {
             options: update.options,
             detection: update.detection,
             routing_required: update.routing_required.unwrap_or(false),
+            source: update.source.unwrap_or_default(),
             ..Self::default()
         })
     }
@@ -266,6 +275,7 @@ impl Mappings {
         }
         if let Some(root) = out.as_object_mut() {
             routing::render(self.routing_required, root);
+            self.source.render(root);
             self.detection.render(root);
         }
         if !self.properties.is_empty() {
@@ -378,6 +388,7 @@ mod root;
 pub mod routing;
 mod scaled;
 mod shape;
+pub mod source;
 mod templates;
 #[cfg(test)]
 mod tests;

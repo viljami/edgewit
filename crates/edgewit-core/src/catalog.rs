@@ -489,7 +489,7 @@ pub(crate) use expression::{Added, added};
 pub use expression::{Part, parts};
 pub use meta::IndexMeta;
 pub use resolve::refuse_stateless;
-pub(crate) use resolve::{Reach, resolve_in};
+pub(crate) use resolve::{Reach, resolve_in, shows_hidden};
 pub use states::{States, as_sent, with_hidden};
 
 #[cfg(test)]

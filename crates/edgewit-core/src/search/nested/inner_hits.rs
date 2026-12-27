@@ -414,9 +414,10 @@ impl Page<'_> {
             self.objects.value(object).clone(),
             |value, name| json!({ name: value }),
         );
-        let source = restrict::source(meta, alone.to_string().as_bytes()).into_owned();
+        let whole = alone.to_string();
+        let source = restrict::shown(meta, whole.as_bytes());
         let alone: Value = serde_json::from_slice(&source).unwrap_or_default();
-        if request.source.enabled {
+        if request.source.enabled && meta.mappings.source.enabled {
             let filtered = match &alone {
                 Value::Object(fields) if !request.source.is_identity() => {
                     request.source.apply(fields.clone()).into()
@@ -428,9 +429,9 @@ impl Page<'_> {
             out.insert("_source".into(), object.unwrap_or_else(|| json!({})));
         }
         if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
-            let shown = fetch_fields::render(
-                (&meta.mappings, self.objects.path()),
-                ("", &String::from_utf8_lossy(&source)),
+            let shown = fetch_fields::of_hit(
+                (meta, self.objects.path()),
+                ("", whole.as_bytes()),
                 &request.fields,
                 &request.docvalue_fields,
             )?;

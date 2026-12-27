@@ -29,12 +29,7 @@ impl IndexMeta {
     pub fn shown_to(&self, pattern: &str) -> bool {
         glob_matches(pattern, &self.name)
             && self.state_shown_to(pattern)
-            && (!self.settings.hidden()
-                || pattern.starts_with('.') && self.name.starts_with('.')
-                || match States::of(pattern) {
-                    Some(states) => states.hidden,
-                    None => reaches_hidden(pattern),
-                })
+            && (!self.settings.hidden() || shows_hidden(pattern, &self.name))
     }
 
     /// Whether the wildcard `pattern` reaches indices that are open or closed as this one is.
@@ -50,7 +45,10 @@ impl IndexMeta {
             || self.state_shown_to(pattern)
                 && (!every
                     && reach >= Reach::Aliases
-                    && self.aliases.keys().any(|name| glob_matches(pattern, name))
+                    && self
+                        .aliases
+                        .iter()
+                        .any(|(name, alias)| alias.shown_to(name, pattern))
                     || reach == Reach::Streams
                         && self
                             .stream()
@@ -65,6 +63,16 @@ impl IndexMeta {
                     && self.reached_by(part, is_every(expr), Reach::Streams)
             })
     }
+}
+
+/// Whether the wildcard `pattern` shows `name` when that is hidden: when both start with a dot, or when the pattern says
+/// so.
+pub(crate) fn shows_hidden(pattern: &str, name: &str) -> bool {
+    pattern.starts_with('.') && name.starts_with('.')
+        || match States::of(pattern) {
+            Some(states) => states.hidden,
+            None => reaches_hidden(pattern),
+        }
 }
 
 /// Whether `expr` is nothing but a wildcard for every index.

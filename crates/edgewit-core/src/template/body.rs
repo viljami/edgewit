@@ -203,6 +203,8 @@ pub(super) fn deep_merge(base: &mut Value, over: &Value) {
                     {
                         merge_named(existing, value.as_array().map_or(&[], Vec::as_slice));
                     }
+                    // Its lists say together what a document shows, so one layer gives them all.
+                    Some(existing) if key == "_source" => existing.clone_from(value),
                     Some(existing) => deep_merge(existing, value),
                     None => {
                         base.insert(key.clone(), value.clone());

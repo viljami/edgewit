@@ -11,7 +11,13 @@ use axum::{
     response::Response,
 };
 use edgewit_cluster::state::{ClusterState, Kind};
-use edgewit_core::{alias::named::Named, engine::Engine, error::IndexError, settings::Level};
+use edgewit_core::{
+    alias::named::Named,
+    engine::Engine,
+    error::IndexError,
+    search::{request, slice::Slice},
+    settings::Level,
+};
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -133,10 +139,7 @@ async fn answer(
     (uri, mut query, body): (&Uri, Vec<(String, String)>, &Bytes),
 ) -> Result<Response, Response> {
     params::check(uri, &query, ALLOWED)?;
-    if !matches!(body.trim_ascii(), b"" | b"{}") {
-        let reason = "Edgewit does not support a body ([slice]) in _search_shards";
-        return Err(OpenSearchError::illegal_argument(reason).into());
-    }
+    let slice = slice(body)?;
     let pretty = render::is_pretty(&query)?;
     params::boolean(&query, "local")?;
     let preference = Preference::parse(&query).map_err(OpenSearchError::from)?;
@@ -157,9 +160,16 @@ async fn answer(
             state.as_deref(),
             &expr,
             (&preference, &pick),
+            slice.as_ref(),
         )
     });
     Ok(render::json(&body.await?, pretty))
+}
+
+/// The `slice` of a body, which is that of a search: nothing else in it changes the answer, as in OpenSearch.
+fn slice(body: &[u8]) -> Result<Option<Slice>, OpenSearchError> {
+    let body = request::body(body)?;
+    Ok(request::search(body.as_ref(), None, None)?.slice)
 }
 
 fn shards(
@@ -168,6 +178,7 @@ fn shards(
     state: Option<&ClusterState>,
     expr: &str,
     (preference, pick): (&Preference, &Pick),
+    slice: Option<&Slice>,
 ) -> Result<Value, IndexError> {
     let catalog = engine.catalog();
     let only = preference.only();
@@ -179,8 +190,11 @@ fn shards(
     names.sort();
     for meta in names.iter().filter_map(|name| catalog.get(name)) {
         let all = copies::of(&meta, &node.id, state);
-        for copies in all.chunk_by(|a, b| a.shard == b.shard) {
-            if only.keeps(&routes, &meta, copies[0].shard) {
+        let mut asked: Vec<&[Copy]> = all.chunk_by(|a, b| a.shard == b.shard).collect();
+        asked.retain(|copies| only.keeps(&routes, &meta, copies[0].shard));
+        let count = asked.len();
+        for (place, copies) in asked.into_iter().enumerate() {
+            if slice.is_none_or(|slice| slice.reads(place, count)) {
                 let group = preferred(copies, (pick, turn), &node.id);
                 if let (Pick::OnlyNodes(asked), true) = (&preference.copy, group.is_empty()) {
                     return Err(nowhere(asked, &meta.name, copies[0].shard));

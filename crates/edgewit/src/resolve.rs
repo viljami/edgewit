@@ -13,7 +13,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
-    alias,
+    alias::{self, Alias},
     catalog::{Catalog, IndexMeta, States, glob_matches, parts},
 };
 use serde_json::{Value, json};
@@ -59,11 +59,12 @@ pub async fn get(
 
 fn resolve(catalog: &Catalog, expr: &str) -> Value {
     let all = catalog.list();
-    let mut aliases: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut aliases: BTreeMap<&str, (&Alias, BTreeSet<&str>)> = BTreeMap::new();
     for meta in &all {
         for (owner, owned) in alias::owners(meta) {
-            for (alias, _) in owned {
-                aliases.entry(alias).or_default().insert(owner);
+            for (name, alias) in owned {
+                let (_, owners) = aliases.entry(name).or_insert((alias, BTreeSet::new()));
+                owners.insert(owner);
             }
         }
     }
@@ -96,9 +97,9 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
             );
             named.extend(
                 aliases
-                    .keys()
-                    .copied()
-                    .filter(|alias| glob_matches(pattern, alias)),
+                    .iter()
+                    .filter(|(name, (alias, _))| alias.shown_to(name, pattern))
+                    .map(|(name, _)| *name),
             );
             streamed.extend(
                 streams
@@ -135,7 +136,10 @@ fn resolve(catalog: &Catalog, expr: &str) -> Value {
         .collect();
     let aliases: Vec<Value> = named
         .iter()
-        .map(|alias| json!({"name": alias, "indices": aliases.get(alias)}))
+        .filter_map(|name| {
+            let (_, owners) = aliases.get(name)?;
+            Some(json!({"name": name, "indices": owners}))
+        })
         .collect();
     let streams: Vec<Value> = streamed
         .iter()

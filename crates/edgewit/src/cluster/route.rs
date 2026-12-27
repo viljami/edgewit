@@ -193,7 +193,7 @@ pub fn router(context: Arc<Context>) -> Router {
 }
 
 /// The headers with which a node says more of a request than a client may.
-const BETWEEN_NODES: [&str; 6] = [
+const BETWEEN_NODES: [&str; 7] = [
     // Which part of a snapshot a node does.
     crate::snapshot_create::PART,
     // The cluster manager's replay, which alone writes to a follower index (ADR 0087).
@@ -206,6 +206,8 @@ const BETWEEN_NODES: [&str; 6] = [
     super::ingest::DONE,
     // The step of a `_scale` (ADR 0144).
     crate::scale::STEP,
+    // The copy of a resize, of whole documents (ADR 0365).
+    crate::reindex::WHOLE,
 ];
 
 /// Handles a client's request.

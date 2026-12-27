@@ -363,8 +363,8 @@ fn item(
         }
         out["found"] = true.into();
         let filter = doc.shown.filter();
-        if filter.enabled {
-            out["_source"] = Value::Object(filter.apply(found.source));
+        if let (true, Some(source)) = (filter.enabled, found.source) {
+            out["_source"] = Value::Object(filter.apply(source));
         }
         held.push(breaker::hold(breaker::size_sent(&out), "mget")?);
         Ok(out)

@@ -31,6 +31,7 @@ impl Default for Mappings {
             options: Options::new(),
             detection: Detection::default(),
             routing_required: false,
+            source: super::source::Shown::default(),
             follows_options: true,
             unindexed: Unindexed::default(),
             analyzers: Analyzers::builtin(),

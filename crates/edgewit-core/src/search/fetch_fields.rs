@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     aggs::{decimal::Decimal, render::java_double, zone::Zone},
-    catalog::glob_matches,
+    catalog::{IndexMeta, glob_matches},
     date_format, date_render, decimal,
     document::preview,
     error::IndexError,
@@ -19,7 +19,7 @@ use crate::{
     geo::shape::{self, Reading, Surface, plane::point},
     mapping::{FieldType, Mappings},
     moment::{Moment, Unit},
-    ranges,
+    ranges, restrict,
     search::column::Num,
     sql::rows::value_at,
     vector::read::encode,
@@ -28,6 +28,37 @@ use crate::{
 use chosen::{Chosen, is_count, is_number, resolve};
 pub use spec::{FieldSpec, of_object, parse};
 
+/// The `fields` of one hit in `scope` of an index, from its id and `_source` as it is stored. `docvalue_fields` have the
+/// values that the mappings leave out of `_source` too (ADR 0365).
+///
+/// # Errors
+///
+/// Those of [`render`], and `illegal_argument_exception` for `fields` of an index without `_source`.
+pub fn of_hit(
+    (meta, scope): (&IndexMeta, &str),
+    (id, stored): (&str, &[u8]),
+    requested: &[FieldSpec],
+    docvalue: &[FieldSpec],
+) -> Result<Map<String, Value>, IndexError> {
+    let seen = &meta.mappings.source;
+    if !(seen.enabled || requested.is_empty()) {
+        return Err(IndexError::illegal_argument(format!(
+            "Unable to retrieve the requested [fields] since _source is disabled in the mappings for index [{}]",
+            meta.name
+        )));
+    }
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    let of = (&meta.mappings, scope);
+    let whole = text(&restrict::source(meta, stored));
+    if seen.is_whole() {
+        return render(of, (id, &whole), requested, docvalue);
+    }
+    let mut shown = render(of, (id, &whole), &[], docvalue)?;
+    let source = text(&restrict::shown(meta, stored));
+    shown.extend(render(of, (id, &source), requested, &[])?);
+    Ok(shown)
+}
+
 /// The `fields` of one hit, from its id and its `_source` text; empty when nothing matched. It is an object at `scope`, or
 /// a document when that is empty, whose doc values are its own.
 ///
@@ -35,7 +66,7 @@ pub use spec::{FieldSpec, of_object, parse};
 ///
 /// `illegal_argument_exception` for a `docvalue_fields` entry naming a `text` field, or a `format` on a field that
 /// is not a date.
-pub fn render(
+fn render(
     (mappings, scope): (&Mappings, &str),
     (id, source): (&str, &str),
     requested: &[FieldSpec],

@@ -98,7 +98,10 @@ pub fn run(
             break;
         }
         meta.settings.followed(&meta.name)?;
-        let matches = Matches::of(target, &request.query, filters, left)?;
+        let mut matches = Matches::of(target, &request.query, filters, left)?;
+        if request.rewrite == Rewrite::Update {
+            matches = matches.with_source(meta)?;
+        }
         let found = matches.total();
         if found > 0 {
             meta.settings.allow(&meta.name, request.rewrite.level())?;
