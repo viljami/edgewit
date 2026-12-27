@@ -92,7 +92,8 @@ fn reads_state(method: &Method, path: &str) -> bool {
             | "_template"
             | "_scripts"
             | "_synonyms"
-            | "_snapshot",
+            | "_snapshot"
+            | "_list",
             ..,
         ] => true,
         ["_cat", table, ..] => matches!(

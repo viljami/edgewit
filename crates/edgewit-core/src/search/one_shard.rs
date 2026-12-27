@@ -176,6 +176,7 @@ fn aggregation(
     let plans = aggs::plan::resolve(aggs, &meta.mappings, meta.masked_fields.as_ref())?;
     aggs::filter::check_globals(aggs)?;
     aggs::composite::check_parents(aggs)?;
+    aggs::usage::count(aggs, &plans);
     let mut aggregating = aggs::Aggregating::new(aggs, &plans, plan.charge)
         .timed(plan.clocks)
         .numbered(bases)

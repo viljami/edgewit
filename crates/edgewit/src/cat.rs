@@ -9,6 +9,7 @@ mod columns;
 pub mod count;
 pub mod list;
 pub mod node_info;
+pub mod paged;
 pub mod plugins;
 pub mod recovery;
 pub mod routes;
@@ -100,11 +101,19 @@ async fn indices(
         return Ok(help);
     }
     let expr = index_options::available_or_none(engine.catalog(), query, &expr, Closed::Kept)?;
-    let indices = match cluster {
-        Some(cluster) => cluster_rows(&cluster, engine, &expr).await?,
-        None => blocking(move || rows(&engine, &expr)).await?,
-    };
+    let indices = rows_of(engine, cluster, expr).await?;
     INDICES.answer(query, &indices, cell)
+}
+
+async fn rows_of(
+    engine: Arc<Engine>,
+    cluster: Option<Arc<Cluster>>,
+    expr: String,
+) -> Result<Vec<Row>, Response> {
+    match cluster {
+        Some(cluster) => cluster_rows(&cluster, engine, &expr).await,
+        None => Ok(blocking(move || rows(&engine, &expr)).await?),
+    }
 }
 
 /// A count as a figure.

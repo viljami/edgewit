@@ -16,6 +16,19 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_replication", rest @ ..] => replication(rest),
         ["_ltr", ..] => cluster(&["cluster:admin/ltr/stats"]),
         ["_search_relevance", rest @ ..] => search_relevance(method, rest),
+        ["_observability", rest @ ..] => cluster(&[match (method, rest) {
+            ("POST", ["object"]) => "cluster:admin/opensearch/observability/create",
+            ("PUT", ["object", _]) => "cluster:admin/opensearch/observability/update",
+            ("DELETE", ["object"] | ["object", _]) => {
+                "cluster:admin/opensearch/observability/delete"
+            }
+            ("GET" | "HEAD", ["object"] | ["object", _]) => {
+                "cluster:admin/opensearch/observability/get"
+            }
+            // OpenSearch's plugin asks nobody who reads its numbers for a permission: signing in is enough.
+            ("GET" | "HEAD", ["_local", "stats"]) => return cluster(&[]),
+            _ => UNCLASSIFIED,
+        }]),
         ["ubi", "initialize"] => index("indices:admin/create", "ubi_queries,ubi_events"),
         ["_asynchronous_search"] => asynchronous_search("*"),
         ["_asynchronous_search", rest @ ..] => cluster(&[match (method, rest) {
@@ -28,6 +41,11 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         }]),
         ["_knn", "warmup", _] => cluster(&["cluster:admin/knn_warmup_action"]),
         ["_knn", "clear_cache", _] => cluster(&["cluster:admin/clear_cache_action"]),
+        ["_refresh_search_analyzers", target] => {
+            index("indices:admin/refresh_search_analyzers", target)
+        }
+        // Refused for want of an index before anyone looks at permissions.
+        ["_refresh_search_analyzers"] => cluster(&[]),
         _ => cluster(&[UNCLASSIFIED]),
     }
 }

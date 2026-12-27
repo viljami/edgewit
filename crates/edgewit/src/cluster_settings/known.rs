@@ -11,6 +11,7 @@ use crate::{
     error::OpenSearchError,
     guards, memory,
     ml::settings as ml,
+    observability::settings as observability,
     relevance::settings as relevance,
     search::{cancel, phases, pool, timeout},
 };
@@ -27,6 +28,8 @@ pub(super) enum Kind {
     Double(f64),
     /// One of these words.
     OneOf(&'static [&'static str]),
+    /// One of these words, written like this: any other one costs OpenSearch 3.10.1 its cluster manager.
+    Exactly(&'static [&'static str]),
     /// A time value such as `30s`, or `-1`.
     Time,
     /// A time value that is not negative.
@@ -130,6 +133,22 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (relevance::SCHEDULE_INTERVAL, Kind::Time, "1s"),
     (relevance::STATS, Kind::Bool, "true"),
     (relevance::MOST_QUERIES, Kind::Int(i32::MIN), "1000"),
+    (observability::LISTED, Kind::Int(10), "100"),
+    (
+        observability::ADMIN,
+        Kind::Exactly(observability::ADMINS),
+        "AllObservabilityObjects",
+    ),
+    (
+        observability::FILTER_BY,
+        Kind::Exactly(observability::FILTERS),
+        "NoFilter",
+    ),
+    (
+        observability::IGNORED,
+        Kind::Expressions,
+        observability::DEFAULT_IGNORED,
+    ),
     (ml::TRUSTED, Kind::Expressions, ml::DEFAULT_TRUSTED),
     (ml::PRIVATE, Kind::Bool, "false"),
     (ml::AUTO_DEPLOY, Kind::Bool, "true"),
@@ -227,6 +246,10 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
                 text.to_ascii_uppercase()
             ))
         }
+        Kind::Exactly(words) if !words.contains(&text) => refused(format!(
+            "Failed to parse value [{text}] for setting [{name}], must be one of [{}]",
+            words.join(", ")
+        )),
         Kind::Memory if memory::share(text, 0).is_none() => refused(format!(
             "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
         )),

@@ -426,6 +426,7 @@ impl Engine {
     }
 }
 
+mod analyzers;
 mod changes;
 mod cluster;
 pub mod copies;

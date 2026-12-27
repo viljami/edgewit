@@ -98,6 +98,13 @@ impl Analyzer {
         ))
     }
 
+    /// Whether a filter of it reads its file again when it is told to.
+    #[must_use]
+    pub fn is_updateable(&self) -> bool {
+        let filters = &self.0.chain.filters;
+        filters.iter().any(|filter| filter.part.is_updateable())
+    }
+
     /// A built-in analyzer, under the name an index gives it.
     #[must_use]
     pub fn new(name: &str, chain: Chain, patterns: Option<Chain>) -> Self {

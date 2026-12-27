@@ -159,7 +159,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ["_snapshot", _, "_cleanup"] | ["_snapshot", _, _, "_clone", _] => Kind::Local,
         ["_snapshot", _, "_verify"] if method == Method::POST => Kind::Verify,
         ["_snapshot", _, _] if matches!(*method, Method::PUT | Method::POST) => Kind::Snapshot,
-        ["_nodes", "stats", ..] | ["_nodes", _, "stats", ..] => Kind::NodesStats,
+        segments if super::stats::asks_nodes(segments) => Kind::NodesStats,
         ["_mget"] | [_, "_mget"] => Kind::Mget,
         [name] if !name.starts_with('_') && matches!(*method, Method::PUT | Method::DELETE) => {
             Kind::Metadata
@@ -192,6 +192,7 @@ pub fn router(context: Arc<Context>) -> Router {
         let context = Arc::clone(&context);
         async move { coordinate(&context, request).await }
     });
+    let router = crate::nodes::usage::layer(router, Arc::clone(&node));
     let router = crate::guards::layer(router, engine, node);
     let router = crate::error_trace::layer(crate::manager_timeout::layer(router));
     let router = crate::filter_path::layer(router);

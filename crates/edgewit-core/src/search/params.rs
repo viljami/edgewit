@@ -64,6 +64,10 @@ pub fn not_a_flag(text: &str) -> IndexError {
 }
 
 /// A value that is no object and no list, as text.
+///
+/// # Errors
+///
+/// `illegal_state_exception` for one that is, and for `null`.
 pub fn text(node: &Node) -> Result<String, IndexError> {
     match node.kind {
         Kind::Null | Kind::Array(_) | Kind::Object(_) => {

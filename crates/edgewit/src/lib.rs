@@ -63,6 +63,7 @@ pub mod node;
 pub mod nodes;
 pub mod nodes_stats;
 pub mod notifications;
+pub mod observability;
 pub mod opaque_id;
 pub mod open_close;
 pub mod openapi;
@@ -97,6 +98,7 @@ pub mod rollups;
 pub mod scale;
 pub mod scripts;
 pub mod search;
+pub mod search_analyzers;
 pub mod search_pipelines;
 mod search_routes;
 pub mod search_shards;
@@ -202,6 +204,7 @@ pub fn app_in_cluster(
         });
     // In a cluster, the coordinating node's public router does this ([`cluster::route::router`]).
     let router = if standalone {
+        let router = nodes::usage::layer(router, Arc::clone(&guarded.1));
         let router = guards::layer(router, guarded.0, guarded.1);
         metrics::layer(filter_path::layer(error_trace::layer(
             manager_timeout::layer(router),
@@ -371,8 +374,9 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     let router = relevance::routes(ltr::routes(detectors::routes(decommission::routes(
         weighted::routes(router),
     ))));
+    let router = nodes::routes::routes(router);
     cat::routes::routes(ml::routes(transforms::routes(alerting::routes(
-        notifications::routes(forward::routes(ccr::routes(router))),
+        notifications::routes(observability::routes(forward::routes(ccr::routes(router)))),
     ))))
     .routes(documented(
         &[Method::GET, Method::POST],
@@ -424,6 +428,7 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     .routes(documented(&[Method::GET], routes!(nodes::all)))
     .routes(documented(&[Method::GET], routes!(nodes::one)))
     .routes(documented(&[Method::GET], routes!(nodes::with_metrics)))
+    .routes(documented(&[Method::GET], routes!(nodes::info_metrics)))
     .routes(documented(&[Method::GET], routes!(nodes_stats::all)))
     .routes(documented(&[Method::GET], routes!(nodes_stats::metric)))
     .routes(documented(

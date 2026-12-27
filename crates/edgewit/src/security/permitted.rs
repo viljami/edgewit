@@ -64,7 +64,10 @@ pub(super) fn leave_out(
 fn by_default(action: &str, uri: &Uri, expression: &str) -> String {
     if indices::ALIASES.contains(&action) {
         with_hidden(expression)
-    } else if States::of(expression).is_some() || uri.path().starts_with("/_cat/indices") {
+    } else if States::of(expression).is_some()
+        || uri.path().starts_with("/_cat/indices")
+        || uri.path().starts_with("/_list/indices")
+    {
         expression.to_owned()
     } else {
         States::OPEN.mark(expression)

@@ -1,5 +1,5 @@
-//! `_nodes/stats`, and the stats of asynchronous searches, in a cluster (ADR 0022): every node the request selects
-//! reports its own entry, and the coordinating node joins them. (`_stats` runs on every data node and its counts add up: see
+//! `_nodes/stats` and what else is asked of each node, and the stats of asynchronous searches, in a cluster (ADR 0022,
+//! 0397): every node the request selects reports its own entry, and the coordinating node joins them. (`_stats` runs on every data node and its counts add up: see
 //! [`super::route::Kind::Broadcast`].)
 
 use std::sync::Arc;
@@ -10,6 +10,7 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
+use edgewit_cluster::Member;
 use serde_json::Value;
 
 use super::route::{Context, forward, run_here, sum_into};
@@ -17,18 +18,84 @@ use super::route::{Context, forward, run_here, sum_into};
 /// Where the stats of asynchronous searches are, by node.
 const ASYNC_SEARCH: &str = "/_plugins/_asynchronous_search/_nodes";
 
-/// Runs `_nodes[/{node_id}]/stats[/…]`, or `_plugins/_asynchronous_search[/_nodes/{node_id}]/stats`, on each node it
-/// selects.
+/// Whether the path of `segments` asks something of each node of `_nodes`.
+pub(super) fn asks_nodes(segments: &[&str]) -> bool {
+    Asked::of(segments).is_some_and(|asked| asked.base == NODES)
+}
+
+/// Where the nodes are.
+const NODES: &str = "/_nodes";
+
+/// What a request asks of which nodes.
+struct Asked<'a> {
+    base: &'static str,
+    filter: Option<&'a str>,
+    what: &'a str,
+    rest: &'a [&'a str],
+}
+
+impl<'a> Asked<'a> {
+    fn of(segments: &'a [&'a str]) -> Option<Self> {
+        let is_known = |what: &str| {
+            matches!(
+                what,
+                "stats" | "usage" | "hot_threads" | "reload_secure_settings"
+            )
+        };
+        let (base, filter, what, rest) = match segments {
+            ["_nodes", what, rest @ ..] if is_known(what) => (NODES, None, *what, rest),
+            ["_nodes", filter, what, rest @ ..] if is_known(what) => {
+                (NODES, Some(*filter), *what, rest)
+            }
+            ["_cluster", "nodes", what @ "hot_threads"] => (NODES, None, *what, [].as_slice()),
+            ["_cluster", "nodes", filter, what @ "hot_threads"] => {
+                (NODES, Some(*filter), *what, [].as_slice())
+            }
+            ["_plugins", _, what @ "stats"] => (ASYNC_SEARCH, None, *what, [].as_slice()),
+            ["_plugins", _, "_nodes", filter, what @ "stats"] => {
+                (ASYNC_SEARCH, Some(*filter), *what, [].as_slice())
+            }
+            _ => return None,
+        };
+        Some(Self {
+            base,
+            filter,
+            what,
+            rest,
+        })
+    }
+}
+
+/// The live members that `filter` selects.
+fn members(context: &Context, filter: Option<&str>) -> Vec<Member> {
+    let cluster = &context.cluster;
+    let manager = cluster.manager().map(|member| member.id);
+    let state = cluster.state();
+    let selected = state.live_members().filter(|member| {
+        let is_manager = manager.as_ref() == Some(&member.id);
+        filter.is_none_or(|list| {
+            crate::nodes::selects_member(member, is_manager, &cluster.local.id, list)
+        })
+    });
+    selected.cloned().collect()
+}
+
+/// Runs what a request asks of nodes on each one it selects.
 pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let path = parts.uri.path().trim_start_matches('/');
     let segments: Vec<&str> = path.split('/').collect();
-    let (base, filter, rest) = match segments.as_slice() {
-        ["_nodes", "stats", rest @ ..] => ("/_nodes", None, rest),
-        ["_nodes", filter, "stats", rest @ ..] => ("/_nodes", Some(*filter), rest),
-        ["_plugins", _, "stats"] => (ASYNC_SEARCH, None, [].as_slice()),
-        ["_plugins", _, "_nodes", filter, "stats"] => (ASYNC_SEARCH, Some(*filter), [].as_slice()),
-        _ => return run_here(context, Request::from_parts(parts, body)).await,
+    let Some(Asked {
+        base,
+        filter,
+        what,
+        rest,
+    }) = Asked::of(&segments)
+    else {
+        return run_here(context, Request::from_parts(parts, body)).await;
+    };
+    let Ok(body) = to_bytes(body, usize::MAX).await else {
+        return StatusCode::BAD_REQUEST.into_response();
     };
     let rest = rest
         .iter()
@@ -39,22 +106,11 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
         .map(|query| format!("?{query}"))
         .unwrap_or_default();
     let cluster = &context.cluster;
-    let manager = cluster.manager().map(|member| member.id);
-    let state = cluster.state();
-    let selected: Vec<_> = state
-        .live_members()
-        .filter(|member| {
-            let is_manager = manager.as_ref() == Some(&member.id);
-            filter.is_none_or(|list| {
-                crate::nodes::selects_member(member, is_manager, &cluster.local.id, list)
-            })
-        })
-        .cloned()
-        .collect();
+    let selected = members(context, filter);
     let answers = futures_util::future::join_all(selected.iter().map(|member| {
-        let mut request = Request::new(Body::empty());
+        let mut request = Request::new(Body::from(body.clone()));
         *request.method_mut() = parts.method.clone();
-        *request.uri_mut() = format!("{base}/{}/stats{rest}{query}", member.id)
+        *request.uri_mut() = format!("{base}/{}/{what}{rest}{query}", member.id)
             .parse()
             .unwrap_or_default();
         *request.headers_mut() = parts.headers.clone();
@@ -68,12 +124,15 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
         }
     }))
     .await;
+    if what == "hot_threads" {
+        return texts(context, Request::from_parts(parts, Body::empty()), answers).await;
+    }
     let mut merged: Option<Value> = None;
     let mut failed = 0;
     for answer in answers {
         if answer.status().is_client_error() {
             // A bad metric or parameter: this node's own answer to the request as sent, with its path.
-            let mut request = Request::from_parts(parts, Body::empty());
+            let mut request = Request::from_parts(parts, Body::from(body));
             request.headers_mut().remove(header::CONTENT_LENGTH);
             return run_here(context, request).await;
         }
@@ -92,7 +151,7 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
     }
     let Some(mut merged) = merged else {
         // Nothing selected (or nobody answered): this node's own answer, with its errors.
-        let mut request = Request::from_parts(parts, Body::empty());
+        let mut request = Request::from_parts(parts, Body::from(body));
         request.headers_mut().remove(header::CONTENT_LENGTH);
         return run_here(context, request).await;
     };
@@ -117,4 +176,25 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
         *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
     }
     response.into_response()
+}
+
+/// The texts of `answers` one after the other; this node's own answer to `request` when one is refused. A node that does
+/// not answer is left out, as in OpenSearch.
+async fn texts(context: &Arc<Context>, request: Request, answers: Vec<Response>) -> Response {
+    if answers.is_empty()
+        || answers
+            .iter()
+            .any(|answer| answer.status().is_client_error())
+    {
+        return run_here(context, request).await;
+    }
+    let mut all = Vec::new();
+    for answer in answers {
+        if answer.status().is_success()
+            && let Ok(text) = to_bytes(answer.into_body(), usize::MAX).await
+        {
+            all.extend_from_slice(&text);
+        }
+    }
+    ([(header::CONTENT_TYPE, "text/plain; charset=UTF-8")], all).into_response()
 }

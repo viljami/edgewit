@@ -123,6 +123,19 @@ impl IndexMeta {
         })
     }
 
+    /// Has the updateable analyzers read their files again.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Analyzers::refreshed`].
+    pub(super) fn refresh_analyzers(&mut self) -> Result<(), IndexError> {
+        if self.mappings.analyzers.updateable().next().is_none() {
+            return Ok(());
+        }
+        let refreshed = self.mappings.analyzers.refreshed(&self.settings.analysis)?;
+        self.mappings.bind(&refreshed)
+    }
+
     /// [`Self::rebuild_analyzers`], with the rules of synonyms sets that may be new.
     pub(super) fn read_synonyms(&mut self) -> Result<(), IndexError> {
         self.rebuild(Differences::NEW_SYNONYMS)

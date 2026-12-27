@@ -13,7 +13,7 @@ use edgewit_core::{
     catalog::glob_matches,
     units::{TIME_UNITS, bytes_text, nanos_text},
 };
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::{error::OpenSearchError, params, render};
 
@@ -154,6 +154,10 @@ pub(super) struct Table {
     pub(super) columns: &'static [Column],
 }
 
+/// The token of the page after a page; none after the last.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Next(pub Option<String>);
+
 /// A column an answer shows, under the name `h` gives it.
 type Shown<'a> = (&'static Column, &'a str);
 
@@ -195,6 +199,17 @@ impl Table {
         rows: &[R],
         cell: impl Fn(&R, &str) -> Option<Cell>,
     ) -> Result<Response, Response> {
+        self.page(query, rows, cell, None)
+    }
+
+    /// [`Self::answer`], which ends with where the next page starts when it is a page of `_list`.
+    pub(super) fn page<R>(
+        &self,
+        query: &[(String, String)],
+        rows: &[R],
+        cell: impl Fn(&R, &str) -> Option<Cell>,
+        next: Option<&Next>,
+    ) -> Result<Response, Response> {
         let format = format(query)?;
         let columns = self.shown(params::last(query, "h"))?;
         let keys = self.keys(params::last(query, "s"))?;
@@ -217,8 +232,23 @@ impl Table {
         };
         let rows: Vec<Vec<Option<String>>> = sorted.into_iter().map(row).collect();
         Ok(match format {
-            Format::Json { pretty } => render::json(&json_rows(&columns, &rows), pretty),
-            Format::Text { header } => plain(text(&columns, rows, header)),
+            Format::Json { pretty } => {
+                let rows = json_rows(&columns, &rows);
+                let body = match next {
+                    Some(Next(token)) => json!({"next_token": token, self.api: rows}),
+                    None => rows,
+                };
+                render::json(&body, pretty)
+            }
+            Format::Text { header } => {
+                let mut body = text(&columns, rows, header);
+                if let Some(Next(token)) = next {
+                    body.push_str("next_token ");
+                    body.push_str(token.as_deref().unwrap_or("null"));
+                    body.push('\n');
+                }
+                plain(body)
+            }
         })
     }
 

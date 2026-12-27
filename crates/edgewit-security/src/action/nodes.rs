@@ -4,10 +4,14 @@ use super::{Access, UNCLASSIFIED, cluster};
 
 /// The action of `/_nodes` and `rest`.
 pub(super) fn action(rest: &[&str]) -> Access {
-    cluster(&[if rest.contains(&"stats") {
-        "cluster:monitor/nodes/stats"
-    } else {
-        "cluster:monitor/nodes/info"
+    cluster(&[match rest {
+        ["reload_secure_settings"] | [_, "reload_secure_settings"] => {
+            "cluster:admin/nodes/reload_secure_settings"
+        }
+        _ if rest.contains(&"stats") => "cluster:monitor/nodes/stats",
+        _ if rest.contains(&"usage") => "cluster:monitor/nodes/usage",
+        ["hot_threads"] | [_, "hot_threads"] => "cluster:monitor/nodes/hot_threads",
+        _ => "cluster:monitor/nodes/info",
     }])
 }
 

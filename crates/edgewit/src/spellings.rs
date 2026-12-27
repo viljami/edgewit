@@ -1,5 +1,5 @@
 //! OpenSearch's other names for a request, before anything reads its path (ADR 0237): `_mappings` is `_mapping`, a `POST` to
-//! an index's `_mapping` is a `PUT`, and `/_settings` is `/_all/_settings`.
+//! an index's `_mapping` is a `PUT`, `/_settings` is `/_all/_settings`, and `hotthreads` is `hot_threads`.
 
 use std::borrow::Cow;
 
@@ -43,6 +43,14 @@ fn spelled(method: &Method, uri: &Uri) -> Option<(Method, Uri)> {
         }
         ["_settings", names] if method == Method::GET => {
             (method, format!("_all/_settings/{names}").into())
+        }
+        ["_nodes", .., "hotthreads"] | ["_cluster", "nodes", .., "hotthreads"]
+            if method == Method::GET =>
+        {
+            (
+                method,
+                format!("{}hot_threads", path.trim_end_matches("hotthreads")).into(),
+            )
         }
         _ => return None,
     };

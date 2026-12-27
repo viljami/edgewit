@@ -60,6 +60,10 @@ pub struct Node {
     pub schedules: Arc<std::sync::Mutex<()>>,
     /// How often the Search Relevance Workbench did something.
     pub relevance: Arc<crate::relevance::Counts>,
+    /// What the API of the saved objects of Dashboards counts.
+    pub observability: Arc<crate::observability::counts::Counts>,
+    /// How often each API was called (ADR 0397).
+    pub usage: Arc<crate::nodes::usage::Usage>,
     /// What learning to rank (ADR 0347) counts.
     pub ltr: Arc<crate::ltr::Counts>,
     /// The API of the whole cluster, for the requests of the node itself. The job of the detectors owns it.
@@ -112,9 +116,11 @@ impl Default for Node {
             alerting: Arc::default(),
             transforms: Arc::default(),
             detectors: Arc::new(crate::detectors::Detectors::new()),
+            usage: Arc::default(),
             ltr: Arc::default(),
             schedules: Arc::default(),
             relevance: Arc::default(),
+            observability: Arc::default(),
             api: Arc::default(),
             remotes: Arc::default(),
             settings: Arc::default(),
@@ -178,9 +184,11 @@ impl Node {
             alerting: Arc::default(),
             transforms: Arc::default(),
             detectors: Arc::new(crate::detectors::Detectors::new()),
+            usage: Arc::default(),
             ltr: Arc::default(),
             schedules: Arc::default(),
             relevance: Arc::default(),
+            observability: Arc::default(),
             api: Arc::default(),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,

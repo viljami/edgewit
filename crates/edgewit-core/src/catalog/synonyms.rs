@@ -98,6 +98,25 @@ impl Catalog {
     }
 }
 
+impl Catalog {
+    /// Has the updateable analyzers of the index `name` read their files again, or changes nothing. Gives the index as
+    /// it is now.
+    ///
+    /// # Errors
+    ///
+    /// `index_not_found_exception`, and the errors of an analyzer that cannot be built.
+    pub(crate) fn refresh_analyzers(&self, name: &str) -> Result<IndexMeta, IndexError> {
+        let mut indices = self.lock();
+        let mut meta = indices
+            .get(name)
+            .cloned()
+            .ok_or_else(|| IndexError::not_found(name))?;
+        meta.refresh_analyzers()?;
+        indices.insert(name.to_owned(), meta.clone());
+        Ok(meta)
+    }
+}
+
 /// Has the new and the changed indices of `next` read `sets`.
 ///
 /// # Errors

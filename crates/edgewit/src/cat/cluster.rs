@@ -12,7 +12,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::state::{Kind, ShardState};
-use edgewit_core::{catalog::IndexMeta, engine::Engine};
+use edgewit_core::{
+    catalog::{IndexMeta, with_hidden},
+    engine::Engine,
+};
 
 use super::{
     columns::{HEALTH, NODES, SHARDS},
@@ -149,9 +152,9 @@ pub(crate) fn host_of(address: &str) -> String {
 /// One copy of a shard: what it is for, its state, its node when it has one, and its documents and size when
 /// that node reports them.
 #[derive(Clone)]
-struct ShardCopy {
-    meta: IndexMeta,
-    shard: u32,
+pub(super) struct ShardCopy {
+    pub(super) meta: IndexMeta,
+    pub(super) shard: u32,
     kind: Kind,
     state: &'static str,
     placed: Option<Placed>,
@@ -183,8 +186,19 @@ pub async fn shards_all(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    let every = edgewit_core::catalog::with_hidden("_all");
-    shards(engine, &node, cluster, every, &uri, &query).await
+    if let Some(help) = SHARDS.check(&uri, &query, &["bytes"])? {
+        return Ok(help);
+    }
+    let every = with_hidden("_all");
+    let metas = engine.catalog().list().into_iter();
+    let closed: Vec<ShardCopy> = metas
+        .filter(|meta| meta.closed)
+        .flat_map(|meta| closed_copies(&meta))
+        .collect();
+    let mut copies = copies_of(engine, &node, cluster, every).await?;
+    copies.extend(closed);
+    in_order(&mut copies);
+    SHARDS.answer(&query, &copies, shard_cell)
 }
 
 /// Handles `GET /_cat/shards/{index}`: the shard copies of the indices an expression resolves to.
@@ -206,20 +220,25 @@ pub async fn shards_some(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    shards(engine, &node, cluster, index, &uri, &query).await
+    if let Some(help) = SHARDS.check(&uri, &query, &["bytes"])? {
+        return Ok(help);
+    }
+    let copies = copies_of(engine, &node, cluster, index).await?;
+    SHARDS.answer(&query, &copies, shard_cell)
 }
 
-async fn shards(
+/// Orders `copies` as OpenSearch does: by index and shard, the primary before its replicas.
+fn in_order(copies: &mut [ShardCopy]) {
+    copies.sort_by(|a, b| (&a.meta.name, a.shard, a.kind).cmp(&(&b.meta.name, b.shard, b.kind)));
+}
+
+/// The shard copies of the open indices that `expr` resolves to, in OpenSearch's order.
+pub(super) async fn copies_of(
     engine: Arc<Engine>,
     node: &Node,
     cluster: Option<Arc<Cluster>>,
     expr: String,
-    uri: &Uri,
-    query: &[(String, String)],
-) -> Result<Response, Response> {
-    if let Some(help) = SHARDS.check(uri, query, &["bytes"])? {
-        return Ok(help);
-    }
+) -> Result<Vec<ShardCopy>, Response> {
     let mut copies = if let Some(cluster) = cluster {
         cluster_copies(&cluster, engine, &expr).await?
     } else {
@@ -233,13 +252,7 @@ async fn shards(
             engine.catalog().resolve_for(&expr, Level::MetadataRead)?;
             for (meta, shard) in engine.targets(&expr)? {
                 let stats = Figures::of(&shard);
-                let missing = |kind, count: u32| {
-                    let missing = copy(&meta, shard.number(), kind, "UNASSIGNED", None, None);
-                    (0..count).map(move |_| missing.clone())
-                };
-                copies.extend(missing(Kind::Replica, meta.settings.number_of_replicas));
-                let search = meta.settings.number_of_search_replicas();
-                copies.extend(missing(Kind::Search, search));
+                copies.extend(missing_replicas(&meta, shard.number()));
                 copies.push(copy(
                     &meta,
                     shard.number(),
@@ -253,25 +266,27 @@ async fn shards(
         })
         .await?
     };
-    // OpenSearch lists by index and shard, the primary before its replicas.
-    copies.sort_by(|a, b| (&a.meta.name, a.shard, a.kind).cmp(&(&b.meta.name, b.shard, b.kind)));
-    SHARDS.answer(query, &copies, |copy, column| {
-        Some(match column {
-            "index" => copy.meta.name.as_str().into(),
-            "shard" => Cell::Number(copy.shard.into()),
-            "prirep" => match copy.kind {
-                Kind::Primary => "p",
-                Kind::Replica => "r",
-                Kind::Search => "s",
-            }
-            .into(),
-            "state" => copy.state.into(),
-            "docs" => Cell::Number(copy.figures?.docs),
-            "store" => Cell::Bytes(copy.figures?.bytes),
-            "ip" => copy.placed.as_ref()?.ip.as_str().into(),
-            "id" => copy.placed.as_ref()?.id.as_str().into(),
-            _ => copy.placed.as_ref()?.node.as_str().into(),
-        })
+    in_order(&mut copies);
+    Ok(copies)
+}
+
+/// What `copy` shows in `column`.
+pub(super) fn shard_cell(copy: &ShardCopy, column: &str) -> Option<Cell> {
+    Some(match column {
+        "index" => copy.meta.name.as_str().into(),
+        "shard" => Cell::Number(copy.shard.into()),
+        "prirep" => match copy.kind {
+            Kind::Primary => "p",
+            Kind::Replica => "r",
+            Kind::Search => "s",
+        }
+        .into(),
+        "state" => copy.state.into(),
+        "docs" => Cell::Number(copy.figures?.docs),
+        "store" => Cell::Bytes(copy.figures?.bytes),
+        "ip" => copy.placed.as_ref()?.ip.as_str().into(),
+        "id" => copy.placed.as_ref()?.id.as_str().into(),
+        _ => copy.placed.as_ref()?.node.as_str().into(),
     })
 }
 
@@ -330,6 +345,27 @@ async fn cluster_copies(
         }
     }
     Ok(copies)
+}
+
+/// The replicas of a shard of `meta`, which one node cannot assign.
+fn missing_replicas(meta: &IndexMeta, shard: u32) -> impl Iterator<Item = ShardCopy> {
+    let missing = move |kind, count: u32| {
+        let missing = copy(meta, shard, kind, "UNASSIGNED", None, None);
+        (0..count).map(move |_| missing.clone())
+    };
+    let settings = &meta.settings;
+    let replicas = missing(Kind::Replica, settings.number_of_replicas);
+    replicas.chain(missing(Kind::Search, settings.number_of_search_replicas()))
+}
+
+/// The copies of a closed index, which no node has open.
+pub(super) fn closed_copies(meta: &IndexMeta) -> Vec<ShardCopy> {
+    let shards = 0..meta.settings.number_of_shards;
+    let copies = shards.flat_map(|shard| {
+        let primary = copy(meta, shard, Kind::Primary, "UNASSIGNED", None, None);
+        std::iter::once(primary).chain(missing_replicas(meta, shard))
+    });
+    copies.collect()
 }
 
 fn copy(
