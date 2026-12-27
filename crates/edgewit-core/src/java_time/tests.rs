@@ -4,7 +4,7 @@ use std::fmt::Write;
 
 use rstest::rstest;
 
-use super::{Locale, Parsed, Pattern, PatternError};
+use super::{Locale, Parsed, Pattern, PatternError, zoned};
 use crate::{aggs::zone::Zone, date_format::Fill, moment::Moment};
 
 #[rstest]
@@ -368,4 +368,15 @@ fn a_zone_without_a_name_is_written_as_its_offset() {
         .format(1_746_493_445_000, &Zone::parse("Europe/Helsinki").unwrap());
 
     assert_eq!(written, "GMT+03:00 Europe/Helsinki");
+}
+
+#[rstest]
+#[case::utc("1970-01-01T00:00:01.234Z", Some(1234))]
+#[case::offset("1970-01-01T01:00:01+01:00", Some(1000))]
+#[case::no_offset("1970-01-01T00:00:01", None)]
+#[case::no_time("1970-01-01", None)]
+#[case::space("1970-01-01 00:00:01Z", None)]
+#[case::text("T", None)]
+fn a_time_with_an_offset_is_read(#[case] text: &str, #[case] millis: Option<i64>) {
+    assert_eq!(zoned(text), millis);
 }

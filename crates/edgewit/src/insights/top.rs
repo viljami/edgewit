@@ -62,3 +62,6 @@ impl Top {
         self.current.iter().chain(&self.before)
     }
 }
+
+#[cfg(test)]
+mod tests;

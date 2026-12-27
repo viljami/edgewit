@@ -45,6 +45,16 @@ use super::{Access, classify};
 #[case::stats_of_node("GET", "/_wlm/n/stats/g", "monitor/wlm/stats")]
 #[case::table("GET", "/_list/wlm_stats", "monitor/wlm/stats")]
 #[case::table_of_node("GET", "/_list/wlm_stats/n/stats/g", "monitor/wlm/stats")]
+#[case::top(
+    "GET",
+    "/_insights/top_queries",
+    "admin/opensearch/insights/top_queries"
+)]
+#[case::top_of_node(
+    "GET",
+    "/_insights/top_queries/n",
+    "admin/opensearch/insights/top_queries"
+)]
 fn a_request_on_workload_groups_or_rules_has_an_action(
     #[case] method: &str,
     #[case] path: &str,

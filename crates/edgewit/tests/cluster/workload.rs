@@ -199,3 +199,41 @@ async fn free(cluster: &Cluster, at: usize, id: &str) {
     }
     panic!("the place was never given back");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_is_among_the_top_ones_with_its_cost_on_each_node() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    cluster.logs(LOGS).await;
+    let (status, _) = cluster
+        .call(at, Method::POST, "/logs/_search", Some(r#"{"size":7}"#))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let nodes = cluster.get(at, "/_nodes").await;
+    // Any node shows the searches of all.
+    for asked in 0..4 {
+        let shown = cluster.get(asked, "/_insights/top_queries").await;
+        let records = shown["top_queries"].as_array().expect("a list");
+        let found: Vec<&Value> = records
+            .iter()
+            .filter(|record| record["source"] == r#"{"size":7}"#)
+            .collect();
+        let [record] = found.as_slice() else {
+            panic!("{shown}");
+        };
+        let name = &nodes["nodes"][record["node_id"].as_str().expect("a node")]["name"];
+        assert_eq!(name, "c1");
+        let usages = record["task_resource_usages"].as_array().expect("a list");
+        let nanos = usages
+            .iter()
+            .filter_map(|usage| usage["taskResourceUsage"]["cpu_time_in_nanos"].as_u64());
+        assert_eq!(record["measurements"]["cpu"]["number"], nanos.sum::<u64>());
+        // The node that was asked has no data.
+        assert!(
+            usages
+                .iter()
+                .any(|usage| usage["nodeId"] != record["node_id"]),
+            "{usages:?}"
+        );
+    }
+}

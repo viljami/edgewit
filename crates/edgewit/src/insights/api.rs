@@ -164,3 +164,6 @@ async fn shown(
     let answer = json!({"top_queries": shown});
     Ok(render::json(&answer, render::is_pretty(query)?))
 }
+
+#[cfg(test)]
+mod tests;

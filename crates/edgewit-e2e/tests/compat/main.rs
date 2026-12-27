@@ -149,6 +149,7 @@ mod ingest_geoip;
 mod ingest_parsers;
 mod ingest_processors;
 mod ingest_user_agent;
+mod insights;
 mod intervals;
 mod ip;
 mod ip2geo;

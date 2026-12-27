@@ -57,3 +57,19 @@ fn a_search_inside_another_has_its_own_meter() {
     });
     assert_eq!((outer.bytes(), inner.bytes()), (3, 10));
 }
+
+#[test]
+fn a_search_knows_what_it_cost_so_far() {
+    assert_eq!(so_far(), (0, 0), "no search runs");
+    measured(Arc::default(), || {
+        let before = so_far();
+        note(5);
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_millis(20) {
+            std::hint::spin_loop();
+        }
+        let after = so_far();
+        assert_eq!((before.1, after.1), (0, 5));
+        assert!(after.0 > before.0, "{before:?} {after:?}");
+    });
+}

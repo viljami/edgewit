@@ -189,3 +189,6 @@ fn part(usage: &Usage) -> Value {
         "taskResourceUsage": {"cpu_time_in_nanos": usage.nanos, "memory_in_bytes": usage.bytes},
     })
 }
+
+#[cfg(test)]
+mod tests;
