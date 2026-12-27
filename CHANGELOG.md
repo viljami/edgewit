@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [23.10.0](https://github.com/viljami/edgewit/compare/v23.9.0...v23.10.0) - 2026-12-27
+
+### Added
+
+- _source in mappings, hidden aliases
+
+### Changed
+
+- whether a pattern reaches inside a field, in two conditions
+
 ## [23.9.0](https://github.com/viljami/edgewit/compare/v23.8.0...v23.9.0) - 2026-12-27
 
 ### Added
