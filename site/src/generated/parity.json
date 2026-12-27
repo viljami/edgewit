@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 652,
+	"served": 657,
 	"areas": [
 		{
 			"area": "core",
@@ -90,8 +90,17 @@
 		{
 			"area": "geospatial",
 			"total": 8,
-			"served": 8,
-			"missing": []
+			"served": 0,
+			"missing": [
+				"GET /_plugins/geospatial/_upload/stats",
+				"POST /_plugins/geospatial/geojson/_upload",
+				"PUT /_plugins/geospatial/geojson/_upload",
+				"GET /_plugins/geospatial/ip2geo/datasource",
+				"DELETE /_plugins/geospatial/ip2geo/datasource/{name}",
+				"GET /_plugins/geospatial/ip2geo/datasource/{name}",
+				"PUT /_plugins/geospatial/ip2geo/datasource/{name}",
+				"PUT /_plugins/geospatial/ip2geo/datasource/{name}/_settings"
+			]
 		},
 		{
 			"area": "indices",
@@ -155,13 +164,8 @@
 		{
 			"area": "list",
 			"total": 9,
-			"served": 5,
-			"missing": [
-				"GET /_list/wlm_stats",
-				"GET /_list/wlm_stats/stats/{workload_group_id}",
-				"GET /_list/wlm_stats/{node_id}/stats",
-				"GET /_list/wlm_stats/{node_id}/stats/{workload_group_id}"
-			]
+			"served": 9,
+			"missing": []
 		},
 		{
 			"area": "ltr",
@@ -370,18 +374,8 @@
 		{
 			"area": "wlm",
 			"total": 9,
-			"served": 0,
-			"missing": [
-				"GET /_wlm/stats",
-				"GET /_wlm/stats/{workload_group_id}",
-				"GET /_wlm/workload_group",
-				"PUT /_wlm/workload_group",
-				"DELETE /_wlm/workload_group/{name}",
-				"GET /_wlm/workload_group/{name}",
-				"PUT /_wlm/workload_group/{name}",
-				"GET /_wlm/{node_id}/stats",
-				"GET /_wlm/{node_id}/stats/{workload_group_id}"
-			]
+			"served": 9,
+			"missing": []
 		}
 	]
 }

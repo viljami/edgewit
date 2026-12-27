@@ -19,7 +19,8 @@ curl 'localhost:9200/shop/_search?filter_path=profile' -H 'content-type: applica
 }'
 ```
 
-A search that is slow because it reads a lot can [run while you do something else](../long-searches/).
+A search that is slow because it reads a lot can [run while you do something else](../long-searches/), and a group for it keeps it from
+[slowing down the others](../sharing-a-node/) (vNEXT).
 
 ## The query
 
