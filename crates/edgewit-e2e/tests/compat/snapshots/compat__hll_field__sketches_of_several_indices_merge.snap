@@ -1,0 +1,312 @@
+---
+source: crates/edgewit-e2e/tests/compat/hll_field.rs
+expression: found
+---
+[
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID-a",
+      "shards_acknowledged": true
+    },
+    "body": {
+      "mappings": {
+        "properties": {
+          "h": {
+            "precision": 4,
+            "type": "hll"
+          }
+        }
+      }
+    },
+    "request": "PUT /ID-a",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID-a",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "body": {
+      "h": "BAACAAAAAgAAAAQ="
+    },
+    "request": "PUT /ID-a/_doc/1?refresh=true",
+    "status": 201
+  },
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID-b",
+      "shards_acknowledged": true
+    },
+    "body": {
+      "mappings": {
+        "properties": {
+          "h": {
+            "precision": 4,
+            "type": "hll"
+          }
+        }
+      }
+    },
+    "request": "PUT /ID-b",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID-b",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "body": {
+      "h": "BAACAAAABAAAAAY="
+    },
+    "request": "PUT /ID-b/_doc/1?refresh=true",
+    "status": 201
+  },
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID-c",
+      "shards_acknowledged": true
+    },
+    "body": {
+      "mappings": {
+        "properties": {
+          "h": {
+            "precision": 5,
+            "type": "hll"
+          }
+        }
+      }
+    },
+    "request": "PUT /ID-c",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID-c",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "body": {
+      "h": "BQABAAAAAg=="
+    },
+    "request": "PUT /ID-c/_doc/1?refresh=true",
+    "status": 201
+  },
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID-d",
+      "shards_acknowledged": true
+    },
+    "body": {
+      "mappings": {
+        "properties": {
+          "h": {
+            "type": "keyword"
+          }
+        }
+      }
+    },
+    "request": "PUT /ID-d",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID-d",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "body": {
+      "h": "x"
+    },
+    "request": "PUT /ID-d/_doc/1?refresh=true",
+    "status": 201
+  },
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID-e",
+      "shards_acknowledged": true
+    },
+    "body": {
+      "mappings": {
+        "properties": {
+          "h": {
+            "precision": 5,
+            "type": "hll"
+          }
+        }
+      }
+    },
+    "request": "PUT /ID-e",
+    "status": 200
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "x": {
+          "value": 3
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      }
+    },
+    "body": {
+      "aggs": {
+        "x": {
+          "cardinality": {
+            "field": "h",
+            "precision_threshold": 3000
+          }
+        }
+      },
+      "size": 0
+    },
+    "request": "POST /ID-a,ID-b/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "Cannot merge HLL++ sketches with different precision: 4 vs 5",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "fetch",
+        "reason": "",
+        "root_cause": [],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "aggs": {
+        "x": {
+          "cardinality": {
+            "field": "h",
+            "precision_threshold": 3000
+          }
+        }
+      },
+      "size": 0
+    },
+    "request": "POST /ID-a,ID-c/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "Cannot merge HLL++ sketches with different precision: 4 vs 14",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "fetch",
+        "reason": "",
+        "root_cause": [],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "aggs": {
+        "x": {
+          "cardinality": {
+            "field": "h",
+            "precision_threshold": 3000
+          }
+        }
+      },
+      "size": 0
+    },
+    "request": "POST /ID-a,ID-d/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "x": {
+          "value": 3
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      }
+    },
+    "body": {
+      "aggs": {
+        "x": {
+          "cardinality": {
+            "field": "h",
+            "precision_threshold": 1
+          }
+        }
+      },
+      "size": 0
+    },
+    "request": "POST /ID-a,ID-d/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "x": {
+          "value": 2
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "body": {
+      "aggs": {
+        "x": {
+          "cardinality": {
+            "field": "h",
+            "precision_threshold": 3000
+          }
+        }
+      },
+      "size": 0
+    },
+    "request": "POST /ID-a,ID-e/_search",
+    "status": 200
+  }
+]

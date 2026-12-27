@@ -393,7 +393,9 @@ mod walk;
 pub use coerce::coerce;
 pub use completions::{check_contexts, completions};
 pub use conflicts::Conflicts;
-pub use doc_values::{fielddata_disabled, mapped_name, no_fielddata, with_doc_values};
+pub use doc_values::{
+    fielddata_disabled, mapped_name, no_fielddata, no_sketched_values, with_doc_values,
+};
 pub(crate) use multi::seen;
 
 #[cfg(test)]

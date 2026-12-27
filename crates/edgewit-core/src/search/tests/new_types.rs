@@ -22,6 +22,7 @@ fn typed() -> Items {
         "t": {"type": "text"},
         "b": {"type": "binary", "doc_values": true, "store": true},
         "kept": {"type": "binary"},
+        "h": {"type": "hll"},
         "off": {"type": "keyword", "index": false, "doc_values": false},
         "o": {"properties": {"n": {"type": "long"}}},
     }}))
@@ -149,6 +150,12 @@ fn binary_values_are_in_the_order_of_their_bytes(typed: Items) {
 #[case::terms(json!({"terms": {"b": ["AQ"]}}), "Binary fields do not support searching")]
 #[case::not_kept(json!({"term": {"kept": "AQ"}}), "Binary fields do not support searching")]
 #[case::range(json!({"range": {"b": {"gte": "AQ"}}}), "Field [b] of type [binary] does not support range queries")]
+#[case::phrase(json!({"match_phrase": {"b": "a b"}}), "field:[b] was indexed without position data; cannot run PhraseQuery")]
+#[case::sketch(json!({"term": {"h": "AQ"}}), "Term queries are not supported on [hll] fields")]
+#[case::one_word(json!({"match_phrase": {"b": "a"}}), "Binary fields do not support searching")]
+#[case::words_of_an_analyzer(json!({"match_phrase": {"b": {"query": "a b", "analyzer": "keyword"}}}), "Binary fields do not support searching")]
+#[case::phrase_prefix(json!({"match_phrase_prefix": {"b": "a b"}}), "field:[b] was indexed without position data; cannot run PhraseQuery")]
+#[case::one_prefix(json!({"match_phrase_prefix": {"b": "a"}}), "Can only use phrase prefix queries on text fields - not on [b] which is of type [binary]")]
 #[case::neither_indexed_nor_listed(json!({"term": {"off": "x"}}), "it is both not indexed, and does not have doc_values enabled.")]
 fn some_fields_are_not_searched(typed: Items, #[case] query: Value, #[case] reason: &str) {
     let error = typed.search(&json!({ "query": query })).unwrap_err();
@@ -159,6 +166,7 @@ fn some_fields_are_not_searched(typed: Items, #[case] query: Value, #[case] reas
 #[rstest]
 #[case::unbounded_range(json!({"range": {"b": {}}}), &["1", "2", "3"])]
 #[case::exists(json!({"exists": {"field": "b"}}), &["1", "2", "3"])]
+#[case::phrase_if_it_can_be(json!({"multi_match": {"query": "a b", "fields": ["b"], "type": "phrase_prefix", "lenient": true}}), &[])]
 #[case::only_kept(json!({"exists": {"field": "kept"}}), &[])]
 #[case::range_of_an_object(json!({"range": {"o": {"gte": 1}}}), &[])]
 fn bytes_are_there_or_not(typed: Items, #[case] query: Value, #[case] expected: &[&str]) {
@@ -169,6 +177,7 @@ fn bytes_are_there_or_not(typed: Items, #[case] query: Value, #[case] expected: 
 #[case::flat_object(json!({"fields": [{"field": "f.a", "format": "x"}]}), "Field [f.a] of type [flat_object] doesn't support formats.")]
 #[case::binary(json!({"fields": [{"field": "b", "format": "x"}]}), "Field [b] doesn't support formats.")]
 #[case::whole_object(json!({"sort": ["f"]}), "Field [f] of type [flat_object] does not support doc_value in root field")]
+#[case::sketch(json!({"sort": ["h"]}), "Sorting is not supported on [hll] fields")]
 #[case::alias(json!({"sort": ["whole"]}), "Field [f] of type [flat_object] does not support doc_value in root field")]
 fn what_they_do_not_show_is_refused(typed: Items, #[case] body: Value, #[case] reason: &str) {
     let error = typed.search(&body).unwrap_err();

@@ -278,12 +278,14 @@ pub fn field_cell(kind: &FieldType, value: &Value) -> Value {
             Value::Null,
             |point| json!({"lat": point.lat, "lon": point.lon}),
         ),
-        FieldType::Keyword | FieldType::Text(_) | FieldType::Ip | FieldType::Binary(_) => {
-            match value {
-                Value::String(_) | Value::Null | Value::Object(_) => value.clone(),
-                other => other.to_string().into(),
-            }
-        }
+        FieldType::Keyword
+        | FieldType::Text(_)
+        | FieldType::Ip
+        | FieldType::Binary(_)
+        | FieldType::Hll(_) => match value {
+            Value::String(_) | Value::Null | Value::Object(_) => value.clone(),
+            other => other.to_string().into(),
+        },
         FieldType::Boolean
         | FieldType::Object(_)
         | FieldType::FlatObject

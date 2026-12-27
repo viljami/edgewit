@@ -49,7 +49,7 @@ Still missing:
 
 | Missing | Note |
 |---|---|
-| Field types `derived`, `semantic`, `sparse_vector` and `star_tree` | `xy_point` and `xy_shape` are done (22.8.0, ADR 0298) |
+| Field types `derived`, `semantic`, `sparse_vector` and `star_tree` | `xy_point` and `xy_shape` are done (22.8.0, ADR 0298), and `hll` (vNEXT, ADR 0394) |
 | The filters `condition` and `predicate_token_filter`, and `type: scripted` in `index.similarity`, which need Painless | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155); every stemmer and `dictionary_decompounder` in 10.0.0 (ADR 0201); `min_hash` in 19.7.0 (ADR 0266), `hunspell` (ADR 0267) and word lists from files (ADR 0268) in 19.8.0, `hyphenation_decompounder` (ADR 0269) in 19.9.0, `delimited_payload`, `delimited_term_freq` and `type_as_payload` (ADR 0270) and `concatenate_graph` (ADR 0271) in 19.10.0 |
 | Queries: `script_score` with `painless` | `hybrid` is done (22.5.0, ADR 0296), `neural` in 22.7.0 (ADR 0341), `neural_sparse` in 22.9.0 (ADR 0344), `rank_feature` is done (14.6.0, ADR 0233), `percolate` in 14.13.0 (ADR 0240), `intervals` in 15.4.0 (ADR 0245), `span_*` in 16.1.0 (ADR 0246), `more_like_this` in 16.3.0 (ADR 0249), `distance_feature` and `terms` with values from documents in 17.1.0 (ADR 0251). `knn`, and `script_score` with `knn_score`, are done (12.1.0, ADR 0187) |
 | Aggregations: `scripted_metric` | `hdr` percentiles, and grids and `geo_bounds` on `geo_shape`, are done (23.6.0, ADR 0356), `geohex_grid` too (22.8.0, ADR 0299). `composite` has `missing_bucket` and `missing_order` since 15.2.0 (ADR 0244), `geotile_grid` as a source since 19.4.0 (ADR 0263), and orders addresses as numbers (ADR 0242). `children` and `parent` are done (14.9.0, ADR 0232) |
@@ -84,7 +84,6 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | On-behalf-of tokens | API keys are in (3.45.0, ADR 0089), in a cluster too (3.45.0, ADR 0099) |
 | `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in 3.45.0, and `COMPLIANCE_EXTERNAL_CONFIG` in 10.0.0 (ADR 0076) |
 | `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/migrate`, `api/validate` | "no handler found", like any unknown path. `api/securityconfig` and `api/cache` are done (23.9.0, ADR 0364) |
-| Searching a point in time with permissions on its own indices only | A `pit` search runs on `/_search` and needs `indices:data/read/search` on every index; OpenSearch checks the point in time's indices (ADR 0039) |
 
 ## 7. Accepted without effect
 

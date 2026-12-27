@@ -1,0 +1,622 @@
+---
+source: crates/edgewit-e2e/tests/compat/hll_field.rs
+expression: found
+---
+[
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID",
+      "shards_acknowledged": true
+    },
+    "body": {
+      "mappings": {
+        "properties": {
+          "h": {
+            "meta": {
+              "unit": "x"
+            },
+            "precision": 4,
+            "type": "hll"
+          }
+        }
+      }
+    },
+    "request": "PUT /ID",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "precision must be between 4 and 18, got: 3",
+        "root_cause": [
+          {
+            "reason": "precision must be between 4 and 18, got: 3",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "precision": {
+          "precision": 3,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "precision must be between 4 and 18, got: 19",
+        "root_cause": [
+          {
+            "reason": "precision must be between 4 and 18, got: 19",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "precision": {
+          "precision": 19,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "precision": {
+          "precision": "12",
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "For input string: \"x\"",
+        "root_cause": [
+          {
+            "reason": "For input string: \"x\"",
+            "type": "number_format_exception"
+          }
+        ],
+        "type": "number_format_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "precision": {
+          "precision": "x",
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "12.7 is not an integer value",
+        "root_cause": [
+          {
+            "reason": "12.7 is not an integer value",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "precision": {
+          "precision": 12.7,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "[precision] on mapper [precision] of type [hll] must not have a [null] value",
+        "root_cause": [
+          {
+            "reason": "[precision] on mapper [precision] of type [hll] must not have a [null] value",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "precision": {
+          "precision": null,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "integer overflow",
+        "root_cause": [
+          {
+            "reason": "integer overflow",
+            "type": "arithmetic_exception"
+          }
+        ],
+        "type": "arithmetic_exception"
+      },
+      "status": 500
+    },
+    "body": {
+      "properties": {
+        "precision": {
+          "precision": 99999999999,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 500
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Cannot set [index] on field of type [hll]",
+        "root_cause": [
+          {
+            "reason": "Cannot set [index] on field of type [hll]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "index": {
+          "index": true,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "index": {
+          "index": false,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "index": {
+          "index": "x",
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Cannot set [store] on field of type [hll]",
+        "root_cause": [
+          {
+            "reason": "Cannot set [store] on field of type [hll]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "store": {
+          "store": true,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Cannot disable [doc_values] on field of type [hll]",
+        "root_cause": [
+          {
+            "reason": "Cannot disable [doc_values] on field of type [hll]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "doc_values": {
+          "doc_values": false,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "[doc_values] on mapper [doc_values] of type [hll] must not have a [null] value",
+        "root_cause": [
+          {
+            "reason": "[doc_values] on mapper [doc_values] of type [hll] must not have a [null] value",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "doc_values": {
+          "doc_values": null,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "unknown parameter [null_value] on mapper [null_value] of type [hll]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [null_value] on mapper [null_value] of type [hll]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "null_value": {
+          "null_value": "BAACAAAAAgAAAAQ=",
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "unknown parameter [ignore_malformed] on mapper [ignore_malformed] of type [hll]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [ignore_malformed] on mapper [ignore_malformed] of type [hll]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "ignore_malformed": {
+          "ignore_malformed": true,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "unknown parameter [ignore_above] on mapper [ignore_above] of type [hll]",
+        "root_cause": [
+          {
+            "reason": "unknown parameter [ignore_above] on mapper [ignore_above] of type [hll]",
+            "type": "mapper_parsing_exception"
+          }
+        ],
+        "type": "mapper_parsing_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "ignore_above": {
+          "ignore_above": 3,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "boost": {
+          "boost": 2,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "index_options": {
+          "index_options": "docs",
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "copy_to": {
+          "copy_to": "x",
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "fields": {
+          "fields": {
+            "k": {
+              "type": "keyword"
+            }
+          },
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "body": {
+      "properties": {
+        "h": {
+          "precision": 4,
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Mapper for [h] conflicts with existing mapper:\n\tCannot update parameter [precision] from [4] to [14]",
+        "root_cause": [
+          {
+            "reason": "Mapper for [h] conflicts with existing mapper:\n\tCannot update parameter [precision] from [4] to [14]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "h": {
+          "type": "hll"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "mapper [h] cannot be changed from type [hll] to [binary]",
+        "root_cause": [
+          {
+            "reason": "mapper [h] cannot be changed from type [hll] to [binary]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "properties": {
+        "h": {
+          "type": "binary"
+        }
+      }
+    },
+    "request": "PUT /ID/_mapping",
+    "status": 400
+  },
+  {
+    "answer": {
+      "ID": {
+        "mappings": {
+          "properties": {
+            "boost": {
+              "type": "hll"
+            },
+            "copy_to": {
+              "copy_to": [
+                "x"
+              ],
+              "type": "hll"
+            },
+            "fields": {
+              "fields": {
+                "k": {
+                  "type": "keyword"
+                }
+              },
+              "type": "hll"
+            },
+            "h": {
+              "precision": 4,
+              "type": "hll"
+            },
+            "index": {
+              "type": "hll"
+            },
+            "index_options": {
+              "type": "hll"
+            },
+            "precision": {
+              "precision": 12,
+              "type": "hll"
+            }
+          }
+        }
+      }
+    },
+    "body": null,
+    "request": "GET /ID/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "ID": {
+        "mappings": {
+          "h": {
+            "full_name": "h",
+            "mapping": {
+              "h": {
+                "doc_values": true,
+                "index": false,
+                "meta": {},
+                "precision": 4,
+                "store": false,
+                "type": "hll"
+              }
+            }
+          }
+        }
+      }
+    },
+    "body": null,
+    "request": "GET /ID/_mapping/field/h?include_defaults=true",
+    "status": 200
+  },
+  {
+    "answer": {
+      "fields": {
+        "h": {
+          "hll": {
+            "aggregatable": true,
+            "searchable": false,
+            "type": "hll"
+          }
+        }
+      },
+      "indices": [
+        "ID"
+      ]
+    },
+    "body": null,
+    "request": "GET /ID/_field_caps?fields=h",
+    "status": 200
+  }
+]

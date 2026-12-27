@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Document, page, page::Reads};
 use crate::{
+    aggs::distinct::precision,
     bulk::{self, Action, Operation, Payload},
     catalog::IndexMeta,
     engine::{Engine, index_from},
@@ -13,7 +14,7 @@ use crate::{
     if_match::IfMatch,
     mapping::{FieldType, MappingUpdate},
     mustache::{Escape, Limits, Template},
-    rollup::{Dimension, Job, target_settings},
+    rollup::{Dimension, Job, Metric, target_settings},
 };
 
 /// `name` with its templates filled in from `ctx`.
@@ -149,7 +150,8 @@ fn with_job(mut mappings: Value, index: Option<&IndexMeta>, job: &Job) -> Value 
 
 /// The fields that `job` writes.
 fn mappings(job: &Job, source: &IndexMeta, reads: Reads) -> Value {
-    let mut fields: Vec<(String, &str)> = Vec::new();
+    let mut fields: Vec<(String, Value)> = Vec::new();
+    let of_type = |kind: &str| json!({"type": kind});
     for dimension in &job.dimensions {
         let kind = match dimension {
             Dimension::DateHistogram { .. } => "date",
@@ -159,24 +161,26 @@ fn mappings(job: &Job, source: &IndexMeta, reads: Reads) -> Value {
                 &reads.dimension(dimension),
             )),
         };
-        fields.push((dimension.path(), kind));
+        fields.push((dimension.path(), of_type(kind)));
     }
     for field in &job.metrics {
-        for part in field.metrics.iter().flat_map(|metric| page::parts(*metric)) {
-            let kind = if part.ends_with("value_count") {
-                "long"
-            } else {
-                "double"
+        for (metric, part) in field.parts() {
+            let mapping = match metric {
+                Metric::Cardinality {
+                    precision_threshold,
+                } => json!({"type": "hll", "precision": precision(precision_threshold)}),
+                _ if part.ends_with("value_count") => of_type("long"),
+                _ => of_type("double"),
             };
-            fields.push((format!("{}.{part}", field.source_field), kind));
+            fields.push((format!("{}.{part}", field.source_field), mapping));
         }
     }
-    fields.push(("rollup._id".to_owned(), "keyword"));
-    fields.push((page::DOC_COUNT.to_owned(), "long"));
-    fields.push(("rollup._schema_version".to_owned(), "long"));
+    fields.push(("rollup._id".to_owned(), of_type("keyword")));
+    fields.push((page::DOC_COUNT.to_owned(), of_type("long")));
+    fields.push(("rollup._schema_version".to_owned(), of_type("long")));
     let mut properties = Map::new();
-    for (path, kind) in fields {
-        insert(&mut properties, &path, json!({"type": kind}));
+    for (path, mapping) in fields {
+        insert(&mut properties, &path, mapping);
     }
     json!({ "properties": properties })
 }

@@ -31,7 +31,7 @@ A search read the answer of a rewritten request and put it together again, which
 - `min`, `max` and `sum` are kept as `double`; OpenSearch keeps `float`, and gives 29.799999237060547 for 29.8.
 - The documents have their count in `rollup._doc_count`; OpenSearch has it in `_doc_count` as well.
 - A document with two dates in one bucket counts once; in OpenSearch 3.10.1 it counts twice.
-- The metric `cardinality` is refused: its sketches need a stored form of their own.
+- The metric `cardinality` is refused: its sketches need a stored form of their own (added by ADR 0394).
 - A rollup index and an ordinary one in the same search are refused; OpenSearch answers with a failed shard.
 - `avg` can order a `terms`, where OpenSearch fails with a 500. A few bodies that OpenSearch answers with a 500, such as
   an unknown time zone, are a 400.

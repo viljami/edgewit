@@ -221,6 +221,8 @@ pub enum FieldType {
     Alias(String),
     /// Base64 text ([`binary`]), and whether it is checked and indexed.
     Binary(bool),
+    /// The sketch of many values, of this precision ([`hll`]).
+    Hll(u32),
     /// An object of which each value is a `keyword` ([`flat`]).
     FlatObject,
     /// Points, lines and areas on the map ([`crate::geo::shape`]).
@@ -371,6 +373,7 @@ mod feature;
 mod field;
 pub(crate) mod flat;
 mod given;
+mod hll;
 mod join;
 mod knn;
 mod limits;

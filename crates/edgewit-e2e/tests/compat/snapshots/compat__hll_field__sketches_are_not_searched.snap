@@ -1,0 +1,750 @@
+---
+source: crates/edgewit-e2e/tests/compat/hll_field.rs
+expression: found
+---
+[
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID",
+      "shards_acknowledged": true
+    },
+    "body": {
+      "mappings": {
+        "properties": {
+          "h": {
+            "precision": 4,
+            "type": "hll"
+          }
+        }
+      },
+      "settings": {
+        "number_of_shards": 1
+      }
+    },
+    "request": "PUT /ID",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "result": "created"
+    },
+    "body": {
+      "h": "BAACAAAAAgAAAAQ="
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 201
+  },
+  {
+    "answer": {
+      "_id": "2",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_version": 1,
+      "forced_refresh": true,
+      "result": "created"
+    },
+    "body": {
+      "a": 1
+    },
+    "request": "PUT /ID/_doc/2?refresh=true",
+    "status": 201
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "exists": {
+          "field": "h"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Term queries are not supported on [hll] fields",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Term queries are not supported on [hll] fields",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Term queries are not supported on [hll] fields",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "term": {
+          "h": "a"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Term queries are not supported on [hll] fields",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Term queries are not supported on [hll] fields",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Term queries are not supported on [hll] fields",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "terms": {
+          "h": [
+            "a"
+          ]
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Term queries are not supported on [hll] fields",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Term queries are not supported on [hll] fields",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Term queries are not supported on [hll] fields",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "match": {
+          "h": "a"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Field [h] of type [hll] does not support range queries",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Field [h] of type [hll] does not support range queries",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Field [h] of type [hll] does not support range queries",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "range": {
+          "h": {
+            "gte": 1
+          }
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Can only use prefix queries on keyword and text fields - not on [h] which is of type [hll]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Can only use prefix queries on keyword and text fields - not on [h] which is of type [hll]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "prefix": {
+          "h": "a"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Can only use wildcard queries on keyword and text fields - not on [h] which is of type [hll]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Can only use wildcard queries on keyword and text fields - not on [h] which is of type [hll]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "wildcard": {
+          "h": "a*"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Can only use regexp queries on keyword and text fields - not on [h] which is of type [hll]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Can only use regexp queries on keyword and text fields - not on [h] which is of type [hll]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "regexp": {
+          "h": "a"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Can only use fuzzy queries on keyword and text fields - not on [h] which is of type [hll]",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [h] which is of type [hll]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Can only use fuzzy queries on keyword and text fields - not on [h] which is of type [hll]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "fuzzy": {
+          "h": "a"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "field:[h] was indexed without position data; cannot run PhraseQuery",
+            "type": "illegal_state_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: field:[h] was indexed without position data; cannot run PhraseQuery",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: field:[h] was indexed without position data; cannot run PhraseQuery",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "match_phrase_prefix": {
+          "h": "a b"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "index": "ID",
+          "reason": "Can only use prefix queries on keyword and text fields - not on [h] which is of type [hll]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "Can only use prefix queries on keyword and text fields - not on [h] which is of type [hll]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "match_bool_prefix": {
+          "h": "a"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Term queries are not supported on [hll] fields",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Term queries are not supported on [hll] fields",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Term queries are not supported on [hll] fields",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "multi_match": {
+          "fields": [
+            "h"
+          ],
+          "query": "a"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 0
+        }
+      }
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "query_string": {
+          "query": "BAACAAAAAgAAAAQ"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Term queries are not supported on [hll] fields",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: Term queries are not supported on [hll] fields",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: Term queries are not supported on [hll] fields",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "simple_query_string": {
+          "fields": [
+            "h"
+          ],
+          "query": "a"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "more_like_this only supports text/keyword fields: [h]",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: more_like_this only supports text/keyword fields: [h]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: more_like_this only supports text/keyword fields: [h]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "more_like_this": {
+          "fields": [
+            "h"
+          ],
+          "like": "a"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "[rank_feature] query only works on [rank_feature] fields and features of [rank_features] fields, not [hll]",
+            "type": "illegal_argument_exception"
+          },
+          "index": "ID",
+          "reason": "failed to create query: [rank_feature] query only works on [rank_feature] fields and features of [rank_features] fields, not [hll]",
+          "type": "query_shard_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "index": "ID",
+            "reason": "failed to create query: [rank_feature] query only works on [rank_feature] fields and features of [rank_features] fields, not [hll]",
+            "type": "query_shard_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "_source": false,
+      "query": {
+        "rank_feature": {
+          "field": "h"
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "Sorting is not supported on [hll] fields",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "Sorting is not supported on [hll] fields",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "Sorting is not supported on [hll] fields",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "sort": [
+        "h"
+      ]
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "HLL fields do not support getBytesValues",
+            "type": "unsupported_operation_exception"
+          },
+          "reason": "HLL fields do not support getBytesValues",
+          "type": "unsupported_operation_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "HLL fields do not support getBytesValues",
+            "type": "unsupported_operation_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 500
+    },
+    "body": {
+      "docvalue_fields": [
+        "h"
+      ]
+    },
+    "request": "POST /ID/_search",
+    "status": 500
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "ID",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 2
+        }
+      }
+    },
+    "body": {
+      "stored_fields": [
+        "h"
+      ]
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "unknown type for collapse field `h`, only keywords and numbers are accepted",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "unknown type for collapse field `h`, only keywords and numbers are accepted",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "unknown type for collapse field `h`, only keywords and numbers are accepted",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "collapse": {
+        "field": "h"
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  }
+]

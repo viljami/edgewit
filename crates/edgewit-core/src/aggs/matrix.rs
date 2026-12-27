@@ -113,7 +113,12 @@ pub(super) fn check(agg: &Agg, mappings: &Mappings) -> Result<(), IndexError> {
         let field = fields::with_doc_values(mappings, path)?;
         let is_refused = match Typed::of(field, None) {
             Typed::Unmapped => source.missing.is_some(),
-            Typed::Keyword | Typed::Ip | Typed::GeoPoint | Typed::Shape | Typed::Range => true,
+            Typed::Keyword
+            | Typed::Ip
+            | Typed::GeoPoint
+            | Typed::Shape
+            | Typed::Sketch
+            | Typed::Range => true,
             _ => false,
         };
         if is_refused {

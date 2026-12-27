@@ -295,7 +295,8 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
     let accept = accepted(agg, &typed)?;
     let [extended, hard] = limits::resolve(agg, &typed, decimal.as_ref())?;
     let ends = ends(agg, field, kind(mappings, &path, field))?;
-    let missing = missing(agg, &typed)?;
+    // OpenSearch reads one for sketches, and counts nothing for it.
+    let missing = missing(agg, &typed)?.filter(|_| typed != Typed::Sketch);
     let typed = typed.widened(missing.as_ref());
     kinds::check_whole(agg, &typed)?;
     let (target, inside) = super::nested::target(agg, mappings, scope)?;

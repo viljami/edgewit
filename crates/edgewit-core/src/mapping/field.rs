@@ -3,7 +3,7 @@
 use serde_json::{Map, Value};
 
 use super::{
-    FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, join,
+    FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, hll, join,
     malformed, multi, nesting, normalizer, options, parse_properties, plane, scaled, text,
     token_count, types, typing, version, wildcard,
 };
@@ -124,6 +124,9 @@ pub(super) fn parse_field(
     if let FieldType::Binary(kept) = &mut field {
         *kept = binary::settle(options, path);
     }
+    if let FieldType::Hll(_) = field {
+        hll::settle(options, path)?;
+    }
     token_count::check(options, path, name)?;
     date::settle(&mut field, path, options);
     typing::settle(&mut field, path, options)?;
@@ -154,6 +157,7 @@ fn set_param(
             }
             true
         }
+        (_, FieldType::Hll(precision)) => hll::set(options, path, (name, precision), param, value)?,
         (_, field) if feature::is_feature(field) => {
             feature::set(options, path, (name, field), param, value)?
         }

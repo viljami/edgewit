@@ -3,7 +3,10 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::mapping::{DEFAULT_DATE_FORMAT, Skips, join::PARENT};
+use crate::{
+    mapping::{DEFAULT_DATE_FORMAT, Skips, join::PARENT},
+    sketch::DEFAULT_PRECISION,
+};
 
 /// `definition`, its sub-fields included, with the defaults of its type under what it sets: `skips` has those of the index. An `alias`, a
 /// `constant_keyword` and a type without a list in OpenSearch stay as they are.
@@ -99,6 +102,9 @@ fn of_type(kind: &str, skips: Skips) -> Option<Map<String, Value>> {
             vec![boosted, column, checked, json!({"coerce": !skips.strict})]
         }
         "binary" => vec![json!({"store": false, "doc_values": false})],
+        "hll" => vec![json!({
+            "precision": DEFAULT_PRECISION, "index": false, "store": false, "doc_values": true,
+        })],
         "wildcard" => vec![json!({
             "doc_values": true, "ignore_above": i32::MAX, "normalizer": "default", "null_value": null,
         })],

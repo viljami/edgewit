@@ -10,12 +10,7 @@ use axum::{
     http::{StatusCode, Uri},
     response::Response,
 };
-use edgewit_core::{
-    engine::Engine,
-    error::IndexError,
-    rollup::{self, Job},
-    search::now,
-};
+use edgewit_core::{engine::Engine, error::IndexError, rollup::Job, search::now};
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -74,8 +69,8 @@ pub async fn put(
     let version = seq_no.zip(params::long(&query, "if_primary_term")?);
     let job = Job::parse(&id, &body, now()).map_err(OpenSearchError::from)?;
     let entry = blocking(move || {
-        if !job.is_plain() {
-            engine.check_since("a rollup job like this one", rollup::SINCE)?;
+        if let Some(since) = job.since() {
+            engine.check_since("a rollup job like this one", since)?;
         }
         match version {
             Some(version) => engine.rollups().replace(job, version, now()),

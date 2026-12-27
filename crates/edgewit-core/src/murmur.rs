@@ -53,9 +53,8 @@ pub fn seeded(bytes: &[u8], seed: u64) -> (u64, u64) {
     (h1, h2.wrapping_add(h1))
 }
 
-/// murmur3's finalizer, OpenSearch's `BitMixer.mix64`.
-#[must_use]
-pub fn mix64(mut k: u64) -> u64 {
+/// murmur3's finalizer.
+fn mix64(mut k: u64) -> u64 {
     k ^= k >> 33;
     k = k.wrapping_mul(0xff51_afd7_ed55_8ccd);
     k ^= k >> 33;

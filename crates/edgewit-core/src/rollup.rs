@@ -28,6 +28,8 @@ pub const SCHEMA_VERSION: u64 = 31;
 
 /// The first release that reads every job of ADR 0393: a node from before it knows neither months nor time zones.
 pub const SINCE: (u64, u64) = (25, 0);
+/// The first release that keeps distinct counts.
+const SKETCHES_SINCE: (u64, u64) = (25, 1);
 
 /// A rollup job as it was created, with the times the API reports.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -62,9 +64,17 @@ fn invalid(reason: impl Into<String>) -> IndexError {
 }
 
 impl Job {
-    /// Whether a node from before [`SINCE`] can read the job.
+    /// The first release that can read the job; none when each can.
     #[must_use]
-    pub fn is_plain(&self) -> bool {
+    pub fn since(&self) -> Option<(u64, u64)> {
+        let mut metrics = self.metrics.iter();
+        if metrics.any(|field| field.threshold().is_some()) {
+            return Some(SKETCHES_SINCE);
+        }
+        (!self.is_plain()).then_some(SINCE)
+    }
+
+    fn is_plain(&self) -> bool {
         matches!(self.schedule, Schedule::Interval { delay: None, .. })
             && self.target_index_settings.is_none()
             && self.routing_field.is_none()

@@ -6,7 +6,12 @@
 use serde_json::{Map, Value};
 
 use super::{FieldType, Mappings, Options, copies, values, wildcard, words};
-use crate::{analysis::params, document::preview, error::IndexError, fields};
+use crate::{
+    analysis::params,
+    document::preview,
+    error::{ErrorKind, IndexError},
+    fields,
+};
 
 const EAGER: &str = "eager_global_ordinals";
 const IGNORE_Z: &str = "ignore_z_value";
@@ -61,6 +66,26 @@ pub(super) fn set(
             .insert(param.to_owned(), stored);
     }
     Ok(true)
+}
+
+/// A whole number that fits 32 bits, as a number or as a text.
+///
+/// # Errors
+///
+/// OpenSearch's for any other value.
+pub(super) fn int(value: &Value) -> Result<i32, IndexError> {
+    let Value::Number(number) = value else {
+        let text = params::text(value);
+        return text.parse().map_err(|_| IndexError::number_format(&text));
+    };
+    let number = number.as_f64().unwrap_or_default();
+    if number.fract() != 0.0 {
+        let why = format!("{number} is not an integer value");
+        return Err(IndexError::illegal_argument(why));
+    }
+    // A whole number has no fraction in Rust's text of it either: `3.0` is `3`.
+    let whole = number.to_string().parse();
+    whole.map_err(|_| IndexError::of_kind(ErrorKind::ArithmeticException, "integer overflow"))
 }
 
 /// Whether a field of the type `kind` has `param`, and refuses `null` for it.

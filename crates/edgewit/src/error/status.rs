@@ -47,6 +47,7 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::FailProcessorException
         | ErrorKind::TooComplexToDeterminizeException
         | ErrorKind::Exception
+        | ErrorKind::ArithmeticException
         | ErrorKind::MapperException
         | ErrorKind::PatternParse
         | ErrorKind::KeyParse
@@ -55,7 +56,6 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::ResourceAlreadyExistsException
         | ErrorKind::IndexClosedException
         | ErrorKind::IllegalArgumentException
-        | ErrorKind::ArithmeticException
         | ErrorKind::ScriptException
         | ErrorKind::RoutingMissingException
         | ErrorKind::RefusedStatusException

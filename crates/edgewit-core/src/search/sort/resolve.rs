@@ -87,6 +87,7 @@ impl On<'_> {
         let kind = kind.ok_or_else(|| {
             IndexError::illegal_argument(match field {
                 FieldType::Binary(_) => "can't sort on binary field".to_owned(),
+                FieldType::Hll(_) => "Sorting is not supported on [hll] fields".to_owned(),
                 FieldType::Knn(_) => "knn vector field doesn't support this operation".to_owned(),
                 _ => format!(
                     "can't sort on {} field without using specific sorting feature, like geo_distance",
@@ -190,6 +191,7 @@ fn kind_of(field: &FieldType) -> Option<SortKind> {
         | FieldType::Object(_)
         | FieldType::Completion(_)
         | FieldType::Binary(_)
+        | FieldType::Hll(_)
         | FieldType::FlatObject
         | FieldType::RankFeature
         | FieldType::RankFeatures

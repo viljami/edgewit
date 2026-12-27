@@ -3,7 +3,7 @@
 
 use super::{RESERVED, SOURCE, VERSION, lookup, metadata};
 use crate::{
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     mapping::{FieldType, Mappings, is_feature},
 };
 
@@ -23,6 +23,15 @@ pub fn fielddata_disabled(path: &str) -> IndexError {
 pub fn no_fielddata(path: &str, kind: &str) -> IndexError {
     let reason = format!("Fielddata is not supported on field [{path}] of type [{kind}]");
     IndexError::illegal_argument(reason)
+}
+
+/// OpenSearch's error for whoever asks for the values of an `hll` field.
+#[must_use]
+pub fn no_sketched_values() -> IndexError {
+    IndexError::of(
+        ErrorKind::UnsupportedOperationException,
+        "HLL fields do not support getBytesValues",
+    )
 }
 
 /// The mapped field at `path`, for sorting, aggregating or reading its doc values.

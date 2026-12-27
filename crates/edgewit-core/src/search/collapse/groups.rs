@@ -139,6 +139,7 @@ fn check_field(meta: &IndexMeta, field: &str) -> Result<(), IndexError> {
             | FieldType::Object(_)
             | FieldType::Completion(_)
             | FieldType::Binary(_)
+            | FieldType::Hll(_)
             | FieldType::RankFeature
             | FieldType::RankFeatures
             | FieldType::Percolator

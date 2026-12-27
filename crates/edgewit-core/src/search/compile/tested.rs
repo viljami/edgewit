@@ -39,6 +39,7 @@ pub fn tests<'a>(ctx: &Context<'_>, query: &'a Query) -> Option<(&'a str, Vec<Te
             | FieldType::Range(_)
             | FieldType::Completion(_)
             | FieldType::Binary(_)
+            | FieldType::Hll(_)
             | FieldType::RankFeature
             | FieldType::RankFeatures
             | FieldType::Percolator

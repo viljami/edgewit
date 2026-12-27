@@ -62,6 +62,7 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
             let bytes = binary::decode(value.as_str()?)?;
             Some(Indexed::Keyword(binary::encode(&bytes)))
         }
+        FieldType::Hll(_) => Some(Indexed::Keyword(value.as_str()?.to_owned())),
         FieldType::GeoShape(field) => shaped(value, field.reading(Surface::Globe)),
         FieldType::XyShape(field) => shaped(value, field.reading(Surface::Plane)),
         FieldType::XyPoint => {

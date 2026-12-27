@@ -1,0 +1,164 @@
+---
+source: crates/edgewit-e2e/tests/compat/hll_field.rs
+expression: found
+---
+[
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID",
+      "shards_acknowledged": true
+    },
+    "body": {
+      "mappings": {
+        "properties": {
+          "h": {
+            "precision": 4,
+            "type": "hll"
+          }
+        }
+      }
+    },
+    "request": "PUT /ID",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "result": "created"
+    },
+    "body": {
+      "h": "BAACAAAAAgAAAAQ="
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 201
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 1,
+      "_version": 2,
+      "result": "updated"
+    },
+    "body": {
+      "h": "BAEBAQEBAQEBAQEBAQEBAQEB"
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 2,
+      "_version": 3,
+      "result": "updated"
+    },
+    "body": {
+      "h": []
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "1",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 3,
+      "_version": 4,
+      "result": "updated"
+    },
+    "body": {
+      "h": null
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "DocValuesField \"h\" appears more than once in this document (only one value is allowed per field)",
+        "root_cause": [
+          {
+            "reason": "DocValuesField \"h\" appears more than once in this document (only one value is allowed per field)",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "body": {
+      "h": [
+        "BAACAAAAAgAAAAQ=",
+        "BAACAAAABAAAAAY="
+      ]
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "reason": "HLL++ sketch precision mismatch for field [h]: expected 4, got 5",
+      "type": "mapper_parsing_exception"
+    },
+    "body": {
+      "h": "BQABAAAAAg=="
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "caused_by": {
+        "reason": "precision must be >= 4",
+        "type": "illegal_argument_exception"
+      },
+      "reason": "Invalid HLL++ sketch data for field [h]",
+      "type": "mapper_parsing_exception"
+    },
+    "body": {
+      "h": "AgABAAAAAg=="
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "caused_by": {
+        "reason": "unexpected byte [0x02]",
+        "type": "illegal_state_exception"
+      },
+      "reason": "Invalid HLL++ sketch data for field [h]",
+      "type": "mapper_parsing_exception"
+    },
+    "body": {
+      "h": "BAIB"
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  },
+  {
+    "answer": {
+      "caused_by": {
+        "reason": "integer overflow",
+        "type": "arithmetic_exception"
+      },
+      "reason": "Invalid HLL++ sketch data for field [h]",
+      "type": "mapper_parsing_exception"
+    },
+    "body": {
+      "h": "BAD//////////38="
+    },
+    "request": "PUT /ID/_doc/1",
+    "status": 400
+  }
+]
