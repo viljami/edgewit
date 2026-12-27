@@ -17,6 +17,7 @@ use edgewit_core::{
     },
     settings::IndexSettings,
 };
+use edgewit_neural_stats::usage::Usage;
 use serde_json::Value;
 
 use super::{Ingest, Stage, models::Indices};
@@ -100,10 +101,13 @@ impl Ingest {
         if self.stage == Stage::Done {
             return Some(Ok((unchanged(write), false)));
         }
-        let ran = self.run(engine, write, *room, (models, at));
+        let mut used = Vec::new();
+        let ran = self.run(engine, write, *room, (models, at, &mut used));
         if models.take_wait() {
+            // What ran runs again.
             return None;
         }
+        self.models.count(&used);
         Some(ran.and_then(|(prepared, taken)| {
             let Some(taken) = taken else {
                 return Ok((prepared, false));
@@ -122,7 +126,7 @@ impl Ingest {
         engine: &Engine,
         write: Write<'_>,
         room: usize,
-        (models, at): (&mut Models, &mut Option<String>),
+        (models, at, used): (&mut Models, &mut Option<String>, &mut Vec<Usage>),
     ) -> Result<(Prepared, Option<usize>), IndexError> {
         let settings = settings_for(engine, write.index);
         let first = match write.pipeline {
@@ -141,6 +145,7 @@ impl Ingest {
         let free = self.held.as_ref().map_or(usize::MAX, |held| held.free());
         env.room.bytes = env.room.bytes.min(room).min(free);
         env.models = Some(models);
+        env.used = Some(used);
         let indices = Indices(engine);
         env.target = Some(&indices);
         let before = env.room.bytes;

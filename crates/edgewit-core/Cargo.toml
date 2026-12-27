@@ -52,6 +52,8 @@ edgewit-wordpiece = { path = "../edgewit-wordpiece" }
 edgewit-ml = { path = "../edgewit-ml" }
 # Features and models of learning to rank (ADR 0347).
 edgewit-ltr = { path = "../edgewit-ltr" }
+# What processors are counted as (ADR 0372).
+edgewit-neural-stats = { path = "../edgewit-neural-stats" }
 # Patterns for the `hyphenation_decompounder` token filter (ADR 0269). Both already in the tree.
 encoding_rs = "0.8.35"
 roxmltree = "0.21.3"

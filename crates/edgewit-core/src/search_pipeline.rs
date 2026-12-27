@@ -10,6 +10,7 @@ pub mod store;
 
 use std::collections::BTreeMap;
 
+use edgewit_neural_stats::usage::{self, Usage};
 use serde_json::{Map, Value};
 
 use crate::{
@@ -34,6 +35,8 @@ pub struct State {
     pub routing: Option<String>,
     /// What models said to the request processors, and what those still want to know.
     pub models: Models,
+    /// What the processors that ran are counted as.
+    pub used: Vec<Usage>,
 }
 
 impl State {
@@ -56,6 +59,8 @@ pub struct Context<'a> {
     pub search: &'a Map<String, Value>,
     /// What models said to the processors, and what those still want to know.
     pub models: &'a mut Models,
+    /// Where the processors that ran are counted.
+    pub used: &'a mut Vec<Usage>,
 }
 
 /// The name `prefix` gives `original_size` in the [`State`].
@@ -70,6 +75,7 @@ fn original_size(prefix: Option<&str>) -> String {
 #[derive(Debug)]
 struct Processor<S: ?Sized> {
     ignore_failure: bool,
+    usage: Vec<Usage>,
     step: Box<S>,
 }
 
@@ -79,6 +85,8 @@ pub struct Pipeline {
     request: Vec<Processor<dyn request::Step>>,
     /// What its phase results processors make of the scores of a `hybrid`.
     pub fusion: Option<Fusion>,
+    /// What that is counted as.
+    pub fusing: Vec<Usage>,
     response: Vec<Processor<dyn response::Step>>,
 }
 
@@ -112,10 +120,12 @@ impl Pipeline {
             )));
         }
         // The first joins the scores, and leaves nothing to join to those after it.
-        let fusion = phases.into_iter().next().map(|phase| *phase.step);
+        let first = phases.into_iter().next();
+        let (fusion, fusing) = first.map(|phase| (*phase.step, phase.usage)).unzip();
         Ok(Self {
             request,
             fusion,
+            fusing: fusing.unwrap_or_default(),
             response,
         })
     }
@@ -134,10 +144,11 @@ impl Pipeline {
     ) -> Result<Option<usize>, IndexError> {
         for (at, processor) in self.request.iter().enumerate().skip(from) {
             let ran = processor.step.run(body, state);
-            ran.or_else(|failure| processor.failed(failure))?;
-            if state.models.take_wait() {
+            if ran.is_ok() && state.models.take_wait() {
                 return Ok(Some(at));
             }
+            state.used.extend(&processor.usage);
+            ran.or_else(|failure| processor.failed(failure))?;
         }
         Ok(None)
     }
@@ -188,10 +199,11 @@ impl Pipeline {
     ) -> Result<Option<usize>, IndexError> {
         for (at, processor) in self.response.iter().enumerate().skip(from) {
             let ran = processor.step.run(answer, context);
-            ran.or_else(|failure| processor.failed(failure))?;
-            if context.models.take_wait() {
+            if ran.is_ok() && context.models.take_wait() {
                 return Ok(Some(at));
             }
+            context.used.extend(&processor.usage);
+            ran.or_else(|failure| processor.failed(failure))?;
         }
         Ok(None)
     }
@@ -225,6 +237,7 @@ fn processors<S: ?Sized>(
                 ),
             ));
         };
+        let usage = usage::search(kind, options);
         let mut options = options.clone();
         let tag = text("tag", options.remove("tag"))?;
         text("description", options.remove("description"))?;
@@ -246,6 +259,7 @@ fn processors<S: ?Sized>(
         }
         processors.push(Processor {
             ignore_failure,
+            usage,
             step,
         });
     }

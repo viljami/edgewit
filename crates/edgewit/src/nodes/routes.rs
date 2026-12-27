@@ -3,7 +3,7 @@
 use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use super::{certificates, hot_threads, knn_stats, prune, reload, usage};
+use super::{certificates, hot_threads, knn_stats, neural_stats, prune, reload, usage};
 use crate::{documented, state::AppState};
 
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
@@ -29,6 +29,13 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(
             &[Method::GET],
             routes!(knn_stats::of_nodes_stat),
+        ))
+        .routes(documented(&[Method::GET], routes!(neural_stats::all)))
+        .routes(documented(&[Method::GET], routes!(neural_stats::stat)))
+        .routes(documented(&[Method::GET], routes!(neural_stats::of_nodes)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(neural_stats::of_nodes_stat),
         ))
         .routes(documented(&[Method::POST], routes!(prune::files)))
 }

@@ -32,6 +32,7 @@ edgewit-detector = { path = "../edgewit-detector" }
 edgewit-agent-memory = { path = "../edgewit-agent-memory" }
 edgewit-agents = { path = "../edgewit-agents" }
 edgewit-ltr = { path = "../edgewit-ltr" }
+edgewit-neural-stats = { path = "../edgewit-neural-stats" }
 edgewit-relevance = { path = "../edgewit-relevance" }
 edgewit-transform = { path = "../edgewit-transform" }
 edgewit-notifications = { path = "../edgewit-notifications" }
