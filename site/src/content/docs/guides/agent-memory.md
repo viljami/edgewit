@@ -82,6 +82,15 @@ curl -X POST localhost:9200/_plugins/_ml/memory_containers/customers/memories -H
 The answer comes as soon as the messages are kept. With `infer: true` the models then work on, one strategy after another. Without it,
 the container only keeps the messages. Send the `session_id` in the `namespace` of what follows, and it belongs to the same conversation.
 
+A conversation can also begin before anything is said, with an id of yours if you like. One that is there already stays as it is, and its
+`status` is `exists` instead of `created`:
+
+```sh
+curl -X POST localhost:9200/_plugins/_ml/memory_containers/customers/memories/sessions -H 'Content-Type: application/json' -d '{
+  "session_id": "maija-1", "summary": "A spare part for the pump", "namespace": { "user_id": "maija" }
+}'
+```
+
 Data goes in as well, such as the steps of a plan that an agent goes back to: `"payload_type": "data"` with `structured_data`.
 
 ## Find it again

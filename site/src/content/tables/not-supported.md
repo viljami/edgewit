@@ -38,7 +38,7 @@
 | Alerting | PPL monitors, destinations, script `params`; the other [monitors](../../guides/alerting/) work |
 | Neural search | the processor `text_image_embedding`, `sparse_vector` and `semantic` fields, the analyzer `mbert-uncased`; [search by meaning](../../guides/semantic-search/) and [`neural_sparse`](../../guides/sparse-search/) work |
 
-| ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), uploads in chunks, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute` of algorithms; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
+| ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), uploads in chunks, `_batch_predict`, streams, limits for each user, `_train`, `_execute` of algorithms; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
 | [Anomaly detection](../../guides/anomaly-detection/) | `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index`, the settings `plugins.anomaly_detection.*`; forecasting |
 | [Learning to rank](../../guides/learning-to-rank/) | `script_feature`, `/_plugins/_ltr/{node}/stats` |
 | Other plugins | Flow Framework; threat intelligence, ready-made rules and the alerts of correlation rules of [security analytics](../../guides/security-analytics/); the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
