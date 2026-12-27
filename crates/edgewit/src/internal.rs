@@ -16,6 +16,7 @@ use crate::{
     error::OpenSearchError,
     neural_queries,
     node::Node,
+    nodes::neural_stats::Counter,
     security::{self, RunAs},
 };
 
@@ -52,14 +53,6 @@ impl Api {
         let _ = self.0.set((Arc::downgrade(api), engine));
     }
 
-    /// `router`, whose searches can have `neural` queries: the models are asked through it too, so with its permissions.
-    pub(crate) fn with_neural(&self, router: Router) -> Router {
-        match self.0.get() {
-            Some((_, engine)) => neural_queries::layer(router, Arc::clone(engine)),
-            None => router,
-        }
-    }
-
     /// The API.
     ///
     /// # Errors
@@ -71,6 +64,15 @@ impl Api {
             status: 503,
             reason: "the node is not ready".into(),
         })
+    }
+}
+
+/// `router`, an API of `node`, whose searches can have `neural` queries: the models are asked through it too, so with its
+/// permissions.
+pub(crate) fn with_neural(node: &Node, router: Router) -> Router {
+    match node.api.0.get() {
+        Some((_, engine)) => neural_queries::layer(router, Arc::clone(engine), Counter::of(node)),
+        None => router,
     }
 }
 
@@ -108,7 +110,7 @@ pub(crate) fn as_user(
 ) -> Result<(Router, Extensions), Failed> {
     let forwarder = &node.forwarder;
     if !forwarder.secured {
-        return Ok((node.api.with_neural(api.clone()), Extensions::new()));
+        return Ok((with_neural(node, api.clone()), Extensions::new()));
     }
     let layer = forwarder.security.get();
     let layer = layer.ok_or_else(|| Failed::without_answer("security is not ready"))?;
@@ -131,14 +133,14 @@ pub(crate) fn as_subject(
     let mut extensions = Extensions::new();
     let forwarder = &node.forwarder;
     if !forwarder.secured {
-        return Ok((node.api.with_neural(api.clone()), extensions));
+        return Ok((with_neural(node, api.clone()), extensions));
     }
     let (Some(layer), Some(subject)) = (forwarder.security.get(), subject) else {
         return Err(Failed::without_answer("security is not ready"));
     };
     extensions.insert(RunAs(Arc::clone(subject)));
     let protected = security::protect(api.clone(), Arc::clone(layer));
-    Ok((node.api.with_neural(protected), extensions))
+    Ok((with_neural(node, protected), extensions))
 }
 
 /// Sends a request to `router` and reads its JSON answer. A text is sent as it is, such as the lines of a `_bulk`.
