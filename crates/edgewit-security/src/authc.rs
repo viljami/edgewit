@@ -11,6 +11,7 @@ mod kerberos;
 pub mod ldap;
 mod proxy;
 pub mod saml;
+mod shown;
 mod source;
 
 use std::{fs, io, path::Path};
@@ -31,6 +32,9 @@ pub use self::{
 use crate::files::{self, LoadError};
 
 pub const FILE: &str = "config.yml";
+
+/// The domain of the internal users when there is no file.
+const INTERNAL: &str = "basic_internal_auth_domain";
 
 /// One way to sign in.
 #[derive(Debug, Clone)]
@@ -84,13 +88,15 @@ pub struct Authc {
     pub on_forbidden: OnForbidden,
     /// The sections of the file that Edgewit reads from its own settings instead.
     pub unread: Vec<String>,
+    /// `config.dynamic` as the REST API shows it, without secrets.
+    pub shown: Value,
 }
 
 impl Default for Authc {
     fn default() -> Self {
         Self {
             domains: vec![Domain {
-                name: "basic_internal_auth_domain".to_owned(),
+                name: INTERNAL.to_owned(),
                 challenge: true,
                 method: Method::Internal,
             }],
@@ -99,6 +105,7 @@ impl Default for Authc {
             xff: None,
             on_forbidden: OnForbidden::default(),
             unread: Vec::new(),
+            shown: shown::without_file(),
         }
     }
 }
@@ -207,6 +214,7 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
         serde_saphyr::from_str(text).map_err(|err| refused(format!("not valid YAML: {err}")))?;
     let meta = value.as_object_mut().and_then(|file| file.remove("_meta"));
     files::check_meta(FILE, "config", meta)?;
+    let shown = shown::dynamic(value["config"]["dynamic"].as_object());
     let File { config } =
         serde_json::from_value(value).map_err(|err| refused(format!("config: {err}")))?;
     let dynamic = config.dynamic;
@@ -279,6 +287,7 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
             (true, true) => OnForbidden::LeaveOutAll,
         },
         unread: dynamic.others.into_iter().map(|(name, _)| name).collect(),
+        shown,
     })
 }
 

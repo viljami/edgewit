@@ -12,6 +12,8 @@ pub mod api;
 pub mod audit;
 pub mod audit_api;
 pub mod bodies;
+mod cache_api;
+mod config_api;
 pub mod dashboards_api;
 pub mod directory;
 pub mod fetch;
@@ -189,6 +191,13 @@ impl Layer {
         if let Err(err) = self.tokens.reload() {
             tracing::error!("cannot reload the API keys: {err}");
         }
+        self.forget();
+    }
+
+    /// Forgets who signed in, and the roles directories gave them.
+    fn forget(&self) {
+        self.security.forget();
+        self.directories.forget();
     }
 
     /// This layer, signing users in as `authc` says (ADR 0172).
