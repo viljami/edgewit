@@ -94,6 +94,7 @@ mod term_vectors;
 mod tls;
 mod transforms;
 mod transport;
+mod vector_models;
 mod weighted;
 mod whole_results;
 
