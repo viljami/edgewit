@@ -69,6 +69,17 @@ pub fn measured<T>(meter: Arc<Meter>, search: impl FnOnce() -> T) -> T {
     search()
 }
 
+/// The processor time in nanoseconds and the bytes that this thread's search has cost so far.
+#[must_use]
+pub fn so_far() -> (u64, u64) {
+    note(0);
+    RUNNING.with_borrow(|running| {
+        running.as_ref().map_or((0, 0), |Running { meter, .. }| {
+            (meter.nanos.load(Ordering::Relaxed), meter.bytes())
+        })
+    })
+}
+
 /// Notes the time until now and `bytes` more on the meter of this thread's search, if it has one.
 pub(crate) fn note(bytes: u64) {
     RUNNING.with_borrow(|running| {

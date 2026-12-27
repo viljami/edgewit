@@ -25,7 +25,13 @@ use super::{
     settings::{self, Mode as Management},
     state::lock,
 };
-use crate::{error::OpenSearchError, memory, node::Node, nodes_stats::system};
+use crate::{
+    error::OpenSearchError,
+    insights::cost::{Costs, Usage},
+    memory,
+    node::Node,
+    nodes_stats::system,
+};
 
 /// The share of the machine's processors from which it has too much to do, in percent.
 const BUSY: u64 = 90;
@@ -84,11 +90,19 @@ pub(crate) struct Started {
     node: Arc<Node>,
     number: u64,
     job: Arc<Job>,
+    costs: Costs,
     max_buckets: Option<usize>,
 }
 
 /// Tells whether a search was stopped, after it ended.
 pub(crate) struct Watched(Arc<Job>);
+
+/// A number for a search that runs inside of another on `node`.
+pub(crate) fn number(node: &Node) -> u64 {
+    let mut jobs = lock(&node.workload.jobs);
+    jobs.last += 1;
+    jobs.last
+}
 
 /// Counts the search that `stop` stops as running, when a request made it.
 pub(crate) fn start(stop: &Signal) -> Option<Started> {
@@ -113,6 +127,7 @@ pub(crate) fn start(stop: &Signal) -> Option<Started> {
         number,
         job,
         max_buckets: most_of(&joined),
+        costs: joined.costs().clone(),
         node,
     })
 }
@@ -151,6 +166,13 @@ impl Drop for Started {
     fn drop(&mut self) {
         lock(&self.node.workload.jobs).running.remove(&self.number);
         self.node.workload.tally(&self.job.group).completed();
+        let meter = &self.job.meter;
+        self.costs.add(Usage {
+            node: self.node.id.clone(),
+            number: self.number,
+            nanos: u64::try_from(meter.cpu().as_nanos()).unwrap_or(u64::MAX),
+            bytes: meter.bytes(),
+        });
     }
 }
 

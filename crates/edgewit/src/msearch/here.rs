@@ -2,18 +2,20 @@
 
 use std::{sync::Arc, time::Instant};
 
-use edgewit_core::{breaker::Held, engine::Engine, stop};
+use axum::http::StatusCode;
+use edgewit_core::{breaker::Held, engine::Engine, meter, stop};
 use serde_json::Value;
 use tokio::runtime::Handle;
 
 use super::{Item, finished, kept};
 use crate::{
     error::OpenSearchError,
+    insights::{Asked, cost::Usage},
     node::Node,
     preference::Only,
     search::{Searched, answer, cancel, options, rolled_up, searching},
     security::restrictions::Reader,
-    workload::admission::Joined,
+    workload::{admission::Joined, jobs},
 };
 
 /// The searches of one group, with their places in the request.
@@ -80,6 +82,8 @@ fn one(
         Ok(None) => return kept(options::nothing(), started, held),
         Err(refused) => return refused.body(),
     };
+    let asked = Asked::new(&item.index, &item.parsed, &item.raw);
+    let before = meter::so_far();
     let searched = Searched {
         index: &index,
         reader,
@@ -92,10 +96,22 @@ fn one(
         rolled_up::rewrite(engine, &index, &mut item.parsed, &item.raw)?;
         answer(engine, &searched, &mut item.parsed, &item.raw)
     });
+    let found = found.map_err(OpenSearchError::from);
     // Its own `timeout` may have stopped it before.
     let expired = item
         .limit
         .filter(|limit| stopped && started.0.elapsed() >= *limit);
+    if !matches!(&found, Err(err) if err.status() == StatusCode::NOT_FOUND) {
+        let now = meter::so_far();
+        let usage = Usage {
+            node: node.id.clone(),
+            number: jobs::number(node),
+            nanos: now.0 - before.0,
+            bytes: now.1 - before.1,
+        };
+        let answer = found.as_ref().ok().filter(|_| expired.is_none());
+        item.joined.note(&asked, vec![usage], answer);
+    }
     if let Some(limit) = expired {
         return OpenSearchError::from(cancel::expired(limit, &index)).body();
     }
@@ -108,6 +124,6 @@ fn one(
                 Err(refused) => refused,
             }
         }
-        Err(err) => OpenSearchError::from(err).body(),
+        Err(err) => err.body(),
     }
 }

@@ -51,6 +51,8 @@ pub struct Node {
     pub decommission: Arc<crate::decommission::Store>,
     /// The workload groups (ADR 0410) and what this node counts of them.
     pub workload: Arc<crate::workload::state::Workload>,
+    /// The top searches (ADR 0412).
+    pub insights: Arc<crate::insights::Insights>,
     /// Forwarding to a central OpenSearch (ADR 0129).
     pub forwarder: Arc<crate::forward::Forwarder>,
     /// Sending messages to channels (ADR 0194).
@@ -122,6 +124,7 @@ impl Default for Node {
             weighted: Arc::default(),
             decommission: Arc::default(),
             workload: Arc::default(),
+            insights: Arc::default(),
             forwarder: Arc::default(),
             notifier: Arc::default(),
             ml: Arc::default(),
@@ -203,6 +206,7 @@ impl Node {
             weighted: Arc::new(crate::weighted::Store::load(&config.data_dir)?),
             decommission: Arc::new(crate::decommission::Store::load(&config.data_dir)?),
             workload: Arc::new(crate::workload::state::Workload::load(&config.data_dir)?),
+            insights: Arc::default(),
             forwarder: Arc::new(crate::forward::Forwarder::new(config).map_err(io::Error::other)?),
             notifier: Arc::new(
                 crate::notifications::Notifier::new(&config.notifications)

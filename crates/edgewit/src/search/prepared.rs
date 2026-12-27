@@ -22,7 +22,7 @@ use crate::{
     cluster::ccs,
     error::OpenSearchError,
     indices::reject_path,
-    params,
+    insights, params,
     preference::Preference,
     render,
     ubi::{self, Noted},
@@ -196,9 +196,11 @@ impl Prepared {
             ..
         } = self;
         let index = request.index.clone();
+        let named = if request.indexless { "" } else { &index };
+        let asked = insights::Asked::new(named, &parsed, &request.body);
         let search = search(held, request, parsed, pit, preference);
         let search = cancel::within(limit, &index, Box::pin(search));
-        (piped, joined.run(search).await)
+        (piped, joined.run_noted(asked, search).await)
     }
 }
 
