@@ -4,6 +4,8 @@
 //! - `tests/compat.rs`: OpenSearch-compatible behavior. CI runs it against Edgewit AND real OpenSearch.
 //! - `tests/edgewit.rs`: Edgewit-only behavior (durability, security, config). Runs against Edgewit only.
 
+use std::time::Duration;
+
 use reqwest::Client;
 
 /// Base URL of the server under test, from `EDGEWIT_URL` (default `http://localhost:9200`).
@@ -12,8 +14,15 @@ pub fn base_url() -> String {
     std::env::var("EDGEWIT_URL").unwrap_or_else(|_| "http://localhost:9200".to_owned())
 }
 
+/// How long a request may take. A server that never answers fails the test that asked, by its name. Without this, one
+/// such request holds the CI job for hours, and a release waits for its image.
+const TIMEOUT: Duration = Duration::from_mins(2);
+
 thread_local! {
-    static CLIENT: Client = Client::new();
+    static CLIENT: Client = Client::builder()
+        .timeout(TIMEOUT)
+        .build()
+        .expect("an HTTP client");
 }
 
 /// The HTTP client of this thread, which is that of one test. It reuses its connections: thousands of tests that opened
