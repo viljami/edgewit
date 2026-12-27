@@ -113,6 +113,18 @@ fn resize() -> Access {
 )]
 #[case::cat_indices("GET", "/_cat/indices", index("indices:monitor/stats", "*", false))]
 #[case::cat_list("GET", "/_cat", cluster(&[]))]
+#[case::upgrade("POST", "/_upgrade", index("indices:admin/upgrade", "*", false))]
+#[case::upgrade_of_an_index(
+    "POST",
+    "/logs/_upgrade",
+    index("indices:admin/upgrade", "logs", false)
+)]
+#[case::upgrade_status("GET", "/_upgrade", index("indices:monitor/upgrade", "*", false))]
+#[case::upgrade_status_of_an_index(
+    "GET",
+    "/logs/_upgrade",
+    index("indices:monitor/upgrade", "logs", false)
+)]
 #[case::cat_tasks("GET", "/_cat/tasks", cluster(&["cluster:monitor/tasks/lists"]))]
 #[case::segments(
     "GET",
@@ -164,6 +176,8 @@ fn resize() -> Access {
 #[case::weigh("PUT", "/_cluster/routing/awareness/zone/weights", cluster(&["cluster:admin/routing/awareness/weights/put"]))]
 #[case::read_weights("GET", "/_cluster/routing/awareness/zone/weights", cluster(&["cluster:admin/routing/awareness/weights/get"]))]
 #[case::clear_weights("DELETE", "/_cluster/routing/awareness/weights", cluster(&["cluster:admin/routing/awareness/weights/delete"]))]
+#[case::stream("POST", "/_bulk/stream", cluster(&["indices:data/write/bulk"]))]
+#[case::stream_to_an_index("PUT", "/logs/_bulk/stream", cluster(&["indices:data/write/bulk"]))]
 #[case::cluster_settings("PUT", "/_cluster/settings", cluster(&["cluster:admin/settings/update"]))]
 #[case::nodes_stats("GET", "/_nodes/n1/stats/jvm", cluster(&["cluster:monitor/nodes/stats"]))]
 #[case::template("PUT", "/_index_template/t", cluster(&["indices:admin/index_template/put"]))]
@@ -442,7 +456,7 @@ fn security_endpoints_go_to_the_security_layer(#[case] path: &str, #[case] rest:
 #[case::unknown_system("GET", "/_no_such_api")]
 #[case::unknown_endpoint("GET", "/logs/_no_such_api")]
 #[case::trailing_slash("GET", "/logs/_search/")]
-#[case::unknown_cat("GET", "/_cat/pit_segments")]
+#[case::unknown_cat("GET", "/_cat/nope")]
 fn an_endpoint_missing_from_the_table_is_closed(#[case] method: &str, #[case] path: &str) {
     assert_eq!(classify(method, path), cluster(&[UNCLASSIFIED]));
 }

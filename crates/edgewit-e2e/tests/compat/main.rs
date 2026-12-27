@@ -173,6 +173,7 @@ mod limits_settings;
 mod list_pages;
 mod listed;
 mod maintenance;
+mod maintenance_requests;
 mod mapped_source;
 mod mapping_api;
 mod mapping_ignore_above;

@@ -27,9 +27,7 @@ async fn cat_lists_the_cat_apis(#[case] path: &str) {
     assert_eq!(status, StatusCode::OK);
     let mut lines = listed.lines();
     assert_eq!(lines.next(), Some("=^.^="));
-    let mut paths: Vec<&str> = lines
-        .filter(|path| !path.contains("pit_segments"))
-        .collect();
+    let mut paths: Vec<&str> = lines.collect();
     paths.sort_unstable();
     insta::assert_snapshot!("the_cat_apis", paths.join("\n"));
 }
