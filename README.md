@@ -63,6 +63,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   plans the steps first, and answers, with the rights of the user who asks (23.5.0).
 - **[Memory for agents](https://viljami.github.io/edgewit/guides/agent-memory/):** a language model keeps the facts out of what is said, changes
   them when they change, and finds them again by what they mean (23.5.0). Old ones run out by rules (23.7.0).
+- **[Set up in one go](https://viljami.github.io/edgewit/guides/set-up-in-one-go/):** one template makes a connector, a model, a pipeline and an index in
+  order, as OpenSearch's Flow Framework does, and takes them away again. 16 ready ones are there (vNEXT).
 - **[MCP server](https://viljami.github.io/edgewit/guides/mcp-server/):** Claude, an editor or any other assistant that speaks the Model Context
   Protocol uses your searches as tools (23.5.0).
 - **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small models for embeddings, rankings and words run on the machine itself, without a
@@ -129,6 +131,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-transform` | Index transforms |
 | `crates/edgewit-ml`, `crates/edgewit-encoder` | Connectors to models, and models that run inside Edgewit |
 | `crates/edgewit-agents`, `crates/edgewit-agent-memory` | Agents, and what they remember |
+| `crates/edgewit-flow` | Templates that set up models, pipelines and indices |
 | `crates/edgewit-neural-stats` | What neural search counts, and how it is shown |
 | `crates/edgewit-ltr`, `crates/edgewit-relevance` | Learning to rank, and measuring search quality |
 | `crates/edgewit-workload` | Groups of searches, what each may use, and the rules that put searches in them |

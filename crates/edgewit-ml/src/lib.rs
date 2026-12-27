@@ -30,7 +30,6 @@ pub mod served;
 pub mod similarity;
 pub mod stats;
 pub mod stream;
-pub mod table;
 pub mod task;
 pub mod template;
 pub mod tensor;

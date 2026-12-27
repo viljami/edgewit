@@ -905,6 +905,7 @@ dependencies = [
  "edgewit-detector",
  "edgewit-encoder",
  "edgewit-find",
+ "edgewit-flow",
  "edgewit-ltr",
  "edgewit-metrics",
  "edgewit-ml",
@@ -1126,6 +1127,16 @@ name = "edgewit-find"
 version = "25.11.1"
 dependencies = [
  "rstest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "edgewit-flow"
+version = "25.9.0"
+dependencies = [
+ "edgewit-find",
+ "serde",
  "serde_json",
 ]
 
@@ -1173,6 +1184,7 @@ dependencies = [
 name = "edgewit-ml"
 version = "25.11.1"
 dependencies = [
+ "edgewit-find",
  "rstest",
  "serde",
  "serde_json",

@@ -16,6 +16,7 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_security_analytics", rest @ ..] => security_analytics::action(method, rest),
         ["_notifications", rest @ ..] => notifications(method, rest),
         ["_ml", rest @ ..] => super::ml::action(method, rest),
+        ["_flow_framework", rest @ ..] => super::flow::action(method, rest),
         ["_replication", rest @ ..] => replication(rest),
         ["_neural", "stats", ..] | ["_neural", _, "stats", ..] => {
             cluster(&["cluster:admin/neural_stats_action"])

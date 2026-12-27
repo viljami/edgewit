@@ -7,6 +7,7 @@ mod served;
 mod tasks;
 mod uploads;
 
+use edgewit_find::table::{MAX, Table};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -20,7 +21,6 @@ use crate::{
     id,
     model::{Model, Registration, Source, State},
     served::Served,
-    table::{MAX, Table},
     task::Task,
 };
 

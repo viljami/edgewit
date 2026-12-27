@@ -61,6 +61,8 @@ pub struct Node {
     pub notifier: Arc<crate::notifications::Notifier>,
     /// Calling models (ADR 0340).
     pub ml: Arc<crate::ml::Ml>,
+    /// The workflows (ADR 0430).
+    pub flows: Arc<crate::flow::Flows>,
     /// What the runs of monitors (ADR 0195) keep.
     pub alerting: Arc<crate::alerting::Alerting>,
     /// What the runs of index transforms (ADR 0321) keep.
@@ -135,6 +137,7 @@ impl Default for Node {
             forwarder: Arc::default(),
             notifier: Arc::default(),
             ml: Arc::default(),
+            flows: Arc::default(),
             alerting: Arc::default(),
             transforms: Arc::default(),
             detectors: Arc::new(crate::detectors::Detectors::new()),
@@ -223,6 +226,7 @@ impl Node {
                     .map_err(io::Error::other)?,
             ),
             ml: Arc::new(crate::ml::Ml::new(&config.ml).map_err(io::Error::other)?),
+            flows: Arc::default(),
             alerting: Arc::default(),
             transforms: Arc::default(),
             detectors: Arc::new(crate::detectors::Detectors::new()),
