@@ -244,3 +244,15 @@ async fn a_point_in_time_holds_the_permitted_indices() {
     let answer: Value = ask(server, "POST", path, &json!({})).await.json();
     assert_eq!(ids(&answer["response"]), ALL_OF_A);
 }
+
+/// OpenSearch Dashboards reads there whether an index pattern may match forbidden indices.
+#[rstest]
+#[case::refused("do_not_fail_on_forbidden: false", false)]
+#[case::left_out("do_not_fail_on_forbidden: true", true)]
+#[tokio::test]
+async fn dashboards_learns_of_the_setting(#[case] config: &str, #[case] on: bool) {
+    let fixture = some(config).await;
+    let path = "/_plugins/_security/dashboardsinfo";
+    let answer: Value = ask(&fixture.server, "GET", path, &json!({})).await.json();
+    assert_eq!(answer["not_fail_on_forbidden_enabled"], on);
+}
