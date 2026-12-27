@@ -101,6 +101,37 @@ Every request is checked against the user's roles. A wildcard that reaches an in
 as a whole, as OpenSearch refuses it. In `_bulk`, `_mget` and `_msearch`, each item is checked on its own: the items
 the user may run go through, and the others get a `403` in their place in the answer.
 
+### Leave out forbidden indices
+
+An index pattern in OpenSearch Dashboards often matches indices that some users may not read. To show them the rest instead of
+a `403`, set OpenSearch's `do_not_fail_on_forbidden` in [`config.yml`](../single-sign-on/#set-it-up) (vNEXT):
+
+```yaml title="/etc/edgewit/security/config.yml"
+_meta:
+  type: config
+  config_version: 2
+config:
+  dynamic:
+    do_not_fail_on_forbidden: true
+    authc:
+      passwords:
+        http_authenticator:
+          type: basic
+          challenge: true
+        authentication_backend:
+          type: intern
+```
+
+A user who may read `logs-app-*` then gets this from `GET /logs-*/_search`:
+
+| `logs-*` matches | Answer |
+|---|---|
+| `logs-app-1`, `logs-audit` | The hits of `logs-app-1` |
+| `logs-audit` | `403`; with `do_not_fail_on_forbidden_empty: true` too, no hits |
+
+It works for searches, counts, `_field_caps`, points in time, `_settings`, `_stats`, aliases and their `_cat` forms. Writes, SQL and PPL are
+still refused. An alias gives way to its permitted indices, without its filter.
+
 ## The REST API
 
 | Endpoint | What it does |
