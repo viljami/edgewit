@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [23.8.0](https://github.com/viljami/edgewit/compare/v23.7.0...v23.8.0) - 2026-12-27
+
+### Added
+
+- the best objects of a bucket, faster searches for many words, and searches that are cancelled when they take too long ([#790](https://github.com/viljami/edgewit/pull/790))
+
 ## [23.7.0](https://github.com/viljami/edgewit/compare/v23.6.0...v23.7.0) - 2026-12-27
 
 ### Added
