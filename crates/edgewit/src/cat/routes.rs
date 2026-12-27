@@ -118,4 +118,11 @@ fn paged(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         ))
         .routes(documented(&[Method::GET], routes!(cat::paged::shards)))
         .routes(documented(&[Method::GET], routes!(cat::paged::shards_some)))
+        .routes(documented(&[Method::GET], routes!(cat::workload::all)))
+        .routes(documented(&[Method::GET], routes!(cat::workload::of_group)))
+        .routes(documented(&[Method::GET], routes!(cat::workload::on_node)))
+        .routes(documented(
+            &[Method::GET],
+            routes!(cat::workload::of_group_on_node),
+        ))
 }

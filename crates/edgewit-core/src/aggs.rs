@@ -67,7 +67,7 @@ pub mod zone;
 use serde_json::{Map, Value};
 
 pub use collect::Aggregating;
-pub use render::fill::{max_buckets, set_max_buckets};
+pub use render::fill::{max_buckets, set_max_buckets, with_max_buckets};
 pub use request::{Agg, parse};
 
 use crate::{

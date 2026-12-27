@@ -222,6 +222,8 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_remotestore", "stats", ..] => cluster(&["cluster:monitor/_remotestore/stats"]),
         ["_remote", "info"] => cluster(&["cluster:monitor/remote/info"]),
         ["_prometheus", "metrics"] => cluster(&["cluster:monitor/prometheus/metrics"]),
+        ["_wlm", rest @ ..] => workload::action(method, rest),
+        ["_list", "wlm_stats", ..] => cluster(&[workload::STATS]),
         ["_cat" | "_list", rest @ ..] => cat(rest),
         ["_template", ..] => templates(method, "template"),
         ["_index_template", rest @ ..] => index_templates(method, rest),
@@ -476,6 +478,7 @@ mod cluster_api;
 mod metrics;
 mod nodes;
 mod plugins;
+mod workload;
 pub use metrics::METRICS;
 
 #[cfg(test)]

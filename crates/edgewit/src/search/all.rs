@@ -100,8 +100,7 @@ pub async fn count_post(
     body: Bytes,
 ) -> Result<Response, Response> {
     super::count::count(
-        state.engine,
-        state.cluster,
+        state,
         request(Method::POST, uri, query, body, caller.as_deref()),
     )
     .await
@@ -125,8 +124,7 @@ pub async fn count_get(
     body: Bytes,
 ) -> Result<Response, Response> {
     super::count::count(
-        state.engine,
-        state.cluster,
+        state,
         request(Method::GET, uri, query, body, caller.as_deref()),
     )
     .await

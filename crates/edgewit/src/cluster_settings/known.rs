@@ -1,7 +1,7 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
 use edgewit_cluster::state::{disk::Watermark, enable, limit};
-use edgewit_core::{error::IndexError, java_number, units};
+use edgewit_core::{java_number, setting, units};
 
 use super::lookup::MAX_SHARDS;
 use crate::{
@@ -18,6 +18,7 @@ use crate::{
     ql,
     relevance::settings as relevance,
     search::{cancel, phases, pool, timeout},
+    workload::settings as workload,
 };
 
 /// How a setting's value is checked.
@@ -50,6 +51,10 @@ pub(super) enum Kind {
     Text,
     /// A disk watermark: a percentage, a ratio or a byte size (ADR 0054).
     Watermark,
+    /// The mode of the workload groups.
+    WorkloadMode,
+    /// The part of a group's limit, from zero to this, at which something happens.
+    Threshold(f64),
     /// A share of the node's memory (`60%`) or a byte size (ADR 0103).
     Memory,
 }
@@ -200,6 +205,14 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (limits::WAIT, Kind::Length, "1m"),
     (limits::CONCURRENT, Kind::Int(0), "20"),
     (limits::KEEP_FAILURES, Kind::Bool, "false"),
+    (workload::MODE, Kind::WorkloadMode, "monitor_only"),
+    (workload::INTERVAL, Kind::Int(1000), "1000"),
+    (workload::STREAK, Kind::Int(3), "3"),
+    (workload::MOST, Kind::Int(i32::MIN), "100"),
+    (workload::CPU_REJECTION, Kind::Threshold(0.9), "0.8"),
+    (workload::CPU_CANCELLATION, Kind::Threshold(0.95), "0.9"),
+    (workload::MEMORY_REJECTION, Kind::Threshold(0.9), "0.8"),
+    (workload::MEMORY_CANCELLATION, Kind::Threshold(0.95), "0.9"),
 ];
 
 /// How fast OpenSearch copies a shard to another node. Edgewit refuses it (ADR 0133).
@@ -213,30 +226,6 @@ pub(super) fn default_of(name: &str) -> &'static str {
         .map_or("", |(.., default)| default)
 }
 
-/// The refusal of a value that is no number.
-fn unreadable(name: &str, text: &str) -> OpenSearchError {
-    IndexError::illegal_argument(format!(
-        "Failed to parse value [{text}] for setting [{name}]"
-    ))
-    .with_caused_by(IndexError::number_format(text))
-    .into()
-}
-
-/// Refuses a value that is no whole number from `min` to `max`.
-fn whole(name: &str, text: &str, min: i32, max: i32) -> Result<(), OpenSearchError> {
-    let number: i32 = text.parse().map_err(|_| unreadable(name, text))?;
-    let limit = if number < min {
-        format!(">= {min}")
-    } else if number > max {
-        format!("<= {max}")
-    } else {
-        return Ok(());
-    };
-    Err(OpenSearchError::illegal_argument(format!(
-        "Failed to parse value [{text}] for setting [{name}] must be {limit}"
-    )))
-}
-
 /// Refuses a value its setting does not take, with OpenSearch's wording.
 pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
     let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
@@ -244,13 +233,11 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         Kind::Off if text == "true" => refused(format!(
             "[{name}] cannot be true: Edgewit does not limit who may use a connector or a model"
         )),
-        Kind::Bool | Kind::Off if !matches!(text, "true" | "false") => refused(format!(
-            "Failed to parse value [{text}] as only [true] or [false] are allowed."
-        )),
-        Kind::Int(min) => whole(name, text, min, i32::MAX),
-        Kind::Between(min, max) => whole(name, text, min, max),
+        Kind::Bool | Kind::Off => Ok(setting::boolean(text).map(|_| ())?),
+        Kind::Int(min) => Ok(setting::whole(name, text, min, i32::MAX).map(|_| ())?),
+        Kind::Between(min, max) => Ok(setting::whole(name, text, min, max).map(|_| ())?),
         Kind::Double(min) => match java_number::parse_double(text) {
-            None => Err(unreadable(name, text)),
+            None => Err(setting::unreadable(name, text).into()),
             Some(number) if number < min => refused(format!(
                 "Failed to parse value [{text}] for setting [{name}] must be >= {min:?}"
             )),
@@ -278,6 +265,11 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         Kind::Length if units::time_value(name, text)?.is_none() => refused(format!(
             "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"
         )),
+        Kind::WorkloadMode => workload::check_mode(text),
+        Kind::Threshold(most) => match java_number::parse_double(text) {
+            Some(number) => workload::check_threshold(name, number, most),
+            None => Err(setting::unreadable(name, text).into()),
+        },
         Kind::AutoCreate => auto_create::check(text).or_else(refused),
         _ => Ok(()),
     }

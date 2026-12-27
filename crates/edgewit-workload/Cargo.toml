@@ -1,0 +1,16 @@
+[package]
+name = "edgewit-workload"
+description = "Workload management as OpenSearch has it: groups of searches, the resources and the number of searches each may have, and who may run one more, without running any (library)."
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+edgewit-core = { path = "../edgewit-core" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"

@@ -77,6 +77,11 @@ pub fn cpu_ticks(text: &str) -> Option<(u64, u64)> {
     Some((total - idle, total))
 }
 
+/// [`cpu_ticks`] of now.
+pub(crate) fn machine_ticks() -> Option<(u64, u64)> {
+    cpu_ticks(&read("/proc/stat")?)
+}
+
 /// The process's fields of `/proc/self/stat` after its name: `(user + system ticks, start ticks after boot)`.
 #[must_use]
 pub fn process_ticks(text: &str) -> Option<(u64, u64)> {
@@ -144,7 +149,7 @@ fn read(path: &str) -> Option<String> {
 /// The CPU percentages of the machine and of this process since the previous call; take it once per request (since boot and since the process
 /// started for the first), the process's percentage of every core together, as OpenSearch reports it.
 pub fn cpu_percents() -> Option<(u64, u64)> {
-    let (busy, total) = cpu_ticks(&read("/proc/stat")?)?;
+    let (busy, total) = machine_ticks()?;
     let (process, started) = process_ticks(&read("/proc/self/stat")?)?;
     let now = Instant::now();
     let mut last = LAST

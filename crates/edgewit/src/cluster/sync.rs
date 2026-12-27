@@ -56,6 +56,7 @@ pub const FILES: &[&str] = &[
     crate::relevance::schedules::FILE,
     crate::weighted::FILE,
     crate::decommission::FILE,
+    crate::workload::state::FILE,
 ];
 
 /// The metadata files and the stored security files.
@@ -380,6 +381,9 @@ pub(crate) fn reload(engine: &Engine, node: &Node) {
     }
     if let Err(err) = node.decommission.reload() {
         tracing::error!("cannot reload which zone is out of service: {err}");
+    }
+    if let Err(err) = node.workload.reload() {
+        tracing::error!("cannot reload the workload groups: {err}");
     }
 }
 
