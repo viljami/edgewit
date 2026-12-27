@@ -67,6 +67,7 @@ changelog_include = [
   "edgewit-detector",
   "edgewit-encoder",
   "edgewit-find",
+  "edgewit-flow",
   "edgewit-forest",
   "edgewit-hunspell",
   "edgewit-ltr",
@@ -129,6 +130,10 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-find"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-flow"
 version_group = "edgewit"
 
 [[package]]
