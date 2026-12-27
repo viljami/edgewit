@@ -14,13 +14,18 @@ use tempfile::TempDir;
 
 use super::{HASH, MAPPING, ROLES, Settings, USERS};
 use crate::config::security::Kerberos;
-use crate::security::{Layer, audit::Auditor, protect, store, tokens::Tokens};
+use crate::{
+    node::Node,
+    security::{Layer, audit::Auditor, protect, store, tokens::Tokens},
+    tls::{renew::Certificates, session::Session},
+};
 
 /// The header that names the client's address (`ip:port`) in a test, as the connection does in the server. A request
 /// without it comes from an unknown client.
 pub const PEER: &str = "x-test-peer";
 
-/// The header with the certificate (DER in base64) that the client showed, as the connection has it in the server.
+/// The header with the certificate (DER in base64) that the client showed over TLS, as the connection has it in the server;
+/// empty if it showed none.
 pub const CERTIFICATE: &str = "x-test-certificate";
 
 async fn connected(mut request: Request) -> Request {
@@ -31,11 +36,16 @@ async fn connected(mut request: Request) -> Request {
     if let Some(peer) = peer {
         request.extensions_mut().insert(ConnectInfo(peer));
     }
-    let certificate = request.headers().get(CERTIFICATE).map(|value| {
-        let der = STANDARD.decode(value).expect("base64");
-        Certificate::new(&[der]).expect("a certificate")
+    let Some(value) = request.headers().get(CERTIFICATE).cloned() else {
+        return request;
+    };
+    request.extensions_mut().insert(Session {
+        protocol: Some("TLSv1.3".to_owned()),
+        cipher: Some("TLS_AES_128_GCM_SHA256".to_owned()),
     });
-    if let Some(certificate) = certificate {
+    if !value.is_empty() {
+        let der = STANDARD.decode(value).expect("base64");
+        let certificate = Certificate::new(&[der]).expect("a certificate");
         request.extensions_mut().insert(Arc::new(certificate));
     }
     request
@@ -45,6 +55,8 @@ async fn connected(mut request: Request) -> Request {
 pub struct Fixture {
     pub server: TestServer,
     pub dirs: (TempDir, TempDir),
+    /// The certificates of the server, which has none at first.
+    pub certificates: Arc<Certificates>,
 }
 
 /// A security configuration file of `kind` with `body`, `HASH` standing for the test users' hash.
@@ -109,14 +121,22 @@ pub fn fixture_with_tokens(
     let security = Arc::new(Security::new(config, settings.policy()));
     let tokens = Tokens::load(&data_dir.path().join(store::DIR), tokens).expect("tokens");
     let authc = authc::read(config_dir.path(), &|_| None).expect("sign-in domains");
+    let certificates = Arc::<Certificates>::default();
+    let node = Node {
+        cluster_name: "ship".to_owned(),
+        certificates: Some(Arc::clone(&certificates)),
+        ..Node::default()
+    };
     let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings)
         .with_authc(authc, &settings.kerberos)
         .expect("identity providers")
+        .on_node(&node)
         .with_tokens(tokens);
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);
     }
-    let protected = protect(crate::app(Arc::clone(&engine)), Arc::new(layer));
+    let app = crate::app_with(Arc::clone(&engine), Arc::new(node));
+    let protected = protect(app, Arc::new(layer));
     let protected = crate::indexed_shapes::layer(protected, Arc::default());
     let protected = crate::neural_queries::layer(protected, engine);
     let protected = crate::wildcards::layer(protected.layer(middleware::map_request(connected)));
@@ -126,5 +146,6 @@ pub fn fixture_with_tokens(
     Fixture {
         server,
         dirs: (config_dir, data_dir),
+        certificates,
     }
 }

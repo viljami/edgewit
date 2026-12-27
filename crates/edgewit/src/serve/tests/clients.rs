@@ -62,7 +62,7 @@ async fn answer(
     };
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    let acceptor = crate::tls::from_config(&tls).unwrap().unwrap();
+    let acceptor = crate::tls::from_config(&tls).unwrap().unwrap().acceptor;
     let app = Router::new().route("/", get(who));
     tokio::spawn(super::super::serve_tls(
         listener,

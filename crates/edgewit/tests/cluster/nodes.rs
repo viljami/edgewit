@@ -3,7 +3,7 @@
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use super::{Cluster, REPLICATED};
+use super::{Cluster, REPLICATED, secured};
 
 /// The names of the nodes in `answer`, in order.
 fn names(answer: &Value) -> Vec<&str> {
@@ -102,4 +102,32 @@ async fn analyzers_are_refreshed_on_every_copy() {
         .await;
     let row = json!({"index": "cars", "pri": "3", "health": "green"});
     assert_eq!(page, json!({"next_token": null, "indices": [row]}));
+}
+
+/// The certificates that the nodes show each other (ADR 0399). Only a node that is asked reads its own again.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_administrator_sees_the_certificates_of_all_nodes() {
+    let mut cluster = Cluster::start_as(secured::secured, Some(secured::login("admin"))).await;
+    cluster.auth = Some(secured::login("uhura"));
+    let path = "/_plugins/_security/api/certificates";
+
+    let all = cluster.get(0, path).await;
+    assert_eq!(names(&all), ["c1", "n1", "n2", "n3"]);
+    for node in all["nodes"].as_object().unwrap().values() {
+        let shown = &node["certificates"];
+        assert_eq!(shown["http"], json!([]));
+        let [authority, own] = shown["transport"].as_array().unwrap().as_slice() else {
+            panic!("{shown}")
+        };
+        assert_eq!(authority["has_private_key"], false);
+        assert_eq!(own["san"], "[[7, 127.0.0.1]]");
+    }
+    let one = cluster.get(0, &format!("{path}/n2?cert_type=http")).await;
+    assert_eq!(names(&one), ["n2"]);
+
+    let reload = "/_plugins/_security/api/ssl/transport/reloadcerts";
+    let (status, answer) = cluster.call(1, Method::PUT, reload, None).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer, json!({"message": "updated transport certs"}));
+    assert_eq!(names(&cluster.get(1, path).await).len(), 4);
 }

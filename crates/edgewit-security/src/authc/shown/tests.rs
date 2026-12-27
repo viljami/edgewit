@@ -61,7 +61,7 @@ fn with(more: &str) -> String {
 #[case::anonymous("http: {anonymous_auth_enabled: true}", "/http/anonymous_auth_enabled", json!(true))]
 #[case::a_null("http: {xff: {remoteIpHeader: null}}", "/http/xff/remoteIpHeader", json!("X-Forwarded-For"))]
 #[case::a_header("http: {xff: {remoteIpHeader: X-Ip}}", "/http/xff/remoteIpHeader", json!("X-Ip"))]
-#[case::not_read("on_behalf_of: {enabled: true, signing_key: changeme}", "/on_behalf_of", json!({"enabled": false}))]
+#[case::on_behalf("on_behalf_of: {enabled: false, signing_key: changeme}", "/on_behalf_of", json!({"enabled": false, "signing_key": "**********"}))]
 fn a_section_is_shown(#[case] more: &str, #[case] place: &str, #[case] expected: Value) {
     assert_eq!(shown(&with(more)).pointer(place), Some(&expected));
 }

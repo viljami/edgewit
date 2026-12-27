@@ -16,6 +16,7 @@ fn a_name_starts_with_its_most_specific_part() {
     let certificate = of("ann", &[]);
     assert_eq!(certificate.principal, "CN=ann,OU=dev,OU=ops,O=Example");
     assert_eq!(certificate.chain, 1);
+    assert_eq!(certificate.subjects, ["CN=ann,OU=dev,OU=ops,O=Example"]);
     let values = |kind: &str| certificate.subject(kind).collect::<Vec<_>>();
     assert_eq!(values("OU"), ["dev", "ops"]);
     assert_eq!(values("ou"), ["dev", "ops"]);
