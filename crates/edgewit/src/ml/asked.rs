@@ -17,6 +17,7 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde_json::Value;
 
 use super::{
+    limits::Asking,
     memory::Memory,
     predict::{self, Question},
     settings, store,
@@ -55,7 +56,12 @@ pub(crate) async fn ask(node: &Node, models: &mut Models, caller: Option<&Subjec
             if is_of_memory(&request.wish) {
                 return remembered(node, request, caller).await;
             }
-            answer(node, registry.map_err(IndexError::clone)?, request).await
+            let call = Asking {
+                registry: registry.map_err(IndexError::clone)?,
+                model: &request.model,
+                user: caller.map(|caller| caller.user.name.as_str()),
+            };
+            answer(node, call, request).await
         }
     });
     let answers: Vec<_> = answers.collect();
@@ -109,7 +115,7 @@ async fn remembered(
 /// The answer to `request`, one for each text.
 async fn answer(
     node: &Node,
-    registry: &Registry,
+    call: Asking<'_>,
     request: &Request,
 ) -> Result<Vec<Value>, IndexError> {
     if request.wish == Wish::Generated && !node.settings.is_on(settings::GENERATED) {
@@ -118,7 +124,7 @@ async fn answer(
     }
     // `_predict` says so itself, in its own words.
     if !matches!(request.wish, Wish::Answer(_) | Wish::Generated) {
-        let model = registry.found_model(&request.model);
+        let model = call.registry.found_model(call.model);
         model.map_err(OpenSearchError::from)?;
     }
     let texts = request.texts.clone();
@@ -138,18 +144,18 @@ async fn answer(
             }),
             scores,
         ),
-        Wish::Answer(function) => return whole(node, registry, request, function).await,
-        Wish::Generated => return whole(node, registry, request, "remote").await,
+        Wish::Answer(function) => return whole(node, call, request, function).await,
+        Wish::Generated => return whole(node, call, request, "remote").await,
         Wish::History(_) | Wish::Remembered | Wish::Place => return Ok(Vec::new()),
     };
-    let outputs = predict::ask(node, registry, &request.model, question).await?;
+    let outputs = predict::ask(node, call, question).await?;
     read(&outputs)
 }
 
 /// The answers of `_predict` to the bodies in `request`, for a model of `function`.
 async fn whole(
     node: &Node,
-    registry: &Registry,
+    call: Asking<'_>,
     request: &Request,
     function: &str,
 ) -> Result<Vec<Value>, IndexError> {
@@ -159,7 +165,7 @@ async fn whole(
             algorithm: function,
             body,
         };
-        predict::ask(node, registry, &request.model, question)
+        predict::ask(node, call, question)
     });
     let answers: Vec<_> = answers.collect();
     let answers = stream::iter(answers).buffered(AT_ONCE);

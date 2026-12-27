@@ -74,7 +74,7 @@ impl Address {
 }
 
 /// A file that is being written, with its size and its hash.
-struct Sink {
+pub(super) struct Sink {
     file: File,
     hash: Context,
     size: u64,
@@ -82,7 +82,7 @@ struct Sink {
 }
 
 impl Sink {
-    fn create(to: &Path, most: u64) -> Result<Self, Refusal> {
+    pub(super) fn create(to: &Path, most: u64) -> Result<Self, Refusal> {
         Ok(Self {
             file: File::create(to).map_err(failed)?,
             hash: Context::new(&SHA256),
@@ -91,7 +91,7 @@ impl Sink {
         })
     }
 
-    fn write(&mut self, bytes: &[u8]) -> Result<(), Refusal> {
+    pub(super) fn write(&mut self, bytes: &[u8]) -> Result<(), Refusal> {
         self.size += bytes.len() as u64;
         if self.size > self.most {
             return Err(failed(format!("it has more than {} bytes", self.most)));
@@ -100,7 +100,7 @@ impl Sink {
         self.file.write_all(bytes).map_err(failed)
     }
 
-    fn finish(self) -> (u64, String) {
+    pub(super) fn finish(self) -> (u64, String) {
         let hash = self.hash.finish();
         let written = hash.as_ref().iter().fold(String::new(), |mut text, byte| {
             let _ = write!(text, "{byte:02x}");

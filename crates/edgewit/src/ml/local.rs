@@ -2,6 +2,7 @@
 //! a task ([`jobs`]). The archive of a model comes from its address ([`download`]) and is unpacked below `data_dir`
 //! ([`files`]); each node has its own copy, and loads it into memory when it first needs it.
 
+pub(super) mod chunks;
 mod download;
 mod files;
 pub(super) mod jobs;
@@ -278,7 +279,7 @@ impl Local {
         if let Some(known) = self.known(id, hash, &config) {
             return Ok(known);
         }
-        let dir = self.unpacked(node, content, hash).await?;
+        let dir = self.unpacked(node, id, (content, hash)).await?;
         let used = {
             let mut loaded = held(&self.loaded);
             loaded.remove(id);
@@ -382,7 +383,10 @@ async fn clean(node: &Arc<Node>) {
         Ok::<_, std::io::Error>(registry)
     });
     match registry.await {
-        Ok(Ok(registry)) => node.ml.local.keep(&registry),
+        Ok(Ok(registry)) => {
+            node.ml.local.keep(&registry);
+            node.ml.limits.keep(&registry);
+        }
         Ok(Err(err)) => tracing::warn!("models that are gone cannot be removed: {err}"),
         Err(_) => {}
     }

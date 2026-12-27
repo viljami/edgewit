@@ -39,6 +39,12 @@ impl<T> Table<T> {
         self.entries.get(id).map(|kept| &kept.body)
     }
 
+    /// Whether nothing was ever written: OpenSearch has no index then.
+    #[must_use]
+    pub const fn is_unused(&self) -> bool {
+        self.next == 0
+    }
+
     /// Every document with its id.
     pub fn iter(&self) -> impl Iterator<Item = (&String, &T)> {
         self.entries.iter().map(|(id, kept)| (id, &kept.body))
