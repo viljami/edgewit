@@ -13,7 +13,7 @@ pub use pairs::{Found, MOST_FOUND, Pair, Place, Side, candidates, pairs};
 use crate::{Kind, Refusal};
 
 /// The first release with correlations.
-pub const SINCE: (u64, u64) = (25, 9);
+pub const SINCE: (u64, u64) = (25, 10);
 
 /// The start of the names of the indices with the pairs of each month.
 pub const HISTORY: &str = ".opensearch-sap-correlation-history-";
