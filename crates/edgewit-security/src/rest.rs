@@ -10,6 +10,7 @@ pub mod account;
 pub mod audit;
 pub mod content;
 pub mod patch;
+pub mod service;
 
 use std::collections::BTreeSet;
 

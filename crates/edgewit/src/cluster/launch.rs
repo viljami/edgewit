@@ -53,7 +53,10 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
     let tls =
         crate::tls::transport::from_config(&config.transport.tls).map_err(io::Error::other)?;
     let (acceptor, client_tls) = match tls {
-        Some(tls) => (Some(tls.acceptor), Some(tls.client)),
+        Some(tls) => {
+            node.shows(|certificates| &certificates.transport, tls.identity);
+            (Some(tls.acceptor), Some(tls.client))
+        }
         None => (None, None),
     };
     if let Some(warning) =

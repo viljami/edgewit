@@ -14,7 +14,7 @@ pub mod saml;
 mod shown;
 mod source;
 
-use std::{fs, io, path::Path};
+use std::{fs, io, path::Path, sync::Arc};
 
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
@@ -29,7 +29,10 @@ pub use self::{
     saml::Saml,
     source::{Address, KeySource, Tls},
 };
-use crate::files::{self, LoadError};
+use crate::{
+    files::{self, LoadError},
+    onbehalf,
+};
 
 pub const FILE: &str = "config.yml";
 
@@ -86,6 +89,8 @@ pub struct Authc {
     pub xff: Option<Xff>,
     /// What a request gets that names indices its user may not read, beside others.
     pub on_forbidden: OnForbidden,
+    /// The keys of the tokens on behalf of users (`on_behalf_of`), when those are on.
+    pub on_behalf: Option<Arc<onbehalf::Keys>>,
     /// The sections of the file that Edgewit reads from its own settings instead.
     pub unread: Vec<String>,
     /// `config.dynamic` as the REST API shows it, without secrets.
@@ -104,6 +109,7 @@ impl Default for Authc {
             anonymous: false,
             xff: None,
             on_forbidden: OnForbidden::default(),
+            on_behalf: None,
             unread: Vec::new(),
             shown: shown::without_file(),
         }
@@ -130,6 +136,7 @@ struct Dynamic {
     disable_rest_auth: bool,
     do_not_fail_on_forbidden: bool,
     do_not_fail_on_forbidden_empty: bool,
+    on_behalf_of: Option<Value>,
     #[serde(flatten)]
     others: Map<String, Value>,
 }
@@ -273,6 +280,13 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
             }
         }
     }
+    let on_behalf = match dynamic.on_behalf_of {
+        Some(value) if value.get("enabled") == Some(&Value::Bool(true)) => {
+            let keys = section(value, variables).and_then(onbehalf::Keys::new);
+            Some(keys.map_err(|why| refused(format!("on_behalf_of: {why}")))?)
+        }
+        _ => None,
+    };
     Ok(Authc {
         domains: domains.into_iter().map(|(_, domain)| domain).collect(),
         roles,
@@ -286,6 +300,7 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
             (true, false) => OnForbidden::LeaveOut,
             (true, true) => OnForbidden::LeaveOutAll,
         },
+        on_behalf: on_behalf.map(Arc::new),
         unread: dynamic.others.into_iter().map(|(name, _)| name).collect(),
         shown,
     })

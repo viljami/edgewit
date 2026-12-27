@@ -94,6 +94,10 @@ async fn serve() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let tls = tls.map(|https| {
+        node.shows(|certificates| &certificates.http, https.identity);
+        https.acceptor
+    });
     let writer_memory = usize::try_from(config.writer_memory_mb << 20).unwrap_or(usize::MAX);
     let engine = Arc::new(Engine::new(catalog, &config.data_dir, writer_memory));
     if let Err(err) = edgewit::remote_store::set_up(&engine, &config) {
@@ -200,7 +204,7 @@ async fn cluster_api(
 /// credentials, or with credentials in cleartext.
 fn tls_and_warnings(
     config: &edgewit::config::Config,
-) -> Result<Option<tokio_rustls::TlsAcceptor>, String> {
+) -> Result<Option<edgewit::tls::Https>, String> {
     let tls = edgewit::tls::from_config(&config.tls)?;
     let enabled = config.security.enabled;
     let warnings = [
@@ -297,7 +301,7 @@ fn protect(
     if !config.security.enabled {
         return Ok(api);
     }
-    let layer = security_layer(config, engine, plugins, |audit| {
+    let layer = security_layer(config, (engine, node), plugins, |audit| {
         edgewit::security::audit::start(config, audit, node, &inner)
     })?;
     let _ = node.forwarder.security.set(Arc::clone(&layer));
@@ -312,7 +316,7 @@ fn protect(
 /// Loads users, roles and role mappings (ADR 0032) once `data_dir` exists, before the server accepts a request.
 fn security_layer(
     config: &edgewit::config::Config,
-    engine: &Arc<Engine>,
+    (engine, node): (&Arc<Engine>, &edgewit::node::Node),
     plugins: Vec<String>,
     auditor: impl FnOnce(
         edgewit_security::audit::AuditConfig,
@@ -348,6 +352,7 @@ fn security_layer(
     Ok(Arc::new(
         edgewit::security::Layer::new(security, Arc::clone(engine), store, &config.security)
             .with_authc(authc, &config.security.kerberos)?
+            .on_node(node)
             .with_plugins(plugins)
             .with_tokens(
                 edgewit::security::tokens::Tokens::load(

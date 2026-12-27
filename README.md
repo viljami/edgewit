@@ -34,7 +34,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule. Old ones can be searched
   where they are, without restoring them (7.13.0).
 - **Security, on by default:** HTTPS, users, roles, sign-in with OpenID Connect, SAML, JSON Web Tokens, LDAP or Active Directory, Kerberos, a client certificate, a proxy, anonymous access where you allow it, document- and field-level security,
-  field masking, API keys, audit logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
+  field masking, API keys, ten-minute tokens for services that act for a user, new certificates without a restart, audit logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
 - **[Alerting](https://viljami.github.io/edgewit/guides/alerting/):** monitors that search on a schedule and tell you when something is wrong, about each
   document that matches a rule, or only when several of them agree (23.5.0), with the API of OpenSearch's plugin.
 - **[Notifications](https://viljami.github.io/edgewit/guides/notifications/):** messages to Slack, Microsoft Teams, Amazon Chime, webhooks and email, with the API

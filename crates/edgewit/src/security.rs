@@ -1,7 +1,7 @@
 //! Users, roles and permissions in front of the API (ADR 0032), when `security.enabled` is on, as it is by default
 //! (ADR 0038): the HTTP side of the `edgewit-security` crate.
 //!
-//! Every request but `/_plugins/_security/health` needs credentials ([`sign_in`]; 401 otherwise, as OpenSearch
+//! Every request but `/_plugins/_security/{health,whoami}` needs credentials ([`sign_in`]; 401 otherwise, as OpenSearch
 //! answers), `GET /` and `GET /_cluster/health` included. The permission its endpoint needs
 //! ([`edgewit_security::action::classify`]) must be granted by the user's roles, or the answer is OpenSearch's 403
 //! `security_exception`, `no permissions for [<actions>] and User [name=…, backend_roles=[…], requestedTenant=null]`.
@@ -13,12 +13,15 @@ pub mod audit;
 pub mod audit_api;
 pub mod bodies;
 mod cache_api;
+mod certificates_api;
 mod config_api;
+mod connection_api;
 pub mod dashboards_api;
 pub mod directory;
 pub mod fetch;
 pub mod identity;
 pub mod indices;
+mod issue;
 mod negotiate;
 pub(crate) mod on_behalf;
 pub mod permitted;
@@ -53,7 +56,7 @@ use edgewit_security::{
 use tokio::sync::Semaphore;
 
 use self::sign_in::SignedIn;
-use crate::{config, error::OpenSearchError};
+use crate::{config, error::OpenSearchError, node::Node, tls::renew::Certificates};
 
 /// The action of a search.
 pub(crate) const SEARCH: &str = "indices:data/read/search";
@@ -103,6 +106,10 @@ pub struct Layer {
     pub restapi_roles: Vec<String>,
     /// How users sign in: the domains of `config.yml` (ADR 0172).
     pub authc: Authc,
+    /// `cluster.name`, which the tokens on behalf of users name as their issuer (ADR 0399).
+    cluster_name: String,
+    /// The certificates of this node (ADR 0399).
+    certificates: Option<Arc<Certificates>>,
     /// The keys of the identity providers among them (ADR 0173).
     providers: provider::Providers,
     /// The directories among them (ADR 0192).
@@ -142,6 +149,8 @@ impl Layer {
             store,
             restapi_roles: settings.restapi_roles_enabled.clone(),
             authc: Authc::default(),
+            cluster_name: String::new(),
+            certificates: None,
             providers: provider::Providers::default(),
             directories: directory::Directories::default(),
             services: saml::Services::default(),
@@ -217,6 +226,14 @@ impl Layer {
         self.directories = directory::Directories::new(&authc)?;
         self.authc = authc;
         Ok(self)
+    }
+
+    /// This layer in front of `node`.
+    #[must_use]
+    pub fn on_node(mut self, node: &Node) -> Self {
+        node.cluster_name.clone_into(&mut self.cluster_name);
+        self.certificates.clone_from(&node.certificates);
+        self
     }
 
     /// This layer, signing in API keys from `tokens` (ADR 0089).
@@ -296,9 +313,9 @@ pub fn protect(router: Router, layer: Arc<Layer>) -> Router {
 async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Next) -> Response {
     let access = classify(request.method().as_str(), request.uri().path());
     if let Access::SecurityApi(rest) = &access
-        && matches!(rest.as_slice(), [only] if only == "health")
+        && let Some(answer) = connection_api::without_credentials(rest, &request)
     {
-        return api::health(request.method());
+        return answer;
     }
     let peer = request
         .extensions()
@@ -322,6 +339,10 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
         .scope(&request, client.map(|client| client.to_string()));
     let subject = match layer.authenticate(&credentials, client).await {
         Ok(SignedIn::Subject(subject)) => subject,
+        Ok(SignedIn::OnBehalf(subject)) => {
+            request.extensions_mut().insert(issue::ByToken);
+            subject
+        }
         Ok(SignedIn::Token(token)) => return api::token(&token),
         Err(refusal) => {
             return sign_in::failed(&layer, scope, peer, request, (credentials, refusal)).await;
@@ -370,7 +391,9 @@ async fn authorize(
         return next.run(request).await;
     }
     match access {
-        Access::SecurityApi(rest) => api::handle(layer, &subject, peer, &rest, request).await,
+        Access::SecurityApi(rest) => {
+            api::handle(layer, &subject, peer, &rest, (request, next)).await
+        }
         Access::Check(required) => {
             let (action, expressions) = main_action(&required);
             let request = match tenancy::route(layer, &subject, (&required, action), request).await

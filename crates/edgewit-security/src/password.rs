@@ -25,6 +25,26 @@ static DECOY: LazyLock<String> = LazyLock::new(|| {
     hash(&secret).unwrap_or_default()
 });
 
+/// A password that nobody can guess: 32 letters and digits, about 190 bits.
+#[must_use]
+pub fn random() -> String {
+    let mut password = String::new();
+    while password.len() < 32 {
+        let mut byte = [0_u8];
+        // Without random numbers there is no safe password to give.
+        if ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut byte).is_ok() {
+            password.extend(sign(byte[0]));
+        }
+    }
+    password
+}
+
+/// The letter or digit for a random `byte`; `None` for the last eight, which would make some of them more likely.
+fn sign(byte: u8) -> Option<char> {
+    const SIGNS: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    (byte < 248).then(|| char::from(SIGNS[usize::from(byte % 62)]))
+}
+
 /// Whether `hash` is a bcrypt hash this crate can check.
 #[must_use]
 pub fn is_supported(hash: &str) -> bool {

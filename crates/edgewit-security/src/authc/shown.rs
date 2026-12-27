@@ -35,6 +35,9 @@ pub(super) fn dynamic(file: Option<&Map<String, Value>>) -> Value {
     let own = http.and_then(|http| http.get("xff"));
     merge(&mut xff, own.and_then(Value::as_object));
     let anonymous = http.and_then(|http| http.get("anonymous_auth_enabled"));
+    let mut on_behalf = json!({"enabled": false});
+    merge(&mut on_behalf, section("on_behalf_of"));
+    hide(&mut on_behalf);
     json!({
         "http": {"anonymous_auth_enabled": anonymous.unwrap_or(&Value::Bool(false)), "xff": xff},
         "authc": domains(section("authc"), &json!({
@@ -55,7 +58,7 @@ pub(super) fn dynamic(file: Option<&Map<String, Value>>) -> Value {
         "filtered_alias_mode": "warn",
         "hosts_resolver_mode": "ip-only",
         "multi_rolespan_enabled": true,
-        "on_behalf_of": {"enabled": false},
+        "on_behalf_of": on_behalf,
         "privileges_evaluation_ignore_unauthorized_indices": true,
         "respect_request_indices_options": false,
     })

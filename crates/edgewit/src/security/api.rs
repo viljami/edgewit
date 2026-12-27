@@ -1,5 +1,5 @@
 //! The security plugin's REST endpoints under `/_plugins/_security/` (and the legacy `/_opendistro/_security/`):
-//! `health`, `authinfo`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`, `api/tenancy/config`,
+//! `health`, `authinfo`, `whoami`, `sslinfo`, `tenantinfo`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`, `api/tenancy/config`,
 //! `api/securityconfig`, `api/cache`, and
 //! `api/{internalusers,roles,rolesmapping,actiongroups,tenants}` with GET, PUT, DELETE and PATCH. The rules are `edgewit_security::rest`'s; this module reads bodies, checks REST API
 //! access, and saves and applies changes one at a time.
@@ -10,16 +10,17 @@ use axum::{
     body::to_bytes,
     extract::Request,
     http::{Method, StatusCode},
+    middleware::Next,
     response::{IntoResponse, Response},
 };
 use edgewit_security::{
-    Kind, SecurityConfig, Subject, apitoken, certificate::Certificate, privileges::REST_ADMIN,
-    rest, rest::Reply, validate,
+    Kind, SecurityConfig, Subject, apitoken, certificate::Certificate, onbehalf,
+    privileges::REST_ADMIN, rest, rest::Reply, validate,
 };
 use serde_json::{Value, json};
 
-use super::{Layer, audit, audit_api, store, tokens};
-use crate::{error, render};
+use super::{Layer, audit, audit_api, certificates_api, connection_api, store, tokens};
+use crate::{error, params, render};
 
 /// `GET|POST /_plugins/_security/health`: open to everyone, as OpenSearch's.
 #[must_use]
@@ -56,7 +57,7 @@ pub async fn handle(
     subject: &Arc<Subject>,
     peer: Option<SocketAddr>,
     rest: &[String],
-    request: Request,
+    (request, next): (Request, Next),
 ) -> Response {
     let method = request.method().clone();
     let parts: Vec<&str> = rest.iter().map(String::as_str).collect();
@@ -89,8 +90,24 @@ pub async fn handle(
         (["dashboardsinfo"], &Method::GET | &Method::POST) => {
             super::dashboards_api::info(layer, subject)
         }
+        (["whoamiprotected"], &Method::GET) => {
+            connection_api::who_am_i_protected(subject, &request)
+        }
+        (["sslinfo"], &Method::GET) if connection_api::is_legacy(request.uri()) => {
+            connection_api::ssl_info(layer, &request)
+        }
+        (["tenantinfo"], &Method::GET | &Method::POST) => {
+            connection_api::tenant_info(layer, subject)
+        }
+        (["api", "certificates" | "ssl", ..], _) => {
+            certificates_api::handle(layer, subject, &parts[1..], (request, next)).await
+        }
         (["api", "tenancy", "config"], method) => {
             super::dashboards_api::config(layer, subject, method)
+        }
+        // It would outlive the ten minutes of the token.
+        (["api", "apitokens"], &Method::POST) if super::issue::by_token(&request) => {
+            reply(&Reply::forbidden(onbehalf::NO_TOKENS))
         }
         (["api", "apitokens"], _) => tokens::handle(layer, subject, None, request).await,
         (["api", "apitokens", id], _) => {
@@ -104,6 +121,12 @@ pub async fn handle(
             subject,
             tenant.as_deref(),
         )),
+        (["api", "generateonbehalfoftoken"], _) => {
+            super::issue::handle(layer, subject, request).await
+        }
+        (["api", "account"], &Method::PUT) if super::issue::by_token(&request) => {
+            reply(&Reply::forbidden(onbehalf::NO_PASSWORDS))
+        }
         (["api", "account"], &Method::PUT) => {
             let (subject, policy) = (Arc::clone(subject), layer.security.policy());
             change(layer, request, move |config, body| {
@@ -120,6 +143,34 @@ pub async fn handle(
                 "disabled_endpoints": {},
             }),
         }),
+        _ => manage(layer, subject, &parts, request).await,
+    }
+}
+
+/// Answers the endpoint `parts` with which administrators change who may do what.
+async fn manage(
+    layer: &Arc<Layer>,
+    subject: &Arc<Subject>,
+    parts: &[&str],
+    request: Request,
+) -> Response {
+    let method = request.method().clone();
+    match (parts, &method) {
+        (["api", "_upgrade_check"], &Method::GET) => upgrade(layer, subject, true),
+        (["api", "_upgrade_perform"], &Method::POST) => upgrade(layer, subject, false),
+        (["api", "internalusers", name, "authtoken"], &Method::POST) => {
+            service_token(layer, subject, name).await
+        }
+        // An older name for the same users.
+        (["api", "user"], &Method::GET)
+        | (["api", "user", _], &Method::GET | &Method::PUT | &Method::DELETE) => {
+            let name = parts.get(2).map(|name| (*name).to_owned());
+            resource(layer, subject, Kind::InternalUsers, name, request).await
+        }
+        (["api", "user", _, "authtoken"], &Method::POST) => reply(&Reply::message(
+            501,
+            "Method POST not supported for this action.",
+        )),
         (["api", "audit"] | ["api", "audit", "config"], _) => {
             audit_api::handle(layer, subject, parts.len() == 3, request).await
         }
@@ -135,7 +186,21 @@ pub async fn handle(
             let name = parts.get(2).map(|name| (*name).to_owned());
             resource(layer, subject, kind, name, request).await
         }
-        _ => error::no_handler_sync(&method, request.uri()).into_response(),
+        _ => match methods(parts) {
+            [] => error::no_handler_sync(&method, request.uri()).into_response(),
+            allowed => error::method_not_allowed(allowed, &method, request.uri()),
+        },
+    }
+}
+
+/// The methods of the endpoint `parts`, where another one is refused by their names.
+fn methods(parts: &[&str]) -> &'static [Method] {
+    match parts {
+        ["whoamiprotected"] | ["api", "_upgrade_check" | "user"] => &[Method::GET],
+        ["tenantinfo"] => &[Method::GET, Method::POST],
+        ["api", "_upgrade_perform"] | ["api", "internalusers", _, "authtoken"] => &[Method::POST],
+        ["api", "user", _] => &[Method::DELETE, Method::PUT, Method::GET],
+        _ => &[],
     }
 }
 
@@ -150,19 +215,21 @@ async fn resource(
     if let Some(refused) = refuse_api(layer, subject, kind.meta_type()) {
         return refused;
     }
-    let caller = rest::Caller {
-        admin: subject
-            .privileges
-            .allows_cluster(&format!("{REST_ADMIN}{}", kind.meta_type())),
-    };
+    let caller = caller(subject, kind.meta_type());
     let policy = layer.security.policy();
     match request.method().clone() {
-        Method::GET => reply(&rest::get(
-            &layer.security.config(),
-            kind,
-            name.as_deref(),
-            caller,
-        )),
+        Method::GET => {
+            let config = layer.security.config();
+            let mut found = rest::get(&config, kind, name.as_deref(), caller);
+            let query = params::pairs(request.uri());
+            if kind == Kind::InternalUsers
+                && found.status == 200
+                && let Some(filter_by) = params::last(&query, "filterBy")
+            {
+                rest::service::filter(&mut found.body, filter_by);
+            }
+            reply(&found)
+        }
         Method::PUT => {
             change(layer, request, move |config, body| {
                 rest::put(config, kind, name.as_deref(), body, caller, policy)
@@ -186,6 +253,44 @@ async fn resource(
             &format!("Method {method} not supported for this action."),
         )),
     }
+}
+
+/// `POST /api/internalusers/<name>/authtoken`: a new password for a service account.
+async fn service_token(layer: &Arc<Layer>, subject: &Subject, name: &str) -> Response {
+    let kind = Kind::InternalUsers.meta_type();
+    if let Some(refused) = refuse_api(layer, subject, kind) {
+        return refused;
+    }
+    let caller = caller(subject, kind);
+    let name = name.to_owned();
+    apply(layer, Value::Null, move |config, _| {
+        rest::service::token(config, &name, caller)
+    })
+    .await
+}
+
+/// What `subject` may do with the configuration of the kind `kind`.
+fn caller(subject: &Subject, kind: &str) -> rest::Caller {
+    let action = format!("{REST_ADMIN}{kind}");
+    rest::Caller {
+        admin: subject.privileges.allows_cluster(&action),
+    }
+}
+
+/// `_upgrade_check` and `_upgrade_perform`: whether the built-in roles changed since they were stored. They come with each
+/// version here, so there is never anything to upgrade.
+fn upgrade(layer: &Layer, subject: &Subject, is_check: bool) -> Response {
+    if let Some(refused) = refuse_api(layer, subject, "rolesmapping") {
+        return refused;
+    }
+    reply(&if is_check {
+        Reply {
+            status: 200,
+            body: json!({"status": "OK", "upgradeAvailable": false}),
+        }
+    } else {
+        Reply::bad_request("Unable to upgrade, no differences found in 'roles' config")
+    })
 }
 
 /// Whether `subject` may use the REST API: a role in `security.restapi_roles_enabled`, or the `endpoint`'s
@@ -248,6 +353,14 @@ where
         Ok(body) => body,
         Err(refused) => return refused,
     };
+    apply(layer, body, operation).await
+}
+
+/// [`change`] with a body that was read.
+async fn apply<F>(layer: &Arc<Layer>, body: Value, operation: F) -> Response
+where
+    F: FnOnce(&SecurityConfig, &Value) -> rest::Changed + Send + 'static,
+{
     if !layer.store.is_writable() {
         return reply(&Reply::forbidden(
             "security.source is \"files\": change the files in security.config_dir and restart",
@@ -318,3 +431,6 @@ pub(super) fn reply(reply: &Reply) -> Response {
     let status = StatusCode::from_u16(reply.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     (status, render::json(&reply.body, false)).into_response()
 }
+
+#[cfg(test)]
+mod tests;

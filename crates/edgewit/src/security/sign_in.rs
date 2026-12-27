@@ -41,6 +41,8 @@ enum Challenge {
 pub enum SignedIn {
     /// The request runs as this user.
     Subject(Arc<Subject>),
+    /// The request runs as this user, on whose behalf the cluster issued a token (ADR 0399).
+    OnBehalf(Arc<Subject>),
     /// The request asked for this token, by which the user signs in from now on.
     Token(String),
 }
@@ -172,6 +174,9 @@ impl Layer {
             let subject = self.tokens.sign_in(self, token).map(Arc::new);
             let subject = subject.map(SignedIn::Subject);
             return subject.ok_or(refusal(&self.authc.domains));
+        }
+        if let Some(subject) = authorization.and_then(|value| self.on_behalf(value, host)) {
+            return Ok(SignedIn::OnBehalf(subject));
         }
         let (mut is_token, mut is_away) = (false, false);
         // As with the plugin, a token that is refused is no credentials, and a wrong password is.

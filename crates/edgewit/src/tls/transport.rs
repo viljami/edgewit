@@ -8,7 +8,10 @@ use std::sync::Arc;
 use rustls::{ClientConfig, ServerConfig};
 use tokio_rustls::TlsAcceptor;
 
-use super::{authorities, certificates, client_verifier, private_key, provider};
+use super::{
+    authorities, certificates, client_verifier, provider,
+    renew::{Identity, details},
+};
 use crate::config::{ClientAuth, cluster::TransportTls};
 
 /// Both sides of transport TLS.
@@ -17,6 +20,7 @@ pub struct Transport {
     pub acceptor: TlsAcceptor,
     /// Calls other nodes.
     pub client: ClientConfig,
+    pub identity: Arc<Identity>,
 }
 
 /// Transport TLS as `transport.tls.*` asks for it; `None` when it is off.
@@ -28,30 +32,25 @@ pub fn from_config(tls: &TransportTls) -> Result<Option<Transport>, String> {
     let Some(files) = tls.files() else {
         return Ok(None);
     };
-    let certs = certificates(files.cert, "transport.tls.cert_file")?;
-    let key = private_key(files.key, "transport.tls.key_file")?;
     let ca = "transport.tls.ca_file";
+    let trusted = details(&certificates(files.ca, ca)?);
+    let identity = Identity::read("transport.tls", files.cert, files.key, trusted)?;
     let roots = authorities(files.ca, ca)?;
     let verifier = client_verifier(files.ca, ca, ClientAuth::Required)?;
     let mut server = ServerConfig::builder_with_provider(provider())
         .with_safe_default_protocol_versions()
         .map_err(|err| format!("transport.tls: {err}"))?
         .with_client_cert_verifier(verifier)
-        .with_single_cert(certs.clone(), key.clone_key())
-        .map_err(|err| {
-            format!("transport.tls.key_file does not fit transport.tls.cert_file: {err}")
-        })?;
+        .with_cert_resolver(Arc::<Identity>::clone(&identity));
     server.alpn_protocols = vec![b"http/1.1".to_vec()];
     let client = ClientConfig::builder_with_provider(provider())
         .with_safe_default_protocol_versions()
         .map_err(|err| format!("transport.tls: {err}"))?
         .with_root_certificates(roots)
-        .with_client_auth_cert(certs, key)
-        .map_err(|err| {
-            format!("transport.tls.key_file does not fit transport.tls.cert_file: {err}")
-        })?;
+        .with_client_cert_resolver(Arc::<Identity>::clone(&identity));
     Ok(Some(Transport {
         acceptor: TlsAcceptor::from(Arc::new(server)),
         client,
+        identity,
     }))
 }

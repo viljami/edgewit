@@ -131,6 +131,25 @@ pub fn alias(index: &str, tenant: Option<&str>) -> String {
     format!("{index}_{}_{sanitized}", java_hash(tenant))
 }
 
+/// The tenant whose saved objects are in the index or alias `name`, if it is one of a tenant: `<index>_<hash>_<name>`. One
+/// that none of `tenants` has belongs to a user, whose private tenant is called `__private__`.
+#[must_use]
+pub fn tenant_of<'a>(
+    index: &str,
+    name: &str,
+    mut tenants: impl Iterator<Item = &'a String>,
+) -> Option<&'a str> {
+    let parts: Vec<&str> = name.trim_end_matches('_').split('_').collect();
+    let [first, hash, _] = parts.as_slice() else {
+        return None;
+    };
+    if *first != index || hash.parse::<i32>().is_err() {
+        return None;
+    }
+    let found = tenants.find(|tenant| alias(index, Some(tenant)) == parts.join("_"));
+    Some(found.map_or("__private__", String::as_str))
+}
+
 /// Java's `String.hashCode`: `s[0]*31^(n-1) + … + s[n-1]` over UTF-16 code units, wrapping as an `int`.
 #[must_use]
 pub fn java_hash(text: &str) -> i32 {
