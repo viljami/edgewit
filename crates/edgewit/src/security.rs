@@ -8,6 +8,7 @@
 //! Requests that name indices in their body are checked item by item ([`bodies`]); the security plugin's endpoints are
 //! answered here ([`api`]).
 
+pub mod allowlist_api;
 pub mod api;
 pub mod audit;
 pub mod audit_api;
@@ -29,6 +30,7 @@ pub mod provider;
 mod proxied;
 pub mod restrictions;
 pub mod saml;
+mod saved;
 pub mod sign_in;
 pub mod store;
 pub mod tenancy;
@@ -49,6 +51,7 @@ use edgewit_core::engine::Engine;
 use edgewit_security::{
     Security, Subject,
     action::{Access, Required, classify},
+    allowlist::Allowlist,
     authc::Authc,
     lockout::Lockout,
     user::User,
@@ -129,6 +132,8 @@ pub struct Layer {
     pub auditor: Arc<audit::Auditor>,
     /// API keys (ADR 0089).
     pub tokens: tokens::Tokens,
+    /// The requests that are answered, when only some are (ADR 0420).
+    pub allowlist: allowlist_api::InForce,
     /// Dashboards multitenancy (ADR 0091).
     pub dashboards: edgewit_security::tenancy::Dashboards,
     /// The cluster this node is in, whose nodes share the stored security files (ADR 0099).
@@ -161,52 +166,10 @@ impl Layer {
             plugins: Vec::new(),
             auditor: Arc::new(audit::Auditor::off()),
             tokens: tokens::Tokens::off(),
+            allowlist: allowlist_api::InForce::default(),
             dashboards: settings.dashboards.settings(),
             cluster: std::sync::OnceLock::new(),
         }
-    }
-
-    /// Saves `bytes` as the stored security file `file`: with `local` on a single node, through the cluster state on
-    /// every node of a cluster (ADR 0099). Then every node puts it in force.
-    ///
-    /// # Errors
-    ///
-    /// The file cannot be written, or the cluster does not take it.
-    pub async fn persist(
-        &self,
-        file: &str,
-        bytes: Vec<u8>,
-        local: impl FnOnce(&[u8]) -> std::io::Result<()>,
-    ) -> std::io::Result<()> {
-        match self.cluster.get() {
-            Some(context) => crate::cluster::shared::send(context, file, bytes).await,
-            None => local(&bytes),
-        }
-    }
-
-    /// Puts the stored security files in force again, once the cluster changed them (ADR 0099). A file that cannot be
-    /// read leaves the configuration as it was.
-    pub fn reload(&self) {
-        match self.store.stored() {
-            Ok(Some(config)) => self.security.replace(config),
-            Ok(None) => {}
-            Err(err) => tracing::error!("cannot reload the security configuration: {err}"),
-        }
-        match self.store.stored_audit() {
-            Ok(Some(config)) => self.auditor.replace(config),
-            Ok(None) => {}
-            Err(err) => tracing::error!("cannot reload the audit configuration: {err}"),
-        }
-        if let Err(err) = self.tokens.reload() {
-            tracing::error!("cannot reload the API keys: {err}");
-        }
-        self.forget();
-    }
-
-    /// Forgets who signed in, and the roles directories gave them.
-    fn forget(&self) {
-        self.security.forget();
-        self.directories.forget();
     }
 
     /// This layer, signing users in as `authc` says (ADR 0172).
@@ -240,6 +203,13 @@ impl Layer {
     #[must_use]
     pub fn with_tokens(mut self, tokens: tokens::Tokens) -> Self {
         self.tokens = tokens;
+        self
+    }
+
+    /// This layer, answering what `list` allows (ADR 0420).
+    #[must_use]
+    pub fn with_allowlist(self, list: Allowlist) -> Self {
+        self.allowlist.replace(list);
         self
     }
 
@@ -315,7 +285,7 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
     if let Access::SecurityApi(rest) = &access
         && let Some(answer) = connection_api::without_credentials(rest, &request)
     {
-        return answer;
+        return allowlist_api::refuse(&layer, None, &access, &request).unwrap_or(answer);
     }
     let peer = request
         .extensions()
@@ -348,7 +318,11 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
             return sign_in::failed(&layer, scope, peer, request, (credentials, refusal)).await;
         }
     };
+    let refused = allowlist_api::refuse(&layer, Some(&subject), &access, &request);
     let Some(mut scope) = scope.take() else {
+        if let Some(refused) = refused {
+            return refused;
+        }
         return authorize(&layer, subject, peer, access, request, next).await;
     };
     scope.signed_in(Arc::clone(&subject), Arc::clone(layer.engine.catalog()));
@@ -362,6 +336,9 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
         request
     };
     scope.authenticated();
+    if let Some(refused) = refused {
+        return scope.run(async { refused }).await;
+    }
     scope
         .run(authorize(&layer, subject, peer, access, request, next))
         .await

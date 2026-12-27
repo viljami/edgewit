@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::{
     Layer,
-    api::{refuse_api, reply},
+    api::{refuse_own, reply},
 };
 use crate::{error, tls::renew::Identity};
 
@@ -34,7 +34,7 @@ pub(super) async fn handle(
     if *request.method() != allowed {
         return error::method_not_allowed(&[allowed], request.method(), request.uri());
     }
-    if let Some(refused) = refuse(layer, subject, permission) {
+    if let Some(refused) = refuse_own(layer, subject, permission) {
         return refused;
     }
     match rest {
@@ -47,15 +47,6 @@ pub(super) async fn handle(
             next.run(request).await
         }
     }
-}
-
-/// Certificates need a `restapi:admin/…` permission of their own: access to the REST API is not enough.
-fn refuse(layer: &Layer, subject: &Subject, permission: &str) -> Option<Response> {
-    refuse_api(layer, subject, permission).or_else(|| {
-        let action = format!("{}{permission}", edgewit_security::privileges::REST_ADMIN);
-        let is_allowed = subject.privileges.allows_cluster(&action);
-        (!is_allowed).then(|| reply(&Reply::forbidden("Access denied")))
-    })
 }
 
 /// The path of `uri` under `/_plugins/` if it is an older one.

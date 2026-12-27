@@ -96,6 +96,21 @@ fn is_blank(text: &str) -> bool {
         .all(|line| line.is_empty() || line.starts_with('#') || line == "---" || line == "...")
 }
 
+/// `config` of the file `file` with the text `text`, which has nothing else but `_meta`; `null` without one.
+pub(crate) fn single(file: &str, meta_type: &str, text: &str) -> Result<Value, LoadError> {
+    let mut sections: BTreeMap<String, Value> = serde_saphyr::from_str::<Option<_>>(text)
+        .map_err(|err| LoadError(format!("{file} is not valid YAML: {err}")))?
+        .unwrap_or_default();
+    check_meta(file, meta_type, sections.remove("_meta"))?;
+    let config = sections.remove("config").unwrap_or(Value::Null);
+    match sections.keys().next() {
+        Some(other) => Err(LoadError(format!(
+            "{file}: unknown field [{other}], expected _meta and config"
+        ))),
+        None => Ok(config),
+    }
+}
+
 /// `_meta` of `file` must be `{type: <meta_type>, config_version: 2}`: the format of OpenSearch 1.0 and later.
 pub(crate) fn check_meta(
     file: &str,

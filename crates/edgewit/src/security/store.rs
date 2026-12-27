@@ -20,11 +20,13 @@ use std::{
 use edgewit_core::atomic_file;
 use edgewit_security::{
     SecurityConfig,
+    allowlist::{self, Allowlist},
     audit::{AuditConfig, config as audit_config},
     files,
     model::{InternalUser, RoleMapping},
     password, statics, validate,
 };
+use serde::Serialize;
 
 use super::{
     INITIAL_ADMIN_ENV as INITIAL_ADMIN_PASSWORD,
@@ -38,11 +40,12 @@ pub const DIR: &str = "_security";
 const FILE: &str = "config.json";
 
 /// The stored security files under `data_dir`, which a cluster keeps the same on every node (ADR 0099): the
-/// configuration, the audit configuration, the API keys and when sign-ins were last forgotten.
+/// configuration, the audit configuration, the API keys, the allowlist and when sign-ins were last forgotten.
 pub const SHARED: &[&str] = &[
     "_security/config.json",
     "_security/audit.json",
     "_security/api_tokens.json",
+    "_security/allowlist.json",
     "_security/forgotten.json",
 ];
 
@@ -118,12 +121,25 @@ impl Store {
     ///
     /// The file cannot be read, or holds an invalid configuration.
     pub fn stored_audit(&self) -> Result<Option<AuditConfig>, String> {
-        let Some(bytes) = self.read(AUDIT_FILE)? else {
+        self.stored_as(AUDIT_FILE, audit_config::from_value)
+    }
+
+    /// The stored allowlist, as [`Store::stored`] reads the configuration.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, or holds an invalid list.
+    pub fn stored_allowlist(&self) -> Result<Option<Allowlist>, String> {
+        self.stored_as(ALLOWLIST_FILE, allowlist::from_value)
+    }
+
+    fn stored_as<T>(&self, file: &str, read: Read<T>) -> Result<Option<T>, String> {
+        let Some(bytes) = self.read(file)? else {
             return Ok(None);
         };
-        serde_json::from_slice::<serde_json::Value>(&bytes)
+        serde_json::from_slice(&bytes)
             .map_err(|err| err.to_string())
-            .and_then(audit_config::from_value)
+            .and_then(read)
             .map(Some)
     }
 
@@ -168,41 +184,70 @@ pub fn write_private(dir: &Path, file: &str, bytes: &[u8]) -> io::Result<()> {
 /// The stored audit configuration (ADR 0076).
 const AUDIT_FILE: &str = "audit.json";
 
-/// The audit configuration to start with: with `source = "files"`, `audit.yml` in `security.config_dir`; with
-/// `source = "api"`, the stored one, seeded on its first start from `audit.yml` as the other files are. Without a file
-/// it is the one OpenSearch ships.
+/// The stored allowlist (ADR 0420).
+pub(super) const ALLOWLIST_FILE: &str = "allowlist.json";
+
+/// The audit configuration to start with: `audit.yml`, or the one OpenSearch ships ([`start_with`]).
 ///
 /// # Errors
 ///
 /// A file that cannot be read or is invalid.
 pub fn load_audit(security: &Security, store: &Store) -> Result<AuditConfig, String> {
-    let from_files = || -> Result<AuditConfig, String> {
-        let Some(path) = security
-            .config_dir
-            .as_ref()
-            .map(|dir| dir.join(audit_config::FILE))
-        else {
-            return Ok(AuditConfig::default());
+    let yml = (audit_config::FILE, AuditConfig::default as fn() -> _);
+    let parse = |text: &str| audit_config::parse(text).map_err(|err| err.to_string());
+    let read = audit_config::from_value;
+    start_with(security, store, yml, parse, (AUDIT_FILE, read))
+}
+
+/// The allowlist to start with: `allowlist.yml`, or the one OpenSearch ships ([`start_with`]).
+///
+/// # Errors
+///
+/// A file that cannot be read or is invalid.
+pub fn load_allowlist(security: &Security, store: &Store) -> Result<Allowlist, String> {
+    let yml = (allowlist::FILE, Allowlist::shipped as fn() -> _);
+    let parse = |text: &str| allowlist::parse(text).map_err(|err| err.to_string());
+    let read = allowlist::from_value;
+    start_with(security, store, yml, parse, (ALLOWLIST_FILE, read))
+}
+
+/// How a stored file is read.
+type Read<T> = fn(serde_json::Value) -> Result<T, String>;
+
+/// A configuration with a file of its own to start with. With `source = "files"` it is `yml` in `security.config_dir`; with
+/// `source = "api"` the stored one, seeded on its first start from `yml` as the other files are. Without a file it is what
+/// comes with the name of `yml`.
+fn start_with<T: Serialize>(
+    security: &Security,
+    store: &Store,
+    (yml, without): (&str, fn() -> T),
+    parse: impl Fn(&str) -> Result<T, String>,
+    (file, read): (&str, Read<T>),
+) -> Result<T, String> {
+    let from_files = || -> Result<T, String> {
+        let Some(path) = security.config_dir.as_ref().map(|dir| dir.join(yml)) else {
+            return Ok(without());
         };
         match fs::read_to_string(&path) {
-            Ok(text) => audit_config::parse(&text).map_err(|err| err.to_string()),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(AuditConfig::default()),
+            Ok(text) => parse(&text),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(without()),
             Err(err) => Err(format!("cannot read {}: {err}", path.display())),
         }
     };
     let Some(dir) = &store.dir else {
         return from_files();
     };
-    let stored = dir.join(AUDIT_FILE);
+    let stored = dir.join(file);
     match atomic_file::read(&stored) {
         Ok(bytes) => serde_json::from_slice::<serde_json::Value>(&bytes)
             .map_err(|err| err.to_string())
-            .and_then(audit_config::from_value)
+            .and_then(read)
             .map_err(|err| format!("cannot parse {}: {err}", stored.display())),
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
             let config = from_files()?;
-            store
-                .save_audit(&config)
+            serde_json::to_vec_pretty(&config)
+                .map_err(io::Error::from)
+                .and_then(|bytes| store.write(file, &bytes))
                 .map_err(|err| format!("cannot write {}: {err}", stored.display()))?;
             Ok(config)
         }

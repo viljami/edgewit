@@ -71,19 +71,9 @@ where
         Ok(changed) => changed,
         Err(refused) => return reply(&refused),
     };
-    let saved = match serde_json::to_vec_pretty(&config) {
-        Ok(bytes) => {
-            let (_, file) = super::store::Store::FILES;
-            let store = &layer.store;
-            layer
-                .persist(file, bytes, |bytes| store.write(file, bytes))
-                .await
-        }
-        Err(err) => Err(err.into()),
-    };
-    if let Err(err) = saved {
-        tracing::error!("cannot save the audit configuration: {err}");
-        return reply(&Reply::internal(&format!("Error {err}")));
+    let (_, file) = super::store::Store::FILES;
+    if let Err(failed) = layer.save(file, &config).await {
+        return failed;
     }
     let document = |config: &edgewit_security::audit::AuditConfig| serde_json::json!({ "audit": { "config": config } });
     super::audit::compliance::internal_config_written(&document(&current), &document(&config));
