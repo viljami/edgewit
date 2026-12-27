@@ -96,3 +96,27 @@ fn pages_do_not_go_on_after_anything_else(
     let error = counters.search(&body).unwrap_err();
     assert_eq!(error.detail.unwrap().cause.unwrap().reason, reason);
 }
+
+/// OpenSearch writes the numbers that it works out as Java's texts beside them (ADR 0368).
+#[rstest]
+#[case::max(json!({"max": {"field": "u"}}), json!({"value": 18_446_744_073_709_552_000.0, "value_as_string": "1.8446744073709552E19"}))]
+#[case::in_a_format(json!({"max": {"field": "u", "format": "0.0"}}), json!({"value": 18_446_744_073_709_552_000.0, "value_as_string": "18446744073709552000.0"}))]
+#[case::stats(json!({"stats": {"field": "u"}}), json!({
+    "count": 6, "min": 0.0, "max": 18_446_744_073_709_552_000.0, "avg": 9_223_372_036_854_776_000.0, "sum": 55_340_232_221_128_655_000.0,
+    "min_as_string": 0.0, "max_as_string": 18_446_744_073_709_552_000.0, "avg_as_string": 9_223_372_036_854_776_000.0,
+    "sum_as_string": 55_340_232_221_128_655_000.0,
+}))]
+#[case::histogram(json!({"histogram": {"field": "u", "interval": 1e19}}), json!({"buckets": [
+    {"key": 0.0, "key_as_string": "0.0", "doc_count": 4}, {"key": 1e19, "key_as_string": "1.0E19", "doc_count": 2},
+]}))]
+#[case::range(json!({"range": {"field": "u", "ranges": [{"to": 5}]}}), json!({"buckets": [
+    {"key": "*-5.0", "to": 5.0, "to_as_string": 5.0, "doc_count": 1},
+]}))]
+#[case::terms_in_a_format(json!({"terms": {"field": "u", "size": 1, "format": "0.0", "order": {"_key": "desc"}}}), json!({
+    "doc_count_error_upper_bound": 0, "sum_other_doc_count": 5,
+    "buckets": [{"key": u64::MAX, "key_as_string": "18446744073709551615", "doc_count": 1}],
+}))]
+fn numbers_worked_out_have_a_text(counters: Items, #[case] agg: Value, #[case] expected: Value) {
+    let found = counters.search(&json!({"size": 0, "aggs": {"a": agg}}));
+    assert_eq!(found.unwrap().aggregations.unwrap()["a"], expected);
+}

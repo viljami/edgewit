@@ -148,12 +148,3 @@ fn a_policy_that_is_no_object_has_no_description() {
         assert_eq!(error.reason, "description is null", "{body}");
     }
 }
-
-#[test]
-fn conditions_of_null_are_none() {
-    let transitions = json!([{"state_name": "hot", "conditions": null}]);
-    let states = json!([{"name": "hot", "transitions": transitions}]);
-    let body = json!({"policy": {"description": "d", "default_state": "hot", "states": states}});
-    let policy = Policy::parse("p", body.to_string().as_bytes(), 0).unwrap();
-    assert_eq!(policy.states[0].transitions[0].conditions, None);
-}

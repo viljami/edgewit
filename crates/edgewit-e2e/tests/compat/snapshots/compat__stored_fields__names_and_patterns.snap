@@ -1,0 +1,653 @@
+---
+source: crates/edgewit-e2e/tests/compat/stored_fields.rs
+expression: "asked(mappings, &documents, requests).await"
+---
+[
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "x y",
+                "z"
+              ],
+              "all": [
+                "d",
+                "c"
+              ],
+              "o.k": [
+                "1",
+                "0"
+              ],
+              "o.n": [
+                2
+              ],
+              "v.raw": [
+                "x y",
+                "z"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "a": [
+                "x y",
+                "z"
+              ],
+              "v.raw": [
+                "x y",
+                "z"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "v.raw": [
+                "x y",
+                "z"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "o.k": [
+                "1",
+                "0"
+              ],
+              "o.n": [
+                2
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "all": [
+                "d",
+                "c"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "_source": {
+              "from": [
+                "d",
+                "c"
+              ],
+              "o": [
+                {
+                  "k": "1",
+                  "n": 2
+                },
+                {
+                  "k": "0"
+                }
+              ],
+              "v": [
+                "x y",
+                "z"
+              ],
+              "z": "q"
+            },
+            "fields": {
+              "a": [
+                "x y",
+                "z"
+              ],
+              "all": [
+                "d",
+                "c"
+              ],
+              "o.k": [
+                "1",
+                "0"
+              ],
+              "o.n": [
+                2
+              ],
+              "v.raw": [
+                "x y",
+                "z"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "field [o] isn't a leaf field",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "field [o] isn't a leaf field",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "field [o] isn't a leaf field",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "cannot combine _none_ with other fields",
+        "root_cause": [
+          {
+            "reason": "cannot combine _none_ with other fields",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "Can't get text on a VALUE_NULL at 1:19",
+        "root_cause": [
+          {
+            "reason": "Can't get text on a VALUE_NULL at 1:19",
+            "type": "illegal_state_exception"
+          }
+        ],
+        "type": "illegal_state_exception"
+      },
+      "status": 500
+    },
+    "request": "POST /ID/_search",
+    "status": 500
+  },
+  {
+    "answer": {
+      "error": {
+        "col": 18,
+        "line": 1,
+        "reason": "Unknown key for a START_OBJECT in [stored_fields].",
+        "root_cause": [
+          {
+            "col": 18,
+            "line": 1,
+            "reason": "Unknown key for a START_OBJECT in [stored_fields].",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "error": {
+        "col": 18,
+        "line": 1,
+        "reason": "Expected [VALUE_STRING] or [START_ARRAY] in [stored_fields] but found [VALUE_BOOLEAN]",
+        "root_cause": [
+          {
+            "col": 18,
+            "line": 1,
+            "reason": "Expected [VALUE_STRING] or [START_ARRAY] in [stored_fields] but found [VALUE_BOOLEAN]",
+            "type": "parsing_exception"
+          }
+        ],
+        "type": "parsing_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "o.k": [
+                "1",
+                "0"
+              ],
+              "v.raw": [
+                "x y",
+                "z"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "GET /ID/_search?stored_fields=v.raw,o.k",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_routing": "r",
+      "_seq_no": 0,
+      "_version": 1,
+      "fields": {
+        "o.k": [
+          "1",
+          "0"
+        ],
+        "v.raw": [
+          "x y",
+          "z"
+        ]
+      },
+      "found": true
+    },
+    "request": "GET /ID/_doc/0?routing=r&stored_fields=v.raw,o.k,z",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_routing": "r",
+      "_seq_no": 0,
+      "_version": 1,
+      "found": true
+    },
+    "request": "GET /ID/_doc/0?routing=r&stored_fields=*,a",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "reason": "field [o] isn't a leaf field",
+        "root_cause": [
+          {
+            "reason": "field [o] isn't a leaf field",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "request": "GET /ID/_doc/0?routing=r&stored_fields=o",
+    "status": 400
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_routing": "r",
+      "_seq_no": 0,
+      "_source": {
+        "z": "q"
+      },
+      "_version": 1,
+      "fields": {
+        "all": [
+          "d",
+          "c"
+        ]
+      },
+      "found": true
+    },
+    "request": "GET /ID/_doc/0?routing=r&stored_fields=all&_source=z",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "found": true
+    },
+    "request": "GET /ID/_doc/0?routing=r&stored_fields=",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_routing": "r",
+      "_seq_no": 0,
+      "_source": {
+        "z": "q"
+      },
+      "_version": 1,
+      "found": true
+    },
+    "request": "GET /ID/_doc/0?routing=r&stored_fields=&_source=z",
+    "status": 200
+  },
+  {
+    "answer": {
+      "_id": "0",
+      "_index": "ID",
+      "_primary_term": 1,
+      "_seq_no": 0,
+      "_version": 1,
+      "found": true
+    },
+    "request": "GET /ID/_doc/0?routing=r&_source=false",
+    "status": 200
+  },
+  {
+    "answer": {
+      "docs": [
+        {
+          "_id": "0",
+          "_index": "ID",
+          "_primary_term": 1,
+          "_routing": "r",
+          "_seq_no": 0,
+          "_version": 1,
+          "fields": {
+            "all": [
+              "d",
+              "c"
+            ]
+          },
+          "found": true
+        },
+        {
+          "_id": "0",
+          "_index": "ID",
+          "_primary_term": 1,
+          "_routing": "r",
+          "_seq_no": 0,
+          "_source": {
+            "from": [
+              "d",
+              "c"
+            ],
+            "o": [
+              {
+                "k": "1",
+                "n": 2
+              },
+              {
+                "k": "0"
+              }
+            ],
+            "v": [
+              "x y",
+              "z"
+            ],
+            "z": "q"
+          },
+          "_version": 1,
+          "fields": {
+            "o.k": [
+              "1",
+              "0"
+            ]
+          },
+          "found": true
+        },
+        {
+          "_id": "0",
+          "_index": "ID",
+          "error": {
+            "reason": "field [o] isn't a leaf field",
+            "root_cause": [
+              {
+                "reason": "field [o] isn't a leaf field",
+                "type": "illegal_argument_exception"
+              }
+            ],
+            "type": "illegal_argument_exception"
+          }
+        },
+        {
+          "_id": "0",
+          "_index": "ID",
+          "_primary_term": 1,
+          "_seq_no": 0,
+          "_version": 1,
+          "found": true
+        },
+        {
+          "_id": "0",
+          "_index": "ID",
+          "_primary_term": 1,
+          "_routing": "r",
+          "_seq_no": 0,
+          "_version": 1,
+          "fields": {
+            "all": [
+              "d",
+              "c"
+            ]
+          },
+          "found": true
+        }
+      ]
+    },
+    "request": "GET /ID/_mget?stored_fields=all",
+    "status": 200
+  }
+]

@@ -1,0 +1,642 @@
+---
+source: crates/edgewit-e2e/tests/compat/stored_fields.rs
+expression: "asked(mappings, &documents, requests).await"
+---
+[
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "k": [
+                "b",
+                "a",
+                "b"
+              ],
+              "r.k": [
+                "4",
+                "3"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "k": [
+                "b",
+                "a",
+                "b",
+                "a",
+                "b"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "k": [
+                "b",
+                "a",
+                "b",
+                "a",
+                "b"
+              ],
+              "n": [
+                1
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "_source": {
+              "n": 1,
+              "o": [
+                {
+                  "k": "1"
+                },
+                {
+                  "k": "2"
+                }
+              ],
+              "r": [
+                {
+                  "k": "4"
+                },
+                {
+                  "k": "3"
+                }
+              ]
+            },
+            "_version": 1,
+            "fields": {
+              "k": [
+                "b",
+                "a",
+                "b"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "_source": {
+              "n": 1,
+              "o": [
+                {
+                  "k": "1"
+                },
+                {
+                  "k": "2"
+                }
+              ],
+              "r": [
+                {
+                  "k": "4"
+                },
+                {
+                  "k": "3"
+                }
+              ]
+            },
+            "fields": {
+              "k": [
+                "b",
+                "a",
+                "b"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_index": "ID",
+            "_score": 1.0,
+            "fields": {
+              "k": [
+                "a",
+                "b"
+              ]
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "[stored_fields] cannot be disabled if [_source] is requested",
+          "type": "search_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "[stored_fields] cannot be disabled if [_source] is requested",
+            "type": "search_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 500
+    },
+    "request": "POST /ID/_search",
+    "status": 500
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "reason": "[stored_fields] cannot be disabled when using the [fields] option",
+          "type": "search_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "[stored_fields] cannot be disabled when using the [fields] option",
+            "type": "search_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 500
+    },
+    "request": "POST /ID/_search",
+    "status": 500
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_index": "ID",
+            "_score": 1.0
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "k": [
+                "b",
+                "a",
+                "b"
+              ]
+            },
+            "inner_hits": {
+              "o": {
+                "hits": {
+                  "hits": [
+                    {
+                      "_id": "0",
+                      "_index": "ID",
+                      "_nested": {
+                        "field": "o",
+                        "offset": 0
+                      },
+                      "_score": 1.0,
+                      "fields": {
+                        "o.k": [
+                          "1"
+                        ]
+                      }
+                    },
+                    {
+                      "_id": "0",
+                      "_index": "ID",
+                      "_nested": {
+                        "field": "o",
+                        "offset": 1
+                      },
+                      "_score": 1.0,
+                      "fields": {
+                        "o.k": [
+                          "2"
+                        ]
+                      }
+                    }
+                  ],
+                  "max_score": 1.0,
+                  "total": {
+                    "relation": "eq",
+                    "value": 2
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "inner_hits": {
+              "o": {
+                "hits": {
+                  "hits": [
+                    {
+                      "_id": "0",
+                      "_index": "ID",
+                      "_nested": {
+                        "field": "o",
+                        "offset": 0
+                      },
+                      "_score": 1.0,
+                      "_source": {
+                        "k": "1"
+                      },
+                      "fields": {
+                        "o.k": [
+                          "1"
+                        ]
+                      }
+                    },
+                    {
+                      "_id": "0",
+                      "_index": "ID",
+                      "_nested": {
+                        "field": "o",
+                        "offset": 1
+                      },
+                      "_score": 1.0,
+                      "_source": {
+                        "k": "2"
+                      },
+                      "fields": {
+                        "o.k": [
+                          "2"
+                        ]
+                      }
+                    }
+                  ],
+                  "max_score": 1.0,
+                  "total": {
+                    "relation": "eq",
+                    "value": 2
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "inner_hits": {
+              "o": {
+                "hits": {
+                  "hits": [
+                    {
+                      "_id": "0",
+                      "_index": "ID",
+                      "_nested": {
+                        "field": "o",
+                        "offset": 0
+                      },
+                      "_score": 1.0
+                    },
+                    {
+                      "_id": "0",
+                      "_index": "ID",
+                      "_nested": {
+                        "field": "o",
+                        "offset": 1
+                      },
+                      "_score": 1.0
+                    }
+                  ],
+                  "max_score": 1.0,
+                  "total": {
+                    "relation": "eq",
+                    "value": 2
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "error": {
+        "caused_by": {
+          "caused_by": {
+            "reason": "field [o] isn't a leaf field",
+            "type": "illegal_argument_exception"
+          },
+          "reason": "field [o] isn't a leaf field",
+          "type": "illegal_argument_exception"
+        },
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "field [o] isn't a leaf field",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "request": "POST /ID/_search",
+    "status": 400
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_index": "ID",
+            "_score": 1.0,
+            "inner_hits": {
+              "o": {
+                "hits": {
+                  "hits": [
+                    {
+                      "_index": "ID",
+                      "_nested": {
+                        "field": "o",
+                        "offset": 0
+                      },
+                      "_score": 1.0
+                    },
+                    {
+                      "_index": "ID",
+                      "_nested": {
+                        "field": "o",
+                        "offset": 1
+                      },
+                      "_score": 1.0
+                    }
+                  ],
+                  "max_score": 1.0,
+                  "total": {
+                    "relation": "eq",
+                    "value": 2
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "aggregations": {
+        "h": {
+          "hits": {
+            "hits": [
+              {
+                "_id": "0",
+                "_index": "ID",
+                "_routing": "r",
+                "_score": 1.0,
+                "fields": {
+                  "k": [
+                    "b",
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            ],
+            "max_score": 1.0,
+            "total": {
+              "relation": "eq",
+              "value": 1
+            }
+          }
+        }
+      },
+      "hits": {
+        "hits": [],
+        "max_score": null,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  },
+  {
+    "answer": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "0",
+            "_index": "ID",
+            "_routing": "r",
+            "_score": 1.0,
+            "fields": {
+              "n": [
+                1
+              ]
+            },
+            "inner_hits": {
+              "i": {
+                "hits": {
+                  "hits": [
+                    {
+                      "_id": "0",
+                      "_index": "ID",
+                      "_routing": "r",
+                      "_score": 1.0,
+                      "fields": {
+                        "k": [
+                          "b",
+                          "a",
+                          "b"
+                        ]
+                      }
+                    }
+                  ],
+                  "max_score": 1.0,
+                  "total": {
+                    "relation": "eq",
+                    "value": 1
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      }
+    },
+    "request": "POST /ID/_search",
+    "status": 200
+  }
+]
