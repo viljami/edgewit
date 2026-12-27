@@ -142,6 +142,20 @@ fn saved_objects_need_permissions(
 }
 
 #[test]
+fn uploads_of_maps_need_what_they_do() {
+    let path = "/_plugins/geospatial/geojson/_upload";
+    let needed = cluster(&[
+        "cluster:admin/upload_geojson_action",
+        "cluster:admin/ingest/pipeline/put",
+        "cluster:admin/ingest/pipeline/delete",
+    ]);
+    assert_eq!(classify("PUT", path), needed);
+    let path = "/_plugins/geospatial/_upload/stats";
+    let needed = cluster(&["cluster:admin/geospatial/stats"]);
+    assert_eq!(classify("GET", path), needed);
+}
+
+#[test]
 fn the_counts_of_saved_objects_need_no_permission() {
     let path = "/_plugins/_observability/_local/stats";
     assert_eq!(classify("GET", path), cluster(&[]));

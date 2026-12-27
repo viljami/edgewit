@@ -103,6 +103,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::modify_streams(Method::POST, "/_data_stream/_modify", Kind::Metadata)]
 #[case::exclude_by_name(Method::POST, "/_cluster/voting_config_exclusions/n1", Kind::Metadata)]
 #[case::knn_warmup(Method::GET, "/_plugins/_knn/warmup/logs", Kind::Broadcast)]
+#[case::uploaded_maps(Method::GET, "/_plugins/geospatial/_upload/stats", Kind::NodesStats)]
+#[case::upload_a_map(Method::PUT, "/_plugins/geospatial/geojson/_upload", Kind::Local)]
 #[case::knn_clear_cache(Method::POST, "/_plugins/_knn/clear_cache/logs", Kind::Broadcast)]
 #[case::async_search(Method::POST, "/_plugins/_asynchronous_search", Kind::Search)]
 #[case::async_search_of(Method::POST, "/logs/_plugins/_asynchronous_search", Kind::Search)]

@@ -36,6 +36,7 @@ mod faults;
 mod filters;
 mod forming;
 mod forward;
+mod geojson;
 mod guards;
 mod held;
 mod hidden;

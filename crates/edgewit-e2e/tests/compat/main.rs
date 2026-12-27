@@ -120,6 +120,7 @@ mod geo_out_of_range;
 mod geo_point;
 mod geo_shape;
 mod geo_shape_query;
+mod geojson_upload;
 mod grafana;
 mod hdr_percentiles;
 mod health;

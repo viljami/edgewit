@@ -289,5 +289,7 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_plugins/_transform/{id}/_explain", &["get"]),
     ("/_plugins/_transform/{id}/_start", &["post"]),
     ("/_plugins/_transform/{id}/_stop", &["post"]),
+    ("/_plugins/geospatial/_upload/stats", &["get"]),
+    ("/_plugins/geospatial/geojson/_upload", &["post", "put"]),
     ("/_plugins/ubi/initialize", &["post"]),
 ];
