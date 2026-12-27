@@ -35,7 +35,7 @@ One module per file, 500 lines or fewer; unit tests in `src/<module>/tests.rs`.
 | `lib.rs` | `pub fn app() -> axum::Router`: every route plus the fallbacks | T-002 |
 | `main.rs` | Startup: `--version`, config, logging, bind, `serve` | T-002, then T-005/T-006 |
 | `serve` | Accept loop: hyper-util auto builder (HTTP/1.1 + h2c) with `TokioTimer`, so hyper's header-read timeout runs; `serve_tls` adds a rustls handshake first | T-002, ADR 0021 |
-| `tls` | The rustls acceptor from `tls.cert_file` and `tls.key_file` (ALPN `h2`, `http/1.1`), and the check of client certificates | ADR 0021, ADR 0312 |
+| `tls` | The rustls acceptor from `tls.cert_file` and `tls.key_file` (ALPN `h2`, `http/1.1`), and the check of client certificates; `tls::renew` holds the certificates of the API and the transport and reads them again, `tls::session` what a handshake agreed on | ADR 0021, ADR 0312, ADR 0399 |
 | `info` | `GET`/`HEAD /`; `OPENSEARCH_VERSION` and build metadata | T-002 |
 | `render` | JSON responses, `?pretty` | T-002 |
 | `error` | `OpenSearchError` (spec §5 error shape), unknown-route and 405 fallbacks | T-003 |
@@ -349,7 +349,10 @@ the cluster (index sizes, a rollup's aggregations and writes, publishing). In `c
 `replication` implements `Replicator` over the transport and runs the recovery loop that copies shards to replicas
 not in sync; `mget` splits `_mget` by node; `stats` fans `_nodes/stats` out; `jobs` runs ISM and rollups on the
 manager through `jobs::Gateway` (the `Peers` of a cluster node). `voting` answers the voting configuration exclusions,
-and `tls::transport` builds the transport's mutual-TLS acceptor and client config.
+and `tls::transport` builds the transport's mutual-TLS acceptor and client config. `security::certificates_api` lets
+administrators through to `nodes::certificates`, which each node answers for itself, and renews this node's own;
+`security::connection_api` describes the connection of a request, and `security::issue` gives tokens on behalf of its user
+(ADR 0399).
 
 Balance and replica reads (ADR 0024): `allocation` also settles and starts moves (`Copies::moving`), one at a time,
 from the heaviest node to the lightest (`state::load`, ADR 0141). `preference` parses a search's `preference` and picks
