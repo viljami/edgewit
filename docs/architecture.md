@@ -487,6 +487,9 @@ call) and `Plan::read` (its answers as `tensor::Output`s, through `pre`, `post` 
 `predict::ask` is what other parts of the node call. `crates/edgewit-find` searches documents in memory for `_ml` and
 `_alerting`.
 
+**What a node counts of its models (ADR 0371)** is in `edgewit_ml::stats::Counts`: `predict::ask`, `models`, `local::jobs` and
+`agents::execute` add to it. `ml::stats` and `ml::profile` show it, and `cluster::stats` lays the answers of the nodes over each other.
+
 **Vectors in writes and searches (ADR 0341).** The ingest processors `text_embedding` and `text_chunking` share `processor::texts`,
 the fields that a `field_map` names; `chunker` cuts. A processor asks `ingest::models::Models`, which knows the answers or writes
 down the questions. In `crates/edgewit`, `ingest::apply` runs a document until nothing is asked any more, `ingest::several` does so
