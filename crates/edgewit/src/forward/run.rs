@@ -107,6 +107,7 @@ impl Source {
         crate::transforms::job::start(self.clone(), api.clone());
         crate::relevance::job::start(self.clone());
         crate::ml::containers::retention::job::start(self.clone());
+        crate::ip2geo::job::start(self.clone());
         crate::detectors::job::start(self, api.clone());
     }
 

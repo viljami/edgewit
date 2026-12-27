@@ -1,6 +1,8 @@
 //! A request to a server of somebody else, such as a webhook (ADR 0194) or a model server (ADR 0340), over a connection
 //! that is open. It follows no redirect.
 
+use std::time::Duration;
+
 use axum::{
     body::Bytes,
     http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Response, Uri, header},
@@ -9,7 +11,9 @@ use http_body_util::Full;
 use hyper::{body::Incoming, client::conn::http1};
 use hyper_util::rt::TokioIo;
 
-use crate::notifications::connect::Stream;
+use tokio::time::timeout;
+
+use crate::notifications::connect::{Connector, Failure, Stream};
 
 /// Headers that say where a request goes and where it ends, which are not for others to set.
 const OURS: [HeaderName; 5] = [
@@ -29,6 +33,39 @@ pub fn host(url: &Uri) -> Result<String, String> {
     let host = url.host().ok_or("the url has no host")?;
     let port = url.port();
     Ok(port.map_or_else(|| host.to_owned(), |port| format!("{host}:{port}")))
+}
+
+/// The answer to a `GET` of `url`, which has `patience` to connect and again to answer. The server may be in a private
+/// network when `private` says so.
+///
+/// # Errors
+///
+/// Why there is none.
+pub async fn get(
+    connector: &Connector,
+    url: &Uri,
+    patience: Duration,
+    private: bool,
+) -> Result<Response<Incoming>, Failure> {
+    let https = url.scheme_str() == Some("https");
+    let name = url.host().unwrap_or_default();
+    let port = url.port_u16().unwrap_or(if https { 443 } else { 80 });
+    let opened = connector.open_within(name, port, patience, private).await?;
+    let stream: Box<dyn Stream> = if https {
+        let encrypted = connector.encrypt(name, opened).await;
+        Box::new(encrypted.map_err(Failure::Other)?)
+    } else {
+        Box::new(opened)
+    };
+    let agent = concat!("Edgewit/", env!("CARGO_PKG_VERSION"));
+    let headers = HeaderMap::from_iter([(header::USER_AGENT, HeaderValue::from_static(agent))]);
+    let answer = exchange(stream, url, Method::GET, headers, Bytes::new());
+    let answer = timeout(patience, answer).await;
+    let late = |_| format!("no answer within {} seconds", patience.as_secs());
+    answer
+        .map_err(late)
+        .and_then(|answer| answer)
+        .map_err(Failure::Other)
 }
 
 /// Sends a request over `stream`, and gives the answer once its headers are there.

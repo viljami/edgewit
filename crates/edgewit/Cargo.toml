@@ -42,6 +42,8 @@ edgewit-crypto = { path = "../edgewit-crypto" }
 edgewit-security = { path = "../edgewit-security" }
 # Joins the fan-out of a search or a bulk over the nodes of a cluster (ADR 0022). Already in the tree through axum.
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+# Databases of places by IP address (ADR 0441), which are tables.
+csv = "1.4"
 # Metrics that a client sent with `Content-Encoding: gzip` (ADR 0175): Rust only, no zlib.
 flate2 = "1.1"
 # Already in the tree through tantivy: the file system sizes `_nodes/stats` reports, without unsafe code.

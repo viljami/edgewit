@@ -29,6 +29,20 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
             ("GET" | "HEAD", ["_local", "stats"]) => return cluster(&[]),
             _ => UNCLASSIFIED,
         }]),
+        ["geospatial", "geojson", "_upload"] => cluster(&[
+            "cluster:admin/upload_geojson_action",
+            // OpenSearch turns the features into documents with a pipeline that it keeps for as long.
+            "cluster:admin/ingest/pipeline/put",
+            "cluster:admin/ingest/pipeline/delete",
+        ]),
+        ["geospatial", "_upload", "stats"] => cluster(&["cluster:admin/geospatial/stats"]),
+        ["geospatial", "ip2geo", "datasource", rest @ ..] => cluster(&[match (method, rest) {
+            ("GET" | "HEAD", [] | [_]) => "cluster:admin/geospatial/datasource/get",
+            ("PUT", [_]) => "cluster:admin/geospatial/datasource/put",
+            ("DELETE", [_]) => "cluster:admin/geospatial/datasource/delete",
+            ("PUT", [_, "_settings"]) => "cluster:admin/geospatial/datasource/update",
+            _ => UNCLASSIFIED,
+        }]),
         ["_sql"] | ["_sql", "_explain"] => {
             body(&["cluster:admin/opensearch/ql/sql/query"], Body::Sql)
         }

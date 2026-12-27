@@ -85,7 +85,7 @@ pub const DEFAULT_TRUSTED: &str = r#"[
 const MAX_BYTES: usize = 10 * 1024 * 1024;
 
 /// The expressions in `value`: a list, or a text with commas between them.
-fn listed(value: &Value) -> Vec<String> {
+pub(crate) fn listed(value: &Value) -> Vec<String> {
     match value {
         Value::Array(entries) => entries
             .iter()
