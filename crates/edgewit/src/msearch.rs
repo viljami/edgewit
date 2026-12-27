@@ -20,30 +20,32 @@ use edgewit_core::{
     breaker::{self, Held},
     engine::Engine,
     error::IndexError,
-    search, stop,
+    search,
 };
 use edgewit_security::Subject;
 use serde_json::{Value, json};
-use tokio::runtime::Handle;
 
 use crate::{
     cluster::{Cluster, ccs},
     error::OpenSearchError,
+    insights,
     node::Node,
     params,
-    preference::{Only, Preference},
+    preference::Preference,
     render,
     search::{
-        Searched, accepted, answer, cancel, options, phases,
+        accepted, cancel, options, phases,
         piped::{self, Asked, Piped},
-        rolled_up, search_type, searching, timeout,
+        search_type,
     },
     security::{Caller, restrictions::Reader},
     state::AppState,
     ubi::{self, Noted},
+    workload::admission::{self, Joined},
 };
 
 pub(crate) mod header;
+mod here;
 
 /// The URL parameters `_msearch` takes.
 pub(crate) const PARAMS: &[&str] = &[
@@ -65,6 +67,8 @@ struct Item {
     piped: Option<Piped>,
     /// What it says about its user.
     noted: Option<Noted>,
+    /// The group that it is in.
+    joined: Joined,
     /// The header's custom `routing`: only its shards are searched.
     routing: Option<String>,
     /// The header's index options.
@@ -104,7 +108,7 @@ pub(crate) fn pairs(text: &str) -> Result<Vec<(&str, &str)>, IndexError> {
 struct Every<'a> {
     engine: &'a Engine,
     /// Who asks models, and on which node.
-    by: (&'a Node, Option<&'a Subject>),
+    by: (&'a Arc<Node>, Option<&'a Subject>),
     /// The index of a search that names none; `None` for all indices.
     default: Option<&'a str>,
     /// What the URL says.
@@ -159,7 +163,7 @@ async fn item(
         index: is_on_some.then_some(header.index.as_str()),
         routing: header.routing.clone(),
     };
-    let prepared = Box::pin(Piped::prepare(by, engine, asked, (parsed, raw))).await;
+    let prepared = Box::pin(Piped::prepare((by.0, by.1), engine, asked, (parsed, raw))).await;
     let (piped, mut parsed, raw) = match prepared {
         Ok(prepared) => prepared,
         Err(refused) => return Ok(Err(refused.body())),
@@ -169,7 +173,8 @@ async fn item(
     if let Err(refused) = search::hybrid::check(&parsed) {
         return Ok(Err(OpenSearchError::from(refused).body()));
     }
-    let raw = timeout::or_default(&mut parsed, raw);
+    let joined = admission::joined(by.0, if is_on_some { &header.index } else { "" });
+    let raw = joined.time_out(&mut parsed, raw);
     let routing = match &piped {
         Some(piped) => piped.routing(),
         None => header.routing,
@@ -180,10 +185,11 @@ async fn item(
         raw,
         routing,
         options: header.options,
-        limit: header.limit,
+        limit: joined.limit(header.limit),
         phases: header.phases,
         piped,
         noted,
+        joined,
     }))
 }
 
@@ -225,66 +231,15 @@ async fn run(
         let mut responses = Vec::with_capacity(items.len());
         for item in items {
             responses.push(match item {
-                Ok(item) => one_of((&cluster, &engine, &node), &reader, item, &mut held).await,
+                Ok(item) => {
+                    Box::pin(one_of((&cluster, &engine, &node), &reader, item, &mut held)).await
+                }
                 Err(refused) => refused,
             });
         }
         return done(responses);
     }
-    let count = items.len();
-    let handle = Handle::current();
-    let (responses, _held) = searching(move || {
-        let mut held = Vec::new();
-        let responses = items
-            .into_iter()
-            .map(|item| {
-                let one = Instant::now();
-                let mut item = match item {
-                    Ok(item) => item,
-                    Err(refused) => return refused,
-                };
-                let index = match options::available(&engine, &item.options, &item.index) {
-                    Ok(Some(index)) => index,
-                    Ok(None) => return kept(options::nothing(), (one, item.phases), &mut held),
-                    Err(refused) => return refused.body(),
-                };
-                let searched = Searched {
-                    index: &index,
-                    reader: &reader,
-                    only: &Only {
-                        routing: item.routing.clone(),
-                        ..Only::default()
-                    },
-                };
-                let (found, stopped) = stop::within(item.limit, || {
-                    rolled_up::rewrite(&engine, &index, &mut item.parsed, &item.raw)?;
-                    answer(&engine, &searched, &mut item.parsed, &item.raw)
-                });
-                // Its own `timeout` may have stopped it before.
-                let expired = item
-                    .limit
-                    .filter(|limit| stopped && one.elapsed() >= *limit);
-                if let Some(limit) = expired {
-                    return OpenSearchError::from(cancel::expired(limit, &index)).body();
-                }
-                match found {
-                    Ok(answer) => {
-                        let done = (item.piped.as_ref(), item.noted.take());
-                        let by = (&engine, &node, reader.subject());
-                        match handle.block_on(finished(answer, done, by)) {
-                            Ok(answer) => kept(answer, (one, item.phases), &mut held),
-                            Err(refused) => refused,
-                        }
-                    }
-                    Err(err) => OpenSearchError::from(err).body(),
-                }
-            })
-            .collect::<Vec<Value>>();
-        Ok((responses, held))
-    })
-    .await
-    // The searches run one after another in one place of the pool, so they are refused together.
-    .unwrap_or_else(|refused| (vec![refused.body(); count], Vec::new()));
+    let (responses, _held) = here::all((&engine, &node), &reader, items).await;
     done(responses)
 }
 
@@ -296,10 +251,12 @@ async fn one_of(
     held: &mut Vec<Held>,
 ) -> Value {
     let started = (Instant::now(), item.phases);
+    let asked = insights::Asked::new(&item.index, &item.parsed, &item.raw);
     let answer = if ccs::names_remote(cluster, &item.index) {
         let ask = ccs::ask(&item.index, &item.raw, item.parsed.dfs);
         let search = ccs::search(cluster, engine, ask, item.parsed, reader.user());
-        cancel::within(item.limit, &item.index, Box::pin(search)).await
+        let search = cancel::within(item.limit, &item.index, Box::pin(search));
+        item.joined.run_noted(asked, search).await
     } else {
         let index = match options::available(engine, &item.options, &item.index) {
             Ok(Some(index)) => index,
@@ -312,7 +269,8 @@ async fn one_of(
         };
         let at = (cluster, engine, reader);
         let search = crate::cluster::search::answer(at, &index, item.parsed, &item.raw, preference);
-        cancel::within(item.limit, &index, Box::pin(search)).await
+        let search = cancel::within(item.limit, &index, Box::pin(search));
+        item.joined.run_noted(asked, search).await
     };
     match answer {
         Ok(answer) => {

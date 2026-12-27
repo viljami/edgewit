@@ -19,6 +19,7 @@ pub mod segments;
 pub(crate) mod table;
 pub mod tasks;
 pub mod templates;
+pub mod workload;
 
 use edgewit_core::settings::Level;
 use std::sync::Arc;

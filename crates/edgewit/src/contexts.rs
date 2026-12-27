@@ -77,6 +77,8 @@ pub struct Context {
     pub held: Option<Held>,
     /// Whether this is one node's part of a context over a cluster: only the coordinating node lists and frees it.
     pub part: bool,
+    /// The indices that the request for a scroll named, on the node that was asked.
+    pub asked: String,
 }
 
 impl Context {
@@ -106,6 +108,7 @@ impl Context {
             places: Vec::new(),
             held: None,
             part: false,
+            asked: String::new(),
         }
     }
 

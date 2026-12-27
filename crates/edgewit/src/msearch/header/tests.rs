@@ -91,7 +91,7 @@ fn options_without_an_effect_are_taken() {
 fn a_limit_and_the_phases_are_read(#[case] limit: Value, #[case] phases: Value) {
     let sent = json!({"cancel_after_time_interval": limit, "phase_took": phases});
     let expected = Header {
-        limit: Some(Duration::from_millis(5)),
+        limit: Some(cancel::Limit(Some(Duration::from_millis(5)))),
         phases: true,
         ..header("logs")
     };

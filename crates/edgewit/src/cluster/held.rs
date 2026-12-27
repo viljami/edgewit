@@ -42,6 +42,7 @@ use crate::{
         identity::Identity,
         restrictions::{self, Reader},
     },
+    workload::admission,
 };
 
 pub mod route;
@@ -123,7 +124,7 @@ pub async fn send(
         .map_err(refused)?
     } else {
         let body = postcard::to_allocvec(&ask).map_err(|err| failed(500, err.to_string()))?;
-        let headers = crate::opaque_id::headers();
+        let headers = admission::headers();
         let reply = cluster.client.send(
             &member.transport,
             Method::POST,
@@ -142,6 +143,7 @@ pub async fn send(
                 String::from_utf8_lossy(&reply.body).into_owned(),
             ));
         }
+        admission::note_cost(&member.id, &reply.headers);
         let answer =
             postcard::from_bytes(&reply.body).map_err(|err| failed(500, err.to_string()))?;
         (answer, late::stopped(&reply.headers))

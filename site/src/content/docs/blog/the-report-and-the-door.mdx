@@ -1,0 +1,82 @@
+---
+title: 'The report and the door'
+description: 'Edgewit has OpenSearch''s workload management: find the searches that cost most, put them in a group, and give the group its share of the node.'
+date: 2026-12-27T22:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Once a month a report reads every meter in the building. While it runs, the page that shows the last reading at the door waits. Edgewit now names the search that costs so much, and gives it a share of the node instead of all of it.'
+---
+
+A small box in the cellar has 60,000 readings of 300 meters. The page by the door asks for the last one, many times a day. Once a
+month a report asks for the percentiles of every meter on every day. Both are searches, and both want the same four processors.
+
+## Who was it?
+
+Ask for the searches that used most of the processors:
+
+```sh
+curl 'localhost:9200/_insights/top_queries?type=cpu&verbose=false'
+```
+
+Here are three of the answers, as a table:
+
+| `X-Opaque-Id` | Time | Processor | Memory |
+|---|---|---|---|
+| `monthly-report` | 387 ms | 353 ms | 27.0 MB |
+| `door-page` | 15 ms | 7.5 ms | 1.9 KB |
+| `door-page` | 5 ms | 3.4 ms | 1.9 KB |
+
+These come from a debug build on a busy machine, so do not read them as speed. Read the ratio: one report costs as much of the
+processor as fifty to a hundred visits at the door. The names are there because both programs send the header `X-Opaque-Id`.
+
+There was nothing to turn on first. Each node remembers the 10 most expensive searches of every 5 minutes, by time, processor and
+memory, and forgets them after the next 5. It keeps them in memory and writes nothing to the disk.
+
+## Its own share
+
+Now the reports get a group, with 30 % of the processors and one search at a time:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
+  -d '{"persistent": {"wlm.workload_group.mode": "enabled"}}'
+curl -X PUT localhost:9200/_wlm/workload_group -H 'content-type: application/json' -d '{
+  "name": "reports",
+  "resiliency_mode": "enforced",
+  "resource_limits": {"cpu": 0.3},
+  "throttling": {"node_limit": 1}
+}'
+```
+
+Three reports started together. One answered. The other two got a 429 that says why:
+
+```text
+Request throttled: workload group [reports] reached its per-node limit of 1 concurrent requests.
+```
+
+A report can try again in a minute. Somebody at a door cannot.
+
+## The program that nobody can change
+
+The search says which group it is in with a header, `workloadGroupId`. Old programs do not send it, so a rule can look at the
+search instead:
+
+```sh
+curl -X PUT localhost:9200/_rules/workload_group -H 'content-type: application/json' -d '{
+  "description": "Everything that accounting searches",
+  "principal": {"role": ["accounting"]},
+  "workload_group": "AaK4_GvH3v4kNaxPkDJ1"
+}'
+```
+
+With security on, a rule can name users, roles and indices. The door page fits no rule and has no limit.
+
+## Like OpenSearch, with less to install
+
+The requests, the errors and the choice between two rules that both fit are OpenSearch's. We recorded them from OpenSearch 3.10.1,
+where groups and rules need a plugin that the default download does not include. In Edgewit they are part of the one program.
+
+Some things are not there. OpenSearch can keep the expensive searches of the past days in an index, count similar ones as one, and
+list those that run right now. Edgewit has the last two windows, and `_tasks` for what runs now.
+
+All of it comes with Edgewit 25.8.0. [Sharing a node](../../guides/sharing-a-node/) has the limits and the rules,
+[Slow searches](../../guides/slow-searches/#find-the-searches-that-cost-most) the list.

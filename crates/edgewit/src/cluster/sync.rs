@@ -58,6 +58,7 @@ pub const FILES: &[&str] = &[
     crate::weighted::FILE,
     crate::decommission::FILE,
     crate::deployments::FILE,
+    crate::workload::state::FILE,
 ];
 
 /// The metadata files and the stored security files.
@@ -389,6 +390,9 @@ pub(crate) fn reload(engine: &Engine, node: &Node) {
     }
     if let Err(err) = node.deployments.reload() {
         tracing::error!("cannot reload the deployments: {err}");
+    }
+    if let Err(err) = node.workload.reload() {
+        tracing::error!("cannot reload the workload groups: {err}");
     }
 }
 

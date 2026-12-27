@@ -98,6 +98,7 @@ mod transforms;
 mod transport;
 mod weighted;
 mod whole_results;
+mod workload;
 
 use std::{
     net::SocketAddr,

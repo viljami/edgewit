@@ -9,14 +9,10 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{error::IndexError, sql::SqlError};
+use edgewit_core::{error::IndexError, setting::flatten, sql::SqlError};
 use serde_json::{Map, Value, json};
 
-use crate::{
-    cluster_settings::{self, flatten},
-    error::OpenSearchError,
-    node::Node,
-};
+use crate::{cluster_settings, error::OpenSearchError, node::Node};
 
 /// Whether statements of SQL, and of PPL, are answered.
 pub const SQL_ENABLED: &str = "plugins.sql.enabled";

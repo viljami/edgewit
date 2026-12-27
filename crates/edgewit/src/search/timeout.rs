@@ -49,8 +49,17 @@ pub(crate) fn or_default(parsed: &mut SearchRequest, body: Bytes) -> Bytes {
     let Some((text, limit)) = &*limit else {
         return body;
     };
-    parsed.timeout = Some(*limit);
-    with(&body, "timeout", &text.as_str().into()).into()
+    put(parsed, &body, (text, *limit))
+}
+
+/// Gives `parsed`, sent as `body`, the timeout `limit`, whose text comes first.
+pub(crate) fn put(
+    parsed: &mut SearchRequest,
+    body: &[u8],
+    (text, limit): (&str, Duration),
+) -> Bytes {
+    parsed.timeout = Some(limit);
+    with(body, "timeout", &text.into()).into()
 }
 
 /// `body` with `name` as its last key, and blanks for one of that name before it. The rest stays as it was sent, so an
