@@ -3,6 +3,7 @@
 
 use rstest::rstest;
 use serde_json::{Value, json};
+use tokio::sync::OnceCell;
 
 use crate::{
     call::{call, ok, refused},
@@ -10,6 +11,19 @@ use crate::{
 };
 
 const PATH: &str = "/_plugins/_observability/object";
+
+/// Waits until the index of the objects can be read. The first request makes it, and in OpenSearch those that come right
+/// after it fail.
+async fn ready() {
+    static READY: OnceCell<()> = OnceCell::const_new();
+    let ready = READY.get_or_init(|| async {
+        call("GET", PATH, None).await;
+        let health =
+            "/_cluster/health/.opensearch-observability?wait_for_status=yellow&timeout=30s";
+        ok("GET", health, None).await;
+    });
+    ready.await;
+}
 
 async fn save(id: &str, kind: &str, content: Value) {
     let body = json!({"objectId": id, kind: content}).to_string();
@@ -94,6 +108,7 @@ async fn an_object_is_saved_and_read(
     #[case] content: Value,
     #[case] kept: Value,
 ) {
+    ready().await;
     let id = unique_name("saved");
     save(&id, kind, content).await;
     let expected = json!({"objectId": id, "tenant": "", kind: kept});
@@ -105,6 +120,7 @@ async fn an_object_is_saved_and_read(
 /// A change leaves the parts that it does not have, and the time at which the object was made.
 #[tokio::test]
 async fn an_object_is_changed() {
+    ready().await;
     let id = unique_name("changed");
     let path = format!("{PATH}/{id}");
     save(&id, "savedQuery", json!({"name": "a", "query": "b"})).await;
@@ -137,6 +153,7 @@ async fn an_object_is_changed() {
 
 #[tokio::test]
 async fn objects_are_listed() {
+    ready().await;
     let word = unique_name("listed").replace('-', "");
     let [a, b, c] = ["c", "a", "b"].map(|name| format!("{word}{name}"));
     save(&a, "notebook", json!({"name": format!("{word} one")})).await;
@@ -237,6 +254,7 @@ async fn a_list_is_refused(
     #[case] kind: &str,
     #[case] reason: &str,
 ) {
+    ready().await;
     let answer = refused("GET", &format!("{PATH}{list}"), None).await;
     assert_eq!(answer, (status, kind.into(), reason.into()));
 }
@@ -315,12 +333,14 @@ async fn an_object_is_refused(
     #[case] kind: &str,
     #[case] reason: &str,
 ) {
+    ready().await;
     let answer = refused("POST", PATH, body).await;
     assert_eq!(answer, (status, kind.into(), reason.into()));
 }
 
 #[tokio::test]
 async fn a_change_can_name_another_object() {
+    ready().await;
     let body = r#"{"objectId": "nope", "notebook": {}}"#;
     let answer = refused("PUT", &format!("{PATH}/x"), Some(body)).await;
     let reason = "ObservabilityObject nope not found";
@@ -332,12 +352,14 @@ async fn a_change_can_name_another_object() {
 #[case::commas("?objectIdList=,")]
 #[tokio::test]
 async fn a_deletion_needs_ids(#[case] list: &str) {
+    ready().await;
     let (status, _) = call("DELETE", &format!("{PATH}{list}"), None).await;
     assert_eq!(status.as_u16(), 400);
 }
 
 #[tokio::test]
 async fn a_node_tells_its_counts() {
+    ready().await;
     ok("GET", PATH, None).await;
     let mut stats = ok("GET", "/_plugins/_observability/_local/stats", None).await;
     assert!(stats["request_total"].as_u64().unwrap() > 0, "{stats}");

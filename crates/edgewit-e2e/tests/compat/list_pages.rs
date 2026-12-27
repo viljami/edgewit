@@ -3,11 +3,16 @@
 
 use rstest::rstest;
 use serde_json::{Value, json};
+use tokio::sync::Mutex;
 
 use crate::{
     call::{call, ok, refused},
     index::{delete_index_quietly, put_index, unique_name},
 };
+
+/// Held by each test that reads a list: OpenSearch 3.10.1 keeps the size and the token of a request where the next one
+/// overwrites them, so lists that are read at the same time get each other's pages.
+static LISTS: Mutex<()> = Mutex::const_new(());
 
 /// Five indices made one after the other, whose names sort the other way; `(prefix, names)`.
 async fn five() -> (String, Vec<String>) {
@@ -51,6 +56,7 @@ async fn walked(path: &str) -> Vec<Vec<String>> {
 
 #[tokio::test]
 async fn pages_of_indices_go_by_age() {
+    let _one_at_a_time = LISTS.lock().await;
     let (prefix, names) = five().await;
     let path = format!("/_list/indices/{prefix}*");
 
@@ -80,6 +86,7 @@ async fn pages_of_indices_go_by_age() {
 
 #[tokio::test]
 async fn a_page_of_text_ends_with_the_token() {
+    let _one_at_a_time = LISTS.lock().await;
     let (prefix, names) = five().await;
     let [first, .., last] = names.as_slice() else {
         unreachable!()
@@ -108,6 +115,7 @@ async fn a_page_of_text_ends_with_the_token() {
 
 #[tokio::test]
 async fn shards_keep_their_copies_together() {
+    let _one_at_a_time = LISTS.lock().await;
     let (prefix, names) = five().await;
     call("POST", &format!("/{}/_close", names[1]), None).await;
 
@@ -147,6 +155,7 @@ async fn shards_keep_their_copies_together() {
 #[case::shards_of_a_pattern("/_list/shards/nothing-*", 200)]
 #[tokio::test]
 async fn a_name_of_nothing(#[case] path: &str, #[case] status: u16) {
+    let _one_at_a_time = LISTS.lock().await;
     let (answered, page) = call("GET", path, None).await;
     assert_eq!(answered.as_u16(), status, "{page}");
     if status == 200 {
@@ -182,6 +191,7 @@ const TAINTED: &str = "Parameter [next_token] has been tainted and is incorrect.
 )]
 #[tokio::test]
 async fn a_bad_parameter_is_refused(#[case] path: &str, #[case] reason: &str) {
+    let _one_at_a_time = LISTS.lock().await;
     let path = format!("/_list/{path}");
     let expected = (
         400,
@@ -200,6 +210,7 @@ async fn a_bad_parameter_is_refused(#[case] path: &str, #[case] reason: &str) {
 #[case::of_indices("shards?next_token=MTIzfHg=")]
 #[tokio::test]
 async fn a_token_of_no_page_is_refused(#[case] path: &str) {
+    let _one_at_a_time = LISTS.lock().await;
     let expected = (400, "parse_exception".to_owned(), TAINTED.to_owned());
     assert_eq!(
         refused("GET", &format!("/_list/{path}"), None).await,
