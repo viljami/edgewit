@@ -3,7 +3,7 @@ title: Security analytics
 description: Hold every new log line against Sigma rules and get told about failed sign-ins and worse, with the API of OpenSearch's security analytics plugin.
 ---
 
-A detector (vNEXT) watches an index. It holds each new document against [Sigma](https://sigmahq.io/) rules, the open format that
+A detector (25.10.0) watches an index. It holds each new document against [Sigma](https://sigmahq.io/) rules, the open format that
 security people share detection rules in. What matches is a finding, and a finding can become an alert and a message. The API is that of OpenSearch's
 security analytics plugin.
 

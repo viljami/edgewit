@@ -455,7 +455,7 @@ hr_editor:
   `default_tenant` (`""`, the global tenant), `index` (`.kibana`) and `server_username` (`kibanaserver`, whose
   requests are never redirected). Dashboards reads them from `GET /_plugins/_security/dashboardsinfo`. Turn
   multitenancy off to keep every saved object in `.kibana`.
-- **Change them without a restart (vNEXT):** on the "Dashboards multi-tenancy" page of Dashboards, or as a security admin over the REST API.
+- **Change them without a restart (25.10.0):** on the "Dashboards multi-tenancy" page of Dashboards, or as a security admin over the REST API.
   This makes a team's tenant the first one that opens, and turns private tenants off:
 
 ```bash
