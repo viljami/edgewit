@@ -119,6 +119,9 @@ pub struct Metadata {
     /// `cluster.routing.allocation.total_shards_per_node` (ADR 0141).
     #[serde(default, skip_serializing_if = "limit::PerNode::is_default")]
     pub per_node: limit::PerNode,
+    /// The nodes that deployments drain (ADR 0405).
+    #[serde(default, skip_serializing_if = "drain::Drains::is_empty")]
+    pub drains: drain::Drains,
     /// The transient cluster settings (ADR 0133): the persistent ones are in a file.
     #[serde(default, skip_serializing_if = "transient::Transient::is_unpublished")]
     pub transient: transient::Transient,
@@ -465,6 +468,7 @@ pub mod awareness;
 mod copies;
 pub mod diff;
 pub mod disk;
+pub mod drain;
 pub mod enable;
 pub mod explain;
 pub mod filter;

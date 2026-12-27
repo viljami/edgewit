@@ -135,6 +135,7 @@ fn validation(kind: Kind) -> Option<Value> {
         | Kind::Time
         | Kind::AutoCreate
         | Kind::Expressions
+        | Kind::Networks
         | Kind::Text
         | Kind::Watermark => return None,
     })

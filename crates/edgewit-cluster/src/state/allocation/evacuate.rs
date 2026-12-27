@@ -1,5 +1,5 @@
 //! Moving copies off nodes they may no longer stay on: a disk past the high watermark (ADR 0055), or a node the
-//! allocation filters now rule out for the index (ADR 0057), a node whose awareness value holds more than its share
+//! allocation filters now rule out for the index (ADR 0057), one that is drained and has the primary (ADR 0405), a node whose awareness value holds more than its share
 //! of the shard's copies (ADR 0058), or one that holds more copies than its limit (ADR 0141), as OpenSearch's deciders say a shard cannot remain.
 
 use super::{Move, Rules, fits};
@@ -34,7 +34,8 @@ pub(super) fn evacuate(state: &mut ClusterState, load: &Load, rules: &Rules) -> 
     }
     let leaves = |uuid: &String, copies: &Copies, node: &String| {
         load.has(node)
-            && (!rules.has_room(uuid, node, Level::High)
+            && (copies.primary.as_ref() == Some(node) && rules.drained.contains(node)
+                || !rules.has_room(uuid, node, Level::High)
                 || !fits(&rules.fits, uuid, node)
                 || !rules.spread.allows(uuid, copies, node, Placing::Stays)
                 || state.over_limit(load, uuid, node, false).is_some())

@@ -20,6 +20,8 @@ pub(super) fn action(method: &str, rest: &[&str]) -> Access {
             "DELETE" => "cluster:admin/decommission/awareness/delete",
             _ => "cluster:admin/decommission/awareness/get",
         },
+        ["deployment", ..] if reading => "cluster:monitor/deployment/get",
+        ["deployment", ..] => "cluster:admin/deployment/transition",
         ["routing", "awareness", ..] => match method {
             "PUT" => "cluster:admin/routing/awareness/weights/put",
             "DELETE" => "cluster:admin/routing/awareness/weights/delete",

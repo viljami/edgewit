@@ -36,8 +36,9 @@ templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_sh
 `_flush/synced`, `_setting/{name}`, and ISM's filtered `explain`. Done in 25.3.0 (ADR 0396): `requests_per_second`, `_rethrottle` and
 `DELETE /_tasks/{id}`. Done in 25.4.0 (ADR 0397): `_nodes/usage`, `_nodes/hot_threads`, `_nodes/reload_secure_settings`, `_list` and
 `_plugins/_refresh_search_analyzers`. Done in 25.5.0: `_data_stream/_modify` (ADR 0400), `_dangling`, `_filecache/prune` and the snapshot
-status of some indices (ADR 0401). Done in vNEXT: `_bulk/stream` (ADR 0403), `_upgrade`, `_cat/pit_segments`, `_cluster/settings/_describe`
-and `_blockcache/prune` (ADR 0404). Still missing:
+status of some indices (ADR 0401). Done in vNEXT: `_bulk/stream` (ADR 0403), `_upgrade`, `_cat/pit_segments`, `_cluster/settings/_describe`,
+`_blockcache/prune` (ADR 0404), deployments (`_cluster/deployment`, ADR 0405) and `_plugins/_replication/{index}/_update` (ADR 0406). Still
+missing:
 
 | Missing | Note |
 |---|---|

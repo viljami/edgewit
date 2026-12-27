@@ -49,6 +49,8 @@ pub struct Node {
     pub weighted: Arc<crate::weighted::Store>,
     /// The zone that is out of service (ADR 0212).
     pub decommission: Arc<crate::decommission::Store>,
+    /// The deployments under way, and the nodes they drain.
+    pub deployments: Arc<crate::deployments::Store>,
     /// Forwarding to a central OpenSearch (ADR 0129).
     pub forwarder: Arc<crate::forward::Forwarder>,
     /// Sending messages to channels (ADR 0194).
@@ -119,6 +121,7 @@ impl Default for Node {
             adaptive: Arc::default(),
             weighted: Arc::default(),
             decommission: Arc::default(),
+            deployments: Arc::default(),
             forwarder: Arc::default(),
             notifier: Arc::default(),
             ml: Arc::default(),
@@ -199,6 +202,7 @@ impl Node {
             tasks: OnceLock::new(),
             weighted: Arc::new(crate::weighted::Store::load(&config.data_dir)?),
             decommission: Arc::new(crate::decommission::Store::load(&config.data_dir)?),
+            deployments: Arc::new(crate::deployments::Store::load(&config.data_dir)?),
             forwarder: Arc::new(crate::forward::Forwarder::new(config).map_err(io::Error::other)?),
             notifier: Arc::new(
                 crate::notifications::Notifier::new(&config.notifications)

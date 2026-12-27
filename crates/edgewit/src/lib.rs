@@ -24,6 +24,7 @@ pub mod data_streams;
 pub mod decommission;
 mod definition_routes;
 pub mod delete_by_query;
+pub mod deployments;
 pub mod detectors;
 mod documented;
 pub mod documents;
@@ -270,14 +271,6 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         routes!(bulk::put, bulk::post),
     ))
     .routes(documented(
-        &[Method::PUT, Method::POST],
-        routes!(bulk::stream::put_all, bulk::stream::post_all),
-    ))
-    .routes(documented(
-        &[Method::PUT, Method::POST],
-        routes!(bulk::stream::put, bulk::stream::post),
-    ))
-    .routes(documented(
         &[Method::GET, Method::POST],
         routes!(refresh::get_all, refresh::post_all),
     ))
@@ -377,7 +370,7 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     let router = relevance::routes(ltr::routes(detectors::routes(decommission::routes(
-        weighted::routes(router),
+        deployments::routes(bulk::stream::routes(weighted::routes(router))),
     ))));
     let router = nodes::routes::routes(router);
     cat::routes::routes(ml::routes(transforms::routes(alerting::routes(

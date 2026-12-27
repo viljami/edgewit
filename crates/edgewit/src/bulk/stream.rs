@@ -17,11 +17,12 @@ use axum::{
 use futures_util::{StreamExt, stream};
 use tokio::time::{Instant, timeout_at};
 use tower::ServiceExt as _;
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use super::{BATCH_BYTES, check};
 use crate::{
-    error::OpenSearchError, internal::as_subject, opaque_id, params, pressure::FromClient,
-    security::Caller, state::AppState,
+    documented, error::OpenSearchError, internal::as_subject, opaque_id, params,
+    pressure::FromClient, security::Caller, state::AppState,
 };
 
 mod gathered;
@@ -36,6 +37,14 @@ const INTERVAL: &str = "batch_interval";
 const END: &[u8] = b"\r\n";
 
 type Parameters = Query<Vec<(String, String)>>;
+
+/// The routes of bulk requests that stay open.
+pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    let methods = &[Method::PUT, Method::POST];
+    router
+        .routes(documented(methods, routes!(put_all, post_all)))
+        .routes(documented(methods, routes!(put, post)))
+}
 
 /// Handles `POST /_bulk/stream`: each action names its index.
 ///

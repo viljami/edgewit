@@ -17,6 +17,7 @@ use edgewit_cluster::{
         IndexShards,
         diff::{self, MetadataDiff},
         disk::Thresholds,
+        drain::{self, Drains},
         enable::{self, Enable, OfIndex},
         filter::Filters,
         limit::{self, PerNode},
@@ -56,6 +57,7 @@ pub const FILES: &[&str] = &[
     crate::relevance::schedules::FILE,
     crate::weighted::FILE,
     crate::decommission::FILE,
+    crate::deployments::FILE,
 ];
 
 /// The metadata files and the stored security files.
@@ -135,6 +137,7 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
             .get(limit::CLUSTER)
             .and_then(|limit| limit.parse().ok())
             .map_or_else(PerNode::default, PerNode),
+        drains: node.deployments.drains(),
         transient: Transient::of(node.settings.transient()),
     })
 }
@@ -164,6 +167,9 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
         for index in metadata.indices.values_mut() {
             index.enable = OfIndex::default();
         }
+    }
+    if !state.all_have(drain::SINCE) {
+        metadata.drains = Drains::default();
     }
     let diff = MetadataDiff::between(&state.metadata, &metadata);
     if diff.is_empty() {
@@ -380,6 +386,9 @@ pub(crate) fn reload(engine: &Engine, node: &Node) {
     }
     if let Err(err) = node.decommission.reload() {
         tracing::error!("cannot reload which zone is out of service: {err}");
+    }
+    if let Err(err) = node.deployments.reload() {
+        tracing::error!("cannot reload the deployments: {err}");
     }
 }
 

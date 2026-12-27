@@ -27,7 +27,7 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         | ["_ml", "_predict" | "memory" | "memory_containers" | "tools", ..]
         | ["_ml", "mcp"] => Kind::Local,
         ["_anomaly_detection", rest @ ..] => detection(rest, write),
-        ["_search_relevance", "experiments", "schedule", ..] | ["_replication", _, "_start"]
+        ["_search_relevance", "experiments", "schedule", ..] | ["_replication", _, "_start" | "_update"]
             if write =>
         {
             Kind::RemoteMetadata

@@ -132,7 +132,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ]
         | [
             "_cluster",
-            "voting_config_exclusions" | "routing" | "decommission",
+            "voting_config_exclusions" | "routing" | "decommission" | "deployment",
             ..,
         ]
         | ["_snapshot", _]

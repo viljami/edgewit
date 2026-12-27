@@ -194,6 +194,7 @@ fn replication(rest: &[&str]) -> Access {
         [_, "_resume"] => "indices:admin/plugins/replication/index/resume",
         [_, "_stop"] => "indices:admin/plugins/replication/index/stop",
         [_, "_status"] => "indices:admin/plugins/replication/index/status_check",
+        [_, "_update"] => "indices:admin/plugins/replication/index/update",
         _ => return cluster(&[UNCLASSIFIED]),
     };
     index(action, rest[0])

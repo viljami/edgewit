@@ -27,6 +27,7 @@
 //!   more than its share of a shard's copies; a copy past its value's share moves off (ADR 0058).
 //! - A node gets no copy past `total_shards_per_node`, the cluster's or the index's, and one past it has copies moved
 //!   off (ADR 0141).
+//! - A node that is drained for a deployment gets no primary, and its primaries move off (ADR 0405).
 //! - The copies that only search are allocated apart ([`super::search`]).
 //! - `cluster.routing.allocation.enable` says which copies may be put on a node at all, and
 //!   `cluster.routing.rebalance.enable` which may move only to even out counts (ADR 0133); an index may say both for
@@ -66,6 +67,8 @@ pub(super) struct Rules {
     spread: Spread,
     /// The indices searched from a snapshot, by uuid: their copies take no room on the disk but in its cache.
     searchable: BTreeSet<String>,
+    /// The nodes that may have no primary, by id.
+    drained: BTreeSet<String>,
 }
 
 impl Rules {
@@ -81,6 +84,7 @@ impl Rules {
                 .filter(|(_, index)| index.searchable)
                 .map(|(uuid, _)| uuid.clone())
                 .collect(),
+            drained: state.drained(),
         }
     }
 
@@ -102,7 +106,13 @@ impl Rules {
         node: &String,
         (most, placing): (Level, Placing<'_>),
     ) -> bool {
-        self.has_room(uuid, node, most)
+        let is_primary = match placing {
+            Placing::From(from) => copies.primary.as_ref() == Some(from),
+            // Replicas are placed once the primary is.
+            Placing::New | Placing::Stays => copies.primary.is_none(),
+        };
+        !(is_primary && self.drained.contains(node))
+            && self.has_room(uuid, node, most)
             && fits(&self.fits, uuid, node)
             && self.spread.allows(uuid, copies, node, placing)
     }

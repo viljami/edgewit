@@ -1,5 +1,5 @@
 //! Cross-cluster replication (ADR 0087): `_plugins/_replication/{index}/_start`, `_pause`, `_resume`, `_stop` and
-//! `_status`, as OpenSearch's replication plugin answers them. A follower index pulls its leader index from a remote
+//! `_status` (`_update` is in [`settings`]), as OpenSearch's replication plugin answers them. A follower index pulls its leader index from a remote
 //! cluster (ADR 0085) through the leader's change feed; [`follow`] replays it, [`leader`] answers it.
 //! <https://docs.opensearch.org/3.10/tuning-your-cluster/replication-plugin/api/>
 
@@ -9,6 +9,7 @@ pub mod follow;
 pub mod leader;
 pub mod report;
 pub mod rules;
+pub mod settings;
 pub mod stats;
 pub mod store;
 pub mod watch;
@@ -35,6 +36,7 @@ use crate::{
     security::Caller,
     state::AppState,
 };
+use settings::Own;
 use store::{Follower, Status, USER_INITIATED};
 
 /// The header of the replay's `_bulk`, the one writer of follower indices. Only the cluster manager sets it; a
@@ -55,6 +57,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(resume)))
         .routes(documented(&[Method::POST], routes!(stop)))
         .routes(documented(&[Method::GET], routes!(status)))
+        .routes(documented(&[Method::PUT], routes!(settings::update)))
         .routes(documented(
             &[Method::POST, Method::DELETE],
             routes!(autofollow::add, autofollow::remove),
@@ -91,7 +94,7 @@ pub async fn start(
     )?;
     let pretty = render::is_pretty(&query)?;
     let cluster = in_cluster(state.cluster.as_ref())?;
-    let (alias, leader_index) = parse_start(&body)?;
+    let (alias, leader_index, own) = parse_start(&body)?;
     let Some(remote) = remote::configured(&cluster.settings.flat()).remove(&alias) else {
         return Err(no_such_remote(&alias));
     };
@@ -100,6 +103,7 @@ pub async fn start(
         index,
         leader_index,
         user,
+        settings: own,
     };
     let leader = begin::ask(cluster, &remote, &start).await?;
     let (engine, node) = (&state.engine, &state.node);
@@ -115,8 +119,8 @@ pub async fn start(
     Ok(Box::pin(changing(cluster, engine, node, request, change)).await)
 }
 
-/// `leader_alias` and `leader_index` of a `_start` body, with the plugin's refusal when either is missing.
-fn parse_start(body: &[u8]) -> Result<(String, String), OpenSearchError> {
+/// `leader_alias`, `leader_index` and `settings` of a `_start` body, with the plugin's refusal when either is missing.
+fn parse_start(body: &[u8]) -> Result<(String, String, Own), OpenSearchError> {
     let body: Value = if body.is_empty() {
         Value::Null
     } else {
@@ -144,7 +148,7 @@ fn parse_start(body: &[u8]) -> Result<(String, String), OpenSearchError> {
             )
             .into());
         }
-        return Ok((alias, index));
+        return Ok((alias, index, settings::of_body(&body)?));
     }
     Err(IndexError::validation(&format!(
         "Mandatory params [{}] are missing for the request",
