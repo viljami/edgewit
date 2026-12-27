@@ -91,3 +91,32 @@ fn a_conflict_stops_the_request_after_its_batch() {
     assert_eq!((stopped.total, stopped.batches), (first + 1, 1));
     assert_eq!((stopped.deleted, stopped.version_conflicts), (first - 1, 1));
 }
+
+/// Without `_source` (ADR 0365) documents can be deleted, but not written again.
+#[test]
+fn documents_without_a_source_are_deleted_and_not_updated() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), 1);
+    let off = |meta: &mut IndexMeta| {
+        meta.mappings.source.enabled = false;
+        Ok(())
+    };
+    engine.catalog().update(&["docs".to_owned()], off).unwrap();
+    let ask = |rewrite| {
+        let (targets, filters) = engine.search_targets("docs").unwrap();
+        let request = Request {
+            rewrite,
+            query: Query::MatchAll { boost: 1.0 },
+            max_docs: None,
+            proceed: false,
+        };
+        run((&targets, &filters), &request, false, &Progress::default())
+    };
+
+    let refused = ask(Rewrite::Update).unwrap_err();
+    assert_eq!(
+        refused.kind,
+        crate::error::ErrorKind::IllegalArgumentException
+    );
+    assert_eq!(ask(Rewrite::Delete).unwrap().deleted, 1);
+}

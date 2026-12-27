@@ -16,6 +16,7 @@ mod index_filters;
 mod joined;
 mod kept_order;
 mod keyword_columns;
+mod left_out;
 mod nanos;
 mod narrowing;
 mod new_types;

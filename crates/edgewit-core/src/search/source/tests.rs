@@ -93,6 +93,7 @@ fn a_document_of_mget_refuses(#[case] source: Value, #[case] expected: &str) {
 
 #[rstest]
 #[case::inside(&["l.x"], json!([{"w": 1}]))]
+#[case::by_the_start_of_its_name(&["l.x*"], json!([{"w": 1}]))]
 #[case::by_a_wildcard(&["*x"], json!([{"w": 1}]))]
 #[case::maybe_inside(&["l*q"], json!([{"x": 1}, {"w": 1, "x": 2}]))]
 #[case::another_field(&["la.x"], json!([{"x": 1}, {"w": 1, "x": 2}, {}]))]

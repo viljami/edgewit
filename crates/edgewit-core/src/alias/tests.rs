@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 use rstest::rstest;
 use serde_json::json;
 
-use super::{Action, Alias, filters, parse_actions, single_index, validate_name, write_index};
+use super::{
+    Action, Alias, check, filters, parse_actions, single_index, validate_name, write_index,
+};
 use crate::{catalog::IndexMeta, error::ErrorKind, search::query::Query};
 
 fn alias(filter: Option<serde_json::Value>, is_write_index: Option<bool>) -> Alias {
@@ -132,4 +134,23 @@ fn actions_parse_lists_and_single_names() {
 fn actions_refuse_bad_bodies(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason: &str) {
     let err = parse_actions(body.as_bytes()).unwrap_err();
     assert_eq!((err.kind, err.reason.as_str()), (kind, reason));
+}
+
+/// An alias is hidden on all its indices or on none (ADR 0366).
+#[test]
+fn an_alias_is_hidden_everywhere_or_nowhere() {
+    let mut indices = indices();
+    let mut hide = |index: &str| {
+        let meta = indices.get_mut(index).unwrap();
+        meta.aliases.get_mut("both").unwrap().is_hidden = Some(true);
+        check(&indices)
+    };
+    let refused = hide("b").unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::IllegalStateException);
+    assert_eq!(
+        refused.reason,
+        "alias [both] has is_hidden set to true on indices [b] but does not have is_hidden set to true on indices [a]; \
+         alias must have the same is_hidden setting on all indices"
+    );
+    hide("a").unwrap();
 }

@@ -80,6 +80,8 @@ fn each_place_is_found_and_filled() {
         found[0].found_in(&json!({"_source": {"shape": "POINT (1 2)"}})),
         found[1].found_in(&json!({"found": false})),
     ];
+    let off = found[1].found_in(&json!({"found": true})).unwrap_err();
+    assert_eq!(off.reason, "Shape with ID [x] source disabled");
     let filled = fill(request, &found.into_iter().zip(answers).collect::<Vec<_>>());
     let filled: Value = serde_json::from_str(&filled).unwrap();
     let filters = &filled["query"]["bool"]["filter"];

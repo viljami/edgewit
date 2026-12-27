@@ -195,3 +195,18 @@ fn a_defined_index_cannot_be_deleted(setup: Setup, #[case] expr: &str) {
         .expect_err("also by exact names");
     assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
 }
+
+#[rstest]
+fn a_source_that_the_file_adds_is_applied_to_the_existing_index(setup: Setup) {
+    setup.write("logs.json", "{}");
+    setup.apply().expect("first apply");
+    let left_out = r#"{"mappings": {"_source": {"excludes": ["secret"]}}}"#;
+    setup.write("logs.json", left_out);
+    let setup = setup.reopen();
+
+    let applied = setup.apply().expect("second apply");
+
+    assert_eq!(outcomes(&applied), [("logs", Outcome::Updated)]);
+    let logs = setup.catalog.get("logs").expect("logs");
+    assert_eq!(logs.mappings.source.excludes, ["secret"]);
+}
