@@ -2,8 +2,6 @@
 //! shows and changes it. Whoever may change it can always do so, because Edgewit has no certificate of an administrator
 //! that the list does not apply to.
 
-use std::sync::{Arc, PoisonError, RwLock};
-
 use axum::{
     extract::Request,
     http::{Method, StatusCode, Uri},
@@ -27,20 +25,6 @@ use crate::{error, render};
 
 /// The permission to see and change it: `restapi:admin/allowlist`.
 const PERMISSION: &str = "allowlist";
-
-/// The list in force.
-#[derive(Default)]
-pub struct InForce(RwLock<Arc<Allowlist>>);
-
-impl InForce {
-    pub fn replace(&self, list: Allowlist) {
-        *self.0.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(list);
-    }
-
-    fn get(&self) -> Arc<Allowlist> {
-        Arc::clone(&self.0.read().unwrap_or_else(PoisonError::into_inner))
-    }
-}
 
 /// On a request: what the client asked for, which the list is about. Edgewit sends itself others for it, such as the
 /// search of a template, with the same extensions.

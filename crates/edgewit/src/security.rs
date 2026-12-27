@@ -21,8 +21,10 @@ pub mod dashboards_api;
 pub mod directory;
 pub mod fetch;
 pub mod identity;
+mod in_force;
 pub mod indices;
 mod issue;
+pub mod methods;
 mod negotiate;
 pub(crate) mod on_behalf;
 pub mod permitted;
@@ -52,13 +54,17 @@ use edgewit_security::{
     Security, Subject,
     action::{Access, Required, classify},
     allowlist::Allowlist,
-    authc::Authc,
     lockout::Lockout,
+    tenancy::changes::Changes,
     user::User,
 };
 use tokio::sync::Semaphore;
 
-use self::sign_in::SignedIn;
+use self::{
+    in_force::InForce,
+    methods::{Methods, Place},
+    sign_in::SignedIn,
+};
 use crate::{config, error::OpenSearchError, node::Node, tls::renew::Certificates};
 
 /// The action of a search.
@@ -107,20 +113,13 @@ pub struct Layer {
     pub store: store::Store,
     /// `security.restapi_roles_enabled`.
     pub restapi_roles: Vec<String>,
-    /// How users sign in: the domains of `config.yml` (ADR 0172).
-    pub authc: Authc,
+    /// How users sign in, as the REST API may change it (ADR 0422).
+    methods: InForce<Methods>,
+    place: Place,
     /// `cluster.name`, which the tokens on behalf of users name as their issuer (ADR 0399).
     cluster_name: String,
     /// The certificates of this node (ADR 0399).
     certificates: Option<Arc<Certificates>>,
-    /// The keys of the identity providers among them (ADR 0173).
-    providers: provider::Providers,
-    /// The directories among them (ADR 0192).
-    directories: directory::Directories,
-    /// The SAML identity providers among them (ADR 0193).
-    services: saml::Services,
-    /// This service in Kerberos (ADR 0313).
-    acceptor: Option<edgewit_security::kerberos::Acceptor>,
     checks: Semaphore,
     /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).
     pub(crate) lockout: Lockout,
@@ -133,9 +132,9 @@ pub struct Layer {
     /// API keys (ADR 0089).
     pub tokens: tokens::Tokens,
     /// The requests that are answered, when only some are (ADR 0420).
-    pub allowlist: allowlist_api::InForce,
-    /// Dashboards multitenancy (ADR 0091).
-    pub dashboards: edgewit_security::tenancy::Dashboards,
+    allowlist: InForce<Allowlist>,
+    /// Dashboards multitenancy (ADR 0091), as the REST API changed it (ADR 0421).
+    dashboards: dashboards_api::Settings,
     /// The cluster this node is in, whose nodes share the stored security files (ADR 0099).
     pub cluster: std::sync::OnceLock<Arc<crate::cluster::route::Context>>,
 }
@@ -153,42 +152,28 @@ impl Layer {
             engine,
             store,
             restapi_roles: settings.restapi_roles_enabled.clone(),
-            authc: Authc::default(),
+            methods: InForce::default(),
+            place: Place::default(),
             cluster_name: String::new(),
             certificates: None,
-            providers: provider::Providers::default(),
-            directories: directory::Directories::default(),
-            services: saml::Services::default(),
-            acceptor: None,
             checks: Semaphore::new(CONCURRENT_CHECKS),
             lockout: Lockout::default(),
             writes: tokio::sync::Mutex::new(()),
             plugins: Vec::new(),
             auditor: Arc::new(audit::Auditor::off()),
             tokens: tokens::Tokens::off(),
-            allowlist: allowlist_api::InForce::default(),
-            dashboards: settings.dashboards.settings(),
+            allowlist: InForce::default(),
+            dashboards: dashboards_api::Settings::new(settings.dashboards.settings()),
             cluster: std::sync::OnceLock::new(),
         }
     }
 
-    /// This layer, signing users in as `authc` says (ADR 0172).
-    ///
-    /// # Errors
-    ///
-    /// A certificate or a key for the connection to an identity provider or a directory that cannot be read, or a keytab
-    /// that `kerberos` does not name or that cannot be used.
-    pub fn with_authc(
-        mut self,
-        authc: Authc,
-        kerberos: &config::security::Kerberos,
-    ) -> Result<Self, String> {
-        self.acceptor = negotiate::acceptor(&authc, kerberos)?;
-        self.providers = provider::Providers::new(&authc)?;
-        self.services = saml::Services::new(&authc)?;
-        self.directories = directory::Directories::new(&authc)?;
-        self.authc = authc;
-        Ok(self)
+    /// This layer, signing users in with `methods` on the node at `place` (ADR 0172).
+    #[must_use]
+    pub fn with_methods(mut self, methods: Methods, place: Place) -> Self {
+        self.methods.replace(methods);
+        self.place = place;
+        self
     }
 
     /// This layer in front of `node`.
@@ -210,6 +195,13 @@ impl Layer {
     #[must_use]
     pub fn with_allowlist(self, list: Allowlist) -> Self {
         self.allowlist.replace(list);
+        self
+    }
+
+    /// This layer, with the Dashboards settings changed as `changes` say (ADR 0421).
+    #[must_use]
+    pub fn with_tenancy(self, changes: Changes) -> Self {
+        self.dashboards.replace(changes);
         self
     }
 
@@ -294,20 +286,21 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
     if let Some(RunAs(subject)) = request.extensions_mut().remove() {
         return authorize(&layer, subject, peer, access, request, next).await;
     }
-    let (peer, is_proxied) = match proxied::client(&layer.authc, peer, request.headers()) {
+    let methods = layer.methods();
+    let (peer, is_proxied) = match proxied::client(&methods.authc, peer, request.headers()) {
         Ok(client) => client,
         Err(response) => return *response,
     };
     let client = peer.map(|peer| peer.ip());
     // A blocked client's password is not even checked, so it cannot keep the bcrypt checks busy either.
     if client.is_some_and(|client| layer.lockout.is_blocked(client, Instant::now())) {
-        return sign_in::refuse_unchecked(&layer.authc);
+        return sign_in::refuse_unchecked(&methods.authc);
     }
-    let credentials = sign_in::Credentials::take(&layer.authc, &mut request, is_proxied).await;
+    let credentials = sign_in::Credentials::take(&methods.authc, &mut request, is_proxied).await;
     let mut scope = layer
         .auditor
         .scope(&request, client.map(|client| client.to_string()));
-    let subject = match layer.authenticate(&credentials, client).await {
+    let subject = match layer.authenticate(&methods, &credentials, client).await {
         Ok(SignedIn::Subject(subject)) => subject,
         Ok(SignedIn::OnBehalf(subject)) => {
             request.extensions_mut().insert(issue::ByToken);

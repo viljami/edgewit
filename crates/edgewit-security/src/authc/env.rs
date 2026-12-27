@@ -1,11 +1,47 @@
 //! Variables in `config.yml`, so that it holds no secret itself: `${env.NAME}` and, for a value in base64,
 //! `${envbase64.NAME}`, each with `:-` and a default if it may be unset, as the security plugin reads them.
 
+use std::cell::RefCell;
+
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::Value;
 
 /// Reads environment variables, or a test's.
 pub type Variables<'a> = &'a dyn Fn(&str) -> Option<String>;
+
+/// The values that variables had while a configuration was read.
+#[derive(Default)]
+pub struct Told(RefCell<Vec<(String, String)>>);
+
+impl Told {
+    /// What `read` makes with `variables`. A refusal names the variables instead of telling their values.
+    pub fn while_reading<T>(
+        &self,
+        variables: Variables<'_>,
+        read: impl FnOnce(Variables<'_>) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let told = read(&|name| {
+            let value = variables(name)?;
+            self.0.borrow_mut().push((name.to_owned(), value.clone()));
+            Some(value)
+        });
+        told.map_err(|why| {
+            let told = self.0.borrow();
+            told.iter().fold(why, |why, (name, value)| {
+                let decoded = decoded(value).unwrap_or_default();
+                let forms = [value.escape_debug().to_string(), value.clone(), decoded];
+                let forms = forms.iter().filter(|form| !form.is_empty());
+                forms.fold(why, |why, form| why.replace(form, &format!("${{{name}}}")))
+            })
+        })
+    }
+}
+
+/// The text that `value` is in base64.
+fn decoded(value: &str) -> Option<String> {
+    let bytes = STANDARD.decode(value.trim()).ok()?;
+    String::from_utf8(bytes).ok()
+}
 
 /// Fills the variables in every text of `value`.
 ///
@@ -50,10 +86,7 @@ fn filled(text: &str, variables: Variables<'_>) -> Result<String, String> {
         match kind {
             "env" => out.push_str(&value),
             "envbase64" => out.push_str(
-                &STANDARD
-                    .decode(value.trim())
-                    .ok()
-                    .and_then(|bytes| String::from_utf8(bytes).ok())
+                &decoded(&value)
                     .ok_or_else(|| format!("the environment variable {name} is not base64"))?,
             ),
             _ => return Err(format!("${{{kind}.…}} is not supported: use ${{env.NAME}}")),

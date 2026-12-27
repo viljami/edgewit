@@ -6,6 +6,7 @@
 
 mod client_cert;
 mod env;
+mod given;
 mod jwt;
 mod kerberos;
 pub mod ldap;
@@ -22,11 +23,13 @@ use serde_json::{Map, Value};
 pub use self::{
     client_cert::ClientCert,
     env::Variables,
+    given::{Given, HeldBack},
     jwt::Jwt,
     kerberos::Kerberos,
     ldap::Ldap,
     proxy::{Proxy, Xff},
     saml::Saml,
+    shown::is_within,
     source::{Address, KeySource, Tls},
 };
 use crate::{
@@ -95,6 +98,8 @@ pub struct Authc {
     pub unread: Vec<String>,
     /// `config.dynamic` as the REST API shows it, without secrets.
     pub shown: Value,
+    /// `config.dynamic` as it was given.
+    pub given: Given,
 }
 
 impl Default for Authc {
@@ -112,6 +117,7 @@ impl Default for Authc {
             on_behalf: None,
             unread: Vec::new(),
             shown: shown::without_file(),
+            given: Given::default(),
         }
     }
 }
@@ -124,7 +130,7 @@ struct File {
 #[derive(Deserialize)]
 struct Config {
     #[serde(default)]
-    dynamic: Dynamic,
+    dynamic: Map<String, Value>,
 }
 
 #[derive(Default, Deserialize)]
@@ -221,25 +227,46 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
         serde_saphyr::from_str(text).map_err(|err| refused(format!("not valid YAML: {err}")))?;
     let meta = value.as_object_mut().and_then(|file| file.remove("_meta"));
     files::check_meta(FILE, "config", meta)?;
-    let shown = shown::dynamic(value["config"]["dynamic"].as_object());
     let File { config } =
         serde_json::from_value(value).map_err(|err| refused(format!("config: {err}")))?;
-    let dynamic = config.dynamic;
+    from_dynamic(config.dynamic, dir, variables).map_err(refused)
+}
+
+/// The domains of `given`, the section `config.dynamic` of the file, whose relative paths start in `dir`.
+///
+/// # Errors
+///
+/// It asks for something Edgewit does not have. No value of a variable is told.
+pub fn from_dynamic(
+    given: Map<String, Value>,
+    dir: &Path,
+    variables: Variables<'_>,
+) -> Result<Authc, String> {
+    let told = env::Told::default();
+    told.while_reading(variables, |variables| domains(given, dir, variables))
+}
+
+fn domains(
+    given: Map<String, Value>,
+    dir: &Path,
+    variables: Variables<'_>,
+) -> Result<Authc, String> {
+    let shown = shown::dynamic(Some(&given));
+    let dynamic: Dynamic = serde_json::from_value(Value::Object(given.clone()))
+        .map_err(|err| format!("config: {err}"))?;
     if dynamic.disable_rest_auth {
-        return Err(refused(
-            "disable_rest_auth is not supported: set it to false".to_owned(),
-        ));
+        return Err("disable_rest_auth is not supported: set it to false".to_owned());
     }
     // One that is off may say anything, as a domain may.
     let xff = dynamic.http.xff;
     let xff = match xff.get("enabled") {
-        Some(Value::Bool(true)) => Some(Xff::new(xff).map_err(refused)?),
+        Some(Value::Bool(true)) => Some(Xff::new(xff)?),
         _ => None,
     };
 
     let mut domains = Vec::new();
     for (name, value) in dynamic.authc.into_iter().filter(is_on) {
-        let refused = |why: String| refused(format!("authc.{name}: {why}"));
+        let refused = |why: String| format!("authc.{name}: {why}");
         let file: DomainFile = section(value, variables).map_err(refused)?;
         if file.http_enabled {
             let order = file.order;
@@ -254,14 +281,12 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
         }
     }
     if domains.is_empty() {
-        return Err(refused(
-            "no authentication domain in authc is on".to_owned(),
-        ));
+        return Err("no authentication domain in authc is on".to_owned());
     }
     domains.sort_by_key(|(order, _)| *order);
     let mut roles = Vec::new();
     for (name, value) in dynamic.authz.into_iter().filter(is_on) {
-        let refused = |why: String| refused(format!("authz.{name}: {why}"));
+        let refused = |why: String| format!("authz.{name}: {why}");
         let RolesFile {
             authorization_backend: Part { kind, config, .. },
             ..
@@ -283,7 +308,7 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
     let on_behalf = match dynamic.on_behalf_of {
         Some(value) if value.get("enabled") == Some(&Value::Bool(true)) => {
             let keys = section(value, variables).and_then(onbehalf::Keys::new);
-            Some(keys.map_err(|why| refused(format!("on_behalf_of: {why}")))?)
+            Some(keys.map_err(|why| format!("on_behalf_of: {why}"))?)
         }
         _ => None,
     };
@@ -303,6 +328,7 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
         on_behalf: on_behalf.map(Arc::new),
         unread: dynamic.others.into_iter().map(|(name, _)| name).collect(),
         shown,
+        given: Given(given),
     })
 }
 

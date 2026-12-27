@@ -9,9 +9,6 @@ use crate::allowlist::{Allowlist, from_value};
 /// A change: the new allowlist and the reply.
 pub type Changed = Result<(Allowlist, Reply), Reply>;
 
-/// The plugin's message for a body it cannot read.
-const NOT_PARSEABLE: &str = "Could not parse content of request.";
-
 /// `GET /api/allowlist`: `{"config": {…}}`.
 #[must_use]
 pub fn get(current: &Allowlist) -> Reply {
@@ -59,22 +56,7 @@ pub fn patch(current: &Allowlist, body: &Value) -> Changed {
 
 /// Checks a body as the plugin's `RequestContentValidator` does and reads it.
 fn validate(body: &Value) -> Result<Allowlist, Reply> {
-    let Value::Object(content) = body else {
-        return Err(Reply::error(NOT_PARSEABLE));
-    };
-    if content.is_empty() {
-        return Err(Reply::error(super::NO_BODY));
-    }
-    let known = ["enabled", "requests"];
-    let unknown: Vec<&str> = content.keys().map(String::as_str).collect();
-    let unknown: Vec<&str> = unknown
-        .into_iter()
-        .filter(|key| !known.contains(key))
-        .collect();
-    if !unknown.is_empty() {
-        return Err(Reply::invalid_keys(&unknown));
-    }
-    let mut content = content.clone();
+    let mut content = super::fields(body, &["enabled", "requests"])?.clone();
     if let Some(enabled) = content.get_mut("enabled") {
         let Some(read) = super::boolean(enabled) else {
             return Err(Reply::wrong_datatype("enabled", "Boolean expected"));
@@ -90,7 +72,7 @@ fn validate(body: &Value) -> Result<Allowlist, Reply> {
             return Err(Reply::error(super::BLANK_ITEM));
         }
     }
-    from_value(Value::Object(content)).map_err(|_| Reply::error(NOT_PARSEABLE))
+    from_value(Value::Object(content)).map_err(|_| Reply::error(super::NOT_PARSEABLE))
 }
 
 #[cfg(test)]

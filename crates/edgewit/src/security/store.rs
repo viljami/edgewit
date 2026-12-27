@@ -24,9 +24,12 @@ use edgewit_security::{
     audit::{AuditConfig, config as audit_config},
     files,
     model::{InternalUser, RoleMapping},
-    password, statics, validate,
+    password, statics,
+    tenancy::changes::{self, Changes},
+    validate,
 };
 use serde::Serialize;
+use serde_json::{Map, Value};
 
 use super::{
     INITIAL_ADMIN_ENV as INITIAL_ADMIN_PASSWORD,
@@ -40,12 +43,14 @@ pub const DIR: &str = "_security";
 const FILE: &str = "config.json";
 
 /// The stored security files under `data_dir`, which a cluster keeps the same on every node (ADR 0099): the
-/// configuration, the audit configuration, the API keys, the allowlist and when sign-ins were last forgotten.
+/// configuration, the audit configuration, the API keys, the allowlist, the changed Dashboards and sign-in settings and when sign-ins were last forgotten.
 pub const SHARED: &[&str] = &[
     "_security/config.json",
     "_security/audit.json",
     "_security/api_tokens.json",
     "_security/allowlist.json",
+    "_security/tenancy.json",
+    "_security/sign_in.json",
     "_security/forgotten.json",
 ];
 
@@ -133,6 +138,27 @@ impl Store {
         self.stored_as(ALLOWLIST_FILE, allowlist::from_value)
     }
 
+    /// The changes to the Dashboards settings, as [`Store::stored`] reads the configuration.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, or holds something else.
+    pub fn stored_tenancy(&self) -> Result<Option<Changes>, String> {
+        self.stored_as(TENANCY_FILE, changes::from_value)
+    }
+
+    /// The section `config.dynamic` of `config.yml` as the REST API changed it, as [`Store::stored`] reads the
+    /// configuration.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, or holds something else.
+    pub fn stored_sign_in(&self) -> Result<Option<Map<String, Value>>, String> {
+        self.stored_as(SIGN_IN_FILE, |value| {
+            serde_json::from_value(value).map_err(|err| err.to_string())
+        })
+    }
+
     fn stored_as<T>(&self, file: &str, read: Read<T>) -> Result<Option<T>, String> {
         let Some(bytes) = self.read(file)? else {
             return Ok(None);
@@ -187,6 +213,12 @@ const AUDIT_FILE: &str = "audit.json";
 /// The stored allowlist (ADR 0420).
 pub(super) const ALLOWLIST_FILE: &str = "allowlist.json";
 
+/// The stored changes to the Dashboards settings (ADR 0421).
+pub(super) const TENANCY_FILE: &str = "tenancy.json";
+
+/// The stored changes to how users sign in (ADR 0422), with their secrets.
+pub const SIGN_IN_FILE: &str = "sign_in.json";
+
 /// The audit configuration to start with: `audit.yml`, or the one OpenSearch ships ([`start_with`]).
 ///
 /// # Errors
@@ -212,7 +244,7 @@ pub fn load_allowlist(security: &Security, store: &Store) -> Result<Allowlist, S
 }
 
 /// How a stored file is read.
-type Read<T> = fn(serde_json::Value) -> Result<T, String>;
+type Read<T> = fn(Value) -> Result<T, String>;
 
 /// A configuration with a file of its own to start with. With `source = "files"` it is `yml` in `security.config_dir`; with
 /// `source = "api"` the stored one, seeded on its first start from `yml` as the other files are. Without a file it is what
@@ -239,7 +271,7 @@ fn start_with<T: Serialize>(
     };
     let stored = dir.join(file);
     match atomic_file::read(&stored) {
-        Ok(bytes) => serde_json::from_slice::<serde_json::Value>(&bytes)
+        Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
             .map_err(|err| err.to_string())
             .and_then(read)
             .map_err(|err| format!("cannot parse {}: {err}", stored.display())),
