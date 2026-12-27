@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 719,
+	"served": 728,
 	"areas": [
 		{
 			"area": "core",
@@ -235,11 +235,8 @@
 		{
 			"area": "security",
 			"total": 88,
-			"served": 71,
+			"served": 77,
 			"missing": [
-				"GET /_plugins/_security/api/allowlist",
-				"PATCH /_plugins/_security/api/allowlist",
-				"PUT /_plugins/_security/api/allowlist",
 				"GET /_plugins/_security/api/cache",
 				"POST /_plugins/_security/api/cache",
 				"PUT /_plugins/_security/api/cache",
@@ -250,21 +247,14 @@
 				"GET /_plugins/_security/api/nodesdn/{cluster_name}",
 				"PATCH /_plugins/_security/api/nodesdn/{cluster_name}",
 				"PUT /_plugins/_security/api/nodesdn/{cluster_name}",
-				"PATCH /_plugins/_security/api/securityconfig",
-				"PUT /_plugins/_security/api/securityconfig/config",
-				"PUT /_plugins/_security/api/tenancy/config",
 				"GET /_plugins/_security/api/validate"
 			]
 		},
 		{
 			"area": "security_analytics",
 			"total": 3,
-			"served": 0,
-			"missing": [
-				"GET /_plugins/_security_analytics/alerts",
-				"GET /_plugins/_security_analytics/findings/_search",
-				"GET /_plugins/_security_analytics/findings/correlate"
-			]
+			"served": 3,
+			"missing": []
 		},
 		{
 			"area": "sm",
