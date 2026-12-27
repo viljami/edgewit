@@ -41,4 +41,4 @@
 | ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), uploads in chunks, `_batch_predict`, streams, `_stats`, `_profile`, `_train`, `_execute` of algorithms; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
 | [Anomaly detection](../../guides/anomaly-detection/) | `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index`, the settings `plugins.anomaly_detection.*`; forecasting |
 | [Learning to rank](../../guides/learning-to-rank/) | `script_feature`, `/_plugins/_ltr/{node}/stats` |
-| Other plugins | Flow Framework, geospatial (`ip2geo`), security analytics; the models and statistics of k-NN; the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
+| Other plugins | Flow Framework, security analytics; the models and statistics of k-NN; the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |

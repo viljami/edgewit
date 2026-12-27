@@ -36,6 +36,13 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
             "cluster:admin/ingest/pipeline/delete",
         ]),
         ["geospatial", "_upload", "stats"] => cluster(&["cluster:admin/geospatial/stats"]),
+        ["geospatial", "ip2geo", "datasource", rest @ ..] => cluster(&[match (method, rest) {
+            ("GET" | "HEAD", [] | [_]) => "cluster:admin/geospatial/datasource/get",
+            ("PUT", [_]) => "cluster:admin/geospatial/datasource/put",
+            ("DELETE", [_]) => "cluster:admin/geospatial/datasource/delete",
+            ("PUT", [_, "_settings"]) => "cluster:admin/geospatial/datasource/update",
+            _ => UNCLASSIFIED,
+        }]),
         ["ubi", "initialize"] => index("indices:admin/create", "ubi_queries,ubi_events"),
         ["_asynchronous_search"] => asynchronous_search("*"),
         ["_asynchronous_search", rest @ ..] => cluster(&[match (method, rest) {

@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 637,
+	"served": 642,
 	"areas": [
 		{
 			"area": "core",
@@ -90,14 +90,8 @@
 		{
 			"area": "geospatial",
 			"total": 8,
-			"served": 3,
-			"missing": [
-				"GET /_plugins/geospatial/ip2geo/datasource",
-				"DELETE /_plugins/geospatial/ip2geo/datasource/{name}",
-				"GET /_plugins/geospatial/ip2geo/datasource/{name}",
-				"PUT /_plugins/geospatial/ip2geo/datasource/{name}",
-				"PUT /_plugins/geospatial/ip2geo/datasource/{name}/_settings"
-			]
+			"served": 8,
+			"missing": []
 		},
 		{
 			"area": "indices",

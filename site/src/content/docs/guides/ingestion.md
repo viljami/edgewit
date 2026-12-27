@@ -527,13 +527,13 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_doc?pipeline=log
 Try a pipeline on sample documents first with `POST /_ingest/pipeline/logs/_simulate` (add `?verbose=true` to see
 each processor's output). `index.final_pipeline` runs after the others and may not move a document to another index.
 
-Edgewit runs 43 processors:
+Edgewit runs 44 processors:
 
 | For | Processors |
 |---|---|
 | Fields | `set`, `append`, `remove`, `remove_by_pattern`, `rename`, `copy`, `dot_expander` |
 | Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `split_to_fields`, `join`, `sort`, `gsub`, `date`, `html_strip` |
-| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `geojson-feature` |
+| Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `ip2geo` (vNEXT), `geojson-feature` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name`, `hierarchical_routing`, `acl_routing`, `temporal_routing` |
 | Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (22.7.0); `sparse_encoding`: [words that a model finds](../sparse-search/) (22.9.0); `ml_inference`: [ask a model anything](../ask-a-model/) (22.10.0) |
 | Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
@@ -549,7 +549,7 @@ Each takes `ignore_failure` and `on_failure`, most take `ignore_missing`, and va
 refused when the pipeline is stored:
 
 - `script` processors and `if` conditions, since Edgewit has no Painless;
-- processors that are not in the table, such as `ip2geo`.
+- processors that are not in the table, such as `text_image_embedding`.
 
 With security on, a pipeline moves a document only to an index its user may write to. Other documents fail with a 403.
 
@@ -762,3 +762,64 @@ leaves the document as it is. `field` may be a list: the first known address cou
 
 To update a database, rename the new file over the old one (`mv`, not `cp`) and restart the node. If a file goes missing,
 its pipelines stay stored, and their documents are refused with the name of the file.
+
+### Places that stay up to date
+
+`ip2geo` (vNEXT) needs no files. You name a datasource, and the cluster fetches its database, spreads it over the nodes and
+reads it again every few days:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/geospatial/ip2geo/datasource/cities \
+  -H 'content-type: application/json' -d '{
+  "endpoint": "https://geoip.maps.opensearch.org/v1/geolite2-city/manifest.json",
+  "update_interval_in_days": 3
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" localhost:9200/_plugins/geospatial/ip2geo/datasource/cities
+```
+
+Once its `state` is `AVAILABLE`, a pipeline can use it:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_ingest/pipeline/cities -H 'content-type: application/json' -d '{
+  "processors": [
+    { "ip2geo": { "field": "client", "datasource": "cities", "properties": ["country_name", "city_name", "location"], "ignore_missing": true } }
+  ]
+}'
+```
+
+The answer goes to `ip2geo`, or to the field that `target_field` names. If `client` is a list, it is a list too.
+
+You can also serve a database of your own, such as the rooms and sites of your internal networks. It takes two files on a web server:
+
+- **A table** as CSV in a zip archive. The first column has networks, the others what you know of them, under the names in the
+  first line:
+
+  ```csv
+  network,site,room
+  10.1.0.0/24,Helsinki,Lobby
+  10.1.7.0/24,Helsinki,Server room
+  ```
+
+- **A manifest** that says where the archive is. Change `sha256_hash` and `updated_at_in_epoch_milli` with each new version:
+
+  ```json
+  {
+    "url": "https://files.example.com/sites.zip",
+    "db_name": "sites.csv",
+    "sha256_hash": "0f3a…",
+    "updated_at_in_epoch_milli": 1798329600000,
+    "valid_for_in_days": 30,
+    "provider": "example"
+  }
+  ```
+
+Good to know:
+
+- **Private networks are denied by default.** For a server at `10.0.0.5`, set
+  `plugins.geospatial.ip2geo.datasource.endpoint.denylist` with `PUT /_cluster/settings` to a list without `10.0.0.0/8`.
+- **Networks should not overlap.** When several have the address, any one of them answers.
+- **A new version replaces the old one in one step.** If it can't be read, or lacks a column, the old one stays.
+- **After `valid_for_in_days` without a check that worked,** documents get `{"error": "ip2geo_data_expired"}` instead of a place.
+- **With security on,** making a datasource needs `cluster:admin/geospatial/datasource/put`. Writing through the pipeline needs
+  nothing more.
+- **`geoip` is faster,** because it looks into a file. Take it for the highest rates.

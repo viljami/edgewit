@@ -69,6 +69,8 @@ pub struct Node {
     pub observability: Arc<crate::observability::counts::Counts>,
     /// The uploads of maps (ADR 0440).
     pub uploads: Arc<crate::geojson::counts::Counts>,
+    /// Wakes the job that reads the databases of datasources (ADR 0441).
+    pub datasources: Arc<tokio::sync::Notify>,
     /// How often each API was called (ADR 0397).
     pub usage: Arc<crate::nodes::usage::Usage>,
     /// What learning to rank (ADR 0347) counts.
@@ -129,6 +131,7 @@ impl Default for Node {
             relevance: Arc::default(),
             observability: Arc::default(),
             uploads: Arc::default(),
+            datasources: Arc::default(),
             api: Arc::default(),
             remotes: Arc::default(),
             settings: Arc::default(),
@@ -211,6 +214,7 @@ impl Node {
             relevance: Arc::default(),
             observability: Arc::default(),
             uploads: Arc::default(),
+            datasources: Arc::default(),
             api: Arc::default(),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,

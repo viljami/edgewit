@@ -136,7 +136,7 @@ impl Ml {
             Failure::Private => Refusal::bad(format!(
                 "Remote inference host name has private ip address: {name}"
             )),
-            Failure::Other(why) => failed(&why),
+            failure => failed(&failure.why()),
         })?;
         let stream: Box<dyn Stream> = if https {
             let encrypted = self.connections.encrypt(name, stream).await;

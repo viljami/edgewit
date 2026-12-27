@@ -9776,6 +9776,121 @@
         "summary": "Handles `PUT /_plugins/geospatial/geojson/_upload`: writes the features to an index, which is made when it is not\nthere."
       }
     },
+    "/_plugins/geospatial/ip2geo/datasource": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter it does not have.",
+        "operationId": "get_all",
+        "responses": {
+          "200": {
+            "description": "The datasources, with what is known of their databases."
+          }
+        },
+        "summary": "Handles `GET /_plugins/geospatial/ip2geo/datasource`: every datasource."
+      }
+    },
+    "/_plugins/geospatial/ip2geo/datasource/{name}": {
+      "delete": {
+        "description": "# Errors\n\n404 for a datasource that is not there, and 400 for one that a pipeline uses.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The name of the datasource.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The datasource is gone."
+          },
+          "400": {
+            "description": "A pipeline uses it."
+          },
+          "404": {
+            "description": "No such datasource."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/geospatial/ip2geo/datasource/{name}`: removes a datasource with its database."
+      },
+      "get": {
+        "description": "# Errors\n\n400 for a parameter it does not have.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "Names of datasources, with commas between them, or `_all`.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The datasources, with what is known of their databases."
+          }
+        },
+        "summary": "Handles `GET /_plugins/geospatial/ip2geo/datasource/{name}`: the datasources with these names. One that is not there is\nleft out."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a wrong name or interval, an endpoint that has no manifest or may not be read, and a name that is taken.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "description": "The name of the datasource.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The datasource is kept, and its database will be read."
+          },
+          "400": {
+            "description": "The name, the interval or the endpoint cannot be used."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/geospatial/ip2geo/datasource/{name}`: a new datasource, whose database is then read in the\nbackground."
+      }
+    },
+    "/_plugins/geospatial/ip2geo/datasource/{name}/_settings": {
+      "put": {
+        "description": "# Errors\n\n400 for an endpoint or an interval that cannot be used, and 404 for a datasource that is not there.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "description": "The name of the datasource.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The datasource is changed. Its database is read again when its time comes."
+          },
+          "400": {
+            "description": "The endpoint or the interval cannot be used."
+          },
+          "404": {
+            "description": "No such datasource."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/geospatial/ip2geo/datasource/{name}/_settings`: changes the endpoint or the interval of a\ndatasource."
+      }
+    },
     "/_plugins/ubi/initialize": {
       "post": {
         "description": "# Errors\n\n400 for an unknown parameter, and those of making an index.",

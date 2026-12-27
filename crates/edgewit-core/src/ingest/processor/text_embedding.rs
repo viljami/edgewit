@@ -11,7 +11,7 @@ use super::{
     texts::{Fields, Node, check, fields},
 };
 use crate::{
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     ingest::{config::Config, document::Document, java, models::Wish, unflatten},
     java_number,
     prune::Prune,
@@ -155,12 +155,7 @@ impl Step for Embedding {
         let mut made = if missing.is_empty() {
             Vec::new()
         } else {
-            let models = env.models.as_deref_mut().ok_or_else(|| {
-                IndexError::of(
-                    ErrorKind::IllegalStateException,
-                    "no model can be asked here",
-                )
-            })?;
+            let models = env.models()?;
             match models.answers(&self.model, self.makes.wish(), &missing, self.batch)? {
                 Some(answers) => answers
                     .into_iter()

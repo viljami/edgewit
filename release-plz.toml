@@ -69,6 +69,7 @@ changelog_include = [
   "edgewit-find",
   "edgewit-forest",
   "edgewit-hunspell",
+  "edgewit-ip2geo",
   "edgewit-ltr",
   "edgewit-metrics",
   "edgewit-ml",
@@ -167,6 +168,10 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-e2e"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-ip2geo"
 version_group = "edgewit"
 
 [[package]]

@@ -29,11 +29,14 @@ pub enum Wish {
     /// The last messages, at most so many, of a conversation instead of a model: a list with the oldest first. There is one
     /// text, which is empty.
     History(u32),
+    /// What a datasource instead of a model knows of the IP address that the text is: an object, `null` when it knows nothing,
+    /// or `false` when its database is too old (ADR 0441).
+    Place,
     /// The id of the message that the text is the JSON of, once a conversation instead of a model has it.
     Remembered,
 }
 
-/// Texts that the model `model`, or the conversation with that id, is asked about in one request.
+/// Texts that the model `model`, or the conversation or the datasource with that name, is asked about in one request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub model: String,

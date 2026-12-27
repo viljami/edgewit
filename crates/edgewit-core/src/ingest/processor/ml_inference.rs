@@ -46,12 +46,7 @@ impl Step for Infers {
         if asked.is_empty() {
             return Ok(Flow::Continue);
         }
-        let models = env.models.as_deref_mut().ok_or_else(|| {
-            IndexError::of(
-                ErrorKind::IllegalStateException,
-                "no model can be asked here",
-            )
-        })?;
+        let models = env.models()?;
         let (outputs, payloads): (Vec<_>, Vec<_>) = asked.into_iter().unzip();
         let Some(answers) = self.inference.answers(models, &payloads)? else {
             // This run is thrown away.

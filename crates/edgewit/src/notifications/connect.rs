@@ -35,8 +35,23 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> Stream for S {}
 pub enum Failure {
     /// The host is in a private network, where nothing may be sent.
     Private,
+    /// The host is on the list of those that nothing is sent to, or on the link.
+    Denied(String),
+    /// Nobody knows the host.
+    Unknown(String),
     /// Anything else.
     Other(String),
+}
+
+impl Failure {
+    /// Why, for whoever may reach private networks.
+    #[must_use]
+    pub fn why(self) -> String {
+        match self {
+            Self::Private => "it is in a private network".to_owned(),
+            Self::Denied(why) | Self::Unknown(why) | Self::Other(why) => why,
+        }
+    }
 }
 
 /// Something nothing is sent to.
@@ -111,10 +126,7 @@ impl Connector {
     /// Why it cannot be reached, or that it may not be.
     pub async fn open(&self, host: &str, port: u16) -> Result<TcpStream, String> {
         let opened = self.open_within(host, port, PATIENCE, true).await;
-        opened.map_err(|failure| match failure {
-            Failure::Private => self.refused(host),
-            Failure::Other(why) => why,
-        })
+        opened.map_err(Failure::why)
     }
 
     /// Connects to `host`, which has `patience` to take the connection, and may be in a private network when `private`
@@ -130,27 +142,7 @@ impl Connector {
         patience: Duration,
         private: bool,
     ) -> Result<TcpStream, Failure> {
-        let bare = host.trim_start_matches('[').trim_end_matches(']');
-        let name = bare.trim_end_matches('.').to_lowercase();
-        if self.denied.contains(&Denied::Host(name)) {
-            return Err(Failure::Other(self.refused(host)));
-        }
-        let found = timeout(patience, lookup_host((bare, port))).await;
-        let addresses: Vec<SocketAddr> = match found {
-            Ok(Ok(found)) => found.collect(),
-            Ok(Err(_)) => {
-                return Err(Failure::Other(format!("{host}: Name or service not known")));
-            }
-            Err(_) => {
-                return Err(Failure::Other(format!(
-                    "{host}: the name was not found in time"
-                )));
-            }
-        };
-        // The one that is checked is the one that is used, so the name cannot point elsewhere in between.
-        if addresses.iter().any(|address| self.denies(address.ip())) {
-            return Err(Failure::Other(self.refused(host)));
-        }
+        let addresses = self.find(host, port, patience).await?;
         if !private && addresses.iter().any(|address| is_private(address.ip())) {
             return Err(Failure::Private);
         }
@@ -165,6 +157,43 @@ impl Connector {
         Err(Failure::Other(format!(
             "Connect to {host}:{port} failed: {why}"
         )))
+    }
+
+    /// The addresses of `host`, a name or an address, to all of which something may be sent.
+    ///
+    /// # Errors
+    ///
+    /// It is denied, or nobody knows it within `patience`.
+    pub async fn find(
+        &self,
+        host: &str,
+        port: u16,
+        patience: Duration,
+    ) -> Result<Vec<SocketAddr>, Failure> {
+        let bare = host.trim_start_matches('[').trim_end_matches(']');
+        let name = bare.trim_end_matches('.').to_lowercase();
+        if self.denied.contains(&Denied::Host(name)) {
+            return Err(Failure::Denied(self.refused(host)));
+        }
+        let found = timeout(patience, lookup_host((bare, port))).await;
+        let addresses: Vec<SocketAddr> = match found {
+            Ok(Ok(found)) => found.collect(),
+            Ok(Err(_)) => {
+                return Err(Failure::Unknown(format!(
+                    "{host}: Name or service not known"
+                )));
+            }
+            Err(_) => {
+                return Err(Failure::Unknown(format!(
+                    "{host}: the name was not found in time"
+                )));
+            }
+        };
+        // The one that is checked is the one that is used, so the name cannot point elsewhere in between.
+        if addresses.iter().any(|address| self.denies(address.ip())) {
+            return Err(Failure::Denied(self.refused(host)));
+        }
+        Ok(addresses)
     }
 
     /// Whether nothing is sent to `address`: it is on the list, or on the link, where a cloud keeps the credentials of

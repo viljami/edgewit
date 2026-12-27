@@ -88,9 +88,7 @@ pub fn parse(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>
 impl GeoIp {
     /// The chosen properties of the address `text`; `None` when nothing is known of it.
     fn about(&self, text: &str) -> Result<Option<Map<String, Value>>, IndexError> {
-        let address = address(text).ok_or_else(|| {
-            IndexError::illegal_argument(format!("'{text}' is not an IP string literal."))
-        })?;
+        let address = address(text)?;
         let Some(mut fields) = self.database.lookup(address)? else {
             return Ok(None);
         };
@@ -121,9 +119,19 @@ impl GeoIp {
     }
 }
 
+/// The address that `text` is.
+///
+/// # Errors
+///
+/// It is none.
+pub(super) fn address(text: &str) -> Result<IpAddr, IndexError> {
+    let wrong = || format!("'{text}' is not an IP string literal.");
+    parsed(text).ok_or_else(|| IndexError::illegal_argument(wrong()))
+}
+
 /// The address that `text` is, `None` for anything else. An IPv4 address mapped into IPv6 is an IPv4 one, which has no
 /// zone; that of an IPv6 address, after `%`, is left out.
-fn address(text: &str) -> Option<IpAddr> {
+fn parsed(text: &str) -> Option<IpAddr> {
     let Some((address, zone)) = text.split_once('%') else {
         return text
             .parse()

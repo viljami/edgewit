@@ -35,6 +35,7 @@ edgewit-ltr = { path = "../edgewit-ltr" }
 edgewit-relevance = { path = "../edgewit-relevance" }
 edgewit-transform = { path = "../edgewit-transform" }
 edgewit-notifications = { path = "../edgewit-notifications" }
+edgewit-ip2geo = { path = "../edgewit-ip2geo" }
 edgewit-metrics = { path = "../edgewit-metrics" }
 edgewit-objectstore = { path = "../edgewit-objectstore" }
 edgewit-crypto = { path = "../edgewit-crypto" }

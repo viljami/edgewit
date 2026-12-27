@@ -45,6 +45,7 @@ pub mod indices;
 pub mod info;
 pub mod ingest;
 pub mod internal;
+pub mod ip2geo;
 pub mod ism;
 pub mod knn_cache;
 pub mod legacy_templates;
@@ -371,8 +372,8 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     ))));
     let router = nodes::routes::routes(router);
     cat::routes::routes(ml::routes(transforms::routes(alerting::routes(
-        notifications::routes(observability::routes(geojson::routes(forward::routes(
-            ccr::routes(router),
+        notifications::routes(observability::routes(geojson::routes(ip2geo::routes(
+            forward::routes(ccr::routes(router)),
         )))),
     ))))
     .routes(documented(
