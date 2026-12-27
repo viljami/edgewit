@@ -133,7 +133,7 @@ aggregations inside a `sampler` or `diversified_sampler` on its best documents. 
 
 `digests` answers `percentiles`, `percentile_ranks` and `median_absolute_deviation` from a `tdigest` or, with
 `hdr`, from the histogram in `hdr` (ADR 0356), `points` holds
-`geo_bounds` and `geo_centroid`, `weighted` holds `weighted_avg`, and `measure` gives the one number of a metric that
+`geo_bounds` and `geo_centroid`, `weighted` holds `weighted_avg`, `matrix` holds `matrix_stats`, whose sums are in `matrix::moments`, and `measure` gives the one number of a metric that
 orders buckets. `decimal` writes and reads numbers in a `format` (ADR 0156).
 
 ## Grafana's requests (M11, ADR 0027)
@@ -291,7 +291,7 @@ one `Catalog::transact`. `crates/edgewit` adds `aliases`, `templates` and `rollo
 
 `edgewit-core::ism` parses policies, keeps them and the managed indices in `<data_dir>/ism.json` and steps each
 managed index once per `ism.job_interval_secs`, with `rollover` (of an alias or a data stream), `delete`, `snapshot` (ADR 0073), `force_merge` and those that
-change the index in one step (`ism::actions`, ADR 0152) as the actions. `crates/edgewit::sm_jobs` gives it the node's
+change the index in one step (`ism::actions`, ADR 0152) as the actions. `ism::rollover` judges when an index is due (ADR 0392). `crates/edgewit::sm_jobs` gives it the node's
 own API for snapshots and force merges. `crates/edgewit::ism` serves `_plugins/_ism`.
 
 ## More search and document APIs (ADR 0017)
