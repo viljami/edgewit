@@ -81,7 +81,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | Revocation lists of client certificates, client certificates that `directoryName`, `registeredID` or `otherName` identify | All ways to sign in are in: JSON Web Tokens (9.0.0, ADR 0172), OpenID Connect (10.0.0, ADR 0173), LDAP and Active Directory (10.0.0, ADR 0192), SAML (10.0.0, ADR 0193), requests without credentials (21.1.0, ADR 0310), proxies (22.4.0, ADR 0311), client certificates (22.4.0, ADR 0312) and Kerberos (22.4.0, ADR 0313). A domain of `config.yml` that asks for something else stops the start |
 | On-behalf-of tokens | API keys are in (3.45.0, ADR 0089), in a cluster too (3.45.0, ADR 0099) |
 | `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in 3.45.0, and `COMPLIANCE_EXTERNAL_CONFIG` in 10.0.0 (ADR 0076) |
-| `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/migrate`, `api/validate` | 404 like any unknown path |
+| `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/migrate`, `api/validate` | "no handler found", like any unknown path. `api/securityconfig` and `api/cache` are done (vNEXT, ADR 0364) |
 | Searching a point in time with permissions on its own indices only | A `pit` search runs on `/_search` and needs `indices:data/read/search` on every index; OpenSearch checks the point in time's indices (ADR 0039) |
 
 ## 7. Accepted without effect
