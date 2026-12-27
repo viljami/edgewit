@@ -1,0 +1,38 @@
+---
+// Each area of OpenSearch's REST API: how many requests Edgewit answers, and which it does not.
+import { areas } from './parity';
+
+/** `name` with its `code` parts marked. */
+const parts = (name: string) => name.split('`').map((text, i) => ({ text, code: i % 2 === 1 }));
+---
+
+<div class="bench-scroll">
+	<table class="bench-table">
+		<thead>
+			<tr><th>Area</th><th class="num">Answered</th><th class="num">Share</th><th>Not answered</th></tr>
+		</thead>
+		<tbody>
+			{
+				areas.map((area) => (
+					<tr>
+						<td>{parts(area.name).map(({ text, code }) => (code ? <code>{text}</code> : text))}</td>
+						<td class="num">{area.served} of {area.total}</td>
+						<td class="num">{area.percent}%</td>
+						<td>
+							{area.missing.length > 0 && (
+								<details>
+									<summary>{area.missing.length} {area.missing.length === 1 ? 'request' : 'requests'}</summary>
+									<ul>
+										{area.missing.map((request) => (
+											<li><code>{request}</code></li>
+										))}
+									</ul>
+								</details>
+							)}
+						</td>
+					</tr>
+				))
+			}
+		</tbody>
+	</table>
+</div>

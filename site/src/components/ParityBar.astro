@@ -1,0 +1,17 @@
+---
+// The share of OpenSearch's REST API that Edgewit answers, for the home page.
+import { opensearch, overall, served, specUrl, total } from './parity';
+---
+
+<section class="parity not-content" aria-label="OpenSearch API parity">
+	<p class="parity-number">{overall}%</p>
+	<div class="parity-text">
+		<p class="parity-title">of OpenSearch's REST API</p>
+		<div class="parity-bar" aria-hidden="true"><span style={`width: ${overall}%`}></span></div>
+		<p>
+			Edgewit answers {served} of the {total} requests in OpenSearch {opensearch}'s{' '}
+			<a href={specUrl}>official specification</a>. The number is measured again for every change to the
+			server. <a href="reference/compatibility/#api-parity">See each area</a>.
+		</p>
+	</div>
+</section>

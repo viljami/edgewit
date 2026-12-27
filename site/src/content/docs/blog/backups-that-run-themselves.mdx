@@ -9,6 +9,12 @@ excerpt: Disk watermarks, allocation filters, awareness zones, allocation explai
 
 import { Aside } from '@astrojs/starlight/components';
 
+<Aside type="note" title="Since then">
+Everything under "What comes next" is there: [cross-cluster search](../one-search-many-clusters/) and
+[replication](../live-copies-of-every-site/) (3.45), segment replication (3.46), shards in object storage and searchable snapshots
+(7.13.0). Policies run more actions too.
+</Aside>
+
 Edgewit's goal is now to match OpenSearch's clustering in everything but Java plugins. This post covers the first half
 of that plan: where shard copies go, and backups. Every change was tested against OpenSearch's behavior and shipped in
 small releases, from 3.12 to 3.34.
