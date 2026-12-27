@@ -102,7 +102,7 @@ fn the_first_commands_are_the_search() {
 }
 
 #[rstest]
-#[case::computed("eval m = n + 1", "[k, n, m]", json!({"m": "+(n, 1)"}))]
+#[case::computed("eval m = n + 1", "[n, k, m]", json!({"m": "+(n, 1)"}))]
 #[case::replaced("eval n = 'x'", "[k, n]", json!({"n": "\"x\""}))]
 fn all_columns_are_shown_by_name(
     #[case] command: &str,

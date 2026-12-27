@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{columns, hash_order, row, timestamp};
+use super::{HIGHLIGHTED, columns, every, hash_order, row, timestamp};
 use crate::{
     mapping::Mappings,
     sql::{
@@ -15,6 +15,20 @@ fn every_field_comes_in_java_hash_map_order() {
     let names = ["ts", "f", "d", "t", "b"].map(str::to_owned).to_vec();
 
     assert_eq!(hash_order(names), ["b", "d", "t", "f", "ts"]);
+}
+
+/// `*` shows a copy of the map, whose table is smaller for up to six fields.
+#[rstest]
+#[case::five(&["id", "t", "u", "k", "d"], &["id", "k", "d", "t", "u"])]
+#[case::seven(&["id", "t", "u", "k", "d", "a", "b"], &["a", "b", "d", "t", "u", "id", "k"])]
+fn every_field_is_shown_in_the_order_of_a_copy(#[case] names: &[&str], #[case] shown: &[&str]) {
+    let fields: serde_json::Map<String, Value> = names
+        .iter()
+        .map(|name| ((*name).to_owned(), json!({"type": "long"})))
+        .collect();
+    let mappings = Mappings::parse(&json!({"properties": fields})).unwrap_or_default();
+
+    assert_eq!(every(&mappings), shown);
 }
 
 #[rstest]
@@ -130,4 +144,24 @@ fn a_multi_field_has_the_value_of_its_field(#[case] statement: &str, #[case] exp
     let row = row(&columns, &source, &Context::new(Dialect::Sql)).unwrap();
 
     assert_eq!(Value::from(row), expected);
+}
+
+/// A field gives the list of its parts, a pattern an object of such lists.
+#[rstest]
+#[case::a_field("highlight(t)", "nested", json!(["<em>a</em>"]))]
+#[case::a_pattern("highlight('t*')", "object", json!({"t": ["<em>a</em>"]}))]
+#[case::every_field("highlight(*)", "object", json!({"t": ["<em>a</em>"], "u": ["b"]}))]
+fn a_highlight_reads_the_parts_of_a_hit(
+    #[case] shown: &str,
+    #[case] kind: &str,
+    #[case] expected: Value,
+) {
+    let mappings = Mappings::parse(&json!({"properties": {"t": {"type": "text"}}})).unwrap();
+    let columns = columns(&select_of(&format!("SELECT {shown} FROM i")), &mappings).unwrap();
+    let source = json!({"t": "a", HIGHLIGHTED: {"t": ["<em>a</em>"], "u": ["b"]}});
+
+    let row = row(&columns, &source, &Context::new(Dialect::Sql)).unwrap();
+
+    assert_eq!(row, [expected]);
+    assert_eq!(columns[0].schema()["type"], kind);
 }

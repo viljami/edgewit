@@ -100,14 +100,14 @@ fn eval_adds_columns_last_and_reads_earlier_ones() {
 }
 
 #[test]
-fn eval_replaces_a_field_in_place() {
+fn a_field_that_eval_replaces_comes_last() {
     let found = after("eval v = v * 10 | head 1").map(|(names, rows)| (names, rows[0].clone()));
 
     assert_eq!(
         found,
         Ok((
-            vec!["c".into(), "v".into(), "g".into()],
-            vec![json!("red"), json!(10), json!("x")]
+            vec!["c".into(), "g".into(), "v".into()],
+            vec![json!("red"), json!("x"), json!(10)]
         ))
     );
 }

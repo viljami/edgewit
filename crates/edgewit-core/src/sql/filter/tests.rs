@@ -196,3 +196,61 @@ fn many_dates_are_compared_on_the_rows() {
     assert_eq!(of(500).map(|filter| filter.rest.len()), Ok(0));
     assert_eq!(of(501).map(|filter| filter.rest.len()), Ok(1));
 }
+
+/// PPL orders by the scores of its full-text functions, where a part without one gives 1.
+#[rstest]
+#[case::alone(whole(ppl("match(t, 'a')")), json!({"match": {"t": {"query": "a"}}}))]
+#[case::in_sql(whole(sql("match(t, 'a') AND n = 1")), json!({"bool": {"filter": [{"match": {"t": {"query": "a"}}}, {"term": {"n": 1}}]}}))]
+#[case::in_ppl(whole(ppl("match(t, 'a') and n = 1")), json!({"bool": {"must": [{"match": {"t": {"query": "a"}}}, {"constant_score": {"filter": {"term": {"n": 1}}}}]}}))]
+#[case::either(whole(ppl("match(t, 'a') or n = 1")), json!({"bool": {"should": [{"match": {"t": {"query": "a"}}}, {"constant_score": {"filter": {"term": {"n": 1}}}}], "minimum_should_match": 1}}))]
+#[case::both_within(whole(ppl("(match(t, 'a') and n = 1) or b")), json!({"bool": {"should": [
+    {"bool": {"must": [{"match": {"t": {"query": "a"}}}, {"constant_score": {"filter": {"term": {"n": 1}}}}]}},
+    {"constant_score": {"filter": {"term": {"b": true}}}},
+], "minimum_should_match": 1}}))]
+#[case::without(whole(ppl("n = 1 and b")), json!({"bool": {"filter": [{"term": {"n": 1}}, {"term": {"b": true}}]}}))]
+#[case::negated_in_ppl(whole(ppl("not match(t, 'a')")), json!({"bool": {"must_not": [{"match": {"t": {"query": "a"}}}]}}))]
+fn a_full_text_function_is_a_query(#[case] found: Value, #[case] expected: Value) {
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_full_text_function_needs_a_field_of_the_index() {
+    assert_eq!(sql("match(zz, 'a')"), Err(SqlError::unknown_field("zz")));
+}
+
+/// Beside a computed condition, a hit tells whether the function finds it.
+#[rstest]
+#[case::sql(sql("n = 1 AND (match(t, 'a') OR n + 1 > 2)"), "filter", json!({"term": {"n": 1}}))]
+#[case::ppl(ppl("n = 1 and (match(t, 'a') or n + 1 > 2)"), "must", json!({"constant_score": {"filter": {"term": {"n": 1}}}}))]
+fn a_hit_tells_what_finds_it(
+    #[case] found: Result<Filter, SqlError>,
+    #[case] clause: &str,
+    #[case] kept: Value,
+) {
+    let filter = found.unwrap_or_else(|error| panic!("{error:?}"));
+    let name = r#"full text match(t, "a")"#;
+    let told = json!({"bool": {"must": [{"match": {"t": {"query": "a"}}}], "_name": name}});
+
+    assert_eq!(
+        filter.query,
+        json!({"bool": {clause: [kept], "should": [told]}})
+    );
+    let context = Context::new(Dialect::Sql);
+    let met = [
+        json!({"n": 0}),
+        json!({"n": 0, name: true}),
+        json!({"n": 5}),
+    ]
+    .map(|source| filter.rest[0].is_met(&source, &context));
+    assert_eq!(met, [Ok(false), Ok(true), Ok(true)]);
+}
+
+#[test]
+fn a_score_is_compared_on_the_hits() {
+    let filter = sql("_score > 0.5").unwrap_or_else(|error| panic!("{error:?}"));
+    let context = Context::new(Dialect::Sql);
+    let met = [json!({"_score": 0.7}), json!({"_score": 0.2}), json!({})]
+        .map(|source| filter.rest[0].is_met(&source, &context));
+
+    assert_eq!(met, [Ok(true), Ok(false), Ok(false)]);
+}

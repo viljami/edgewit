@@ -112,3 +112,53 @@ fn an_unknown_field_is_not_found(#[case] commands: &str) {
         Err(field_not_found("nope"))
     );
 }
+
+/// A full-text condition is the search's from behind commands that change no more than names and order.
+#[rstest]
+#[case::first("where match(k, 'a') | fields n", Some(r#"match(k, "a")"#), 1)]
+#[case::after_fields(
+    "fields k, n | where match(k, 'a') | head 2",
+    Some(r#"match(k, "a")"#),
+    2
+)]
+#[case::renamed("rename k as z | where match(z, 'a')", Some(r#"match(k, "a")"#), 1)]
+#[case::beside_another(
+    "eval m = n + 1 | where m > 2 | where match(k, 'a')",
+    Some(r#"match(k, "a")"#),
+    2
+)]
+#[case::computed_beside_it(
+    "eval m = n + 1 | where match(k, 'a') and m > 2",
+    Some(r#"and(match(k, "a"), >(+(n, 1), 2))"#),
+    1
+)]
+#[case::after_a_sort("sort n | where match(k, 'a')", Some(r#"match(k, "a")"#), 0)]
+#[case::twice(
+    "fields k | where match(k, 'a') | where match(k, 'b')",
+    Some(r#"and(match(k, "a"), match(k, "b"))"#),
+    1
+)]
+#[case::after_a_head("head 2 | where match(k, 'a')", None, 1)]
+#[case::field_gone("fields n | where match(k, 'a')", None, 2)]
+#[case::no_full_text("fields k | where k = 'a'", None, 2)]
+fn a_full_text_condition_reaches_the_search(
+    #[case] commands: &str,
+    #[case] filter: Option<&str>,
+    #[case] rest: usize,
+) {
+    let found = planned(&format!("source=a | {commands}"));
+
+    let shown = found.select.filter.map(|filter| filter.to_string());
+    assert_eq!((shown.as_deref(), found.rest.len()), (filter, rest));
+}
+
+#[test]
+fn what_a_hit_has_besides_its_fields_is_known() {
+    let checked = |query: &str| check(&planned(query).select, &mappings());
+
+    assert_eq!(checked("source=a | sort _score"), Ok(()));
+    assert_eq!(
+        checked("source=a | sort _scores"),
+        Err(field_not_found("_scores"))
+    );
+}

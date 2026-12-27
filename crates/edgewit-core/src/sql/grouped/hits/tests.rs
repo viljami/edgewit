@@ -22,7 +22,7 @@ fn the_search_finds_the_hits_that_the_index_can_tell() {
     let filter = filter(select.filter.as_ref(), &mappings, &context)
         .unwrap_or_else(|error| panic!("{error:?}"));
 
-    let (hits, body) = Hits::new(&grouping, filter, &mappings);
+    let (hits, body) = Hits::new(&grouping, filter, &mappings).unwrap();
 
     assert_eq!(
         body,

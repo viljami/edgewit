@@ -301,6 +301,7 @@ mod spans;
 mod sql;
 mod sql_conditions;
 mod sql_cursor;
+mod sql_full_text;
 mod sql_function_lists;
 mod sql_functions;
 mod sql_grouped;
