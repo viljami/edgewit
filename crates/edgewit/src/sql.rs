@@ -22,7 +22,12 @@ use serde_json::{Value, json};
 
 use crate::{
     params,
-    ql::{Runner, select::For},
+    ql::{
+        Runner,
+        counts::SQL,
+        select::For,
+        settings::{SQL_ENABLED, check},
+    },
     search::scroll::Holders,
     security::{Caller, restrictions::Reader, user_name},
     state::AppState,
@@ -30,7 +35,7 @@ use crate::{
 
 mod cursor;
 
-const PARAMS: &[&str] = &["format", "sanitize"];
+pub(crate) const PARAMS: &[&str] = &["format", "sanitize"];
 
 type Params = Query<Vec<(String, String)>>;
 
@@ -54,7 +59,7 @@ pub async fn post(
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
     let owner = user_name(caller.as_deref());
-    run(state, (reader, owner), &uri, &query, &body).await
+    SQL.count(run(state, (reader, owner), &uri, &query, &body).await)
 }
 
 /// Handles `GET /_plugins/_sql`, as `POST`.
@@ -76,7 +81,7 @@ pub async fn get(
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
     let owner = user_name(caller.as_deref());
-    run(state, (reader, owner), &uri, &query, &body).await
+    SQL.count(run(state, (reader, owner), &uri, &query, &body).await)
 }
 
 async fn run(
@@ -89,7 +94,9 @@ async fn run(
     params::check(uri, query, PARAMS)?;
     let sanitize = params::boolean(query, "sanitize")?.unwrap_or(true);
     let format = Format::named(params::last(query, "format")).map_err(|error| refused(&error))?;
-    let request = request(body).map_err(|error| refused(&error))?;
+    let request = check(&state.node, SQL_ENABLED)
+        .and_then(|()| request(body))
+        .map_err(|error| refused(&error))?;
     let runner = Runner {
         engine: &state.engine,
         cluster: state.cluster.as_ref(),
@@ -174,20 +181,30 @@ pub async fn close(
     Query(query): Params,
     body: Bytes,
 ) -> Result<Response, Response> {
-    params::check(&uri, &query, &[])?;
-    let Ok(Request::Cursor(text)) = request(&body) else {
+    SQL.count(closing(&state, caller.as_deref(), (&uri, &query), &body).await)
+}
+
+async fn closing(
+    state: &AppState,
+    caller: Option<&Caller>,
+    (uri, query): (&Uri, &[(String, String)]),
+    body: &[u8],
+) -> Result<Response, Response> {
+    params::check(uri, query, &[])?;
+    check(&state.node, SQL_ENABLED).map_err(|error| refused(&error))?;
+    let Ok(Request::Cursor(text)) = request(body) else {
         return Err(refused(&SqlError::illegal_argument(
             "Failed to parse request payload",
         )));
     };
-    let owner = user_name(caller.as_deref());
-    let answer = cursor::close(&Holders::from_ref(&state), owner.as_deref(), &text)
+    let owner = user_name(caller);
+    let answer = cursor::close(&Holders::from_ref(state), owner.as_deref(), &text)
         .await
         .map_err(|error| refused(&error))?;
     Ok(json_response(&answer))
 }
 
-fn json_response(answer: &Value) -> Response {
+pub(crate) fn json_response(answer: &Value) -> Response {
     (
         [(CONTENT_TYPE, "application/json; charset=UTF-8")],
         format!("{answer:#}"),
@@ -196,13 +213,13 @@ fn json_response(answer: &Value) -> Response {
 }
 
 /// What the body asks: a statement and its page size, or the next page of a cursor.
-enum Request {
+pub(crate) enum Request {
     Query { text: String, fetch: u64 },
     Cursor(String),
 }
 
 /// The request of the body: `{"query": "...", "fetch_size": n}` or `{"cursor": "..."}`.
-fn request(body: &[u8]) -> Result<Request, SqlError> {
+pub(crate) fn request(body: &[u8]) -> Result<Request, SqlError> {
     let payload = || SqlError::illegal_argument("Failed to parse request payload");
     let parsed: Value = serde_json::from_slice(body).map_err(|_| payload())?;
     if let Some(text) = parsed.get("query").and_then(Value::as_str) {

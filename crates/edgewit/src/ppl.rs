@@ -30,7 +30,11 @@ use serde_json::{Value, json};
 use crate::{
     error::OpenSearchError,
     params,
-    ql::{self, Runner},
+    ql::{
+        self, Runner,
+        counts::PPL,
+        settings::{PPL_ENABLED, check},
+    },
     search::scroll::Holders,
     security::{Caller, restrictions::Reader, user_name},
     sql::{refused, text},
@@ -56,21 +60,31 @@ pub async fn post(
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    let reader = Reader::new(caller.as_deref());
-    params::check(&uri, &query, PARAMS)?;
-    let sanitize = params::boolean(&query, "sanitize")?.unwrap_or(true);
+    PPL.count(run(&state, caller.as_deref(), (&uri, &query), &body).await)
+}
+
+async fn run(
+    state: &AppState,
+    caller: Option<&Caller>,
+    (uri, query): (&Uri, &[(String, String)]),
+    body: &[u8],
+) -> Result<Response, Response> {
+    let reader = Reader::new(caller);
+    params::check(uri, query, PARAMS)?;
+    let sanitize = params::boolean(query, "sanitize")?.unwrap_or(true);
     // The PPL endpoint answers these two as OpenSearch errors, not in the plugin's own shape.
-    let format = Format::named(params::last(&query, "format"))
+    let format = Format::named(params::last(query, "format"))
         .map_err(|error| OpenSearchError::illegal_argument(error.details).into_response())?;
-    let (text_query, fetch) = statement(&body).ok_or_else(payload)?;
+    let (text_query, fetch) = statement(body).ok_or_else(payload)?;
+    check(&state.node, PPL_ENABLED).map_err(|error| refused(&error))?;
     let parsed = parser::parse(&text_query).map_err(|error| refused(&error))?;
     let runner = Runner {
         engine: &state.engine,
         cluster: state.cluster.as_ref(),
         reader: &reader,
         wrap: ppl::engine,
-        held: Holders::from_ref(&state),
-        owner: user_name(caller.as_deref()),
+        held: Holders::from_ref(state),
+        owner: user_name(caller),
     };
     let (columns, mut rows) = execute(&runner, &parsed)
         .await
@@ -96,14 +110,14 @@ pub async fn post(
 }
 
 /// The query of the body and its `fetch_size`: `{"query": "...", "fetch_size": n}`.
-fn statement(body: &[u8]) -> Option<(String, Option<u64>)> {
+pub(crate) fn statement(body: &[u8]) -> Option<(String, Option<u64>)> {
     let parsed: Value = serde_json::from_slice(body).ok()?;
     let query = parsed.get("query").and_then(Value::as_str)?.to_owned();
     Some((query, parsed.get("fetch_size").and_then(Value::as_u64)))
 }
 
 /// The answer to a body without a query, as the plugin's JSON library fails on it.
-fn payload() -> Response {
+pub(crate) fn payload() -> Response {
     let reason = "Failed to parse request payload";
     let body = json!({
         "error": {

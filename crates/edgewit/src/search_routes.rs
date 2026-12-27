@@ -5,8 +5,12 @@ use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    analyze, async_search, changes, documented, ppl, rank_eval, search, search_shards,
-    search_templates::endpoints as templates, sql, state::AppState,
+    analyze, async_search, changes, documented, ppl,
+    ql::{datasources, explain, settings, stats},
+    rank_eval, search, search_shards,
+    search_templates::endpoints as templates,
+    sql,
+    state::AppState,
     term_vectors::endpoints as term_vectors,
 };
 
@@ -87,6 +91,22 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(&[Method::POST], routes!(sql::close)))
         .routes(documented(&[Method::POST], routes!(ppl::post)))
+        .routes(documented(&[Method::POST], routes!(explain::sql)))
+        .routes(documented(&[Method::POST], routes!(explain::ppl)))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(stats::sql, stats::post_sql),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(stats::ppl, stats::post_ppl),
+        ))
+        .routes(documented(&[Method::PUT], routes!(settings::put)))
+        .routes(documented(&[Method::GET], routes!(datasources::list)))
+        .routes(documented(
+            &[Method::GET, Method::DELETE],
+            routes!(datasources::get, datasources::delete),
+        ))
 }
 
 /// Search templates (ADR 0220), and how well searches rank rated documents (ADR 0262).

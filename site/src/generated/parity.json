@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 642,
+	"served": 652,
 	"areas": [
 		{
 			"area": "core",
@@ -238,23 +238,16 @@
 		{
 			"area": "ppl",
 			"total": 4,
-			"served": 1,
-			"missing": [
-				"POST /_plugins/_ppl/_explain",
-				"GET /_plugins/_ppl/stats",
-				"POST /_plugins/_ppl/stats"
-			]
+			"served": 4,
+			"missing": []
 		},
 		{
 			"area": "query",
 			"total": 5,
-			"served": 0,
+			"served": 3,
 			"missing": [
-				"GET /_plugins/_query/_datasources",
 				"POST /_plugins/_query/_datasources",
-				"PUT /_plugins/_query/_datasources",
-				"DELETE /_plugins/_query/_datasources/{datasource_name}",
-				"GET /_plugins/_query/_datasources/{datasource_name}"
+				"PUT /_plugins/_query/_datasources"
 			]
 		},
 		{
@@ -353,13 +346,8 @@
 		{
 			"area": "sql",
 			"total": 6,
-			"served": 2,
-			"missing": [
-				"PUT /_plugins/_query/settings",
-				"POST /_plugins/_sql/_explain",
-				"GET /_plugins/_sql/stats",
-				"POST /_plugins/_sql/stats"
-			]
+			"served": 6,
+			"missing": []
 		},
 		{
 			"area": "tasks",

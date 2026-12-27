@@ -1,6 +1,6 @@
 //! The actions of the APIs that are plugins in OpenSearch, and of Edgewit's own forwarding.
 
-use super::{Access, Required, UNCLASSIFIED, cluster, index};
+use super::{Access, Body, Required, UNCLASSIFIED, body, cluster, index};
 
 /// The action of `/_plugins/` and then `path`.
 pub(super) fn action(method: &str, path: &[&str]) -> Access {
@@ -43,6 +43,19 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
             ("PUT", [_, "_settings"]) => "cluster:admin/geospatial/datasource/update",
             _ => UNCLASSIFIED,
         }]),
+        ["_sql"] | ["_sql", "_explain"] => {
+            body(&["cluster:admin/opensearch/ql/sql/query"], Body::Sql)
+        }
+        ["_sql", "close"] => cluster(&["cluster:admin/opensearch/ql/sql/query"]),
+        ["_ppl"] | ["_ppl", "_explain"] => body(&["cluster:admin/opensearch/ppl"], Body::Ppl),
+        ["_query", rest @ ..] => cluster(&[match (method, rest) {
+            ("PUT", ["settings"]) => "cluster:admin/settings/update",
+            ("GET" | "HEAD", ["_datasources"] | ["_datasources", _]) => {
+                "cluster:admin/opensearch/ql/datasources/read"
+            }
+            ("DELETE", ["_datasources", _]) => "cluster:admin/opensearch/ql/datasources/delete",
+            _ => UNCLASSIFIED,
+        }]),
         ["ubi", "initialize"] => index("indices:admin/create", "ubi_queries,ubi_events"),
         ["_asynchronous_search"] => asynchronous_search("*"),
         ["_asynchronous_search", rest @ ..] => cluster(&[match (method, rest) {
@@ -61,8 +74,8 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_refresh_search_analyzers", target] => {
             index("indices:admin/refresh_search_analyzers", target)
         }
-        // Refused for want of an index before anyone looks at permissions.
-        ["_refresh_search_analyzers"] => cluster(&[]),
+        // Nobody needs a permission for the counts of a node, and the last is refused for want of an index.
+        ["_sql" | "_ppl", "stats"] | ["_refresh_search_analyzers"] => cluster(&[]),
         _ => cluster(&[UNCLASSIFIED]),
     }
 }

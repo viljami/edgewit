@@ -8253,6 +8253,111 @@
         "summary": "Handles `POST /_plugins/_ppl`."
       }
     },
+    "/_plugins/_ppl/_explain": {
+      "post": {
+        "description": "# Errors\n\nThose of running the query, but for its values, and a 400 for a `mode` or a `format` that shows OpenSearch's planner.",
+        "operationId": "ppl",
+        "responses": {
+          "200": {
+            "description": "`root`: the operators that answer the query."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ppl/_explain`."
+      }
+    },
+    "/_plugins/_ppl/stats": {
+      "get": {
+        "description": "# Errors\n\nAs [`sql`].",
+        "operationId": "ppl",
+        "responses": {
+          "200": {
+            "description": "How many statements of SQL and PPL this node got."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ppl/stats`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`sql`].",
+        "operationId": "post_ppl",
+        "responses": {
+          "200": {
+            "description": "How many statements of SQL and PPL this node got."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ppl/stats`, as `GET`."
+      }
+    },
+    "/_plugins/_query/_datasources": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "An empty list."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_query/_datasources`."
+      }
+    },
+    "/_plugins/_query/_datasources/{name}": {
+      "delete": {
+        "description": "# Errors\n\nAs [`get`].",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The name of a data source.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "There is no data source."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_query/_datasources/{name}`."
+      },
+      "get": {
+        "description": "# Errors\n\n404: there is none of this name.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The name of a data source.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "There is no data source."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_query/_datasources/{name}`."
+      }
+    },
+    "/_plugins/_query/settings": {
+      "put": {
+        "description": "# Errors\n\nThose of `PUT /_cluster/settings`, and a 400 when no setting of SQL or PPL is named.",
+        "operationId": "put",
+        "responses": {
+          "200": {
+            "description": "The settings were changed."
+          },
+          "400": {
+            "description": "No setting of SQL or PPL, an unknown one or a refused value."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_query/settings`."
+      }
+    },
     "/_plugins/_refresh_search_analyzers": {
       "post": {
         "description": "# Errors\n\nAlways OpenSearch's 400.",
@@ -9467,6 +9572,18 @@
         "summary": "Handles `POST /_plugins/_sql`."
       }
     },
+    "/_plugins/_sql/_explain": {
+      "post": {
+        "description": "# Errors\n\nThose of running the statement, but for its values, and a 400 for a `JOIN`, a subquery, `SHOW` and `DESCRIBE`.",
+        "operationId": "sql",
+        "responses": {
+          "200": {
+            "description": "`root`: the operators that answer the statement."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_sql/_explain`."
+      }
+    },
     "/_plugins/_sql/close": {
       "post": {
         "description": "# Errors\n\n400 for a body without a cursor, 500 for a cursor that does not read.",
@@ -9477,6 +9594,28 @@
           }
         },
         "summary": "Handles `POST /_plugins/_sql/close`: frees a cursor's scroll."
+      }
+    },
+    "/_plugins/_sql/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter.",
+        "operationId": "sql",
+        "responses": {
+          "200": {
+            "description": "How many statements of SQL and PPL this node got."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_sql/stats`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs [`sql`].",
+        "operationId": "post_sql",
+        "responses": {
+          "200": {
+            "description": "How many statements of SQL and PPL this node got."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_sql/stats`, as `GET`."
       }
     },
     "/_plugins/_transform": {

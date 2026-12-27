@@ -15,6 +15,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::create_index(Method::PUT, "/logs", Kind::Metadata)]
 #[case::make_a_connector(Method::POST, "/_plugins/_ml/connectors/_create", Kind::Metadata)]
 #[case::deploy_a_model(Method::POST, "/_plugins/_ml/models/m/_deploy", Kind::Metadata)]
+#[case::settings_of_sql(Method::PUT, "/_plugins/_query/settings", Kind::Metadata)]
+#[case::explain_sql(Method::POST, "/_plugins/_sql/_explain", Kind::Local)]
 #[case::save_a_notebook(Method::POST, "/_plugins/_observability/object", Kind::Local)]
 #[case::show_a_model(Method::GET, "/_plugins/_ml/models/m", Kind::Local)]
 #[case::call_a_model(Method::POST, "/_plugins/_ml/models/m/_predict", Kind::Local)]

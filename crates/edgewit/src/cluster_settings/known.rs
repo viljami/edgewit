@@ -15,6 +15,7 @@ use crate::{
     memory,
     ml::settings as ml,
     observability::settings as observability,
+    ql,
     relevance::settings as relevance,
     search::{cancel, phases, pool, timeout},
 };
@@ -82,6 +83,8 @@ pub const STRICT_WEIGHTS: &str = "cluster.routing.weighted.strict";
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
 pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (auto_create::SETTING, Kind::AutoCreate, "true"),
+    (ql::settings::SQL_ENABLED, Kind::Bool, "true"),
+    (ql::settings::PPL_ENABLED, Kind::Bool, "true"),
     (guards::REQUIRES_NAME, Kind::Bool, "false"),
     (guards::READ_ONLY, Kind::Bool, "false"),
     (guards::ALLOW_DELETE, Kind::Bool, "false"),

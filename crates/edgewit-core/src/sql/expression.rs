@@ -20,6 +20,7 @@ mod key;
 mod math;
 mod moment;
 mod parse;
+mod shown;
 mod signature;
 mod span;
 mod tally;
