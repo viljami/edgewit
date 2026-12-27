@@ -94,6 +94,7 @@ mod dynamic_mapping;
 mod dynamic_templates;
 mod encoded_names;
 mod error_trace;
+mod exclusions;
 mod expand_wildcards;
 mod feature_processor;
 mod field_aliases;

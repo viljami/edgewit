@@ -466,6 +466,7 @@ mod api_keys;
 mod async_search;
 mod audit;
 mod changes;
+mod classified;
 mod client_cert;
 mod compliance;
 mod config_changes;

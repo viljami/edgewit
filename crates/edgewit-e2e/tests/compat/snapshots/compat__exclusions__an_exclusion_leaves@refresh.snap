@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/exclusions.rs
+expression: answers
+---
+{
+  "-ID-a": "404 no such index [-ID-a]",
+  "ID-*,-": "404 no such index []",
+  "ID-*,--ID-a": "404 no such index [-ID-a]",
+  "ID-*,-ID-*": "200 0 shards",
+  "ID-*,-ID-a*": "200 2 shards",
+  "ID-*,-ID-a*,ID-ab": "200 3 shards",
+  "ID-*,-ID-ab": "200 3 shards",
+  "ID-*,-ID-c": "200 4 shards",
+  "ID-*,-ID-h": "200 4 shards",
+  "ID-*,-ID-none": "404 no such index [ID-none]",
+  "ID-*,-ID-none*": "200 4 shards",
+  "ID-*,-ID-s": "200 4 shards",
+  "ID-*,-ID-s*": "200 3 shards",
+  "ID-*,-ID-via": "200 4 shards",
+  "ID-*,-_x": "404 no such index [_x]",
+  "ID-*,-other-ID*": "200 3 shards",
+  "ID-a,-ID-a": "404 no such index [-ID-a]",
+  "ID-a,ID-*,-ID-a": "200 3 shards",
+  "ID-none,ID-*,-ID-a": "404 no such index [ID-none]",
+  "ID-via,ID-*,-ID-a*": "200 3 shards",
+  "none-ID-*,-ID-a": "200 0 shards",
+  "other-ID*,-ID-b": "200 0 shards",
+  "other-ID*,-other-ID": "200 1 shards",
+  "other-ID,ID-*,-ID-b": "200 4 shards"
+}

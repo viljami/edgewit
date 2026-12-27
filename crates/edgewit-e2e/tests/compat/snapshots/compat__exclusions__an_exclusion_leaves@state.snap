@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/exclusions.rs
+expression: answers
+---
+{
+  "-ID-a": "200",
+  "ID-*,-": "200 ID-a ID-ab ID-b .ds-ID-s-000001 ID-via other-ID",
+  "ID-*,--ID-a": "200 ID-a ID-ab ID-b .ds-ID-s-000001 ID-via other-ID",
+  "ID-*,-ID-*": "200",
+  "ID-*,-ID-a*": "200 ID-b .ds-ID-s-000001 other-ID",
+  "ID-*,-ID-a*,ID-ab": "200 ID-ab ID-b .ds-ID-s-000001 other-ID",
+  "ID-*,-ID-ab": "200 ID-a ID-b .ds-ID-s-000001 ID-via other-ID",
+  "ID-*,-ID-c": "200 ID-a ID-ab ID-b .ds-ID-s-000001 ID-via other-ID",
+  "ID-*,-ID-h": "200 ID-a ID-ab ID-b .ds-ID-s-000001 ID-via other-ID",
+  "ID-*,-ID-none": "200 ID-a ID-ab ID-b .ds-ID-s-000001 ID-via other-ID",
+  "ID-*,-ID-none*": "200 ID-a ID-ab ID-b .ds-ID-s-000001 ID-via other-ID",
+  "ID-*,-ID-s": "200 ID-a ID-ab ID-b .ds-ID-s-000001 ID-via other-ID",
+  "ID-*,-ID-s*": "200 ID-a ID-ab ID-b ID-via other-ID",
+  "ID-*,-ID-via": "200 ID-a ID-ab ID-b .ds-ID-s-000001 ID-via other-ID",
+  "ID-*,-_x": "200 ID-a ID-ab ID-b .ds-ID-s-000001 ID-via other-ID",
+  "ID-*,-other-ID*": "200 ID-a ID-ab .ds-ID-s-000001 ID-via",
+  "ID-a,-ID-a": "200 ID-a ID-via",
+  "ID-a,ID-*,-ID-a": "200 ID-ab ID-b .ds-ID-s-000001 other-ID",
+  "ID-none,ID-*,-ID-a": "200 ID-ab ID-b .ds-ID-s-000001 other-ID",
+  "ID-via,ID-*,-ID-a*": "200 ID-a ID-b .ds-ID-s-000001 ID-via other-ID",
+  "none-ID-*,-ID-a": "200",
+  "other-ID*,-ID-b": "200",
+  "other-ID*,-other-ID": "200 ID-b other-ID",
+  "other-ID,ID-*,-ID-b": "200 ID-a ID-ab ID-b .ds-ID-s-000001 ID-via other-ID"
+}

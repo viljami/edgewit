@@ -1,0 +1,13 @@
+---
+source: crates/edgewit-e2e/tests/compat/exclusions.rs
+expression: after
+---
+[
+  "200 ",
+  "a: [\"open\",[\"ID-via\"],null,null]",
+  "ab: [\"open\",[],\"long\",null]",
+  "b: [\"open\",[\"other-ID\"],\"long\",null]",
+  "c: [\"close\",[],\"long\",null]",
+  "h: [\"open\",[],null,null]",
+  "s: 200"
+]

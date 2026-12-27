@@ -4,6 +4,8 @@ use rstest::rstest;
 
 use super::{Access, Body, Required, UNCLASSIFIED, classify, percent_decode};
 
+mod every_index;
+
 pub fn cluster(actions: &[&'static str]) -> Access {
     Access::Check(Required {
         cluster: actions.to_vec(),
@@ -51,20 +53,10 @@ fn resize() -> Access {
     "/logs/_rank_eval",
     index("indices:data/read/rank_eval", "logs", false)
 )]
-#[case::rank_eval_on_all(
-    "POST",
-    "/_rank_eval",
-    index("indices:data/read/rank_eval", "*", false)
-)]
 #[case::search_template(
     "GET",
     "/logs/_search/template",
     index("indices:data/read/search/template", "logs", false)
-)]
-#[case::search_template_on_all(
-    "POST",
-    "/_search/template",
-    index("indices:data/read/search/template", "*", false)
 )]
 #[case::msearch_template("POST", "/_msearch/template", cluster(&["indices:data/read/msearch/template"]))]
 #[case::index_msearch_template("POST", "/logs/_msearch/template", cluster(&["indices:data/read/msearch/template"]))]
@@ -125,26 +117,15 @@ fn resize() -> Access {
     "/logs/_segments",
     index("indices:monitor/segments", "logs", false)
 )]
-#[case::segments_of_all("GET", "/_segments", index("indices:monitor/segments", "*", false))]
 #[case::shard_stores(
     "GET",
     "/logs/_shard_stores",
     index("indices:monitor/shard_stores", "logs", false)
 )]
-#[case::shard_stores_of_all(
-    "GET",
-    "/_shard_stores",
-    index("indices:monitor/shard_stores", "*", false)
-)]
 #[case::search_shards(
     "POST",
     "/logs/_search_shards",
     index("indices:admin/shards/search_shards", "logs", false)
-)]
-#[case::search_shards_of_all(
-    "GET",
-    "/_search_shards",
-    index("indices:admin/shards/search_shards", "*", false)
 )]
 #[case::source(
     "HEAD",

@@ -122,3 +122,66 @@ fn a_wildcard_of_no_state_can_be_refused(#[case] states: &str, #[case] refused: 
 
     assert_eq!(answer.err().map(|error| error.reason).as_deref(), refused);
 }
+
+/// The indices `ab`, `ac`, `b` and `ba`; the alias `al` of `ab` and `b`, and `bl` of `ba`.
+#[fixture]
+fn named() -> (TempDir, Catalog) {
+    let dir = tempfile::tempdir().unwrap();
+    let catalog = Catalog::open(dir.path()).unwrap();
+    for (name, alias) in [("ab", "al"), ("ac", ""), ("b", "al"), ("ba", "bl")] {
+        let mut meta = IndexMeta::new(name).unwrap();
+        if !alias.is_empty() {
+            meta.aliases.insert(alias.to_owned(), Alias::default());
+        }
+        catalog.create(meta).unwrap();
+    }
+    (dir, catalog)
+}
+
+#[rstest]
+#[case::name("*,-ab", "ac,b,ba")]
+#[case::wildcard("*,-a*", "ba")]
+#[case::added_again("*,-b*,ba", "ab,ac,ba")]
+#[case::everything("*,-*", "")]
+#[case::an_alias_leaves_its_indices("*,-al", "ab,ac,b,ba")]
+#[case::a_named_alias_stays("bl,a*,-ba", "ab,ac,b,ba")]
+#[case::a_named_index_goes("ba,a*,-ba", "ab,ac,b")]
+#[case::a_named_alias_goes("bl,ac*,-bl", "ac")]
+#[case::nothing_there("*,-none", "no such index [none]")]
+#[case::before_a_wildcard("-ab,*", "no such index [-ab]")]
+#[case::without_a_wildcard("ab,-ab", "no such index [-ab]")]
+#[case::underscore("*,-_x", "no such index [_x]")]
+fn an_exclusion_takes_a_name_out(
+    named: (TempDir, Catalog),
+    #[case] expr: &str,
+    #[case] expected: &str,
+) {
+    let found = named.1.resolve(expr).map(|names| names.join(","));
+
+    assert_eq!(found.unwrap_or_else(|error| error.reason), expected);
+}
+
+#[rstest]
+#[case::all_there("*,-ab", Some("*,-ab"))]
+#[case::names_of_nothing("none,ab,b*,-gone,-ba", Some("ab,b*,-ba"))]
+#[case::nothing_left("none,-ab", None)]
+fn known_passes_over_names_of_nothing(
+    named: (TempDir, Catalog),
+    #[case] expr: &str,
+    #[case] expected: Option<&str>,
+) {
+    assert_eq!(named.1.known(expr).as_deref(), expected);
+}
+
+/// A wildcard excludes the indices it would reach: a hidden one only when it asks for hidden ones.
+#[rstest]
+fn an_exclusion_has_the_states_of_the_request(states: (TempDir, Catalog)) {
+    let resolve = |asked: &str, expr: &str| {
+        let asked = States::parse(asked).unwrap();
+        states.1.resolve(&asked.mark(expr)).unwrap()
+    };
+
+    assert_eq!(resolve("all", "*,-h*"), ["down", "up"]);
+    assert_eq!(resolve("open", "*,hid,-h*"), ["hid", "up"]);
+    assert_eq!(resolve("open", "*,hid,-hid"), ["up"]);
+}
