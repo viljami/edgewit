@@ -17,7 +17,7 @@ use edgewit_cluster::{
         IndexShards,
         diff::{self, MetadataDiff},
         disk::Thresholds,
-        enable::{self, Enable},
+        enable::{self, Enable, OfIndex},
         filter::Filters,
         limit::{self, PerNode},
         load,
@@ -50,6 +50,10 @@ pub const FILES: &[&str] = &[
     crate::forward::store::FILE,
     crate::notifications::store::FILE,
     crate::alerting::store::FILE,
+    crate::ml::store::FILE,
+    crate::transforms::store::FILE,
+    crate::detectors::store::FILE,
+    crate::relevance::schedules::FILE,
     crate::weighted::FILE,
     crate::decommission::FILE,
 ];
@@ -96,6 +100,10 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
                             .map(|(key, value)| (key.as_str(), value.as_str())),
                     ),
                     per_node: PerNode(meta.settings.shards_per_node.unwrap_or(-1)),
+                    enable: OfIndex::from_settings(
+                        meta.settings.enabled.allocation.as_deref(),
+                        meta.settings.enabled.rebalance.as_deref(),
+                    ),
                     searchable: meta.settings.searchable.is_some(),
                     search: Wanted {
                         copies: meta.settings.number_of_search_replicas(),
@@ -150,6 +158,11 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
         metadata.per_node = PerNode::default();
         for index in metadata.indices.values_mut() {
             index.per_node = PerNode::default();
+        }
+    }
+    if !state.all_have(enable::SINCE_OF_INDEX) {
+        for index in metadata.indices.values_mut() {
+            index.enable = OfIndex::default();
         }
     }
     let diff = MetadataDiff::between(&state.metadata, &metadata);

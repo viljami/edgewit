@@ -6,7 +6,10 @@ use std::{borrow::Cow, sync::Arc};
 use serde_json::Value;
 use tantivy::{DocAddress, DocId, Searcher, TantivyDocument, schema::Value as _};
 
-use super::{Nested, Nesting, candidates, is_under, levels};
+use super::{
+    Nested, Nesting, candidates, is_under, levels,
+    weighed::{self, counts_all},
+};
 use crate::{
     breaker::{self, Charge, Held},
     error::IndexError,
@@ -24,8 +27,6 @@ use crate::{
 
 /// How many objects are in memory at a time.
 const BATCH: usize = 20_000;
-/// The most documents of a shard whose objects are all read for the statistics that score text.
-const WEIGHED_DOCS: u64 = 10_000;
 /// The most objects read for that.
 const WEIGHED_OBJECTS: usize = 100_000;
 
@@ -138,16 +139,20 @@ pub fn each(
     visit: &mut dyn FnMut(&Context<'_>, &Objects) -> Result<(), IndexError>,
 ) -> Result<(), IndexError> {
     let near = Near::new(ctx, Found::default());
+    let (is_weighed, tell_words) = if read.scored {
+        weighed::words(ctx, read.query)
+    } else {
+        (false, false)
+    };
     let ctx = &Context {
         nesting: Nesting {
             near: ctx.nesting.near.or(Some(&near)),
+            counts_objects: tell_words,
             ..ctx.nesting
         },
         ..*ctx
     };
-    let inner = &read.query.query;
-    let weighed = (read.scored && candidates::is_weighed(ctx.mappings, inner))
-        || candidates::counts_words(inner);
+    let weighed = is_weighed || candidates::counts_words(&read.query.query);
     let batch = |ctx| {
         // A saved query is read from the object that has it.
         let kept = read.shown.is_some() || candidates::has_nested(&read.query.query);
@@ -158,8 +163,7 @@ pub fn each(
             (!read.scored, kept),
         )
     };
-    let few = ctx.nesting.scope.is_some() || ctx.searcher.num_docs() <= WEIGHED_DOCS;
-    if weighed && few && ctx.peers.searchers.is_empty() {
+    if weighed && !ctx.nesting.counts_objects && counts_all(ctx) {
         let mut batch = batch(ctx)?;
         if batch.fill(&everything(ctx)?, WEIGHED_OBJECTS)?.is_empty() {
             return batch.visit(Peers::default(), visit);
@@ -396,12 +400,14 @@ impl<'a> Batch<'a> {
             searcher: &searcher,
             peers,
             nesting: Nesting {
+                depth: ctx.nesting.depth,
                 scope: Some(&objects),
                 within: &[],
                 unscored,
                 near: ctx.nesting.near,
                 counted: ctx.nesting.counted,
                 candidates: false,
+                counts_objects: ctx.nesting.counts_objects,
             },
             ..*ctx
         };

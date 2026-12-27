@@ -6,7 +6,9 @@
 //! When every clause must match, the postings intersection costs more than the scoring, and skipping windows did
 //! not pay for itself on the benchmark's logs, so those queries score every match.
 //!
-//! Scores are summed exactly as [`TextScorer`](super::TextScorer) sums them, so the hits are the same.
+//! Within a window the scores of the other clauses are added up clause by clause ([`Sums`]). A sum of `f32` scores in
+//! `f64` is the same in any order, unless one is some hundred million times another, so the hits are those of
+//! [`TextScorer`](super::TextScorer).
 
 use std::sync::Arc;
 
@@ -17,11 +19,14 @@ use super::super::{
     impacts::{Block, Scoring},
     int_to_byte4,
 };
-use super::ClauseDocs;
+use super::{ClauseDocs, Sums};
 use crate::stop;
 
 /// Documents per window when no clause has blocks to set one.
 const WINDOW: DocId = 4096;
+
+/// The fewest documents of a window for each clause past the second.
+const PER_CLAUSE: DocId = 64;
 
 /// One clause and the blocks of each of its terms that has them. A phrase occurs in a document at most as often as
 /// each of its terms, so every term's bound also bounds the phrase, and the clause takes the smallest.
@@ -34,22 +39,38 @@ struct Lane {
     docs: ClauseDocs,
     /// Each block's last document and score bound; empty when the weight bounds every score.
     bounds: Vec<(DocId, f32)>,
+    /// The first of `bounds` that the current window reaches.
+    at: usize,
     /// The bound in the current window.
     max: f32,
-    /// The score at the document being scored, when the clause matches it.
-    score: Option<f32>,
-    /// Whether the clause is still to be read for that document, so only its bound is known.
-    pending: bool,
 }
 
 impl Lane {
-    /// The index of the block holding `doc`.
-    fn block(&self, doc: DocId) -> usize {
-        self.bounds.partition_point(|&(last, _)| last < doc)
+    fn new(clause: Bounded, norms: Option<&Norms>, cache: &[f32; 256]) -> Self {
+        let scoring = Scoring {
+            weight: clause.docs.weight,
+            norms,
+            cache,
+        };
+        let score = |block: &Block| (block.last, scoring.score(block.max_freq, block.min_length));
+        let lists = clause.blocks.iter();
+        Self {
+            bounds: tightest(lists.map(|list| list.iter().map(score).collect()).collect()),
+            docs: clause.docs,
+            at: 0,
+            max: 0.0,
+        }
     }
 
-    /// The bound of the clause's scores in `start..=end`.
-    fn bound(&self, start: DocId, end: DocId) -> f32 {
+    /// The last document of the block that holds `start`, which is no earlier than the last one asked for.
+    fn block_end(&mut self, start: DocId) -> Option<DocId> {
+        let rest = self.bounds.get(self.at..)?;
+        self.at += rest.iter().take_while(|&&(last, _)| last < start).count();
+        self.bounds.get(self.at).map(|&(last, _)| last)
+    }
+
+    /// The bound of the clause's scores up to `end`, from where [`Self::block_end`] was asked.
+    fn bound(&self, end: DocId) -> f32 {
         if self.docs.doc > end {
             return 0.0;
         }
@@ -57,7 +78,7 @@ impl Lane {
             return self.docs.weight;
         }
         let mut max = 0.0_f32;
-        for &(last, bound) in &self.bounds[self.block(start)..] {
+        for &(last, bound) in &self.bounds[self.at..] {
             max = max.max(bound);
             if last >= end {
                 break;
@@ -67,70 +88,39 @@ impl Lane {
     }
 }
 
-/// The documents where any clause matches, each passed to `callback` when its score beats the threshold `callback`
-/// last returned (starting from `threshold`).
+/// The documents before `max_doc` where any clause matches, each passed to `callback` when its score beats the
+/// threshold `callback` last returned (starting from `threshold`).
 pub fn run(
     clauses: Vec<Bounded>,
+    max_doc: DocId,
     norms: Option<&Norms>,
     cache: &[f32; 256],
     mut threshold: f32,
     callback: &mut dyn FnMut(DocId, f32) -> f32,
 ) {
-    let mut lanes: Vec<Lane> = clauses
-        .into_iter()
-        .map(|clause| {
-            let scoring = Scoring {
-                weight: clause.docs.weight,
-                norms,
-                cache,
-            };
-            let bounds = tightest(
-                clause
-                    .blocks
-                    .iter()
-                    .map(|blocks| {
-                        blocks
-                            .iter()
-                            .map(|block| {
-                                (block.last, scoring.score(block.max_freq, block.min_length))
-                            })
-                            .collect()
-                    })
-                    .collect(),
-            );
-            Lane {
-                docs: clause.docs,
-                bounds,
-                max: 0.0,
-                score: None,
-                pending: false,
-            }
-        })
-        .collect();
+    let lanes = clauses.into_iter();
     let mut window = Window {
-        lanes: &mut lanes,
+        lanes: lanes
+            .map(|clause| Lane::new(clause, norms, cache))
+            .collect(),
         norms,
         cache,
         order: Vec::new(),
+        below: Vec::new(),
+        sums: Sums::new(),
     };
+    let mut start = 0;
     loop {
-        let start = window
-            .lanes
-            .iter()
-            .map(|lane| lane.docs.doc)
-            .min()
-            .unwrap_or(TERMINATED);
-        if start == TERMINATED || stop::now() {
+        // Clauses that were skipped are still behind.
+        let next = window.lanes.iter().map(|lane| lane.docs.doc).min();
+        start = next.unwrap_or(TERMINATED).max(start);
+        if start >= max_doc || stop::now() {
             return;
         }
         let end = window.end(start);
-        for lane in window.lanes.iter_mut() {
-            lane.max = lane.bound(start, end);
-        }
-        window.any(end, &mut threshold, callback);
-        for lane in window.lanes.iter_mut() {
-            lane.docs.seek(end + 1);
-        }
+        window.bound(end);
+        window.any(start, end, &mut threshold, callback);
+        start = end + 1;
     }
 }
 
@@ -162,133 +152,124 @@ fn tightest(mut lists: Vec<Vec<(DocId, f32)>>) -> Vec<(DocId, f32)> {
 }
 
 struct Window<'a> {
-    lanes: &'a mut [Lane],
+    lanes: Vec<Lane>,
     norms: Option<&'a Norms>,
     cache: &'a [f32; 256],
     /// Lane indexes by their bound, smallest first.
     order: Vec<usize>,
+    /// What the first of `order` add at most: none, one, two and so on.
+    below: Vec<f64>,
+    sums: Sums,
 }
 
 impl Window<'_> {
-    /// The window from `start`: up to the end of the shortest block holding `start`.
-    fn end(&self, start: DocId) -> DocId {
-        self.lanes
-            .iter()
-            .filter(|lane| lane.docs.doc != TERMINATED && !lane.bounds.is_empty())
-            .filter_map(|lane| lane.bounds.get(lane.block(start)).map(|&(last, _)| last))
-            .min()
-            .unwrap_or_else(|| start.saturating_add(WINDOW))
-            .min(TERMINATED - 1)
+    /// The window from `start`: up to the end of the shortest block holding `start`, but with many clauses no shorter
+    /// than what it costs to look at each of them.
+    fn end(&mut self, start: DocId) -> DocId {
+        let least = DocId::try_from(self.lanes.len()).map_or(WINDOW, |count| {
+            count
+                .saturating_sub(2)
+                .saturating_mul(PER_CLAUSE)
+                .min(WINDOW)
+        });
+        let ends = self.lanes.iter_mut();
+        ends.filter_map(|lane| {
+            lane.block_end(start)
+                .filter(|_| lane.docs.doc != TERMINATED)
+        })
+        .min()
+        .unwrap_or_else(|| start.saturating_add(WINDOW))
+        .max(start.saturating_add(least))
+        .min(TERMINATED - 1)
     }
 
-    /// Scores the documents in the window's `..=end` where any clause matches.
+    /// Bounds every clause in the window up to `end`.
+    fn bound(&mut self, end: DocId) {
+        for lane in &mut self.lanes {
+            lane.max = lane.bound(end);
+        }
+        let lanes = &self.lanes;
+        self.order.clear();
+        self.order.extend(0..lanes.len());
+        self.order
+            .sort_by(|&left, &right| lanes[left].max.total_cmp(&lanes[right].max));
+        self.below.clear();
+        self.below.push(0.0);
+        let mut sum = 0.0;
+        for &index in &self.order {
+            sum += f64::from(lanes[index].max);
+            self.below.push(sum);
+        }
+    }
+
+    /// Scores the documents in `start..=end` where any clause matches.
     fn any(
         &mut self,
+        mut start: DocId,
         end: DocId,
         threshold: &mut f32,
         callback: &mut dyn FnMut(DocId, f32) -> f32,
     ) {
-        self.order = (0..self.lanes.len()).collect();
-        let lanes = &*self.lanes;
-        self.order
-            .sort_by(|&left, &right| lanes[left].max.total_cmp(&lanes[right].max));
-        let mut optional = self.optional(*threshold);
         loop {
-            if optional == self.order.len() {
-                return;
+            let optional = self.optional(*threshold);
+            let mut leading = self.order[optional..].to_vec();
+            // Clause by clause as they came, as the sums elsewhere.
+            leading.sort_unstable();
+            for &index in &leading {
+                self.lanes[index].docs.seek(start);
             }
-            let Some(doc) = self.order[optional..]
-                .iter()
-                .map(|&index| self.lanes[index].docs.doc)
-                .min()
-                .filter(|&doc| doc <= end)
-            else {
+            let firsts = leading.iter().map(|&index| self.lanes[index].docs.doc);
+            let Some(base) = firsts.min().filter(|&doc| doc <= end) else {
                 return;
             };
-            if let Some(score) = self.score_any(doc, optional, *threshold)
-                && score > *threshold
-            {
-                *threshold = callback(doc, score);
-                optional = self.optional(*threshold);
+            start = base.saturating_add(Sums::LONGEST).min(end + 1);
+            self.sums.start(base, start);
+            for index in leading {
+                let docs = &mut self.lanes[index].docs;
+                docs.read(start, self.norms, &mut self.sums, |docs, length| {
+                    docs.score(self.cache[usize::from(length)])
+                });
             }
-            for &index in &self.order[optional..] {
-                if self.lanes[index].docs.doc == doc {
-                    self.lanes[index].docs.seek(doc + 1);
+            let mut from = base;
+            while let Some((doc, sum)) = self.sums.next(from) {
+                if let Some(score) = self.whole(doc, sum, optional, *threshold) {
+                    *threshold = callback(doc, score);
                 }
+                from = doc + 1;
+            }
+            if start > end {
+                return;
             }
         }
     }
 
     /// How many of the weakest clauses cannot beat `threshold` together, so only add to others' documents.
-    fn optional(&mut self, threshold: f32) -> usize {
-        self.clear();
-        let mut count = 0;
-        for &index in &self.order {
-            self.lanes[index].pending = true;
-            if self.total() > threshold {
-                break;
-            }
-            count += 1;
-        }
-        self.clear();
-        count
+    fn optional(&self, threshold: f32) -> usize {
+        let beats = self.below[1..]
+            .iter()
+            .position(|&sum| f32_of(sum) > threshold);
+        beats.unwrap_or(self.order.len())
     }
 
-    /// The score of `doc`, which a clause after the first `optional` matches; `None` when it cannot beat
+    /// The score of `doc`, for which the clauses after the first `optional` add up to `sum`; `None` when it does not beat
     /// `threshold`.
-    fn score_any(&mut self, doc: DocId, optional: usize, threshold: f32) -> Option<f32> {
-        let norm_inverse = self.norm_inverse(doc);
-        self.clear();
-        for (rank, &index) in self.order.iter().enumerate() {
-            let lane = &mut self.lanes[index];
-            if rank < optional {
-                lane.pending = true;
-            } else if lane.docs.doc == doc {
-                lane.score = Some(lane.docs.score(norm_inverse));
-            }
-        }
-        for &index in self.order[..optional].iter().rev() {
-            if self.total() <= threshold {
+    fn whole(&mut self, doc: DocId, mut sum: f64, optional: usize, threshold: f32) -> Option<f32> {
+        let mut norm_inverse = None;
+        for rank in (0..optional).rev() {
+            if f32_of(sum + self.below[rank + 1]) <= threshold {
                 return None;
             }
-            let lane = &mut self.lanes[index];
-            lane.pending = false;
-            if lane.docs.seek(doc) == doc {
-                lane.score = Some(lane.docs.score(norm_inverse));
+            let docs = &mut self.lanes[self.order[rank]].docs;
+            if docs.seek(doc) == doc {
+                let norms = self.norms;
+                let inverse = *norm_inverse.get_or_insert_with(|| {
+                    let length = norms.map_or(0, |norms| norms.first(doc));
+                    self.cache[usize::from(int_to_byte4(length))]
+                });
+                sum += f64::from(docs.score(inverse));
             }
         }
-        Some(self.total())
-    }
-
-    fn clear(&mut self) {
-        for lane in self.lanes.iter_mut() {
-            lane.score = None;
-            lane.pending = false;
-        }
-    }
-
-    fn norm_inverse(&self, doc: DocId) -> f32 {
-        let length = self.norms.map_or(0, |norms| norms.first(doc));
-        self.cache[usize::from(int_to_byte4(length))]
-    }
-
-    /// The matching clauses' scores, and the bounds of those still pending, summed in clause order as
-    /// [`TextScorer`](super::TextScorer) sums scores: each bound is at least its score and rounding keeps the order,
-    /// so the total bounds the score exactly.
-    fn total(&self) -> f32 {
-        f32_of(
-            self.lanes
-                .iter()
-                .map(|lane| {
-                    if lane.pending {
-                        lane.max
-                    } else {
-                        lane.score.unwrap_or(0.0)
-                    }
-                })
-                .map(f64::from)
-                .sum(),
-        )
+        Some(f32_of(sum)).filter(|&score| score > threshold)
     }
 }
 

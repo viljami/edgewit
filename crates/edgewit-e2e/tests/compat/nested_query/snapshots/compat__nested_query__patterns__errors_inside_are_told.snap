@@ -1,0 +1,95 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_query/patterns.rs
+expression: answers
+---
+[
+  {
+    "cause": {
+      "index": "{index}",
+      "index_uuid": "[uuid]",
+      "reason": "Failed to parse query [items.k:(red]",
+      "type": "query_shard_exception"
+    },
+    "query": {
+      "query_string": {
+        "query": "items.k:(red"
+      }
+    }
+  },
+  {
+    "cause": {
+      "index": "{index}",
+      "index_uuid": "[uuid]",
+      "reason": "[multi_match] analyzer [none] not found",
+      "type": "query_shard_exception"
+    },
+    "query": {
+      "multi_match": {
+        "analyzer": "none",
+        "fields": [
+          "items.k"
+        ],
+        "query": "red"
+      }
+    }
+  },
+  {
+    "cause": {
+      "index": "{index}",
+      "index_uuid": "[uuid]",
+      "reason": "failed to create query: unexpected end-of-string",
+      "type": "query_shard_exception"
+    },
+    "query": {
+      "regexp": {
+        "items.k": "r["
+      }
+    }
+  },
+  {
+    "cause": {
+      "index": "{index}",
+      "index_uuid": "[uuid]",
+      "reason": "Can only use prefix queries on keyword and text fields - not on [items.p] which is of type [long]",
+      "type": "query_shard_exception"
+    },
+    "query": {
+      "prefix": {
+        "items.p": "1"
+      }
+    }
+  },
+  {
+    "cause": {
+      "index": "{index}",
+      "index_uuid": "[uuid]",
+      "reason": "failed to create query: For input string: \"red\"",
+      "type": "query_shard_exception"
+    },
+    "query": {
+      "match": {
+        "items.p": "red"
+      }
+    }
+  },
+  {
+    "cause": {
+      "index": "{index}",
+      "index_uuid": "[uuid]",
+      "reason": "failed to create query: tieBreakerMultiplier must be in [0, 1]",
+      "type": "query_shard_exception"
+    },
+    "query": {
+      "dis_max": {
+        "queries": [
+          {
+            "term": {
+              "items.k": "red"
+            }
+          }
+        ],
+        "tie_breaker": 2
+      }
+    }
+  }
+]

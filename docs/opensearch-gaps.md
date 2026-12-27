@@ -20,6 +20,8 @@ refused. Done in 3.4.0, milestone 2 (ADR 0043): `grok` and `_ingest/processor/gr
 `html_strip`, `date_index_name`, `fingerprint`, `community_id` and `dest.pipeline` in `_reindex`. Done in 7.13.0
 (ADR 0153, ADR 0154): `user_agent` and `geoip`. Done in 7.13.0 (ADR 0157): pipelines that move a
 document in a cluster. Edgewit's own since 9.0.0 (ADR 0184): `split_document`.
+Done in 22.6.0 (ADR 0297): `hierarchical_routing`, `acl_routing`, `temporal_routing`, with their search processors, and
+`split_to_fields`. Done in 22.8.0 (ADR 0299): `geojson-feature`.
 
 ## 3. Index operations
 
@@ -33,8 +35,9 @@ templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_sh
 | Missing | Note |
 |---|---|
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
-| `_cat/pit_segments`, `_script_language`, `_script_context` | Occasional |
-| ISM actions `allocation`, `shrink`, `alias`, `notification`, `rollup` and `transform`, and the change-policy API | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152) |
+| `_cat/pit_segments` | Occasional |
+| The index setting `index.codec.compression_level` | Refused with a 400, `unknown setting`, as OpenSearch does with every codec it has without plugins. `index.percolator.map_unmapped_fields_as_text` is done (20.3.0, ADR 0291), and so are `index.routing.allocation.enable` and `index.routing.rebalance.enable` (23.4.0, ADR 0308) |
+| ISM's other actions, conditions and requests | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152), `alias`, `allocation`, `notification`, `rollup`, `transform` and `shrink` in 23.1.0 (ADR 0305, 0306), the `cron`, `no_alias` and `min_state_age` conditions, `error_notification`, `change_policy`, `retry` and `simulate` in 23.4.0 (ADR 0307) |
 
 ## 4. Mappings and queries
 
@@ -44,25 +47,25 @@ Still missing:
 
 | Missing | Note |
 |---|---|
-| Zone ids and localized offsets in date patterns | All 83 built-in names are read since 9.0.0 (ADR 0179), Java patterns since 3.35.0 (ADR 0075), `locale` since 13.0.0 (ADR 0223) |
+| Field types `derived`, `semantic`, `sparse_vector` and `star_tree` | `xy_point` and `xy_shape` are done (22.8.0, ADR 0298) |
 | The filters `condition` and `predicate_token_filter`, and `type: scripted` in `index.similarity`, which need Painless | Refused with a 400 today. Custom analyzers are done in 7.7.0 (ADR 0140), and the filters that add words, such as `synonym` and `ngram`, in 7.10.0 (ADR 0147); normalizers in 7.12.0 (ADR 0155); every stemmer and `dictionary_decompounder` in 10.0.0 (ADR 0201); `min_hash` in 19.7.0 (ADR 0266), `hunspell` (ADR 0267) and word lists from files (ADR 0268) in 19.8.0, `hyphenation_decompounder` (ADR 0269) in 19.9.0, `delimited_payload`, `delimited_term_freq` and `type_as_payload` (ADR 0270) and `concatenate_graph` (ADR 0271) in 19.10.0 |
-| `index.sort.*` | Refused as an unknown setting. A search that sorts reads the columns of all that match |
-| Queries: `script_score` with `painless`, `hybrid`, `neural` | `rank_feature` is done (14.6.0, ADR 0233), `percolate` in 14.13.0 (ADR 0240), `intervals` in 15.4.0 (ADR 0245), `span_*` in 16.1.0 (ADR 0246), `more_like_this` in 16.3.0 (ADR 0249), `distance_feature` and `terms` with values from documents in 17.1.0 (ADR 0251). `knn`, and `script_score` with `knn_score`, are done (12.1.0, ADR 0187) |
-| Aggregations: `scripted_metric` | `composite` has `missing_bucket` and `missing_order` since 15.2.0 (ADR 0244), `geotile_grid` as a source since 19.4.0 (ADR 0263), and orders addresses as numbers (ADR 0242). `children` and `parent` are done (14.9.0, ADR 0232) |
-| `routing` on `_delete_by_query`, `_update_by_query` and point in time, `dest.routing` other than `keep`, `routing_partition_size`, queries on `_routing` | Custom `routing` for documents, `_bulk`, `_mget` and searches is done (3.45.0, ADR 0097) |
-| Search body: `ext`, `_script` in `sort` | Refused with a 400. `profile` is done (ADR 0183); `nested` and `_geo_distance` in `sort`, `terms_set` and `collate` in 14.7.0 (ADR 0230) |
+| Queries: `script_score` with `painless` | `hybrid` is done (22.5.0, ADR 0296), `neural` in 22.7.0 (ADR 0341), `neural_sparse` in 22.9.0 (ADR 0344), `rank_feature` is done (14.6.0, ADR 0233), `percolate` in 14.13.0 (ADR 0240), `intervals` in 15.4.0 (ADR 0245), `span_*` in 16.1.0 (ADR 0246), `more_like_this` in 16.3.0 (ADR 0249), `distance_feature` and `terms` with values from documents in 17.1.0 (ADR 0251). `knn`, and `script_score` with `knn_score`, are done (12.1.0, ADR 0187) |
+| Aggregations: `scripted_metric` | `hdr` percentiles, and grids and `geo_bounds` on `geo_shape`, are done (23.6.0, ADR 0356), `geohex_grid` too (22.8.0, ADR 0299). `composite` has `missing_bucket` and `missing_order` since 15.2.0 (ADR 0244), `geotile_grid` as a source since 19.4.0 (ADR 0263), and orders addresses as numbers (ADR 0242). `children` and `parent` are done (14.9.0, ADR 0232) |
+| Search body: `_script` in `sort`, `ext` for other plugins than `rerank`, `ml_inference`, `ubi` and `generative_qa_parameters` | Refused with a 400. `profile` is done (ADR 0183); `nested` and `_geo_distance` in `sort`, `terms_set` and `collate` in 14.7.0 (ADR 0230) |
 | Painless and every `script` | A non-goal; pipeline aggregations take arithmetic, comparisons, `if` and `Math` |
 
 ## 5. Other plugins
 
 | Plugin | Endpoints | Edge relevance |
 |---|---|---|
-| SQL and PPL: `JOIN`, subqueries and window functions; relevance, JSON and collection functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns (functions, `CASE` and `CAST` in 14.10.0, ADR 0236) and conditions and orders on them (14.12.0, ADR 0238), groups and aggregates of them (15.0.0, ADR 0239), and the catalog (ADR 0046, ADR 0047), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
-| Alerting: document-level, PPL and composite monitors, comments | `_plugins/_alerting/workflows`, `…/findings`, `…/comments` | Query, bucket and cluster metrics monitors are there since 10.0.0 (ADR 0195), with notification channels (ADR 0194) |
-| Anomaly detection, neural search, ML Commons, learning to rank | | Heavy for a Pi |
-| k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models`, `_plugins/_knn/stats`, `warmup`, `clear_cache` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187); nothing needs warming up |
+| SQL and PPL: window functions; relevance, JSON and collection functions; PPL's other commands | `_plugins/_sql` beyond `SELECT` with expression columns (functions, `CASE` and `CAST` in 14.10.0, ADR 0236) and conditions and orders on them (14.12.0, ADR 0238), groups and aggregates of them (15.0.0, ADR 0239), `JOIN` and subqueries (22.1.0, ADR 0331, ADR 0332), and the catalog (ADR 0046, ADR 0047), `_plugins/_ppl` beyond `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare` (ADR 0048, ADR 0050), `_plugins/_query` | Dashboards' Query Workbench, PPL in Discover |
+| Alerting: PPL monitors | `_plugins/_alerting/monitors` with `ppl_monitor` | Query, bucket and cluster metrics monitors are there since 10.0.0 (ADR 0195), document-level monitors, workflows and comments since 23.5.0 (ADR 0309, ADR 0354, ADR 0355), with notification channels (ADR 0194) |
+| `sparse_vector` and `semantic` fields; of ML Commons, uploads in chunks, batches and streams, and the retention of agent memories | `retention_policy` of `_plugins/_ml/memory_containers` | Models behind a connector are there since 22.0.0 (ADR 0340), and vectors from them in writes and searches (ADR 0341). Models run inside Edgewit in 22.7.0 (ADR 0342), rank hits with `rerank` (ADR 0343), and find words for `neural_sparse` in 22.9.0 (ADR 0344), and answer any question of a pipeline with `ml_inference` in 22.10.0 (ADR 0345). They answer questions out of the hits, and remember conversations, in 23.5.0 (ADR 0350). Agents have them use searches and other tools in 23.5.0 (ADR 0351), and an MCP server lends these to other programs (ADR 0352). Memory containers learn facts from what is said in 23.5.0 (ADR 0353) |
+| Anomaly detection: `_suggest`, insights, PPL as a source, other clusters, `flatten_custom_result_index`, its settings; forecasting | `_plugins/_anomaly_detection/detectors/_suggest`, `…/insights`, `_plugins/_forecast` | Detectors are done in 23.0.0 (ADR 0346) |
+| Learning to rank: `script_feature`, `/_plugins/_ltr/{node}/stats` | `_ltr` | Stores, models, `sltr`, `ltr`, feature logs, `match_explorer` and `term_stat` are done in 23.2.0 (ADR 0347) |
+| k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models`, `_plugins/_knn/stats` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187), `warmup` and `clear_cache` too (23.9.0, ADR 0363) |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
-| Observability, reporting, index transforms, async search | `_plugins/_transform`, `_plugins/_asynchronous_search` | Transforms overlap rollups |
+| Observability, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric` |
 
 ## 6. Security (after M19)
 
@@ -75,19 +78,17 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | `_update_by_query` for a user whose roles hide or mask fields | Refused with a 403, because OpenSearch's loses the hidden values; point in time, `_reindex` and `_delete_by_query` apply the roles, and `_update_by_query` applies `dls` (15.1.0, ADR 0243) |
 | `plugins.security.dfm_empty_overrides_all`, `plugins.security.dls.write_blocked` | OpenSearch's defaults (`false`) only |
 | Changing Dashboards multitenancy through the REST API | Tenants and saved objects per tenant are in (3.45.0, ADR 0091); `PUT api/tenancy/config` is refused, as the settings come from `security.dashboards.*`; `preferred_tenants` and `sign_in_options` are always empty |
-| LDAP, Active Directory, OIDC, SAML, JWT, proxy and client-certificate authentication | Basic with internal users only |
+| Revocation lists of client certificates, client certificates that `directoryName`, `registeredID` or `otherName` identify | All ways to sign in are in: JSON Web Tokens (9.0.0, ADR 0172), OpenID Connect (10.0.0, ADR 0173), LDAP and Active Directory (10.0.0, ADR 0192), SAML (10.0.0, ADR 0193), requests without credentials (21.1.0, ADR 0310), proxies (22.4.0, ADR 0311), client certificates (22.4.0, ADR 0312) and Kerberos (22.4.0, ADR 0313). A domain of `config.yml` that asks for something else stops the start |
 | On-behalf-of tokens | API keys are in (3.45.0, ADR 0089), in a cluster too (3.45.0, ADR 0099) |
 | `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in 3.45.0, and `COMPLIANCE_EXTERNAL_CONFIG` in 10.0.0 (ADR 0076) |
-| `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/migrate`, `api/validate` | 404 like any unknown path |
-| `do_not_fail_on_forbidden` | A wildcard that reaches a forbidden index refuses the whole request, as OpenSearch does by default |
+| `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/migrate`, `api/validate` | "no handler found", like any unknown path. `api/securityconfig` and `api/cache` are done (23.9.0, ADR 0364) |
 | Searching a point in time with permissions on its own indices only | A `pit` search runs on `/_search` and needs `indices:data/read/search` on every index; OpenSearch checks the point in time's indices (ADR 0039) |
-| `-index` exclusions in an index expression | Checked as a name, so they can refuse a request OpenSearch would allow, never the reverse |
 
 ## 7. Accepted without effect
 
 These are validated, kept and shown, and change nothing. A client that relies on one gets no protection from it:
 
-- Index settings: the ones of ADR 0104, such as `index.codec`.
+- Index settings: the ones of ADR 0104 and ADR 0285, such as `index.codec` and `index.merge.policy.max_merged_segment`.
 
 ## 8. Order
 

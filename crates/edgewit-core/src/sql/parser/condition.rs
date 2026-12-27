@@ -6,7 +6,7 @@ use crate::sql::{
     expression::{self, Dialect, Expr},
 };
 
-impl Parser {
+impl Parser<'_> {
     /// An expression, a condition or an aggregate.
     pub(super) fn condition(&mut self) -> Result<Expr, SqlError> {
         let mut at = self.at;

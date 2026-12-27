@@ -21,7 +21,8 @@ use crate::documents::wanted::Found;
 pub(crate) struct Document {
     /// As it is stored, hidden fields included: only its version, sequence number and routing are for the reader.
     pub stored: StoredDoc,
-    pub source: Map<String, Value>,
+    /// `None` when the mappings turn `_source` off (ADR 0365).
+    pub source: Option<Map<String, Value>>,
     /// The fields with values that did not fit them.
     pub ignored: Vec<String>,
 }
@@ -65,9 +66,10 @@ impl Reader {
             Some(masks) => restrict::mask::source(&*masks.0, &meta.mappings, source),
             None => source,
         };
+        let rule = &meta.mappings.source;
         Ok(Some(Document {
             stored,
-            source,
+            source: rule.enabled.then(|| rule.of(source)),
             ignored,
         }))
     }

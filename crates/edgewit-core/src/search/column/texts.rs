@@ -5,10 +5,10 @@ use std::ops::{Bound, Range};
 
 use tantivy::{
     DocId, SegmentReader,
-    columnar::{Cardinality, DynamicColumn, StrColumn, TermOrdHit},
+    columnar::{Cardinality, DynamicColumn, TermOrdHit},
 };
 
-use super::{Columns, Test};
+use super::{Columns, Keywords, Test};
 use crate::store::NORMS;
 
 /// A set of keyword ordinals of one segment's column.
@@ -36,7 +36,7 @@ impl Ords {
 /// The ordinal of the first text of `column` that is `bound` or comes after it: how many texts there are when none does.
 /// `None` when the column cannot be read.
 #[must_use]
-pub fn ord_from(column: &StrColumn, bound: &str) -> Option<u64> {
+pub fn ord_from(column: &Keywords, bound: &str) -> Option<u64> {
     let count = u64::try_from(column.num_terms()).ok()?;
     match column.dictionary().term_ord_or_next(bound) {
         // Past the last text, the next is none of the column's.
@@ -53,11 +53,11 @@ pub fn ord_from(column: &StrColumn, bound: &str) -> Option<u64> {
 pub(super) fn without_terms(
     reader: &SegmentReader,
     path: &str,
-) -> tantivy::Result<Option<StrColumn>> {
+) -> tantivy::Result<Option<Keywords>> {
     let columns = reader.fast_fields();
     for handle in columns.dynamic_column_handles(&format!("{NORMS}.{path}"))? {
         if let DynamicColumn::Str(column) = handle.open()? {
-            return Ok(Some(column));
+            return Ok(Some(column.into()));
         }
     }
     Ok(None)
@@ -65,7 +65,7 @@ pub(super) fn without_terms(
 
 /// The ordinals of the texts within the bounds.
 fn ords_within(
-    column: &StrColumn,
+    column: &Keywords,
     lower: &Bound<String>,
     upper: &Bound<String>,
 ) -> Option<Range<u64>> {

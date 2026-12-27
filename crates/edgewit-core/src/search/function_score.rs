@@ -85,6 +85,55 @@ impl FunctionScore {
     }
 }
 
+/// How the scores of functions and of a query make one.
+#[derive(Debug, Clone, Copy)]
+pub struct Modes {
+    score: ScoreMode,
+    boost: BoostMode,
+    max_boost: f32,
+}
+
+impl Function {
+    /// Its filter; OpenSearch takes one that matches everything for none.
+    #[must_use]
+    pub fn filter(&self) -> Option<&Query> {
+        let filter = self.filter.as_ref();
+        filter.filter(|filter| !matches!(filter, Query::MatchAll { .. }))
+    }
+}
+
+impl FunctionScore {
+    #[must_use]
+    pub fn modes(&self) -> Modes {
+        let is_single = matches!(self.functions.as_slice(), [one] if one.filter().is_none());
+        Modes {
+            score: if is_single {
+                ScoreMode::First
+            } else {
+                self.score_mode
+            },
+            boost: self.boost_mode,
+            max_boost: self.max_boost,
+        }
+    }
+}
+
+impl Rule {
+    /// The function on the shard of `ctx`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`compile`] for a function.
+    pub fn on(&self, ctx: &Context<'_>) -> Result<Source, IndexError> {
+        Ok(match self {
+            Self::One => Source::One,
+            Self::FieldValue(value) => Source::FieldValue(value.on(ctx)?),
+            Self::Random(random) => Source::Random(random.on(ctx)?),
+            Self::Decay(decay) => Source::Decay(decay.on(ctx)?),
+        })
+    }
+}
+
 /// `query` on a shard.
 ///
 /// # Errors
@@ -94,17 +143,8 @@ impl FunctionScore {
 pub fn compile(ctx: &Context<'_>, query: &FunctionScore) -> Result<Compiled, IndexError> {
     let mut functions = Vec::new();
     for function in &query.functions {
-        let source = match &function.rule {
-            Rule::One => Source::One,
-            Rule::FieldValue(value) => Source::FieldValue(value.on(ctx)?),
-            Rule::Random(random) => Source::Random(random.on(ctx)?),
-            Rule::Decay(decay) => Source::Decay(decay.on(ctx)?),
-        };
-        // OpenSearch takes a filter that matches everything for none.
-        let filter = function
-            .filter
-            .as_ref()
-            .filter(|filter| !matches!(filter, Query::MatchAll { .. }));
+        let source = function.rule.on(ctx)?;
+        let filter = function.filter();
         let shown = filter.map(|filter| super::describe::describe(filter, ctx.mappings));
         functions.push(Weighted {
             filter: filter
@@ -116,7 +156,6 @@ pub fn compile(ctx: &Context<'_>, query: &FunctionScore) -> Result<Compiled, Ind
             name: function.name.clone(),
         });
     }
-    let single = matches!(functions.as_slice(), [one] if one.filter.is_none());
     let inner = if query.min_score.is_some() {
         compile::compile(&query.query, &ctx.scored())?
     } else {
@@ -125,13 +164,7 @@ pub fn compile(ctx: &Context<'_>, query: &FunctionScore) -> Result<Compiled, Ind
     Ok(Box::new(Rescored {
         query: inner,
         functions,
-        score_mode: if single {
-            ScoreMode::First
-        } else {
-            query.score_mode
-        },
-        boost_mode: query.boost_mode,
-        max_boost: query.max_boost,
+        modes: query.modes(),
         min_score: query.min_score,
         boost: query.boost,
         is_filter: ctx.nesting.is_unscored(),

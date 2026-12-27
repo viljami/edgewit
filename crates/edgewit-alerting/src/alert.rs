@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::{comment::Comment, run::Chain, trigger::Trigger};
+
 /// How many errors an alert remembers.
 const MAX_ERRORS: usize = 10;
 
@@ -18,6 +20,8 @@ pub enum State {
     Completed,
     Error,
     Deleted,
+    /// Only noted for the workflow that ran the monitor.
+    Audit,
 }
 
 /// The fields as OpenSearch shows and keeps them, without `version`, which the index knows.
@@ -25,23 +29,25 @@ pub enum State {
 pub struct Alert {
     pub id: String,
     pub monitor_id: String,
+    /// The workflow that it is of, or that ran its monitor.
     #[serde(default)]
-    workflow_id: String,
+    pub workflow_id: String,
     #[serde(default)]
     workflow_name: String,
     #[serde(default)]
-    associated_alert_ids: Vec<String>,
+    pub associated_alert_ids: Vec<String>,
     #[serde(default)]
     schema_version: i64,
-    pub monitor_version: u64,
+    /// -1 for an alert of a workflow, which has no monitor.
+    pub monitor_version: i64,
     pub monitor_name: String,
     pub execution_id: String,
     pub trigger_id: String,
     pub trigger_name: String,
     #[serde(default)]
-    finding_ids: Vec<String>,
+    pub finding_ids: Vec<String>,
     #[serde(default)]
-    related_doc_ids: Vec<String>,
+    pub related_doc_ids: Vec<String>,
     pub state: State,
     pub error_message: Option<String>,
     #[serde(default)]
@@ -56,6 +62,9 @@ pub struct Alert {
     /// The bucket of a bucket-level alert.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agg_alert_content: Option<Value>,
+    /// Its newest comments, which are kept elsewhere: only there while a message may show them.
+    #[serde(skip)]
+    pub comments: Vec<Comment>,
 }
 
 /// An error, and when it was.
@@ -95,7 +104,7 @@ impl Alert {
             workflow_name: String::new(),
             associated_alert_ids: Vec::new(),
             schema_version: 6,
-            monitor_version: origin.monitor_version,
+            monitor_version: i64::try_from(origin.monitor_version).unwrap_or(i64::MAX),
             monitor_name: origin.monitor_name.to_owned(),
             execution_id: origin.execution_id.to_owned(),
             trigger_id: origin.trigger_id.to_owned(),
@@ -112,7 +121,42 @@ impl Alert {
             end_time: None,
             acknowledged_time: None,
             agg_alert_content: None,
+            comments: Vec::new(),
         }
+    }
+
+    /// A new one of the workflow in `chain`, about the `associated` alerts of its monitors.
+    #[must_use]
+    pub fn of_workflow(
+        id: String,
+        chain: &Chain<'_>,
+        trigger: &Trigger,
+        associated: Vec<String>,
+    ) -> Self {
+        let origin = Origin {
+            monitor_id: "",
+            monitor_version: 0,
+            monitor_name: "",
+            execution_id: chain.execution,
+            trigger_id: &trigger.id,
+            trigger_name: &trigger.name,
+            severity: &trigger.severity,
+        };
+        Self {
+            workflow_id: chain.id.to_owned(),
+            workflow_name: chain.workflow.name.clone(),
+            associated_alert_ids: associated,
+            monitor_version: -1,
+            ..Self::new(id, origin, chain.now)
+        }
+    }
+
+    /// Makes it one that is only noted for the workflow `id`.
+    #[must_use]
+    pub fn audited(mut self, id: &str) -> Self {
+        self.state = State::Audit;
+        id.clone_into(&mut self.workflow_id);
+        self
     }
 
     /// The trigger still fires, or could not tell because of `error`.
@@ -144,10 +188,12 @@ impl Alert {
         }
     }
 
-    /// Whether it is over, and belongs into the history.
+    /// Whether it is over, and belongs into the history. One about a document is once somebody takes care of it, because
+    /// no later run looks at that document.
     #[must_use]
     pub fn is_over(&self) -> bool {
-        matches!(self.state, State::Completed | State::Deleted)
+        let is_told = self.state == State::Acknowledged && !self.related_doc_ids.is_empty();
+        is_told || matches!(self.state, State::Completed | State::Deleted | State::Audit)
     }
 
     /// Somebody takes care of it.
@@ -164,7 +210,7 @@ impl Alert {
             }
             State::Acknowledged => Err("Alert has already been acknowledged."),
             State::Error => Err("Alert is in an error state and can't be acknowledged."),
-            State::Completed | State::Deleted => {
+            State::Completed | State::Deleted | State::Audit => {
                 Err("Alert is already completed and can't be acknowledged.")
             }
         }
@@ -226,6 +272,7 @@ impl Alert {
             "acknowledged_time": self.acknowledged_time,
             "bucket_keys": null,
             "parent_bucket_path": null,
+            "comments": self.comments.iter().map(Comment::model).collect::<Vec<_>>(),
         });
         if let Some(content) = &self.agg_alert_content {
             alert["bucket_keys"] = json!(self.bucket_keys().join(","));
@@ -250,6 +297,8 @@ pub fn index() -> Value {
             "id": keyword,
             "monitor_id": keyword,
             "monitor_version": number,
+            "workflow_id": keyword,
+            "workflow_name": words,
             "monitor_name": words,
             "execution_id": keyword,
             "trigger_id": keyword,

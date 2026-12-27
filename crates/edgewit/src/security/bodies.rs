@@ -136,7 +136,7 @@ pub async fn names_pit(request: Request, action: &str) -> (Request, bool) {
         let by_id = path == crate::search::pit::PATH;
         return (request, by_id);
     }
-    if action != super::SEARCH || path != "/_search" {
+    if action != super::SEARCH || !matches!(path, "/_search" | "/_plugins/_asynchronous_search") {
         return (request, false);
     }
     let (parts, body) = request.into_parts();

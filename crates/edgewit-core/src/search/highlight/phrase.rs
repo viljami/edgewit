@@ -1,7 +1,11 @@
 //! The words of a phrase to mark: those that stand together as the phrase asks, found as Lucene's highlighter finds
 //! them, with a span query (`SpanNearQuery`) in place of the phrase.
 
-use super::{super::heap::Heap, marker::Token, terms::Word};
+use super::{
+    super::heap::Heap,
+    marker::Token,
+    terms::{Place, Word},
+};
 
 /// Words near each other.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,8 +18,8 @@ pub struct Phrase {
 }
 
 impl Phrase {
-    /// Sets in `marked` the tokens of every place the phrase is at.
-    pub fn mark(&self, tokens: &[Token<'_>], marked: &mut [bool]) {
+    /// Gives `take` every place in `tokens` that the phrase is at.
+    pub fn places(&self, tokens: &[Token<'_>], take: &mut impl FnMut(Place<'_>)) {
         let places: Vec<Vec<usize>> = self
             .words
             .iter()
@@ -25,14 +29,19 @@ impl Phrase {
             return;
         }
         if self.ordered {
-            self.in_order(tokens, &places, marked);
+            self.in_order(tokens, &places, take);
         } else {
-            self.in_any_order(tokens, &places, marked);
+            self.in_any_order(tokens, &places, take);
         }
     }
 
     /// From each place of the first word, the nearest place of each next one (`NearSpansOrdered`).
-    fn in_order(&self, tokens: &[Token<'_>], places: &[Vec<usize>], marked: &mut [bool]) {
+    fn in_order(
+        &self,
+        tokens: &[Token<'_>],
+        places: &[Vec<usize>],
+        take: &mut impl FnMut(Place<'_>),
+    ) {
         let (first, rest) = (&places[0], &places[1..]);
         for &start in first {
             let mut found = vec![start];
@@ -48,15 +57,22 @@ impl Phrase {
                 found.push(next);
             }
             if between <= self.slop {
-                for at in found {
-                    marked[at] = true;
-                }
+                take(Place {
+                    first: tokens[start].position,
+                    last: end - 1,
+                    tokens: &found,
+                });
             }
         }
     }
 
     /// A window over one place of each word, whose first word moves on (`NearSpansUnordered`).
-    fn in_any_order(&self, tokens: &[Token<'_>], places: &[Vec<usize>], marked: &mut [bool]) {
+    fn in_any_order(
+        &self,
+        tokens: &[Token<'_>],
+        places: &[Vec<usize>],
+        take: &mut impl FnMut(Place<'_>),
+    ) {
         let position = |word: usize, at: usize| places[word].get(at).map(|&at| tokens[at].position);
         let mut window = vec![0; places.len()];
         // Which of two words at one position comes first decides what is marked.
@@ -67,9 +83,13 @@ impl Phrase {
         let mut last = queue.entries().iter().map(|(at, _)| *at).max().unwrap_or(0);
         while let Some(&(first, word)) = queue.first() {
             if last < first + places.len() + self.slop {
-                for (word, &at) in places.iter().zip(&window) {
-                    marked[word[at]] = true;
-                }
+                let found = places.iter().zip(&window).map(|(word, &at)| word[at]);
+                let found: Vec<usize> = found.collect();
+                take(Place {
+                    first,
+                    last,
+                    tokens: &found,
+                });
             }
             window[word] += 1;
             let Some(next) = position(word, window[word]) else {

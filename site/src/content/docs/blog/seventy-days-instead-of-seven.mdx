@@ -1,0 +1,74 @@
+---
+title: 'Seventy days instead of seven'
+description: Index State Management in Edgewit can now correct a policy under way, try one first, let a failed index go on, and tell a channel that it failed.
+date: 2026-12-26T21:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: Somebody typed one zero too many, and sixty indices waited for a day that was ten times too far away.
+---
+
+A lifecycle policy moves indices while nobody looks. That is its use, and its danger: somebody typed `70d` where `7d` was
+meant, and sixty indices of the shop waited politely while the disk filled up.
+
+Until now each index kept the policy that it had started with. Correcting it meant taking all sixty out and starting them
+again from the first state. Since 23.4.0 there are three requests for such a day.
+
+## Ask first
+
+```http
+POST _plugins/_ism/simulate
+{"policy_id": "shop", "indices": ["shop-*"]}
+```
+
+The answer says for each index where it is, what it waits for, and what it has:
+
+```json
+{"index_name": "shop-2026-12-14", "is_managed": true, "current_state": "hot", "next_state": null,
+ "transition_evaluation": [{
+   "state_name": "warm", "condition_met": false,
+   "condition_type": "min_index_age", "current_value": "12.1d", "required_value": "70d"
+ }]}
+```
+
+There is the zero. The same request takes the corrected policy as `policy` instead of `policy_id`, before anyone stores it.
+Now `next_state` is `warm` for every index older than a week. Nothing has moved yet.
+
+## Then change it
+
+Store the new version with `PUT`, and hand it to the indices that are under way:
+
+```http
+POST _plugins/_ism/change_policy/shop-*
+{"policy_id": "shop"}
+```
+
+Each index stays in the state it is in and goes on by the new version. An index in the middle of an action finishes it first.
+
+## And when something is stuck
+
+The new version had a second mistake: its `alias` action named `shop-hto`, not `shop-hot`. The action failed, and this time the
+shop heard of it, because the policy says who to tell:
+
+```json
+"error_notification": {
+  "channel": {"id": "ops"},
+  "message_template": {"source": "{{ctx.index}} is stuck in {{ctx.state.name}}: {{ctx.info.cause}}"}
+}
+```
+
+> shop-2026-12-14 is stuck in warm: aliases [shop-hto] missing
+
+An index that has failed waits for you. Remove the cause, and let it try again:
+
+```http
+POST _plugins/_ism/retry/shop-*
+```
+
+The order matters here. A failed index does not take a new policy, so retry first and change the policy after it, or do as the shop
+did: it added the alias that the policy asked for, retried, and laughed about it later.
+
+## As in OpenSearch
+
+The requests and the policy are those of OpenSearch's plugin. We compared 126 of them, good and bad, with OpenSearch 3.10.1,
+down to the text of each refusal. A state can also end by a schedule (`cron`), by its own age (`min_state_age`) or when no
+alias points to the index (`no_alias`). [The ingestion guide](../../guides/ingestion/#try-a-policy-first) has them all.

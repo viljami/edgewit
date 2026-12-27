@@ -120,6 +120,16 @@ async fn msearch_refuses_a_request_it_cannot_read() {
             "parsing_exception",
             "unknown query [bogus]",
         ),
+        (
+            "\n",
+            "action_request_validation_exception",
+            "Validation Failed: 1: no requests added;",
+        ),
+        (
+            "{}\n",
+            "action_request_validation_exception",
+            "Validation Failed: 1: no requests added;",
+        ),
     ] {
         assert_eq!(
             refused("POST", &path, Some(body)).await,
@@ -134,6 +144,29 @@ async fn msearch_refuses_a_request_it_cannot_read() {
         reason.contains("unrecognized parameter: [bogus]"),
         "{reason}"
     );
+    delete_index_quietly(&name).await;
+}
+
+/// One empty line may come first, and a header that names nothing may be written in three ways.
+#[tokio::test]
+async fn an_empty_line_and_an_empty_header_are_read() {
+    let name = readings().await;
+    let path = format!("/{name}/_msearch");
+    for body in [
+        "\n{}\n{\"size\":0}\n",
+        "\n\n{\"size\":0}\n",
+        "[]\n{\"size\":0}\n",
+        "null\n{\"size\":0}\n",
+    ] {
+        let answer = ok("POST", &path, Some(body)).await;
+        let statuses: Vec<_> = answer["responses"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|search| &search["status"])
+            .collect();
+        assert_eq!(statuses, [200], "{body:?}");
+    }
     delete_index_quietly(&name).await;
 }
 

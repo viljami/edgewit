@@ -12,17 +12,17 @@ use axum::{
 };
 use edgewit_core::sql::{
     SqlError, catalog,
-    expression::{Context, Dialect},
+    expression::Dialect,
     format::{self, Format},
-    grouped::Grouping,
+    memory,
     parser::{self, Statement},
-    rows::{self, Column},
+    rows::Column,
 };
 use serde_json::{Value, json};
 
 use crate::{
     params,
-    ql::{self, Runner},
+    ql::{Runner, select::For},
     search::scroll::Holders,
     security::{Caller, restrictions::Reader, user_name},
     state::AppState,
@@ -107,7 +107,8 @@ async fn run(
                 if fetch > 0
                     && format == Format::Jdbc
                     && !select.is_grouped()
-                    && select.reads()
+                    && !select.index.is_empty()
+                    && select.subqueries().is_empty()
                     && select.offset == 0 =>
             {
                 cursor::first(&runner, &select, (&text, fetch))
@@ -115,10 +116,13 @@ async fn run(
                     .map(Answer::Page)
             }
             Ok(mut statement) => {
-                // `csv` and `raw` answer only the first page.
+                // `csv` and `raw` answer only the first page. A join or a subquery has none: its rows come at
+                // once.
                 if let Statement::Select(select) = &mut statement
                     && fetch > 0
                     && !select.is_grouped()
+                    && (format != Format::Jdbc
+                        || select.tables.is_empty() && select.subqueries().is_empty())
                 {
                     select.limit = Some(select.limit.map_or(fetch, |limit| limit.min(fetch)));
                 }
@@ -129,6 +133,14 @@ async fn run(
         },
     }
     .map_err(|error| refused(&error))?;
+    // What the answer keeps until it is written counts as the hits of a search do.
+    let _held = match &answered {
+        Answer::Page(_) => None,
+        Answer::Table(_, rows) => Some(
+            memory::hold(memory::size_sent(rows), "sql", Dialect::Sql)
+                .map_err(|error| refused(&error))?,
+        ),
+    };
     Ok(match (answered, format) {
         (Answer::Page(answer), _) => json_response(&answer),
         (Answer::Table(columns, rows), Format::Jdbc) => {
@@ -219,42 +231,21 @@ async fn execute(
     statement: &Statement,
     cluster: &str,
 ) -> Result<(Vec<Column>, Vec<Vec<Value>>), SqlError> {
-    let indices = match statement {
-        Statement::Select(select) if !select.reads() => Vec::new(),
-        _ => runner.indices(&statement.index())?,
+    let listed = |statement: &Statement| {
+        let pattern = statement.indices().pop().unwrap_or_default();
+        runner.indices(&pattern)
     };
     match statement {
         Statement::ShowTables(_) => {
-            let names = indices.into_iter().map(|(name, _)| name).collect();
-            Ok((catalog::table_columns(), catalog::tables(cluster, names)))
+            let names = listed(statement)?.into_iter().map(|(name, _)| name);
+            let tables = catalog::tables(cluster, names.collect());
+            Ok((catalog::table_columns(), tables))
         }
         Statement::Describe { columns, .. } => Ok((
             catalog::field_columns(),
-            catalog::fields(cluster, &indices, columns.as_deref()),
+            catalog::fields(cluster, &listed(statement)?, columns.as_deref()),
         )),
-        Statement::Select(select) => {
-            let mappings = ql::merged(&indices);
-            let context = Context::new(Dialect::Sql);
-            if select.is_grouped() {
-                let grouping = Grouping::of_index(select, &mappings, Dialect::Sql)?;
-                let columns = grouping.columns.clone();
-                let rows = runner
-                    .grouped(select, grouping, (&mappings, context))
-                    .await?;
-                return Ok((columns, rows));
-            }
-            let columns = rows::columns(select, &mappings)?;
-            let sources = if select.reads() {
-                runner.sources(select, &mappings, &context).await?
-            } else {
-                vec![json!({})]
-            };
-            let rows = sources
-                .iter()
-                .map(|source| rows::row(&columns, source, &context))
-                .collect::<Result<_, _>>()?;
-            Ok((columns, rows))
-        }
+        Statement::Select(select) => runner.answer(select, For::Client).await,
     }
 }
 

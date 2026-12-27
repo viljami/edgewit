@@ -67,8 +67,11 @@ fn a_trigger_gets_the_ids_and_severity_it_does_not_have() {
 }
 
 #[rstest]
-#[case::kind(json!({"document_level_trigger": {}}),
-    "[document_level_trigger] is not supported by Edgewit: use query_level_trigger or bucket_level_trigger")]
+#[case::kind(json!({"ppl_trigger": {}}),
+    "[ppl_trigger] is not supported by Edgewit: use query_level_trigger, bucket_level_trigger or document_level_trigger")]
+#[case::documents(json!({"document_level_trigger": {"name": "x", "condition": {"script": {"source": "true"}}}}),
+    "The condition [true] of the trigger [x] is not supported by Edgewit: it may ask for query[id=…], query[name=…] \
+     and query[tag=…], with && || ! and parentheses, or be [return true]")]
 #[case::name(json!({"query_level_trigger": {}}), "[name] is missing")]
 #[case::condition(json!({"name": "x"}), "[condition] is missing")]
 #[case::script(json!({"name": "x", "condition": {}}), "[script] is missing")]

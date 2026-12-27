@@ -16,6 +16,12 @@ use crate::{
     shard::Change,
 };
 
+mod by_object;
+mod columns;
+mod functions;
+mod inside;
+mod patterns;
+
 struct Index {
     _dir: tempfile::TempDir,
     engine: Engine,
@@ -29,9 +35,16 @@ fn index(docs: &[Value]) -> Index {
     engine.recover().unwrap();
     let mut meta = IndexMeta::new("a").unwrap();
     meta.mappings = Mappings::parse(&json!({"properties": {
-        "n": {"type": "long"},
+        "n": {"type": "long"}, "x": {"type": "text"}, "p": {"type": "long"},
         "c": {"type": "nested", "properties": {
             "k": {"type": "keyword"}, "p": {"type": "long"}, "x": {"type": "text"},
+            "once": {"type": "text", "index_options": "docs"}, "counted": {"type": "text", "index_options": "freqs"},
+            "d": {"type": "date"}, "g": {"type": "geo_point"},
+            "in": {"type": "nested", "properties": {
+                "k": {"type": "keyword"}, "p": {"type": "long"}, "x": {"type": "text"},
+                "once": {"type": "text", "index_options": "docs"},
+                "last": {"type": "nested", "properties": {"p": {"type": "long"}}},
+            }},
         }},
     }}))
     .unwrap();
@@ -148,6 +161,19 @@ fn a_hidden_field_is_in_no_object(#[case] query: Value, #[case] shown: Value) {
         .map(|inner| &inner["_source"])
         .collect();
     assert_eq!(json!(objects), shown);
+}
+
+/// Inner hits that show no object have no best score.
+#[rstest]
+#[case::none(0, Value::Null)]
+#[case::one(1, json!(1.0))]
+fn the_best_score_goes_with_the_hits_shown(#[case] size: u64, #[case] best: Value) {
+    let index = index(&[json!({"c": [{"k": "a"}, {"k": "b"}]})]);
+    let body = json!({"query": {"nested": {"path": "c", "query": {"match_all": {}}, "inner_hits": {"size": size}}}});
+
+    let hits = index.search(&body, Restriction::default()).hits;
+
+    assert_eq!(hits[0]["inner_hits"]["c"]["hits"]["max_score"], best);
 }
 
 /// Without a document that may match there are no objects to search, whatever finds them.

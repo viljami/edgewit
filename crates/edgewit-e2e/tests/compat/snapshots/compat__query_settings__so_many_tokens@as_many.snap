@@ -1,0 +1,5 @@
+---
+source: crates/edgewit-e2e/tests/compat/query_settings.rs
+expression: "format!(\"{status} {said}\")"
+---
+200 OK

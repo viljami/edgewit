@@ -19,6 +19,7 @@ use edgewit_core::{
     if_match,
     if_version::IfVersion,
     ingest::java,
+    json_tree::{self, Kind, Node},
     search::source::SourceFilter,
 };
 use serde_json::{Map, Value, json};
@@ -176,21 +177,22 @@ async fn answer(
 type Defaults = (Shown, Option<String>);
 
 /// The documents the body names, in its order.
-fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Doc>, IndexError> {
-    if body.iter().all(u8::is_ascii_whitespace) {
+fn parse(bytes: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Doc>, IndexError> {
+    if bytes.iter().all(u8::is_ascii_whitespace) {
         return Err(IndexError::of(
             ErrorKind::ParseException,
             "request body or source parameter is required",
         ));
     }
-    let body: Value = serde_json::from_slice(body).map_err(|err| {
+    let body: Value = serde_json::from_slice(bytes).map_err(|err| {
         IndexError::of(
             ErrorKind::JsonParseException,
             format!("failed to parse the request body: {err}"),
         )
     })?;
+    check_shape(&String::from_utf8_lossy(bytes))?;
     let mut docs = Vec::new();
-    let mut missing_index = None;
+    let mut missing = Vec::new();
     if let Some(items) = body.get("docs").and_then(Value::as_array) {
         for (position, item) in items.iter().enumerate() {
             let Some(item) = item.as_object() else {
@@ -199,8 +201,12 @@ fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Do
                 ));
             };
             let doc = doc(item, index, defaults)?;
-            if doc.index.is_empty() && missing_index.is_none() {
-                missing_index = Some(position);
+            let named = |name: &str| item.get(name).is_some_and(|value| text(value).is_some());
+            if index.is_none() && !named("_index") {
+                missing.push(("index", position));
+            }
+            if !named("_id") {
+                missing.push(("id", position));
             }
             docs.push(doc);
         }
@@ -215,8 +221,8 @@ fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Do
                 version: IfVersion::default(),
                 routing: defaults.1.clone(),
             });
-            if index.is_none() && missing_index.is_none() {
-                missing_index = Some(docs.len() - 1);
+            if index.is_none() {
+                missing.push(("index", docs.len() - 1));
             }
         }
     }
@@ -226,13 +232,39 @@ fn parse(body: &[u8], index: Option<&str>, defaults: &Defaults) -> Result<Vec<Do
             "Validation Failed: 1: no documents to get;",
         ));
     }
-    if let Some(position) = missing_index {
+    if !missing.is_empty() {
+        let told = missing.iter().zip(1..);
+        let told: Vec<String> = told
+            .map(|((what, doc), at)| format!("{at}: {what} is missing for doc {doc};"))
+            .collect();
+        let told = told.concat();
         return Err(IndexError::of(
             ErrorKind::ActionRequestValidationException,
-            format!("Validation Failed: 1: index is missing for doc {position};"),
+            format!("Validation Failed: {told}"),
         ));
     }
     Ok(docs)
+}
+
+/// Refuses a body that is more than lists of `docs` and `ids`, as OpenSearch does.
+fn check_shape(body: &str) -> Result<(), IndexError> {
+    let node = json_tree::parse_repeated(body).map_err(IndexError::parse)?;
+    let unexpected = |value: &Node, expected: &str| {
+        let why = format!("unexpected token [{}], expected {expected}", value.token());
+        IndexError::parsing(why, value.pos)
+    };
+    let fields = node.fields();
+    for field in fields.ok_or_else(|| unexpected(&node, "[START_OBJECT]"))? {
+        let (name, value) = (&field.name, &field.value);
+        if !matches!(value.kind, Kind::Array(_)) {
+            return Err(unexpected(value, "[FIELD_NAME] or [START_ARRAY]"));
+        }
+        if name != "docs" && name != "ids" {
+            let why = format!("unknown key [{name}] for a START_ARRAY, expected [docs] or [ids]");
+            return Err(IndexError::parsing(why, value.pos));
+        }
+    }
+    Ok(())
 }
 
 /// One entry of `docs`.
@@ -250,18 +282,13 @@ fn doc(
     };
     for (key, value) in item {
         match key.as_str() {
-            "_index" => {
-                value
-                    .as_str()
-                    .ok_or_else(|| IndexError::illegal_argument("_index must be a string"))?
-                    .clone_into(&mut doc.index);
-            }
-            "_id" => doc.id = id_text(value)?,
-            "_source" => doc.shown.source = Some(SourceFilter::parse(value)?),
+            "_index" => doc.index = text(value).unwrap_or(doc.index),
+            "_id" => doc.id = text(value).unwrap_or_default(),
+            "_source" => doc.shown.source = Some(SourceFilter::of_document(value)?),
             "stored_fields" => doc.shown.stored = Some(names(value)),
             "version" => doc.version.set_version(if_match::long(value)?),
             "version_type" => doc.version.set_type(&id_text(value)?)?,
-            "routing" => doc.routing = Some(id_text(value)?).filter(|routing| !routing.is_empty()),
+            "routing" => doc.routing = text(value).filter(|routing| !routing.is_empty()),
             other => {
                 return Err(IndexError::of(
                     ErrorKind::ParseException,
@@ -270,13 +297,16 @@ fn doc(
             }
         }
     }
-    if doc.id.is_empty() {
-        return Err(IndexError::of(
-            ErrorKind::ActionRequestValidationException,
-            "Validation Failed: 1: id is missing;",
-        ));
-    }
     Ok(doc)
+}
+
+/// The text of `value`, or of the last value in a list; none for `null` and objects.
+pub(crate) fn text(value: &Value) -> Option<String> {
+    match value {
+        Value::Null | Value::Object(_) => None,
+        Value::Array(items) => text(items.last()?),
+        value => Some(java::to_string(value)),
+    }
 }
 
 /// The names in `stored_fields`, one or a list.
@@ -290,8 +320,10 @@ fn names(value: &Value) -> Vec<String> {
 fn id_text(value: &Value) -> Result<String, IndexError> {
     match value {
         Value::String(id) => Ok(id.clone()),
-        Value::Number(number) => Ok(number.to_string()),
-        _ => Err(IndexError::illegal_argument("ids must be strings")),
+        Value::Number(_) | Value::Bool(_) => Ok(java::to_string(value)),
+        _ => Err(IndexError::illegal_argument(
+            "ids array element should only contain ids",
+        )),
     }
 }
 
@@ -304,6 +336,9 @@ fn item(
     held: &mut Vec<Held>,
 ) -> Value {
     let mut read = || -> Result<Value, IndexError> {
+        if doc.id.is_empty() {
+            return Err(IndexError::illegal_argument("Ids can't be empty"));
+        }
         let target = engine.read_index_routed(&doc.index, &doc.id, doc.routing.as_deref())?;
         let (meta, shard) = &target;
         known.clone()?;
@@ -328,8 +363,8 @@ fn item(
         }
         out["found"] = true.into();
         let filter = doc.shown.filter();
-        if filter.enabled {
-            out["_source"] = Value::Object(filter.apply(found.source));
+        if let (true, Some(source)) = (filter.enabled, found.source) {
+            out["_source"] = Value::Object(filter.apply(source));
         }
         held.push(breaker::hold(breaker::size_sent(&out), "mget")?);
         Ok(out)

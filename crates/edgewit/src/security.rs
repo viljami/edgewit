@@ -12,13 +12,18 @@ pub mod api;
 pub mod audit;
 pub mod audit_api;
 pub mod bodies;
+mod cache_api;
+mod config_api;
 pub mod dashboards_api;
 pub mod directory;
 pub mod fetch;
 pub mod identity;
 pub mod indices;
+mod negotiate;
 pub(crate) mod on_behalf;
+pub mod permitted;
 pub mod provider;
+mod proxied;
 pub mod restrictions;
 pub mod saml;
 pub mod sign_in;
@@ -104,6 +109,8 @@ pub struct Layer {
     directories: directory::Directories,
     /// The SAML identity providers among them (ADR 0193).
     services: saml::Services,
+    /// This service in Kerberos (ADR 0313).
+    acceptor: Option<edgewit_security::kerberos::Acceptor>,
     checks: Semaphore,
     /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).
     pub(crate) lockout: Lockout,
@@ -138,6 +145,7 @@ impl Layer {
             providers: provider::Providers::default(),
             directories: directory::Directories::default(),
             services: saml::Services::default(),
+            acceptor: None,
             checks: Semaphore::new(CONCURRENT_CHECKS),
             lockout: Lockout::default(),
             writes: tokio::sync::Mutex::new(()),
@@ -183,14 +191,27 @@ impl Layer {
         if let Err(err) = self.tokens.reload() {
             tracing::error!("cannot reload the API keys: {err}");
         }
+        self.forget();
+    }
+
+    /// Forgets who signed in, and the roles directories gave them.
+    fn forget(&self) {
+        self.security.forget();
+        self.directories.forget();
     }
 
     /// This layer, signing users in as `authc` says (ADR 0172).
     ///
     /// # Errors
     ///
-    /// A certificate or a key for the connection to an identity provider or a directory that cannot be read.
-    pub fn with_authc(mut self, authc: Authc) -> Result<Self, String> {
+    /// A certificate or a key for the connection to an identity provider or a directory that cannot be read, or a keytab
+    /// that `kerberos` does not name or that cannot be used.
+    pub fn with_authc(
+        mut self,
+        authc: Authc,
+        kerberos: &config::security::Kerberos,
+    ) -> Result<Self, String> {
+        self.acceptor = negotiate::acceptor(&authc, kerberos)?;
         self.providers = provider::Providers::new(&authc)?;
         self.services = saml::Services::new(&authc)?;
         self.directories = directory::Directories::new(&authc)?;
@@ -286,12 +307,16 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
     if let Some(RunAs(subject)) = request.extensions_mut().remove() {
         return authorize(&layer, subject, peer, access, request, next).await;
     }
+    let (peer, is_proxied) = match proxied::client(&layer.authc, peer, request.headers()) {
+        Ok(client) => client,
+        Err(response) => return *response,
+    };
     let client = peer.map(|peer| peer.ip());
     // A blocked client's password is not even checked, so it cannot keep the bcrypt checks busy either.
     if client.is_some_and(|client| layer.lockout.is_blocked(client, Instant::now())) {
         return sign_in::refuse_unchecked(&layer.authc);
     }
-    let credentials = sign_in::Credentials::take(&layer.authc, &mut request).await;
+    let credentials = sign_in::Credentials::take(&layer.authc, &mut request, is_proxied).await;
     let mut scope = layer
         .auditor
         .scope(&request, client.map(|client| client.to_string()));
@@ -358,29 +383,64 @@ async fn authorize(
                     return audit::compliance::documents_read(action, response).await;
                 }
             };
-            let checked = layer
-                .check(&subject, &required)
-                .and_then(|()| restrictions::refuse(layer.engine.catalog(), &subject, &required));
-            let (request, checked) = match checked {
-                Ok(()) => (request, Ok(())),
-                Err(err) => {
-                    let (request, of_pit) = bodies::names_pit(request, action).await;
-                    (request, if of_pit { Ok(()) } else { Err(err) })
-                }
-            };
+            let (request, required, checked) = decide(layer, &subject, required, request).await;
+            let (action, expressions) = main_action(&required);
             if let Err(err) = checked {
                 audit::keep_body(request).await;
                 audit::missing_privileges_in(action, &expressions);
                 return err.into_response();
             }
             audit::granted(action, &expressions);
-            let response = match required.body {
-                Some(body) => bodies::check(layer, &subject, &body, request, next).await,
+            let response = match &required.body {
+                Some(body) => bodies::check(layer, &subject, body, request, next).await,
                 None => next.run(request).await,
             };
             audit::compliance::documents_read(action, response).await
         }
     }
+}
+
+/// Whether `subject` may make `request`, which needs `required`. One on indices of which some are forbidden may go on
+/// without those (ADR 0362): it and what it needs are answered as they are then.
+async fn decide(
+    layer: &Layer,
+    subject: &Subject,
+    required: Required,
+    request: Request,
+) -> (Request, Required, Result<(), OpenSearchError>) {
+    let refuse =
+        |required: &Required| restrictions::refuse(layer.engine.catalog(), subject, required);
+    let Err(err) = layer
+        .check(subject, &required)
+        .and_then(|()| refuse(&required))
+    else {
+        return (request, required, Ok(()));
+    };
+    let (mut request, of_pit) = bodies::names_pit(request, main_action(&required).0).await;
+    let on_cluster = allows_on_cluster(layer, subject, &required);
+    if of_pit {
+        let may = on_cluster || required.indices.is_empty();
+        return (request, required, if may { Ok(()) } else { Err(err) });
+    }
+    let narrowed = on_cluster
+        .then(|| permitted::leave_out(layer, subject, &required, &mut request))
+        .flatten();
+    match narrowed {
+        Some(narrowed) => {
+            let allowed = refuse(&narrowed);
+            (request, narrowed, allowed)
+        }
+        None => (request, required, Err(err)),
+    }
+}
+
+/// Whether `subject` has the cluster permissions of `required`.
+fn allows_on_cluster(layer: &Layer, subject: &Subject, required: &Required) -> bool {
+    let of_cluster = Required {
+        indices: Vec::new(),
+        ..required.clone()
+    };
+    layer.check(subject, &of_cluster).is_ok()
 }
 
 /// The action a request runs, as audit events name it, and the index expressions it names: the first index

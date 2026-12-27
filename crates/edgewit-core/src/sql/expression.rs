@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use super::parser::Op;
+use super::parser::{Op, Select};
 
 mod aggregate;
 mod bind;
@@ -16,6 +16,7 @@ mod date_text;
 mod dates;
 mod eval;
 mod finest;
+mod key;
 mod math;
 mod moment;
 mod parse;
@@ -32,6 +33,7 @@ pub use aggregate::{Aggregate, Call, Function};
 pub use bind::{Bound, bind};
 pub use eval::Context;
 pub use finest::finest_unit;
+pub use key::Key;
 pub(super) use moment::stamp;
 pub use parse::{aggregate, parse};
 pub use span::Step;
@@ -107,6 +109,12 @@ pub enum Expr {
     Span(Box<Expr>, Step),
     /// An aggregate of the rows of a group.
     Aggregate(Box<Aggregate>),
+    /// `(SELECT ...)`: the one value that it answers.
+    Select(Box<Select>),
+    /// `a IN (SELECT ...)`.
+    InSelect(Box<Expr>, Box<Select>),
+    /// `EXISTS (SELECT ...)`.
+    Exists(Box<Select>),
 }
 
 /// `CASE [operand] WHEN condition THEN value ... [ELSE otherwise] END`.

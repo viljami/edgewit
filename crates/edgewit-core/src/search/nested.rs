@@ -9,16 +9,17 @@ use tantivy::{DocAddress, DocId, DocSet, Score, Searcher, TERMINATED, query::Ena
 
 use super::{
     boolean::scores,
-    compile::{Compiled, Context, shard_error},
-    full_text::text,
+    compile::{Compiled, Context},
+    full_text::{flag, text},
     knn::Near,
-    named,
+    limits, named,
     query::{self, Query, boost, unsupported},
+    uncreated,
 };
 use crate::{
     error::IndexError,
     fields,
-    json_tree::Node,
+    json_tree::{Kind, Node},
     mapping::{FieldType, Mappings},
 };
 use inner_hits::InnerHits;
@@ -30,6 +31,10 @@ pub mod candidates;
 pub mod inner_hits;
 mod joined;
 pub mod objects;
+mod weighed;
+
+/// The most objects of a document that columns tell apart: a query keeps a bit for each.
+pub const MOST_OBJECTS: usize = 64;
 
 /// A parsed `nested` query.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,15 +72,20 @@ pub struct Nesting<'a> {
     counted: Option<&'a Searcher>,
     /// Whether it looks for the documents whose objects may match, not for matches.
     candidates: bool,
+    /// Whether words are counted by object, where the documents tell them apart, and not by document.
+    counts_objects: bool,
+    /// How many `nested` parts of the request it is in, below which its queries are checked.
+    depth: usize,
 }
 
 impl<'a> Nesting<'a> {
-    /// For queries on `objects`, whose documents `near` finds.
+    /// For queries on `objects`, whose documents `near` finds, in `depth` aggregations.
     #[must_use]
-    pub fn on(objects: &'a Objects, near: &'a Near<'a>) -> Self {
+    pub fn on(objects: &'a Objects, near: &'a Near<'a>, depth: usize) -> Self {
         Self {
             scope: Some(objects),
             near: Some(near),
+            depth,
             ..Self::default()
         }
     }
@@ -93,6 +103,7 @@ impl<'a> Nesting<'a> {
             scope: Some(objects),
             within: &[],
             candidates: false,
+            depth: self.depth + 1,
             ..self
         }
     }
@@ -112,6 +123,12 @@ impl<'a> Nesting<'a> {
     #[must_use]
     pub fn is_on_documents(&self) -> bool {
         self.scope.is_none() && !self.candidates
+    }
+
+    /// Whether a word counts once for each object that has it.
+    #[must_use]
+    pub fn counts_objects(&self) -> bool {
+        self.counts_objects
     }
 
     /// Whether its queries look for the documents whose objects may match.
@@ -175,14 +192,22 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     for param in params {
         match param.name.as_str() {
             "path" => path = Some(text(&param.value)),
+            "query" if query::is_nothing(&param.value) => {}
             "query" => {
-                let (query, found) = named::collecting(|| query::parse(&param.value));
+                if let Kind::Array(_) = param.value.kind {
+                    let pos = query::one_further(&param.value);
+                    return Err(query::unsupported_at("nested", param, pos));
+                }
+                let (query, found) = named::collecting(|| query::inner("nested", param));
                 inner = Some(query?);
                 named = found;
             }
             "boost" => weight = boost("nested", &param.value)?,
-            "score_mode" => score_mode = ScoreMode::parse(&text(&param.value))?,
-            "ignore_unmapped" => ignore_unmapped = text(&param.value) == "true",
+            "score_mode" => {
+                score_mode = ScoreMode::parse(&text(&param.value))
+                    .map_err(|error| error.read_at(param.value.pos))?;
+            }
+            "ignore_unmapped" => ignore_unmapped = flag(&param.value)?,
             "inner_hits" => inner_hits = Some(Box::new(inner_hits::parse(&param.value)?)),
             "_name" => {}
             _ => return Err(unsupported("nested", param)),
@@ -231,6 +256,7 @@ impl ScoreMode {
 /// OpenSearch's `query_shard_exception` for a path that is no `nested` field, those of the inner query, and the
 /// memory limit's.
 pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError> {
+    limits::check_depth(ctx, ctx.nesting.depth, query)?;
     let mut joined = Joined::new(ctx.searcher, query.score_mode, query.boost);
     if is_mapped(ctx, query)? {
         if let Some(told) = candidates::told(ctx, query) {
@@ -262,9 +288,9 @@ pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError
 }
 
 /// Whether the index has the `nested` field of `query`; not having it is an error unless it is `ignore_unmapped`.
-fn is_mapped(ctx: &Context<'_>, query: &Nested) -> Result<bool, IndexError> {
+pub(super) fn is_mapped(ctx: &Context<'_>, query: &Nested) -> Result<bool, IndexError> {
     let path = &query.path;
-    let refused = |why: String| shard_error(ctx, format!("failed to create query: [nested] {why}"));
+    let refused = |why: String| uncreated::state(ctx, format!("[nested] {why}"));
     match fields::lookup(ctx.mappings, path) {
         Some(FieldType::Object(_)) if ctx.mappings.is_nested(path) => {}
         Some(FieldType::Object(_)) => {

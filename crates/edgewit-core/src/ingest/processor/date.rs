@@ -123,7 +123,7 @@ pub fn read(
             return Some((Moment { millis, nanos }, offset));
         }
         Parsed::Offset(millis, _) | Parsed::Instant(millis) => millis,
-        Parsed::Local(millis) => local.to_utc(millis),
+        Parsed::Local(millis) => local.instant(millis, None),
     };
     Some((Moment { millis, nanos }, local.offset_at(millis)))
 }
@@ -160,7 +160,7 @@ impl Step for Date {
         let tag = tag(&locale.unwrap_or_default()).map_err(|_| unread())?;
         let (moment, offset) =
             read(&self.formats, &text, zone.as_ref(), &tag).ok_or_else(unread)?;
-        let written = date_render::render_moment(&self.output, moment, offset);
+        let written = date_render::render_moment(&self.output, moment, &Zone::Fixed(offset));
         doc.set(&self.target, Value::String(written))?;
         Ok(Flow::Continue)
     }

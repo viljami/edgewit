@@ -1,0 +1,89 @@
+---
+title: 'The model moves in'
+description: 'Edgewit now runs small embedding models itself. Search by meaning works on one machine, without a network, a model server or a GPU, in about 90 MB more memory.'
+date: 2026-12-26T21:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The boiler room has no internet. It has a small computer, a year of notes, and somebody who asks why the engine is overheating.'
+---
+
+Last time, [Edgewit learned to ask a model](../the-note-in-other-words/) for the vectors that search by meaning needs. There was a catch:
+the model lived somewhere else. At a service on the internet, or on a server of your own.
+
+The boiler room has neither. It has a small computer, a year of notes, and somebody who asks why the engine is overheating.
+
+Now the model can live in Edgewit.
+
+## Three steps
+
+Give models some memory:
+
+```toml title="edgewit.toml"
+[ml]
+model_memory_mb = 200
+```
+
+Fetch one, here a small one for English from OpenSearch's list:
+
+```json
+POST _plugins/_ml/models/_register?deploy=true
+{
+  "model_id": "embedder",
+  "name": "huggingface/sentence-transformers/all-MiniLM-L6-v2",
+  "version": "1.0.2",
+  "model_format": "ONNX"
+}
+```
+
+And use it, as you would use any other:
+
+```json
+POST notes/_search
+{ "query": { "neural": { "note_vector": { "query_text": "engine is overheating", "model_id": "embedder", "k": 1 } } } }
+```
+
+We asked eight notes five questions. No question shares a word with its answer that would help.
+
+| Question | Nearest note |
+|---|---|
+| engine is overheating | Motor too hot to touch after an hour |
+| something makes noise | The fan in the cabinet rattles at night |
+| fire safety | Smoke alarm battery is low |
+| cannot close the entrance | Boiler room door does not lock |
+| flooding | Water in the cellar after the rain |
+
+Each took 6 or 7 ms, the model included, on a server with four cores. A machine without a network gets the model
+[from a file](../../guides/models-inside-edgewit/#on-a-machine-without-internet).
+
+## The runtime is the heavy part
+
+OpenSearch can run models on its nodes too. It brings PyTorch or ONNX Runtime for that: engines that can run any model, and that weigh
+more than all of Edgewit.
+
+The models that people use for this are less varied than the engines. BERT, RoBERTa, DistilBERT, MPNet, ALBERT and MiniLM are one
+idea with small differences: look up each piece of a word in a table, let the pieces look at each other, multiply, and do it again six or
+twelve times. So we wrote that idea down, and nothing else. It reads the files that OpenSearch's models come in, and its vectors are
+within a millionth of those of PyTorch.
+
+A model file can be a program: PyTorch's format may contain code. Edgewit reads the numbers in it and runs nothing.
+
+## A thousand notes, and a question in between
+
+With one `_bulk` we wrote 1,000 notes, each of about 20 pieces of words. The model embedded them in 3.5 seconds, on all four cores.
+
+That raises a question. If a machine is busy for seconds with a pile of notes, what happens to the person who searches? Each text waits
+for a core in the order in which it came, so a search waits for the few texts before it and not for the pile. We searched while the thousand
+came in: 24 to 33 ms instead of 6.
+
+## What it costs
+
+- **Nothing, unless you want it.** There is no model in the image, and none runs without `ml.model_memory_mb`.
+- **Memory:** four bytes for each number of the model, 90 MB for the one above. One that does not fit is refused, and the node goes on.
+- **Time:** the model is loaded in half a second when it is deployed, and again when it is first needed after a restart.
+
+## What it does not do
+
+It makes vectors from texts. Models that score a pair of texts, that make sparse vectors or that write answers do not run in Edgewit yet, and
+neither do quantized models. The first two are next on the [roadmap](../../project/roadmap/).
+
+The guide has the rest: [Models inside Edgewit](../../guides/models-inside-edgewit/).

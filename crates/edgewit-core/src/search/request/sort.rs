@@ -84,6 +84,18 @@ impl SortSpec {
     }
 }
 
+/// Whether the hits come in the order of a search without `sort`, for which OpenSearch also takes `_score` alone.
+#[must_use]
+pub fn is_default(sort: &[SortSpec]) -> bool {
+    sort.len() < 2 && is_best_first(sort)
+}
+
+/// Whether the hits with the best scores come first, so that OpenSearch knows the best without looking for it.
+pub(super) fn is_best_first(sort: &[SortSpec]) -> bool {
+    sort.first()
+        .is_none_or(|spec| spec.field == "_score" && spec.descending)
+}
+
 /// The body's `sort`.
 ///
 /// # Errors

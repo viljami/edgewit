@@ -5,11 +5,11 @@
 
 use std::sync::Arc;
 
-use rustls::{ClientConfig, RootCertStore, ServerConfig, server::WebPkiClientVerifier};
+use rustls::{ClientConfig, ServerConfig};
 use tokio_rustls::TlsAcceptor;
 
-use super::{certificates, private_key, provider};
-use crate::config::cluster::TransportTls;
+use super::{authorities, certificates, client_verifier, private_key, provider};
+use crate::config::{ClientAuth, cluster::TransportTls};
 
 /// Both sides of transport TLS.
 pub struct Transport {
@@ -30,16 +30,9 @@ pub fn from_config(tls: &TransportTls) -> Result<Option<Transport>, String> {
     };
     let certs = certificates(files.cert, "transport.tls.cert_file")?;
     let key = private_key(files.key, "transport.tls.key_file")?;
-    let mut roots = RootCertStore::empty();
-    for ca in certificates(files.ca, "transport.tls.ca_file")? {
-        roots
-            .add(ca)
-            .map_err(|err| format!("transport.tls.ca_file holds an unusable certificate: {err}"))?;
-    }
-    let roots = Arc::new(roots);
-    let verifier = WebPkiClientVerifier::builder_with_provider(Arc::clone(&roots), provider())
-        .build()
-        .map_err(|err| format!("transport.tls.ca_file: {err}"))?;
+    let ca = "transport.tls.ca_file";
+    let roots = authorities(files.ca, ca)?;
+    let verifier = client_verifier(files.ca, ca, ClientAuth::Required)?;
     let mut server = ServerConfig::builder_with_provider(provider())
         .with_safe_default_protocol_versions()
         .map_err(|err| format!("transport.tls: {err}"))?

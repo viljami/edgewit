@@ -26,6 +26,7 @@ use crate::{
     ingest::{
         Ingest, Stage,
         batch::{Batch, Place, in_order},
+        models::Asker,
     },
     pressure::FromClient,
     reindex::ndjson,
@@ -70,6 +71,7 @@ pub(super) fn of(context: &Context, parts: &Parts) -> Option<Ingest> {
         auto_create: AutoCreate::coordinating(&context.node.settings),
         caller: caller.map(|caller| Arc::clone(&caller.0)),
         held: parts.extensions.get().cloned(),
+        models: Asker(Arc::clone(&context.node)),
     })
 }
 
@@ -213,21 +215,43 @@ pub(super) enum Ran {
 }
 
 impl Pipelines {
-    /// Runs the pipelines of `operation`, and adds what they took to `spent`.
-    pub(super) fn run(&self, context: &Context, operation: Operation, spent: &mut Spent) -> Ran {
-        let (index, id) = (operation.index.clone(), operation.id.clone());
+    /// Runs the pipelines of `operations`, and adds what they took to `spent`: what became of each, in order.
+    pub(super) fn run(
+        &self,
+        context: &Context,
+        operations: Vec<Operation>,
+        spent: &mut Spent,
+    ) -> Vec<Ran> {
+        let before: Vec<(String, Option<String>)> = operations
+            .iter()
+            .map(|operation| (operation.index.clone(), operation.id.clone()))
+            .collect();
         let requested = self.requested.as_deref();
-        let mut batch =
-            self.ingest
-                .operations_in(&context.engine, vec![operation], requested, &mut spent.room);
-        let ran = batch.took.is_some();
+        let engine = &context.engine;
+        let batch = self
+            .ingest
+            .operations_in(engine, operations, requested, &mut spent.room);
+        let has_run = batch.took.is_some();
         if let Some(more) = batch.took {
             spent.took = Some(spent.took.unwrap_or_default() + more);
         }
+        let each = batch.each(before.len()).into_iter().zip(before);
+        each.map(|(batch, before)| self.became(context, batch, &before, has_run))
+            .collect()
+    }
+
+    /// What the pipelines made of the operation on `before`, an index and an id: `batch`. `has_run` says whether any ran.
+    fn became(
+        &self,
+        context: &Context,
+        mut batch: Batch,
+        (index, id): &(String, Option<String>),
+        has_run: bool,
+    ) -> Ran {
         let moved = batch
             .write
             .iter()
-            .any(|(_, now)| now.index != index || now.id != id);
+            .any(|(_, now)| now.index != *index || now.id != *id);
         if moved {
             batch = batch.checked(&context.engine, &self.ingest.auto_create);
         }
@@ -247,7 +271,7 @@ impl Pipelines {
         }
         match batch.write.pop() {
             Some((_, mut operation)) => {
-                let source = ran.then(|| taken(&mut operation));
+                let source = has_run.then(|| taken(&mut operation));
                 Ran::Write(
                     Box::new(operation),
                     source.filter(|source| !source.is_empty()),

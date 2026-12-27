@@ -5,6 +5,7 @@
 //! fan out to every node holding a searched shard. Nodes talk over the transport ([`transport`]), HTTP/1.1 on
 //! `transport.port`.
 
+mod async_search;
 pub mod background;
 pub mod bulk;
 pub mod ccs;

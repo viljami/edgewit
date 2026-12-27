@@ -3,14 +3,26 @@
 
 | `dynamic: true` | maps new fields; `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates tune it | maps new fields with the same types, on one node and in a cluster, and reads `date_detection`, `dynamic_date_formats`, `numeric_detection` and dynamic templates as OpenSearch does, `strict_allow_templates` and `false_allow_templates` included (see [Mappings](../../guides/mappings/)) |
 
+| ML Commons | runs models on its nodes and calls others through connectors; functions may be Painless; owners of models and connectors; a call shows the model as `DEPLOYED`; a request body that is not JSON is sent as it is | calls models [over the network](../../guides/models/) (22.0.0) and runs [small embedding models](../../guides/models-inside-edgewit/) of the kind of BERT (22.7.0), each node its own copy; the built-in functions, others are a 400; no owners, and `model_access_control_enabled: true` is refused; a call changes nothing about a model; a body that is not JSON is a 400 |
+
+| Neural search | asks a model for each document, or for `batch_size` of them; `neural` on a node with the plugin; `skip_existing` compares whole lists | asks for all documents of a `_bulk` together, `batch_size` in a request (22.7.0); `skip_existing` compares each text, and finds documents of the node that runs the pipeline; `neural` in the filter of an alias, in a percolated query and in `filter_query` is a 400 |
+| [`neural_sparse`](../../guides/sparse-search/) | searches `sparse_vector` fields too, with `method_parameters`; the places that `_analyze` gives for `bert-uncased` count an emoji twice | searches `rank_features` fields (22.9.0) and checks `method_parameters` without using them; an emoji is one character |
+| [Rank with a model](../../guides/reranking/) | one `rerank` with a model in a pipeline; a search without `ext.rerank`, or with `track_total_hits: false`, is a 500 | several (22.7.0); a search without `ext.rerank` is a 400, and `track_total_hits: false` works; equal texts go to the model once |
+| [`ml_inference`](../../guides/ask-a-model/) | of several questions before a search one counts; two outputs that take the same part of an answer, or one to a hit and one to `ext`, break the answer; `one_to_one` mixes up the order of the hits | all count, all work, and hits keep their order (22.10.0); JSON paths with filters or slices are a 400 |
+| [Answers from documents](../../guides/answers-from-documents/) | the model gets the first `message_size` messages of a conversation, the newest first; a hit without the field, a missing `llm_model` and an error of the model in a conversation are a 500; `inputs` has `\n` for a line break | it gets the latest ones, the oldest first; a 400 that says what is missing, and the error of the model in `error`; line breaks are line breaks. With security on, searches of conversations have no aggregations (23.5.0) |
+| [Agents](../../guides/agents/) | a missing `question` and a text in place of JSON are a 500; a hit without a score has `NaN`, which is no JSON | a 400 that says what is missing; `null`; agents run each other at most 8 deep; a step of a plan has the usual prompt also for a model without `_llm_interface`. `ListIndexTool` also takes one name for `indices`, and an answer in a task has at most 256 KiB (23.5.0) |
+| [Memory for agents](../../guides/agent-memory/) | the model can change any fact whose id it writes; a changed fact keeps its old embedding; filters of a search by meaning leave out some of the nearest facts; a memory shows through any container that shares its index; an addition without a namespace is a 500 | only facts that it was shown; a new embedding; as many facts as asked for; only through its own container; it is kept (23.5.0) |
+| [Memories that run out](../../guides/agent-memory/#memories-that-run-out) | a run removes at most 50 000 for a limit by number; words go if their conversation began in another container that shares the index; a `Warning` header for limits on `sessions` without conversations | all that are too many; they stay while the conversation is there; no header (23.7.0) |
+| [MCP server](../../guides/mcp-server/) | promises notices when tools change; a method that there is not is an error -32603; the `index` and `input` that a served tool is registered with are not used | promises only what it does; -32601, as JSON-RPC has it; they are used (23.5.0) |
 | Vector search | builds a graph over each segment, held in memory, that finds most of the nearest vectors; with `faiss`, `k` for each segment of a shard | compares every vector (12.1.0), so it finds all of the nearest, `k` for each shard, builds nothing and holds nothing in memory; time grows with the number of vectors. With `mode: on_disk` it compares sketches first, and finds nearly all. `method`, `engine` and `index.knn.*` are checked and shown, and tune nothing. A vector may have multi-fields or be copied to a number field, where OpenSearch refuses the document (see [Vector search](../../guides/vector-search/)) |
 
-| `nested` fields | each object a hidden document; `nested` queries match within one object | the same documents, `score_mode` and `inner_hits` (5.0.0), with the objects read from `_source` when the query has text or an object has several values, so such a query that most documents may match is slower; on a shard of more than 10,000 documents text scores count documents, not objects; outside of `nested` their fields have no value, as in OpenSearch, and `include_in_parent` and `include_in_root` give them one (15.0.0) |
+| `nested` fields | each object a hidden document; `nested` queries match within one object | the same documents, `score_mode` and `inner_hits` (5.0.0), with the objects read from `_source` when a document has more than 64 of them, or was written before 19.15.0 and has an object with several numbers or keywords, so such a query that most documents may match is slower (text is found without `_source` in documents written since 19.13.0); text scores count objects as in OpenSearch (19.14.0), but documents on a shard of more than 10,000 that has some written before 19.13; outside of `nested` their fields have no value, as in OpenSearch, and `include_in_parent` and `include_in_root` give them one (15.0.0) |
 
 | `index: false`, `doc_values: false`, `ignore_above` | a field with `index: false` is searched through its doc values, and not at all without those; `doc_values: false` refuses sorts and aggregations; `ignore_above` skips long values | the same, errors included (3.52.1), in every index created from 3.52.1 on; an older index keeps every value searchable until you reindex it (see [Mappings](../../guides/mappings/#fields-you-do-not-search)). `store` is kept and shown and changes nothing |
 
 | `norms`, `similarity`, `boost`, `index_options`, `index_phrases`, `index_prefixes`, `fielddata` | how words are indexed and weighed | the same (12.0.0), scores and errors included (see [How words count](../../guides/mappings/#how-words-count)). `fielddata_frequency_filter` is refused when it leaves words out, `index_options: freqs` on a `keyword`; `term_vector` is kept and changes nothing |
 | `index.similarity` | your own formula for scores | the same (19.11.0), scores, explanations and errors included (see [Your own formula](../../guides/mappings/#your-own-formula)). `scripted` is refused. A change of `discount_overlaps` holds for the documents that are there too |
+| `index.sort.*` | an index that keeps its documents in order | the same (19.12.0), errors included; `flat_object` is refused, and equal documents may change places in a merge (see [An index in order](../../guides/sorting/#an-index-in-order)). |
 
 | `constant_keyword` | read from the mapping, so a field added later applies to every document | indexed with each document (14.1.0): older documents get the value from their next write, such as `_update_by_query`. Sorts and aggregations read the value, not the name of the index |
 | Language analyzers | 35 languages, most of them tuned with `stopwords` and `stem_exclusion` | `english` and `finnish` (3.54.0), `danish`, `dutch`, `hungarian`, `irish`, `norwegian`, `romanian`, `russian` and `turkish` (3.57.0), `armenian`, `basque`, `catalan`, `estonian` and `lithuanian` (3.58.0), `french`, `german`, `italian`, `portuguese`, `spanish` and `swedish` (4.0.0), `arabic`, `bengali`, `bulgarian`, `czech`, `hindi`, `indonesian`, `latvian`, `persian` and `sorani` (4.1.0), `brazilian`, `cjk`, `galician` and `greek` (7.1.0), and `thai` (9.0.0), with OpenSearch's own stop words. CI compares over 6,000 words of each language with a stemmer, and Chinese, Japanese and Korean text, with OpenSearch 3.10.1: every token, offset and position is the same. `thai` finds words with ICU's dictionary, OpenSearch with Java's: in 1,505 texts 85.5% of OpenSearch's words are the same. Since 9.0.0 an Armenian hyphen (`֊`) splits a word as in OpenSearch. A vowel sign with no letter before it is a token in Edgewit only, as is a half width sound mark with no katakana before it. `stopwords` and `stem_exclusion` work since 7.7.0. |
@@ -20,6 +32,8 @@
 
 | Fields that conflict with the mapping | the document is refused | the same; with `index.mapping.ignore_conflicts: true`, which OpenSearch does not have, the field is left out and the rest is indexed (8.0.0, see [Conflicts with the mapping](../../guides/mappings/#conflicts-with-the-mapping)) |
 
+| `_source` in mappings | fields left out are not on disk | the same answers (vNEXT), but the disk keeps the whole document, so nothing is saved there (see [Fields that answers leave out](../../guides/mappings/#fields-that-answers-leave-out)) |
+
 | Metadata names | `_id`, `_source` and eight more are refused in a document and a mapping | the same (8.0.0, see [Upgrading to 8.0](../../project/upgrading-to-8/)); `_doc_count` is a field like any other |
 
 | `hunspell` | the second stem of a word can have the first written over it: `oktat`, `oktatatás` for Hungarian `kioktatást` | `oktat`, `kioktatás`; an error about a dictionary says what is wrong with it (19.8.0) |
@@ -27,13 +41,14 @@
 
 | `_id`, `_index`, `_seq_no` | fields to query, sort and aggregate on; an empty `_index` is a 503 | the same (14.2.0), errors included; an empty `_index` is a 400; `_seq_no` has values in every index made from 9.0.0 on, in an older one after you reindex it |
 
-| `sort` | `missing`, `mode`, `unmapped_type`, `numeric_type`, `nested`; `_geo_distance` and `_script` | `missing`, `mode`, `unmapped_type` and `numeric_type` do the same (7.13.0), errors included, and so do `nested` and `_geo_distance` (14.7.0); `_script` is refused; a field that one of the indices lacks fails the search unless `unmapped_type` gives its type, where OpenSearch answers with the other indices' hits |
+| `sort` | `missing`, `mode`, `unmapped_type`, `numeric_type`, `nested`; `_geo_distance` and `_script` | `missing`, `mode`, `unmapped_type` and `numeric_type` do the same (7.13.0), errors included, and so do `nested` and `_geo_distance` (14.7.0); `_script` is refused; a field that one of the indices lacks fails the search unless `unmapped_type` gives its type, where OpenSearch answers with the other indices' hits; the first hits by a number in `nested` objects are always the first, where OpenSearch 3.10.1 can leave them out unless `track_total_hits` is `true` |
 
-| Highlighting | the `unified` highlighter cuts fragments at sentences | marks the same words of a `text` value, those of a phrase only inside the phrase (7.0.0), and a `keyword` value as a whole (6.0.1), but cuts fragments at word boundaries; a value shorter than `fragment_size` is one fragment, as in OpenSearch. `offsets: true`, which OpenSearch refuses, adds the place of each marked word (9.0.0, see [Highlighting](../../guides/highlighting/)) |
+| Highlighting | `fvh` cuts fragments at `boundary_chars`; `plain` counts boosts and may carry a cut over to the next text | cuts the fragments of `unified` and `plain` at the same places (22.0.0), `fvh` as `unified`; `plain` counts each word once and begins each text afresh. `offsets: true`, which OpenSearch refuses, adds the place of each marked word (9.0.0, see [Highlighting](../../guides/highlighting/)) |
 
 | Highlighting long values | a value past 1,000,000 characters is a 400; `index.highlight.max_analyzed_offset` changes the limit | no limit until an index sets that one (14.11.0) |
 
 | `terminate_after` with `top_hits` | both see the documents before the stop | the counts do; the best hit is that of the whole bucket |
+| `top_hits` under `nested` | fails when hits sorted by a field show their score, and for `size: 0` | shows both (23.8.0); a hit has no `matched_queries`, and its `explain` is that of the document |
 | `collapse` with `search_after` | `hits.total` and the aggregations miss documents before the value, and the group without a value may be missing | every match counts, and the group is shown (15.3.0) |
 | `collapse` on `scaled_float`, `boolean`, `date`, `ip` and `wildcard` fields, or on several values | 400, or a 500 for several values | works; a document with several values is in the group of the least one |
 
@@ -67,7 +82,7 @@
 
 | A refresh that fails on a copy | in `_shards.failed`, with the failure's status; a failed primary counts its replicas as failed too | the same (7.2.1), but each copy is counted by its own result; copies on a node that does not answer fail with a 503 |
 
-| Shard balance | copies weighed in all and per index, with settings for the weights | the same weights at OpenSearch's defaults (7.9.0), one move at a time; `total_shards_per_node` limits what a node takes (7.9.0) but not a single node outside a cluster; no limits on primaries alone |
+| Shard balance | copies weighed in all and per index, with settings for the weights | the same weights at OpenSearch's defaults (7.9.0), one move at a time; `total_shards_per_node` limits what a node takes (7.9.0) but not a single node outside a cluster, and neither do `index.routing.allocation.enable` and `index.routing.rebalance.enable` (23.4.0) there; no limits on primaries alone |
 
 | Transport | OpenSearch's binary protocol on 9300 | HTTP on 9300, mutual TLS with `transport.tls.*`; nodes talk only to Edgewit nodes |
 
@@ -87,10 +102,14 @@
 | `_clone`, `_split`, `_shrink` | link the source's files into the new index; to shrink, one node needs a copy of every shard | copy the documents (7.9.0), so `_version` starts at 1 and there are no `index.resize.source.*` settings; the shards may be on any node; a source with a `read` block is refused, and a missing one is a 404 instead of a 500 |
 
 | Hidden indices | `index.hidden` makes wildcards skip an index; `expand_wildcards` picks open, closed and hidden indices | the same (3.56.0; `closed`, `hidden` and `none` without `open` since 12.0.0) |
+| Exclusions, `logs-*,-logs-old` | leave `logs-old` out; `DELETE /_data_stream` passes over them and deletes it too | leave it out everywhere (23.9.0) |
 
 | Closed indices | `_recovery` shows them; `_validate/query` checks nothing when it names one | `_recovery` leaves them out; `_validate/query` checks the open ones |
 
-| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_script_fields` and `index.max_refresh_listeners` tune storage, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the last two 14.11.0) |
+| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_script_fields`, `index.max_refresh_listeners` and 62 more, such as `index.gc_deletes` and all of `index.merge.*` and `index.store.*`, tune storage, caches, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the 62 since 20.1.0) |
+
+| Index settings that change answers | `index.write.wait_for_active_shards` also makes the creation of an index wait up to 30 seconds and answer `shards_acknowledged: false` | writes wait for the copies (20.2.0), the creation answers `true` at once |
+| Slow logs | searches and writes above `index.search.slowlog.threshold.*` and `index.indexing.slowlog.threshold.*` go to files of their own, as text and JSON | the same lines (20.1.0) in the server's log on stderr, whatever `log.level` is; `source` is the body as sent; `_count` is not logged; `cluster.search.request.slowlog.*` is unknown |
 
 | Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and the last word of a `match_phrase_prefix` counts as one instead of as the terms it expands to |
 
@@ -138,7 +157,16 @@
 
 | No cluster manager | requests wait for one up to `cluster_manager_timeout` (30 seconds), then fail with a 503 `cluster_manager_not_discovered_exception` | the same wait and error for changes (3.52.0); `_cluster/health`, `_cat` and other reads of the cluster state answer at once with what the node knows; changes through the security API do not wait; a write that adds a new field does not wait either and fails with a 503 `cluster_block_exception`, so clients send it again (4.1.0, a 400 before) |
 
-| Time of a search | stops at `timeout` or `search.default_search_timeout` and answers what it found with `"timed_out": true`; is cancelled when the client leaves | the same (3.53.0), with an exact clock instead of one that moves about every 200 ms; a pattern that expands for too long also answers `"timed_out": true`, not a 500; the default does not apply to `_count`, whose answer cannot say that it is partial |
+| [Asynchronous search](../../guides/long-searches/) | a search that runs shows the shards that are done, and is in `_tasks`; results are in an index of their own | a search that runs shows how long it has run, and `DELETE` stops it (22.3.0); a result is on the node that ran the search. `search_pipeline` in the URL is applied, which the plugin ignores |
+
+| [Anomaly detection](../../guides/anomaly-detection/) | a detector that cannot be is a 400 or a 500, `_preview` looks at a sample of the intervals, and each entity is a task of its own in a look at old documents | such a detector is a 400, `_preview` looks at every interval up to 10,000, and a look at old documents is one task (23.0.0) |
+| [Learning to rank](../../guides/learning-to-rank/) | features in Painless; a RankLib model with too many features fails when it ranks; `term_stat` counts words by segment; anyone may read and delete in a feature store | no Painless; such a model is refused when it is stored; `term_stat` counts by shard; reads and deletes take a permission (23.2.0) |
+| [Search experiments](../../guides/search-experiments/) | a wrong value is a 500; a judgment or an experiment that cannot be done may stay `PROCESSING`; the words of a query go into the search as they are; a kept search without `object_id_field` has internal numbers of its hits | a 400; the status `ERROR`; the words are escaped; the `_id`s of its hits (23.3.0) |
+| [Ratings by a language model](../../guides/search-experiments/#ratings-by-a-language-model) | a prompt's tokens are counted with the vocabulary of one family of models; `stats` adds up all nodes | tokens are estimated; `stats` counts on the node you ask (23.3.0) |
+| [Transforms](../../guides/transforms/) | `_doc_count` in a target document counts as that many documents; an empty metric is `"NaN"`; `_stop` lets a run end; an unknown time zone is a 500, and an unknown interval gets no answer | `_doc_count` is a field, sum `transform._doc_count`; an empty metric is `null`; `_stop` ends the run; both are a 400 (22.5.0). The rights to the source and the target are checked when the transform is written too |
+
+| Time of a search | stops at `timeout` or `search.default_search_timeout` and answers what it found with `"timed_out": true`; is cancelled when the client leaves | the same (3.53.0), with an exact clock instead of one that moves about every 200 ms; a pattern that expands for too long also answers `"timed_out": true`, not a 500; the default does not apply to `_count`, whose answer cannot say that it is partial. `cancel_after_time_interval` fails the search in both (23.8.0) |
+| `phase_took` | the time of each phase | all of it as `query`: a shard finds and shows its hits in one step (23.8.0) |
 
 | Write to a missing index | creates it, as `action.auto_create_index` allows | the same, with the same template, setting and errors (4.0.0); in a cluster a write that is refused as a whole may leave an empty index, and only a persistent setting applies on every node |
 
@@ -146,7 +174,7 @@
 
 | Aliases of data streams | a 404; only a template can give backing indices an alias | `_aliases` and `/{stream}/_alias/{name}` take a stream, beside indices too (8.1.0) |
 
-| Data streams | `op_type` in a `_bulk` action line; `_data_stream_timestamp` in a mapping | the same answers and errors (6.1.0), without these two; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
+| Data streams | `_data_stream_timestamp` in a mapping | the same answers and errors (6.1.0), without it; under `cluster.blocks.read_only`, `GET /_data_stream` answers where OpenSearch refuses it; a cluster refuses streams until every node runs a release that has them |
 
 | Conditional writes | `if_seq_no` and `if_primary_term`; a document keeps the primary term of its last write | the same parameters and errors (3.50.0); a document shows its shard's present primary term, so a condition read before a failover or a move of the primary conflicts once: read the document again |
 
@@ -162,7 +190,7 @@
 
 | `terms` across indices or shards | may report a count error bound | exact counts, `doc_count_error_upper_bound` is always 0 |
 
-| Errors | include `caused_by` from the JVM parser | leave `caused_by` out, except for a refused mapping (10.0.0), a setting that is not a number and a few others; malformed JSON gets Edgewit's own message |
+| Errors | malformed JSON and the syntax of a `query_string` are explained in the words of their Java parsers | malformed JSON gets Edgewit's own message, a `query_string` that does not parse has no `caused_by`; other refused queries name [every cause](../../guides/how-a-query-is-read/#a-query-that-is-refused) (19.19.0), and so do [templates](../../guides/index-templates/#a-template-that-is-refused), settings and mappings (20.0.0) |
 
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 
@@ -184,7 +212,7 @@
 
 | Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (7.13.0); anything else is a 400 |
 
-| `rare_terms`, `geohash_grid` and `geotile_grid` | approximate: a filter may miss a rare value, and `shard_size` cells of each shard are added up | exact; `precision` of `rare_terms` and `shard_size` have no effect (13.0.0) |
+| `rare_terms`, `geohash_grid`, `geotile_grid` and `geohex_grid` | approximate: a filter may miss a rare value, and `shard_size` cells of each shard are added up | exact; `precision` of `rare_terms` and `shard_size` have no effect (13.0.0) |
 
 | `variable_width_histogram` | puts metrics into the wrong buckets when a shard's first numbers are not sorted | the metrics of a bucket are those of its documents; `top_hits` inside is a 400 (13.0.0) |
 
@@ -198,6 +226,9 @@
 
 | `hard_bounds` with only `min` or only `max` in `date_histogram` | a 500 when the query finds every document | works (14.0.0) |
 
+| `value_type: string` on dates, booleans, places and ranges | a 500 without a reason for dates, booleans and any `format`; the stored bytes as keys for places and ranges | a 400 that names the field (21.0.0) |
+| `hdr` in `percentiles` and `percentile_ranks` | a 500 for a negative value, and for values too far apart | a 400 that names the negative value; any two values fit (23.6.0) |
+| `bucket_sort` in a `geohex_grid` | has no effect | sorts and cuts the buckets, as in the other grids (22.8.0) |
 | `geotile_grid` in a `composite` | a document with two places in one tile counts twice in it | counts once (19.4.0) |
 
 | `composite` pages of days | a page after the last day is a 500; with `order: desc` the second page starts with the first days again; with a `format` such as `yyyy` the pages never end | an empty page after the last day; the days before; after all days of that year (18.0.0) |
@@ -206,7 +237,9 @@
 
 | `min_doc_count: 0` in `terms` | shows every value of the field, also through an alias with a filter | through such an alias, and for a user whose role filters documents, only the values of the documents they can see (7.13.0) |
 
-| `fields` | shows unmapped fields with `include_unmapped`; `format` on numbers | mapped fields only; a `format` on a field that is not a date is a 400 |
+| `track_total_hits` below -1 in the body | fails when the shards' answers are joined | a 400 with the reason that OpenSearch has for the URL (23.0.0) |
+
+| `derived` | fields made by scripts | a 400, unless it is empty (23.0.0) |
 
 | `error_trace` | each error has the Java stack in `stack_trace` | the first line of it: index, class, reason and causes (19.1.0) |
 
@@ -216,12 +249,12 @@
 
 | Groups of searches (`stats`) | no limit | a shard counts 1,000 groups (19.1.0) |
 
-| `_field_caps` | `index_filter` in the body | no `index_filter` (a body is a 400) |
+| `_field_caps` with an `index_filter` | each shard's dates are compared with a `range` | the dates of the whole index are (22.11.0) |
 
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |
 
 | One document into many | a pipeline gives one document for each it gets | the [`split_document`](../../guides/ingestion/#one-document-into-many) processor (9.0.0). OpenSearch refuses a pipeline that has it |
-| Ingest pipelines | every processor, `script` and `if` | 33 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
+| Ingest pipelines | every processor, `script` and `if` | 43 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and the others (such as `ip2geo`) are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
 | `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (7.3.0) |
 
@@ -232,5 +265,8 @@
 | Searchable snapshots | search the snapshot's own Lucene files; without a warm node the shards stay unassigned; the snapshots may be 5 times the size of the cache | the first restore of a snapshot makes its segments, kept beside it in the repository; without a warm node the restore is a 400; no limit relative to the cache |
 
 | Failed logins in a cluster | each node counts and blocks a client address on its own | every node counts the failures of all nodes, so a blocked client is blocked everywhere (8.2.0, see [Failed logins](../../guides/authentication/#failed-logins)) |
+
+| `do_not_fail_on_forbidden` | a permission on an alias also counts for its indices by their own names; `_cat/shards` shows every index | the alias only; the permitted indices (23.9.0, see [Leave out forbidden indices](../../guides/users-and-roles/#leave-out-forbidden-indices)) |
+| `api/securityconfig`, `api/cache/user/{name}` | shows the secrets of `config.yml` to every admin; forgets one user | shows `**********` for them; forgets every sign-in, so the others sign in again with their next request (23.9.0) |
 
 | `_termvectors`, `_mtermvectors` | read stored term vectors if a field has them; 500 for another `version`; a `filter` that is no object never gets an answer | the text is split again; 409 for another `version`; a 400 for that `filter`; 403 for a user whose role hides documents or fields (14.5.0) |

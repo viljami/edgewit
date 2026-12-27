@@ -1,8 +1,11 @@
 //! Java date patterns.
 
+use std::fmt::Write;
+
 use rstest::rstest;
 
 use super::{Locale, Parsed, Pattern, PatternError};
+use crate::{aggs::zone::Zone, date_format::Fill, moment::Moment};
 
 #[rstest]
 #[case(
@@ -30,7 +33,12 @@ fn dates_are_written_as_java_writes_them(
     #[case] offset: i64,
     #[case] text: &str,
 ) {
-    assert_eq!(Pattern::new(pattern).unwrap().format(millis, offset), text);
+    assert_eq!(
+        Pattern::new(pattern)
+            .unwrap()
+            .format(millis, &Zone::Fixed(offset)),
+        text
+    );
 }
 
 #[rstest]
@@ -64,14 +72,65 @@ fn dates_are_read_as_java_reads_them(
     assert_eq!(Pattern::new(pattern).unwrap().parse(text), parsed);
 }
 
+/// What OpenSearch 3.10.1 reads with each pattern, alone and as the upper bound of a range.
+#[test]
+fn every_letter_is_read_as_opensearch_reads_it() {
+    let cases: Vec<(String, String, Option<i64>, Option<i64>)> =
+        serde_json::from_str(include_str!("read.json")).unwrap();
+    let mut wrong = String::new();
+    for (pattern, text, start, end) in cases {
+        let Ok(read) = Pattern::compile(&pattern, Locale::ROOT) else {
+            let _ = writeln!(wrong, "{pattern} is refused");
+            continue;
+        };
+        let millis = |fill| read.read(&text, fill).map(|read| read.parsed.utc());
+        let ours = (millis(Fill::Start), millis(Fill::End));
+        if ours != (start, end) {
+            let _ = writeln!(
+                wrong,
+                "{pattern} | {text} | {ours:?}, not {:?}",
+                (start, end)
+            );
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+/// The 6th day of a week is no Friday and no Sunday. Java looks at the two in the order of a map with random hashes, so
+/// OpenSearch refuses such a date after about three of four starts, and reads the number after the others.
 #[rstest]
-#[case::quarter("yyyy QQQ")]
-#[case::week_year("YYY")]
-#[case::weekday("ee")]
-#[case::offset_with_seconds("XXXX")]
-#[case::offset_with_seconds_and_no_zulu("xxxx")]
-fn letters_edgewit_does_not_handle_are_refused(#[case] pattern: &str) {
-    assert!(Pattern::new(pattern).is_none());
+fn two_weekdays_have_to_be_one(
+    #[values("E", "eee", "ccc")] letters: &str,
+    #[values(("Fri", None), ("Sun", None), ("Sat", Some(1_720_224_000_000)))] day: (
+        &str,
+        Option<i64>,
+    ),
+) {
+    let read = root(
+        &format!("YYYY-ww-e {letters}"),
+        &format!("2024-27-6 {}", day.0),
+    );
+    assert_eq!(read, day.1);
+}
+
+/// What OpenSearch 3.10.1 writes with each pattern in UTC, and its Java 25 in other zones.
+#[test]
+fn every_letter_is_written_as_opensearch_writes_it() {
+    let cases: Vec<(String, i64, u32, String, String)> =
+        serde_json::from_str(include_str!("write.json")).unwrap();
+    let mut wrong = String::new();
+    for (pattern, millis, nanos, zone, text) in cases {
+        let zone = match zone.as_str() {
+            "+01:02:03" => Zone::Fixed(3_723_000),
+            id => Zone::parse(id).unwrap(),
+        };
+        let ours = Pattern::compile(&pattern, Locale::ROOT)
+            .map(|pattern| pattern.write(Moment { millis, nanos }, &zone));
+        if ours.as_ref() != Ok(&text) {
+            let _ = writeln!(wrong, "{pattern} | {millis} | {ours:?}, not {text}");
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong}");
 }
 
 /// Epoch milliseconds of `text` read with `pattern` as a mapping reads it; `None` when it does not match.
@@ -163,7 +222,7 @@ fn dates_are_written_as_mappings_write_them(
     #[case] text: &str,
 ) {
     let pattern = Pattern::compile(pattern, Locale::ROOT).unwrap();
-    assert_eq!(pattern.format(millis, 0), text);
+    assert_eq!(pattern.format(millis, &Zone::UTC), text);
 }
 
 #[rstest]
@@ -178,9 +237,16 @@ fn dates_are_written_as_mappings_write_them(
     "SSSSSSSSSS",
     PatternError::Invalid("Minimum width must be from 0 to 9 inclusive but was 10".to_owned())
 )]
-#[case::weeks_of_one_letter_years("Y-w", PatternError::Unsupported)]
-#[case::era("yyyy G", PatternError::Unsupported)]
-#[case::zone_name("yyyy z", PatternError::Unsupported)]
+#[case::one_v("V", PatternError::Invalid("Pattern letter count must be 2: V".to_owned()))]
+#[case::two_o("OO", PatternError::Invalid("Pattern letter count must be 1 or 4: O".to_owned()))]
+#[case::two_c("cc", PatternError::Invalid("Invalid pattern \"cc\"".to_owned()))]
+#[case::twenty_digits(
+    "yyyyyyyyyyyyyyyyyyyy",
+    PatternError::Invalid("The minimum width must be from 1 to 19 inclusive but was 20".to_owned())
+)]
+#[case::zone_name("yyyy zzzz", PatternError::Unsupported)]
+#[case::zone_without_a_season("yyyy v", PatternError::Unsupported)]
+#[case::part_of_a_day("yyyy h B", PatternError::Unsupported)]
 fn patterns_java_refuses_or_edgewit_lacks(#[case] pattern: &str, #[case] error: PatternError) {
     assert_eq!(Pattern::compile(pattern, Locale::ROOT), Err(error));
 }
@@ -218,7 +284,7 @@ fn locale(tag: &str) -> Locale {
 fn names_are_those_of_the_locale(#[case] tag: &str, #[case] shown: &str) {
     let pattern = Pattern::compile("MMM MMMM EEE EEEE a", locale(tag)).unwrap();
     // 2024-08-04T12:00:00Z
-    assert_eq!(pattern.format(1_722_772_800_000, 0), shown);
+    assert_eq!(pattern.format(1_722_772_800_000, &Zone::UTC), shown);
 }
 
 #[rstest]
@@ -246,7 +312,7 @@ fn the_longest_name_is_read() {
     let pattern = Pattern::compile("d MMM yyyy", locale("vi")).unwrap();
     let months = [1, 10, 11, 12].map(|month| {
         let millis = pattern.parse(&format!("2 thg {month} 2024")).unwrap().utc();
-        Pattern::new("M").unwrap().format(millis, 0)
+        Pattern::new("M").unwrap().format(millis, &Zone::UTC)
     });
     assert_eq!(months, ["1", "10", "11", "12"]);
 }
@@ -263,7 +329,7 @@ fn weeks_are_those_of_the_country(#[case] tag: &str, #[case] shown: &str) {
     let days = Pattern::new("yyyy-MM-dd").unwrap();
     let weeks = ["2023-12-31", "2021-01-01", "2024-12-29", "2024-01-01"].map(|day| {
         let millis = days.parse(day).unwrap().utc();
-        let week = pattern.format(millis, 0);
+        let week = pattern.format(millis, &Zone::UTC);
         assert_eq!(pattern.parse(&week).unwrap().utc(), millis, "{week}");
         week
     });
@@ -281,6 +347,25 @@ fn a_week_is_its_first_day(#[case] tag: &str, #[case] week: &str, #[case] day: O
     let days = Pattern::new("yyyy-MM-dd").unwrap();
     let read = pattern
         .parse(week)
-        .map(|parsed| days.format(parsed.utc(), 0));
+        .map(|parsed| days.format(parsed.utc(), &Zone::UTC));
     assert_eq!(read.as_deref(), day);
+}
+
+/// Java knows a zone's short names in every language, Edgewit those in English.
+#[rstest]
+#[case::root("und", true)]
+#[case::english("en-GB", true)]
+#[case::finnish("fi", false)]
+fn short_zone_names_are_english(#[case] tag: &str, #[case] is_read: bool) {
+    assert_eq!(Pattern::compile("z", locale(tag)).is_ok(), is_read);
+}
+
+/// Java writes `EEST`; Edgewit has no such names to write.
+#[test]
+fn a_zone_without_a_name_is_written_as_its_offset() {
+    let written = Pattern::compile("z VV", Locale::ROOT)
+        .unwrap()
+        .format(1_746_493_445_000, &Zone::parse("Europe/Helsinki").unwrap());
+
+    assert_eq!(written, "GMT+03:00 Europe/Helsinki");
 }

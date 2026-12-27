@@ -1,0 +1,5 @@
+---
+source: crates/edgewit-e2e/tests/compat/percolate_as_text.rs
+expression: said
+---
+illegal_argument_exception Can't update non dynamic settings [[index.percolator.map_unmapped_fields_as_text]] for open indices [[

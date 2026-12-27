@@ -116,8 +116,9 @@ fn a_text_that_is_no_date_is_the_parsers_error(dates: Items) {
     let error = dates
         .search(&json!({"query": {"term": {"n": "x"}}}))
         .unwrap_err();
-    let cause = error.detail.unwrap().cause.unwrap();
-    assert_eq!(cause.kind, ErrorKind::ParseException);
+    let shard = error.detail.unwrap().cause.unwrap();
+    let parser = shard.detail.unwrap().cause.unwrap();
+    assert_eq!(parser.kind, ErrorKind::ParseException);
 }
 
 #[rstest]

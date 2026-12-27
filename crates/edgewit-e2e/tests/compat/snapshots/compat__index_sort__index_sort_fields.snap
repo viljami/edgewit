@@ -1,0 +1,59 @@
+---
+source: crates/edgewit-e2e/tests/compat/index_sort.rs
+expression: answers
+---
+{
+  "_doc": "illegal_argument_exception: unknown index sort field:[_doc]",
+  "_id": "illegal_argument_exception: invalid index sort field:[_id]",
+  "_score": "illegal_argument_exception: unknown index sort field:[_score]",
+  "a": {
+    "field": "a"
+  },
+  "b": {
+    "field": "b"
+  },
+  "c": "illegal_argument_exception: invalid index sort field:[c]",
+  "d": {
+    "field": "d"
+  },
+  "dn": {
+    "field": "dn"
+  },
+  "f": {
+    "field": "f"
+  },
+  "g": "illegal_argument_exception: can't sort on geo_point field without using specific sorting feature, like geo_distance",
+  "hf": "illegal_argument_exception: invalid index sort field:[hf]",
+  "ip": {
+    "field": "ip"
+  },
+  "k": {
+    "field": "k"
+  },
+  "l": {
+    "field": "l"
+  },
+  "n": {
+    "field": "n"
+  },
+  "nd": "illegal_argument_exception: docvalues not found for index sort field:[nd] <- illegal_argument_exception: Can't load fielddata on [nd] because fielddata is unsupported on fields of type [long]. Use doc values instead.",
+  "ne": "illegal_argument_exception: unknown index sort field:[ne]",
+  "ne.n": "illegal_argument_exception: index sorting on nested fields is not supported: found nested sort field [ne.n] in [INDEX]",
+  "o": "illegal_argument_exception: unknown index sort field:[o]",
+  "o.n": {
+    "field": "o.n"
+  },
+  "r": "illegal_argument_exception: invalid index sort field:[r]",
+  "sf": "illegal_argument_exception: invalid index sort field:[sf]",
+  "t": "illegal_argument_exception: docvalues not found for index sort field:[t] <- illegal_argument_exception: Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [t] in order to load field data by uninverting the inverted index. Note that this can use significant memory.",
+  "t.k": {
+    "field": "t.k"
+  },
+  "tc": {
+    "field": "tc"
+  },
+  "tf": "illegal_argument_exception: invalid index sort field:[tf]",
+  "ul": "illegal_argument_exception: invalid index sort field:[ul]",
+  "w": "illegal_argument_exception: invalid index sort field:[w]",
+  "zz": "illegal_argument_exception: unknown index sort field:[zz]"
+}

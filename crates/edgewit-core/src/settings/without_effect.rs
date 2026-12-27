@@ -1,13 +1,15 @@
 //! The settings clients, log shippers and their templates send that change nothing in Edgewit (ADR 0104): each is
 //! checked and refused as OpenSearch does, stored, and shown again. None of them can change an answer: they tune how
 //! OpenSearch stores its files, or when. [`HIDDEN`] (ADR 0110), [`ROUTING_SHARDS`] (ADR 0097) and
-//! [`SEARCH_PIPELINE`] (ADR 0228) are kept with them, and do have an effect; so are those of vectors ([`knn`]), and
-//! [`DEFAULT_FIELD`] and [`HIGHLIGHTED`] (ADR 0237).
+//! [`SEARCH_PIPELINE`] (ADR 0228) are kept with them, and do have an effect; so are those of vectors ([`knn`]),
+//! those of files and merges ([`storage`]), of the slow logs ([`slow_logs`]), of queries
+//! ([`queries`]), and [`DEFAULT_FIELD`] and [`HIGHLIGHTED`] (ADR 0237).
 
 use std::time::Duration;
 
 use super::{
-    IndexSettings, at_least, boolean, default_fields::DEFAULT_FIELD, knn, time::time_at_least,
+    IndexSettings, at_least, boolean, default_fields::DEFAULT_FIELD, knn, queries, slow_logs,
+    storage, time::time_at_least,
 };
 use crate::error::IndexError;
 
@@ -18,7 +20,7 @@ const DURABILITY: &str = "index.translog.durability";
 const SYNC_INTERVAL: &str = "index.translog.sync_interval";
 const MIN_SYNC_INTERVAL: Duration = Duration::from_millis(100);
 /// Kept here to be shown as given; [`IndexSettings::placement`] says what it does.
-const ROUTING_SHARDS: &str = "index.number_of_routing_shards";
+pub(super) const ROUTING_SHARDS: &str = "index.number_of_routing_shards";
 /// The order indices recover in.
 const PRIORITY: &str = "index.priority";
 /// Only `false`, the default: `true` refuses updates and deletes in OpenSearch.
@@ -37,7 +39,16 @@ const SCRIPT_FIELDS: &str = "index.max_script_fields";
 /// Whether wildcards skip the index ([`IndexSettings::hidden`]).
 pub const HIDDEN: &str = "index.hidden";
 
+/// Marks the index of a feature store ([`IndexSettings::ltr_store`]).
+const LTR_STORE: &str = "index.ltrstore_version";
+
 impl IndexSettings {
+    /// `index.ltrstore_version`, which the index of a feature store has (ADR 0347).
+    #[must_use]
+    pub fn ltr_store(&self) -> Option<u64> {
+        self.without_effect.get(LTR_STORE)?.parse().ok()
+    }
+
     /// `index.hidden`: a wildcard skips the index unless the request asks for hidden ones (ADR 0110).
     #[must_use]
     pub fn hidden(&self) -> bool {
@@ -63,6 +74,9 @@ impl IndexSettings {
 pub(super) fn is_known(key: &str) -> bool {
     is_fixed(key)
         || knn::is_known(key)
+        || storage::is_known(key)
+        || slow_logs::is_known(key)
+        || queries::is_known(key)
         || [
             DURABILITY,
             SYNC_INTERVAL,
@@ -79,7 +93,7 @@ pub(super) fn is_known(key: &str) -> bool {
 
 /// Whether `key` is one of these settings and fixed at creation.
 pub(super) fn is_fixed(key: &str) -> bool {
-    [CODEC, ROUTING_SHARDS, APPEND_ONLY].contains(&key) || knn::is_fixed(key)
+    [CODEC, ROUTING_SHARDS, APPEND_ONLY, LTR_STORE].contains(&key) || knn::is_fixed(key)
 }
 
 /// Checks `value` as OpenSearch does.
@@ -101,9 +115,14 @@ pub(super) fn check(key: &str, value: &str) -> Result<(), IndexError> {
         }
         SYNC_INTERVAL => time_at_least(key, value, MIN_SYNC_INTERVAL).map(drop),
         ROUTING_SHARDS | HIGHLIGHTED => at_least(key, value, 1).map(drop),
-        PRIORITY | REFRESH_LISTENERS | SCRIPT_FIELDS => at_least(key, value, 0).map(drop),
+        PRIORITY | REFRESH_LISTENERS | SCRIPT_FIELDS | LTR_STORE => {
+            at_least(key, value, 0).map(drop)
+        }
         HIDDEN => boolean(value).map(drop),
         key if knn::is_known(key) => knn::check(key, value),
+        key if storage::is_known(key) => storage::check(key, value),
+        key if slow_logs::is_known(key) => slow_logs::check(key, value),
+        key if queries::is_known(key) => queries::check(key, value),
         APPEND_ONLY if boolean(value)? => Err(IndexError::illegal_argument(format!(
             "[{APPEND_ONLY}] is not supported by Edgewit"
         ))),

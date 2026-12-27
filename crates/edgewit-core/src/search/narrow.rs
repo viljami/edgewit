@@ -5,8 +5,9 @@
 use std::{borrow::Cow, collections::BTreeMap};
 
 use super::{
+    given,
     query::{self, Bool, Query},
-    request::SearchRequest,
+    request::{SearchRequest, one_value, unknown_key},
 };
 use crate::{
     catalog::Catalog,
@@ -111,6 +112,10 @@ impl SearchRequest {
         if self.narrow.terminate_after.is_some() {
             return Some(stopped);
         }
+        // A `hybrid` always collects its matches.
+        if self.hybrid.is_some() {
+            return None;
+        }
         let counts = self.track_total_hits.is_some() && self.narrow.filters();
         (self.size == 0 && self.aggs.is_some() && !counts).then_some(true)
     }
@@ -125,15 +130,15 @@ pub fn read(narrow: &mut Narrow, field: &Field) -> Result<bool, IndexError> {
     match field.name.as_str() {
         "post_filter" => {
             if field.value.fields().is_none() {
-                return Err(super::request::unknown_key(field));
+                return Err(unknown_key(field));
             }
             narrow.post_filter = Some(query::parse(&field.value)?);
         }
-        "min_score" => narrow.min_score = Some(number(field)?),
+        "min_score" => narrow.min_score = Some(given::float(one_value(field)?)?),
         "terminate_after" => {
-            let limit = number::<f64>(field)?;
+            let limit = given::int(one_value(field)?)?;
             // No document is taken for a number below zero, and 0 is no limit.
-            narrow.terminate_after = (limit.trunc() != 0.0).then(|| whole(limit));
+            narrow.terminate_after = (limit != 0).then(|| limit.try_into().unwrap_or(0));
         }
         "indices_boost" => narrow.indices_boost = boosts(field)?,
         _ => return Ok(false),
@@ -141,29 +146,15 @@ pub fn read(narrow: &mut Narrow, field: &Field) -> Result<bool, IndexError> {
     Ok(true)
 }
 
-/// `limit` without its fraction, 0 when it is below zero.
-fn whole(limit: f64) -> u64 {
-    format!("{:.0}", limit.trunc()).parse().unwrap_or(0)
-}
-
-/// A number, or a text that holds one.
-fn number<T: std::str::FromStr>(field: &Field) -> Result<T, IndexError> {
-    let text = match &field.value.kind {
-        Kind::Number(number) => number.to_string(),
-        Kind::String(text) => text.clone(),
-        _ => return Err(super::request::unknown_key(field)),
-    };
-    text.trim()
-        .parse()
-        .map_err(|_| IndexError::number_format(&text))
-}
-
 /// `indices_boost`: an object, or a list of objects with one index each.
 fn boosts(field: &Field) -> Result<Vec<(String, f32)>, IndexError> {
     match &field.value.kind {
-        Kind::Object(names) => names.iter().map(boost).collect(),
+        Kind::Object(names) => names
+            .iter()
+            .map(|field| Ok((field.name.clone(), given::float(one_value(field)?)?)))
+            .collect(),
         Kind::Array(items) => items.iter().map(one_boost).collect(),
-        _ => Err(super::request::unknown_key(field)),
+        _ => Err(unknown_key(field)),
     }
 }
 

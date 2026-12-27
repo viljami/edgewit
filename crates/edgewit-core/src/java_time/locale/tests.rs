@@ -67,7 +67,7 @@ fn language_tags(#[case] given: &str, #[case] shown: Option<&str>) {
 fn every_name_is_there() {
     assert_eq!(TABLE.languages.len(), 188);
     assert_eq!(TABLE.countries.len(), 249);
-    assert_eq!(TABLE.names.len(), 394);
+    assert_eq!(TABLE.names.len(), 413);
     assert!(
         SETS.iter()
             .all(|set| TABLE.names.values().any(|names| *names == set))

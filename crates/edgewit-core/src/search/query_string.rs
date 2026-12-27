@@ -3,21 +3,25 @@
 //! `multi_match` for terms and phrases, `wildcard` for patterns, `range`, `exists` and `bool`.
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/query-string/>
 
-use serde_json::Value;
-
 use super::{
     aliased,
     compile::{Context, compile, shard_error},
-    full_text::{LongSynonyms, no_null, text},
-    fuzzy, limits,
+    full_text::{LongSynonyms, flag, no_null, text},
+    fuzzy, given, limits,
     multi_match::{self, Type},
     outside,
     query::{Query, boost, object, unsupported},
-    refused::Refused,
+    refused::{Refused, Why},
     rewrite::Method,
     simple_query_string::{flags::Flags, syntax as simple},
+    uncreated,
 };
-use crate::{aggs::zone::Zone, error::IndexError, json_tree::Node as JsonNode, mapping::Mappings};
+use crate::{
+    aggs::zone::Zone,
+    error::{ErrorKind, IndexError},
+    json_tree::{Field, Kind, Node as JsonNode},
+    mapping::Mappings,
+};
 
 pub mod ast;
 mod comparison;
@@ -30,6 +34,9 @@ use expand::Expander;
 use gone::Gone;
 use syntax::{IsGone, Node, Occur, Operator};
 
+/// Why a pattern cannot start with a wildcard when `allow_leading_wildcard` is `false`.
+const LEADING_WILDCARD: &str = "'*' or '?' not allowed as first character in WildcardQuery";
+
 /// A `query_string` query.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QueryString {
@@ -40,8 +47,8 @@ pub struct QueryString {
     pub listed: bool,
     pub default_operator: Operator,
     pub analyzer: Option<String>,
-    /// The analyzer for the phrases in the string, when it is not `analyzer`.
-    pub quote_analyzer: Option<String>,
+    /// What holds for the phrases in the string alone.
+    pub quoted: Box<Quoted>,
     pub lenient: Option<bool>,
     pub allow_leading_wildcard: bool,
     pub minimum_should_match: Option<String>,
@@ -62,6 +69,15 @@ pub struct QueryString {
     pub kind: Type,
 }
 
+/// What holds for the phrases of a query alone.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Quoted {
+    /// Their analyzer, in place of the query's.
+    pub analyzer: Option<String>,
+    /// The ending of the fields that they are searched in, where there are such.
+    pub field_suffix: Option<String>,
+}
+
 impl QueryString {
     /// The query `q=` stands for, with `df` and `default_operator` from the URL.
     #[must_use]
@@ -74,7 +90,7 @@ impl QueryString {
             listed: false,
             default_operator: operator,
             analyzer: None,
-            quote_analyzer: None,
+            quoted: Box::default(),
             lenient: None,
             allow_leading_wildcard: true,
             minimum_should_match: None,
@@ -111,26 +127,29 @@ impl QueryString {
 pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
     let mut parsed = QueryString::from_url("", None, Operator::Or);
     let (mut query, mut is_escaped) = (None, false);
-    let (mut rewrite, mut fuzzy_rewrite) = (None, None);
+    let (mut rewrite, mut fuzzy_rewrite, mut default_field) = (None, None, None);
     for param in object("query_string", body)? {
         let value = no_null("query_string", param)?;
         match param.name.as_str() {
-            "query" => query = Some(text(value)),
-            "default_field" => parsed.fields = vec![(text(value), 1.0)],
+            "query" => query = Some(only_text("query_string", param)?),
+            "default_field" => default_field = Some(text(value)),
             "fields" => {
                 parsed.fields = multi_match::field_list("query_string", value)?;
                 parsed.listed = true;
             }
-            "default_operator" => parsed.default_operator = operator(&text(value))?,
+            "default_operator" => {
+                parsed.default_operator =
+                    operator(&text(value)).map_err(|error| error.read_at(value.pos))?;
+            }
             "analyzer" => parsed.analyzer = Some(text(value)),
-            "quote_analyzer" => parsed.quote_analyzer = Some(text(value)),
-            "lenient" => parsed.lenient = Some(value.to_value() == Value::Bool(true)),
+            "quote_analyzer" => parsed.quoted.analyzer = Some(text(value)),
+            "lenient" => parsed.lenient = Some(flag(value)?),
             "allow_leading_wildcard" => {
-                parsed.allow_leading_wildcard = value.to_value() != Value::Bool(false);
+                parsed.allow_leading_wildcard = flag(value)?;
             }
             "minimum_should_match" => parsed.minimum_should_match = Some(text(value)),
             "type" => parsed.kind = multi_match::kind(value)?,
-            "tie_breaker" => parsed.tie_breaker = text(value).parse().ok(),
+            "tie_breaker" => parsed.tie_breaker = Some(given::float(value)?),
             "phrase_slop" => parsed.phrase_slop = super::full_text::slop("query_string", value)?,
             "auto_generate_synonyms_phrase_query" => {
                 parsed.long_synonyms = super::full_text::long_synonyms(value)?;
@@ -143,15 +162,16 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
                 let name = param.name.trim_start_matches("fuzzy_");
                 parsed.fuzzy.set("query_string", name, value)?;
             }
-            "_name"
-            | "analyze_wildcard"
-            | "enable_position_increments"
-            | "max_determinized_states"
-            | "quote_field_suffix" => {}
+            "analyze_wildcard" | "enable_position_increments" => drop(flag(value)?),
+            "max_determinized_states" => most_states(value)?,
+            "quote_field_suffix" => {
+                parsed.quoted.field_suffix = Some(only_text("query_string", param)?);
+            }
+            "_name" => {}
             "rewrite" => rewrite = Some(Method::parse(&text(value))),
             "fuzzy_rewrite" => fuzzy_rewrite = Some(Method::parse(&text(value))),
-            "escape" => is_escaped = value.to_value() == Value::Bool(true),
-            "time_zone" => parsed.zone = Some(Zone::of_query(&text(value))?),
+            "escape" => is_escaped = flag(value)?,
+            "time_zone" => parsed.zone = Some(Zone::parsed(&text(value))?),
             _ => return Err(unsupported("query_string", param)),
         }
     }
@@ -161,6 +181,12 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
             body.end,
         ));
     };
+    if let Some(field) = default_field {
+        if !parsed.fields.is_empty() {
+            return Ok(Refused::because(Why::Fields));
+        }
+        parsed.fields = vec![(field, 1.0)];
+    }
     parsed.query = if is_escaped { escaped(&query) } else { query };
     match (fuzzy_rewrite.transpose(), rewrite.transpose()) {
         (Ok(fuzzy), Ok(rewrite)) => {
@@ -169,7 +195,18 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
         }
         (Err(reason), _) | (_, Err(reason)) => return Ok(Refused::query(None, reason)),
     }
+    if let Some(reason) = multi_match::too_high(parsed.tie_breaker) {
+        return Ok(Refused::query(None, reason));
+    }
     Ok(Query::QueryString(parsed))
+}
+
+/// The text to search for, no list and no object.
+pub(super) fn only_text(query: &str, param: &Field) -> Result<String, IndexError> {
+    if let Kind::Array(_) | Kind::Object(_) = param.value.kind {
+        return Err(unsupported(query, param));
+    }
+    Ok(text(&param.value))
 }
 
 /// `text` without the syntax in it, as Lucene's `QueryParserBase.escape` writes it.
@@ -241,22 +278,39 @@ pub fn expand(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexErro
     Ok(expanded)
 }
 
+/// The error for the text of a `query_string` that cannot be read. OpenSearch gives its parser's reason as the cause:
+/// Edgewit gives it where the words are the same, and adds the reasons for its own refusals.
+fn unparsed(ctx: &Context<'_>, text: &str, why: String) -> IndexError {
+    let reason = format!("Failed to parse query [{text}]");
+    if why.contains("by Edgewit") {
+        return shard_error(ctx, format!("{reason}: {why}"));
+    }
+    let error = shard_error(ctx, reason);
+    if why != LEADING_WILDCARD {
+        return error;
+    }
+    let syntax = |why: String| IndexError::of(ErrorKind::SyntaxException, why);
+    let cause = syntax(format!("Cannot parse '{text}': {why}")).with_caused_by(syntax(why));
+    error.with_caused_by(cause)
+}
+
 /// [`expand`] for what the objects of `nested` fields may match.
 ///
 /// # Errors
 ///
 /// Those of [`expand`].
 pub fn expand_inside(ctx: &Context<'_>, query: &QueryString) -> Result<Query, IndexError> {
-    // OpenSearch puts the parser's reason in a `caused_by` that Edgewit does not show, so only Edgewit's own refusals
-    // add theirs to OpenSearch's reason.
-    let failed = |why: String| {
-        let reason = if why.contains("by Edgewit") {
-            format!("Failed to parse query [{}]: {why}", query.query)
-        } else {
-            format!("Failed to parse query [{}]", query.query)
+    let lenient;
+    let query = if ctx.rules.lenient && query.lenient.is_none() && query.simple.is_none() {
+        lenient = QueryString {
+            lenient: Some(true),
+            ..query.clone()
         };
-        shard_error(ctx, reason)
+        &lenient
+    } else {
+        query
     };
+    let failed = |why: String| unparsed(ctx, &query.query, why);
     let kind = if query.simple.is_some() {
         "simple_query_string"
     } else {
@@ -264,7 +318,7 @@ pub fn expand_inside(ctx: &Context<'_>, query: &QueryString) -> Result<Query, In
     };
     for (param, name) in [
         ("analyzer", &query.analyzer),
-        ("quote_analyzer", &query.quote_analyzer),
+        ("quote_analyzer", &query.quoted.analyzer),
     ] {
         if let Some(name) = name {
             super::text::named_analyzer(ctx, kind, param, name)?;
@@ -276,7 +330,7 @@ pub fn expand_inside(ctx: &Context<'_>, query: &QueryString) -> Result<Query, In
         runs: &|query| compile(query, ctx).is_ok(),
     };
     let clauses = clauses(&expander).map_err(|why| match query.simple {
-        Some(_) => shard_error(ctx, format!("failed to create query: {why}")),
+        Some(_) => uncreated::refused(ctx, why),
         None => failed(why),
     })?;
     let widest = ast::widest(&clauses);
@@ -314,6 +368,17 @@ pub fn outline(mappings: &Mappings, query: &QueryString) -> Option<Query> {
     let mut outline = expander.group(&clauses, None, 1.0).ok()?;
     aliased::rename(&mut outline, mappings, None);
     Some(outline)
+}
+
+/// Checks `max_determinized_states`, which Edgewit needs no limit for.
+fn most_states(node: &JsonNode) -> Result<(), IndexError> {
+    let most = given::int(node)?;
+    if most < 0 {
+        return Err(IndexError::illegal_argument(format!(
+            "[query_string] max_determinized_states cannot be negative but was [{most}]"
+        )));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

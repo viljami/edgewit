@@ -1,18 +1,24 @@
-//! `if_seq_no`, `if_primary_term` and `retry_on_conflict` in a URL (ADR 0105).
+//! `if_seq_no`, `if_primary_term` and `retry_on_conflict` in a URL (ADR 0105), with `version`, `version_type` and
+//! `require_alias` (ADR 0303).
 
 use edgewit_core::{error::IndexError, if_match::IfMatch, java_number};
 
+use super::wanted;
 use crate::{error::OpenSearchError, params};
 
 /// The parameters of a conditional write of one document.
-pub(crate) const PARAMS: &[&str] = &["if_seq_no", "if_primary_term"];
+pub(crate) const PARAMS: &[&str] = &["if_seq_no", "if_primary_term", "version", "version_type"];
+
+/// Whether an index request must go through an alias.
+pub(crate) const REQUIRE_ALIAS: &str = "require_alias";
 
 /// How often `_update` tries again after a conflict.
 pub(crate) const RETRY: &str = "retry_on_conflict";
 
 /// The condition in `query`; whether it is complete is for the request to check.
 pub(crate) fn parse(query: &[(String, String)]) -> Result<IfMatch, OpenSearchError> {
-    let mut if_match = IfMatch::default();
+    let mut if_match = IfMatch::at(wanted::version(query)?);
+    if_match.alias_only = params::boolean(query, REQUIRE_ALIAS)?.unwrap_or_default();
     if let Some(seq_no) = number(query, PARAMS[0], "long")? {
         if_match.set_seq_no(seq_no)?;
     }

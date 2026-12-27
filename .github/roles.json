@@ -78,6 +78,7 @@
         "docker-entrypoint.sh",
         ".dockerignore",
         "docs/*",
+        "site/*",
         "README.md"
       ],
       "deny": [

@@ -57,6 +57,7 @@ fn meta_takes_texts(#[case] value: Value, #[case] shown: &str) {
 #[case::positions(json!({"type": "text", "index_options": "positions"}), json!({"type": "text"}))]
 #[case::offsets(json!({"type": "text", "index_options": "offsets"}), json!({"type": "text", "index_options": "offsets"}))]
 #[case::documents(json!({"type": "keyword", "index_options": "docs"}), json!({"type": "keyword"}))]
+#[case::no_place(json!({"type": "xy_point", "null_value": null}), json!({"type": "xy_point"}))]
 #[case::options_of_a_number(json!({"type": "long", "index_options": "nope"}), json!({"type": "long"}))]
 #[case::weight(json!({"type": "boolean", "boost": "1.0"}), json!({"type": "boolean"}))]
 #[case::weight_of_a_number(json!({"type": "long", "boost": 2}), json!({"type": "long"}))]

@@ -6,6 +6,8 @@ description: Ask a search what each of its parts took, and find the clause to ch
 Since 9.0.0, `"profile": true` in a search tells what each clause, aggregation and fetch took on every shard. The answer
 has OpenSearch's form, so tools that draw it work with Edgewit too.
 
+If you do not know yet which search is slow, let the [slow log](../configuration/#find-slow-searches-and-writes) find it.
+
 ```bash
 curl 'localhost:9200/shop/_search?filter_path=profile' -H 'content-type: application/json' -d '{
   "profile": true,
@@ -16,6 +18,8 @@ curl 'localhost:9200/shop/_search?filter_path=profile' -H 'content-type: applica
   "aggs": {"shops": {"terms": {"field": "shop"}}}
 }'
 ```
+
+A search that is slow because it reads a lot can [run while you do something else](../long-searches/).
 
 ## The query
 
@@ -48,6 +52,28 @@ about almost every document.
 - `searches[].rewrite_time`: building the query.
 - `aggregations`: each one with `collect_count`, the documents it read. Its time includes the aggregations inside it.
 - `fetch`: reading and showing the hits of the page, highlights included.
+
+## Buckets in buckets
+
+A `terms` with many values shows a few of them, and Edgewit collects what is inside for those alone. A million documents,
+with 1,000 keywords and 1,000 numbers:
+
+| Inside the 10 most common keywords | Time | When every bucket is filled |
+|---|---|---|
+| `avg` of the number | 10 ms | 60 ms |
+| `cardinality` of the number | 12 ms | 324 ms |
+| `terms` of the number, `terms` of the keyword in it | 17 ms | 1,322 ms |
+
+Edgewit fills every bucket when it has to:
+
+- the index, or the pattern that you search, has more than one shard
+- `order` names an aggregation inside
+- `missing`, `include`, `exclude` or `min_doc_count: 0`
+- a field with several values in a document, or a number with fractions
+- an `auto_date_histogram` or a `sampler` inside
+
+If you need one of these, ask in two searches: first the `terms` alone, then what is inside with a query on the values
+that you chose.
 
 ## Which page searches the most
 

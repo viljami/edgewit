@@ -98,9 +98,9 @@ fn refresh_interval_is_stored() {
     "Failed to parse value [x] for setting [index.number_of_replicas]"
 )]
 #[case::hidden_alias(
-    r#"{"aliases":{"a":{"is_hidden":true}}}"#,
+    r#"{"aliases":{"a":{"is_hidden":1}}}"#,
     ErrorKind::IllegalArgumentException,
-    "alias setting [is_hidden] is not supported by Edgewit"
+    "Failed to parse value [1] as only [true] or [false] are allowed."
 )]
 #[case::alias_name(
     r#"{"aliases":{"_a":{}}}"#,

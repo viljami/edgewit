@@ -1,15 +1,19 @@
 //! The header of a search in a `_msearch`: its indices and options. The security layer reads the indices here too, so that
 //! it checks those that are searched.
 
+use std::time::Duration;
+
 use edgewit_core::{error::IndexError, ingest::java, units};
 use serde_json::{Map, Value, json};
 
-/// Flags without an effect here, and what OpenSearch calls one whose value is wrong.
+use crate::search::{cancel, phases};
+
+/// The flags, of which only `phase_took` has an effect here, and what OpenSearch calls one whose value is wrong.
 const FLAGS: [(&str, Option<&str>); 4] = [
     ("request_cache", Some("request_cache")),
     ("allow_partial_search_results", Some("null")),
     ("ccs_minimize_roundtrips", None),
-    ("phase_took", None),
+    (phases::PARAM, None),
 ];
 
 /// The index options, which `_search` takes from its URL.
@@ -23,10 +27,8 @@ const OTHERS: [&str; 7] = [
     "preference",
     "routing",
     "expand_wildcards",
-    CANCEL,
+    cancel::PARAM,
 ];
-
-const CANCEL: &str = "cancel_after_time_interval";
 
 /// What the header of a search says.
 #[derive(Debug, PartialEq, Eq)]
@@ -40,6 +42,10 @@ pub struct Header {
     pub search_type: Option<String>,
     /// Those of [`INDEX_OPTIONS`] it gives, as `_search` has them in its URL.
     pub options: Vec<(String, String)>,
+    /// How long it may take before it fails.
+    pub limit: Option<Duration>,
+    /// Whether its answer says how long each phase took.
+    pub phases: bool,
 }
 
 /// Reads the header `line` of a search in a request on the indices `default`.
@@ -53,6 +59,12 @@ pub fn read(line: &str, default: &str) -> Result<Header, IndexError> {
     } else {
         serde_json::from_str(line)
             .map_err(|err| IndexError::parse(format!("Failed to parse header: {err}")))?
+    };
+    let header = match header {
+        // OpenSearch passes over them.
+        Value::Null => json!({}),
+        Value::Array(items) if items.is_empty() => json!({}),
+        other => other,
     };
     let Some(header) = header.as_object() else {
         return Err(IndexError::illegal_argument("the header must be an object"));
@@ -73,12 +85,15 @@ pub fn read(line: &str, default: &str) -> Result<Header, IndexError> {
             check(&text, called)?;
         }
     }
-    // A number is one of milliseconds.
-    if !header.get(CANCEL).is_some_and(Value::is_number)
-        && let Some(limit) = text(header, CANCEL)
-    {
-        units::time_value("XContentMapValues.nodeTimeValue", &limit)?;
-    }
+    let limit = match header.get(cancel::PARAM) {
+        // A number is one of milliseconds.
+        Some(Value::Number(ms)) => ms.as_u64().map(Duration::from_millis),
+        _ => match text(header, cancel::PARAM) {
+            Some(limit) => units::time_value("XContentMapValues.nodeTimeValue", &limit)?,
+            None => cancel::default(),
+        },
+    };
+    let phases = text(header, phases::PARAM).map_or_else(phases::default, |text| text == "true");
     let mut options = Vec::new();
     for name in INDEX_OPTIONS {
         // An empty one leaves the default.
@@ -94,6 +109,8 @@ pub fn read(line: &str, default: &str) -> Result<Header, IndexError> {
         routing: text(header, "routing"),
         search_type: text(header, "search_type"),
         options,
+        limit,
+        phases,
     })
 }
 

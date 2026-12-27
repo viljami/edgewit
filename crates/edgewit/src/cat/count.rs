@@ -12,6 +12,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
+    alias::asked::asks_for,
     alias::{self, Alias},
     engine::Engine,
     search,
@@ -26,6 +27,7 @@ use crate::{
     indices::blocking,
     security::{
         Caller,
+        permitted::Permitted,
         restrictions::{self, Reader},
     },
     state::AppState,
@@ -139,9 +141,10 @@ struct Row {
 pub async fn aliases_all(
     State(engine): State<Arc<Engine>>,
     uri: Uri,
+    permitted: Option<Extension<Permitted>>,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    aliases(engine, None, &uri, &query).await
+    aliases((engine, permitted), None, &uri, &query).await
 }
 
 /// Handles `GET /_cat/aliases/{alias}`: the aliases a comma list of names or `*` patterns matches.
@@ -159,13 +162,14 @@ pub async fn aliases_some(
     State(engine): State<Arc<Engine>>,
     Path(alias): Path<String>,
     uri: Uri,
+    permitted: Option<Extension<Permitted>>,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    aliases(engine, Some(alias), &uri, &query).await
+    aliases((engine, permitted), Some(alias), &uri, &query).await
 }
 
 async fn aliases(
-    engine: Arc<Engine>,
+    (engine, permitted): (Arc<Engine>, Option<Extension<Permitted>>),
     names: Option<String>,
     uri: &Uri,
     query: &[(String, String)],
@@ -178,7 +182,10 @@ async fn aliases(
         .map(|names| names.split(',').map(str::to_owned).collect())
         .unwrap_or_default();
     let mut rows: Vec<Row> = blocking(move || {
-        let metas = engine.catalog().list();
+        let mut metas = engine.catalog().list();
+        if let Some(Extension(Permitted(names))) = permitted {
+            metas.retain(|meta| names.contains(&meta.name));
+        }
         blocks::check(&metas, Level::MetadataRead)?;
         // Every backing index of a data stream shows the aliases of that stream.
         let owners: BTreeMap<_, _> = metas.iter().flat_map(alias::owners).collect();
@@ -195,10 +202,7 @@ async fn aliases(
     })
     .await?;
     rows.retain(|row| {
-        patterns.is_empty()
-            || patterns
-                .iter()
-                .any(|pattern| edgewit_core::catalog::glob_matches(pattern, &row.alias))
+        patterns.is_empty() || asks_for(patterns.iter().map(String::as_str), &row.alias)
     });
     rows.sort_by(|a, b| (&a.alias, &a.index).cmp(&(&b.alias, &b.index)));
     ALIASES.answer(query, &rows, |row, column| {

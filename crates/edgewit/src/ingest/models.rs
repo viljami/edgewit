@@ -1,0 +1,58 @@
+//! Asks models for the processors of ingest pipelines (ADR 0341), from the blocking thread that the pipelines run on.
+
+use std::{fmt, sync::Arc};
+
+use edgewit_core::{
+    engine::Engine,
+    error::{ErrorKind, IndexError},
+    ingest::{models::Models, processor::Target},
+};
+use edgewit_security::Subject;
+use serde_json::{Map, Value};
+use tokio::runtime::Handle;
+
+use crate::{ml::asked, node::Node};
+
+/// The models that a node knows.
+#[derive(Clone)]
+pub(crate) struct Asker(pub Arc<Node>);
+
+impl fmt::Debug for Asker {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Asker")
+    }
+}
+
+impl Asker {
+    /// Asks what `models` waits for, as `caller` when security is on. What goes wrong is the answer of the texts that it
+    /// went wrong for.
+    pub(super) fn ask(&self, models: &mut Models, caller: Option<&Subject>) {
+        match Handle::try_current() {
+            Ok(handle) => handle.block_on(asked::ask(&self.0, models, caller)),
+            Err(none) => {
+                let failed = IndexError::of(ErrorKind::IllegalStateException, none.to_string());
+                for request in models.requests() {
+                    models.answer(request, Err(failed.clone()));
+                }
+            }
+        }
+    }
+}
+
+/// The indices of this node, for processors.
+pub(super) struct Indices<'a>(pub &'a Engine);
+
+impl Target for Indices<'_> {
+    /// `None` too for a document that another node has: its texts are embedded again.
+    fn stored(&self, index: &str, id: &str, routing: Option<&str>) -> Option<Map<String, Value>> {
+        let (_, shard) = self.0.read_index_routed(index, id, routing).ok()?;
+        let stored = shard.get(id).ok()??;
+        serde_json::from_str(&stored.source).ok()
+    }
+
+    fn max_tokens(&self, index: &str) -> usize {
+        super::apply::settings_for(self.0, index)
+            .unwrap_or_default()
+            .max_tokens()
+    }
+}

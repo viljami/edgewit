@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use num_traits::AsPrimitive;
 use tantivy::DocId;
 
-use super::{FieldOptions, Highlight, marker::Token, wrong};
+use super::{FieldOptions, Highlight, marker::Token, params};
 use crate::{
     error::IndexError,
     java_number,
@@ -29,23 +29,16 @@ pub struct Read<'a> {
 ///
 /// OpenSearch's `x_content_parse_exception` for anything else.
 pub fn read(entry: &Field, parser: &str) -> Result<i32, IndexError> {
-    let value = &entry.value;
-    let failed = |what: &str, cause| IndexError::x_content(value.pos, parser, what, cause);
-    let token = match value.kind {
-        Kind::Null => "VALUE_NULL",
-        Kind::Bool(_) => "VALUE_BOOLEAN",
+    match entry.value.kind {
         Kind::Number(_) | Kind::String(_) => {
-            let text = value.as_text();
-            let Some(number) = java_number::parse_double(&text) else {
-                let what = format!("failed to parse field [{PARAM}]");
-                return Err(failed(&what, Some(IndexError::number_format(&text))));
-            };
-            return Ok(number.as_());
+            let text = entry.value.as_text();
+            let number = java_number::parse_double(&text);
+            let number = number
+                .ok_or_else(|| params::failed(parser, entry, IndexError::number_format(&text)))?;
+            Ok(number.as_())
         }
-        _ => return Err(wrong(entry, parser)),
-    };
-    let what = format!("{PARAM} doesn't support values of type: {token}");
-    Err(failed(&what, None))
+        _ => Err(params::refused(parser, entry)),
+    }
 }
 
 /// Refuses a limit below one, whether there are hits or not.
@@ -90,6 +83,49 @@ pub fn check(
         "{what} [{longest}] - maximum allowed to be analyzed for highlighting. This maximum can be set by changing the \
          {SETTING} index level setting. For large texts, indexing with offsets or term vectors is recommended!"
     )))
+}
+
+/// Refuses each of `values` of the field `name` of the document `id` that is longer than `longest`, unless the `options`
+/// cut it: those of [`super::plain`].
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception`.
+pub fn check_each(
+    longest: Option<(usize, &str)>,
+    options: &FieldOptions,
+    (name, id): (&str, &str),
+    values: &[Cow<'_, str>],
+) -> Result<(), IndexError> {
+    let Some((longest, index)) = longest.filter(|_| options.last_start.is_none()) else {
+        return Ok(());
+    };
+    if values
+        .iter()
+        .all(|value| value.encode_utf16().count() <= longest)
+    {
+        return Ok(());
+    }
+    Err(IndexError::illegal_argument(format!(
+        "The length of [{name}] field of [{id}] doc of [{index}] index has exceeded [{longest}] - maximum allowed to \
+         be analyzed for highlighting. This maximum can be set by changing the {SETTING} index level setting. For \
+         large texts, indexing with offsets or term vectors, and highlighting with unified or fvh highlighter is \
+         recommended!"
+    )))
+}
+
+/// The first `last` UTF-16 units of `text`.
+#[must_use]
+pub fn cut(text: &str, last: Option<i32>) -> &str {
+    let Some(last) = last.and_then(|last| usize::try_from(last).ok()) else {
+        return text;
+    };
+    let mut units = 0;
+    let end = text.char_indices().find(|(_, c)| {
+        units += c.len_utf16();
+        units > last
+    });
+    end.map_or(text, |(end, _)| &text[..end])
 }
 
 /// The length of `values`, with one between two.

@@ -4,6 +4,7 @@ use std::net::IpAddr;
 
 use edgewit_core::{
     error::{ErrorKind, IndexError},
+    if_version::IfVersion,
     reindex::Routing,
 };
 use rstest::rstest;
@@ -33,6 +34,7 @@ fn request(remote: &Value, search: Value) -> Request {
         create: false,
         pipeline: None,
         routing: Routing::default(),
+        versions: IfVersion::default(),
     }
 }
 

@@ -4,7 +4,7 @@ description: Change every search of an index on the server. Add a filter, rename
 ---
 
 A search pipeline sits between an application and its indices. It changes a search before it runs, and the answer before it is
-sent. Since 14.3.0, Edgewit has OpenSearch's pipelines with seven of its processors.
+sent. Edgewit has OpenSearch's pipelines with fifteen of its processors.
 
 ## Hide what is discontinued
 
@@ -51,12 +51,89 @@ curl -X PUT 'localhost:9200/_search/pipeline/brands' -H 'Content-Type: applicati
 
 A search with `"size": 10` now reads 50 hits and shows at most 10, each of another brand.
 
+## Join the scores of a `hybrid`
+
+A [`hybrid` query](../vector-search/#words-and-meaning-in-one-search) finds hits by words and by meaning. Their scores have
+different scales, so a pipeline makes them comparable first (since 22.5.0):
+
+```sh
+curl -X PUT 'localhost:9200/_search/pipeline/joined' -H 'Content-Type: application/json' -d '{
+  "phase_results_processors": [ { "normalization-processor": {
+    "normalization": { "technique": "min_max" },
+    "combination": { "technique": "arithmetic_mean", "parameters": { "weights": [0.3, 0.7] } }
+  } } ]
+}'
+```
+
+| `normalization` | A score becomes |
+|---|---|
+| `min_max` (default) | Its place between the worst and the best of its query, 0.001 to 1. `lower_bounds` and `upper_bounds` set the ends yourself |
+| `l2` | Its share of the length of all scores of its query |
+| `z_score` | How many standard deviations it is above the mean. Joined by `arithmetic_mean` alone |
+| `rrf` | 1 / (`rank_constant` + rank), with 60 as the constant |
+
+`combination` joins them by `arithmetic_mean` (default), `geometric_mean` or `harmonic_mean`. A hit that one query misses has 0
+there: that lowers the arithmetic mean, and the other two leave it out.
+
+When only the order of each query counts, take `score-ranker-processor`. It adds up 1 / (60 + rank), so no scale matters:
+
+```json
+{ "phase_results_processors": [ { "score-ranker-processor": { "combination": { "technique": "rrf" } } } ] }
+```
+
+Without a pipeline, a `hybrid` is joined by `min_max` and `arithmetic_mean`, every query counting the same.
+
+## Ask only the shards that know
+
+An [ingest pipeline](../ingestion/#documents-that-belong-together-on-one-shard) can put all files of one customer on one shard. The
+processor of the same name finds the customer in the query, and the search skips the other shards (since 22.6.0):
+
+```sh
+curl -X PUT 'localhost:9200/_search/pipeline/files' -H 'Content-Type: application/json' -d '{
+  "request_processors": [ { "hierarchical_routing_search": { "path_field": "path", "anchor_depth": 1 } } ]
+}'
+
+curl 'localhost:9200/files/_search?search_pipeline=files' -H 'Content-Type: application/json' -d '{
+  "query": { "prefix": { "path": "/acme/finance/" } }
+}'
+```
+
+`_shards.total` in the answer is 1, whatever the number of shards.
+
+| Processor | Reads | From |
+|---|---|---|
+| `hierarchical_routing_search` | `path_field` | `term`, `terms`, `prefix`, and a `wildcard` up to its first `*` or `?` |
+| `acl_routing_search` | `acl_field` | `term` and `terms` |
+| `temporal_routing_search` | `timestamp_field` | `range`, up to 100 hours, days, weeks or months |
+
+Give each the options of its ingest processor: another `anchor_depth` looks on another shard. A query that names no value searches
+all shards, and so does a `range` with `now`.
+
+Three rules are OpenSearch's, and each can hide a hit:
+
+- **`acl_routing_search` reads every clause,** `should` and `must_not` too. `must_not: {"term": {"team": "sales"}}` searches only the
+  shard of `sales`. Leave the processor out of searches that exclude a team. The other two read only clauses that a hit must match.
+- **A prefix must reach past the anchor.** With `anchor_depth: 2`, `/acme/` looks on the shard of `/acme` and misses that of
+  `/acme/finance`.
+- **A `range` with one end searches one shard,** that of the end it has. Give both.
+
+A `routing` in the URL wins, except over `acl_routing_search`.
+
 ## The processors
 
 | Before the search | |
 |---|---|
 | `filter_query` | Finds only what its `query` finds too. Scores stay |
 | `oversample` | Asks for `sample_factor` times as many hits, rounded up |
+| `hierarchical_routing_search`, `acl_routing_search`, `temporal_routing_search` | [Search only the shards](#ask-only-the-shards-that-know) of what the query asks for |
+| `neural_query_enricher` | Names the model for [`neural` queries](../semantic-search/#leave-the-model-out-of-the-query) and [`neural_sparse` queries](../sparse-search/) that do not: `default_model_id`, or for each field in `neural_field_default_id` (22.7.0) |
+| `neural_sparse_two_phase_processor` | Finds hits by the strong words of a `neural_sparse` query and [scores only the best by all](../sparse-search/#two-phases) (22.9.0) |
+| `ml_inference` | Has [a model change or write the search](../ask-a-model/#before-a-search) (22.10.0) |
+
+| Between the shards and the answer | |
+|---|---|
+| `normalization-processor` | Makes the scores of a `hybrid` comparable and joins them |
+| `score-ranker-processor` | Joins the hits of a `hybrid` by their ranks |
 
 | On the answer | |
 |---|---|
@@ -64,9 +141,12 @@ A search with `"size": 10` now reads 50 hits and shows at most 10, each of anoth
 | `truncate_hits` | Keeps the first `target_size` hits; without it, as many as were asked for before `oversample` |
 | `collapse` | Keeps the first hit for each value of `field` |
 | `sort` | Puts the list in `field` in order: `"order": "asc"` or `"desc"` |
+| `rerank` | Sorts the hits by the scores of [a model that reads them](../reranking/), or by a number that they have (22.7.0) |
+| `ml_inference` | Shows with the hits [what a model says of them](../ask-a-model/#after-a-search) (22.10.0) |
+| `retrieval_augmented_generation` | Has a model [answer a question out of the hits](../answers-from-documents/) (23.5.0) |
 | `split` | Cuts the text in `field` into a list, at each match of the regular expression `separator` |
 
-`sort` and `split` write to `target_field` when it is given. All five change `_source` and `fields`, and read a field by its whole
+`sort` and `split` write to `target_field` when it is given. All but `rerank`, `ml_inference` and `retrieval_augmented_generation` change `_source` and `fields`, and read a field by its whole
 name: `address.city` inside an object is not reached.
 
 Each processor takes a `tag`, a `description`, and `ignore_failure`: `true` goes on without the processor when it fails.
@@ -97,5 +177,5 @@ the pipeline sees only what the caller may see.
 
 ## Limits
 
-- `script` and the processors that ask a model, such as `rerank`, are refused when the pipeline is stored.
+- `script` and `retrieval_augmented_generation` are refused when the pipeline is stored.
 - **In a cluster,** upgrade every node before you store a pipeline.

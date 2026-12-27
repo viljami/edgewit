@@ -1,4 +1,4 @@
-//! A search that takes a debug build far longer than ten seconds, and the CPU time of a process.
+//! A search that takes a debug build far longer than ten seconds.
 
 use std::fmt::Write as _;
 
@@ -25,17 +25,4 @@ pub fn search(extra: &Value) -> String {
         body[key] = value.clone();
     }
     body.to_string()
-}
-
-/// The CPU time process `pid` has used, in clock ticks (100 a second).
-pub fn cpu_ticks(pid: u32) -> u64 {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).expect("read its stat");
-    // The fields after the command, which may hold spaces: the 12th and 13th are user and system time.
-    let after = stat.rsplit(')').next().unwrap_or_default();
-    after
-        .split_whitespace()
-        .skip(11)
-        .take(2)
-        .map(|ticks| ticks.parse::<u64>().expect("a number of ticks"))
-        .sum()
 }

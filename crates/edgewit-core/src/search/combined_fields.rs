@@ -3,7 +3,7 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/full-text/combined-fields/>
 
 use super::{
-    compile::{self, Compiled, Context, shard_error},
+    compile::{self, Compiled, Context},
     describe::{describe, java_float},
     full_text::{LongSynonyms, Operator},
     minimum,
@@ -11,6 +11,7 @@ use super::{
     places::Place,
     query::{Bool, Query},
     stacked::{self, Clauses, Leaves, Stacked},
+    uncreated,
 };
 use crate::{
     analysis::Analyzer,
@@ -44,7 +45,7 @@ pub struct CombinedFields {
 /// for a weight below 1; its `illegal_argument_exception` when only some of the fields have `norms`.
 pub fn compile(ctx: &Context<'_>, query: &CombinedFields) -> Result<Compiled, IndexError> {
     let query = rewrite(ctx.mappings, query);
-    let query = query.map_err(|why| shard_error(ctx, format!("failed to create query: {why}")))?;
+    let query = query.map_err(|why| uncreated::by(ctx, why))?;
     compile::compile(&query, ctx)
 }
 
@@ -53,7 +54,7 @@ pub fn compile(ctx: &Context<'_>, query: &CombinedFields) -> Result<Compiled, In
 /// # Errors
 ///
 /// Why the fields cannot be searched together.
-pub fn rewrite(mappings: &Mappings, query: &CombinedFields) -> Result<Query, String> {
+pub fn rewrite(mappings: &Mappings, query: &CombinedFields) -> Result<Query, IndexError> {
     let mut fields = mapped(mappings, &query.fields);
     let Some(analyzer) = analyzer(mappings, &fields)? else {
         return Ok(Query::MatchNone);
@@ -82,7 +83,9 @@ pub fn rewrite(mappings: &Mappings, query: &CombinedFields) -> Result<Query, Str
         }
     };
     if fields.iter().any(|(_, weight)| *weight < 1.0) {
-        return Err("weight must be greater or equal to 1".to_owned());
+        return Err(IndexError::illegal_argument(
+            "weight must be greater or equal to 1",
+        ));
     }
     let minimum = query.minimum_should_match.as_deref();
     if let (Some(minimum), Query::Bool(bool)) = (minimum, &whole) {
@@ -117,7 +120,7 @@ fn mapped(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(String, f32)>
 }
 
 /// The analyzer that `fields` share; `None` without any.
-fn analyzer(mappings: &Mappings, fields: &[(String, f32)]) -> Result<Option<Analyzer>, String> {
+fn analyzer(mappings: &Mappings, fields: &[(String, f32)]) -> Result<Option<Analyzer>, IndexError> {
     let mut texts = Vec::with_capacity(fields.len());
     for (field, _) in fields {
         let found = fields::lookup(mappings, field);
@@ -128,9 +131,9 @@ fn analyzer(mappings: &Mappings, fields: &[(String, f32)]) -> Result<Option<Anal
         match found {
             Some(FieldType::Text(text)) if kind == "text" => texts.push(text),
             _ => {
-                return Err(format!(
+                return Err(IndexError::illegal_argument(format!(
                     "Field [{field}] of type [{kind}] does not support [combined_fields] queries"
-                ));
+                )));
             }
         }
     }
@@ -142,7 +145,7 @@ fn analyzer(mappings: &Mappings, fields: &[(String, f32)]) -> Result<Option<Anal
         .any(|other| other.search_name() != first.search_name())
     {
         let why = "All fields in [combined_fields] query must have the same search analyzer";
-        return Err(why.to_owned());
+        return Err(IndexError::illegal_argument(why));
     }
     Ok(Some(first.search_analyzer()))
 }
@@ -210,7 +213,7 @@ pub fn shown(mappings: &Mappings, query: &CombinedFields) -> String {
         match rewrite(mappings, query) {
             Ok(Query::MatchNone) => "Matching no documents because no terms present".to_owned(),
             Ok(query) => return describe(&query, mappings),
-            Err(why) => why,
+            Err(why) => why.reason,
         }
     };
     format!("MatchNoDocsQuery(\"{why}\")")

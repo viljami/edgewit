@@ -11,11 +11,12 @@ use self::{
     source::{Alike, Source},
 };
 use super::{
-    compile::{Compiled, Context, shard_error},
+    compile::{Compiled, Context},
     fuzzy::Fuzziness,
     highlight::terms::Word,
     limits::max_clauses,
     term_pattern::{Kind, Matcher, TermPattern},
+    uncreated,
 };
 use crate::{
     error::{ErrorKind, IndexError},
@@ -202,8 +203,7 @@ pub fn compile(ctx: &Context<'_>, query: &Intervals) -> Result<Compiled, IndexEr
         .rule(&query.rule, &query.field)
         .map_err(|error| match error.kind {
             ErrorKind::IllegalArgumentException | ErrorKind::NumberFormatException => {
-                let reason = format!("failed to create query: {}", error.reason);
-                shard_error(ctx, reason).with_caused_by(error)
+                uncreated::by(ctx, error)
             }
             _ => error,
         })?;

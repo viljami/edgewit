@@ -90,8 +90,8 @@ fn a_snapshot_action_is_parsed_and_rendered() {
 
 #[rstest]
 #[case::unsupported_action(
-    json!([{"name": "hot", "actions": [{"allocation": {}}]}]),
-    "Edgewit does not run the ISM action [allocation]"
+    json!([{"name": "hot", "actions": [{"search_only": {}}]}]),
+    "Edgewit does not run the ISM action [search_only]"
 )]
 #[case::snapshot_without_repository(
     json!([{"name": "hot", "actions": [{"snapshot": {"snapshot": "s"}}]}]),
@@ -107,7 +107,25 @@ fn a_snapshot_action_is_parsed_and_rendered() {
 )]
 #[case::cron(
     json!([{"name": "hot", "transitions": [{"state_name": "hot", "conditions": {"cron": {}}}]}]),
-    "Edgewit does not support the [cron] transition condition"
+    "Invalid schedule document object."
+)]
+#[case::interval(
+    json!([{"name": "hot", "transitions": [
+        {"state_name": "hot", "conditions": {"cron": {"interval": {"start_time": 1, "period": 1, "unit": "Days"}}}}
+    ]}]),
+    "The condition [cron] takes no interval schedule"
+)]
+#[case::unknown_time_zone(
+    json!([{"name": "hot", "transitions": [
+        {"state_name": "hot", "conditions": {"cron": {"cron": {"expression": "0 0 * * *", "timezone": "Mars/X"}}}}
+    ]}]),
+    "Unknown time-zone ID: Mars/X"
+)]
+#[case::no_time_zone(
+    json!([{"name": "hot", "transitions": [
+        {"state_name": "hot", "conditions": {"cron": {"cron": {"expression": "0 0 * * *"}}}}
+    ]}]),
+    "A cron schedule needs a timezone"
 )]
 #[case::bad_size(
     json!([{"name": "hot", "actions": [{"rollover": {"min_size": "lots"}}]}]),
@@ -121,4 +139,21 @@ fn a_snapshot_action_is_parsed_and_rendered() {
 fn refused_policies(#[case] states: serde_json::Value, #[case] reason: &str) {
     let body = json!({"policy": {"description": "d", "default_state": "hot", "states": states}});
     assert_eq!(parse(&body).unwrap_err(), reason);
+}
+
+#[test]
+fn a_policy_that_is_no_object_has_no_description() {
+    for body in [r#"{"policy": "x"}"#, r#"{"policy": []}"#, "{}"] {
+        let error = Policy::parse("p", body.as_bytes(), 0).unwrap_err();
+        assert_eq!(error.reason, "description is null", "{body}");
+    }
+}
+
+#[test]
+fn conditions_of_null_are_none() {
+    let transitions = json!([{"state_name": "hot", "conditions": null}]);
+    let states = json!([{"name": "hot", "transitions": transitions}]);
+    let body = json!({"policy": {"description": "d", "default_state": "hot", "states": states}});
+    let policy = Policy::parse("p", body.to_string().as_bytes(), 0).unwrap();
+    assert_eq!(policy.states[0].transitions[0].conditions, None);
 }

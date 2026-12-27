@@ -2,6 +2,8 @@
 //! SQL reads double quotes as strings), numbers and symbols. Keywords are names, compared without case. PPL (ADR
 //! 0048) reads the same tokens, with its `|`, `==`, `+` and `-`.
 
+use super::parser::Select;
+
 /// One token, with the character position it starts at.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Token {
@@ -12,6 +14,8 @@ pub enum Token {
     Text(String),
     Number(String),
     Symbol(&'static str),
+    /// A `SELECT` in parentheses, already read (ADR 0331).
+    Select(Box<Select>),
 }
 
 const SYMBOLS: &[&str] = &[

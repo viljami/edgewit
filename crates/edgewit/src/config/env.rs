@@ -23,10 +23,12 @@ const LIST_KEYS: &[&str] = &[
     "discovery.seed_hosts",
     "cluster.initial_cluster_manager_nodes",
     "path.repo",
+    "ml.host_deny_list",
     "notifications.host_deny_list",
     "reindex.remote.allowlist",
     "reindex.ssl.certificate_authorities",
     "security.restapi_roles_enabled",
+    "security.kerberos.acceptor_principal",
     "security.audit.http_endpoints",
     "plugins.sidecars",
 ];
@@ -122,6 +124,14 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
         "security.audit.username",
     ),
     (
+        "plugins.security.kerberos.acceptor_principal",
+        "security.kerberos.acceptor_principal",
+    ),
+    (
+        "plugins.security.kerberos.acceptor_keytab_filepath",
+        "security.kerberos.acceptor_keytab_filepath",
+    ),
+    (
         "plugins.security.compliance.salt",
         "security.compliance.salt",
     ),
@@ -162,6 +172,7 @@ const NODE_ATTR: &str = "node.attr.";
 
 /// The numeric and boolean keys; every other key in `KEYS` is a string or a path.
 const TOML_TYPED_KEYS: &[&str] = &[
+    "ml.model_memory_mb",
     "writer_memory_mb",
     "limits.max_body_bytes",
     "limits.max_concurrent_streams",

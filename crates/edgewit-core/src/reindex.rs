@@ -12,6 +12,7 @@ use crate::{
     engine::Engine,
     error::IndexError,
     if_match::IfMatch,
+    if_version::IfVersion,
     matches::Matches,
     progress::{Progress, Status},
     restrict,
@@ -36,6 +37,10 @@ pub struct Request {
     /// `dest.pipeline`: the ingest pipeline each copy runs.
     pub pipeline: Option<String>,
     pub routing: Routing,
+    /// `dest.version_type`: who counts the versions of the copies (ADR 0303).
+    pub versions: IfVersion,
+    /// Copies what the mappings of the source leave out of `_source` too (ADR 0365), for a resize.
+    pub whole: bool,
 }
 
 /// `dest.routing`: the routing of each copy (ADR 0097).
@@ -148,7 +153,10 @@ pub fn run(
         if left == 0 || !done.failures.is_empty() {
             break;
         }
-        let matches = Matches::of(target, &request.query, &filters, left)?;
+        let mut matches = Matches::of(target, &request.query, &filters, left)?;
+        if !request.whole {
+            matches = matches.with_source(&target.0)?;
+        }
         left -= matches.total();
         done.total += matches.total();
         progress.set(done.status());
@@ -161,9 +169,9 @@ pub fn run(
             index: request.dest.clone(),
             id: Some(id),
             routing: request.routing.of(doc.routing),
-            payload: Payload::Source(shown(&target.0, doc.source)),
+            payload: Payload::Source(shown(&target.0, doc.source, request.whole)),
             pipeline: request.pipeline.clone(),
-            if_match: IfMatch::default(),
+            if_match: IfMatch::at(request.versions.of(doc.version)),
         };
         for operations in matches.batches(size, copy) {
             if progress.is_cancelled() {
@@ -181,9 +189,14 @@ pub fn run(
     Ok(done)
 }
 
-/// `source`, a document's of `meta`, as the user may read it.
-fn shown(meta: &IndexMeta, source: String) -> String {
-    match restrict::source(meta, source.as_bytes()) {
+/// `source`, a document's of `meta`, as the user may read it, or all of it that their roles show for a `whole` copy.
+fn shown(meta: &IndexMeta, source: String, whole: bool) -> String {
+    let read = if whole {
+        restrict::source
+    } else {
+        restrict::shown
+    };
+    match read(meta, source.as_bytes()) {
         Cow::Owned(shown) => String::from_utf8_lossy(&shown).into_owned(),
         Cow::Borrowed(_) => source,
     }

@@ -102,6 +102,13 @@ impl Directories {
         })
     }
 
+    /// Forgets the roles of every user, so that the directories are asked again.
+    pub fn forget(&self) {
+        for source in &self.sources {
+            source.known().clear();
+        }
+    }
+
     /// The user `name` of the directory of `domain`, with its entry there, if `password` is right.
     ///
     /// # Errors

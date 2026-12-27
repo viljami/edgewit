@@ -38,7 +38,13 @@ pub(super) fn check(uri: &Uri, query: &[(String, String)], own: &[&str]) -> Resu
         PARAMS,
         super::in_body::PARAMS,
         super::accepted::PARAMS,
-        &[super::whole::PARAM],
+        &[
+            super::whole::PARAM,
+            super::cancel::PARAM,
+            super::phases::PARAM,
+            super::suggest_url::FIELD,
+        ],
+        super::suggest_url::params(query),
     ]
     .concat();
     Ok(params::check(uri, query, &accepted)?)
@@ -67,6 +73,7 @@ pub(super) fn with_url(
     let body = super::url_query::apply(query, body)?;
     let body = track_total_hits(query, as_int, body)?;
     let body = super::in_body::apply(query, body)?;
+    let body = super::suggest_url::apply(query, body)?;
     super::timeout::from_url(query, body)
 }
 

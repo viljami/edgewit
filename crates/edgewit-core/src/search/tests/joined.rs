@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 use super::{IndexMeta, Items, open, request, search};
 use crate::{json_tree, mapping::Mappings, search::query, shard::Change};
 
+mod wide;
+
 fn empty() -> Items {
     let dir = tempfile::tempdir().unwrap();
     let engine = open(dir.path());
@@ -26,6 +28,27 @@ fn empty() -> Items {
 
 fn child(name: &str, parent: &str) -> Value {
     json!({"name": name, "parent": parent})
+}
+
+/// The scores that OpenSearch 3.10.1 gives the same documents.
+#[rstest]
+#[case::parent(json!({"term": {"j": "q"}}), 2, 0.213_638_01)]
+#[case::boosted_child(json!({"term": {"j": {"value": "a", "boost": 2}}}), 1, 0.891_662_96)]
+fn a_relation_is_scored_as_a_word(#[case] query: Value, #[case] hits: usize, #[case] score: f64) {
+    let items = empty();
+    let documents = [
+        json!({"j": "q"}),
+        json!({"j": "q"}),
+        json!({"j": child("a", "0")}),
+        json!({}),
+    ];
+    for (id, document) in documents.iter().enumerate() {
+        items.put(&id.to_string(), document);
+    }
+    items.engine.refresh("items").unwrap();
+    let found = items.search(&json!({ "query": query })).unwrap();
+    let scores: Vec<&Value> = found.hits.iter().map(|hit| &hit["_score"]).collect();
+    assert_eq!(scores, vec![&json!(score); hits]);
 }
 
 /// Two questions with answers and a vote, each kind in a segment of its own, the children first.
@@ -102,6 +125,21 @@ fn scores_add_up_over_segments(#[case] mode: &str, #[case] expected: f64) {
     let found = items.search(&json!({"query": query})).unwrap();
 
     assert_eq!(found.hits[0]["_score"], json!(expected / 2.0));
+}
+
+/// `match_all` gives each child its boost, which counts only where the scores do.
+#[rstest]
+#[case::sum("sum", 6.0)]
+#[case::max("max", 3.0)]
+#[case::none("none", 1.0)]
+fn every_child_has_the_same_score(posts: Items, #[case] mode: &str, #[case] expected: f64) {
+    let every = json!({"match_all": {"boost": 3}});
+    let query =
+        json!({"has_child": {"type": "a", "query": every, "score_mode": mode, "min_children": 2}});
+
+    let found = posts.search(&json!({"query": query})).unwrap();
+
+    assert_eq!(found.hits[0]["_score"], json!(expected));
 }
 
 #[rstest]

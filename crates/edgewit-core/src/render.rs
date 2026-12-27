@@ -53,6 +53,7 @@ pub fn index(meta: &IndexMeta) -> Value {
     if let Some(limit) = meta.settings.shards_per_node {
         settings["routing"]["allocation"]["total_shards_per_node"] = limit.to_string().into();
     }
+    meta.settings.enabled.render(&mut settings);
     for (key, value) in &meta.settings.without_effect {
         let name = key.trim_start_matches("index.");
         *place(&mut settings, name) = crate::settings::default_fields::shown(key, value);
@@ -68,6 +69,9 @@ pub fn index(meta: &IndexMeta) -> Value {
     }
     if !meta.settings.analysis.is_empty() {
         settings["analysis"] = meta.settings.analysis.render();
+    }
+    if !meta.settings.sorted.is_empty() {
+        settings["sort"] = meta.settings.sorted.render();
     }
     if !meta.settings.similarity.is_empty() {
         settings["similarity"] = meta.settings.similarity.render();
@@ -102,3 +106,6 @@ pub fn index(meta: &IndexMeta) -> Value {
         "settings": { "index": settings }
     })
 }
+
+#[cfg(test)]
+mod tests;

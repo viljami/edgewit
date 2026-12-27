@@ -73,10 +73,11 @@ fn what_a_search_for_near_vectors_finds_counts() {
     };
     let vectors = Some("the nearest vectors".to_owned());
 
-    // 20,000 documents take 240 kB while they are found, and then 320 kB for as long as the search runs.
+    // 20,000 documents take 240 kB while they are found, and then room for 32,768 of 8 bytes, 262 kB, for as long as the
+    // search runs.
     let found = too_large(2 << 20, &[&every, &several, &nearest, &scored]);
     assert_eq!(found, [None, vectors.clone(), None, None]);
-    let found = too_large(300 << 10, &[&every, &nearest, &scored]);
+    let found = too_large(250 << 10, &[&every, &nearest, &scored]);
     assert_eq!(found, [vectors.clone(), None, Some("knn_score".to_owned())]);
     let found = too_large(200 << 10, &[&every, &nearest, &scored]);
     assert_eq!(found, [vectors.clone(), None, vectors]);

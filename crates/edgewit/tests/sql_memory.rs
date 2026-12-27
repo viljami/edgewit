@@ -1,0 +1,136 @@
+//! What a statement of SQL or PPL keeps on the node counts towards `indices.breaker.request.limit` (ADR 0330). The limit is
+//! the node's, so this file runs alone in its own process, and its one test looks at one statement after another.
+
+mod common;
+
+use axum::http::StatusCode;
+use axum_test::TestServer;
+use common::server;
+use serde_json::{Value, json};
+
+/// How many documents there are, each with a `k` of its own.
+const MANY: usize = 6_000;
+
+async fn limit(server: &TestServer, limit: Value) {
+    server
+        .put("/_cluster/settings")
+        .json(&json!({"transient": {"indices.breaker.request.limit": limit}}))
+        .await
+        .assert_status_ok();
+}
+
+async fn ask(server: &TestServer, path: &str, query: &str) -> (StatusCode, Value) {
+    let answer = server
+        .post(&format!("/_plugins/{path}"))
+        .json(&json!({"query": query}))
+        .await;
+    (answer.status_code(), answer.json())
+}
+
+/// The bytes that the running searches keep.
+async fn used(server: &TestServer) -> Value {
+    let stats = server.get("/_nodes/stats/breaker").await.json::<Value>();
+    let nodes = stats["nodes"].as_object();
+    nodes
+        .and_then(|nodes| nodes.values().next())
+        .map(|node| node["breakers"]["request"]["estimated_size_in_bytes"].clone())
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn a_statement_that_would_keep_too_much_is_refused_and_the_node_goes_on() {
+    let server = server();
+    server
+        .put("/logs")
+        .json(&json!({"mappings": {"properties": {"k": {"type": "keyword"}, "g": {"type": "keyword"}, "n": {"type": "long"}}}}))
+        .await
+        .assert_status_ok();
+    let long = "x".repeat(200);
+    let mut lines = String::new();
+    for n in 0..MANY {
+        lines.push_str("{\"index\":{}}\n");
+        lines.push_str(
+            &json!({"k": format!("{long}{n}"), "g": format!("g{}", n % 3), "n": n}).to_string(),
+        );
+        lines.push('\n');
+    }
+    server
+        .post("/logs/_bulk?refresh=true")
+        .content_type("application/x-ndjson")
+        .bytes(lines.into())
+        .await
+        .assert_status_ok();
+
+    // A page of a thousand buckets or hits fits, six thousand groups do not.
+    limit(&server, json!("3500kb")).await;
+    for (path, query) in [
+        // Counted by the index: with the groups so far, a next page has no room.
+        ("_sql", "SELECT k, count(*) FROM logs GROUP BY k LIMIT 1"),
+        ("_sql", "SELECT DISTINCT k FROM logs LIMIT 1"),
+        ("_ppl", "source=logs | stats count() by k | head 1"),
+        // Counted from the hits.
+        (
+            "_sql",
+            "SELECT count(*) FROM logs GROUP BY concat(k, cast(n AS string)) LIMIT 1",
+        ),
+        // One group that keeps many values.
+        ("_sql", "SELECT count(DISTINCT concat(k, k)) FROM logs"),
+        ("_ppl", "source=logs | stats values(k) by g"),
+        // The rows of a table that joins, the pairs that match, and the rows of a subquery.
+        (
+            "_sql",
+            "SELECT a.n FROM logs a JOIN logs b ON a.k = b.k LIMIT 1",
+        ),
+        (
+            "_sql",
+            "SELECT count(*) FROM logs a JOIN logs b ON a.g = b.g",
+        ),
+        (
+            "_sql",
+            "SELECT count(*) FROM (SELECT concat(k, k) FROM logs LIMIT 20000) AS t",
+        ),
+        // The values of a subquery, which fit while it runs, and the statement around it.
+        (
+            "_sql",
+            "SELECT count(DISTINCT k) FROM logs WHERE k IN (SELECT k FROM logs WHERE n < 4000)",
+        ),
+    ] {
+        let (status, answer) = ask(&server, path, query).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{query}: {answer}");
+        let details = answer["error"]["details"].as_str().unwrap_or_default();
+        assert!(details.contains("Data too large"), "{query}: {answer}");
+        assert_eq!(used(&server).await, 0, "{query}");
+    }
+
+    // What keeps little still runs.
+    let few = "SELECT g, count(*), max(n) FROM logs GROUP BY concat(g, ''), g";
+    let (status, answer) = ask(&server, "_sql", few).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["total"], 3);
+    for (query, expected) in [
+        (
+            "SELECT a.n FROM logs a JOIN logs b ON a.n = b.n WHERE b.n < 2",
+            json!([[0], [1]]),
+        ),
+        // More rows than an answer has, for the statement around them.
+        (
+            "SELECT count(*), max(n) FROM (SELECT a.n FROM logs a JOIN logs b ON b.n < 2) AS t",
+            json!([[2 * MANY, MANY - 1]]),
+        ),
+        (
+            "SELECT count(*) FROM (SELECT n FROM logs LIMIT 20000) AS t",
+            json!([[MANY]]),
+        ),
+    ] {
+        let (status, answer) = ask(&server, "_sql", query).await;
+        assert_eq!(status, StatusCode::OK, "{query}: {answer}");
+        assert_eq!(answer["datarows"], expected, "{query}");
+        assert_eq!(used(&server).await, 0, "{query}");
+    }
+
+    // With room, all of them come.
+    limit(&server, Value::Null).await;
+    let (status, answer) = ask(&server, "_sql", "SELECT k FROM logs GROUP BY k").await;
+    assert_eq!((status, &answer["total"]), (StatusCode::OK, &json!(MANY)));
+    assert_eq!(used(&server).await, 0);
+}

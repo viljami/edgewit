@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// What the names of attributes start with that do not come from an internal user.
-const SOURCES: &[&str] = &["attr.jwt.", "attr.ldap.", "ldap."];
+const SOURCES: &[&str] = &["attr.jwt.", "attr.ldap.", "attr.proxy.", "ldap."];
 
 /// Who sent a request. Serialized only to send it to the other nodes of a cluster over the mutual-TLS transport.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -37,8 +37,28 @@ impl User {
         }
     }
 
+    /// Who sends a request without credentials, where that is allowed.
+    #[must_use]
+    pub fn anonymous() -> Self {
+        Self {
+            name: "opendistro_security_anonymous".to_owned(),
+            backend_roles: vec!["opendistro_security_anonymous_backendrole".to_owned()],
+            attributes: BTreeMap::new(),
+            security_roles: Vec::new(),
+        }
+    }
+
+    /// Whether the name is one that only Edgewit itself gives, to API keys, or OpenSearch to plugins. Nobody signs in with
+    /// it elsewhere.
+    #[must_use]
+    pub fn is_reserved(&self) -> bool {
+        ["token:", "plugin:"]
+            .iter()
+            .any(|prefix| self.name.starts_with(prefix))
+    }
+
     /// The user's attributes under the names OpenSearch lists them by and roles use them by: `attr.internal.<name>` for
-    /// an internal user's, `attr.jwt.<claim>` for those of a token, `attr.ldap.<name>` for those of a directory.
+    /// an internal user's, `attr.jwt.<claim>` for those of a token, `attr.ldap.<name>` for those of a directory, `attr.proxy.<name>` for those that a proxy names.
     pub fn named_attributes(&self) -> impl Iterator<Item = (String, &str)> {
         self.attributes.iter().map(|(name, value)| {
             let is_whole = SOURCES.iter().any(|source| name.starts_with(source));

@@ -344,14 +344,13 @@ impl Scope {
             .filter(|name| !name.is_empty())
             .map(str::to_owned)
             .collect();
-        let mut resolved: Vec<String> = named
+        let mut resolved: Vec<String> = expressions
             .iter()
-            .flat_map(|name| {
-                self.catalog
-                    .as_ref()
-                    .and_then(|catalog| catalog.resolve(name).ok())
-                    .unwrap_or_default()
+            .filter_map(|expression| {
+                let catalog = self.catalog.as_ref()?;
+                catalog.resolve(&catalog.known(expression)?).ok()
             })
+            .flatten()
             .collect();
         resolved.sort();
         resolved.dedup();
@@ -422,6 +421,17 @@ pub fn carried<T>(call: impl FnOnce() -> T) -> impl FnOnce() -> T {
     move || match scope {
         Some(scope) => SCOPE.sync_scope(scope, call),
         None => call(),
+    }
+}
+
+/// [`carried`] for `work` that goes on in a task of its own.
+pub fn carried_on<F: Future>(work: F) -> impl Future<Output = F::Output> {
+    let scope = SCOPE.try_with(Arc::clone).ok();
+    async move {
+        match scope {
+            Some(scope) => SCOPE.scope(scope, work).await,
+            None => work.await,
+        }
     }
 }
 

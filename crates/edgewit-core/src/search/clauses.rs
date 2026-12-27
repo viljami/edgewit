@@ -456,6 +456,7 @@ impl Counter<'_> {
             Query::Range(range) => range.boost = 1.0,
             Query::Shape(query) => query.boost = 1.0,
             Query::RankFeature(query) => query.boost = 1.0,
+            Query::NeuralSparse(query) => query.boost = 1.0,
             Query::DistanceFeature(query) => query.boost = 1.0,
             Query::Related(query) => query.boost = 1.0,
             Query::ParentId(query) => query.boost = 1.0,

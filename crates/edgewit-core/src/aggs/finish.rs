@@ -2,7 +2,10 @@
 
 use std::sync::Arc;
 
-use super::{Agg, empty_terms, joined, plan::Plan, sample, significant::background, state::State};
+use super::{
+    Agg, empty_terms, joined, late, leaves, plan::Plan, sample, significant::background,
+    state::State,
+};
 use crate::{
     breaker::Charge,
     catalog::IndexMeta,
@@ -20,6 +23,8 @@ pub struct Shard<'a> {
     pub charge: &'a Arc<Charge>,
     /// What the documents that may show match: a role's or an alias's filter.
     pub visible: Option<&'a Query>,
+    /// Whether its buckets become the answer as they are: no other shard has a part in them, and none of them become one.
+    pub is_alone: bool,
 }
 
 /// Finishes `states`, those that the shard collected for `aggs`.
@@ -33,7 +38,9 @@ pub fn finish(
     states: &mut [State],
     shard: &Shard<'_>,
 ) -> Result<(), IndexError> {
+    late::settle(aggs, plans, states, shard)?;
     joined::settle(aggs, plans, vec![&mut *states], shard)?;
+    leaves::settle(aggs, plans, vec![&mut *states], shard)?;
     empty_terms::fill(aggs, plans, states, shard.ctx, shard.visible)?;
     background::settle(aggs, plans, states, shard.ctx, shard.visible)?;
     sample::settle(aggs, plans, states, shard)

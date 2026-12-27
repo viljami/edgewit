@@ -38,12 +38,13 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         boost: 1.0,
     };
     for param in object(NAME, body)? {
+        let at = |error: IndexError| error.read_at(param.value.pos);
         match (param.name.as_str(), &param.value.kind) {
             (_, Kind::Null) => {}
             (_, Kind::Object(_)) => read.object(param)?,
             (_, Kind::Array(items)) => read.list(param, items)?,
-            ("score_mode", _) => scored.score_mode = ScoreMode::parse(&word(param))?,
-            ("boost_mode", _) => scored.boost_mode = BoostMode::parse(&word(param))?,
+            ("score_mode", _) => scored.score_mode = ScoreMode::parse(&word(param)).map_err(at)?,
+            ("boost_mode", _) => scored.boost_mode = BoostMode::parse(&word(param)).map_err(at)?,
             ("max_boost", _) => scored.max_boost = float(NAME, param)?,
             ("min_score", _) => scored.min_score = Some(float(NAME, param)?),
             ("boost", _) => scored.boost = query::boost(NAME, &param.value)?,

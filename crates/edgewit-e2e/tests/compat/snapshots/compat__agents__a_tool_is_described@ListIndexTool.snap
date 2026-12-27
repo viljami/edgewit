@@ -1,0 +1,10 @@
+---
+source: crates/edgewit-e2e/tests/compat/agents.rs
+expression: one
+---
+{
+  "description": "This tool returns information about indices in the OpenSearch cluster along with the index `health`, `status`, `index`, `uuid`, `pri`, `rep`, `docs.count`, `docs.deleted`, `store.size`, `pri.store. size `, `pri.store.size`, `pri.store`. Optional arguments: 1. `indices`, a comma-delimited list of one or more indices to get information from (default is an empty list meaning all indices). Use only valid index names. 2. `local`, whether to return information from the local node only instead of the cluster manager node (Default is false)",
+  "name": "ListIndexTool",
+  "type": "ListIndexTool",
+  "version": "undefined"
+}

@@ -81,10 +81,6 @@ fn deep_dotted_name_expands_every_level() {
     "Root mapping definition has unsupported parameters:  [bogus : 1]"
 )]
 #[case::root_not_object(json!([]), "Root mapping definition must be an object")]
-#[case::dynamic_other(
-    json!({"dynamic": "maybe"}),
-    "Edgewit supports [dynamic] [strict], [false], [true], [strict_allow_templates] or [false_allow_templates], got [maybe]"
-)]
 #[case::unknown_parameter(
     json!({"properties": {"f": {"type": "keyword", "bogus": 1}}}),
     "unknown parameter [bogus] on mapper [f] of type [keyword]"
@@ -94,8 +90,8 @@ fn deep_dotted_name_expands_every_level() {
     "unknown parameter [properties] on mapper [f] of type [long]"
 )]
 #[case::pattern_letter_edgewit_lacks(
-    json!({"properties": {"d": {"type": "date", "format": "epoch_millis||yyyy QQQ"}}}),
-    "date format [epoch_millis||yyyy QQQ] on field [d] is not supported by Edgewit"
+    json!({"properties": {"d": {"type": "date", "format": "epoch_millis||yyyy B"}}}),
+    "date format [epoch_millis||yyyy B] on field [d] is not supported by Edgewit"
 )]
 #[case::format_on_keyword(
     json!({"properties": {"k": {"type": "keyword", "format": "epoch_millis"}}}),
@@ -138,14 +134,6 @@ fn deep_dotted_name_expands_every_level() {
     json!({"properties": {"a.b": {"type": "keyword"}, "a": {"properties": {"b": {"type": "long"}}}}}),
     "mapper [b] cannot be changed from type [long] to [keyword]"
 )]
-#[case::empty_segment(
-    json!({"properties": {"a..b": {"type": "long"}}}),
-    "field name [a..b] cannot contain an empty segment"
-)]
-#[case::trailing_dot(
-    json!({"properties": {"a.": {"type": "long"}}}),
-    "field name [a.] cannot contain an empty segment"
-)]
 fn refused(#[case] value: Value, #[case] reason_prefix: &str) {
     let err = Mappings::parse(&value).expect_err("refused mappings");
     assert_eq!(err.kind, ErrorKind::MapperParsingException, "{value}");
@@ -154,6 +142,32 @@ fn refused(#[case] value: Value, #[case] reason_prefix: &str) {
         "{value}: {}",
         err.reason
     );
+}
+
+/// OpenSearch calls every value a string here. With its neural search plugin it has other words for it, so the compat
+/// tests leave it out.
+#[rstest]
+#[case::number(json!(3))]
+#[case::null(json!(null))]
+fn a_field_must_be_an_object(#[case] field: Value) {
+    let refused = Mappings::parse(&json!({"properties": {"a": field}})).unwrap_err();
+    let reason = "Expected map for property [fields] on field [a] but got a class java.lang.String";
+    assert_eq!(refused.reason, reason);
+}
+
+/// An empty PHP array becomes an empty list. With its neural search plugin OpenSearch answers other than a list or an
+/// object inside a field with a 500.
+#[test]
+fn properties_may_be_an_empty_list() {
+    let mappings = Mappings::parse(&json!({"properties": []})).unwrap();
+    assert!(mappings.properties.is_empty());
+    for bad in [json!([1]), json!(3)] {
+        let inside = json!({"properties": {"a": {"properties": bad}}});
+        for mappings in [json!({"properties": bad}), inside] {
+            let refused = Mappings::parse(&mappings).unwrap_err();
+            assert_eq!(refused.reason, "properties must be a map type");
+        }
+    }
 }
 
 #[rstest]
@@ -360,7 +374,7 @@ fn detection_settings_are_read_as_opensearch_reads_them(
 #[case::not_boolean(json!({"numeric_detection": "yes"}), ErrorKind::IllegalArgumentException, "Could not convert [numeric_detection] to boolean")]
 #[case::epoch(json!({"dynamic_date_formats": ["epoch_millis"]}), ErrorKind::MapperParsingException, "Epoch [epoch_millis] is not supported as dynamic date format")]
 #[case::invalid(json!({"dynamic_date_formats": ["yyyy-bb"]}), ErrorKind::IllegalArgumentException, "Invalid format: [yyyy-bb]: Unknown pattern letter: b")]
-#[case::unsupported(json!({"dynamic_date_formats": ["yyyy QQQ"]}), ErrorKind::MapperParsingException, "dynamic date format [yyyy QQQ] is not supported by Edgewit")]
+#[case::unsupported(json!({"dynamic_date_formats": ["yyyy B"]}), ErrorKind::MapperParsingException, "dynamic date format [yyyy B] is not supported by Edgewit")]
 fn bad_detection_settings_are_refused(
     #[case] given: Value,
     #[case] kind: ErrorKind,

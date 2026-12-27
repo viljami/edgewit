@@ -1,10 +1,11 @@
 //! One batch of writes to a shard, before and while it reaches the WAL.
 
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
 use super::{Outcome, Written, watch};
 use crate::{
     error::IndexError,
+    if_version::External,
     store::StoredDoc,
     wal::{Op, Record},
 };
@@ -20,6 +21,8 @@ pub enum Change {
     Delete,
     /// Nothing: `_update` found the document already as asked.
     Noop,
+    /// The change, unless it is late by the version that another system gave it (ADR 0303).
+    Versioned(Box<(External, Change)>),
 }
 
 /// One write: the document's id, the decision made from its current state, and whether Edgewit generated the id for
@@ -79,6 +82,17 @@ pub(super) struct Batch {
 }
 
 impl super::Inner {
+    /// `doc` as requests see it: without what the mappings leave out of `_source` (ADR 0365).
+    fn seen<'a>(&self, doc: Option<&'a StoredDoc>) -> Option<Cow<'a, StoredDoc>> {
+        let (doc, source) = (doc?, &self.mappings.source);
+        if source.is_whole() {
+            return Some(Cow::Borrowed(doc));
+        }
+        let mut seen = doc.clone();
+        seen.source = source.text(&doc.source).into_owned();
+        Some(Cow::Owned(seen))
+    }
+
     /// Decides one operation of a batch against the state so far and queues its WAL record.
     /// A generated id is new: no lookup, no tombstone (ADR 0083).
     pub(super) fn plan(&mut self, batch: &mut Batch, op: Write<'_>) -> Result<Written, IndexError> {
@@ -98,9 +112,12 @@ impl super::Inner {
             (None, Some(current)) if keeps_routing => current.routing.clone(),
             (given, _) => given,
         };
-        let change = decide(current.as_ref())?;
+        let (external, change) = match decide(self.seen(current.as_ref()).as_deref())? {
+            Change::Versioned(versioned) => (Some(versioned.0), versioned.1),
+            change => (None, change),
+        };
         let (op, source) = match change {
-            Change::Noop => {
+            Change::Noop | Change::Versioned(_) => {
                 let current = current.as_ref();
                 return Ok(Written {
                     outcome: Outcome::Noop,
@@ -121,7 +138,10 @@ impl super::Inner {
                 None => self.tombstone(&id),
             },
         };
-        let version = previous.map_or(1, |version| version + 1);
+        let version = match external {
+            Some(external) => external.after(&id, previous)?,
+            None => previous.map_or(1, |version| version + 1),
+        };
         let outcome = match (op, &current) {
             (Op::Index, None) => Outcome::Created,
             (Op::Index, Some(_)) => Outcome::Updated,

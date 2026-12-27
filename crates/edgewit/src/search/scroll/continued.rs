@@ -29,6 +29,7 @@ pub(crate) async fn page_of(
         contexts,
         engine,
         cluster,
+        ..
     }: &Holders,
     number: u64,
     keep_alive: Option<std::time::Duration>,

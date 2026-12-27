@@ -17,7 +17,7 @@ test that fails on OpenSearch is a wrong test. A version in parentheses is the r
 
 <Table name="endpoints" />
 
-Index paths take comma lists, `*` wildcards and `_all`, as in OpenSearch. The full, generated list with parameters
+Index paths take comma lists, `*` wildcards, `_all` and [exclusions](../../guides/clients/) such as `logs-*,-logs-old` (23.9.0), as in OpenSearch. The full, generated list with parameters
 is in the [API reference](../../api/).
 
 Edgewit adds a few endpoints of its own under `/_edgewit/`, a prefix OpenSearch never uses: the OpenAPI document
@@ -47,8 +47,8 @@ or the OpenSearch Docker image's environment variables.
 
 `keyword`, `text`, `long`, `integer`, `short`, `byte`, `double`, `float`, [`half_float` and `scaled_float`](../../guides/mappings/#decimals-in-less-space) (9.0.0), [`unsigned_long`](../../guides/mappings/#counters-past-a-long) (9.0.0), `boolean`, `date` (with all of OpenSearch's
 [built-in formats](../../guides/mappings/#date-formats), 9.0.0, and Java patterns such as `yyyy/MM/dd HH:mm:ss Z` or
-`dd.MM.yyyy[ HH:mm]`, joined with `||`), [`date_nanos`](../../guides/mappings/#dates-to-the-nanosecond) (9.0.0), `ip`
-(IPv4 and IPv6), the ranges [`integer_range`, `long_range`, `float_range`, `double_range`, `date_range` and `ip_range`](../../guides/mappings/#opening-hours-bookings-and-other-ranges) (13.1.0), `geo_point` (every OpenSearch input form), [`geo_shape`](../../guides/mappings/#shapes-on-the-map) (10.0.0), `completion` (8.3.0, `contexts` 9.0.0), `object`, flattened to dotted paths,
+`dd.MM.yyyy[ HH:mm]`, joined with `||`; every letter but `B`, `v` and `zzzz`, 23.0.0), [`date_nanos`](../../guides/mappings/#dates-to-the-nanosecond) (9.0.0), `ip`
+(IPv4 and IPv6), the ranges [`integer_range`, `long_range`, `float_range`, `double_range`, `date_range` and `ip_range`](../../guides/mappings/#opening-hours-bookings-and-other-ranges) (13.1.0), `geo_point` (every OpenSearch input form), [`geo_shape`](../../guides/mappings/#shapes-on-the-map) (10.0.0), [`xy_point` and `xy_shape`](../../guides/mappings/#places-on-a-floor-plan) (22.8.0), `completion` (8.3.0, `contexts` 9.0.0), `object`, flattened to dotted paths,
 [`flat_object`](../../guides/mappings/#an-object-with-unknown-keys) (10.0.0), [`match_only_text`](../../guides/mappings/#log-lines) (10.0.0),
 [`wildcard`](../../guides/mappings/#log-lines) (10.0.0), [`binary`](../../guides/mappings/#bytes) (10.0.0),
 [`token_count`](../../guides/mappings/#how-many-words) (14.1.0), [`constant_keyword`](../../guides/mappings/#one-value-for-the-whole-index) (14.1.0),
@@ -62,7 +62,7 @@ or the OpenSearch Docker image's environment variables.
 - **Compound:** `constant_score`; `wrapper`, a query in Base64 (19.1.0); `match_none`, `dis_max`, `boosting` and [`function_score`](../../blog/the-nearest-good-coffee/) (`weight`,
   `field_value_factor`, `random_score`, `gauss`, `exp`, `linear`; 7.9.0); [`rank_feature`](../../guides/mappings/#numbers-to-rank-by) with `saturation`, `log`, `sigmoid` and `linear` (14.6.0); [`distance_feature`](../../guides/newest-and-nearest/) (17.1.0); [`nested`](../../guides/mappings/#lists-of-objects) with `score_mode` and `inner_hits`, and with [`include_in_parent` and `include_in_root`](../../guides/mappings/#fields-of-objects-outside-of-nested) in the mapping (15.0.0); [`has_child`, `has_parent` and `parent_id`](../../guides/parents-and-children/) (14.9.0); [`percolate`](../../guides/saved-searches/) (14.13.0); and `terms_set`, whose documents say themselves how many of the terms they need (14.7.0).
 - **Geo:** `geo_bounding_box` and `geo_distance` on `geo_point` and, since 10.0.0, `geo_shape` fields; [`geo_shape`](../../guides/mappings/#shapes-on-the-map)
-  in every relation, with `indexed_shape`, and `geo_polygon` (10.0.0).
+  in every relation, with `indexed_shape`, and `geo_polygon` (10.0.0). On a flat map, [`xy_shape`](../../guides/mappings/#places-on-a-floor-plan) (22.8.0).
 - **Full text:** `match`, `match_phrase`, `multi_match`, `match_bool_prefix` (3.55.0), `prefix`, `wildcard`, `regexp` (Lucene's syntax and flags) and `fuzzy` (Lucene's edit distance), with every [`rewrite` method](../../guides/ranking-by-parts-of-words/) (18.0.0), BM25-scored as OpenSearch scores
   them, `match_phrase_prefix` (on `text` fields only since 7.0.0), with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and 35 language analyzers (see
   [Mappings](../../guides/mappings/#searching-in-your-language)), or [your own](../../guides/custom-analyzers/) (7.7.0), with [synonyms](../../guides/custom-analyzers/#synonyms) and n-grams (7.10.0). `fuzziness`, `prefix_length`,
@@ -89,11 +89,18 @@ or the OpenSearch Docker image's environment variables.
 - **Ranking and reasons:** `rescore` scores the best hits of each shard again with a second query, `_name` lists a query
   in the `matched_queries` of its hits, and `explain` shows how each hit got its score (7.13.0). `profile` tells what each clause and aggregation took (9.0.0, see
   [Slow searches](../../guides/slow-searches/)). `_rank_eval` scores [how well searches rank](../../guides/measuring-a-ranking/) rated documents (19.3.0).
+- **Learned rankings:** [learning to rank](../../guides/learning-to-rank/) orders the hits with a model trained on the scores of features (23.2.0).
+- **Experiments:** `ext.ubi` keeps what people search, and [search experiments](../../guides/search-experiments/) compare two searches or measure them by ratings, clicks or a language model, also on a schedule (23.3.0).
+- **Agents:** [a language model that searches](../../guides/agents/) until it can answer, alone or by a plan, and an [MCP server](../../guides/mcp-server/) that lends the same tools to other programs (23.5.0).
+- **Memory for agents:** [containers](../../guides/agent-memory/) that learn facts from what is said, change them, and find them by what they mean (23.5.0).
+- **Without waiting:** [asynchronous search](../../guides/long-searches/) starts a search, and its result is fetched later (22.3.0).
+- **Summaries that stay up to date:** [transforms](../../guides/transforms/) write a document for each group of documents, once or as new ones come (22.5.0).
+- **What is odd:** [anomaly detection](../../guides/anomaly-detection/) learns what is usual in a stream of numbers and says what is not (23.0.0).
 - **Did you mean:** `suggest` with the `term` suggester, which corrects each word, and the `phrase` suggester, which
   corrects a text by the words that follow each other in the index (8.1.0).
 - **Search as you type:** `suggest` with the `completion` suggester, by `prefix`, `fuzzy` prefix or `regex` (8.3.0), in a
   category or near a place (9.0.0), on fields of the type `completion`. See [Search as you type](../../guides/search-as-you-type/).
-- **Highlighting:** `highlight` with tags, fragments and `encoder: html`, and, only in Edgewit, `offsets` for the places
+- **Highlighting:** `highlight` with the highlighters `unified` and `plain` and their options (22.0.0), and, only in Edgewit, `offsets` for the places
   of the words (9.0.0). See [Highlighting](../../guides/highlighting/).
 
 ## Aggregations
@@ -101,11 +108,11 @@ or the OpenSearch Docker image's environment variables.
 Bucket: `terms`, `histogram`, `date_histogram` (with `fixed_interval`, `calendar_interval` or the older
 `interval`; both with `hard_bounds`, `order` and `offset`, and on fields of ranges, since 14.0.0), `range`, `date_range`, `filters`, `filter`, `global` and `missing` (7.13.0), `composite` (`terms`, `histogram`,
 `date_histogram` and, since 19.4.0, [`geotile_grid`](../../guides/aggregations/#every-tile-in-pages) sources, paged with `after`, whose values are read and refused as in OpenSearch since 18.0.0; also under `filter` and `nested`, 7.13.0), `multi_terms` (at any level,
-7.13.0), `nested` and `reverse_nested` (5.0.0; without `top_hits` inside), [`children` and `parent`](../../guides/parents-and-children/#count-over-both) (14.9.0), and since 13.0.0 `ip_range`, `geo_distance`,
-`geohash_grid`, `geotile_grid`, `rare_terms`, `adjacency_matrix`, `auto_date_histogram`, `variable_width_histogram`, `significant_terms`, `significant_text`,
+7.13.0), `nested` and `reverse_nested` (5.0.0; since 23.8.0 with [`top_hits`](../../guides/mappings/#the-best-items-of-a-bucket) inside), [`children` and `parent`](../../guides/parents-and-children/#count-over-both) (14.9.0), and since 13.0.0 `ip_range`, `geo_distance`,
+`geohash_grid` and `geotile_grid` (both also on [`geo_shape`](../../guides/aggregations/#areas-and-routes), as `geo_bounds` is, since 23.6.0), [`geohex_grid`](../../guides/aggregations/#a-map) (22.8.0), `rare_terms`, `adjacency_matrix`, `auto_date_histogram`, `variable_width_histogram`, `significant_terms`, `significant_text`,
 `sampler` and `diversified_sampler` (see [Aggregations](../../guides/aggregations/)). `terms` takes `include` and `exclude` as a
 regular expression, a list or a partition (7.13.0). Metric: `avg`, `min`, `max`, `sum`, `stats`, `extended_stats`, `value_count`,
-`percentiles`, `cardinality` (with `precision_threshold`), `top_hits`; since 7.13.0 also `percentile_ranks`,
+`percentiles` (with `tdigest` or, since 23.6.0, `hdr`), `cardinality` (with `precision_threshold`), `top_hits`; since 7.13.0 also `percentile_ranks`,
 `median_absolute_deviation`, `weighted_avg`, `geo_bounds` and `geo_centroid`. A `format` such as `#,##0.00` shows a
 number as text, in metrics and in the keys of `terms`, `histogram` and `range` (7.13.0). Buckets can be ordered by any
 number of a metric, such as `s.max` or `f>p.99` (7.13.0). `top_hits` works in a cluster

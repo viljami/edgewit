@@ -44,6 +44,17 @@ pub enum Indexed {
     Range(String),
     /// A shape, cut into the pieces that a query looks at.
     Shape(Box<Indexable>),
+    /// Where an object of the `nested` field starts among the values, and where it ends.
+    Object(Side),
+}
+
+/// An end of an object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Start,
+    End,
+    /// The field has no object at all.
+    Neither,
 }
 
 /// The metadata field that holds a document's custom routing (ADR 0097), in every index: a keyword without doc values.
@@ -104,8 +115,15 @@ pub fn metadata(path: &str) -> Option<&'static str> {
 
 /// The mapped field at a dotted `path`, objects and multi-fields (`title.raw`) included, or one of [`METADATA`] that
 /// the user may read, `_id`, `_index` or `_seq_no`. An alias is the field it stands for, and a `flat_object`, or any path inside one, a `keyword`.
+/// With [`Mappings::for_saved`], any other path is `text`.
 #[must_use]
 pub fn lookup<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
+    mapped(mappings, path).or_else(|| mappings.unmapped_field())
+}
+
+/// As [`lookup`], for the fields that the index has.
+#[must_use]
+pub fn mapped<'a>(mappings: &'a Mappings, path: &str) -> Option<&'a FieldType> {
     if let Some(name) = metadata(path) {
         // It names fields, also those that the user may not see.
         let hidden = name == IGNORED && mappings.hides_fields();
@@ -213,10 +231,10 @@ pub fn date_format(field: &FieldType) -> &str {
     }
 }
 
-/// Whether `value` is one `geo_point` written as an array of numbers (`[lon, lat]`), not an array of points.
+/// Whether `value` is one `geo_point` or `xy_point` written as an array of numbers, not an array of points.
 #[must_use]
 pub fn is_coordinates(field: &FieldType, value: &Value) -> bool {
-    matches!(field, FieldType::GeoPoint)
+    matches!(field, FieldType::GeoPoint | FieldType::XyPoint)
         && value
             .as_array()
             .and_then(|items| items.first())
@@ -284,7 +302,7 @@ fn is_ignored(mappings: &Mappings, path: &str, value: &Indexed) -> bool {
 /// longest to write. [`IGNORED`] comes last.
 #[must_use]
 pub fn indexed(mappings: &Mappings, id: &str, source: &str) -> Vec<(String, Indexed)> {
-    let mut found = Found::indexed(mappings, id, source);
+    let mut found = Found::with_objects(mappings, id, source);
     let skipped = found.skipped(mappings);
     let mut out = found.kept(mappings);
     out.retain(|(path, value)| is_indexed(mappings, path, value));

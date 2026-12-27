@@ -10,8 +10,8 @@ import java.util.stream.*;
 import java.util.zip.DeflaterOutputStream;
 
 /**
- * Writes `names.bin`, which `locale.rs` reads: the names of months, weekdays and day halves in every locale of
- * Java 25, the version in OpenSearch's image. They are those of Unicode's CLDR 47. Run it with that Java:
+ * Writes `names.bin`, which `locale.rs` reads: the names of eras, quarters, months, weekdays and day halves in every
+ * locale of Java 25, the version in OpenSearch's image. They are those of Unicode's CLDR 47. Run it with that Java:
  *
  *     javac -d /tmp/extract Extract.java
  *     java -Djava.locale.providers=CLDR -cp /tmp/extract Extract names.bin
@@ -22,18 +22,27 @@ import java.util.zip.DeflaterOutputStream;
  * variant that a mapping can name has names of its own.
  */
 public class Extract {
+    /** The patterns with names, in the order `Names` in `locale.rs` expects. */
+    static final List<String> PATTERNS = List.of("MMM", "MMMM", "EEE", "EEEE", "a", "GGG", "GGGG", "GGGGG", "QQQ", "QQQQ",
+        "QQQQQ", "qqq", "qqqq", "qqqqq", "MMMMM", "LLL", "LLLL", "LLLLL", "EEEEE", "ccc", "cccc", "ccccc");
+
+    /** The days or hours that each name of a letter shows, from its first. */
+    static Stream<LocalDateTime> each(char letter) {
+        return switch (letter) {
+            case 'a' -> IntStream.of(0, 12).mapToObj(hour -> LocalDateTime.of(2024, 1, 1, hour, 0));
+            case 'G' -> IntStream.of(-2024, 2024).mapToObj(year -> LocalDateTime.of(year, 1, 1, 0, 0));
+            case 'Q', 'q' -> IntStream.of(1, 4, 7, 10).mapToObj(month -> LocalDateTime.of(2024, month, 1, 0, 0));
+            case 'M', 'L' -> IntStream.rangeClosed(1, 12).mapToObj(month -> LocalDateTime.of(2024, month, 1, 0, 0));
+            // January 1st 2024 was a Monday.
+            default -> IntStream.rangeClosed(1, 7).mapToObj(day -> LocalDateTime.of(2024, 1, day, 0, 0));
+        };
+    }
+
     static String names(Locale locale) {
-        Function<String, DateTimeFormatter> in = pattern -> DateTimeFormatter.ofPattern(pattern, locale);
-        List<String> names = new ArrayList<>();
-        for (String width : List.of("MMM", "MMMM")) {
-            IntStream.rangeClosed(1, 12).forEach(at -> names.add(in.apply(width).format(LocalDate.of(2024, at, 1))));
-        }
-        // January 1st 2024 was a Monday.
-        for (String width : List.of("EEE", "EEEE")) {
-            IntStream.rangeClosed(1, 7).forEach(at -> names.add(in.apply(width).format(LocalDate.of(2024, 1, at))));
-        }
-        IntStream.of(0, 12).forEach(hour -> names.add(in.apply("a").format(LocalTime.of(hour, 0))));
-        return String.join("\t", names);
+        return PATTERNS.stream().flatMap(pattern -> {
+            DateTimeFormatter format = DateTimeFormatter.ofPattern(pattern, locale);
+            return each(pattern.charAt(0)).map(format::format);
+        }).collect(Collectors.joining("\t"));
     }
 
     public static void main(String[] args) throws IOException {

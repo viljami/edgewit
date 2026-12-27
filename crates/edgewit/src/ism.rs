@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::{StatusCode, Uri},
@@ -12,12 +13,20 @@ use axum::{
 };
 use edgewit_core::{
     engine::Engine,
-    ism::{Policy, indices},
-    search::now,
+    ism::{
+        ActionKind, Policy,
+        change::{Request, start_state},
+        indices,
+        run::simulate,
+    },
+    search::{now, request},
 };
-use serde_json::{Value, json};
+use edgewit_transform::definition::Definition;
+use serde_json::{Map, Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, params, render, rollups::answer};
+use crate::{
+    error::OpenSearchError, indices::blocking, params, render, rollups::answer, security::Caller,
+};
 
 /// Handles `PUT /_plugins/_ism/policies/{id}`: creates a policy, or replaces it with `if_seq_no` and
 /// `if_primary_term`.
@@ -38,6 +47,7 @@ use crate::{error::OpenSearchError, indices::blocking, params, render, rollups::
 )]
 pub async fn put_policy(
     State(engine): State<Arc<Engine>>,
+    caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -52,7 +62,8 @@ pub async fn put_policy(
             })
         })
         .transpose()?;
-    let policy = Policy::parse(&id, &body, now()).map_err(OpenSearchError::from)?;
+    let mut policy = read(&id, &body)?;
+    policy.user = caller.map(|caller| json!(caller.0.0.user));
     let (entry, created) = blocking(move || {
         engine.check_policy(&policy)?;
         engine.ism().put(policy, if_seq_no)
@@ -63,6 +74,53 @@ pub async fn put_policy(
         *response.status_mut() = StatusCode::CREATED;
     }
     Ok(response)
+}
+
+/// The policy that `body` describes, its transforms checked.
+fn read(id: &str, body: &[u8]) -> Result<Policy, OpenSearchError> {
+    let mut policy = Policy::parse(id, body, now())?;
+    complete_all(&mut policy)?;
+    Ok(policy)
+}
+
+fn complete_all(policy: &mut Policy) -> Result<(), OpenSearchError> {
+    let actions = policy
+        .states
+        .iter_mut()
+        .flat_map(|state| &mut state.actions);
+    for action in actions {
+        if let ActionKind::Transform(transform) = &mut action.kind {
+            complete(transform)?;
+        }
+    }
+    Ok(())
+}
+
+/// Checks the job of a transform action, and writes it as OpenSearch shows it.
+fn complete(transform: &mut Value) -> Result<(), OpenSearchError> {
+    let mut whole = transform.clone();
+    // The indices are known only when the action runs.
+    whole["source_index"] = json!("source");
+    whole["target_index"] = json!("target");
+    whole["schedule"] = json!({"interval": {"start_time": 0, "period": 1, "unit": "Minutes"}});
+    let definition = Definition::parse(&json!({"transform": whole}), 0)?;
+    let mut asked = Map::new();
+    for (key, given) in [
+        ("query", "data_selection_query"),
+        ("aggregations", "aggregations"),
+    ] {
+        if let Some(value) = transform.get(given) {
+            asked.insert(key.to_owned(), value.clone());
+        }
+    }
+    let asked = Value::Object(asked);
+    let asked = request::body(asked.to_string().as_bytes())?;
+    request::search(asked.as_ref(), None, None)?;
+    let mut shown = definition.render("", None, (0, None));
+    for key in ["data_selection_query", "groups", "aggregations"] {
+        transform[key] = shown[key].take();
+    }
+    Ok(())
 }
 
 /// Handles `GET /_plugins/_ism/policies/{id}`.
@@ -196,6 +254,86 @@ pub async fn remove(
     .await
 }
 
+/// Handles `POST /_plugins/_ism/change_policy/{index}`: gives the indices another policy, or the newest version of
+/// theirs. Its jobs then have the permissions of who asks for the change.
+///
+/// # Errors
+///
+/// 404 `status_exception` for a missing policy, 400 for a body that the plugin refuses.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_ism/change_policy/{index}",
+    params(("index" = String, Path, description = "Indices, aliases or globs.")),
+    responses((status = 200, description = "What changed.", content_type = "application/json"))
+)]
+pub async fn change_policy(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    caller: Option<Extension<Caller>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    let user = caller.map(|caller| json!(caller.0.0.user));
+    answer(&uri, &query, &[], move || {
+        let request = Request::parse(&body, user)?;
+        indices::change_policy(&engine, &index, &request).map(|changed| changed.render())
+    })
+    .await
+}
+
+/// Handles `POST /_plugins/_ism/retry/{index}`: lets policies that have failed go on.
+///
+/// # Errors
+///
+/// 404 `index_not_found_exception` for a missing concrete index.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_ism/retry/{index}",
+    params(("index" = String, Path, description = "Indices, aliases or globs.")),
+    responses((status = 200, description = "What changed.", content_type = "application/json"))
+)]
+pub async fn retry(
+    State(engine): State<Arc<Engine>>,
+    Path(index): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    answer(&uri, &query, &[], move || {
+        let state = start_state(&body)?;
+        indices::retry(&engine, &index, state.as_deref()).map(|changed| changed.render())
+    })
+    .await
+}
+
+/// Handles `POST /_plugins/_ism/simulate`: what a stored policy, or the one in the body, would do next with indices.
+///
+/// # Errors
+///
+/// 400 for a refused policy, and unless there is exactly one policy and an index; 404 for a missing policy.
+#[utoipa::path(
+    post,
+    path = "/_plugins/_ism/simulate",
+    responses((status = 200, description = "The state, action and transitions of each index.", content_type = "application/json"))
+)]
+pub async fn simulate(
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    let at = now();
+    let mut request = simulate::Request::parse(&body, at).map_err(OpenSearchError::from)?;
+    if let Some(policy) = &mut request.policy {
+        complete_all(policy)?;
+    }
+    answer(&uri, &query, &[], move || {
+        simulate::simulate(&engine, &request, at)
+    })
+    .await
+}
+
 fn show_policy(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
     Ok(params::boolean(query, "show_policy")?.unwrap_or(false))
 }
@@ -245,3 +383,6 @@ pub async fn explain(
     })
     .await
 }
+
+#[cfg(test)]
+mod tests;

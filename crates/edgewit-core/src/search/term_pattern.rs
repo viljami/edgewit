@@ -22,15 +22,20 @@ use tantivy::{
 use super::{
     column::{self, Columns, Ords, Test},
     compile::{Compiled, Context, shard_error},
-    full_text::{flag, one_field, text},
-    limits, lucene_regex, normalized,
+    full_text::{flag, one_field},
+    given, limits, lucene_regex, normalized, params,
     query::{Query, Range, boost, unsupported},
     refused::Refused,
     rewrite::{self, Method},
-    runs,
+    runs, uncreated,
 };
 use crate::stop::Pace;
-use crate::{error::IndexError, fields, json_tree::Node, mapping::FieldType};
+use crate::{
+    error::IndexError,
+    fields,
+    json_tree::{self, Node},
+    mapping::FieldType,
+};
 
 /// Which query; a regular expression has its syntax flags ([`lucene_regex`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -97,41 +102,54 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
                 let node = &param.value;
                 match (param.name.as_str(), kind) {
                     ("value", _) | ("wildcard", Kind::Wildcard) => {
-                        value = (!node.to_value().is_null()).then(|| text(node));
+                        value = pattern(kind, node)?;
                     }
                     ("boost", _) => parsed.boost = boost(name, node)?,
                     ("case_insensitive", _) => {
                         parsed.case_insensitive = flag(node)?;
                     }
-                    ("rewrite", _) if node.to_value().is_null() => {}
-                    ("rewrite", _) => match Method::parse(&text(node)) {
+                    ("rewrite", _) | ("flags", Kind::Regexp(_)) if node.to_value().is_null() => {}
+                    ("rewrite", _) => match Method::parse(&params::text(node)?) {
                         Ok(method) => parsed.rewrite = Some(method),
                         Err(reason) => bad_rewrite = Some(reason),
                     },
                     ("flags", Kind::Regexp(_)) => {
-                        let flags = lucene_regex::parse_flags(&text(node))
-                            .map_err(IndexError::illegal_argument)?;
+                        let flags = lucene_regex::parse_flags(&params::text(node)?)
+                            .map_err(|why| IndexError::illegal_argument(why).read_at(node.pos))?;
                         parsed.kind = Kind::Regexp(flags);
                     }
                     ("flags_value", Kind::Regexp(_)) => {
-                        let flags = node
-                            .to_value()
-                            .as_u64()
-                            .and_then(|flags| u32::try_from(flags).ok());
-                        parsed.kind = Kind::Regexp(flags.unwrap_or(lucene_regex::ALL));
+                        let flags: i32 = params::number(node)?;
+                        parsed.kind = Kind::Regexp(flags.cast_unsigned());
                     }
-                    ("max_determinized_states", Kind::Regexp(_)) | ("_name", _) => {}
+                    ("max_determinized_states", Kind::Regexp(_)) => {
+                        let states = given::int(node)?;
+                        if states < 0 {
+                            return Err(IndexError::illegal_argument(format!(
+                                "[{name}] max_determinized_states cannot be negative but was [{states}]"
+                            )));
+                        }
+                    }
+                    ("_name", _) => {}
                     _ => return Err(unsupported(name, param)),
                 }
             }
         }
-        None => value = (!field.value.to_value().is_null()).then(|| text(&field.value)),
+        None => value = pattern(kind, &field.value)?,
     }
     parsed.value = value.ok_or_else(|| IndexError::illegal_argument("value cannot be null"))?;
     Ok(match bad_rewrite {
         Some(reason) => Refused::query(Some(&parsed.field), reason),
         None => Query::TermPattern(parsed),
     })
+}
+
+/// The value or pattern in `node`; `None` for a `null`, which `wildcard` does not take.
+fn pattern(kind: Kind, node: &Node) -> Result<Option<String>, IndexError> {
+    if node.kind == json_tree::Kind::Null && kind != Kind::Wildcard {
+        return Ok(None);
+    }
+    params::text(node).map(Some)
 }
 
 /// `query` on a shard.
@@ -186,7 +204,7 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
         return starts::compile(ctx, query, (&path, method));
     }
     let matcher = Matcher::new(&normalized::pattern(ctx.mappings, query))
-        .map_err(|reason| shard_error(ctx, format!("failed to create query: {reason}")))?;
+        .map_err(|reason| uncreated::refused(ctx, reason))?;
     // A keyword's column can stand in for its postings when a pattern matches many documents.
     let column = (field == ctx.schema.fields).then(|| query.field.clone());
     let scan = TermScan::new(field, &query.field, matcher, column);
@@ -236,6 +254,29 @@ pub fn clauses(ctx: &Context<'_>, query: &TermPattern) -> Result<Option<Vec<Term
     TermScan::new(field, &query.field, matcher, None)
         .terms(ctx, method)
         .map(Some)
+}
+
+/// What finds the keywords that `query` looks for in a `keyword` field; `None` when only some of them count, or when it
+/// has an error.
+pub(super) fn matcher(ctx: &Context<'_>, query: &TermPattern) -> Option<Matcher> {
+    super::compile::access::searched(ctx, &query.field).ok()?;
+    if each_term(ctx, query).is_some() {
+        return None;
+    }
+    Matcher::new(&normalized::pattern(ctx.mappings, query)).ok()
+}
+
+/// The words that `query` finds in a `text` field; `None` when they are more than `most`, or only some of them count, or
+/// when it has an error.
+pub(super) fn words(ctx: &Context<'_>, query: &TermPattern, most: usize) -> Option<Vec<String>> {
+    if runs::starting(ctx.mappings, query).is_some() {
+        return None;
+    }
+    let scan = TermScan::new(ctx.schema.text, &query.field, matcher(ctx, query)?, None);
+    let terms = scan.within(ctx, most + 1).ok()?;
+    let words = terms.iter().map(|term| term.get(scan.base.len()..));
+    let words = words.map(|word| Some(std::str::from_utf8(word?).ok()?.to_owned()));
+    (terms.len() <= most).then(|| words.collect())?
 }
 
 /// The documents with a term of the field at `path` that starts with `prefix`.
@@ -292,8 +333,21 @@ impl TermScan {
 
     /// The matching terms that `method` keeps, in order.
     fn terms(&self, ctx: &Context<'_>, method: Method) -> Result<Vec<Term>, IndexError> {
+        let found = self.within(ctx, method.sought().unwrap_or(usize::MAX))?;
+        method.check(found.len())?;
+        let mut terms = Vec::with_capacity(found.len());
+        for bytes in found {
+            let mut term = Term::from_field_json_path(self.field, "", false);
+            term.clear_with_type(Type::Json);
+            term.append_bytes(&bytes);
+            terms.push(term);
+        }
+        Ok(terms)
+    }
+
+    /// The first `most` of the matching terms, as the index has them.
+    fn within(&self, ctx: &Context<'_>, most: usize) -> Result<BTreeSet<Vec<u8>>, IndexError> {
         let io = |error: TantivyError| shard_error(ctx, error.to_string());
-        let most = method.sought().unwrap_or(usize::MAX);
         let mut found = BTreeSet::new();
         let mut pace = Pace::default();
         for reader in ctx.searcher.segment_readers() {
@@ -320,15 +374,7 @@ impl TermScan {
                 found.pop_last();
             }
         }
-        method.check(found.len())?;
-        let mut terms = Vec::with_capacity(found.len());
-        for bytes in found {
-            let mut term = Term::from_field_json_path(self.field, "", false);
-            term.clear_with_type(Type::Json);
-            term.append_bytes(&bytes);
-            terms.push(term);
-        }
-        Ok(terms)
+        Ok(found)
     }
 
     /// The documents with a matching term: through the keyword column when the terms cover many documents, else
@@ -392,24 +438,16 @@ impl TermScan {
         let Some(text) = columns.only_text() else {
             return Ok(None);
         };
-        let first = self.matcher.first();
-        let mut stream = text.dictionary().range().ge(first).into_stream()?;
         let mut ords = Ords::default();
         let mut few = Vec::new();
         let mut matched = 0_usize;
-        let mut pace = Pace::default();
-        while !pace.late() && stream.advance() {
-            if self.matcher.is_past(stream.key()) {
-                break;
+        self.matcher.each(text, |keyword, ord| {
+            ords.insert(ord);
+            matched += 1;
+            if matched <= FEW_TERMS {
+                few.push(keyword.to_vec());
             }
-            if self.matcher.matches_bytes(stream.key()) {
-                ords.insert(stream.term_ord());
-                matched += 1;
-                if matched <= FEW_TERMS {
-                    few.push(stream.key().to_vec());
-                }
-            }
-        }
+        })?;
         if matched <= FEW_TERMS {
             let index = reader.inverted_index(self.field)?;
             let mut terms = Vec::with_capacity(few.len());

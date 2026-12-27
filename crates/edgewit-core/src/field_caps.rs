@@ -33,6 +33,11 @@ const METADATA: &[(&str, &str, bool, bool)] = &[
     ("_version", "_version", false, false),
 ];
 
+/// Whether every index has the metadata field `name`.
+pub(crate) fn is_metadata(name: &str) -> bool {
+    METADATA.iter().any(|(known, ..)| *known == name)
+}
+
 /// One field's capabilities in one index.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Caps {
@@ -210,7 +215,13 @@ fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
                     | FieldType::RankFeatures
                     | FieldType::Percolator
             )
-            || matches!(field, FieldType::GeoPoint | FieldType::GeoShape(_)),
+            || matches!(
+                field,
+                FieldType::GeoPoint
+                    | FieldType::GeoShape(_)
+                    | FieldType::XyPoint
+                    | FieldType::XyShape(_)
+            ),
         aggregatable: mappings.has_doc_values(path)
             && mappings.flat(path).is_none()
             && match field {
@@ -219,7 +230,9 @@ fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
                 | FieldType::Completion(_)
                 | FieldType::RankFeature
                 | FieldType::RankFeatures
-                | FieldType::Percolator => false,
+                | FieldType::Percolator
+                | FieldType::XyPoint
+                | FieldType::XyShape(_) => false,
                 _ => true,
             },
         meta: mappings.field_meta(path).cloned().unwrap_or_default(),

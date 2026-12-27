@@ -82,6 +82,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             routes!(scripts::put_for, scripts::post_for),
         ))
         .routes(documented(
+            &[Method::GET],
+            routes!(scripts::languages::languages),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(scripts::languages::contexts),
+        ))
+        .routes(documented(
             &[Method::PUT, Method::GET, Method::DELETE],
             routes!(synonyms::put, synonyms::get, synonyms::delete),
         ))

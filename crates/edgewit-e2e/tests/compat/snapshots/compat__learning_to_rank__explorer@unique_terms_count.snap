@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/learning_to_rank.rs
+expression: ranked(&answer)
+---
+[
+  [
+    "1",
+    2.0
+  ],
+  [
+    "2",
+    2.0
+  ],
+  [
+    "3",
+    2.0
+  ],
+  [
+    "4",
+    2.0
+  ]
+]

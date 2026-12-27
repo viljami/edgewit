@@ -137,12 +137,9 @@ async fn waiting_for_green_times_out_while_a_replica_is_unassigned() {
     let body = json!({"settings": {"number_of_replicas": 1}});
     assert_eq!(put_index(&name, Some(&body)).await.status(), StatusCode::OK);
 
-    let (status, health) = call(
-        "GET",
-        "/_cluster/health?wait_for_status=green&timeout=1s",
-        None,
-    )
-    .await;
+    // Of this index alone: another test may be creating one, whose shards are not started yet.
+    let path = format!("/_cluster/health/{name}?wait_for_status=green&timeout=1s");
+    let (status, health) = call("GET", &path, None).await;
 
     delete_index_quietly(&name).await;
     assert_eq!(status, StatusCode::REQUEST_TIMEOUT, "{health}");

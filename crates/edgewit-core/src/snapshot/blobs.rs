@@ -226,7 +226,7 @@ pub(super) fn hash(chunk: &[u8]) -> String {
 }
 
 /// `bytes` in hexadecimal digits.
-pub(super) fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     let digits = String::with_capacity(2 * bytes.len());
     bytes.iter().fold(digits, |mut id, byte| {
         let _ = write!(id, "{byte:02x}");

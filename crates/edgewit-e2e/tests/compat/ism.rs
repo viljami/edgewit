@@ -15,18 +15,18 @@ use crate::{
 
 pub const POLICIES: &str = "/_plugins/_ism/policies";
 
-/// Creates a policy. On a fresh OpenSearch the first policies race to create the plugin's config index and may get
-/// 409 "already exists" or 503 while it starts; those are tried again.
-pub async fn create_policy(path: &str, body: &str) -> (StatusCode, Value) {
+/// Puts `body`, a policy or a transform, at `path`. On a fresh OpenSearch the first ones race to create the plugin's
+/// config index and may get "already exists" or 503 while it starts; those are tried again.
+pub async fn put_config(path: &str, body: &str) -> (StatusCode, Value) {
     let mut answer = call("PUT", path, Some(body)).await;
     for _ in 0..50 {
-        let starting = answer.0 == StatusCode::SERVICE_UNAVAILABLE
-            || (answer.0 == StatusCode::CONFLICT
-                && answer.1["error"]["type"] == "status_exception"
-                && answer.1["error"]["reason"]
-                    .as_str()
-                    .is_some_and(|reason| reason.contains(".opendistro-ism-config")));
-        if !starting {
+        let error = &answer.1["error"];
+        let raced = error["type"] == "resource_already_exists_exception"
+            || (answer.0 == StatusCode::CONFLICT && error["type"] == "status_exception");
+        let config = error["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains(".opendistro-ism-config"));
+        if answer.0 != StatusCode::SERVICE_UNAVAILABLE && !(raced && config) {
             break;
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
@@ -95,7 +95,7 @@ async fn ism_policies_are_created_read_replaced_and_deleted() {
     let id = unique_name("ism-policy");
     let path = format!("{POLICIES}/{id}");
     let body = hot_delete_policy("first", None).to_string();
-    let (status, created) = create_policy(&path, &body).await;
+    let (status, created) = put_config(&path, &body).await;
     assert_eq!(status, StatusCode::CREATED, "{created}");
     let seq_no = created["_seq_no"].as_u64().unwrap();
     assert_eq!(
@@ -273,7 +273,7 @@ async fn ism_templates_of_the_same_priority_must_not_overlap() {
     let p = unique_name("ism-tpl");
     let first = format!("{POLICIES}/{p}-a");
     let body = hot_delete_policy("d", Some(&format!("{p}-*"))).to_string();
-    let (status, created) = create_policy(&first, &body).await;
+    let (status, created) = put_config(&first, &body).await;
     assert_eq!(status, StatusCode::CREATED, "{created}");
     assert_eq!(
         without_times(created["policy"]["policy"]["ism_template"].clone()),
@@ -311,7 +311,7 @@ async fn ism_add_remove_and_explain_manage_indices() {
     let policy = format!("{p}-policy");
     let index = format!("{p}-000001");
     let body = hot_delete_policy("d", None).to_string();
-    let (status, _) = create_policy(&format!("{POLICIES}/{policy}"), &body).await;
+    let (status, _) = put_config(&format!("{POLICIES}/{policy}"), &body).await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(put_index(&index, None).await.status(), StatusCode::OK);
     let uuid =
@@ -399,7 +399,7 @@ async fn ism_template_puts_new_matching_indices_under_its_policy() {
     let p = unique_name("ism-auto");
     let policy = format!("{p}-policy");
     let body = hot_delete_policy("d", Some(&format!("{p}-*"))).to_string();
-    let (status, _) = create_policy(&format!("{POLICIES}/{policy}"), &body).await;
+    let (status, _) = put_config(&format!("{POLICIES}/{policy}"), &body).await;
     assert_eq!(status, StatusCode::CREATED);
     let index = format!("{p}-000001");
     let other = unique_name("ism-other");

@@ -2,7 +2,12 @@ use rstest::rstest;
 use serde_json::json;
 
 use super::*;
-use crate::{catalog::IndexMeta, mapping::Mappings};
+use crate::{
+    catalog::IndexMeta,
+    mapping::Mappings,
+    search::source::SourceFilter,
+    shard::{Outcome, Written},
+};
 
 fn index() -> IndexMeta {
     let mappings = Mappings::parse(&json!({
@@ -151,25 +156,108 @@ fn the_stored_document_is_checked_against_the_mapping() {
     ErrorKind::XContentParseException,
     "[1:31] [UpdateRequest] unknown field [unknown]"
 )]
+#[case::a_list(
+    "[1]",
+    ErrorKind::XContentParseException,
+    "[1:1] [UpdateRequest] Expected START_OBJECT but was: START_ARRAY"
+)]
+#[case::a_number(
+    "1",
+    ErrorKind::XContentParseException,
+    "[1:1] [UpdateRequest] Expected START_OBJECT but was: VALUE_NUMBER"
+)]
 fn bad_requests(#[case] body: &str, #[case] kind: ErrorKind, #[case] reason: &str) {
     let error = UpdateRequest::parse(body).unwrap_err();
     assert_eq!((error.kind, error.reason.as_str()), (kind, reason));
 }
 
+#[test]
+fn a_body_that_is_no_json_is_a_json_parse_error() {
+    let error = UpdateRequest::parse("not json").unwrap_err();
+    assert_eq!(error.kind, ErrorKind::JsonParseException);
+}
+
+/// The reason in a text that is no flag comes along.
 #[rstest]
-#[case::not_json("not json")]
-#[case::array("[1]")]
-fn a_body_that_is_not_an_object_is_a_json_parse_error(#[case] body: &str) {
+#[case::detect_noop(r#"{"doc":{},"detect_noop":"x"}"#)]
+#[case::scripted(r#"{"doc":{},"scripted_upsert":"x"}"#)]
+fn a_wrong_flag_has_a_cause(#[case] body: &str) {
+    let error = UpdateRequest::parse(body).unwrap_err();
+    let cause = error.detail.unwrap().caused_by.unwrap();
     assert_eq!(
-        UpdateRequest::parse(body).unwrap_err().kind,
-        ErrorKind::JsonParseException
+        cause.reason,
+        "Failed to parse value [x] as only [true] or [false] are allowed."
     );
 }
 
 #[test]
 fn flags_accept_their_text() {
-    let request =
-        UpdateRequest::parse(r#"{"doc":{},"doc_as_upsert":"true","detect_noop":"false"}"#).unwrap();
+    let request = UpdateRequest::parse(
+        r#"{"doc":{},"doc_as_upsert":"true","detect_noop":"false","scripted_upsert":true}"#,
+    )
+    .unwrap();
     assert!(request.doc_as_upsert);
     assert!(!request.detect_noop);
+}
+
+fn written(outcome: Outcome) -> Written {
+    Written {
+        outcome,
+        version: 2,
+        seq_no: 7,
+        primary_term: 3,
+        copies: 1,
+    }
+}
+
+/// The `get` of an update of `{"title": "a", "n": 1}` with `body`, which is given `url`.
+fn shown(body: &str, url: Option<&str>) -> Option<Value> {
+    let source = url.map(|field| SourceFilter {
+        includes: vec![field.to_owned()],
+        ..SourceFilter::default()
+    });
+    let given = Given {
+        source,
+        ..Given::default()
+    };
+    let request = UpdateRequest::parse_with(body, given).unwrap();
+    let seen = Seen::by(&request)?;
+    let current = stored(r#"{"title":"a","n":1}"#);
+    let meta = index();
+    let change = request
+        .change(&Rules::of(&meta), "1", Some(&current), "i", "u")
+        .unwrap();
+    seen.keep(&change, Some(&current));
+    Some(seen.get(&written(Outcome::Updated)))
+}
+
+#[rstest]
+#[case::nothing_asked(r#"{"doc":{"n":2}}"#, None, None)]
+#[case::refused(r#"{"doc":{"n":2},"_source":false}"#, None, None)]
+#[case::everything(r#"{"doc":{"n":2},"_source":true}"#, None, Some(json!({"title": "a", "n": 2})))]
+#[case::a_noop(r#"{"doc":{"n":1},"_source":"n"}"#, None, Some(json!({"n": 1})))]
+#[case::url(r#"{"doc":{"n":2}}"#, Some("n"), Some(json!({"n": 2})))]
+#[case::body_before_url(r#"{"doc":{"n":2},"_source":"title"}"#, Some("n"), Some(json!({"title": "a"})))]
+#[case::body_refuses(r#"{"doc":{"n":2},"_source":false}"#, Some("n"), None)]
+fn an_update_shows_its_document(
+    #[case] body: &str,
+    #[case] url: Option<&str>,
+    #[case] source: Option<Value>,
+) {
+    let expected = source
+        .map(|source| json!({"_seq_no": 7, "_primary_term": 3, "found": true, "_source": source}));
+    assert_eq!(shown(body, url), expected);
+}
+
+#[test]
+fn the_first_document_is_kept() {
+    let request = UpdateRequest::parse(r#"{"doc":{},"_source":true}"#).unwrap();
+    let seen = Seen::by(&request).unwrap();
+    for source in ["{\"n\":1}", "{\"n\":2}"] {
+        seen.clone().keep(&Change::Index(source.to_owned()), None);
+    }
+    assert_eq!(
+        seen.get(&written(Outcome::Created))["_source"],
+        json!({"n": 1})
+    );
 }

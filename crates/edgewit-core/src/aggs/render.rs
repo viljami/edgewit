@@ -85,7 +85,10 @@ fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Valu
         (AggKind::Significant(asked), State::Significant(found)) => {
             significant::shown(agg, plan, asked, *found, charge)?
         }
-        (_, State::Buckets(buckets)) => bucketed(agg, plan, buckets.into_sorted(), charge)?,
+        (_, State::Buckets(buckets)) => {
+            let left_out = buckets.left_out;
+            bucketed(agg, plan, (buckets.into_sorted(), left_out), charge)?
+        }
         _ => Value::Null,
     })
 }
@@ -96,11 +99,12 @@ fn is_unmapped(agg: &Agg, plan: &Plan, found: &[Bucket]) -> bool {
     is_unknown && found.iter().all(|bucket| bucket.count == 0)
 }
 
-/// `terms`, `histogram`, `date_histogram`, and the others that find their buckets.
+/// `terms`, `histogram`, `date_histogram`, and the others that find their buckets. `left_out` is how many documents are in
+/// buckets that the only shard did not make.
 fn bucketed(
     agg: &Agg,
     plan: &Plan,
-    buckets: Vec<(Key, Bucket)>,
+    (buckets, left_out): (Vec<(Key, Bucket)>, u64),
     charge: &Charge,
 ) -> Result<Value, IndexError> {
     match &agg.kind {
@@ -110,7 +114,8 @@ fn bucketed(
             order,
             options,
         } => {
-            let mut shown = terms(agg, plan, buckets, (*size, *min_doc_count), order, charge)?;
+            let asked = (*size, *min_doc_count);
+            let mut shown = terms(agg, plan, (buckets, left_out), asked, order, charge)?;
             if let (true, Some(Value::Array(buckets))) =
                 (options.shows_error, shown.get_mut("buckets"))
             {
@@ -177,10 +182,15 @@ pub(super) fn number(value: f64) -> Value {
     serde_json::Number::from_f64(value).map_or(Value::Null, Value::Number)
 }
 
+/// The `value` of a metric: a number, or Java's text where JSON has none (`"NaN"`, `"Infinity"`).
+pub(super) fn measured(value: f64) -> Value {
+    serde_json::Number::from_f64(value).map_or_else(|| java_double(value).into(), Value::Number)
+}
+
 fn terms(
     agg: &Agg,
     plan: &Plan,
-    mut buckets: Vec<(Key, Bucket)>,
+    (mut buckets, left_out): (Vec<(Key, Bucket)>, u64),
     (size, min_doc_count): (usize, u64),
     order: &[Order],
     charge: &Charge,
@@ -189,7 +199,7 @@ fn terms(
     let count = |buckets: &[(Key, Bucket)]| buckets.iter().map(|(_, one)| one.count).sum::<u64>();
     let all = count(&buckets);
     let buckets = first(agg, order, buckets, size);
-    let other = all - count(&buckets);
+    let other = left_out + all - count(&buckets);
     let entries = buckets.into_iter().map(|(key, bucket)| {
         let (shown, text) = shown_key(&agg.kind, plan, &key);
         (shown, text, bucket)
@@ -289,7 +299,7 @@ fn compare(
     a.0.cmp(&b.0)
 }
 
-fn directed(ordering: Ordering, ascending: bool) -> Ordering {
+pub(super) fn directed(ordering: Ordering, ascending: bool) -> Ordering {
     if ascending {
         ordering
     } else {

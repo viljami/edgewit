@@ -4,7 +4,6 @@
 use std::{fmt::Display, str::FromStr, sync::Arc, time::Duration};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::{
     analysis::{
@@ -12,11 +11,12 @@ use crate::{
         registry::Analyzers,
     },
     error::IndexError,
+    kept_order::Order,
     mapping::{FieldType, Mappings},
     similarity::{self, Similarities},
     suggest,
 };
-use given::{analysis, flat};
+use given::{analysis, flat, joined};
 use time::{positive_time, refresh_interval, time_value};
 
 const SHARDS: &str = "index.number_of_shards";
@@ -109,6 +109,9 @@ pub struct IndexSettings {
     /// [`SHARDS_PER_NODE`], as given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shards_per_node: Option<i32>,
+    /// `index.routing.{allocation,rebalance}.enable` (ADR 0308).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub enabled: Enabled,
     /// [`FOLLOWER_OF`]: the leader index of a follower index, which only replication writes to (ADR 0087).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follower_of: Option<String>,
@@ -133,6 +136,9 @@ pub struct IndexSettings {
     /// The analyzers the index defines, and what they are built from (ADR 0140).
     #[serde(default, skip_serializing_if = "Definitions::is_empty")]
     pub analysis: Definitions,
+    /// The order in which the index keeps its documents (ADR 0273).
+    #[serde(default, skip_serializing_if = "sorted::Sorted::is_empty")]
+    pub sorted: sorted::Sorted,
     /// How the index weighs words (ADR 0272).
     #[serde(default, skip_serializing_if = "similarity::Definitions::is_empty")]
     pub similarity: similarity::Definitions,
@@ -159,6 +165,7 @@ impl Default for IndexSettings {
             blocks: Blocks::default(),
             routing_allocation: std::collections::BTreeMap::new(),
             shards_per_node: None,
+            enabled: Enabled::default(),
             follower_of: None,
             segment_replication: false,
             remote_store: None,
@@ -167,6 +174,7 @@ impl Default for IndexSettings {
             limits: Limits::default(),
             without_effect: std::collections::BTreeMap::new(),
             analysis: Definitions::default(),
+            sorted: sorted::Sorted::default(),
             similarity: similarity::Definitions::default(),
         }
     }
@@ -221,35 +229,6 @@ impl IndexSettings {
             .unwrap_or(DEFAULT_DELAYED_TIMEOUT)
     }
 
-    /// Parses the create body's `settings` value, in plain, nested or `index.`-prefixed form. `null` is the default.
-    ///
-    /// # Errors
-    ///
-    /// OpenSearch's 400 for what it refuses (`settings_exception`, `illegal_argument_exception`), and
-    /// `illegal_argument_exception` for what spec §4 refuses beyond OpenSearch.
-    pub fn parse(value: &Value) -> Result<Self, IndexError> {
-        let mut settings = Self::default();
-        let (snapshot, given): (Vec<_>, Vec<_>) = flat(value)
-            .into_iter()
-            .partition(|(key, value)| searchable::is_known(key, value.as_deref()));
-        settings.searchable = searchable::parse(&snapshot)?;
-        let (private, own): (Vec<_>, Vec<_>) = given
-            .into_iter()
-            .partition(|(key, _)| remote_store::is_known(key));
-        for (key, value) in own {
-            settings.set(&key, value.as_deref())?;
-        }
-        for (key, value) in private {
-            remote_store::refuse_at_creation(&key, value.as_deref(), settings.segment_replication)?;
-        }
-        for (key, value) in analysis(value) {
-            settings.analysis.set(&key, &value);
-        }
-        settings.routing_shards = without_effect::routing_shards(&settings)?;
-        settings.expand_replicas();
-        Ok(settings)
-    }
-
     /// The analyzers an index with these settings has.
     ///
     /// # Errors
@@ -257,6 +236,15 @@ impl IndexSettings {
     /// Those of [`Analyzers::build`].
     pub fn analyzers(&self) -> Result<Arc<Analyzers>, IndexError> {
         Analyzers::build(&self.analysis, self.limits.differences())
+    }
+
+    /// The order in which an index with these settings keeps its documents.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`sorted::Sorted::entries`].
+    pub fn order(&self) -> Result<Order, IndexError> {
+        self.sorted.entries().map(Arc::new)
     }
 
     /// The similarities that an index with these settings has.
@@ -344,14 +332,21 @@ impl IndexSettings {
             },
             (key, value)
                 if self.limits.set(key, value)?
+                    || self.enabled.set(key, value)?
                     || self.blocks.set(key, value)?
                     || self.lenient.set(key, value)? => {}
             // [`analysis`] has these as they were given.
             (key, _) if key.starts_with(definitions::PREFIX) => {}
-            (key, value) => match key.strip_prefix(similarity::PREFIX) {
-                Some(setting) => self.similarity.set(setting, value),
-                None => return Err(suggest::unknown_setting(key)),
-            },
+            (key, value) => {
+                if let Some(setting) = key.strip_prefix(similarity::PREFIX) {
+                    self.similarity.set(setting, value);
+                    return Ok(());
+                }
+                let sorts = key.strip_prefix(sorted::PREFIX);
+                if !sorts.map_or(Ok(false), |setting| self.sorted.set(setting, value))? {
+                    return Err(suggest::unknown_setting(key));
+                }
+            }
         }
         Ok(())
     }
@@ -432,31 +427,40 @@ fn boolean(value: &str) -> Result<bool, IndexError> {
     }
 }
 
-/// Whether `blocks` need not be stored.
-fn is_default(blocks: &Blocks) -> bool {
-    *blocks == Blocks::default()
+/// Whether `part` need not be stored.
+fn is_default<T: Default + PartialEq>(part: &T) -> bool {
+    *part == T::default()
 }
 
 pub mod blocks;
 pub mod default_fields;
 pub mod defaults;
+pub mod enabled;
 mod follower;
-mod given;
+pub(crate) mod given;
 mod knn;
 mod lenient;
 mod limits;
 pub mod placement;
+pub(crate) mod private;
+mod queries;
+mod read;
 pub mod remote_store;
 mod replicas;
 pub mod search;
 pub mod searchable;
+pub mod slow_logs;
+pub mod sorted;
+mod storage;
 mod time;
 mod update;
 mod without_effect;
 
 pub use blocks::{Blocks, Level};
+pub use enabled::Enabled;
 pub use lenient::Lenient;
 pub use limits::Limits;
+pub use queries::{ActiveCopies, QueryRules};
 pub use replicas::REPLICATION_TYPE;
 use replicas::auto_expand_bounds;
 pub use update::Update;

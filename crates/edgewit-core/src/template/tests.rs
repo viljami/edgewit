@@ -1,7 +1,10 @@
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Templates, merge, parse};
 use crate::error::ErrorKind;
+
+mod refused;
 
 fn template(body: &Value) -> super::IndexTemplate {
     parse("t", body.to_string().as_bytes()).unwrap()
@@ -75,13 +78,13 @@ fn the_create_body_wins_over_the_template() {
 }
 
 #[test]
-fn a_template_must_be_a_create_body_edgewit_accepts() {
+fn a_template_has_the_settings_of_an_index() {
     let err = parse(
         "t",
         br#"{"index_patterns":["x-*"],"template":{"settings":{"number_of_shards":1025}}}"#,
     )
     .unwrap_err();
-    assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
+    assert_eq!(err.kind, ErrorKind::InvalidIndexTemplateException);
 }
 
 #[test]
@@ -101,4 +104,32 @@ fn dynamic_templates_are_merged_by_name() {
         merged["mappings"]["dynamic_templates"],
         json!([named("a", "a2"), named("b", "b"), named("c", "c")])
     );
+}
+
+/// The lists of `_source` say together what a document shows, so the last layer gives them all (ADR 0365).
+#[test]
+fn the_last_layer_gives_the_whole_source() {
+    let chosen = template(&json!({
+        "index_patterns": ["logs-*"],
+        "template": {"mappings": {"_source": {"excludes": ["a"]}, "dynamic": "false"}},
+    }));
+    let body = json!({"mappings": {"_source": {"includes": ["b"]}}});
+
+    let merged: Value =
+        serde_json::from_slice(&merge(&chosen, body.to_string().as_bytes())).unwrap();
+
+    assert_eq!(
+        merged["mappings"],
+        json!({"_source": {"includes": ["b"]}, "dynamic": "false"})
+    );
+}
+
+#[rstest]
+#[case::analyzer(json!({"analysis.analyzer.a.type": "x"}), "Unknown analyzer type [x] for [a]")]
+#[case::order(json!({"sort.field": "n", "sort.order": "asc,desc"}), "index.sort.field:[n] index.sort.order:[asc, desc], size mismatch")]
+#[case::similarity(json!({"similarity.s.type": "x"}), "Unknown Similarity type [x] for [s]")]
+fn settings_that_no_index_can_have(#[case] settings: Value, #[case] reason: &str) {
+    let template = template(&json!({"index_patterns": ["a"], "template": {"settings": settings}}));
+    let error = super::body::check_settings(&template).unwrap_err();
+    assert_eq!(error.reason, reason);
 }

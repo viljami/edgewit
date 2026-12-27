@@ -16,6 +16,13 @@ use super::{
 #[case::asked_for("/log*/_search?expand_wildcards=all", StatusCode::FORBIDDEN)]
 #[case::allowed("/logs-*/_search?expand_wildcards=all", StatusCode::OK)]
 #[case::every("/_search?expand_wildcards=open,hidden", StatusCode::FORBIDDEN)]
+#[case::excluded("/log*,-log-hidden/_search?expand_wildcards=all", StatusCode::OK)]
+#[case::excluded_by_a_wildcard("/*,-sec*/_search", StatusCode::OK)]
+#[case::another_excluded("/*,-logs-a/_search", StatusCode::FORBIDDEN)]
+#[case::excluded_and_named("/*,-secret,secret/_search", StatusCode::FORBIDDEN)]
+#[case::excluded_before("/secret,*,-logs-a/_search", StatusCode::FORBIDDEN)]
+#[case::everything_excluded("/sec*,-secret/_search", StatusCode::FORBIDDEN)]
+#[case::a_name_with_a_sign("/logs-a,-secret/_search", StatusCode::FORBIDDEN)]
 #[tokio::test]
 async fn a_wildcard_needs_permission_on_what_it_shows(
     #[case] path: &str,

@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{error::IndexError, ism::SCHEMA_VERSION, java_time::Pattern, units};
+use crate::{aggs::zone::Zone, error::IndexError, ism::SCHEMA_VERSION, java_time::Pattern, units};
 
 pub mod cron;
 pub mod run;
@@ -343,10 +343,8 @@ pub fn snapshot_name(policy: &Policy, now: i64, random: &str) -> String {
         .get("date_format_timezone")
         .and_then(Value::as_str)
         .and_then(|zone| jiff::tz::TimeZone::get(zone).ok())
-        .unwrap_or(jiff::tz::TimeZone::UTC);
-    let offset = jiff::Timestamp::from_millisecond(now)
-        .map_or(0, |at| i64::from(zone.to_offset(at).seconds()) * 1000);
-    let date = Pattern::new(format).map_or_else(String::new, |pattern| pattern.format(now, offset));
+        .map_or(Zone::UTC, Zone::Named);
+    let date = Pattern::new(format).map_or_else(String::new, |pattern| pattern.format(now, &zone));
     format!("{}-{}-{random}", policy.name, date.to_lowercase())
 }
 

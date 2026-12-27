@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/agents.rs
+expression: answer
+---
+{
+  "error": {
+    "details": "SearchIndexTool's two parameters: index and query are required and should be in valid format. Missing: 'query'",
+    "reason": "Invalid Request",
+    "type": "IllegalArgumentException"
+  },
+  "status": 400
+}

@@ -9,6 +9,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "aes"
+version = "0.9.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f8eb277bec05f56a0e0591f155a484cbd0f4f07ff2905051a48c72f004f7ed58"
+dependencies = [
+ "cipher",
+ "cpubits",
+ "cpufeatures 0.3.2",
+]
+
+[[package]]
+name = "ahash"
+version = "0.8.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
+dependencies = [
+ "cfg-if",
+ "const-random",
+ "getrandom 0.4.4",
+ "once_cell",
+ "serde",
+ "version_check",
+ "zerocopy",
+]
+
+[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -480,6 +506,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
+name = "const-random"
+version = "0.1.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d38d4bb3e79c716fd0330d8da84171b0135e59e01076e99f22b75a64c56e952c"
+dependencies = [
+ "const-random-macro",
+]
+
+[[package]]
+name = "const-random-macro"
+version = "0.1.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d66bb491e9fc48cb3fed9d57df886880a751d540d645ebc86b6d9d35b8fa8457"
+dependencies = [
+ "getrandom 0.4.4",
+ "tiny-keccak",
+]
+
+[[package]]
 name = "constant_time_eq"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -823,23 +868,33 @@ dependencies = [
 
 [[package]]
 name = "edgewit"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "axum",
  "axum-test",
  "base64 0.22.1",
  "chrono",
+ "edgewit-agent-memory",
+ "edgewit-agents",
  "edgewit-alerting",
  "edgewit-cluster",
  "edgewit-core",
  "edgewit-crypto",
+ "edgewit-detector",
+ "edgewit-encoder",
+ "edgewit-find",
+ "edgewit-ltr",
  "edgewit-metrics",
+ "edgewit-ml",
  "edgewit-notifications",
  "edgewit-objectstore",
+ "edgewit-relevance",
  "edgewit-security",
+ "edgewit-testkit-kerberos",
  "edgewit-testkit-ports",
  "edgewit-testkit-saml",
  "edgewit-testkit-snapshot",
+ "edgewit-transform",
  "flate2",
  "fs4",
  "futures-util",
@@ -880,8 +935,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-agent-memory"
+version = "23.9.0"
+dependencies = [
+ "edgewit-ml",
+ "rstest",
+ "serde_json",
+]
+
+[[package]]
+name = "edgewit-agents"
+version = "23.9.0"
+dependencies = [
+ "edgewit-ml",
+ "rstest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "edgewit-alerting"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "edgewit-core",
  "jiff",
@@ -892,7 +966,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-bench"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "reqwest",
  "serde_json",
@@ -901,7 +975,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-cluster"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "bytes",
  "edgewit-core",
@@ -923,17 +997,22 @@ dependencies = [
 
 [[package]]
 name = "edgewit-core"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "base64 0.22.1",
  "crc32fast",
  "earcut",
  "edgewit-hunspell",
+ "edgewit-ltr",
+ "edgewit-ml",
  "edgewit-testkit-mmdb",
+ "edgewit-wordpiece",
  "encoding_rs",
  "fancy-regex",
  "flate2",
  "getrandom 0.4.4",
+ "h3o",
+ "icu_properties",
  "insta",
  "jiff",
  "libm",
@@ -958,7 +1037,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-crypto"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "ring",
  "rustls",
@@ -966,8 +1045,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-detector"
+version = "23.9.0"
+dependencies = [
+ "base64 0.22.1",
+ "edgewit-core",
+ "edgewit-forest",
+ "num-traits",
+ "postcard",
+ "rstest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "edgewit-e2e"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "chrono",
  "edgewit-testkit-ports",
@@ -984,8 +1077,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-encoder"
+version = "23.9.0"
+dependencies = [
+ "base64 0.22.1",
+ "edgewit-wordpiece",
+ "ndarray",
+ "regex",
+ "rstest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unicode-normalization",
+ "unicode-segmentation",
+ "zip",
+]
+
+[[package]]
+name = "edgewit-find"
+version = "23.9.0"
+dependencies = [
+ "rstest",
+ "serde_json",
+]
+
+[[package]]
+name = "edgewit-forest"
+version = "23.9.0"
+dependencies = [
+ "num-traits",
+ "rstest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "edgewit-hunspell"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "encoding_rs",
  "rstest",
@@ -993,8 +1121,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-ltr"
+version = "23.9.0"
+dependencies = [
+ "num-traits",
+ "rstest",
+ "serde_json",
+]
+
+[[package]]
 name = "edgewit-metrics"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-core",
@@ -1005,8 +1142,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-ml"
+version = "23.9.0"
+dependencies = [
+ "rstest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "edgewit-notifications"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "base64 0.22.1",
  "http",
@@ -1018,7 +1164,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-objectstore"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -1038,11 +1184,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "edgewit-security"
-version = "19.11.0"
+name = "edgewit-relevance"
+version = "23.9.0"
 dependencies = [
+ "num-traits",
+ "rstest",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
+name = "edgewit-security"
+version = "23.9.0"
+dependencies = [
+ "aes",
  "base64 0.22.1",
  "bcrypt",
+ "edgewit-testkit-kerberos",
  "edgewit-testkit-saml",
  "md-5",
  "regex",
@@ -1062,8 +1220,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-testkit-kerberos"
+version = "0.0.0"
+dependencies = [
+ "aes",
+ "ring",
+]
+
+[[package]]
 name = "edgewit-testkit-mmdb"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "maxminddb",
  "serde_json",
@@ -1071,11 +1237,11 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-ports"
-version = "19.11.0"
+version = "23.9.0"
 
 [[package]]
 name = "edgewit-testkit-saml"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "base64 0.22.1",
  "rcgen",
@@ -1084,9 +1250,31 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-snapshot"
-version = "19.11.0"
+version = "23.9.0"
 dependencies = [
  "insta",
+]
+
+[[package]]
+name = "edgewit-transform"
+version = "23.9.0"
+dependencies = [
+ "base64 0.22.1",
+ "edgewit-core",
+ "jiff",
+ "rstest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "edgewit-wordpiece"
+version = "23.9.0"
+dependencies = [
+ "flate2",
+ "regex-syntax",
+ "rstest",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -1272,6 +1460,12 @@ dependencies = [
  "miniz_oxide",
  "zlib-rs",
 ]
+
+[[package]]
+name = "float_eq"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "28a80e3145d8ad11ba0995949bbcf48b9df2be62772b3d351ef017dff6ecb853"
 
 [[package]]
 name = "fnv"
@@ -1478,6 +1672,25 @@ dependencies = [
  "tokio-util",
  "tracing",
 ]
+
+[[package]]
+name = "h3o"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be934f91d65c49f22cb3260f4fa4eb7980f59769f2181c312e929047101e34f2"
+dependencies = [
+ "ahash",
+ "either",
+ "float_eq",
+ "h3o-bit",
+ "libm",
+]
+
+[[package]]
+name = "h3o-bit"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b42eb4efef1f96510ae1a33b2682562a677d504641e9903a77bf5c666b9013e"
 
 [[package]]
 name = "hashbrown"
@@ -2047,6 +2260,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
+name = "matrixmultiply"
+version = "0.3.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f607c237553f086e7043417a51df26b2eb899d3caff94e6a67592ff992fedc7"
+dependencies = [
+ "autocfg",
+ "rawpointer",
+]
+
+[[package]]
 name = "maxminddb"
 version = "0.34.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2155,6 +2378,21 @@ name = "murmurhash32"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a8afc6df942f4c022d70c5725e18df1a705773870e5b7f96fde94ca0334ce77a"
+
+[[package]]
+name = "ndarray"
+version = "0.17.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "520080814a7a6b4a6e9070823bb24b4531daac8c4627e08ba5de8c5ef2f2752d"
+dependencies = [
+ "matrixmultiply",
+ "num-complex",
+ "num-integer",
+ "num-traits",
+ "portable-atomic",
+ "portable-atomic-util",
+ "rawpointer",
+]
 
 [[package]]
 name = "nix"
@@ -2704,6 +2942,12 @@ name = "rand_core"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
+
+[[package]]
+name = "rawpointer"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60a357793950651c4ed0f3f52338f53b2f809f32d83a07f72909fa13e4c6c1e3"
 
 [[package]]
 name = "rayon"
@@ -3603,6 +3847,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tiny-keccak"
+version = "2.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2c9d3793400a45f954c52e73d068316d76b6f4e36977e3fcebb13a2721e80237"
+dependencies = [
+ "crunchy",
+]
+
+[[package]]
 name = "tinystr"
 version = "0.8.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3611,6 +3864,12 @@ dependencies = [
  "displaydoc",
  "zerovec",
 ]
+
+[[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokio"
@@ -3879,6 +4138,15 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-segmentation"

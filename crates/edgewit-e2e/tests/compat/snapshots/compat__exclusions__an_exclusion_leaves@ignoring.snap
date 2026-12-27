@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/exclusions.rs
+expression: answers
+---
+{
+  "-ID-a": "200 0 documents",
+  "ID-*,-": "200 6 documents",
+  "ID-*,--ID-a": "200 6 documents",
+  "ID-*,-ID-*": "200 0 documents",
+  "ID-*,-ID-a*": "200 2 documents",
+  "ID-*,-ID-a*,ID-ab": "200 4 documents",
+  "ID-*,-ID-ab": "200 4 documents",
+  "ID-*,-ID-c": "200 6 documents",
+  "ID-*,-ID-h": "200 6 documents",
+  "ID-*,-ID-none": "200 6 documents",
+  "ID-*,-ID-none*": "200 6 documents",
+  "ID-*,-ID-s": "200 6 documents",
+  "ID-*,-ID-s*": "200 6 documents",
+  "ID-*,-ID-via": "200 6 documents",
+  "ID-*,-_x": "200 6 documents",
+  "ID-*,-other-ID*": "200 4 documents",
+  "ID-a,-ID-a": "200 2 documents",
+  "ID-a,ID-*,-ID-a": "200 4 documents",
+  "ID-none,ID-*,-ID-a": "200 4 documents",
+  "ID-via,ID-*,-ID-a*": "200 4 documents",
+  "none-ID-*,-ID-a": "200 0 documents",
+  "other-ID*,-ID-b": "200 0 documents",
+  "other-ID*,-other-ID": "200 2 documents",
+  "other-ID,ID-*,-ID-b": "200 5 documents"
+}

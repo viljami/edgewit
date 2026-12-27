@@ -9,7 +9,10 @@ use axum::{
     http::{Uri, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
 };
-use edgewit_core::{catalog::glob_matches, units::bytes_text};
+use edgewit_core::{
+    catalog::glob_matches,
+    units::{TIME_UNITS, bytes_text, nanos_text},
+};
 use serde_json::{Map, Value};
 
 use crate::{error::OpenSearchError, params, render};
@@ -129,7 +132,7 @@ fn size_text(bytes: u64, unit: Option<&str>) -> String {
 
 /// Nanoseconds in whole units of the one `unit` names, or as `1.5s` without a known one.
 fn time_text(nanos: u64, unit: Option<&str>) -> String {
-    let named = UNITS.iter().find(|(_, name)| Some(*name) == unit);
+    let named = TIME_UNITS.iter().find(|(_, name)| Some(*name) == unit);
     match (named, unit) {
         (Some((size, _)), _) => (nanos / size).to_string(),
         (None, Some("nanos")) => nanos.to_string(),
@@ -137,40 +140,11 @@ fn time_text(nanos: u64, unit: Option<&str>) -> String {
     }
 }
 
-/// The units of time above a nanosecond, in nanoseconds.
-const UNITS: [(u64, &str); 6] = [
-    (86_400_000_000_000, "d"),
-    (3_600_000_000_000, "h"),
-    (60_000_000_000, "m"),
-    (1_000_000_000, "s"),
-    (1_000_000, "ms"),
-    (1000, "micros"),
-];
-
 /// A duration as OpenSearch's `TimeValue` writes it: the largest unit it reaches, with one decimal when needed
 /// (`150ms`, `1.5s`, `2m`).
 #[must_use]
 pub(crate) fn duration_text(millis: u64) -> String {
     nanos_text(millis.saturating_mul(1_000_000))
-}
-
-/// As [`duration_text`], of nanoseconds (`247.9micros`).
-fn nanos_text(nanos: u64) -> String {
-    for (size, unit) in UNITS {
-        if nanos >= size {
-            let tenths = nanos / (size / 10);
-            return if tenths.is_multiple_of(10) {
-                format!("{}{unit}", tenths / 10)
-            } else {
-                format!("{}.{}{unit}", tenths / 10, tenths % 10)
-            };
-        }
-    }
-    if nanos == 0 {
-        "0s".to_owned()
-    } else {
-        format!("{nanos}nanos")
-    }
 }
 
 /// A `_cat` API and its columns, in OpenSearch's order.

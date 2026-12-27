@@ -8,15 +8,20 @@ use super::*;
 use crate::{
     alias::Alias,
     data_stream::Backing,
+    ism::{calls::Refused, notification::Target},
     settings::{Level, Update},
 };
 
-/// The index `logs-1` under a policy of one state. Its force merges go as `merges` says, in this order.
-struct Case {
-    engine: Engine,
+/// The index `logs-1` under a policy of one state. Its force merges go as `merges` says, in this order, and `answers`
+/// are for what it asks the API and the channels.
+pub(in crate::ism) struct Case {
+    pub engine: Engine,
     index: IndexMeta,
-    now: Cell<i64>,
+    pub now: Cell<i64>,
     merges: RefCell<Vec<Merge>>,
+    pub answers: RefCell<Vec<Result<Value, Refused>>>,
+    /// What was asked: the user, the request or address, and the body or text.
+    pub asked: RefCell<Vec<Value>>,
     _dir: TempDir,
 }
 
@@ -24,6 +29,28 @@ impl Merges for Case {
     fn merge(&self, name: &str, segments: u32) -> Merge {
         assert_eq!((name, segments), ("logs-1", 1));
         self.merges.borrow_mut().remove(0)
+    }
+}
+
+impl Calls for Case {
+    fn call(
+        &self,
+        user: Option<&Value>,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+    ) -> Result<Value, Refused> {
+        let asked = json!([user, format!("{method} {path}"), body]);
+        self.asked.borrow_mut().push(asked);
+        self.answers.borrow_mut().remove(0)
+    }
+}
+
+impl Channels for Case {
+    fn notify(&self, to: &Target, title: &str, text: &str) -> Result<(), String> {
+        self.asked.borrow_mut().push(json!([title, to, text]));
+        let answer = self.answers.borrow_mut().remove(0);
+        answer.map(|_| ()).map_err(|refused| refused.reason)
     }
 }
 
@@ -48,7 +75,26 @@ impl Disks for Case {
 }
 
 /// `logs-1` as `prepare` leaves it, once a policy with `actions` is loaded for it.
-fn case(actions: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Case {
+pub(in crate::ism) fn case(actions: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Case {
+    under(
+        &json!({"states": [{"name": "only", "actions": actions}]}),
+        prepare,
+    )
+}
+
+/// Stores the policy `id` of the user `ann` with `parts` as it has them, starting in its first state.
+pub(in crate::ism) fn store(engine: &Engine, id: &str, parts: &Value) {
+    let mut body = parts.clone();
+    body["description"] = json!("d");
+    body["default_state"] = parts["states"][0]["name"].clone();
+    let body = json!({"policy": body}).to_string();
+    let mut policy = Policy::parse(id, body.as_bytes(), 0).unwrap();
+    policy.user = Some(json!("ann"));
+    engine.ism().put(policy, None).unwrap();
+}
+
+/// `logs-1` as `prepare` leaves it, once the policy `p` with `parts` is loaded for it.
+pub(in crate::ism) fn under(parts: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Case {
     let dir = tempfile::tempdir().unwrap();
     let catalog = Arc::new(Catalog::open(dir.path()).unwrap());
     let engine = Engine::new(catalog, dir.path(), 15 << 20);
@@ -57,16 +103,15 @@ fn case(actions: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Case {
     index.creation_date = u64::try_from(NOW).unwrap();
     prepare(&mut index);
     engine.catalog().create(index.clone()).unwrap();
-    let states = json!([{"name": "only", "actions": actions}]);
-    let policy = json!({"policy": {"description": "d", "default_state": "only", "states": states}});
-    let policy = Policy::parse("p", policy.to_string().as_bytes(), 0).unwrap();
-    engine.ism().put(policy, None).unwrap();
+    store(&engine, "p", parts);
     engine.ism().add(std::slice::from_ref(&index), "p").unwrap();
     let case = Case {
         engine,
         index,
         now: Cell::new(NOW),
         merges: RefCell::default(),
+        answers: RefCell::default(),
+        asked: RefCell::default(),
         _dir: dir,
     };
     let loaded = case.run();
@@ -75,13 +120,13 @@ fn case(actions: &Value, prepare: impl FnOnce(&mut IndexMeta)) -> Case {
 }
 
 /// Refuses every change of the settings.
-fn without_changes(index: &mut IndexMeta) {
+pub(in crate::ism) fn without_changes(index: &mut IndexMeta) {
     let block = Update::from_body(br#"{"index.blocks.metadata": true}"#).unwrap();
     index.update_settings(&block).unwrap();
 }
 
 /// Rolls over by the alias `write`, which writes to this index.
-fn writes(index: &mut IndexMeta) {
+pub(in crate::ism) fn writes(index: &mut IndexMeta) {
     index.settings.rollover_alias = Some("write".to_owned());
     let alias = Alias {
         is_write_index: Some(true),
@@ -92,22 +137,23 @@ fn writes(index: &mut IndexMeta) {
 
 impl Case {
     /// Runs ISM a second later: the step, its status and the message, without the name of the index.
-    fn run(&self) -> [String; 3] {
+    pub fn run(&self) -> [String; 3] {
         self.now.set(self.now.get() + 1000);
         assert_eq!(run_all(&self.engine, self.now.get(), self), [""; 0]);
         let managed = self.managed();
         let (step, status) = managed
             .step
             .map_or_else(Default::default, |step| (step.name, step.status));
-        let text = managed.info["message"].as_str().unwrap_or_default();
+        let text = managed.info.get("message").and_then(Value::as_str);
+        let text = text.unwrap_or_default();
         [step, status, text.replace(" [index=logs-1]", "")]
     }
 
-    fn managed(&self) -> Managed {
+    pub fn managed(&self) -> Managed {
         self.engine.ism().managed(&self.index).unwrap().unwrap()
     }
 
-    fn index(&self) -> IndexMeta {
+    pub fn index(&self) -> IndexMeta {
         self.engine.catalog().get("logs-1").unwrap()
     }
 

@@ -4,7 +4,7 @@
 mod common;
 mod routes;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::{StatusCode, header::CONTENT_TYPE};
 use axum_test::TestResponse;
@@ -58,12 +58,13 @@ async fn t001_ac25_openapi_lists_exactly_the_routes(server: AppServer) {
     let paths = body["paths"]
         .as_object()
         .unwrap_or_else(|| panic!("paths is not an object in {body}"));
-    let listed: Vec<(&str, BTreeSet<&str>)> = paths
+    let listed: BTreeMap<&str, BTreeSet<&str>> = paths
         .iter()
         .map(|(path, item)| (path.as_str(), methods_of(item)))
         .collect();
     let expected = routes::ROUTES
         .iter()
+        .chain(routes::plugins::ROUTES)
         .map(|(path, methods)| (*path, methods.iter().copied().collect()));
-    assert_eq!(listed, expected.collect::<Vec<_>>());
+    assert_eq!(listed, expected.collect::<BTreeMap<_, _>>());
 }

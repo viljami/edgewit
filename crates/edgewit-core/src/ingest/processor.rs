@@ -4,12 +4,14 @@
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/index-processors/>
 
 mod case;
+mod chunker;
 mod community;
 mod convert;
 mod csv;
 mod date;
 mod date_index;
 mod dissect;
+mod feature;
 mod fields;
 mod fingerprint;
 mod flow;
@@ -20,16 +22,22 @@ mod html;
 mod json;
 mod kv;
 pub(crate) mod list;
+mod ml_inference;
+mod routing;
 mod set;
+mod sparse_encoding;
 mod split_document;
 pub(crate) mod text;
+mod text_chunking;
+mod text_embedding;
+mod texts;
 mod user_agent;
 
 use std::{fmt::Debug, sync::Arc};
 
 use serde_json::{Map, Value};
 
-use super::{Pipeline, config::Config, document::Document, geo::Databases, java};
+use super::{Pipeline, config::Config, document::Document, geo::Databases, java, models::Models};
 use crate::error::IndexError;
 
 /// What a document does after a processor.
@@ -104,6 +112,19 @@ pub struct Env<'a> {
     pub trace: Option<Vec<Trace>>,
     /// How much the document may still be split into.
     pub room: Room,
+    /// What models say, for the processors that ask them.
+    pub models: Option<&'a mut Models>,
+    /// The index that the document goes to; `None` where nothing is written.
+    pub target: Option<&'a dyn Target>,
+}
+
+/// What processors ask of the index that a document goes to.
+pub trait Target {
+    /// The source of the document `id` of `index`, as it is now.
+    fn stored(&self, index: &str, id: &str, routing: Option<&str>) -> Option<Map<String, Value>>;
+
+    /// The most words that `index` lets a text be cut into.
+    fn max_tokens(&self, index: &str) -> usize;
 }
 
 /// How much one document may be split into: a small one with a long list could otherwise fill the memory.
@@ -131,6 +152,8 @@ impl<'a> Env<'a> {
             running: Vec::new(),
             trace: None,
             room: Room::default(),
+            models: None,
+            target: None,
         }
     }
 
@@ -383,11 +406,13 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
         "remove_by_pattern" => fields::remove_by_pattern(config)?,
         "rename" => fields::rename(config)?,
         "copy" => fields::copy(config)?,
+        "geojson-feature" => feature::feature(config)?,
         "dot_expander" => fields::dot_expander(config)?,
         "lowercase" | "uppercase" | "trim" | "urldecode" => case::parse(config)?,
         "convert" => convert::convert(config)?,
         "bytes" => convert::bytes(config)?,
         "split" => list::split(config)?,
+        "split_to_fields" => list::split_to_fields(config)?,
         "join" => list::join(config)?,
         "sort" => list::sort(config)?,
         "gsub" => text::gsub(config)?,
@@ -407,7 +432,14 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
         "date_index_name" => date_index::parse(config)?,
         "user_agent" => user_agent::parse(config)?,
         "geoip" => geoip::parse(config, databases)?,
+        "hierarchical_routing" => routing::hierarchical(config)?,
+        "acl_routing" => routing::acl(config)?,
+        "temporal_routing" => routing::temporal(config)?,
         "split_document" => split_document::parse(config)?,
+        "text_chunking" => text_chunking::parse(config)?,
+        "sparse_encoding" => sparse_encoding::parse(config)?,
+        "ml_inference" => ml_inference::parse(config)?,
+        "text_embedding" => text_embedding::parse(config)?,
         "script" => {
             return Err(config.error(
                 None,
@@ -427,19 +459,7 @@ fn step(config: &mut Config, databases: &Databases) -> Result<Box<dyn Step>, Ind
 }
 
 /// Processor types OpenSearch 3.10 has that Edgewit does not run.
-const SUPPORTED_ELSEWHERE: &[&str] = &[
-    "acl_routing",
-    "geojson-feature",
-    "hierarchical_routing",
-    "ip2geo",
-    "ml_inference",
-    "sparse_encoding",
-    "split_to_fields",
-    "temporal_routing",
-    "text_chunking",
-    "text_embedding",
-    "text_image_embedding",
-];
+const SUPPORTED_ELSEWHERE: &[&str] = &["ip2geo", "text_image_embedding"];
 
 #[cfg(test)]
 pub(super) mod tests;

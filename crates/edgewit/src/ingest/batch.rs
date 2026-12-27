@@ -58,6 +58,27 @@ impl Batch {
         }
     }
 
+    /// Puts what became of the operations back in their order.
+    pub(super) fn sort(&mut self) {
+        self.write.sort_by_key(|(place, _)| *place);
+        self.done.sort_by_key(|(place, _)| *place);
+    }
+
+    /// A batch for each of its `count` operations.
+    pub(crate) fn each(self, count: usize) -> Vec<Self> {
+        let mut each: Vec<Self> = std::iter::repeat_with(Self::default).take(count).collect();
+        for (place, operation) in self.write {
+            each[place.0].write.push((place, operation));
+        }
+        for (place, done) in self.done {
+            each[place.0].done.push((place, done));
+        }
+        for position in self.split {
+            each[position].split.insert(position);
+        }
+        each
+    }
+
     /// The batch without the operations that would fail: those with a bad id, or on an index that may not be created.
     pub(crate) fn checked(mut self, engine: &Engine, auto_create: &AutoCreate) -> Self {
         self.check_ids();
@@ -80,9 +101,29 @@ impl Batch {
         }
     }
 
+    /// Fails the operations that must go through an alias, and do not (ADR 0303).
+    fn check_aliases(&mut self, engine: &Engine) {
+        // As in OpenSearch, a delete goes through any name.
+        let is_asked = |operation: &Operation| {
+            operation.if_match.alias_only && operation.action != Action::Delete
+        };
+        if !self.write.iter().any(|(_, operation)| is_asked(operation)) {
+            return;
+        }
+        let catalog = engine.catalog();
+        for (place, operation) in std::mem::take(&mut self.write) {
+            let checked = operation.if_match.check_alias(catalog, &operation.index);
+            match checked.err().filter(|_| is_asked(&operation)) {
+                None => self.write.push((place, operation)),
+                Some(error) => self.done.push((place, Done::failed(operation, error))),
+            }
+        }
+    }
+
     /// Creates the missing indices the operations ask for (ADR 0124). The operations on one that is refused fail,
     /// deletes included, as in OpenSearch; deletes alone ask for no index.
     pub(crate) fn create_missing(&mut self, engine: &Engine, auto_create: &AutoCreate) {
+        self.check_aliases(engine);
         let asked: BTreeSet<&str> = self
             .write
             .iter()
@@ -109,9 +150,9 @@ impl Batch {
 
 /// Refuses a `condition` on a document that was split: it is about a document that is not written.
 pub(crate) fn unconditional(condition: IfMatch) -> Result<(), IndexError> {
-    if condition.is_conditional() {
+    if condition.is_conditional() || condition.version.is_given() {
         return Err(IndexError::illegal_argument(
-            "a document written with [if_seq_no] and [if_primary_term] cannot be split",
+            "a document written with [if_seq_no] and [if_primary_term], or with a [version], cannot be split",
         ));
     }
     Ok(())
@@ -196,6 +237,7 @@ impl Done {
             id: operation.id.unwrap_or_default(),
             copies: 0,
             result: Err(error),
+            seen: None,
         })
     }
 

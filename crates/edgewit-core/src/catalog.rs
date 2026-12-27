@@ -103,6 +103,7 @@ impl Catalog {
             meta.settings.keep_in(remote.clone());
         }
         meta.settings.check_search_replicas()?;
+        meta.settings.check_active_copies()?;
         let mut indices = self.lock();
         data_stream::check_new(&indices, &meta)?;
         check_free(&indices, &meta.name)?;
@@ -131,6 +132,14 @@ impl Catalog {
     #[must_use]
     pub fn contains(&self, name: &str) -> bool {
         self.lock().contains_key(name)
+    }
+
+    /// Whether `name` is an alias.
+    #[must_use]
+    pub fn is_alias(&self, name: &str) -> bool {
+        self.lock()
+            .values()
+            .any(|index| index.aliases.contains_key(name))
     }
 
     /// How many indices exist.
@@ -234,7 +243,7 @@ impl Catalog {
     /// Those of [`Catalog::resolve`], `aliases_not_found_exception` when nothing matched, or `i_o_exception`.
     pub fn remove_aliases(&self, expr: &str, patterns: &str) -> Result<(), IndexError> {
         let mut indices = self.lock();
-        let targets = data_stream::aliases::targets(&indices, expr)?;
+        let targets = data_stream::aliases::of_action(&indices, expr)?;
         actions::check_targets(&indices, &targets)?;
         let mut next = indices.clone();
         let patterns: Vec<String> = patterns.split(',').map(str::to_owned).collect();
@@ -253,7 +262,7 @@ impl Catalog {
     /// data stream's writes (nothing is deleted), or `i_o_exception`.
     pub fn delete_resolved(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
         let mut indices = self.lock();
-        for part in expr.split(',') {
+        for Part { text: part, .. } in parts(expr) {
             if !indices.contains_key(part) && alias::exists(&indices, part) {
                 return Err(IndexError::illegal_argument(format!(
                     "The provided expression [{part}] matches an alias, specify the corresponding concrete indices \
@@ -462,6 +471,7 @@ fn check_free(indices: &Indices, name: &str) -> Result<(), IndexError> {
 }
 
 mod blocks;
+mod expression;
 mod limit;
 mod meta;
 mod resolve;
@@ -475,9 +485,11 @@ use limit::Limit;
 pub use synonyms::Changed;
 use synonyms::Synonyms;
 
+pub(crate) use expression::{Added, added};
+pub use expression::{Part, parts};
 pub use meta::IndexMeta;
 pub use resolve::refuse_stateless;
-pub(crate) use resolve::{Reach, resolve_in};
+pub(crate) use resolve::{Reach, resolve_in, shows_hidden};
 pub use states::{States, as_sent, with_hidden};
 
 #[cfg(test)]

@@ -15,7 +15,10 @@ use axum::{
 use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
-    search::{self, pinned, request::Paging, request::SearchRequest, request::SortSpec},
+    search::{
+        self, pinned,
+        request::{Paging, SearchRequest, SortSpec, is_default},
+    },
 };
 use serde_json::{Value, json};
 
@@ -23,6 +26,7 @@ use crate::{
     cluster::Cluster,
     contexts::{self, Context, Contexts, Scroll},
     error::OpenSearchError,
+    node::Node,
     params,
     preference::{Only, Preference},
     render,
@@ -43,6 +47,7 @@ pub struct Holders {
     pub contexts: Arc<Contexts>,
     pub engine: Arc<Engine>,
     pub cluster: Option<Arc<Cluster>>,
+    pub node: Arc<Node>,
 }
 
 impl axum::extract::FromRef<crate::state::AppState> for Holders {
@@ -51,6 +56,7 @@ impl axum::extract::FromRef<crate::state::AppState> for Holders {
             contexts: Arc::clone(&state.contexts),
             engine: Arc::clone(&state.engine),
             cluster: state.cluster.clone(),
+            node: Arc::clone(&state.node),
         }
     }
 }
@@ -107,6 +113,7 @@ pub(crate) async fn start(
         contexts,
         engine,
         cluster,
+        ..
     }: Holders,
     (owner, reader): (Option<String>, Reader),
     (index, raw): (String, Bytes),
@@ -160,7 +167,7 @@ pub(crate) async fn start(
             &contexts,
             (owner, &reader),
             (&index, &preference.only()),
-            parsed,
+            (parsed, &raw),
             keep_alive,
         )
     })
@@ -175,12 +182,13 @@ fn open(
     contexts: &Contexts,
     (owner, reader): (Option<String>, &Reader),
     (index, only): (&str, &Only),
-    mut parsed: SearchRequest,
+    (mut parsed, raw): (SearchRequest, &[u8]),
     keep_alive: std::time::Duration,
 ) -> Result<Value, IndexError> {
     let (targets, filters) = restrictions::targets(engine, reader, index)?;
     let targets = only.keep(engine, index, targets);
     parsed.filters.clone_from(&filters);
+    parsed.asked = super::asked(&targets, raw);
     parsed.narrow.resolve(engine.catalog())?;
     let sorted = tie_break(&mut parsed);
     let mut context = Context::open(targets, filters, keep_alive, None);
@@ -200,8 +208,8 @@ fn open(
 /// Appends the scroll's tie-breaker to the sort of `parsed`, `_score` first when the client gave no sort, and answers
 /// whether the client gave one.
 pub(crate) fn tie_break(parsed: &mut SearchRequest) -> bool {
-    let sorted = !parsed.sort.is_empty();
-    if !sorted {
+    let sorted = !is_default(&parsed.sort);
+    if parsed.sort.is_empty() {
         parsed.sort.push(SortSpec::new("_score", true));
     }
     parsed.sort.push(SortSpec::new("_shard_doc", false));
@@ -415,6 +423,7 @@ async fn free(
         contexts,
         engine,
         cluster,
+        ..
     }: &Holders,
     user: Option<&str>,
     query: &[(String, String)],

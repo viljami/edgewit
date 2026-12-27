@@ -1,0 +1,136 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_relevance/experiments.rs
+expression: experiment
+---
+{
+  "id": "[uuid]",
+  "inputSignature": null,
+  "isScheduled": false,
+  "judgmentList": [],
+  "name": "PAIRWISE_COMPARISON",
+  "querySetId": "[the query set]",
+  "results": [
+    {
+      "metrics": [
+        {
+          "metric": "jaccard",
+          "value": 1.0
+        },
+        {
+          "metric": "rbo50",
+          "value": 1.0
+        },
+        {
+          "metric": "rbo90",
+          "value": 1.0
+        },
+        {
+          "metric": "frequencyWeighted",
+          "value": 1.0
+        }
+      ],
+      "query_text": "hat",
+      "snapshots": [
+        {
+          "docIds": [
+            "3",
+            "4"
+          ],
+          "searchConfigurationId": "[the cheap search]",
+          "took": "[time]"
+        },
+        {
+          "docIds": [
+            "3",
+            "4"
+          ],
+          "searchConfigurationId": "[the plain search]",
+          "took": "[time]"
+        }
+      ]
+    },
+    {
+      "metrics": [
+        {
+          "metric": "jaccard",
+          "value": 0.5
+        },
+        {
+          "metric": "rbo50",
+          "value": 0.1
+        },
+        {
+          "metric": "rbo90",
+          "value": 0.2
+        },
+        {
+          "metric": "frequencyWeighted",
+          "value": 0.67
+        }
+      ],
+      "query_text": "red shoe",
+      "snapshots": [
+        {
+          "docIds": [
+            "3",
+            "4",
+            "1"
+          ],
+          "searchConfigurationId": "[the cheap search]",
+          "took": "[time]"
+        },
+        {
+          "docIds": [
+            "1",
+            "2",
+            "3"
+          ],
+          "searchConfigurationId": "[the plain search]",
+          "took": "[time]"
+        }
+      ]
+    },
+    {
+      "metrics": [
+        {
+          "metric": "jaccard",
+          "value": 0.0
+        },
+        {
+          "metric": "rbo50",
+          "value": 0.0
+        },
+        {
+          "metric": "rbo90",
+          "value": 0.0
+        },
+        {
+          "metric": "frequencyWeighted",
+          "value": 0.0
+        }
+      ],
+      "query_text": "zzz",
+      "snapshots": [
+        {
+          "docIds": [],
+          "searchConfigurationId": "[the cheap search]",
+          "took": "[time]"
+        },
+        {
+          "docIds": [],
+          "searchConfigurationId": "[the plain search]",
+          "took": "[time]"
+        }
+      ]
+    }
+  ],
+  "scheduledExperimentJobId": null,
+  "searchConfigurationList": [
+    "[the plain search]",
+    "[the cheap search]"
+  ],
+  "size": 3,
+  "status": "COMPLETED",
+  "timestamp": "[time]",
+  "type": "PAIRWISE_COMPARISON"
+}

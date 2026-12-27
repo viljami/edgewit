@@ -9,9 +9,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::{Member, state::ShardState};
-use edgewit_core::{
-    alias::routing::of_document, error::IndexError, if_match::IfMatch, settings::Level,
-};
+use edgewit_core::{alias::routing::of_document, error::IndexError, settings::Level};
 use serde_json::Value;
 use tokio::time::Instant;
 
@@ -56,6 +54,7 @@ async fn routed(context: &Arc<Context>, request: Request, index: &str, id: &str)
     // As in OpenSearch, an update creates an index but no data stream.
     let updates = request.uri().path().contains("/_update/");
     if writes(request.method(), request.uri())
+        && !alias_only(request.uri())
         && !(updates && context.engine.streams_by_template(&name).unwrap_or(false))
         && let Err(response) = bulk::create_missing(context, request.headers(), [&*name]).await
     {
@@ -284,10 +283,16 @@ pub(super) async fn auto_id(context: &Arc<Context>, request: Request, index: &st
     routed(context, Request::from_parts(parts, body), index, &id).await
 }
 
+/// Whether the write to `uri` must go through an alias, so that it creates no index (ADR 0303).
+fn alias_only(uri: &Uri) -> bool {
+    Query::<Vec<(String, String)>>::try_from_uri(uri)
+        .is_ok_and(|Query(query)| crate::bulk::alias_only(&query).unwrap_or_default())
+}
+
 /// Whether the write to `uri` carries a condition, or one that cannot be read.
 fn conditional(uri: &Uri) -> bool {
     Query::<Vec<(String, String)>>::try_from_uri(uri).map_or(true, |Query(query)| {
-        if_match::parse(&query).map_or(true, |condition| condition != IfMatch::default())
+        if_match::parse(&query).map_or(true, |condition| condition != condition.unnamed())
     })
 }
 

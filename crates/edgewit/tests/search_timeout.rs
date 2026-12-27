@@ -1,6 +1,8 @@
 //! A search stops at its `timeout`, and when its client leaves (ADR 0115), on one node: the binary, so its CPU time
 //! is its own.
 
+#[path = "common/cpu.rs"]
+mod cpu;
 #[path = "common/slow.rs"]
 mod slow;
 
@@ -115,7 +117,43 @@ impl Node {
     }
 
     fn cpu_ticks(&self) -> u64 {
-        slow::cpu_ticks(self.child.id().expect("a running node"))
+        cpu::ticks(self.child.id().expect("a running node"))
+    }
+
+    /// Asserts that `search` fails once its `cancel_after_time_interval` is over (ADR 0358), wherever that comes from.
+    async fn cancels(&self, search: &str) {
+        let reason = |limit: &str| {
+            json!(format!(
+                "cancelled task with reason: Cancellation timeout of {limit} is expired"
+            ))
+        };
+        let url = "/slow/_search?cancel_after_time_interval=200ms";
+        let (status, answer) = self.try_post(url, search).await.expect("an answer");
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        let failure = &answer["error"]["failed_shards"][0]["reason"];
+        assert_eq!(failure["type"], "task_cancelled_exception");
+        assert_eq!(failure["reason"], reason("200ms"));
+
+        let set = |limit: Value| {
+            let body =
+                json!({"transient": {"search.cancel_after_time_interval": limit}}).to_string();
+            async move {
+                let put = self.send(Method::PUT, "/_cluster/settings", &body);
+                assert_eq!(put.await.expect("an answer").0, StatusCode::OK);
+            }
+        };
+        set(json!("300ms")).await;
+        let own = r#"{"cancel_after_time_interval": 200}"#;
+        let timeout = slow::search(&json!({"timeout": "100ms"}));
+        // One that stops in time still shows what it found, which may take a busy computer longer than the setting.
+        let long = r#"{"cancel_after_time_interval": 60000}"#;
+        let searches = format!("{own}\n{search}\n{{}}\n{search}\n{long}\n{timeout}\n");
+        let answer = self.post("/slow/_msearch", &searches).await;
+        set(Value::Null).await;
+        let error = |at: usize| &answer["responses"][at]["error"]["failed_shards"][0]["reason"];
+        assert_eq!(error(0)["reason"], reason("200ms"));
+        assert_eq!(error(1)["reason"], reason("300ms"));
+        assert_eq!(answer["responses"][2]["timed_out"], true);
     }
 
     /// Sends `body` to `path` and leaves after half a second, then asserts that the node soon stops working on it.
@@ -146,6 +184,8 @@ async fn a_search_stops_at_its_timeout_and_when_its_client_leaves() {
     let found = late["hits"]["total"]["value"].as_u64().expect("a count");
     assert!(found > 0 && found < slow::DOCS as u64, "found {found}");
     assert!(took < Duration::from_secs(2), "took {took:?}");
+
+    node.cancels(&slow::search(&json!({}))).await;
 
     // The setting stands in for a request's `timeout`, and a request's own wins over it.
     let setting = json!({"transient": {"search.default_search_timeout": "200ms"}}).to_string();

@@ -1,0 +1,36 @@
+---
+source: crates/edgewit-e2e/tests/compat/source_shapes.rs
+expression: "answers(\"_mget\", &bodies).await"
+---
+{"ids":["1"],"zz":1}
+  400 Bad Request parsing_exception@1:19 unexpected token [VALUE_NUMBER], expected [FIELD_NAME] or [START_ARRAY]
+{"ids":["1"],"zz":[]}
+  400 Bad Request parsing_exception@1:19 unknown key [zz] for a START_ARRAY, expected [docs] or [ids]
+{"ids":["1"],"zz":{}}
+  400 Bad Request parsing_exception@1:19 unexpected token [START_OBJECT], expected [FIELD_NAME] or [START_ARRAY]
+{"docs":[{"_id":"1"}],"zz":null}
+  400 Bad Request parsing_exception@1:28 unexpected token [VALUE_NULL], expected [FIELD_NAME] or [START_ARRAY]
+{"docs":[{"_id":"1"}],"ids":["1"]}
+  {"k":"a","n":1,"o":{"a":1}}
+{"ids":"1"}
+  400 Bad Request parsing_exception@1:8 unexpected token [VALUE_STRING], expected [FIELD_NAME] or [START_ARRAY]
+{"ids":null}
+  400 Bad Request parsing_exception@1:8 unexpected token [VALUE_NULL], expected [FIELD_NAME] or [START_ARRAY]
+{"ids":[1]}
+  {"k":"a","n":1,"o":{"a":1}}
+{"ids":[null]}
+  400 Bad Request illegal_argument_exception ids array element should only contain ids
+{"ids":[["1"]]}
+  400 Bad Request illegal_argument_exception ids array element should only contain ids
+{"docs":"x"}
+  400 Bad Request parsing_exception@1:9 unexpected token [VALUE_STRING], expected [FIELD_NAME] or [START_ARRAY]
+{"docs":{}}
+  400 Bad Request parsing_exception@1:9 unexpected token [START_OBJECT], expected [FIELD_NAME] or [START_ARRAY]
+{"docs":["1"]}
+  400 Bad Request illegal_argument_exception docs array element should include an object
+{"docs":[{}]}
+  400 Bad Request action_request_validation_exception Validation Failed: 1: id is missing for doc 0;
+{"docs":[{"_id":"1"},{"_id":null}]}
+  400 Bad Request action_request_validation_exception Validation Failed: 1: id is missing for doc 1;
+["1"]
+  400 Bad Request parsing_exception@1:1 unexpected token [START_ARRAY], expected [START_OBJECT]

@@ -11,8 +11,7 @@ use crate::analysis::{
 
 /// The filter of `settings`, in a chain after a tokenizer of words between spaces, or for `cjk_bigram` the usual one.
 fn chain(settings: &Value) -> Chain {
-    let patterns = "<h><classes>日</classes><patterns>1日</patterns></h>";
-    std::fs::write(folder().path().join("growth.xml"), patterns).unwrap();
+    folder();
     let mut definitions = Definitions::default();
     let is_cjk = settings["type"] == "cjk_bigram";
     let tokenizer = if is_cjk { "standard" } else { "whitespace" };

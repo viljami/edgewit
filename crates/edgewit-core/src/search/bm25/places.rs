@@ -107,49 +107,42 @@ pub fn shared(clause: &Clause) -> Vec<usize> {
 }
 
 /// Reads the positions of each place in the current document into `buffers`, reusing their memory.
-fn read_positions(places: &mut [Place], buffers: &mut Vec<Vec<u32>>) {
+pub fn read_positions(places: &mut [Place], buffers: &mut Vec<Vec<u32>>) {
     buffers.resize_with(places.len(), Vec::new);
     for (place, buffer) in places.iter_mut().zip(buffers) {
         place.positions(buffer);
     }
 }
 
-/// How often the terms appear within the slop of their places in the current document; `shared` is [`shared`]'s.
-pub fn sloppy_freq(
-    places: &mut [Place],
-    clause: &Clause,
-    shared: &[usize],
-    buffers: &mut Vec<Vec<u32>>,
-) -> f32 {
-    read_positions(places, buffers);
-    let terms: Vec<(&[u32], u32, usize)> = buffers
+/// How often the terms of `clause`, each at the positions `found`, are within the slop of their places; `shared` is
+/// [`shared`]'s.
+pub fn sloppy_freq<T: AsRef<[u32]>>(found: &[T], clause: &Clause, shared: &[usize]) -> f32 {
+    let terms: Vec<(&[u32], u32, usize)> = found
         .iter()
         .zip(&clause.terms)
         .zip(shared)
-        .map(|((found, (_, offset)), id)| (found.as_slice(), *offset, *id))
+        .map(|((found, (_, offset)), id)| (found.as_ref(), *offset, *id))
         .collect();
     sloppy::freq(&terms, clause.slop, !clause.others.is_empty())
 }
 
-/// How often the terms appear at their relative positions in the current document.
-pub fn phrase_freq(
-    places: &mut [Place],
-    terms: &[(Term, u32)],
-    buffers: &mut Vec<Vec<u32>>,
-) -> f32 {
-    read_positions(places, buffers);
-    let Some((starts, others)) = buffers.split_first() else {
+/// How often `terms`, each at the positions `found`, are at their places.
+pub fn phrase_freq<T: AsRef<[u32]>>(found: &[T], terms: &[(Term, u32)]) -> f32 {
+    let Some((starts, others)) = found.split_first() else {
         return 0.0;
     };
     let offset0 = terms[0].1;
     let count = starts
+        .as_ref()
         .iter()
         .filter_map(|&position| position.checked_sub(offset0))
         .filter(|&start| {
             others
                 .iter()
                 .zip(&terms[1..])
-                .all(|(positions, (_, offset))| positions.binary_search(&(start + offset)).is_ok())
+                .all(|(positions, (_, offset))| {
+                    positions.as_ref().binary_search(&(start + offset)).is_ok()
+                })
         })
         .count();
     u32::try_from(count).map_or(f32::MAX, u32_f32)

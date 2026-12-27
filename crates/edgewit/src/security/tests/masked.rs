@@ -75,6 +75,10 @@ async fn a_search_shows_masked_values(#[case] path: &str) {
 #[case::count("/patients/_count", json!({"query": {"prefix": {"phone": "555"}}}), "/count", json!(0))]
 #[case::sql("/_plugins/_sql", json!({"query": "SELECT ward FROM patients WHERE ssn = '123-45-6789'"}), "/total", json!(0))]
 #[case::has_one("/patients/_count", json!({"query": {"exists": {"field": "ssn"}}}), "/count", json!(1))]
+#[case::sql_join(
+    "/_plugins/_sql", json!({"query": "SELECT p.ward FROM patients p JOIN (SELECT '123-45-6789' AS ssn) AS g ON p.ssn = g.ssn"}),
+    "/total", json!(0)
+)]
 #[tokio::test]
 async fn a_query_finds_no_document_by_a_real_value(
     #[case] path: &str,
@@ -175,6 +179,10 @@ async fn reading_indexed_values_of_a_masked_field_is_refused(
 )]
 #[case::sort("/patients/_search", json!({"sort": ["name"]}), "/hits/hits/0/sort", json!([NAME]))]
 #[case::sql("/_plugins/_sql", json!({"query": "SELECT phone, count(*) FROM patients GROUP BY phone"}), "/datarows", json!([["555-XXXX", 1]]))]
+#[case::sql_join(
+    "/_plugins/_sql", json!({"query": "SELECT a.phone, b.phone FROM patients a JOIN patients b ON a.phone = b.phone"}),
+    "/datarows", json!([["555-XXXX", "555-XXXX"]])
+)]
 #[case::ppl("/_plugins/_ppl", json!({"query": "source=patients | sort phone | fields phone"}), "/datarows", json!([["555-XXXX"]]))]
 #[tokio::test]
 async fn masked_values_are_counted_and_sorted_by(

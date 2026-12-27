@@ -7,16 +7,21 @@ use axum::{
     middleware,
 };
 use axum_test::TestServer;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use edgewit_core::{catalog::Catalog, engine::Engine};
-use edgewit_security::{Security, apitoken, authc};
+use edgewit_security::{Security, apitoken, authc, certificate::Certificate};
 use tempfile::TempDir;
 
 use super::{HASH, MAPPING, ROLES, Settings, USERS};
+use crate::config::security::Kerberos;
 use crate::security::{Layer, audit::Auditor, protect, store, tokens::Tokens};
 
 /// The header that names the client's address (`ip:port`) in a test, as the connection does in the server. A request
 /// without it comes from an unknown client.
 pub const PEER: &str = "x-test-peer";
+
+/// The header with the certificate (DER in base64) that the client showed, as the connection has it in the server.
+pub const CERTIFICATE: &str = "x-test-certificate";
 
 async fn connected(mut request: Request) -> Request {
     let peer = request.headers().get(PEER).map(|value| {
@@ -25,6 +30,13 @@ async fn connected(mut request: Request) -> Request {
     });
     if let Some(peer) = peer {
         request.extensions_mut().insert(ConnectInfo(peer));
+    }
+    let certificate = request.headers().get(CERTIFICATE).map(|value| {
+        let der = STANDARD.decode(value).expect("base64");
+        Certificate::new(&[der]).expect("a certificate")
+    });
+    if let Some(certificate) = certificate {
+        request.extensions_mut().insert(Arc::new(certificate));
     }
     request
 }
@@ -78,9 +90,15 @@ pub fn fixture_with_tokens(
         fs::write(config_dir.path().join(name), text).expect("extra file");
     }
     let data_dir = tempfile::tempdir().expect("data dir");
+    let keytab = config_dir.path().join("http.keytab");
+    fs::write(&keytab, edgewit_testkit_kerberos::keytab()).expect("keytab");
     let settings = Settings {
         enabled: true,
         config_dir: Some(config_dir.path().to_owned()),
+        kerberos: Kerberos {
+            acceptor_principal: vec![edgewit_testkit_kerberos::SERVICE.to_owned()],
+            acceptor_keytab_filepath: Some(keytab),
+        },
         ..Settings::default()
     };
     let (config, store) = store::load(&settings, data_dir.path(), None).expect("load");
@@ -92,14 +110,15 @@ pub fn fixture_with_tokens(
     let tokens = Tokens::load(&data_dir.path().join(store::DIR), tokens).expect("tokens");
     let authc = authc::read(config_dir.path(), &|_| None).expect("sign-in domains");
     let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings)
-        .with_authc(authc)
+        .with_authc(authc, &settings.kerberos)
         .expect("identity providers")
         .with_tokens(tokens);
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);
     }
-    let protected = protect(crate::app(engine), Arc::new(layer));
-    let protected = crate::indexed_shapes::layer(protected);
+    let protected = protect(crate::app(Arc::clone(&engine)), Arc::new(layer));
+    let protected = crate::indexed_shapes::layer(protected, Arc::default());
+    let protected = crate::neural_queries::layer(protected, engine);
     let protected = crate::wildcards::layer(protected.layer(middleware::map_request(connected)));
     let server = TestServer::new(crate::term_vectors::layer(crate::rank_eval::layer(
         crate::search_templates::layer(protected),

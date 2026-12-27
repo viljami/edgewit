@@ -152,15 +152,25 @@ async fn cat_tasks_lists_the_tasks_of_every_node() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn search_shards_refuses_a_slice() {
+async fn search_shards_shows_those_of_a_slice() {
     let cluster = Cluster::start().await;
     let at = cluster.logs(REPLICATED).await;
-
-    let sliced = Some(r#"{"slice":{"id":0,"max":2}}"#);
     let path = "/logs/_search_shards";
-    let (refused, answer) = cluster.call(at, Method::POST, path, sliced).await;
-    let (empty, _) = cluster.call(at, Method::POST, path, Some("{}\n")).await;
 
-    assert_eq!(refused, StatusCode::BAD_REQUEST, "{answer}");
-    assert_eq!(empty, StatusCode::OK);
+    for (body, shards) in [
+        (r#"{"slice":{"id":0,"max":2}}"#, vec![0, 2]),
+        (r#"{"slice":{"id":1,"max":2}}"#, vec![1]),
+        ("{}\n", vec![0, 1, 2]),
+    ] {
+        let (status, answer) = cluster.call(at, Method::POST, path, Some(body)).await;
+
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let copies = answer["shards"].as_array().expect("shards");
+        let mut shown: Vec<u64> = copies
+            .iter()
+            .map(|copies| copies[0]["shard"].as_u64().expect("a number"))
+            .collect();
+        shown.sort_unstable();
+        assert_eq!(shown, shards, "{body}: {answer}");
+    }
 }

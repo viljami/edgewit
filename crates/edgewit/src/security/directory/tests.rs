@@ -288,6 +288,14 @@ async fn the_api_takes_users_of_the_directory_and_remembers_them() {
     assert_eq!(fake.connections(), 2, "one for the user, one for its roles");
     let wrong = info("ann", "changeme-bob").await;
     wrong.assert_status(StatusCode::UNAUTHORIZED);
+
+    // An admin has it forget them (ADR 0364).
+    let (header, value) = as_login("admin", "test-password");
+    let cache = fixture.server.delete("/_plugins/_security/api/cache");
+    cache.add_header(header, value).await.assert_status_ok();
+    let before = fake.connections();
+    info("ann", "changeme-ann").await.assert_status_ok();
+    assert_eq!(fake.connections(), before + 2, "both are asked again");
 }
 
 /// Nobody can say whether the password was wrong; that of an internal user is known to be.

@@ -1,0 +1,80 @@
+---
+title: 'What Monday leaves behind'
+description: Lifecycle policies in Edgewit now shrink an index, summarize it, move its aliases and shards, and tell a channel, with the actions of OpenSearch's Index State Management.
+date: 2026-12-26T19:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: On Monday the shop writes logs into four shards. A week later nobody reads the lines, but somebody will ask for the totals.
+---
+
+On Monday the shop writes its logs into four shards, so that four cores share the work. On Tuesday nobody writes there any
+more, but every search still asks all four. A week later nobody reads the lines. In March somebody will ask how many bytes
+the web server sent on that Monday.
+
+So Monday's index has three jobs left: leave its totals behind, become small, and go. Since 23.1.0 one policy does them:
+
+```json
+{"policy": {
+  "description": "Totals and one shard on the second day",
+  "default_state": "busy",
+  "states": [
+    {"name": "busy", "actions": [],
+     "transitions": [{"state_name": "quiet", "conditions": {"min_index_age": "1d"}}]},
+    {"name": "quiet",
+     "actions": [
+       {"rollup": {"ism_rollup": {
+         "description": "Bytes per hour and host",
+         "target_index": "logs-hourly",
+         "page_size": 200,
+         "dimensions": [
+           {"date_histogram": {"source_field": "@timestamp", "fixed_interval": "60m"}},
+           {"terms": {"source_field": "host"}}
+         ],
+         "metrics": [{"source_field": "bytes", "metrics": [{"sum": {}}]}]
+       }}},
+       {"shrink": {
+         "num_new_shards": 1,
+         "target_index_name_template": {"source": "small-{{ctx.index}}"},
+         "switch_aliases": true,
+         "force_unsafe": true
+       }},
+       {"notification": {
+         "channel": {"id": "ops"},
+         "message_template": {"source": "{{ctx.index}} is one shard now, its totals are in logs-hourly"}
+       }}
+     ],
+     "transitions": [{"state_name": "gone"}]},
+    {"name": "gone", "actions": [{"delete": {}}], "transitions": []}
+  ],
+  "ism_template": {"index_patterns": ["logs-2*"], "priority": 1}
+}}
+```
+
+## What happens on Tuesday
+
+1. A rollup job reads Monday once. Ten million lines of 20 hosts become at most 480 documents, one for each host and hour.
+2. The index stops taking writes, and its four shards are copied into one, under the name `small-logs-2026-12-21`. The
+   aliases move to the copy, so searches by alias go on without a change.
+3. The channel `ops` gets a message.
+4. The index with four shards is deleted. Had any step failed, it would still be there: a policy goes on only when the
+   action before has finished.
+
+The copy's name starts with `small-`, so that this policy does not take it up again. A second policy for
+`small-logs-*` can delete it after a week, with the transition `{"min_index_age": "7d"}`. The totals stay.
+
+`GET _plugins/_ism/explain/logs-2026-12-21` shows which step runs, and the reason when one fails.
+
+`force_unsafe` is there because this shop has one machine and no replicas. With replicas, leave it out.
+
+## The same policy as before
+
+The policy is OpenSearch's: `rollup`, `transform`, `shrink`, `alias`, `allocation` and `notification` join the ten actions
+that Edgewit had. We compared 219 actions, good and bad, with OpenSearch 3.10.1, down to the text of each refusal. Two
+differences are on purpose:
+
+- An index that already has as few shards as you ask for is done. OpenSearch 3.10.1 fails there.
+- The jobs run with the permissions of the user who wrote the policy, never with more.
+
+Later releases added the `cron` condition, [another policy for an index under way, and a message when one
+fails](../../guides/ingestion/#change-a-policy-under-way).
+[The ingestion guide](../../guides/ingestion/#move-summarize-and-tell) lists what every action takes.

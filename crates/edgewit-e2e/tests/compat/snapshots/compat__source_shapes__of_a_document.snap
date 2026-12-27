@@ -1,0 +1,44 @@
+---
+source: crates/edgewit-e2e/tests/compat/source_shapes.rs
+expression: "answers(\"_mget\", &bodies).await"
+---
+{"docs":[{"_id":"1","_source":{"includes":"k"}}]}
+  {"k":"a"}
+{"docs":[{"_id":"1","_source":{"include":"k"}}]}
+  {"k":"a"}
+{"docs":[{"_id":"1","_source":{"excludes":"o","includes":["k","o"]}}]}
+  400 Bad Request illegal_argument_exception The same entry [o] cannot be both included and excluded in _source.
+{"docs":[{"_id":"1","_source":{"exclude":["k"]}}]}
+  {"n":1,"o":{"a":1}}
+{"docs":[{"_id":"1","_source":{"includes":[]}}]}
+  {"k":"a","n":1,"o":{"a":1}}
+{"docs":[{"_id":"1","_source":{}}]}
+  {"k":"a","n":1,"o":{"a":1}}
+{"docs":[{"_id":"1","_source":[]}]}
+  {"k":"a","n":1,"o":{"a":1}}
+{"docs":[{"_id":"1","_source":["k"]}]}
+  {"k":"a"}
+{"docs":[{"_id":"1","_source":"k"}]}
+  {"k":"a"}
+{"docs":[{"_id":"1","_source":true}]}
+  {"k":"a","n":1,"o":{"a":1}}
+{"docs":[{"_id":"1","_source":false}]}
+  none
+{"docs":[{"_id":"1","_source":1}]}
+  400 Bad Request parse_exception illegal type for _source: [VALUE_NUMBER]
+{"docs":[{"_id":"1","_source":null}]}
+  {"k":"a","n":1,"o":{"a":1}}
+{"docs":[{"_id":"1","_source":{"includes":1}}]}
+  {}
+{"docs":[{"_id":"1","_source":{"includes":{}}}]}
+  400 Bad Request parse_exception unexpected token while parsing source settings
+{"docs":[{"_id":"1","_source":{"includes":null}}]}
+  400 Bad Request parse_exception unexpected token while parsing source settings
+{"docs":[{"_id":"1","_source":{"include":["n"],"includes":["k"]}}]}
+  {"k":"a","n":1}
+{"docs":[{"_id":"1","_source":[1]}]}
+  {}
+{"docs":[{"_id":"1","_source":"false"}]}
+  none
+{"docs":[{"_id":"1","_source":"true"}]}
+  {"k":"a","n":1,"o":{"a":1}}

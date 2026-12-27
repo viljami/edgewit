@@ -1,0 +1,276 @@
+//! Which permissions the endpoints of plugins need.
+
+use rstest::rstest;
+
+use super::super::{
+    Access, UNCLASSIFIED, classify,
+    tests::{cluster, index},
+};
+
+#[rstest]
+#[case::stores("GET", "/_ltr", cluster(&["cluster:admin/ltr/featurestore/list"]))]
+#[case::store("GET", "/_ltr/films", cluster(&["cluster:admin/ltr/featurestore/list"]))]
+#[case::store_delete("DELETE", "/_ltr/films", cluster(&["cluster:admin/ltr/featurestore/data"]))]
+#[case::element("HEAD", "/_ltr/_feature/f", cluster(&["cluster:admin/ltr/featurestore/list"]))]
+#[case::element_of_a_store("GET", "/_ltr/films/_model/m", cluster(&["cluster:admin/ltr/featurestore/list"]))]
+#[case::element_write("PUT", "/_ltr/_feature/f", cluster(&["cluster:admin/ltr/featurestore/data"]))]
+#[case::element_delete("DELETE", "/_ltr/films/_model/m", cluster(&["cluster:admin/ltr/featurestore/data"]))]
+#[case::more_features("POST", "/_ltr/_featureset/s/_addfeatures", cluster(&["cluster:admin/ltr/store/add-features-to-set"]))]
+#[case::stored_features("POST", "/_ltr/films/_featureset/s/_addfeatures/f*", cluster(&["cluster:admin/ltr/store/add-features-to-set"]))]
+#[case::model_of_a_set("POST", "/_ltr/_featureset/s/_createmodel", cluster(&["cluster:admin/ltr/store/create-model-from-set"]))]
+#[case::caches("GET", "/_ltr/_cachestats", cluster(&["cluster:admin/ltr/caches/stats"]))]
+#[case::clear("POST", "/_ltr/films/_clearcache", cluster(&["cluster:admin/ltr/caches"]))]
+#[case::stats("GET", "/_plugins/_ltr/stats/stores", cluster(&["cluster:admin/ltr/stats"]))]
+#[case::store_create("PUT", "/_ltr", index("indices:admin/create", ".ltrstore", false))]
+#[case::named_store_create(
+    "PUT",
+    "/_ltr/films",
+    index("indices:admin/create", ".ltrstore_films", false)
+)]
+fn learning_to_rank_needs_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] expected: Access,
+) {
+    assert_eq!(classify(method, path), expected);
+}
+
+#[rstest]
+#[case::queryset_all("GET", "query_sets", "queryset/get")]
+#[case::queryset_one("GET", "query_sets/x", "queryset/get")]
+#[case::queryset_one_head("HEAD", "query_sets/x", "queryset/get")]
+#[case::queryset_search("GET", "query_sets/_search", "queryset/search")]
+#[case::queryset_search_post("POST", "query_sets/_search", "queryset/search")]
+#[case::queryset_delete("DELETE", "query_sets/x", "queryset/delete")]
+#[case::queryset_put("PUT", "query_sets", "queryset/put")]
+#[case::queryset_sample("POST", "query_sets", "queryset/create")]
+#[case::search_configuration_all("GET", "search_configurations", "search_configuration/get")]
+#[case::search_configuration_one("GET", "search_configurations/x", "search_configuration/get")]
+#[case::search_configuration_one_head(
+    "HEAD",
+    "search_configurations/x",
+    "search_configuration/get"
+)]
+#[case::search_configuration_search(
+    "GET",
+    "search_configurations/_search",
+    "search_configuration/search"
+)]
+#[case::search_configuration_search_post(
+    "POST",
+    "search_configurations/_search",
+    "search_configuration/search"
+)]
+#[case::search_configuration_delete(
+    "DELETE",
+    "search_configurations/x",
+    "search_configuration/delete"
+)]
+#[case::search_configuration_put("PUT", "search_configurations", "search_configuration/create")]
+#[case::judgment_all("GET", "judgments", "judgment/get")]
+#[case::judgment_one("GET", "judgments/x", "judgment/get")]
+#[case::judgment_one_head("HEAD", "judgments/x", "judgment/get")]
+#[case::judgment_search("GET", "judgments/_search", "judgment/search")]
+#[case::judgment_search_post("POST", "judgments/_search", "judgment/search")]
+#[case::judgment_delete("DELETE", "judgments/x", "judgment/delete")]
+#[case::judgment_put("PUT", "judgments", "judgment/create")]
+#[case::experiment_all("GET", "experiments", "experiment/get")]
+#[case::experiment_one("GET", "experiments/x", "experiment/get")]
+#[case::experiment_one_head("HEAD", "experiments/x", "experiment/get")]
+#[case::experiment_search("GET", "experiments/_search", "experiment/search")]
+#[case::experiment_search_post("POST", "experiments/_search", "experiment/search")]
+#[case::experiment_delete("DELETE", "experiments/x", "experiment/delete")]
+#[case::experiment_put("PUT", "experiments", "experiment/create")]
+#[case::experiment_patch("PATCH", "experiments/x", "experiment/patch")]
+#[case::experiment_validate("GET", "experiments/x/validate", "experiment/validate")]
+#[case::judgment_correct("PUT", "judgments/x", "judgment/update_ratings")]
+#[case::judgment_retry("POST", "judgments/x/_retry", "judgment/retry")]
+#[case::schedule_put("POST", "experiments/schedule", "scheduledexperiment/create")]
+#[case::schedule_all("GET", "experiments/schedule", "scheduledexperiment/get")]
+#[case::schedule_one("GET", "experiments/schedule/x", "scheduledexperiment/get")]
+#[case::schedule_one_head("HEAD", "experiments/schedule/x", "scheduledexperiment/get")]
+#[case::schedule_delete("DELETE", "experiments/schedule/x", "scheduledexperiment/delete")]
+fn search_relevance_needs_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] action: &str,
+) {
+    let expected = format!("cluster:admin/opensearch/search_relevance/{action}");
+    let path = format!("/_plugins/_search_relevance/{path}");
+    let Access::Check(needed) = classify(method, &path) else {
+        panic!("{path} needs no permission");
+    };
+    assert_eq!(needed.cluster, [expected]);
+}
+
+#[rstest]
+#[case::all("stats")]
+#[case::one("stats/experiment_executions")]
+#[case::of_a_node("n1/stats/experiment_executions")]
+fn the_numbers_of_search_relevance_have_a_permission(#[case] path: &str) {
+    let path = format!("/_plugins/_search_relevance/{path}");
+    let expected = cluster(&["cluster:admin/search_relevance_stats_action"]);
+    assert_eq!(classify("GET", &path), expected);
+}
+
+#[rstest]
+#[case::method("PATCH", "query_sets")]
+#[case::path("GET", "nothing")]
+fn unknown_requests_of_search_relevance_are_not_classified(
+    #[case] method: &str,
+    #[case] path: &str,
+) {
+    let path = format!("/_plugins/_search_relevance/{path}");
+    assert_eq!(classify(method, &path), cluster(&[UNCLASSIFIED]));
+}
+
+#[test]
+fn the_indices_of_user_behavior_need_the_right_to_make_them() {
+    assert_eq!(
+        classify("POST", "/_plugins/ubi/initialize"),
+        index("indices:admin/create", "ubi_queries,ubi_events", false)
+    );
+}
+
+#[rstest]
+#[case::monitor_create("POST", "monitors", "opendistro/alerting/monitor/write")]
+#[case::monitor_replace("PUT", "monitors/a", "opendistro/alerting/monitor/write")]
+#[case::monitor_get("GET", "monitors/a", "opendistro/alerting/monitor/get")]
+#[case::monitor_search("GET", "monitors/_search", "opendistro/alerting/monitor/search")]
+#[case::monitor_search_with_body("POST", "monitors/_search", "opendistro/alerting/monitor/search")]
+#[case::monitor_delete("DELETE", "monitors/a", "opendistro/alerting/monitor/delete")]
+#[case::monitor_run("POST", "monitors/a/_execute", "opendistro/alerting/monitor/execute")]
+#[case::monitor_try("POST", "monitors/_execute", "opendistro/alerting/monitor/execute")]
+#[case::monitor_findings("GET", "findings/_search", "opensearch/alerting/findings/get")]
+#[case::monitor_alerts("GET", "monitors/alerts", "opendistro/alerting/alerts/get")]
+#[case::monitor_acknowledge(
+    "POST",
+    "monitors/a/_acknowledge/alerts",
+    "opendistro/alerting/alerts/ack"
+)]
+#[case::monitor_stats("GET", "stats", "opendistro/_scheduled_jobs/stats")]
+#[case::workflow_make("POST", "workflows", "opensearch/alerting/workflow/write")]
+#[case::workflow_replace("PUT", "workflows/a", "opensearch/alerting/workflow/write")]
+#[case::workflow_get("GET", "workflows/a", "opensearch/alerting/workflow/get")]
+#[case::workflow_delete("DELETE", "workflows/a", "opensearch/alerting/workflow/delete")]
+#[case::workflow_run("POST", "workflows/a/_execute", "opensearch/alerting/workflow/execute")]
+#[case::workflow_alerts("GET", "workflows/alerts", "opensearch/alerting/workflow_alerts/get")]
+#[case::workflow_acknowledge(
+    "POST",
+    "workflows/a/_acknowledge/alerts",
+    "opendistro/alerting/chained_alerts/ack"
+)]
+#[case::comment_write("POST", "comments/a", "opensearch/alerting/comments/write")]
+#[case::comment_change("PUT", "comments/a", "opensearch/alerting/comments/write")]
+#[case::comment_delete("DELETE", "comments/a", "opensearch/alerting/comments/delete")]
+#[case::comment_search("GET", "comments/_search", "opensearch/alerting/comments/search")]
+#[case::comment_search_with_body("POST", "comments/_search", "opensearch/alerting/comments/search")]
+fn alerting_needs_permissions(#[case] method: &str, #[case] path: &str, #[case] action: &str) {
+    let path = format!("/_plugins/_alerting/{path}");
+    let Access::Check(needed) = classify(method, &path) else {
+        panic!("{path} needs no permission");
+    };
+    assert_eq!(needed.cluster, [format!("cluster:admin/{action}")]);
+}
+
+#[rstest]
+#[case::create("POST", "", cluster(&["cluster:admin/opensearch/ml/memory/conversation/create"]))]
+#[case::list("GET", "", cluster(&["cluster:admin/opensearch/ml/memory/conversation/list"]))]
+#[case::search("POST", "/_search", cluster(&["cluster:admin/opensearch/ml/memory/conversation/search"]))]
+#[case::one("GET", "/c", cluster(&["cluster:admin/opensearch/ml/memory/conversation/get"]))]
+#[case::update("PUT", "/c", cluster(&["cluster:admin/opensearch/ml/memory/conversation/update"]))]
+#[case::delete("DELETE", "/c", cluster(&["cluster:admin/opensearch/ml/memory/conversation/delete"]))]
+#[case::message_create("POST", "/c/messages", cluster(&["cluster:admin/opensearch/ml/memory/interaction/create"]))]
+#[case::messages("GET", "/c/messages", cluster(&["cluster:admin/opensearch/ml/memory/interaction/list"]))]
+#[case::message_search("GET", "/c/_search", cluster(&["cluster:admin/opensearch/ml/memory/conversation/interaction/search"]))]
+#[case::message("GET", "/message/m", cluster(&["cluster:admin/opensearch/ml/memory/interaction/get"]))]
+#[case::message_update("PUT", "/message/m", cluster(&["cluster:admin/opensearch/ml/memory/interaction/update"]))]
+#[case::traces("GET", "/message/m/traces", cluster(&["cluster:admin/opensearch/ml/memory/trace/get"]))]
+fn conversations_need_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] expected: Access,
+) {
+    let path = format!("/_plugins/_ml/memory{path}");
+    assert_eq!(classify(method, &path), expected);
+}
+
+#[rstest]
+#[case::register(
+    "POST",
+    "agents/_register",
+    "cluster:admin/opensearch/ml/agents/register"
+)]
+#[case::search("GET", "agents/_search", "cluster:admin/opensearch/ml/agents/search")]
+#[case::one("GET", "agents/a", "cluster:admin/opensearch/ml/agents/get")]
+#[case::update("PUT", "agents/a", "cluster:admin/opensearch/ml/agents/update")]
+#[case::delete("DELETE", "agents/a", "cluster:admin/opensearch/ml/agents/delete")]
+#[case::run("POST", "agents/a/_execute", "cluster:admin/opensearch/ml/execute")]
+#[case::run_a_tool(
+    "POST",
+    "tools/_execute/ListIndexTool",
+    "cluster:admin/opensearch/ml/execute"
+)]
+#[case::tools("GET", "tools", "cluster:admin/opensearch/ml/tools/list")]
+#[case::tool("GET", "tools/ListIndexTool", "cluster:admin/opensearch/ml/tools/get")]
+#[case::serve("POST", "mcp", "cluster:admin/opensearch/ml/mcp/server")]
+#[case::served("GET", "mcp/tools/_list", "cluster:admin/opensearch/ml/mcp_tools/list")]
+#[case::serve_more(
+    "POST",
+    "mcp/tools/_register",
+    "cluster:admin/opensearch/ml/mcp_tools/register"
+)]
+#[case::serve_others(
+    "POST",
+    "mcp/tools/_update",
+    "cluster:admin/opensearch/ml/mcp_tools/update"
+)]
+#[case::serve_fewer(
+    "POST",
+    "mcp/tools/_remove",
+    "cluster:admin/opensearch/ml/mcp_tools/remove"
+)]
+fn agents_need_permissions(#[case] method: &str, #[case] path: &str, #[case] action: &'static str) {
+    let path = format!("/_plugins/_ml/{path}");
+    assert_eq!(classify(method, &path), cluster(&[action]));
+}
+
+/// The memory of agents (ADR 0353).
+#[rstest]
+#[case::create("POST", "/_create", cluster(&["cluster:admin/opensearch/ml/memory_containers/create"]))]
+#[case::search("POST", "/_search", cluster(&["cluster:admin/opensearch/ml/memory_containers/search"]))]
+#[case::one("GET", "/c", cluster(&["cluster:admin/opensearch/ml/memory_containers/get"]))]
+#[case::update("PUT", "/c", cluster(&["cluster:admin/opensearch/ml/memory_containers/update"]))]
+#[case::delete("DELETE", "/c", cluster(&["cluster:admin/opensearch/ml/memory_containers/delete"]))]
+#[case::add("POST", "/c/memories", cluster(&["cluster:admin/opensearch/ml/memory_containers/memories/add"]))]
+#[case::memories("GET", "/c/memories/working/_search", cluster(&["cluster:admin/opensearch/ml/memory_containers/memories/search"]))]
+#[case::by_meaning("POST", "/c/memories/long-term/_semantic_search", cluster(&["cluster:admin/opensearch/ml/memory_containers/memories/semantic_search"]))]
+#[case::by_meaning_and_words("GET", "/c/memories/long-term/_hybrid_search", cluster(&["cluster:admin/opensearch/ml/memory_containers/memories/hybrid_search"]))]
+#[case::by_query("POST", "/c/memories/working/_delete_by_query", cluster(&["cluster:admin/opensearch/ml/memory_containers/memories/delete_by_query"]))]
+#[case::memory("GET", "/c/memories/working/m", cluster(&["cluster:admin/opensearch/ml/memory_containers/memory/get"]))]
+#[case::memory_update("PUT", "/c/memories/working/m", cluster(&["cluster:admin/opensearch/ml/memory_containers/memory/update"]))]
+#[case::memory_delete("DELETE", "/c/memories/working/m", cluster(&["cluster:admin/opensearch/ml/memory_containers/memory/delete"]))]
+#[case::run_out("POST", "/_retention/_execute", cluster(&["cluster:admin/opensearch/ml/memory_containers/retention/execute"]))]
+#[case::what_would_run_out("POST", "/_retention/_dry_run", cluster(&["cluster:admin/opensearch/ml/memory_containers/retention_dry_run"]))]
+#[case::what_would_run_out_there("POST", "/c/_retention/_dry_run", cluster(&["cluster:admin/opensearch/ml/memory_containers/retention_dry_run"]))]
+#[case::unknown("PUT", "/c/memories", cluster(&[UNCLASSIFIED]))]
+fn memory_containers_need_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] expected: Access,
+) {
+    let path = format!("/_plugins/_ml/memory_containers{path}");
+    assert_eq!(classify(method, &path), expected);
+}
+
+#[rstest]
+#[case::warm_up("GET", "warmup", "cluster:admin/knn_warmup_action")]
+#[case::clear_cache("POST", "clear_cache", "cluster:admin/clear_cache_action")]
+fn the_vectors_of_an_index_need_permissions(
+    #[case] method: &str,
+    #[case] endpoint: &str,
+    #[case] action: &'static str,
+) {
+    let path = format!("/_plugins/_knn/{endpoint}/logs");
+    assert_eq!(classify(method, &path), cluster(&[action]));
+}

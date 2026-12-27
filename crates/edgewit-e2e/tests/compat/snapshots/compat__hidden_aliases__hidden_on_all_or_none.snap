@@ -1,0 +1,160 @@
+---
+source: crates/edgewit-e2e/tests/compat/hidden_aliases.rs
+expression: changed
+---
+[
+  [
+    "PUT /ID-1/_alias/aID",
+    500,
+    {
+      "error": {
+        "reason": "alias [aID] has is_hidden set to true on indices [ID-2] but does not have is_hidden set to true on indices [ID-1]; alias must have the same is_hidden setting on all indices",
+        "root_cause": [
+          {
+            "reason": "alias [aID] has is_hidden set to true on indices [ID-2] but does not have is_hidden set to true on indices [ID-1]; alias must have the same is_hidden setting on all indices",
+            "type": "illegal_state_exception"
+          }
+        ],
+        "type": "illegal_state_exception"
+      },
+      "status": 500
+    }
+  ],
+  [
+    "PUT /ID-1/_alias/aID",
+    500,
+    {
+      "error": {
+        "reason": "alias [aID] has is_hidden set to true on indices [ID-2] but does not have is_hidden set to true on indices [ID-1]; alias must have the same is_hidden setting on all indices",
+        "root_cause": [
+          {
+            "reason": "alias [aID] has is_hidden set to true on indices [ID-2] but does not have is_hidden set to true on indices [ID-1]; alias must have the same is_hidden setting on all indices",
+            "type": "illegal_state_exception"
+          }
+        ],
+        "type": "illegal_state_exception"
+      },
+      "status": 500
+    }
+  ],
+  [
+    "PUT /ID-1/_alias/bID",
+    400,
+    {
+      "error": {
+        "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+        "root_cause": [
+          {
+            "reason": "Failed to parse value [x] as only [true] or [false] are allowed.",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    }
+  ],
+  [
+    "PUT /ID-1/_alias/bID",
+    200,
+    {
+      "acknowledged": true
+    }
+  ],
+  [
+    "POST /_aliases",
+    500,
+    {
+      "error": {
+        "reason": "alias [bID] has is_hidden set to true on indices [ID-1] but does not have is_hidden set to true on indices [ID-2]; alias must have the same is_hidden setting on all indices",
+        "root_cause": [
+          {
+            "reason": "alias [bID] has is_hidden set to true on indices [ID-1] but does not have is_hidden set to true on indices [ID-2]; alias must have the same is_hidden setting on all indices",
+            "type": "illegal_state_exception"
+          }
+        ],
+        "type": "illegal_state_exception"
+      },
+      "status": 500
+    }
+  ],
+  [
+    "POST /_aliases",
+    200,
+    {
+      "acknowledged": true
+    }
+  ],
+  [
+    "DELETE /ID-2/_alias/aID",
+    200,
+    {
+      "acknowledged": true
+    }
+  ],
+  [
+    "PUT /ID-3",
+    500,
+    {
+      "error": {
+        "reason": "alias [aID] has is_hidden set to true on indices [ID-1] but does not have is_hidden set to true on indices [ID-3]; alias must have the same is_hidden setting on all indices",
+        "root_cause": [
+          {
+            "reason": "alias [aID] has is_hidden set to true on indices [ID-1] but does not have is_hidden set to true on indices [ID-3]; alias must have the same is_hidden setting on all indices",
+            "type": "illegal_state_exception"
+          }
+        ],
+        "type": "illegal_state_exception"
+      },
+      "status": 500
+    }
+  ],
+  [
+    "GET /_alias/aID,bID",
+    200,
+    {
+      "ID-1": {
+        "aliases": {
+          "aID": {
+            "is_hidden": true
+          },
+          "bID": {
+            "is_hidden": true
+          }
+        }
+      },
+      "ID-2": {
+        "aliases": {
+          "bID": {
+            "is_hidden": true
+          }
+        }
+      }
+    }
+  ],
+  [
+    "DELETE /ID-2/_alias/b*",
+    200,
+    {
+      "acknowledged": true
+    }
+  ],
+  [
+    "PUT /ID-1/_alias/bID",
+    200,
+    {
+      "acknowledged": true
+    }
+  ],
+  [
+    "GET /_alias/bID",
+    200,
+    {
+      "ID-1": {
+        "aliases": {
+          "bID": {}
+        }
+      }
+    }
+  ]
+]

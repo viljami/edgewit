@@ -4,14 +4,14 @@ use std::ops::Bound;
 
 use serde_json::Value;
 
-use super::{Query, boost, object, single_field, unsupported};
+use super::{Query, boost, is_nothing, one_further, single_field, unsupported, unsupported_at};
 use crate::{
     aggs::zone::Zone,
     date_format::check_given,
     error::IndexError,
-    json_tree::{Field, Kind, Node},
+    json_tree::{Field, Kind, Node, Pos},
     ranges::Relation,
-    search::{compile::text, full_text},
+    search::{compile::text, params},
 };
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -58,7 +58,16 @@ impl Range {
 /// OpenSearch's for an unknown parameter and for a bad value.
 pub(super) fn range(body: &Node) -> Result<Query, IndexError> {
     let field = single_field("range", body)?;
-    let params = object("range", &field.value)?;
+    let params = match &field.value.kind {
+        Kind::Object(params) => params,
+        _ if is_nothing(&field.value) => {
+            return Err(IndexError::illegal_argument("field name is null or empty"));
+        }
+        _ => {
+            let pos = one_further(&field.value);
+            return Err(unsupported_at("range", field, pos));
+        }
+    };
     let mut range = Range {
         field: field.name.clone(),
         boost: 1.0,
@@ -67,25 +76,21 @@ pub(super) fn range(body: &Node) -> Result<Query, IndexError> {
     // The bounds that `from` and `to` give are in the range unless these say otherwise.
     let mut is_in = [true, true];
     for param in params {
-        let value = || match &param.value.kind {
-            Kind::Null => None,
-            _ => Some(param.value.to_value()),
-        };
         match param.name.as_str() {
-            "gt" => range.gt = value(),
-            "gte" | "from" => range.gte = value(),
-            "lt" => range.lt = value(),
-            "lte" | "to" => range.lte = value(),
+            "gt" => range.gt = bound("lower", param)?,
+            "gte" | "from" => range.gte = bound("lower", param)?,
+            "lt" => range.lt = bound("upper", param)?,
+            "lte" | "to" => range.lte = bound("upper", param)?,
             "format" => {
-                range.format = param.value.as_str().map(str::to_owned);
-                range.format.as_deref().map_or(Ok(()), check_given)?;
+                let format = params::text(&param.value)?;
+                check_given(&format)?;
+                range.format = Some(format);
             }
             "boost" => range.boost = boost("range", &param.value)?,
             "time_zone" => {
-                let id = full_text::no_null("range", param)?;
-                range.zone = Zone::of_query(&full_text::text(id))?;
+                range.zone = Zone::of_query(&params::text(&param.value)?)?;
             }
-            "relation" => range.relation = relation(param)?,
+            "relation" => range.relation = relation(&params::text(&param.value)?)?,
             "include_lower" => is_in[0] = param.value.to_value() != false,
             "include_upper" => is_in[1] = param.value.to_value() != false,
             "_name" => {}
@@ -101,9 +106,22 @@ pub(super) fn range(body: &Node) -> Result<Query, IndexError> {
     Ok(Query::Range(range))
 }
 
+/// The `end` of a range that `param` gives; `None` for a `null`.
+fn bound(end: &str, param: &Field) -> Result<Option<Value>, IndexError> {
+    match &param.value.kind {
+        Kind::Null => Ok(None),
+        Kind::Object(params) if !params.is_empty() => Err(unsupported("range", &params[0])),
+        Kind::Array(_) | Kind::Object(_) => {
+            let Pos { line, col } = param.value.pos;
+            let why = format!("invalid {end} bound for [range] query");
+            Err(IndexError::parsing(why, Pos { line, col: col + 1 }))
+        }
+        _ => Ok(Some(param.value.to_value())),
+    }
+}
+
 /// How the ranges of a document should lie to that of the query.
-fn relation(param: &Field) -> Result<Relation, IndexError> {
-    let given = full_text::text(full_text::no_null("range", param)?);
+fn relation(given: &str) -> Result<Relation, IndexError> {
     Ok(match given.to_lowercase().as_str() {
         "intersects" => Relation::Intersects,
         "within" => Relation::Within,

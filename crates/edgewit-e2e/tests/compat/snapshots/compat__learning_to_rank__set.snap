@@ -1,0 +1,42 @@
+---
+source: crates/edgewit-e2e/tests/compat/learning_to_rank.rs
+expression: "json!({\"all\": ranked(&all), \"title\": ranked(&one)})"
+---
+{
+  "all": [
+    [
+      "2",
+      2.4257
+    ],
+    [
+      "1",
+      1.2315
+    ],
+    [
+      "3",
+      0.9785
+    ],
+    [
+      "4",
+      0.5
+    ]
+  ],
+  "title": [
+    [
+      "2",
+      0.382
+    ],
+    [
+      "1",
+      0.2438
+    ],
+    [
+      "3",
+      0.0
+    ],
+    [
+      "4",
+      0.0
+    ]
+  ]
+}

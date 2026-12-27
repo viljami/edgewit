@@ -16,6 +16,7 @@ use crate::{
         more_like_this,
         query::{Bool, Query, Range},
         query_string,
+        rewrite::Method,
         term_pattern::TermPattern,
     },
     stop::Pace,
@@ -89,6 +90,8 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
         Query::ScriptScore(query) => relaxed(ctx, &query.query)?,
         Query::FunctionScore(query) => relaxed(ctx, &query.query)?,
         Query::ConstantScore { filter, .. } => relaxed(ctx, filter)?,
+        // Every document has a score.
+        Query::Ltr(_) => Query::MatchAll { boost: 1.0 },
         Query::AllFields(query) => Query::AllFields(Box::new(relaxed(&ctx.all_fields(), query)?)),
         Query::Nested(nested) => relaxed(ctx, &nested.query)?,
         Query::QueryString(query) => relaxed(ctx, &query_string::expand_inside(ctx, query)?)?,
@@ -164,6 +167,7 @@ fn has(query: &Query, is_it: &dyn Fn(&Query) -> bool) -> bool {
         Query::Boosting(query) => has(&query.positive) || has(&query.negative),
         Query::FunctionScore(query) => query.queries().any(has),
         Query::ScriptScore(query) => has(&query.query),
+        Query::Ltr(ltr) => ltr.queries().into_iter().any(has),
         Query::ConstantScore { filter, .. } | Query::AllFields(filter) | Query::Outside(filter) => {
             has(filter)
         }
@@ -185,6 +189,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Knn(_)
         | Query::ScriptScore(_)
         | Query::DistanceFeature(_)
+        | Query::NeuralSparse(_)
         | Query::ConstantScore { .. }
         | Query::AllFields(_)
         | Query::Percolate(_)
@@ -195,6 +200,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         }
         Query::RankFeature(query) => query.has_mean(),
         Query::TermPattern(query) => query.rewrite.is_some_and(|method| !method.is_constant()),
+        Query::Fuzzy(query) => !query.options.rewrite.is_some_and(Method::is_constant),
         // One value of a flag is a `term`.
         Query::Terms { field, .. } => {
             matches!(fields::lookup(mappings, field), Some(FieldType::Boolean))
@@ -216,10 +222,10 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Spans(_)
         | Query::Intervals(_)
         | Query::Span(_)
-        | Query::Fuzzy(_)
         | Query::QueryString(_)
         | Query::PhrasePrefix(_)
         | Query::Related(_)
+        | Query::Ltr(_)
         | Query::ParentId(_) => true,
     }
 }
@@ -253,6 +259,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::Shape(query) => vec![&query.field],
         Query::Percolate(query) => vec![&query.field],
         Query::RankFeature(query) => vec![&query.field],
+        Query::NeuralSparse(query) => vec![&query.field],
         Query::DistanceFeature(query) => vec![&query.field],
         Query::Refused(query) => query.field.iter().map(String::as_str).collect(),
         Query::Knn(query) => {
@@ -277,6 +284,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         }
         Query::DisMax { queries, .. } => read_by(queries)?,
         Query::Boosting(query) => read_by([&query.positive, &query.negative])?,
+        Query::Ltr(ltr) => ltr.reads()?,
         Query::ScriptScore(query) => {
             let mut fields = reads(&query.query)?;
             fields.extend(query.script.param("field"));
@@ -294,6 +302,11 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
             }
             fields
         }
+        Query::Fuzzy(query) => query
+            .fields
+            .iter()
+            .map(|(field, _)| field.as_str())
+            .collect(),
         // They name fields by patterns, or none for all of them.
         Query::CombinedWord(query) => query
             .fields
@@ -308,8 +321,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::MultiMatch(_)
         | Query::CombinedFields(_)
         | Query::MoreLikeThis(_)
-        | Query::QueryString(_)
-        | Query::Fuzzy(_) => return None,
+        | Query::QueryString(_) => return None,
     })
 }
 

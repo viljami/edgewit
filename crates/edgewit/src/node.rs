@@ -34,6 +34,8 @@ pub struct Node {
     pub max_content_length: u64,
     /// The document writes in flight (ADR 0120).
     pub pressure: Arc<crate::pressure::Pressure>,
+    /// The asynchronous searches that this node runs and the results it keeps (ADR 0320).
+    pub async_searches: Arc<crate::async_search::AsyncSearches>,
     /// What this node knows about the nodes it asked to search (ADR 0210).
     pub adaptive: Arc<crate::adaptive::Adaptive>,
     /// How many searches the nodes of each zone get (ADR 0211).
@@ -44,8 +46,22 @@ pub struct Node {
     pub forwarder: Arc<crate::forward::Forwarder>,
     /// Sending messages to channels (ADR 0194).
     pub notifier: Arc<crate::notifications::Notifier>,
+    /// Calling models (ADR 0340).
+    pub ml: Arc<crate::ml::Ml>,
     /// What the runs of monitors (ADR 0195) keep.
     pub alerting: Arc<crate::alerting::Alerting>,
+    /// What the runs of index transforms (ADR 0321) keep.
+    pub transforms: Arc<crate::transforms::Transforms>,
+    /// What the anomaly detectors (ADR 0346) know.
+    pub detectors: Arc<crate::detectors::Detectors>,
+    /// Held while the schedules of experiments (ADR 0349) are read and replaced.
+    pub schedules: Arc<std::sync::Mutex<()>>,
+    /// How often the Search Relevance Workbench did something.
+    pub relevance: Arc<crate::relevance::Counts>,
+    /// What learning to rank (ADR 0347) counts.
+    pub ltr: Arc<crate::ltr::Counts>,
+    /// The API of the whole cluster, for the requests of the node itself. The job of the detectors owns it.
+    pub api: Arc<crate::internal::Api>,
     /// The clusters `_reindex` may read from (ADR 0136).
     pub remotes: Arc<crate::reindex::remote::Remotes>,
     /// The cluster settings `PUT /_cluster/settings` keeps.
@@ -84,12 +100,20 @@ impl Default for Node {
             bind: SocketAddr::from(([127, 0, 0, 1], 9200)),
             max_content_length: 104_857_600,
             pressure: Arc::default(),
+            async_searches: Arc::default(),
             adaptive: Arc::default(),
             weighted: Arc::default(),
             decommission: Arc::default(),
             forwarder: Arc::default(),
             notifier: Arc::default(),
+            ml: Arc::default(),
             alerting: Arc::default(),
+            transforms: Arc::default(),
+            detectors: Arc::new(crate::detectors::Detectors::new()),
+            ltr: Arc::default(),
+            schedules: Arc::default(),
+            relevance: Arc::default(),
+            api: Arc::default(),
             remotes: Arc::default(),
             settings: Arc::default(),
             pipelines: Arc::default(),
@@ -123,7 +147,10 @@ impl Node {
             searches.size,
             searches.queue_size,
         );
+        let async_searches =
+            crate::async_search::AsyncSearches::load(&config.data_dir, &ids.node_id)?;
         Ok(Self {
+            async_searches: Arc::new(async_searches),
             cluster_name: config.cluster.name.clone(),
             cluster_uuid: ids.cluster_uuid,
             name: config.node.name.clone(),
@@ -143,7 +170,14 @@ impl Node {
                 crate::notifications::Notifier::new(&config.notifications)
                     .map_err(io::Error::other)?,
             ),
+            ml: Arc::new(crate::ml::Ml::new(&config.ml).map_err(io::Error::other)?),
             alerting: Arc::default(),
+            transforms: Arc::default(),
+            detectors: Arc::new(crate::detectors::Detectors::new()),
+            ltr: Arc::default(),
+            schedules: Arc::default(),
+            relevance: Arc::default(),
+            api: Arc::default(),
             remotes: Arc::new(
                 crate::reindex::remote::Remotes::new(&config.reindex).map_err(io::Error::other)?,
             ),

@@ -1,0 +1,84 @@
+---
+title: 'You asked for a pump'
+description: 'Search a parts shop for a pump and you get pump covers, pump manuals and a pump kit. The words fit. Edgewit can now learn from examples what people meant.'
+date: 2026-12-27T08:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Six hits for “pump”, and not one of them is a pump.'
+---
+
+We made up a shop with 520 articles: pumps, valves, fans and so on, and for each of them covers, manuals, brackets and kits. Then
+we searched it for `pump`:
+
+| | Title | Score |
+|---|---|---|
+| 1 | pump bracket | 1.81 |
+| 2 | Fenn pump cover | 1.81 |
+| 3 | Gorm pump manual | 1.79 |
+| 4 | Gorm pump cover | 1.79 |
+| 5 | Hald pump kit | 1.79 |
+| 6 | kit for pump | 1.79 |
+
+Not one of them is a pump. The search did nothing wrong: these titles are short and have the word, which is what a text score
+rewards. The pumps have longer texts, and some have names like "Benz 25 industrial pump with quick mount and long life".
+
+You could boost the kind of article, then the sales, then find that valves are now worse. Or you show the search some examples.
+
+## Features, not boosts
+
+Edgewit now has OpenSearch's learning to rank. You describe what might matter, each as a query with a score. We took five:
+the word in the title, the word in the text, whether the kind of article is what was asked for, whether it is in stock, and how
+often it sold.
+
+```json
+PUT _ltr/_featureset/parts
+{
+  "featureset": { "features": [
+    { "name": "title", "params": ["words"], "template": { "match": { "title": "{{words}}" } } },
+    { "name": "sold", "params": [], "template": { "function_score": {
+      "query": { "match_all": {} },
+      "field_value_factor": { "field": "sold", "modifier": "ln1p" } } } }
+  ] }
+}
+```
+
+(The other three look the same.) A search can log these scores for its hits. We did that for sixteen searches, 453 hits in
+all, and gave each hit a mark from 0 to 3: a pump that is in stock and sells well is a 3, a cover is a 0.
+
+XGBoost made 40 small trees of it, 18 kB of JSON. That file goes into Edgewit as it is.
+
+## The same search
+
+We had kept four searches out of the training, and `pump` is one of them. Now the model sorts the hits again:
+
+| | Title | Score |
+|---|---|---|
+| 1 | Aro pump 95 | 3.34 |
+| 2 | Hald pump 18 | 3.17 |
+| 3 | pump Fenn 29 | 3.14 |
+| 4 | Benz 25 industrial pump with quick mount and long life | 2.99 |
+| 5 | Gorm pump manual | 2.73 |
+| 6 | pump bracket | 2.73 |
+
+Four pumps, all in stock. Nobody told the model about pumps. It learned from the other sixteen
+kinds that the kind counts. It is not perfect either: after the fourth pump comes a manual that sells very well.
+
+The usual number for this is nDCG, from 0 for useless to 1 for the best order there is:
+
+| Search | Before | After |
+|---|---|---|
+| pump | 0.04 | 0.71 |
+| sensor | 0.10 | 0.53 |
+| fan | 0.04 | 0.74 |
+| seal | 0.16 | 0.64 |
+
+We made this shop so that text alone would do badly, so do not expect such a jump from yours. What it shows is that the way from
+logged features to a ranking works. We ran the same script against OpenSearch 3.10.1 too, and got the same scores for the same hits.
+
+## Small enough for the edge
+
+A model like this needs no runtime and no graphics card. It is a list of comparisons, and Edgewit walks through it for each hit
+it sorts again. It reads linear models, XGBoost's trees and the files of RankLib.
+
+What you do need are the marks. A person can give them, or clicks can. The
+[guide](../../guides/learning-to-rank/) goes from the features to the ranked search.

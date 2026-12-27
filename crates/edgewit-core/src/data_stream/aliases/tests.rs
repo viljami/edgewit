@@ -38,6 +38,12 @@ fn indices() -> Indices {
 #[case::wildcard("log-*", "log-i", "", "log-a,log-b")]
 #[case::wildcard_for_streams("log-a*", "", "", "log-a")]
 #[case::everything("_all", "log-i", "", "log-a,log-b")]
+#[case::without_an_index("log-*,-log-i", "", "", "log-a,log-b")]
+#[case::without_a_stream("log-*,-log-a*", "log-i", "", "log-b")]
+#[case::without_a_named_stream("log-b,log-*,-log-b", "log-i", "", "log-a")]
+#[case::an_alias_stands_for_nothing_excluded("log-i*,-log-old", "log-i", "", "")]
+#[case::a_named_alias_stays("log-old,log-*,-log-i", "log-i", "", "log-a,log-b")]
+#[case::a_named_alias_goes("log-old,log-a*,-log-old", "", "", "log-a")]
 #[case::backing_index(".ds-log-a-000001", ".ds-log-a-000001", "", "")]
 #[case::backing_indices(".ds-log-a-*", ".ds-log-a-000001,.ds-log-a-000002", "", "")]
 fn names_reach_indices_and_streams(

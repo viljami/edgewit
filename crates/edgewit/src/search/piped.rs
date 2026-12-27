@@ -2,17 +2,24 @@
 //! the one in the body, or else the default of the indices. It changes the body before any node reads it, and the answer
 //! before it is sent.
 
+use std::{borrow::Cow, collections::HashMap};
+
 use axum::body::Bytes;
 use edgewit_core::{
     engine::Engine,
     error::IndexError,
-    ingest::java,
-    search::request::{self, SearchRequest},
-    search_pipeline::{AD_HOC, NONE, Pipeline, State},
+    ingest::{java, models::Models},
+    search::{
+        hybrid,
+        ltr::logging,
+        request::{self, SearchRequest},
+    },
+    search_pipeline::{AD_HOC, Context, NONE, Pipeline, State},
 };
-use serde_json::{Map, Value};
+use edgewit_security::Subject;
+use serde_json::{Map, Value, value::RawValue};
 
-use crate::error::OpenSearchError;
+use crate::{error::OpenSearchError, ml::asked, neural_queries, node::Node};
 
 const KEY: &str = "search_pipeline";
 
@@ -20,6 +27,8 @@ const KEY: &str = "search_pipeline";
 pub(crate) struct Piped {
     pipeline: Pipeline,
     state: State,
+    /// The body of the search, as the pipeline left it.
+    search: Map<String, Value>,
 }
 
 /// A search as it was sent.
@@ -30,51 +39,110 @@ pub(crate) struct Asked<'a> {
     pub own: Option<Value>,
     /// Its indices; `None` when the request names none, which leaves out their default.
     pub index: Option<&'a str>,
+    /// Its `routing`.
+    pub routing: Option<String>,
 }
 
-impl Piped {
-    /// The pipeline that `asked` runs, with the search `parsed` and its `body` as the pipeline leaves them.
+impl Asked<'_> {
+    /// The pipeline that runs, if any.
     ///
     /// # Errors
     ///
-    /// A pipeline that is not there, a processor that fails, and a search that is none after them.
-    pub(crate) fn prepare(
-        engine: &Engine,
-        asked: Asked<'_>,
-        parsed: SearchRequest,
-        body: Bytes,
-    ) -> Result<(Option<Self>, SearchRequest, Bytes), OpenSearchError> {
-        let pipeline = match (asked.named, asked.own) {
-            (Some(_), Some(Value::Object(_))) => return Err(both()),
-            (None, Some(inline @ Value::Object(_))) => Some(Pipeline::parse(AD_HOC, &inline)?),
+    /// A pipeline that is not there, or that is wrong.
+    pub(crate) fn pipeline(self, engine: &Engine) -> Result<Option<Pipeline>, OpenSearchError> {
+        match (self.named, self.own) {
+            (Some(_), Some(Value::Object(_))) => Err(both()),
+            (None, Some(inline @ Value::Object(_))) => Ok(Some(Pipeline::parse(AD_HOC, &inline)?)),
             (named, own) => {
                 let name = named.map(str::to_owned);
                 let name = name.or_else(|| own.as_ref().map(java::to_string));
                 let given = |index| engine.catalog().default_search_pipeline(index);
-                let name = name.or_else(|| asked.index.and_then(given));
+                let name = name.or_else(|| self.index.and_then(given));
                 name.filter(|name| name != NONE)
                     .map(|name| engine.search_pipelines().pipeline(&name))
-                    .transpose()?
+                    .transpose()
+                    .map_err(OpenSearchError::from)
             }
-        };
+        }
+    }
+}
+
+impl Piped {
+    /// The pipeline that `asked` runs, with the search `parsed` and its `body` as the pipeline leaves them. It asks models
+    /// of `node` for `caller`.
+    ///
+    /// # Errors
+    ///
+    /// A pipeline that is not there, a processor that fails, and a search that is none after them.
+    pub(crate) async fn prepare(
+        (node, caller): (&Node, Option<&Subject>),
+        engine: &Engine,
+        mut asked: Asked<'_>,
+        (mut parsed, body): (SearchRequest, Bytes),
+    ) -> Result<(Option<Self>, SearchRequest, Bytes), OpenSearchError> {
+        let routing = asked.routing.take();
+        let pipeline = asked.pipeline(engine)?;
         let Some(pipeline) = pipeline else {
+            hybrid::give(&mut parsed, None)?;
             return Ok((None, parsed, body));
         };
         let mut changed = serde_json::from_slice::<Map<String, Value>>(&body).unwrap_or_default();
-        let mut state = State::new();
-        pipeline.before(&mut changed, &mut state)?;
+        let mut state = State::routed(routing);
+        let mut at = Some(0);
+        while let Some(from) = at {
+            at = pipeline.before(&mut changed, &mut state, from)?;
+            if at.is_some() {
+                asked::ask(node, &mut state.models, caller).await;
+            }
+        }
+        if pipeline.asks_first() {
+            changed = neural_queries::resolved(changed, &pipeline, (node, caller)).await;
+        }
+        let search = changed.clone();
+        // Only the pipeline reads the other parts, and other nodes may not know them.
+        if let Some(Value::Object(parts)) = changed.get_mut("ext") {
+            parts.retain(|name, _| name == logging::NAME);
+        }
         let body = Bytes::from(Value::Object(changed).to_string());
-        let parsed = parse(&body)?;
-        Ok((Some(Self { pipeline, state }), parsed, body))
+        let mut parsed = parse(&body)?;
+        hybrid::give(&mut parsed, pipeline.fusion.as_ref())?;
+        let piped = Self {
+            pipeline,
+            state,
+            search,
+        };
+        Ok((Some(piped), parsed, body))
     }
 
-    /// Changes `answer`, that of the search.
+    /// The `routing` of the search, which a processor may have given it.
+    pub(crate) fn routing(&self) -> Option<String> {
+        self.state.routing.clone()
+    }
+
+    /// Changes `answer`, that of the search of `caller`, with what models of `node` say to it.
     ///
     /// # Errors
     ///
     /// A processor that fails.
-    pub(crate) fn finish(&self, answer: &mut Value) -> Result<(), OpenSearchError> {
-        Ok(self.pipeline.after(answer, &self.state)?)
+    pub(crate) async fn finish(
+        &self,
+        answer: &mut Value,
+        (node, caller): (&Node, Option<&Subject>),
+    ) -> Result<(), OpenSearchError> {
+        let mut models = Models::default();
+        let mut at = Some(0);
+        while let Some(from) = at {
+            let mut context = Context {
+                state: &self.state,
+                search: &self.search,
+                models: &mut models,
+            };
+            at = self.pipeline.after(answer, &mut context, from)?;
+            if at.is_some() {
+                asked::ask(node, &mut models, caller).await;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -88,18 +156,39 @@ pub(crate) fn parse(body: &Bytes) -> Result<SearchRequest, IndexError> {
     request::search(node.as_ref(), None, None)
 }
 
-/// What `body` has as its `search_pipeline`, and the rest of it. A value that OpenSearch's parser refuses stays there.
+/// What `body` has as its `search_pipeline`, and the rest of it, where everything stays in its place: an error names the
+/// line and the column. A value that OpenSearch's parser refuses stays there.
 pub(crate) fn take(body: Bytes) -> (Option<Value>, Bytes) {
-    if !body.windows(KEY.len()).any(|part| part == KEY.as_bytes()) {
-        return (None, body);
+    match std::str::from_utf8(&body).ok().and_then(without) {
+        Some((own, rest)) => (Some(own), rest.into()),
+        None => (None, body),
     }
-    let Ok(mut fields) = serde_json::from_slice::<Map<String, Value>>(&body) else {
-        return (None, body);
-    };
-    match fields.remove(KEY) {
-        None | Some(Value::Null | Value::Array(_)) => (None, body),
-        Some(own) => (Some(own), Value::Object(fields).to_string().into()),
+}
+
+/// `body` with spaces for its `search_pipeline`, and what that was.
+fn without(body: &str) -> Option<(Value, String)> {
+    if !body.contains(KEY) {
+        return None;
     }
+    let fields: HashMap<Cow<'_, str>, &RawValue> = serde_json::from_str(body).ok()?;
+    let given = fields.get(KEY)?.get();
+    let own: Value = serde_json::from_str(given).ok()?;
+    if matches!(own, Value::Null | Value::Array(_)) {
+        return None;
+    }
+    let value = given.as_ptr().addr() - body.as_ptr().addr();
+    let (mut start, mut end) = (body[..value].rfind('"')?, value + given.len());
+    start = body[..start].rfind('"')?;
+    // The comma after it goes too, or the one before the last field.
+    let after = body[end..].trim_start();
+    if after.starts_with(',') {
+        end = body.len() - after.len() + 1;
+    } else if let Some(before) = body[..start].trim_end().strip_suffix(',') {
+        start = before.len();
+    }
+    let blank = |c: char| if c == '\n' { c } else { ' ' };
+    let blanks: String = body[start..end].chars().map(blank).collect();
+    Some((own, [&body[..start], &blanks, &body[end..]].concat()))
 }
 
 fn both() -> OpenSearchError {

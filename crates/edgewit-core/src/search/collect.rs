@@ -5,7 +5,7 @@
 use std::{
     cmp::Ordering,
     collections::BTreeSet,
-    ops::Bound,
+    ops::{Bound, Range},
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering::Relaxed},
@@ -13,14 +13,17 @@ use std::{
 };
 
 use tantivy::{
-    DocAddress, DocId, DocSet, Score, SegmentOrdinal, SegmentReader, TERMINATED,
+    COLLECT_BLOCK_BUFFER_LEN, DocAddress, DocId, DocSet, Score, SegmentOrdinal, SegmentReader,
+    TERMINATED,
     collector::{Collector, SegmentCollector},
-    query::Weight,
+    fastfield::AliveBitSet,
+    query::{Scorer, Weight},
 };
 
 use super::{
     collapse::groups::{Groups, SegmentGroups},
     column::Test,
+    hybrid::gathered::Legs,
     request::Missing,
     sort::{Key, SegmentKeys, SortField, SortKind},
 };
@@ -31,6 +34,7 @@ use crate::{
 };
 
 mod by_blocks;
+mod by_ords;
 pub mod gate;
 
 /// How many documents one value-range lookup of a sort column covers.
@@ -59,6 +63,8 @@ pub struct Collected {
     pub max_score: Option<Score>,
     /// Whether the shard stopped at `terminate_after`.
     pub stopped: bool,
+    /// For a `hybrid`, which of the hits each query keeps.
+    pub legs: Option<Legs>,
 }
 
 /// What a shard's collector keeps.
@@ -77,6 +83,8 @@ pub struct TopHits {
     pub bases: Arc<Vec<u64>>,
     /// Whether every match scores the same, as a `constant_score`-like query gives it.
     pub constant: bool,
+    /// Whether the index keeps its documents in the order of the sort (`index.sort`).
+    pub sorted: bool,
     /// How many matches must be counted before a segment may stop early; `u64::MAX` to count every one.
     pub count: u64,
     /// The matches counted by the segments already collected, so a later segment stops as soon as it holds its
@@ -99,13 +107,14 @@ impl TopHits {
     }
 
     /// Whether matches arrive in the sort's own order, so the first `keep` of a segment are its best: the sort only
-    /// has `_doc` ascending, and `_score` when every match scores the same.
+    /// has `_doc` ascending, and `_score` when every match scores the same, or it is the index's own.
     fn in_doc_order(&self) -> bool {
-        self.fields.iter().all(|field| match field.kind {
-            SortKind::Score => self.constant,
-            SortKind::Doc | SortKind::ShardDoc => !field.spec.descending,
-            _ => false,
-        })
+        self.sorted
+            || self.fields.iter().all(|field| match field.kind {
+                SortKind::Score => self.constant,
+                SortKind::Doc | SortKind::ShardDoc => !field.spec.descending,
+                _ => false,
+            })
     }
 }
 
@@ -163,6 +172,7 @@ impl Collector for TopHits {
             max_doc: reader.max_doc(),
             block: None,
             lookup: true,
+            ords: None,
         })
     }
 
@@ -197,6 +207,28 @@ impl Collector for TopHits {
 }
 
 impl TopHits {
+    /// Counts the matches from the current one of `scorer` on, until `total` is above `count`.
+    fn count_rest(
+        scorer: &mut dyn Scorer,
+        alive: Option<&AliveBitSet>,
+        total: &mut u64,
+        count: u64,
+    ) {
+        let mut docs = [0; COLLECT_BLOCK_BUFFER_LEN];
+        let mut pace = Pace::default();
+        while *total <= count && !pace.late() {
+            let found = scorer.fill_buffer(&mut docs);
+            if found == 0 {
+                break;
+            }
+            for doc in &docs[..found] {
+                if *total <= count && alive.is_none_or(|alive| alive.is_alive(*doc)) {
+                    *total += 1;
+                }
+            }
+        }
+    }
+
     /// How many more matches this segment must count: `count` less those counted before it.
     fn remaining(&self) -> u64 {
         self.count.saturating_sub(self.counted.load(Relaxed))
@@ -228,8 +260,10 @@ impl TopHits {
             return Ok(child.harvest());
         }
         let scoring = self.requires_scoring();
-        // The first hits may all be of one group.
-        let early = self.in_doc_order() && self.groups.is_none();
+        // Without hits to keep, any order will do. The first hits may all be of one group.
+        let early = (self.keep == 0 || self.in_doc_order()) && self.groups.is_none();
+        // All that a later match changes is the count.
+        let counted = early && (self.constant || !scoring);
         let alive = reader.alive_bitset();
         let mut scorer = weight.scorer(reader, 1.0)?;
         let mut doc = scorer.doc();
@@ -240,6 +274,11 @@ impl TopHits {
                 child.collect(doc, score);
                 if early && child.collected.total > count && child.collected.hits.len() >= self.keep
                 {
+                    break;
+                }
+                if counted && child.collected.hits.len() >= self.keep {
+                    scorer.advance();
+                    Self::count_rest(&mut *scorer, alive, &mut child.collected.total, count);
                     break;
                 }
             }
@@ -275,6 +314,9 @@ pub struct SegmentHits {
     block: Option<(DocId, Vec<DocId>)>,
     /// Whether the first sort field may still have a value-range lookup.
     lookup: bool,
+    /// Which texts of the first sort field, by their place among the segment's, can still be kept; `None` until the first
+    /// document after the last hit kept changes.
+    ords: Option<Range<u64>>,
 }
 
 impl SegmentHits {
@@ -293,7 +335,7 @@ impl SegmentHits {
     /// Whether `doc` sorts after the last hit kept on the first sort key alone (or ties it on the only key), so it
     /// cannot be kept; a cheap check that needs no other key.
     fn behind(&mut self, doc: DocId, global: u64, score: Score) -> bool {
-        if self.outside_block(doc) {
+        if self.outside_block(doc) || self.outside_ords(doc) {
             return true;
         }
         let (Some(worst), Some(field)) = (&self.worst, self.fields.first()) else {
@@ -403,6 +445,7 @@ impl SegmentCollector for SegmentHits {
                 .checked_sub(1)
                 .and_then(|last| self.collected.hits.get(last));
             self.worst = last.map(|hit| hit.keys.clone());
+            self.ords = None;
         }
     }
 

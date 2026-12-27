@@ -19,6 +19,7 @@ impl Mappings {
     /// meets a non-object.
     pub fn merge(&mut self, update: &MappingUpdate) -> Result<(), IndexError> {
         super::routing::merge(self.routing_required, update.routing_required)?;
+        self.source.merge(update.source.as_ref())?;
         if let Some(dynamic) = update.dynamic {
             self.dynamic = dynamic;
             self.dynamic_set = true;
@@ -142,7 +143,8 @@ fn merge_field(current: &mut FieldType, added: &FieldType, path: &str) -> Result
             current.merge(added);
             Ok(())
         }
-        (FieldType::GeoShape(current), FieldType::GeoShape(added)) => {
+        (FieldType::GeoShape(current), FieldType::GeoShape(added))
+        | (FieldType::XyShape(current), FieldType::XyShape(added)) => {
             current.merge(added);
             Ok(())
         }

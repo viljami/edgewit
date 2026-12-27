@@ -5,7 +5,7 @@
 use axum::{
     Router,
     extract::Request,
-    http::HeaderValue,
+    http::{HeaderMap, HeaderName, HeaderValue},
     middleware::{self, Next},
     response::Response,
 };
@@ -29,6 +29,35 @@ async fn keep(request: Request, next: Next) -> Response {
     let mut response = CURRENT.scope(id.clone(), next.run(request)).await;
     response.headers_mut().insert("x-opaque-id", id);
     response
+}
+
+/// `call` for another thread, where [`current`] stays what it is here.
+pub fn carried<T>(call: impl FnOnce() -> T) -> impl FnOnce() -> T {
+    let id = CURRENT.try_with(Clone::clone).ok();
+    move || match id {
+        Some(id) => CURRENT.sync_scope(id, call),
+        None => call(),
+    }
+}
+
+/// [`carried`] for `work` that goes on in a task of its own.
+pub fn carried_on<F: Future>(work: F) -> impl Future<Output = F::Output> {
+    let id = CURRENT.try_with(Clone::clone).ok();
+    async move {
+        match id {
+            Some(id) => CURRENT.scope(id, work).await,
+            None => work.await,
+        }
+    }
+}
+
+/// The header for a request to another node, which does a part of the one that runs here.
+#[must_use]
+pub fn headers() -> HeaderMap {
+    let id = CURRENT.try_with(Clone::clone).ok();
+    id.map(|id| (HeaderName::from_static("x-opaque-id"), id))
+        .into_iter()
+        .collect()
 }
 
 /// The name that the client gave the request which runs here.

@@ -1,0 +1,96 @@
+---
+source: crates/edgewit-e2e/tests/compat/mapped_source.rs
+expression: made
+---
+[
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /_component_template/ID",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "PUT /_index_template/ID",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID-1",
+      "shards_acknowledged": true
+    },
+    "request": "PUT /ID-1",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true,
+      "index": "ID-2",
+      "shards_acknowledged": true
+    },
+    "request": "PUT /ID-2",
+    "status": 200
+  },
+  {
+    "answer": {
+      "ID-1": {
+        "mappings": {
+          "_source": {
+            "includes": [
+              "b"
+            ]
+          }
+        }
+      }
+    },
+    "request": "GET /ID-1/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "ID-2": {
+        "mappings": {
+          "_source": {
+            "excludes": [
+              "c"
+            ]
+          }
+        }
+      }
+    },
+    "request": "GET /ID-2/_mapping",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "DELETE /ID-1",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "DELETE /ID-2",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "DELETE /_index_template/ID",
+    "status": 200
+  },
+  {
+    "answer": {
+      "acknowledged": true
+    },
+    "request": "DELETE /_component_template/ID",
+    "status": 200
+  }
+]

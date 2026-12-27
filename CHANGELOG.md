@@ -8,6 +8,320 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [23.9.0](https://github.com/viljami/edgewit/compare/v23.8.0...v23.9.0) - 2026-12-27
+
+### Added
+
+- every node forgets its sign-ins on request, and the sign-in configuration is shown
+- answers without forbidden indices, and vectors read into memory before the first search
+
+### Fixed
+
+- Dashboards learns that forbidden indices are left out
+- exclusions in index names leave indices out, and /_all needs a permission
+
+## [23.8.0](https://github.com/viljami/edgewit/compare/v23.7.0...v23.8.0) - 2026-12-27
+
+### Added
+
+- the best objects of a bucket, faster searches for many words, and searches that are cancelled when they take too long ([#790](https://github.com/viljami/edgewit/pull/790))
+
+## [23.7.0](https://github.com/viljami/edgewit/compare/v23.6.0...v23.7.0) - 2026-12-27
+
+### Added
+
+- memories of agents run out by rules
+
+## [23.6.0](https://github.com/viljami/edgewit/compare/v23.5.0...v23.6.0) - 2026-12-26
+
+### Added
+
+- hdr percentiles, and shapes on a grid
+
+### Other
+
+- update Cargo.lock dependencies
+- the crates of agents have the version of the others
+
+## [23.5.0](https://github.com/viljami/edgewit/compare/v23.4.0...v23.5.0) - 2026-12-26
+
+### Added
+
+- alerts about single documents, monitors made of monitors, and comments on alerts ([#783](https://github.com/viljami/edgewit/pull/783))
+- memory containers, the memory of agents
+- agents, agents that plan, and an MCP server
+- answers from documents, and conversations
+
+### Other
+
+- edgewit-relevance has the version of the others
+
+## [23.4.0](https://github.com/viljami/edgewit/compare/v23.3.0...v23.4.0) - 2026-12-26
+
+### Added
+
+- index policies change under way, and an index says which of its copies are placed ([#776](https://github.com/viljami/edgewit/pull/776))
+
+## [23.3.0](https://github.com/viljami/edgewit/compare/v23.2.0...v23.3.0) - 2026-12-26
+
+### Added
+
+- measuring search quality
+
+## [23.2.0](https://github.com/viljami/edgewit/compare/v23.1.0...v23.2.0) - 2026-12-26
+
+### Added
+
+- learning to rank
+
+### Fixed
+
+- a search of detector results reads no other index
+
+## [23.1.0](https://github.com/viljami/edgewit/compare/v23.0.0...v23.1.0) - 2026-12-26
+
+### Added
+
+- index policies shrink, summarize, move and tell
+
+### Fixed
+
+- rollup jobs without metrics stay valid outside policies
+
+## [23.0.0](https://github.com/viljami/edgewit/compare/v22.11.0...v23.0.0) - 2026-12-26
+
+### Added
+
+- anomaly detection
+- [**breaking**] read search bodies, versions and dates as OpenSearch does
+
+### Fixed
+
+- a search of detector results cannot read other indices
+
+## [22.11.0](https://github.com/viljami/edgewit/compare/v22.10.0...v22.11.0) - 2026-12-26
+
+### Added
+
+- _field_caps with index_filter, and scores as OpenSearch shows them ([#762](https://github.com/viljami/edgewit/pull/762))
+
+## [22.10.0](https://github.com/viljami/edgewit/compare/v22.9.0...v22.10.0) - 2026-12-26
+
+### Added
+
+- `ml_inference` processors for documents, searches and answers
+
+## [22.9.0](https://github.com/viljami/edgewit/compare/v22.8.0...v22.9.0) - 2026-12-26
+
+### Added
+
+- sparse search with `neural_sparse`, `sparse_encoding` and sparse models inside Edgewit
+
+### Other
+
+- edgewit-encoder counts towards releases, edgewit-wordpiece not yet
+
+## [22.8.0](https://github.com/viljami/edgewit/compare/v22.7.0...v22.8.0) - 2026-12-26
+
+### Added
+
+- places on a flat map, hexagon buckets and GeoJSON features ([#756](https://github.com/viljami/edgewit/pull/756))
+
+## [22.7.0](https://github.com/viljami/edgewit/compare/v22.6.0...v22.7.0) - 2026-12-26
+
+### Added
+
+- rerank hits with a model or by a number
+- small embedding models run inside Edgewit
+- search by meaning, with vectors that a model makes
+
+### Fixed
+
+- encryption on disk also covers what plugins had stored before
+
+### Other
+
+- edgewit-find and edgewit-ml count towards releases
+- edgewit-transform counts towards releases
+
+## [22.6.0](https://github.com/viljami/edgewit/compare/v22.5.0...v22.6.0) - 2026-12-26
+
+### Added
+
+- routing made from a field, so that documents and searches meet on one shard
+
+## [22.5.0](https://github.com/viljami/edgewit/compare/v22.4.0...v22.5.0) - 2026-12-26
+
+### Added
+
+- index transforms ([#747](https://github.com/viljami/edgewit/pull/747))
+- hybrid queries join words and meaning in one ranking ([#745](https://github.com/viljami/edgewit/pull/745))
+
+## [22.4.0](https://github.com/viljami/edgewit/compare/v22.3.0...v22.4.0) - 2026-12-26
+
+### Added
+
+- users who sign in with a Kerberos ticket
+- users whom a client certificate signs in
+- users whom a proxy signs in
+
+### Changed
+
+- a folded constant needs no second remainder
+
+## [22.3.0](https://github.com/viljami/edgewit/compare/v22.2.0...v22.3.0) - 2026-12-26
+
+### Added
+
+- asynchronous search
+
+## [22.2.0](https://github.com/viljami/edgewit/compare/v22.1.0...v22.2.0) - 2026-12-26
+
+### Added
+
+- _source in _update and _bulk shows the document
+
+## [22.1.0](https://github.com/viljami/edgewit/compare/v22.0.0...v22.1.0) - 2026-12-26
+
+### Added
+
+- subqueries in the conditions and columns of SQL
+- JOIN in SQL, and a SELECT from a SELECT
+
+## [22.0.0](https://github.com/viljami/edgewit/compare/v21.1.0...v22.0.0) - 2026-12-26
+
+### Added
+
+- connectors and models over the network
+- [**breaking**] highlight shows whole sentences, and its options work
+
+## [21.1.0](https://github.com/viljami/edgewit/compare/v21.0.0...v21.1.0) - 2026-12-26
+
+### Added
+
+- SQL's and PPL's groups count towards the memory limit of searches
+- requests without credentials, where config.yml allows them
+
+## [21.0.0](https://github.com/viljami/edgewit/compare/v20.3.0...v21.0.0) - 2026-12-26
+
+### Added
+
+- [**breaking**] parameters that passed without effect work or are refused
+
+### Fixed
+
+- two first writes at once no longer refuse one of them
+
+## [20.3.0](https://github.com/viljami/edgewit/compare/v20.2.1...v20.3.0) - 2026-12-26
+
+### Added
+
+- percolator queries on unmapped fields as text
+
+### Changed
+
+- a terms with many values collects what is inside for the shown buckets alone
+
+## [20.2.1](https://github.com/viljami/edgewit/compare/v20.2.0...v20.2.1) - 2026-12-26
+
+### Changed
+
+- a terms inside another aggregation counts first
+- wide joins by counting, and matches with one score counted in blocks
+
+### Fixed
+
+- objects inside children and parent are read once for all buckets
+- queries inside children and parent see the documents of every bucket
+
+## [20.2.0](https://github.com/viljami/edgewit/compare/v20.1.1...v20.2.0) - 2026-12-26
+
+### Added
+
+- index settings that say how an index is asked
+
+## [20.1.1](https://github.com/viljami/edgewit/compare/v20.1.0...v20.1.1) - 2026-12-26
+
+### Fixed
+
+- a has_parent that many parents match finds their children only
+
+## [20.1.0](https://github.com/viljami/edgewit/compare/v20.0.0...v20.1.0) - 2026-12-26
+
+### Added
+
+- slow logs of searches and writes, and 62 storage settings
+
+## [20.0.0](https://github.com/viljami/edgewit/compare/v19.19.0...v20.0.0) - 2026-12-26
+
+### Added
+
+- [**breaking**] refuse the queries, templates and mappings that OpenSearch refuses
+
+### Fixed
+
+- places of errors, and boxes out of range that are not checked
+
+## [19.19.0](https://github.com/viljami/edgewit/compare/v19.18.0...v19.19.0) - 2026-12-25
+
+### Added
+
+- refused queries name every cause in OpenSearch's words
+
+## [19.18.0](https://github.com/viljami/edgewit/compare/v19.17.0...v19.18.0) - 2026-12-25
+
+### Added
+
+- nested aggregations filter by words and inner objects from columns
+
+## [19.17.0](https://github.com/viljami/edgewit/compare/v19.16.0...v19.17.0) - 2026-12-25
+
+### Added
+
+- objects in nested objects answered from columns
+
+### Fixed
+
+- searches on nested objects by a role with a document query read columns
+
+## [19.16.0](https://github.com/viljami/edgewit/compare/v19.15.0...v19.16.0) - 2026-12-25
+
+### Added
+
+- function_score, boosting and patterns on text from the columns and positions of nested objects
+- patterns and query_string on the columns of nested objects
+- nested queries on the columns of objects
+
+## [19.15.0](https://github.com/viljami/edgewit/compare/v19.14.0...v19.15.0) - 2026-12-25
+
+### Added
+
+- nested aggregations on columns
+
+## [19.14.0](https://github.com/viljami/edgewit/compare/v19.13.1...v19.14.0) - 2026-12-25
+
+### Added
+
+- text in nested objects scores as in OpenSearch on large shards
+
+## [19.13.1](https://github.com/viljami/edgewit/compare/v19.13.0...v19.13.1) - 2026-12-25
+
+### Changed
+
+- wide searches over parents and children join by number
+
+## [19.13.0](https://github.com/viljami/edgewit/compare/v19.12.0...v19.13.0) - 2026-12-25
+
+### Added
+
+- words in nested objects are found by position
+
+## [19.12.0](https://github.com/viljami/edgewit/compare/v19.11.0...v19.12.0) - 2026-12-25
+
+### Added
+
+- index.sort, an index that keeps its documents in order
+
 ## [19.11.0](https://github.com/viljami/edgewit/compare/v19.10.0...v19.11.0) - 2026-12-25
 
 ### Added

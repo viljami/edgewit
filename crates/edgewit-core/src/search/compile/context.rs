@@ -9,7 +9,7 @@ use crate::{
         expensive, metadata::Names, nested::Nesting, profile::Clauses, query::Query,
         statistics::Peers,
     },
-    settings::Limits,
+    settings::{Limits, QueryRules},
     shard::Shard,
     store::SchemaFields,
 };
@@ -30,6 +30,8 @@ pub struct Context<'a> {
     pub names: Names<'a>,
     /// The index's limits on a query's size.
     pub limits: &'a Limits,
+    /// How the index reads queries.
+    pub rules: QueryRules,
     /// With `dfs_query_then_fetch` (ADR 0019, ADR 0213): every shard the search runs on, whose term and collection
     /// statistics score text together. Otherwise this shard's own, as `query_then_fetch` scores.
     pub peers: Peers<'a>,
@@ -53,6 +55,8 @@ pub struct Place<'a> {
     pub uuid: &'a str,
     pub names: Names<'a>,
     pub limits: &'a Limits,
+    /// How the index reads queries.
+    pub rules: QueryRules,
 }
 
 impl<'a> Place<'a> {
@@ -63,6 +67,7 @@ impl<'a> Place<'a> {
             uuid: &meta.uuid,
             names: Names::of(meta),
             limits: &meta.settings.limits,
+            rules: meta.settings.query_rules(),
         }
     }
 
@@ -83,6 +88,7 @@ impl<'a> Place<'a> {
             uuid: self.uuid,
             names: self.names,
             limits: self.limits,
+            rules: self.rules,
             peers: Peers::default(),
             nesting: Nesting::default(),
             role: None,
@@ -101,6 +107,7 @@ impl<'a> Context<'a> {
             uuid: self.uuid,
             names: self.names,
             limits: self.limits,
+            rules: self.rules,
         }
     }
 
@@ -116,6 +123,7 @@ impl<'a> Context<'a> {
             uuid: &meta.uuid,
             names: Names::of(meta),
             limits: &meta.settings.limits,
+            rules: meta.settings.query_rules(),
             peers: Peers::default(),
             nesting: Nesting::default(),
             role: meta.role(),

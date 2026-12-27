@@ -7,6 +7,7 @@ use crate::{
     Refusal,
     action::Action,
     buckets::Selector,
+    condition,
     fields::{list, needed, object, script, text},
 };
 
@@ -28,17 +29,25 @@ pub enum When {
     },
     /// A script over each bucket: an alert for each that it picks.
     Buckets(Selector),
+    /// Which queries a new document has to match: an alert for each that does.
+    Documents {
+        source: String,
+        condition: condition::Condition,
+    },
+    /// Which monitors of a workflow have to find something: one alert.
+    Monitors {
+        source: String,
+        condition: condition::Condition,
+    },
 }
 
-/// The names of triggers in a request, of which Edgewit has the first two.
+/// The names of triggers in a request, of which Edgewit has the first three.
 const QUERY: &str = "query_level_trigger";
 const BUCKET: &str = "bucket_level_trigger";
-const OTHERS: &[&str] = &[
-    "document_level_trigger",
-    "chained_alert_trigger",
-    "ppl_trigger",
-    "remote_monitor_trigger",
-];
+const DOCUMENT: &str = "document_level_trigger";
+/// That of a workflow.
+const CHAINED: &str = "chained_alert_trigger";
+const OTHERS: &[&str] = &["ppl_trigger", "remote_monitor_trigger"];
 
 impl Trigger {
     /// The trigger `value`: `{"query_level_trigger": {…}}`, `{"bucket_level_trigger": {…}}`, or the fields of the first
@@ -51,32 +60,47 @@ impl Trigger {
         let named = object(value, "trigger")?;
         if let Some(name) = OTHERS.iter().find(|name| named.contains_key(**name)) {
             return Err(Refusal::bad(format!(
-                "[{name}] is not supported by Edgewit: use {QUERY} or {BUCKET}"
+                "[{name}] is not supported by Edgewit: use {QUERY}, {BUCKET} or {DOCUMENT}"
             )));
         }
-        let (fields, by_bucket) = match (named.get(QUERY), named.get(BUCKET)) {
-            (_, Some(fields)) => (object(fields, BUCKET)?, true),
-            (Some(fields), None) => (object(fields, QUERY)?, false),
-            (None, None) => (named, false),
+        let written = [BUCKET, DOCUMENT, CHAINED, QUERY].into_iter();
+        let written = written.filter_map(|kind| Some((kind, named.get(kind)?)));
+        let (kind, fields) = match written.take(1).next() {
+            Some((kind, fields)) => (kind, object(fields, kind)?),
+            None => (QUERY, named),
         };
         let name = needed(fields, "name")?;
         let condition = fields
             .get("condition")
             .ok_or_else(|| Refusal::bad("[condition] is missing"))?;
         let condition = object(condition, "condition")?;
-        let when = if by_bucket {
+        let when = if kind == BUCKET {
             When::Buckets(Selector::parse(condition, &name)?)
         } else {
             let source = script(condition, "script", "painless")?
                 .ok_or_else(|| Refusal::bad("[script] is missing"))?;
-            let condition = Condition::parse(&source).ok_or_else(|| {
+            let refused = |may: &str| {
                 Refusal::bad(format!(
-                    "The condition [{source}] of the trigger [{name}] is not supported by Edgewit: it may use \
-                     ctx.results and the rest of ctx, numbers, texts, variables, arithmetic, comparisons, && || ! ?:, \
-                     if, return and Math functions"
+                    "The condition [{source}] of the trigger [{name}] is not supported by Edgewit: it may {may}"
                 ))
-            })?;
-            When::Results { source, condition }
+            };
+            if kind == DOCUMENT {
+                let condition = condition::Condition::of_queries(&source);
+                let may = "ask for query[id=…], query[name=…] and query[tag=…], with && || ! and parentheses, or be \
+                           [return true]";
+                let condition = condition.ok_or_else(|| refused(may))?;
+                When::Documents { source, condition }
+            } else if kind == CHAINED {
+                let may = "ask for monitor[id=…], with && || ! and parentheses";
+                let condition = condition::Condition::of_monitors(&source);
+                let condition = condition.ok_or_else(|| refused(may))?;
+                When::Monitors { source, condition }
+            } else {
+                let may = "use ctx.results and the rest of ctx, numbers, texts, variables, arithmetic, comparisons, \
+                           && || ! ?:, if, return and Math functions";
+                let condition = Condition::parse(&source).ok_or_else(|| refused(may))?;
+                When::Results { source, condition }
+            }
         };
         let id = text(fields, "id")?.filter(|id| !id.is_empty());
         let actions = list(fields, "actions")?.iter();
@@ -93,11 +117,11 @@ impl Trigger {
 
     #[must_use]
     pub fn render(&self) -> Value {
+        let script = |source| json!({"script": {"source": source, "lang": "painless"}});
         let (kind, condition) = match &self.when {
-            When::Results { source, .. } => (
-                QUERY,
-                json!({"script": {"source": source, "lang": "painless"}}),
-            ),
+            When::Results { source, .. } => (QUERY, script(source)),
+            When::Documents { source, .. } => (DOCUMENT, script(source)),
+            When::Monitors { source, .. } => (CHAINED, script(source)),
             When::Buckets(selector) => (BUCKET, selector.render()),
         };
         let actions: Vec<Value> = self.actions.iter().map(Action::render).collect();

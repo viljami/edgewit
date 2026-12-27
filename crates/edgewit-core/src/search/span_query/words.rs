@@ -15,6 +15,7 @@ use crate::{
         rewrite::Method,
         term_pattern::{Kind, Matcher},
         text::text_term,
+        uncreated,
     },
     stop::Pace,
 };
@@ -45,7 +46,7 @@ pub fn of(ctx: &Context<'_>, like: &Like) -> Result<Vec<String>, IndexError> {
         expensive::check(ctx, &like.query())?;
     }
     let mapped = searched(ctx, path)?;
-    let failed = |why: &str| shard_error(ctx, format!("failed to create query: {why}"));
+    let failed = |why: &str| uncreated::refused(ctx, why);
     let matcher = match (like, mapped) {
         (_, None) => return Ok(Vec::new()),
         (Like::Refused(_), Some(_)) => {

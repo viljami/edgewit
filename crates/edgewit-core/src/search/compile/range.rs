@@ -11,7 +11,7 @@ use super::{
     access::searched,
     boolean_value, column, dated, exists, not_an_ip,
     number::{number, unsigned_number},
-    ranges, shard_error, term, text,
+    ranges, term, text,
 };
 use crate::{
     error::IndexError,
@@ -22,7 +22,7 @@ use crate::{
         column::{Num, Test},
         normalized,
         query::Range,
-        term_pattern,
+        term_pattern, uncreated,
     },
     unsigned::Unsigned,
 };
@@ -89,6 +89,8 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         FieldType::Object(_) => return Ok(Box::new(EmptyQuery)),
         FieldType::GeoPoint
         | FieldType::GeoShape(_)
+        | FieldType::XyPoint
+        | FieldType::XyShape(_)
         | FieldType::Completion(_)
         | FieldType::Binary(_)
         | FieldType::RankFeature
@@ -96,11 +98,9 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         | FieldType::Percolator
         | FieldType::Knn(_) => {
             let kind = field.name();
-            return Err(shard_error(
+            return Err(uncreated::refused(
                 ctx,
-                format!(
-                    "failed to create query: Field [{path}] of type [{kind}] does not support range queries"
-                ),
+                format!("Field [{path}] of type [{kind}] does not support range queries"),
             ));
         }
         _ => within(ctx, field, range)?,

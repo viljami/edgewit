@@ -45,7 +45,10 @@ fn a_part_of_the_settings_is_refused() {
         reason(json!({"index.searchable_snapshot.bogus": "x"}))
             .starts_with("unknown setting [index.searchable_snapshot.bogus]")
     );
-    assert!(reason(json!({"index.store.type": "bogus"})).starts_with("unknown setting"));
+    assert_eq!(
+        reason(json!({"index.store.type": "bogus"})),
+        "Unknown store type [bogus]"
+    );
 }
 
 #[test]

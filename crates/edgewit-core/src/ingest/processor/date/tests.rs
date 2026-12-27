@@ -16,6 +16,8 @@ use super::super::tests::{refusal, run};
 #[case::tai64n(json!(["TAI64N"]), json!("4000000050d506482dbdf024"), None, None, "2012-12-22T01:00:46.767Z")]
 #[case::apache(json!(["dd/MMM/yyyy:HH:mm:ss Z"]), json!("10/Oct/2000:13:55:36 -0700"), None, None, "2000-10-10T20:55:36.000Z")]
 #[case::named_zone(json!(["yyyy-MM-dd HH:mm:ss"]), json!("2026-07-01 12:00:00"), Some("Europe/Helsinki"), None, "2026-07-01T12:00:00.000+03:00")]
+#[case::skipped_by_clocks(json!(["yyyy-MM-dd HH:mm:ss"]), json!("2026-03-29 03:30:00"), Some("Europe/Helsinki"), None, "2026-03-29T04:30:00.000+03:00")]
+#[case::repeated_by_clocks(json!(["yyyy-MM-dd HH:mm:ss"]), json!("2026-10-25 01:30:00"), Some("Europe/London"), None, "2026-10-25T01:30:00.000+01:00")]
 #[case::output(json!(["yyyy-MM-dd"]), json!("2026-07-01"), None, Some("yyyy/MM/dd"), "2026/07/01")]
 #[case::second_format(json!(["yyyy-MM-dd", "ISO8601"]), json!("2026-07-01T10:00:00Z"), None, None, "2026-07-01T10:00:00.000Z")]
 #[case::optional_time(json!(["strict_date_optional_time"]), json!("2026-01-02T03:04"), None, None, "2026-01-02T03:04:00.000Z")]
@@ -120,7 +122,7 @@ fn a_date_without_a_year_is_one_of_this_year() {
 }
 
 #[rstest]
-#[case("formats", json!({"field": "a", "formats": ["yyyy G"]}), "yyyy G")]
+#[case("formats", json!({"field": "a", "formats": ["yyyy v"]}), "yyyy v")]
 #[case("output_format", json!({"field": "a", "formats": ["yyyy"], "output_format": "J"}), "J")]
 fn patterns_that_are_refused(#[case] option: &str, #[case] options: Value, #[case] pattern: &str) {
     assert_eq!(

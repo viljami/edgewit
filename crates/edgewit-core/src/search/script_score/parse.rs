@@ -9,6 +9,7 @@ use crate::{
     json_tree::{Field, Kind, Node, Pos},
     search::{
         compile::text,
+        params,
         query::{self, Query, not_negative, object},
     },
     suggest,
@@ -26,6 +27,9 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     let (mut min_score, mut boost) = (None, 1.0);
     for param in object(NAME, body)? {
         match param.name.as_str() {
+            "query" if !matches!(param.value.kind, Kind::Object(_)) => {
+                return Err(params::refused(NAME, param));
+            }
             "query" => {
                 let query = query::parse(&param.value);
                 inner = Some(query.map_err(|err| {

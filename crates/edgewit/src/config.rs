@@ -4,6 +4,7 @@ pub mod audit;
 pub mod cluster;
 mod env;
 pub mod forward;
+pub mod ml;
 pub mod notifications;
 pub mod paths;
 pub mod plugins;
@@ -14,11 +15,14 @@ pub mod security;
 #[cfg(test)]
 mod tests;
 pub mod thread_pool;
+pub mod tls;
 
 use std::{collections::HashMap, fmt, net::SocketAddr, path::PathBuf};
 
 use serde::Deserialize;
 use toml::{Table, Value};
+
+pub use self::tls::{ClientAuth, Tls};
 
 /// Every spec §6 key, dotted. The environment may set only these.
 const KEYS: &[&str] = &[
@@ -40,6 +44,8 @@ const KEYS: &[&str] = &[
     "log.level",
     "tls.cert_file",
     "tls.key_file",
+    "tls.client_ca_file",
+    "tls.client_auth",
     "retention.check_interval_secs",
     "ism.job_interval_secs",
     "cluster.name",
@@ -58,6 +64,11 @@ const KEYS: &[&str] = &[
     "path.analysis",
     "path.repo",
     "ingest.geoip.database_path",
+    "ml.ca_file",
+    "ml.host_deny_list",
+    "ml.model_memory_mb",
+    "ml.model_path",
+    "ml.model_repository",
     "notifications.ca_file",
     "notifications.host_deny_list",
     "reindex.remote.allowlist",
@@ -93,6 +104,8 @@ const KEYS: &[&str] = &[
     "security.dashboards.default_tenant",
     "security.dashboards.index",
     "security.dashboards.server_username",
+    "security.kerberos.acceptor_principal",
+    "security.kerberos.acceptor_keytab_filepath",
     "plugins.sidecars",
     "plugins.timeout_secs",
 ];
@@ -151,6 +164,8 @@ pub struct Config {
     pub plugins: plugins::Plugins,
     #[serde(default)]
     pub forward: forward::Forward,
+    #[serde(default)]
+    pub ml: ml::Ml,
     #[serde(default)]
     pub notifications: notifications::Notifications,
     #[serde(default)]
@@ -245,22 +260,6 @@ pub enum Level {
     Trace,
 }
 
-/// `tls.*` (ADR 0021): HTTPS from a PEM certificate chain and its private key. Both or neither.
-#[derive(Debug, Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct Tls {
-    pub cert_file: Option<PathBuf>,
-    pub key_file: Option<PathBuf>,
-}
-
-impl Tls {
-    /// The certificate and key files, when HTTPS is on.
-    #[must_use]
-    pub fn files(&self) -> Option<(&std::path::Path, &std::path::Path)> {
-        Some((self.cert_file.as_deref()?, self.key_file.as_deref()?))
-    }
-}
-
 fn default_bind() -> SocketAddr {
     SocketAddr::from(([0, 0, 0, 0], 9200))
 }
@@ -325,12 +324,7 @@ pub fn load(
             return Err(invalid(&table, &sources, key, "must be at least 1"));
         }
     }
-    let alone = match (&config.tls.cert_file, &config.tls.key_file) {
-        (Some(_), None) => Some(("tls.key_file", "is needed with tls.cert_file")),
-        (None, Some(_)) => Some(("tls.cert_file", "is needed with tls.key_file")),
-        _ => None,
-    };
-    if let Some((key, reason)) = alone {
+    if let Some((key, reason)) = config.tls.check() {
         return Err(invalid(&table, &sources, key, reason));
     }
     if let Err(reason) = config.plugins.parsed() {
@@ -344,6 +338,9 @@ pub fn load(
     }
     if let Some((key, reason)) = config.forward.check(&config.data_dir) {
         return Err(invalid(&table, &sources, &key, reason));
+    }
+    if let Some((key, reason)) = config.ml.check() {
+        return Err(invalid(&table, &sources, key, reason));
     }
     if let Some((key, reason)) = config.notifications.check(&config.data_dir) {
         return Err(invalid(&table, &sources, &key, reason));

@@ -4,9 +4,10 @@
 
 use serde_json::Value;
 
+pub(super) use super::given::flag;
 use super::{
-    fuzzy,
-    query::{Query, boost, single_field, unsupported},
+    fuzzy, given, params,
+    query::{Query, boost, float, single_field, unsupported},
     refused::Refused,
 };
 use crate::{
@@ -131,7 +132,7 @@ fn match_params(body: &Node, last_is_prefix: bool) -> Result<(Match, Option<Stri
     let field = one_field(name, body)?;
     parsed.field.clone_from(&field.name);
     let Some(params) = field.value.fields() else {
-        parsed.query = field.value.to_value();
+        parsed.query = short(&field.value)?;
         return Ok((parsed, None));
     };
     let mut fuzzy = fuzzy::Params::default();
@@ -147,9 +148,9 @@ fn match_params(body: &Node, last_is_prefix: bool) -> Result<(Match, Option<Stri
             _ if fuzzy.set(name, param)? => {}
             _ if last_is_prefix => return Err(unsupported(name, param)),
             "zero_terms_query" => parsed.zero_terms_all = zero_terms(value)?,
-            "lenient" => parsed.lenient = value.to_value() == Value::Bool(true),
+            "lenient" => parsed.lenient = flag(value)?,
             "auto_generate_synonyms_phrase_query" => parsed.long_synonyms = long_synonyms(value)?,
-            "cutoff_frequency" => {}
+            "cutoff_frequency" => drop(float(name, param)?),
             _ => return Err(unsupported(name, param)),
         }
     }
@@ -196,7 +197,7 @@ pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
     match field.value.fields() {
         Some(params) => {
             for param in params {
-                let value = no_null("match_phrase", param)?;
+                let value = scalar("match_phrase", param)?;
                 match param.name.as_str() {
                     "query" => parsed.query = value.to_value(),
                     "slop" => parsed.slop = slop("match_phrase", value)?,
@@ -208,7 +209,7 @@ pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
                 }
             }
         }
-        None => parsed.query = field.value.to_value(),
+        None => parsed.query = short(&field.value)?,
     }
     if parsed.query.is_null() {
         return Err(IndexError::illegal_argument(
@@ -221,6 +222,13 @@ pub fn match_phrase(body: &Node) -> Result<Query, IndexError> {
 /// The one field of a full-text query. OpenSearch's parser reads a second field's value before refusing it, so it
 /// reports that value's position.
 pub(super) fn one_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field, IndexError> {
+    if let Some([Field { value, .. }, _, ..]) = body.fields()
+        && let Kind::Array(_) = value.kind
+        && query != "fuzzy"
+    {
+        // A list is refused before a second field.
+        params::text(value)?;
+    }
     if let Some([first, second, ..]) = body.fields() {
         return Err(IndexError::parsing(
             format!(
@@ -230,7 +238,25 @@ pub(super) fn one_field<'a>(query: &str, body: &'a Node) -> Result<&'a Field, In
             second.value.pos,
         ));
     }
+    if body.fields().is_some_and(<[Field]>::is_empty) {
+        return Err(match query {
+            "match" => IndexError::parsing("No text specified for text query", body.end),
+            "match_phrase" | "match_phrase_prefix" | "match_bool_prefix" => {
+                IndexError::illegal_argument(format!("[{query}] requires fieldName"))
+            }
+            "fuzzy" => IndexError::illegal_argument("field name cannot be null or empty"),
+            _ => IndexError::illegal_argument("field name is null or empty"),
+        });
+    }
     single_field(query, body)
+}
+
+/// The value of a field that stands for the whole query on it, which is no list; `null` for none.
+pub(super) fn short(node: &Node) -> Result<Value, IndexError> {
+    if node.kind != Kind::Null {
+        params::text(node)?;
+    }
+    Ok(node.to_value())
 }
 
 /// A parameter's value, which OpenSearch's full-text parsers refuse to be `null`.
@@ -248,7 +274,7 @@ pub(super) fn no_null<'a>(query: &str, param: &'a Field) -> Result<&'a Node, Ind
 }
 
 /// As [`no_null`], for a parser that takes no list or object either.
-fn scalar<'a>(query: &str, param: &'a Field) -> Result<&'a Node, IndexError> {
+pub(super) fn scalar<'a>(query: &str, param: &'a Field) -> Result<&'a Node, IndexError> {
     if matches!(param.value.kind, Kind::Array(_) | Kind::Object(_)) {
         return Err(IndexError::parsing(
             format!(
@@ -273,16 +299,7 @@ pub(super) fn slop(query: &str, node: &Node) -> Result<u32, IndexError> {
 
 /// The parameter `name` of `query`: a whole number, or a string or fraction read as one (Java's `intValue`).
 pub(super) fn whole(query: &str, name: &str, node: &Node) -> Result<i64, IndexError> {
-    let number = match &node.kind {
-        Kind::Number(number) => number.as_f64(),
-        Kind::String(text) => Some(
-            text.trim()
-                .parse::<f64>()
-                .map_err(|_| IndexError::number_format(text))?,
-        ),
-        _ => None,
-    };
-    let Some(number) = number else {
+    if let Kind::Null | Kind::Array(_) | Kind::Object(_) = node.kind {
         return Err(IndexError::parsing(
             format!(
                 "[{query}] [{name}] must be a number, found [{}]",
@@ -290,9 +307,8 @@ pub(super) fn whole(query: &str, name: &str, node: &Node) -> Result<i64, IndexEr
             ),
             node.pos,
         ));
-    };
-    // Truncated toward zero, as Java's `(int)`; `as` would saturate the same way but is a lossy cast.
-    Ok(format!("{:.0}", number.trunc()).parse().unwrap_or(i64::MAX))
+    }
+    given::int(node).map(i64::from)
 }
 
 /// A parameter's text, as Java's `toString` gives it.
@@ -320,17 +336,6 @@ pub(super) fn long_synonyms(node: &Node) -> Result<LongSynonyms, IndexError> {
     })
 }
 
-/// `true` or `false`, as a boolean or a string.
-pub(super) fn flag(node: &Node) -> Result<bool, IndexError> {
-    match text(node).as_str() {
-        "true" => Ok(true),
-        "false" => Ok(false),
-        other => Err(IndexError::illegal_argument(format!(
-            "Failed to parse value [{other}] as only [true] or [false] are allowed."
-        ))),
-    }
-}
-
 pub(super) fn operator(node: &Node) -> Result<Operator, IndexError> {
     let name = text(node);
     match name.to_ascii_lowercase().as_str() {
@@ -339,7 +344,8 @@ pub(super) fn operator(node: &Node) -> Result<Operator, IndexError> {
         _ => Err(IndexError::illegal_argument(format!(
             "No enum constant org.opensearch.index.query.Operator.{}",
             name.to_ascii_uppercase()
-        ))),
+        ))
+        .read_at(node.pos)),
     }
 }
 

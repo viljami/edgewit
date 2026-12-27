@@ -1,14 +1,18 @@
 //! How large one query may be, as OpenSearch 3 limits it: the clauses of one `bool`
-//! (`indices.query.bool.max_clause_count`, 1024), the values of one `terms` query (`index.max_terms_count`, 65,536)
-//! and the length of a regular expression (`index.max_regex_length`, 1000).
+//! (`indices.query.bool.max_clause_count`, 1024), the values of one `terms` query (`index.max_terms_count`, 65,536),
+//! the length of a regular expression (`index.max_regex_length`, 1000) and the `nested` queries in each other
+//! (`index.query.max_nested_depth`, 20).
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/search-settings/>
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{
-    compile::{Context, shard_error},
+    compile::Context,
     highlight::length,
+    nested::Nested,
+    query::Query,
     request::{Paging, SearchRequest},
+    uncreated, unmapped,
 };
 use crate::{
     aggs::{Agg, request::AggKind},
@@ -38,6 +42,13 @@ pub fn too_many(clauses: usize) -> bool {
     clauses > max_clauses()
 }
 
+/// Lucene's error for a query of too many clauses.
+#[must_use]
+pub fn too_many_clauses() -> IndexError {
+    let why = format!("maxClauseCount is set to {}", max_clauses());
+    IndexError::of(ErrorKind::TooManyClauses, why)
+}
+
 /// Refuses a `bool`, or a `match` of `clauses` words, that is too large.
 ///
 /// # Errors
@@ -45,11 +56,7 @@ pub fn too_many(clauses: usize) -> bool {
 /// OpenSearch's `query_shard_exception` with Lucene's reason.
 pub fn check_clauses(ctx: &Context<'_>, clauses: usize) -> Result<(), IndexError> {
     if too_many(clauses) {
-        let limit = max_clauses();
-        return Err(shard_error(
-            ctx,
-            format!("failed to create query: maxClauseCount is set to {limit}"),
-        ));
+        return Err(uncreated::by(ctx, too_many_clauses()));
     }
     Ok(())
 }
@@ -176,10 +183,10 @@ fn check_docvalue_fields(request: &SearchRequest, ctx: &Context<'_>) -> Result<(
 pub fn check_terms(ctx: &Context<'_>, values: usize) -> Result<(), IndexError> {
     let limit = ctx.limits.max_terms();
     if values > limit {
-        return Err(shard_error(
+        return Err(uncreated::refused(
             ctx,
             format!(
-                "failed to create query: The number of terms [{values}] used in the Terms Query request has \
+                "The number of terms [{values}] used in the Terms Query request has \
                  exceeded the allowed maximum of [{limit}]. This maximum can be set by changing the \
                  [index.max_terms_count] index level setting."
             ),
@@ -199,14 +206,44 @@ pub fn check_regex(ctx: &Context<'_>, regex: &str, used_in: &str) -> Result<(), 
     // Java counts a character outside the basic plane, such as an emoji, as two.
     let length = regex.encode_utf16().count();
     if length > limit {
-        return Err(shard_error(
+        return Err(uncreated::refused(
             ctx,
             format!(
-                "failed to create query: The length of regex [{length}] used in the {used_in} has exceeded the allowed \
+                "The length of regex [{length}] used in the {used_in} has exceeded the allowed \
                  maximum of [{limit}]. This maximum can be set by changing the [index.max_regex_length] index level \
                  setting."
             ),
         ));
     }
     Ok(())
+}
+
+/// Refuses `query`, which is in `depth` others, with more `nested` queries in each other than the index's
+/// `max_nested_depth`.
+///
+/// # Errors
+///
+/// OpenSearch's `query_shard_exception`.
+pub fn check_depth(ctx: &Context<'_>, depth: usize, query: &Nested) -> Result<(), IndexError> {
+    let limit = ctx.rules.nested_depth;
+    if depth + 1 + deepest(&query.query) > limit {
+        return Err(uncreated::refused(
+            ctx,
+            format!(
+                "The depth of Nested Query is [{}] has exceeded the allowed maximum of [{limit}]. This maximum can be \
+                 set by changing the [index.query.max_nested_depth] index level setting.",
+                limit + 1
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// How many `nested` queries in `query` are in each other.
+fn deepest(query: &Query) -> usize {
+    if let Query::Nested(nested) = query {
+        return 1 + deepest(&nested.query);
+    }
+    let parts = unmapped::parts(query).into_iter();
+    parts.map(deepest).max().unwrap_or(0)
 }

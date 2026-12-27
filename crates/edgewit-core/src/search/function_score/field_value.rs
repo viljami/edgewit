@@ -1,9 +1,9 @@
 //! `field_value_factor`: a number of the document, times a factor, through a function.
 
-use tantivy::{DocId, SegmentReader, query::Explanation};
+use tantivy::{DocId, query::Explanation};
 
 use super::{
-    leaf::{Numbers, numeric},
+    leaf::{Numbers, Values, numeric},
     parse::{double, no_constant},
 };
 use crate::{
@@ -17,6 +17,7 @@ use crate::{
         compile::{Context, text},
         describe::java_float,
         query::float,
+        uncreated,
     },
 };
 
@@ -144,11 +145,11 @@ pub struct OnShard {
 }
 
 impl OnShard {
-    pub fn open(&self, reader: &SegmentReader) -> tantivy::Result<Numbers> {
+    pub fn open(&self, values: &Values<'_>) -> tantivy::Result<Option<Numbers>> {
         if self.is_mapped {
-            Numbers::open(reader, &self.function.field, self.dates)
+            Numbers::open(values, &self.function.field, self.dates)
         } else {
-            Ok(Numbers::default())
+            Ok(Some(Numbers::default()))
         }
     }
 }
@@ -161,18 +162,17 @@ impl FieldValue {
     /// OpenSearch's `exception` for a field the index does not have, without a `missing`, and `query_shard_exception` for
     /// one without numbers.
     pub fn on(&self, ctx: &Context<'_>) -> Result<OnShard, IndexError> {
-        let field = fields::lookup(ctx.mappings, &self.field);
+        let field = fields::mapped(ctx.mappings, &self.field);
         let is_mapped = field.is_some();
         if is_mapped {
             numeric(ctx, &self.field)?;
         } else if self.missing.is_none() {
-            return Err(IndexError::of(
-                ErrorKind::RefusedException,
-                format!(
-                    "Unable to find a field mapper for field [{}]. No 'missing' value defined.",
-                    self.field
-                ),
-            ));
+            let why = format!(
+                "Unable to find a field mapper for field [{}]. No 'missing' value defined.",
+                self.field
+            );
+            let cause = IndexError::of(ErrorKind::RefusedException, why);
+            return Err(uncreated::by(ctx, cause));
         }
         Ok(OnShard {
             function: self.clone(),

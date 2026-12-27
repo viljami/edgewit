@@ -99,12 +99,20 @@ fn rename_source(source: &mut Source, meta: &IndexMeta) {
 /// Whether `agg`, or one in it, reads `_index`. No column has it: it is the value of every document that is missing one.
 fn reads_index(agg: &Agg) -> bool {
     let is_index = |source: &Source| source.field.as_deref() == Some(INDEX);
-    let reads = match &agg.kind {
-        AggKind::WeightedAvg(weight) => is_index(weight),
-        AggKind::Composite(composite) => composite.sources.iter().any(|of| is_index(&of.source)),
-        _ => false,
-    };
-    reads || is_index(&agg.source) || agg.subs.iter().any(reads_index)
+    sources(agg).into_iter().any(is_index) || agg.subs.iter().any(reads_index)
+}
+
+/// What `agg` reads, without those in it.
+pub fn sources(agg: &Agg) -> Vec<&Source> {
+    let mut sources = vec![&agg.source];
+    match &agg.kind {
+        AggKind::WeightedAvg(weight) => sources.push(weight),
+        AggKind::Composite(composite) => {
+            sources.extend(composite.sources.iter().map(|of| &of.source));
+        }
+        _ => {}
+    }
+    sources
 }
 
 fn rename_field(field: &mut String, mappings: &Mappings) {
@@ -124,6 +132,10 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         return;
     }
     let defaults = || names?.default_fields();
+    let all = |queries: Vec<&mut Query>| {
+        let queries = queries.into_iter();
+        queries.for_each(|query| rename(query, mappings, names));
+    };
     let field = match query {
         Query::Term { field, .. }
         | Query::Terms { field, .. }
@@ -138,6 +150,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         Query::Range(query) => &mut query.field,
         Query::Shape(query) => &mut query.field,
         Query::RankFeature(query) => &mut query.field,
+        Query::NeuralSparse(query) => &mut query.field,
         Query::DistanceFeature(query) => &mut query.field,
         Query::Refused(query) => match &mut query.field {
             Some(field) => field,
@@ -170,14 +183,10 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             filter,
             ..
         }) => {
-            let clauses = [must, should, must_not, filter].into_iter().flatten();
-            return clauses.for_each(|clause| rename(clause, mappings, names));
+            let clauses = [must, should, must_not, filter];
+            return all(clauses.into_iter().flatten().collect());
         }
-        Query::DisMax { queries, .. } => {
-            return queries
-                .iter_mut()
-                .for_each(|query| rename(query, mappings, names));
-        }
+        Query::DisMax { queries, .. } => return all(queries.iter_mut().collect()),
         Query::ConstantScore { filter, .. } => return rename(filter, mappings, names),
         Query::Knn(query) => {
             if let Some(filter) = &mut query.filter {
@@ -188,6 +197,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         Query::Nested(query) => return rename(&mut query.query, mappings, names),
         Query::Related(query) => return rename(&mut query.query, mappings, names),
         Query::ScriptScore(query) => return rename(&mut query.query, mappings, names),
+        Query::Ltr(ltr) => return all(ltr.queries_mut()),
         Query::AllFields(query) => return rename(query, mappings.all_fields(), names),
         Query::Boosting(query) => {
             rename(&mut query.positive, mappings, names);

@@ -14,10 +14,7 @@ use edgewit_cluster::Member;
 use edgewit_core::{
     engine::Engine,
     error::IndexError,
-    search::{
-        self,
-        validate::{Checked, shown},
-    },
+    search::{self, validate::Checked},
 };
 use serde::{Deserialize, Serialize};
 
@@ -59,7 +56,7 @@ pub fn show(checked: Vec<Checked>) -> Vec<Shown> {
             index: checked.index,
             uuid: checked.uuid,
             shard: checked.shard,
-            result: checked.result.map_err(|error| shown(&error)),
+            result: checked.result.map_err(|error| error.detailed()),
         })
         .collect()
 }

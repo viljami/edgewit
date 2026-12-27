@@ -124,7 +124,7 @@ impl<'a> Deciders<'a> {
             ));
         }
         if let Some(copy) = placed(copies, ask) {
-            deciders.push(self.enable(copy));
+            deciders.push(self.enable(uuid, copy));
         }
         if !matches!(ask, Ask::Remain) {
             deciders.push(self.same_shard(uuid, shard, copies, node));
@@ -153,7 +153,7 @@ impl<'a> Deciders<'a> {
         deciders
     }
 
-    fn enable(&self, copy: Copy) -> Decider {
+    fn enable(&self, uuid: &str, copy: Copy) -> Decider {
         if self.manual {
             return Decider::new(
                 "enable",
@@ -162,11 +162,11 @@ impl<'a> Deciders<'a> {
                  API",
             );
         }
-        let enable = self.state.enable();
+        let enable = self.state.enable_of(uuid);
         Decider {
             name: "enable",
             yes: enable.allocates(copy),
-            explanation: enable.explain(copy).to_owned(),
+            explanation: enable.explain(copy),
         }
     }
 

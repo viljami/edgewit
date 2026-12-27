@@ -32,3 +32,17 @@ async fn a_name_is_there_while_its_request_runs_and_comes_back() {
     assert_eq!(unnamed, (StatusCode::OK, None, "none".to_owned()));
     assert_eq!(current(), None);
 }
+
+/// A search runs on a thread of its own and asks other nodes for their parts.
+#[tokio::test]
+async fn a_name_goes_to_other_threads_and_nodes() {
+    let part = || async {
+        let there = tokio::task::spawn_blocking(carried(current)).await.unwrap();
+        let sent = headers().get(HEADER).cloned();
+        (there, sent)
+    };
+    let id = HeaderValue::from_static("nightly-7");
+    let named = CURRENT.scope(id.clone(), part()).await;
+    assert_eq!(named, (Some("nightly-7".to_owned()), Some(id)));
+    assert_eq!(part().await, (None, None));
+}

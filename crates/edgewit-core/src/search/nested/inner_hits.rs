@@ -23,8 +23,8 @@ use crate::{
         named::Named,
         query::Query,
         related::Related,
-        request::{self, SearchRequest},
-        sort::{Documents, SegmentKeys, SortField, SortKind, pick, score_value},
+        request::{self, SearchRequest, is_default},
+        sort::{Documents, SegmentKeys, SortField, pick, score_value},
     },
     suggest,
 };
@@ -41,12 +41,12 @@ const KEYS: &[&str] = &[
     "size",
     "sort",
     "_source",
-    "docvalue_fields",
-    "fields",
     "stored_fields",
     "highlight",
     "track_scores",
 ];
+/// The key of [`InnerHits::of_bucket`].
+pub const UNLIMITED: &str = "_unlimited";
 /// Keys that OpenSearch takes and Edgewit does not, unless they ask for nothing.
 const UNSUPPORTED: &[&str] = &[
     "version",
@@ -62,9 +62,21 @@ pub struct InnerHits {
     /// The path without one.
     name: Option<String>,
     request: SearchRequest,
+    /// For any number of objects: those that the `top_hits` of a bucket looks through.
+    is_unlimited: bool,
 }
 
 impl InnerHits {
+    /// The best objects of a document as `request` asks for them, for a `top_hits`.
+    #[must_use]
+    pub fn of_bucket(name: &str, request: SearchRequest) -> Self {
+        Self {
+            name: Some(name.to_owned()),
+            request,
+            is_unlimited: true,
+        }
+    }
+
     /// Shows which of `queries`, the named ones of the `nested` query, match an object.
     pub fn name_queries(&mut self, queries: Vec<Named>) {
         self.request.named.add(queries);
@@ -79,12 +91,16 @@ impl InnerHits {
 /// not support, and those of a search body for the others.
 pub fn parse(node: &Node) -> Result<InnerHits, IndexError> {
     let mut name = None;
+    let mut is_unlimited = false;
     let mut body = Vec::new();
     for field in node.fields().unwrap_or_default() {
         match field.name.as_str() {
             "name" => name = field.value.as_str().map(str::to_owned),
             // The query's own parameter decides.
             "ignore_unmapped" => {}
+            // Edgewit's own, between the nodes of a cluster.
+            UNLIMITED => is_unlimited = matches!(&field.value.kind, Kind::Bool(true)),
+            "fields" | "docvalue_fields" => body.push(fetch_fields::of_object(field)?),
             key if KEYS.contains(&key) => body.push(field.clone()),
             key if UNSUPPORTED.contains(&key) => {
                 if !matches!(&field.value.kind, Kind::Bool(false)) {
@@ -106,6 +122,7 @@ pub fn parse(node: &Node) -> Result<InnerHits, IndexError> {
     Ok(InnerHits {
         name,
         request: request::search(Some(&body), None, size.then_some(DEFAULT_SIZE))?,
+        is_unlimited,
     })
 }
 
@@ -150,6 +167,11 @@ fn name<'q>(query: &'q Query, limit: u64, found: &mut Holders<'q>) -> Result<(),
             name(&query.negative, limit, found)?;
         }
         Query::ScriptScore(query) => name(&query.query, limit, found)?,
+        Query::Ltr(ltr) => {
+            for query in ltr.queries() {
+                name(query, limit, found)?;
+            }
+        }
         Query::FunctionScore(query) => name(&query.query, limit, found)?,
         Query::Nested(nested) => {
             let of = (&*nested.path, &*nested.query);
@@ -177,7 +199,7 @@ fn hold<'q>(
     found: &mut Holders<'q>,
 ) -> Result<(), IndexError> {
     let window = inner.request.from.saturating_add(inner.request.size);
-    if window > limit {
+    if window > limit && !inner.is_unlimited {
         let name = inner.name.as_deref().unwrap_or("null");
         return Err(IndexError::illegal_argument(format!(
             "Inner result window is too large, the inner hit definition's [{name}]'s from + size must be less \
@@ -285,21 +307,23 @@ fn of(
 /// The object an `inner_hits` name stands for: `hits`, the page of the objects `found`.
 fn response(request: &SearchRequest, found: &[(DocId, Score)], hits: &[Value]) -> Value {
     let best = found.iter().map(|(_, score)| *score).reduce(f32::max);
-    let max_score = match best {
-        Some(_) if request.size == 0 => None,
-        // As OpenSearch answers.
-        Some(_) if is_field_sorted(request) => request.track_scores.then_some(0.0),
-        best => best,
-    };
     json!({"hits": {
         "total": {"value": found.len(), "relation": "eq"},
-        "max_score": max_score.map(score_value),
+        "max_score": max_score(request, best.map(score_value)),
         "hits": hits,
     }})
 }
 
-fn is_field_sorted(request: &SearchRequest) -> bool {
-    !request.sort.is_empty() && request.sort.iter().all(|spec| spec.field != "_score")
+/// What OpenSearch shows as the best score of the inner hits that `request` asks for, when it is `best`.
+fn max_score(request: &SearchRequest, best: Option<Value>) -> Option<Value> {
+    let best = best.filter(|_| request.size > 0)?;
+    if is_default(&request.sort) {
+        return Some(best);
+    }
+    let has_scores = request.sort.iter().any(|spec| spec.field == "_score");
+    request
+        .track_scores
+        .then(|| if has_scores { best } else { json!(0.0) })
 }
 
 /// The inner hits of one document.
@@ -382,7 +406,7 @@ impl Page<'_> {
         out.insert("_index".into(), meta.name.clone().into());
         out.insert("_id".into(), self.objects.id(object).into());
         out.insert("_nested".into(), self.place(object));
-        let score = (!is_field_sorted(request)).then(|| score_value(hit.score));
+        let score = is_default(&request.sort).then(|| score_value(hit.score));
         out.insert("_score".into(), score.into());
         // As the document would show it with nothing else in it, which is what the paths of filters are for.
         let path = &self.nested.path;
@@ -390,9 +414,10 @@ impl Page<'_> {
             self.objects.value(object).clone(),
             |value, name| json!({ name: value }),
         );
-        let source = restrict::source(meta, alone.to_string().as_bytes()).into_owned();
+        let whole = alone.to_string();
+        let source = restrict::shown(meta, whole.as_bytes());
         let alone: Value = serde_json::from_slice(&source).unwrap_or_default();
-        if request.source.enabled {
+        if request.source.enabled && meta.mappings.source.enabled {
             let filtered = match &alone {
                 Value::Object(fields) if !request.source.is_identity() => {
                     request.source.apply(fields.clone()).into()
@@ -404,9 +429,9 @@ impl Page<'_> {
             out.insert("_source".into(), object.unwrap_or_else(|| json!({})));
         }
         if !(request.fields.is_empty() && request.docvalue_fields.is_empty()) {
-            let shown = fetch_fields::render(
-                (&meta.mappings, self.objects.path()),
-                ("", &String::from_utf8_lossy(&source)),
+            let shown = fetch_fields::of_hit(
+                (meta, self.objects.path()),
+                ("", whole.as_bytes()),
                 &request.fields,
                 &request.docvalue_fields,
             )?;
@@ -417,7 +442,7 @@ impl Page<'_> {
         if let Some(marker) = marker {
             marker.mark((&alone, object), &mut out)?;
         }
-        if !request.sort.is_empty() && !matches!(fields, [only] if only.kind == SortKind::Score) {
+        if !is_default(&request.sort) {
             let sort = fields.iter().zip(&hit.keys);
             out.insert(
                 "sort".into(),

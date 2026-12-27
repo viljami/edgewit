@@ -45,10 +45,11 @@ Quickwit on the same data.
   rollover, close and open.
 - **Search:** structured, full-text, fuzzy, regular expression, query string and geo queries, 35 language analyzers, [custom
   analyzers](../../guides/custom-analyzers/), 13 bucket, 15 metric and 15 pipeline aggregations, scroll and point in time.
-- **SQL and PPL**.
+- **[SQL and PPL](../../guides/sql/)**, with joins and subqueries in SQL.
 - **Ingest pipelines** with 31 processors, `grok` and `dissect` among them.
-- **Lifecycle:** Index State Management, index rollups, data retention, and scheduled
+- **Lifecycle:** Index State Management, index rollups, [transforms](../../guides/transforms/), data retention, and scheduled
   [snapshots](../../guides/backups/) to a directory, S3, Azure or Google Cloud.
+- **[Alerting](../../guides/alerting/) and [anomaly detection](../../guides/anomaly-detection/)** over whatever comes in.
 - **[Clusters](../../guides/clustering/):** Raft-elected manager, replicas and failover, disk watermarks, zones, and
   [search and replication between clusters](../../guides/remote-clusters/).
 - **[Security](../../guides/users-and-roles/):** users, roles, document- and field-level security, field masking, API

@@ -55,7 +55,7 @@ sends one message about all, which is OpenSearch's default for `plugins.alerting
 
 ## Differences from OpenSearch
 
-- Not there: `doc_level_monitor` and its findings, PPL monitors, composite monitors (workflows), comments on alerts, and
+- Not there: `doc_level_monitor` and its findings (until ADR 0309), PPL monitors, composite monitors (workflows, until ADR 0354), comments on alerts (until ADR 0355), and
   destinations, which OpenSearch itself replaced with channels. They are refused.
 - `cluster_metrics_monitor` asks `_cluster/health`, `_cluster/stats`, `_cluster/settings` or `_nodes/stats`, without
   `path_params`.

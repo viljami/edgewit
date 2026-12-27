@@ -207,6 +207,13 @@ fn doc_values_show_in_a_format(#[case] field: &str, #[case] format: &str, #[case
     "0",
     "Field [_doc_count] of type [_doc_count] does not support custom formats"
 )]
+#[case::place(false, "place", "foo", "Unrecognized geometry format [foo].")]
+#[case::place_of_doc_values(
+    true,
+    "place",
+    "foo",
+    "Field [place] of type [geo_point] does not support custom formats"
+)]
 #[case::number_of_fields(false, "l", "0", "Field [l] of type [long] doesn't support formats.")]
 #[case::date_of_fields(false, "at", "", "No date pattern provided")]
 #[case::range(

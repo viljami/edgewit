@@ -9,9 +9,10 @@ use tantivy::{
 use super::{
     bm25::f32_of,
     boolean::align,
-    compile::{Compiled, Context, shard_error},
+    compile::{Compiled, Context},
     describe::java_float,
     query::{self, Query as Parsed, float, object, unsupported},
+    uncreated,
 };
 use crate::stop::Pace;
 use crate::{
@@ -33,11 +34,19 @@ pub fn parse(body: &Node) -> Result<Parsed, IndexError> {
         match param.name.as_str() {
             "queries" => {
                 let items = match &param.value.kind {
-                    Kind::Array(items) if !items.is_empty() => items.as_slice(),
-                    // OpenSearch reads an empty list as a query, and refuses it.
+                    Kind::String(_) | Kind::Number(_) | Kind::Bool(_) => {
+                        return Err(unsupported(NAME, param));
+                    }
+                    Kind::Array(items) => items.as_slice(),
                     _ => std::slice::from_ref(&param.value),
                 };
-                for item in items {
+                if items.is_empty() {
+                    return Err(query::malformed(param.value.end));
+                }
+                for (at, item) in items.iter().enumerate() {
+                    if at == 0 && matches!(item.kind, Kind::Array(_)) {
+                        return Err(query::malformed(item.pos));
+                    }
                     queries.push(query::parse(item)?);
                 }
             }
@@ -72,9 +81,9 @@ pub fn compile(
     boost: f32,
 ) -> Result<Compiled, IndexError> {
     if !(0.0..=1.0).contains(&tie_breaker) {
-        return Err(shard_error(
+        return Err(uncreated::refused(
             ctx,
-            "failed to create query: tieBreakerMultiplier must be in [0, 1]".to_owned(),
+            "tieBreakerMultiplier must be in [0, 1]".to_owned(),
         ));
     }
     Ok(Box::new(DisMax {
@@ -198,21 +207,24 @@ impl DocSet for Best {
 impl Scorer for Best {
     /// The best score and the sum of the others, as Lucene's `DisjunctionMaxScorer`.
     fn score(&mut self) -> Score {
-        let (mut max, mut others) = (0.0, 0.0);
-        for clause in &mut self.clauses {
-            if clause.doc() != self.doc {
-                continue;
-            }
-            let score = clause.score();
-            if score >= max {
-                others += f64::from(max);
-                max = score;
-            } else {
-                others += f64::from(score);
-            }
-        }
-        combine(max, others, self.tie_breaker)
+        let doc = self.doc;
+        let met = self.clauses.iter_mut().filter(|clause| clause.doc() == doc);
+        best(met.map(Scorer::score), self.tie_breaker)
     }
+}
+
+/// The best of `scores`, and `tie_breaker` times each of the others.
+pub fn best(scores: impl Iterator<Item = Score>, tie_breaker: f64) -> Score {
+    let (mut max, mut others) = (0.0, 0.0);
+    for score in scores {
+        if score >= max {
+            others += f64::from(max);
+            max = score;
+        } else {
+            others += f64::from(score);
+        }
+    }
+    combine(max, others, tie_breaker)
 }
 
 /// `(float) (max + others * tieBreaker)`.

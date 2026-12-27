@@ -10,80 +10,53 @@ use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use serde_json::{Map, Value};
 
 use crate::{
-    aggs::{decimal::Decimal, render::java_double},
-    catalog::glob_matches,
+    aggs::{decimal::Decimal, render::java_double, zone::Zone},
+    catalog::{IndexMeta, glob_matches},
     date_format, date_render, decimal,
     document::preview,
     error::IndexError,
     fields::{self, Indexed, SOURCE, VERSION},
-    geo::shape,
-    json_tree::{Field, Kind},
-    mapping::{FieldType, Mappings, ShapeField},
+    geo::shape::{self, Reading, Surface, plane::point},
+    mapping::{FieldType, Mappings},
     moment::{Moment, Unit},
-    ranges,
+    ranges, restrict,
     search::column::Num,
     sql::rows::value_at,
     vector::read::encode,
 };
 
 use chosen::{Chosen, is_count, is_number, resolve};
+pub use spec::{FieldSpec, of_object, parse};
 
-/// One requested field or pattern, and the format its dates show in.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FieldSpec {
-    pub field: String,
-    pub format: Option<String>,
-}
-
-/// Parses `fields` or `docvalue_fields`: an array of names or patterns, or of `{"field", "format"}` objects.
+/// The `fields` of one hit in `scope` of an index, from its id and `_source` as it is stored. `docvalue_fields` have the
+/// values that the mappings leave out of `_source` too (ADR 0365).
 ///
 /// # Errors
 ///
-/// OpenSearch's `parsing_exception` for any other shape.
-pub fn parse(field: &Field) -> Result<Vec<FieldSpec>, IndexError> {
-    let shape = || {
-        IndexError::parsing(
-            format!(
-                "[{}] Expected an array of field names or objects",
-                field.name
-            ),
-            field.value.pos,
-        )
-    };
-    let Kind::Array(items) = &field.value.kind else {
-        return Err(shape());
-    };
-    items
-        .iter()
-        .map(|item| match &item.kind {
-            Kind::String(name) => Ok(FieldSpec {
-                field: name.clone(),
-                format: None,
-            }),
-            Kind::Object(parts) => {
-                let mut spec = FieldSpec {
-                    field: String::new(),
-                    format: None,
-                };
-                for part in parts {
-                    match (part.name.as_str(), part.value.as_str()) {
-                        ("field", Some(name)) => name.clone_into(&mut spec.field),
-                        ("format", Some(format)) if format != "use_field_mapping" => {
-                            spec.format = Some(format.to_owned());
-                        }
-                        ("format", Some(_)) | ("include_unmapped", None) => {}
-                        _ => return Err(shape()),
-                    }
-                }
-                if spec.field.is_empty() {
-                    Err(shape())
-                } else {
-                    Ok(spec)
-                }
-            }
-            _ => Err(shape()),
-        })
-        .collect()
+/// Those of [`render`], and `illegal_argument_exception` for `fields` of an index without `_source`.
+pub fn of_hit(
+    (meta, scope): (&IndexMeta, &str),
+    (id, stored): (&str, &[u8]),
+    requested: &[FieldSpec],
+    docvalue: &[FieldSpec],
+) -> Result<Map<String, Value>, IndexError> {
+    let seen = &meta.mappings.source;
+    if !(seen.enabled || requested.is_empty()) {
+        return Err(IndexError::illegal_argument(format!(
+            "Unable to retrieve the requested [fields] since _source is disabled in the mappings for index [{}]",
+            meta.name
+        )));
+    }
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    let of = (&meta.mappings, scope);
+    let whole = text(&restrict::source(meta, stored));
+    if seen.is_whole() {
+        return render(of, (id, &whole), requested, docvalue);
+    }
+    let mut shown = render(of, (id, &whole), &[], docvalue)?;
+    let source = text(&restrict::shown(meta, stored));
+    shown.extend(render(of, (id, &source), requested, &[])?);
+    Ok(shown)
 }
 
 /// The `fields` of one hit, from its id and its `_source` text; empty when nothing matched. It is an object at `scope`, or
@@ -93,7 +66,7 @@ pub fn parse(field: &Field) -> Result<Vec<FieldSpec>, IndexError> {
 ///
 /// `illegal_argument_exception` for a `docvalue_fields` entry naming a `text` field, or a `format` on a field that
 /// is not a date.
-pub fn render(
+fn render(
     (mappings, scope): (&Mappings, &str),
     (id, source): (&str, &str),
     requested: &[FieldSpec],
@@ -272,7 +245,18 @@ fn given(
                     .collect(),
             )
         }
-        FieldType::GeoShape(field) => Some(shapes(mappings, source, target, (field, format))?),
+        FieldType::GeoShape(field) => {
+            let how = field.reading(Surface::Globe);
+            Some(shapes(mappings, source, target, (how, format))?)
+        }
+        FieldType::XyShape(field) => {
+            let how = field.reading(Surface::Plane);
+            Some(shapes(mappings, source, target, (how, format))?)
+        }
+        FieldType::XyPoint => {
+            let given = as_given(mappings, source, target);
+            Some(point::shown(&given.into(), format == Some("wkt")))
+        }
         _ => None,
     })
 }
@@ -314,12 +298,12 @@ fn shapes(
     mappings: &Mappings,
     source: &str,
     path: &str,
-    (field, format): (&ShapeField, Option<&str>),
+    (how, format): (Reading, Option<&str>),
 ) -> Result<Vec<Value>, IndexError> {
     let given = as_given(mappings, source, path);
     let given = given.iter().filter(|value| !value.is_null());
     given
-        .map(|value| shape::shown(value, format, field.reading()))
+        .map(|value| shape::shown(value, format, how))
         .collect()
 }
 
@@ -354,7 +338,9 @@ fn key(value: &Indexed) -> (f64, String) {
         Indexed::Keyword(text) | Indexed::Column(text) | Indexed::Text(text, _) => {
             (0.0, text.clone())
         }
-        Indexed::Shape(_) | Indexed::Range(_) | Indexed::Vector { .. } => (0.0, String::new()),
+        Indexed::Shape(_) | Indexed::Range(_) | Indexed::Vector { .. } | Indexed::Object(_) => {
+            (0.0, String::new())
+        }
     }
 }
 
@@ -388,7 +374,7 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
             crate::ip::decode(text).map_or(Value::Null, Value::String)
         }
         // Shown as given, before this.
-        Indexed::Shape(_) | Indexed::Range(_) => Value::Null,
+        Indexed::Shape(_) | Indexed::Range(_) | Indexed::Object(_) => Value::Null,
         Indexed::Keyword(text) | Indexed::Column(text) | Indexed::Text(text, _) => {
             Value::String(text.clone())
         }
@@ -410,12 +396,13 @@ fn show(field: &FieldType, format: Option<&str>, value: &Indexed) -> Value {
         Indexed::Nanos(nanos) => Value::String(date_render::render_moment(
             &date_format::for_field(format, fields::date_format(field)),
             Unit::Nanos.moment(*nanos),
-            0,
+            &Zone::UTC,
         )),
     }
 }
 
 mod chosen;
+mod spec;
 
 #[cfg(test)]
 mod tests;

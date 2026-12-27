@@ -229,7 +229,9 @@ async fn parsed(
         .map_err(IntoResponse::into_response)?;
     crate::bulk::check(&parts.method, index.as_deref(), &parts.uri, &query)?;
     let pretty = render::is_pretty(&query)?;
-    let parser = Parser::new(index).with_routing(routing(&parts.uri));
+    let parser = Parser::new(index)
+        .with_alias_only(crate::bulk::alias_only(&query)?)
+        .with_routing(routing(&parts.uri));
     let pipelines = super::ingest::of(context, parts).map(|ingest| Pipelines {
         ingest,
         requested: params::last(&query, "pipeline").map(str::to_owned),

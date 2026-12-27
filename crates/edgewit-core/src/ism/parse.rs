@@ -1,28 +1,27 @@
 //! Parsing an ISM policy's parts, with the index-management plugin's messages (ADR 0016).
 
+mod bodies;
+mod condition;
 mod fields;
+mod shrink;
 
 use serde_json::{Map, Value};
 
+pub(super) use self::bodies::misplaced;
 use self::fields::nothing;
 use super::{
-    Action, ActionKind, Condition, IsmTemplate, Retry, Rollover, Snapshot, State, Transition,
-    budget,
+    Action, ActionKind, IsmTemplate, Retry, Rollover, Snapshot, State, Transition, budget,
+    notification::Notification,
 };
-use crate::{error::IndexError, units};
+use crate::{
+    error::IndexError,
+    json_tree::{Kind, Node},
+    units,
+};
 
 /// The actions OpenSearch knows but Edgewit does not run.
-const UNSUPPORTED_ACTIONS: &[&str] = &[
-    "alias",
-    "allocation",
-    "notification",
-    "rollup",
-    "shrink",
-    "transform",
-    "convert_index_to_remote",
-    "stop_replication",
-    "search_only",
-];
+const UNSUPPORTED_ACTIONS: &[&str] =
+    &["convert_index_to_remote", "stop_replication", "search_only"];
 
 pub(super) fn invalid(reason: impl Into<String>) -> IndexError {
     IndexError::illegal_argument(reason)
@@ -81,9 +80,25 @@ pub(super) fn array(value: Option<&Value>) -> Vec<Value> {
     }
 }
 
-pub(super) fn parse_state(value: &Value) -> Result<State, IndexError> {
+/// The value of the field `name` of an object.
+pub(super) fn field<'a>(node: &'a Node, name: &str) -> Option<&'a Node> {
+    let field = node.fields()?.iter().find(|field| field.name == name)?;
+    Some(&field.value)
+}
+
+/// The items of a list; one value stands for a list of it, and `null` for an empty one.
+pub(super) fn items(node: &Node) -> &[Node] {
+    match &node.kind {
+        Kind::Array(items) => items,
+        Kind::Null => &[],
+        _ => std::slice::from_ref(node),
+    }
+}
+
+pub(super) fn parse_state(node: &Node) -> Result<State, IndexError> {
     let empty = Map::new();
-    let state = object(Some(value), &empty);
+    let value = node.to_value();
+    let state = object(Some(&value), &empty);
     if let Some(key) = state
         .keys()
         .find(|key| !["name", "actions", "transitions"].contains(&key.as_str()))
@@ -95,11 +110,13 @@ pub(super) fn parse_state(value: &Value) -> Result<State, IndexError> {
         .and_then(Value::as_str)
         .ok_or_else(|| invalid("name is null"))?
         .to_owned();
-    let actions = array(state.get("actions"))
+    let actions = field(node, "actions")
+        .map_or(&[][..], items)
         .iter()
         .map(parse_action)
         .collect::<Result<Vec<_>, _>>()?;
-    let transitions = array(state.get("transitions"))
+    let transitions = field(node, "transitions")
+        .map_or(&[][..], items)
         .iter()
         .map(parse_transition)
         .collect::<Result<Vec<_>, _>>()?;
@@ -110,16 +127,15 @@ pub(super) fn parse_state(value: &Value) -> Result<State, IndexError> {
     })
 }
 
-pub(super) fn parse_action(value: &Value) -> Result<Action, IndexError> {
-    let empty = Map::new();
-    let action = object(Some(value), &empty);
+pub(super) fn parse_action(action: &Node) -> Result<Action, IndexError> {
     let mut parsed = Action {
         timeout: None,
         retry: Retry::default(),
         kind: ActionKind::Delete,
     };
     let mut kind = None;
-    for (key, value) in action {
+    for field in action.fields().unwrap_or_default() {
+        let (key, node, value) = (&field.name, &field.value, &field.value.to_value());
         match key.as_str() {
             "timeout" => parsed.timeout = Some(time("timeout", value)?),
             "retry" => parsed.retry = parse_retry(value)?,
@@ -138,6 +154,12 @@ pub(super) fn parse_action(value: &Value) -> Result<Action, IndexError> {
             "force_merge" => kind = Some(ActionKind::ForceMerge(fields::SEGMENTS.parse(value)?)),
             "rollover" => kind = Some(ActionKind::Rollover(parse_rollover(value)?)),
             "snapshot" => kind = Some(ActionKind::Snapshot(parse_snapshot(value)?)),
+            "alias" => kind = Some(bodies::alias(node)?),
+            "allocation" => kind = Some(bodies::allocation(node)?),
+            "notification" => kind = Some(bodies::notification(node)?),
+            "rollup" => kind = Some(bodies::rollup(node)?),
+            "transform" => kind = Some(bodies::transform(node)?),
+            "shrink" => kind = Some(shrink::read(node)?),
             name if UNSUPPORTED_ACTIONS.contains(&name) => {
                 return Err(invalid(format!(
                     "Edgewit does not run the ISM action [{name}]"
@@ -202,51 +224,25 @@ pub(super) fn parse_rollover(value: &Value) -> Result<Rollover, IndexError> {
     Ok(rollover)
 }
 
-pub(super) fn parse_transition(value: &Value) -> Result<Transition, IndexError> {
-    let empty = Map::new();
-    let transition = object(Some(value), &empty);
-    if let Some(key) = transition
-        .keys()
-        .find(|key| !["state_name", "conditions"].contains(&key.as_str()))
-    {
-        return Err(invalid_field(key, "Transition"));
+pub(super) fn parse_transition(node: &Node) -> Result<Transition, IndexError> {
+    let (mut state_name, mut conditions) = (None, None);
+    for field in node.fields().unwrap_or_default() {
+        match field.name.as_str() {
+            "state_name" => state_name = field.value.as_str().map(str::to_owned),
+            "conditions" if matches!(field.value.kind, Kind::Null) => conditions = None,
+            "conditions" => conditions = Some(condition::read(&field.value)?),
+            key => return Err(invalid_field(key, "Transition")),
+        }
     }
-    let state_name = transition
-        .get("state_name")
-        .and_then(Value::as_str)
-        .ok_or_else(|| invalid("state_name is null"))?
-        .to_owned();
-    let conditions = match transition.get("conditions") {
-        None | Some(Value::Null) => None,
-        Some(conditions) => Some(parse_condition(object(Some(conditions), &empty))?),
-    };
     Ok(Transition {
-        state_name,
+        state_name: state_name.ok_or_else(|| invalid("state_name is null"))?,
         conditions,
     })
 }
 
-pub(super) fn parse_condition(conditions: &Map<String, Value>) -> Result<Condition, IndexError> {
-    if conditions.len() > 1 {
-        return Err(invalid("Cannot provide more than one Transition condition"));
-    }
-    let Some((key, value)) = conditions.iter().next() else {
-        return Ok(Condition::Always);
-    };
-    Ok(match key.as_str() {
-        "min_index_age" => Condition::MinIndexAge(time(key, value)?),
-        "min_doc_count" => Condition::MinDocCount(count(value)?),
-        "min_size" => Condition::MinSize(size(key, value)?),
-        "min_rollover_age" => Condition::MinRolloverAge(time(key, value)?),
-        "max_total_size" => Condition::MaxTotalSize(size(key, value)?),
-        "min_free_disk" => Condition::MinFreeDisk(budget::free(key, value)?),
-        "cron" => {
-            return Err(invalid(
-                "Edgewit does not support the [cron] transition condition",
-            ));
-        }
-        _ => return Err(invalid_field(key, "Conditions")),
-    })
+/// Who is told when an action has failed for good.
+pub(super) fn parse_error_notification(node: &Node) -> Result<Notification, IndexError> {
+    bodies::message(node, "ErrorNotification", "ErrorNotification")
 }
 
 pub(super) fn parse_template(value: &Value, now_ms: i64) -> Result<IsmTemplate, IndexError> {
@@ -276,3 +272,6 @@ pub(super) fn parse_template(value: &Value, now_ms: i64) -> Result<IsmTemplate, 
         last_updated_time: now_ms,
     })
 }
+
+#[cfg(test)]
+pub(super) mod tests;

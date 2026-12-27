@@ -5,7 +5,7 @@
 use serde_json::json;
 
 use super::{
-    ActionKind,
+    ActionKind, aliases,
     managed::{Managed, Step},
     run::{count_failure, message},
 };
@@ -28,44 +28,60 @@ fn attempt(engine: &Engine, name: &str, kind: &ActionKind) -> Option<Attempt> {
     Some(match kind {
         ActionKind::Close => Attempt {
             step: "attempt_close",
-            done: "Successfully closed index".to_owned(),
-            failed: "Failed to close index".to_owned(),
+            done: format!("Successfully closed index [index={name}]"),
+            failed: format!("Failed to close index [index={name}]"),
             result: engine.close(name).map(|_| ()),
         },
         ActionKind::Open => Attempt {
             step: "attempt_open",
-            done: "Successfully opened index".to_owned(),
-            failed: "Failed to open index".to_owned(),
+            done: format!("Successfully opened index [index={name}]"),
+            failed: format!("Failed to open index [index={name}]"),
             result: engine.open(name),
         },
         ActionKind::ReadOnly => Attempt {
             step: "set_read_only",
-            done: READ_ONLY.0.to_owned(),
-            failed: READ_ONLY.1.to_owned(),
+            done: format!("{} [index={name}]", READ_ONLY.0),
+            failed: format!("{} [index={name}]", READ_ONLY.1),
             result: block_writes(engine, name, true),
         },
         ActionKind::ReadWrite => Attempt {
             step: "set_read_write",
-            done: "Successfully set index to read-write".to_owned(),
-            failed: "Failed to set index to read-write".to_owned(),
+            done: format!("Successfully set index to read-write [index={name}]"),
+            failed: format!("Failed to set index to read-write [index={name}]"),
             result: block_writes(engine, name, false),
         },
         ActionKind::ReplicaCount(replicas) => Attempt {
             step: "attempt_set_replica_count",
-            done: format!("Successfully set number_of_replicas to {replicas}"),
-            failed: format!("Failed to set number_of_replicas to {replicas}"),
-            result: set(engine, name, REPLICAS, &json!(replicas)),
+            done: format!("Successfully set number_of_replicas to {replicas} [index={name}]"),
+            failed: format!("Failed to set number_of_replicas to {replicas} [index={name}]"),
+            result: set(engine, name, &json!({REPLICAS: replicas})),
         },
         ActionKind::IndexPriority(priority) => Attempt {
             step: "attempt_set_index_priority",
-            done: format!("Successfully set index priority to {priority}"),
-            failed: format!("Failed to set index priority to {priority}"),
-            result: set(engine, name, PRIORITY, &json!(priority)),
+            done: format!("Successfully set index priority to {priority} [index={name}]"),
+            failed: format!("Failed to set index priority to {priority} [index={name}]"),
+            result: set(engine, name, &json!({PRIORITY: priority})),
+        },
+        ActionKind::Alias(changes) => Attempt {
+            step: "attempt_alias",
+            done: format!("Successfully updated alias [index={name}]"),
+            failed: aliases::failed(name, changes),
+            result: aliases::change(engine, name, changes),
+        },
+        ActionKind::Allocation(allocation) => Attempt {
+            step: "attempt_allocation",
+            done: format!("Successfully updated allocation setting [index={name}]"),
+            failed: format!("Failed to update allocation setting [index={name}]"),
+            result: set(engine, name, &aliases::placement(allocation)),
         },
         ActionKind::Rollover(_)
         | ActionKind::Delete
         | ActionKind::Snapshot(_)
-        | ActionKind::ForceMerge(_) => return None,
+        | ActionKind::ForceMerge(_)
+        | ActionKind::Notification(_)
+        | ActionKind::Rollup(_)
+        | ActionKind::Transform(_)
+        | ActionKind::Shrink(_) => return None,
     })
 }
 
@@ -86,7 +102,7 @@ pub(super) fn run(
         Ok(()) => ("completed", attempt.done),
         Err(_) => ("failed", attempt.failed),
     };
-    managed.info = message(&format!("{text} [index={name}]"));
+    managed.info = message(&text);
     managed.step = Some(Step {
         name: attempt.step.to_owned(),
         start_time: now_ms,
@@ -107,17 +123,12 @@ pub(super) const READ_ONLY: (&str, &str) = (
 /// Sets the index's `write` block: despite its name, the plugin's `read_only` action sets no `read_only` block, which
 /// would refuse the actions after it.
 pub(super) fn block_writes(engine: &Engine, name: &str, on: bool) -> Result<(), IndexError> {
-    set(engine, name, BLOCKS_WRITE, &json!(on))
+    set(engine, name, &json!({BLOCKS_WRITE: on}))
 }
 
-/// What `PUT /{name}/_settings` with the one setting `key` does.
-fn set(
-    engine: &Engine,
-    name: &str,
-    key: &str,
-    value: &serde_json::Value,
-) -> Result<(), IndexError> {
-    let update = Update::from_body(json!({ key: value }).to_string().as_bytes())?;
+/// What `PUT /{name}/_settings` with `settings` does.
+fn set(engine: &Engine, name: &str, settings: &serde_json::Value) -> Result<(), IndexError> {
+    let update = Update::from_body(settings.to_string().as_bytes())?;
     engine.check_blocking(update.blocks())?;
     engine
         .catalog()

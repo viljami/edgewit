@@ -1,0 +1,55 @@
+---
+title: 'What an assistant may forget'
+description: 'Memory containers in Edgewit now have limits. Old conversations run out by rules, a dry run says what would go, and what matters can be pinned.'
+date: 2027-01-01T08:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Remembering was the hard part, we thought. Then somebody asked when it stops.'
+---
+
+"And how long do you keep what I say?"
+
+It is a fair question to an assistant. Until now the honest answer was: until somebody deletes it.
+
+[Memory containers](../what-an-assistant-remembers/) keep the facts out of what people say, and the conversations as well. The facts stay few,
+because a language model changes old ones instead of adding new ones. The conversations do not. They grow every day, on a disk that does not,
+and most of them will never be read again.
+
+## A rule for each kind of memory
+
+What should stay is not the same for all of it. That somebody moved to Tampere is worth keeping for years. How they said good morning in
+March is not. So a container has a rule for each:
+
+```json
+{ "retention_policy": {
+    "sessions": { "retention_days": 90, "max_count": 1000 },
+    "long-term": { "retention_days": 730 },
+    "history": { "max_count": 5000 } } }
+```
+
+Conversations go after 90 days of silence, and what was said in them goes along. Facts stay for two years after they last changed. Of the
+history, the newest 5000 entries stay.
+
+## Look first
+
+What is deleted does not come back. That is why nothing runs out until somebody asks for it. An administrator has to turn
+it on, and even then the first run comes a day later.
+
+The day is for the dry run. It changes nothing, and answers with numbers: 7 conversations are too old, 50 messages would go with them, one is
+old enough but pinned. If a rule says 9 where somebody meant 90, that is where you see it.
+
+The dry run and the real one ask the same questions of the same index. One counts what it finds, the other deletes it.
+
+## Some things stay
+
+There is always the one conversation that matters: the complaint that is still open, the agreement that both sides refer to. Pin it, and no rule
+touches it.
+
+## Small machines sleep
+
+Edgewit often runs on a machine that is not always on. A job that runs at three at night never runs on a device that is switched off at six in
+the evening. So Edgewit writes down when it last cleaned up, and goes on when the machine is back.
+
+The rules, the settings and the answers are those of OpenSearch 3.10, and so is everything else about these containers. The
+[guide](../../guides/agent-memory/#memories-that-run-out) has the requests. With this, an assistant can remember what matters, and you can say
+how long it remembers the rest.

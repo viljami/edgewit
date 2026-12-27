@@ -31,7 +31,9 @@ use crate::{
         clauses,
         column::Test,
         compile::Context,
+        nested::aligned::objects::Asked,
         query::{self, Query},
+        uncreated,
     },
     stop,
 };
@@ -119,7 +121,8 @@ pub fn compile(aggs: &[Agg], ctx: &Context<'_>) -> Result<Vec<Box<dyn Weight>>, 
     let mut weights = Vec::new();
     for agg in aggs {
         for query in queries(agg) {
-            let weight = clauses::compile(query, &ctx.unscored())?
+            let weight = clauses::compile(query, &ctx.unscored())
+                .map_err(uncreated::bare)?
                 .weight(EnableScoring::disabled_from_searcher(ctx.searcher))
                 .map_err(std::io::Error::other)?;
             weights.push(weight);
@@ -132,8 +135,10 @@ pub fn compile(aggs: &[Agg], ctx: &Context<'_>) -> Result<Vec<Box<dyn Weight>>, 
 }
 
 /// One query over a segment.
-pub struct Matching {
-    scorer: Box<dyn Scorer>,
+pub enum Matching {
+    Documents(Box<dyn Scorer>),
+    /// On the objects of a `nested` field, by their columns.
+    Objects(Asked),
 }
 
 /// Gives `readers`, those of `aggs` in `segment`, their queries from `weights`, which [`compile`] made for `aggs`.
@@ -152,9 +157,8 @@ pub fn open<'a>(
             .by_ref()
             .take(queries(agg).len())
             .map(|weight| {
-                Ok(Matching {
-                    scorer: weight.scorer(segment, 1.0)?,
-                })
+                let scorer = weight.scorer(segment, 1.0)?;
+                Ok(Matching::Documents(scorer))
             })
             .collect::<tantivy::Result<_>>()?;
         if !is_apart(&agg.kind) {
@@ -188,8 +192,13 @@ fn mark_block(aggs: &[Agg], readers: &mut [Reader], block: &Arc<[DocId]>) {
 impl Matching {
     /// Whether it matches `doc`, which comes after those asked before.
     fn has(&mut self, doc: DocId) -> bool {
-        let at = self.scorer.doc();
-        at == doc || at < doc && self.scorer.seek(doc) == doc
+        match self {
+            Self::Documents(scorer) => {
+                let at = scorer.doc();
+                at == doc || at < doc && scorer.seek(doc) == doc
+            }
+            Self::Objects(asked) => asked.has(doc),
+        }
     }
 }
 

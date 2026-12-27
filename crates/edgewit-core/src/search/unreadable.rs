@@ -1,9 +1,10 @@
 //! The texts of queries that a filter of their analyzer cannot read, such as a `delimited_payload` that is no number.
 
 use super::{
-    compile::{Context, shard_error, text},
+    compile::{Context, text},
     multi_match::Type,
     query::Query,
+    uncreated,
 };
 use crate::{
     analysis::Analyzer,
@@ -63,10 +64,7 @@ fn of_field(
 ///
 /// OpenSearch's `query_shard_exception`, with the reason as its cause.
 pub fn check(ctx: &Context<'_>, analyzer: &Analyzer, text: &str) -> Result<(), IndexError> {
-    analyzer.check(text).map_err(|why| {
-        let reason = format!("failed to create query: {}", why.reason);
-        shard_error(ctx, reason).with_caused_by(why)
-    })
+    analyzer.check(text).map_err(|why| uncreated::by(ctx, why))
 }
 
 #[cfg(test)]

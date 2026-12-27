@@ -3,7 +3,7 @@
 //! is replaced by what the repositories hold, and the index opens.
 //! <https://docs.opensearch.org/3.10/tuning-your-cluster/availability-and-recovery/remote-store/index/>
 
-use std::{collections::BTreeSet, sync::Arc};
+use std::sync::Arc;
 
 use axum::{
     body::Bytes,
@@ -124,12 +124,12 @@ fn parse(body: &[u8]) -> Result<Vec<String>, IndexError> {
 
 /// The indices `expressions` name, open or closed, hidden ones too, by name. One that names nothing is left out.
 fn select(catalog: &Catalog, expressions: &[String]) -> Vec<IndexMeta> {
-    let names: BTreeSet<String> = expressions
-        .iter()
-        .filter(|part| !part.contains(','))
-        .filter_map(|part| catalog.resolve(&with_hidden(part)).ok())
-        .flatten()
-        .collect();
+    let single = expressions.iter().filter(|part| !part.contains(','));
+    let expression: Vec<String> = single.map(|part| with_hidden(part)).collect();
+    let names = catalog
+        .known(&expression.join(","))
+        .and_then(|known| catalog.resolve(&known).ok())
+        .unwrap_or_default();
     names.iter().filter_map(|name| catalog.get(name)).collect()
 }
 

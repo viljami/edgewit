@@ -3,16 +3,16 @@
 use num_traits::AsPrimitive;
 use serde_json::Value;
 
-use super::{Context, shard_error, text};
+use super::{Context, text};
 use crate::{
     aggs::render::java_double,
     decimal,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     fields::{self, Indexed},
     java_number,
     mapping::FieldType,
-    search::column::Num,
-    unsigned::{self, Unsigned},
+    search::{column::Num, describe::points::bytes, uncreated},
+    unsigned::{self, Refusal, Unsigned},
 };
 
 /// The least number that is too much for a `long`.
@@ -43,17 +43,24 @@ pub(super) fn indexed_number(
 /// OpenSearch's error for a `number` that `field` has no value for.
 fn infinite(ctx: &Context<'_>, field: &FieldType, number: f64) -> IndexError {
     let (name, number) = (field.name(), java_double(number));
-    shard_error(
+    uncreated::refused(
         ctx,
-        format!("failed to create query: [{name}] supports only finite values, but got [{number}]"),
+        format!("[{name}] supports only finite values, but got [{number}]"),
     )
 }
 
 /// A query value on an `unsigned_long` field.
 pub(super) fn unsigned_number(ctx: &Context<'_>, value: &Value) -> Result<Unsigned, IndexError> {
     unsigned::of(value).map_err(|refusal| {
-        let why = unsigned::reason(&text(value), refusal);
-        shard_error(ctx, format!("failed to create query: {why}"))
+        let written = text(value);
+        match refusal {
+            Refusal::NoNumber => uncreated::by(ctx, java_number::refusal(&written)),
+            Refusal::OutOfRange => {
+                let number = java_number::parse_double(&written).unwrap_or_default();
+                let shown = too_large(value, number, 2.0 * TWO_TO_63);
+                uncreated::refused(ctx, unsigned::reason(&shown, refusal))
+            }
+        }
     })
 }
 
@@ -64,9 +71,8 @@ pub(super) fn number(
     field: &FieldType,
     value: &Value,
 ) -> Result<Num, IndexError> {
-    let refused = |why: &str| shard_error(ctx, format!("failed to create query: {why}"));
     let written = text(value);
-    let bad = || refused(&java_number::refusal(&written).reason);
+    let bad = || uncreated::by(ctx, java_number::refusal(&written));
     let number = match value {
         Value::Number(_) | Value::String(_) => java_number::parse_double(&written),
         _ => None,
@@ -90,7 +96,7 @@ pub(super) fn number(
             }
         }
         _ if !number.is_finite() => Err(bad()),
-        _ => whole(field, value, number).map_err(|why| refused(&why)),
+        _ => whole(field, value, number).map_err(|why| uncreated::by(ctx, why)),
     }
 }
 
@@ -107,27 +113,38 @@ pub fn is_in_range(field: &FieldType, number: f64) -> bool {
     }
 }
 
+/// How OpenSearch shows a `value`, whose `number` is over what a field holds. A text, and a whole number that no `long`
+/// has, are shown by their bytes, except for a number that is the `limit` as a `double`.
+fn too_large(value: &Value, number: f64, limit: f64) -> String {
+    let is_text = value.is_string() || value.is_u64() && !value.is_i64();
+    if value.is_i64() || is_text && number.abs().to_bits() == limit.to_bits() {
+        text(value)
+    } else if is_text {
+        bytes(text(value).as_bytes())
+    } else {
+        java_double(number)
+    }
+}
+
 /// `number`, which `value` says, for a `field` of whole numbers; the reason when no such field could hold it.
-fn whole(field: &FieldType, value: &Value, number: f64) -> Result<Num, String> {
+fn whole(field: &FieldType, value: &Value, number: f64) -> Result<Num, IndexError> {
     let written = text(value);
     let is_long = matches!(field, FieldType::Long);
     // OpenSearch reads a `long` as a `BigDecimal`, and the others as a `double`.
     if is_long && value.is_string() && !java_number::is_decimal(&written) {
-        return Err(java_number::not_a_number(&written));
+        return Err(IndexError::of(
+            ErrorKind::NumberFormatException,
+            java_number::not_a_number(&written),
+        ));
     }
     let whole = java_number::parse_long(&written);
     if is_in_range(field, number) || is_long && whole.is_some() {
         return Ok(whole.map_or(Num::Float(number), Num::Int));
     }
     let name = if is_long { "a long" } else { "an integer" };
-    let shown = match value {
-        // The bytes of the text.
-        Value::String(text) if !is_long => {
-            let bytes: Vec<String> = text.bytes().map(|byte| format!("{byte:x}")).collect();
-            format!("[{}]", bytes.join(" "))
-        }
-        _ if written.parse::<i128>().is_ok() => written,
-        _ => java_double(number),
-    };
-    Err(format!("Value [{shown}] is out of range for {name}"))
+    let limit = if is_long { TWO_TO_63 } else { f64::INFINITY };
+    let shown = too_large(value, number, limit);
+    Err(IndexError::illegal_argument(format!(
+        "Value [{shown}] is out of range for {name}"
+    )))
 }

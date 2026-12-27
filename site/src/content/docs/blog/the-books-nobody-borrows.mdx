@@ -1,0 +1,111 @@
+---
+title: 'The books that nobody borrows'
+description: 'SQL in Edgewit has JOIN and subqueries now. A library with 2,000 books and 40,000 loans asks which ones to give away, and gets the right answer.'
+date: 2026-12-26T20:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A library runs out of shelves. Which books has nobody borrowed all year? The loans do not say: they only know the books that somebody did.'
+---
+
+A library runs out of shelves. Some books have to go, and the fair choice is those that nobody borrowed all year. There is an index of
+the 2,000 `books`, and one of the 40,000 `loans` of 2025. We made both up.
+
+The loans know which books were borrowed. No search of the loans finds one that was not.
+
+## What is missing
+
+A `LEFT JOIN` keeps the books without a loan, with `NULL` in the place of it:
+
+```sql
+SELECT b.shelf, count(*) AS never
+FROM books b
+LEFT JOIN loans l ON l.book = b.id
+WHERE l.book IS NULL
+GROUP BY b.shelf
+ORDER BY never DESC
+```
+
+| shelf | never |
+|---|---|
+| Poetry | 198 |
+| Gardening | 71 |
+| Travel | 25 |
+| Cooking | 22 |
+| History | 20 |
+| Crime | 18 |
+
+354 books, more than half of them poems.
+
+## Do poems have to go?
+
+Poems take their time. A book gets ten years before it may be given away. The same question fits in a condition:
+
+```sql
+SELECT shelf, count(*) AS never
+FROM books
+WHERE bought < '2015-01-01' AND id NOT IN (SELECT book FROM loans)
+GROUP BY shelf
+ORDER BY never DESC
+```
+
+| shelf | never |
+|---|---|
+| Poetry | 93 |
+| Gardening | 37 |
+| History | 14 |
+| Cooking | 12 |
+| Travel | 12 |
+| Crime | 10 |
+
+178 books, half as many.
+
+## Who keeps a book too long
+
+A `SELECT` can stand for a number too. This finds the loans that took more than twice the average, and the shelves they came from:
+
+```sql
+SELECT b.shelf, count(*) AS late
+FROM loans l
+JOIN books b ON b.id = l.book
+WHERE l.days > 2 * (SELECT avg(days) FROM loans)
+GROUP BY b.shelf
+ORDER BY late DESC
+```
+
+| shelf | late |
+|---|---|
+| History | 333 |
+| Travel | 57 |
+| Crime | 15 |
+| Cooking | 2 |
+| Gardening | 1 |
+
+One loan in nine of a history book is late, and 65 of the 333 are the same book. It needs a second copy, not a fine.
+
+## Why not as OpenSearch does it?
+
+Edgewit answers as OpenSearch does, down to its odd corners. Here it does not. We asked OpenSearch 3.10.1 for the titles of the books
+without a loan:
+
+```sql
+SELECT b.title FROM books b LEFT JOIN loans l ON l.book = b.id WHERE l.book IS NULL
+```
+
+It answered 2,000 titles: every book there is. It applies the `WHERE` before it joins, and no loan is without a book. `Travel 1764` was on
+the list, and had been borrowed five times. The three statements above it refuses.
+
+A refusal costs a minute. A wrong list costs the library its books. So where OpenSearch answers a join as SQL says, Edgewit answers the
+same, and where it does not, Edgewit follows SQL. The differences are in two decision records, for
+[joins](https://github.com/viljami/edgewit/blob/main/docs/adr/0331-sql-joins-and-subqueries-in-from.md) and for
+[subqueries](https://github.com/viljami/edgewit/blob/main/docs/adr/0332-sql-subqueries-in-expressions.md).
+
+## How it joins on a small machine
+
+A join needs both tables, and a Raspberry Pi has no memory to waste. Three things keep it small:
+
+- It reads only the fields that the statement names, and asks the index for what the conditions can tell.
+- It reads the tables in the order you write them. What it found in the first narrows the search of the next, so put the smaller one first.
+- The rows, and the groups made of them, count towards the memory limit of all searches. A join that is too large is an error with a reason, and
+  the node goes on.
+
+How to write them, with the other kinds of joins, is in the [SQL and PPL guide](../../guides/sql/#joins).

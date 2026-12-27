@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Catalog, IndexMeta, Indices, Reach, glob_matches, resolve_in};
+use super::{Catalog, IndexMeta, Indices, Reach, resolve_in};
 use crate::{
     alias::{self, Action},
     data_stream::{self, Backing, Stream},
@@ -92,7 +92,7 @@ impl Catalog {
         let (deleted, kept): (Indices, Indices) =
             indices.clone().into_iter().partition(|(_, meta)| {
                 meta.stream()
-                    .is_some_and(|stream| names.split(',').any(|part| glob_matches(part, stream)))
+                    .is_some_and(|stream| data_stream::names_stream(names, stream))
             });
         if !deleted.is_empty() {
             self.replace(&mut indices, kept)?;
@@ -118,7 +118,7 @@ impl Catalog {
         let indices = self.lock();
         for action in list {
             if let Action::Add { indices: named, .. } = action {
-                let found = data_stream::aliases::targets(&indices, &named.join(","))?;
+                let found = data_stream::aliases::of_action(&indices, &named.join(","))?;
                 let matched = found.indices.is_empty() && !found.matched.is_empty();
                 if matched || !found.streams.is_empty() {
                     return Ok(true);

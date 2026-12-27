@@ -7,7 +7,7 @@ use fancy_regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{catalog::glob_matches, error::IndexError};
+use crate::{catalog::glob_matches, error::IndexError, java_hash};
 
 /// The detected types `match_mapping_type` may name.
 const MATCH_TYPES: [&str; 8] = [
@@ -109,7 +109,7 @@ impl DynamicTemplate {
         if template.match_name.is_none() && template.path_match.is_none() && match_type.is_none() {
             return Err(IndexError::mapper_parsing(format!(
                 "template must have match, path_match or match_mapping_type set {}",
-                java_map(conf)
+                java_hash::shown(conf)
             )));
         }
         template.mapping =
@@ -245,38 +245,6 @@ fn substitute(value: &Value, name: &str, dynamic_type: &str) -> Value {
         Value::String(text) => replace(text).into(),
         other => other.clone(),
     }
-}
-
-/// A JSON object as Java's `Map.toString` writes a `HashMap`: `{unmatch=b, mapping={type=keyword}}`, its keys in
-/// the order of their hash buckets.
-fn java_map(value: &Value) -> String {
-    match value {
-        Value::Object(map) => {
-            let mut keys: Vec<&String> = map.keys().collect();
-            let buckets = (map.len() * 4 / 3 + 1).next_power_of_two().max(16);
-            keys.sort_by_key(|key| bucket(key, buckets));
-            let entries: Vec<String> = keys
-                .into_iter()
-                .map(|key| format!("{key}={}", java_map(&map[key])))
-                .collect();
-            format!("{{{}}}", entries.join(", "))
-        }
-        Value::Array(items) => {
-            let entries: Vec<String> = items.iter().map(java_map).collect();
-            format!("[{}]", entries.join(", "))
-        }
-        Value::String(text) => text.clone(),
-        other => other.to_string(),
-    }
-}
-
-/// The bucket of a `HashMap` with `buckets` buckets that Java puts `key` in: `String.hashCode`, spread as
-/// `HashMap.hash` does.
-fn bucket(key: &str, buckets: usize) -> usize {
-    let hash = key.encode_utf16().fold(0_u32, |hash, unit| {
-        hash.wrapping_mul(31).wrapping_add(u32::from(unit))
-    });
-    (hash ^ (hash >> 16)) as usize & (buckets - 1)
 }
 
 #[cfg(test)]

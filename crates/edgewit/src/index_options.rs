@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::response::Response;
 use edgewit_core::{
-    catalog::{Catalog, IndexMeta, States, as_sent, refuse_stateless},
+    catalog::{Catalog, IndexMeta, States, as_sent, parts, refuse_stateless},
     error::IndexError,
     restrict,
     settings::Level,
@@ -55,21 +55,20 @@ pub(crate) fn available(
 ) -> Result<Option<String>, OpenSearchError> {
     let allow_no_indices = flag(query, "allow_no_indices")?.unwrap_or(true);
     let ignore_unavailable = flag(query, "ignore_unavailable")?.unwrap_or(false);
-    if !allow_no_indices
-        && let Some(empty) = expr.split(',').find(|part| {
-            part.contains('*') && catalog.resolve(part).is_ok_and(|names| names.is_empty())
-        })
-    {
-        return Err(IndexError::not_found(&as_sent(empty)).into());
+    let reaches_none = |expr: &str| catalog.resolve(expr).is_ok_and(|names| names.is_empty());
+    if !allow_no_indices {
+        let mut globs = parts(expr).filter(|part| part.text.contains('*'));
+        if let Some(empty) = globs.find(|part| reaches_none(part.text)) {
+            return Err(IndexError::not_found(&as_sent(empty.text)).into());
+        }
+        if parts(expr).any(|part| part.excluded) && reaches_none(expr) {
+            return Err(all_excluded().into());
+        }
     }
     if !ignore_unavailable {
         return Ok(Some(expr.to_owned()));
     }
-    let known: Vec<&str> = expr
-        .split(',')
-        .filter(|part| part.contains('*') || part.starts_with('-') || catalog.resolve(part).is_ok())
-        .collect();
-    let mut kept = (!known.is_empty()).then(|| known.join(","));
+    let mut kept = catalog.known(expr);
     if closed == Closed::LeftOut {
         kept = kept.and_then(|expr| catalog.without_closed(&expr));
     }
@@ -77,6 +76,16 @@ pub(crate) fn available(
         return Err(IndexError::not_found(&as_sent(expr)).into());
     }
     Ok(kept)
+}
+
+/// OpenSearch's error for an expression whose exclusions leave nothing: it names no index.
+fn all_excluded() -> IndexError {
+    IndexError {
+        index: None,
+        index_uuid: None,
+        resource_type: None,
+        ..IndexError::not_found("null")
+    }
 }
 
 /// As [`available`], with an expression that reaches nothing when nothing is left.

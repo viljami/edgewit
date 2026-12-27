@@ -518,5 +518,45 @@ expression: "found(\"metadata-ids\", &queries).await"
     "location": null,
     "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"match_phrase_prefix\":{\"_id\":\"1\"}},\"sort\":[\"_score\",\"n\"]}",
     "status": 400
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 1
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"ids\":{\"values\":\"1\"}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
+  },
+  {
+    "body": {
+      "hits": {
+        "hits": [
+          {
+            "_id": "1",
+            "_score": 1.0
+          },
+          {
+            "_id": "2",
+            "_score": 1.0
+          }
+        ],
+        "total": {
+          "value": 2
+        }
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=hits.total.value,hits.hits._id,hits.hits._score,hits.hits.matched_queries,error.root_cause.type,error.root_cause.reason {\"query\":{\"ids\":{\"values\":[\"1\",2]}},\"sort\":[\"_score\",\"n\"]}",
+    "status": 200
   }
 ]

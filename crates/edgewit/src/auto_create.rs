@@ -69,15 +69,10 @@ impl AutoCreate {
                     index_uuid: Some("_na_".to_owned()),
                     ..invalid
                 })?;
-                let index = engine.new_for_write(name, b"{}")?;
-                if self.clustered {
-                    return Ok(());
-                }
-                match engine.create_index(&index) {
-                    // Another write was first.
-                    Err(error) if error.kind == ErrorKind::ResourceAlreadyExistsException => Ok(()),
-                    created => created,
-                }
+                let index = unless_there(engine.new_for_write(name, b"{}"))?;
+                let index = index.filter(|_| !self.clustered);
+                let created = index.map(|index| unless_there(engine.create_index(&index)));
+                created.transpose().map(|_| ())
             }
         }
     }
@@ -89,7 +84,7 @@ impl AutoCreate {
     /// Those of [`AutoCreate::ensure`].
     pub(crate) fn ensure_for_update(&self, engine: &Engine, name: &str) -> Result<(), IndexError> {
         if engine.is_recovered() && wanted(engine, &self.settings, name) {
-            engine.new_index(name, b"{}")?;
+            unless_there(engine.new_index(name, b"{}"))?;
         }
         self.ensure(engine, name)?;
         if engine.is_recovered()
@@ -99,6 +94,14 @@ impl AutoCreate {
             return Err(refused(name, "is [false]"));
         }
         Ok(())
+    }
+}
+
+/// What was `made`; nothing when another write made it first, after this one saw that it was missing.
+fn unless_there<T>(made: Result<T, IndexError>) -> Result<Option<T>, IndexError> {
+    match made {
+        Err(error) if error.kind == ErrorKind::ResourceAlreadyExistsException => Ok(None),
+        made => made.map(Some),
     }
 }
 

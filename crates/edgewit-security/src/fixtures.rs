@@ -1,5 +1,7 @@
 //! Test values shared by this crate's unit tests. All of them are obviously fake.
 
+pub mod certificate;
+
 use crate::{SecurityConfig, files::parse, model::Kind, statics};
 
 /// The password of every test user.

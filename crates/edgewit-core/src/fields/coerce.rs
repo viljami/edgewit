@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::Indexed;
 use crate::{
     date_format, decimal, features,
-    geo::shape::{self, pieces::Indexable},
+    geo::shape::{self, Geometry, Reading, Surface, pieces::Indexable, plane::point},
     java_number,
     mapping::{FieldType, binary},
     unsigned,
@@ -62,12 +62,12 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
             let bytes = binary::decode(value.as_str()?)?;
             Some(Indexed::Keyword(binary::encode(&bytes)))
         }
-        FieldType::GeoShape(field) => {
-            let how = field.reading();
-            let shape = shape::read(value, how).ok()?;
-            Indexable::of(&shape, how.right)
-                .ok()
-                .map(|shape| Indexed::Shape(Box::new(shape)))
+        FieldType::GeoShape(field) => shaped(value, field.reading(Surface::Globe)),
+        FieldType::XyShape(field) => shaped(value, field.reading(Surface::Plane)),
+        FieldType::XyPoint => {
+            let place = Geometry::Point(point::read(value, true).ok()?);
+            let shape = Indexable::on_plane(&place).ok()?;
+            Some(Indexed::Shape(Box::new(shape)))
         }
         // What the index keeps depends on the mapping ([`super::walk`]); this is what `fields` shows.
         FieldType::RankFeature => features::read(value).ok().map(Indexed::Half),
@@ -82,6 +82,12 @@ pub fn coerce(field: &FieldType, value: &Value) -> Option<Indexed> {
         | FieldType::Alias(_) => None,
         FieldType::Multi(_) => coerce(field.main(), value),
     }
+}
+
+fn shaped(value: &Value, how: Reading) -> Option<Indexed> {
+    let shape = shape::read(value, how).ok()?;
+    let shape = Indexable::on(&shape, how).ok()?;
+    Some(Indexed::Shape(Box::new(shape)))
 }
 
 fn integer(value: &Value, min: i64, max: i64) -> Option<Indexed> {

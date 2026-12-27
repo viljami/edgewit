@@ -11,14 +11,16 @@ use serde_json::{Map, Value, json};
 pub use self::actions::{Action, parse_actions};
 
 pub mod actions;
+pub mod asked;
+pub mod entry;
 pub mod named;
 pub mod routing;
 
 use crate::{
-    catalog::{IndexMeta, glob_matches},
+    catalog::{Added, IndexMeta, added, glob_matches, shows_hidden},
     data_stream,
     error::{ErrorKind, IndexError},
-    json_tree,
+    json_tree, mapping,
     search::query::{self, Bool, Query},
 };
 
@@ -31,6 +33,9 @@ pub struct Alias {
     /// `Some(true)`: writes through the alias go to this index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_write_index: Option<bool>,
+    /// `Some(true)`: a wildcard passes over the alias unless it asks for hidden names (ADR 0366).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_hidden: Option<bool>,
     /// The routing of every document written or read through the alias (ADR 0097).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index_routing: Option<String>,
@@ -55,8 +60,7 @@ impl Alias {
     ///
     /// # Errors
     ///
-    /// `illegal_argument_exception` for an unknown key, a filter that is not a query, several index routing values, or a setting Edgewit does not
-    /// support (`is_hidden`).
+    /// `illegal_argument_exception` for an unknown key, a filter that is not a query, or several index routing values.
     pub fn parse(name: &str, body: &Value) -> Result<Self, IndexError> {
         let Value::Object(fields) = body else {
             return Err(IndexError::illegal_argument(format!(
@@ -70,33 +74,22 @@ impl Alias {
         Ok(alias)
     }
 
+    /// The alias that an `add` action with these `settings` gives each of `names`.
+    pub(crate) fn of(names: &[String], settings: &[(String, Value)]) -> Result<Self, IndexError> {
+        let mut alias = Self::default();
+        for (key, value) in settings {
+            alias.set(&names.join(","), key, value)?;
+        }
+        Ok(alias)
+    }
+
     /// Sets one key of an alias body or an `add` action.
     pub(crate) fn set(&mut self, name: &str, key: &str, value: &Value) -> Result<(), IndexError> {
         match key {
             "filter" => self.filter = Some(check_filter(name, value)?),
-            "is_write_index" => {
-                self.is_write_index = match value {
-                    Value::Bool(flag) => Some(*flag),
-                    Value::Null => None,
-                    Value::String(text) if text == "true" || text == "false" => {
-                        Some(text == "true")
-                    }
-                    other => {
-                        return Err(IndexError::illegal_argument(format!(
-                            "Failed to parse value [{}] as only [true] or [false] are allowed.",
-                            other
-                                .as_str()
-                                .map_or_else(|| other.to_string(), str::to_owned)
-                        )));
-                    }
-                };
-            }
+            "is_write_index" => self.is_write_index = flag(value)?,
+            "is_hidden" => self.is_hidden = flag(value)?,
             "routing" | "index_routing" | "search_routing" => self.set_routing(name, key, value)?,
-            "is_hidden" => {
-                return Err(IndexError::illegal_argument(format!(
-                    "alias setting [{key}] is not supported by Edgewit"
-                )));
-            }
             _ => {
                 return Err(IndexError::illegal_argument(format!(
                     "unknown field [{key}]"
@@ -121,18 +114,37 @@ impl Alias {
                 out.insert(key.into(), routing.as_str().into());
             }
         }
-        if let Some(flag) = self.is_write_index {
-            out.insert("is_write_index".into(), flag.into());
+        for (key, flag) in [
+            ("is_write_index", self.is_write_index),
+            ("is_hidden", self.is_hidden),
+        ] {
+            if let Some(flag) = flag {
+                out.insert(key.into(), flag.into());
+            }
         }
         Value::Object(out)
     }
 
-    /// The filter as a query.
+    /// Whether the wildcard `pattern` reaches the alias by its name, `name`: a hidden one as it does a hidden index.
+    #[must_use]
+    pub fn shown_to(&self, name: &str, pattern: &str) -> bool {
+        glob_matches(pattern, name) && (self.is_hidden != Some(true) || shows_hidden(pattern, name))
+    }
+
+    /// The filter as a query. One that an earlier version took and this one refuses matches nothing: the alias must not
+    /// show the documents that it was to leave out.
     #[must_use]
     pub fn query(&self) -> Option<Query> {
-        self.filter
-            .as_ref()
-            .and_then(|filter| parse_query(filter).ok())
+        let filter = self.filter.as_ref()?;
+        Some(parse_query(filter).unwrap_or(Query::MatchNone))
+    }
+}
+
+/// A flag of an alias body; none for `null`.
+fn flag(value: &Value) -> Result<Option<bool>, IndexError> {
+    match value {
+        Value::Null => Ok(None),
+        value => mapping::routing::flag(value).map(Some),
     }
 }
 
@@ -181,9 +193,10 @@ pub fn validate_name(name: &str) -> Result<(), IndexError> {
 }
 
 /// Checks that `filter` is a query Edgewit parses.
-fn check_filter(name: &str, filter: &Value) -> Result<Value, IndexError> {
-    parse_query(filter).map_err(|_| {
+pub(crate) fn check_filter(name: &str, filter: &Value) -> Result<Value, IndexError> {
+    parse_query(filter).map_err(|why| {
         IndexError::illegal_argument(format!("failed to parse filter for alias [{name}]"))
+            .with_caused_by(why)
     })?;
     Ok(filter.clone())
 }
@@ -323,8 +336,32 @@ pub fn check(indices: &BTreeMap<String, IndexMeta>) -> Result<(), IndexError> {
                 ),
             ));
         }
+        check_hidden(&name, &members(indices, &name))?;
     }
     Ok(())
+}
+
+/// Refuses an alias that is hidden on some of its indices, `members`, only.
+fn check_hidden(name: &str, members: &[&IndexMeta]) -> Result<(), IndexError> {
+    let (hidden, shown): (Vec<_>, Vec<_>) = members
+        .iter()
+        .partition(|meta| meta.aliases[name].is_hidden == Some(true));
+    if hidden.is_empty() || shown.is_empty() {
+        return Ok(());
+    }
+    let named = |metas: Vec<&&IndexMeta>| {
+        let names: Vec<&str> = metas.iter().map(|meta| meta.name.as_str()).collect();
+        names.join(",")
+    };
+    Err(IndexError::of(
+        ErrorKind::IllegalStateException,
+        format!(
+            "alias [{name}] has is_hidden set to true on indices [{}] but does not have is_hidden set to true on \
+             indices [{}]; alias must have the same is_hidden setting on all indices",
+            named(hidden),
+            named(shown)
+        ),
+    ))
 }
 
 /// For each index `expr` reaches only through aliases with filters, the query those filters make: a search through
@@ -358,12 +395,12 @@ pub fn given_filters<T>(
 ) -> BTreeMap<String, Vec<T>> {
     let mut filters: BTreeMap<String, Vec<T>> = BTreeMap::new();
     let mut unfiltered = BTreeSet::new();
-    for part in expr.split(',') {
+    for part in added(expr) {
         for meta in indices.values() {
-            if names_index(meta, part) {
+            if names_index(meta, &part) {
                 unfiltered.insert(meta.name.clone());
             }
-            for (_, alias) in reached(meta, part) {
+            for (_, alias) in reached(meta, &part) {
                 match read(alias) {
                     Some(filter) => filters.entry(meta.name.clone()).or_default().push(filter),
                     None => {
@@ -378,22 +415,24 @@ pub fn given_filters<T>(
 }
 
 /// Whether `part` of an expression reaches `meta` by its own name or its data stream's, not through an alias.
-fn names_index(meta: &IndexMeta, part: &str) -> bool {
-    let pattern = part == "_all" || part.contains('*');
+fn names_index(meta: &IndexMeta, part: &Added<'_>) -> bool {
+    let text = part.text;
+    let pattern = text == "_all" || text.contains('*');
     let streamed = meta
         .stream()
-        .is_some_and(|name| name == part || pattern && glob_matches(part, name));
-    meta.name == part || streamed || pattern && meta.shown_to(part)
+        .is_some_and(|name| name == text || pattern && glob_matches(text, name));
+    (meta.name == text || streamed || pattern && meta.shown_to(text)) && part.keeps(meta)
 }
 
 /// The aliases of `meta` that `part` of an expression names.
 fn reached<'a>(
     meta: &'a IndexMeta,
-    part: &'a str,
+    part: &Added<'a>,
 ) -> impl Iterator<Item = (&'a String, &'a Alias)> {
-    meta.aliases
-        .iter()
-        .filter(move |(name, _)| *name == part || part.contains('*') && glob_matches(part, name))
+    let text = part.text;
+    meta.aliases.iter().filter(move |(name, alias)| {
+        (*name == text || text.contains('*') && alias.shown_to(name, text)) && part.keeps_name(name)
+    })
 }
 
 /// The index and the data stream of `meta` that have aliases of their own, with those.

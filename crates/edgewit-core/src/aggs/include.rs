@@ -207,7 +207,7 @@ impl IncludeExclude {
         match self {
             Self::Regex { include, exclude } => {
                 let only = match typed {
-                    Typed::Keyword | Typed::Unmapped | Typed::GeoPoint => None,
+                    Typed::Keyword | Typed::Written | Typed::Unmapped | Typed::GeoPoint => None,
                     Typed::Ip => Some("Use an array of values for include/exclude clauses"),
                     _ => Some(
                         "Use an array of numeric values for include/exclude clauses used to filter numeric fields",
@@ -243,7 +243,7 @@ impl IncludeExclude {
                     values.as_ref().map(keys).transpose()
                 };
                 // On numbers OpenSearch takes an empty list for none.
-                let is_text = matches!(typed, Typed::Keyword | Typed::Ip);
+                let is_text = matches!(typed, Typed::Keyword | Typed::Written | Typed::Ip);
                 let given = |keys: &BTreeSet<Key>| is_text || !keys.is_empty();
                 Ok(Accept::Set {
                     include: keys(include)?.filter(given),

@@ -32,6 +32,8 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::ClassCastException
         | ErrorKind::MustacheException
         | ErrorKind::IndexOutOfBoundsException
+        | ErrorKind::ArrayIndexOutOfBoundsException
+        | ErrorKind::SyntaxException
         | ErrorKind::NullPointerException
         | ErrorKind::InvalidShapeException
         | ErrorKind::UnsupportedOperationException
@@ -66,6 +68,7 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::SettingsException
         | ErrorKind::StrictDynamicMappingException
         | ErrorKind::ActionRequestValidationException
+        | ErrorKind::QueryValidationException
         | ErrorKind::ValidationException
         | ErrorKind::XContentParseException
         | ErrorKind::NamedObjectNotFoundException
@@ -81,7 +84,8 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::QueryShardException
         | ErrorKind::TooManyClauses
         | ErrorKind::TooManyNestedClauses
-        | ErrorKind::InvalidSnapshotNameException => StatusCode::BAD_REQUEST,
+        | ErrorKind::InvalidSnapshotNameException
+        | ErrorKind::DocumentSourceMissingException => StatusCode::BAD_REQUEST,
         ErrorKind::VersionConflictEngineException
         | ErrorKind::SnapshotInUseDeletionException
         | ErrorKind::UnsupportedWeightedRoutingStateException => StatusCode::CONFLICT,

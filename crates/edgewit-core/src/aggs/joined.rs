@@ -5,12 +5,12 @@
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/children/>
 //! <https://docs.opensearch.org/3.10/aggregations/bucket/parent/>
 
-use tantivy::{DocId, SegmentOrdinal, SegmentReader, columnar::StrColumn};
+use tantivy::{DocId, SegmentOrdinal, SegmentReader};
 
 use super::{
     Agg, Aggregating,
     finish::{Shard, finish},
-    nested,
+    leaves, nested,
     plan::Plan,
     reader::Reader,
     request::AggKind,
@@ -22,13 +22,17 @@ use crate::{
     json_tree::Node,
     mapping::Mappings,
     search::{
-        column::Columns,
+        column::{Columns, Keywords},
         nested::ScoreMode,
         query::Query,
         related::{self, Related, Side, ids::Ids},
     },
     stop,
 };
+
+pub mod grouped;
+
+use grouped::Grouped;
 
 pub(super) const CHILDREN: &str = "children";
 pub(super) const PARENT: &str = "parent";
@@ -126,7 +130,7 @@ pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, Ind
 /// The relations of a segment's documents.
 #[derive(Debug)]
 pub struct Relations {
-    column: StrColumn,
+    column: Keywords,
     /// The number of the relation that the aggregation starts from.
     from: u64,
 }
@@ -210,6 +214,9 @@ pub fn settle(
     for ((agg, plan), mut states) in aggs.iter().zip(plans).zip(each) {
         if matches!(agg.kind, AggKind::Joined(_)) {
             lead(agg, plan, &mut states, shard)?;
+            let buckets = states.iter_mut().flat_map(|state| state.buckets_mut());
+            let inside = buckets.map(|bucket| &mut *bucket.subs).collect();
+            leaves::settle(&agg.subs, &plan.subs, inside, shard)?;
             for state in states {
                 for bucket in state.buckets_mut() {
                     finish(&agg.subs, &plan.subs, &mut bucket.subs, shard)?;
@@ -231,11 +238,11 @@ fn lead(
     states: &mut [&mut State],
     shard: &Shard<'_>,
 ) -> Result<(), IndexError> {
-    let mut found = Vec::new();
-    for (place, state) in states.iter_mut().enumerate() {
+    let mut found = Pairs::new(shard.ctx.searcher.segment_readers().len());
+    for (place, state) in (0..).zip(states.iter_mut()) {
         let bucket = State::Ranges(vec![Bucket::new(&agg.subs, true)]);
         if let State::Joined(docs) = std::mem::replace(&mut **state, bucket) {
-            found.extend(docs.0.into_iter().map(|at| (at, place)));
+            found.add(place, &docs);
         }
     }
     let Some(way) = plan.way.as_deref().filter(|_| !found.is_empty()) else {
@@ -245,62 +252,85 @@ fn lead(
         .iter_mut()
         .filter_map(|state| state.buckets_mut().next())
         .collect();
-    let mut ids = Ids::default();
-    let links = links(found, way, &mut ids, shard)?;
+    let mut ids = Ids::of(shard.ctx.searcher, &way.ids, found.len())?;
+    let links = links(&found, way, &mut ids, shard)?;
     let inside = Aggregating::new(&agg.subs, &plan.subs, shard.charge)
         .numbered(shard.bases)
         .on(shard.meta, shard.ctx)?;
-    let others = related::with_ids(shard.ctx, (&way.field, &way.ids), &way.to, &ids)?;
+    let others = related::with_ids(
+        shard.ctx,
+        (&way.field, &way.ids),
+        &way.to,
+        (&ids, &|number| !links.of(number).is_empty()),
+    )?;
     let mut at = None;
-    related::each(shard.ctx, &others, false, &mut |segment, matches| {
+    related::each(shard.ctx, &others, false, &mut |segment, docs, _| {
         let reader = shard.ctx.searcher.segment_reader(segment);
-        let docs = || matches.iter().map(|(doc, _)| *doc);
-        let numbers = ids.known(reader, &way.ids, docs())?;
-        let mut led: Vec<(usize, DocId)> = Vec::new();
-        for (doc, number) in docs().zip(numbers) {
-            let Some(number) = number else { continue };
-            let first = links.partition_point(|(other, _)| *other < number);
-            let same = links[first..]
-                .iter()
-                .take_while(|(other, _)| *other == number);
-            led.extend(same.map(|(_, place)| (*place, doc)));
-        }
-        led.sort_unstable();
+        let numbers = ids.known((segment, reader), &way.ids, docs)?;
+        let led = docs.iter().zip(numbers);
+        let led = led.filter_map(|(doc, number)| Some((*doc, links.of(number?))));
+        let led: Vec<(DocId, &[u32])> = led.filter(|(_, places)| !places.is_empty()).collect();
         let (_, inside) = match at.take() {
             Some((open, inside)) if open == segment => at.insert((open, inside)),
             _ => at.insert((segment, inside.many(segment, reader)?)),
         };
-        for run in led.chunk_by(|a, b| a.0 == b.0) {
-            let Some(bucket) = buckets.get_mut(run[0].0) else {
-                continue;
-            };
-            let docs: Vec<DocId> = run.iter().map(|(_, doc)| *doc).collect();
-            bucket.count += u64::try_from(docs.len()).unwrap_or(u64::MAX);
-            inside.add_to(&mut bucket.subs, &docs)?;
-        }
-        Ok(())
+        inside.share(&mut buckets, &led)
     })
 }
 
-/// The buckets that hold a document with each id, by the number the id gets in `ids`: in order, each once.
+/// The documents of each segment that were found, each with the place of its bucket.
+struct Pairs(Vec<(Vec<DocId>, Vec<u32>)>);
+
+impl Pairs {
+    fn new(segments: usize) -> Self {
+        Self(vec![<(Vec<DocId>, Vec<u32>)>::default(); segments])
+    }
+
+    fn add(&mut self, place: u32, found: &Found) {
+        breaker::grew(size_of_val(&*found.0));
+        for (segment, doc) in &found.0 {
+            if let Some((docs, places)) = self.0.get_mut(*segment as usize) {
+                docs.push(*doc);
+                places.push(place);
+            }
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.0.iter().map(|(docs, _)| docs.len()).sum()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// The places of the buckets that hold a document with each id, each once, by the number that the id gets in `ids`.
 fn links(
-    mut found: Vec<((SegmentOrdinal, DocId), usize)>,
+    found: &Pairs,
     way: &Way,
     ids: &mut Ids,
     shard: &Shard<'_>,
-) -> Result<Vec<(usize, usize)>, IndexError> {
-    found.sort_unstable();
-    let mut links = Vec::with_capacity(found.len());
-    breaker::grew(found.len() * size_of::<(usize, usize)>());
-    for run in found.chunk_by(|a, b| a.0.0 == b.0.0) {
-        let reader = shard.ctx.searcher.segment_reader(run[0].0.0);
-        let docs = run.iter().map(|((_, doc), _)| *doc);
-        let numbers = ids.numbered(reader, &way.ids, docs)?;
-        let placed = numbers.into_iter().zip(run);
-        links.extend(placed.filter_map(|(number, (_, place))| Some((number?, *place))));
+) -> Result<Grouped, IndexError> {
+    let mut numbers = Vec::with_capacity(found.0.len());
+    breaker::grew(found.len() * size_of::<Option<u32>>());
+    for (segment, (docs, _)) in (0..).zip(&found.0) {
+        let reader = shard.ctx.searcher.segment_reader(segment);
+        numbers.push(if docs.is_empty() {
+            Vec::new()
+        } else {
+            ids.numbered((segment, reader), &way.ids, docs)?
+        });
     }
+    breaker::grew(ids.len() * size_of::<usize>() + found.len() * size_of::<u32>());
     shard.charge.check("aggregations")?;
-    links.sort_unstable();
-    links.dedup();
+    let mut links = Grouped::new(ids.len(), || {
+        let segments = numbers.iter().zip(&found.0);
+        segments.flat_map(|(numbers, (_, places))| {
+            let placed = numbers.iter().zip(places);
+            placed.filter_map(|(number, place)| Some(((*number)?, *place)))
+        })
+    });
+    links.once();
     Ok(links)
 }

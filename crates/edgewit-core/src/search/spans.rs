@@ -7,10 +7,11 @@ use tantivy::{Term, query::EmptyQuery};
 
 use super::{
     bm25::spans::{Placed, SpansQuery},
-    compile::{Compiled, Context, access::check_phrase, shard_error},
-    limits::{max_clauses, too_many},
+    compile::{Compiled, Context, access::check_phrase},
+    limits::{too_many, too_many_clauses},
     places::expand,
     text::{held_by, stats_of, text_term},
+    uncreated,
 };
 use crate::{error::IndexError, similarity::Held};
 pub use part::Part;
@@ -71,13 +72,7 @@ pub fn compile(ctx: &Context<'_>, query: &Spans) -> Result<Compiled, IndexError>
     let path = query.field.as_str();
     check_phrase(ctx, path, 2)?;
     if too_many(query.span.longest()) {
-        return Err(shard_error(
-            ctx,
-            format!(
-                "failed to create query: maxClauseCount is set to {}",
-                max_clauses()
-            ),
-        ));
+        return Err(uncreated::by(ctx, too_many_clauses()));
     }
     let part = part(ctx, path, &query.span);
     Ok(of_part(ctx, path, part, query.boost))
@@ -88,7 +83,9 @@ pub fn compile(ctx: &Context<'_>, query: &Spans) -> Result<Compiled, IndexError>
 pub fn of_part(ctx: &Context<'_>, path: &str, part: Part<Placed>, boost: f32) -> Compiled {
     let terms: BTreeSet<&Term> = part.words().into_iter().map(|word| &word.term).collect();
     let stats = stats_of(ctx, path);
-    let held = terms.iter().map(|term| held_by(ctx, stats.weighing, term));
+    let held = terms
+        .iter()
+        .map(|term| held_by(ctx, path, stats.weighing, term));
     let held: Vec<Held> = held.filter(|term| term.documents > 0).collect();
     // Without a text in the field there is nothing to weigh the spans by, when the words are from another field.
     if held.is_empty() || stats.doc_count == 0 {

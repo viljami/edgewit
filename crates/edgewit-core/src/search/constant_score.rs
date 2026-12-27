@@ -2,7 +2,10 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/compound/constant-score/>
 
 use super::query::{self, Query, boost, unsupported};
-use crate::{error::IndexError, json_tree::Node};
+use crate::{
+    error::IndexError,
+    json_tree::{Kind, Node},
+};
 
 /// Parses `{"constant_score": {"filter": {…}, "boost": 1.2}}`.
 ///
@@ -19,7 +22,13 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     let (mut filter, mut weight) = (None, 1.0);
     for param in params {
         match param.name.as_str() {
-            "filter" => filter = Some(query::parse(&param.value)?),
+            "filter" => {
+                if let Kind::Array(_) | Kind::Null = param.value.kind {
+                    let why = format!("unexpected token [{}]", param.value.token());
+                    return Err(IndexError::parsing(why, param.value.pos));
+                }
+                filter = Some(query::inner("constant_score", param)?);
+            }
             "boost" => weight = boost("constant_score", &param.value)?,
             "_name" => {}
             _ => return Err(unsupported("constant_score", param)),

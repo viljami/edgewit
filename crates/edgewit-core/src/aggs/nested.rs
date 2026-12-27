@@ -81,8 +81,8 @@ pub(super) fn only_text(
     Ok(text)
 }
 
-/// Refuses aggregations that run as searches of a bucket's documents inside one whose documents are objects
-/// or that no query finds again.
+/// Refuses aggregations that count or search the documents of the index inside one whose documents are objects or that
+/// no query finds again.
 ///
 /// # Errors
 ///
@@ -96,9 +96,7 @@ pub fn check_subs(kind: &AggKind, subs: &[Agg]) -> Result<(), IndexError> {
             kind.name()
         )));
     }
-    if (is_nested(kind) || matches!(kind, AggKind::Sampler(_) | AggKind::Varied(_)))
-        && top_hits::has_deferred(subs)
-    {
+    if matches!(kind, AggKind::Varied(_)) && top_hits::has_deferred(subs) {
         return Err(IndexError::illegal_argument(format!(
             "[top_hits] under [{}] is not supported by Edgewit",
             kind.name()

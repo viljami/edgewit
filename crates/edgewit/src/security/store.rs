@@ -38,12 +38,16 @@ pub const DIR: &str = "_security";
 const FILE: &str = "config.json";
 
 /// The stored security files under `data_dir`, which a cluster keeps the same on every node (ADR 0099): the
-/// configuration, the audit configuration and the API keys.
+/// configuration, the audit configuration, the API keys and when sign-ins were last forgotten.
 pub const SHARED: &[&str] = &[
     "_security/config.json",
     "_security/audit.json",
     "_security/api_tokens.json",
+    "_security/forgotten.json",
 ];
+
+/// When the sign-ins were last forgotten (`DELETE api/cache`, ADR 0364). Only that it changes matters.
+pub const FORGOTTEN: &str = "forgotten.json";
 
 /// The user the initial admin password creates, and its backend role.
 const ADMIN: &str = "admin";

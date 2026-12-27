@@ -57,7 +57,7 @@ pub fn filter(
 }
 
 /// What `join` joins in `expr`, in order: a chain parses as a pair in a pair, one for each operator.
-fn parts(expr: &Expr, join: Join) -> Vec<&Expr> {
+pub(super) fn parts(expr: &Expr, join: Join) -> Vec<&Expr> {
     let mut found = Vec::new();
     let mut rest = expr;
     while let Expr::Join(joined, left, right) = rest
@@ -85,6 +85,9 @@ struct Pusher<'a> {
     context: &'a Context,
 }
 
+/// The most dates of an `IN` that are a query, each a range of its own. A query takes only so many clauses.
+const MOST_DATES: usize = 500;
+
 impl Pusher<'_> {
     /// The query for the documents that meet `expr`, or `None` where the index cannot tell.
     fn query(&self, expr: &Expr) -> Result<Option<Value>, SqlError> {
@@ -111,6 +114,9 @@ impl Pusher<'_> {
                     return Ok(None);
                 };
                 if self.is_date(name) {
+                    if list.len() > MOST_DATES {
+                        return Ok(None);
+                    }
                     let equal = |to| self.compared(name, Op::Eq, to);
                     let any = list
                         .iter()

@@ -101,6 +101,11 @@ impl Security {
                 .map(|(n, g)| (n.clone(), g.clone())),
         );
         *self.config.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(config);
+        self.forget();
+    }
+
+    /// Forgets every cached credential, so that the next request of each user signs it in anew.
+    pub fn forget(&self) {
         self.lock_cache().clear();
     }
 

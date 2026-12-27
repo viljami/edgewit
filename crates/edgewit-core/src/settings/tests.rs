@@ -209,6 +209,11 @@ fn update_bodies_opensearch_refuses(
     r#"{"similarity.default.type":"boolean"}"#,
     "index.similarity.default.type"
 )]
+#[case(r#"{"query_string.lenient":true}"#, "index.query_string.lenient")]
+#[case(
+    r#"{"query.parse.allow_unmapped_fields":true}"#,
+    "index.query.parse.allow_unmapped_fields"
+)]
 fn update_refuses_settings_fixed_at_creation(#[case] body: &str, #[case] key: &str) {
     let err = updated(&IndexSettings::default(), body).unwrap_err();
     assert_eq!(err.kind, crate::error::ErrorKind::IllegalArgumentException);

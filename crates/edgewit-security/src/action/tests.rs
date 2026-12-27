@@ -4,17 +4,27 @@ use rstest::rstest;
 
 use super::{Access, Body, Required, UNCLASSIFIED, classify, percent_decode};
 
-fn cluster(actions: &[&'static str]) -> Access {
+mod every_index;
+
+pub fn cluster(actions: &[&'static str]) -> Access {
     Access::Check(Required {
         cluster: actions.to_vec(),
         ..Required::default()
     })
 }
 
-fn index(action: &'static str, expression: &str, creates: bool) -> Access {
+pub fn index(action: &'static str, expression: &str, creates: bool) -> Access {
     Access::Check(Required {
         indices: vec![(action, expression.to_owned())],
         creates,
+        ..Required::default()
+    })
+}
+
+fn async_search(expression: &str) -> Access {
+    Access::Check(Required {
+        cluster: vec!["cluster:admin/opendistro/asynchronous_search/submit"],
+        indices: vec![("indices:data/read/search", expression.to_owned())],
         ..Required::default()
     })
 }
@@ -43,20 +53,10 @@ fn resize() -> Access {
     "/logs/_rank_eval",
     index("indices:data/read/rank_eval", "logs", false)
 )]
-#[case::rank_eval_on_all(
-    "POST",
-    "/_rank_eval",
-    index("indices:data/read/rank_eval", "*", false)
-)]
 #[case::search_template(
     "GET",
     "/logs/_search/template",
     index("indices:data/read/search/template", "logs", false)
-)]
-#[case::search_template_on_all(
-    "POST",
-    "/_search/template",
-    index("indices:data/read/search/template", "*", false)
 )]
 #[case::msearch_template("POST", "/_msearch/template", cluster(&["indices:data/read/msearch/template"]))]
 #[case::index_msearch_template("POST", "/logs/_msearch/template", cluster(&["indices:data/read/msearch/template"]))]
@@ -66,6 +66,8 @@ fn resize() -> Access {
 #[case::get_search_pipeline("GET", "/_search/pipeline/p", cluster(&["cluster:admin/search/pipeline/get"]))]
 #[case::put_search_pipeline("PUT", "/_search/pipeline/p", cluster(&["cluster:admin/search/pipeline/put"]))]
 #[case::delete_search_pipeline("DELETE", "/_search/pipeline/p", cluster(&["cluster:admin/search/pipeline/delete"]))]
+#[case::script_languages("GET", "/_script_language", cluster(&["cluster:admin/script_language/get"]))]
+#[case::script_contexts("GET", "/_script_context", cluster(&["cluster:admin/script_context/get"]))]
 #[case::get_script("GET", "/_scripts/s", cluster(&["cluster:admin/script/get"]))]
 #[case::put_script("PUT", "/_scripts/s", cluster(&["cluster:admin/script/put"]))]
 #[case::post_script("POST", "/_scripts/s/template", cluster(&["cluster:admin/script/put"]))]
@@ -115,26 +117,15 @@ fn resize() -> Access {
     "/logs/_segments",
     index("indices:monitor/segments", "logs", false)
 )]
-#[case::segments_of_all("GET", "/_segments", index("indices:monitor/segments", "*", false))]
 #[case::shard_stores(
     "GET",
     "/logs/_shard_stores",
     index("indices:monitor/shard_stores", "logs", false)
 )]
-#[case::shard_stores_of_all(
-    "GET",
-    "/_shard_stores",
-    index("indices:monitor/shard_stores", "*", false)
-)]
 #[case::search_shards(
     "POST",
     "/logs/_search_shards",
     index("indices:admin/shards/search_shards", "logs", false)
-)]
-#[case::search_shards_of_all(
-    "GET",
-    "/_search_shards",
-    index("indices:admin/shards/search_shards", "*", false)
 )]
 #[case::source(
     "HEAD",
@@ -185,6 +176,20 @@ fn resize() -> Access {
 #[case::snapshot_clone("PUT", "/_snapshot/repo/snap/_clone/copy", cluster(&["cluster:admin/snapshot/clone"]))]
 #[case::repository_verify("POST", "/_snapshot/repo/_verify", cluster(&["cluster:admin/repository/verify"]))]
 #[case::repository_cleanup("POST", "/_snapshot/repo/_cleanup", cluster(&["cluster:admin/repository/_cleanup"]))]
+#[case::async_search(
+    "POST",
+    "/logs-*/_plugins/_asynchronous_search",
+    async_search("logs-*")
+)]
+#[case::async_search_of_all("POST", "/_plugins/_asynchronous_search", async_search("*"))]
+#[case::async_search_get("GET", "/_plugins/_asynchronous_search/x", cluster(&["cluster:admin/opendistro/asynchronous_search/get"]))]
+#[case::async_search_delete("DELETE", "/_plugins/_asynchronous_search/x", cluster(&["cluster:admin/opendistro/asynchronous_search/delete"]))]
+#[case::async_search_stats("GET", "/_plugins/_asynchronous_search/stats", cluster(&["cluster:admin/opendistro/asynchronous_search/stats"]))]
+#[case::async_search_stats_of("GET", "/_plugins/_asynchronous_search/_nodes/n1/stats", cluster(&["cluster:admin/opendistro/asynchronous_search/stats"]))]
+#[case::async_search_unknown("GET", "/_plugins/_asynchronous_search/x/y", cluster(&[UNCLASSIFIED]))]
+#[case::ism_simulate("POST", "/_plugins/_ism/simulate", cluster(&["cluster:admin/opendistro/ism/policy/simulate"]))]
+#[case::ism_change("POST", "/_plugins/_ism/change_policy/logs", cluster(&["cluster:admin/opendistro/ism/managedindex/change"]))]
+#[case::ism_retry("POST", "/_plugins/_ism/retry/logs", cluster(&["cluster:admin/opendistro/ism/managedindex/retry"]))]
 #[case::ism_policy("PUT", "/_plugins/_ism/policies/p", cluster(&["cluster:admin/opendistro/ism/policy/write"]))]
 #[case::sm_list("GET", "/_plugins/_sm/policies", cluster(&["cluster:admin/opensearch/snapshot_management/policy/search"]))]
 #[case::sm_create("POST", "/_plugins/_sm/policies/p", cluster(&["cluster:admin/opensearch/snapshot_management/policy/write"]))]
@@ -208,17 +213,70 @@ fn resize() -> Access {
 #[case::forward_pause("POST", "/_edgewit/_forward/up/_pause", cluster(&["cluster:admin/edgewit/forward/pause"]))]
 #[case::forward_resume("POST", "/_edgewit/_forward/up/_resume", cluster(&["cluster:admin/edgewit/forward/resume"]))]
 #[case::forward_delete("DELETE", "/_edgewit/_forward/up", cluster(&["cluster:admin/edgewit/forward/delete"]))]
-#[case::alerting_create("POST", "/_plugins/_alerting/monitors", cluster(&["cluster:admin/opendistro/alerting/monitor/write"]))]
-#[case::alerting_replace("PUT", "/_plugins/_alerting/monitors/a", cluster(&["cluster:admin/opendistro/alerting/monitor/write"]))]
-#[case::alerting_get("GET", "/_plugins/_alerting/monitors/a", cluster(&["cluster:admin/opendistro/alerting/monitor/get"]))]
-#[case::alerting_search("GET", "/_plugins/_alerting/monitors/_search", cluster(&["cluster:admin/opendistro/alerting/monitor/search"]))]
-#[case::alerting_search_with_body("POST", "/_plugins/_alerting/monitors/_search", cluster(&["cluster:admin/opendistro/alerting/monitor/search"]))]
-#[case::alerting_delete("DELETE", "/_plugins/_alerting/monitors/a", cluster(&["cluster:admin/opendistro/alerting/monitor/delete"]))]
-#[case::alerting_run("POST", "/_plugins/_alerting/monitors/a/_execute", cluster(&["cluster:admin/opendistro/alerting/monitor/execute"]))]
-#[case::alerting_try("POST", "/_plugins/_alerting/monitors/_execute", cluster(&["cluster:admin/opendistro/alerting/monitor/execute"]))]
-#[case::alerting_alerts("GET", "/_plugins/_alerting/monitors/alerts", cluster(&["cluster:admin/opendistro/alerting/alerts/get"]))]
-#[case::alerting_acknowledge("POST", "/_plugins/_alerting/monitors/a/_acknowledge/alerts", cluster(&["cluster:admin/opendistro/alerting/alerts/ack"]))]
-#[case::alerting_stats("GET", "/_plugins/_alerting/stats", cluster(&["cluster:admin/opendistro/_scheduled_jobs/stats"]))]
+#[case::connector_create("POST", "/_plugins/_ml/connectors/_create", cluster(&["cluster:admin/opensearch/ml/create_connector"]))]
+#[case::connector_search("GET", "/_plugins/_ml/connectors/_search", cluster(&["cluster:admin/opensearch/ml/connectors/search"]))]
+#[case::connector_get("GET", "/_plugins/_ml/connectors/a", cluster(&["cluster:admin/opensearch/ml/connectors/get"]))]
+#[case::connector_update("PUT", "/_plugins/_ml/connectors/a", cluster(&["cluster:admin/opensearch/ml/connectors/update"]))]
+#[case::connector_delete("DELETE", "/_plugins/_ml/connectors/a", cluster(&["cluster:admin/opensearch/ml/connectors/delete"]))]
+#[case::model_register("POST", "/_plugins/_ml/models/_register", cluster(&["cluster:admin/opensearch/ml/register_model"]))]
+#[case::model_search("POST", "/_plugins/_ml/models/_search", cluster(&["cluster:admin/opensearch/ml/models/search"]))]
+#[case::model_get("GET", "/_plugins/_ml/models/a", cluster(&["cluster:admin/opensearch/ml/models/get"]))]
+#[case::model_update("PUT", "/_plugins/_ml/models/a", cluster(&["cluster:admin/opensearch/ml/models/update"]))]
+#[case::model_delete("DELETE", "/_plugins/_ml/models/a", cluster(&["cluster:admin/opensearch/ml/models/delete"]))]
+#[case::model_deploy("POST", "/_plugins/_ml/models/a/_deploy", cluster(&["cluster:admin/opensearch/ml/deploy_model"]))]
+#[case::model_undeploy("POST", "/_plugins/_ml/models/a/_undeploy", cluster(&["cluster:admin/opensearch/ml/undeploy_models"]))]
+#[case::models_undeploy("POST", "/_plugins/_ml/models/_undeploy", cluster(&["cluster:admin/opensearch/ml/undeploy_models"]))]
+#[case::model_predict("POST", "/_plugins/_ml/models/a/_predict", cluster(&["cluster:admin/opensearch/ml/predict"]))]
+#[case::algorithm_predict("POST", "/_plugins/_ml/_predict/text_embedding/a", cluster(&["cluster:admin/opensearch/ml/predict"]))]
+#[case::group_register("POST", "/_plugins/_ml/model_groups/_register", cluster(&["cluster:admin/opensearch/ml/register_model_group"]))]
+#[case::group_search("GET", "/_plugins/_ml/model_groups/_search", cluster(&["cluster:admin/opensearch/ml/model_groups/search"]))]
+#[case::group_get("GET", "/_plugins/_ml/model_groups/a", cluster(&["cluster:admin/opensearch/ml/model_groups/get"]))]
+#[case::group_update("PUT", "/_plugins/_ml/model_groups/a", cluster(&["cluster:admin/opensearch/ml/update_model_group"]))]
+#[case::group_delete("DELETE", "/_plugins/_ml/model_groups/a", cluster(&["cluster:admin/opensearch/ml/model_groups/delete"]))]
+#[case::task_search("GET", "/_plugins/_ml/tasks/_search", cluster(&["cluster:admin/opensearch/ml/tasks/search"]))]
+#[case::task_get("GET", "/_plugins/_ml/tasks/a", cluster(&["cluster:admin/opensearch/ml/tasks/get"]))]
+#[case::task_delete("DELETE", "/_plugins/_ml/tasks/a", cluster(&["cluster:admin/opensearch/ml/tasks/delete"]))]
+#[case::ml_unknown("GET", "/_plugins/_ml/stats", cluster(&[UNCLASSIFIED]))]
+#[case::detector_write("POST", "/_plugins/_anomaly_detection/detectors", cluster(&["cluster:admin/opendistro/ad/detector/write"]))]
+#[case::detector_replace("PUT", "/_plugins/_anomaly_detection/detectors/a", cluster(&["cluster:admin/opendistro/ad/detector/write"]))]
+#[case::detector_get("GET", "/_plugins/_anomaly_detection/detectors/a", cluster(&["cluster:admin/opendistro/ad/detectors/get"]))]
+#[case::detector_head("HEAD", "/_plugins/_anomaly_detection/detectors/a", cluster(&["cluster:admin/opendistro/ad/detectors/get"]))]
+#[case::detector_delete("DELETE", "/_plugins/_anomaly_detection/detectors/a", cluster(&["cluster:admin/opendistro/ad/detector/delete"]))]
+#[case::detector_count("GET", "/_plugins/_anomaly_detection/detectors/count", cluster(&["cluster:admin/opendistro/ad/detector/info"]))]
+#[case::detector_match("GET", "/_plugins/_anomaly_detection/detectors/match", cluster(&["cluster:admin/opendistro/ad/detector/info"]))]
+#[case::detector_search("GET", "/_plugins/_anomaly_detection/detectors/_search", cluster(&["cluster:admin/opendistro/ad/detector/search"]))]
+#[case::detector_search_with_body("POST", "/_plugins/_anomaly_detection/detectors/_search", cluster(&["cluster:admin/opendistro/ad/detector/search"]))]
+#[case::detector_validate("POST", "/_plugins/_anomaly_detection/detectors/_validate", cluster(&["cluster:admin/opendistro/ad/detector/validate"]))]
+#[case::detector_validate_part("POST", "/_plugins/_anomaly_detection/detectors/_validate/model", cluster(&["cluster:admin/opendistro/ad/detector/validate"]))]
+#[case::detector_preview("POST", "/_plugins/_anomaly_detection/detectors/_preview", cluster(&["cluster:admin/opendistro/ad/detector/preview"]))]
+#[case::detector_preview_one("POST", "/_plugins/_anomaly_detection/detectors/a/_preview", cluster(&["cluster:admin/opendistro/ad/detector/preview"]))]
+#[case::detector_tasks("POST", "/_plugins/_anomaly_detection/detectors/tasks/_search", cluster(&["cluster:admin/opendistro/ad/tasks/search"]))]
+#[case::detector_results("GET", "/_plugins/_anomaly_detection/detectors/results/_search", cluster(&["cluster:admin/opendistro/ad/result/search"]))]
+#[case::detector_results_of_an_index("POST", "/_plugins/_anomaly_detection/detectors/results/_search/i", cluster(&["cluster:admin/opendistro/ad/result/search"]))]
+#[case::detector_results_delete("DELETE", "/_plugins/_anomaly_detection/detectors/results", cluster(&["cluster:admin/opendistro/ad/results/delete"]))]
+#[case::detector_top("GET", "/_plugins/_anomaly_detection/detectors/a/results/_topAnomalies", cluster(&["cluster:admin/opendistro/ad/result/topAnomalies"]))]
+#[case::detector_start("POST", "/_plugins/_anomaly_detection/detectors/a/_start", cluster(&["cluster:admin/opendistro/ad/detector/jobmanagement"]))]
+#[case::detector_stop("POST", "/_plugins/_anomaly_detection/detectors/a/_stop", cluster(&["cluster:admin/opendistro/ad/detector/jobmanagement"]))]
+#[case::detector_profile("GET", "/_plugins/_anomaly_detection/detectors/a/_profile", cluster(&["cluster:admin/opendistro/ad/detectors/get"]))]
+#[case::detector_profile_part("GET", "/_plugins/_anomaly_detection/detectors/a/_profile/models", cluster(&["cluster:admin/opendistro/ad/detectors/get"]))]
+#[case::detector_stats("GET", "/_plugins/_anomaly_detection/stats", cluster(&["cluster:admin/opendistro/ad/detector/stats"]))]
+#[case::detector_stats_of_a_node("GET", "/_plugins/_anomaly_detection/n/stats", cluster(&["cluster:admin/opendistro/ad/detector/stats"]))]
+#[case::detector_stats_part("GET", "/_plugins/_anomaly_detection/stats/x", cluster(&["cluster:admin/opendistro/ad/detector/stats"]))]
+#[case::detector_stats_part_of_a_node("GET", "/_plugins/_anomaly_detection/n/stats/x", cluster(&["cluster:admin/opendistro/ad/detector/stats"]))]
+#[case::detector_unknown("PATCH", "/_plugins/_anomaly_detection/detectors/a", cluster(&[UNCLASSIFIED]))]
+#[case::detector_other("GET", "/_plugins/_anomaly_detection/x", cluster(&[UNCLASSIFIED]))]
+#[case::transform_list("GET", "/_plugins/_transform", cluster(&["cluster:admin/opendistro/transform/get_transforms"]))]
+#[case::transform_preview_at_root("POST", "/_plugins/_transform", cluster(&["cluster:admin/opendistro/transform/preview"]))]
+#[case::transform_without_id("PUT", "/_plugins/_transform", cluster(&["cluster:admin/opendistro/transform/index"]))]
+#[case::transform_preview("POST", "/_plugins/_transform/_preview", cluster(&["cluster:admin/opendistro/transform/preview"]))]
+#[case::transform_get("GET", "/_plugins/_transform/a", cluster(&["cluster:admin/opendistro/transform/get"]))]
+#[case::transform_head("HEAD", "/_plugins/_transform/a", cluster(&["cluster:admin/opendistro/transform/get"]))]
+#[case::transform_write("PUT", "/_plugins/_transform/a", cluster(&["cluster:admin/opendistro/transform/index"]))]
+#[case::transform_delete("DELETE", "/_plugins/_transform/a", cluster(&["cluster:admin/opendistro/transform/delete"]))]
+#[case::transform_start("POST", "/_plugins/_transform/a/_start", cluster(&["cluster:admin/opendistro/transform/start"]))]
+#[case::transform_stop("POST", "/_plugins/_transform/a/_stop", cluster(&["cluster:admin/opendistro/transform/stop"]))]
+#[case::transform_explain("GET", "/_plugins/_transform/a/_explain", cluster(&["cluster:admin/opendistro/transform/explain"]))]
+#[case::transform_unknown("GET", "/_plugins/_transform/a/b", cluster(&[UNCLASSIFIED]))]
 #[case::alerting_unknown("GET", "/_plugins/_alerting/destinations", cluster(&[UNCLASSIFIED]))]
 #[case::notifications_list("GET", "/_plugins/_notifications/configs", cluster(&["cluster:admin/opensearch/notifications/configs/get"]))]
 #[case::notifications_get("GET", "/_plugins/_notifications/configs/a", cluster(&["cluster:admin/opensearch/notifications/configs/get"]))]

@@ -50,4 +50,4 @@ instructions for a rolling restart. `indices.recovery.max_bytes_per_sec` limits 
   stopped by a block. In a cluster, a restore past the shard limit answers `i_o_exception` with the limit's text.
 - `index.routing.allocation.enable`, `index.routing.rebalance.enable`, `cluster.max_shards_per_cluster`,
   `cluster.routing.allocation.total_shards_per_node` and `cluster.routing.allocation.allow_rebalance` are still refused
-  as unknown.
+  as unknown. ADR 0141 added the limit of shards per node, and ADR 0308 the two settings of an index.

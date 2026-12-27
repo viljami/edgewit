@@ -15,6 +15,7 @@ use super::{
 use crate::{
     alias::Alias,
     catalog::{IndexMeta, glob_matches},
+    error::{ErrorKind, IndexError},
     fields::{ID, INDEX, SEQ_NO, SOURCE, VERSION},
     ingest::index_name,
     settings::IndexSettings,
@@ -155,7 +156,7 @@ fn is_known(field: &str) -> bool {
 /// # Errors
 ///
 /// OpenSearch's reason why the field cannot be asked for that.
-pub fn rewritten(names: Names<'_>, query: &Query) -> Result<Option<Query>, String> {
+pub fn rewritten(names: Names<'_>, query: &Query) -> Result<Option<Query>, IndexError> {
     let Some((field, asked, boost, is_lenient)) = asked(query) else {
         return Ok(None);
     };
@@ -173,8 +174,9 @@ fn answer(
     field: &str,
     asked: &Asked<'_>,
     boost: f32,
-) -> Result<Option<Query>, String> {
-    let failed = |why: String| Err(format!("failed to create query: {why}"));
+) -> Result<Option<Query>, IndexError> {
+    let failed = |why: String| Err(IndexError::illegal_argument(why));
+    let unasked = |why: String| Err(IndexError::of(ErrorKind::QueryShardException, why));
     let only_on = |kind: &str, fields: &str| {
         format!(
             "Can only use {kind} queries on {fields} fields - not on [{field}] which is of type [{field}]"
@@ -223,23 +225,23 @@ fn answer(
             let numbers = values.iter().map(|value| whole(value, is_text));
             match numbers.collect::<Result<Vec<i64>, _>>() {
                 Ok(numbers) => Ok(Some(any_of(&numbers, boost))),
-                Err(why) => failed(why),
+                Err(why) => Err(why),
             }
         }
         (SEQ_NO, Asked::Range(range)) => match between(range) {
             Ok(range) => Ok(range.map(Query::Range)),
-            Err(why) => failed(why),
+            Err(why) => Err(why),
         },
         (_, Asked::Values(..) | Asked::Exists) => {
-            Err(format!("The {field} field is not searchable"))
+            unasked(format!("The {field} field is not searchable"))
         }
         (_, Asked::Range(_)) => failed(format!(
             "Field [{field}] of type [{field}] does not support range queries"
         )),
-        (_, Asked::Pattern(query)) if query.kind == Kind::Term => Err(format!(
+        (_, Asked::Pattern(query)) if query.kind == Kind::Term => unasked(format!(
             "[{field}] field which is of type [{field}], does not support case insensitive term queries"
         )),
-        (_, Asked::Pattern(query)) => Err(only_on(query.kind.name(), "keyword and text")),
+        (_, Asked::Pattern(query)) => unasked(only_on(query.kind.name(), "keyword and text")),
         (_, Asked::Fuzzy) => failed(only_on("fuzzy", "keyword and text")),
         (_, Asked::PhrasePrefix) => failed(only_on("phrase prefix", "text")),
     }
@@ -270,7 +272,7 @@ fn any_of(numbers: &[i64], boost: f32) -> Query {
 }
 
 /// `range` with whole numbers for bounds, or `None` when it has no others.
-fn between(range: &Range) -> Result<Option<Range>, String> {
+fn between(range: &Range) -> Result<Option<Range>, IndexError> {
     let mut read = range.clone();
     let bounds = [&mut read.gt, &mut read.gte, &mut read.lt, &mut read.lte];
     for value in bounds.into_iter().flatten() {
@@ -280,21 +282,22 @@ fn between(range: &Range) -> Result<Option<Range>, String> {
 }
 
 /// `value` as a sequence number, or OpenSearch's reason why it is none.
-fn whole(value: &Value, is_text: &IsText) -> Result<i64, String> {
+fn whole(value: &Value, is_text: &IsText) -> Result<i64, IndexError> {
     if let Value::Number(number) = value
         && let Some(fraction) = number.as_f64().filter(|_| number.is_f64())
         && *is_text == IsText::No
     {
         let written = crate::aggs::render::java_double(fraction);
         if fraction.fract() != 0.0 {
-            return Err(format!("Value [{written}] has a decimal part"));
+            let why = format!("Value [{written}] has a decimal part");
+            return Err(IndexError::illegal_argument(why));
         }
-        return format!("{fraction:.0}")
-            .parse()
-            .map_err(|_| format!("Value [{written}] is out of range for a long"));
+        return format!("{fraction:.0}").parse().map_err(|_| {
+            IndexError::illegal_argument(format!("Value [{written}] is out of range for a long"))
+        });
     }
     let text = text(value);
-    crate::java_number::parse_long(&text).ok_or_else(|| format!("For input string: \"{text}\""))
+    crate::java_number::parse_long(&text).ok_or_else(|| IndexError::number_format(&text))
 }
 
 #[cfg(test)]

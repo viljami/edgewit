@@ -11,8 +11,9 @@ use tantivy::{
 
 use super::{
     column::{Columns, Test, scan},
-    compile::{Compiled, Context, shard_error},
+    compile::{Compiled, Context},
     describe::{boosted, java_float},
+    uncreated,
 };
 use crate::{
     error::IndexError,
@@ -89,7 +90,7 @@ impl Feature {
                 Some(FieldType::RankFeatures)
             );
             is_some.then(|| Self {
-                path: format!("{}.{name}", mappings.target(within)),
+                path: features::path(&mappings.target(within), name),
                 is_named: true,
                 is_inverse: false,
             })
@@ -109,7 +110,7 @@ impl Feature {
 ///
 /// OpenSearch's `query_shard_exception` for a field of another type, and for a function that is not defined on every number.
 pub fn compile(ctx: &Context<'_>, query: &RankFeature) -> Result<Compiled, IndexError> {
-    let failed = |why: String| shard_error(ctx, format!("failed to create query: {why}"));
+    let failed = |why: String| uncreated::refused(ctx, why);
     let feature = Feature::at(ctx.mappings, &query.field).map_err(|kind| {
         failed(format!(
             "[rank_feature] query only works on [rank_feature] fields and features of [rank_features] fields, not \
