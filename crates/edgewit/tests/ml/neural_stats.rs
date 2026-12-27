@@ -182,7 +182,11 @@ async fn nothing_is_counted_while_it_is_off(#[future(awt)] counted: App) {
 #[rstest]
 #[case::one(
     "/nope?x=1",
-    "request [/_plugins/_neural/stats/nope] contains unrecognized parameter: [x]"
+    "request [/_plugins/_neural/stats/nope] contains unrecognized stat: [nope]"
+)]
+#[case::parameter(
+    "?x=1",
+    "request [/_plugins/_neural/stats] contains unrecognized parameter: [x]"
 )]
 #[case::several(
     "/a.b,Nope",
