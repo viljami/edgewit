@@ -1,0 +1,42 @@
+---
+title: 'Whose error is it?'
+description: 'PPL in Edgewit joins two indices, looks up columns and puts the rows of several searches together, as in OpenSearch.'
+date: 2026-12-28T03:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The log knows which host failed. Another index knows who runs it. One line of PPL now asks both.'
+---
+
+At night, host `a` answers with a 500 in 420 ms. The access log says so. It does not say whom to wake. That is in another index, `hosts`, one document
+for each machine.
+
+## One line, two indices
+
+```text
+source=access | where ms > 100
+              | lookup hosts host replace team
+              | stats count() as slow by team
+```
+
+`lookup` finds the document of each host and adds its `team`. A host that nobody wrote down stays in the answer, with an empty team.
+
+`join` does the same with a condition of your own, and `anti join` turns the question around. Which hosts never showed up in the log?
+
+```text
+source=hosts | anti join left=h right=a on h.host = a.host access
+             | fields h.host
+```
+
+## The first 10,000 rows
+
+`source=access | dedup host` had a limit that it kept to itself: Edgewit looked at the first 10,000 documents and called the result the answer. On a
+join, that would have been a wrong bill or a sleeping team.
+
+Now each command says how many rows it needs. `head 5` stops the reading after five. `dedup` and `join` go through every document, a thousand at a time,
+and keep in memory what the rest of the query uses. If that is more than the node may hold, the answer is a 429 that says so.
+
+## Seven commands
+
+`join`, `lookup`, `append`, `appendcol`, `appendpipe`, `multisearch` and `union`. We asked OpenSearch 3.10.1 and Edgewit 252 queries with them; where
+answers differ is [written down](https://github.com/viljami/edgewit/blob/main/docs/adr/0409-ppl-commands-that-read-several-searches.md).
+The [guide](../../guides/ppl/#join-two-indices) shows each. They are in Edgewit vNEXT.

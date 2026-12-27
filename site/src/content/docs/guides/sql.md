@@ -45,7 +45,7 @@ curl 'localhost:9200/_plugins/_ppl' -H 'Content-Type: application/json' -d '{
 }'
 ```
 
-The commands are `where`, `fields`, `eval`, `sort`, `head`, `rename`, `stats … by`, `dedup`, `top` and `rare`.
+[31 commands](../ppl/) filter, order, group and change the rows, read fields out of log lines (vNEXT), add totals (vNEXT) and join indices (vNEXT).
 
 ## Functions
 
@@ -264,7 +264,7 @@ The search finds `status >= 500` in the index. `round(ms)` is in no index, so Ed
 `WHERE ms >= 1000.5` asks for the same rows and leaves only the search. Look for a `FilterOperator`, a `SortOperator` or an `AggregationOperator`
 right above the search when a statement is slow.
 
-`_plugins/_ppl/_explain` does the same for PPL. A `JOIN`, a subquery, `SHOW` and `DESCRIBE` are not explained.
+`_plugins/_ppl/_explain` does the same for PPL. A `JOIN`, a subquery, `SHOW`, `DESCRIBE` and a PPL query with a second search are not explained.
 
 ## Count the statements
 
@@ -288,8 +288,8 @@ language on again. The user needs `cluster:admin/settings/update`.
 
 ## What does not work yet
 
-- `JOIN … USING`, window functions (`OVER`), and the functions of full-text search (`match`, `query_string`). A [search](../../reference/compatibility/) does
-  the last.
+- `JOIN … USING` and window functions (`OVER`). In PPL, `eventstats` does part of what they do.
+- The [other commands of PPL](../ppl/#what-does-not-work-yet).
 - Statements without `fetch_size` return up to 10,000 rows. Groups have no such limit but memory. A statement whose condition or order is computed, and one with a join or a subquery, ignores `fetch_size` and returns
   its rows at once.
 

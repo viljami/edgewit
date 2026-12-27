@@ -96,7 +96,7 @@
 
 | `POST /_plugins/_sql/close` | Frees a cursor that `fetch_size` opened |
 
-| `POST /_plugins/_ppl` | PPL `source=` with `where`, also with [full-text functions](../../guides/sql/#search-the-text) (vNEXT), `fields`, `sort`, `head`, `rename`, `stats ... by` with [`span`](../../guides/sql/#groups), `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
+| `POST /_plugins/_ppl` | PPL `source=` with `where`, also with [full-text functions](../../guides/sql/#search-the-text) (vNEXT), `fields`, `sort`, `head`, `rename`, `stats ... by` with [`span`](../../guides/sql/#groups), `eval`, `dedup`, `top`, `rare` and [21 more commands](../../guides/ppl/) (vNEXT), `join` among them, answered in `jdbc`, `csv` or `raw` |
 
 | `POST /_plugins/_sql/_explain`, `/_plugins/_ppl/_explain` | [What a statement searches](../../guides/sql/#see-what-a-statement-does), and what is done with the hits (25.6.0) |
 

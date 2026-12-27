@@ -303,6 +303,14 @@
 
 | PPL: `head 2 \| where match(…)` | searches first, then takes two rows | a 500: the function cannot be pushed down (vNEXT) |
 
+| PPL: `eventstats … by` | the rows come in the order of a hash table | the rows keep their order (vNEXT) |
+
+| PPL: `rex mode=sed` with `g` or `i` | writes `$1` where the expression has `\1` | writes what the group found (vNEXT) |
+
+| PPL: `join`, `lookup` | the rows come in the order of the values they meet by; a join stops at 50,000 rows of the second index | the rows keep their order; every row is joined, or a 429 says that memory is short (vNEXT) |
+
+| PPL: a pattern that does not compile, a trend of a text | a 500 | a 400 with the reason (vNEXT) |
+
 | Workload groups | need a plugin that the default distribution lacks; `memory` is a share of the Java heap; `total_completions` counts one for each shard; a body without a name or limits is a 500 | [built in](../../guides/sharing-a-node/); a share of the node's memory; one for each node's part of a search; a 400 (25.8.0) |
 | Rules of workload groups | hold after up to 5 seconds; without the security plugin `principal` is refused, and with it turned off no rule holds | hold at once; without security, a rule with `principal` fits no search and the others work (25.8.0) |
 | Query insights | keeps the top searches of each day in an index; one entry per shard in `task_resource_usages`; `grouping`, `exporter` and live queries | keeps the last two windows in memory; one entry per node; the time of a search is not split into phases (25.8.0) |
