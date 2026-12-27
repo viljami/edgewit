@@ -146,3 +146,6 @@ impl Workload {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -57,3 +57,6 @@ impl Permits {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

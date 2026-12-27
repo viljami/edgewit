@@ -63,3 +63,6 @@ pub fn boolean(text: &str) -> Result<bool, IndexError> {
         ))
     })
 }
+
+#[cfg(test)]
+mod tests;

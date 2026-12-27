@@ -193,3 +193,6 @@ impl Throttling {
         format!("Request throttled: {who} {why}.")
     }
 }
+
+#[cfg(test)]
+mod tests;

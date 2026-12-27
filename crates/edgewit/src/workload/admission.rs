@@ -263,3 +263,6 @@ impl Joined {
         Err(refused(group.throttling.refusal(&who, breach)))
     }
 }
+
+#[cfg(test)]
+mod tests;

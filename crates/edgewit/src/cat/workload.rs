@@ -270,3 +270,6 @@ pub async fn of_group_on_node(
 ) -> Result<Response, Response> {
     answer(&state, (&uri, &query), (Some(&node), Some(&group))).await
 }
+
+#[cfg(test)]
+mod tests;

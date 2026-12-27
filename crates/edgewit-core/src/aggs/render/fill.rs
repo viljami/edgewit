@@ -125,3 +125,6 @@ fn stuck(agg: &Agg, key: f64) -> IndexError {
     ))
     .in_reduce()
 }
+
+#[cfg(test)]
+mod tests;
