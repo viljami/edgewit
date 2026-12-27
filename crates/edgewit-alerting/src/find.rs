@@ -5,10 +5,12 @@ use serde_json::{Value, json};
 use crate::{Refusal, alert::State};
 
 /// The parameters of a request.
-struct Params<'a>(&'a [(String, String)]);
+pub struct Params<'a>(pub &'a [(String, String)]);
 
 impl<'a> Params<'a> {
-    fn text(&self, name: &str) -> Option<&'a str> {
+    /// The parameter `name`, unless it is empty.
+    #[must_use]
+    pub fn text(&self, name: &str) -> Option<&'a str> {
         let found = self.0.iter().find(|(known, _)| known == name);
         found
             .map(|(_, value)| value.as_str())
@@ -26,7 +28,11 @@ impl<'a> Params<'a> {
     }
 
     /// The search for what `filter` says, sorted by the field `by` unless `sortString` names one.
-    fn search(&self, filter: &[Value], by: &str) -> Result<Value, Refusal> {
+    ///
+    /// # Errors
+    ///
+    /// `size` or `startIndex` is no number.
+    pub fn search(&self, filter: &[Value], by: &str) -> Result<Value, Refusal> {
         let by = self.text("sortString").unwrap_or(by);
         let mut order = json!({"order": self.text("sortOrder").unwrap_or("asc")});
         if let Some(missing) = self.text("missing") {
@@ -43,7 +49,8 @@ impl<'a> Params<'a> {
     }
 
     /// Those with all words of `searchString` in `fields`.
-    fn words(&self, fields: &[&str]) -> Option<Value> {
+    #[must_use]
+    pub fn words(&self, fields: &[&str]) -> Option<Value> {
         let text = self.text("searchString")?;
         Some(json!({"query_string": {
             "query": text,

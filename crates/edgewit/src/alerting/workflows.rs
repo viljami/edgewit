@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 
 use super::{
     Params,
+    kept::OF_MONITORS,
     monitors::{
         WRITE_PARAMS,
         checks::{self, authorized},
@@ -287,6 +288,7 @@ pub async fn execute(
         api: &*state.node.alerting.api()?,
         user: user.as_ref(),
         is_dry,
+        shelf: &OF_MONITORS,
     };
     let sequence = on.workflow((&id, stored.version), &workflow);
     let answer = sequence.at(end.unwrap_or_else(now_millis)).await;

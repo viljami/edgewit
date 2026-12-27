@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use axum::{Router, http::Method};
 use edgewit_alerting::{
-    alert::{self, Alert, OPEN},
+    alert::{self, Alert},
     documents::{
         finding::{self, Finding},
         position::{self, Positions},
@@ -13,24 +13,33 @@ use edgewit_alerting::{
 use edgewit_core::engine::Engine;
 use serde_json::{Value, json};
 
-use super::history_at;
+use super::{OF_MONITORS, Shelf, history_at};
 use crate::internal::{Failed, send};
 
 /// The lines of the `_bulk`, and the indices they need with their settings and mappings.
-#[derive(Default)]
 pub struct Lines {
+    shelf: &'static Shelf,
     text: String,
     indices: BTreeMap<String, Value>,
 }
 
 impl Lines {
+    /// None yet. The alerts and findings are for `shelf`.
+    pub fn on(shelf: &'static Shelf) -> Self {
+        Self {
+            shelf,
+            text: String::new(),
+            indices: BTreeMap::new(),
+        }
+    }
+
     /// The alerts `after` that were not `before`; those that are over move into the history.
     pub fn alerts(&mut self, before: &[Alert], after: &[Alert], now: i64) -> Result<(), Failed> {
         for alert in after.iter().filter(|alert| !before.contains(alert)) {
-            let mut index = OPEN.to_owned();
+            let mut index = self.shelf.open.to_owned();
             if alert.is_over() {
-                self.remove(OPEN, &alert.id);
-                index = history_at(alert::HISTORY, now);
+                self.remove(self.shelf.open, &alert.id);
+                index = history_at(self.shelf.history, now);
             }
             let document = serde_json::to_value(alert).map_err(Failed::without_answer)?;
             self.put(&index, alert::index, &alert.id, &document);
@@ -39,7 +48,7 @@ impl Lines {
     }
 
     pub fn findings(&mut self, findings: &[Finding], now: i64) {
-        let index = history_at(finding::HISTORY, now);
+        let index = history_at(self.shelf.findings, now);
         for finding in findings {
             self.put(&index, finding::index, &finding.id, &finding.body);
         }
@@ -97,6 +106,13 @@ impl Lines {
         errors
             .next()
             .map_or(Ok(()), |error| Err(Failed::without_answer(error)))
+    }
+}
+
+impl Default for Lines {
+    /// Those of monitors.
+    fn default() -> Self {
+        Self::on(&OF_MONITORS)
     }
 }
 

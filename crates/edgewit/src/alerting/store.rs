@@ -14,7 +14,10 @@ use edgewit_security::user::User;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{error::OpenSearchError, indices::blocking, state::AppState};
+use super::PATH;
+use crate::{
+    cluster::route::changing_state, error::OpenSearchError, indices::blocking, state::AppState,
+};
 
 /// The file, below `data_dir`.
 pub const FILE: &str = "_alerting/monitors.json";
@@ -31,6 +34,12 @@ pub struct Monitors {
     /// The workflows by their ids (ADR 0354).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub workflows: BTreeMap<String, Stored>,
+    /// The detectors of security analytics by their ids (ADR 0423): monitors that hold documents against rules.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub detectors: BTreeMap<String, Stored>,
+    /// Those rules by their ids.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rules: BTreeMap<String, StoredRule>,
 }
 
 impl Monitors {
@@ -43,7 +52,17 @@ impl Monitors {
     }
 }
 
-/// A monitor or a workflow.
+/// A Sigma rule.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredRule {
+    pub version: u64,
+    pub seq_no: u64,
+    pub log_type: String,
+    /// The YAML that somebody wrote.
+    pub text: String,
+}
+
+/// A monitor, a workflow or a detector.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stored {
     pub version: u64,
@@ -96,35 +115,38 @@ pub async fn read(state: &AppState) -> Result<Monitors, OpenSearchError> {
     blocking(move || Ok(load(&node.data_dir)?)).await
 }
 
-/// Applies `edit` to the monitors, stores them, and answers what `edit` does.
+/// Applies `edit` to the monitors, stores them, publishes them to the cluster, and answers what `edit` does. The request
+/// must not hold the metadata lock: what it did before, such as noting where a new monitor starts, needs it too.
 ///
 /// # Errors
 ///
 /// Those of `edit`, and a 400 when the monitors get too large.
-pub async fn change<T: Send + 'static>(
+pub async fn change<T: Send + 'static, E>(
     state: &AppState,
-    edit: impl FnOnce(&mut Monitors) -> Result<T, Refusal> + Send + 'static,
-) -> Result<T, OpenSearchError> {
+    edit: impl FnOnce(&mut Monitors) -> Result<T, E> + Send + 'static,
+) -> Result<T, OpenSearchError>
+where
+    OpenSearchError: From<E>,
+{
     let node = Arc::clone(&state.node);
-    let answer = blocking(move || {
+    let changed = blocking(move || {
         let file = node.alerting.file.lock();
         let _file = file.unwrap_or_else(PoisonError::into_inner);
         let mut monitors = load(&node.data_dir)?;
         let before = bytes_of(&monitors)?.len();
         let answer = match edit(&mut monitors) {
             Ok(answer) => answer,
-            Err(refusal) => return Ok(Err(refusal)),
+            Err(refusal) => return Ok(Err(OpenSearchError::from(refusal))),
         };
         let bytes = bytes_of(&monitors)?;
         if bytes.len() > MAX_BYTES.max(before) {
             let reason = format!("All monitors together would have more than {MAX_BYTES} bytes");
-            return Ok(Err(Refusal::bad(reason)));
+            return Ok(Err(Refusal::bad(reason).into()));
         }
         write(&node.data_dir, &bytes)?;
         Ok(Ok(answer))
-    })
-    .await?;
-    answer.map_err(OpenSearchError::from)
+    });
+    changing_state(state, PATH, async { changed.await? }).await
 }
 
 #[cfg(test)]

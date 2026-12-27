@@ -1,6 +1,6 @@
 //! The API of the monitors: `_plugins/_alerting/monitors`.
 
-pub(super) mod checks;
+pub(crate) mod checks;
 
 use axum::{
     Extension,
@@ -24,7 +24,9 @@ use serde_json::{Value, json};
 use checks::{authorized, begin, requested};
 
 use super::{
-    Params, parse,
+    Params,
+    kept::OF_MONITORS,
+    parse,
     run::On,
     store::{self, Monitors, Stored},
 };
@@ -391,6 +393,7 @@ async fn run(
         api: &api,
         user,
         is_dry: params::boolean(query, "dryrun")?.unwrap_or(false),
+        shelf: &OF_MONITORS,
     };
     let answer = on
         .monitor(id, monitor)

@@ -52,13 +52,13 @@ impl Alerting {
     /// # Errors
     ///
     /// The job has not started yet, or has ended.
-    fn api(&self) -> Result<Arc<Router>, OpenSearchError> {
+    pub(crate) fn api(&self) -> Result<Arc<Router>, OpenSearchError> {
         let api = self.api.get().and_then(Weak::upgrade);
         api.ok_or_else(|| OpenSearchError::illegal_argument("alerting is not ready on this node"))
     }
 
     /// What to lock while the alerts of the monitor `id` change.
-    fn busy(&self, id: &str) -> Arc<AsyncMutex<()>> {
+    pub(crate) fn busy(&self, id: &str) -> Arc<AsyncMutex<()>> {
         let mut busy = self.busy.lock().unwrap_or_else(PoisonError::into_inner);
         Arc::clone(busy.entry(id.to_owned()).or_default())
     }
@@ -71,8 +71,11 @@ impl Alerting {
 
     /// Forgets the monitors that are not in `known`.
     fn forget(&self, known: &store::Monitors) {
-        let is_known =
-            |id: &String| known.monitors.contains_key(id) || known.workflows.contains_key(id);
+        let is_known = |id: &String| {
+            known.monitors.contains_key(id)
+                || known.workflows.contains_key(id)
+                || known.detectors.contains_key(id)
+        };
         let mut busy = self.busy.lock().unwrap_or_else(PoisonError::into_inner);
         busy.retain(|id, _| is_known(id));
         let mut ran = self.ran.lock().unwrap_or_else(PoisonError::into_inner);
@@ -120,7 +123,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
 }
 
 /// The JSON of a request's body.
-fn parse(body: &[u8]) -> Result<Value, OpenSearchError> {
+pub(crate) fn parse(body: &[u8]) -> Result<Value, OpenSearchError> {
     if body.is_empty() {
         return Err(IndexError::parse("request body is required").into());
     }
