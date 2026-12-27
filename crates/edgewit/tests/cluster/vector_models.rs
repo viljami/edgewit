@@ -45,11 +45,6 @@ async fn every_node_knows_a_trained_model() {
     let made = cluster.call(follower, Method::PUT, "/open-use", Some(&waiting));
     assert_eq!(made.await.0, StatusCode::OK);
 
-    let nodes = cluster.get(follower, "/_nodes").await;
-    let nodes = nodes["nodes"].as_object().unwrap().iter();
-    let ids = nodes.map(|(id, node)| (node["name"].as_str().unwrap().to_owned(), id.clone()));
-    let ids: BTreeMap<String, String> = ids.collect();
-
     // Who trains needs the right to read the vectors.
     cluster.auth = Some(secured::login("uhura"));
     let train = format!("{PATH}/m/_train");
@@ -59,19 +54,6 @@ async fn every_node_knows_a_trained_model() {
         .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{answer}");
     let open = training("open-vectors");
-    // Only data nodes can be preferred.
-    for (name, expected) in [
-        ("c1", StatusCode::BAD_REQUEST),
-        ("nobody", StatusCode::BAD_REQUEST),
-        ("n1", StatusCode::OK),
-    ] {
-        let node = ids.get(name).map_or(name, String::as_str);
-        let path = format!("{PATH}/of-{name}/_train?preference={node}");
-        let (status, answer) = cluster
-            .call(follower, Method::POST, &path, Some(&open))
-            .await;
-        assert_eq!(status, expected, "{name}: {answer}");
-    }
     let (status, answer) = cluster
         .call(follower, Method::POST, &train, Some(&open))
         .await;
@@ -132,7 +114,7 @@ async fn every_node_knows_a_trained_model() {
     let trained = nodes
         .filter_map(|node| node["training_requests"].as_u64())
         .sum::<u64>();
-    assert_eq!(trained, 2, "{told}");
+    assert_eq!(trained, 1, "{told}");
     let (status, answer) = cluster.call(follower, Method::DELETE, &path, None).await;
     assert_eq!(status, StatusCode::CONFLICT, "{answer}");
     let (status, _) = cluster
@@ -143,4 +125,31 @@ async fn every_node_knows_a_trained_model() {
     assert_eq!(status, StatusCode::OK, "{answer}");
     let (status, _) = cluster.call(follower, Method::GET, &path, None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_data_nodes_can_be_preferred() {
+    let cluster = Cluster::start().await;
+    let follower = cluster.follower().await;
+    let field = json!({"type": "knn_vector", "dimension": 2});
+    let body = index(&field, 1);
+    let made = cluster.call(follower, Method::PUT, "/open-vectors", Some(&body));
+    assert_eq!(made.await.0, StatusCode::OK);
+    let open = training("open-vectors");
+    let nodes = cluster.get(follower, "/_nodes").await;
+    let nodes = nodes["nodes"].as_object().unwrap().iter();
+    let ids = nodes.map(|(id, node)| (node["name"].as_str().unwrap().to_owned(), id.clone()));
+    let ids: BTreeMap<String, String> = ids.collect();
+    for (name, expected) in [
+        ("c1", StatusCode::BAD_REQUEST),
+        ("nobody", StatusCode::BAD_REQUEST),
+        ("n1", StatusCode::OK),
+    ] {
+        let node = ids.get(name).map_or(name, String::as_str);
+        let path = format!("{PATH}/of-{name}/_train?preference={node}");
+        let (status, answer) = cluster
+            .call(follower, Method::POST, &path, Some(&open))
+            .await;
+        assert_eq!(status, expected, "{name}: {answer}");
+    }
 }
