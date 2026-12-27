@@ -39,7 +39,7 @@ tidies:
     - index_patterns: ["copies-*"]
       allowed_actions: [crud, create_index]
 moves:
-  cluster_permissions: [cluster_composite_ops, "indices:data/write/reindex", "cluster:admin/ingest/pipeline/*", "cluster:admin/upload_geojson_action", "restapi:admin/ssl/certs/*"]
+  cluster_permissions: [cluster_composite_ops, "indices:data/write/reindex", "cluster:admin/ingest/pipeline/*", "cluster:admin/upload_geojson_action", "cluster:admin/knn_*", "restapi:admin/ssl/certs/*"]
   index_permissions:
     - index_patterns: ["inbox", "open-*"]
       allowed_actions: [crud, create_index]

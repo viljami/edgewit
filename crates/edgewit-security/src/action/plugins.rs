@@ -69,6 +69,17 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
             ("DELETE", [_]) => "cluster:admin/opendistro/asynchronous_search/delete",
             _ => UNCLASSIFIED,
         }]),
+        ["_knn", "models", rest @ ..] => cluster(match (method, rest) {
+            ("GET" | "HEAD" | "POST", ["_search"]) => &["cluster:admin/knn_search_model_action"],
+            ("POST", ["_train"] | [_, "_train"]) => &[
+                "cluster:admin/knn_training_job_router_action",
+                "cluster:admin/knn_training_job_route_decision_info_action",
+                "cluster:admin/knn_training_model_action",
+            ],
+            ("GET" | "HEAD", [_]) => &["cluster:admin/knn_get_model_action"],
+            ("DELETE", [_]) => &["cluster:admin/knn_delete_model_action"],
+            _ => &[UNCLASSIFIED],
+        }),
         ["_knn", "warmup", _] => cluster(&["cluster:admin/knn_warmup_action"]),
         ["_knn", "stats", ..] | ["_knn", _, "stats", ..] => {
             cluster(&["cluster:admin/knn_stats_action"])

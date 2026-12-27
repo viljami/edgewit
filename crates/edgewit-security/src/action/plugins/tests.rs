@@ -406,6 +406,11 @@ fn memory_containers_need_permissions(
 #[case::clear_cache("POST", "clear_cache/logs", "cluster:admin/clear_cache_action")]
 #[case::stats("GET", "stats", "cluster:admin/knn_stats_action")]
 #[case::one_stat_of_nodes("GET", "n1/stats/hit_count", "cluster:admin/knn_stats_action")]
+#[case::models("GET", "models/_search", "cluster:admin/knn_search_model_action")]
+#[case::search_models("POST", "models/_search", "cluster:admin/knn_search_model_action")]
+#[case::model("GET", "models/m", "cluster:admin/knn_get_model_action")]
+#[case::remove_model("DELETE", "models/m", "cluster:admin/knn_delete_model_action")]
+#[case::unknown("PUT", "models/m", UNCLASSIFIED)]
 fn vectors_need_permissions(
     #[case] method: &str,
     #[case] endpoint: &str,
@@ -413,4 +418,17 @@ fn vectors_need_permissions(
 ) {
     let path = format!("/_plugins/_knn/{endpoint}");
     assert_eq!(classify(method, &path), cluster(&[action]));
+}
+
+#[rstest]
+#[case::without_id("models/_train")]
+#[case::with_id("models/m/_train")]
+fn training_needs_all_permissions_of_opensearchs_steps(#[case] endpoint: &str) {
+    let needed = cluster(&[
+        "cluster:admin/knn_training_job_router_action",
+        "cluster:admin/knn_training_job_route_decision_info_action",
+        "cluster:admin/knn_training_model_action",
+    ]);
+    let path = format!("/_plugins/_knn/{endpoint}");
+    assert_eq!(classify("POST", &path), needed);
 }

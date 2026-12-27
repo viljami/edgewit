@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::Options;
 use crate::{
     analysis::params,
+    document,
     error::{ErrorKind, IndexError},
     vector::{
         DataType, Space,
@@ -17,8 +18,10 @@ use crate::{
 };
 
 mod method;
+mod model;
 
 pub use method::Method;
+use model::OfModel;
 
 /// What a field name may not have.
 const FORBIDDEN: [char; 10] = [' ', '"', '*', '\\', '<', '|', ',', '>', '/', '?'];
@@ -30,7 +33,7 @@ const COMPRESSION_LEVELS: [&str; 6] = ["1x", "2x", "4x", "8x", "16x", "32x"];
 /// The levels of compression that a sketch serves. The others leave so much of a vector that comparing it whole is as good.
 const SKETCHED: [&str; 3] = ["8x", "16x", "32x"];
 
-pub(super) const ENGINES: [&str; 3] = ["faiss", "lucene", "nmslib"];
+pub const ENGINES: [&str; 3] = ["faiss", "lucene", "nmslib"];
 
 /// The most dimensions that OpenSearch's engines take.
 const MAX_DIMENSION: usize = 16_000;
@@ -49,9 +52,12 @@ pub enum SearchedBy {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KnnField {
     /// 0 until it is given.
-    pub dimension: usize,
+    dimension: usize,
     #[serde(default)]
-    pub data_type: DataType,
+    data_type: DataType,
+    /// The trained model that says what the field does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model: Option<OfModel>,
     /// As given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     space_type: Option<String>,
@@ -68,9 +74,26 @@ pub struct KnnField {
 }
 
 impl KnnField {
+    /// How many dimensions its vectors have.
+    #[must_use]
+    pub fn dimension(&self) -> usize {
+        self.trained()
+            .map_or(self.dimension, |model| model.dimension)
+    }
+
+    /// What the numbers of its vectors are.
+    #[must_use]
+    pub fn data_type(&self) -> DataType {
+        self.trained()
+            .map_or(self.data_type, |model| model.data_type)
+    }
+
     /// How the nearness of its vectors is measured.
     #[must_use]
     pub fn space(&self) -> Space {
+        if let Some(model) = self.trained() {
+            return model.space;
+        }
         let of_method = self.method.as_ref().and_then(|method| method.space);
         let own = self.space_type.as_deref().and_then(Space::named);
         of_method
@@ -82,6 +105,9 @@ impl KnnField {
     /// that ask for it with `mode` or `compression_level`. [`Self::bind`] sees to it that sketches can tell its distances.
     #[must_use]
     pub fn is_sketched(&self) -> bool {
+        if let Some(model) = self.trained() {
+            return model.sketched;
+        }
         match self.compression_level.as_deref() {
             None => self.mode.as_deref() == Some("on_disk"),
             Some(level) => SKETCHED.contains(&level),
@@ -108,9 +134,14 @@ impl KnnField {
     ///
     /// # Errors
     ///
-    /// Those of [`read::document`], and OpenSearch's for a vector without a direction in a space that compares directions.
+    /// Those of [`read::document`], and OpenSearch's for a vector without a direction in a space that compares directions
+    /// and for a field whose model is not trained.
     pub fn read(&self, path: &str, value: &Value) -> Result<Vec<f32>, Refusal> {
-        let vector = read::document(path, (self.data_type, self.dimension), value)?;
+        self.ready().map_err(|cause| Refusal {
+            cause: cause.into(),
+            shown: Some(document::preview(value)),
+        })?;
+        let vector = read::document(path, (self.data_type(), self.dimension()), value)?;
         if self.space() == Space::Cosine && self.searched_by == SearchedBy::Nearness {
             has_direction(&vector).map_err(|cause| Refusal {
                 cause: cause.into(),
@@ -145,7 +176,7 @@ impl KnnField {
         let text = params::text(value);
         match param {
             "dimension" => self.dimension = dimension(name, &text)?,
-            "data_type" => self.data_type = data_type(&text)?,
+            "data_type" => self.data_type = data_type_named(&text)?,
             "space_type" => {
                 self.space_type = (text != "undefined").then_some(text);
                 self.space_type.as_deref().map(space_named).transpose()?;
@@ -165,11 +196,7 @@ impl KnnField {
                 )));
             }
             "method" => self.method = Some(Method::parse(value)?),
-            "model_id" => {
-                return Err(IndexError::mapper_parsing(format!(
-                    "[model_id] on field [{name}] is not supported by Edgewit, which has no trained models"
-                )));
-            }
+            "model_id" => self.model = Some(OfModel::named(text)),
             "index" if value.is_null() => {}
             // Only the values that are no default are shown.
             "index" | "doc_values" | "store" => {
@@ -201,7 +228,8 @@ impl KnnField {
                  '?']. Provided field name=[{name}] had a disallowed character [{bad}]"
             )));
         }
-        if self.dimension == 0 {
+        self.check_model(name)?;
+        if self.dimension == 0 && self.model.is_none() {
             return Err(IndexError::illegal_argument(format!(
                 "Dimension value missing for vector: {name}"
             )));
@@ -218,7 +246,7 @@ impl KnnField {
         self.searched_by = by;
         let is_tuned = self.mode.is_some() || self.compression_level.is_some();
         if by == SearchedBy::Scripts {
-            if self.method.is_some() {
+            if self.method.is_some() || self.model.is_some() {
                 return Err(IndexError::illegal_argument(
                     "Cannot set modelId or method parameters when index.knn setting is false",
                 ));
@@ -226,6 +254,14 @@ impl KnnField {
             if is_tuned {
                 return Err(IndexError::mapper_parsing(format!(
                     "Compression and mode can not be specified in a flat mapping configuration for field: {name}"
+                )));
+            }
+            return Ok(());
+        }
+        if self.model.is_some() {
+            if is_tuned {
+                return Err(IndexError::mapper_parsing(format!(
+                    "Compression and mode can not be specified in a model mapping configuration for field: {name}"
                 )));
             }
             return Ok(());
@@ -299,9 +335,11 @@ impl KnnField {
         let shown =
             |given: &Option<String>, none: &str| given.as_deref().unwrap_or(none).to_owned();
         let method = self.method.as_ref().map(|method| method.name.clone());
+        let model = self.model.as_ref().map(|model| model.id.clone());
         vec![
             ("dimension", self.dimension.to_string()),
             ("data_type", self.data_type.name().to_uppercase()),
+            ("model_id", shown(&model, "null")),
             ("method", shown(&method, "null")),
             ("mode", shown(&self.mode, "null")),
             ("compression_level", shown(&self.compression_level, "")),
@@ -324,7 +362,9 @@ impl KnnField {
             "doc_values",
             (self.searched_by == SearchedBy::Scripts).then_some(true.into()),
         );
-        show("dimension", Some(self.dimension.into()));
+        let model = self.model.as_ref().map(|model| model.id.as_str());
+        show("model_id", model.map(Value::from));
+        show("dimension", model.is_none().then(|| self.dimension.into()));
         let data_type =
             (self.data_type != DataType::Float).then(|| self.data_type.name().to_uppercase());
         show("data_type", data_type.map(Value::from));
@@ -390,7 +430,12 @@ fn dimension(name: &str, text: &str) -> Result<usize, IndexError> {
     })
 }
 
-fn data_type(text: &str) -> Result<DataType, IndexError> {
+/// What the numbers of vectors are, by the name that a mapping has for it.
+///
+/// # Errors
+///
+/// OpenSearch's for another name.
+pub fn data_type_named(text: &str) -> Result<DataType, IndexError> {
     let is_it = |(name, _): &&(&str, DataType)| text.eq_ignore_ascii_case(name);
     let spelled = DataType::NAMES.iter().find(is_it);
     spelled.map(|(_, data_type)| *data_type).ok_or_else(|| {
@@ -402,7 +447,12 @@ fn data_type(text: &str) -> Result<DataType, IndexError> {
     })
 }
 
-fn space_named(name: &str) -> Result<Space, IndexError> {
+/// How nearness is measured, by the name that a mapping has for it.
+///
+/// # Errors
+///
+/// OpenSearch's for another name.
+pub fn space_named(name: &str) -> Result<Space, IndexError> {
     Space::named(name).ok_or_else(|| {
         let names: Vec<&str> = Space::ALL.into_iter().map(Space::name).collect();
         IndexError::illegal_argument(format!(

@@ -20,6 +20,7 @@ pub const FILES: &[&str] = &[
     edgewit_core::ingest::store::FILE,
     edgewit_core::search_pipeline::store::FILE,
     edgewit_core::synonyms::FILE,
+    edgewit_core::vector_models::FILE,
 ];
 
 /// Copies the global state files under `data_dir` into `snapshot`.

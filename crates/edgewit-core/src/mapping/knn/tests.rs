@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 
 use insta::assert_snapshot;
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{create_body::CreateBody, mapping::MappingUpdate};
@@ -247,7 +248,7 @@ fn without_index_knn_only_scripts_search_it() {
     {"compression_level":"4x"}
       refused: Compression and mode can not be specified in a flat mapping configuration for field: v
     {"model_id":"m"}
-      refused: [model_id] on field [v] is not supported by Edgewit, which has no trained models
+      refused: Cannot specify both a modelId and dimension in the mapping: v
     "#);
 }
 
@@ -257,6 +258,42 @@ fn a_dimension_is_needed() {
         mapped(&json!({"type": "knn_vector"}), true).unwrap_err(),
         "Failed to parse mapping [_doc]: Dimension value missing for vector: v"
     );
+}
+
+/// What becomes of a field that names a model.
+#[rstest]
+#[case::alone(json!({"model_id": "m"}), Ok(json!({"model_id": "m"})))]
+#[case::a_number(json!({"model_id": 3}), Ok(json!({"model_id": "3"})))]
+#[case::empty(json!({"model_id": ""}), Ok(json!({"model_id": ""})))]
+#[case::data_type(json!({"model_id": "m", "data_type": "byte"}), Ok(json!({"model_id": "m", "data_type": "BYTE"})))]
+#[case::nothing(
+    json!({"model_id": null, "dimension": 4}),
+    Err("[model_id] on mapper [v] of type [knn_vector] must not have a [null] value")
+)]
+#[case::method(
+    json!({"model_id": "m", "method": {"name": "hnsw"}}),
+    Err("Method and model can not be both specified in the mapping: v")
+)]
+#[case::space(
+    json!({"model_id": "m", "space_type": "l2"}),
+    Err("TopLevel Space type and model can not be both specified in the mapping")
+)]
+#[case::mode(
+    json!({"model_id": "m", "mode": "on_disk"}),
+    Err("Compression and mode can not be specified in a model mapping configuration for field: v")
+)]
+#[case::level(
+    json!({"model_id": "m", "compression_level": "2x"}),
+    Err("Compression and mode can not be specified in a model mapping configuration for field: v")
+)]
+fn a_model_says_what_vectors_are(#[case] mut field: Value, #[case] expected: Result<Value, &str>) {
+    field["type"] = "knn_vector".into();
+    let expected = expected.map(|mut shown| {
+        shown["type"] = "knn_vector".into();
+        shown
+    });
+    let expected = expected.map_err(|why| format!("Failed to parse mapping [_doc]: {why}"));
+    assert_eq!(mapped(&field, true), expected);
 }
 
 #[test]

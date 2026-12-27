@@ -22,7 +22,9 @@ pub use feature::is_feature;
 use field::parse_field;
 pub(crate) use given::java_class;
 pub use join::Join;
-pub use knn::{KnnField, SearchedBy, has_direction, has_length};
+pub use knn::{
+    ENGINES, KnnField, Method, SearchedBy, data_type_named, has_direction, has_length, space_named,
+};
 pub use malformed::Skips;
 pub use options::Options;
 pub use relation::Relation;

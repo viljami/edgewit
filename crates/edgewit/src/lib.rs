@@ -140,6 +140,7 @@ pub mod transforms;
 pub mod ubi;
 pub mod update;
 pub mod update_by_query;
+pub mod vector_models;
 pub mod voting;
 pub mod weighted;
 pub mod wildcards;
@@ -375,7 +376,7 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     let router = relevance::routes(ltr::routes(detectors::routes(decommission::routes(
         weighted::routes(router),
     ))));
-    let router = security_analytics::routes(nodes::routes::routes(router));
+    let router = security_analytics::routes(vector_models::routes(nodes::routes::routes(router)));
     cat::routes::routes(ml::routes(transforms::routes(alerting::routes(
         notifications::routes(observability::routes(geojson::routes(ip2geo::routes(
             forward::routes(ccr::routes(router)),

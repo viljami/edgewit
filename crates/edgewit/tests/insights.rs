@@ -135,6 +135,30 @@ async fn each_kind_of_search_counts() {
     );
 }
 
+/// The searches of a `_msearch` run one after another on one thread, and each has its own cost.
+#[tokio::test]
+async fn a_search_of_several_costs_what_it_would_alone() {
+    let server = indexed().await;
+    for _ in 0..2 {
+        let alone = server.post("/i/_search").json(&json!({"size": 1}));
+        alone.await.assert_status_ok();
+    }
+    let several = "{}\n{\"size\":2}\n{}\n{\"size\":1}\n";
+    let several = server.post("/i/_msearch").text(several);
+    let several = several.content_type("application/json");
+    several.await.assert_status_ok();
+
+    let mut records = top(&server, "").await;
+    records.retain(|record| record["source"] == "{\"size\":1}");
+    assert_eq!(records.len(), 3);
+    let cost = |record: &Value, metric: &str| record["measurements"][metric]["number"].as_u64();
+    let bytes: Vec<Option<u64>> = records.iter().map(|one| cost(one, "memory")).collect();
+    assert_eq!(bytes, [bytes[0]; 3]);
+    for record in &records {
+        assert!(cost(record, "cpu") > Some(1000), "{record}");
+    }
+}
+
 #[tokio::test]
 async fn a_search_that_finds_no_index_or_shows_its_times_does_not_count() {
     let server = indexed().await;

@@ -77,10 +77,10 @@ impl Limits {
             Metric::Cpu => CPU,
             Metric::Memory => MEMORY,
         };
-        let window = units::given_ms(&settings.value(window)).unwrap_or(5 * MINUTE);
+        let window = units::given_ms(&settings.value(window)).unwrap_or_default();
         Self {
             enabled: settings.is_on(enabled),
-            size: settings.value(size).parse().unwrap_or(10),
+            size: settings.value(size).parse().unwrap_or_default(),
             window: (window / MINUTE).max(1) * MINUTE,
         }
     }
