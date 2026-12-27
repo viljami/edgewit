@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 662,
+	"served": 671,
 	"areas": [
 		{
 			"area": "core",
@@ -90,17 +90,8 @@
 		{
 			"area": "geospatial",
 			"total": 8,
-			"served": 0,
-			"missing": [
-				"GET /_plugins/geospatial/_upload/stats",
-				"POST /_plugins/geospatial/geojson/_upload",
-				"PUT /_plugins/geospatial/geojson/_upload",
-				"GET /_plugins/geospatial/ip2geo/datasource",
-				"DELETE /_plugins/geospatial/ip2geo/datasource/{name}",
-				"GET /_plugins/geospatial/ip2geo/datasource/{name}",
-				"PUT /_plugins/geospatial/ip2geo/datasource/{name}",
-				"PUT /_plugins/geospatial/ip2geo/datasource/{name}/_settings"
-			]
+			"served": 8,
+			"missing": []
 		},
 		{
 			"area": "indices",
@@ -137,10 +128,8 @@
 		{
 			"area": "insights",
 			"total": 1,
-			"served": 0,
-			"missing": [
-				"GET /_insights/top_queries"
-			]
+			"served": 1,
+			"missing": []
 		},
 		{
 			"area": "ism",
