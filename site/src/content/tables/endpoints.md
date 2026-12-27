@@ -232,6 +232,8 @@
 | `/_plugins/_ml/memory/…` | [Conversations](../../guides/answers-from-documents/#a-conversation) and their messages: begin, list, change, search, remove (23.5.0) |
 | `/_plugins/_search_relevance/…`, `/_plugins/ubi/initialize` | [Search experiments](../../guides/search-experiments/): query sets, search configurations, judgments by hand, from clicks and by a language model, experiments that compare or measure searches, their schedules, and `stats` (23.3.0) |
 | `GET`, `POST`, `PUT`, `DELETE /_plugins/_ml/controllers/{id}` | [Limits](../../guides/models/#limit-the-calls) on how often each user calls a model (vNEXT) |
+| `POST /_plugins/_flow_framework/workflow`, `GET`, `PUT`, `DELETE …/workflow/{id}`, `POST …/{id}/_provision`, `…/_deprovision` | [Templates that set things up](../../guides/set-up-in-one-go/): connectors, models, agents, pipelines and indices in one go (vNEXT) |
+| `GET …/workflow/{id}/_status`, `…/workflow/_steps`, `GET`, `POST …/workflow/_search`, `…/workflow/state/_search` | How far a workflow is and what it made, and what the steps need (vNEXT) |
 | `POST /_plugins/_ml/models/_register_meta`, `…/models/{id}/upload_chunk/{number}` | [Models that a client sends in chunks](../../guides/models-inside-edgewit/#sent-by-a-client) (vNEXT) |
 | `POST /_plugins/_ml/models/{id}/_predict/stream`, `…/agents/{id}/_execute/stream` | Answers of [models](../../guides/models/#read-the-answer-while-it-is-written) and [agents](../../guides/agents/#read-along) while they are written (vNEXT) |
 | `GET /_plugins/_ml/stats`, `GET /_plugins/_ml/profile` | [How the models are doing](../../guides/models/#how-the-models-are-doing): calls, failures and how long they take (vNEXT) |

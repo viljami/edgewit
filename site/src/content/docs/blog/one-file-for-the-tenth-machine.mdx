@@ -1,0 +1,89 @@
+---
+title: 'One file for the tenth machine'
+description: 'Edgewit has OpenSearch''s Flow Framework: one template sets up connectors, models, pipelines and indices, and takes them away again.'
+date: 2026-12-28T02:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The first box got its search by hand, with a request for every part and an id copied from each answer into the next. For the tenth box there is now one file, and one request that takes it all away again.'
+---
+
+A workshop has a box with its manuals on it. Somebody made them searchable by meaning, on a quiet afternoon: a connector to the
+model in the cellar, the model, a pipeline that asks the model about each text, and an index that uses the pipeline. The id in each
+answer went into the next request, by hand.
+
+It works. Now nine more workshops want one.
+
+## Write down what depends on what
+
+A template of Flow Framework has the four things as nodes. Each says what it takes from another:
+
+```json
+{
+  "id": "embed",
+  "type": "create_ingest_pipeline",
+  "previous_node_inputs": { "model": "model_id" },
+  "user_inputs": {
+    "pipeline_id": "embed-text",
+    "configurations": {
+      "processors": [ { "text_embedding": { "model_id": "${{ model.model_id }}", "field_map": { "text": "meaning" } } } ]
+    }
+  }
+}
+```
+
+Nobody copies an id any more. Edgewit makes the model first, because the pipeline needs it, and puts its id where the template asks for
+it. [The guide](../../guides/set-up-in-one-go/#write-your-own) has the whole file. Two requests set up a box:
+
+```sh
+curl -X POST localhost:9200/_plugins/_flow_framework/workflow \
+  -H 'Content-Type: application/json' --data-binary @workshop.json
+curl -X POST 'localhost:9200/_plugins/_flow_framework/workflow/<workflow_id>/_provision?wait_for_completion_timeout=60s' \
+  -H 'Content-Type: application/json' -d '{ "key": "'"$MODEL_KEY"'" }'
+```
+
+The key of the model comes with the second request, so the file has no secret and can go into git.
+
+## When it goes wrong
+
+One of the nine boxes already had an index called `manuals`. The answer says which step stopped, and why:
+
+```text
+WorkflowStepException during step index, index [manuals/vdoLm49GhJkZsas-qt8Yhg] already exists
+```
+
+The steps before it are done, and the workflow remembers what they made. So it can also take it away:
+
+```sh
+curl -X POST 'localhost:9200/_plugins/_flow_framework/workflow/<workflow_id>/_deprovision'
+```
+
+```json
+{ "error": "These resources require the allow_delete parameter to deprovision: [pipeline_id tidy]." }
+```
+
+That is on purpose. Pipelines and indices go only when you name them, because documents do not come back. With
+`?allow_delete=tidy` the pipeline goes, the template stays, and after the old index is out of the way the same workflow runs again.
+
+## Or do not write one
+
+For the usual cases there are 16 ready templates, with the names that OpenSearch gives them. You say what should be different:
+
+```sh
+curl -X POST 'localhost:9200/_plugins/_flow_framework/workflow?use_case=hybrid_search&provision=true' \
+  -H 'Content-Type: application/json' -d '{
+  "create_ingest_pipeline.model_id": "<model_id>",
+  "create_index.name": "manuals"
+}'
+```
+
+## Like OpenSearch, with some differences
+
+The requests, the 21 steps and the refusals are those of OpenSearch 3.10.1, and we recorded its answers to compare. Two things
+work differently. Edgewit does the steps one after another, which is slower when several could run at once, and easier to follow when
+one fails. And each step has the rights of the user who asked, so a template cannot make an index that its user may not make.
+
+Five of OpenSearch's templates are not there: two for images and text together, two for agentic search, and one for a model that AWS has
+retired.
+
+All of it comes with Edgewit vNEXT. [Set up in one go](../../guides/set-up-in-one-go/) has the steps, the ready templates and
+how to change a workflow later.

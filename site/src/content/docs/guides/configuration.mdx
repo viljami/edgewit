@@ -381,6 +381,9 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `plugins.ml_commons.mcp_server_enabled` | `false` | Whether there is an [MCP server](../mcp-server/) (23.5.0) |
 | `plugins.ml_commons.memory_feature_enabled`, `plugins.ml_commons.rag_pipeline_feature_enabled` | `true` | Whether there are [conversations, and answers from documents](../answers-from-documents/) (23.5.0) |
 | `plugins.ml_commons.remote_inference.enabled` | `true` | Whether models are called at all (22.0.0) |
+| `plugins.flow_framework.enabled` | `true` | Whether [templates set things up](../set-up-in-one-go/) (vNEXT) |
+| `plugins.flow_framework.max_workflows` | `1000` | How many templates there can be, at most 10000 (vNEXT) |
+| `plugins.flow_framework.max_workflow_steps` | `50` | How many steps each may have, at most 500 (vNEXT) |
 | `cluster.remote.<alias>.*` | none | Remote clusters for [cross-cluster search and replication](../remote-clusters/) |
 
 Any other setting is refused with a 400. So is `indices.recovery.max_bytes_per_sec`: a shard's writes wait while its

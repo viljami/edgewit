@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 707,
+	"served": 719,
 	"areas": [
 		{
 			"area": "core",
@@ -71,21 +71,8 @@
 		{
 			"area": "flow_framework",
 			"total": 12,
-			"served": 0,
-			"missing": [
-				"POST /_plugins/_flow_framework/workflow",
-				"GET /_plugins/_flow_framework/workflow/_search",
-				"POST /_plugins/_flow_framework/workflow/_search",
-				"GET /_plugins/_flow_framework/workflow/_steps",
-				"GET /_plugins/_flow_framework/workflow/state/_search",
-				"POST /_plugins/_flow_framework/workflow/state/_search",
-				"DELETE /_plugins/_flow_framework/workflow/{workflow_id}",
-				"GET /_plugins/_flow_framework/workflow/{workflow_id}",
-				"PUT /_plugins/_flow_framework/workflow/{workflow_id}",
-				"POST /_plugins/_flow_framework/workflow/{workflow_id}/_deprovision",
-				"POST /_plugins/_flow_framework/workflow/{workflow_id}/_provision",
-				"GET /_plugins/_flow_framework/workflow/{workflow_id}/_status"
-			]
+			"served": 12,
+			"missing": []
 		},
 		{
 			"area": "geospatial",
