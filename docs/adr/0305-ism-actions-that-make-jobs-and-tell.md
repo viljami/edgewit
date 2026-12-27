@@ -34,7 +34,7 @@ channel, and roll old data up before they delete it. Edgewit refused such a poli
 - `ism.json` keeps the user of a policy, and which job an index waits for. Older entries read as before.
 - **Documented divergences.** `username` and `password` of a `custom_webhook` are refused, because a policy is shown to everyone who
   may read it and the plugin sends neither. `routing_field` and `target_index_settings` of a rollup are refused, as Edgewit's rollups have
-  neither. `is_hidden: true` for an alias is refused, as everywhere (ADR 0014). An address with an empty `url` is refused when the
+  neither. `is_hidden: true` for an alias was refused until ADR 0366. An address with an empty `url` is refused when the
   policy is written, not when it is used. An empty alias change and empty `aggregations` are a 400, where OpenSearch fails with a
   `null_pointer_exception`. A transform shows its query and
   aggregations as they were written, as everywhere (ADR 0321), where the plugin adds their defaults. The ids of jobs differ, as the
