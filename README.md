@@ -38,7 +38,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **[Alerting](https://viljami.github.io/edgewit/guides/alerting/):** monitors that search on a schedule and tell you when something is wrong, about each
   document that matches a rule, or only when several of them agree (23.5.0), with the API of OpenSearch's plugin.
 - **[Security analytics](https://viljami.github.io/edgewit/guides/security-analytics/):** detectors hold every new log line against
-  [Sigma](https://sigmahq.io/) rules and tell you about failed sign-ins and worse, with the API of OpenSearch's plugin (vNEXT).
+  [Sigma](https://sigmahq.io/) rules, tell you about failed sign-ins and worse, and put together what belongs together, with the API of OpenSearch's plugin (vNEXT).
 - **[Notifications](https://viljami.github.io/edgewit/guides/notifications/):** messages to Slack, Microsoft Teams, Amazon Chime, webhooks and email, with the API
   of OpenSearch's plugin (10.0.0).
 - **[Anomaly detection](https://viljami.github.io/edgewit/guides/anomaly-detection/):** detectors learn what is usual in your measurements and
@@ -123,7 +123,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-cluster` | Cluster state, shard allocation and Raft |
 | `crates/edgewit-security` | Users, roles and permissions as OpenSearch's security plugin has them |
 | `crates/edgewit-alerting`, `crates/edgewit-notifications` | Monitors and alerts, and the messages that tell about them |
-| `crates/edgewit-siem`, `crates/edgewit-sigma` | Security analytics: detectors, and the Sigma rules they hold documents against |
+| `crates/edgewit-siem`, `crates/edgewit-sigma` | Security analytics: detectors, the Sigma rules they hold documents against, and which findings belong together |
 | `crates/edgewit-detector`, `crates/edgewit-forest` | Anomaly detection |
 | `crates/edgewit-transform` | Index transforms |
 | `crates/edgewit-ml`, `crates/edgewit-encoder` | Connectors to models, and models that run inside Edgewit |

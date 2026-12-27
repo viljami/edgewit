@@ -72,7 +72,7 @@ Still missing:
 | k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187), `warmup` and `clear_cache` too (23.9.0, ADR 0363), and `stats` (25.5.0, ADR 0401) |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
 | Flow Framework, live queries, grouping and history of query insights, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric`. The saved objects of observability are done in 25.4.0 (ADR 0398), GeoJSON uploads (ADR 0440) and datasources of `ip2geo` (ADR 0441) in 25.7.0, and workload groups in 25.8.0 (ADR 0410), with their rules (ADR 0411). The top searches of query insights are done too (ADR 0412) |
-| Security analytics: correlations, threat intelligence, rules that come with the server | `_plugins/_security_analytics` | Sigma rules, detectors, findings and alerts are done in vNEXT (ADR 0423) |
+| Security analytics: threat intelligence, rules that come with the server | `_plugins/_security_analytics` | Sigma rules, detectors, findings and alerts (ADR 0423) and correlations (ADR 0424) are done in vNEXT |
 
 ## 6. Security (after M19)
 
