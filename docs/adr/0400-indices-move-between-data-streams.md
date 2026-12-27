@@ -18,7 +18,7 @@ An index that existed before its data stream could only share an alias with it (
 - **Joining hides the index, leaving shows it**, as in OpenSearch (`index.hidden`). An index that left can be deleted.
 - **A role needs `indices:admin/data_stream/modify`** on every stream and every index that the actions name, as in OpenSearch.
 - **A restore puts an index back into its stream** when it keeps its name.
-- **In a cluster every node must run vNEXT first.** An older node would not find an index with a name of its own in its stream.
+- **In a cluster every node must run 25.5.0 first.** An older node would not find an index with a name of its own in its stream.
 
 ## Differences that stay
 

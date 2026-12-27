@@ -172,7 +172,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/logs-web/_search?pretty'
 
 ### Move an index into a stream
 
-An index from before the stream can join it, name and documents unchanged (vNEXT):
+An index from before the stream can join it, name and documents unchanged (25.5.0):
 
 ```sh
 curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_data_stream/_modify -H 'content-type: application/json' -d '{
