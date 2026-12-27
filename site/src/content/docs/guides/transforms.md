@@ -133,7 +133,7 @@ Creating, starting and deleting transforms takes the cluster permission `cluster
 ## Transform or rollup?
 
 Take a **transform** when you want documents about things: customers, devices, days. The target is a plain index. Take a
-**rollup** when you want to keep old measurements in less space and go on asking the same aggregations of them: a rollup
+[**rollup**](../rollups/) when you want to keep old measurements in less space and go on asking the same aggregations of them: a rollup
 index answers searches as if it still had every reading.
 
 Compared with OpenSearch, `scripted_metric` is missing. The other differences are in the
