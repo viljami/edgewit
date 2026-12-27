@@ -1,0 +1,52 @@
+---
+source: crates/edgewit-e2e/tests/compat/memory_sessions.rs
+expression: "Value::Object(kept)"
+---
+{
+  "a blank id": {
+    "created_time": "[time]",
+    "last_updated_time": "[time]",
+    "memory_container_id": "[container]"
+  },
+  "a number": {
+    "created_time": "[time]",
+    "last_updated_time": "[time]",
+    "memory_container_id": "[container]",
+    "summary": "3"
+  },
+  "everything": {
+    "additional_info": {
+      "z": [
+        2
+      ]
+    },
+    "agents": {
+      "x": 1
+    },
+    "created_time": "[time]",
+    "last_updated_time": "[time]",
+    "memory_container_id": "[container]",
+    "metadata": {
+      "a": {
+        "b": 1
+      }
+    },
+    "namespace": {
+      "n": "1",
+      "user_id": "bob"
+    },
+    "summary": "sum"
+  },
+  "no objects": {
+    "created_time": "[time]",
+    "last_updated_time": "[time]",
+    "memory_container_id": "[container]",
+    "metadata": {},
+    "namespace": {}
+  },
+  "nothing": {
+    "created_time": "[time]",
+    "last_updated_time": "[time]",
+    "memory_container_id": "[container]"
+  }
+}

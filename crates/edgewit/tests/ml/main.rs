@@ -22,6 +22,7 @@ mod rerank;
 mod retention;
 mod setup;
 mod sparse;
+mod stats;
 
 const CONNECTORS: &str = "/_plugins/_ml/connectors";
 const MODELS: &str = "/_plugins/_ml/models";

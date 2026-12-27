@@ -42,8 +42,60 @@ async fn a_model_registered_on_one_node_is_called_on_all() {
             "{answer}"
         );
     }
+    every_node_counts(&cluster).await;
     let (status, _) = cluster.call(follower, Method::DELETE, one, None).await;
     assert_eq!(status, StatusCode::OK);
+}
+
+/// Each node called the model once, in vain; whichever is asked, all of them answer.
+async fn every_node_counts(cluster: &Cluster) {
+    let all = cluster.nodes.len();
+    let deploy = "/_plugins/_ml/models/m/_deploy";
+    let (status, answer) = cluster.call(0, Method::POST, deploy, None).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let profile = "/_plugins/_ml/profile/models/m";
+    for at in 0..all {
+        let is_known = |shown: &Value| {
+            let nodes = shown["nodes"].as_object();
+            nodes.is_some_and(|nodes| nodes.len() == all)
+        };
+        cluster.wait(at, profile, is_known).await;
+        let by_model = cluster.get(at, &format!("{profile}?view=model")).await;
+        let nodes = by_model["models"]["m"]["nodes"].as_object();
+        assert_eq!(nodes.map(serde_json::Map::len), Some(all), "{by_model}");
+
+        let shown = cluster.get(at, "/_plugins/_ml/stats").await;
+        assert_eq!(shown["ml_model_count"], 1, "{shown}");
+        assert_eq!(shown.get("_nodes"), None);
+        let nodes = shown["nodes"].as_object().expect("nodes");
+        assert_eq!(nodes.len(), all, "{shown}");
+        for node in nodes.values() {
+            let calls = &node["models"]["m"]["predict"];
+            assert_eq!(
+                calls,
+                &json!({"ml_action_request_count": 1, "ml_action_failure_count": 1}),
+                "{shown}"
+            );
+        }
+        let id = nodes.keys().next().expect("a node");
+        let path = format!("/_plugins/_ml/{id}/stats/ml_failure_count");
+        let one = cluster.get(at, &path);
+        let one = one.await;
+        let named = one["nodes"].as_object().expect("nodes").keys();
+        assert_eq!(named.collect::<Vec<_>>(), [id], "{one}");
+        // A body says which nodes are asked, and the path does not matter then.
+        let body = json!({"target_stat_levels": ["model"], "node_ids": [id]}).to_string();
+        let path = "/_plugins/_ml/nope/stats";
+        let (_, one) = cluster.call(at, Method::GET, path, Some(&body)).await;
+        let named = one["nodes"].as_object().expect("nodes").keys();
+        assert_eq!(named.collect::<Vec<_>>(), [id], "{one}");
+        let none = cluster.get(at, path).await;
+        assert_eq!(none.get("nodes"), None, "{none}");
+        assert_eq!(none["ml_model_count"], 1, "{none}");
+    }
+    let undeploy = "/_plugins/_ml/models/m/_undeploy";
+    let (status, answer) = cluster.call(0, Method::POST, undeploy, None).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
 }
 
 /// Embeds each text as its length.

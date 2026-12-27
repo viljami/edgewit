@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Entry, Message, write};
+use super::{Entry, Message, new_session, write};
 use crate::config::Config;
 
 fn entry(body: &Value) -> Entry {
@@ -122,4 +122,39 @@ fn a_model_reads_who_speaks_first() {
     let messages = [Message::of_user("a \"b\""), Message::of_user("c")];
     let expected = r#"[{"role":"user","content":[{"text":"a \"b\"","type":"text"}]},{"role":"user","content":[{"text":"c","type":"text"}]}]"#;
     assert_eq!(write(messages.iter()), expected);
+}
+
+#[test]
+fn a_session_can_begin_with_what_is_known() {
+    let body = json!({
+        "session_id": "s", "summary": 3, "metadata": {"m": {"n": 1}}, "agents": {"a": 1}, "additional_info": {"b": [2]},
+        "namespace": {"user": "bob", "n": 1}, "owner_id": "me", "other": 1,
+    });
+    let (id, document) = new_session(&body, "box", Some("bob"), 7).expect("a session");
+    assert_eq!(id.as_deref(), Some("s"));
+    assert_eq!(
+        document,
+        json!({
+            "memory_container_id": "box", "owner_id": "bob", "created_time": 7, "last_updated_time": 7,
+            "summary": "3", "metadata": {"m": {"n": 1}}, "agents": {"a": 1}, "additional_info": {"b": [2]},
+            "namespace": {"user": "bob", "n": "1"},
+        })
+    );
+}
+
+#[rstest]
+#[case::nothing(json!({}), json!({}))]
+#[case::a_blank_id(json!({"session_id": " "}), json!({}))]
+#[case::no_objects(json!({"metadata": "x", "namespace": "x"}), json!({"metadata": {}, "namespace": {}}))]
+fn a_session_can_begin_with_little(#[case] body: Value, #[case] mut expected: Value) {
+    let (id, document) = new_session(&body, "box", None, 7).expect("a session");
+    assert_eq!(id, None);
+    for (name, value) in [
+        ("memory_container_id", json!("box")),
+        ("created_time", json!(7)),
+        ("last_updated_time", json!(7)),
+    ] {
+        expected[name] = value;
+    }
+    assert_eq!(document, expected);
 }
