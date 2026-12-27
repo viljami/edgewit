@@ -86,14 +86,21 @@ expression: changed
     }
   ],
   [
+    "DELETE /ID-2/_alias/aID",
+    200,
+    {
+      "acknowledged": true
+    }
+  ],
+  [
     "PUT /ID-3",
     500,
     {
       "error": {
-        "reason": "alias [aID] has is_hidden set to true on indices [ID-1,ID-2] but does not have is_hidden set to true on indices [ID-3]; alias must have the same is_hidden setting on all indices",
+        "reason": "alias [aID] has is_hidden set to true on indices [ID-1] but does not have is_hidden set to true on indices [ID-3]; alias must have the same is_hidden setting on all indices",
         "root_cause": [
           {
-            "reason": "alias [aID] has is_hidden set to true on indices [ID-1,ID-2] but does not have is_hidden set to true on indices [ID-3]; alias must have the same is_hidden setting on all indices",
+            "reason": "alias [aID] has is_hidden set to true on indices [ID-1] but does not have is_hidden set to true on indices [ID-3]; alias must have the same is_hidden setting on all indices",
             "type": "illegal_state_exception"
           }
         ],
@@ -118,9 +125,6 @@ expression: changed
       },
       "ID-2": {
         "aliases": {
-          "aID": {
-            "is_hidden": true
-          },
           "bID": {
             "is_hidden": true
           }
