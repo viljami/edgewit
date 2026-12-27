@@ -88,7 +88,7 @@ PUT /interfaces
 
 Queries, sorts and bucket keys compare every digit: `{"term": {"octets": 18446744073709551614}}` does not find 18446744073709551615.
 Metrics such as `sum` and `max` answer with a double, which keeps about 16 digits, and with its text beside it, such as
-`"value_as_string": "1.8446744073709552E19"` (vNEXT).
+`"value_as_string": "1.8446744073709552E19"` (24.0.0).
 
 Send the largest numbers as strings (`"18446744073709551615"`) if your client reads JSON numbers as doubles, as JavaScript does.
 
@@ -779,7 +779,7 @@ words in such a field with [`highlight`](../highlighting/), give it `"store": tr
 
 ## Stored fields
 
-An application written for a field with `"store": true` reads it from `fields`, not from `_source`. That works since vNEXT:
+An application written for a field with `"store": true` reads it from `fields`, not from `_source`. That works since 24.0.0:
 
 ```bash
 curl 'localhost:9200/articles/_search' -H 'content-type: application/json' -d '{
