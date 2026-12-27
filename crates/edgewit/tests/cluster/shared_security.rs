@@ -36,7 +36,8 @@ fn through_the_api(dir: &Path) -> Vec<(String, String)> {
         (
             "roles.yml",
             "roles",
-            "keeper:\n  cluster_permissions: [\"restapi:admin/allowlist\"]\n".to_owned(),
+            "keeper:\n  cluster_permissions: [\"restapi:admin/allowlist\", \"restapi:admin/config/update\"]\n"
+                .to_owned(),
         ),
         (
             "roles_mapping.yml",
@@ -158,6 +159,41 @@ async fn every_node_answers_only_what_is_allowed() {
     assert_eq!(refused, vec![StatusCode::FORBIDDEN; count]);
     let nodes = cluster.get(coordinator, "/_nodes/stats").await;
     assert_eq!(nodes["_nodes"]["successful"], count, "{nodes}");
+}
+
+/// The Dashboards settings that the REST API changed are one of the shared files (ADR 0421).
+#[tokio::test(flavor = "multi_thread")]
+async fn every_node_has_the_changed_dashboards_settings() {
+    let admin = login("admin", "test-password");
+    let cluster = Cluster::start_as(through_the_api, Some(admin)).await;
+    let path = "/_plugins/_security/api/tenancy/config";
+    let change = json!({"multitenancy_enabled": false}).to_string();
+    let (status, answer) = cluster.call(1, Method::PUT, path, Some(&change)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    for at in 0..cluster.nodes.len() {
+        let info = cluster.get(at, "/_plugins/_security/dashboardsinfo").await;
+        assert_eq!(info["multitenancy_enabled"], false, "{at}: {info}");
+    }
+}
+
+/// How users sign in is one of the shared files too (ADR 0422).
+#[tokio::test(flavor = "multi_thread")]
+async fn every_node_signs_users_in_the_changed_way() {
+    let admin = login("admin", "test-password");
+    let mut cluster = Cluster::start_as(through_the_api, Some(admin)).await;
+    let path = "/config/dynamic/http/anonymous_auth_enabled";
+    let turned_on = json!([{"op": "replace", "path": path, "value": true}]).to_string();
+    let api = "/_plugins/_security/api/securityconfig";
+    let (status, answer) = cluster.call(1, Method::PATCH, api, Some(&turned_on)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    cluster.auth = None;
+    for at in 0..cluster.nodes.len() {
+        let info = cluster.get(at, "/_plugins/_security/authinfo").await;
+        assert_eq!(
+            info["user_name"], "opendistro_security_anonymous",
+            "{at}: {info}"
+        );
+    }
 }
 
 /// `DELETE api/cache` reaches every node (ADR 0364) as a file, which each forgets its sign-ins for.

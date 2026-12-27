@@ -9,14 +9,20 @@ use axum::{
 use axum_test::TestServer;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use edgewit_core::{catalog::Catalog, engine::Engine};
-use edgewit_security::{Security, apitoken, authc, certificate::Certificate};
+use edgewit_security::{Security, apitoken, certificate::Certificate};
 use tempfile::TempDir;
 
 use super::{HASH, MAPPING, ROLES, Settings, USERS};
 use crate::config::security::Kerberos;
 use crate::{
     node::Node,
-    security::{Layer, audit::Auditor, protect, store, tokens::Tokens},
+    security::{
+        Layer,
+        audit::Auditor,
+        methods::{Methods, Place},
+        protect, store,
+        tokens::Tokens,
+    },
     tls::{renew::Certificates, session::Session},
 };
 
@@ -121,7 +127,12 @@ pub fn fixture_with_tokens(
     engine.recover().expect("recover");
     let security = Arc::new(Security::new(config, settings.policy()));
     let tokens = Tokens::load(&data_dir.path().join(store::DIR), tokens).expect("tokens");
-    let authc = authc::read(config_dir.path(), &|_| None).expect("sign-in domains");
+    let place = Place {
+        config_dir: settings.config_dir.clone(),
+        kerberos: settings.kerberos.clone(),
+        has_client_authority: true,
+    };
+    let methods = Methods::load(&store, &place).expect("ways to sign in");
     let certificates = Arc::<Certificates>::default();
     let node = Node {
         cluster_name: "ship".to_owned(),
@@ -129,8 +140,7 @@ pub fn fixture_with_tokens(
         ..Node::default()
     };
     let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings)
-        .with_authc(authc, &settings.kerberos)
-        .expect("identity providers")
+        .with_methods(methods, place)
         .on_node(&node)
         .with_allowlist(allowlist)
         .with_tokens(tokens);
