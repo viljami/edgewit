@@ -743,6 +743,39 @@ indices follow them, and so do the ones you reindex or restore from a snapshot. 
 create a new one with the same mappings and copy the documents with `_reindex`. To keep long strings searchable in a new
 index, give the field a higher `ignore_above`, or map it without one.
 
+## Fields that answers leave out
+
+A document with a vector of 768 numbers is about 8 KB of JSON, and a page of ten hits carries 80 KB that nobody reads. Leave
+the field out of `_source` in the mapping (vNEXT):
+
+```bash
+curl -X PUT 'localhost:9200/articles' -H 'content-type: application/json' -d '{
+  "settings": { "index.knn": true },
+  "mappings": {
+    "_source": { "excludes": ["embedding", "internal.*"] },
+    "properties": {
+      "title": { "type": "text" },
+      "embedding": { "type": "knn_vector", "dimension": 768 }
+    }
+  }
+}'
+```
+
+| In `_source` | Requests see |
+|---|---|
+| `"excludes": ["embedding", "internal.*"]` | everything else |
+| `"includes": ["title", "author.*"]` | only these |
+| `"enabled": false` | no `_source` at all |
+
+Searches find documents by the fields left out, sort by them and count them, and `docvalue_fields` shows their values. To mark
+words in such a field with [`highlight`](../highlighting/), give it `"store": true`.
+
+- **An update loses them.** `_update` starts from what it sees and writes the document without the rest, as in OpenSearch. So does
+  `_reindex`. Send whole documents to such an index. With `"enabled": false`, `_update`, `_update_by_query` and `_reindex` are a `400`.
+- **It saves no disk.** Edgewit keeps the whole document in the shard, because replicas, `_shrink` and `nested` queries read it.
+- **It hides nothing from anyone.** Use [field-level security](../users-and-roles/) for that.
+- **It is fixed** once the index has one. An index without one can get one later.
+
 ## One bad value
 
 A sensor that sends `"n/a"` for a temperature loses the whole reading: the value does not fit a `float`, and the document

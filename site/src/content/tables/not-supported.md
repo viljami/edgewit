@@ -15,11 +15,11 @@
 
 | Field types | trained models (`model_id`) in `knn_vector`; sorting and `docvalue_fields` on ranges such as `date_range`; `derived`, `semantic`, `sparse_vector`, `star_tree` |
 
-| Mapping parameters | a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword` |
+| Mapping parameters | `recovery_source_enabled` and `recovery_source_excludes` in `_source`; a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword` |
 
 | Analysis and scores | the filters `condition` and `predicate_token_filter`, and `similarity` of `type: scripted`, which need scripts |
 
-| Index APIs | `_cat/pit_segments`; `slice` in `_search_shards` |
+| Index APIs | `_cat/pit_segments` |
 
 | Cluster APIs | `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
