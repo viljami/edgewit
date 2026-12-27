@@ -115,6 +115,7 @@ pub fn fixture_with_tokens(
     };
     let (config, store) = store::load(&settings, data_dir.path(), None).expect("load");
     let audit_config = store::load_audit(&settings, &store).expect("audit");
+    let allowlist = store::load_allowlist(&settings, &store).expect("allowlist");
     let catalog = Arc::new(Catalog::open(data_dir.path()).expect("catalog"));
     let engine = Arc::new(Engine::new(catalog, data_dir.path(), 15 << 20));
     engine.recover().expect("recover");
@@ -131,6 +132,7 @@ pub fn fixture_with_tokens(
         .with_authc(authc, &settings.kerberos)
         .expect("identity providers")
         .on_node(&node)
+        .with_allowlist(allowlist)
         .with_tokens(tokens);
     if let Some(auditor) = audit(audit_config) {
         layer = layer.with_auditor(auditor);
@@ -140,9 +142,14 @@ pub fn fixture_with_tokens(
     let protected = crate::indexed_shapes::layer(protected, Arc::default());
     let protected = crate::neural_queries::layer(protected, engine);
     let protected = crate::wildcards::layer(protected.layer(middleware::map_request(connected)));
-    let server = TestServer::new(crate::term_vectors::layer(crate::rank_eval::layer(
-        crate::search_templates::layer(protected),
+    let app = crate::term_vectors::layer(crate::rank_eval::layer(crate::search_templates::layer(
+        protected,
     )));
+    let noted = |mut request: Request| async {
+        crate::security::allowlist_api::note(&mut request);
+        request
+    };
+    let server = TestServer::new(app.layer(middleware::map_request(noted)));
     Fixture {
         server,
         dirs: (config_dir, data_dir),

@@ -34,6 +34,7 @@ fn escaped_tokens_name_keys_with_slashes_and_tildes() {
 
 #[rstest]
 #[case::not_an_array(json!({"op": "add"}), "Wrong request body")]
+#[case::no_operations(json!([]), "Wrong request body")]
 #[case::move_unsupported(json!([{"op": "move", "from": "/a", "path": "/b"}]), "Unsupported patch operation: move. Supported are: add,replace,remove")]
 #[case::missing_value(json!([{"op": "add", "path": "/a"}]), "Error in JSON patch: missing field \"value\"")]
 #[case::relative_path(json!([{"op": "remove", "path": "a"}]), "invalid path [a]")]

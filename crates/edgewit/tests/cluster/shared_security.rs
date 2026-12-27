@@ -34,9 +34,14 @@ fn through_the_api(dir: &Path) -> Vec<(String, String)> {
             format!("admin:\n  hash: \"{HASH}\"\n  backend_roles: [admin]\n"),
         ),
         (
+            "roles.yml",
+            "roles",
+            "keeper:\n  cluster_permissions: [\"restapi:admin/allowlist\"]\n".to_owned(),
+        ),
+        (
             "roles_mapping.yml",
             "rolesmapping",
-            "all_access:\n  backend_roles: [admin]\n".to_owned(),
+            "all_access:\n  backend_roles: [admin]\nkeeper:\n  backend_roles: [admin]\n".to_owned(),
         ),
     ];
     for (file, kind, body) in files {
@@ -134,6 +139,25 @@ async fn a_user_and_an_api_key_made_on_one_node_sign_in_on_every_node() {
             .all(|status| *status == StatusCode::UNAUTHORIZED),
         "{refused:?}"
     );
+}
+
+/// The allowlist is one of the shared files (ADR 0420), and nodes do not check their own requests to each other.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_node_answers_only_what_is_allowed() {
+    let admin = login("admin", "test-password");
+    let mut cluster = Cluster::start_as(through_the_api, Some(admin.clone())).await;
+    let coordinator = cluster.node("c1");
+    let count = cluster.nodes.len();
+    let list = json!({"enabled": true, "requests": {"/_nodes/stats": ["GET"]}});
+    let path = "/_plugins/_security/api/allowlist";
+    let (status, answer) = cluster
+        .call(coordinator, Method::PUT, path, Some(&list.to_string()))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let refused = health_everywhere(&mut cluster, admin).await;
+    assert_eq!(refused, vec![StatusCode::FORBIDDEN; count]);
+    let stats = cluster.get(coordinator, "/_nodes/stats").await;
+    assert_eq!(stats["_nodes"]["successful"], count, "{stats}");
 }
 
 /// `DELETE api/cache` reaches every node (ADR 0364) as a file, which each forgets its sign-ins for.
