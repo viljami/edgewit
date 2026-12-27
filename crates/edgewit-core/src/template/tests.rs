@@ -106,6 +106,24 @@ fn dynamic_templates_are_merged_by_name() {
     );
 }
 
+/// The lists of `_source` say together what a document shows, so the last layer gives them all (ADR 0365).
+#[test]
+fn the_last_layer_gives_the_whole_source() {
+    let chosen = template(&json!({
+        "index_patterns": ["logs-*"],
+        "template": {"mappings": {"_source": {"excludes": ["a"]}, "dynamic": "false"}},
+    }));
+    let body = json!({"mappings": {"_source": {"includes": ["b"]}}});
+
+    let merged: Value =
+        serde_json::from_slice(&merge(&chosen, body.to_string().as_bytes())).unwrap();
+
+    assert_eq!(
+        merged["mappings"],
+        json!({"_source": {"includes": ["b"]}, "dynamic": "false"})
+    );
+}
+
 #[rstest]
 #[case::analyzer(json!({"analysis.analyzer.a.type": "x"}), "Unknown analyzer type [x] for [a]")]
 #[case::order(json!({"sort.field": "n", "sort.order": "asc,desc"}), "index.sort.field:[n] index.sort.order:[asc, desc], size mismatch")]
