@@ -27,6 +27,13 @@ fn available() -> Datasource {
 }
 
 #[test]
+fn a_day_has_all_its_milliseconds() {
+    let new = Datasource::new("places".to_owned(), "https://e".to_owned(), 1, 0);
+    let shown = new.shown(0);
+    assert_eq!(shown["next_update_at_in_epoch_millis"], 86_400_000);
+}
+
+#[test]
 fn it_is_shown_and_kept() {
     let new = Datasource::new("places".to_owned(), "https://e".to_owned(), 3, START);
     let wanted = json!({
