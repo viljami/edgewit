@@ -34,7 +34,7 @@ templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_sh
 (ADR 0228): search pipelines, with the seven processors that need no script and no model. Done in 14.5.0 (ADR 0227):
 `_termvectors` and `_mtermvectors`. Done in 14.11.0 (ADR 0237): `GET /_settings` and `_mappings`. Done in 19.3.0 (ADR 0262): `_rank_eval`. Done in 25.2.0 (ADR 0395): the other paths that put an alias,
 `_flush/synced`, `_setting/{name}`, and ISM's filtered `explain`. Done in 25.3.0 (ADR 0396): `requests_per_second`, `_rethrottle` and
-`DELETE /_tasks/{id}`. Done in vNEXT (ADR 0397): `_nodes/usage`, `_nodes/hot_threads`, `_nodes/reload_secure_settings`, `_list` and
+`DELETE /_tasks/{id}`. Done in 25.4.0 (ADR 0397): `_nodes/usage`, `_nodes/hot_threads`, `_nodes/reload_secure_settings`, `_list` and
 `_plugins/_refresh_search_analyzers`. Still missing:
 
 | Missing | Note |
@@ -70,7 +70,7 @@ Still missing:
 | Learning to rank: `script_feature`, `/_plugins/_ltr/{node}/stats` | `_ltr` | Stores, models, `sltr`, `ltr`, feature logs, `match_explorer` and `term_stat` are done in 23.2.0 (ADR 0347) |
 | k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models`, `_plugins/_knn/stats` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187), `warmup` and `clear_cache` too (23.9.0, ADR 0363) |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
-| Flow Framework, geospatial (`ip2geo`, GeoJSON uploads), workload management, query insights, security analytics, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric`. The saved objects of observability are done in vNEXT (ADR 0398) |
+| Flow Framework, geospatial (`ip2geo`, GeoJSON uploads), workload management, query insights, security analytics, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric`. The saved objects of observability are done in 25.4.0 (ADR 0398) |
 
 ## 6. Security (after M19)
 
@@ -86,7 +86,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | Revocation lists of client certificates, client certificates that `directoryName`, `registeredID` or `otherName` identify | All ways to sign in are in: JSON Web Tokens (9.0.0, ADR 0172), OpenID Connect (10.0.0, ADR 0173), LDAP and Active Directory (10.0.0, ADR 0192), SAML (10.0.0, ADR 0193), requests without credentials (21.1.0, ADR 0310), proxies (22.4.0, ADR 0311), client certificates (22.4.0, ADR 0312) and Kerberos (22.4.0, ADR 0313). A domain of `config.yml` that asks for something else stops the start |
 | On-behalf-of tokens | API keys are in (3.45.0, ADR 0089), in a cluster too (3.45.0, ADR 0099) |
 | `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in 3.45.0, and `COMPLIANCE_EXTERNAL_CONFIG` in 10.0.0 (ADR 0076) |
-| `api/allowlist`, `api/nodesdn`, `api/migrate`, `api/validate` | "no handler found", like any unknown path. `api/securityconfig` and `api/cache` are done (23.9.0, ADR 0364), and `api/ssl/*`, `api/certificates`, tokens on behalf of a user, service accounts and `whoami` in vNEXT (ADR 0399) |
+| `api/allowlist`, `api/nodesdn`, `api/migrate`, `api/validate` | "no handler found", like any unknown path. `api/securityconfig` and `api/cache` are done (23.9.0, ADR 0364), and `api/ssl/*`, `api/certificates`, tokens on behalf of a user, service accounts and `whoami` in 25.4.0 (ADR 0399) |
 
 ## 7. Accepted without effect
 

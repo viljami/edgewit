@@ -99,7 +99,7 @@ shard searched. Keep the names few: a shard counts 1,000 of them.
 
 ## Busy threads
 
-When everything is slow at once, look at the node instead of the search (vNEXT):
+When everything is slow at once, look at the node instead of the search (25.4.0):
 
 ```sh
 curl 'localhost:9200/_nodes/hot_threads?threads=2'

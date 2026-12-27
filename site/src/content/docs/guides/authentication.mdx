@@ -67,7 +67,7 @@ front of Edgewit works too.
 ## Renew a certificate
 
 Certificates of Let's Encrypt last 90 days, and those of many companies less. Put the new files where the old ones were and tell
-Edgewit to read them (vNEXT):
+Edgewit to read them (25.4.0):
 
 ```sh
 curl -u certs:$PASSWORD -X PUT https://search.example.com:9200/_plugins/_security/api/ssl/http/reloadcerts
