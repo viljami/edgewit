@@ -145,6 +145,12 @@ fn unknown_names_are_refused(#[case] body: Value, #[case] reason: &str) {
 }
 
 #[test]
+fn names_that_are_no_list_cannot_be_parsed() {
+    let refusal = Asked::read(&json!({"models": "m1"})).expect_err("a refusal");
+    assert_eq!((refusal.status, refusal.kind), (400, "parsing_exception"));
+}
+
+#[test]
 fn a_path_cannot_name_what_there_is_not() {
     let refusal = Asked::named(Some("ml_failure_count,nope")).expect_err("a refusal");
     assert_eq!(refusal.reason, "Wrong ML cluster level stat");
