@@ -1,0 +1,121 @@
+---
+source: crates/edgewit-e2e/tests/compat/flow_templates.rs
+expression: all
+---
+[
+  [
+    "POST FLOW?provision=true&update_fields=true",
+    400,
+    {
+      "error": "You can not use both the provision and update_fields parameters in the same request."
+    }
+  ],
+  [
+    "POST FLOW?reprovision=true",
+    400,
+    {
+      "error": "You can not use the reprovision parameter to create a new template."
+    }
+  ],
+  [
+    "POST FLOW?wait_for_completion_timeout=1s",
+    400,
+    {
+      "error": "Request parameter 'wait_for_completion_timeout' is not allowed unless the 'provision' or 'reprovision' parameter is set to true."
+    }
+  ],
+  [
+    "POST FLOW?use_case=nix",
+    400,
+    {
+      "error": "Unable to find substitution ready file for use case: nix"
+    }
+  ],
+  [
+    "POST FLOW?use_case=semantic_search",
+    400,
+    {
+      "error": "Missing the following required parameters for use case [semantic_search] : [create_ingest_pipeline.model_id]"
+    }
+  ],
+  [
+    "POST FLOW?use_case=semantic_search",
+    400,
+    {
+      "error": "failure parsing request body when a use case is given, make sure to provide a map with values that are either Strings, Arrays, or Map of Strings to Strings"
+    }
+  ],
+  [
+    "POST FLOW?validation=none",
+    201,
+    {
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "PUT FLOW/ID?reprovision=true&use_case=semantic_search",
+    400,
+    {
+      "error": "You cannot use the reprovision and use_case parameters in the same request."
+    }
+  ],
+  [
+    "PUT FLOW/ID?update_fields=true",
+    400,
+    {
+      "error": "You can not update the field [workflows] without updating the whole template."
+    }
+  ],
+  [
+    "POST FLOW/ID/_provision?a=1",
+    400,
+    {
+      "error": "Duplicate key a"
+    }
+  ],
+  [
+    "POST FLOW/ID/_provision",
+    400,
+    {
+      "error": "Request body fields must have string values"
+    }
+  ],
+  [
+    "GET FLOW/_steps?workflow_step=create_index,nix",
+    400,
+    {
+      "error": "Failed to retrieve workflow step json."
+    }
+  ],
+  [
+    "DELETE FLOW/ID",
+    200,
+    {
+      "_id": "ID",
+      "_index": ".plugins-flow-framework-templates",
+      "forced_refresh": true,
+      "result": "deleted"
+    }
+  ],
+  [
+    "PUT FLOW/ID",
+    404,
+    {
+      "error": "Failed to retrieve template (ID) from global context."
+    }
+  ],
+  [
+    "GET FLOW/ID/_status",
+    404,
+    {
+      "error": "Fail to find workflow status of ID"
+    }
+  ],
+  [
+    "POST FLOW/ID/_deprovision",
+    404,
+    {
+      "error": "Failed to get workflow state for workflow ID"
+    }
+  ]
+]
