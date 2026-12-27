@@ -136,6 +136,27 @@ async fn a_user_and_an_api_key_made_on_one_node_sign_in_on_every_node() {
     );
 }
 
+/// `DELETE api/cache` reaches every node (ADR 0364) as a file, which each forgets its sign-ins for.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_node_forgets_the_sign_ins() {
+    let cluster = Cluster::start_as(through_the_api, Some(login("admin", "test-password"))).await;
+    let flushed =
+        |at: usize| cluster.call(at, Method::DELETE, "/_plugins/_security/api/cache", None);
+    let mut last = Vec::new();
+    for at in [cluster.node("c1"), 0] {
+        let (status, answer) = flushed(at).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let files = cluster.nodes.iter().map(|node| {
+            let file = node.data_dir.join("_security/forgotten.json");
+            std::fs::read_to_string(file).expect("the file on every node")
+        });
+        let files: Vec<String> = files.collect();
+        assert!(files.iter().all(|file| *file == files[0]), "{files:?}");
+        assert_ne!(files, last, "a new one each time");
+        last = files;
+    }
+}
+
 fn names(listed: &Value) -> Vec<&str> {
     listed
         .as_array()
