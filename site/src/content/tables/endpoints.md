@@ -60,7 +60,7 @@
 | `PUT /{index}/_block/{block}` | Turn on a [block](../../guides/configuration/#block-an-index): `write`, `read`, `read_only` or `metadata` (7.9.0) |
 | `POST`, `PUT /{index}/_clone/{target}`, `/_split/{target}`, `/_shrink/{target}` | [A new index of a finished one](../../guides/configuration/#change-the-number-of-shards), with as many, more or fewer shards (7.9.0) |
 
-| `POST [/{index}]/_flush`, `/_flush/synced` (vNEXT), `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
+| `POST [/{index}]/_flush`, `/_flush/synced` (25.2.0), `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
 
 | `GET [/{index}]/_segments`, `/_shard_stores` | The segments of each shard copy; the nodes that hold the copies of shards that are not `green`, or of all with `status=all` (14.1.0) |
 
@@ -70,7 +70,7 @@
 
 | `GET [/{index}]/_mapping/field/{fields}` | The mapping of single fields, by full name or `*` pattern (12.0.0) |
 
-| `PUT`, `GET [/{index}]/_settings`, `GET [/{index}]/_settings/{name}`, `GET /{index}/_setting/{name}` (vNEXT) | Get and change index settings, with `flat_settings`; without an index, those of every index (14.11.0) |
+| `PUT`, `GET [/{index}]/_settings`, `GET [/{index}]/_settings/{name}`, `GET /{index}/_setting/{name}` (25.2.0) | Get and change index settings, with `flat_settings`; without an index, those of every index (14.11.0) |
 
 | `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) and [aggregates](../../guides/sql/#groups), with `DISTINCT`, `WHERE`, `GROUP BY`, `HAVING` and `ORDER BY` on fields and expressions, [`JOIN`](../../guides/sql/#joins) and [subqueries](../../guides/sql/#subqueries), `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
 
@@ -90,7 +90,7 @@
 
 | `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics, with [`groups`](../../guides/slow-searches/#which-page-searches-the-most) of searches (19.1.0) |
 
-| `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases of indices, with a filter, a write index or a `routing` (7.9.0), of data streams (8.1.0), and hidden from wildcards with `is_hidden` (23.10.0); also put by `PUT /_alias`, with the names in the body, and by `/_aliases/{name}` (vNEXT) |
+| `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases of indices, with a filter, a write index or a `routing` (7.9.0), of data streams (8.1.0), and hidden from wildcards with `is_hidden` (23.10.0); also put by `PUT /_alias`, with the names in the body, and by `/_aliases/{name}` (25.2.0) |
 
 | `PUT`, `POST`, `GET`, `HEAD`, `DELETE /_index_template/{name}` | Composable index templates, with `composed_of` |
 
@@ -171,7 +171,7 @@
 
 | `/_plugins/_transform/…` | [Transforms](../../guides/transforms/): a document for each group of documents, once or continuously, with `_preview` and `_explain` (22.5.0) |
 
-| `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); `alias`, `allocation`, `notification`, `rollup`, `transform` and `shrink` (23.1.0); `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` (24.1.0); the conditions `max_total_size` and `min_free_disk` (7.14.0), `cron`, `no_alias` and `min_state_age` (23.4.0); `change_policy`, `retry`, `simulate` and `error_notification` (23.4.0); `explain` with a filter (vNEXT) |
+| `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); `alias`, `allocation`, `notification`, `rollup`, `transform` and `shrink` (23.1.0); `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` (24.1.0); the conditions `max_total_size` and `min_free_disk` (7.14.0), `cron`, `no_alias` and `min_state_age` (23.4.0); `change_policy`, `retry`, `simulate` and `error_notification` (23.4.0); `explain` with a filter (25.2.0) |
 
 | `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0), over each new document, with findings, workflows of monitors, and comments on alerts (23.5.0) |
 | `/_plugins/_anomaly_detection/…` | [Anomaly detection](../../guides/anomaly-detection/): detectors that watch documents come in or look at old ones, with `_preview`, `_validate`, `_profile`, `stats` and `_topAnomalies` (23.0.0) |
