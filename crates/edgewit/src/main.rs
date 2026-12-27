@@ -255,7 +255,11 @@ fn with_requests_read(
 ) -> axum::Router {
     // Outside users and roles, which check the documents and the models that these ask.
     let app = edgewit::indexed_shapes::layer(app, Arc::clone(node));
-    let app = edgewit::neural_queries::layer(app, Arc::clone(engine));
+    let app = edgewit::neural_queries::layer(
+        app,
+        Arc::clone(engine),
+        edgewit::nodes::neural_stats::Counter::of(node),
+    );
     let app = edgewit::spellings::layer(edgewit::wildcards::layer(app));
     let app = edgewit::search_templates::layer(app);
     let app = edgewit::rank_eval::layer(app);

@@ -200,7 +200,7 @@ impl Containers {
             roles: caller.roles().iter().cloned().collect(),
         });
         Ok(Self {
-            api: node.api.with_neural(api),
+            api: internal::with_neural(&node, api),
             node,
             own,
             user,
@@ -209,7 +209,7 @@ impl Containers {
 
     /// All of them, for the node itself.
     fn of_node(node: &Arc<Node>) -> Result<Self, Failed> {
-        let api = node.api.with_neural(node.api.get()?);
+        let api = internal::with_neural(node, node.api.get()?);
         Ok(Self {
             node: Arc::clone(node),
             own: (api.clone(), Extensions::new()),

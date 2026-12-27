@@ -16,16 +16,21 @@ use edgewit_core::{
     },
     search_pipeline::{AD_HOC, Context, NONE, Pipeline, State},
 };
+use edgewit_neural_stats::usage::{self, Usage};
 use edgewit_security::Subject;
 use serde_json::{Map, Value, value::RawValue};
 
-use crate::{error::OpenSearchError, ml::asked, neural_queries, node::Node};
+use crate::{
+    error::OpenSearchError, ml::asked, neural_queries, node::Node, nodes::neural_stats::Counter,
+};
 
 const KEY: &str = "search_pipeline";
 
 /// The pipeline of a search, and what it keeps of the request for the answer.
 pub(crate) struct Piped {
     pipeline: Pipeline,
+    /// Whether the scores of a `hybrid` query are joined.
+    is_hybrid: bool,
     state: State,
     /// The body of the search, as the pipeline left it.
     search: Map<String, Value>,
@@ -81,6 +86,9 @@ impl Piped {
         (mut parsed, body): (SearchRequest, Bytes),
     ) -> Result<(Option<Self>, SearchRequest, Bytes), OpenSearchError> {
         let routing = asked.routing.take();
+        let counter = Counter::of(node);
+        let hybrid = hybrid_usage(&body);
+        counter.add(&hybrid);
         let pipeline = asked.pipeline(engine)?;
         let Some(pipeline) = pipeline else {
             hybrid::give(&mut parsed, None)?;
@@ -90,7 +98,9 @@ impl Piped {
         let mut state = State::routed(routing);
         let mut at = Some(0);
         while let Some(from) = at {
-            at = pipeline.before(&mut changed, &mut state, from)?;
+            let ran = pipeline.before(&mut changed, &mut state, from);
+            counter.add(&std::mem::take(&mut state.used));
+            at = ran?;
             if at.is_some() {
                 asked::ask(node, &mut state.models, caller).await;
             }
@@ -108,6 +118,7 @@ impl Piped {
         hybrid::give(&mut parsed, pipeline.fusion.as_ref())?;
         let piped = Self {
             pipeline,
+            is_hybrid: !hybrid.is_empty(),
             state,
             search,
         };
@@ -130,20 +141,47 @@ impl Piped {
         (node, caller): (&Node, Option<&Subject>),
     ) -> Result<(), OpenSearchError> {
         let mut models = Models::default();
+        // As in OpenSearch, there is nothing to join without a hit.
+        let has_hits = answer["hits"]["hits"]
+            .as_array()
+            .is_some_and(|hits| !hits.is_empty());
+        let mut used = Vec::new();
+        if self.is_hybrid && has_hits {
+            used.extend(&self.pipeline.fusing);
+        }
         let mut at = Some(0);
         while let Some(from) = at {
             let mut context = Context {
                 state: &self.state,
                 search: &self.search,
                 models: &mut models,
+                used: &mut used,
             };
-            at = self.pipeline.after(answer, &mut context, from)?;
+            let ran = self.pipeline.after(answer, &mut context, from);
+            Counter::of(node).add(&std::mem::take(&mut used));
+            at = ran?;
             if at.is_some() {
                 asked::ask(node, &mut models, caller).await;
             }
         }
         Ok(())
     }
+}
+
+/// What the query of `body` is counted as when it is a `hybrid` one.
+fn hybrid_usage(body: &[u8]) -> Vec<Usage> {
+    /// The part of a search that matters here.
+    #[derive(serde::Deserialize)]
+    struct Search {
+        query: Value,
+    }
+
+    const KEY: &[u8] = b"\"hybrid\"";
+    if !body.windows(KEY.len()).any(|part| part == KEY) {
+        return Vec::new();
+    }
+    let search = serde_json::from_slice::<Search>(body);
+    search.map_or_else(|_| Vec::new(), |search| usage::hybrid(&search.query))
 }
 
 /// Parses `body`, that of a `_search`.

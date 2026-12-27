@@ -83,6 +83,8 @@ pub struct Node {
     pub usage: Arc<crate::nodes::usage::Usage>,
     /// What learning to rank (ADR 0347) counts.
     pub ltr: Arc<crate::ltr::Counts>,
+    /// How often processors and queries of neural search ran (ADR 0372).
+    pub neural: Arc<edgewit_neural_stats::counts::Counts>,
     /// The API of the whole cluster, for the requests of the node itself. The job of the detectors owns it.
     pub api: Arc<crate::internal::Api>,
     /// The clusters `_reindex` may read from (ADR 0136).
@@ -138,6 +140,7 @@ impl Default for Node {
             detectors: Arc::new(crate::detectors::Detectors::new()),
             usage: Arc::default(),
             ltr: Arc::default(),
+            neural: Arc::default(),
             schedules: Arc::default(),
             relevance: Arc::default(),
             observability: Arc::default(),
@@ -225,6 +228,7 @@ impl Node {
             detectors: Arc::new(crate::detectors::Detectors::new()),
             usage: Arc::default(),
             ltr: Arc::default(),
+            neural: Arc::default(),
             schedules: Arc::default(),
             relevance: Arc::default(),
             observability: Arc::default(),

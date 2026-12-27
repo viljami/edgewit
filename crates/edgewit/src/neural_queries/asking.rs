@@ -7,6 +7,7 @@ use edgewit_core::{
         neural_sparse::{self, NeuralSparse},
     },
 };
+use edgewit_neural_stats::usage::{self, Usage};
 use serde_json::{Map, Value, json};
 
 /// A query that needs a model.
@@ -30,6 +31,14 @@ impl Asking {
         }
         let query = neural_sparse::given(&body(neural_sparse::NAME)?);
         query.ok().map(Self::Words)
+    }
+
+    /// What it is counted as.
+    pub fn usage(&self) -> Usage {
+        match self {
+            Self::Vector(_) => usage::NEURAL,
+            Self::Words(_) => usage::NEURAL_SPARSE,
+        }
     }
 
     /// Its field, when a pipeline may say which model it is for.
