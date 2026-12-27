@@ -75,6 +75,8 @@ async fn ids() {
         json!({"fuzzy": {"_id": "1"}}),
         json!({"range": {"_id": {"gte": "1"}}}),
         json!({"match_phrase_prefix": {"_id": "1"}}),
+        json!({"ids": {"values": "1"}}),
+        json!({"ids": {"values": ["1", 2]}}),
     ];
     assert_json_snapshot!(found("metadata-ids", &queries).await);
 }

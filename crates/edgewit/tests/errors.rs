@@ -97,6 +97,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::SearchContextMissingException => IndexError::of(kind, "No search context [1]"),
         ErrorKind::IndexClosedException => IndexError::closed("logs", "uuid"),
         ErrorKind::FailProcessorException
+        | ErrorKind::DocumentSourceMissingException
         | ErrorKind::Exception
         | ErrorKind::RefusedException
         | ErrorKind::TooComplexToDeterminizeException
@@ -155,6 +156,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::strict(ErrorKind::StrictDynamicMappingException, StatusCode::BAD_REQUEST)]
 #[case::conflict(ErrorKind::VersionConflictEngineException, StatusCode::CONFLICT)]
 #[case::missing_doc(ErrorKind::DocumentMissingException, StatusCode::NOT_FOUND)]
+#[case::missing_source(ErrorKind::DocumentSourceMissingException, StatusCode::BAD_REQUEST)]
 #[case::missing_routing(ErrorKind::RoutingMissingException, StatusCode::BAD_REQUEST)]
 #[case::missing_rollup(ErrorKind::StatusException, StatusCode::NOT_FOUND)]
 #[case::refused_status(ErrorKind::RefusedStatusException, StatusCode::BAD_REQUEST)]
@@ -264,6 +266,7 @@ async fn t086_ac2_error_type() {
         ErrorKind::StrictDynamicMappingException,
         ErrorKind::VersionConflictEngineException,
         ErrorKind::DocumentMissingException,
+        ErrorKind::DocumentSourceMissingException,
         ErrorKind::ActionRequestValidationException,
         ErrorKind::QueryValidationException,
         ErrorKind::ValidationException,
@@ -299,6 +302,7 @@ async fn t086_ac2_error_type() {
         "strict_dynamic_mapping_exception",
         "version_conflict_engine_exception",
         "document_missing_exception",
+        "document_source_missing_exception",
         "action_request_validation_exception",
         "query_validation_exception",
         "validation_exception",

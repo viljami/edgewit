@@ -6,7 +6,10 @@ use tempfile::TempDir;
 
 use super::{super::Catalog, IndexMeta, States, refuse_stateless};
 use crate::catalog::with_hidden;
-use crate::{alias::Alias, settings::IndexSettings};
+use crate::{
+    alias::{Alias, parse_actions},
+    settings::IndexSettings,
+};
 
 /// `seen`, and the hidden `hid` and `.dot`. The catalog lives in the returned `TempDir`.
 #[fixture]
@@ -184,4 +187,40 @@ fn an_exclusion_has_the_states_of_the_request(states: (TempDir, Catalog)) {
     assert_eq!(resolve("all", "*,-h*"), ["down", "up"]);
     assert_eq!(resolve("open", "*,hid,-h*"), ["hid", "up"]);
     assert_eq!(resolve("open", "*,hid,-hid"), ["up"]);
+}
+
+/// A hidden alias is reached like a hidden index; `.dot` has a hidden alias `.via` and `seen` the hidden `via`.
+#[rstest]
+#[case::its_name("via", &["seen"], &["seen"])]
+#[case::a_wildcard("v*", &[], &["seen"])]
+#[case::with_a_dot(".v*", &[".dot"], &[".dot"])]
+#[case::excluded("s*,-via", &["seen"], &["seen"])]
+fn wildcards_reach_hidden_aliases_only_when_asked(
+    catalog: (TempDir, Catalog),
+    #[case] expr: &str,
+    #[case] by_default: &[&str],
+    #[case] asked: &[&str],
+) {
+    let actions = r#"{"actions": [
+        {"add": {"index": "seen", "alias": "via", "is_hidden": true}},
+        {"add": {"index": ".dot", "alias": ".via", "is_hidden": true}}
+    ]}"#;
+    let actions = parse_actions(actions.as_bytes()).unwrap();
+    catalog.1.update_aliases(&actions).unwrap();
+    assert_eq!(catalog.1.resolve(expr).unwrap(), by_default);
+    assert_eq!(catalog.1.resolve(&with_hidden(expr)).unwrap(), asked);
+}
+
+/// Its filter holds for an index that a wildcard reaches by it, and not for one that it does not.
+#[rstest]
+fn a_hidden_alias_filters_what_it_reaches(catalog: (TempDir, Catalog)) {
+    let action = r#"{"actions": [{"add": {
+        "index": "hid", "alias": "hidden", "is_hidden": true, "filter": {"term": {"n": 1}}
+    }}]}"#;
+    let action = parse_actions(action.as_bytes()).unwrap();
+    catalog.1.update_aliases(&action).unwrap();
+    let filtered = |expr: &str| catalog.1.filter_bodies(expr).len();
+    assert_eq!(filtered("hidden"), 1);
+    assert_eq!(filtered("hidd*"), 0);
+    assert_eq!(filtered(&with_hidden("hidd*")), 1);
 }

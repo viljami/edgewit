@@ -90,3 +90,21 @@ fn a_document_of_mget_refuses(#[case] source: Value, #[case] expected: &str) {
     let refused = SourceFilter::of_document(&source).unwrap_err();
     assert_eq!(told(&refused), expected);
 }
+
+#[rstest]
+#[case::inside(&["l.x"], json!([{"w": 1}]))]
+#[case::by_a_wildcard(&["*x"], json!([{"w": 1}]))]
+#[case::maybe_inside(&["l*q"], json!([{"x": 1}, {"w": 1, "x": 2}]))]
+#[case::another_field(&["la.x"], json!([{"x": 1}, {"w": 1, "x": 2}, {}]))]
+#[case::another_start(&["k*"], json!([{"x": 1}, {"w": 1, "x": 2}, {}]))]
+fn an_exclude_takes_out_the_objects_it_leaves_empty(
+    #[case] excludes: &[&str],
+    #[case] expected: Value,
+) {
+    let document = json!({"l": [{"x": 1}, {"x": 2, "w": 1}, {}]});
+    let filter = parse(&json!({ "excludes": excludes })).unwrap();
+    let Value::Object(document) = document else {
+        panic!("an object");
+    };
+    assert_eq!(filter.apply(document)["l"], expected);
+}

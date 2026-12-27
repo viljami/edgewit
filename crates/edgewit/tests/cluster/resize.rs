@@ -1,10 +1,10 @@
 //! `_clone`, `_split` and `_shrink` in a cluster (ADR 0151): the node asked copies the documents of every node, and
 //! every node has the new index as its request describes it.
 
-use http::{Method, StatusCode};
+use http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use serde_json::{Value, json};
 
-use super::{Cluster, REPLICATED};
+use super::{Cluster, REPLICATED, SETTLE};
 
 async fn ok(cluster: &Cluster, at: usize, request: &str, body: Option<&str>) -> Value {
     let (method, path) = request.split_once(' ').expect("a method and a path");
@@ -90,5 +90,51 @@ async fn a_shard_that_is_away_stops_the_copy() {
     for at in 0..cluster.nodes.len() {
         let (status, _) = cluster.call(at, Method::HEAD, "/copy", None).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{at}: {answer}");
+    }
+}
+
+/// A field that the mappings leave out of `_source` is searched on every copy of a new index too (ADR 0365), but not on
+/// the copy of a client's `_reindex`, whatever its headers say.
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_resize_copies_what_the_mappings_leave_out() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    let cut = r#"{"settings":{"number_of_shards":3,"number_of_replicas":1},
+        "mappings":{"_source":{"excludes":["k"]},"properties":{"k":{"type":"keyword"}}}}"#;
+    ok(&cluster, at, "PUT /cut", Some(cut)).await;
+    for n in 0..9 {
+        let document = json!({"k": "left out", "n": n}).to_string();
+        ok(&cluster, at, &format!("PUT /cut/_doc/{n}"), Some(&document)).await;
+    }
+    ok(&cluster, at, "POST /cut/_refresh", None).await;
+
+    let mut headers = HeaderMap::new();
+    let json = HeaderValue::from_static("application/json");
+    headers.insert(header::CONTENT_TYPE, json);
+    headers.insert("x-edgewit-whole", HeaderValue::from_static("true"));
+    let copy = r#"{"source":{"index":"cut"},"dest":{"index":"copy"}}"#;
+    let node = cluster.nodes[at].http.to_string();
+    let path = "/_reindex?refresh=true";
+    let sent = cluster
+        .client
+        .send(&node, Method::POST, path, &headers, copy.into(), SETTLE);
+    let reply = sent.await.expect("an answer");
+    assert_eq!(reply.status, StatusCode::OK, "{:?}", reply.body);
+    ok(&cluster, at, "PUT /cut/_block/write", None).await;
+    ok(&cluster, at, "PUT /cut/_clone/clone", None).await;
+
+    for (index, found) in [("cut", 9), ("clone", 9), ("copy", 0)] {
+        let green = format!("/_cluster/health/{index}?wait_for_status=green&timeout=30s");
+        assert_eq!(cluster.get(at, &green).await["status"], "green", "{index}");
+        for preference in ["_primary", "_replica"] {
+            let path = format!("/{index}/_search?q=k:%22left%20out%22&preference={preference}");
+            let answer = cluster.get(at, &path).await;
+            assert_eq!(
+                answer["hits"]["total"]["value"], found,
+                "{index} at {at}: {answer}"
+            );
+        }
+        let document = cluster.get(at, &format!("/{index}/_doc/4")).await;
+        assert_eq!(document["_source"], json!({"n": 4}), "{document}");
     }
 }

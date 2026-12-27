@@ -60,14 +60,6 @@ fn a_rollup_says_what_edgewit_does_not_support(#[case] key: &str, #[case] value:
     assert_eq!(error.reason, text);
 }
 
-/// The alias would not be hidden, so the policy says it at once and not when the action runs.
-#[test]
-fn a_hidden_alias_is_refused_with_the_policy() {
-    let action = r#"{"alias": {"actions": [{"add": {"alias": "a", "is_hidden": true}}]}}"#;
-    let error = Policy::parse("p", policy(action).as_bytes(), 0).unwrap_err();
-    assert!(error.reason.contains("is_hidden"), "{}", error.reason);
-}
-
 /// OpenSearch refuses both; stored policies of Edgewit may have them.
 #[rstest]
 #[case("null", 0)]
