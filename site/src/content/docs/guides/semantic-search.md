@@ -143,6 +143,35 @@ A document gets at most `max_chunk_limit` parts, 100 unless you say otherwise; t
 A user whose writes or searches ask a model needs `cluster:admin/opensearch/ml/predict` on the cluster, besides the permissions for
 the index.
 
+## How often it is used
+
+Each node can count how often the processors and queries of neural search run. Turn it on first:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '
+{ "persistent": { "plugins.neural_search.stats_enabled": true } }'
+curl 'localhost:9200/_plugins/_neural/stats/neural_query_requests,text_embedding_executions?include_metadata=true'
+```
+
+```json
+{
+  "_nodes": { "total": 1, "successful": 1, "failed": 0 },
+  "cluster_name": "edgewit",
+  "info": {},
+  "all_nodes": {
+    "query": { "neural": { "neural_query_requests": {
+      "value": 42, "stat_type": "timestamped_event_counter", "trailing_interval_value": 7, "minutes_since_last_event": 0
+    } } },
+    "processors": { "ingest": { "text_embedding_executions": { "value": 1200, … } } }
+  },
+  "nodes": { … }
+}
+```
+
+`trailing_interval_value` is how often it ran in the last five full minutes. `info` says how many processors of each kind your
+pipelines have. Without names you get everything. The counts start at zero when a node starts, and are forgotten when you turn them off.
+To read them takes the permission `cluster:admin/neural_stats_action`.
+
 ## Limits
 
 - **`_update` does not run pipelines.** After a partial update of the text, the old vector stays. Write the whole document instead.
