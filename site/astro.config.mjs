@@ -156,6 +156,7 @@ export default defineConfig({
 						{ label: 'Upgrading to 21.0', slug: 'project/upgrading-to-21' },
 						{ label: 'Upgrading to 22.0', slug: 'project/upgrading-to-22' },
 						{ label: 'Upgrading to 23.0', slug: 'project/upgrading-to-23' },
+						{ label: 'Upgrading to 24.0', slug: 'project/upgrading-to-24' },
 						{ label: 'Support and security', slug: 'project/support' },
 						{ label: 'Contributing and discussion', slug: 'project/contributing' },
 					],

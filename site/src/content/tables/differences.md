@@ -18,7 +18,7 @@
 
 | `nested` fields | each object a hidden document; `nested` queries match within one object | the same documents, `score_mode` and `inner_hits` (5.0.0), with the objects read from `_source` when a document has more than 64 of them, or was written before 19.15.0 and has an object with several numbers or keywords, so such a query that most documents may match is slower (text is found without `_source` in documents written since 19.13.0); text scores count objects as in OpenSearch (19.14.0), but documents on a shard of more than 10,000 that has some written before 19.13; outside of `nested` their fields have no value, as in OpenSearch, and `include_in_parent` and `include_in_root` give them one (15.0.0) |
 
-| `index: false`, `doc_values: false`, `ignore_above` | a field with `index: false` is searched through its doc values, and not at all without those; `doc_values: false` refuses sorts and aggregations; `ignore_above` skips long values | the same, errors included (3.52.1), in every index created from 3.52.1 on; an older index keeps every value searchable until you reindex it (see [Mappings](../../guides/mappings/#fields-you-do-not-search)). `store` is kept and shown and changes nothing |
+| `index: false`, `doc_values: false`, `ignore_above` | a field with `index: false` is searched through its doc values, and not at all without those; `doc_values: false` refuses sorts and aggregations; `ignore_above` skips long values | the same, errors included (3.52.1), in every index created from 3.52.1 on; an older index keeps every value searchable until you reindex it (see [Mappings](../../guides/mappings/#fields-you-do-not-search)). |
 
 | `norms`, `similarity`, `boost`, `index_options`, `index_phrases`, `index_prefixes`, `fielddata` | how words are indexed and weighed | the same (12.0.0), scores and errors included (see [How words count](../../guides/mappings/#how-words-count)). `fielddata_frequency_filter` is refused when it leaves words out, `index_options: freqs` on a `keyword`; `term_vector` is kept and changes nothing |
 | `index.similarity` | your own formula for scores | the same (19.11.0), scores, explanations and errors included (see [Your own formula](../../guides/mappings/#your-own-formula)). `scripted` is refused. A change of `discount_overlaps` holds for the documents that are there too |
@@ -32,6 +32,7 @@
 
 | Fields that conflict with the mapping | the document is refused | the same; with `index.mapping.ignore_conflicts: true`, which OpenSearch does not have, the field is left out and the rest is indexed (8.0.0, see [Conflicts with the mapping](../../guides/mappings/#conflicts-with-the-mapping)) |
 
+| `store: true` | a second copy of the value on disk | `stored_fields` shows the same values (vNEXT), read from the document; it takes no disk. Values that several fields copy to one come in the order of the fields' names |
 | `_source` in mappings | fields left out are not on disk | the same answers (23.10.0), but the disk keeps the whole document, so nothing is saved there (see [Fields that answers leave out](../../guides/mappings/#fields-that-answers-leave-out)) |
 
 | Metadata names | `_id`, `_source` and eight more are refused in a document and a mapping | the same (8.0.0, see [Upgrading to 8.0](../../project/upgrading-to-8/)); `_doc_count` is a field like any other |

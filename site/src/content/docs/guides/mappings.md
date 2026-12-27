@@ -87,7 +87,8 @@ PUT /interfaces
 ```
 
 Queries, sorts and bucket keys compare every digit: `{"term": {"octets": 18446744073709551614}}` does not find 18446744073709551615.
-Metrics such as `sum` and `max` answer with a double, which keeps about 16 digits.
+Metrics such as `sum` and `max` answer with a double, which keeps about 16 digits, and with its text beside it, such as
+`"value_as_string": "1.8446744073709552E19"` (vNEXT).
 
 Send the largest numbers as strings (`"18446744073709551615"`) if your client reads JSON numbers as doubles, as JavaScript does.
 
@@ -775,6 +776,27 @@ words in such a field with [`highlight`](../highlighting/), give it `"store": tr
 - **It saves no disk.** Edgewit keeps the whole document in the shard, because replicas, `_shrink` and `nested` queries read it.
 - **It hides nothing from anyone.** Use [field-level security](../users-and-roles/) for that.
 - **It is fixed** once the index has one. An index without one can get one later.
+
+## Stored fields
+
+An application written for a field with `"store": true` reads it from `fields`, not from `_source`. That works since vNEXT:
+
+```bash
+curl 'localhost:9200/articles/_search' -H 'content-type: application/json' -d '{
+  "stored_fields": ["title", "tags*"],
+  "query": { "match": { "title": "sensor" } }
+}'
+```
+
+```json
+{ "_index": "articles", "_id": "1", "_score": 0.29,
+  "fields": { "title": ["A sensor in the cellar"], "tags": ["iot", "home"] } }
+```
+
+- **`_source` is left out** unless the request asks for it too. `"stored_fields": "_none_"` leaves out `_id` as well.
+- **A document read by its id** has them with `?stored_fields=title,tags`, also in `_mget` and `_explain`.
+- **It takes no disk.** Edgewit reads the value from the document it keeps, so in new mappings you can leave `store` out and
+  ask for [`fields`](../search/) or `_source`.
 
 ## One bad value
 

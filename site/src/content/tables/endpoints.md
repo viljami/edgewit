@@ -80,7 +80,7 @@
 
 | `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query [as Lucene shows it](../../guides/how-a-query-is-read/) (`multi_match`, dates and missing fields as in OpenSearch since 19.2.0), without the `dls` filter of the user's roles (3.55.0). In a cluster too, on the shards' nodes (3.45.0) |
 
-| `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). In a cluster too, on the document's node (3.45.0) |
+| `GET`, `POST /{index}/_explain/{id}` | Whether a document matches, and the explanation of its score (BM25 for text queries). With `_source` or `stored_fields` also the document, under `get` (vNEXT). In a cluster too, on the document's node (3.45.0) |
 
 | `GET`, `POST /{index}/_termvectors[/{id}]`, `[/{index}]/_mtermvectors` | The words of documents, stored or in the request, with places, counts and `filter` (14.5.0, see [The words of a document](../../guides/words-of-a-document/)) |
 
