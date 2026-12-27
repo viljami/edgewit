@@ -131,7 +131,7 @@ The query `ltr` has a RankLib model and its features in the request itself, with
 | `GET /_ltr[/{store}]/_feature?prefix=t` | A list of a type, with `from` and `size` |
 | `POST …/_featureset/{name}/_addfeatures[/{query}]` | Adds the `features` in the body, or those of the store whose names begin with `t*`. With `merge=true` they replace those of the same name |
 | `POST …/_featureset/{name}/_createmodel` | Makes a model of the set |
-| `GET /_plugins/_ltr/stats` | How much is in the stores, and how many queries used them |
+| `GET /_plugins/_ltr[/{node}]/stats[/{names}]` | How much is in the stores, and how many queries used them on each node |
 
 Put `"validation": {"index": "shop", "params": {"words": "pump"}}` next to the element to have it tried on an index before it is
 stored.
@@ -147,4 +147,3 @@ two requests on sets, and the statistics take `cluster:admin/ltr/stats`. Whoever
 - `script_feature` and other script languages are refused. Edgewit does not run Painless.
 - `term_stat` counts words by shard. OpenSearch counts them by segment, so its numbers change after a merge.
 - Models are read for each search, so there is no cache to clear, and `_cachestats` shows zeros.
-- `/_plugins/_ltr/stats` is about the node you ask.
