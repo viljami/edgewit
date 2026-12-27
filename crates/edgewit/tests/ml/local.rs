@@ -93,7 +93,7 @@ impl App {
     }
 
     /// The task that `answer` names, when it is over.
-    async fn over(&self, answer: &Value) -> Value {
+    pub async fn over(&self, answer: &Value) -> Value {
         assert_eq!(answer["status"], "CREATED", "{answer}");
         let id = answer["task_id"].as_str().expect("a task");
         for _ in 0..500 {

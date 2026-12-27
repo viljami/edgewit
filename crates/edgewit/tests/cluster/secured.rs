@@ -44,7 +44,7 @@ moves:
     - index_patterns: ["inbox", "open-*"]
       allowed_actions: [crud, create_index]
 watches:
-  cluster_permissions: ["cluster:admin/opendistro/alerting/*", "cluster:admin/opensearch/alerting/*", "cluster:admin/opensearch/securityanalytics/*", "cluster:admin/index/correlation/*", "cluster:admin/opendistro/transform/*", "cluster:admin/opendistro/ad/*", "cluster:admin/opensearch/search_relevance/*", "cluster:admin/opensearch/observability/*", "cluster:admin/opensearch/ml/memory/*", "cluster:admin/opensearch/ml/memory_containers/*", "cluster:admin/opensearch/ml/execute"]
+  cluster_permissions: ["cluster:admin/opendistro/alerting/*", "cluster:admin/opensearch/alerting/*", "cluster:admin/opensearch/securityanalytics/*", "cluster:admin/index/correlation/*", "cluster:admin/opendistro/transform/*", "cluster:admin/opendistro/ad/*", "cluster:admin/opensearch/search_relevance/*", "cluster:admin/opensearch/observability/*", "cluster:admin/opensearch/ml/memory/*", "cluster:admin/opensearch/ml/memory_containers/*", "cluster:admin/opensearch/ml/execute", "cluster:admin/opensearch/ml/execute*", "cluster:admin/opensearch/ml/predict/stream"]
 forwards:
   cluster_permissions: ["cluster:admin/edgewit/forward/*"]
   index_permissions:
