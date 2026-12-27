@@ -175,7 +175,7 @@ The vectors then stay in the system's file cache as long as nothing else needs t
 
 ### Count the searches
 
-`_plugins/_knn/stats` tells how often the shards of each node searched vectors since it started (vNEXT):
+`_plugins/_knn/stats` tells how often the shards of each node searched vectors since it started (25.5.0):
 
 ```bash
 curl "localhost:9200/_plugins/_knn/stats/knn_query_requests,knn_query_with_filter_requests?filter_path=nodes"

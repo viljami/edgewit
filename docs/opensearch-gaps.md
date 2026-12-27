@@ -35,7 +35,7 @@ templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_sh
 `_termvectors` and `_mtermvectors`. Done in 14.11.0 (ADR 0237): `GET /_settings` and `_mappings`. Done in 19.3.0 (ADR 0262): `_rank_eval`. Done in 25.2.0 (ADR 0395): the other paths that put an alias,
 `_flush/synced`, `_setting/{name}`, and ISM's filtered `explain`. Done in 25.3.0 (ADR 0396): `requests_per_second`, `_rethrottle` and
 `DELETE /_tasks/{id}`. Done in 25.4.0 (ADR 0397): `_nodes/usage`, `_nodes/hot_threads`, `_nodes/reload_secure_settings`, `_list` and
-`_plugins/_refresh_search_analyzers`. Done in vNEXT: `_data_stream/_modify` (ADR 0400), `_dangling`, `_filecache/prune` and the snapshot
+`_plugins/_refresh_search_analyzers`. Done in 25.5.0: `_data_stream/_modify` (ADR 0400), `_dangling`, `_filecache/prune` and the snapshot
 status of some indices (ADR 0401). Still missing:
 
 | Missing | Note |
@@ -69,7 +69,7 @@ Still missing:
 | `sparse_vector` and `semantic` fields; of ML Commons, uploads in chunks, batches, streams, statistics and profiles | `_plugins/_ml/stats`, `_plugins/_ml/profile`, `…/_predict/stream` | Models behind a connector are there since 22.0.0 (ADR 0340), and vectors from them in writes and searches (ADR 0341). Models run inside Edgewit in 22.7.0 (ADR 0342), rank hits with `rerank` (ADR 0343), and find words for `neural_sparse` in 22.9.0 (ADR 0344), and answer any question of a pipeline with `ml_inference` in 22.10.0 (ADR 0345). They answer questions out of the hits, and remember conversations, in 23.5.0 (ADR 0350). Agents have them use searches and other tools in 23.5.0 (ADR 0351), and an MCP server lends these to other programs (ADR 0352). Memory containers learn facts from what is said in 23.5.0 (ADR 0353), and old ones run out in 23.7.0 |
 | Anomaly detection: `_suggest`, insights, PPL as a source, other clusters, `flatten_custom_result_index`, its settings; forecasting | `_plugins/_anomaly_detection/detectors/_suggest`, `…/insights`, `_plugins/_forecast` | Detectors are done in 23.0.0 (ADR 0346) |
 | Learning to rank: `script_feature`, `/_plugins/_ltr/{node}/stats` | `_ltr` | Stores, models, `sltr`, `ltr`, feature logs, `match_explorer` and `term_stat` are done in 23.2.0 (ADR 0347) |
-| k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187), `warmup` and `clear_cache` too (23.9.0, ADR 0363), and `stats` (vNEXT, ADR 0401) |
+| k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187), `warmup` and `clear_cache` too (23.9.0, ADR 0363), and `stats` (25.5.0, ADR 0401) |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
 | Flow Framework, geospatial (`ip2geo`, GeoJSON uploads), workload management, query insights, security analytics, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric`. The saved objects of observability are done in 25.4.0 (ADR 0398) |
 

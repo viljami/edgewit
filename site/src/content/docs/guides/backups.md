@@ -108,7 +108,7 @@ Search it like any other index. Its documents cannot change: a write is a `403`.
   documents and puts them beside the snapshot. The next one uses them.
 - **The first search** of an index downloads what it needs, in parts of 8 MB. Later ones read the cache.
   `GET /_nodes/stats?filter_path=**.aggregate_file_cache` shows how full it is and how often it had the part, and
-  `POST /_filecache/prune` empties it (vNEXT).
+  `POST /_filecache/prune` empties it (25.5.0).
 - **When a warm node is lost**, another one answers for its shards at once: there is nothing to copy. Replicas spread
   searches over more warm nodes.
 - **The snapshot stays** as long as an index is searched from it: deleting it is a `409`. Delete the index first.
