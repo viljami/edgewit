@@ -1,0 +1,41 @@
+---
+source: crates/edgewit-e2e/tests/compat/nodes_apis.rs
+expression: answers
+---
+[
+  [
+    "[]",
+    400,
+    "x_content_parse_exception [1:1] [reload_secure_settings] Expected START_OBJECT but was: START_ARRAY"
+  ],
+  [
+    "\"a\"",
+    400,
+    "x_content_parse_exception [1:1] [reload_secure_settings] Expected START_OBJECT but was: VALUE_STRING"
+  ],
+  [
+    "{\"x\": 1}",
+    400,
+    "x_content_parse_exception [1:2] [reload_secure_settings] unknown field [x]"
+  ],
+  [
+    "{\"secure_settings_passwort\": \"\"}",
+    400,
+    "x_content_parse_exception [1:2] [reload_secure_settings] unknown field [secure_settings_passwort] did you mean [secure_settings_password]?"
+  ],
+  [
+    "{\"secure_settings_password\": 1}",
+    400,
+    "x_content_parse_exception [1:30] [reload_secure_settings] secure_settings_password doesn't support values of type: VALUE_NUMBER"
+  ],
+  [
+    "{\"secure_settings_password\": null}",
+    400,
+    "x_content_parse_exception [1:30] [reload_secure_settings] secure_settings_password doesn't support values of type: VALUE_NULL"
+  ],
+  [
+    "{\"secure_settings_password\": {}}",
+    400,
+    "x_content_parse_exception [1:30] [reload_secure_settings] secure_settings_password doesn't support values of type: START_OBJECT"
+  ]
+]

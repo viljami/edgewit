@@ -1,0 +1,27 @@
+---
+source: crates/edgewit-e2e/tests/compat/observability_objects.rs
+expression: "json!({\"counts\": names(&stats), \"exception\": exceptions})"
+---
+{
+  "counts": [
+    "exception",
+    "failed_request_count_system_error",
+    "failed_request_count_user_error",
+    "permission_user_error",
+    "request_count",
+    "request_total",
+    "security_permission_error",
+    "success_count"
+  ],
+  "exception": [
+    "illegal_argument",
+    "illegal_state",
+    "index_not_found",
+    "internal_server_error",
+    "invalid_index_name",
+    "io",
+    "opensearch_security",
+    "opensearch_status",
+    "version_conflict_engine"
+  ]
+}

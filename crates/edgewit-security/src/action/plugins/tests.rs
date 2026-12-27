@@ -124,6 +124,29 @@ fn unknown_requests_of_search_relevance_are_not_classified(
     assert_eq!(classify(method, &path), cluster(&[UNCLASSIFIED]));
 }
 
+#[rstest]
+#[case::create("POST", "object", "cluster:admin/opensearch/observability/create")]
+#[case::list("GET", "object", "cluster:admin/opensearch/observability/get")]
+#[case::get("GET", "object/x", "cluster:admin/opensearch/observability/get")]
+#[case::update("PUT", "object/x", "cluster:admin/opensearch/observability/update")]
+#[case::delete("DELETE", "object/x", "cluster:admin/opensearch/observability/delete")]
+#[case::delete_many("DELETE", "object", "cluster:admin/opensearch/observability/delete")]
+#[case::unknown("GET", "nothing", UNCLASSIFIED)]
+fn saved_objects_need_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] action: &'static str,
+) {
+    let path = format!("/_plugins/_observability/{path}");
+    assert_eq!(classify(method, &path), cluster(&[action]));
+}
+
+#[test]
+fn the_counts_of_saved_objects_need_no_permission() {
+    let path = "/_plugins/_observability/_local/stats";
+    assert_eq!(classify("GET", path), cluster(&[]));
+}
+
 #[test]
 fn the_indices_of_user_behavior_need_the_right_to_make_them() {
     assert_eq!(

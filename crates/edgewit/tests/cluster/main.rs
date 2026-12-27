@@ -50,7 +50,9 @@ mod metrics;
 mod ml;
 mod narrowing;
 mod next_copy;
+mod nodes;
 mod notifications;
+mod observability;
 mod pending;
 mod pipelines;
 mod pressure;
@@ -248,7 +250,8 @@ impl Cluster {
             )
             .await
             .map_err(|err| format!("{} {path}: {}", self.nodes[at].name, err.message))?;
-        let value = serde_json::from_slice(&reply.body).unwrap_or(Value::Null);
+        let text = String::from_utf8_lossy(&reply.body);
+        let value = serde_json::from_str(&text).unwrap_or_else(|_| text.into());
         Ok((reply.status, value))
     }
 

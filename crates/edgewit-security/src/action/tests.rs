@@ -6,6 +6,7 @@ use super::{Access, Body, Required, UNCLASSIFIED, classify, percent_decode};
 
 mod aliases;
 mod every_index;
+mod nodes;
 
 pub fn cluster(actions: &[&'static str]) -> Access {
     Access::Check(Required {

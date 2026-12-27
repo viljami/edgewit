@@ -60,6 +60,7 @@ fn values_are_kept_as_text_and_null_removes() {
 #[case::a_fraction_below_minimum(json!({"persistent": {"cluster.routing.weighted.default_weight": 0.9}}), "persistent", "Failed to parse value [0.9] for setting [cluster.routing.weighted.default_weight] must be >= 1.0")]
 #[case::not_an_option(json!({"persistent": {"cluster.routing.allocation.enable": "some"}}), "persistent", "Illegal allocation.enable value [SOME]")]
 #[case::not_a_rebalance_option(json!({"persistent": {"cluster.routing.rebalance.enable": "x"}}), "persistent", "Illegal rebalance.enable value [X]")]
+#[case::written_otherwise(json!({"persistent": {"opensearch.observability.access.filterBy": "USER"}}), "persistent", "Failed to parse value [USER] for setting [opensearch.observability.access.filterBy], must be one of [NoFilter, User, Roles, BackendRoles]")]
 #[case::not_a_watermark(json!({"persistent": {"cluster.routing.allocation.disk.watermark.low": "lots"}}), "persistent", "failed to parse setting [cluster.routing.allocation.disk.watermark.low] with value [lots] as a size in bytes: unit is missing or unrecognized")]
 #[case::not_a_time(json!({"persistent": {"search.default_search_timeout": "zz"}}), "persistent", "failed to parse setting [search.default_search_timeout] with value [zz] as a time value: unit is missing or unrecognized")]
 fn refused(#[case] body: Value, #[case] section: &str, #[case] reason: &str) {
