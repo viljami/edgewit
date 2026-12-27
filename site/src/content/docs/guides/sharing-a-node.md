@@ -52,6 +52,39 @@ It works with `_search`, `_msearch`, `_count`, scrolls, SQL and PPL. A client li
 the report program needs one line of configuration. Searches without the header, or with an id that no group has, are not
 limited.
 
+## Let rules choose the group
+
+A program that cannot send the header needs a rule (vNEXT). This one puts every search of an index that starts with `reports-` in
+the group:
+
+```bash
+curl -X PUT localhost:9200/_rules/workload_group -H 'content-type: application/json' -d '{
+  "description": "The monthly reports",
+  "index_pattern": ["reports-*"],
+  "workload_group": "AaK4oha2GV2LwulCLGk7"
+}'
+```
+
+With security on, a rule can look at who searches, too:
+
+```bash
+curl -X PUT localhost:9200/_rules/workload_group -H 'content-type: application/json' -d '{
+  "description": "What the accountants search",
+  "principal": {"role": ["accounting"], "username": ["report-*"]},
+  "workload_group": "AaK4oha2GV2LwulCLGk7"
+}'
+```
+
+- **A rule looks at the request as it is written.** A search of `reports-2026` fits `reports-*`, a search of `*` or of an alias does
+  not. A search that names no index fits no rule about indices.
+- **The best fit wins** when rules name several groups: a user name before a role, the user before the indices, and a longer
+  pattern before a shorter one. When two groups fit equally well, the search is in none.
+- **A rule with both `principal` and `index_pattern`** needs both to fit.
+- **The header still wins** over every rule.
+
+`GET /_rules/workload_group` lists the rules, and `?index_pattern=reports-*` those with that value. `PUT` and `DELETE
+/_rules/workload_group/{id}` change and remove one. A group can go only after its rules.
+
 ## What happens at the limit
 
 - **Past 80 % of its limit,** the group gets no new search: a 429 `rejected_execution_exception` that says which resource it is.
@@ -124,11 +157,12 @@ again with the node. A search counts once as a whole and once for the part of ea
 | `wlm.workload_group.node.cpu_rejection_threshold`, `memory_…` | `0.8` | The part of its limit past which a group gets no new search |
 | `wlm.workload_group.node.cpu_cancellation_threshold`, `memory_…` | `0.9` | The part of its limit past which searches are stopped |
 | `node.workload_group.max_count` | `100` | How many groups there may be |
+| `wlm.autotagging.max_rules` | `200` | How many rules there may be, from 10 to 500 |
 
 ## Who may change groups
 
 With security on, `cluster:admin/opensearch/wlm/workload_group/*` allows a role to make, change, show and delete groups, and
-`cluster:monitor/wlm/stats` to read the counts. Anyone who may search can name any group, as in OpenSearch: groups keep
+`cluster:monitor/wlm/stats` to read the counts. For rules it is `cluster:admin/opensearch/rule/*`. Anyone who may search can name any group, as in OpenSearch: groups keep
 programs out of each other's way, they do not lock anyone out.
 
 In a cluster, upgrade every node before you make groups. An older node does not know them.

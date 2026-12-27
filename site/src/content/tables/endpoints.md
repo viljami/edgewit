@@ -58,6 +58,7 @@
 | `GET /_list/indices[/{index}]`, `/_list/shards[/{index}]`, and `/_list`, which lists them | [`_cat/indices` and `_cat/shards` in pages](../../guides/cat/#thousands-of-indices), with `size`, `sort` and `next_token` (25.4.0) |
 
 | `GET`, `PUT /_wlm/workload_group`, `GET`, `PUT`, `DELETE /_wlm/workload_group/{name}` | [Workload groups](../../guides/sharing-a-node/): searches that share limits on processors, memory and searches at once (vNEXT) |
+| `GET`, `PUT /_rules/workload_group`, `GET`, `PUT`, `DELETE /_rules/workload_group/{id}` | [Rules](../../guides/sharing-a-node/#let-rules-choose-the-group) that put searches in workload groups by their indices, users and roles (vNEXT) |
 
 | `GET /_wlm[/{node_id}]/stats[/{workload_group_id}]`, `/_list/wlm_stats` with the same parts | [What each group used](../../guides/sharing-a-node/#see-what-each-group-uses) on each node, as JSON or as a table in pages (vNEXT) |
 

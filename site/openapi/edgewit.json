@@ -10470,6 +10470,193 @@
         "summary": "Handles `GET /_resolve/index/{name}`."
       }
     },
+    "/_rules/{feature_type}": {
+      "get": {
+        "description": "# Errors\n\n404 for anything but `workload_group`, 400 for a parameter that cannot be.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "`workload_group`.",
+            "in": "path",
+            "name": "feature_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rules with one of these values.",
+            "in": "query",
+            "name": "index_pattern",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rules with one of these users.",
+            "in": "query",
+            "name": "principal.username",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rules with one of these roles.",
+            "in": "query",
+            "name": "principal.role",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only rules after this id: `search_after` of the page before.",
+            "in": "query",
+            "name": "search_after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`rules`, and `search_after` when there may be more."
+          },
+          "404": {
+            "description": "There are no rules for this feature."
+          }
+        },
+        "summary": "Handles `GET /_rules/{feature_type}`: the rules, by their ids, 50 at a time."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a rule that cannot be or that overlaps with another, 404 for anything but `workload_group`, 429 for one too many.",
+        "operationId": "put_new",
+        "parameters": [
+          {
+            "description": "`workload_group`.",
+            "in": "path",
+            "name": "feature_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rule, with its `id`."
+          },
+          "400": {
+            "description": "A rule that cannot be, or one for searches that another rule is for."
+          },
+          "429": {
+            "description": "There are as many rules as `wlm.autotagging.max_rules` allows."
+          }
+        },
+        "summary": "Handles `PUT /_rules/{feature_type}`: makes a rule. The same rule again replaces itself."
+      }
+    },
+    "/_rules/{feature_type}/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 for anything but `workload_group`.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "`workload_group`.",
+            "in": "path",
+            "name": "feature_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The id of a rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`: whether there was such a rule."
+          }
+        },
+        "summary": "Handles `DELETE /_rules/{feature_type}/{id}`."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without the rule.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "`workload_group`.",
+            "in": "path",
+            "name": "feature_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The id of a rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`rules`: the rule."
+          },
+          "404": {
+            "description": "There is no such rule."
+          }
+        },
+        "summary": "Handles `GET /_rules/{feature_type}/{id}`."
+      },
+      "put": {
+        "description": "# Errors\n\n404 without the rule, and those of [`put_new`].",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "`workload_group`.",
+            "in": "path",
+            "name": "feature_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The id of a rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The changed rule."
+          },
+          "404": {
+            "description": "There is no such rule."
+          }
+        },
+        "summary": "Handles `PUT /_rules/{feature_type}/{id}`: changes what the body names."
+      }
+    },
     "/_script_context": {
       "get": {
         "description": "# Errors\n\n400 for an unrecognized parameter.",
@@ -12022,7 +12209,7 @@
     },
     "/_wlm/workload_group/{name}": {
       "delete": {
-        "description": "# Errors\n\n404 without the group, 500 while `wlm.workload_group.mode` is not `enabled`.",
+        "description": "# Errors\n\n404 without the group, 500 while rules name it or `wlm.workload_group.mode` is not `enabled`.",
         "operationId": "delete",
         "parameters": [
           {
