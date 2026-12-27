@@ -1,0 +1,116 @@
+//! What Edgewit does to answer a PPL query (ADR 0402): the search that takes the first commands, then a step for each of the
+//! rest, in the shape of [`crate::sql::explain`].
+
+use std::iter::Peekable;
+
+use serde_json::{Map, Value, json};
+
+use super::{parser::Command, plan::Plan, table::Table};
+use crate::{
+    mapping::Mappings,
+    sql::{
+        SqlError,
+        explain::{Step, aggregates, below, listed},
+        expression::{Context, Dialect},
+        grouped::Grouping,
+    },
+};
+
+/// The steps of the query that `plan` is of, on an index with `mappings`.
+///
+/// # Errors
+///
+/// Those of running it, but for its values.
+pub fn steps(plan: &Plan, mappings: &Mappings) -> Result<Vec<Step>, SqlError> {
+    let Plan { select, rest } = plan;
+    let table = if select.is_grouped() {
+        Table::of_groups(
+            Grouping::of_index(select, mappings, Dialect::Ppl)?.columns,
+            Vec::new(),
+        )
+    } else {
+        Table::of_sources(mappings, &[])
+    };
+    let shown = table.apply(rest)?.columns.into_iter();
+    let shown: Vec<String> = shown.map(|column| column.name).collect();
+    // The columns that the last command keeps are those of the answer.
+    let rest = match rest.split_last() {
+        Some((Command::Fields { exclude: false, .. }, before)) => before,
+        _ => rest,
+    };
+    let mut commands = rest.iter().peekable();
+    let mut above = Vec::new();
+    while let Some(command) = commands.next() {
+        above.extend(step(command, &mut commands));
+    }
+    let mut steps = vec![Step::project(&shown)];
+    steps.extend(above.into_iter().rev());
+    steps.extend(below(select, mappings, &Context::new(Dialect::Ppl))?);
+    Ok(steps)
+}
+
+/// The step of `command`; a `sort` takes the `head` right after it.
+fn step<'a>(
+    command: &Command,
+    next: &mut Peekable<impl Iterator<Item = &'a Command>>,
+) -> Option<Step> {
+    Some(match command {
+        Command::Where(condition) => Step::filter(condition),
+        Command::Fields {
+            exclude: true,
+            names,
+        } => Step::new("RemoveOperator", json!({"removeList": listed(names)})),
+        Command::Fields { names, .. } => Step::project(names),
+        Command::Sort(order) => {
+            let (mut limit, mut offset) = (None, 0);
+            if let Some(Command::Head { count, from }) =
+                next.next_if(|next| matches!(next, Command::Head { .. }))
+            {
+                (limit, offset) = (Some(*count), *from);
+            }
+            return Step::ordered(order, limit, offset);
+        }
+        Command::Head { count, from } => return Step::ordered(&[], Some(*count), *from),
+        Command::Rename(names) => {
+            let names = names
+                .iter()
+                .map(|(from, to)| (from.clone(), to.clone().into()));
+            let mapping: Map<String, Value> = names.collect();
+            Step::new("RenameOperator", json!({ "mapping": mapping }))
+        }
+        Command::Stats(stats) => Step::groups(&aggregates(&stats.columns), &stats.group),
+        Command::Eval(fields) => {
+            let fields = fields.iter();
+            let expressions: Map<String, Value> = fields
+                .map(|(name, expr)| (name.clone(), expr.to_string().into()))
+                .collect();
+            Step::new(
+                "OpenSearchEvalOperator",
+                json!({ "expressions": expressions }),
+            )
+        }
+        Command::Dedup {
+            count,
+            fields,
+            keepempty,
+            consecutive,
+        } => Step::new(
+            "DedupeOperator",
+            json!({"dedupeList": listed(fields), "allowedDuplication": count, "keepEmpty": keepempty,
+                   "consecutive": consecutive}),
+        ),
+        Command::Top {
+            rare,
+            count,
+            fields,
+            by,
+        } => Step::new(
+            "RareTopNOperator",
+            json!({"commandType": if *rare { "RARE" } else { "TOP" }, "noOfResults": count,
+                   "fields": listed(fields), "groupBy": listed(by)}),
+        ),
+    })
+}
+
+#[cfg(test)]
+mod tests;

@@ -43,8 +43,13 @@ pub(crate) struct Runner<'a> {
     pub owner: Option<String>,
 }
 
+pub(crate) mod counts;
+pub mod datasources;
+pub mod explain;
 mod scan;
 pub(crate) mod select;
+pub mod settings;
+pub mod stats;
 
 impl Runner<'_> {
     /// `error` as the language answers it.
