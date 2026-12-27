@@ -61,6 +61,11 @@ pub fn with_doc_values<'a>(
             "[{}] fields do not support sorting, scripting or aggregating",
             field.name()
         ))),
+        Some(_) if mappings.is_version(path) && !mappings.has_doc_values(path) => {
+            Err(IndexError::illegal_argument(format!(
+                "Field [{path}] does not have doc_values enabled"
+            )))
+        }
         Some(field) if !mappings.has_doc_values(path) => {
             Err(IndexError::illegal_argument(format!(
                 "Can't load fielddata on [{path}] because fielddata is unsupported on fields of type [{}]. Use doc \

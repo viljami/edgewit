@@ -284,6 +284,7 @@ impl Walk<'_> {
                     None => self.no_text(field, full, value),
                 }
             }
+            _ if self.mappings.is_version(full) => self.version(field, full, value),
             _ if matches!(field, FieldType::RankFeature) => self.feature(full, value),
             _ if let FieldType::Range(ends) = field => self.range(field, ends, full, value),
             _ if let FieldType::GeoShape(shape) | FieldType::XyShape(shape) = field => {
@@ -480,6 +481,7 @@ mod shapes;
 pub(crate) mod spread;
 mod too_long;
 mod vectors;
+mod versions;
 mod weighed;
 
 pub(crate) use cause::of_number_or_text as cause_of;

@@ -182,6 +182,7 @@ fn stored(field: &FieldType, value: &Indexed) -> Value {
                 format!("{lat}, {lon}").into()
             })
         }
+        (_, Indexed::Version(version)) => version.shown().into(),
         (FieldType::ScaledFloat(factor), Indexed::Double(number)) => {
             Value::from(factor.shown(*number))
         }

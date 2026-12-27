@@ -105,7 +105,10 @@ pub fn by_word(mappings: &Mappings, query: &Match) -> Option<Query> {
     };
     let boost = if before.is_empty() { query.boost } else { 1.0 };
     // OpenSearch looks a metadata field up whole here too.
-    let last = if last_is_prefix && fields::metadata(&query.field).is_none() {
+    let last = if last_is_prefix && mappings.is_version(&query.field) {
+        // It looks for the start where such a field has nothing.
+        no_words(false, boost)
+    } else if last_is_prefix && fields::metadata(&query.field).is_none() {
         Query::TermPattern(starting_with(&query.field, last.clone(), boost))
     } else {
         lenient_word(field, query, last.clone(), boost)

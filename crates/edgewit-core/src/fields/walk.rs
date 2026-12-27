@@ -5,7 +5,8 @@ use std::borrow::Cow;
 use serde_json::{Map, Value};
 
 use super::{
-    Conflicts, Indexed, Side, coerce, is_coordinates, is_ignored, is_number, multi::seen, normalize,
+    Conflicts, Indexed, Side, coerce, is_coordinates, is_ignored, is_number, multi::seen,
+    normalize, versions,
 };
 use crate::{
     completion::contexts::Contexts,
@@ -126,6 +127,9 @@ impl<'a> Found<'a> {
         self.values
             .retain(|(path, value)| !is_ignored(mappings, path, value));
         normalize(mappings, &mut self.values);
+        if self.reads == Reads::Index {
+            versions(mappings, &mut self.values);
+        }
         self.values
     }
 

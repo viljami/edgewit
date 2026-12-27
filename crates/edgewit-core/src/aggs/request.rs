@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::{body, calendar::Rounding, histogram::Frame, value_type::ValueType};
+use super::{body, calendar::Rounding, histogram::Frame, matrix::Matrix, value_type::ValueType};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind},
@@ -74,6 +74,8 @@ pub enum AggKind {
     },
     /// Where the weights are read, by the aggregation [`super::weighted::weight`] inside it.
     WeightedAvg(Box<Source>),
+    /// `matrix_stats`, whose fields are read by the aggregations [`super::matrix::readers`] inside it.
+    Matrix(Box<Matrix>),
     GeoBounds {
         wraps: bool,
     },
@@ -158,6 +160,7 @@ impl AggKind {
             Self::Percentiles { .. } => "percentiles",
             Self::MedianAbsoluteDeviation { .. } => "median_absolute_deviation",
             Self::WeightedAvg(_) => "weighted_avg",
+            Self::Matrix(_) => "matrix_stats",
             Self::GeoBounds { .. } => "geo_bounds",
             Self::GeoCentroid => "geo_centroid",
             Self::Cardinality { .. } => "cardinality",
@@ -426,6 +429,9 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
     super::nested::check_subs(&kind, &subs)?;
     if let AggKind::WeightedAvg(source) = &kind {
         subs.push(super::weighted::weight(source));
+    }
+    if let AggKind::Matrix(matrix) = &kind {
+        subs.extend(super::matrix::readers(matrix));
     }
     Ok(Agg {
         name: entry.name.clone(),

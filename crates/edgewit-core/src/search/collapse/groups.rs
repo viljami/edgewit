@@ -150,7 +150,11 @@ fn check_field(meta: &IndexMeta, field: &str) -> Result<(), IndexError> {
             | FieldType::XyShape(_)
             | FieldType::Range(_)
     );
-    if is_refused || fields::is_reserved(field) || mappings.is_joined(field) {
+    if is_refused
+        || fields::is_reserved(field)
+        || mappings.is_joined(field)
+        || mappings.is_version(&mappings.target(field))
+    {
         return Err(IndexError::illegal_argument(format!(
             "unknown type for collapse field `{field}`, only keywords and numbers are accepted"
         )));

@@ -235,6 +235,7 @@ fn is_text(mappings: &Mappings, path: &str) -> bool {
         Some(FieldType::Text(_) | FieldType::Keyword)
     ) && mappings.is_indexed(path)
         && !mappings.is_wildcard(path)
+        && !mappings.is_version(path)
 }
 
 /// `field` as the answer has it.

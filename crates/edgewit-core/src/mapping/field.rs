@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 use super::{
     FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, join,
     malformed, multi, nesting, normalizer, options, parse_properties, plane, scaled, text,
-    token_count, types, typing, wildcard,
+    token_count, types, typing, version, wildcard,
 };
 use crate::{analysis::params, error::IndexError, geo::shape::Surface};
 
@@ -147,6 +147,7 @@ fn set_param(
         _ if token_count::is_marked(options, path) => {
             token_count::set(options, path, name, param, value)?
         }
+        _ if version::is_marked(options, path) => version::set(options, path, name, param, value)?,
         (_, field) if plane::is_passed(field, param) => {
             if value.is_null() {
                 return Err(given::null(param, name, field.name()));

@@ -215,7 +215,8 @@ fn prepare(
         return Ok((PREPARE, "failed", message(text)));
     }
     let own = meta.settings.number_of_shards;
-    let (_, docs, bytes) = engine.stats_of(name)?;
+    let stats = engine.stats_of(name)?;
+    let (docs, bytes) = (stats.docs(), stats.bytes());
     let shards = shrink.shards.of(own, bytes);
     if is_too_full(docs, shards) {
         let text =

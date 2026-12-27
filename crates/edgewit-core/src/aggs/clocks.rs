@@ -77,6 +77,7 @@ fn collector(agg: &Agg, mappings: &Mappings) -> &'static str {
         "percentiles" => "TDigestPercentilesAggregator",
         "percentile_ranks" => "TDigestPercentileRanksAggregator",
         "median_absolute_deviation" => "MedianAbsoluteDeviationAggregator",
+        "matrix_stats" => "MatrixStatsAggregator",
         "weighted_avg" => "WeightedAvgAggregator",
         "geo_bounds" => "GeoBoundsAggregator",
         "geo_centroid" => "GeoCentroidAggregator",

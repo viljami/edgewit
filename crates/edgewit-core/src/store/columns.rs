@@ -1,5 +1,5 @@
 //! The `keyword` values that have no term (ADR 0231): in the columns of [`super::NORMS`], which has no inverted index. A
-//! path with them has nothing else there.
+//! path with them has nothing else there. The keys of `version` values are there too (ADR 0390).
 
 use std::collections::BTreeMap;
 
@@ -12,10 +12,13 @@ use crate::fields::Indexed;
 pub(super) fn json_object(values: &[(String, Indexed)]) -> Option<OwnedValue> {
     let mut by_path: BTreeMap<&str, Vec<OwnedValue>> = BTreeMap::new();
     for (path, value) in values {
-        if let Indexed::Column(text) = value {
-            let texts = by_path.entry(path).or_default();
-            texts.push(OwnedValue::Str(text.clone()));
-        }
+        let text = match value {
+            Indexed::Column(text) => text.clone(),
+            Indexed::Version(version) => version.key(),
+            _ => continue,
+        };
+        let texts = by_path.entry(path).or_default();
+        texts.push(OwnedValue::Str(text));
     }
     let columns = by_path.into_iter();
     let columns = columns.map(|(path, texts)| (path.to_owned(), OwnedValue::Array(texts)));

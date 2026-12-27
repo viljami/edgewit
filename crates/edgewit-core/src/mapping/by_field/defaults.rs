@@ -60,6 +60,7 @@ fn of_type(kind: &str, skips: Skips) -> Option<Map<String, Value>> {
             column,
             json!({"null_value": null, "skip_list": false, "enable_position_increments": true}),
         ],
+        "version" => vec![column],
         "boolean" => vec![boosted, column, json!({"null_value": null})],
         "date" | "date_nanos" => vec![
             boosted,

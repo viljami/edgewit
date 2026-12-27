@@ -33,6 +33,7 @@ pub mod late;
 pub mod leaves;
 pub mod limit;
 pub mod marks;
+pub mod matrix;
 pub mod measure;
 pub mod meta;
 pub mod moving;

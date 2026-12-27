@@ -33,6 +33,7 @@ impl Values for Written<'_> {
     fn texts(&self) -> impl Iterator<Item = String> {
         self.each().filter_map(|value| match value {
             Indexed::Keyword(text) | Indexed::Column(text) => Some(text.clone()),
+            Indexed::Version(version) => Some(version.key()),
             _ => None,
         })
     }

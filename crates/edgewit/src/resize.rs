@@ -191,7 +191,7 @@ fn make(
     // A read block hides the documents from the copy too.
     catalog.resolve_for(source, edgewit_core::settings::Level::Read)?;
     catalog.check_new(target)?;
-    let size = || Ok(engine.stats_of(source)?.2);
+    let size = || Ok(engine.stats_of(source)?.bytes());
     let mut body = request.create_body(&meta, target, size)?;
     let held = last::take(&mut body);
     body["settings"][last::READ] = true.into();

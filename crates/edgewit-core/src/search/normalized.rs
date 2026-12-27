@@ -15,6 +15,9 @@ use crate::{analysis::normalizer::Normalizer, mapping::Mappings};
 /// it were text, as in OpenSearch.
 #[must_use]
 pub fn pattern<'a>(mappings: &Mappings, query: &'a TermPattern) -> Cow<'a, TermPattern> {
+    if mappings.is_version(&query.field) && query.case_insensitive {
+        return of_version(query);
+    }
     let Some(normalizer) = mappings.normalizer(&query.field) else {
         return Cow::Borrowed(query);
     };
@@ -25,6 +28,20 @@ pub fn pattern<'a>(mappings: &Mappings, query: &'a TermPattern) -> Cow<'a, TermP
     };
     Cow::Owned(TermPattern {
         value,
+        ..query.clone()
+    })
+}
+
+/// `query` on a `version` field, whose case counts: OpenSearch only writes a `wildcard` in small letters.
+fn of_version(query: &TermPattern) -> Cow<'_, TermPattern> {
+    let value = match query.kind {
+        Kind::Wildcard => query.value.to_lowercase(),
+        Kind::Prefix => query.value.clone(),
+        _ => return Cow::Borrowed(query),
+    };
+    Cow::Owned(TermPattern {
+        value,
+        case_insensitive: false,
         ..query.clone()
     })
 }

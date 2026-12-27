@@ -3,7 +3,7 @@
 //! document (Lucene's `sumTotalTermFreq / docCount`, where a field without frequencies counts documents).
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     sync::{Mutex, PoisonError},
 };
 
@@ -95,7 +95,8 @@ pub fn stats(searcher: &Searcher, field: Field, base: &[u8], path: &str) -> tant
     let mut stats = Stats::default();
     let mut pace = Pace::default();
     for reader in searcher.segment_readers() {
-        stats.doc_count += with_value(reader, path)?;
+        let [documents, _] = with_value(reader, path)?;
+        stats.doc_count += documents;
         let index = reader.inverted_index(field)?;
         let mut stream = index.terms().range().ge(base).into_stream()?;
         while !pace.late() && stream.advance() && stream.key().starts_with(base) {
@@ -105,13 +106,15 @@ pub fn stats(searcher: &Searcher, field: Field, base: &[u8], path: &str) -> tant
     Ok(stats)
 }
 
-/// How many documents of the segment have a keyword at `path`, read once per segment and path.
+/// How many documents of the segment have a keyword at `path`, and how many each of them has, added up: read once per
+/// segment and path.
 ///
 /// # Errors
 ///
 /// Any tantivy failure.
-pub fn with_value(reader: &SegmentReader, path: &str) -> tantivy::Result<u64> {
-    static CACHE: Mutex<Option<HashMap<(SegmentId, String), u64>>> = Mutex::new(None);
+pub fn with_value(reader: &SegmentReader, path: &str) -> tantivy::Result<[u64; 2]> {
+    type Counts = HashMap<(SegmentId, String), [u64; 2]>;
+    static CACHE: Mutex<Option<Counts>> = Mutex::new(None);
     let key = (reader.segment_id(), path.to_owned());
     if let Some(found) = CACHE
         .lock()
@@ -122,13 +125,17 @@ pub fn with_value(reader: &SegmentReader, path: &str) -> tantivy::Result<u64> {
         return Ok(*found);
     }
     let columns = Columns::open(reader, path)?;
-    let count = (0..reader.max_doc())
-        .filter(|doc| match columns.only_text() {
-            Some(column) => column.ords().values_for_doc(*doc).next().is_some(),
-            None => !columns.texts(*doc).is_empty(),
-        })
-        .count();
-    let count = u64::try_from(count).unwrap_or(u64::MAX);
+    let each = (0..reader.max_doc()).map(|doc| match columns.only_text() {
+        Some(column) => {
+            let ords: BTreeSet<u64> = column.ords().values_for_doc(doc).collect();
+            ords.len()
+        }
+        None => columns.texts(doc).len(),
+    });
+    let count = each.fold([0, 0], |[documents, texts], held| {
+        let held = u64::try_from(held).unwrap_or(u64::MAX);
+        [documents + held.min(1), texts + held]
+    });
     let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
     let cache = cache.get_or_insert_with(HashMap::new);
     // Merged-away segments leave entries behind: start over now and then rather than grow without end.

@@ -303,6 +303,7 @@ fn word_of(path: &str, value: &str) -> String {
 pub fn of(path: &str, value: &Indexed) -> Vec<String> {
     match value {
         Indexed::Keyword(text) | Indexed::Column(text) => vec![word_of(path, text)],
+        Indexed::Version(version) => vec![word_of(path, &version.shown())],
         Indexed::Long(number) => vec![word_of(path, &number.to_string())],
         Indexed::Bool(flag) => vec![word_of(path, &flag.to_string())],
         Indexed::Text(text, analyzer) => {

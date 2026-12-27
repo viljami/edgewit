@@ -11,7 +11,7 @@ use super::{
     access::searched,
     boolean_value, column, dated, exists, not_an_ip,
     number::{number, unsigned_number},
-    ranges, term, text,
+    ranges, term, text, version,
 };
 use crate::{
     error::IndexError,
@@ -51,6 +51,12 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         && let Some(FieldType::Range(_)) = fields::lookup(ctx.mappings, path)
     {
         return Ok(exists(ctx, path, range.boost));
+    }
+    if ctx.mappings.is_version(path) {
+        if range.is_unbounded() {
+            return Ok(exists(ctx, path, range.boost));
+        }
+        return Ok(column(path, version::between(ctx, range)?, range.boost));
     }
     let is_date = fields::lookup(ctx.mappings, path)
         .and_then(Unit::of)
@@ -119,6 +125,9 @@ pub(super) fn within(
     range: &Range,
 ) -> Result<Test, IndexError> {
     Ok(match field {
+        FieldType::Keyword if ctx.mappings.is_version(&range.field) => {
+            version::between(ctx, range)?
+        }
         FieldType::Keyword => {
             let (lower, upper) = normalized::range(ctx.mappings, range).texts();
             Test::Text(lower, upper)

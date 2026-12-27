@@ -266,6 +266,9 @@ pub(super) fn term(
         FieldType::Keyword if ctx.mappings.is_joined(path) => {
             joined_term(ctx, path, &text(value), boost)
         }
+        FieldType::Keyword if ctx.mappings.is_version(path) => {
+            version::term(ctx, path, value, boost)
+        }
         FieldType::Keyword => {
             let query = keywords(ctx, path, std::slice::from_ref(value));
             constant(query, boost * ctx.mappings.boost(path))
@@ -465,6 +468,7 @@ mod number;
 mod range;
 pub mod ranges;
 pub mod tested;
+mod version;
 
 use access::searched;
 pub use context::{Context, Place};

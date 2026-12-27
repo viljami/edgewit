@@ -275,7 +275,7 @@ fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, 
         {
             Ok(of(normalizer.whole().name(), normalizer.whole(), true))
         }
-        Some(FieldType::Keyword) => {
+        Some(FieldType::Keyword) if !mappings.is_version(&mappings.target(field)) => {
             let keyword = analyzer(&Analyzers::builtin(), "keyword", true)?;
             Ok(of("keyword", &keyword, false))
         }

@@ -5,8 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{aliases::AliasChange, notification::Notification, shrink::Shrink};
-use crate::units;
+use super::{aliases::AliasChange, notification::Notification, rollover::Rollover, shrink::Shrink};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Action {
@@ -74,7 +73,8 @@ impl ActionKind {
     /// The first release that can read it, when others may still run beside it.
     pub(crate) fn since(&self) -> Option<(u64, u64)> {
         match self {
-            Self::Rollover(_) | Self::Delete | Self::Snapshot(_) => None,
+            Self::Rollover(rollover) => rollover.since(),
+            Self::Delete | Self::Snapshot(_) => None,
             Self::Close
             | Self::Open
             | Self::ReadOnly
@@ -122,47 +122,6 @@ pub struct Snapshot {
     pub snapshot: String,
 }
 
-/// The rollover action's conditions; one met is enough, none given always rolls over.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-pub struct Rollover {
-    pub min_size: Option<String>,
-    pub min_doc_count: Option<u64>,
-    pub min_index_age: Option<String>,
-    pub min_primary_shard_size: Option<String>,
-    pub copy_alias: bool,
-}
-
-impl Rollover {
-    /// The conditions as `_rollover` takes them (`min_*` there is `max_*`: roll over once the index is that big).
-    #[must_use]
-    pub fn conditions(&self) -> Vec<crate::rollover::Condition> {
-        use crate::rollover::Condition;
-        let mut conditions = Vec::new();
-        if let Some(text) = &self.min_index_age {
-            conditions.push(Condition::MaxAge {
-                text: text.clone(),
-                ms: units::time_ms(text).unwrap_or(u64::MAX),
-            });
-        }
-        if let Some(docs) = self.min_doc_count {
-            conditions.push(Condition::MaxDocs(docs));
-        }
-        for (key, size) in [
-            ("max_size", &self.min_size),
-            ("max_primary_shard_size", &self.min_primary_shard_size),
-        ] {
-            if let Some(text) = size {
-                conditions.push(Condition::MaxSize {
-                    key: key.to_owned(),
-                    text: text.clone(),
-                    bytes: units::bytes(text).unwrap_or(u64::MAX),
-                });
-            }
-        }
-        conditions
-    }
-}
-
 impl Action {
     /// OpenSearch's action name, as `explain` shows it.
     #[must_use]
@@ -204,26 +163,7 @@ impl Action {
             ActionKind::Snapshot(snapshot) => {
                 json!({"repository": snapshot.repository, "snapshot": snapshot.snapshot})
             }
-            ActionKind::Rollover(rollover) => {
-                let mut body = Map::new();
-                let mut put = |key: &str, value: Option<Value>| {
-                    if let Some(value) = value {
-                        body.insert(key.to_owned(), value);
-                    }
-                };
-                put("min_size", rollover.min_size.as_ref().map(|v| json!(v)));
-                put("min_doc_count", rollover.min_doc_count.map(|v| json!(v)));
-                put(
-                    "min_index_age",
-                    rollover.min_index_age.as_ref().map(|v| json!(v)),
-                );
-                put(
-                    "min_primary_shard_size",
-                    rollover.min_primary_shard_size.as_ref().map(|v| json!(v)),
-                );
-                put("copy_alias", Some(json!(rollover.copy_alias)));
-                Value::Object(body)
-            }
+            ActionKind::Rollover(rollover) => rollover.render(),
         };
         out.insert(self.name().to_owned(), body);
         Value::Object(out)

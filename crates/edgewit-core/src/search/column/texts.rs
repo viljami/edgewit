@@ -45,7 +45,7 @@ pub fn ord_from(column: &Keywords, bound: &str) -> Option<u64> {
     }
 }
 
-/// The column at `path` of a `keyword` field that has no terms, which is not among `_fields`.
+/// The column at `path` of a `keyword` field that has no terms, or of a `version`, which is not among `_fields`.
 ///
 /// # Errors
 ///

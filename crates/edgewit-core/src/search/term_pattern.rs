@@ -197,7 +197,7 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
             ));
         }
     };
-    super::compile::access::searched(ctx, &query.field)?;
+    super::compile::access::check_words(ctx, &query.field, query.kind.name())?;
     if let Some(method) = each_term(ctx, query).filter(|method| !method.is_constant())
         && let Some(path) = starts::path(ctx, query)
     {
@@ -206,7 +206,8 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
     let matcher = Matcher::new(&normalized::pattern(ctx.mappings, query))
         .map_err(|reason| uncreated::refused(ctx, reason))?;
     // A keyword's column can stand in for its postings when a pattern matches many documents.
-    let column = (field == ctx.schema.fields).then(|| query.field.clone());
+    let has_column = field == ctx.schema.fields && !ctx.mappings.is_version(&query.field);
+    let column = has_column.then(|| query.field.clone());
     let scan = TermScan::new(field, &query.field, matcher, column);
     if let Some(method) = each_term(ctx, query) {
         let found = scan.terms(ctx, method)?;
@@ -223,7 +224,8 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
 fn each_term(ctx: &Context<'_>, query: &TermPattern) -> Option<Method> {
     let (mappings, path) = (ctx.mappings, query.field.as_str());
     let is_constant = fields::lookup(mappings, path)
-        .is_some_and(|field| mappings.constant(field, path).is_some());
+        .is_some_and(|field| mappings.constant(field, path).is_some())
+        || query.kind == Kind::Wildcard && mappings.is_version(path);
     let has_terms = mappings.is_indexed(path) && !mappings.is_wildcard(path) && !is_constant;
     query
         .rewrite

@@ -29,6 +29,7 @@ pub(super) fn builder(kind: &AggKind) -> &'static str {
             "search.aggregations.metrics.MedianAbsoluteDeviationAggregationBuilder"
         }
         AggKind::WeightedAvg(_) => "search.aggregations.metrics.WeightedAvgAggregationBuilder",
+        AggKind::Matrix(_) => "search.aggregations.matrix.stats.MatrixStatsAggregationBuilder",
         AggKind::GeoBounds { .. } => "search.aggregations.metrics.GeoBoundsAggregationBuilder",
         AggKind::GeoCentroid => "search.aggregations.metrics.GeoCentroidAggregationBuilder",
         AggKind::Cardinality { .. } => "search.aggregations.metrics.CardinalityAggregationBuilder",

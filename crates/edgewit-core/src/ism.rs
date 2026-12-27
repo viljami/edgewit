@@ -17,6 +17,7 @@ mod jobs;
 pub mod managed;
 pub mod notification;
 mod parse;
+pub mod rollover;
 pub mod run;
 mod script;
 mod shrink;
@@ -26,13 +27,14 @@ pub mod store;
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json};
 
-pub use self::action::{Action, ActionKind, Allocation, Retry, Rollover, Snapshot};
+pub use self::action::{Action, ActionKind, Allocation, Retry, Snapshot};
 pub use self::condition::Condition;
 use self::notification::Notification;
 use self::parse::{
     array, field, invalid, invalid_field, list, misplaced, object, parse_error_notification,
     parse_state, parse_template,
 };
+pub use self::rollover::Rollover;
 use crate::{
     catalog::glob_matches,
     error::{ErrorKind, IndexError},

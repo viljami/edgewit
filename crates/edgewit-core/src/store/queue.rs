@@ -95,6 +95,7 @@ impl Document for Queued {
 pub(super) fn size(values: &[(String, Indexed)]) -> usize {
     let of = |value: &Indexed| match value {
         Indexed::Keyword(text) | Indexed::Column(text) | Indexed::Text(text, _) => text.len(),
+        Indexed::Version(version) => version.shown().len() + version.key().len(),
         Indexed::Range(range) => range.len(),
         Indexed::Shape(shape) => shape.code.len(),
         Indexed::Vector { vector, .. } => size_of_val(vector.as_slice()),

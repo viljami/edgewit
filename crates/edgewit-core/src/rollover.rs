@@ -23,7 +23,7 @@ pub enum Condition {
         ms: u64,
     },
     MaxDocs(u64),
-    /// `max_size` or `max_primary_shard_size`: one shard, so both are the index's size.
+    /// `max_size` or `max_primary_shard_size`.
     MaxSize {
         key: String,
         text: String,
@@ -46,7 +46,8 @@ impl Condition {
         match self {
             Self::MaxAge { ms, .. } => stats.age_ms >= *ms,
             Self::MaxDocs(docs) => stats.docs >= *docs,
-            Self::MaxSize { bytes, .. } => stats.bytes >= *bytes,
+            Self::MaxSize { key, bytes, .. } if key == "max_size" => stats.bytes >= *bytes,
+            Self::MaxSize { bytes, .. } => stats.largest_shard >= *bytes,
         }
     }
 }
@@ -57,6 +58,8 @@ pub struct Stats {
     pub age_ms: u64,
     pub docs: u64,
     pub bytes: u64,
+    /// Those of the largest primary shard.
+    pub largest_shard: u64,
 }
 
 /// A rollover request's body: its conditions, and the create body (`settings`, `mappings`, `aliases`) for the new
@@ -246,9 +249,12 @@ pub fn run(
     };
     let stats = engine.stats_of(&old_index)?;
     let stats = Stats {
-        age_ms: u64::try_from(now_ms).unwrap_or(0).saturating_sub(stats.0),
-        docs: stats.1,
-        bytes: stats.2,
+        age_ms: u64::try_from(now_ms)
+            .unwrap_or(0)
+            .saturating_sub(stats.created),
+        docs: stats.docs(),
+        bytes: stats.bytes(),
+        largest_shard: stats.largest_shard().1,
     };
     let conditions: Vec<(String, bool)> = request
         .conditions

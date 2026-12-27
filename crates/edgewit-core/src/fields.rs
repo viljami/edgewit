@@ -12,6 +12,7 @@ use crate::{
     analysis::Analyzer,
     geo::shape::pieces::Indexable,
     mapping::{DEFAULT_DATE_FORMAT, FieldType, Mappings, Properties},
+    semver::Version,
     vector::DataType,
 };
 
@@ -21,6 +22,8 @@ pub enum Indexed {
     Keyword(String),
     /// A `keyword` that has no term, only a column ([`Mappings::has_terms`]).
     Column(String),
+    /// A `version`, whose term is not what its column has.
+    Version(Box<Version>),
     Long(i64),
     /// An `unsigned_long`.
     Unsigned(u64),
@@ -313,7 +316,19 @@ pub fn indexed(mappings: &Mappings, id: &str, source: &str) -> Vec<(String, Inde
     out
 }
 
-/// Leaves only the column of the `keyword` values whose field has no terms.
+/// Reads the values of `version` fields.
+fn versions(mappings: &Mappings, values: &mut [(String, Indexed)]) {
+    for (path, value) in values {
+        if let Indexed::Keyword(text) = value
+            && mappings.is_version(path)
+            && let Ok(version) = Version::parse(text)
+        {
+            *value = Indexed::Version(Box::new(version));
+        }
+    }
+}
+
+/// Leaves only the column of the `keyword` and `version` values whose field has no terms.
 fn without_terms(mappings: &Mappings, values: &mut [(String, Indexed)]) {
     for (path, value) in values {
         if let Indexed::Keyword(text) = value
@@ -322,13 +337,20 @@ fn without_terms(mappings: &Mappings, values: &mut [(String, Indexed)]) {
         {
             *value = Indexed::Column(std::mem::take(text));
         }
+        if let Indexed::Version(version) = value
+            && !mappings.is_indexed(path)
+        {
+            *value = Indexed::Column(version.key());
+        }
     }
 }
 
 fn is_indexed(mappings: &Mappings, path: &str, value: &Indexed) -> bool {
     match value {
         Indexed::Text(..) => mappings.is_indexed(path),
-        Indexed::Keyword(_) => mappings.is_indexed(path) || mappings.has_doc_values(path),
+        Indexed::Keyword(_) | Indexed::Version(_) => {
+            mappings.is_indexed(path) || mappings.has_doc_values(path)
+        }
         _ => true,
     }
 }

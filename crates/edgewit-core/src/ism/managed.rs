@@ -94,8 +94,9 @@ impl Managed {
         if self.policy.is_some() || self.failed {
             put("policy_seq_no", json!(self.policy_seq_no));
             put("policy_primary_term", json!(1));
-            if self.rolled_over {
-                put("rolled_over", json!(true));
+            let tried = |step: &Step| step.name == "attempt_rollover";
+            if self.rolled_over || self.step.as_ref().is_some_and(tried) {
+                put("rolled_over", json!(self.rolled_over));
                 if let Some(next) = &self.rolled_over_index_name {
                     put("rolled_over_index_name", json!(next));
                 }

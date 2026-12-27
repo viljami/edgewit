@@ -44,6 +44,7 @@ const TIMESTAMP_FIELD: &str = "index.timestamp_field";
 const PARTITION_SIZE: &str = "index.routing_partition_size";
 /// The alias the ISM rollover action rolls over (ADR 0016).
 const ROLLOVER_ALIAS: &str = "index.plugins.index_state_management.rollover_alias";
+const ROLLOVER_SKIP: &str = "index.plugins.index_state_management.rollover_skip";
 const DEFAULT_TIMESTAMP_FIELD: &str = "@timestamp";
 const MAX_RETENTION_DAYS: u16 = 3650;
 
@@ -82,6 +83,9 @@ pub struct IndexSettings {
     /// `plugins.index_state_management.rollover_alias`: the alias an ISM rollover action rolls over (ADR 0016).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rollover_alias: Option<String>,
+    /// `plugins.index_state_management.rollover_skip`: the action `rollover` passes over the index (ADR 0392).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rollover_skip: Option<bool>,
     /// `auto_expand_replicas` (`0-1`, `0-all` or `false`): the replicas follow the data nodes. Edgewit applies it as
     /// a single node does: `number_of_replicas` becomes the lower bound.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -157,6 +161,7 @@ impl Default for IndexSettings {
             timestamp_field: None,
             rollup_index: false,
             rollover_alias: None,
+            rollover_skip: None,
             auto_expand_replicas: None,
             default_pipeline: None,
             final_pipeline: None,
@@ -291,6 +296,7 @@ impl IndexSettings {
             (REPLICATION_TYPE, value) => self.segment_replication = replicas::segment(value)?,
             (RETENTION, value) => self.retention_days = value.map(retention_days).transpose()?,
             (TIMESTAMP_FIELD, value) => self.timestamp_field = value.map(str::to_owned),
+            (ROLLOVER_SKIP, value) => self.rollover_skip = value.map(boolean).transpose()?,
             (ROLLOVER_ALIAS, value) => self.rollover_alias = value.map(str::to_owned),
             (DEFAULT_PIPELINE, value) => self.default_pipeline = value.map(str::to_owned),
             (FINAL_PIPELINE, value) => self.final_pipeline = value.map(str::to_owned),
