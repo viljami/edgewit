@@ -58,6 +58,16 @@ fn times_are_summed_up() {
 }
 
 #[test]
+fn a_percentile_is_between_the_two_calls_around_it() {
+    let mut times = Times::default();
+    for millis in [8.0, 1.0, 4.0, 2.0] {
+        times.add(Some(7), millis, None);
+    }
+    let shown = times.show(&model(), "n1", None);
+    assert_eq!(shown["predict_request_stats"]["p50"], json!(3.0));
+}
+
+#[test]
 fn only_the_last_hundred_calls_count() {
     let mut times = Times::default();
     for millis in 1..=101 {
