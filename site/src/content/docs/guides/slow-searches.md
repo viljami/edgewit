@@ -97,6 +97,26 @@ curl 'localhost:9200/shop/_stats/search?groups=*&filter_path=_all.total.search.g
 `groups` takes names, `*` patterns or `_all`; `_nodes/stats/indices/search` takes it too. The counts start at 0 when the server starts, one per
 shard searched. Keep the names few: a shard counts 1,000 of them.
 
+## Busy threads
+
+When everything is slow at once, look at the node instead of the search (vNEXT):
+
+```sh
+curl 'localhost:9200/_nodes/hot_threads?threads=2'
+```
+
+```
+::: {edgewit}{AaKyukdMrrs31wWjnJlN}{AaKyukdMrrs31wWjnJlN}{127.0.0.1}{127.0.0.1:9200}{dimr}
+   Hot threads at 2026-12-27T13:05:30.638Z, interval=500ms, busiestThreads=2, ignoreIdleThreads=true:
+
+   26.2% (131.2ms out of 500ms) cpu usage by thread 'tokio-rt-worker[26172]'
+
+   24.1% (120.2ms out of 500ms) cpu usage by thread 'tokio-rt-worker[26170]'
+```
+
+A thread near 100% keeps a processor to itself. When none is, the searches wait: for the disk (`_nodes/stats/fs,os`) or for
+their turn (`_nodes/stats/thread_pool`). `_nodes/usage` counts which APIs and aggregations a node ran since it started.
+
 ## What to know
 
 - Hits, scores and aggregations are the same with and without `profile`. Edgewit runs the search as always, then twice

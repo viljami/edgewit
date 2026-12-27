@@ -20,7 +20,7 @@ const server = process.env.SERVER_BIN || join(siteDir, '../target/debug/edgewit'
 const port = process.env.PARITY_PORT || '19298';
 
 /** What stands in for a `{name}` in a path; any other gets a name that nothing has. */
-const PARAMETERS = { node_id: '_local' };
+const PARAMETERS = { metric: '_all', node_id: '_local' };
 
 /**
  * Requests that get an answer without being served: a route with a name in its path takes them, or they are always
