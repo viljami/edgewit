@@ -5,7 +5,7 @@
 use std::{collections::BTreeSet, sync::Arc, time::Duration};
 
 use axum::{
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::{StatusCode, Uri},
     response::{IntoResponse, Response},
 };
@@ -79,6 +79,28 @@ fn named(state: &ClusterState, query: &[(String, String)]) -> Result<BTreeSet<St
         found.insert(member.id.clone());
     }
     Ok(found)
+}
+
+/// Handles `POST /_cluster/voting_config_exclusions/{node_name}`, the older form of [`add`].
+///
+/// # Errors
+///
+/// Those of [`add`].
+#[utoipa::path(
+    post,
+    path = "/_cluster/voting_config_exclusions/{node_name}",
+    params(("node_name" = String, Path, description = "The nodes to exclude, by name.")),
+    responses((status = 200, description = "The nodes no longer vote."))
+)]
+pub async fn add_named(
+    cluster: State<Option<Arc<Cluster>>>,
+    Path(names): Path<String>,
+    uri: Uri,
+    Query(mut query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, &["timeout"])?;
+    query.push(("node_names".to_owned(), names));
+    add(cluster, uri, Query(query)).await
 }
 
 /// Handles `POST /_cluster/voting_config_exclusions`: the nodes named stop voting; they stay members.

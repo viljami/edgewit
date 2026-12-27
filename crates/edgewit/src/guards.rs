@@ -163,7 +163,9 @@ impl Change {
             Some(action::Body::Alias {
                 index: Some(expr), ..
             }) => return Some(Self::Indices(expr)),
-            Some(action::Body::Aliases | action::Body::Alias { .. }) => return Some(Self::Cluster),
+            Some(
+                action::Body::Aliases | action::Body::Alias { .. } | action::Body::DataStreams,
+            ) => return Some(Self::Cluster),
             _ => {}
         }
         let named = required.indices.into_iter().next();

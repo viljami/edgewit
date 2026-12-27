@@ -3,11 +3,14 @@
 //! `_snapshot/{repository}/_status` list the snapshots running now (ADR 0066), whose unwritten shards are `STARTED`.
 //! <https://docs.opensearch.org/3.10/api-reference/snapshots/get-snapshot-status/>
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 use axum::{
     extract::{Path, Query, State},
-    http::Uri,
+    http::{Method, Uri},
     response::Response,
 };
 use edgewit_core::snapshot::store::Store;
@@ -20,8 +23,11 @@ use edgewit_core::{
     },
 };
 use serde_json::{Map, Value, json};
+use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{indices::blocking, params, render};
+use crate::{
+    documented, error::OpenSearchError, indices::blocking, params, render, state::AppState,
+};
 
 const ALLOWED: &[&str] = &[
     "cluster_manager_timeout",
@@ -112,6 +118,121 @@ pub async fn status(
     })
     .await?;
     Ok(render::json(&json!({ "snapshots": snapshots }), pretty))
+}
+
+/// Handles `GET /_snapshot/{repository}/{snapshot}/{index}/_status`: only what the snapshot has of some indices
+/// (ADR 0401).
+///
+/// # Errors
+///
+/// 400 for a bad parameter and for several snapshots, 404 for a missing repository, snapshot or index.
+#[utoipa::path(
+    get,
+    path = "/_snapshot/{repository}/{snapshot}/{index}/_status",
+    params(
+        ("repository" = String, Path, description = "The repository."),
+        ("snapshot" = String, Path, description = "One snapshot."),
+        ("index" = String, Path, description = "A comma list of index names, or `_all`."),
+    ),
+    responses((status = 200, description = "`snapshots`: the shards and files of the indices.", content_type = "application/json"))
+)]
+pub async fn of_indices(
+    State(engine): State<Arc<Engine>>,
+    Path((repository, snapshot, indices)): Path<(String, String, String)>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, ALLOWED)?;
+    let pretty = render::is_pretty(&query)?;
+    let ignore_unavailable = params::boolean(&query, "ignore_unavailable")?.unwrap_or(false);
+    if indices.eq_ignore_ascii_case("_all") {
+        return status(
+            State(engine),
+            Path((repository, snapshot)),
+            uri,
+            Query(query),
+        )
+        .await;
+    }
+    check_single(&repository, &snapshot).map_err(OpenSearchError::from)?;
+    let shown = blocking(move || {
+        let (_, location) = engine.repositories().get(&repository)?;
+        let all = engine.repositories().snapshots(&location, &repository)?;
+        let info = all
+            .into_iter()
+            .find(|info| info.snapshot == snapshot)
+            .ok_or_else(|| layout::missing(&repository, &snapshot))?;
+        let info = only(info, &indices, ignore_unavailable)
+            .map_err(|missing| not_in(&missing, &repository, &snapshot))?;
+        describe(&location, &repository, &info)
+    })
+    .await?;
+    Ok(render::json(&json!({ "snapshots": [shown] }), pretty))
+}
+
+/// Refuses a request for the indices of several snapshots.
+fn check_single(repository: &str, snapshot: &str) -> Result<(), IndexError> {
+    let what = |kind: &str, given: &str| {
+        format!(
+            "index list filter is supported only when a single '{kind}' is passed, but found '{kind}' param = [{given}]"
+        )
+    };
+    let mut wrong = Vec::new();
+    if repository == "_all" {
+        wrong.push(what("repository", "_all"));
+    }
+    let names: Vec<&str> = snapshot.split(',').collect();
+    if snapshot.eq_ignore_ascii_case("_all") {
+        wrong.push(what("snapshot", "_all"));
+    } else if names.len() > 1 {
+        wrong.push(what("snapshot", &format!("[{}]", names.join(", "))));
+    }
+    if wrong.is_empty() {
+        return Ok(());
+    }
+    Err(IndexError::validations(&wrong))
+}
+
+/// `info` with the `indices` alone, a comma list; or those that it does not have, as OpenSearch names them.
+fn only(mut info: Info, indices: &str, ignore_unavailable: bool) -> Result<Info, String> {
+    let wanted: BTreeSet<&str> = indices.split(',').collect();
+    let missing: Vec<&str> = wanted
+        .iter()
+        .filter(|name| !info.indices.contains_key(**name))
+        .copied()
+        .collect();
+    if !missing.is_empty() && !ignore_unavailable {
+        let more = if missing.len() == wanted.len() {
+            " and possibly more indices"
+        } else {
+            ""
+        };
+        return Err(missing.join(", ") + more);
+    }
+    info.indices
+        .retain(|name, _| wanted.contains(name.as_str()));
+    Ok(info)
+}
+
+/// OpenSearch's error for indices that a snapshot does not have.
+fn not_in(missing: &str, repository: &str, snapshot: &str) -> IndexError {
+    let why = format!(
+        "indices [{missing}] missing in snapshot [{snapshot}] of repository [{repository}]"
+    );
+    IndexError {
+        resource_type: None,
+        ..IndexError::not_found(missing)
+    }
+    .with_caused_by(IndexError::illegal_argument(why))
+}
+
+/// The routes of the status of snapshots.
+pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(&[Method::GET], routes!(status)))
+        .routes(documented(&[Method::GET], routes!(of_indices)))
+        .routes(documented(&[Method::GET], routes!(running_in)))
+        .routes(documented(&[Method::GET], routes!(running)))
 }
 
 /// Handles `GET /_snapshot/{repository}/_status`: the repository's running snapshots.

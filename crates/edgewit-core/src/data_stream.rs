@@ -5,6 +5,7 @@
 //! <https://docs.opensearch.org/3.10/im-plugin/data-streams/>
 
 pub mod aliases;
+pub mod modify;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -66,6 +67,12 @@ fn generation(index: &str) -> Option<u64> {
     index.rsplit_once('-')?.1.parse().ok()
 }
 
+/// The generation of a backing index; `None`, which is before all others, for one with a name of its own ([`modify`]).
+fn number(meta: &IndexMeta) -> Option<u64> {
+    let stream = meta.stream()?;
+    generation(&meta.name).filter(|_| is_backing_name(&meta.name, stream))
+}
+
 /// Whether the index `name` can be a backing index of `stream`.
 #[must_use]
 pub fn is_backing_name(name: &str, stream: &str) -> bool {
@@ -86,7 +93,7 @@ pub fn members<'a>(indices: &'a Indices, name: &str) -> Vec<&'a IndexMeta> {
         .values()
         .filter(|meta| meta.stream() == Some(name))
         .collect();
-    members.sort_by_key(|meta| generation(&meta.name));
+    members.sort_by_key(|meta| number(meta));
     members
 }
 
@@ -136,7 +143,7 @@ pub fn select(indices: &Indices, names: Option<&str>) -> Result<Vec<Stream>, Ind
     Ok(streams
         .into_iter()
         .map(|(name, mut members)| {
-            members.sort_by_key(|meta| generation(&meta.name));
+            members.sort_by_key(|meta| number(meta));
             Stream {
                 name: name.to_owned(),
                 timestamp_field: members
@@ -257,7 +264,7 @@ pub(crate) fn check_names(indices: &Indices) -> Result<(), IndexError> {
     for meta in indices.values() {
         if let Some(stream) = meta.stream() {
             let newest = streams.entry(stream).or_default();
-            *newest = generation(&meta.name).unwrap_or(0).max(*newest);
+            *newest = number(meta).unwrap_or(0).max(*newest);
         }
     }
     streams.into_iter().try_for_each(|(stream, newest)| {

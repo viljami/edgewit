@@ -130,8 +130,11 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             | "_aliases",
             ..,
         ]
-        | ["_cluster", "voting_config_exclusions"]
-        | ["_cluster", "routing" | "decommission", ..]
+        | [
+            "_cluster",
+            "voting_config_exclusions" | "routing" | "decommission",
+            ..,
+        ]
         | ["_snapshot", _]
         | ["_edgewit", "_forward", ..]
             if write =>
@@ -159,6 +162,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         ["_snapshot", _, "_cleanup"] | ["_snapshot", _, _, "_clone", _] => Kind::Local,
         ["_snapshot", _, "_verify"] if method == Method::POST => Kind::Verify,
         ["_snapshot", _, _] if matches!(*method, Method::PUT | Method::POST) => Kind::Snapshot,
+        ["_filecache", "prune"] => Kind::NodesStats,
         segments if super::stats::asks_nodes(segments) => Kind::NodesStats,
         ["_mget"] | [_, "_mget"] => Kind::Mget,
         [name] if !name.starts_with('_') && matches!(*method, Method::PUT | Method::DELETE) => {

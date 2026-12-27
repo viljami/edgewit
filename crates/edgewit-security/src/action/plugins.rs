@@ -40,6 +40,9 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
             _ => UNCLASSIFIED,
         }]),
         ["_knn", "warmup", _] => cluster(&["cluster:admin/knn_warmup_action"]),
+        ["_knn", "stats", ..] | ["_knn", _, "stats", ..] => {
+            cluster(&["cluster:admin/knn_stats_action"])
+        }
         ["_knn", "clear_cache", _] => cluster(&["cluster:admin/clear_cache_action"]),
         ["_refresh_search_analyzers", target] => {
             index("indices:admin/refresh_search_analyzers", target)

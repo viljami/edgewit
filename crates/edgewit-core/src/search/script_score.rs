@@ -59,6 +59,12 @@ impl Script {
 /// OpenSearch's `query_shard_exception` for a script that is not there and for parameters that do not fit it, and those of
 /// the query inside.
 pub fn compile(ctx: &Context<'_>, query: &ScriptScore) -> Result<Compiled, IndexError> {
+    let compiled = scored(ctx, query);
+    knn::usage::NODE.script(compiled.is_err());
+    compiled
+}
+
+fn scored(ctx: &Context<'_>, query: &ScriptScore) -> Result<Compiled, IndexError> {
     if query.script.source != "knn_score" {
         let why = format!("Unknown script name {}", query.script.source);
         return Err(IndexError::illegal_argument(why));

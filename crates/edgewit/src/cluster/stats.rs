@@ -14,12 +14,19 @@ use edgewit_cluster::Member;
 use serde_json::Value;
 
 use super::route::{Context, forward, run_here, sum_into};
+use crate::{nodes::prune, params, render};
 
 /// Where the stats of asynchronous searches are, by node.
 const ASYNC_SEARCH: &str = "/_plugins/_asynchronous_search/_nodes";
 
+/// Where the statistics of vector searches are, by node (ADR 0401).
+const KNN: &str = "/_plugins/_knn";
+
 /// Where the certificates of the nodes are (ADR 0399).
 const CERTIFICATES: &str = "/_plugins/_security/api/certificates";
+
+/// Empties the caches of snapshots.
+const PRUNE: &str = "/_filecache/prune";
 
 /// Whether the path of `segments` asks something of each node of `_nodes`.
 pub(super) fn asks_nodes(segments: &[&str]) -> bool {
@@ -53,6 +60,10 @@ impl<'a> Asked<'a> {
             ["_cluster", "nodes", what @ "hot_threads"] => (NODES, None, *what, [].as_slice()),
             ["_cluster", "nodes", filter, what @ "hot_threads"] => {
                 (NODES, Some(*filter), *what, [].as_slice())
+            }
+            ["_plugins", "_knn", what @ "stats", rest @ ..] => (KNN, None, *what, rest),
+            ["_plugins", "_knn", filter, what @ "stats", rest @ ..] => {
+                (KNN, Some(*filter), *what, rest)
             }
             ["_plugins", _, what @ "stats"] => (ASYNC_SEARCH, None, *what, [].as_slice()),
             ["_plugins", _, "_nodes", filter, what @ "stats"] => {
@@ -91,6 +102,9 @@ fn members(context: &Context, filter: Option<&str>) -> Vec<Member> {
 
 /// Runs what a request asks of nodes on each one it selects.
 pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
+    if request.uri().path() == PRUNE {
+        return empty_caches(context, request).await;
+    }
     let (parts, body) = request.into_parts();
     let path = parts.uri.path().trim_start_matches('/');
     let segments: Vec<&str> = path.split('/').collect();
@@ -187,6 +201,55 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
         *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
     }
     response.into_response()
+}
+
+/// Empties the cache of each `warm` node that `request` names.
+async fn empty_caches(context: &Arc<Context>, request: Request) -> Response {
+    let query = params::pairs(request.uri());
+    let mut selected = members(context, prune::wanted(&query));
+    selected.retain(Member::is_warm);
+    if selected.is_empty() {
+        // This node's own answer: it is none of them either.
+        return run_here(context, request).await;
+    }
+    let timeout = params::last(&query, "timeout")
+        .map(|timeout| format!("&timeout={timeout}"))
+        .unwrap_or_default();
+    let (parts, _) = request.into_parts();
+    let ask = |member: &Member| {
+        let mut asked = Request::from_parts(parts.clone(), Body::empty());
+        *asked.uri_mut() = format!("{PRUNE}?nodes={}{timeout}", member.id)
+            .parse()
+            .unwrap_or_default();
+        asked
+    };
+    let mut merged = Value::Null;
+    let mut failed = Vec::new();
+    for member in &selected {
+        let answer = if member.id == context.cluster.local.id {
+            run_here(context, ask(member)).await
+        } else {
+            forward(context, member, ask(member)).await
+        };
+        if answer.status().is_client_error() {
+            return answer;
+        }
+        let is_done = answer.status().is_success();
+        let bytes = to_bytes(answer.into_body(), usize::MAX).await;
+        let told = bytes.ok().filter(|_| is_done);
+        match told.and_then(|bytes| serde_json::from_slice(&bytes).ok()) {
+            Some(told) if merged.is_null() => merged = told,
+            Some(told) => sum_into(&mut merged, told),
+            None => failed.push(member.id.as_str()),
+        }
+    }
+    if merged.is_null() {
+        let why = format!("the nodes {failed:?} did not answer");
+        return (StatusCode::SERVICE_UNAVAILABLE, why).into_response();
+    }
+    merged["summary"]["total_nodes_targeted"] = selected.len().into();
+    merged["summary"]["failed_nodes"] = failed.len().into();
+    render::json(&merged, render::is_pretty(&query).unwrap_or(false))
 }
 
 /// The texts of `answers` one after the other; this node's own answer to `request` when one is refused. A node that does

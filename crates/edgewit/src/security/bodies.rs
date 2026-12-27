@@ -58,6 +58,7 @@ pub async fn check(
         }
         Body::Reindex => whole::reindex(layer, subject, parts, bytes, next).await,
         Body::Aliases => whole::aliases(layer, subject, parts, bytes, next).await,
+        Body::DataStreams => whole::data_streams(layer, subject, parts, bytes, next).await,
         Body::Alias { index, name } => {
             let named = (index.as_deref(), name.as_deref());
             whole::alias(layer, subject, named, parts, bytes, next).await

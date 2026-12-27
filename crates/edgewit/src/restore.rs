@@ -171,7 +171,9 @@ pub(crate) fn adopt_streams<'a>(
         let Some(backing) = &info.indices[source].data_stream else {
             continue;
         };
-        let Some(stream) = data_stream::stream_of(target) else {
+        // An index with a name of its own is one of the stream's as long as it keeps that name.
+        let own = (source == target).then_some(backing.stream.as_str());
+        let Some(stream) = data_stream::stream_of(target).or(own) else {
             continue;
         };
         let mut backing = Backing {
