@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [25.7.0](https://github.com/viljami/edgewit/compare/v25.6.0...v25.7.0) - 2026-12-27
+
+### Added
+
+- upload GeoJSON files and find where IP addresses are
+
 ## [25.6.0](https://github.com/viljami/edgewit/compare/v25.5.0...v25.6.0) - 2026-12-27
 
 ### Added
