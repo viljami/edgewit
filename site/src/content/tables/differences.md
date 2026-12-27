@@ -284,6 +284,8 @@
 
 | `do_not_fail_on_forbidden` | a permission on an alias also counts for its indices by their own names; `_cat/shards` shows every index | the alias only; the permitted indices (23.9.0, see [Leave out forbidden indices](../../guides/users-and-roles/#leave-out-forbidden-indices)) |
 | `api/allowlist` | an administrator with a certificate goes around the list; a request that does not exist is told so; a `replace` of a field that is `false` fails | whoever may change the list can always reach `api/allowlist`, and nothing else goes around it; any request that is not on it is a 403; `replace` works (vNEXT, see [Answer only some requests](../../guides/users-and-roles/#answer-only-some-requests)) |
+| Changes through `api/securityconfig` | takes a configuration with which nobody can sign in | refuses it with a 400 that says why, as it does what it does not support; `**********` in a body keeps the secret in that place (vNEXT, see [Change it over the REST API](../../guides/single-sign-on/#change-it-over-the-rest-api)) |
+
 | `api/securityconfig`, `api/cache/user/{name}` | shows the secrets of `config.yml` to every admin; forgets one user | shows `**********` for them; forgets every sign-in, so the others sign in again with their next request (23.9.0) |
 
 | `_termvectors`, `_mtermvectors` | read stored term vectors if a field has them; 500 for another `version`; a `filter` that is no object never gets an answer | the text is split again; 409 for another `version`; a 400 for that `filter`; 403 for a user whose role hides documents or fields (14.5.0) |

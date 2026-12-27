@@ -1,0 +1,67 @@
+---
+title: 'One request and nothing else'
+description: 'Edgewit now has the rest of OpenSearch''s security API: a list of the only requests a device answers, and sign-in and tenant settings that change without a restart.'
+date: 2026-12-27T20:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The box in the pump house takes logs. It should not answer anything else, whoever asks.'
+---
+
+There is a box in a pump house that takes logs from three controllers. Nobody searches on it. The logs move on to a server
+where people look at them. Yet the box answers every request that OpenSearch has, and a leaked password opens them all.
+
+## A list of what is answered
+
+Put `allowlist.yml` beside the other security files:
+
+```yaml
+_meta: {type: allowlist, config_version: 2}
+config:
+  enabled: true
+  requests:
+    /_bulk: [POST]
+    /_plugins/_security/health: [GET]
+```
+
+Now the box takes logs and says that it is alive. Every other request gets a `403`, even with the password of an
+administrator:
+
+```json
+{"error": "GET /_cat/indices API not allowlisted", "status": "FORBIDDEN"}
+```
+
+It is OpenSearch's file, and OpenSearch's answer. In OpenSearch the certificate of an administrator goes around the list.
+Edgewit has no such certificate, so a user with the permission `restapi:admin/allowlist` can always reach the list itself, and a
+typo in it locks nobody out.
+
+## A new secret without a restart
+
+The secret of your sign-in provider runs out once a year. That was a new `config.yml` on every node, and a restart of each. Now a
+user with `restapi:admin/config/update` sends it once:
+
+```sh
+curl -u "keeper:$PASSWORD" -X PATCH "$EDGEWIT/_plugins/_security/api/securityconfig" \
+  -H 'Content-Type: application/json' -d '[{
+    "op": "replace",
+    "path": "/config/dynamic/authc/directory/authentication_backend/config/password",
+    "value": "'"$NEW_SECRET"'"
+  }]'
+```
+
+Every node of the cluster signs users in with it from the next request on.
+
+This is the kind of change that locks people out, so Edgewit tries it before it keeps it. A certificate that is not there, a way to
+sign in that it does not support, or a file without any way in is refused, and the old one stays. If a change works and is still
+wrong, delete `sign_in.json` and start again: `config.yml` is back.
+
+## The page in Dashboards saves
+
+The "Dashboards multi-tenancy" page of OpenSearch Dashboards used to show its settings and fail to save them. Now it saves: turn
+private tenants off, or choose the tenant that opens first, and it counts for the next request.
+
+With this, Edgewit answers the requests of OpenSearch's security API that OpenSearch 3.10 answers itself, but for one: the list of
+the nodes that may join. Edgewit's nodes know each other by the authority that signed their certificates, so there is no list to
+keep.
+
+[Answer only some requests](../../guides/users-and-roles/#answer-only-some-requests) and
+[Change it over the REST API](../../guides/single-sign-on/#change-it-over-the-rest-api) have the details.
