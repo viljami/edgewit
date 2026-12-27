@@ -2,8 +2,11 @@ use edgewit_transform::state::State;
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::Wanted;
-use crate::transforms::store::{Entry, Stored};
+use crate::{
+    error::OpenSearchError,
+    plugin_list::Wanted,
+    transforms::store::{Entry, Stored},
+};
 
 /// The transforms `a1`, `a2` and `b`, with their times in another order than their ids.
 fn stored() -> Stored {
@@ -21,12 +24,16 @@ fn stored() -> Stored {
     stored
 }
 
+fn wanted(query: &[(String, String)]) -> Result<Wanted<'_>, OpenSearchError> {
+    Wanted::read(query, "transform.transform_id.keyword")
+}
+
 fn listed(query: &[(&str, &str)]) -> Value {
     let query: Vec<(String, String)> = query
         .iter()
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
-    Wanted::read(&query).unwrap().of(&stored()).unwrap()
+    super::listed(&wanted(&query).unwrap(), &stored()).unwrap()
 }
 
 #[rstest]
@@ -59,10 +66,7 @@ fn a_list_is_searched_sorted_and_cut(
 #[test]
 fn a_field_that_no_transform_has_cannot_sort() {
     let query = [("sortField".to_owned(), "zz".to_owned())];
-    let wanted = Wanted::read(&query).unwrap();
-    let refusal = wanted.of(&stored()).unwrap_err();
-    assert_eq!(
-        refusal.reason,
-        "No mapping found for [zz] in order to sort on"
-    );
+    let refusal = super::listed(&wanted(&query).unwrap(), &stored()).unwrap_err();
+    let reason = &refusal.body()["error"]["reason"];
+    assert_eq!(reason, "No mapping found for [zz] in order to sort on");
 }

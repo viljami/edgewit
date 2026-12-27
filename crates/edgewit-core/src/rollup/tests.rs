@@ -1,131 +1,184 @@
 //! Rollup job bodies: what OpenSearch's index-management plugin accepts and refuses, with its messages, and what
-//! Edgewit refuses beyond it (ADR 0013).
+//! Edgewit refuses beyond it (ADR 0393).
 
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Dimension, Job, Metric};
-use crate::error::ErrorKind;
+use super::Job;
+use crate::error::{ErrorKind, IndexError, told};
 
 const NOW: i64 = 1_797_413_000_000;
+/// Bodies with OpenSearch 3.10.1's answers, which the compat tests ask it again: the error, or the job. After the first
+/// one, a job is what differs from that.
+const LIST: &str = include_str!("bodies.json");
 
-fn body(overrides: &Value) -> Value {
-    let mut rollup = json!({
-        "source_index": "src",
-        "target_index": "src-rollup",
-        "description": "d",
-        "schedule": {"interval": {"period": 1, "unit": "Minutes", "start_time": 1_700_000_000}},
-        "page_size": 1000,
-        "delay": 0,
-        "continuous": false,
-        "dimensions": [
-            {"date_histogram": {"source_field": "@timestamp", "fixed_interval": "1h", "timezone": "UTC"}},
-            {"terms": {"source_field": "sensorMac"}}
-        ],
-        "metrics": [{"source_field": "temperature", "metrics": [{"min": {}}, {"max": {}}, {"avg": {}}, {"sum": {}}, {"value_count": {}}]}]
-    });
-    for (key, value) in overrides.as_object().unwrap() {
-        if value.is_null() {
-            rollup.as_object_mut().unwrap().remove(key);
-        } else {
-            rollup[key] = value.clone();
+/// The job of `body` as the list has it: with a `T` for the times that OpenSearch sets.
+fn shown(body: &str) -> Value {
+    let job = match Job::parse("rpj", body.as_bytes(), NOW) {
+        Ok(job) => job,
+        Err(error) => return told::listed(&error),
+    };
+    let mut shown = job.render(None);
+    for path in [
+        "/last_updated_time",
+        "/enabled_time",
+        "/schedule/interval/start_time",
+    ] {
+        if let Some(time) = shown.pointer_mut(path)
+            && time.as_i64() == Some(NOW)
+        {
+            *time = json!("T");
         }
     }
-    json!({ "rollup": rollup })
-}
-
-fn parse(overrides: &Value) -> Result<Job, crate::error::IndexError> {
-    Job::parse("r1", body(overrides).to_string().as_bytes(), NOW)
+    shown
 }
 
 #[test]
-fn a_job_renders_as_opensearch_shows_it() {
-    let job = parse(&json!({})).unwrap();
-    assert_eq!(
-        job.render(None),
-        json!({
-            "rollup_id": "r1", "enabled": true,
-            "schedule": {"interval": {"start_time": 1_700_000_000, "period": 1, "unit": "Minutes", "schedule_delay": 0}},
-            "last_updated_time": NOW, "enabled_time": NOW, "description": "d", "schema_version": 31,
-            "source_index": "src", "target_index": "src-rollup", "metadata_id": null, "page_size": 1000,
-            "delay": 0, "continuous": false,
-            "dimensions": [
-                {"date_histogram": {"fixed_interval": "1h", "source_field": "@timestamp", "target_field": "@timestamp", "timezone": "UTC", "format": null}},
-                {"terms": {"source_field": "sensorMac", "target_field": "sensorMac"}}
-            ],
-            "metrics": [{"source_field": "temperature", "metrics": [{"min": {}}, {"max": {}}, {"avg": {}}, {"sum": {}}, {"value_count": {}}]}]
-        })
-    );
-    assert_eq!(job.date_histogram(), ("@timestamp", 3_600_000));
-    assert_eq!(job.metrics[0].metrics[2], Metric::Avg);
+fn a_job_is_read_as_listed() {
+    let list: Vec<(String, Value)> = serde_json::from_str(LIST).unwrap();
+    let plain = &list[0].1;
+    let mut others = Vec::new();
+    for (at, (body, expected)) in list.iter().enumerate() {
+        let mut found = shown(body);
+        if at > 0 && found.get("rollup_id").is_some() {
+            let shown = found.as_object_mut().unwrap();
+            shown.retain(|name, value| *value != plain[name]);
+        }
+        if found != *expected {
+            others.push(format!("{body}\n  {expected}\n  {found}"));
+        }
+    }
+    assert!(others.is_empty(), "{}", others.join("\n"));
 }
 
-#[test]
-fn defaults_fill_what_the_body_leaves_out() {
-    let job = parse(&json!({"delay": null, "continuous": null, "metrics": null,
-        "schedule": {"interval": {"period": 2, "unit": "Hours"}}}))
-    .unwrap();
-    assert_eq!(job.delay, None);
-    assert!(!job.continuous);
-    assert!(job.metrics.is_empty());
-    assert_eq!(job.schedule.start_time, NOW);
-    assert_eq!(job.schedule.every_ms(), 7_200_000);
-    let job = parse(&json!({"enabled": false})).unwrap();
-    assert_eq!(job.enabled_time, None);
+/// Reads a job with the fields `changes`, given as JSON texts.
+fn parse(changes: &Value) -> Result<Job, IndexError> {
+    let list: Vec<(String, Value)> = serde_json::from_str(LIST).unwrap();
+    let mut body: Value = serde_json::from_str(&list[0].0).unwrap();
+    for (name, text) in changes.as_object().unwrap() {
+        body["rollup"][name] = serde_json::from_str(text.as_str().unwrap()).unwrap();
+    }
+    Job::parse("r1", body.to_string().as_bytes(), NOW)
 }
 
-#[test]
-fn calendar_weeks_and_histograms_are_dimensions_too() {
-    let job = parse(&json!({"dimensions": [
-        {"histogram": {"source_field": "humidity", "interval": 5}},
-        {"date_histogram": {"source_field": "@timestamp", "calendar_interval": "1w"}}
-    ]}))
-    .unwrap();
-    assert_eq!(job.date_histogram(), ("@timestamp", 604_800_000));
-    assert!(matches!(job.dimensions[0], Dimension::Histogram { .. }));
-}
-
+/// OpenSearch 3.10.1 answers the first five with a 500, and takes the metric `cardinality`.
 #[rstest]
-#[case::no_schedule(json!({"schedule": null}), "Rollup schedule is null")]
-#[case::no_description(json!({"description": null}), "Rollup description is null")]
-#[case::no_source(json!({"source_index": null}), "Rollup source index is null")]
-#[case::no_target(json!({"target_index": null}), "Rollup target index is null")]
-#[case::same_index(json!({"target_index": "src"}), "Your source and target index cannot be the same")]
-#[case::no_page_size(json!({"page_size": null}), "Rollup page size is null")]
-#[case::page_size_zero(json!({"page_size": 0}), "Page size must be between 1 and 10,000")]
-#[case::page_size_big(json!({"page_size": 10_001}), "Page size must be between 1 and 10,000")]
-#[case::no_date(json!({"dimensions": [{"terms": {"source_field": "sensorMac"}}]}), "Must specify precisely one date histogram dimension")]
-#[case::no_interval(json!({"dimensions": [{"date_histogram": {"source_field": "@timestamp"}}]}), "Must specify a fixed or calendar interval")]
-#[case::bad_metric(json!({"metrics": [{"source_field": "t", "metrics": [{"percentiles": {}}]}]}), "Invalid metric type [percentiles] found in metrics")]
-#[case::bad_field(json!({"bogus": 1}), "Invalid field [bogus] found in Rollup.")]
-#[case::bad_unit(json!({"schedule": {"interval": {"period": 1, "unit": "Fortnights"}}}), "No enum constant java.time.temporal.ChronoUnit.FORTNIGHTS")]
-fn opensearch_refusals_keep_its_messages(#[case] overrides: Value, #[case] reason: &str) {
-    let err = parse(&overrides).unwrap_err();
+#[case::no_expression("schedule", r#"{"cron":{}}"#, "Expression must not be null")]
+#[case::no_zone(
+    "schedule",
+    r#"{"cron":{"expression":"0 1 * * *"}}"#,
+    "A cron schedule needs a timezone"
+)]
+#[case::zone(
+    "schedule",
+    r#"{"cron":{"expression":"0 1 * * *","timezone":"Nope"}}"#,
+    "Unknown time-zone ID: Nope"
+)]
+#[case::late_without_start(
+    "schedule",
+    r#"{"interval":{"period":1,"unit":"Hours","schedule_delay":7}}"#,
+    "A schedule_delay needs a start_time"
+)]
+#[case::zone_of_dates(
+    "dimensions",
+    r#"[{"date_histogram":{"source_field":"ts","fixed_interval":"1h","timezone":"nope"}}]"#,
+    "Unknown time-zone ID: nope"
+)]
+#[case::cardinality(
+    "metrics",
+    r#"[{"source_field":"n","metrics":[{"cardinality":{}}]}]"#,
+    "Edgewit does not support the metric [cardinality] in a rollup job"
+)]
+#[case::endless("dimensions", r#"[{"date_histogram":{"source_field":"ts","fixed_interval":"1h"}},{"histogram":{"source_field":"n","interval":"Infinity"}}]"#, "Interval must be a positive decimal")]
+fn what_edgewit_refuses_in_its_own_way(
+    #[case] field: &str,
+    #[case] text: &str,
+    #[case] reason: &str,
+) {
+    let error = parse(&json!({ field: text })).unwrap_err();
     assert_eq!(
-        (err.kind, err.reason.as_str()),
+        (error.kind, error.reason.as_str()),
         (ErrorKind::IllegalArgumentException, reason)
     );
 }
 
-#[rstest]
-#[case::month(json!({"dimensions": [{"date_histogram": {"source_field": "@timestamp", "calendar_interval": "1M"}}]}), "Edgewit does not support the rollup calendar_interval [1M]; use a fixed width up to 1w")]
-#[case::zone(json!({"dimensions": [{"date_histogram": {"source_field": "@timestamp", "fixed_interval": "1h", "timezone": "Europe/Helsinki"}}]}), "Edgewit supports rollup date histograms in UTC only")]
-#[case::cron(json!({"schedule": {"cron": {"expression": "0 * * * *", "timezone": "UTC"}}}), "Edgewit supports only an interval schedule for rollup jobs, not cron")]
-fn what_edgewit_does_not_support_is_refused_by_name(
-    #[case] overrides: Value,
-    #[case] reason: &str,
-) {
-    let err = parse(&overrides).unwrap_err();
-    assert_eq!(err.kind, ErrorKind::IllegalArgumentException);
-    assert_eq!(err.reason, reason);
+#[test]
+fn a_body_that_is_no_json_says_where() {
+    let refused = |body: &[u8]| told::told(&Job::parse("r1", body, NOW).unwrap_err());
+    assert_eq!(
+        refused(b"{\"rollup\":"),
+        "json_parse_exception unexpected end of input at [1:11]"
+    );
+    assert!(refused(b"\xff").starts_with("json_parse_exception invalid utf-8"));
 }
 
+/// A node of an older release reads such a job.
 #[rstest]
-#[case("", ErrorKind::ParseException)]
-#[case("{nope", ErrorKind::ParseException)]
-fn bodies_that_are_not_json_objects_are_parse_errors(#[case] body: &str, #[case] kind: ErrorKind) {
+#[case::plain(json!({}), true)]
+#[case::cron(json!({"schedule": r#"{"cron":{"expression":"0 1 * * *","timezone":"UTC"}}"#}), false)]
+#[case::late(json!({"schedule": r#"{"interval":{"period":1,"unit":"Days","start_time":1,"schedule_delay":7}}"#}), false)]
+#[case::settings(json!({"target_index_settings": "{}"}), false)]
+#[case::routed(json!({"routing_field": r#""k""#, "dimensions": r#"[{"date_histogram":{"source_field":"ts","fixed_interval":"1h"}},{"terms":{"source_field":"k"}}]"#}), false)]
+#[case::months(json!({"dimensions": r#"[{"date_histogram":{"source_field":"ts","calendar_interval":"1M"}}]"#}), false)]
+fn new_jobs_need_new_nodes(#[case] changes: Value, #[case] is_plain: bool) {
+    assert_eq!(parse(&changes).unwrap().is_plain(), is_plain);
+}
+
+/// As release 24 kept it.
+#[test]
+fn a_job_from_before_is_still_read() {
+    let kept = json!({
+        "id": "r1", "enabled": true,
+        "schedule": {"start_time": 5, "period": 2, "unit": "Hours"},
+        "last_updated_time": 7, "enabled_time": 7, "description": "d", "source_index": "a", "target_index": "b",
+        "page_size": 10, "delay": null, "continuous": false,
+        "dimensions": [
+            {"date_histogram": {"source_field": "t", "interval_kind": "fixed_interval", "interval": "1h", "interval_ms": 3_600_000}},
+            {"terms": {"source_field": "s"}}
+        ],
+        "metrics": [{"source_field": "v", "metrics": ["min", "value_count"]}]
+    });
+    let job: Job = serde_json::from_value(kept.clone()).unwrap();
+    assert!(job.is_plain());
+    assert_eq!(job.schedule.next_after(5), 7_200_005);
     assert_eq!(
-        Job::parse("r1", body.as_bytes(), NOW).unwrap_err().kind,
-        kind
+        serde_json::to_value(&job).unwrap(),
+        kept,
+        "and written for it"
     );
+}
+
+#[test]
+fn what_a_new_version_changes_is_named() {
+    let job = parse(
+        &json!({"delay": "5", "metrics": r#"[{"source_field":"n","metrics":[{"min":{}}]}]"#}),
+    )
+    .unwrap();
+    let mut other = job.clone();
+    (other.page_size, other.delay, other.description) = (5, Some(6), "other".to_owned());
+    assert!(job.changed(&other).is_empty(), "those may change");
+    other.continuous = true;
+    other.dimensions.clear();
+    other.metrics.clear();
+    other.source_index.push('2');
+    other.target_index.push('2');
+    other.routing_field = Some("k".to_owned());
+    let all = [
+        "continuous",
+        "dimensions",
+        "metrics",
+        "source_index",
+        "target_index",
+        "routing_field",
+    ];
+    assert_eq!(job.changed(&other), all);
+}
+
+/// A delay reaches back to 1970 at most.
+#[test]
+fn a_delay_is_no_longer_than_the_time_until_now() {
+    let latest = |delay: i64| parse(&json!({"delay": delay.to_string()}));
+    assert_eq!(latest(NOW).unwrap().delay, Some(NOW));
+    let why = "Delay must be less than the current unix time";
+    assert_eq!(latest(NOW + 1).unwrap_err().reason, why);
 }

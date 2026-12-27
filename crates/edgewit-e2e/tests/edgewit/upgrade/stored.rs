@@ -151,7 +151,8 @@ async fn restricted(api: &Api, at: usize) {
     assert_eq!(search(ARCHIVE).await.0, StatusCode::FORBIDDEN);
 }
 
-/// What the rollup holds, by sensor, from a node that holds its shard: the others refuse to search it (ADR 0022).
+/// What the rollup holds, by sensor, from a node that holds its shard: before release 25 the others
+/// refuse to search it (ADR 0022).
 async fn rolled_up(api: &Api) -> Value {
     let body = json!({"size": 0, "aggs": {"sensors": {"terms": {"field": "s"},
         "aggs": {"n": {"value_count": {"field": "v"}}, "sum": {"sum": {"field": "v"}}}}}});

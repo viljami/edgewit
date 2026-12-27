@@ -32,6 +32,13 @@ pub async fn ok(method: &str, path: &str, body: Option<&str>) -> Value {
     answer
 }
 
+/// [`call`], asserting that it created something: the body.
+pub async fn created(method: &str, path: &str, body: &str) -> Value {
+    let (status, answer) = call(method, path, Some(body)).await;
+    assert_eq!(status, StatusCode::CREATED, "{method} {path} -> {answer}");
+    answer
+}
+
 /// The error of a [`call`]: its status, `error.type` and `error.reason`.
 pub async fn refused(method: &str, path: &str, body: Option<&str>) -> (u16, String, String) {
     let (status, answer) = call(method, path, body).await;

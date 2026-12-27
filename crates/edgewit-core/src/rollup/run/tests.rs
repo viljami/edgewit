@@ -67,8 +67,8 @@ fn rollups(engine: &Engine, target: &str) -> Vec<Value> {
         .collect();
     docs.sort_by_key(|doc| {
         (
-            doc["t"]["date_histogram"].as_i64(),
-            doc["s"]["terms"].as_str().map(str::to_owned),
+            doc["t.date_histogram"].as_i64(),
+            doc["s.terms"].as_str().map(str::to_owned),
         )
     });
     docs
@@ -96,12 +96,12 @@ fn a_run_writes_one_document_per_bucket_with_its_metrics() {
     assert_eq!(
         docs[0],
         json!({
-            "t": {"date_histogram": T0}, "s": {"terms": "a"},
-            "v": {"min": 1.0, "max": 3.0, "sum": 4.0, "value_count": 2, "avg": {"sum": 4.0, "value_count": 2}},
-            "rollup": {"_id": "r", "_doc_count": 2, "_schema_version": 31}
+            "t.date_histogram": T0, "s.terms": "a",
+            "v.min": 1.0, "v.max": 3.0, "v.sum": 4.0, "v.value_count": 2, "v.avg.sum": 4.0, "v.avg.value_count": 2,
+            "rollup._id": "r", "rollup._doc_count": 2, "rollup._schema_version": 31
         })
     );
-    assert_eq!(docs[2]["t"]["date_histogram"], T0 + 5 * HOUR);
+    assert_eq!(docs[2]["t.date_histogram"], T0 + 5 * HOUR);
     let entry = engine.rollups().get("r").unwrap();
     assert_eq!(entry.meta.status, Some(Status::Finished));
     assert!(!entry.job.enabled, "a job that is not continuous runs once");
@@ -109,7 +109,7 @@ fn a_run_writes_one_document_per_bucket_with_its_metrics() {
     assert_eq!(entry.meta.stats.rollups_indexed, 3);
     assert_eq!(
         entry.meta.stats.pages_processed, 3,
-        "six hours in pages of two"
+        "two pages with buckets, and one without"
     );
     let target = engine.catalog().get("r-dst").unwrap();
     assert!(target.settings.rollup_index);
@@ -149,7 +149,7 @@ fn a_continuous_job_rolls_up_complete_buckets_once_after_the_delay() {
     assert_eq!(entry.meta.status, Some(Status::Started));
     assert!(entry.job.enabled);
     assert_eq!(entry.meta.next_window_start, Some(T0 + HOUR));
-    let explained = entry.explain(HOUR);
+    let explained = entry.explain();
     assert_eq!(
         explained["rollup_metadata"]["continuous"],
         json!({"next_window_start_time": T0 + HOUR, "next_window_end_time": T0 + 2 * HOUR})
@@ -195,7 +195,109 @@ fn a_target_that_is_not_a_rollup_index_fails_the_job() {
     let entry = engine.rollups().get("r").unwrap();
     assert_eq!(
         entry.meta.failure_reason.as_deref(),
-        Some("Target index [r-dst] is not a rollup index")
+        Some("Target index [r-dst] is a non rollup index")
+    );
+}
+
+/// A month starts at midnight in Helsinki, and not all months are as long.
+#[test]
+fn a_continuous_job_goes_by_months_of_its_time_zone() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let hour = |month_start: i64| month_start - 2 * HOUR;
+    let february = T0 + 31 * 24 * HOUR;
+    let march = february + 28 * 24 * HOUR;
+    put(
+        &engine,
+        &[
+            (hour(february) - 1, "a", 1.0),
+            (hour(february), "a", 2.0),
+            (hour(march) - 1, "a", 3.0),
+        ],
+    );
+    let dates = json!({"date_histogram": {"source_field": "t", "calendar_interval": "1M", "timezone": "Europe/Helsinki"}});
+    create_job(
+        &engine,
+        "m",
+        &json!({"continuous": true, "dimensions": [dates]}),
+    );
+    engine.run_rollups(hour(march) - 1);
+    let next = |engine: &Engine| engine.rollups().get("m").unwrap().meta.next_window_start;
+    assert_eq!(next(&engine), Some(hour(february)));
+    engine.run_rollups(hour(march));
+    assert_eq!(next(&engine), Some(hour(march)));
+    let docs = rollups(&engine, "m-dst");
+    let shown: Vec<(&Value, &Value)> = docs
+        .iter()
+        .map(|doc| (&doc["t.date_histogram"], &doc["v.sum"]))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (&json!(hour(T0)), &json!(1.0)),
+            (&json!(hour(february)), &json!(5.0))
+        ]
+    );
+}
+
+/// It waits for the first document of its source.
+#[test]
+fn a_continuous_job_of_an_empty_source_has_not_started() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    create_job(&engine, "c", &json!({"continuous": true}));
+    engine.run_rollups(T0 + HOUR);
+    let entry = engine.rollups().get("c").unwrap();
+    assert_eq!(entry.meta.status, Some(Status::Init));
+    assert!(entry.job.enabled);
+    let explained = entry.explain();
+    assert_eq!(explained["rollup_metadata"].get("continuous"), None);
+
+    put(&engine, &[(T0, "a", 1.0)]);
+    engine.run_rollups(T0 + 2 * HOUR);
+    let entry = engine.rollups().get("c").unwrap();
+    assert_eq!(entry.meta.status, Some(Status::Started));
+    assert_eq!(rollups(&engine, "c-dst").len(), 1);
+}
+
+/// The state keeps the id that the body gave, or one made for the first run.
+#[rstest::rstest]
+#[case::given(json!({"metadata_id": "mine"}), Some("mine"))]
+#[case::made(json!({}), None)]
+fn a_run_has_a_state_of_its_own(#[case] extra: Value, #[case] id: Option<&str>) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    create_job(&engine, "r", &extra);
+    let before = engine.rollups().get("r").unwrap().explain();
+    assert_eq!(before, json!({"metadata_id": id, "rollup_metadata": null}));
+    engine.run_rollups(T0 + HOUR);
+    let first = engine.rollups().get("r").unwrap().meta.metadata_id.unwrap();
+    assert!(id.is_none_or(|id| id == first) && !first.is_empty());
+    engine.rollups().set_enabled("r", true, T0 + HOUR).unwrap();
+    engine.run_rollups(T0 + 2 * HOUR);
+    let entry = engine.rollups().get("r").unwrap();
+    assert_eq!(entry.meta.metadata_id, Some(first));
+}
+
+/// Summaries of summaries need the same kind of index everywhere.
+#[test]
+fn rollup_indices_and_others_are_not_read_together() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    put(&engine, &[(T0, "a", 1.0)]);
+    create_job(&engine, "r", &json!({}));
+    engine.run_rollups(T0 + HOUR);
+    create_job(&engine, "z", &json!({"source_index": "src,r-dst"}));
+    engine.run_rollups(T0 + HOUR);
+    assert_eq!(
+        engine
+            .rollups()
+            .get("z")
+            .unwrap()
+            .meta
+            .failure_reason
+            .unwrap(),
+        "Source index [src] and [r-dst] are not both rollup indices"
     );
 }
 

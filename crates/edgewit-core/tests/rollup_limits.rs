@@ -46,7 +46,7 @@ fn a_page_with_too_many_buckets_is_halved() {
     let job = |id: &str| {
         let body = json!({"rollup": {
             "source_index": "src", "target_index": format!("{id}-dst"), "description": "",
-            "schedule": {"interval": {"period": 1, "unit": "Seconds", "start_time": T0}}, "page_size": 4,
+            "schedule": {"interval": {"period": 1, "unit": "Seconds", "start_time": T0}}, "page_size": 8,
             "dimensions": [
                 {"date_histogram": {"source_field": "t", "fixed_interval": "1h"}},
                 {"terms": {"source_field": "s"}}
@@ -56,7 +56,7 @@ fn a_page_with_too_many_buckets_is_halved() {
         Job::parse(id, body.to_string().as_bytes(), T0).unwrap()
     };
 
-    // Four hours of two sensors are 12 buckets in one page; two hours are 6.
+    // Four hours of two sensors are 8 buckets, which come in one page when there may be that many.
     aggs::set_max_buckets(6);
     engine.rollups().create(job("halved"), T0).unwrap();
     engine.run_rollups(T0 + 10 * HOUR);
@@ -69,12 +69,12 @@ fn a_page_with_too_many_buckets_is_halved() {
     );
     assert_eq!(entry.meta.stats.rollups_indexed, 8);
     assert_eq!(
-        entry.meta.stats.pages_processed, 2,
-        "two pages of two hours"
+        entry.meta.stats.pages_processed, 3,
+        "two pages of four buckets, and one without"
     );
 
-    // One hour of two sensors is 3 buckets: no page is small enough, and the job says why.
-    aggs::set_max_buckets(2);
+    // No page is small enough, and the job says why.
+    aggs::set_max_buckets(0);
     engine.rollups().create(job("refused"), T0).unwrap();
     engine.run_rollups(T0 + 10 * HOUR);
     let entry = engine.rollups().get("refused").unwrap();
