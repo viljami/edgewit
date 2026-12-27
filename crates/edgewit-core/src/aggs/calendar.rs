@@ -2,10 +2,14 @@
 //! time falls in, and the key after one.
 
 use super::{
+    body,
     request::{Calendar, Interval},
     zone::Zone,
 };
-use crate::date_format::{civil_from_days, days_from_civil};
+use crate::{
+    date_format::{civil_from_days, days_from_civil},
+    units,
+};
 
 pub const MINUTE: i64 = 60_000;
 pub const HOUR: i64 = 3_600_000;
@@ -71,6 +75,35 @@ pub fn next(interval: Interval, key: i64) -> i64 {
     let index = year * 12 + i64::from(month) - 1 + months;
     let month = u32::try_from(index.rem_euclid(12) + 1).unwrap_or(1);
     days_from_civil(index.div_euclid(12), month, 1) * DAY
+}
+
+/// The interval `given` of the parameter `kind`, `fixed_interval` or `calendar_interval`.
+///
+/// # Errors
+///
+/// OpenSearch's reason, as a request built without a body gives it.
+pub fn parse(kind: &str, given: &str) -> Result<Interval, String> {
+    if kind == "calendar_interval" {
+        return body::calendar(given)
+            .map(Interval::Calendar)
+            .ok_or_else(|| {
+                format!(
+                    "The supplied interval [{given}] could not be parsed as a calendar interval."
+                )
+            });
+    }
+    if given.is_empty() {
+        return Err("[interval] must not be null: [date_histogram]".to_owned());
+    }
+    if let Some(millis) = body::fixed(given) {
+        return Ok(Interval::Fixed(millis));
+    }
+    let time = units::time_value("date_histogram.fixedInterval", given);
+    let time = time.map_err(|error| error.reason)?;
+    match time.map_or(0, |time| time.as_millis()) {
+        0 => Err("Zero or negative time interval not supported".to_owned()),
+        millis => Ok(Interval::Fixed(i64::try_from(millis).unwrap_or(i64::MAX))),
+    }
 }
 
 /// Where the buckets of a `date_histogram` start.

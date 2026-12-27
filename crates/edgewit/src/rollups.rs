@@ -7,13 +7,24 @@ use std::sync::Arc;
 use axum::{
     body::Bytes,
     extract::{Path, Query, State},
-    http::Uri,
+    http::{StatusCode, Uri},
     response::Response,
 };
-use edgewit_core::{engine::Engine, error::IndexError, rollup::Job, search::now};
+use edgewit_core::{
+    engine::Engine,
+    error::IndexError,
+    rollup::{self, Job},
+    search::now,
+};
 use serde_json::{Map, Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, params, render};
+use crate::{
+    error::OpenSearchError,
+    indices::blocking,
+    params,
+    plugin_list::{PARAMS, Wanted, named},
+    render,
+};
 
 /// Checks the parameters, runs `call` off the runtime threads and renders its answer.
 pub(crate) async fn answer(
@@ -28,20 +39,26 @@ pub(crate) async fn answer(
     Ok(render::json(&body, pretty))
 }
 
-/// Handles `PUT /_plugins/_rollup/jobs/{id}`: creates a job. Edgewit does not update jobs: a job that exists gets
-/// OpenSearch's 409, as a `PUT` without `if_seq_no` does there.
+/// Handles `PUT /_plugins/_rollup/jobs/{id}`: creates a job, or with `if_seq_no` and `if_primary_term` replaces it.
 ///
 /// # Errors
 ///
-/// 400 for a refused job, 409 when the id exists.
+/// 400 for a refused job or a change of what a job may not change, 404 for a missing job to replace, 409 when the id
+/// exists or another version than the one asked for.
 #[utoipa::path(
     put,
     path = "/_plugins/_rollup/jobs/{id}",
-    params(("id" = String, Path, description = "The job id.")),
+    params(
+        ("id" = String, Path, description = "The job id."),
+        ("if_seq_no" = Option<i64>, Query, description = "The `_seq_no` of the version to replace."),
+        ("if_primary_term" = Option<i64>, Query, description = "The `_primary_term` of the version to replace.")
+    ),
     responses(
+        (status = 200, description = "The job was replaced.", content_type = "application/json"),
         (status = 201, description = "The job was created.", content_type = "application/json"),
         (status = 400, description = "A refused job."),
-        (status = 409, description = "A job with this id exists."),
+        (status = 404, description = "No such job to replace."),
+        (status = 409, description = "A job with this id exists, or another version of it."),
     )
 )]
 pub async fn put(
@@ -53,10 +70,22 @@ pub async fn put(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &["if_seq_no", "if_primary_term"])?;
     let pretty = render::is_pretty(&query)?;
+    let seq_no = params::long(&query, "if_seq_no")?;
+    let version = seq_no.zip(params::long(&query, "if_primary_term")?);
     let job = Job::parse(&id, &body, now()).map_err(OpenSearchError::from)?;
-    let entry = blocking(move || engine.rollups().create(job, now())).await?;
-    let mut response = render::json(&entry.render(), pretty);
-    *response.status_mut() = axum::http::StatusCode::CREATED;
+    let entry = blocking(move || {
+        if !job.is_plain() {
+            engine.check_since("a rollup job like this one", rollup::SINCE)?;
+        }
+        match version {
+            Some(version) => engine.rollups().replace(job, version, now()),
+            None => engine.rollups().create(job, now()),
+        }
+    });
+    let mut response = render::json(&entry.await?.render(), pretty);
+    if version.is_none() {
+        *response.status_mut() = StatusCode::CREATED;
+    }
     Ok(response)
 }
 
@@ -83,38 +112,38 @@ pub async fn get(
     .await
 }
 
-/// Handles `GET /_plugins/_rollup/jobs`: every job, by id.
+/// Handles `GET /_plugins/_rollup/jobs`: the jobs whose ids contain `search`, sorted and in pages.
 ///
 /// # Errors
 ///
-/// 400 for an unknown parameter.
+/// 400 for a parameter that cannot be used.
 #[utoipa::path(
     get,
     path = "/_plugins/_rollup/jobs",
-    responses((status = 200, description = "Every job.", content_type = "application/json"))
+    params(
+        ("search" = Option<String>, Query, description = "What the ids contain, with `*` wildcards."),
+        ("from" = Option<i32>, Query, description = "How many to pass over."),
+        ("size" = Option<i32>, Query, description = "How many to show, 20 by default."),
+        ("sortField" = Option<String>, Query, description = "The field to sort by, such as `rollup.last_updated_time`."),
+        ("sortDirection" = Option<String>, Query, description = "`asc` or `desc`.")
+    ),
+    responses((status = 200, description = "`total_rollups` and `rollups`.", content_type = "application/json"))
 )]
 pub async fn list(
     State(engine): State<Arc<Engine>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    let allowed = ["search", "from", "size", "sortField", "sortDirection"];
-    answer(&uri, &query, &allowed, move || {
-        let rollups: Vec<Value> = engine
-            .rollups()
-            .list()?
-            .iter()
-            .map(|entry| {
-                let mut rendered = entry.render();
-                if let Some(object) = rendered.as_object_mut() {
-                    object.remove("_version");
-                }
-                rendered
-            })
-            .collect();
-        Ok(json!({"total_rollups": rollups.len(), "rollups": rollups}))
-    })
-    .await
+    params::check(&uri, &query, &PARAMS)?;
+    let pretty = render::is_pretty(&query)?;
+    let wanted = Wanted::read(&query, "rollup.rollup_id.keyword")?;
+    let jobs = blocking(move || engine.rollups().list()).await?;
+    let shown = jobs
+        .iter()
+        .map(|entry| (entry.job.id.clone(), entry.render()));
+    let (total, page) = wanted.of(shown.collect())?;
+    let answer = json!({"total_rollups": total, "rollups": page});
+    Ok(render::json(&answer, pretty))
 }
 
 /// Handles `DELETE /_plugins/_rollup/jobs/{id}`. The target index and its documents stay, as in OpenSearch.
@@ -198,8 +227,8 @@ pub async fn stop(
     .await
 }
 
-/// Handles `GET /_plugins/_rollup/jobs/{ids}/_explain`: each job's state (`null` for a missing one), comma list
-/// allowed.
+/// Handles `GET /_plugins/_rollup/jobs/{ids}/_explain`: how far jobs are, by their ids. `null` for one that is not
+/// there.
 ///
 /// # Errors
 ///
@@ -207,26 +236,22 @@ pub async fn stop(
 #[utoipa::path(
     get,
     path = "/_plugins/_rollup/jobs/{id}/_explain",
-    params(("id" = String, Path, description = "A comma list of job ids.")),
+    params(("id" = String, Path, description = "The job ids, separated by commas, with `*` wildcards.")),
     responses((status = 200, description = "Each job's state.", content_type = "application/json"))
 )]
 pub async fn explain(
     State(engine): State<Arc<Engine>>,
-    Path(id): Path<String>,
+    Path(ids): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
-        let mut out = Map::new();
-        for id in id.split(',') {
-            let explained = match engine.rollups().get(id) {
-                Ok(entry) => entry.explain(entry.job.date_histogram().1),
-                Err(err) if err.kind == edgewit_core::error::ErrorKind::StatusException => {
-                    Value::Null
-                }
-                Err(err) => return Err(err),
-            };
-            out.insert(id.to_owned(), explained);
+        let jobs = engine.rollups().list()?;
+        let (found, plain) = named(&ids, jobs.iter().map(|entry| &entry.job.id));
+        let mut out: Map<String, Value> =
+            plain.into_iter().map(|name| (name, Value::Null)).collect();
+        for entry in jobs.iter().filter(|entry| found.contains(&&entry.job.id)) {
+            out.insert(entry.job.id.clone(), entry.explain());
         }
         Ok(Value::Object(out))
     })

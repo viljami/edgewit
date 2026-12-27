@@ -12,12 +12,7 @@ use axum::{
     http::{Method, Uri},
     response::Response,
 };
-use edgewit_core::{
-    engine::Engine,
-    rollup::{self, Job},
-    search,
-    slow_log::searches,
-};
+use edgewit_core::{engine::Engine, search, slow_log::searches};
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -210,6 +205,7 @@ pub(crate) async fn run(
             reader: &reader,
             only: &only,
         };
+        rolled_up::rewrite(&engine, &index, &mut parsed, &raw)?;
         answer(&engine, &searched, &mut parsed, &raw)
     });
     Ok(answered.await?)
@@ -223,8 +219,7 @@ pub(crate) struct Searched<'a> {
     pub only: &'a Only,
 }
 
-/// Runs a parsed search: the `_search` answer without `took`. `raw` is the body as sent, which a rollup index reads
-/// in its source's terms (ADR 0013).
+/// Runs a parsed search: the `_search` answer without `took`. `raw` is the body as sent.
 ///
 /// # Errors
 ///
@@ -242,25 +237,7 @@ pub(crate) fn answer(
     parsed.filters = filters;
     parsed.asked = asked(&targets, raw);
     parsed.narrow.resolve(engine.catalog())?;
-    let jobs: Vec<Job> = if targets.iter().any(|(meta, _)| meta.settings.rollup_index) {
-        engine
-            .rollups()
-            .list()?
-            .into_iter()
-            .map(|entry| entry.job)
-            .collect()
-    } else {
-        Vec::new()
-    };
-    let result = match rollup::search::job_of(&targets, &jobs)? {
-        Some(job) => {
-            let mut result = rollup::search::search(&targets, &job, raw)?;
-            let mappings = targets.iter().map(|(meta, _)| &meta.mappings);
-            search::typed_keys::name(&mut result, parsed, &mappings);
-            result
-        }
-        None => search::search(&targets, parsed)?,
-    };
+    let result = search::search(&targets, parsed)?;
     // A search that reaches no shard, such as a pattern matching only closed indices, scores nothing at 0.0.
     let result = if targets.is_empty() {
         search::SearchResult {
@@ -322,6 +299,7 @@ pub(crate) mod piped;
 pub mod pit;
 pub mod pool;
 pub(crate) mod prepared;
+pub(crate) mod rolled_up;
 pub mod scroll;
 mod suggest_url;
 pub(crate) mod timeout;

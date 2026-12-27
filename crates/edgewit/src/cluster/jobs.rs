@@ -16,6 +16,7 @@ use edgewit_core::{
     engine::{Held, peers::Peers},
     error::IndexError,
     progress::Progress,
+    rollup::run::Document,
 };
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
@@ -85,12 +86,16 @@ impl Peers for Gateway {
             .unwrap_or_default())
     }
 
-    fn index(&self, index: &str, docs: Vec<(String, Value)>) -> Result<(), String> {
+    fn index(&self, index: &str, docs: Vec<Document>) -> Result<(), String> {
         let mut lines = String::new();
-        for (id, doc) in docs {
-            lines.push_str(&json!({"index": {"_index": index, "_id": id}}).to_string());
+        for doc in docs {
+            let mut action = json!({"_index": index, "_id": doc.id});
+            if let Some(routing) = doc.routing {
+                action["routing"] = json!(routing);
+            }
+            lines.push_str(&json!({ "index": action }).to_string());
             lines.push('\n');
-            lines.push_str(&doc.to_string());
+            lines.push_str(&doc.source.to_string());
             lines.push('\n');
         }
         let answer = self.bulk(lines, true, false)?;

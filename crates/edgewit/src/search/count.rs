@@ -14,7 +14,7 @@ use axum::{
 use edgewit_core::{engine::Engine, search};
 use serde_json::{Value, json};
 
-use super::{Request, Sent, in_body, run, searching, shards, timeout::with, url_query};
+use super::{Request, Sent, in_body, rolled_up, run, searching, shards, timeout::with, url_query};
 use crate::{
     cluster::{Cluster, ccs},
     error::OpenSearchError,
@@ -155,12 +155,21 @@ pub(super) async fn count(
     }
     let index = request.index;
     let reader = request.reader;
+    let rewritten = if remote {
+        None
+    } else {
+        rolled_up::count(&engine, &index, &request.body).map_err(OpenSearchError::from)?
+    };
+    let (raw, query) = match rewritten {
+        Some((raw, query)) => (Bytes::from(raw), query),
+        None => (request.body, query),
+    };
     if let Some(cluster) = cluster {
         let body = if ccs::names_remote(&cluster, &index) {
-            ccs::count(&cluster, &engine, &index, &request.body, reader.user()).await?
+            ccs::count(&cluster, &engine, &index, &raw, reader.user()).await?
         } else {
             let at = (&cluster, &engine, &reader);
-            crate::cluster::search::count(at, &index, &request.body, preference).await?
+            crate::cluster::search::count(at, &index, &raw, preference).await?
         };
         return Ok(render::json(&body, pretty));
     }

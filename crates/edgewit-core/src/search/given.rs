@@ -5,8 +5,8 @@ use num_traits::AsPrimitive;
 use super::params::not_a_flag;
 use crate::{
     error::{ErrorKind, IndexError},
-    java_number,
-    json_tree::{Kind, Node},
+    if_match, java_number,
+    json_tree::{Field, Kind, Node, Pos},
 };
 
 /// A number as `floatValue` reads it.
@@ -67,6 +67,54 @@ pub fn int(node: &Node) -> Result<i32, IndexError> {
             Err(coercion(why))
         }
     });
+    read.map_err(|error| error.read_at(node.pos))
+}
+
+/// What `node` has of another kind than the token `expected`.
+#[must_use]
+pub fn misplaced(expected: &str, node: &Node) -> IndexError {
+    mistaken(expected, node.token(), node.pos)
+}
+
+/// The error for the token `found` where `expected` belongs.
+#[must_use]
+pub fn mistaken(expected: &str, found: &str, at: Pos) -> IndexError {
+    let what =
+        format!("Failed to parse object: expecting token of type [{expected}] but found [{found}]");
+    IndexError::parsing(what, at)
+}
+
+/// The fields of an object.
+///
+/// # Errors
+///
+/// `parsing_exception` for any other value.
+pub fn object(node: &Node) -> Result<&[Field], IndexError> {
+    node.fields().ok_or_else(|| misplaced("START_OBJECT", node))
+}
+
+/// The values of a list.
+///
+/// # Errors
+///
+/// `parsing_exception` for any other value.
+pub fn list(node: &Node) -> Result<&[Node], IndexError> {
+    match &node.kind {
+        Kind::Array(items) => Ok(items),
+        _ => Err(misplaced("START_ARRAY", node)),
+    }
+}
+
+/// A number without what is after its point, as `longValue` reads it.
+///
+/// # Errors
+///
+/// `illegal_argument_exception` for a text that is no number, `input_coercion_exception` for any other value.
+pub fn long(node: &Node) -> Result<i64, IndexError> {
+    let read = match node.kind {
+        Kind::Number(_) | Kind::String(_) => if_match::long(&node.to_value()),
+        _ => Err(not_numeric(node)),
+    };
     read.map_err(|error| error.read_at(node.pos))
 }
 

@@ -67,7 +67,19 @@ pub(super) async fn change_later<T: Send + 'static>(
     state: &AppState,
     edit: impl FnOnce(&mut Registry, At) -> Result<T, Refusal> + Send + 'static,
 ) -> Result<T, OpenSearchError> {
-    changing_state(state, "/_plugins/_ml/models/_register", change(state, edit)).await
+    published(state, change(state, edit)).await
+}
+
+/// What `change` makes, as the cluster manager makes the changes of requests.
+///
+/// # Errors
+///
+/// Those of `change`, or this node is no longer the cluster manager.
+pub(super) async fn published<T>(
+    state: &AppState,
+    change: impl Future<Output = Result<T, OpenSearchError>>,
+) -> Result<T, OpenSearchError> {
+    changing_state(state, "/_plugins/_ml/models/_register", change).await
 }
 
 /// Applies `edit`, stores what it makes, and answers what it says.

@@ -36,7 +36,7 @@ use crate::{
     search::{
         Searched, accepted, answer, cancel, options, phases,
         piped::{self, Asked, Piped},
-        search_type, searching, timeout,
+        rolled_up, search_type, searching, timeout,
     },
     security::{Caller, restrictions::Reader},
     state::AppState,
@@ -257,6 +257,7 @@ async fn run(
                     },
                 };
                 let (found, stopped) = stop::within(item.limit, || {
+                    rolled_up::rewrite(&engine, &index, &mut item.parsed, &item.raw)?;
                     answer(&engine, &searched, &mut item.parsed, &item.raw)
                 });
                 // Its own `timeout` may have stopped it before.

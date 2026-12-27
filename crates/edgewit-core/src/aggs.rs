@@ -60,6 +60,7 @@ pub mod value_type;
 pub mod values;
 pub mod varied;
 pub mod weighted;
+pub mod weights;
 pub mod zone;
 
 use serde_json::{Map, Value};
@@ -150,10 +151,12 @@ impl<'a> Reduction<'a> {
     /// `too_many_buckets_exception` when the buckets pass `search.max_buckets`, `circuit_breaking_exception` when they
     /// pass the memory searches may use.
     pub fn finish(self, charge: &Charge) -> Result<Map<String, Value>, IndexError> {
-        let plans = self.plans.unwrap_or_default();
-        let mut rendered = render::render(self.aggs, &plans, self.states, charge)?;
-        limit::check(self.aggs, &rendered)?;
-        meta::add(self.aggs, &mut rendered);
+        let (mut plans, mut states) = (self.plans.unwrap_or_default(), self.states);
+        let shown = weights::settle(self.aggs, &mut plans, &mut states);
+        let aggs = shown.as_deref().unwrap_or(self.aggs);
+        let mut rendered = render::render(aggs, &plans, states, charge)?;
+        limit::check(aggs, &rendered)?;
+        meta::add(aggs, &mut rendered);
         Ok(rendered)
     }
 }

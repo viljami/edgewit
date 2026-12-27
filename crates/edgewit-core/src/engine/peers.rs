@@ -15,6 +15,7 @@ use crate::{
     ism::{self, Condition, Policy},
     mapping::Unindexed,
     progress::Progress,
+    rollup::run::Document,
     search::{self, Target, request},
     settings::{blocks, placement, search as search_copies},
 };
@@ -39,12 +40,12 @@ pub trait Peers: Send + Sync + Debug {
     /// The search's failure reason.
     fn aggregate(&self, expr: &str, body: &Value) -> Result<Map<String, Value>, String>;
 
-    /// Indexes `docs` (id and source) into `index` and refreshes it.
+    /// Indexes `docs` into `index` and refreshes it.
     ///
     /// # Errors
     ///
     /// The first document's failure reason.
-    fn index(&self, index: &str, docs: Vec<(String, Value)>) -> Result<(), String>;
+    fn index(&self, index: &str, docs: Vec<Document>) -> Result<(), String>;
 
     /// Runs the `_bulk` request `body` (NDJSON) over the cluster and returns its answer, `items` and all. With
     /// `ingested`, no ingest pipeline runs: the caller ran them, or wants none.
