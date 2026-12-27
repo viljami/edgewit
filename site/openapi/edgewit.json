@@ -10875,6 +10875,732 @@
         "summary": "Handles `GET /_plugins/_security/api/certificates/{node_id}`."
       }
     },
+    "/_plugins/_security_analytics/alerts": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that cannot be used, 404 without such a detector.",
+        "operationId": "alerts",
+        "parameters": [
+          {
+            "description": "Only of this detector.",
+            "in": "query",
+            "name": "detector_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only of detectors for this type of logs, such as `linux`.",
+            "in": "query",
+            "name": "detectorType",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`ACTIVE`, `ACKNOWLEDGED`, `ERROR`, `COMPLETED`, `DELETED` or `ALL`.",
+            "in": "query",
+            "name": "alertState",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Several of them, with commas.",
+            "in": "query",
+            "name": "alertStates",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`1` to `5`, or `ALL`.",
+            "in": "query",
+            "name": "severityLevel",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Several of them, with commas.",
+            "in": "query",
+            "name": "severityLevels",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "With `endTime`, only alerts that began from then on, in milliseconds since 1970.",
+            "in": "query",
+            "name": "startTime",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Until when.",
+            "in": "query",
+            "name": "endTime",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Words in the names of the detector and the trigger.",
+            "in": "query",
+            "name": "searchString",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The field to sort by, `start_time` by default.",
+            "in": "query",
+            "name": "sortString",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`asc` or `desc`.",
+            "in": "query",
+            "name": "sortOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many, 20 by default.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The first.",
+            "in": "query",
+            "name": "startIndex",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`alerts` and `total_alerts`."
+          },
+          "404": {
+            "description": "No such detector."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_security_analytics/alerts`: the alerts of detectors, open ones and those that are over."
+      }
+    },
+    "/_plugins/_security_analytics/correlation/rules": {
+      "post": {
+        "description": "# Errors\n\n400 for a rule that cannot be used, 403 when the user may not search its indices.",
+        "operationId": "create",
+        "responses": {
+          "201": {
+            "description": "The rule, with its `_id`."
+          },
+          "400": {
+            "description": "A rule that cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_security_analytics/correlation/rules`: adds a rule, which looks at what is found from now on."
+      }
+    },
+    "/_plugins/_security_analytics/correlation/rules/_search": {
+      "post": {
+        "description": "# Errors\n\n400 for a query that is not supported here.",
+        "operationId": "search",
+        "responses": {
+          "200": {
+            "description": "The rules as search hits."
+          },
+          "400": {
+            "description": "A query that is not supported here."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_security_analytics/correlation/rules/_search`: finds rules with a query over their fields."
+      }
+    },
+    "/_plugins/_security_analytics/correlation/rules/{id}": {
+      "delete": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_security_analytics/correlation/rules/{id}`, whether there is such a rule or not. What it\nput together stays."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of `POST`.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rule."
+          },
+          "400": {
+            "description": "A rule that cannot be used."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_security_analytics/correlation/rules/{id}`: replaces a rule, or makes one with this id."
+      }
+    },
+    "/_plugins/_security_analytics/correlations": {
+      "get": {
+        "description": "# Errors\n\n400 for a time that is no number.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "From when on, in milliseconds since 1970; five minutes ago by default.",
+            "in": "query",
+            "name": "start_timestamp",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Until when; now by default.",
+            "in": "query",
+            "name": "end_timestamp",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`findings`: the pairs, each with the rules that put it together."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_security_analytics/correlations`: the pairs of findings that belong together."
+      }
+    },
+    "/_plugins/_security_analytics/detectors": {
+      "post": {
+        "description": "# Errors\n\n400 for a detector that cannot be used, 404 for an index that is not there, 403 when the user may not search it.",
+        "operationId": "create",
+        "responses": {
+          "201": {
+            "description": "The detector, with its `_id`."
+          },
+          "400": {
+            "description": "A detector that cannot be used."
+          },
+          "404": {
+            "description": "An index is not there."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_security_analytics/detectors`: makes a detector, which looks at the documents that are written\nfrom now on."
+      }
+    },
+    "/_plugins/_security_analytics/detectors/_search": {
+      "post": {
+        "description": "# Errors\n\n400 for a query that is not supported here.",
+        "operationId": "search",
+        "responses": {
+          "200": {
+            "description": "The detectors as search hits."
+          },
+          "400": {
+            "description": "A query that is not supported here."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_security_analytics/detectors/_search`: finds detectors with a query over their fields."
+      }
+    },
+    "/_plugins/_security_analytics/detectors/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 without the id.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The detector.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`_id` and `_version`."
+          },
+          "404": {
+            "description": "No such detector."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_security_analytics/detectors/{id}`. Its alerts go into the history."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without the id.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The detector.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The detector."
+          },
+          "404": {
+            "description": "No such detector."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_security_analytics/detectors/{id}`."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of `POST`; 404 without the id.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The detector.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The detector."
+          },
+          "404": {
+            "description": "No such detector, or an index is not there."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_security_analytics/detectors/{id}`: replaces a detector, which then searches as this user."
+      }
+    },
+    "/_plugins/_security_analytics/detectors/{id}/_acknowledge/alerts": {
+      "post": {
+        "description": "# Errors\n\n400 without an alert, 404 without the detector.",
+        "operationId": "acknowledge",
+        "parameters": [
+          {
+            "description": "The detector.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The alerts under `acknowledged` and `failed`, and the ids of the others under `missing`."
+          },
+          "400": {
+            "description": "No alert is named."
+          },
+          "404": {
+            "description": "No such detector."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_security_analytics/detectors/{id}/_acknowledge/alerts`: somebody takes care of the alerts."
+      }
+    },
+    "/_plugins/_security_analytics/findings/_search": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that cannot be used, 404 without such a detector.",
+        "operationId": "findings",
+        "parameters": [
+          {
+            "description": "Only of this detector.",
+            "in": "query",
+            "name": "detector_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only of detectors for this type of logs, such as `linux`.",
+            "in": "query",
+            "name": "detectorType",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only these, with commas.",
+            "in": "query",
+            "name": "findingIds",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only of rules with this level, such as `high`.",
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "With `endTime`, only what was found from then on, in milliseconds since 1970.",
+            "in": "query",
+            "name": "startTime",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Until when.",
+            "in": "query",
+            "name": "endTime",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Words in the names of the detector, the index and the rules.",
+            "in": "query",
+            "name": "searchString",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The field to sort by, `timestamp` by default.",
+            "in": "query",
+            "name": "sortString",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`asc` or `desc`.",
+            "in": "query",
+            "name": "sortOrder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many, 20 by default.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The first.",
+            "in": "query",
+            "name": "startIndex",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`findings` and `total_findings`."
+          },
+          "404": {
+            "description": "No such detector."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_security_analytics/findings/_search`: which documents matched rules, each as this user may read\nit."
+      }
+    },
+    "/_plugins/_security_analytics/findings/correlate": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that is missing or cannot be used, 404 without the finding.",
+        "operationId": "near",
+        "parameters": [
+          {
+            "description": "The id of the finding.",
+            "in": "query",
+            "name": "finding",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The type of the logs of its detector, such as `linux`.",
+            "in": "query",
+            "name": "detector_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How far around it to look, in milliseconds; five minutes by default.",
+            "in": "query",
+            "name": "time_window",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many pairs to look at, 10 by default.",
+            "in": "query",
+            "name": "nearby_findings",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`findings`, each with its `score` between 0 and 1 and the rules."
+          },
+          "404": {
+            "description": "No such finding."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_security_analytics/findings/correlate`: the findings that belong together with one, also\nthrough others, those that are closest in time first."
+      }
+    },
+    "/_plugins/_security_analytics/rules": {
+      "post": {
+        "description": "# Errors\n\n400 for a rule that cannot be used, or without its `category`.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "description": "The type of the logs that it is about, such as `linux`.",
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/yaml": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "The Sigma rule.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The rule, with its `_id`."
+          },
+          "400": {
+            "description": "A rule that cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_security_analytics/rules`: adds the Sigma rule in the body, which is YAML."
+      }
+    },
+    "/_plugins/_security_analytics/rules/_search": {
+      "post": {
+        "description": "# Errors\n\n400 for a query that is not supported here.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "description": "Whether to look through the rules that come with the server, as by default. Edgewit has none.",
+            "in": "query",
+            "name": "pre_packaged",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rules as search hits."
+          },
+          "400": {
+            "description": "A query that is not supported here."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_security_analytics/rules/_search`: finds rules with a query over their fields."
+      }
+    },
+    "/_plugins/_security_analytics/rules/categories": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "categories",
+        "responses": {
+          "200": {
+            "description": "`rule_categories`, each with its `key` and `display_name`."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_security_analytics/rules/categories`: the types of logs that rules can be about."
+      }
+    },
+    "/_plugins/_security_analytics/rules/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 without the id; 400 while a detector uses the rule, unless it is `forced`.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to take a rule away from the detectors that use it.",
+            "in": "query",
+            "name": "forced",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`_id` and `_version`."
+          },
+          "400": {
+            "description": "A detector uses it."
+          },
+          "404": {
+            "description": "No such rule."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_security_analytics/rules/{id}`."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of `POST`; 400 while a detector uses the rule, unless it is `forced`.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The rule.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The type of the logs that it is about, such as `linux`.",
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to replace a rule that detectors use.",
+            "in": "query",
+            "name": "forced",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/yaml": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "The Sigma rule.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The rule."
+          },
+          "400": {
+            "description": "A rule that cannot be used, or one that a detector uses."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_security_analytics/rules/{id}`: replaces a rule, or makes one with this id."
+      }
+    },
     "/_plugins/_sm/policies": {
       "get": {
         "description": "# Errors\n\n400 for an unknown parameter.",
