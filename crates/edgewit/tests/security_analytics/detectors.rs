@@ -99,29 +99,39 @@ async fn a_detector_is_refused(
     assert_eq!(refused, (status, told.to_owned()));
 }
 
-/// The job reads what has another number again, so none is used twice.
+/// The job reads what has another number again, so none is used twice. Taking something away is a change too.
 #[tokio::test]
 async fn every_change_has_a_higher_number() {
     let app = App::start().await;
     let rule = app.rule("Failed", FAILED).await;
+    let kinds = [
+        ("detectors", detector("one", &[&rule])),
+        ("correlation/rules", json!({"name": "a rule"})),
+    ];
     let mut last = -1;
-    for name in ["one", "two", "three"] {
-        let id = id_of(
-            &app.ok("POST ~/detectors", Some(detector(name, &[&rule])))
-                .await,
-        );
-        let correlation = json!({"name": "a rule"});
-        app.ok("PUT ~/correlation/rules/c", Some(correlation)).await;
-        for kind in ["detectors", "correlation/rules"] {
-            let all = json!({"query": {"match_all": {}}});
-            let found = app.ok(&format!("POST ~/{kind}/_search"), Some(all)).await;
-            let number = found["hits"]["hits"][0]["_seq_no"]
-                .as_i64()
-                .expect("a number");
-            assert!(number > last, "{kind}: {number} after {last}");
-            last = number;
+    for _ in 0..2 {
+        for (kind, body) in &kinds {
+            let made = app.ok(&format!("POST ~/{kind}"), Some(body.clone())).await;
+            last = higher(&app, &format!("{kind}/_search"), &id_of(&made), last).await;
+            app.ok(&format!("DELETE ~/{kind}/{}", id_of(&made)), None)
+                .await;
         }
-        app.ok(&format!("DELETE ~/detectors/{id}"), None).await;
-        app.ok("DELETE ~/correlation/rules/c", None).await;
+        let other = app.rule("Other", FAILED).await;
+        last = higher(&app, "rules/_search?pre_packaged=false", &other, last).await;
+        app.ok(&format!("DELETE ~/rules/{other}"), None).await;
     }
+}
+
+/// The number of what `search` finds as `id`, which leaves room for a deletion after `last`.
+async fn higher(app: &App, search: &str, id: &str, last: i64) -> i64 {
+    let all = json!({"query": {"match_all": {}}});
+    let found = app.ok(&format!("POST ~/{search}"), Some(all)).await;
+    let hits = found["hits"]["hits"].as_array().expect("hits");
+    let hit = hits
+        .iter()
+        .find(|hit| hit["_id"] == id)
+        .expect("the new one");
+    let number = hit["_seq_no"].as_i64().expect("a number");
+    assert!(number > last + 1, "{search}: {number} after {last}");
+    number
 }
