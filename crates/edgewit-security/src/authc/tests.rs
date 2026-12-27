@@ -266,3 +266,11 @@ fn tokens_on_behalf_of_users_need_keys(
         expected
     );
 }
+
+#[test]
+fn a_value_of_the_wrong_type_is_not_told() {
+    let refusal =
+        parsed("config: {dynamic: {authc: {b: {order: '${env.KEY}'}}}}").expect_err("refused");
+    let why = "config.yml: authc.b: invalid type: string \"${KEY}\", expected i64";
+    assert_eq!(refusal, why);
+}

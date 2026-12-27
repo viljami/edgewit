@@ -28,3 +28,29 @@ fn variables_are_filled(#[case] text: &str, #[case] expected: Result<&str, &str>
     let expected = expected.map(|text| json!({"a": [text], "n": 1}));
     assert_eq!(filled, expected.map_err(str::to_owned));
 }
+
+/// What a variable holds may be a secret of the server, and a refusal goes to whoever asked for the change.
+#[test]
+fn a_refusal_tells_no_value() {
+    let variables = |name: &str| match name {
+        "CODED" => Some("Y2hhbmdlbWU=".to_owned()),
+        "QUOTED" => Some("a\"b".to_owned()),
+        "EMPTY" => Some(String::new()),
+        _ => None,
+    };
+    let refused: Result<(), String> = Told::default().while_reading(&variables, |variables| {
+        let mut value = json!([
+            "${env.CODED}",
+            "${envbase64.CODED}",
+            "${env.QUOTED}",
+            "${env.EMPTY}"
+        ]);
+        fill(&mut value, variables)?;
+        Err(format!(
+            "{value} and {}",
+            value[2].as_str().unwrap_or_default()
+        ))
+    });
+    let why = r#"["${CODED}","${CODED}","${QUOTED}",""] and ${QUOTED}"#;
+    assert_eq!(refused, Err(why.to_owned()));
+}
