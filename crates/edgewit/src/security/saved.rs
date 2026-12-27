@@ -63,6 +63,12 @@ impl Layer {
             Ok(None) => {}
             Err(err) => tracing::error!("cannot reload the allowlist: {err}"),
         }
+        match self.store.stored_tenancy() {
+            Ok(Some(changes)) => self.dashboards.replace(changes),
+            Ok(None) => {}
+            Err(err) => tracing::error!("cannot reload the Dashboards settings: {err}"),
+        }
+        self.reload_methods();
         if let Err(err) = self.tokens.reload() {
             tracing::error!("cannot reload the API keys: {err}");
         }
@@ -72,6 +78,6 @@ impl Layer {
     /// Forgets who signed in, and the roles directories gave them.
     pub(super) fn forget(&self) {
         self.security.forget();
-        self.directories.forget();
+        self.methods().directories.forget();
     }
 }

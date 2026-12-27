@@ -73,7 +73,7 @@ pub async fn handle(
     .map(str::to_owned);
     match (parts.as_slice(), &method) {
         (["authinfo"], &Method::GET | &Method::POST) => {
-            let sign_out = layer.sign_out_address(subject).await;
+            let sign_out = layer.methods().sign_out_address(subject).await;
             let config = layer.security.config();
             authinfo(
                 &config,
@@ -102,8 +102,8 @@ pub async fn handle(
         (["api", "certificates" | "ssl", ..], _) => {
             certificates_api::handle(layer, subject, &parts[1..], (request, next)).await
         }
-        (["api", "tenancy", "config"], method) => {
-            super::dashboards_api::config(layer, subject, method)
+        (["api", "tenancy", "config"], _) => {
+            super::dashboards_api::config(layer, subject, request).await
         }
         // It would outlive the ten minutes of the token.
         (["api", "apitokens"], &Method::POST) if super::issue::by_token(&request) => {
@@ -175,7 +175,7 @@ async fn manage(
             audit_api::handle(layer, subject, parts.len() == 3, request).await
         }
         (["api", "securityconfig"] | ["api", "securityconfig", "config"], _) => {
-            super::config_api::handle(layer, subject, parts.len() == 3, &request)
+            super::config_api::handle(layer, subject, parts.len() == 3, request).await
         }
         (["api", "allowlist"], _) => super::allowlist_api::handle(layer, subject, request).await,
         (["api", "cache"], &Method::DELETE) => super::cache_api::flush(layer, subject, None).await,

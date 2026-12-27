@@ -91,7 +91,7 @@ pub(super) fn of(
 /// The indices of `expression` that `subject` may run `action` on, as the configuration of `layer` allows it to leave
 /// out the others. `None` when it does not.
 fn narrowed(layer: &Layer, subject: &Subject, action: &str, expression: &str) -> Option<String> {
-    let on_forbidden = layer.authc.on_forbidden;
+    let on_forbidden = layer.methods().authc.on_forbidden;
     if on_forbidden == OnForbidden::Refuse || !READING.contains(&action) {
         return None;
     }

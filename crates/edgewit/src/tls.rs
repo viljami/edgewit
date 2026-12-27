@@ -50,11 +50,11 @@ pub fn from_config(tls: &Tls) -> Result<Option<Https>, String> {
 ///
 /// # Errors
 ///
-/// `authc` has a domain for client certificates, and `tls` no authority for them.
-pub fn check_clients(tls: &Tls, authc: &Authc) -> Result<(), String> {
+/// `authc` has a domain for client certificates, and no `tls.client_ca_file` `has_authority` over them.
+pub fn check_clients(has_authority: bool, authc: &Authc) -> Result<(), String> {
     let mut domains = authc.domains.iter();
     match domains.find(|domain| matches!(domain.method, Method::ClientCert(_))) {
-        Some(domain) if tls.client_ca_file.is_none() => Err(format!(
+        Some(domain) if !has_authority => Err(format!(
             "config.yml: authc.{}: clientcert needs tls.client_ca_file",
             domain.name
         )),
