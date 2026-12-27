@@ -13,7 +13,7 @@ use axum::{
 use edgewit_cluster::Member;
 use serde_json::Value;
 
-use super::route::{Context, forward, run_here, sum_into};
+use super::route::{Context, fill, forward, run_here, sum_into};
 use crate::{nodes::prune, params, render};
 
 /// Where the stats of asynchronous searches are, by node.
@@ -27,6 +27,12 @@ const CERTIFICATES: &str = "/_plugins/_security/api/certificates";
 
 /// The uploads of maps that each node answered (ADR 0440).
 const UPLOADS: &str = "/_plugins/geospatial/_upload/stats";
+
+/// Where the numbers of the models are, by node (ADR 0371).
+const MODELS: &str = "/_plugins/_ml";
+
+/// Where a node says how its models are doing.
+const PROFILE: &str = "/_plugins/_ml/profile";
 
 /// Whether the path of `segments` asks something of each node of `_nodes`.
 pub(super) fn asks_nodes(segments: &[&str]) -> bool {
@@ -42,6 +48,15 @@ struct Asked<'a> {
     filter: Option<&'a str>,
     what: &'a str,
     rest: &'a [&'a str],
+}
+
+/// How the answers of the nodes become one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Join {
+    /// Numbers add up, and `_nodes` says how many answered.
+    Sum,
+    /// Each node adds what the others do not say.
+    Fill,
 }
 
 impl<'a> Asked<'a> {
@@ -65,6 +80,12 @@ impl<'a> Asked<'a> {
             ["_plugins", "_knn", filter, what @ "stats", rest @ ..] => {
                 (KNN, Some(*filter), *what, rest)
             }
+            ["_plugins", "_ml", what @ "stats", rest @ ..] => (MODELS, None, *what, rest),
+            // Its nodes are only in the body, which each of them reads.
+            ["_plugins", "_ml", "profile", ..] => (PROFILE, None, "", [].as_slice()),
+            ["_plugins", "_ml", filter, what @ "stats", rest @ ..] => {
+                (MODELS, Some(*filter), *what, rest)
+            }
             ["_plugins", _, what @ "stats"] => (ASYNC_SEARCH, None, *what, [].as_slice()),
             ["_plugins", _, "_nodes", filter, what @ "stats"] => {
                 (ASYNC_SEARCH, Some(*filter), *what, [].as_slice())
@@ -83,6 +104,24 @@ impl<'a> Asked<'a> {
             what,
             rest,
         })
+    }
+
+    fn join(&self) -> Join {
+        if [MODELS, PROFILE].contains(&self.base) {
+            Join::Fill
+        } else {
+            Join::Sum
+        }
+    }
+
+    /// The path that asks the node `id`; `path` is that of the request.
+    fn path(&self, id: &str, path: &str) -> String {
+        if self.base == PROFILE {
+            return path.to_owned();
+        }
+        let parts = [&[id, self.what], self.rest].concat();
+        let parts = parts.iter().filter(|part| !part.is_empty());
+        parts.fold(self.base.to_owned(), |path, part| path + "/" + part)
     }
 }
 
@@ -110,31 +149,25 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let path = parts.uri.path().trim_start_matches('/');
     let segments: Vec<&str> = path.split('/').collect();
-    let Some(Asked {
-        base,
-        filter,
-        what,
-        rest,
-    }) = Asked::of(&segments)
-    else {
+    let Some(mut asked) = Asked::of(&segments) else {
         return run_here(context, Request::from_parts(parts, body)).await;
     };
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let rest = [&[what], rest]
-        .concat()
-        .iter()
-        .filter(|segment| !segment.is_empty())
-        .fold(String::new(), |path, segment| path + "/" + segment);
+    if asked.base == MODELS && !body.is_empty() {
+        // Then the body names the nodes, and the path does not matter.
+        asked.filter = None;
+    }
+    let join = asked.join();
     let query = parts.uri.query().map(|query| format!("?{query}"));
     let query = query.unwrap_or_default();
     let cluster = &context.cluster;
-    let selected = members(context, filter);
+    let selected = members(context, asked.filter);
     let answers = futures_util::future::join_all(selected.iter().map(|member| {
         let mut request = Request::new(Body::from(body.clone()));
         *request.method_mut() = parts.method.clone();
-        *request.uri_mut() = format!("{base}/{}{rest}{query}", member.id)
+        *request.uri_mut() = format!("{}{query}", asked.path(&member.id, parts.uri.path()))
             .parse()
             .unwrap_or_default();
         *request.headers_mut() = parts.headers.clone();
@@ -148,7 +181,7 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
         }
     }))
     .await;
-    if what == "hot_threads" {
+    if asked.what == "hot_threads" {
         return texts(context, Request::from_parts(parts, Body::empty()), answers).await;
     }
     let mut merged: Option<Value> = None;
@@ -167,6 +200,7 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
         };
         match serde_json::from_slice::<Value>(&bytes) {
             Ok(value) if ok => match &mut merged {
+                Some(merged) if join == Join::Fill => fill(merged, value),
                 Some(merged) => sum_into(merged, value),
                 None => merged = Some(value),
             },
@@ -179,8 +213,10 @@ pub async fn nodes(context: &Arc<Context>, request: Request) -> Response {
         request.headers_mut().remove(header::CONTENT_LENGTH);
         return run_here(context, request).await;
     };
-    merged["_nodes"]["total"] = (selected.len()).into();
-    merged["_nodes"]["failed"] = failed.into();
+    if join == Join::Sum {
+        merged["_nodes"]["total"] = (selected.len()).into();
+        merged["_nodes"]["failed"] = failed.into();
+    }
     let pretty = query.contains("pretty");
     let text = if pretty {
         serde_json::to_string_pretty(&merged).unwrap_or_default()

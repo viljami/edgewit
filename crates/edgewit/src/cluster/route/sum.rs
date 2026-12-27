@@ -2,6 +2,20 @@
 
 use serde_json::Value;
 
+/// Adds to `into` what only `other` says. What both say stays as it is.
+pub fn fill(into: &mut Value, other: Value) {
+    if let (Value::Object(into), Value::Object(other)) = (into, other) {
+        for (key, value) in other {
+            match into.get_mut(&key) {
+                Some(known) => fill(known, value),
+                None => {
+                    into.insert(key, value);
+                }
+            }
+        }
+    }
+}
+
 /// Adds `other`'s counts to `into`: numbers add (`took` keeps the larger), lists concatenate, flags or.
 pub fn sum_into(into: &mut Value, other: Value) {
     match (into, other) {

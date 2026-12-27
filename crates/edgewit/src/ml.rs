@@ -1,8 +1,8 @@
 //! Connectors and models (ADR 0340, 0342): `_plugins/_ml`, as the ML Commons plugin of OpenSearch answers it. What they are
 //! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`],
 //! [`tasks`], [`predict`]), the conversations ([`memory`]), the agents ([`agents`]) and
-//! their memory ([`containers`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]) and the
-//! models that run inside Edgewit ([`local`]).
+//! their memory ([`containers`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]), the
+//! models that run inside Edgewit ([`local`]), and how all of them are doing ([`stats`], [`profile`]).
 
 pub mod agents;
 pub(crate) mod asked;
@@ -14,8 +14,10 @@ pub mod memory;
 pub mod models;
 mod narrow;
 pub mod predict;
+pub mod profile;
 pub mod send;
 pub mod settings;
+pub mod stats;
 pub mod store;
 pub mod tasks;
 
@@ -28,7 +30,7 @@ use axum::{
 };
 use edgewit_core::error::IndexError;
 use edgewit_find::{Entry, Finder};
-use edgewit_ml::{connector::Connector, table::Table};
+use edgewit_ml::{connector::Connector, stats::Counts, table::Table};
 use serde_json::{Value, json};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -47,6 +49,8 @@ pub struct Ml {
     file: Mutex<()>,
     trusted: settings::Trusted,
     local: local::Local,
+    /// What this node did with models.
+    pub(crate) counts: Counts,
     /// Held while memories that have run out are removed.
     pub(crate) sweeping: Arc<tokio::sync::Mutex<()>>,
 }
@@ -114,9 +118,36 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             &[Method::GET, Method::DELETE],
             routes!(tasks::get, tasks::delete),
         ))
+        .merge(old_routes())
+        .merge(watching_routes())
         .merge(memory_routes())
         .merge(agents::routes())
         .merge(containers::routes())
+}
+
+/// The routes that still have their first names.
+fn old_routes() -> OpenApiRouter<AppState> {
+    use models::old;
+    OpenApiRouter::new()
+        .routes(documented(&[Method::POST], routes!(old::upload)))
+        .routes(documented(&[Method::POST], routes!(old::load)))
+        .routes(documented(&[Method::POST], routes!(old::unload)))
+        .routes(documented(&[Method::POST], routes!(old::unload_many)))
+}
+
+/// The routes that say how the models are doing.
+fn watching_routes() -> OpenApiRouter<AppState> {
+    const GET: [Method; 1] = [Method::GET];
+    OpenApiRouter::new()
+        .routes(documented(&GET, routes!(stats::all)))
+        .routes(documented(&GET, routes!(stats::some)))
+        .routes(documented(&GET, routes!(stats::of_nodes)))
+        .routes(documented(&GET, routes!(stats::some_of_nodes)))
+        .routes(documented(&GET, routes!(profile::all)))
+        .routes(documented(&GET, routes!(profile::models)))
+        .routes(documented(&GET, routes!(profile::some_models)))
+        .routes(documented(&GET, routes!(profile::tasks)))
+        .routes(documented(&GET, routes!(profile::some_tasks)))
 }
 
 /// The routes of the conversations.

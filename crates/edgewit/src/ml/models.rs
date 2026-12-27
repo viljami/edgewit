@@ -6,10 +6,20 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_ml::{model::Model, registry};
+use edgewit_ml::{
+    Refusal,
+    model::Model,
+    registry::{self, At, Registry},
+};
+use serde_json::{Map, Value, json};
+
+pub mod old;
 
 use super::{Params, Searched, checked, local::jobs, parse, store, trust};
 use crate::{error::OpenSearchError, params, render, state::AppState};
+
+/// What the counts call models behind connectors.
+const REMOTE: &str = "REMOTE";
 
 /// Handles `POST /_plugins/_ml/models/_register`: registers a model behind a connector, or one that runs inside Edgewit,
 /// and deploys it with `deploy`.
@@ -44,6 +54,11 @@ pub async fn register(
         registry.register(&body, deploy, at, &trust)
     })
     .await?;
+    let counts = &state.node.ml.counts;
+    counts.count(REMOTE, None, "register", false);
+    if deploy {
+        counts.count(REMOTE, answer["model_id"].as_str(), "deploy", false);
+    }
     Ok(render::json(&answer, pretty))
 }
 
@@ -156,9 +171,37 @@ pub async fn deploy(
     let answer = if jobs::runs_here(&state, &id).await? {
         jobs::deploy(&state, id).await?
     } else {
-        store::change(&state, move |registry, at| registry.deploy(&id, at)).await?
+        let wanted = id.clone();
+        let answer = store::change(&state, move |registry, at| registry.deploy(&wanted, at));
+        let answer = answer.await?;
+        let counts = &state.node.ml.counts;
+        counts.count(REMOTE, Some(&id), "deploy", false);
+        answer
     };
     Ok(render::json(&answer, pretty))
+}
+
+/// Undeploys models as `change` says, and counts those that were deployed.
+async fn undeployed(
+    state: &AppState,
+    change: impl FnOnce(&mut Registry, At) -> Result<Value, Refusal> + Send + 'static,
+) -> Result<Value, OpenSearchError> {
+    let (answer, gone) = store::change(state, move |registry, at| {
+        let answer = change(registry, at)?;
+        let nodes = answer.as_object().into_iter().flat_map(Map::values);
+        let models = nodes.filter_map(|node| node["stats"].as_object()).flatten();
+        let gone = models.filter(|(_, result)| *result == "undeployed");
+        let gone: Vec<_> = gone
+            .filter_map(|(id, _)| Some((registry.models.get(id)?.algorithm(), id.clone())))
+            .collect();
+        Ok((answer, gone))
+    })
+    .await?;
+    for (algorithm, id) in gone {
+        let counts = &state.node.ml.counts;
+        counts.count(algorithm, Some(&id), "undeploy", false);
+    }
+    Ok(answer)
 }
 
 /// Handles `POST /_plugins/_ml/models/{id}/_undeploy`: stops the calls of a model.
@@ -182,7 +225,7 @@ pub async fn undeploy(
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
-    let answer = store::change(&state, move |registry, at| registry.undeploy(&id, at)).await?;
+    let answer = undeployed(&state, move |registry, at| registry.undeploy(&id, at)).await?;
     Ok(render::json(&answer, pretty))
 }
 
@@ -206,8 +249,12 @@ pub async fn undeploy_many(
     body: Bytes,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
-    let body = parse(&body, "request body is required")?;
-    let answer = store::change(&state, move |registry, at| {
+    let body = if body.is_empty() {
+        json!({})
+    } else {
+        parse(&body, "")?
+    };
+    let answer = undeployed(&state, move |registry, at| {
         registry.undeploy_listed(&body, at)
     })
     .await?;
