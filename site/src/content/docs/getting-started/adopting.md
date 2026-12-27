@@ -15,7 +15,7 @@ Edgewit beside OpenSearch, not instead of it.
 | A small central log cluster | Try it beside your own first | [Replicas and failover](../../guides/clustering/), [data streams](../../blog/data-streams/), index policies and [upgrades without downtime](../../guides/upgrading-a-cluster/) are there |
 | Search in an application | If you need no scripts | [Analyzers](../../guides/custom-analyzers/), synonyms, `function_score`, `nested` and version-checked writes work; Painless scripts do not |
 | Alerts from logs | Yes | [Monitors](../../guides/alerting/) with OpenSearch's API over searches, buckets (10.0.0) and single documents, alone or together (23.5.0); no PPL monitors |
-| Security analytics | No | No detection rules |
+| Security analytics | With rules you bring | [Detectors](../../guides/security-analytics/) hold new documents against Sigma rules (vNEXT). No rules come with it, no threat intelligence and no correlations |
 | Vector or semantic search | For thousands to some hundred thousand vectors on a shard | [Vector search](../../guides/vector-search/) is exact and needs no memory of its own (12.1.0). The vectors come from a [model](../../guides/semantic-search/), also [inside Edgewit](../../guides/models-inside-edgewit/) (22.7.0), or you bring them. For millions, use OpenSearch |
 | Hundreds of nodes, or petabytes | No | Use OpenSearch |
 
