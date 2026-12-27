@@ -228,10 +228,8 @@ impl SourceFilter {
 /// Whether `pattern` can match a field inside the one at `path`.
 fn goes_below(pattern: &str, path: &str) -> bool {
     let inside = format!("{path}.");
-    match pattern.split_once('*') {
-        Some((head, _)) if head.len() < inside.len() => inside.starts_with(head),
-        _ => pattern.starts_with(&inside),
-    }
+    let head = pattern.split_once('*').map(|(head, _)| head);
+    pattern.starts_with(&inside) || head.is_some_and(|head| inside.starts_with(head))
 }
 
 /// Whether `text` matches `pattern`, where `*` matches any run of characters.
