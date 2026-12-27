@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 551,
+	"served": 575,
 	"areas": [
 		{
 			"area": "core",
@@ -115,30 +115,13 @@
 		{
 			"area": "indices",
 			"total": 123,
-			"served": 96,
+			"served": 113,
 			"missing": [
-				"PUT /_alias",
-				"POST /_alias/{name}",
-				"PUT /_alias/{name}",
-				"POST /_aliases/{name}",
-				"PUT /_aliases/{name}",
-				"POST /_close",
 				"POST /_data_stream/_modify",
-				"GET /_flush/synced",
-				"POST /_flush/synced",
-				"POST /_open",
 				"POST /_tier/_cancel/{index}",
 				"GET /_tier/all",
 				"GET /_upgrade",
 				"POST /_upgrade",
-				"PUT /{index}/_alias",
-				"PUT /{index}/_aliases",
-				"DELETE /{index}/_aliases/{name}",
-				"POST /{index}/_aliases/{name}",
-				"PUT /{index}/_aliases/{name}",
-				"GET /{index}/_flush/synced",
-				"POST /{index}/_flush/synced",
-				"GET /{index}/_setting/{name}",
 				"GET /{index}/_tier",
 				"POST /{index}/_tier/hot",
 				"POST /{index}/_tier/warm",
@@ -173,15 +156,8 @@
 		{
 			"area": "ism",
 			"total": 19,
-			"served": 11,
+			"served": 18,
 			"missing": [
-				"POST /_plugins/_ism/add",
-				"POST /_plugins/_ism/change_policy",
-				"POST /_plugins/_ism/explain",
-				"POST /_plugins/_ism/explain/{index}",
-				"PUT /_plugins/_ism/policies",
-				"POST /_plugins/_ism/remove",
-				"POST /_plugins/_ism/retry",
 				"POST /_plugins/_refresh_search_analyzers/{index}"
 			]
 		},

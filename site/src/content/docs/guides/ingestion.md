@@ -219,7 +219,14 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/l
 
 `ism_template` puts every backing index created after the policy under it. For a stream that exists already, add it with
 `POST /_plugins/_ism/add/logs-web` and `{"policy_id": "logs"}`. `GET /_plugins/_ism/explain/logs-web` shows where each
-index stands.
+index stands. To find the ones that are stuck, send a filter (vNEXT):
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_plugins/_ism/explain -H 'content-type: application/json' -d '{"filter": {"failed": true}}'
+```
+
+The filter takes `policy_id`, `state`, `action_type` and `failed`. Indices without a policy are always listed, and
+`total_managed_indices` counts the matches.
 
 ### A day, but not an empty one
 

@@ -19,7 +19,7 @@
 
 | Analysis and scores | the filters `condition` and `predicate_token_filter`, and `similarity` of `type: scripted`, which need scripts |
 
-| Index APIs | `_cat/pit_segments`, `_list`, tiers (`_tier`), `_dangling`, ingestion from Kafka and Kinesis; `PUT`, `POST` and `DELETE` of `_aliases/{name}`, for which `/{index}/_alias/{name}` works |
+| Index APIs | `_cat/pit_segments`, `_list`, tiers (`_tier`), `_dangling`, ingestion from Kafka and Kinesis |
 
 | Cluster APIs | `_nodes/hot_threads`, `_nodes/usage`, workload management (`_wlm`), `_rules`, query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
