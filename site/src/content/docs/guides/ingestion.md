@@ -221,6 +221,37 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/l
 `POST /_plugins/_ism/add/logs-web` and `{"policy_id": "logs"}`. `GET /_plugins/_ism/explain/logs-web` shows where each
 index stands.
 
+### A day, but not an empty one
+
+One condition of a `rollover` is enough, so a quiet stream gets a new index every day. Two options change that (vNEXT):
+
+```json
+{"rollover": {
+  "any_of": [
+    {"min_index_age": "1d", "min_doc_count": 1000},
+    {"min_primary_shard_size": "10gb"}
+  ],
+  "prevent_empty_rollover": true
+}}
+```
+
+- **`any_of` holds groups.** All conditions of a group must hold, and one group is enough: here a day and 1,000 documents,
+  or a shard of 10 GB. Conditions beside `any_of` are refused.
+- **`prevent_empty_rollover` keeps an index without documents**, however old it is.
+- **`"copy_alias": true` gives the new index the other aliases** of the old one, with their filters and routing.
+- **An index can sit out:** with the setting `plugins.index_state_management.rollover_skip` the action ends without a new
+  index.
+
+`explain` shows each condition beside what the index has:
+
+```json
+{"message": "Pending rollover of index [index=logs-000001]",
+ "conditions": {"any_of": [
+   {"min_index_age": {"condition": "1d", "current": "1.2d", "creationDate": 1798243200000},
+    "min_doc_count": {"condition": 1000, "current": 12}},
+   {"min_primary_shard_size": {"condition": "10gb", "current": "7.6kb", "shard": 0}}]}}
+```
+
 ### Shrink what you keep
 
 An index that takes no more writes can cost less before it goes. Put a state between `hot` and `gone` (7.11.0):

@@ -125,6 +125,25 @@ estimate, in one of two ways:
 | `tdigest`, the default | best near 0 and 100; a higher `compression` than 100 is closer | any numbers |
 | `hdr` (23.6.0) | `3` digits: within 0.1 % of a value that occurs, at every percent | numbers from 0 up, such as latencies |
 
+## Do two numbers go together?
+
+`matrix_stats` compares fields two by two. Does an answer take longer when it is larger?
+
+```json
+{"size": 0, "aggs": {"m": {"matrix_stats": {"fields": ["ms", "bytes"]}}}}
+```
+
+```json
+{"doc_count": 5, "fields": [
+  {"name": "ms", "count": 5, "mean": 120.0, "variance": 5800.0, "skewness": 0.17, "kurtosis": 1.65,
+   "covariance": {"ms": 5800.0, "bytes": 72250.0}, "correlation": {"ms": 1.0, "bytes": 0.99}},
+  …
+```
+
+A `correlation` near 1 says that both grow together, near -1 that one falls as the other grows, and near 0 that neither
+says much about the other. Only documents with every field count, unless `missing` gives a value: `"missing": {"bytes": 0}`.
+Of several values in a document, `mode` takes the `avg`, `min`, `max`, `sum` or `median`. (vNEXT)
+
 ## A map
 
 `geotile_grid` counts the documents in each tile of a web map. The key is `zoom/x/y`, as in the URL of the tile.

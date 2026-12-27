@@ -310,6 +310,23 @@ mostly a sub-field:
 `{"range": {"title.words": {"lte": 3}}}` finds the titles of up to three words. Queries, sorting and aggregations treat it as an
 `integer`. A word that a stop filter leaves out counts, unless `"enable_position_increments": false`.
 
+## Version numbers
+
+As a `keyword`, `2.10.0` comes before `2.9.1`. A `version` field knows better:
+
+```json
+{"mappings": {"properties": {"agent": {"type": "version"}}}}
+```
+
+`{"range": {"agent": {"gte": "2.9.0", "lt": "3.0.0"}}}` finds the agents of 2.9 and later that are not on 3.0 yet, and `"sort": ["agent"]` puts
+`1.0.0-rc.1` before `1.0.0`, and `1.0.0` before `1.0.1`.
+
+- A value has three numbers: `2.10` and `v2.10.0` are refused. A pre-release (`-rc.1`) and a build (`+b5`) may follow.
+- `{"term": {"agent": "2.10.0"}}` finds that version alone, not `2.10.0+b5`. `{"prefix": {"agent": "2."}}` finds all of 2.x.
+- The build does not count in a range or a sort. The words of a pre-release compare letter by letter: `rc.10` comes before `rc.2`.
+- Sort values and bucket keys are the text that puts versions in order, with 20 digits for each number. Read the version itself
+  from `_source` or `fields`.
+
 ## One value for the whole index
 
 A `constant_keyword` has its value in the mapping, and every document of the index has it:
