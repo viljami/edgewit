@@ -487,6 +487,15 @@ call) and `Plan::read` (its answers as `tensor::Output`s, through `pre`, `post` 
 `predict::ask` is what other parts of the node call. `crates/edgewit-find` searches documents in memory for `_ml` and
 `_alerting`.
 
+**How often a model is called (ADR 0373):** `edgewit_ml::limit` reads limits and counts requests, `controller` has those of the users, and
+`ml::limits` holds the buckets of a node, which `cluster::sync` tells how many nodes share them.
+
+**Models in chunks (ADR 0374):** `registry::uploads` says which chunks a model has, `ml::models::chunks` takes them, and `ml::local::chunks`
+keeps them in an index and puts the archive together.
+
+**Answers bit by bit (ADR 0375):** `edgewit_ml::stream` turns a call into one that is streamed and reads what comes (`sse`, `frames`).
+`ml::stream` serves models and has the `Listener`, which `ml::agents::stream` and `ml::agents::run` tell what an agent does.
+
 **What a node counts of its models (ADR 0371)** is in `edgewit_ml::stats::Counts`: `predict::ask`, `models`, `local::jobs` and
 `agents::execute` add to it. `ml::stats` and `ml::profile` show it, and `cluster::stats` lays the answers of the nodes over each other.
 
