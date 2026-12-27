@@ -16,6 +16,7 @@ use crate::{
     cluster::Cluster,
     contexts::{self, Context, Contexts},
     search::searching,
+    workload::admission,
 };
 
 /// The next page of the scroll `number`, here or over the nodes that hold its parts, its keep-alive renewed to
@@ -29,20 +30,24 @@ pub(crate) async fn page_of(
         contexts,
         engine,
         cluster,
-        ..
+        node,
     }: &Holders,
     number: u64,
     keep_alive: Option<std::time::Duration>,
 ) -> Result<Value, Response> {
+    let asked = contexts.get(number).map(|context| context.asked);
+    let joined = admission::joined(node, &asked.unwrap_or_default());
     let held = cluster
         .as_ref()
         .and_then(|_| contexts.touch(number, keep_alive))
         .filter(|context| context.held.is_some());
     if let (Some(cluster), Some(context)) = (cluster, held) {
-        return crate::cluster::scroll::fetch((cluster, engine), number, context, keep_alive).await;
+        let fetched = crate::cluster::scroll::fetch((cluster, engine), number, context, keep_alive);
+        return joined.run(fetched).await;
     }
     let contexts = Arc::clone(contexts);
-    Ok(searching(move || fetch(&contexts, number, keep_alive)).await?)
+    let fetched = searching(move || fetch(&contexts, number, keep_alive));
+    joined.run(async { Ok(fetched.await?) }).await
 }
 
 fn fetch(

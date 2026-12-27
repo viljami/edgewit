@@ -44,6 +44,7 @@ use crate::{
     preference::{Only, Pick, Preference},
     search::{listening, pool, refusable, rolled_up, searching},
     security::{identity::Identity, restrictions::Reader},
+    workload::admission,
 };
 
 pub mod dfs;
@@ -345,7 +346,7 @@ async fn ask_node(
     } else {
         let (path, body) = secured::encode(request, identity, phase);
         let body = body.map_err(|err| failed(500, err.to_string()))?;
-        let headers = crate::opaque_id::headers();
+        let headers = admission::headers();
         let reply = cluster.client.send(
             &member.transport,
             axum::http::Method::POST,
@@ -365,6 +366,7 @@ async fn ask_node(
             ));
         }
         asking.answered(Load::read(&reply.headers));
+        admission::note_cost(&member.id, &reply.headers);
         let answer =
             postcard::from_bytes(&reply.body).map_err(|err| failed(500, err.to_string()))?;
         (answer, late::stopped(&reply.headers))

@@ -14,12 +14,13 @@ use edgewit_core::{
     catalog::{Catalog, IndexMeta, glob_matches},
     engine::Engine,
     error::IndexError,
+    setting::flatten,
     settings::{IndexSettings, Update, defaults::missing_from},
 };
 use serde_json::{Map, json};
 
 use crate::{
-    cluster_settings::{flatten, shape},
+    cluster_settings::shape,
     error::OpenSearchError,
     index_options,
     indices::{blocking, reject_path},

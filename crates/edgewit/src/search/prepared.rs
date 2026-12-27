@@ -22,10 +22,11 @@ use crate::{
     cluster::ccs,
     error::OpenSearchError,
     indices::reject_path,
-    params,
+    insights, params,
     preference::Preference,
     render,
     ubi::{self, Noted},
+    workload::admission::{self, Joined},
 };
 
 /// The point in time a search reads: its id and the keep-alive to renew it to.
@@ -41,6 +42,8 @@ pub(crate) struct Prepared {
     pit: Option<Pit>,
     preference: Preference,
     started: Instant,
+    /// Its workload group.
+    joined: Joined,
     /// How long it may take before it fails.
     limit: Option<Duration>,
     /// Whether its answer says how long each phase took.
@@ -84,7 +87,13 @@ impl Prepared {
             (id, keep)
         });
         accepted::check(&request.query)?;
-        let limit = cancel::asked(&request.query)?;
+        let index = if request.indexless {
+            ""
+        } else {
+            &request.index
+        };
+        let joined = admission::joined(&held.node, index);
+        let limit = joined.limit(cancel::asked(&request.query)?);
         let phases = phases::asked(&request.query)?;
         let as_int = options::total_as_int(&request.query)?;
         request.body = options::with_url(&request.query, as_int, request.body)?;
@@ -105,7 +114,7 @@ impl Prepared {
             parsed.source = source;
         }
         if params::last(&request.query, "scroll").is_none() {
-            request.body = timeout::or_default(&mut parsed, request.body);
+            request.body = joined.time_out(&mut parsed, request.body);
         }
         if pit.is_some() && !request.indexless {
             return Err(pit::on_index_path().into());
@@ -119,6 +128,7 @@ impl Prepared {
             pit,
             preference,
             started,
+            joined,
             limit,
             phases,
         };
@@ -181,12 +191,16 @@ impl Prepared {
             piped,
             pit,
             preference,
+            joined,
             limit,
             ..
         } = self;
         let index = request.index.clone();
+        let named = if request.indexless { "" } else { &index };
+        let asked = insights::Asked::new(named, &parsed, &request.body);
         let search = search(held, request, parsed, pit, preference);
-        (piped, cancel::within(limit, &index, Box::pin(search)).await)
+        let search = cancel::within(limit, &index, Box::pin(search));
+        (piped, joined.run_noted(asked, search).await)
     }
 }
 

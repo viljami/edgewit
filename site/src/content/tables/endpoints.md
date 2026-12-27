@@ -57,6 +57,12 @@
 
 | `GET /_list/indices[/{index}]`, `/_list/shards[/{index}]`, and `/_list`, which lists them | [`_cat/indices` and `_cat/shards` in pages](../../guides/cat/#thousands-of-indices), with `size`, `sort` and `next_token` (25.4.0) |
 
+| `GET`, `PUT /_wlm/workload_group`, `GET`, `PUT`, `DELETE /_wlm/workload_group/{name}` | [Workload groups](../../guides/sharing-a-node/): searches that share limits on processors, memory and searches at once (vNEXT) |
+| `GET`, `PUT /_rules/workload_group`, `GET`, `PUT`, `DELETE /_rules/workload_group/{id}` | [Rules](../../guides/sharing-a-node/#let-rules-choose-the-group) that put searches in workload groups by their indices, users and roles (vNEXT) |
+
+| `GET /_wlm[/{node_id}]/stats[/{workload_group_id}]`, `/_list/wlm_stats` with the same parts | [What each group used](../../guides/sharing-a-node/#see-what-each-group-uses) on each node, as JSON or as a table in pages (vNEXT) |
+| `GET /_insights/top_queries[/{node_id}]` | [The searches that cost most](../../guides/slow-searches/#find-the-searches-that-cost-most), by time, processor or memory (vNEXT) |
+
 | `POST /_plugins/_refresh_search_analyzers/{index}` | [Reads changed files of synonyms and stop words again](../../guides/custom-analyzers/#words-from-files) while the index stays open (25.4.0) |
 
 | `GET /_tasks`, `GET`, `DELETE /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (3.45.0); results are kept in memory, not in a `.tasks` index |

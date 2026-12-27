@@ -2,7 +2,10 @@
 //! `search.max_buckets` (OpenSearch's default until `PUT _cluster/settings` changes it): the gaps come from the request (`interval`, `extended_bounds`), not from the data, so without
 //! the cap one request could ask for billions of buckets and exhaust the node's memory.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{
+    cell::Cell,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
 use super::{
     super::{histogram::limits::Span, state::empty},
@@ -20,10 +23,30 @@ pub fn set_max_buckets(limit: usize) {
     LIMIT.store(limit, Ordering::Relaxed);
 }
 
-/// This node's `search.max_buckets`.
+thread_local! {
+    /// The limit of this thread's search, when it has one of its own.
+    static OWN: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+/// Puts the limit back that a thread had before, also when its search panics.
+struct Before(Option<usize>);
+
+impl Drop for Before {
+    fn drop(&mut self) {
+        OWN.set(self.0);
+    }
+}
+
+/// Runs `search`, which may show `limit` buckets, or as many as the node's setting says without one.
+pub fn with_max_buckets<T>(limit: Option<usize>, search: impl FnOnce() -> T) -> T {
+    let _before = Before(OWN.replace(limit));
+    search()
+}
+
+/// The `search.max_buckets` of this thread's search: its own, or this node's.
 #[must_use]
 pub fn max_buckets() -> usize {
-    LIMIT.load(Ordering::Relaxed)
+    OWN.get().unwrap_or_else(|| LIMIT.load(Ordering::Relaxed))
 }
 
 /// Adds the empty buckets between the first and last keys, widened to `bounds`, two keys.
@@ -102,3 +125,6 @@ fn stuck(agg: &Agg, key: f64) -> IndexError {
     ))
     .in_reduce()
 }
+
+#[cfg(test)]
+mod tests;

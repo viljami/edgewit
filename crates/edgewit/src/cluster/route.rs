@@ -127,7 +127,8 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             | "_data_stream"
             | "_scripts"
             | "_alias"
-            | "_aliases",
+            | "_aliases"
+            | "_rules",
             ..,
         ]
         | [
@@ -136,6 +137,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             ..,
         ]
         | ["_snapshot", _]
+        | ["_wlm", "workload_group", ..]
         | ["_edgewit", "_forward", ..]
             if write =>
         {

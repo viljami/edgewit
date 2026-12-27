@@ -26,7 +26,7 @@ use crate::{
     recovery::local, render,
 };
 
-mod shape;
+pub(crate) mod shape;
 
 /// The parameters this route accepts.
 const ALLOWED: &[&str] = &["include_yes_decisions", "include_disk_info"];

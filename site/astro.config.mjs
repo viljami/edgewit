@@ -101,6 +101,7 @@ export default defineConfig({
 						{ label: 'Search experiments', slug: 'guides/search-experiments' },
 						{ label: 'Slow searches', slug: 'guides/slow-searches' },
 						{ label: 'Searches that take a while', slug: 'guides/long-searches' },
+						{ label: 'Sharing a node', slug: 'guides/sharing-a-node' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
 						{ label: 'Metrics from devices', slug: 'guides/metrics' },

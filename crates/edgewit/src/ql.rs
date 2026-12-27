@@ -26,9 +26,11 @@ use serde_json::Value;
 use crate::{
     cluster::{Cluster, search::error_body},
     error::OpenSearchError,
+    insights::Asked,
     preference::Preference,
     search::{Sent, listening, run, scroll::Holders},
     security::restrictions::{self, Reader},
+    workload::admission,
 };
 
 /// Runs a statement's searches as `reader`, here or over the nodes of `cluster`, its search errors answered as `wrap`
@@ -107,7 +109,10 @@ impl Runner<'_> {
             reader: self.reader.clone(),
             preference: Preference::default(),
         };
-        match run(self.engine, self.cluster, parsed, sent).await {
+        let joined = admission::joined(&self.held.node, index);
+        let asked = Asked::new(index, &parsed, &sent.raw);
+        let answer = joined.run_noted(asked, run(self.engine, self.cluster, parsed, sent));
+        match answer.await {
             Ok(answer) => Ok(answer),
             Err(response) => Err(self.answered(response).await),
         }

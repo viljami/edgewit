@@ -6,7 +6,8 @@ description: Ask a search what each of its parts took, and find the clause to ch
 Since 9.0.0, `"profile": true` in a search tells what each clause, aggregation and fetch took on every shard. The answer
 has OpenSearch's form, so tools that draw it work with Edgewit too.
 
-If you do not know yet which search is slow, let the [slow log](../configuration/#find-slow-searches-and-writes) find it.
+If you do not know yet which search is slow, [ask for the slowest](#find-the-searches-that-cost-most), or let the
+[slow log](../configuration/#find-slow-searches-and-writes) write down each one past a limit.
 
 ```bash
 curl 'localhost:9200/shop/_search?filter_path=profile' -H 'content-type: application/json' -d '{
@@ -19,7 +20,54 @@ curl 'localhost:9200/shop/_search?filter_path=profile' -H 'content-type: applica
 }'
 ```
 
-A search that is slow because it reads a lot can [run while you do something else](../long-searches/).
+A search that is slow because it reads a lot can [run while you do something else](../long-searches/), and a group for it keeps it from
+[slowing down the others](../sharing-a-node/) (vNEXT).
+
+## Find the searches that cost most
+
+Edgewit remembers the searches that took longest, without any setup (vNEXT):
+
+```bash
+curl 'localhost:9200/_insights/top_queries'
+```
+
+```json
+{ "top_queries": [ {
+  "timestamp": 1798398467479, "id": "ab8d9a2e-1f5a-4c4c-9d3e-6b0f7c1f2a3b",
+  "source": "{\"query\":{\"wildcard\":{\"title\":\"*mug*\"}}}", "indices": ["shop"],
+  "node_id": "AaKyukdMrrs31wWjnJlN", "total_shards": 1, "failed": false, "labels": { "X-Opaque-Id": "search-box" },
+  "measurements": {
+    "latency": { "number": 412, "count": 1, "aggregationType": "NONE" },
+    "cpu": { "number": 398120411, "count": 1, "aggregationType": "NONE" },
+    "memory": { "number": 73400320, "count": 1, "aggregationType": "NONE" }
+  }
+} ] }
+```
+
+`latency` is in milliseconds, `cpu` in nanoseconds of all processors together, `memory` in bytes. The answer above is shortened; a
+record also has the workload group, the cost on each node, and with security on the user and their roles.
+
+- **`?type=cpu` and `?type=memory`** list those that used most of the processors or of the memory. A search that waits is slow and
+  cheap; one that is fast and expensive slows down the others.
+- **The list has the last 5 to 10 minutes:** the 10 highest of this window of 5 minutes and of the one before. Windows start at
+  whole multiples of their length. A restart forgets them.
+- **`?from=2026-12-27T10:00:00Z&to=2026-12-27T10:05:00Z`** leaves only searches that started then, and `?id=` a single one.
+  `?verbose=false` leaves out the sources.
+- **All nodes answer.** `/_insights/top_queries/{node}` shows the searches that this node was asked for.
+- **Give your programs a name** with the header `X-Opaque-Id`. It comes back in `labels`, so you know who sent the search.
+
+What counts: `_search`, `_count`, each search of a `_msearch`, SQL and PPL. The later pages of a scroll and searches with `profile`
+do not.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `search.insights.top_queries.latency.enabled`, `cpu.…`, `memory.…` | `true` | Whether this list is kept |
+| `search.insights.top_queries.latency.top_n_size`, `cpu.…`, `memory.…` | `10` | How many searches of a window, from 1 to 100 |
+| `search.insights.top_queries.latency.window_size`, `cpu.…`, `memory.…` | `5m` | How long a window is: `1m`, `5m`, `10m`, `30m`, or whole hours up to `1d` |
+| `search.insights.top_queries.max_source_length` | `524288` | How many characters of a search are kept; `0` keeps none |
+
+Change them with `PUT /_cluster/settings`. The list shows what others searched for: with security on, reading it needs
+`cluster:admin/opensearch/insights/top_queries`.
 
 ## The query
 

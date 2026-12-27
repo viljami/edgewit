@@ -20,6 +20,7 @@ use crate::{
     error::OpenSearchError,
     index_options::{Closed, available_or_none},
     indices::reject_path,
+    insights::Asked,
     params,
     preference::Preference,
     render,
@@ -28,6 +29,7 @@ use crate::{
         restrictions::{self, Reader},
     },
     state::AppState,
+    workload::admission,
 };
 
 /// The URL parameters `_count` takes besides the global ones.
@@ -67,8 +69,7 @@ pub async fn count_post(
     body: Bytes,
 ) -> Result<Response, Response> {
     count(
-        state.engine,
-        state.cluster,
+        state,
         Request {
             method: Method::POST,
             index,
@@ -103,8 +104,7 @@ pub async fn count_get(
     body: Bytes,
 ) -> Result<Response, Response> {
     count(
-        state.engine,
-        state.cluster,
+        state,
         Request {
             method: Method::GET,
             index,
@@ -120,15 +120,31 @@ pub async fn count_get(
 }
 
 /// Counts what `request` matches, on this node or over the cluster.
-pub(super) async fn count(
-    engine: Arc<Engine>,
-    cluster: Option<Arc<Cluster>>,
-    mut request: Request,
-) -> Result<Response, Response> {
+pub(super) async fn count(state: AppState, mut request: Request) -> Result<Response, Response> {
     reject_path(&request.method, request.uri.path(), &request.index)?;
     params::check(&request.uri, &request.query, PARAMS)?;
     request.body = url_query::apply(&request.query, request.body)?;
     let pretty = render::is_pretty(&request.query)?;
+    let index = if request.indexless {
+        ""
+    } else {
+        &request.index
+    };
+    let joined = admission::joined(&state.node, index);
+    // OpenSearch counts with such a search.
+    let source = with(&request.body, "size", &json!(0));
+    let source = with(&source, "track_total_hits", &json!(i32::MAX));
+    let asked = Asked::count(index, &source.into());
+    let counted = counted(state.engine, state.cluster, request);
+    let answer = joined.run_noted(asked, counted).await?;
+    Ok(render::json(&answer, pretty))
+}
+
+async fn counted(
+    engine: Arc<Engine>,
+    cluster: Option<Arc<Cluster>>,
+    mut request: Request,
+) -> Result<Value, Response> {
     let preference = Preference::parse(&request.query).map_err(OpenSearchError::from)?;
     let remote = cluster
         .as_ref()
@@ -150,8 +166,7 @@ pub(super) async fn count(
             reader: request.reader,
             preference,
         };
-        let found = searched(&engine, cluster.as_ref(), sent).await?;
-        return Ok(render::json(&found, pretty));
+        return searched(&engine, cluster.as_ref(), sent).await;
     }
     let index = request.index;
     let reader = request.reader;
@@ -165,13 +180,12 @@ pub(super) async fn count(
         None => (request.body, query),
     };
     if let Some(cluster) = cluster {
-        let body = if ccs::names_remote(&cluster, &index) {
-            ccs::count(&cluster, &engine, &index, &raw, reader.user()).await?
+        return if ccs::names_remote(&cluster, &index) {
+            ccs::count(&cluster, &engine, &index, &raw, reader.user()).await
         } else {
             let at = (&cluster, &engine, &reader);
-            crate::cluster::search::count(at, &index, &raw, preference).await?
+            crate::cluster::search::count(at, &index, &raw, preference).await
         };
-        return Ok(render::json(&body, pretty));
     }
     let (count, targets) = searching(move || {
         let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
@@ -182,10 +196,7 @@ pub(super) async fn count(
         ))
     })
     .await?;
-    Ok(render::json(
-        &json!({"count": count, "_shards": shards(targets)}),
-        pretty,
-    ))
+    Ok(json!({"count": count, "_shards": shards(targets)}))
 }
 
 /// The body of the search whose total is the count, when the URL has `min_score` or `terminate_after`.

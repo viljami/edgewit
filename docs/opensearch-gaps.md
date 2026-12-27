@@ -70,7 +70,7 @@ Still missing:
 | Anomaly detection: `_suggest`, insights, PPL as a source, other clusters, `flatten_custom_result_index`, its settings; forecasting | `_plugins/_anomaly_detection/detectors/_suggest`, `…/insights`, `_plugins/_forecast` | Detectors are done in 23.0.0 (ADR 0346) |
 | Learning to rank: `script_feature`, `/_plugins/_ltr/{node}/stats` | `_ltr` | Stores, models, `sltr`, `ltr`, feature logs, `match_explorer` and `term_stat` are done in 23.2.0 (ADR 0347) |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
-| Flow Framework, workload management, query insights, security analytics, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric`. The saved objects of observability are done in 25.4.0 (ADR 0398), and GeoJSON uploads (ADR 0440) and datasources of `ip2geo` (ADR 0441) in 25.7.0 |
+| Flow Framework, live queries, grouping and history of query insights, security analytics, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric`. The saved objects of observability are done in 25.4.0 (ADR 0398), GeoJSON uploads (ADR 0440) and datasources of `ip2geo` (ADR 0441) in 25.7.0, and workload groups in vNEXT (ADR 0410), with their rules (ADR 0411). The top searches of query insights are done too (ADR 0412) |
 
 ## 6. Security (after M19)
 

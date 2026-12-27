@@ -43,7 +43,7 @@ pub struct Header {
     /// Those of [`INDEX_OPTIONS`] it gives, as `_search` has them in its URL.
     pub options: Vec<(String, String)>,
     /// How long it may take before it fails.
-    pub limit: Option<Duration>,
+    pub limit: Option<cancel::Limit>,
     /// Whether its answer says how long each phase took.
     pub phases: bool,
 }
@@ -87,11 +87,11 @@ pub fn read(line: &str, default: &str) -> Result<Header, IndexError> {
     }
     let limit = match header.get(cancel::PARAM) {
         // A number is one of milliseconds.
-        Some(Value::Number(ms)) => ms.as_u64().map(Duration::from_millis),
-        _ => match text(header, cancel::PARAM) {
-            Some(limit) => units::time_value("XContentMapValues.nodeTimeValue", &limit)?,
-            None => cancel::default(),
-        },
+        Some(Value::Number(ms)) => Some(cancel::Limit(ms.as_u64().map(Duration::from_millis))),
+        _ => text(header, cancel::PARAM)
+            .map(|limit| units::time_value("XContentMapValues.nodeTimeValue", &limit))
+            .transpose()?
+            .map(cancel::Limit),
     };
     let phases = text(header, phases::PARAM).map_or_else(phases::default, |text| text == "true");
     let mut options = Vec::new();
