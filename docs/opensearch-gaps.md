@@ -63,7 +63,7 @@ Still missing:
 | `sparse_vector` and `semantic` fields; of ML Commons, uploads in chunks, batches and streams, and the retention of agent memories | `retention_policy` of `_plugins/_ml/memory_containers` | Models behind a connector are there since 22.0.0 (ADR 0340), and vectors from them in writes and searches (ADR 0341). Models run inside Edgewit in 22.7.0 (ADR 0342), rank hits with `rerank` (ADR 0343), and find words for `neural_sparse` in 22.9.0 (ADR 0344), and answer any question of a pipeline with `ml_inference` in 22.10.0 (ADR 0345). They answer questions out of the hits, and remember conversations, in 23.5.0 (ADR 0350). Agents have them use searches and other tools in 23.5.0 (ADR 0351), and an MCP server lends these to other programs (ADR 0352). Memory containers learn facts from what is said in 23.5.0 (ADR 0353) |
 | Anomaly detection: `_suggest`, insights, PPL as a source, other clusters, `flatten_custom_result_index`, its settings; forecasting | `_plugins/_anomaly_detection/detectors/_suggest`, `…/insights`, `_plugins/_forecast` | Detectors are done in 23.0.0 (ADR 0346) |
 | Learning to rank: `script_feature`, `/_plugins/_ltr/{node}/stats` | `_ltr` | Stores, models, `sltr`, `ltr`, feature logs, `match_explorer` and `term_stat` are done in 23.2.0 (ADR 0347) |
-| k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models`, `_plugins/_knn/stats`, `warmup`, `clear_cache` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187); nothing needs warming up |
+| k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models`, `_plugins/_knn/stats` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187), `warmup` and `clear_cache` too (vNEXT, ADR 0363) |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
 | Observability, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric` |
 
@@ -82,7 +82,6 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | On-behalf-of tokens | API keys are in (3.45.0, ADR 0089), in a cluster too (3.45.0, ADR 0099) |
 | `resolve_bulk_requests`, and the data stream and `kafka` audit sinks | The audit log is in 3.41.0, watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in 3.45.0, and `COMPLIANCE_EXTERNAL_CONFIG` in 10.0.0 (ADR 0076) |
 | `api/securityconfig`, `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/cache`, `api/migrate`, `api/validate` | 404 like any unknown path |
-| `do_not_fail_on_forbidden` | A wildcard that reaches a forbidden index refuses the whole request, as OpenSearch does by default |
 | Searching a point in time with permissions on its own indices only | A `pit` search runs on `/_search` and needs `indices:data/read/search` on every index; OpenSearch checks the point in time's indices (ADR 0039) |
 
 ## 7. Accepted without effect

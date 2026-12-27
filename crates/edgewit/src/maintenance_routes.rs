@@ -4,11 +4,12 @@ use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    documented, index_blocks, maintenance, open_close, resize, scale, segments, shard_stores,
-    state::AppState,
+    documented, index_blocks, knn_cache, maintenance, open_close, resize, scale, segments,
+    shard_stores, state::AppState,
 };
 
-/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_scale`, `_clone`, `_split` and `_shrink`.
+/// `_flush`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_scale`, `_clone`, `_split`, `_shrink` and
+/// `_plugins/_knn/`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router
         .routes(documented(
@@ -35,6 +36,8 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             &[Method::POST],
             routes!(maintenance::clear_cache),
         ))
+        .routes(documented(&[Method::GET], routes!(knn_cache::warm_up)))
+        .routes(documented(&[Method::POST], routes!(knn_cache::clear_cache)))
         .routes(documented(&[Method::GET], routes!(segments::all)))
         .routes(documented(&[Method::GET], routes!(segments::some)))
         .routes(documented(&[Method::GET], routes!(shard_stores::all)))

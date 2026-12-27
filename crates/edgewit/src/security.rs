@@ -19,6 +19,7 @@ pub mod identity;
 pub mod indices;
 mod negotiate;
 pub(crate) mod on_behalf;
+pub mod permitted;
 pub mod provider;
 mod proxied;
 pub mod restrictions;
@@ -373,25 +374,16 @@ async fn authorize(
                     return audit::compliance::documents_read(action, response).await;
                 }
             };
-            let checked = layer
-                .check(&subject, &required)
-                .and_then(|()| restrictions::refuse(layer.engine.catalog(), &subject, &required));
-            let (request, checked) = match checked {
-                Ok(()) => (request, Ok(())),
-                Err(err) => {
-                    let (request, of_pit) = bodies::names_pit(request, action).await;
-                    let may = of_pit && allows_on_pit(layer, &subject, &required);
-                    (request, if may { Ok(()) } else { Err(err) })
-                }
-            };
+            let (request, required, checked) = decide(layer, &subject, required, request).await;
+            let (action, expressions) = main_action(&required);
             if let Err(err) = checked {
                 audit::keep_body(request).await;
                 audit::missing_privileges_in(action, &expressions);
                 return err.into_response();
             }
             audit::granted(action, &expressions);
-            let response = match required.body {
-                Some(body) => bodies::check(layer, &subject, &body, request, next).await,
+            let response = match &required.body {
+                Some(body) => bodies::check(layer, &subject, body, request, next).await,
                 None => next.run(request).await,
             };
             audit::compliance::documents_read(action, response).await
@@ -399,14 +391,47 @@ async fn authorize(
     }
 }
 
-/// Whether `subject` has what a request on points in time needs besides their indices: the cluster permissions of a
-/// search in the background. Freeing one needs its permission on the indices alone.
-fn allows_on_pit(layer: &Layer, subject: &Subject, required: &Required) -> bool {
+/// Whether `subject` may make `request`, which needs `required`. One on indices of which some are forbidden may go on
+/// without those (ADR 0362): it and what it needs are answered as they are then.
+async fn decide(
+    layer: &Layer,
+    subject: &Subject,
+    required: Required,
+    request: Request,
+) -> (Request, Required, Result<(), OpenSearchError>) {
+    let refuse =
+        |required: &Required| restrictions::refuse(layer.engine.catalog(), subject, required);
+    let Err(err) = layer
+        .check(subject, &required)
+        .and_then(|()| refuse(&required))
+    else {
+        return (request, required, Ok(()));
+    };
+    let (mut request, of_pit) = bodies::names_pit(request, main_action(&required).0).await;
+    let on_cluster = allows_on_cluster(layer, subject, &required);
+    if of_pit {
+        let may = on_cluster || required.indices.is_empty();
+        return (request, required, if may { Ok(()) } else { Err(err) });
+    }
+    let narrowed = on_cluster
+        .then(|| permitted::leave_out(layer, subject, &required, &mut request))
+        .flatten();
+    match narrowed {
+        Some(narrowed) => {
+            let allowed = refuse(&narrowed);
+            (request, narrowed, allowed)
+        }
+        None => (request, required, Err(err)),
+    }
+}
+
+/// Whether `subject` has the cluster permissions of `required`.
+fn allows_on_cluster(layer: &Layer, subject: &Subject, required: &Required) -> bool {
     let of_cluster = Required {
         indices: Vec::new(),
         ..required.clone()
     };
-    required.indices.is_empty() || layer.check(subject, &of_cluster).is_ok()
+    layer.check(subject, &of_cluster).is_ok()
 }
 
 /// The action a request runs, as audit events name it, and the index expressions it names: the first index

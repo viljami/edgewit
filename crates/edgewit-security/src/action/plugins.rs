@@ -26,6 +26,8 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
             ("DELETE", [_]) => "cluster:admin/opendistro/asynchronous_search/delete",
             _ => UNCLASSIFIED,
         }]),
+        ["_knn", "warmup", _] => cluster(&["cluster:admin/knn_warmup_action"]),
+        ["_knn", "clear_cache", _] => cluster(&["cluster:admin/clear_cache_action"]),
         _ => cluster(&[UNCLASSIFIED]),
     }
 }

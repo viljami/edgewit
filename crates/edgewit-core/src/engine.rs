@@ -469,6 +469,7 @@ mod dynamic;
 mod gates;
 mod jobs;
 mod maintenance;
+mod vectors;
 /// A new index `name` as the create body `body` defines it, the matching template's part included or not.
 ///
 /// # Errors

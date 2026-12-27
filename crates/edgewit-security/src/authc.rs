@@ -58,6 +58,18 @@ pub enum Method {
     Kerberos(Kerberos),
 }
 
+/// What a request gets that reads indices, some of which its user may not read.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OnForbidden {
+    /// A 403.
+    #[default]
+    Refuse,
+    /// An answer about the others (`do_not_fail_on_forbidden`), and a 403 when there are none.
+    LeaveOut,
+    /// An answer about the others, and an empty one when there are none (`do_not_fail_on_forbidden_empty`).
+    LeaveOutAll,
+}
+
 /// The domains to try, in order.
 #[derive(Debug, Clone)]
 pub struct Authc {
@@ -68,6 +80,8 @@ pub struct Authc {
     pub anonymous: bool,
     /// How to find the client behind a proxy (`http.xff`), when that is on.
     pub xff: Option<Xff>,
+    /// What a request gets that names indices its user may not read, beside others.
+    pub on_forbidden: OnForbidden,
     /// The sections of the file that Edgewit reads from its own settings instead.
     pub unread: Vec<String>,
 }
@@ -83,6 +97,7 @@ impl Default for Authc {
             roles: Vec::new(),
             anonymous: false,
             xff: None,
+            on_forbidden: OnForbidden::default(),
             unread: Vec::new(),
         }
     }
@@ -106,6 +121,8 @@ struct Dynamic {
     authc: Map<String, Value>,
     authz: Map<String, Value>,
     disable_rest_auth: bool,
+    do_not_fail_on_forbidden: bool,
+    do_not_fail_on_forbidden_empty: bool,
     #[serde(flatten)]
     others: Map<String, Value>,
 }
@@ -253,6 +270,14 @@ pub fn parse(text: &str, dir: &Path, variables: Variables<'_>) -> Result<Authc, 
         roles,
         anonymous: dynamic.http.anonymous_auth_enabled,
         xff,
+        on_forbidden: match (
+            dynamic.do_not_fail_on_forbidden,
+            dynamic.do_not_fail_on_forbidden_empty,
+        ) {
+            (false, _) => OnForbidden::Refuse,
+            (true, false) => OnForbidden::LeaveOut,
+            (true, true) => OnForbidden::LeaveOutAll,
+        },
         unread: dynamic.others.into_iter().map(|(name, _)| name).collect(),
     })
 }

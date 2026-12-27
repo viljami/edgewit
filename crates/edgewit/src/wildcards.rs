@@ -50,18 +50,45 @@ async fn expand(mut request: Request) -> Request {
 fn expanded(uri: &Uri) -> Option<Uri> {
     let Query(query) = Query::<Vec<(String, String)>>::try_from_uri(uri).ok()?;
     let states = States::parse(params::last(&query, EXPAND_WILDCARDS)?).ok()?;
+    placed(uri, expression_at, |expr| {
+        states.mark(&expr.replace("%2A", "*").replace("%2a", "*"))
+    })
+}
+
+/// `uri` on the indices `expression` instead. `None` when its path takes none, or gets too long for a URI.
+pub(crate) fn on(uri: &Uri, expression: &str) -> Option<Uri> {
+    let encoded = crate::sm_jobs::encode(expression)
+        .replace("%2C", ",")
+        .replace("%2A", "*");
+    let at = |segments: &[&str]| {
+        expression_at(segments).or(match segments {
+            ["_alias" | "_aliases" | "_rank_eval", ..] | ["_search", "template"] => Some(0),
+            ["_cat", "shards" | "count", ..] => Some(2),
+            _ => None,
+        })
+    };
+    placed(uri, at, |_| encoded)
+}
+
+/// `uri` with what `change` makes of the index expression that `at` finds in its path, or of `_all`.
+fn placed(
+    uri: &Uri,
+    at: impl FnOnce(&[&str]) -> Option<usize>,
+    change: impl FnOnce(&str) -> String,
+) -> Option<Uri> {
     let mut segments: Vec<&str> = uri.path().strip_prefix('/')?.split('/').collect();
-    let at = expression_at(&segments)?;
+    let at = at(&segments)?;
     if segments
         .get(at)
         .is_none_or(|segment| segment.starts_with('_') && *segment != "_all")
     {
         segments.insert(at, "_all");
     }
-    let expr = states.mark(&segments[at].replace("%2A", "*").replace("%2a", "*"));
+    let expr = change(segments[at]);
     segments[at] = &expr;
-    let query = uri.query().unwrap_or_default();
-    format!("/{}?{query}", segments.join("/")).parse().ok()
+    let query = uri.query().map(|query| format!("?{query}"));
+    let query = query.unwrap_or_default();
+    format!("/{}{query}", segments.join("/")).parse().ok()
 }
 
 /// Where in a path the index expression is, or goes when there is none; `None` when the path takes none.

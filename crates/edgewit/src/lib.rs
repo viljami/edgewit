@@ -44,6 +44,7 @@ pub mod info;
 pub mod ingest;
 pub mod internal;
 pub mod ism;
+pub mod knn_cache;
 pub mod legacy_templates;
 pub mod limits;
 pub mod logging;
