@@ -60,6 +60,18 @@ fn a_refresh_of_analyzers_is_of_an_index(#[case] path: &str, #[case] expected: A
 #[case::import("POST", "/_dangling/u", "cluster:admin/indices/dangling/import")]
 #[case::delete("DELETE", "/_dangling/u", "cluster:admin/indices/dangling/delete")]
 #[case::prune("POST", "/_filecache/prune", "cluster:admin/filecache/prune")]
+#[case::prune_blocks("POST", "/_blockcache/prune", "cluster:admin/blockcache/prune")]
+#[case::describe(
+    "GET",
+    "/_cluster/settings/_describe",
+    "cluster:monitor/settings/describe"
+)]
+#[case::pit_segments("GET", "/_cat/pit_segments", "indices:monitor/point_in_time/segments")]
+#[case::every_pit(
+    "GET",
+    "/_cat/pit_segments/_all",
+    "indices:monitor/point_in_time/segments"
+)]
 #[case::indices_of_a_snapshot("GET", "/_snapshot/r/s/i/_status", "cluster:admin/snapshot/status")]
 #[case::exclude_a_node(
     "POST",

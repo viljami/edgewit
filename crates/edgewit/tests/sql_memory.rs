@@ -89,6 +89,17 @@ async fn a_statement_that_would_keep_too_much_is_refused_and_the_node_goes_on() 
             "_sql",
             "SELECT count(*) FROM (SELECT concat(k, k) FROM logs LIMIT 20000) AS t",
         ),
+        // All rows, those of another search, and the pairs.
+        ("_ppl", "source=logs | dedup k | head 1"),
+        ("_ppl", "source=logs | where n < 9 | join n logs | head 1"),
+        (
+            "_ppl",
+            "source=logs | fields n | append [source=logs] | stats count()",
+        ),
+        (
+            "_ppl",
+            "source=logs | fields g | join left=l right=r on l.g = r.g [source=logs | fields g] | stats count()",
+        ),
         // The values of a subquery, which fit while it runs, and the statement around it.
         (
             "_sql",
@@ -127,6 +138,15 @@ async fn a_statement_that_would_keep_too_much_is_refused_and_the_node_goes_on() 
         assert_eq!(answer["datarows"], expected, "{query}");
         assert_eq!(used(&server).await, 0, "{query}");
     }
+
+    let few = "source=logs | where n < 2000 | fields n | join left=l right=r on l.n = r.n [source=logs | where n < 2 | fields n] | fields n";
+    let (status, answer) = ask(&server, "_ppl", few).await;
+    assert_eq!(
+        (status, &answer["datarows"]),
+        (StatusCode::OK, &json!([[0], [1]])),
+        "{answer}"
+    );
+    assert_eq!(used(&server).await, 0);
 
     // With room, all of them come.
     limit(&server, Value::Null).await;

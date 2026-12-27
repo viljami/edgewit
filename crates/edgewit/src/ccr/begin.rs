@@ -9,10 +9,11 @@ use axum::response::Response;
 use edgewit_core::{
     catalog::IndexMeta, create_body::raise_limits, engine::Engine, error::IndexError,
 };
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
 use super::{
     leader,
+    settings::Own,
     store::{self, Follower, Status, USER_INITIATED},
 };
 use crate::{
@@ -30,6 +31,8 @@ pub struct Start {
     pub leader_index: String,
     /// The user who starts it, whom the leader checks.
     pub user: Option<RemoteUser>,
+    /// The settings it gets beside its leader's.
+    pub settings: Own,
 }
 
 /// The metadata of `start.leader_index` on `remote`.
@@ -85,6 +88,7 @@ pub async fn create(
         index,
         leader_index,
         user,
+        settings,
     } = start;
     let (engine, dir, alias) = (Arc::clone(engine), dir.to_path_buf(), alias.to_owned());
     blocking(move || {
@@ -93,7 +97,7 @@ pub async fn create(
                 "Cant use same index again for replication. Delete the index:{index}"
             )));
         }
-        let mut meta = engine.new_index(&index, &follower_body(&leader)?)?;
+        let mut meta = engine.new_index(&index, &follower_body(&leader, &settings)?)?;
         meta.settings.follower_of = Some(leader.name.clone());
         engine.create_index(&meta)?;
         let mut followers = store::load(&dir)?;
@@ -109,6 +113,7 @@ pub async fn create(
                 leader_visible: 0,
                 user,
                 generation,
+                settings,
             },
         );
         Ok(store::save(&dir, &followers)?)
@@ -117,15 +122,35 @@ pub async fn create(
     Ok(())
 }
 
-/// The create body of a follower of `leader`: its shards, replicas, refresh interval and mappings.
-fn follower_body(leader: &IndexMeta) -> Result<Vec<u8>, IndexError> {
-    let mut settings = json!({
-        "index.number_of_shards": leader.settings.number_of_shards,
-        "index.number_of_replicas": leader.settings.number_of_replicas,
-    });
+/// The settings a follower takes from `leader`: its shards, replicas, refresh interval, and the analyzers and
+/// similarities its mappings name.
+pub(super) fn leader_settings(leader: &IndexMeta) -> Map<String, Value> {
+    let mut settings = Map::from_iter([
+        (
+            "index.number_of_shards".to_owned(),
+            json!(leader.settings.number_of_shards),
+        ),
+        (
+            "index.number_of_replicas".to_owned(),
+            json!(leader.settings.number_of_replicas),
+        ),
+    ]);
     if let Some(interval) = &leader.settings.refresh_interval {
-        settings["index.refresh_interval"] = json!(interval);
+        settings.insert("index.refresh_interval".to_owned(), json!(interval));
     }
+    let shown = edgewit_core::render::index(leader);
+    for group in ["analysis", "similarity"] {
+        if let Some(named) = shown["settings"]["index"].get(group) {
+            settings.insert(format!("index.{group}"), named.clone());
+        }
+    }
+    settings
+}
+
+/// The create body of a follower of `leader` with settings `own` beside the leader's.
+fn follower_body(leader: &IndexMeta, own: &Own) -> Result<Vec<u8>, IndexError> {
+    let mut settings = leader_settings(leader);
+    settings.extend(own.iter().map(|(key, value)| (key.clone(), json!(value))));
     let mappings = edgewit_core::render::index(leader)["mappings"].clone();
     let mut body = json!({"settings": settings, "mappings": mappings});
     raise_limits(&mut body)?;

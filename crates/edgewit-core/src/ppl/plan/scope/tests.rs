@@ -2,11 +2,7 @@ use rstest::rstest;
 
 use super::Scope;
 use crate::{
-    ppl::{
-        field_not_found,
-        parser::{Command, parse},
-        plan::plan,
-    },
+    ppl::{command::Command, field_not_found, parser::parse, plan::plan},
     sql::{SqlError, parser::Select},
 };
 
@@ -69,6 +65,8 @@ fn a_field_that_is_gone_is_not_found(#[case] commands: &str, #[case] name: &str)
 #[rstest]
 #[case::a_head("head 2 | stats count()")]
 #[case::fields_dropped("fields - k | stats count()")]
+#[case::fields_by_pattern("fields n* | stats count()")]
+#[case::renamed_by_pattern("rename n* as x* | stats count()")]
 #[case::a_stats_after_a_dedup("dedup k | stats count()")]
 fn other_commands_leave_the_stats_to_the_rows(#[case] commands: &str) {
     assert_eq!(counted(commands), Ok(None));

@@ -104,17 +104,24 @@ async fn segments(
             "shard" => Cell::Number(row.shard.into()),
             "prirep" => if row.primary { "p" } else { "r" }.into(),
             "ip" => row.ip.as_str().into(),
-            "segment" => format!("_{}", row.at).into(),
-            "generation" => Cell::Number(super::number(row.at)),
-            "docs.count" => Cell::Number(row.segment.docs),
-            "docs.deleted" => Cell::Number(row.segment.deleted),
-            "size" => Cell::Bytes(row.segment.bytes),
-            "size.memory" => Cell::Number(0),
-            "committed" | "searchable" => "true".into(),
-            "version" => version.as_str().into(),
-            _ => "false".into(),
+            _ => of_segment((row.at, &row.segment), &version, column),
         })
     })
+}
+
+/// What `column` shows of `segment`, which is at a place among those of its copy.
+pub(super) fn of_segment((at, segment): (usize, &Segment), version: &str, column: &str) -> Cell {
+    match column {
+        "segment" => format!("_{at}").into(),
+        "generation" => Cell::Number(super::number(at)),
+        "docs.count" => Cell::Number(segment.docs),
+        "docs.deleted" => Cell::Number(segment.deleted),
+        "size" => Cell::Bytes(segment.bytes),
+        "size.memory" => Cell::Number(0),
+        "committed" | "searchable" => "true".into(),
+        "version" => version.into(),
+        _ => "false".into(),
+    }
 }
 
 /// Handles `GET /_cat/segments`.

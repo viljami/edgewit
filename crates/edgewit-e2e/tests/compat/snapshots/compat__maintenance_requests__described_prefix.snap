@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/maintenance_requests.rs
+expression: answer
+---
+{
+  "settings": {
+    "cluster.routing.weighted.default_weight": {
+      "default": "1.0",
+      "dynamic": true,
+      "validation": {
+        "min": "1.0",
+        "type": "double"
+      }
+    },
+    "cluster.routing.weighted.fail_open": {
+      "default": "true",
+      "dynamic": true,
+      "validation": {
+        "type": "boolean"
+      }
+    },
+    "cluster.routing.weighted.strict": {
+      "default": "true",
+      "dynamic": true,
+      "validation": {
+        "type": "boolean"
+      }
+    }
+  }
+}

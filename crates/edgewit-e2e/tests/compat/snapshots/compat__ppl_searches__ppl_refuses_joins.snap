@@ -1,0 +1,70 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_searches.rs
+expression: "answers.join(\"\\n\").replace(&prefix, \"\")"
+---
+source=rows | fields id, k, n | right join left=l right=r on l.k = r.k colors
+    
+    400 "SemanticCheckException" "Invalid Query" "Join type RIGHT is performance sensitive. Set plugins.calcite.all_join_types.allowed to true to enable it."
+source=rows | fields id, k, n | full join left=l right=r on l.k = r.k colors
+    
+    400 "SemanticCheckException" "Invalid Query" "Join type FULL is performance sensitive. Set plugins.calcite.all_join_types.allowed to true to enable it."
+source=rows | fields id, k | cross join left=l right=r on true colors
+    
+    400 "SemanticCheckException" "Invalid Query" "Join type CROSS is performance sensitive. Set plugins.calcite.all_join_types.allowed to true to enable it."
+source=rows | fields id, k, n | join type=full k colors
+    
+    400 "SemanticCheckException" "Invalid Query" "Join type FULL is performance sensitive. Set plugins.calcite.all_join_types.allowed to true to enable it."
+source=rows | fields id, k, n | join type=right k colors
+    
+    400 "SemanticCheckException" "Invalid Query" "Join type RIGHT is performance sensitive. Set plugins.calcite.all_join_types.allowed to true to enable it."
+source=rows | fields id, k, n | join type=cross k colors
+    
+    400 "SemanticCheckException" "Invalid Query" "Join type CROSS is performance sensitive. Set plugins.calcite.all_join_types.allowed to true to enable it."
+source=rows | fields id, k, n | join max=-1 k colors
+    
+    400 "SemanticCheckException" "max option must be a positive integer" "max option must be a positive integer"
+source=rows | fields id, k, n | join zz colors
+    
+    400 "IllegalArgumentException" "field [zz] not found; input fields are: [hex, id, k, n, w]" "field [zz] not found; input fields are: [hex, id, k, n, w]"
+source=rows | fields id, k, n | join left=l right=r on l.zz = r.k colors
+    
+    400 "IllegalArgumentException" "Field [l.zz] not found." "Field [l.zz] not found."
+source=rows | fields id, k, n | join left=l right=r on l.k = r.zz colors
+    
+    400 "IllegalArgumentException" "Field [r.zz] not found." "Field [r.zz] not found."
+source=rows | fields id, k, n | join left=l right=r on x.k = r.k colors
+    
+    400 "IllegalArgumentException" "Field [x.k] not found." "Field [x.k] not found."
+source=rows | fields id, k, n | join on k = hex colors
+    
+    400 "IllegalArgumentException" "Ambiguous field: k" "Ambiguous field: k"
+source=rows | fields id, k | join on k = hex colors
+    
+    400 "IllegalArgumentException" "Ambiguous field: k" "Ambiguous field: k"
+source=rows | fields id, k | join on id = w colors
+    
+    400 "IllegalArgumentException" "Ambiguous field: id" "Ambiguous field: id"
+source=rows | fields id, k | join k colors | fields _id, id
+    
+    400 "IllegalArgumentException" "Field [_id] not found." "Field [_id] not found."
+source=rows | fields id, k, n | lookup colors zz
+    
+    400 "IllegalArgumentException" "field [zz] not found; input fields are: [hex, id, k, n, w]" "field [zz] not found; input fields are: [hex, id, k, n, w]"
+source=rows | fields id, k, n | lookup colors hex
+    
+    400 "IllegalArgumentException" "field [hex] not found; input fields are: [id, k, n]" "field [hex] not found; input fields are: [id, k, n]"
+source=rows | fields id, k | left join type=inner left=l right=r on l.k = r.k colors
+    
+    400 "SemanticCheckException" "Invalid Query" "Join type is ambiguous, remove either the join type before JOIN keyword or 'type=' option."
+source=rows | fields id, k | join on k = 'red' colors
+    
+    400 "IllegalArgumentException" "Ambiguous field: k" "Ambiguous field: k"
+source=rows | fields id, k | join k, zz colors
+    
+    400 "IllegalArgumentException" "field [zz] not found; input fields are: [hex, id, k, n, w]" "field [zz] not found; input fields are: [hex, id, k, n, w]"
+source=rows | fields id, k | join k hex colors
+    
+    400 "IllegalArgumentException" "field [hex] not found; input fields are: [id, k]" "field [hex] not found; input fields are: [id, k]"
+source=rows | fields id, k | join k [source=colors | fields hex]
+    
+    400 "IllegalArgumentException" "field [k] not found; input fields are: [hex]" "field [k] not found; input fields are: [hex]"

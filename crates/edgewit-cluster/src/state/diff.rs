@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    IndexShards, Metadata, awareness::Awareness, disk::Thresholds, enable::Enable, filter::Filters,
-    limit::PerNode, transient::Transient,
+    IndexShards, Metadata, awareness::Awareness, disk::Thresholds, drain::Drains, enable::Enable,
+    filter::Filters, limit::PerNode, transient::Transient,
 };
 
 /// The first Edgewit version (major, minor) that applies [`MetadataDiff`]: until every member runs it, the manager
@@ -44,6 +44,8 @@ pub struct MetadataDiff {
     pub enable: Option<Enable>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub per_node: Option<PerNode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drains: Option<Drains>,
     /// All the transient settings, when one changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transient: Option<Transient>,
@@ -83,6 +85,7 @@ impl MetadataDiff {
             awareness: (old.awareness != new.awareness).then(|| new.awareness.clone()),
             enable: (old.enable != new.enable).then_some(new.enable),
             per_node: (old.per_node != new.per_node).then_some(new.per_node),
+            drains: (old.drains != new.drains).then(|| new.drains.clone()),
             transient: (old.transient != new.transient).then(|| new.transient.clone()),
         }
     }
@@ -135,6 +138,9 @@ impl MetadataDiff {
         }
         if let Some(per_node) = self.per_node {
             metadata.per_node = per_node;
+        }
+        if let Some(drains) = &self.drains {
+            metadata.drains.clone_from(drains);
         }
         if let Some(transient) = &self.transient {
             metadata.transient.clone_from(transient);

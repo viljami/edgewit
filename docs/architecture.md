@@ -448,6 +448,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Weighted routing (ADR 0211) | | `weighted`, `health::awareness`, `cluster::search::plan` |
 | Text statistics of every node (ADR 0213) | `search::statistics` | `cluster::search::dfs` |
 | Zones out of service (ADR 0212) | | `decommission`, `cluster::decommission`, `cluster::discovery` |
+| Nodes drained for a deployment (ADR 0405) | | `deployments`; `state::drain` in `edgewit-cluster` |
 | Copies that only search (ADR 0144) | `shard::segments::mirror`, `settings::search` | `cluster::search_copies`, `scale`, `cluster::scale`; `state::search` in `edgewit-cluster` |
 | Searchable snapshots (ADR 0143) | `searchable`, `engine::searchable`, `settings::searchable`, `store::schema` | `searchable`, `restore::searchable`; `state::searchable` in `edgewit-cluster` |
 | Limits on searches and writes (ADR 0103, 0115, 0120, 0125) | `breaker`, `stop` | `pressure`, `search::pool` |

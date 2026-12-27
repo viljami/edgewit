@@ -45,7 +45,7 @@ curl 'localhost:9200/_plugins/_ppl' -H 'Content-Type: application/json' -d '{
 }'
 ```
 
-The commands are `where`, `fields`, `eval`, `sort`, `head`, `rename`, `stats … by`, `dedup`, `top` and `rare`.
+[31 commands](../ppl/) filter, order, group and change the rows, read fields out of log lines (vNEXT), add totals (vNEXT) and join indices (vNEXT).
 
 ## Functions
 
@@ -96,6 +96,40 @@ beside it.
 - An order may name a column by its alias or its place: `ORDER BY 2`. Missing values come first, with `DESC` last; `NULLS FIRST` and
   `NULLS LAST` choose.
 - `SELECT DISTINCT host, status` answers each pair once.
+
+## Search the text
+
+*From vNEXT.* `LIKE` compares a text as a whole. `match` searches its words, as a search does, with the analyzer of the field:
+
+```sql
+SELECT url, _score, highlight(message) FROM requests
+WHERE match(message, 'connection refused', operator='and') AND status >= 500
+```
+
+| Function | Finds |
+|---|---|
+| `match(field, 'a b')` | documents with one of the words, or with all of them: `operator='and'` |
+| `match_phrase(field, 'a b')` | the words side by side, or up to `slop=2` apart |
+| `match_phrase_prefix`, `match_bool_prefix` | the same two, the last word unfinished |
+| `multi_match([title^2, body], 'a b')` | words in several fields, a hit in `title` counting twice |
+| `simple_query_string([title, body], 'a + b')`, `query_string([title], 'a AND b')` | what the syntax of a search box says |
+| `query('title:a AND body:b')` | the same, with the fields in the text (SQL only) |
+| `wildcard_query(field, 'a%')` | a pattern with `%` and `_`, or `*` and `?` (SQL only) |
+
+They take the parameters of the queries they are named after, such as `fuzziness='AUTO'`, `boost=2` and `analyzer='english'`. They stand in a
+`WHERE`, with `AND`, `OR` and `NOT` beside any other condition, and in the `FILTER(WHERE …)` of an aggregate.
+
+**The best first.** In SQL, order by the score: `ORDER BY _score DESC`. Without that order, `_score` is `NULL`. In a `WHERE` with `AND` every document has
+the score 0, in OpenSearch too, so put a full-text condition alone where the order matters. `score(match(title, 'fox'), 2)` doubles a score.
+
+PPL's rows come best first without being asked:
+
+```
+source=requests | where match(message, 'refused') | fields url, _score | head 5
+```
+
+**What was found.** `highlight(message)` answers the parts of the text with the words marked, `highlight(message, pre_tags='<b>', post_tags='</b>')` with marks of
+your own, and `highlight('*')` those of every field.
 
 ## Groups
 
@@ -230,7 +264,7 @@ The search finds `status >= 500` in the index. `round(ms)` is in no index, so Ed
 `WHERE ms >= 1000.5` asks for the same rows and leaves only the search. Look for a `FilterOperator`, a `SortOperator` or an `AggregationOperator`
 right above the search when a statement is slow.
 
-`_plugins/_ppl/_explain` does the same for PPL. A `JOIN`, a subquery, `SHOW` and `DESCRIBE` are not explained.
+`_plugins/_ppl/_explain` does the same for PPL. A `JOIN`, a subquery, `SHOW`, `DESCRIBE` and a PPL query with a second search are not explained.
 
 ## Count the statements
 
@@ -254,8 +288,8 @@ language on again. The user needs `cluster:admin/settings/update`.
 
 ## What does not work yet
 
-- `JOIN … USING`, window functions (`OVER`), and the functions of full-text search (`match`, `query_string`). A [search](../../reference/compatibility/) does
-  the last.
+- `JOIN … USING` and window functions (`OVER`). In PPL, `eventstats` does part of what they do.
+- The [other commands of PPL](../ppl/#what-does-not-work-yet).
 - Statements without `fetch_size` return up to 10,000 rows. Groups have no such limit but memory. A statement whose condition or order is computed, and one with a join or a subquery, ignores `fetch_size` and returns
   its rows at once.
 

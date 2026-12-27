@@ -409,3 +409,62 @@ async fn a_silent_remote_holds_up_no_other_change() {
         created = creating => assert!(created.is_ok(), "another index waited for the remote"),
     }
 }
+
+/// The settings a follower has of its own (ADR 0406): given when it starts, replaced by `_update`, and gone back to the
+/// leader's when an update leaves them out.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_follower_has_settings_of_its_own() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    let leader = r#"{"settings":{"number_of_shards":1,"number_of_replicas":0,"refresh_interval":"7s",
+        "analysis":{"analyzer":{"shout":{"type":"custom","tokenizer":"keyword","filter":["uppercase"]}}}},
+        "mappings":{"properties":{"t":{"type":"text","analyzer":"shout"}}}}"#;
+    cluster.send(at, Method::PUT, "/leader", leader).await;
+    let seed = cluster.primary_transport(at, "leader").await;
+    let remote = json!({"persistent": {"cluster.remote.self.seeds": [seed]}}).to_string();
+    cluster
+        .send(at, Method::PUT, "/_cluster/settings", &remote)
+        .await;
+    let update = "/_plugins/_replication/copy/_update";
+    let change = r#"{"index.number_of_replicas":1}"#;
+    let (status, refused) = cluster.call(at, Method::PUT, update, Some(change)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+    assert_eq!(
+        refused["error"]["reason"],
+        "No replication in progress for index:copy"
+    );
+
+    let start = r#"{"leader_alias":"self","leader_index":"leader",
+        "settings":{"index.refresh_interval":"3s","index.max_result_window":50}}"#;
+    cluster
+        .send(at, Method::PUT, "/_plugins/_replication/copy/_start", start)
+        .await;
+    let settings = async |names: [&str; 3]| {
+        let answer = cluster.get(at, "/copy/_settings?flat_settings=true").await;
+        names.map(|name| answer["copy"]["settings"][name].clone())
+    };
+    let names = [
+        "index.refresh_interval",
+        "index.max_result_window",
+        "index.number_of_replicas",
+    ];
+    assert_eq!(
+        settings(names).await,
+        [json!("3s"), json!("50"), json!("0")]
+    );
+
+    let other = cluster.node("n1");
+    let changed = cluster.send(other, Method::PUT, update, change).await;
+    assert_eq!(changed, json!({"acknowledged": true}));
+    assert_eq!(
+        settings(names).await,
+        [json!("7s"), Value::Null, json!("1")]
+    );
+
+    let (status, refused) = cluster
+        .call(at, Method::PUT, update, Some(r#"{"number_of_shards":3}"#))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
+    let status = cluster.get(at, "/_plugins/_replication/copy/_status").await;
+    assert_ne!(status["status"], "PAUSED", "{status}");
+}

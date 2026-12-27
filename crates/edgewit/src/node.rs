@@ -49,6 +49,8 @@ pub struct Node {
     pub weighted: Arc<crate::weighted::Store>,
     /// The zone that is out of service (ADR 0212).
     pub decommission: Arc<crate::decommission::Store>,
+    /// The deployments under way, and the nodes they drain.
+    pub deployments: Arc<crate::deployments::Store>,
     /// The workload groups (ADR 0410) and what this node counts of them.
     pub workload: Arc<crate::workload::state::Workload>,
     /// The top searches (ADR 0412).
@@ -125,6 +127,7 @@ impl Default for Node {
             adaptive: Arc::default(),
             weighted: Arc::default(),
             decommission: Arc::default(),
+            deployments: Arc::default(),
             workload: Arc::default(),
             insights: Arc::default(),
             forwarder: Arc::default(),
@@ -208,6 +211,7 @@ impl Node {
             tasks: OnceLock::new(),
             weighted: Arc::new(crate::weighted::Store::load(&config.data_dir)?),
             decommission: Arc::new(crate::decommission::Store::load(&config.data_dir)?),
+            deployments: Arc::new(crate::deployments::Store::load(&config.data_dir)?),
             workload: Arc::new(crate::workload::state::Workload::load(&config.data_dir)?),
             insights: Arc::default(),
             forwarder: Arc::new(crate::forward::Forwarder::new(config).map_err(io::Error::other)?),

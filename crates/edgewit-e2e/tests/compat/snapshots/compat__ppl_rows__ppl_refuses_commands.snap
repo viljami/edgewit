@@ -1,0 +1,160 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_rows.rs
+expression: "answers.join(\"\\n\").replace(&index, \"rows\")"
+---
+source=rows | fields - *
+    
+    400 "IllegalArgumentException" "Invalid field exclusion: operation would exclude all fields from the result set" "Invalid field exclusion: operation would exclude all fields from the result set"
+source=rows | fields zz*
+    
+    400 "IllegalArgumentException" "wildcard pattern [zz*] matches no fields" "wildcard pattern [zz*] matches no fields"
+source=rows | fields - zz*
+    
+    400 "IllegalArgumentException" "wildcard pattern [zz*] matches no fields" "wildcard pattern [zz*] matches no fields"
+source=rows | fields - id, zz
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=rows | rename * as a
+    
+    400 "SemanticCheckException" "Source and target patterns have different wildcard counts" "Source and target patterns have different wildcard counts"
+source=rows | rename t* as *x*
+    
+    400 "SemanticCheckException" "Source and target patterns have different wildcard counts" "Source and target patterns have different wildcard counts"
+source=rows | sort - n, p desc | fields id
+    
+    400 "SemanticCheckException" "Invalid Query" "Cannot mix prefix (+/-) and suffix (asc/desc) sort direction syntax in the same command."
+source=rows | regex n='5' | fields id
+    
+    400 "IllegalArgumentException" "Regex command requires field of string type, but got BIGINT for field 'n'" "Regex command requires field of string type, but got BIGINT for field 'n'"
+source=rows | regex zz='a' | fields id
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=rows | parse n '(?<x>.)' | fields x
+    
+    400 "ExpressionEvaluationException" "INTERNAL_PARSE function expects {[STRING,STRING,STRING]}, but got [LONG,STRING,STRING]" "INTERNAL_PARSE function expects {[STRING,STRING,STRING]}, but got [LONG,STRING,STRING]"
+source=rows | parse zz '(?<x>.).*' | fields x
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=rows | parse t '(?<a_b>.).*' | fields a_b
+    
+    400 "IllegalArgumentException" "Invalid capture group name 'a_b'." "Invalid capture group name 'a_b'."
+source=rows | grok t '%{WORD:verb} %{NOTSPACE:path} %{INT:code:int}' | fields id, verb, code
+    
+    400 "IllegalArgumentException" "Field [code] not found." "Field [code] not found."
+source=rows | grok t '%{NOPE:verb}' | fields verb
+    
+    400 "IllegalArgumentException" "No definition for key 'NOPE' found, aborting" "No definition for key 'NOPE' found, aborting"
+source=rows | grok n '%{WORD:w}' | fields w
+    
+    400 "ExpressionEvaluationException" "INTERNAL_GROK function expects {[STRING,STRING,STRING]}, but got [LONG,STRING,STRING]" "INTERNAL_GROK function expects {[STRING,STRING,STRING]}, but got [LONG,STRING,STRING]"
+source=rows | rex field=t '(?<ch>[A-Z])' max_match=20 | fields id, ch
+    
+    400 "IllegalArgumentException" "Invalid Query" "Rex command max_match value (20) exceeds the configured limit (10). Consider using a smaller max_match value or adjust the plugins.ppl.rex.max_match.limit setting."
+source=rows | rex field=t 'abc' | fields id
+    
+    400 "IllegalArgumentException" "Rex pattern must contain at least one named capture group" "Rex pattern must contain at least one named capture group"
+source=rows | rex field=n '(?<v>\w+)' | fields id, v
+    
+    400 "ExpressionEvaluationException" "REX_EXTRACT function expects {[STRING,STRING,INTEGER]|[STRING,STRING,STRING]}, but got [LONG,STRING,STRING]" "REX_EXTRACT function expects {[STRING,STRING,INTEGER]|[STRING,STRING,STRING]}, but got [LONG,STRING,STRING]"
+source=rows | rex field=t '(?<a_b>\w+)' | fields id
+    
+    400 "IllegalArgumentException" "Invalid capture group name 'a_b'." "Invalid capture group name 'a_b'."
+source=rows | rex field=t mode=sed offset_field=o1 's/G/X/' | fields id, t
+    
+    400 "IllegalArgumentException" "Invalid Query" "Rex command: offset_field cannot be used with mode=sed. The offset_field option is only supported in extract mode."
+source=rows | fillnull with 0 | fields id, n
+    
+    400 "SemanticCheckException" "fillnull failed: replacement value type INTEGER is not compatible with field 'b' (type: BOOLEAN). The replacement value type must match the field type." "fillnull failed: replacement value type INTEGER is not compatible with field 'b' (type: BOOLEAN). The replacement value type must match the field type."
+source=rows | fillnull with 'x' in n
+    
+    400 "SemanticCheckException" "fillnull failed: replacement value type CHAR is not compatible with field 'n' (type: BIGINT). The replacement value type must match the field type." "fillnull failed: replacement value type CHAR is not compatible with field 'n' (type: BIGINT). The replacement value type must match the field type."
+source=rows | fields n, k, t | fillnull using n = 0, n = 1
+    
+    400 "IllegalArgumentException" "The field list cannot be duplicated in fillnull" "The field list cannot be duplicated in fillnull"
+source=rows | fields k, t, n | fillnull value='-'
+    
+    400 "SemanticCheckException" "fillnull failed: replacement value type CHAR is not compatible with field 'n' (type: BIGINT). The replacement value type must match the field type." "fillnull failed: replacement value type CHAR is not compatible with field 'n' (type: BIGINT). The replacement value type must match the field type."
+source=rows | fields k, t, n | fillnull with '-'
+    
+    400 "SemanticCheckException" "fillnull failed: replacement value type CHAR is not compatible with field 'n' (type: BIGINT). The replacement value type must match the field type." "fillnull failed: replacement value type CHAR is not compatible with field 'n' (type: BIGINT). The replacement value type must match the field type."
+source=rows | replace 'r*' with 'z**' in k | fields id, k
+    
+    400 "IllegalArgumentException" "Error in 'replace' command: Wildcard count mismatch - pattern has 1 wildcard(s), replacement has 2. Replacement must have same number of wildcards or none." "Error in 'replace' command: Wildcard count mismatch - pattern has 1 wildcard(s), replacement has 2. Replacement must have same number of wildcards or none."
+source=rows | replace 'red' with 'x' in k, k
+    
+    400 "IllegalArgumentException" "Invalid Query" "Duplicate fields [k] in Replace command"
+source=rows | trendline sma(0, id) as w | fields id, w
+    
+    400 "SyntaxCheckException" "Invalid Query" "Number of trendline data-points must be greater than or equal to 1"
+source=rows | trendline sma(-1, id) as w | fields id, w
+    
+    400 "SyntaxCheckException" "Invalid Query" "Number of trendline data-points must be greater than or equal to 1"
+source=rows | trendline sma(2, zz) as w | fields id, w
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=rows | flatten o as (x) | fields x
+    
+    400 "IllegalArgumentException" "The number of aliases has to match the number of flattened fields. Expected 2 (o.a, o.c), got 1 (x)" "The number of aliases has to match the number of flattened fields. Expected 2 (o.a, o.c), got 1 (x)"
+source=rows | fields id, k | transpose 0
+    
+    400 "IllegalArgumentException" "maxRows must be positive" "maxRows must be positive"
+source=rows | fields id, k | transpose -1
+    
+    400 "IllegalArgumentException" "maxRows must be positive" "maxRows must be positive"
+source=rows | fields id, k | transpose 20000
+    
+    400 "IllegalArgumentException" "Invalid Query" "Maximum limit to transpose is 10000"
+source=rows | fields id, k | eventstats first(k), last(k)
+    
+    400 "CalciteUnsupportedException" "Unexpected window function: first" "Unexpected window function: first"
+source=rows | fields id, n | eventstats median(n), percentile(n, 50)
+    
+    400 "CalciteUnsupportedException" "Unexpected window function: median" "Unexpected window function: median"
+source=rows | fields id, n | eventstats avg(zz)
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=rows | rex field=zz mode=sed 's/1/2/' | fields id, n
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=rows | rex field=t '(?P<b>\w)' | fields id, b
+    
+    400 "IllegalArgumentException" "Rex pattern must contain at least one named capture group" "Rex pattern must contain at least one named capture group"
+source=rows | rename t** as x** | fields id
+    
+    400 "IllegalArgumentException" "Consecutive wildcards in pattern are not supported" "Consecutive wildcards in pattern are not supported"
+source=rows | rename id as n, n as id | fields id, n
+    
+    400 "IllegalArgumentException" "Field [n] not found." "Field [n] not found."
+source=rows | fields - k | fields k
+    
+    400 "IllegalArgumentException" "Field [k] not found." "Field [k] not found."
+source=rows | fields - t* | fields t
+    
+    400 "IllegalArgumentException" "Field [t] not found." "Field [t] not found."
+source=rows | fields id, b | fillnull with 'x' in b
+    
+    400 "SemanticCheckException" "fillnull failed: replacement value type CHAR is not compatible with field 'b' (type: BOOLEAN). The replacement value type must match the field type." "fillnull failed: replacement value type CHAR is not compatible with field 'b' (type: BOOLEAN). The replacement value type must match the field type."
+source=rows | fields id, o | fillnull with 'x' in o
+    
+    400 "SemanticCheckException" "fillnull failed: replacement value type CHAR is not compatible with field 'o' (type: MAP). The replacement value type must match the field type." "fillnull failed: replacement value type CHAR is not compatible with field 'o' (type: MAP). The replacement value type must match the field type."
+source=rows | fields id, ts | fillnull with 1 in ts
+    
+    400 "SemanticCheckException" "fillnull failed: replacement value type INTEGER is not compatible with field 'ts' (type: VARCHAR). The replacement value type must match the field type." "fillnull failed: replacement value type INTEGER is not compatible with field 'ts' (type: VARCHAR). The replacement value type must match the field type."
+source=rows | fields id, n | fillnull with null in n
+    
+    400 "IllegalArgumentException" "Field [null] not found." "Field [null] not found."
+source=rows | fields id, n | fillnull with zz in n
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=rows | eval x = null | fields id, x | fillnull with 1 in x
+    
+    400 "IllegalArgumentException" "Field [null] not found." "Field [null] not found."
+source=rows | regex o = 'x'
+    
+    400 "IllegalArgumentException" "Regex command requires field of string type, but got MAP for field 'o'" "Regex command requires field of string type, but got MAP for field 'o'"
+source=rows | regex b = 'x' | fields id
+    
+    400 "IllegalArgumentException" "Regex command requires field of string type, but got BOOLEAN for field 'b'" "Regex command requires field of string type, but got BOOLEAN for field 'b'"
+source=rows | regex p = '01' | fields id
+    
+    400 "IllegalArgumentException" "Regex command requires field of string type, but got DOUBLE for field 'p'" "Regex command requires field of string type, but got DOUBLE for field 'p'"

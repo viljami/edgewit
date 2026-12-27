@@ -15,6 +15,30 @@ use crate::{
     unsigned,
 };
 
+/// The score of a hit, which a statement reads as a field.
+pub const SCORE: &str = "_score";
+
+/// What the names of the queries start with that a hit tells of, each followed by the function that asks for it.
+pub const MATCHED: &str = "full text ";
+
+/// What a source has the highlighted parts of its hit under.
+pub const HIGHLIGHTED: &str = "highlighted parts";
+
+/// The type of `name` where a hit has it besides its fields.
+fn of_hit(name: &str) -> Option<&'static FieldType> {
+    match name {
+        SCORE => Some(&FieldType::Float),
+        HIGHLIGHTED => Some(&FieldType::FlatObject),
+        _ => name.starts_with(MATCHED).then_some(&FieldType::Boolean),
+    }
+}
+
+/// The type of `name`, a field of an index with `mappings` or something else that its hits have.
+#[must_use]
+pub fn known<'a>(name: &str, mappings: &'a Mappings) -> Option<&'a FieldType> {
+    of_hit(name).or_else(|| fields::lookup(mappings, name))
+}
+
 /// One column of the answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Column {
@@ -103,7 +127,7 @@ impl Computed {
 }
 
 /// Checks that `expr`, typed as `bound`, is true or false of a row.
-pub(super) fn check_condition(expr: &Expr, bound: &Bound) -> Result<(), SqlError> {
+pub(crate) fn check_condition(expr: &Expr, bound: &Bound) -> Result<(), SqlError> {
     let kind = bound.kind.core();
     if matches!(kind, "BOOLEAN" | "UNDEFINED") || matches!(expr, Expr::Regexp(..)) {
         return Ok(());
@@ -130,7 +154,7 @@ impl Column {
     /// The column of the field `name` of an index with `mappings`, if it has it.
     #[must_use]
     pub fn of_field(name: String, mappings: &Mappings) -> Option<Self> {
-        let kind = fields::lookup(mappings, &name)?.clone();
+        let kind = known(&name, mappings)?.clone();
         Some(Self {
             path: fields::source_path(mappings, &mappings.target(&name)).to_owned(),
             ..Self::plain(name, kind)
@@ -165,7 +189,7 @@ impl Column {
 /// A column, condition or order field the index does not have.
 pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlError> {
     match &select.columns {
-        Columns::All => Ok(hash_order(mappings.properties.keys().cloned().collect())
+        Columns::All => Ok(every(mappings)
             .into_iter()
             .filter_map(|name| Column::of_field(name, mappings))
             .collect()),
@@ -200,10 +224,18 @@ fn computed(item: &Item, mappings: &Mappings) -> Result<Option<Computed>, SqlErr
 /// The type of the field `name`, of the ones the SQL plugin knows: the id and the index of a document, but no other
 /// metadata.
 pub(super) fn field_kind(name: &str, mappings: &Mappings) -> Result<FieldType, SqlError> {
-    fields::lookup(mappings, name)
+    known(name, mappings)
         .filter(|_| name != fields::SEQ_NO)
         .cloned()
         .ok_or_else(|| SqlError::unknown_field(name))
+}
+
+/// The top-level fields of an index with `mappings` in the order that `*` shows them: the plugin copies its map of them.
+#[must_use]
+pub fn every(mappings: &Mappings) -> Vec<String> {
+    let mut names = hash_order(mappings.properties.keys().cloned().collect());
+    java_hash::in_copy_order(&mut names, String::as_str);
+    names
 }
 
 /// `names`, inserted in name order, in the order a Java `HashMap` of them iterates.

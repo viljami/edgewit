@@ -6,6 +6,7 @@ use std::{collections::BTreeMap, io, path::Path};
 
 use serde::{Deserialize, Serialize};
 
+use super::settings::Own;
 use crate::cluster::ccs::RemoteUser;
 
 pub const FILE: &str = "replication.json";
@@ -44,6 +45,9 @@ pub struct Follower {
     /// Counts the changes by the API, so a replay that read before one does not overwrite it.
     #[serde(default)]
     pub generation: u64,
+    /// The settings it has beside its leader's (ADR 0406).
+    #[serde(default, skip_serializing_if = "Own::is_empty")]
+    pub settings: Own,
 }
 
 impl Follower {

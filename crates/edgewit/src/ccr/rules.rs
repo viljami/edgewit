@@ -6,6 +6,7 @@ use std::{io, path::Path};
 
 use serde::{Deserialize, Serialize};
 
+use super::settings::Own;
 use crate::cluster::ccs::RemoteUser;
 
 pub const FILE: &str = "autofollow.json";
@@ -26,6 +27,9 @@ pub struct Rule {
     /// The user who added the rule, whom the leader checks for every follower it starts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<RemoteUser>,
+    /// The settings its followers have beside their leader's (ADR 0406).
+    #[serde(default, skip_serializing_if = "Own::is_empty")]
+    pub settings: Own,
 }
 
 impl Rule {

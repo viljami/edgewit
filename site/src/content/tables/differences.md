@@ -82,6 +82,8 @@
 
 | A node of a decommissioned zone | has no cluster manager and answers most requests with a 503 | passes requests on to the other nodes (11.0.0). A request that would leave no node to vote is a 400, and there is no `FAILED` status |
 
+| Draining nodes for a deployment | a single node leaves new indices red; an attribute that is `null` is a 500 | a single node still takes new indices; such an attribute is a 400, and so is a drain while a node of an older version is in the cluster (vNEXT) |
+
 | A node that dies during searches | the next copy of its shards is asked; a shard without one is in `_shards.failed` | the same (7.2.0), after looking for a copy for up to 2 seconds |
 
 | A refresh that fails on a copy | in `_shards.failed`, with the failure's status; a failed primary counts its replicas as failed too | the same (7.2.1), but each copy is counted by its own result; copies on a node that does not answer fail with a 503 |
@@ -190,6 +192,8 @@
 
 | `retry_on_conflict` | an update that lost a race is tried again | accepted (3.50.0); a document's updates run one after the other, so an update never loses a race |
 
+| `_bulk/stream` | needs a plugin and `http.type: reactor-netty4`; reads each HTTP chunk on its own and drops an action whose document comes in the next one; `batch_size` counts chunks | works as installed; reads lines across chunks; `batch_size` counts operations (vNEXT) |
+| `_upgrade` | counts each primary twice among the `successful` copies | counts it once (vNEXT) |
 | Failed `_bulk` | refuses all of it | keeps the batches written before the failure (a batch is 1000 operations or 4 MiB), because bodies are streamed. A cluster reads the whole body first, so it refuses all of a malformed one (7.2.3) |
 
 | OpenTelemetry metrics | through Data Prepper, into `metrics-otel-v1` | `/_otlp/v1/metrics` takes them, into a data stream of that name with the same fields, without those that are empty; no gRPC, logs or traces (10.0.0) |
@@ -294,6 +298,19 @@
 
 | `_plugins/_ppl/_explain` | shows the plans of Calcite, its second engine; `format=yaml` and the modes `simple`, `cost` and `extended` show them in other forms | shows the operators that run, as OpenSearch does with `plugins.calcite.enabled: false`; the other forms are a 400 (25.6.0) |
 | `_plugins/_sql/_explain` | a computed condition, order or group is a script in the search | an operator above the search (25.6.0) |
+
+| SQL and PPL: `match(…) OR` a computed condition | a document that only the computed condition finds has the score 1 | the score 0, last in PPL (vNEXT) |
+
+| PPL: `head 2 \| where match(…)` | searches first, then takes two rows | a 500: the function cannot be pushed down (vNEXT) |
+
+| PPL: `eventstats … by` | the rows come in the order of a hash table | the rows keep their order (vNEXT) |
+
+| PPL: `rex mode=sed` with `g` or `i` | writes `$1` where the expression has `\1` | writes what the group found (vNEXT) |
+
+| PPL: `join`, `lookup` | the rows come in the order of the values they meet by; a join stops at 50,000 rows of the second index | the rows keep their order; every row is joined, or a 429 says that memory is short (vNEXT) |
+
+| PPL: a pattern that does not compile, a trend of a text | a 500 | a 400 with the reason (vNEXT) |
+
 | Workload groups | need a plugin that the default distribution lacks; `memory` is a share of the Java heap; `total_completions` counts one for each shard; a body without a name or limits is a 500 | [built in](../../guides/sharing-a-node/); a share of the node's memory; one for each node's part of a search; a 400 (25.8.0) |
 | Rules of workload groups | hold after up to 5 seconds; without the security plugin `principal` is refused, and with it turned off no rule holds | hold at once; without security, a rule with `principal` fits no search and the others work (25.8.0) |
 | Query insights | keeps the top searches of each day in an index; one entry per shard in `task_resource_usages`; `grouping`, `exporter` and live queries | keeps the last two windows in memory; one entry per node; the time of a search is not split into phases (25.8.0) |

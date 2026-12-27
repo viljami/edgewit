@@ -1,10 +1,15 @@
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::Table;
 use crate::{
     mapping::{FieldType, Mappings},
-    ppl::{field_not_found, parser::parse},
-    sql::rows::Column,
+    ppl::{
+        command::Command,
+        field_not_found,
+        parser::{Query, parse},
+    },
+    sql::{SqlError, rows::Column},
 };
 
 fn table() -> Table {
@@ -23,7 +28,7 @@ fn table() -> Table {
     )
 }
 
-fn after(query: &str) -> Result<(Vec<String>, Vec<Vec<Value>>), crate::sql::SqlError> {
+fn after(query: &str) -> Result<(Vec<String>, Vec<Vec<Value>>), SqlError> {
     let commands = parse(&format!("source=a | {query}"))
         .unwrap_or_else(|error| panic!("{error:?}"))
         .commands;
@@ -122,4 +127,167 @@ fn a_name_that_is_taken_gets_a_number() {
             vec![vec![json!(1), json!("a"), json!("a"), json!("a")]]
         ))
     );
+}
+
+/// Five rows with numbers, texts and an object, each field missing somewhere.
+fn five() -> Table {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "id": {"type": "integer"}, "n": {"type": "long"}, "p": {"type": "double"}, "k": {"type": "keyword"},
+        "t": {"type": "text"}, "ts": {"type": "date"}, "b": {"type": "boolean"},
+        "o": {"properties": {"a": {"type": "long"}, "c": {"type": "keyword"}}},
+    }}))
+    .unwrap_or_default();
+    Table::of_sources(
+        &mappings,
+        &[
+            json!({"_id": "1", "id": 1, "n": 5, "p": 1.5, "k": "red", "t": "GET /a?x=1 200",
+                   "ts": "2024-01-01T10:00:00Z", "b": true, "o": {"a": 1, "c": "x"}}),
+            json!({"_id": "2", "id": 2, "p": 2.25, "k": "blue", "t": "POST /b 404",
+                   "ts": "2024-01-02T10:00:00Z", "b": false, "o": {"a": 2}}),
+            json!({"_id": "3", "id": 3, "n": 7, "k": "red", "t": "GET /c 500",
+                   "ts": "2024-01-03T10:00:00Z", "o": {"c": "y"}}),
+            json!({"_id": "4", "id": 4, "n": 1, "p": 4.0, "t": "nothing here",
+                   "ts": "2024-01-04T10:00:00Z", "b": true}),
+            json!({"_id": "5", "id": 5, "n": 9, "p": 0.5, "k": "blue",
+                   "ts": "2024-01-05T10:00:00Z", "b": false, "o": {"a": 5, "c": "z"}}),
+        ],
+    )
+}
+
+/// The rows of the index `name`: the five, or few that go with them.
+fn index(name: &str) -> Table {
+    let (properties, sources) = match name {
+        "colors" => (
+            json!({"k": {"type": "keyword"}, "hex": {"type": "keyword"}, "n": {"type": "long"},
+                   "id": {"type": "integer"}, "w": {"type": "double"}}),
+            vec![
+                json!({"k": "red", "hex": "f00", "n": 100, "id": 1, "w": 1.5}),
+                json!({"k": "red", "hex": "e00", "n": 101, "id": 2}),
+                json!({"k": "green", "hex": "0f0", "n": 102, "id": 3, "w": 2.5}),
+                json!({"hex": "000", "n": 1, "id": 4}),
+            ],
+        ),
+        "numbers" => (
+            json!({"k": {"type": "long"}, "z": {"type": "keyword"}, "id": {"type": "integer"}}),
+            vec![
+                json!({"k": 7, "z": "a", "id": 1}),
+                json!({"k": 8, "z": "b", "id": 9}),
+            ],
+        ),
+        "first" => (
+            json!({"@timestamp": {"type": "date"}, "v": {"type": "long"}}),
+            vec![
+                json!({"@timestamp": "2024-01-01T10:00:00Z", "v": 1}),
+                json!({"@timestamp": "2024-01-03T10:00:00Z", "v": 3}),
+            ],
+        ),
+        "second" => (
+            json!({"@timestamp": {"type": "date"}, "v": {"type": "long"}, "u": {"type": "keyword"}}),
+            vec![
+                json!({"@timestamp": "2024-01-02T10:00:00Z", "v": 2, "u": "x"}),
+                json!({"v": 4, "u": "y"}),
+            ],
+        ),
+        _ => return five(),
+    };
+    let mappings = Mappings::parse(&json!({ "properties": properties })).unwrap_or_default();
+    let sources: Vec<Value> = sources
+        .into_iter()
+        .zip(1..)
+        .map(|(mut source, id)| {
+            source["_id"] = id.to_string().into();
+            source
+        })
+        .collect();
+    Table::of_sources(&mappings, &sources)
+}
+
+/// The rows of `query`, each search read whole.
+fn answer(query: &Query) -> Result<Table, SqlError> {
+    let mut table = if query.index.is_empty() {
+        Table::empty()
+    } else {
+        index(&query.index).called(&query.index)
+    };
+    if let Some(alias) = &query.alias {
+        table = table.called(alias);
+    }
+    let filter = query.filter.clone().map(Command::Where);
+    after_all(table, &filter.into_iter().collect::<Vec<_>>())
+        .and_then(|table| after_all(table, &query.commands))
+}
+
+fn after_all(mut table: Table, commands: &[Command]) -> Result<Table, SqlError> {
+    for command in commands {
+        let mut found = Vec::new();
+        if let Command::AppendPipe(inner) = command {
+            found.push(after_all(table.clone(), inner)?);
+        }
+        for search in command.searches() {
+            found.push(answer(search)?);
+        }
+        table = table.step(command.clone(), found)?;
+    }
+    Ok(table)
+}
+
+/// The names of the columns and the rows of `query`, which may leave out the source of the five rows, or the error's
+/// kind and details.
+fn shown(query: &str) -> String {
+    let starts = ["source=", "|", "multisearch", "union"];
+    let query = if starts.iter().any(|start| query.starts_with(start)) {
+        query.to_owned()
+    } else {
+        format!("source=a | {query}")
+    };
+    match parse(&query).and_then(|query| answer(&query)) {
+        Ok(done) => {
+            let names: Vec<&str> = done
+                .columns
+                .iter()
+                .map(|column| column.name.as_str())
+                .collect();
+            format!(
+                "{} {}",
+                names.join(","),
+                Value::from(done.rows().into_iter().map(Value::from).collect::<Vec<_>>())
+            )
+        }
+        Err(error) => format!("{}: {}", error.kind, error.details),
+    }
+}
+
+/// Compares what each of `cases` shows with what it should.
+pub fn check(cases: &[(&str, &str)]) {
+    let wrong: Vec<_> = cases
+        .iter()
+        .map(|(query, expected)| (*query, *expected, shown(query)))
+        .filter(|(_, expected, found)| expected != found)
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[rstest]
+#[case::a_longer_number("fields n, p | fillnull with 0.5", &["DOUBLE", "DOUBLE"])]
+#[case::the_same_type("fields b | fillnull with true", &["BOOLEAN"])]
+#[case::a_shorter_number("fields n, p | fillnull with 1", &["LONG", "DOUBLE"])]
+#[case::a_date_is_a_text("fields ts | fillnull with 'x'", &["STRING"])]
+#[case::whole_sums("fields id, k | addcoltotals", &["LONG", "STRING"])]
+#[case::sums("fields id, p | addtotals", &["INTEGER", "DOUBLE", "DOUBLE"])]
+#[case::averages("fields id | trendline sma(2, id)", &["INTEGER", "DOUBLE"])]
+#[case::lists("fields id, t | rex field=t '(?<a>.)' max_match=2", &["INTEGER", "STRING", "ARRAY"])]
+#[case::texts("fields id | transpose 1", &["STRING", "STRING"])]
+fn a_command_gives_its_columns_types(#[case] commands: &str, #[case] expected: &[&str]) {
+    let query =
+        parse(&format!("source=a | {commands}")).unwrap_or_else(|error| panic!("{error:?}"));
+    let done = five()
+        .apply(&query.commands)
+        .unwrap_or_else(|error| panic!("{error:?}"));
+    let kinds: Vec<_> = done
+        .columns
+        .iter()
+        .map(|column| column.kind.core())
+        .collect();
+
+    assert_eq!(kinds, expected);
 }

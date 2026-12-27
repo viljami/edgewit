@@ -1,0 +1,247 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_searches.rs
+expression: "answers.join(\"\\n\").replace(&prefix, \"\")"
+---
+source=rows | fields id, k | append [source=colors | fields id, k]
+    id,k
+    int,string [[1,"red"],[2,"blue"],[3,"red"],[4,null],[5,"blue"],[1,"red"],[2,"red"],[3,"green"],[4,null]]
+source=rows | fields id, k | append [source=colors | fields id, hex]
+    id,k,hex
+    int,string,string [[1,"red",null],[2,"blue",null],[3,"red",null],[4,null,null],[5,"blue",null],[1,null,"f00"],[2,null,"e00"],[3,null,"0f0"],[4,null,"000"]]
+source=rows | fields id, k | append [ | fields id, hex]
+    id,k
+    int,string [[1,"red"],[2,"blue"],[3,"red"],[4,null],[5,"blue"]]
+source=rows | fields id, k | append [ ]
+    id,k
+    int,string [[1,"red"],[2,"blue"],[3,"red"],[4,null],[5,"blue"]]
+source=rows | fields id, k | append [source=colors]
+    id,k,hex,n,w
+    int,string,string,bigint,double [[1,"red",null,null,null],[2,"blue",null,null,null],[3,"red",null,null,null],[4,null,null,null,null],[5,"blue",null,null,null],[1,"red","f00",100,1.5],[2,"red","e00",101,null],[3,"green","0f0",102,2.5],[4,null,"000",1,null]]
+source=rows | fields id, k | append [source=numbers | fields id, k]
+    
+    400 "IllegalArgumentException" "Unable to process column 'k' due to incompatible types: 'VARCHAR' and 'BIGINT'" "Unable to process column 'k' due to incompatible types: 'VARCHAR' and 'BIGINT'"
+source=rows | fields id, k | append [source=numbers | fields k]
+    
+    400 "IllegalArgumentException" "Unable to process column 'k' due to incompatible types: 'VARCHAR' and 'BIGINT'" "Unable to process column 'k' due to incompatible types: 'VARCHAR' and 'BIGINT'"
+source=rows | fields id, n | append [source=colors | fields w | rename w as n]
+    
+    400 "IllegalArgumentException" "Unable to process column 'n' due to incompatible types: 'BIGINT' and 'DOUBLE'" "Unable to process column 'n' due to incompatible types: 'BIGINT' and 'DOUBLE'"
+source=rows | fields id, n | append [source=colors | fields zz]
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=rows | fields id, n | append [source=colors | where id > 99 | fields n]
+    id,n
+    int,bigint [[1,5],[2,null],[3,7],[4,1],[5,9]]
+source=rows | stats count() as c by k | append [source=colors | stats sum(n) as s by k]
+    c,k,s
+    bigint,string,bigint [[1,null,null],[2,"blue",null],[2,"red",null],[null,null,1],[null,"green",102],[null,"red",201]]
+source=rows | stats count() as c by k | append [source=colors | stats count() as c]
+    c,k
+    bigint,string [[1,null],[2,"blue"],[2,"red"],[4,null]]
+source=rows | fields id | append [source=colors | fields id | append [source=numbers | fields id]]
+    id
+    int [[1],[2],[3],[4],[5],[1],[2],[3],[4],[1],[9]]
+source=rows | sort - id | fields id | append [source=colors | sort - id | fields id] | head 7
+    id
+    int [[5],[4],[3],[2],[1],[4],[3]]
+source=rows | fields id | append [source=colors | fields id] | where id < 3
+    id
+    int [[1],[2],[1],[2]]
+source=rows | fields id | append [source=colors | fields id] | stats count() by id
+    count(),id
+    bigint,int [[2,1],[2,2],[2,3],[2,4],[1,5]]
+source=rows | append [source=colors] | head 6
+    p,b,t,id,k,n,o,ts,hex,w
+    double,boolean,string,int,string,bigint,struct,timestamp,string,double [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00",null,null],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00",null,null],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00",null,null],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00",null,null],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00",null,null],[null,null,null,1,"red",100,null,null,"f00",1.5]]
+source=rows | fields id, k | appendpipe [stats count() as c by k]
+    id,k,c
+    int,string,bigint [[1,"red",null],[2,"blue",null],[3,"red",null],[4,null,null],[5,"blue",null],[null,null,1],[null,"blue",2],[null,"red",2]]
+source=rows | fields id, k | appendpipe [stats sum(id) as id]
+    
+    400 "IllegalArgumentException" "Unable to process column 'id' due to incompatible types: 'INTEGER' and 'BIGINT'" "Unable to process column 'id' due to incompatible types: 'INTEGER' and 'BIGINT'"
+source=rows | fields id, k | appendpipe [where id > 3]
+    id,k
+    int,string [[1,"red"],[2,"blue"],[3,"red"],[4,null],[5,"blue"],[4,null],[5,"blue"]]
+source=rows | fields id, k | appendpipe [stats count() as c | appendpipe [eval c = c + 1]]
+    id,k,c
+    int,string,bigint [[1,"red",null],[2,"blue",null],[3,"red",null],[4,null,null],[5,"blue",null],[null,null,5],[null,null,6]]
+source=rows | fields id, k | appendpipe [append [source=colors | fields id]]
+    id,k
+    int,string [[1,"red"],[2,"blue"],[3,"red"],[4,null],[5,"blue"],[1,"red"],[2,"blue"],[3,"red"],[4,null],[5,"blue"],[1,null],[2,null],[3,null],[4,null]]
+source=rows | fields id, k | appendcol [fields n]
+    id,k,n
+    int,string,bigint [[1,"red",5],[2,"blue",null],[3,"red",7],[4,null,1],[5,"blue",9]]
+source=rows | fields id, k | appendcol [stats count() by k]
+    id,k,count()
+    int,string,bigint [[1,"red",1],[2,"blue",2],[3,"red",2],[4,null,null],[5,"blue",null]]
+source=rows | fields id, k | appendcol [stats count() as c by k]
+    id,k,c
+    int,string,bigint [[1,"red",1],[2,"blue",2],[3,"red",2],[4,null,null],[5,"blue",null]]
+source=rows | fields id, k | appendcol [stats count() as c by k | fields c]
+    id,k,c
+    int,string,bigint [[1,"red",1],[2,"blue",2],[3,"red",2],[4,null,null],[5,"blue",null]]
+source=rows | fields id, k | appendcol override=true [stats count() as c by k]
+    id,k,c
+    int,string,bigint [[1,null,1],[2,"blue",2],[3,"red",2],[4,null,null],[5,"blue",null]]
+source=rows | fields id, k | appendcol override=false [fields k]
+    id,k
+    int,string [[1,"red"],[2,"blue"],[3,"red"],[4,null],[5,"blue"]]
+source=rows | fields id, k | appendcol override=true [fields k | head 2]
+    id,k
+    int,string [[1,"red"],[2,"blue"],[3,"red"],[4,null],[5,"blue"]]
+source=rows | stats count() as c by k | appendcol [stats avg(n) as a by k]
+    c,k,a
+    bigint,string,double [[1,null,1.0],[2,"blue",9.0],[2,"red",6.0]]
+source=rows | stats count() as c by k | appendcol [stats avg(n) as a by k | fields a]
+    c,k,a
+    bigint,string,double [[1,null,1.0],[2,"blue",9.0],[2,"red",6.0]]
+source=rows | head 2 | fields id | appendcol [fields n]
+    id,n
+    int,bigint [[1,5],[2,null],[null,7],[null,1],[null,9]]
+source=rows | where id > 3 | fields id | appendcol [fields n]
+    id,n
+    int,bigint [[4,5],[5,null],[null,7],[null,1],[null,9]]
+source=rows | fields id | appendcol [where n > 5 | fields n]
+    id,n
+    int,bigint [[1,7],[2,9],[3,null],[4,null],[5,null]]
+source=rows | fields id | appendcol [fields zz]
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=rows | fields id | appendcol override=true [fields id | sort - id]
+    id
+    int [[5],[4],[3],[2],[1]]
+source=rows | fields id | sort - id | appendcol [sort - n | fields n]
+    id,n
+    int,bigint [[5,9],[4,7],[3,5],[2,1],[1,null]]
+| multisearch [source=rows | fields id] [source=colors | fields id]
+    id
+    int [[1],[2],[3],[4],[5],[1],[2],[3],[4]]
+| multisearch [search source=rows | fields id, k] [source=colors | fields id, hex]
+    id,k,hex
+    int,string,string [[1,"red",null],[2,"blue",null],[3,"red",null],[4,null,null],[5,"blue",null],[1,null,"f00"],[2,null,"e00"],[3,null,"0f0"],[4,null,"000"]]
+| multisearch [source=rows | fields id]
+    
+    400 "SyntaxCheckException" "Invalid Query" "Multisearch command requires at least two subsearches. Provided: 1"
+| multisearch [source=first] [source=second]
+    v,@timestamp,u
+    bigint,timestamp,string [[4,null,"y"],[3,"2024-01-03 10:00:00",null],[2,"2024-01-02 10:00:00","x"],[1,"2024-01-01 10:00:00",null]]
+| multisearch [source=first] [source=second] | head 2
+    v,@timestamp,u
+    bigint,timestamp,string [[4,null,"y"],[3,"2024-01-03 10:00:00",null]]
+| multisearch [source=first] [source=second] | stats count() as c
+    c
+    bigint [[4]]
+| multisearch [source=first | fields v] [source=second | fields v]
+    v
+    bigint [[1],[3],[2],[4]]
+| multisearch [source=rows | fields id, k] [source=numbers | fields id, k]
+    
+    400 "IllegalArgumentException" "Unable to process column 'k' due to incompatible types: 'VARCHAR' and 'BIGINT'" "Unable to process column 'k' due to incompatible types: 'VARCHAR' and 'BIGINT'"
+multisearch [source=rows | fields id] [source=colors | fields id]
+    id
+    int [[1],[2],[3],[4],[5],[1],[2],[3],[4]]
+source=rows | fields id | union [source=colors | fields id]
+    id
+    int [[1],[2],[3],[4],[5],[1],[2],[3],[4]]
+source=rows | fields id | union colors
+    id,hex,k,n,w
+    int,string,string,bigint,double [[1,null,null,null,null],[2,null,null,null,null],[3,null,null,null,null],[4,null,null,null,null],[5,null,null,null,null],[1,"f00","red",100,1.5],[2,"e00","red",101,null],[3,"0f0","green",102,2.5],[4,"000",null,1,null]]
+source=rows | fields id | union colors, numbers
+    id,hex,k,n,w,z
+    int,string,string,bigint,double,string [[1,null,null,null,null,null],[2,null,null,null,null,null],[3,null,null,null,null,null],[4,null,null,null,null,null],[5,null,null,null,null,null],[1,"f00","red",100,1.5,null],[2,"e00","red",101,null,null],[3,"0f0","green",102,2.5,null],[4,"000",null,1,null,null],[1,null,"7",null,null,"a"],[9,null,"8",null,null,"b"]]
+source=rows | fields id | union [source=colors | fields id], [source=numbers | fields id]
+    id
+    int [[1],[2],[3],[4],[5],[1],[2],[3],[4],[1],[9]]
+source=rows | fields id | union [source=colors | fields id] [source=numbers | fields id]
+    id
+    int [[1],[2],[3],[4],[5],[1],[2],[3],[4],[1],[9]]
+source=rows | fields id | union maxout=6 [source=colors | fields id]
+    id
+    int [[1],[2],[3],[4],[5],[1]]
+source=rows | fields id | union maxout=0 [source=colors | fields id]
+    id
+    int []
+source=rows | fields id, k | union [source=numbers | fields id, k]
+    id,k
+    int,string [[1,"red"],[2,"blue"],[3,"red"],[4,null],[5,"blue"],[1,"7"],[9,"8"]]
+source=rows | fields id | union [source=colors | fields hex]
+    id,hex
+    int,string [[1,null],[2,null],[3,null],[4,null],[5,null],[null,"f00"],[null,"e00"],[null,"0f0"],[null,"000"]]
+union colors, numbers
+    hex,id,k,n,w,z
+    string,int,string,bigint,double,string [["f00",1,"red",100,1.5,null],["e00",2,"red",101,null,null],["0f0",3,"green",102,2.5,null],["000",4,null,1,null,null],[null,1,"7",null,null,"a"],[null,9,"8",null,null,"b"]]
+| union colors, numbers
+    hex,id,k,n,w,z
+    string,int,string,bigint,double,string [["f00",1,"red",100,1.5,null],["e00",2,"red",101,null,null],["0f0",3,"green",102,2.5,null],["000",4,null,1,null,null],[null,1,"7",null,null,"a"],[null,9,"8",null,null,"b"]]
+| union [source=colors | fields id], [source=numbers | fields id]
+    id
+    int [[1],[2],[3],[4],[1],[9]]
+| union colors
+    
+    400 "IllegalArgumentException" "Union command requires at least two datasets. Provided: 1" "Union command requires at least two datasets. Provided: 1"
+| union first, second
+    v,@timestamp,u
+    bigint,timestamp,string [[1,"2024-01-01 10:00:00",null],[3,"2024-01-03 10:00:00",null],[2,"2024-01-02 10:00:00","x"],[4,null,"y"]]
+source=rows | fields id | union zz
+    
+    404 "IndexNotFoundException" "no such index [zz]" "no such index [zz]"
+source=rows id > 3 | fields id | appendcol [fields n]
+    id,n
+    int,bigint [[4,5],[5,null],[null,7],[null,1],[null,9]]
+source=rows as a | fields a.id
+    id
+    int [[1],[2],[3],[4],[5]]
+source=rows | fields rows.id
+    id
+    int [[1],[2],[3],[4],[5]]
+source=rows as a | where a.id > 3 | stats sum(a.n) by a.k
+    sum(a.n),a.k
+    bigint,string [[1,null],[9,"blue"]]
+source=rows | fields id, ts | append [source=colors | rename k as ts | fields ts]
+    id,ts
+    int,string [[1,"2024-01-01 10:00:00"],[2,"2024-01-02 10:00:00"],[3,"2024-01-03 10:00:00"],[4,"2024-01-04 10:00:00"],[5,"2024-01-05 10:00:00"],[null,"red"],[null,"red"],[null,"green"],[null,null]]
+source=rows | fields id | union [source=rows | fields ts | rename ts as id]
+    id
+    string [["1"],["2"],["3"],["4"],["5"],["2024-01-01 10:00:00"],["2024-01-02 10:00:00"],["2024-01-03 10:00:00"],["2024-01-04 10:00:00"],["2024-01-05 10:00:00"]]
+source=rows | fields b | union [source=rows | fields n | rename n as b]
+    b
+    string [["TRUE"],["FALSE"],[null],["TRUE"],["FALSE"],["5"],[null],["7"],["1"],["9"]]
+source=rows | fields b | union [source=colors | fields k | rename k as b]
+    b
+    string [["TRUE"],["FALSE"],[null],["TRUE"],["FALSE"],["red"],["red"],["green"],[null]]
+source=rows | fields p | union [source=colors | fields k | rename k as p]
+    p
+    string [["1.5"],["2.25"],[null],["4.0"],["0.5"],["red"],["red"],["green"],[null]]
+source=rows | fields n | union [source=rows | fields id | rename id as n]
+    n
+    bigint [[5],[null],[7],[1],[9],[1],[2],[3],[4],[5]]
+source=rows | fields id | union [source=colors | eval id = null | fields id]
+    
+    400 "IllegalArgumentException" "Field [null] not found." "Field [null] not found."
+source=rows | fields id | append [source=colors | eval id = null | fields id]
+    
+    400 "IllegalArgumentException" "Field [null] not found." "Field [null] not found."
+source=rows | fields id, k | appendpipe [ | stats count()]
+    id,k,count()
+    int,string,bigint [[1,"red",null],[2,"blue",null],[3,"red",null],[4,null,null],[5,"blue",null],[null,null,5]]
+source=rows | head 1 | fields id | appendcol [stats count() as id]
+    id
+    int [[1]]
+source=rows | head 1 | fields id | appendcol override=true [stats count() as id]
+    id
+    bigint [[5]]
+| union colors [source=numbers]
+    hex,id,k,n,w,z
+    string,int,string,bigint,double,string [["f00",1,"red",100,1.5,null],["e00",2,"red",101,null,null],["0f0",3,"green",102,2.5,null],["000",4,null,1,null,null],[null,1,"7",null,null,"a"],[null,9,"8",null,null,"b"]]
+| union maxout=2 colors, numbers
+    hex,id,k,n,w,z
+    string,int,string,bigint,double,string [["f00",1,"red",100,1.5,null],["e00",2,"red",101,null,null]]
+| multisearch [source=first] [source=second] | reverse
+    v,@timestamp,u
+    bigint,timestamp,string [[1,"2024-01-01 10:00:00",null],[2,"2024-01-02 10:00:00","x"],[3,"2024-01-03 10:00:00",null],[4,null,"y"]]
+source=rows | fields id | append [source=colors | fields id] | reverse
+    id
+    int [[1],[2],[3],[4],[5],[1],[2],[3],[4]]
+source=rows | sort id | fields id | append [source=colors | fields id] | reverse
+    id
+    int [[1],[2],[3],[4],[5],[1],[2],[3],[4]]

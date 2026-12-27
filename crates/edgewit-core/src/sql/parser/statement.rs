@@ -285,6 +285,18 @@ pub struct Order {
     pub nulls_first: bool,
 }
 
+impl Order {
+    /// The other way around, rows without the field included.
+    #[must_use]
+    pub fn reversed(&self) -> Self {
+        Self {
+            ascending: !self.ascending,
+            nulls_first: !self.nulls_first,
+            ..self.clone()
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Op {
     Eq,

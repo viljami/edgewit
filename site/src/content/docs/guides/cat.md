@@ -88,3 +88,19 @@ They take the parameters above. `s` sorts the rows of a page, and `format=json` 
 | Which snapshots are there? | `_cat/snapshots/my-backups?v&s=end_epoch:desc` |
 
 All of the `_cat` APIs are in the [compatibility tables](../../reference/compatibility/).
+
+## Disk space that points in time hold
+
+Deleted documents and merged segments leave the disk when no open [point in time](../../reference/compatibility/) reads them any more.
+`_cat/pit_segments` lists what is still held, for all points in time or for the ones you name (vNEXT):
+
+```bash
+curl "http://localhost:9200/_cat/pit_segments/_all?v&h=index,shard,prirep,segment,docs.count,size"
+# index shard prirep segment docs.count   size
+# logs  0     p      _0            1200 88.4kb
+
+curl "http://localhost:9200/_cat/pit_segments?v" -H 'content-type: application/json' \
+  -d '{"pit_id": ["ZWRnZXdpdC1waXQ6MQ"]}'
+```
+
+`DELETE /_search/point_in_time/_all` lets go of them.

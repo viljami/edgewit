@@ -2,7 +2,7 @@
 //! counted by the search.
 
 use crate::{
-    ppl::{field_not_found, parser::Command},
+    ppl::{command::Command, field_not_found},
     sql::{
         SqlError,
         expression::{Expr, Join},
@@ -46,7 +46,7 @@ impl Scope {
                     self.put(name, expr);
                 }
             }
-            Command::Rename(pairs) => {
+            Command::Rename(pairs) if !pairs.iter().any(|(from, _)| from.contains('*')) => {
                 for (from, to) in pairs {
                     let expr = self.on_index(&Expr::Field(from.clone()))?;
                     self.set.retain(|(name, _)| name != from);
@@ -60,7 +60,7 @@ impl Scope {
             Command::Fields {
                 exclude: false,
                 names,
-            } => {
+            } if !names.iter().any(|name| name.contains('*')) => {
                 for name in names {
                     self.on_index(&Expr::Field(name.clone()))?;
                 }

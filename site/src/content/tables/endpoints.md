@@ -29,9 +29,9 @@
 
 | `GET /_remote/info` | Remote clusters set in `cluster.remote.<alias>.*` (`seeds`, `mode`, `proxy_address`, `skip_unavailable`) and whether each answers; a remote is another Edgewit cluster, reached at its transport (3.45.0) |
 
-| `_plugins/_replication/{index}/_start`, `_pause`, `_resume`, `_stop`, `_status` | Cross-cluster replication in a cluster: a read-only follower index replays its leader on a remote cluster, with the plugin's states, block and errors. Leaders of any size (3.45.0) |
+| `_plugins/_replication/{index}/_start`, `_pause`, `_resume`, `_stop`, `_status`, `_update` | Cross-cluster replication in a cluster: a read-only follower index replays its leader on a remote cluster, with the plugin's states, block and errors. Leaders of any size (3.45.0); a follower's own `settings` in `_start` and `_update` (vNEXT) |
 
-| `_plugins/_replication/_autofollow`, `autofollow_stats` | Auto-follow rules in a cluster: a follower for every leader index a pattern matches, named by `follower_index_pattern`, with the plugin's validation and stats. A rule's `settings` is not applied (3.45.0) |
+| `_plugins/_replication/_autofollow`, `autofollow_stats` | Auto-follow rules in a cluster: a follower for every leader index a pattern matches, named by `follower_index_pattern`, with the plugin's validation and stats. (3.45.0); a rule's `settings` go to its followers (vNEXT) |
 
 | `_plugins/_replication/follower_stats`, `leader_stats` | The plugin's replication stats: followers by state and their counts on the cluster manager, leader counts summed over every node. Counted in memory; translog and throttle counts are 0 (3.45.0) |
 
@@ -42,6 +42,8 @@
 | `PUT`, `GET`, `DELETE /_cluster/routing/awareness/{attribute}/weights`, `DELETE /_cluster/routing/awareness/weights` | [The share of the searches each zone gets](../../guides/clustering/#share-searches-between-zones) (11.0.0) |
 
 | `PUT /_cluster/decommission/awareness/{attribute}/{value}`, `GET /_cluster/decommission/awareness/{attribute}/_status`, `DELETE /_cluster/decommission/awareness` | [Take a zone out of service](../../guides/clustering/#take-a-zone-out-of-service) and bring it back, with `delay_timeout` and `no_delay` (11.0.0) |
+
+| `GET /_cluster/deployment`, `GET /_cluster/deployment/{deployment_id}`, `POST /_cluster/deployment/{deployment_id}/{action}` | [Move the primaries off the nodes](../../guides/clustering/#replace-nodes) that you are about to stop: `drain` and `finish` (vNEXT) |
 
 | `POST /_cluster/reroute` | `move`, `cancel`, `allocate_replica`, `allocate_stale_primary` and `allocate_empty_primary`, with `dry_run` and `explain` |
 
@@ -78,6 +80,8 @@
 
 | `POST [/{index}]/_flush`, `/_flush/synced` (25.2.0), `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
 
+| `GET`, `POST [/{index}]/_upgrade` | What an older version wrote: nothing, because Edgewit reads its segments as they are. `POST` commits, and names the version of each index (vNEXT) |
+
 | `GET [/{index}]/_segments`, `/_shard_stores` | The segments of each shard copy; the nodes that hold the copies of shards that are not `green`, or of all with `status=all` (14.1.0) |
 
 | `GET`, `POST [/{index}]/_search_shards` | The shard copies a search reads, for a `preference`, a `routing` (14.1.0) and a `slice` (23.10.0) |
@@ -88,11 +92,11 @@
 
 | `PUT`, `GET [/{index}]/_settings`, `GET [/{index}]/_settings/{name}`, `GET /{index}/_setting/{name}` (25.2.0) | Get and change index settings, with `flat_settings`; without an index, those of every index (14.11.0) |
 
-| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) and [aggregates](../../guides/sql/#groups), with `DISTINCT`, `WHERE`, `GROUP BY`, `HAVING` and `ORDER BY` on fields and expressions, [`JOIN`](../../guides/sql/#joins) and [subqueries](../../guides/sql/#subqueries), `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
+| `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) and [aggregates](../../guides/sql/#groups), with `DISTINCT`, `WHERE`, `GROUP BY`, `HAVING` and `ORDER BY` on fields and expressions, [full-text functions](../../guides/sql/#search-the-text) such as `match`, `_score` and `highlight` (vNEXT), [`JOIN`](../../guides/sql/#joins) and [subqueries](../../guides/sql/#subqueries), `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
 
 | `POST /_plugins/_sql/close` | Frees a cursor that `fetch_size` opened |
 
-| `POST /_plugins/_ppl` | PPL `source=` with `where`, `fields`, `sort`, `head`, `rename`, `stats ... by` with [`span`](../../guides/sql/#groups), `eval`, `dedup`, `top` and `rare`, answered in `jdbc`, `csv` or `raw` |
+| `POST /_plugins/_ppl` | PPL `source=` with `where`, also with [full-text functions](../../guides/sql/#search-the-text) (vNEXT), `fields`, `sort`, `head`, `rename`, `stats ... by` with [`span`](../../guides/sql/#groups), `eval`, `dedup`, `top`, `rare` and [21 more commands](../../guides/ppl/) (vNEXT), `join` among them, answered in `jdbc`, `csv` or `raw` |
 
 | `POST /_plugins/_sql/_explain`, `/_plugins/_ppl/_explain` | [What a statement searches](../../guides/sql/#see-what-a-statement-does), and what is done with the hits (25.6.0) |
 
@@ -164,6 +168,10 @@
 
 | `GET /_snapshot/{repository}/{snapshot}/{index}/_status` | The status of some indices of a snapshot (25.5.0) |
 
+| `GET /_cat/pit_segments[/_all]` | [The segments that points in time hold](../../guides/cat/#disk-space-that-points-in-time-hold) (vNEXT) |
+
+| `POST /_blockcache/prune` | Names the `warm` nodes; none has the cache that a plugin of OpenSearch brings (vNEXT) |
+
 | `POST /_filecache/prune` | [Empty the cache](../../guides/backups/) of searchable snapshots (25.5.0) |
 
 | `GET /_dangling`, `POST`, `DELETE /_dangling/{index_uuid}` | An empty list: no index of a node is unknown to its cluster (25.5.0) |
@@ -171,6 +179,8 @@
 | `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `include_global_state`, `index_settings` and `ignore_index_settings`; with `"storage_type": "remote_snapshot"` the index is [searched from the snapshot](../../guides/backups/#search-a-snapshot-without-restoring-it) (7.13.0) |
 
 | `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0), `version`, `version_type`, `op_type` and `require_alias` (23.0.0); an `update` with `_source` answers with its document (22.2.0) |
+
+| `POST`, `PUT [/{index}]/_bulk/stream` | [A `_bulk` that stays open](../../guides/ingestion/#one-request-that-stays-open): each batch is answered while the client still sends, by `batch_size` and `batch_interval` (vNEXT). Needs no plugin |
 
 | `POST [/{index}]/_otlp/v1/metrics` | [OpenTelemetry metrics](../../guides/metrics/), a document for each data point (10.0.0). Not in OpenSearch |
 

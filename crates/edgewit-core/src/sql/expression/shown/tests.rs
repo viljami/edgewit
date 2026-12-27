@@ -22,6 +22,13 @@ use crate::{ppl, sql::parser::select_of};
     "CASE n WHEN 1 THEN 'x' WHEN 2 THEN 'z' END = 'x'",
     r#"=(case n when 1 then "x" when 2 then "z" end, "x")"#
 )]
+#[case::full_text("match(t, 'a', slop=1)", r#"match(t, "a", slop="1")"#)]
+#[case::full_text_of_several("multi_match([t^2, u], 'a')", r#"multi_match([t^2, u], "a")"#)]
+#[case::weighted("score(match(t, 'a'), 2)", r#"score(match(t, "a"), 2)"#)]
+#[case::highlighted(
+    "highlight(t, pre_tags='<b>') = 1",
+    r#"=(highlight(t, pre_tags="<b>"), 1)"#
+)]
 #[case::among_rows("n IN (SELECT n FROM a)", "in(n, subquery())")]
 #[case::exists("EXISTS (SELECT n FROM a)", "exists(subquery())")]
 #[case::one_value("n = (SELECT max(n) FROM a)", "=(n, subquery())")]

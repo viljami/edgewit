@@ -38,6 +38,6 @@ those that exist and those created later.
 
 - A site's new indices reach the central cluster without anyone starting them.
 - Removing a rule leaves its followers replicating; `_stop` ends each one.
-- `settings` in a rule, like in `_start`, is not applied to the followers; the plugin's limit on how many followers
+- `settings` in a rule, like in `_start`, is not applied to the followers (until ADR 0406); the plugin's limit on how many followers
   bootstrap at once is not applied either (each follower is started at once and caught up by the replay loop).
 - The poll interval and retry interval are fixed at the plugin's defaults; their cluster settings are not offered.

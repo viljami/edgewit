@@ -199,6 +199,44 @@ async fn a_point_in_time_is_freed_by_a_user_who_may_free_those_of_its_indices() 
     every.assert_status(StatusCode::FORBIDDEN);
 }
 
+/// As OpenSearch: those of every point in time need a permission on the cluster.
+#[tokio::test]
+async fn the_segments_of_a_point_in_time_are_shown_to_a_user_who_may_see_those_of_its_indices() {
+    let (fixture, login) = restricted_by(&json!({})).await;
+    let server = &fixture.server;
+    admin(server, "PUT", "/secrets/_doc/1?refresh=true", &json!({})).await;
+    let admins = as_user("admin");
+    let mut ids = Vec::new();
+    for index in ["people", "secrets"] {
+        let path = format!("/{index}/_search/point_in_time?keep_alive=1m");
+        let opened: Value = post(server, &admins, &path, &json!({})).await.json();
+        ids.push(opened["pit_id"].clone());
+    }
+    let show = |path: &str, ids: &[Value]| {
+        let request = server.get(&format!("/_cat/pit_segments{path}?h=index"));
+        let request = request.add_header(login.0.clone(), login.1.clone());
+        request.json(&json!({ "pit_id": ids }))
+    };
+
+    let own = show("", &ids[..1]).await;
+    let both = show("", &ids).await;
+    let hidden = show("", &[json!("_all")]).await;
+    let every = show("/_all", &[]).await;
+
+    own.assert_status_ok();
+    let shown = own.text();
+    assert!(
+        !shown.is_empty() && shown.lines().all(|index| index == "people"),
+        "{shown}"
+    );
+    let message =
+        "no permissions for [indices:monitor/point_in_time/segments] and User [name=uhura";
+    for refused in [both, hidden, every] {
+        refused.assert_status(StatusCode::FORBIDDEN);
+        assert!(reason(&refused).starts_with(message), "{}", refused.text());
+    }
+}
+
 #[rstest]
 #[case::documents(own(), json!({"1": whole("kirk", "111"), "3": whole("kirk", "333")}))]
 #[case::fields(json!({"fls": ["~ssn", "~note"]}), json!({"1": {"owner": "kirk"}, "2": {"owner": "spock"}, "3": {"owner": "kirk"}}))]

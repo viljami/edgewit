@@ -48,6 +48,13 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::alias_in_the_body(Method::PUT, "/_alias", Kind::Metadata)]
 #[case::named_alias(Method::POST, "/_aliases/all", Kind::Metadata)]
 #[case::read_aliases(Method::GET, "/_alias/all", Kind::Local)]
+#[case::upgrade(Method::POST, "/_upgrade", Kind::Broadcast)]
+#[case::upgrade_of_an_index(Method::POST, "/logs/_upgrade", Kind::Broadcast)]
+#[case::upgrade_status(Method::GET, "/logs/_upgrade", Kind::Local)]
+#[case::stream(Method::POST, "/_bulk/stream", Kind::Local)]
+#[case::stream_to_an_index(Method::PUT, "/logs/_bulk/stream", Kind::Local)]
+#[case::pit_segments(Method::GET, "/_cat/pit_segments", Kind::Local)]
+#[case::prune_blocks(Method::POST, "/_blockcache/prune", Kind::NodesStats)]
 #[case::synced_flush(Method::POST, "/_flush/synced", Kind::Broadcast)]
 #[case::synced_flush_of_an_index(Method::GET, "/logs/_flush/synced", Kind::Broadcast)]
 #[case::explain_kept(Method::POST, "/_plugins/_ism/explain/logs", Kind::Local)]
@@ -274,6 +281,11 @@ fn document(index: &str, id: &str) -> Kind {
     "/_plugins/_replication/copy/_start",
     Kind::RemoteMetadata
 )]
+#[case::replication_update(
+    Method::PUT,
+    "/_plugins/_replication/copy/_update",
+    Kind::RemoteMetadata
+)]
 #[case::autofollow_add(Method::POST, "/_plugins/_replication/_autofollow", Kind::Metadata)]
 #[case::autofollow_stats(Method::GET, "/_plugins/_replication/autofollow_stats", Kind::Manager)]
 #[case::follower_stats(Method::GET, "/_plugins/_replication/follower_stats", Kind::Manager)]
@@ -281,6 +293,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::replication_status(Method::GET, "/_plugins/_replication/copy/_status", Kind::Local)]
 #[case::sm_explain(Method::GET, "/_plugins/_sm/policies/p/_explain", Kind::Local)]
 #[case::exclude(Method::POST, "/_cluster/voting_config_exclusions", Kind::Metadata)]
+#[case::drain_nodes(Method::POST, "/_cluster/deployment/a/drain", Kind::Metadata)]
+#[case::deployments(Method::GET, "/_cluster/deployment", Kind::Local)]
 #[case::take_a_zone_out(Method::PUT, "/_cluster/decommission/awareness/zone/a", Kind::Metadata)]
 #[case::bring_a_zone_back(Method::DELETE, "/_cluster/decommission/awareness", Kind::Metadata)]
 #[case::read_how_far_it_is(

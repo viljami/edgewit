@@ -400,6 +400,32 @@ A shard with no copy in another zone is out as well until the zone is back, so g
 Most of the cluster-manager-eligible nodes in the other zones have to be running, else the request is refused. With three
 zones of one such node each, start the one that is down before you take another zone out.
 
+## Replace nodes
+
+When you stop a node, its primaries go to replicas elsewhere, and a shard without a replica is gone until the node is back. Move the primaries
+away first (vNEXT). Give each generation of nodes an attribute, such as `node.attr.color: blue`, start the `green` nodes, and
+drain the `blue` ones:
+
+```sh
+curl -XPOST localhost:9200/_cluster/deployment/v2/drain -H 'content-type: application/json' \
+  -d '{"attributes": {"color": "blue"}}'
+curl 'localhost:9200/_cat/shards?v&h=index,shard,prirep,state,node'
+```
+
+- The primaries move one at a time, while the shards are searched and written to. `RELOCATING` marks the one that is on its way.
+- New indices get their primaries on the other nodes. Replicas stay on the drained ones and may still come.
+- A primary needs a node that has no copy of its shard yet. With two nodes and one replica there is none, and it stays. A primary that
+  does not move is explained by `_cluster/allocation/explain`.
+
+Once no `p` is left on the `blue` nodes, stop them, and end the deployment:
+
+```sh
+curl -XPOST localhost:9200/_cluster/deployment/v2/finish
+```
+
+`GET /_cluster/deployment` shows what is being drained. Restarting the nodes of one rack after the other works the same way, with the
+rack as the attribute.
+
 ## What runs where
 
 Every node answers every request. Index and mapping changes run on the cluster manager, and the answer comes once

@@ -164,6 +164,7 @@ async fn poll(context: &Arc<Context>, rule: &Rule) {
                 index: rule.follower(&leader_index),
                 leader_index: leader_index.clone(),
                 user: rule.user.clone(),
+                settings: rule.settings.clone(),
             };
             match start_one(context, &remote, start).await {
                 Ok(()) => started.push(leader_index),

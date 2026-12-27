@@ -189,6 +189,19 @@ async fn what_is_computed_goes_through_the_hits_of_all_shards() {
             json!([[1999], [999]])
         );
 
+        for (query, expected) in [
+            (
+                "source=logs | dedup n | stats count(), max(n)",
+                json!([[MANY, MANY - 1]]),
+            ),
+            (
+                "source=logs | where n < 2 | fields n | lookup logs n replace tag | sort n",
+                json!([[0, "t0"], [1, "t1"]]),
+            ),
+        ] {
+            assert_eq!(rows(&cluster, at, "_ppl", query).await, expected, "{query}");
+        }
+
         let failed = json!({"query": "SELECT n FROM logs WHERE date(concat('x', tag)) > now()"});
         let (status, answer) = ask(&cluster, at, "_sql", failed).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");

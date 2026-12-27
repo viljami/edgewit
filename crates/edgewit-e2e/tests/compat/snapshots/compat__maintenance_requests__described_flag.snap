@@ -1,0 +1,15 @@
+---
+source: crates/edgewit-e2e/tests/compat/maintenance_requests.rs
+expression: answer
+---
+{
+  "settings": {
+    "action.destructive_requires_name": {
+      "default": "false",
+      "dynamic": true,
+      "validation": {
+        "type": "boolean"
+      }
+    }
+  }
+}

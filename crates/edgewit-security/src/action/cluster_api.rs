@@ -6,6 +6,7 @@ use super::{Access, UNCLASSIFIED, cluster};
 pub(super) fn action(method: &str, rest: &[&str]) -> Access {
     let reading = matches!(method, "GET" | "HEAD");
     let action = match rest {
+        ["settings", "_describe"] => "cluster:monitor/settings/describe",
         ["settings"] if reading => "cluster:monitor/state",
         ["settings"] => "cluster:admin/settings/update",
         ["state", ..] => "cluster:monitor/state",
@@ -19,6 +20,8 @@ pub(super) fn action(method: &str, rest: &[&str]) -> Access {
             "DELETE" => "cluster:admin/decommission/awareness/delete",
             _ => "cluster:admin/decommission/awareness/get",
         },
+        ["deployment", ..] if reading => "cluster:monitor/deployment/get",
+        ["deployment", ..] => "cluster:admin/deployment/transition",
         ["routing", "awareness", ..] => match method {
             "PUT" => "cluster:admin/routing/awareness/weights/put",
             "DELETE" => "cluster:admin/routing/awareness/weights/delete",

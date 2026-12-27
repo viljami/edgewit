@@ -1,0 +1,124 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_full_text.rs
+expression: "answers.join(\"\\n\")"
+---
+SELECT id FROM docs WHERE match(t, 'quick fox')
+    integer [[1],[2],[4]]
+SELECT id FROM docs WHERE match(t, 'quick fox', operator='and')
+    integer [[1]]
+SELECT id FROM docs WHERE match(`t`, "quik", fuzziness='AUTO')
+    integer [[1],[2]]
+SELECT id FROM docs WHERE match('t', 'quick')
+    integer [[1],[2]]
+SELECT id FROM docs WHERE t = match_query('quick')
+    integer [[1],[2]]
+SELECT id FROM docs WHERE matchquery(t, 'quick')
+    integer [[1],[2]]
+SELECT id FROM docs WHERE match_query(t, 'quick')
+    integer [[1],[2]]
+SELECT id FROM docs WHERE match_phrase(t, 'quick brown')
+    integer [[1]]
+SELECT id FROM docs WHERE matchphrase(t, 'quick fox', slop=1)
+    integer [[1]]
+SELECT id FROM docs WHERE match_phrase_prefix(t, 'quick br')
+    integer [[1]]
+SELECT id FROM docs WHERE match_bool_prefix(t, 'quick br')
+    integer [[1],[2],[3]]
+SELECT id FROM docs WHERE multi_match([t, u], 'red quick')
+    integer [[1],[2],[4]]
+SELECT id FROM docs WHERE multi_match(['t' ^ 2, "u" 3.5], 'red', type='phrase')
+    integer [[1],[4]]
+SELECT id FROM docs WHERE multimatch(['t'], 'fox')
+    integer [[1],[4]]
+SELECT id FROM docs WHERE multi_match(query='red', fields='t,u')
+    integer [[1],[4]]
+SELECT id FROM docs WHERE simple_query_string([t, u], 'fox -red')
+    integer [[1],[2],[3],[4]]
+SELECT id FROM docs WHERE simple_query_string(['*'], 'fox | apple', default_operator='and')
+    integer [[1],[2],[4]]
+SELECT id FROM docs WHERE query_string([t], 'quick AND fox')
+    integer [[1]]
+SELECT id FROM docs WHERE query_string(['t', 'u' ^ 2], 'quick OR sky')
+    integer [[1],[2],[3],[4]]
+SELECT id FROM docs WHERE query('t:quick AND u:red')
+    integer [[1]]
+SELECT id FROM docs WHERE wildcard_query(k, 'a%')
+    integer [[1],[2],[3]]
+SELECT id FROM docs WHERE wildcardquery(k, 'a_b')
+    integer [[1],[2]]
+SELECT id FROM docs WHERE wildcard_query(k, 'a\_b')
+    integer [[1]]
+SELECT id FROM docs WHERE wildcard_query(k, 'a*')
+    integer [[1],[2],[3]]
+SELECT id FROM docs WHERE k = wildcard_query('a*')
+    integer [[1],[2],[3]]
+SELECT id FROM docs WHERE NOT match(t, 'quick')
+    integer [[3],[4]]
+SELECT id FROM docs WHERE match(t, 'quick') AND id > 1
+    integer [[2]]
+SELECT id FROM docs WHERE match(t, 'quick') OR upper(k) = 'XYZ'
+    integer [[1],[2],[4]]
+SELECT id FROM docs WHERE match(t, 'quick') AND upper(k) = 'AXB'
+    integer [[2]]
+SELECT id FROM docs WHERE match(id, 3)
+    integer [[3]]
+SELECT id FROM docs WHERE multi_match([zz], 'quick')
+    integer []
+SELECT id FROM docs WHERE multi_match([], 'quick')
+    integer [[1],[2]]
+SELECT id FROM docs WHERE simple_query_string([t], 'quick', flags='NONE|OR')
+    integer [[1],[2]]
+SELECT id FROM docs WHERE score_query(match(t, 'fox'))
+    integer [[1],[4]]
+SELECT count(*) FROM docs WHERE match(t, 'fox')
+    long [[2]]
+SELECT k, count(*) FROM docs WHERE match(t, 'fox') GROUP BY k
+    keyword,long [["a_b",1],["xyz",1]]
+SELECT id FROM docs WHERE match(t, 5)
+    integer []
+SELECT id FROM docs WHERE t = match_phrase('brown fox')
+    integer [[1]]
+SELECT id FROM docs WHERE t = matchquery('brown fox')
+    integer [[1],[3],[4]]
+SELECT id FROM docs WHERE t = wildcardquery('f*')
+    integer [[1],[4]]
+SELECT id FROM docs WHERE t = multi_match('fox')
+    integer [[1],[4]]
+SELECT id FROM docs WHERE multimatchquery(query='fox red', fields='t')
+    integer [[1],[4]]
+SELECT id FROM docs WHERE multi_match('fox')
+    integer [[1],[4]]
+SELECT id FROM docs WHERE simple_query_string([zz], 'fox')
+    integer []
+SELECT id FROM docs WHERE query_string([zz], 'fox')
+    integer []
+SELECT count(*) FILTER(WHERE match(t, 'fox')) FROM docs
+    long [[2]]
+SELECT id FROM docs WHERE multi_match([t], 'quick', type='PHRASE')
+    integer [[1],[2]]
+SELECT id FROM docs WHERE NOT match(t, 'quick') AND NOT match(u, 'red')
+    integer [[3]]
+SELECT id FROM docs WHERE wildcard_query(k, 'A%', case_insensitive=true)
+    integer [[1],[2],[3]]
+SELECT id FROM docs WHERE wildcard_query(t, 'qui%')
+    integer [[1],[2]]
+SELECT id FROM docs WHERE match(t, 'quick', lenient=true, boost=2, max_expansions=3)
+    integer [[1],[2]]
+SELECT id FROM docs WHERE match(t, true)
+    integer []
+SELECT id FROM docs WHERE match(d, '2024-01-01')
+    integer [[1]]
+SELECT id FROM docs WHERE match(t, 'the', zero_terms_query='all')
+    integer [[1]]
+SELECT id FROM docs WHERE match(t, 'the', zero_terms_query='null')
+    integer [[1]]
+SELECT id FROM docs WHERE match(t, 'fox', OPERATOR='and')
+    integer [[1],[4]]
+SELECT id FROM docs WHERE Match_Phrase(t, 'brown fox')
+    integer [[1]]
+SELECT count(*) FROM docs WHERE match(t, 'fox') OR upper(k) = 'AXB'
+    long [[3]]
+SELECT k, count(*) FILTER(WHERE match(t, 'fox') OR upper(k) = 'AXB') c FROM docs GROUP BY k
+    keyword,long [["aXb",1],["a_b",1],["abc",0],["xyz",1]]
+SELECT id FROM docs WHERE match(t, 'fox') LIMIT 1
+    integer [[4]]

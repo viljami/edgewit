@@ -2,7 +2,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use super::{Aggregate, Case, Expr, Join, Step, Unit};
+use super::{Aggregate, Case, Expr, Join, Step, Unit, full_text::FullText, highlight::Highlight};
 
 /// `name(a, b)`.
 fn call(f: &mut Formatter, name: impl Display, arguments: &[&dyn Display]) -> fmt::Result {
@@ -50,6 +50,8 @@ impl Display for Expr {
             Self::Call(name, arguments) => call(f, name, &each(arguments).collect::<Vec<_>>()),
             Self::Span(value, step) => call(f, "span", &[value, step]),
             Self::Aggregate(aggregate) => aggregate.fmt(f),
+            Self::FullText(call) => call.fmt(f),
+            Self::Highlight(call) => call.fmt(f),
             Self::Select(_) => f.write_str("subquery()"),
             Self::InSelect(value, _) => write!(f, "in({value}, subquery())"),
             Self::Exists(_) => f.write_str("exists(subquery())"),
@@ -98,6 +100,47 @@ impl Display for Aggregate {
             Some(filter) => write!(f, " filter(where {filter})"),
             None => Ok(()),
         }
+    }
+}
+
+impl Display for FullText {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        if self.weight.is_some() {
+            f.write_str("score(")?;
+        }
+        write!(f, "{}(", self.name)?;
+        if let Some(field) = &self.field {
+            write!(f, "{field}, ")?;
+        }
+        if self.function.has_fields() {
+            f.write_str("[")?;
+            for (at, (name, weight)) in self.fields.iter().enumerate() {
+                f.write_str(if at > 0 { ", " } else { "" })?;
+                f.write_str(name)?;
+                if let Some(weight) = weight {
+                    write!(f, "^{weight}")?;
+                }
+            }
+            f.write_str("], ")?;
+        }
+        write!(f, "{:?}", self.query)?;
+        for (name, value) in &self.options {
+            write!(f, ", {name}={value:?}")?;
+        }
+        match &self.weight {
+            Some(weight) => write!(f, "), {weight})"),
+            None => f.write_str(")"),
+        }
+    }
+}
+
+impl Display for Highlight {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        write!(f, "highlight({}", self.field)?;
+        for (name, value) in &self.tags {
+            write!(f, ", {name}={value:?}")?;
+        }
+        f.write_str(")")
     }
 }
 

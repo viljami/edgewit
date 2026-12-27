@@ -73,6 +73,14 @@ impl Parser {
         })))
     }
 
+    /// `eventstats`, with the options and groups of `stats`.
+    pub(super) fn eventstats(&mut self) -> Result<Command, SqlError> {
+        let Command::Stats(select) = self.stats()? else {
+            return Err(self.unexpected());
+        };
+        Ok(Command::Eventstats(select))
+    }
+
     /// An aggregate, named as written, and its alias.
     fn aggregate(&mut self) -> Result<Column, SqlError> {
         let start = self.at;

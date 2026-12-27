@@ -4,7 +4,7 @@
 use super::{Bound, Dialect, Expr, bind, bind::Fields, eval::Bad, signature::resolve};
 use crate::{
     mapping::FieldType,
-    sql::{SqlError, kind::Kind},
+    sql::{SqlError, filter::asked, kind::Kind, rows::MATCHED},
 };
 
 /// An aggregate as written: `count(*)`, `avg(n + 1)`, `count(DISTINCT k) FILTER(WHERE n > 1)`.
@@ -59,6 +59,15 @@ impl Percent {
 }
 
 impl Function {
+    /// Whether PPL's `eventstats` has the function.
+    #[must_use]
+    pub fn is_of_window(self) -> bool {
+        !matches!(
+            self,
+            Self::Percentile(_) | Self::First | Self::Last | Self::List | Self::Values
+        )
+    }
+
     /// The function that `name` names in `dialect`, and whether it is of each value once. A percentile is the median
     /// until its percent is read.
     #[must_use]
@@ -217,7 +226,13 @@ impl Call {
             .map_or(Kind::Undefined, |argument| argument.kind.clone());
         Ok(Self {
             kind: aggregate.function.kind(dialect, &of)?,
-            filter: bound(&aggregate.filter)?,
+            filter: match &aggregate.filter {
+                // Only the hits of an index tell what finds them.
+                Some(filter) if filter.searches() && field(MATCHED).is_ok() => {
+                    Some(bind(&asked(filter), dialect, field)?)
+                }
+                filter => bound(filter)?,
+            },
             argument,
             aggregate,
             is_zero: true,

@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/maintenance_requests.rs
+expression: answer
+---
+{
+  "settings": {
+    "indices.breaker.request.limit": {
+      "default": "60%",
+      "dynamic": true,
+      "validation": {
+        "max": "100%",
+        "min": "0%",
+        "type": "memory_size"
+      }
+    }
+  }
+}

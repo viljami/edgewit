@@ -1,12 +1,13 @@
 //! Why a shard copy may or may not be on a node (ADR 0059): the allocation deciders allocation applies, each with
 //! OpenSearch's decider name and its reason, for `_cluster/allocation/explain`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
     ClusterState, Copies,
     awareness::{Placing, Spread},
     disk::{Level, Watermark},
+    drain::REFUSAL,
     enable::Copy,
     load::Load,
     search,
@@ -61,6 +62,7 @@ pub struct Deciders<'a> {
     data: usize,
     spread: Spread,
     load: Load,
+    drained: BTreeSet<String>,
     manual: bool,
 }
 
@@ -88,6 +90,7 @@ impl<'a> Deciders<'a> {
             data: data.len(),
             spread,
             load: Load::new(state),
+            drained: state.drained(),
             manual: false,
         }
     }
@@ -150,6 +153,16 @@ impl<'a> Deciders<'a> {
             self.state.within_limit(&self.load, uuid, node),
         ));
         deciders.push(self.awareness(uuid, copies, node, placing));
+        let is_primary = match ask {
+            Ask::Allocate { primary } => primary,
+            Ask::Search => false,
+            Ask::Remain => copies.primary.as_ref() == Some(node),
+            Ask::Move { from } => copies.primary.as_ref() == Some(from),
+        };
+        // OpenSearch shows this decider only when it says no.
+        if is_primary && self.drained.contains(node) {
+            deciders.push(Decider::new("deployment", Some(REFUSAL.to_owned()), ""));
+        }
         deciders
     }
 

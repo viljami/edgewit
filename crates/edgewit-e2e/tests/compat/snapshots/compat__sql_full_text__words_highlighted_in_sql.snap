@@ -1,0 +1,16 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_full_text.rs
+expression: "answers.join(\"\\n\")"
+---
+SELECT id, highlight(t) FROM docs WHERE match(t, 'fox')
+    integer,nested [[1,["the quick brown <em>fox</em>"]],[4,["<em>fox</em> and dog and <em>fox</em>"]]]
+SELECT highlight('*') FROM docs WHERE multi_match([t,u], 'fox red')
+    object [[{"t":["the quick brown <em>fox</em>"],"u":["<em>red</em> apple"]}],[{"t":["<em>fox</em> and dog and <em>fox</em>"],"u":["<em>red</em> sky"]}]]
+SELECT highlight(t, pre_tags='<b>', post_tags='</b>') h FROM docs WHERE match(t, 'fox')
+    nested [[["the quick brown <b>fox</b>"]],[["<b>fox</b> and dog and <b>fox</b>"]]]
+SELECT highlight(t) FROM docs
+    nested [[null],[null],[null],[null]]
+SELECT highlight('t*') FROM docs WHERE match(t, 'fox')
+    object [[{"t":["the quick brown <em>fox</em>"]}],[{"t":["<em>fox</em> and dog and <em>fox</em>"]}]]
+SELECT highlight(t), highlight(u) FROM docs WHERE multi_match([t,u], 'fox red')
+    nested,nested [[["the quick brown <em>fox</em>"],["<em>red</em> apple"]],[["<em>fox</em> and dog and <em>fox</em>"],["<em>red</em> sky"]]]

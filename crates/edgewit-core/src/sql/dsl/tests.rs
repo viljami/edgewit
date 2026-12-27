@@ -90,3 +90,51 @@ fn fields_that_do_not_fit_are_refused(#[case] sql: &str, #[case] expected: &str)
         Err(expected.to_owned())
     );
 }
+
+/// Which rows come first where a statement searches the words of a text, and whether they have a score.
+#[rstest]
+#[case::by_document("k", "WHERE match(t, 'a')", (json!(["_doc"]), Value::Null))]
+#[case::limited("k", "WHERE match(t, 'a') LIMIT 1", (Value::Null, Value::Null))]
+#[case::weighted("k", "WHERE score(match(t, 'a'), 2)", (json!(["_doc"]), json!(true)))]
+#[case::by_score("k", "WHERE match(t, 'a') ORDER BY _score DESC", (json!([{"_score": {"order": "desc"}}]), json!(true)))]
+#[case::worst_first("k", "ORDER BY _score, n", (json!([{"_score": {"order": "asc"}}, {"n": {"order": "asc", "missing": "_first"}}]), json!(true)))]
+#[case::by_a_field("_score", "WHERE match(t, 'a') ORDER BY n", (json!([{"n": {"order": "asc", "missing": "_first"}}]), Value::Null))]
+#[case::shown("_score", "", (json!(["_doc"]), Value::Null))]
+#[case::neither("k", "WHERE n = 1", (Value::Null, Value::Null))]
+fn rows_have_a_score_where_it_is_asked_for(
+    #[case] column: &str,
+    #[case] end: &str,
+    #[case] expected: (Value, Value),
+) {
+    let search = searched(&format!("SELECT {column} FROM a {end}"))
+        .unwrap_or_else(|error| panic!("{error:?}"));
+
+    let found = (
+        search.body["sort"].clone(),
+        search.body["track_scores"].clone(),
+    );
+    assert_eq!(found, expected);
+}
+
+#[rstest]
+#[case::found("source=a | where match(t, 'a')", json!(["_score"]))]
+#[case::ordered("source=a | where match(t, 'a') | sort n", json!([{"n": {"order": "asc", "missing": "_first"}}]))]
+#[case::not_searched("source=a | where n = 1", Value::Null)]
+fn ppl_has_the_best_first(#[case] query: &str, #[case] sort: Value) {
+    let plan = crate::ppl::parser::parse(query)
+        .and_then(|query| crate::ppl::plan::plan(&query))
+        .and_then(|plan| search(&plan.select, &mappings(), &Context::new(Dialect::Ppl)));
+
+    assert_eq!(plan.map(|search| search.body["sort"].clone()), Ok(sort));
+}
+
+#[test]
+fn highlights_are_asked_of_the_search() {
+    let search = searched("SELECT highlight(t, pre_tags='<b>', post_tags='</b>'), k, highlight('s*') FROM a WHERE match(t, 'a')")
+        .map(|search| search.body["highlight"].clone());
+
+    let fields = json!({"t": {"pre_tags": ["<b>"], "post_tags": ["</b>"]}, "s*": {}});
+    assert_eq!(search, Ok(json!({"fields": fields})));
+    let without = searched("SELECT k FROM a").map(|search| search.body.get("highlight").cloned());
+    assert_eq!(without, Ok(None));
+}

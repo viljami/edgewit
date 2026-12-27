@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     bucket_aggs::{with, x},
-    call::call,
+    call::{call, ok},
     filter_aggs::aggregated,
     index::{delete_index_quietly, put_index, unique_name},
 };
@@ -83,6 +83,18 @@ pub async fn reports(shards: u32) -> String {
     ] {
         let (status, answer) = call("POST", &format!("/{index}/{path}"), body).await;
         assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(
+            answer["_shards"]["failed"].as_u64().unwrap_or(0),
+            0,
+            "{answer}"
+        );
+    }
+    let segments = ok("GET", &format!("/{index}/_segments"), None).await;
+    for (shard, copies) in segments["indices"][&index]["shards"].as_object().unwrap() {
+        assert_eq!(
+            copies[0]["num_search_segments"], 1,
+            "shard {shard} of {segments}"
+        );
     }
     index
 }

@@ -20,6 +20,7 @@ pub enum Token {
 
 const SYMBOLS: &[&str] = &[
     "<>", "!=", "<=", ">=", "==", "=", "<", ">", "(", ")", ",", "*", ";", "|", "+", "-", "/", "%",
+    "[", "]", "^",
 ];
 
 /// The tokens of `sql`, each with its position. A name holds `%` only in `SHOW` and `DESCRIBE`, whose patterns are
@@ -146,8 +147,8 @@ fn quoted(chars: &[char], at: usize, quote: char) -> Option<(String, usize)> {
             return Some((text, i + 1));
         }
         if chars[i] == '\\' && quote != '`' && i + 1 < chars.len() {
-            // `\%` and `\_` stay escaped for `LIKE`; any other escaped character stands for itself.
-            if matches!(chars[i + 1], '%' | '_') {
+            // Only a quote and a `\` are escaped; `\d` stays as it is for a pattern, and `\%` for `LIKE`.
+            if !matches!(chars[i + 1], '\'' | '"' | '\\') {
                 text.push('\\');
             }
             text.push(chars[i + 1]);
@@ -178,7 +179,7 @@ pub fn too_deep(tokens: &[(Token, usize)]) -> bool {
     tokens
         .iter()
         .filter(|(token, _)| match token {
-            Token::Symbol(symbol) => !matches!(*symbol, "," | ";" | "|" | ")"),
+            Token::Symbol(symbol) => !matches!(*symbol, "," | ";" | "|" | ")" | "[" | "]" | "^"),
             Token::Name(name) => ["AND", "OR", "NOT", "XOR"]
                 .iter()
                 .any(|word| name.eq_ignore_ascii_case(word)),

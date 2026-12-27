@@ -11,6 +11,7 @@ use crate::{
     sql::{Failure, SqlError, kind::Kind, rows::Column},
 };
 
+pub mod command;
 pub mod explain;
 pub mod parser;
 pub mod plan;
@@ -32,13 +33,25 @@ pub fn syntax(token: &str, before: &str) -> SqlError {
 /// A field the rows do not have.
 #[must_use]
 pub fn field_not_found(name: &str) -> SqlError {
-    let message = format!("Field [{name}] not found.");
+    illegal(format!("Field [{name}] not found."))
+}
+
+/// A command given what it does not take, with `kind` as Java's exception.
+#[must_use]
+pub fn refused(kind: &str, message: impl Into<String>) -> SqlError {
+    let message = message.into();
     SqlError {
         status: 400,
-        kind: "IllegalArgumentException".to_owned(),
+        kind: kind.to_owned(),
         reason: message.clone(),
         details: message,
     }
+}
+
+/// A command given an argument that it does not take.
+#[must_use]
+pub fn illegal(message: impl Into<String>) -> SqlError {
+    refused("IllegalArgumentException", message)
 }
 
 /// What Edgewit's PPL does not do yet (400, "not supported by Edgewit").

@@ -157,9 +157,13 @@ fn of_ppl(
             }
         }
         let parsed = ppl::parser::parse(&text)?;
-        let planned = plan::plan(&parsed)?;
+        if parsed.indices() != [parsed.index.as_str()] {
+            let what = "Explaining a query with more than one search";
+            return Err(ppl::unsupported(what));
+        }
         let runner = runner(state, reader, ppl::engine);
-        let mappings = merged(&runner.indices(&planned.select.index)?);
+        let mappings = merged(&runner.indices(&parsed.index)?);
+        let planned = plan::plan(&plan::unqualified(parsed, &mappings))?;
         plan::check(&planned.select, &mappings)?;
         ppl::explain::steps(&planned, &mappings)
     };

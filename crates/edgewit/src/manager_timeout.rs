@@ -149,9 +149,14 @@ fn both() -> OpenSearchError {
     .into()
 }
 
-/// Whether the route takes both names, as all of OpenSearch's own do. The plugins' routes and the voting exclusions
-/// check their parameters themselves.
+/// Whether the route takes both names, as OpenSearch's own do but for two. The plugins' routes, the voting exclusions
+/// and the deployments check their parameters themselves.
 fn common(uri: &Uri) -> bool {
     let path = uri.path();
-    !path.starts_with("/_plugins/") && !path.starts_with("/_cluster/voting_config_exclusions")
+    let own = [
+        "/_plugins/",
+        "/_cluster/voting_config_exclusions",
+        "/_cluster/deployment/",
+    ];
+    !own.iter().any(|prefix| path.starts_with(prefix))
 }

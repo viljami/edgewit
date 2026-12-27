@@ -1,0 +1,82 @@
+---
+title: 'Ask for the words'
+description: 'SQL and PPL in Edgewit search the words of a text, order by how well a row fits, and show what was found.'
+date: 2026-12-27T23:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A guest writes "the shower dont get warm". The report asks for LIKE "%hot water%". They never meet.'
+---
+
+A hotel keeps what its guests write, one row for each comment:
+
+| room | stars | comment |
+|---|---|---|
+| 12 | 2 | The shower was cold. Twice. |
+| 31 | 4 | Warm welcome, cold beer. |
+| 7 | 1 | No warm water in the shower, and nobody came. |
+
+Which rooms need a plumber? The monthly report was SQL, and SQL had `LIKE`:
+
+```sql
+SELECT room FROM comments WHERE comment LIKE '%cold shower%'
+```
+
+No rows. Nobody wrote those two words in that order.
+
+## Words, not letters
+
+A search splits the text into words when it is stored, and looks them up. Now a statement does too:
+
+```sql
+SELECT room, _score FROM comments
+WHERE match(comment, 'cold shower warm water')
+ORDER BY _score DESC
+```
+
+Room 7 comes first, with three of the four words. The beer comes second: it was cold, and the welcome warm. Read a row before you send the plumber.
+
+A guest who typed `showr` is found with one more parameter:
+
+```sql
+WHERE match(comment, 'shower', fuzziness='AUTO')
+```
+
+## What was it about?
+
+A list of rooms says where to go, not what to bring. `highlight` shows the words in their sentence:
+
+```sql
+SELECT room, highlight(comment) FROM comments
+WHERE match_phrase(comment, 'warm water') AND stars < 3
+```
+
+```json
+[[7, ["No <em>warm</em> <em>water</em> in the shower, and nobody came."]]]
+```
+
+The condition on the stars stands beside the search as it would beside any other. So does a count:
+
+```sql
+SELECT count(*) FILTER(WHERE match(comment, 'shower')) * 100.0 / count(*) AS percent FROM comments
+```
+
+## The same in a line of PPL
+
+PPL hands over the best first, without being asked:
+
+```
+source=comments | where match(comment, 'cold shower') | fields room, _score | head 5
+```
+
+## What is in it
+
+- Nine functions: `match`, `match_phrase`, `match_phrase_prefix`, `match_bool_prefix`, `multi_match`, `simple_query_string`, `query_string`, and in SQL
+  `query` and `wildcard_query`. The parameters are those of the queries they are named after.
+- `_score` as a column and an order, `score(…, 2)` to double one.
+- `highlight`, for one field or for all.
+
+We sent 222 statements to OpenSearch 3.10.1 and to Edgewit and compared the answers, the wrong statements too. Where they still differ is in
+the [compatibility tables](../../reference/compatibility/). One difference is gone: `SELECT *` on an index with six fields or fewer now shows its columns in
+OpenSearch's order.
+
+The [guide](../../guides/sql/#search-the-text) has the rest. It is in Edgewit vNEXT.

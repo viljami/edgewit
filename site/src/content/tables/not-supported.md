@@ -19,7 +19,7 @@
 
 | Analysis and scores | the filters `condition` and `predicate_token_filter`, and `similarity` of `type: scripted`, which need scripts |
 
-| Index APIs | `_cat/pit_segments`, tiers (`_tier`), ingestion from Kafka and Kinesis |
+| Index APIs | Tiers (`_tier`), ingestion from Kafka and Kinesis |
 
 | Cluster APIs | `_insights/live_queries`, `_insights/settings` and `_insights/health_stats`; the settings `grouping`, `exporter`, `excluded_indices`, `filter_by_mode` and `recommendations` of query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
@@ -29,7 +29,7 @@
 
 | ISM | the actions `search_only`, `stop_replication` and `convert_index_to_remote` |
 
-| SQL and PPL | Window functions, full-text functions such as `match`; PPL commands not listed above; an explanation of a `JOIN`, a subquery, `SHOW` or `DESCRIBE`; making data sources; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than `enabled` |
+| SQL and PPL | Window functions; search terms after PPL's `source=`; [PPL's other commands](../../guides/ppl/#what-does-not-work-yet), such as `timechart` and `streamstats`; an explanation of a `JOIN`, a subquery, a PPL query with a second search, `SHOW` or `DESCRIBE`; making data sources; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than `enabled` |
 
 | Security | Revocation lists of client certificates; `api/nodesdn`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
 

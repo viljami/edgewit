@@ -19,6 +19,7 @@ use edgewit_core::{
         filter::filter,
         grouped::{Grouping, Groups, hits::Hits, pushed::Pushed},
         parser::Select,
+        rows,
     },
 };
 use serde_json::Value;
@@ -48,6 +49,7 @@ pub(crate) struct Runner<'a> {
 pub(crate) mod counts;
 pub mod datasources;
 pub mod explain;
+mod pipeline;
 mod scan;
 pub(crate) mod select;
 pub mod settings;
@@ -155,7 +157,7 @@ impl Runner<'_> {
                 }
             }
         } else {
-            let (hits, body) = Hits::new(&grouping, filter, mappings);
+            let (hits, body) = Hits::new(&grouping, filter, mappings)?;
             self.each_page(&select.index, body, |page| {
                 hits.add(&grouping, &mut groups, (&page, &context))?;
                 Ok(false)
@@ -197,6 +199,20 @@ pub(crate) fn source(hit: &Value) -> Value {
         for name in [ID, INDEX] {
             source.insert(name.to_owned(), hit[name].clone());
         }
+        if let Some(score) = hit.get(rows::SCORE).filter(|score| !score.is_null()) {
+            source.insert(rows::SCORE.to_owned(), score.clone());
+        }
+        if let Some(parts) = hit.get("highlight") {
+            source.insert(rows::HIGHLIGHTED.to_owned(), parts.clone());
+        }
+        // The full-text functions that find the hit, where a condition computes with them.
+        let matched = hit["matched_queries"].as_array().into_iter().flatten();
+        for name in matched.filter_map(Value::as_str) {
+            source.insert(name.to_owned(), true.into());
+        }
     }
     source
 }
+
+#[cfg(test)]
+mod tests;
