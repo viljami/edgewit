@@ -30,7 +30,7 @@ use serde_json::{Value, json};
 
 use crate::{
     cluster::Cluster, error::OpenSearchError, indices::blocking, node::Node, params, render,
-    snapshot_create,
+    snapshot_create, snapshot_patterns::Patterns,
 };
 
 /// Documents per `_bulk` request.
@@ -285,33 +285,10 @@ fn plan(
         _ => vec!["*".to_owned()],
     };
     let ignore_unavailable = body["ignore_unavailable"].as_bool().unwrap_or(false);
+    let Patterns { chosen, excluded } = Patterns::of(&patterns);
     let mut plan: Vec<Step> = Vec::new();
-    for pattern in &patterns {
-        let pattern = if pattern == "_all" {
-            "*"
-        } else {
-            pattern.as_str()
-        };
-        let by_stream = |index: &layout::Index| {
-            let backing = index.data_stream.as_ref();
-            backing.is_some_and(|backing| glob_matches(pattern, &backing.stream))
-        };
-        let matching: Vec<(&String, bool)> = info
-            .indices
-            .iter()
-            .map(|(name, index)| (name, by_stream(index)))
-            .filter(|(name, of_stream)| *of_stream || glob_matches(pattern, name))
-            .collect();
-        if matching.is_empty() && !pattern.contains('*') && !ignore_unavailable {
-            return Err(IndexError::of(
-                ErrorKind::SnapshotRestoreException,
-                format!(
-                    "[{repository}:{}/{}] index [{pattern}] not found",
-                    info.snapshot, info.uuid
-                ),
-            ));
-        }
-        for (name, of_stream) in matching {
+    for pattern in chosen {
+        for (name, of_stream) in matching(info, pattern, repository, ignore_unavailable)? {
             if plan.iter().any(|step| step.source == *name) {
                 continue;
             }
@@ -324,7 +301,40 @@ fn plan(
             });
         }
     }
+    for pattern in excluded {
+        let out = matching(info, pattern, repository, ignore_unavailable)?;
+        plan.retain(|step| !out.iter().any(|(name, _)| **name == step.source));
+    }
     Ok(plan)
+}
+
+/// The indices of a snapshot that `pattern` names, each with whether it does so by its data stream.
+fn matching<'a>(
+    info: &'a Info,
+    pattern: &str,
+    repository: &str,
+    ignore_unavailable: bool,
+) -> Result<Vec<(&'a String, bool)>, IndexError> {
+    let by_stream = |index: &layout::Index| {
+        let backing = index.data_stream.as_ref();
+        backing.is_some_and(|backing| glob_matches(pattern, &backing.stream))
+    };
+    let matching: Vec<(&String, bool)> = info
+        .indices
+        .iter()
+        .map(|(name, index)| (name, by_stream(index)))
+        .filter(|(name, of_stream)| *of_stream || glob_matches(pattern, name))
+        .collect();
+    if matching.is_empty() && !pattern.contains('*') && !ignore_unavailable {
+        return Err(IndexError::of(
+            ErrorKind::SnapshotRestoreException,
+            format!(
+                "[{repository}:{}/{}] index [{pattern}] not found",
+                info.snapshot, info.uuid
+            ),
+        ));
+    }
+    Ok(matching)
 }
 
 /// The name `name` gets from `rename`. As in OpenSearch, the backing index of a restored stream keeps its `.ds-`, so

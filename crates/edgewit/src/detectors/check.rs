@@ -1,6 +1,6 @@
 //! Whether a detector can watch what it says: its indices, their fields, and what its features find there.
 
-use edgewit_core::{engine::Engine, fields, mapping::FieldType, search::request};
+use edgewit_core::{catalog::parts, engine::Engine, fields, mapping::FieldType, search::request};
 use edgewit_detector::{Refusal, definition::Definition, row, search};
 use edgewit_security::user::User;
 use serde_json::{Value, json};
@@ -58,14 +58,14 @@ pub(super) fn check(engine: &Engine, detector: &Definition) -> Result<(), Refusa
         })?;
     }
     let catalog = engine.catalog();
-    let mut names = Vec::new();
-    for index in &detector.indices {
-        let found = catalog.resolve(index).unwrap_or_default();
-        if found.is_empty() && !index.contains('*') {
-            return Err(no_index(index));
+    let asked = detector.indices.join(",");
+    for part in parts(&asked).filter(|part| !part.text.contains('*')) {
+        let found = catalog.resolve(part.text).unwrap_or_default();
+        if found.is_empty() {
+            return Err(no_index(part.text));
         }
-        names.extend(found);
     }
+    let names = catalog.resolve(&asked).unwrap_or_default();
     if names.is_empty() {
         return Err(no_index(&detector.indices.join(",")));
     }

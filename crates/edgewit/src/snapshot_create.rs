@@ -14,7 +14,8 @@ use axum::{
 };
 use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
-    catalog::{IndexMeta, States, glob_matches, with_hidden},
+    catalog::{IndexMeta, States, with_hidden},
+    data_stream,
     engine::Engine,
     error::{ErrorKind, IndexError},
     snapshot::{self, layout},
@@ -251,20 +252,19 @@ fn selected(engine: &Engine, body: &Value) -> Result<Vec<IndexMeta>, IndexError>
         Value::String(states) => States::parse(states)?.mark(&expr),
         _ => with_hidden(&expr),
     };
-    let mut names = Vec::new();
-    for part in expr.split(',') {
-        match catalog.resolve(part) {
-            Ok(found) => names.extend(found),
-            Err(_) if ignore_unavailable => {}
-            Err(err) => return Err(err),
-        }
-    }
-    names.sort();
-    names.dedup();
+    let expr = if ignore_unavailable {
+        catalog.known(&expr)
+    } else {
+        Some(expr)
+    };
+    let Some(expr) = expr else {
+        return Ok(Vec::new());
+    };
+    let names = catalog.resolve(&expr)?;
     // As in OpenSearch, a stream is in the snapshot only when it is selected by its own name.
     let by_stream = |meta: &IndexMeta| {
         meta.stream()
-            .is_some_and(|stream| expr.split(',').any(|part| glob_matches(part, stream)))
+            .is_some_and(|stream| data_stream::names_stream(&expr, stream))
     };
     let metas = names.iter().filter_map(|name| catalog.get(name));
     Ok(metas

@@ -12,6 +12,7 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
+    alias::asked::asks_for,
     alias::{self, Alias},
     engine::Engine,
     search,
@@ -195,10 +196,7 @@ async fn aliases(
     })
     .await?;
     rows.retain(|row| {
-        patterns.is_empty()
-            || patterns
-                .iter()
-                .any(|pattern| edgewit_core::catalog::glob_matches(pattern, &row.alias))
+        patterns.is_empty() || asks_for(patterns.iter().map(String::as_str), &row.alias)
     });
     rows.sort_by(|a, b| (&a.alias, &a.index).cmp(&(&b.alias, &b.index)));
     ALIASES.answer(query, &rows, |row, column| {

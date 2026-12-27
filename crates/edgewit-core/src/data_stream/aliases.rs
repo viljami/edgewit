@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use super::{exists, members, write_index};
 use crate::{
     alias::Alias,
-    catalog::{IndexMeta, Indices, Reach, glob_matches, resolve_in},
+    catalog::{IndexMeta, Indices, Part, Reach, States, glob_matches, parts, resolve_in},
     error::IndexError,
 };
 
@@ -66,36 +66,81 @@ pub(crate) struct Targets {
     pub unmatched: Option<String>,
 }
 
-/// The indices and the data streams that `expr`, a comma list, names for an action on their aliases.
+/// The [`targets`] of an action on aliases. As in OpenSearch, its wildcards reach open indices only.
+///
+/// # Errors
+///
+/// Those of [`targets`].
+pub(crate) fn of_action(indices: &Indices, expr: &str) -> Result<Targets, IndexError> {
+    targets(indices, &States::OPEN.mark(expr))
+}
+
+/// The indices and the data streams that `expr`, a comma list, names for a request about their aliases.
 ///
 /// # Errors
 ///
 /// `index_not_found_exception` for the first name that is neither, nor an alias, nor a wildcard.
 pub(crate) fn targets(indices: &Indices, expr: &str) -> Result<Targets, IndexError> {
     let mut found = Targets::default();
-    let is_stream = |part: &&str| !indices.contains_key(*part) && exists(indices, part);
-    let (streams, others): (Vec<&str>, Vec<&str>) = expr.split(',').partition(is_stream);
-    found.streams = streams.into_iter().map(str::to_owned).collect();
-    if others.is_empty() {
-        return Ok(found);
-    }
+    let is_stream =
+        |part: &Part<'_>| !indices.contains_key(part.text) && exists(indices, part.text);
+    let others: Vec<String> = parts(expr)
+        .filter(|part| !is_stream(part))
+        .map(|part| part.to_string())
+        .collect();
     // The whole list, for the errors of a list.
-    resolve_in(indices, &others.join(","), Reach::Aliases)?;
-    for part in others {
+    if !others.is_empty() {
+        resolve_in(indices, &others.join(","), Reach::Aliases)?;
+    }
+    // An alias stands for its indices at the end: an exclusion that reaches them leaves them.
+    let mut aliases = BTreeSet::new();
+    for whole in parts(expr) {
+        let Part {
+            text: part,
+            excluded,
+        } = whole;
+        let glob = part == "_all" || part.contains('*');
+        if excluded && !glob {
+            found.indices.remove(part);
+            found.streams.remove(part);
+            found.matched.remove(part);
+            aliases.remove(part);
+            continue;
+        }
+        if is_stream(&whole) {
+            found.streams.insert(part.to_owned());
+            continue;
+        }
+        if !glob {
+            if indices.contains_key(part) {
+                found.indices.insert(part.to_owned());
+            } else {
+                aliases.insert(part);
+            }
+            continue;
+        }
         let reached = resolve_in(indices, part, Reach::Aliases)?;
         let mut reached: BTreeSet<String> = reached.into_iter().collect();
-        if part == "_all" || part.contains('*') {
-            reached.retain(|name| !only_by_stream(&indices[name], part));
-            let shown = indices.values().filter(|meta| meta.state_shown_to(part));
-            let names = shown.filter_map(IndexMeta::stream);
-            let names = names.filter(|name| part == "_all" || glob_matches(part, name));
-            let matched: BTreeSet<String> = names.map(str::to_owned).collect();
-            if reached.is_empty() && matched.is_empty() {
-                found.unmatched.get_or_insert_with(|| part.to_owned());
-            }
+        reached.retain(|name| !only_by_stream(&indices[name], part));
+        let shown = indices.values().filter(|meta| meta.state_shown_to(part));
+        let names = shown.filter_map(IndexMeta::stream);
+        let names = names.filter(|name| part == "_all" || glob_matches(part, name));
+        let matched: BTreeSet<String> = names.map(str::to_owned).collect();
+        if reached.is_empty() && matched.is_empty() {
+            found.unmatched.get_or_insert_with(|| part.to_owned());
+        }
+        if excluded {
+            found.indices.retain(|name| !reached.contains(name));
+            found.matched.retain(|name| !matched.contains(name));
+        } else {
+            found.indices.extend(reached);
             found.matched.extend(matched);
         }
-        found.indices.extend(reached);
+    }
+    for alias in aliases {
+        found
+            .indices
+            .extend(resolve_in(indices, alias, Reach::Aliases)?);
     }
     Ok(found)
 }

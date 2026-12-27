@@ -24,6 +24,7 @@ use crate::{
     params,
     preference::{Candidate, Pick, Preference},
     render,
+    wildcards::open_by_default,
 };
 
 type Params = Query<Vec<(String, String)>>;
@@ -142,7 +143,8 @@ async fn answer(
     let mut pick = preference.copy.clone();
     // Unlike a search, this leaves missing indices out unless told otherwise.
     query.insert(0, ("ignore_unavailable".to_owned(), "true".to_owned()));
-    let expr = available_or_none(engine.catalog(), &query, expr, Closed::LeftOut)?;
+    let expr = open_by_default(&query, expr);
+    let expr = available_or_none(engine.catalog(), &query, &expr, Closed::LeftOut)?;
     let state = cluster.as_ref().map(|cluster| cluster.state());
     if let (Some(cluster), Some(state)) = (&cluster, &state) {
         let manager = cluster.manager().map(|member| member.id);

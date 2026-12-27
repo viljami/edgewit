@@ -3,7 +3,9 @@
 
 use std::collections::BTreeSet;
 
-use super::{Catalog, IndexMeta, Indices, States, as_sent, glob_matches, states::reaches_hidden};
+use super::{
+    Catalog, IndexMeta, Indices, States, as_sent, glob_matches, parts, states::reaches_hidden,
+};
 use crate::{alias, data_stream, error::IndexError};
 
 impl IndexMeta {
@@ -86,6 +88,17 @@ pub(crate) enum Reach {
 }
 
 impl Catalog {
+    /// `expr` without the names of nothing, for a request that passes over them; `None` when nothing is left.
+    #[must_use]
+    pub fn known(&self, expr: &str) -> Option<String> {
+        let indices = self.lock();
+        let known: Vec<String> = parts(expr)
+            .filter(|part| is_glob(part.text) || exists(&indices, part.text, Reach::Streams))
+            .map(|part| part.to_string())
+            .collect();
+        (!known.is_empty()).then(|| known.join(","))
+    }
+
     /// `expr` for a request that leaves closed indices out: without the names of closed ones, and with wildcards that
     /// do not reach them. `None` when nothing is left.
     #[must_use]
@@ -134,38 +147,61 @@ pub(crate) fn resolve_in(
     expr: &str,
     reach: Reach,
 ) -> Result<Vec<String>, IndexError> {
-    let aliases = reach >= Reach::Aliases;
     let every = is_every(expr);
-    let mut names = BTreeSet::new();
     let is_list = expr.contains(',');
-    for part in expr.split(',') {
-        if is_list && part.starts_with('_') {
-            return Err(IndexError::invalid_name(part, "must not start with '_'"));
+    // Aliases and data streams under their own names until the end: an exclusion that reaches their indices leaves them.
+    let mut names = BTreeSet::new();
+    for part in parts(expr) {
+        let text = part.text;
+        if is_list && !part.excluded && text.starts_with('_') {
+            return Err(IndexError::invalid_name(text, "must not start with '_'"));
         }
-        if is_glob(part) {
+        if is_glob(text) {
             let reached = indices
                 .values()
-                .filter(|meta| meta.reached_by(part, every, reach));
-            names.extend(reached.map(|meta| meta.name.clone()));
-        } else if indices.contains_key(part) {
-            names.insert(part.to_owned());
-        } else if aliases && alias::exists(indices, part) {
-            names.extend(
-                alias::members(indices, part)
-                    .into_iter()
-                    .map(|meta| meta.name.clone()),
-            );
-        } else if reach == Reach::Streams && data_stream::exists(indices, part) {
-            names.extend(
-                data_stream::members(indices, part)
-                    .into_iter()
-                    .map(|meta| meta.name.clone()),
-            );
+                .filter(|meta| meta.reached_by(text, every, reach))
+                .map(|meta| meta.name.as_str());
+            if part.excluded {
+                for name in reached {
+                    names.remove(name);
+                }
+            } else {
+                names.extend(reached);
+            }
+        } else if !exists(indices, text, reach) {
+            return Err(IndexError::not_found(text));
+        } else if part.excluded {
+            names.remove(text);
         } else {
-            return Err(IndexError::not_found(part));
+            names.insert(text);
         }
     }
-    Ok(names.into_iter().collect())
+    let concrete: BTreeSet<String> = names
+        .into_iter()
+        .flat_map(|name| members(indices, name))
+        .collect();
+    Ok(concrete.into_iter().collect())
+}
+
+/// Whether `name` is an index, or an alias or a data stream that `reach` includes.
+fn exists(indices: &Indices, name: &str, reach: Reach) -> bool {
+    indices.contains_key(name)
+        || reach >= Reach::Aliases && alias::exists(indices, name)
+        || reach == Reach::Streams && data_stream::exists(indices, name)
+}
+
+/// The indices that `name` stands for: itself, or the members of an alias or a data stream.
+fn members(indices: &Indices, name: &str) -> Vec<String> {
+    if indices.contains_key(name) {
+        return vec![name.to_owned()];
+    }
+    let of_alias = alias::members(indices, name);
+    let members = if of_alias.is_empty() {
+        data_stream::members(indices, name)
+    } else {
+        of_alias
+    };
+    members.into_iter().map(|meta| meta.name.clone()).collect()
 }
 
 #[cfg(test)]

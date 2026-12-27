@@ -19,7 +19,9 @@ use edgewit_core::{
 };
 use serde_json::{Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, params, render};
+use crate::{
+    error::OpenSearchError, indices::blocking, params, render, snapshot_patterns::Patterns,
+};
 
 /// Handles `PUT /_snapshot/{repository}/{snapshot}/_clone/{target}`.
 ///
@@ -81,9 +83,11 @@ pub async fn clone(
         clone.snapshot.clone_from(&target);
         clone.taker = None;
         clone.uuid = edgewit_core::id::generate()?;
+        let Patterns { chosen, excluded } = Patterns::of(&patterns);
+        let names = |list: &[&str], name: &str| list.iter().any(|pattern| glob_matches(pattern, name));
         clone
             .indices
-            .retain(|name, _| patterns.iter().any(|pattern| glob_matches(pattern, name)));
+            .retain(|name, _| names(&chosen, name) && !names(&excluded, name));
         clone.start_time_in_millis = crate::snapshots::now();
         (clone.shards_total, clone.shards_failed) = (0, 0);
         for (name, index) in &clone.indices {

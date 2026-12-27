@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use super::{names_index, reached};
-use crate::catalog::IndexMeta;
+use crate::catalog::{IndexMeta, added};
 
 /// How an expression reaches an index.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -19,11 +19,11 @@ pub struct Named {
 /// How `expr` reaches each of `indices`.
 #[must_use]
 pub fn named(indices: &BTreeMap<String, IndexMeta>, expr: &str) -> BTreeMap<String, Named> {
+    let parts = added(expr);
     let mut found = BTreeMap::new();
     for meta in indices.values() {
-        let parts = || expr.split(',');
-        let aliases: BTreeMap<_, _> = parts().flat_map(|part| reached(meta, part)).collect();
-        let whole = parts().any(|part| names_index(meta, part));
+        let aliases: BTreeMap<_, _> = parts.iter().flat_map(|part| reached(meta, part)).collect();
+        let whole = parts.iter().any(|part| names_index(meta, part));
         if aliases.is_empty() && !whole {
             continue;
         }

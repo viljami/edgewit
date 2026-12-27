@@ -8,7 +8,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use super::{Alias, names_index, reached};
-use crate::{catalog::IndexMeta, error::IndexError};
+use crate::{
+    catalog::{IndexMeta, added},
+    error::IndexError,
+};
 
 type Values = BTreeSet<String>;
 
@@ -90,14 +93,16 @@ impl Routes {
     #[must_use]
     pub fn new(indices: &BTreeMap<String, IndexMeta>, expr: &str, given: Option<&str>) -> Self {
         let given = given.map(values);
+        let parts = added(expr);
         let mut routes = BTreeMap::new();
         for meta in indices.values() {
             let mut own: Option<Values> = None;
             let mut direct = false;
-            for part in expr.split(',') {
+            for part in &parts {
                 let routing = meta
                     .aliases
-                    .get(part)
+                    .get(part.text)
+                    .filter(|_| part.keeps_name(part.text))
                     .and_then(|alias| alias.search_routing.as_deref())
                     .map(values)
                     .filter(|routing| !routing.is_empty());
