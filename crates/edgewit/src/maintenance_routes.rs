@@ -4,8 +4,8 @@ use axum::http::Method;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    documented, index_blocks, knn_cache, maintenance, open_close, resize, scale, segments,
-    settings, shard_stores, state::AppState,
+    documented, index_blocks, knn_cache, maintenance, open_close, resize, scale, search_analyzers,
+    segments, settings, shard_stores, state::AppState,
 };
 
 /// `_flush`, `_flush/synced`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_scale`, `_clone`, `_split`, `_shrink` and
@@ -43,6 +43,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(
             &[Method::POST],
             routes!(maintenance::clear_cache),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(search_analyzers::refresh),
+        ))
+        .routes(documented(
+            &[Method::POST],
+            routes!(search_analyzers::nameless),
         ))
         .routes(documented(&[Method::GET], routes!(knn_cache::warm_up)))
         .routes(documented(&[Method::POST], routes!(knn_cache::clear_cache)))

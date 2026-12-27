@@ -1,4 +1,4 @@
-//! The answer of `_refresh`, `_flush`, `_forcemerge` and `_cache/clear`: `_shards` counts every copy of every shard,
+//! The answer of `_refresh`, `_flush`, `_forcemerge`, `_cache/clear` and the like: `_shards` counts every copy of every shard,
 //! and names the failure of each index that has one, as OpenSearch does.
 
 use std::{collections::BTreeMap, sync::Arc};
@@ -45,6 +45,8 @@ pub(crate) enum Style {
     Status,
     /// Makes it a 409 that only counts, as OpenSearch's `_flush/synced` does.
     Synced,
+    /// Nothing: a 200 that names the failures, and the updateable analyzers of the other indices.
+    Analyzers,
 }
 
 impl Counted {
@@ -66,6 +68,7 @@ impl Counted {
         let failed = self.failed.min(total);
         // A moving copy is on two nodes.
         let successful = self.done.min(total - failed);
+        let refreshed = (style == Style::Analyzers).then(|| refreshed(indices, &self.failures));
         let mut shards = json!({"total": total, "successful": successful, "failed": failed});
         let first = self.failures.values().next().map(|failure| failure.status);
         if first.is_some() && style != Style::Synced {
@@ -83,13 +86,30 @@ impl Counted {
                 .collect();
         }
         let code = match style {
-            Style::Told => None,
+            Style::Told | Style::Analyzers => None,
             Style::Status => first,
             Style::Synced => (failed > 0).then_some(StatusCode::CONFLICT),
         };
         let code = code.unwrap_or(StatusCode::OK);
-        (code, render::json(&json!({"_shards": shards}), pretty)).into_response()
+        let mut body = json!({"_shards": shards});
+        if let Some(refreshed) = refreshed {
+            body["successful_refresh_details"] = refreshed;
+        }
+        (code, render::json(&body, pretty)).into_response()
     }
+}
+
+/// The updateable analyzers of `indices` without one of `failures`.
+fn refreshed(indices: &[IndexMeta], failures: &BTreeMap<String, Failure>) -> Value {
+    let refreshed = indices
+        .iter()
+        .filter(|meta| !failures.contains_key(&meta.name));
+    refreshed
+        .map(|meta| {
+            let analyzers: Vec<&str> = meta.mappings.analyzers.updateable().collect();
+            json!({"index": meta.name, "refreshed_analyzers": analyzers})
+        })
+        .collect()
 }
 
 /// This node's answer.

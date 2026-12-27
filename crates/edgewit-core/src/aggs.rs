@@ -56,6 +56,7 @@ pub mod tally;
 pub mod tdigest;
 pub mod terms;
 pub mod top_hits;
+pub mod usage;
 pub mod value_type;
 pub mod values;
 pub mod varied;

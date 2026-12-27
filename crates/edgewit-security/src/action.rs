@@ -208,13 +208,13 @@ fn put_alias(index: Option<&str>, name: Option<&str>) -> Access {
 fn system(method: &str, segments: &[&str]) -> Access {
     let reading = matches!(method, "GET" | "HEAD");
     match segments {
+        ["_nodes", rest @ ..] | ["_cluster", "nodes", rest @ ..] => nodes::action(rest),
         ["_cluster", rest @ ..] => cluster_api::action(method, rest),
         ["_remotestore", "_restore"] => cluster(&["cluster:admin/remotestore/restore"]),
         ["_remotestore", "stats", ..] => cluster(&["cluster:monitor/_remotestore/stats"]),
         ["_remote", "info"] => cluster(&["cluster:monitor/remote/info"]),
-        ["_nodes", rest @ ..] => nodes::action(rest),
         ["_prometheus", "metrics"] => cluster(&["cluster:monitor/prometheus/metrics"]),
-        ["_cat", rest @ ..] => cat(rest),
+        ["_cat" | "_list", rest @ ..] => cat(rest),
         ["_template", ..] => templates(method, "template"),
         ["_index_template", rest @ ..] => index_templates(method, rest),
         ["_component_template", ..] => templates(method, "component_template"),

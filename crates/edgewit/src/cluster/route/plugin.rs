@@ -45,7 +45,7 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         ["_ppl"] => Kind::Search,
         ["_asynchronous_search", rest @ ..] => asynchronous(rest),
         // Every data node reads the copies it has.
-        ["_knn", "warmup" | "clear_cache", _] => Kind::Broadcast,
+        ["_knn", "warmup" | "clear_cache", _] | ["_refresh_search_analyzers", _] => Kind::Broadcast,
         _ => Kind::Local,
     }
 }

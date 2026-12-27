@@ -2,6 +2,8 @@
 
 use num_traits::AsPrimitive;
 
+pub use super::params::text;
+
 use super::params::not_a_flag;
 use crate::{
     error::{ErrorKind, IndexError},

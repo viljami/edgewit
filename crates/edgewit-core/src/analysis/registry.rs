@@ -138,6 +138,30 @@ impl Analyzers {
         Ok(built)
     }
 
+    /// These, of which the updateable analyzers read their files again; the others stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::build`], such as for a file that is gone or has a wrong rule.
+    pub fn refreshed(&self, definitions: &Definitions) -> Result<Arc<Self>, IndexError> {
+        let mut refreshed = self.clone();
+        let mut read = Self::build(definitions, Differences::NEW_SYNONYMS)?;
+        let read = std::mem::take(&mut Arc::make_mut(&mut read).defined);
+        let updateable = read
+            .into_iter()
+            .filter(|(_, analyzer)| analyzer.is_updateable());
+        refreshed.defined.extend(updateable);
+        Ok(Arc::new(refreshed))
+    }
+
+    /// The names of the updateable analyzers.
+    pub fn updateable(&self) -> impl Iterator<Item = &str> {
+        let updateable = self.defined.iter();
+        updateable
+            .filter(|(_, analyzer)| analyzer.is_updateable())
+            .map(|(name, _)| name.as_str())
+    }
+
     /// These in an index with other limits, which count for new analyzers only.
     #[must_use]
     pub fn with_differences(self: &Arc<Self>, differences: Differences) -> Arc<Self> {

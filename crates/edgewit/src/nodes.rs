@@ -2,6 +2,12 @@
 //! OpenSearch Dashboards read it to check the node's version and HTTP address.
 //! <https://docs.opensearch.org/3.10/api-reference/nodes-apis/nodes-info/>
 
+mod filter;
+pub mod hot_threads;
+pub mod reload;
+pub(crate) mod routes;
+pub mod usage;
+
 use std::sync::Arc;
 
 use axum::{
@@ -9,12 +15,14 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::catalog::glob_matches;
+use edgewit_core::units;
 use serde_json::{Map, Value, json};
 
 use edgewit_cluster::Member;
 
-use crate::{cluster::Cluster, info, node::Node, params, render};
+pub(crate) use filter::{selects, selects_member};
+
+use crate::{cluster::Cluster, error::OpenSearchError, info, node::Node, params, render};
 
 const PARAMS: &[&str] = &["flat_settings", "timeout"];
 
@@ -78,6 +86,30 @@ pub async fn one(
     } else {
         answer(&node, cluster.as_deref(), Some(&target), None, &uri, &query)
     }
+}
+
+/// Handles `GET /_nodes/{node_id}/info/{metric}`, the older path of [`with_metrics`].
+///
+/// # Errors
+///
+/// As [`with_metrics`].
+#[utoipa::path(
+    get,
+    path = "/_nodes/{node_id}/info/{metric}",
+    params(
+        ("node_id" = String, Path, description = "Node ids, names or patterns."),
+        ("metric" = String, Path, description = "A comma list of metrics, or `_all`."),
+    ),
+    responses((status = 200, description = "The matching nodes' information."))
+)]
+pub async fn info_metrics(
+    node: State<Arc<Node>>,
+    cluster: State<Option<Arc<Cluster>>>,
+    asked: Path<(String, String)>,
+    uri: Uri,
+    query: Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    with_metrics(node, cluster, asked, uri, query).await
 }
 
 /// Handles `GET /_nodes/{node_id}/{metric}`.
@@ -147,6 +179,27 @@ fn answer(
     Ok(render::json(&body, pretty))
 }
 
+/// The answer of an API that asks each node of `nodes` for something: `entry` is this node's.
+fn of_this_node(node: &Node, nodes: &str, entry: Value) -> Value {
+    let mut found = Map::new();
+    if selects(node, nodes) {
+        found.insert(node.id.clone(), entry);
+    }
+    json!({
+        "_nodes": {"total": found.len(), "successful": found.len(), "failed": 0},
+        "cluster_name": node.cluster_name,
+        "nodes": found,
+    })
+}
+
+/// Refuses a bad `timeout` as OpenSearch does in a `request` to its nodes. This node answers at once.
+fn timeout(query: &[(String, String)], request: &str) -> Result<(), OpenSearchError> {
+    if let Some(given) = params::last(query, "timeout") {
+        units::time_value(&format!("{request}.timeout"), given)?;
+    }
+    Ok(())
+}
+
 /// The metrics a comma list names; every one for `None` or `_all`. OpenSearch ignores a name it does not know.
 fn selected_metrics(list: Option<&str>) -> Vec<&'static str> {
     let Some(list) = list.filter(|list| *list != "_all") else {
@@ -158,33 +211,6 @@ fn selected_metrics(list: Option<&str>) -> Vec<&'static str> {
         .copied()
         .filter(|metric| names.contains(metric))
         .collect()
-}
-
-/// Whether a comma list of node ids, names and patterns selects this node.
-pub(crate) fn selects(node: &Node, list: &str) -> bool {
-    list.split(',').any(|entry| match entry {
-        "_all" | "_local" | "_cluster_manager" | "_master" => true,
-        _ => entry == node.id || glob_matches(entry, &node.name) || glob_matches(entry, &node.id),
-    })
-}
-
-/// Whether a comma list of node ids, names, patterns and attributes such as `zone:a` selects `member` of a cluster:
-/// `_local` is the answering node, `_cluster_manager` the elected manager.
-pub(crate) fn selects_member(member: &Member, is_manager: bool, local: &str, list: &str) -> bool {
-    list.split(',').any(|entry| match entry {
-        "_all" => true,
-        "_local" => member.id == local,
-        "_cluster_manager" | "_master" => is_manager,
-        _ => {
-            entry == member.id
-                || glob_matches(entry, &member.name)
-                || glob_matches(entry, &member.id)
-                || entry.split_once(':').is_some_and(|(name, value)| {
-                    let mut attributes = member.attributes.iter();
-                    attributes.any(|(has, of)| glob_matches(name, has) && glob_matches(value, of))
-                })
-        }
-    })
 }
 
 /// A cluster member's entry, as [`info`] gives this node's; `node` gives the settings every node shares.

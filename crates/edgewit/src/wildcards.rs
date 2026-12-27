@@ -63,7 +63,7 @@ pub(crate) fn on(uri: &Uri, expression: &str) -> Option<Uri> {
     let at = |segments: &[&str]| {
         expression_at(segments).or(match segments {
             ["_alias" | "_aliases" | "_rank_eval", ..] | ["_search", "template"] => Some(0),
-            ["_cat", "shards" | "count", ..] => Some(2),
+            ["_cat", "shards" | "count", ..] | ["_list", "shards", ..] => Some(2),
             _ => None,
         })
     };
@@ -94,7 +94,9 @@ fn placed(
 /// Where in a path the index expression is, or goes when there is none; `None` when the path takes none.
 fn expression_at(segments: &[&str]) -> Option<usize> {
     match segments {
-        ["_cat", "indices", ..] | ["_cluster", "health", _] | ["_resolve", "index", _] => Some(2),
+        ["_cat" | "_list", "indices", ..]
+        | ["_cluster", "health", _]
+        | ["_resolve", "index", _] => Some(2),
         ["_cluster", "state", _, _] => Some(3),
         ["_all", ..] | ["_search" | "_count"] | ["_plugins", "_asynchronous_search"] => Some(0),
         [first, ..] if ON_EVERY_INDEX.contains(first) => Some(0),

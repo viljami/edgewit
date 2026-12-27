@@ -34,12 +34,13 @@ templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_sh
 (ADR 0228): search pipelines, with the seven processors that need no script and no model. Done in 14.5.0 (ADR 0227):
 `_termvectors` and `_mtermvectors`. Done in 14.11.0 (ADR 0237): `GET /_settings` and `_mappings`. Done in 19.3.0 (ADR 0262): `_rank_eval`. Done in 25.2.0 (ADR 0395): the other paths that put an alias,
 `_flush/synced`, `_setting/{name}`, and ISM's filtered `explain`. Done in 25.3.0 (ADR 0396): `requests_per_second`, `_rethrottle` and
-`DELETE /_tasks/{id}`. Still missing:
+`DELETE /_tasks/{id}`. Done in vNEXT (ADR 0397): `_nodes/usage`, `_nodes/hot_threads`, `_nodes/reload_secure_settings`, `_list` and
+`_plugins/_refresh_search_analyzers`. Still missing:
 
 | Missing | Note |
 |---|---|
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
-| `_cat/pit_segments`, `_list`, `_tier`, `_dangling`, `_nodes/hot_threads`, `_nodes/usage` | Occasional |
+| `_cat/pit_segments`, `_tier`, `_dangling` | Occasional |
 | The index setting `index.codec.compression_level` | Refused with a 400, `unknown setting`, as OpenSearch does with every codec it has without plugins. `index.percolator.map_unmapped_fields_as_text` is done (20.3.0, ADR 0291), and so are `index.routing.allocation.enable` and `index.routing.rebalance.enable` (23.4.0, ADR 0308) |
 | ISM's other actions, conditions and requests | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152), `alias`, `allocation`, `notification`, `rollup` (jobs like OpenSearch's in 25.0.0, ADR 0393), `transform` and `shrink` in 23.1.0 (ADR 0305, 0306), the `cron`, `no_alias` and `min_state_age` conditions, `error_notification`, `change_policy`, `retry` and `simulate` in 23.4.0 (ADR 0307), `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` in 24.1.0 (ADR 0392) |
 
@@ -69,7 +70,7 @@ Still missing:
 | Learning to rank: `script_feature`, `/_plugins/_ltr/{node}/stats` | `_ltr` | Stores, models, `sltr`, `ltr`, feature logs, `match_explorer` and `term_stat` are done in 23.2.0 (ADR 0347) |
 | k-NN: trained models (`model_id`, `ivf`) | `_plugins/_knn/models`, `_plugins/_knn/stats` | The `knn` query and `knn_vector` are done (12.1.0, ADR 0187), `warmup` and `clear_cache` too (23.9.0, ADR 0363) |
 | `cluster.indices.replication.strategy` | The default replication of new indices | Segment replication itself is done (3.46.0, ADR 0100) |
-| Flow Framework, geospatial (`ip2geo`, GeoJSON uploads), workload management, query insights, security analytics, observability, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric` |
+| Flow Framework, geospatial (`ip2geo`, GeoJSON uploads), workload management, query insights, security analytics, reporting | | Asynchronous search is done (22.3.0, ADR 0320), without partial results, and so are index transforms (22.5.0, ADR 0321), without `scripted_metric`. The saved objects of observability are done in vNEXT (ADR 0398) |
 
 ## 6. Security (after M19)
 
