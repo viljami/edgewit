@@ -101,6 +101,8 @@
 
 | `search.allow_expensive_queries: false` | refuses an alias with an expensive filter; an aggregation's filter is a 500 | refuses the searches through that alias; an aggregation's filter is a 400 (19.6.0) |
 
+| `requests_per_second` in a cluster | every slice gets an equal part of the rate | every data node gets one (vNEXT); a node that finishes early leaves its part unused. `slices` changes nothing |
+
 | Index blocks | `index.blocks.*`; a write block makes `_delete_by_query` and `_update_by_query` list each document under `failures` | the same blocks and errors (7.9.0), but these two requests answer with one error; the flood-stage block `read_only_allow_delete` also lets deletes of documents and changes of metadata through |
 | `_clone`, `_split`, `_shrink` | link the source's files into the new index; to shrink, one node needs a copy of every shard | copy the documents (7.9.0), so `_version` starts at 1 and there are no `index.resize.source.*` settings; the shards may be on any node; a source with a `read` block is refused, and a missing one is a 404 instead of a 500 |
 

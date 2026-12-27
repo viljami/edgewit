@@ -5,21 +5,18 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 575,
+	"served": 579,
 	"areas": [
 		{
 			"area": "core",
 			"total": 99,
-			"served": 88,
+			"served": 91,
 			"missing": [
 				"POST /_bulk/stream",
 				"PUT /_bulk/stream",
-				"POST /_delete_by_query/{task_id}/_rethrottle",
-				"POST /_reindex/{task_id}/_rethrottle",
 				"GET /_scripts/painless/_context",
 				"GET /_scripts/painless/_execute",
 				"POST /_scripts/painless/_execute",
-				"POST /_update_by_query/{task_id}/_rethrottle",
 				"GET /favicon.ico",
 				"POST /{index}/_bulk/stream",
 				"PUT /{index}/_bulk/stream"
@@ -437,10 +434,8 @@
 		{
 			"area": "tasks",
 			"total": 5,
-			"served": 4,
-			"missing": [
-				"DELETE /_tasks/{task_id}"
-			]
+			"served": 5,
+			"missing": []
 		},
 		{
 			"area": "transforms",

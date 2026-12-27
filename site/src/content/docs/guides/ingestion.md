@@ -467,6 +467,30 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_plugins/_ism/policies/b
 - `GET /_plugins/_ism/explain/logs-web` shows the limit and the present figure in `info.conditions`.
 - In a cluster, every node must run 7.14.0 or later before a policy may name them.
 
+## Copy and rewrite gently
+
+`_reindex`, `_update_by_query` and `_delete_by_query` run as fast as the disk allows, and searches get slower meanwhile. Give
+them a rate (vNEXT):
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_update_by_query?scroll_size=100&requests_per_second=500&wait_for_completion=false'
+# {"task":"AaKf7LvBQALKdXBXGPu2:7"}
+```
+
+After each batch of 100 documents the job rests for 0.2 seconds, so a million documents take 34 minutes. When the
+morning's traffic comes, slow it down without starting again, or let it run free with `-1`:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/_update_by_query/AaKf7LvBQALKdXBXGPu2:7/_rethrottle?requests_per_second=50'
+```
+
+- `GET /_tasks/{id}` shows the rate, `throttled_millis` (the rests so far) and `throttled_until_millis` (what is left of this
+  one).
+- Without `scroll_size` a batch has 1,000 documents. At 50 a second that is one burst every 20 seconds, so choose a small
+  batch for a slow rate. `_reindex` has `source.size` instead.
+- In a cluster the data nodes share the rate.
+- `DELETE /_tasks/{id}` forgets the result of a job that is done.
+
 ## Ingest pipelines
 
 A pipeline changes each document on its way in, as in OpenSearch. Store one, then name it on a write, in a `_bulk`
