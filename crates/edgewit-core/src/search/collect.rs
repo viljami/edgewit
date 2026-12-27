@@ -260,8 +260,8 @@ impl TopHits {
             return Ok(child.harvest());
         }
         let scoring = self.requires_scoring();
-        // The first hits may all be of one group.
-        let early = self.in_doc_order() && self.groups.is_none();
+        // Without hits to keep, any order will do. The first hits may all be of one group.
+        let early = (self.keep == 0 || self.in_doc_order()) && self.groups.is_none();
         // All that a later match changes is the count.
         let counted = early && (self.constant || !scoring);
         let alive = reader.alive_bitset();

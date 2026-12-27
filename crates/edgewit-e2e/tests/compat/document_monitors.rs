@@ -7,14 +7,16 @@ use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
 use crate::{
+    alerting::created,
     call::{call, ok},
     index::{delete_index_quietly, put_index, unique_name},
 };
 
 const MONITORS: &str = "/_plugins/_alerting/monitors";
 
-/// Held while a monitor that is not saved is tried: at its end, OpenSearch deletes the queries of all that are tried.
-static TRIES: Mutex<()> = Mutex::const_new(());
+/// Held while a document-level monitor is there or tried. OpenSearch keeps the queries of all of them in one index: at the
+/// end of a try it deletes those of every try, and with the last monitor the whole index.
+pub static QUERIES: Mutex<()> = Mutex::const_new(());
 
 /// Tells about documents of `indices` that `condition` holds for. It is off, so only `_execute` runs it.
 fn monitor(indices: &Value, condition: &str) -> Value {
@@ -36,12 +38,6 @@ fn monitor(indices: &Value, condition: &str) -> Value {
             "actions": [],
         }}],
     })
-}
-
-async fn created(method: &str, path: &str, body: &Value) -> Value {
-    let (status, answer) = call(method, path, Some(&body.to_string())).await;
-    assert_eq!(status, StatusCode::CREATED, "{answer}");
-    answer
 }
 
 async fn fresh_index() -> String {
@@ -76,6 +72,7 @@ fn shown(run: &Value) -> Value {
 
 #[tokio::test]
 async fn a_run_tells_about_the_documents_since_the_last() {
+    let _alone = QUERIES.lock().await;
     let index = fresh_index().await;
     write(&index, "old").await;
     let monitor = monitor(&json!([index]), "query[name=west] && query[tag=bad]");
@@ -167,7 +164,7 @@ async fn a_condition_picks_documents(#[case] condition: &str, #[case] picked: &[
     let index = fresh_index().await;
     write(&index, "").await;
     let body = monitor(&json!([index]), condition).to_string();
-    let alone = TRIES.lock().await;
+    let alone = QUERIES.lock().await;
     let run = ok(
         "POST",
         &format!("{MONITORS}/_execute?dryrun=true"),
@@ -182,6 +179,7 @@ async fn a_condition_picks_documents(#[case] condition: &str, #[case] picked: &[
 
 #[tokio::test]
 async fn a_monitor_is_shown_with_its_defaults() {
+    let _alone = QUERIES.lock().await;
     let index = fresh_index().await;
     let mut body = monitor(&json!([index]), "return true");
     body["inputs"][0] = json!({"doc_level_input": {"indices": [index], "queries": [

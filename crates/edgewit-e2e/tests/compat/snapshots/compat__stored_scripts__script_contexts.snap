@@ -1,0 +1,102 @@
+---
+source: crates/edgewit-e2e/tests/compat/stored_scripts.rs
+expression: "json!({\n    \"aggregation_selector\": named(\"aggregation_selector\"),\n    \"bucket_aggregation\": named(\"bucket_aggregation\"), \"moving-function\":\n    named(\"moving-function\"), \"score\": named(\"score\"), \"template\":\n    named(\"template\"), \"trigger\": named(\"trigger\"),\n})"
+---
+{
+  "aggregation_selector": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "boolean"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "bucket_aggregation": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "java.lang.Number"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "moving-function": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "params",
+          "type": "java.util.Map"
+        },
+        {
+          "name": "values",
+          "type": "double[]"
+        }
+      ],
+      "return_type": "double"
+    }
+  ],
+  "score": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "explanation",
+          "type": "org.opensearch.script.ScoreScript$ExplanationHolder"
+        }
+      ],
+      "return_type": "double"
+    },
+    {
+      "name": "getDoc",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "get_score",
+      "params": [],
+      "return_type": "double"
+    }
+  ],
+  "template": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "java.lang.String"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "trigger": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "ctx",
+          "type": "org.opensearch.alerting.script.QueryLevelTriggerExecutionContext"
+        }
+      ],
+      "return_type": "boolean"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ]
+}

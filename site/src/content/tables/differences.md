@@ -46,6 +46,7 @@
 | Highlighting long values | a value past 1,000,000 characters is a 400; `index.highlight.max_analyzed_offset` changes the limit | no limit until an index sets that one (14.11.0) |
 
 | `terminate_after` with `top_hits` | both see the documents before the stop | the counts do; the best hit is that of the whole bucket |
+| `top_hits` under `nested` | fails when hits sorted by a field show their score, and for `size: 0` | shows both (vNEXT); a hit has no `matched_queries`, and its `explain` is that of the document |
 | `collapse` with `search_after` | `hits.total` and the aggregations miss documents before the value, and the group without a value may be missing | every match counts, and the group is shown (15.3.0) |
 | `collapse` on `scaled_float`, `boolean`, `date`, `ip` and `wildcard` fields, or on several values | 400, or a 500 for several values | works; a document with several values is in the group of the least one |
 
@@ -161,7 +162,8 @@
 | [Ratings by a language model](../../guides/search-experiments/#ratings-by-a-language-model) | a prompt's tokens are counted with the vocabulary of one family of models; `stats` adds up all nodes | tokens are estimated; `stats` counts on the node you ask (23.3.0) |
 | [Transforms](../../guides/transforms/) | `_doc_count` in a target document counts as that many documents; an empty metric is `"NaN"`; `_stop` lets a run end; an unknown time zone is a 500, and an unknown interval gets no answer | `_doc_count` is a field, sum `transform._doc_count`; an empty metric is `null`; `_stop` ends the run; both are a 400 (22.5.0). The rights to the source and the target are checked when the transform is written too |
 
-| Time of a search | stops at `timeout` or `search.default_search_timeout` and answers what it found with `"timed_out": true`; is cancelled when the client leaves | the same (3.53.0), with an exact clock instead of one that moves about every 200 ms; a pattern that expands for too long also answers `"timed_out": true`, not a 500; the default does not apply to `_count`, whose answer cannot say that it is partial |
+| Time of a search | stops at `timeout` or `search.default_search_timeout` and answers what it found with `"timed_out": true`; is cancelled when the client leaves | the same (3.53.0), with an exact clock instead of one that moves about every 200 ms; a pattern that expands for too long also answers `"timed_out": true`, not a 500; the default does not apply to `_count`, whose answer cannot say that it is partial. `cancel_after_time_interval` fails the search in both (vNEXT) |
+| `phase_took` | the time of each phase | all of it as `query`: a shard finds and shows its hits in one step (vNEXT) |
 
 | Write to a missing index | creates it, as `action.auto_create_index` allows | the same, with the same template, setting and errors (4.0.0); in a cluster a write that is refused as a whole may leave an empty index, and only a persistent setting applies on every node |
 

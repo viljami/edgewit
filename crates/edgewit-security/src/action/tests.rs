@@ -74,6 +74,8 @@ fn resize() -> Access {
 #[case::get_search_pipeline("GET", "/_search/pipeline/p", cluster(&["cluster:admin/search/pipeline/get"]))]
 #[case::put_search_pipeline("PUT", "/_search/pipeline/p", cluster(&["cluster:admin/search/pipeline/put"]))]
 #[case::delete_search_pipeline("DELETE", "/_search/pipeline/p", cluster(&["cluster:admin/search/pipeline/delete"]))]
+#[case::script_languages("GET", "/_script_language", cluster(&["cluster:admin/script_language/get"]))]
+#[case::script_contexts("GET", "/_script_context", cluster(&["cluster:admin/script_context/get"]))]
 #[case::get_script("GET", "/_scripts/s", cluster(&["cluster:admin/script/get"]))]
 #[case::put_script("PUT", "/_scripts/s", cluster(&["cluster:admin/script/put"]))]
 #[case::post_script("POST", "/_scripts/s/template", cluster(&["cluster:admin/script/put"]))]

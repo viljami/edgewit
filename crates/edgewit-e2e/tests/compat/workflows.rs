@@ -7,18 +7,14 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
+    alerting::created,
     call::{call, ok},
+    document_monitors::QUERIES,
     index::{delete_index_quietly, put_index, unique_name},
 };
 
 const MONITORS: &str = "/_plugins/_alerting/monitors";
 const WORKFLOWS: &str = "/_plugins/_alerting/workflows";
-
-async fn created(method: &str, path: &str, body: &Value) -> Value {
-    let (status, answer) = call(method, path, Some(&body.to_string())).await;
-    assert_eq!(status, StatusCode::CREATED, "{answer}");
-    answer
-}
 
 fn id(made: &Value) -> String {
     made["_id"].as_str().unwrap().to_owned()
@@ -104,6 +100,7 @@ async fn alerts(id: &str) -> Value {
 
 #[tokio::test]
 async fn an_alert_goes_from_active_to_completed() {
+    let _alone = QUERIES.lock().await;
     let (index, monitors) = watched(["region:west", "status:>400"]).await;
     let [west, err] = &monitors;
     let triggers = json!([
@@ -205,6 +202,7 @@ async fn an_alert_goes_from_active_to_completed() {
 
 #[tokio::test]
 async fn a_workflow_is_made_shown_changed_and_deleted() {
+    let _alone = QUERIES.lock().await;
     let (index, monitors) = watched(["region:west", "status:>400"]).await;
     let [west, _] = &monitors;
     let mut body = workflow(

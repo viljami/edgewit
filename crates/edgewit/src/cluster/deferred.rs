@@ -11,7 +11,10 @@ use edgewit_core::{
         adjacency::Matrix,
         filters::Filters,
         request::{Agg, AggKind},
-        top_hits::{condition_dsl, has_deferred, in_order, keep_first, length},
+        top_hits::{
+            condition_dsl, has_deferred, in_order, keep_first, length, picked,
+            scope::Scope as Bucket,
+        },
     },
     engine::Engine,
     search::request,
@@ -24,6 +27,7 @@ use super::{
 };
 use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
 
+mod objects;
 mod related;
 
 type Nodes<'a> = (&'a Arc<Cluster>, &'a Arc<Engine>, &'a Reader);
@@ -65,7 +69,7 @@ pub async fn fill(
         request: &raw,
         left,
     };
-    level(scope, &[], &aggs, subs(&raw), rendered).await?;
+    level(scope, &Bucket::default(), &aggs, subs(&raw), rendered).await?;
     edgewit_core::aggs::pipeline::run(&aggs, rendered)
         .map_err(|err| OpenSearchError::from(err).into())
 }
@@ -79,10 +83,10 @@ fn subs(raw: &Value) -> &Map<String, Value> {
         .unwrap_or(&NONE)
 }
 
-/// Fills one level of aggregations, `conditions` being the buckets' queries above it.
+/// Fills one level of aggregations, those inside `within`.
 async fn level(
     scope: Scope<'_>,
-    conditions: &[Value],
+    within: &Bucket<Value>,
     aggs: &[Agg],
     raws: &Map<String, Value>,
     rendered: &mut Map<String, Value>,
@@ -90,8 +94,14 @@ async fn level(
     for agg in aggs {
         let raw = raws.get(&agg.name).unwrap_or(&Value::Null);
         match &agg.kind {
-            AggKind::TopHits(_) => {
-                let shown = top_hits(scope, conditions, &raw["top_hits"]).await?;
+            AggKind::TopHits(request) => {
+                let options = &raw["top_hits"];
+                let shown = if within.levels().is_empty() {
+                    top_hits(scope, &within.conditions(), options).await?
+                } else {
+                    let count = rendered.get("doc_count").cloned().unwrap_or_default();
+                    objects::top_hits(scope, within, (request, options), &count).await?
+                };
                 rendered.insert(agg.name.clone(), shown);
             }
             _ if !has_deferred(&agg.subs) => {}
@@ -102,47 +112,53 @@ async fn level(
                     ..scope
                 };
                 if let Some(Value::Object(bucket)) = rendered.get_mut(&agg.name) {
-                    Box::pin(level(scope, &[], &agg.subs, subs(raw), bucket)).await?;
+                    Box::pin(level(
+                        scope,
+                        &Bucket::default(),
+                        &agg.subs,
+                        subs(raw),
+                        bucket,
+                    ))
+                    .await?;
                 }
             }
             AggKind::Joined(joined) => {
                 if let Some(Value::Object(bucket)) = rendered.get_mut(&agg.name) {
-                    let related = related::of(scope, joined, conditions);
+                    let related = related::of(scope, joined, &within.conditions());
                     let scope = Scope {
                         index: &related.index,
                         preference: &related.preference,
                         request: &related.request,
                         ..scope
                     };
-                    Box::pin(level(scope, &[], &agg.subs, subs(raw), bucket)).await?;
+                    Box::pin(level(
+                        scope,
+                        &Bucket::default(),
+                        &agg.subs,
+                        subs(raw),
+                        bucket,
+                    ))
+                    .await?;
                 }
             }
             kind if kind.is_single() => {
-                let condition = match kind {
-                    AggKind::Filter(_) => Some(raw["filter"].clone()),
-                    _ => condition_dsl(agg, &Value::Null, None),
+                let inner = match kind {
+                    AggKind::Filter(_) => Some(within.with(raw["filter"].clone())),
+                    _ => within.to(kind).or_else(|| {
+                        let picked = rendered.get_mut(&agg.name).and_then(picked::take);
+                        let condition = picked.or_else(|| condition_dsl(agg, &Value::Null, None));
+                        Some(within.with(condition?))
+                    }),
                 };
-                if let (Some(condition), Some(Value::Object(bucket))) =
-                    (condition, rendered.get_mut(&agg.name))
+                if let (Some(inner), Some(Value::Object(bucket))) =
+                    (inner, rendered.get_mut(&agg.name))
                 {
-                    let mut inner = conditions.to_vec();
-                    inner.push(condition);
                     Box::pin(level(scope, &inner, &agg.subs, subs(raw), bucket)).await?;
                 }
             }
             kind => {
                 let length = length(rendered.get(&agg.name));
-                let buckets = match rendered
-                    .get_mut(&agg.name)
-                    .and_then(|value| value.get_mut("buckets"))
-                {
-                    Some(Value::Array(buckets)) => buckets.iter_mut().collect::<Vec<_>>(),
-                    Some(Value::Object(buckets)) => match kind {
-                        AggKind::Filters(spec) => in_order(spec, buckets),
-                        _ => buckets.values_mut().collect(),
-                    },
-                    _ => Vec::new(),
-                };
+                let buckets = buckets(kind, rendered.get_mut(&agg.name));
                 let mut filled = 0;
                 for (place, bucket) in buckets.into_iter().enumerate() {
                     if scope.left.over() {
@@ -157,8 +173,7 @@ async fn level(
                     let Some(condition) = condition else {
                         continue;
                     };
-                    let mut inner = conditions.to_vec();
-                    inner.push(condition);
+                    let inner = within.with(condition);
                     if let Value::Object(bucket) = bucket {
                         Box::pin(level(scope, &inner, &agg.subs, subs(raw), bucket)).await?;
                     }
@@ -168,6 +183,18 @@ async fn level(
         }
     }
     Ok(())
+}
+
+/// The buckets that `rendered`, the result of an aggregation of the kind `kind`, holds.
+fn buckets<'a>(kind: &AggKind, rendered: Option<&'a mut Value>) -> Vec<&'a mut Value> {
+    match rendered.and_then(|value| value.get_mut("buckets")) {
+        Some(Value::Array(buckets)) => buckets.iter_mut().collect(),
+        Some(Value::Object(buckets)) => match kind {
+            AggKind::Filters(spec) => in_order(spec, buckets),
+            _ => buckets.values_mut().collect(),
+        },
+        _ => Vec::new(),
+    }
 }
 
 /// A `top_hits`: a search of the bucket's documents with the aggregation's options (3 hits by default).

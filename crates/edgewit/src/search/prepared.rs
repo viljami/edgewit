@@ -2,14 +2,17 @@
 //! [`Prepared::run`] searches. `_search` does one after the other; an asynchronous search (ADR 0320) answers a refused
 //! request at once and runs the rest in the background.
 
-use std::{sync::Arc, time::Instant};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use axum::response::Response;
 use edgewit_core::search::{hybrid, request::SearchRequest};
 use serde_json::{Map, Value, json};
 
 use super::{
-    Request, Sent, accepted, check_with, options,
+    Request, Sent, accepted, cancel, check_with, options, phases,
     piped::{self, Asked, Piped},
     pit, run,
     scroll::{self, Holders},
@@ -38,6 +41,10 @@ pub(crate) struct Prepared {
     pit: Option<Pit>,
     preference: Preference,
     started: Instant,
+    /// How long it may take before it fails.
+    limit: Option<Duration>,
+    /// Whether its answer says how long each phase took.
+    phases: bool,
 }
 
 /// How a search's answer is written.
@@ -77,6 +84,8 @@ impl Prepared {
             (id, keep)
         });
         accepted::check(&request.query)?;
+        let limit = cancel::asked(&request.query)?;
+        let phases = phases::asked(&request.query)?;
         let as_int = options::total_as_int(&request.query)?;
         request.body = options::with_url(&request.query, as_int, request.body)?;
         let pretty = render::is_pretty(&request.query)?;
@@ -110,6 +119,8 @@ impl Prepared {
             pit,
             preference,
             started,
+            limit,
+            phases,
         };
         Ok((prepared, Shown { pretty, as_int }))
     }
@@ -138,11 +149,15 @@ impl Prepared {
     ///
     /// Those of the search: a missing index, a query that does not fit the mapping.
     pub async fn run(mut self) -> Result<Value, Response> {
-        let (whole, started) = (self.parsed.whole, self.started);
+        let (whole, started, phases) = (self.parsed.whole, self.started, self.phases);
+        let searched = Instant::now();
         let (noted, engine) = (self.noted.take(), Arc::clone(&self.held.engine));
         let (node, reader) = (Arc::clone(&self.held.node), self.request.reader.clone());
         let (piped, answer) = Box::pin(self.answer()).await;
         let mut body = answer?;
+        if phases {
+            phases::show(&mut body, searched.elapsed());
+        }
         if whole {
             whole::in_time(&body)?;
         }
@@ -166,9 +181,12 @@ impl Prepared {
             piped,
             pit,
             preference,
+            limit,
             ..
         } = self;
-        (piped, search(held, request, parsed, pit, preference).await)
+        let index = request.index.clone();
+        let search = search(held, request, parsed, pit, preference);
+        (piped, cancel::within(limit, &index, Box::pin(search)).await)
     }
 }
 

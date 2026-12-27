@@ -11,6 +11,8 @@ fn header(index: &str) -> Header {
         routing: None,
         search_type: None,
         options: Vec::new(),
+        limit: None,
+        phases: false,
     }
 }
 
@@ -78,12 +80,22 @@ fn options_without_an_effect_are_taken() {
         "request_cache": true,
         "allow_partial_search_results": "false",
         "ccs_minimize_roundtrips": false,
-        "phase_took": "true",
-        "cancel_after_time_interval": "5s",
         "preference": "_local",
     });
     assert_eq!(read(&sent.to_string(), "logs").unwrap(), header("logs"));
-    assert!(read(r#"{"cancel_after_time_interval":5}"#, "logs").is_ok());
+}
+
+#[rstest]
+#[case::text(json!("5ms"), json!("true"))]
+#[case::number(json!(5), json!(true))]
+fn a_limit_and_the_phases_are_read(#[case] limit: Value, #[case] phases: Value) {
+    let sent = json!({"cancel_after_time_interval": limit, "phase_took": phases});
+    let expected = Header {
+        limit: Some(Duration::from_millis(5)),
+        phases: true,
+        ..header("logs")
+    };
+    assert_eq!(read(&sent.to_string(), "logs").unwrap(), expected);
 }
 
 /// OpenSearch 3.10's refusals, and the cause it gives.

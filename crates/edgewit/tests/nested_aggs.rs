@@ -123,11 +123,6 @@ async fn objects_between_are_counted_without_an_aggregation_on_them() {
 }
 
 #[rstest]
-#[case::top_hits(json!({"x": {"top_hits": {}}}), "[top_hits] under [nested] is not supported by Edgewit")]
-#[case::deeper_top_hits(
-    json!({"k": {"filter": {"match_all": {}}, "aggs": {"x": {"top_hits": {}}}}}),
-    "[top_hits] under [nested] is not supported by Edgewit"
-)]
 #[case::back_to_deeper_objects(
     json!({"x": {"reverse_nested": {"path": "items.parts"}}}),
     "[reverse_nested] path [items.parts] does not lead from the objects at [items]"

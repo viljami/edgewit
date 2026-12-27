@@ -45,6 +45,8 @@ const KEYS: &[&str] = &[
     "highlight",
     "track_scores",
 ];
+/// The key of [`InnerHits::of_bucket`].
+pub const UNLIMITED: &str = "_unlimited";
 /// Keys that OpenSearch takes and Edgewit does not, unless they ask for nothing.
 const UNSUPPORTED: &[&str] = &[
     "version",
@@ -60,9 +62,21 @@ pub struct InnerHits {
     /// The path without one.
     name: Option<String>,
     request: SearchRequest,
+    /// For any number of objects: those that the `top_hits` of a bucket looks through.
+    is_unlimited: bool,
 }
 
 impl InnerHits {
+    /// The best objects of a document as `request` asks for them, for a `top_hits`.
+    #[must_use]
+    pub fn of_bucket(name: &str, request: SearchRequest) -> Self {
+        Self {
+            name: Some(name.to_owned()),
+            request,
+            is_unlimited: true,
+        }
+    }
+
     /// Shows which of `queries`, the named ones of the `nested` query, match an object.
     pub fn name_queries(&mut self, queries: Vec<Named>) {
         self.request.named.add(queries);
@@ -77,12 +91,15 @@ impl InnerHits {
 /// not support, and those of a search body for the others.
 pub fn parse(node: &Node) -> Result<InnerHits, IndexError> {
     let mut name = None;
+    let mut is_unlimited = false;
     let mut body = Vec::new();
     for field in node.fields().unwrap_or_default() {
         match field.name.as_str() {
             "name" => name = field.value.as_str().map(str::to_owned),
             // The query's own parameter decides.
             "ignore_unmapped" => {}
+            // Edgewit's own, between the nodes of a cluster.
+            UNLIMITED => is_unlimited = matches!(&field.value.kind, Kind::Bool(true)),
             "fields" | "docvalue_fields" => body.push(fetch_fields::of_object(field)?),
             key if KEYS.contains(&key) => body.push(field.clone()),
             key if UNSUPPORTED.contains(&key) => {
@@ -105,6 +122,7 @@ pub fn parse(node: &Node) -> Result<InnerHits, IndexError> {
     Ok(InnerHits {
         name,
         request: request::search(Some(&body), None, size.then_some(DEFAULT_SIZE))?,
+        is_unlimited,
     })
 }
 
@@ -181,7 +199,7 @@ fn hold<'q>(
     found: &mut Holders<'q>,
 ) -> Result<(), IndexError> {
     let window = inner.request.from.saturating_add(inner.request.size);
-    if window > limit {
+    if window > limit && !inner.is_unlimited {
         let name = inner.name.as_deref().unwrap_or("null");
         return Err(IndexError::illegal_argument(format!(
             "Inner result window is too large, the inner hit definition's [{name}]'s from + size must be less \

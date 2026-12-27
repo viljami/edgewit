@@ -118,7 +118,7 @@ reads a `buckets_path`, `parent` changes the buckets it stands in and `sibling` 
 
 `ip_range`, `geo_distance`, `grid` (`geohash_grid` and `geotile_grid`), `rare_terms` and `adjacency` parse those buckets
 (ADR 0215). `plan::place` turns a point into its distance or cell, `reader::known` reads a segment's addresses and points
-once, and `top_hits::condition` writes the query of a bucket's documents.
+once, and `top_hits::condition` writes the query of a bucket's documents. For the objects of a `nested` bucket, `top_hits::scope` keeps their query beside it and `top_hits::objects` puts the inner hits of the documents in one order; `top_hits::picked` lists the documents of a sample (ADR 0357).
 
 `auto_dates` widens the buckets of an `auto_date_histogram` while it collects, `varied` clusters the numbers of a
 `variable_width_histogram`, and the `reduce` of each brings the shards' buckets together (ADR 0216).

@@ -5,11 +5,11 @@
 
 | Search body | sections of `ext` other than `rerank`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
 
-| Search URL | `suggest_field`, `phase_took`, `cancel_after_time_interval`, `verbose_pipeline` |
+| Search URL | `verbose_pipeline` |
 
 | [Search pipelines](../../guides/search-pipelines/) | `script`, `retrieval_augmented_generation`, counts in `_nodes/stats` |
 
-| Bucket aggregations | `script` in `diversified_sampler`; `significant_terms`, `significant_text` and samplers under `nested`; `top_hits` in a sampler |
+| Bucket aggregations | `script` in `diversified_sampler`; `significant_terms`, `significant_text` and samplers under `nested` |
 
 | Metric aggregations | `scripted_metric`; `script` in `weighted_avg`; the `holt` models of `moving_avg` |
 

@@ -44,7 +44,7 @@ use crate::{
     memory,
     node::Node,
     params, pressure, render,
-    search::{pool, timeout},
+    search::{cancel, phases, pool, timeout},
 };
 
 const GET_PARAMS: &[&str] = &[
@@ -105,8 +105,8 @@ impl Values {
     }
 
     /// Makes the settings that change what the node does take effect: `search.max_buckets`, the most buckets an
-    /// aggregation may return, [`MAX_CLAUSES`], [`ALLOW_EXPENSIVE`], [`REQUEST_LIMIT`], [`timeout::DEFAULT`] and
-    /// [`pool::QUEUE_SIZE`]. The others are read where they apply.
+    /// aggregation may return, [`MAX_CLAUSES`], [`ALLOW_EXPENSIVE`], [`REQUEST_LIMIT`], [`timeout::DEFAULT`],
+    /// [`cancel::DEFAULT`], [`phases::DEFAULT`] and [`pool::QUEUE_SIZE`]. The others are read where they apply.
     fn take_effect(&self) {
         let max_buckets = self.number("search.max_buckets");
         aggs::set_max_buckets(max_buckets.unwrap_or(aggs::render::fill::MAX_BUCKETS));
@@ -119,6 +119,9 @@ impl Values {
         let limit = memory::total().and_then(|total| memory::share(&text, total));
         breaker::set_limit(limit.unwrap_or(u64::MAX));
         timeout::set_default(self.get(timeout::DEFAULT).map(lookup::text));
+        cancel::set_default(self.get(cancel::DEFAULT).map(lookup::text));
+        let phases = self.get(phases::DEFAULT).map(lookup::text);
+        phases::set_default(phases.as_deref() == Some("true"));
         let queue_size = self.get(pool::QUEUE_SIZE).map(lookup::text);
         pool::node().set_queue_size(queue_size.and_then(|text| text.parse().ok()));
     }
