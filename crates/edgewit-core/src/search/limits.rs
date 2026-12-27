@@ -4,7 +4,10 @@
 //! (`index.query.max_nested_depth`, 20).
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/search-settings/>
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::{
+    fmt::Display,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
 use super::{
     compile::Context,
@@ -106,11 +109,7 @@ pub fn check_windows(request: &SearchRequest, ctx: &Context<'_>) -> Result<(), I
         .is_none_or(|suggest| !suggest.alone);
     if window > limit && finds {
         if scrolls {
-            return Err(IndexError::illegal_argument(format!(
-                "Batch size is too large, size must be less than or equal to: [{limit}] but was [{window}]. Scroll batch \
-                 sizes cost as much memory as result windows so they are controlled by the \
-                 [index.max_result_window] index level setting."
-            )));
+            return Err(batch_too_large(limit, window));
         }
         return Err(IndexError::illegal_argument(format!(
             "Result window is too large, from + size must be less than or equal to: [{limit}] but was [{window}]. See \
@@ -246,4 +245,13 @@ fn deepest(query: &Query) -> usize {
     }
     let parts = unmapped::parts(query).into_iter();
     parts.map(deepest).max().unwrap_or(0)
+}
+
+/// The refusal of a scroll, or of a bulk job, whose batches of `size` documents are over `limit`.
+pub(crate) fn batch_too_large(limit: impl Display, size: impl Display) -> IndexError {
+    IndexError::illegal_argument(format!(
+        "Batch size is too large, size must be less than or equal to: [{limit}] but was [{size}]. Scroll batch sizes \
+         cost as much memory as result windows so they are controlled by the [index.max_result_window] index level \
+         setting."
+    ))
 }

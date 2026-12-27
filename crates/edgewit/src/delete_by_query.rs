@@ -12,9 +12,10 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
-    delete_by_query::{self, Request, Rewrite},
+    delete_by_query::{self, BATCH_SIZE, Request, Rewrite},
     error::IndexError,
     json_tree::{Kind, Node},
+    progress::Progress,
     search,
 };
 use serde_json::{Value, json};
@@ -30,11 +31,10 @@ use crate::{
         restrictions::{self, Reader},
     },
     state::AppState,
-    tasks,
+    tasks::{self, rethrottle},
 };
 
-/// The parameters besides the global ones. `slices`, `scroll_size`, `scroll`, `requests_per_second`,
-/// `wait_for_active_shards` and `timeout` are accepted and change nothing: one shard deletes in one pass.
+/// The parameters besides the global ones. `slices`, `scroll`, `wait_for_active_shards` and `timeout` are accepted and change nothing: one shard deletes in one pass.
 const PARAMS: &[&str] = &[
     "refresh",
     "conflicts",
@@ -101,6 +101,7 @@ pub(crate) async fn by_query(
     let only = Preference::parse(query)
         .map_err(OpenSearchError::from)?
         .only();
+    let rate = rethrottle::check(query)?;
     let started = Instant::now();
     let request = parse(query, body, rewrite)?;
     let task = match rewrite {
@@ -115,10 +116,11 @@ pub(crate) async fn by_query(
     };
     let engine = state.engine;
     let work: tasks::api::Work = Box::new(move |progress| {
+        progress.pace().set(rate);
         let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
         let targets = (&only.keep(&engine, &index, targets)[..], &filters);
         let done = delete_by_query::run(targets, &request, refresh, progress)?;
-        Ok(respond(&done, rewrite, started))
+        Ok(respond(&done, rewrite, (progress, started)))
     });
     tasks::api::run(&state.tasks, (wait, headers), task, pretty, work).await
 }
@@ -127,7 +129,7 @@ pub(crate) async fn by_query(
 fn respond(
     done: &delete_by_query::Deleted,
     rewrite: Rewrite,
-    started: Instant,
+    timing: (&Progress, Instant),
 ) -> (StatusCode, Value) {
     let changed = match rewrite {
         Rewrite::Delete => vec![("deleted", done.deleted)],
@@ -143,7 +145,7 @@ fn respond(
         ("version_conflicts", done.version_conflicts),
         ("noops", 0),
     ]);
-    let (status, mut body) = answer(counters, &failures.collect::<Vec<_>>(), started);
+    let (status, mut body) = answer(counters, &failures.collect::<Vec<_>>(), timing);
     if done.cancelled {
         body["canceled"] = CANCELED.into();
     }
@@ -212,8 +214,26 @@ fn parse(
         rewrite,
         query: search::hybrid::scrolled(parsed)?,
         max_docs: max_docs.and_then(|max| u64::try_from(max).ok()),
+        batch: batch(query)?,
         proceed,
     })
+}
+
+/// `scroll_size`: how many documents a batch has at most.
+fn batch(query: &[(String, String)]) -> Result<usize, OpenSearchError> {
+    match params::int(query, "scroll_size")?.map(usize::try_from) {
+        None => Ok(BATCH_SIZE),
+        Some(Ok(0)) => {
+            Err(IndexError::validation("[size] cannot be [0] in a scroll context").into())
+        }
+        Some(Ok(size)) => Ok(size),
+        Some(Err(_)) => {
+            let given = params::last(query, "scroll_size").unwrap_or_default();
+            Err(OpenSearchError::illegal_argument(format!(
+                "[size] parameter cannot be negative, found [{given}]"
+            )))
+        }
+    }
 }
 
 /// One entry of a reindex response's `failures`.
@@ -236,7 +256,7 @@ pub(crate) fn failure(index: &str, id: &str, kind: &str, reason: &str, status: u
 pub(crate) fn answer<'a>(
     counters: impl IntoIterator<Item = (&'a str, u64)>,
     failures: &[Value],
-    started: Instant,
+    (progress, started): (&Progress, Instant),
 ) -> (StatusCode, Value) {
     let took = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let status = failures
@@ -249,11 +269,9 @@ pub(crate) fn answer<'a>(
         "took": took,
         "timed_out": false,
         "retries": {"bulk": 0, "search": 0},
-        "throttled_millis": 0,
-        "requests_per_second": -1.0,
-        "throttled_until_millis": 0,
         "failures": failures,
     });
+    rethrottle::show(progress, &mut body);
     for (name, count) in counters {
         body[name] = count.into();
     }

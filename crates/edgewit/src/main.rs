@@ -136,7 +136,7 @@ async fn serve() -> ExitCode {
         app,
         tls,
         edgewit::Connections::from(&config.limits),
-        edgewit::shutdown::signal(),
+        stop(node),
     )
     .await;
     // Spec §3 D7: commit everything, so the next start replays nothing.
@@ -147,6 +147,15 @@ async fn serve() -> ExitCode {
             ExitCode::FAILURE
         }
         Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+    }
+}
+
+/// Resolves when the process is told to stop, and asks the running tasks to: one that waits between two batches would
+/// wait on (ADR 0396).
+async fn stop(node: Arc<edgewit::node::Node>) {
+    edgewit::shutdown::signal().await;
+    if let Some(tasks) = node.tasks.get() {
+        tasks.cancel(None, |_, _| true);
     }
 }
 

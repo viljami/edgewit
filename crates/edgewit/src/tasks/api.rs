@@ -1,4 +1,5 @@
-//! `GET /_tasks`, `GET /_tasks/{task_id}`, `POST /_tasks/_cancel` and `POST /_tasks/{task_id}/_cancel` (ADR 0041),
+//! `GET /_tasks`, `GET /_tasks/{task_id}`, `POST /_tasks/_cancel`, `POST /_tasks/{task_id}/_cancel` (ADR 0041) and
+//! `DELETE /_tasks/{task_id}` (ADR 0396),
 //! and [`run`], which runs a long request as a task.
 //! <https://docs.opensearch.org/3.10/api-reference/tasks/>
 
@@ -13,11 +14,12 @@ use edgewit_core::{
     catalog::glob_matches,
     error::{ErrorKind, IndexError},
     progress::Progress,
+    units,
 };
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 
-use super::{Detail, Outcome, Tasks};
+use super::{Deletion, Detail, Outcome, Tasks};
 use crate::{error::OpenSearchError, node::Node, params, render, state::AppState};
 
 /// The action of the listing task `GET /_tasks` shows of itself.
@@ -113,8 +115,16 @@ pub fn kept(mut body: Value) -> Value {
         for counter in ["updated", "created", "deleted"] {
             object.entry(counter).or_insert(0.into());
         }
-        object.insert("throttled".into(), "0s".into());
-        object.insert("throttled_until".into(), "0s".into());
+        for (name, of) in [
+            ("throttled", "throttled_millis"),
+            ("throttled_until", "throttled_until_millis"),
+        ] {
+            let text = match object[of].as_i64() {
+                None | Some(0) => "0s".to_owned(),
+                Some(millis) => units::time_text(millis),
+            };
+            object.insert(name.into(), text.into());
+        }
     }
     body
 }
@@ -145,15 +155,20 @@ pub async fn list(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, LIST_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    let group = params::last(&query, "group_by").unwrap_or("nodes");
-    if !matches!(group, "nodes" | "parents" | "none") {
-        return Err(OpenSearchError::illegal_argument(format!(
-            "[group_by] must be one of [nodes], [parents] or [none] but was [{group}]"
-        ))
-        .into());
-    }
+    let group = group_by(&query)?;
     let body = grouped(listed(&state, &query)?, group);
     Ok(render::json(&body, pretty))
+}
+
+/// The `group_by` of `query`.
+pub(super) fn group_by(query: &[(String, String)]) -> Result<&str, OpenSearchError> {
+    let group = params::last(query, "group_by").unwrap_or("nodes");
+    if matches!(group, "nodes" | "parents" | "none") {
+        return Ok(group);
+    }
+    Err(OpenSearchError::illegal_argument(format!(
+        "[group_by] must be one of [nodes], [parents] or [none] but was [{group}]"
+    )))
 }
 
 /// The tasks of this node that `query` selects, by node, the one that lists them included.
@@ -317,17 +332,63 @@ pub async fn cancel(
     };
     let mut body = by_node(&state.node, &state.tasks, cancelled.clone());
     if cancelled.is_empty() {
-        body["node_failures"] = json!([{
-            "type": "failed_node_exception",
-            "reason": format!("Failed node [{node}]"),
-            "node_id": node,
-            "caused_by": {
-                "type": "resource_not_found_exception",
-                "reason": format!("task [{task_id}] is not found"),
-            },
-        }]);
+        body["node_failures"] = failed_node(
+            &state.tasks,
+            node,
+            &format!("task [{task_id}] is not found"),
+        );
     }
     Ok(render::json(&body, pretty))
+}
+
+/// `node_failures` of a request for a task of `node`: `missing` says that this node does not run it.
+pub(super) fn failed_node(tasks: &Tasks, node: &str, missing: &str) -> Value {
+    let cause = if node == tasks.node() {
+        json!({"type": "resource_not_found_exception", "reason": missing})
+    } else {
+        let reason = format!("No such node [{node}]");
+        json!({"type": "no_such_node_exception", "reason": reason, "node_id": node})
+    };
+    json!([{
+        "type": "failed_node_exception",
+        "reason": format!("Failed node [{node}]"),
+        "node_id": node,
+        "caused_by": cause,
+    }])
+}
+
+/// Handles `DELETE /_tasks/{task_id}`: forgets the result of a task that is done.
+///
+/// # Errors
+///
+/// A 400 for a malformed id or an unknown parameter, a 404 for a task this node does not keep, a 409 for one that runs.
+#[utoipa::path(
+    delete,
+    path = "/_tasks/{task_id}",
+    params(("task_id" = String, Path, description = "`<node id>:<number>`.")),
+    responses((status = 200, description = "`acknowledged`."))
+)]
+pub async fn delete(
+    State(state): State<AppState>,
+    Path(task_id): Path<String>,
+    uri: Uri,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Response> {
+    params::check(&uri, &query, &[])?;
+    let pretty = render::is_pretty(&query)?;
+    let id = known(&state.tasks, &task_id)?;
+    match state.tasks.delete(id) {
+        Deletion::Deleted => Ok(render::json(&json!({"acknowledged": true}), pretty)),
+        Deletion::Missing => Err(OpenSearchError::from(missing(&task_id)).into()),
+        Deletion::Running => Err(OpenSearchError::from(IndexError::of(
+            ErrorKind::RemoteStatusException(409),
+            format!(
+                "task [{task_id}] is still running and cannot be deleted; use the cancel tasks API to cancel running \
+                 tasks"
+            ),
+        ))
+        .into()),
+    }
 }
 
 /// The task number of `task_id` when this node knows it.
@@ -341,6 +402,7 @@ fn known(tasks: &Tasks, task_id: &str) -> Result<u64, OpenSearchError> {
                  of the task"
             ),
         )
+        .with_caused_by(missing(task_id))
         .into());
     }
     match number {
@@ -356,14 +418,17 @@ fn missing(task_id: &str) -> IndexError {
     )
 }
 
-/// The node and number of a task id, `<node>:<number>`; a number too large for any task is `None`.
-fn parse(task_id: &str) -> Result<(&str, Option<u64>), OpenSearchError> {
-    let malformed = || OpenSearchError::illegal_argument(format!("malformed task id {task_id}"));
-    let (node, number) = task_id.split_once(':').ok_or_else(malformed)?;
-    if node.is_empty() || number.is_empty() || !number.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(malformed());
-    }
-    Ok((node, number.parse().ok()))
+/// The node and number of a task id, `<node>:<number>`; a negative number is `None`.
+pub(super) fn parse(task_id: &str) -> Result<(&str, Option<u64>), OpenSearchError> {
+    let malformed = || IndexError::illegal_argument(format!("malformed task id {task_id}"));
+    let parts = task_id.split_once(':');
+    let (node, number) = parts
+        .filter(|(node, _)| !node.is_empty())
+        .ok_or_else(malformed)?;
+    let id: i64 = number
+        .parse()
+        .map_err(|_| malformed().with_caused_by(IndexError::number_format(number)))?;
+    Ok((node, u64::try_from(id).ok()))
 }
 
 /// Whether a task with an action and a parent passes the `actions`, `nodes` and `parent_task_id` parameters;
@@ -395,7 +460,7 @@ fn keyed(tasks: &Tasks, entries: BTreeMap<u64, Value>) -> Map<String, Value> {
 }
 
 /// `{"nodes": {<id>: {<node>, "tasks": {…}}}}`, with no node when there is no task.
-fn by_node(node: &Node, tasks: &Tasks, entries: BTreeMap<u64, Value>) -> Value {
+pub(super) fn by_node(node: &Node, tasks: &Tasks, entries: BTreeMap<u64, Value>) -> Value {
     if entries.is_empty() {
         return json!({"nodes": {}});
     }

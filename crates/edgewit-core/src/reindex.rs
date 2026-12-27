@@ -132,7 +132,7 @@ const CONFLICT: &str = "version_conflict_engine_exception";
 
 /// Copies what `request.query` matches on `targets`, this node's primaries of `request.source`, through `filters` into `request.dest`, one batch
 /// at a time through `write`, which answers one [`Applied`] per operation. Keeps its counters in `progress` after
-/// each batch, and stops before the next one once `progress` is cancelled.
+/// each batch, waits as its pace asks, and stops before the next one once `progress` is cancelled.
 ///
 /// # Errors
 ///
@@ -147,6 +147,7 @@ pub fn run(
     let routes = engine.catalog().routes(&request.source, None);
     targets.retain(|(meta, shard)| routes.reach(meta, shard.number()));
     let mut done = Reindexed::default();
+    let mut copied = 0;
     let mut left = request.max_docs.unwrap_or(u64::MAX);
     let size = request.size.clamp(1, BATCH_SIZE * 10);
     for target in &targets {
@@ -179,10 +180,16 @@ pub fn run(
                 return Ok(done);
             }
             done.batches += 1;
-            let going = done.add_batch(write(operations?)?, request.proceed);
+            let operations = operations?;
+            let batch = operations.len();
+            let going = done.add_batch(write(operations)?, request.proceed);
             progress.set(done.status());
             if !going {
                 return Ok(done);
+            }
+            copied += batch as u64;
+            if Some(copied) != request.max_docs {
+                progress.pace().wait_after(batch);
             }
         }
     }
