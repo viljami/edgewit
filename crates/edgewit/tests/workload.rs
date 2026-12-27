@@ -2,6 +2,8 @@
 //! plugin, which its default distribution does not have.
 
 mod common;
+#[path = "common/slow.rs"]
+mod slow;
 
 use axum::http::{Method, StatusCode};
 use common::{AppServer, server};
@@ -34,11 +36,6 @@ async fn group(server: &AppServer, name: &str, fields: Value) -> String {
     made.assert_status_ok();
     let id = made.json::<Value>()["_id"].as_str().map(str::to_owned);
     id.expect("an id")
-}
-
-async fn change(server: &AppServer, name: &str, body: Value) {
-    let changed = server.put(&format!("{GROUPS}/{name}")).json(&body).await;
-    changed.assert_status_ok();
 }
 
 fn error(answer: &Value) -> (&Value, &str) {
@@ -352,16 +349,32 @@ async fn the_settings_of_a_group_hold_for_its_searches() {
         (&cause["type"], &cause["max_buckets"]),
         (&json!("too_many_buckets_exception"), &json!(2))
     );
+}
 
-    let at_once = json!({"settings": {"search.max_buckets": null, "search.cancel_after_time_interval": "1nanos"}});
-    change(&server, "g", at_once).await;
-    let expired = "cancelled task with reason: Cancellation timeout of 1nanos is expired";
-    let cancelled = search(&id).await;
+/// The search takes much longer than its group allows.
+#[tokio::test]
+async fn a_search_past_the_time_of_its_group_fails() {
+    let server = enabled().await;
+    let documents = server
+        .post("/slow/_bulk?refresh=true")
+        .content_type("application/x-ndjson");
+    let written = documents.bytes(slow::documents().into()).await;
+    written.assert_status_ok();
+    let settings = json!({"settings": {"search.cancel_after_time_interval": "50ms"}});
+    let id = group(&server, "g", settings).await;
+    let long = slow::search(&json!({}));
+    let send = |path: &str, body: String| {
+        let request = server.post(path).content_type("application/x-ndjson");
+        request
+            .add_header("workloadGroupId", &id)
+            .bytes(body.into())
+    };
+    let cancelled = send("/slow/_search", long.clone()).await;
     cancelled.assert_status(StatusCode::INTERNAL_SERVER_ERROR);
     let cancelled = cancelled.json::<Value>();
-    let several = format!("{{\"index\":\"w\"}}\n{terms}\n");
-    let request = server.post("/_msearch").add_header("workloadGroupId", &id);
-    let several = request.bytes(several.into()).await.json::<Value>();
+    let several = format!("{{\"index\":\"slow\"}}\n{long}\n");
+    let several = send("/_msearch", several).await.json::<Value>();
+    let expired = "cancelled task with reason: Cancellation timeout of 50ms is expired";
     for error in [&cancelled["error"], &several["responses"][0]["error"]] {
         assert_eq!(error["root_cause"][0]["reason"], expired, "{error}");
     }
