@@ -66,12 +66,22 @@ async fn usage_shows_what_the_path_names(#[case] path: &str, #[case] names: &[&s
 #[case::taken_away("_all,data:false", 0)]
 #[case::added_again("data:false,_all", 1)]
 #[case::coordinating_only("coordinating_only:true", 0)]
-#[case::address("127.0.0.*", 1)]
 #[case::attribute("no:such", 0)]
 #[tokio::test]
 async fn a_path_names_nodes_by_what_they_do(#[case] filter: &str, #[case] nodes: u64) {
     let answer = ok("GET", &format!("/_nodes/{filter}/usage"), None).await;
     assert_eq!(answer["_nodes"]["total"], nodes, "{answer}");
+}
+
+#[tokio::test]
+async fn a_path_names_nodes_by_address() {
+    let answer = ok("GET", "/_nodes/_local/transport", None).await;
+    let mut nodes = answer["nodes"].as_object().unwrap().values();
+    let address = nodes.next().unwrap()["ip"].as_str().unwrap();
+    let (network, _) = address.rsplit_once('.').unwrap();
+
+    let answer = ok("GET", &format!("/_nodes/{network}.*/usage"), None).await;
+    assert_eq!(answer["_nodes"]["total"], 1, "{answer}");
 }
 
 #[rstest]
