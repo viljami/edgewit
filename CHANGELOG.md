@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [28.1.0](https://github.com/viljami/edgewit/compare/v28.0.0...v28.1.0) - 2026-12-28
+
+### Added
+
+- *(ppl)* searches in brackets in conditions
+
 ## [28.0.0](https://github.com/viljami/edgewit/compare/v27.0.0...v28.0.0) - 2026-12-28
 
 ### Added
