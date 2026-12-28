@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [28.2.0](https://github.com/viljami/edgewit/compare/v28.1.0...v28.2.0) - 2026-12-28
+
+### Added
+
+- *(settings)* 24 settings of alerting, index policies, rollups and notifications
+
 ## [28.1.0](https://github.com/viljami/edgewit/compare/v28.0.0...v28.1.0) - 2026-12-28
 
 ### Added

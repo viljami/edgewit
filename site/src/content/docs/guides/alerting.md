@@ -251,7 +251,7 @@ curl localhost:9200/_plugins/_alerting/comments/_search \
 
 ## Limits
 
-`PUT /_cluster/settings` changes these while Edgewit runs (vNEXT). This lets an action wait for a week between two messages, and keeps alerts for ten days:
+`PUT /_cluster/settings` changes these while Edgewit runs (28.2.0). This lets an action wait for a week between two messages, and keeps alerts for ten days:
 
 ```sh
 curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json' -d '{
