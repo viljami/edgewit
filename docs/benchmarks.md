@@ -81,9 +81,13 @@ cgroup and the data directory's size, and checks that the servers report the sam
   [`bench/compare/results`](../bench/compare/results). Quickwit joined in
   [`2026-12-18-quickwit-baseline.md`](../bench/compare/results/2026-12-18-quickwit-baseline.md), and the search
   work that run led to is ADR 0031. After ADRs 0036 and 0037 came
-  [`2026-12-19-three-way.md`](../bench/compare/results/2026-12-19-three-way.md). The latest is
-  [`2026-12-21-smaller-faster-bulk.md`](../bench/compare/results/2026-12-21-smaller-faster-bulk.md), after ADRs 0082 to
-  0084 (compact ids, zstd documents and a faster `_bulk`).
+  [`2026-12-19-three-way.md`](../bench/compare/results/2026-12-19-three-way.md), and after ADRs 0082 to 0084 (compact
+  ids, zstd documents and a faster `_bulk`, Edgewit 3.43.0)
+  [`2026-12-21-smaller-faster-bulk.md`](../bench/compare/results/2026-12-21-smaller-faster-bulk.md). The latest is
+  [`three-way-2026-12-28.md`](benchmarks/three-way-2026-12-28.md), with Edgewit 28.4.0.
+- **Rounds:** one run can mislead. In the latest, OpenSearch loaded a quarter more documents a second in its second round
+  than in its first and served over half more requests under load, on the same machine, so the numbers are medians of
+  three rounds. Do the same before publishing a comparison.
 
 To run it (needs Docker, and about 4 GB of disk; Quickwit's ingest takes most of the run):
 

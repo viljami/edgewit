@@ -85,7 +85,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   update and delete, through outages, restarts and failovers (6.1.0).
 
 In the [benchmark](https://viljami.github.io/edgewit/reference/benchmarks/), on 2.7 million log lines, Edgewit is
-measured beside OpenSearch and Quickwit: memory, disk, ingest and 21 searches.
+measured beside OpenSearch and Quickwit: memory, disk, ingest and 21 searches. [Three engines, three rounds](https://viljami.github.io/edgewit/blog/three-engines-three-rounds/)
+is the newest comparison (28.4.0).
 
 Already on OpenSearch? [Can you adopt Edgewit?](https://viljami.github.io/edgewit/getting-started/adopting/) says which jobs
 it can take today. What Edgewit leaves out, and where it differs on purpose, is on the
