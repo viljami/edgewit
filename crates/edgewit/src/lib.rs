@@ -196,7 +196,7 @@ pub fn app_in_cluster(
         |cluster| Arc::clone(&cluster.running),
     );
     // A node has one set of tasks, and one API.
-    node.tasks.get_or_init(|| Arc::clone(&tasks));
+    node.know(&tasks, &engine);
     let pressure = Arc::clone(&node.pressure);
     let router = Router::from(documented_routes())
         .route(

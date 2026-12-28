@@ -4,6 +4,7 @@
 use std::cmp::Reverse;
 
 use axum::{
+    Extension,
     extract::{Path, Query, State},
     http::Uri,
     response::Response,
@@ -11,8 +12,8 @@ use axum::{
 use edgewit_core::{error::IndexError, java_time::zoned, units};
 use serde_json::{Value, json};
 
-use super::{between, record::Metric};
-use crate::{error::OpenSearchError, params, render, state::AppState};
+use super::{between, history::read as history, record::Metric, viewer::Viewer};
+use crate::{error::OpenSearchError, params, render, security::Caller, state::AppState};
 
 type Params = Query<Vec<(String, String)>>;
 
@@ -97,7 +98,7 @@ impl Filter {
     path = "/_insights/top_queries",
     params(
         ("type" = Option<String>, Query, description = "`latency` (the default), `cpu` or `memory`."),
-        ("from" = Option<String>, Query, description = "Only searches that started at this time or later. Needs `to`."),
+        ("from" = Option<String>, Query, description = "Only searches that started at this time or later, also those kept in indices. Needs `to`."),
         ("to" = Option<String>, Query, description = "Only searches that started at this time or before."),
         ("id" = Option<String>, Query, description = "Only the search with this id."),
         ("verbose" = Option<bool>, Query, description = "`false` leaves out the source and what each part cost.")
@@ -109,10 +110,11 @@ impl Filter {
 )]
 pub async fn all(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
-    shown(&state, None, (&uri, &query)).await
+    shown(&state, caller.as_deref(), None, (&uri, &query)).await
 }
 
 /// Handles `GET /_insights/top_queries/{node_id}`: those that the nodes were asked for.
@@ -128,38 +130,50 @@ pub async fn all(
 )]
 pub async fn on_node(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(nodes): Path<String>,
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
-    shown(&state, Some(&nodes), (&uri, &query)).await
+    shown(&state, caller.as_deref(), Some(&nodes), (&uri, &query)).await
 }
 
 async fn shown(
     state: &AppState,
+    caller: Option<&Caller>,
     nodes: Option<&str>,
     (uri, query): (&Uri, &[(String, String)]),
 ) -> Result<Response, Response> {
     let filter = Filter::read(uri.path(), query)?;
     params::check(uri, query, PARAMS)?;
     let mut records = between::gather(state, nodes, filter.metric).await;
+    let viewer = Viewer::new(&state.node.settings, caller);
     records.retain(|record| {
         let at = i64::try_from(record.at).unwrap_or(i64::MAX);
-        filter.id.as_ref().is_none_or(|id| *id == record.id)
+        viewer.sees(Some(record.who()))
+            && filter.id.as_ref().is_none_or(|id| *id == record.id)
             && filter
                 .times
                 .is_none_or(|(first, end)| (first..=end).contains(&at))
     });
-    records.sort_by_key(|record| Reverse(record.cost.of(filter.metric)));
-    let shown = records.iter().map(|record| {
-        let mut shown = record.shown(filter.is_whole);
-        if filter.has_recommendations {
-            // OpenSearch 3.10 has the parameter and no rule that recommends anything.
-            shown["recommendations"] = json!([]);
+    records.sort_by_key(|record| Reverse(record.value(filter.metric)));
+    let mut shown: Vec<Value> = records
+        .iter()
+        .map(|record| record.shown(filter.is_whole))
+        .collect();
+    if let Some(times) = filter.times {
+        let id = (filter.id.as_deref(), filter.is_whole);
+        let before = history::top(&state.node, &viewer, filter.metric, times, id).await;
+        let is_new = |one: &Value| !records.iter().any(|record| one["id"] == record.id);
+        shown.extend(before.into_iter().filter(is_new));
+        shown.sort_by_key(|one| Reverse(history::value(one, filter.metric)));
+    }
+    if filter.has_recommendations {
+        // OpenSearch 3.10 has the parameter and no rule that recommends anything.
+        for one in &mut shown {
+            one["recommendations"] = json!([]);
         }
-        shown
-    });
-    let shown: Vec<Value> = shown.collect();
+    }
     let answer = json!({"top_queries": shown});
     Ok(render::json(&answer, render::is_pretty(query)?))
 }

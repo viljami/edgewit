@@ -62,6 +62,7 @@ pub(in crate::cluster_settings) fn check(
             "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"
         )),
         Kind::Window => insights::check_window(name, text),
+        Kind::Choice(choice) => insights::check_choice(choice, text),
         Kind::Idle => insights::check_idle(name, text),
         Kind::WorkloadMode => workload::check_mode(text),
         Kind::Mode(modes) => pressure::check_mode(modes, text),

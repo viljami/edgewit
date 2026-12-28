@@ -17,8 +17,7 @@ use crate::{cluster_settings, error::OpenSearchError, node::Node, params, render
 /// The names of a metric's settings, in the order of [`settings::names`].
 const NAMES: [&str; 3] = ["enabled", "top_n_size", "window_size"];
 
-/// The settings of other groups: where the searches are written to, and how similar ones are put together. Edgewit does neither, so
-/// the cluster settings refuse them.
+/// The settings of other groups: how similar searches are put together, and where the top ones of a window go.
 const OTHERS: [(&str, &[&str]); 2] = [
     ("grouping", &["group_by"]),
     ("exporter", &["type", "delete_after_days"]),
@@ -44,8 +43,17 @@ pub async fn all(
         .into_iter()
         .map(|metric| (metric.name().to_owned(), of(&node, metric)))
         .collect();
-    shown.insert("grouping".to_owned(), json!({"group_by": "none"}));
-    shown.insert("exporter".to_owned(), json!({"type": "none"}));
+    shown.insert(
+        "grouping".to_owned(),
+        json!({"group_by": node.settings.value(settings::GROUP_BY)}),
+    );
+    shown.insert(
+        "exporter".to_owned(),
+        json!({
+            "type": node.settings.value(settings::SINK),
+            "delete_after_days": settings::days(&node.settings),
+        }),
+    );
     let answer = json!({"persistent": shown});
     Ok(render::json(&answer, render::is_pretty(&query)?))
 }

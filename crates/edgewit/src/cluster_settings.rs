@@ -43,6 +43,7 @@ use self::known::{
 };
 use crate::{
     error::OpenSearchError,
+    insights::settings as insights,
     memory,
     ml::settings::listed,
     node::Node,
@@ -244,9 +245,12 @@ pub async fn get(
                 !values.persistent.contains_key(*name) && !values.transient.contains_key(*name)
             })
             .map(|(name, kind, default)| {
-                let list = matches!(kind, Kind::Expressions | Kind::Networks | Kind::Words)
-                    .then(|| serde_json::from_str(default).ok())
-                    .flatten();
+                let list = matches!(
+                    kind,
+                    Kind::Expressions | Kind::Indices | Kind::Networks | Kind::Words
+                )
+                .then(|| serde_json::from_str(default).ok())
+                .flatten();
                 ((*name).to_owned(), list.unwrap_or_else(|| json!(default)))
             })
             .collect();
@@ -412,6 +416,9 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
             }
             if matches!(kind, Kind::Words) {
                 return Ok((name, json!(listed(&value))));
+            }
+            if matches!(kind, Kind::Indices) {
+                return Ok((name, json!(insights::read_excluded(&value)?)));
             }
             let text = lookup::text(&value);
             check(&name, kind, &text)?;
