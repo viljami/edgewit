@@ -1,0 +1,148 @@
+---
+source: crates/edgewit-e2e/tests/compat/flow_templates.rs
+expression: "all[2..]"
+---
+[
+  [
+    "GET FLOW/_search",
+    200,
+    {
+      "hits": {
+        "hits": [
+          {
+            "_id": "ID",
+            "_index": ".plugins-flow-framework-templates",
+            "_score": 1.0,
+            "_source": {
+              "description": "d",
+              "name": "t",
+              "use_case": "",
+              "workflows": {
+                "provision": {
+                  "edges": [],
+                  "nodes": [
+                    {
+                      "id": "a",
+                      "previous_node_inputs": {},
+                      "type": "noop",
+                      "user_inputs": {}
+                    }
+                  ],
+                  "user_params": {}
+                }
+              }
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    }
+  ],
+  [
+    "POST FLOW/_search",
+    200,
+    {
+      "hits": {
+        "hits": [
+          {
+            "_id": "ID",
+            "_index": ".plugins-flow-framework-templates",
+            "_score": 1.0,
+            "_source": {
+              "description": "d",
+              "name": "t",
+              "use_case": "",
+              "workflows": {
+                "provision": {
+                  "edges": [],
+                  "nodes": [
+                    {
+                      "id": "a",
+                      "previous_node_inputs": {},
+                      "type": "noop",
+                      "user_inputs": {}
+                    }
+                  ],
+                  "user_params": {}
+                }
+              }
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    }
+  ],
+  [
+    "GET FLOW/state/_search",
+    200,
+    {
+      "hits": {
+        "hits": [
+          {
+            "_id": "ID",
+            "_index": ".plugins-flow-framework-state",
+            "_score": 1.0,
+            "_source": {
+              "provisioning_progress": "NOT_STARTED",
+              "state": "NOT_STARTED",
+              "workflow_id": "ID"
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    }
+  ],
+  [
+    "POST FLOW/state/_search",
+    200,
+    {
+      "hits": {
+        "hits": [
+          {
+            "_id": "ID",
+            "_index": ".plugins-flow-framework-state",
+            "_score": 1.0,
+            "_source": {
+              "provisioning_progress": "NOT_STARTED",
+              "state": "NOT_STARTED",
+              "workflow_id": "ID"
+            }
+          }
+        ],
+        "max_score": 1.0,
+        "total": {
+          "relation": "eq",
+          "value": 1
+        }
+      },
+      "timed_out": false
+    }
+  ],
+  [
+    "DELETE FLOW/ID",
+    200,
+    {
+      "_id": "ID",
+      "_index": ".plugins-flow-framework-templates",
+      "forced_refresh": true,
+      "result": "deleted"
+    }
+  ]
+]

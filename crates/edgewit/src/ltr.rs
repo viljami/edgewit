@@ -65,7 +65,10 @@ impl Counts {
     sets::model,
     stats::clear,
     stats::caches,
-    stats::all
+    stats::all,
+    stats::stat,
+    stats::of_nodes,
+    stats::of_nodes_stat
 ))]
 struct Documented;
 
@@ -162,7 +165,12 @@ async fn answer(
         store: None,
     };
     let path = match path.as_slice() {
-        ["_plugins", "_ltr", "stats", rest @ ..] => return stats::answer(&ask, rest).await,
+        ["_plugins", "_ltr", "stats", rest @ ..] => {
+            return stats::answer(&ask, None, rest).await;
+        }
+        ["_plugins", "_ltr", nodes, "stats", rest @ ..] => {
+            return stats::answer(&ask, Some(nodes), rest).await;
+        }
         ["_plugins", ..] => return Err(unknown(&ask)),
         [_, rest @ ..] => rest,
         [] => &[],

@@ -89,6 +89,7 @@ fn a_model_that_a_field_names_stays() {
     let dir = tempfile::tempdir().unwrap();
     let catalog = Catalog::open(dir.path()).unwrap();
     catalog.put_vector_model("m", TRAINED).unwrap();
+    catalog.create(index("of-another-model", "o")).unwrap();
     for at in ["v", "inner.v", "word.v", "text.v"] {
         let mut meta = index("users", "m");
         let mut only = json!({"type": "knn_vector", "model_id": "m"});

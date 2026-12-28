@@ -20,6 +20,7 @@ impl Run {
             params,
             talk,
             depth,
+            ..
         } = asked;
         let llm = agent.llm()?;
         params.extend(agent.parameters.clone().unwrap_or_default());

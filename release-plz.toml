@@ -67,9 +67,11 @@ changelog_include = [
   "edgewit-detector",
   "edgewit-encoder",
   "edgewit-find",
+  "edgewit-flow",
   "edgewit-forest",
   "edgewit-hunspell",
   "edgewit-ltr",
+  "edgewit-neural-stats",
   "edgewit-metrics",
   "edgewit-ml",
   "edgewit-notifications",
@@ -133,11 +135,19 @@ name = "edgewit-find"
 version_group = "edgewit"
 
 [[package]]
+name = "edgewit-flow"
+version_group = "edgewit"
+
+[[package]]
 name = "edgewit-hunspell"
 version_group = "edgewit"
 
 [[package]]
 name = "edgewit-ltr"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-neural-stats"
 version_group = "edgewit"
 
 [[package]]

@@ -29,7 +29,7 @@ use crate::{
 };
 
 /// The answer of an agent that failed.
-fn failed(fault: &Fault, pretty: bool) -> Response {
+pub(super) fn failed(fault: &Fault, pretty: bool) -> Response {
     let status = StatusCode::from_u16(fault.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let mut response = render::json(&fault.body(), pretty).into_response();
     *response.status_mut() = status;
@@ -77,8 +77,16 @@ pub async fn agent(
         let begun = later(&state, run, asked).await?;
         return Ok(render::json(&begun, pretty));
     }
-    let parts = Box::pin(run.finish(asked)).await.map_err(refused)?;
-    Ok(render::json(&output::answer(&parts), pretty))
+    let counts = &state.node.ml.counts;
+    let parts = {
+        let _running = counts.begin();
+        Box::pin(run.finish(asked)).await
+    };
+    counts.count("agent", None, "execute", parts.is_err());
+    Ok(render::json(
+        &output::answer(&parts.map_err(refused)?),
+        pretty,
+    ))
 }
 
 /// Runs an agent beside the requests, and answers with its task.
@@ -96,6 +104,8 @@ async fn later(state: &AppState, run: Run, asked: Asked) -> Result<Value, OpenSe
     let state = state.clone();
     tokio::spawn(async move {
         let done = run.finish(asked).await;
+        let counts = &state.node.ml.counts;
+        counts.count("agent", None, "execute", done.is_err());
         let done = done.map_err(|fault| fault.reason).map(|parts| {
             let Value::Object(answer) = output::answer(&parts) else {
                 return Map::new();
@@ -155,6 +165,8 @@ pub async fn tool(
     let run = Run::new(&state, caller).await.map_err(refused)?;
     let mut own = given.clone();
     let done = Box::pin(run.tool(&tool, &given, &mut own, 0)).await;
+    let counts = &state.node.ml.counts;
+    counts.count("tool", None, "execute", done.is_err());
     let parts = done.map_err(refused)?.alone();
     Ok(render::json(&output::answer(&parts), pretty))
 }

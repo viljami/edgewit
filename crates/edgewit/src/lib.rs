@@ -34,6 +34,7 @@ pub mod error_trace;
 pub mod explain;
 pub mod field_caps;
 pub mod filter_path;
+pub mod flow;
 pub mod forward;
 pub mod geojson;
 pub mod global_state;
@@ -379,10 +380,10 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         deployments::routes(bulk::stream::routes(weighted::routes(router))),
     ))));
     let router = security_analytics::routes(vector_models::routes(nodes::routes::routes(router)));
-    cat::routes::routes(ml::routes(transforms::routes(alerting::routes(
-        notifications::routes(observability::routes(geojson::routes(ip2geo::routes(
-            forward::routes(ccr::routes(router)),
-        )))),
+    cat::routes::routes(ml::routes(flow::routes(transforms::routes(
+        alerting::routes(notifications::routes(observability::routes(
+            geojson::routes(ip2geo::routes(forward::routes(ccr::routes(router)))),
+        ))),
     ))))
     .routes(documented(
         &[Method::GET, Method::POST],

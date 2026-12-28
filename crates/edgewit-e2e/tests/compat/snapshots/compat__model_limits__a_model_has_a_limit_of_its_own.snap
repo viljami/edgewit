@@ -1,0 +1,38 @@
+---
+source: crates/edgewit-e2e/tests/compat/model_limits.rs
+expression: "Value::Object(seen)"
+---
+{
+  "changed": [
+    {
+      "limit": "5",
+      "unit": "HOURS"
+    },
+    null
+  ],
+  "limited": [
+    {
+      "limit": "2",
+      "unit": "HOURS"
+    },
+    null
+  ],
+  "with a controller": [
+    {
+      "limit": "5",
+      "unit": "HOURS"
+    },
+    true
+  ],
+  "without": [
+    null,
+    null
+  ],
+  "without its controller": [
+    {
+      "limit": "5",
+      "unit": "HOURS"
+    },
+    false
+  ]
+}

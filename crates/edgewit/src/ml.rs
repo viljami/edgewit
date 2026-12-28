@@ -1,22 +1,27 @@
 //! Connectors and models (ADR 0340, 0342): `_plugins/_ml`, as the ML Commons plugin of OpenSearch answers it. What they are
-//! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`],
+//! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`], [`controllers`],
 //! [`tasks`], [`predict`]), the conversations ([`memory`]), the agents ([`agents`]) and
-//! their memory ([`containers`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]) and the
-//! models that run inside Edgewit ([`local`]).
+//! their memory ([`containers`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]), the
+//! models that run inside Edgewit ([`local`]), and how all of them are doing ([`stats`], [`profile`]).
 
 pub mod agents;
 pub(crate) mod asked;
 pub mod connectors;
 pub mod containers;
+pub mod controllers;
 pub mod groups;
+mod limits;
 pub mod local;
 pub mod memory;
 pub mod models;
 mod narrow;
 pub mod predict;
+pub mod profile;
 pub mod send;
 pub mod settings;
+pub mod stats;
 pub mod store;
+pub mod stream;
 pub mod tasks;
 
 use std::sync::{Arc, Mutex};
@@ -27,8 +32,8 @@ use axum::{
     response::Response,
 };
 use edgewit_core::error::IndexError;
-use edgewit_find::{Entry, Finder};
-use edgewit_ml::{connector::Connector, table::Table};
+use edgewit_find::{Entry, Finder, table::Table};
+use edgewit_ml::{connector::Connector, stats::Counts};
 use serde_json::{Value, json};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -47,6 +52,10 @@ pub struct Ml {
     file: Mutex<()>,
     trusted: settings::Trusted,
     local: local::Local,
+    /// What this node did with models.
+    pub(crate) counts: Counts,
+    /// How often this node still lets them be called.
+    pub(crate) limits: limits::Limits,
     /// Held while memories that have run out are removed.
     pub(crate) sweeping: Arc<tokio::sync::Mutex<()>>,
 }
@@ -96,6 +105,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(models::deploy)))
         .routes(documented(&[Method::POST], routes!(models::undeploy)))
         .routes(documented(&[Method::POST], routes!(predict::model)))
+        .routes(documented(&[Method::POST], routes!(stream::model)))
         .routes(documented(&[Method::POST], routes!(predict::algorithm)))
         .routes(documented(&[Method::POST], routes!(groups::register)))
         .routes(documented(
@@ -114,9 +124,56 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             &[Method::GET, Method::DELETE],
             routes!(tasks::get, tasks::delete),
         ))
+        .merge(old_routes())
+        .merge(chunk_routes())
+        .routes(documented(
+            &[Method::GET, Method::POST, Method::PUT, Method::DELETE],
+            routes!(
+                controllers::get,
+                controllers::create,
+                controllers::update,
+                controllers::delete
+            ),
+        ))
+        .merge(watching_routes())
         .merge(memory_routes())
         .merge(agents::routes())
         .merge(containers::routes())
+}
+
+/// The routes that still have their first names.
+fn old_routes() -> OpenApiRouter<AppState> {
+    use models::old;
+    OpenApiRouter::new()
+        .routes(documented(&[Method::POST], routes!(old::upload)))
+        .routes(documented(&[Method::POST], routes!(old::load)))
+        .routes(documented(&[Method::POST], routes!(old::unload)))
+        .routes(documented(&[Method::POST], routes!(old::unload_many)))
+}
+
+/// The routes for models that come in chunks.
+fn chunk_routes() -> OpenApiRouter<AppState> {
+    use models::chunks;
+    OpenApiRouter::new()
+        .routes(documented(&[Method::POST], routes!(chunks::meta)))
+        .routes(documented(&[Method::POST], routes!(chunks::old_meta)))
+        .routes(documented(&[Method::POST], routes!(chunks::chunk)))
+        .routes(documented(&[Method::POST], routes!(chunks::old_chunk)))
+}
+
+/// The routes that say how the models are doing.
+fn watching_routes() -> OpenApiRouter<AppState> {
+    const GET: [Method; 1] = [Method::GET];
+    OpenApiRouter::new()
+        .routes(documented(&GET, routes!(stats::all)))
+        .routes(documented(&GET, routes!(stats::some)))
+        .routes(documented(&GET, routes!(stats::of_nodes)))
+        .routes(documented(&GET, routes!(stats::some_of_nodes)))
+        .routes(documented(&GET, routes!(profile::all)))
+        .routes(documented(&GET, routes!(profile::models)))
+        .routes(documented(&GET, routes!(profile::some_models)))
+        .routes(documented(&GET, routes!(profile::tasks)))
+        .routes(documented(&GET, routes!(profile::some_tasks)))
 }
 
 /// The routes of the conversations.
@@ -164,7 +221,7 @@ fn parse(body: &[u8], missing: &str) -> Result<Value, OpenSearchError> {
 }
 
 /// What a request of `query` may ask for, and whether its answer is pretty.
-fn checked(uri: &Uri, query: &Params, known: &[&str]) -> Result<bool, Response> {
+pub(crate) fn checked(uri: &Uri, query: &Params, known: &[&str]) -> Result<bool, Response> {
     params::check(uri, query, known)?;
     render::is_pretty(query)
 }
@@ -183,7 +240,6 @@ fn search<T>(
     searched: &Searched<T>,
     pretty: bool,
 ) -> Result<Response, OpenSearchError> {
-    let body = parse(body, "request body or source parameter is required")?;
     let entries: Vec<Entry> = searched
         .table
         .iter()
@@ -197,14 +253,30 @@ fn search<T>(
         prefix: "",
         words: &["name", "description"],
     };
+    found(
+        body,
+        (finder, searched.index),
+        (searched.table, &entries),
+        pretty,
+    )
+}
+
+/// Answers the search `body` over the `entries` of `table`, where OpenSearch has the index `index`.
+pub(crate) fn found<T>(
+    body: &[u8],
+    (finder, index): (Finder, &str),
+    (table, entries): (&Table<T>, &[Entry]),
+    pretty: bool,
+) -> Result<Response, OpenSearchError> {
+    let body = parse(body, "request body or source parameter is required")?;
     let (total, page) = finder
-        .find(&body, &entries)
+        .find(&body, entries)
         .map_err(OpenSearchError::illegal_argument)?;
     let hits = page.into_iter().filter_map(|at| {
         let entry = &entries[at];
-        let kept = searched.table.entries.get(&entry.id)?;
+        let kept = table.entries.get(&entry.id)?;
         Some(json!({
-            "_index": searched.index,
+            "_index": index,
             "_id": entry.id,
             "_version": kept.version,
             "_seq_no": kept.seq_no,

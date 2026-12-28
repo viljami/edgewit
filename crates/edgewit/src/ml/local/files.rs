@@ -15,7 +15,7 @@ use edgewit_ml::{
     registry::Registry,
 };
 
-use super::{Local, blocking, download::Address, unusable};
+use super::{Local, blocking, chunks, download::Address, unusable};
 use crate::{cluster_settings::Store, ml::settings, node::Node};
 
 /// The directory below `data_dir`. What is in it came from elsewhere, and is not encrypted.
@@ -44,7 +44,7 @@ fn is_hash(hash: &str) -> bool {
 }
 
 impl Local {
-    /// The directory with the files of `content`, which are fetched when this node does not have them.
+    /// The directory with the files of the model `id` with this `content`, which are fetched when this node does not have them.
     ///
     /// # Errors
     ///
@@ -52,8 +52,8 @@ impl Local {
     pub(super) async fn unpacked(
         &self,
         node: &Node,
-        content: &Content,
-        hash: &str,
+        id: &str,
+        (content, hash): (&Content, &str),
     ) -> Result<PathBuf, Refusal> {
         if !is_hash(hash) {
             return Err(Refusal::bad("the model has no content"));
@@ -64,7 +64,14 @@ impl Local {
         }
         let _disk = self.disk.lock().await;
         let mut content = content.clone();
-        self.fetch(node, &mut content).await?;
+        if let Some(total) = content.total_chunks {
+            let root = node.data_dir.join(DIR);
+            let archive = created(&root)?;
+            let gathered = chunks::gather(node, (id, total), &archive, MOST).await;
+            unpacked(&root, gathered, &mut content).await?;
+        } else {
+            self.fetch(node, &mut content).await?;
+        }
         Ok(dir)
     }
 
@@ -78,27 +85,10 @@ impl Local {
         let after = url.strip_prefix(self.repository.trim_end_matches('/'));
         let is_ours = after.is_some_and(|path| path.starts_with('/'));
         let root = node.data_dir.join(DIR);
-        let archive = root.join(ARCHIVE);
         let address = self.address(&node.settings, is_ours);
-        let made = edgewit_core::atomic_file::create_dir_all(&root);
-        made.map_err(|err| broken(&err))?;
+        let archive = created(&root)?;
         let fetched = node.ml.fetch(&address, &url, &archive, MOST).await;
-        let unpacked = async {
-            let (size, hash) = fetched?;
-            let expected = content.model_content_hash_value.as_deref();
-            if expected.is_some_and(|expected| !expected.eq_ignore_ascii_case(&hash)) {
-                return Err(Refusal::bad("model content changed"));
-            }
-            let (from, to) = (archive.clone(), root.join(&hash));
-            let needs_model = content.function != Function::SparseTokenize;
-            blocking(move || unpack(&from, &to, needs_model)).await??;
-            content.model_content_size_in_bytes = size;
-            content.model_content_hash_value = Some(hash);
-            Ok(())
-        };
-        let unpacked = unpacked.await;
-        let _ = fs::remove_file(&archive);
-        unpacked
+        unpacked(&root, fetched, content).await
     }
 
     /// What the repository of pretrained models says about the one in its directory `url`. The caller holds `disk`.
@@ -108,9 +98,7 @@ impl Local {
     /// It has no such model.
     pub(super) async fn said(&self, node: &Node, url: &str) -> Result<serde_json::Value, Refusal> {
         let root = node.data_dir.join(DIR);
-        let made = edgewit_core::atomic_file::create_dir_all(&root);
-        made.map_err(|err| broken(&err))?;
-        let file = root.join(ARCHIVE);
+        let file = created(&root)?;
         let address = self.address(&node.settings, true);
         let url = format!("{url}/config.json");
         node.ml.fetch(&address, &url, &file, MOST_SAID).await?;
@@ -131,6 +119,42 @@ impl Local {
             path: self.path.clone(),
         }
     }
+}
+
+/// Where the archive of a model is written, below `root`, which is made.
+fn created(root: &Path) -> Result<PathBuf, Refusal> {
+    let made = edgewit_core::atomic_file::create_dir_all(root);
+    made.map_err(|err| broken(&err))?;
+    Ok(root.join(ARCHIVE))
+}
+
+/// Unpacks the archive below `root`, whose size and hash are in `written`, notes both in `content`, and removes it.
+///
+/// # Errors
+///
+/// It could not be written, is no archive with a model, or is not the one that `content` names.
+async fn unpacked(
+    root: &Path,
+    written: Result<(u64, String), Refusal>,
+    content: &mut Content,
+) -> Result<(), Refusal> {
+    let archive = root.join(ARCHIVE);
+    let unpacked = async {
+        let (size, hash) = written?;
+        let expected = content.model_content_hash_value.as_deref();
+        if expected.is_some_and(|expected| !expected.eq_ignore_ascii_case(&hash)) {
+            return Err(Refusal::bad("model content changed"));
+        }
+        let (from, to) = (archive.clone(), root.join(&hash));
+        let needs_model = content.function != Function::SparseTokenize;
+        blocking(move || unpack(&from, &to, needs_model)).await??;
+        content.model_content_size_in_bytes = size;
+        content.model_content_hash_value = Some(hash);
+        Ok(())
+    };
+    let unpacked = unpacked.await;
+    let _ = fs::remove_file(&archive);
+    unpacked
 }
 
 /// Unpacks the archive `from` into the directory `to`, which is there only when all of it is.

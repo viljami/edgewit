@@ -17,6 +17,7 @@ What we build is in `docs/spec.md`.
 | `edgewit-encoder` | Runs small models (BERT and its relatives) on the processor (ADR 0342, ADR 0343): reads archives with ONNX or TorchScript weights, cuts texts, computes vectors, scores for pairs of texts, and the words that stand for a text (ADR 0344). |
 | `edgewit-wordpiece` | Cuts words into the pieces of a vocabulary as BERT does, and has BERT's vocabulary with the weight of each piece (ADR 0344). For the analyzers of `edgewit-core` and the tokenizers of `edgewit-encoder`. |
 | `edgewit-find` | Searches over a list of documents in memory, for the plugins' `_search` (ADR 0340). |
+| `edgewit-flow` | Workflows that set things up (ADR 0430): templates, their order, and what each step asks for, without IO. |
 | `edgewit-sidecar` | **Example, not a workspace member** (ADR 0030): binary `edgewit-sidecar` streams NATS JetStream (`nats`) or Apache Iggy (`iggy`) into `_bulk`, acknowledging each message after Edgewit did. Not built by CI, not in the image. |
 | `edgewit-security` | Users, roles, role mappings and action groups as OpenSearch's security plugin has them (ADR 0032): the YAML files, privileges, passwords, which permission each endpoint needs, and the security REST API's resources. No HTTP. |
 | `edgewit-e2e` | Tests only, against a running container (`EDGEWIT_URL`) or real OpenSearch (oracle). |
@@ -487,6 +488,28 @@ call) and `Plan::read` (its answers as `tensor::Output`s, through `pre`, `post` 
 `send` calls the servers through `notifications::connect::Connector` and `outbound::exchange`, which notifications use too, and
 `predict::ask` is what other parts of the node call. `crates/edgewit-find` searches documents in memory for `_ml` and
 `_alerting`.
+
+**How often a model is called (ADR 0373):** `edgewit_ml::limit` reads limits and counts requests, `controller` has those of the users, and
+`ml::limits` holds the buckets of a node, which `cluster::sync` tells how many nodes share them.
+
+**Models in chunks (ADR 0374):** `registry::uploads` says which chunks a model has, `ml::models::chunks` takes them, and `ml::local::chunks`
+keeps them in an index and puts the archive together.
+
+**Answers bit by bit (ADR 0375):** `edgewit_ml::stream` turns a call into one that is streamed and reads what comes (`sse`, `frames`).
+`ml::stream` serves models and has the `Listener`, which `ml::agents::stream` and `ml::agents::run` tell what an agent does.
+
+**Workflows that set things up (ADR 0430):** in `edgewit-flow`, `workflow` and `template` read what a request says, `graph` and `check` put
+the nodes in order, `steps` lists the steps, `inputs` gathers what a step gets, `act` turns it into a request, and `change` finds what a new
+template does again. `registry` has the templates and states, `cases` the templates that Edgewit brings. `edgewit::flow` is the API:
+`store` has the file, `run` carries a workflow out on the cluster manager through the node's own API, and `remove` takes away what it made.
+
+**What a node counts of its models (ADR 0371)** is in `edgewit_ml::stats::Counts`: `predict::ask`, `models`, `local::jobs` and
+`agents::execute` add to it. `ml::stats` and `ml::profile` show it, and `cluster::stats` lays the answers of the nodes over each other.
+
+**What a node counts of neural search (ADR 0372)** is in `edgewit-neural-stats`: `usage` says what a processor or a query is counted as,
+`counts` keeps the counts and `answer` writes them down. Pipelines collect what ran (`ingest::processor::Env::used`,
+`search_pipeline::State::used`), and `nodes::neural_stats::Counter` counts it. `cluster::stats` has each node tell all it knows, and
+`nodes::neural_stats::joined` makes the answer of it.
 
 **Vectors in writes and searches (ADR 0341).** The ingest processors `text_embedding` and `text_chunking` share `processor::texts`,
 the fields that a `field_map` names; `chunker` cuts. A processor asks `ingest::models::Models`, which knows the answers or writes

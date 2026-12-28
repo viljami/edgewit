@@ -5725,6 +5725,404 @@
         "summary": "Handles `GET /_plugins/_asynchronous_search/{id}`: how far the search is, and its result once it is done.\n`wait_for_completion_timeout` waits for that, and `keep_alive` sets anew when the search expires."
       }
     },
+    "/_plugins/_flow_framework/workflow": {
+      "post": {
+        "description": "# Errors\n\n400 for a template that cannot be carried out, unless `validation` is `none`, and what a step answers that fails while the\nrequest waits.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "description": "Whether to carry the template out. Then all parameters that are not listed here fill in its `${{ }}`.",
+            "in": "query",
+            "name": "provision",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "A template that Edgewit brings. The body has what to change in it.",
+            "in": "query",
+            "name": "use_case",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`all`, or `none` for a template that cannot be carried out yet.",
+            "in": "query",
+            "name": "validation",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How long to wait for the steps, such as `30s`.",
+            "in": "query",
+            "name": "wait_for_completion_timeout",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The `workflow_id`."
+          },
+          "202": {
+            "description": "The steps are carried out, or were when the request waited for them."
+          },
+          "400": {
+            "description": "It cannot be carried out."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_flow_framework/workflow`: keeps a template. With `provision=true` its steps are carried out."
+      }
+    },
+    "/_plugins/_flow_framework/workflow/_search": {
+      "get": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run, 404 before there was any template.",
+        "operationId": "templates",
+        "responses": {
+          "200": {
+            "description": "The templates that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          },
+          "404": {
+            "description": "There never was a template."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_flow_framework/workflow/_search`: searches the templates."
+      },
+      "post": {
+        "description": "# Errors\n\nThose of `GET`.",
+        "operationId": "templates_post",
+        "responses": {
+          "200": {
+            "description": "The templates that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          },
+          "404": {
+            "description": "There never was a template."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_flow_framework/workflow/_search`: the search of `GET`."
+      }
+    },
+    "/_plugins/_flow_framework/workflow/_steps": {
+      "get": {
+        "description": "# Errors\n\n400 for a step that there is not.",
+        "operationId": "steps",
+        "parameters": [
+          {
+            "description": "Only these steps, separated by commas.",
+            "in": "query",
+            "name": "workflow_step",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What each step needs and brings."
+          },
+          "400": {
+            "description": "There is no such step."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_flow_framework/workflow/_steps`: the steps that a node can be."
+      }
+    },
+    "/_plugins/_flow_framework/workflow/state/_search": {
+      "get": {
+        "description": "# Errors\n\n400 for a search that Edgewit cannot run, 404 before there was any workflow.",
+        "operationId": "states",
+        "responses": {
+          "200": {
+            "description": "The states that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          },
+          "404": {
+            "description": "There never was a workflow."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_flow_framework/workflow/state/_search`: searches how far the workflows are and what they made."
+      },
+      "post": {
+        "description": "# Errors\n\nThose of `GET`.",
+        "operationId": "states_post",
+        "responses": {
+          "200": {
+            "description": "The states that match."
+          },
+          "400": {
+            "description": "A search that Edgewit cannot run."
+          },
+          "404": {
+            "description": "There never was a workflow."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_flow_framework/workflow/state/_search`: the search of `GET`."
+      }
+    },
+    "/_plugins/_flow_framework/workflow/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 before there was any template.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The workflow.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to forget what it made as well.",
+            "in": "query",
+            "name": "clear_status",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is gone."
+          },
+          "404": {
+            "description": "There are no templates."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_flow_framework/workflow/{id}`: removes a template. What it made stays."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The workflow.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its template."
+          },
+          "404": {
+            "description": "No such workflow."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_flow_framework/workflow/{id}`: the template, without credentials."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a template that cannot be carried out or was already, 404 without it.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The workflow.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to carry the template out.",
+            "in": "query",
+            "name": "provision",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Whether to do what is new in a template that was carried out.",
+            "in": "query",
+            "name": "reprovision",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Whether to change only the fields in the body, such as `name`.",
+            "in": "query",
+            "name": "update_fields",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "`all`, or `none` for a template that cannot be carried out yet.",
+            "in": "query",
+            "name": "validation",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How long to wait for the steps, such as `30s`.",
+            "in": "query",
+            "name": "wait_for_completion_timeout",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "It was changed."
+          },
+          "202": {
+            "description": "Its steps are carried out, or were when the request waited for them."
+          },
+          "400": {
+            "description": "It cannot be changed like that."
+          },
+          "404": {
+            "description": "No such workflow."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_flow_framework/workflow/{id}`: changes a template. With `reprovision=true` it is one that was carried\nout, and what is new or different in it is done."
+      }
+    },
+    "/_plugins/_flow_framework/workflow/{id}/_deprovision": {
+      "post": {
+        "description": "# Errors\n\n403 when only things are left that `allow_delete` does not name, 404 without the workflow.",
+        "operationId": "deprovision",
+        "parameters": [
+          {
+            "description": "The workflow.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The indices and pipelines that may be deleted, separated by commas.",
+            "in": "query",
+            "name": "allow_delete",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nothing that it made is left."
+          },
+          "202": {
+            "description": "Something could not be removed."
+          },
+          "403": {
+            "description": "Something is left that `allow_delete` does not name."
+          },
+          "404": {
+            "description": "No such workflow."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_flow_framework/workflow/{id}/_deprovision`: takes away what a workflow made. Indices and pipelines\nare only deleted when `allow_delete` names them."
+      }
+    },
+    "/_plugins/_flow_framework/workflow/{id}/_provision": {
+      "post": {
+        "description": "# Errors\n\n400 for a workflow that was carried out already or cannot be, 404 without it, and what a step answers that fails while the\nrequest waits.",
+        "operationId": "provision",
+        "parameters": [
+          {
+            "description": "The workflow.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How long to wait for the steps, such as `30s`.",
+            "in": "query",
+            "name": "wait_for_completion_timeout",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Its steps are carried out, or were when the request waited for them."
+          },
+          "400": {
+            "description": "It cannot be carried out."
+          },
+          "404": {
+            "description": "No such workflow."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_flow_framework/workflow/{id}/_provision`: carries a workflow out. What the body has, and all\nparameters but `wait_for_completion_timeout`, fill in the `${{ }}` of its template."
+      }
+    },
+    "/_plugins/_flow_framework/workflow/{id}/_status": {
+      "get": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "status",
+        "parameters": [
+          {
+            "description": "The workflow.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to show the progress and the times as well.",
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its state."
+          },
+          "404": {
+            "description": "No such workflow."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_flow_framework/workflow/{id}/_status`: how far the workflow is, and what it made."
+      }
+    },
     "/_plugins/_ism/add": {
       "post": {
         "operationId": "add",
@@ -6336,14 +6734,107 @@
     },
     "/_plugins/_ltr/stats": {
       "get": {
-        "description": "# Errors\n\n400 for a number that there is not.",
+        "description": "# Errors\n\n400 for an unknown parameter.",
         "operationId": "all",
         "responses": {
           "200": {
             "description": "The numbers."
           }
         },
-        "summary": "Handles `GET /_plugins/_ltr/stats`: how much is in the stores, and how many queries used them on this node. After\nanother `/` come the names of the numbers to show.",
+        "summary": "Handles `GET /_plugins/_ltr/stats`: how much is in the stores, and how many queries used them on each node.",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/_plugins/_ltr/stats/{stat}": {
+      "get": {
+        "description": "# Errors\n\nAs [`of_nodes_stat`].",
+        "operationId": "stat",
+        "parameters": [
+          {
+            "description": "Names of numbers, or `_all`.",
+            "in": "path",
+            "name": "stat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The numbers named."
+          },
+          "400": {
+            "description": "No such number."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ltr/stats/{stat}`: some of the numbers.",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/_plugins/_ltr/{node_id}/stats": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "of_nodes",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The numbers of the stores and of those nodes."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ltr/{node_id}/stats`: the numbers of the stores and of some nodes.",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/_plugins/_ltr/{node_id}/stats/{stat}": {
+      "get": {
+        "description": "# Errors\n\n400 for a number that there is not.",
+        "operationId": "of_nodes_stat",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Names of numbers, or `_all`.",
+            "in": "path",
+            "name": "stat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Those numbers."
+          },
+          "400": {
+            "description": "No such number."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ltr/{node_id}/stats/{stat}`: some of the numbers, of some nodes.",
         "tags": [
           "stats"
         ]
@@ -6551,6 +7042,38 @@
         "summary": "Handles `POST /_plugins/_ml/agents/{id}/_execute`: runs an agent. With `async=true` it goes on after the answer, which has\nthe `task_id` of the task that will have the answer of the agent."
       }
     },
+    "/_plugins/_ml/agents/{id}/_execute/stream": {
+      "post": {
+        "description": "# Errors\n\n400 for a request that the agent cannot answer, 404 without it, and 500 while streams or agents are off.",
+        "operationId": "agent",
+        "parameters": [
+          {
+            "description": "The agent.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the agent answers, bit by bit."
+          },
+          "400": {
+            "description": "It cannot be answered."
+          },
+          "404": {
+            "description": "No such agent."
+          },
+          "500": {
+            "description": "Nothing is streamed."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/agents/{id}/_execute/stream`: runs an agent, whose answer comes as server-sent events: what its\nmodel says while it says it, and what its tools bring. An agent whose model does not choose its tools says everything at\nthe end."
+      }
+    },
     "/_plugins/_ml/connectors/_create": {
       "post": {
         "description": "# Errors\n\n400 for a connector that cannot be used, or a URL that the cluster does not trust.",
@@ -6669,6 +7192,116 @@
           }
         },
         "summary": "Handles `PUT /_plugins/_ml/connectors/{id}`: changes a connector, also for the models that use it."
+      }
+    },
+    "/_plugins/_ml/controllers/{id}": {
+      "delete": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It is gone."
+          },
+          "404": {
+            "description": "The model has none."
+          }
+        },
+        "summary": "Handles `DELETE /_plugins/_ml/controllers/{id}`: removes the controller of a model."
+      },
+      "get": {
+        "description": "# Errors\n\n404 without it.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The controller."
+          },
+          "404": {
+            "description": "The model has none."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/controllers/{id}`: the controller of a model."
+      },
+      "post": {
+        "description": "# Errors\n\n400 for a limit that cannot be used, 403 for a kind of model that has no controller, 404 without the model.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model has the controller."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "403": {
+            "description": "Such a model has no controller."
+          },
+          "404": {
+            "description": "No such model."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/controllers/{id}`: gives a model a controller, in place of any that it has."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a limit that cannot be used, 404 without the model, 409 when it has no controller.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It was changed."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such model."
+          },
+          "409": {
+            "description": "The model has no controller."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_ml/controllers/{id}`: changes the limits of the users that the body names."
       }
     },
     "/_plugins/_ml/mcp": {
@@ -7533,6 +8166,38 @@
         "summary": "Handles `POST /_plugins/_ml/memory_containers/{id}/memories/long-term/_semantic_search`: the search of `GET`."
       }
     },
+    "/_plugins/_ml/memory_containers/{id}/memories/sessions": {
+      "post": {
+        "description": "# Errors\n\n400 without a body or for a container that keeps no conversations, 404 without the container, 403 when it is for others.",
+        "operationId": "create",
+        "parameters": [
+          {
+            "description": "The container.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its `session_id`, and whether it was `created` or `exists`."
+          },
+          "400": {
+            "description": "There can be none."
+          },
+          "403": {
+            "description": "The container is for others."
+          },
+          "404": {
+            "description": "No such container."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/memory_containers/{id}/memories/sessions`: begins a conversation, with a `session_id` of its\nown or a new one."
+      }
+    },
     "/_plugins/_ml/memory_containers/{id}/memories/{type}/_delete_by_query": {
       "post": {
         "description": "# Errors\n\n400 without a query, 404 without the container, 403 when it is for others.",
@@ -7926,6 +8591,21 @@
         "summary": "Handles `POST /_plugins/_ml/models/_register`: registers a model behind a connector, or one that runs inside Edgewit,\nand deploys it with `deploy`."
       }
     },
+    "/_plugins/_ml/models/_register_meta": {
+      "post": {
+        "description": "# Errors\n\n400 for a model that cannot be used, or while the cluster takes none from clients.",
+        "operationId": "meta",
+        "responses": {
+          "200": {
+            "description": "Its `model_id`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/_register_meta`: says what a model is whose archive comes in chunks."
+      }
+    },
     "/_plugins/_ml/models/_search": {
       "get": {
         "description": "# Errors\n\n400 for a search that Edgewit cannot run.",
@@ -7967,6 +8647,51 @@
           }
         },
         "summary": "Handles `POST /_plugins/_ml/models/_undeploy`: stops the calls of the models in `model_ids`."
+      }
+    },
+    "/_plugins/_ml/models/_unload": {
+      "post": {
+        "description": "# Errors\n\nThose of `_undeploy`.",
+        "operationId": "unload_many",
+        "responses": {
+          "200": {
+            "description": "As `_undeploy`."
+          },
+          "400": {
+            "description": "It names no model."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/_unload`: the old name of `_undeploy` for several models."
+      }
+    },
+    "/_plugins/_ml/models/_upload": {
+      "post": {
+        "description": "# Errors\n\nThose of `_register`.",
+        "operationId": "upload",
+        "responses": {
+          "200": {
+            "description": "As `_register`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/_upload`: the old name of `_register`."
+      }
+    },
+    "/_plugins/_ml/models/meta": {
+      "post": {
+        "description": "# Errors\n\nThose of `_register_meta`.",
+        "operationId": "old_meta",
+        "responses": {
+          "200": {
+            "description": "Its `model_id`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/meta`: the first name of `_register_meta`."
       }
     },
     "/_plugins/_ml/models/{id}": {
@@ -8075,6 +8800,32 @@
         "summary": "Handles `POST /_plugins/_ml/models/{id}/_deploy`: lets a model be called."
       }
     },
+    "/_plugins/_ml/models/{id}/_load": {
+      "post": {
+        "description": "# Errors\n\nThose of `_deploy`.",
+        "operationId": "load",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As `_deploy`."
+          },
+          "404": {
+            "description": "No such model."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/{id}/_load`: the old name of `_deploy`."
+      }
+    },
     "/_plugins/_ml/models/{id}/_predict": {
       "post": {
         "description": "# Errors\n\n400 for a call that cannot be made, 404 without the model, and the status of a model server that refuses.",
@@ -8107,6 +8858,38 @@
         "summary": "Handles `POST /_plugins/_ml/models/{id}/_predict`: calls a model."
       }
     },
+    "/_plugins/_ml/models/{id}/_predict/stream": {
+      "post": {
+        "description": "# Errors\n\n404 without the model, and 500 while streams are off or for a model that is not behind a connector.",
+        "operationId": "model",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the model says, bit by bit."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such model."
+          },
+          "500": {
+            "description": "Nothing is streamed."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/{id}/_predict/stream`: calls a model, whose answer comes as server-sent events while it\nis written. What goes wrong from then on is an event too."
+      }
+    },
     "/_plugins/_ml/models/{id}/_undeploy": {
       "post": {
         "description": "# Errors\n\n404 without the model.",
@@ -8131,6 +8914,285 @@
           }
         },
         "summary": "Handles `POST /_plugins/_ml/models/{id}/_undeploy`: stops the calls of a model."
+      }
+    },
+    "/_plugins/_ml/models/{id}/_unload": {
+      "post": {
+        "description": "# Errors\n\nThose of `_undeploy`.",
+        "operationId": "unload",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As `_undeploy`."
+          },
+          "404": {
+            "description": "No such model."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/{id}/_unload`: the old name of `_undeploy`."
+      }
+    },
+    "/_plugins/_ml/models/{id}/chunk/{number}": {
+      "post": {
+        "description": "# Errors\n\nThose of `upload_chunk`.",
+        "operationId": "old_chunk",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The number of the chunk, from 0.",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The chunk is kept."
+          },
+          "400": {
+            "description": "The number is none."
+          },
+          "500": {
+            "description": "No such model or chunk."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/{id}/chunk/{number}`: the first name of `upload_chunk`."
+      }
+    },
+    "/_plugins/_ml/models/{id}/upload_chunk/{number}": {
+      "post": {
+        "description": "# Errors\n\n400 for a number that is none, 500 for a model or a chunk that there is not, as in OpenSearch.",
+        "operationId": "chunk",
+        "parameters": [
+          {
+            "description": "The model.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The number of the chunk, from 0.",
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The chunk is kept."
+          },
+          "400": {
+            "description": "The number is none."
+          },
+          "500": {
+            "description": "No such model or chunk."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/models/{id}/upload_chunk/{number}`: takes a chunk, of at most 10,000,000 bytes.\nThe first has the number 0, and with the last one the model is registered."
+      }
+    },
+    "/_plugins/_ml/profile": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that cannot be read.",
+        "operationId": "all",
+        "parameters": [
+          {
+            "description": "`node` lists the models under each node, `model` the nodes under each model.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The models and the tasks."
+          },
+          "400": {
+            "description": "The body cannot be read."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/profile`: the models that each node can call, how long their last calls took, and the tasks\nthat are under way. A body can ask for some of that."
+      }
+    },
+    "/_plugins/_ml/profile/models": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that cannot be read.",
+        "operationId": "models",
+        "parameters": [
+          {
+            "description": "As without `models`.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The models."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/profile/models`: the models that each node can call."
+      }
+    },
+    "/_plugins/_ml/profile/models/{model_id}": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that cannot be read.",
+        "operationId": "some_models",
+        "parameters": [
+          {
+            "description": "The models, with commas between them.",
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "As without `models`.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Those of them that a node can call."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/profile/models/{model_id}`: some of the models."
+      }
+    },
+    "/_plugins/_ml/profile/tasks": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that cannot be read.",
+        "operationId": "tasks",
+        "parameters": [
+          {
+            "description": "As without `tasks`.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tasks."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/profile/tasks`: the tasks that are under way."
+      }
+    },
+    "/_plugins/_ml/profile/tasks/{task_id}": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that cannot be read.",
+        "operationId": "some_tasks",
+        "parameters": [
+          {
+            "description": "The tasks, with commas between them.",
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "As without `tasks`.",
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Those of them that are under way."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/profile/tasks/{task_id}`: some of the tasks."
+      }
+    },
+    "/_plugins/_ml/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that asks for something that there is not.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The numbers of the cluster and of each node."
+          },
+          "400": {
+            "description": "The body asks for something that there is not."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/stats`: how many models and connectors there are, and how often each node called, deployed\nand undeployed models. A body can ask for some of that."
+      }
+    },
+    "/_plugins/_ml/stats/{stat}": {
+      "get": {
+        "description": "# Errors\n\n400 for a number that there is not.",
+        "operationId": "some",
+        "parameters": [
+          {
+            "description": "The numbers, with commas between them.",
+            "in": "path",
+            "name": "stat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Those numbers."
+          },
+          "400": {
+            "description": "No such number."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/stats/{stat}`: some of the numbers."
       }
     },
     "/_plugins/_ml/tasks/_search": {
@@ -8273,6 +9335,175 @@
           }
         },
         "summary": "Handles `GET /_plugins/_ml/tools/{name}`: a tool."
+      }
+    },
+    "/_plugins/_ml/{node_id}/stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that asks for something that there is not.",
+        "operationId": "of_nodes",
+        "parameters": [
+          {
+            "description": "The nodes, with commas between them.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The numbers of the cluster and of those nodes."
+          },
+          "400": {
+            "description": "The body asks for something that there is not."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/{node_id}/stats`: the numbers of the cluster and of some nodes."
+      }
+    },
+    "/_plugins/_ml/{node_id}/stats/{stat}": {
+      "get": {
+        "description": "# Errors\n\n400 for a number that there is not.",
+        "operationId": "some_of_nodes",
+        "parameters": [
+          {
+            "description": "The nodes, with commas between them.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The numbers, with commas between them.",
+            "in": "path",
+            "name": "stat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Those numbers."
+          },
+          "400": {
+            "description": "No such number."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_ml/{node_id}/stats/{stat}`: some of the numbers of some nodes."
+      }
+    },
+    "/_plugins/_neural/stats": {
+      "get": {
+        "description": "# Errors\n\nA 403 while the setting is off, and a 400 for a parameter that is not one or has a wrong value.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "What every node counted, their sums, and how many processors pipelines have."
+          },
+          "403": {
+            "description": "`plugins.neural_search.stats_enabled` is off."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_neural/stats`."
+      }
+    },
+    "/_plugins/_neural/stats/{stat}": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`], and a 400 for an unknown name.",
+        "operationId": "stat",
+        "parameters": [
+          {
+            "description": "Names of statistics, without their paths.",
+            "in": "path",
+            "name": "stat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The statistics named, of every node."
+          },
+          "400": {
+            "description": "No such statistic."
+          },
+          "403": {
+            "description": "`plugins.neural_search.stats_enabled` is off."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_neural/stats/{stat}`."
+      }
+    },
+    "/_plugins/_neural/{node_id}/stats": {
+      "get": {
+        "description": "# Errors\n\nAs [`all`].",
+        "operationId": "of_nodes",
+        "parameters": [
+          {
+            "description": "Node ids. Anything else means every node.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What those nodes counted."
+          },
+          "403": {
+            "description": "`plugins.neural_search.stats_enabled` is off."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_neural/{node_id}/stats`."
+      }
+    },
+    "/_plugins/_neural/{node_id}/stats/{stat}": {
+      "get": {
+        "description": "# Errors\n\nAs [`stat`].",
+        "operationId": "of_nodes_stat",
+        "parameters": [
+          {
+            "description": "Node ids. Anything else means every node.",
+            "in": "path",
+            "name": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Names of statistics, without their paths.",
+            "in": "path",
+            "name": "stat",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The statistics named, of those nodes."
+          },
+          "400": {
+            "description": "No such statistic."
+          },
+          "403": {
+            "description": "`plugins.neural_search.stats_enabled` is off."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_neural/{node_id}/stats/{stat}`."
       }
     },
     "/_plugins/_notifications/channels": {

@@ -188,7 +188,9 @@ impl Run {
         let connector = connector.for_tool()?;
         let input = Input::Parameters(read);
         let ml = &self.node.ml;
-        let outputs = ml.call(&self.node.settings, &connector, &input).await?;
+        let outputs = ml
+            .call(&self.node.settings, &connector, &input, &|| Ok(()))
+            .await?;
         let mut answer = tensor::answer(&outputs);
         let parts = match answer.pointer_mut("/inference_results/0/output") {
             Some(Value::Array(parts)) => mem::take(parts),

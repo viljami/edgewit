@@ -7,11 +7,12 @@ use crate::{
     Refusal,
     connector::Connector,
     fields::{Fields, flag, object, text, unsupported},
+    limit::Limit,
     local::{self, Content, Function},
 };
 
 /// What would change the answers of a model or who gets them, and is not followed.
-const UNSUPPORTED: &[&str] = &["guardrails", "rate_limiter", "interface", "is_hidden"];
+const UNSUPPORTED: &[&str] = &["guardrails", "interface", "is_hidden"];
 
 /// The functions of models with content of their own that Edgewit does not run.
 const LOCAL: &[&str] = &[
@@ -24,6 +25,8 @@ const LOCAL: &[&str] = &[
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum State {
+    /// Its content is still to come.
+    Registering,
     Registered,
     Deployed,
     Undeployed,
@@ -48,6 +51,12 @@ pub struct Model {
     pub auto_deploy: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_enabled: Option<bool>,
+    /// How often it may be called.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_limiter: Option<Limit>,
+    /// Whether it has a controller, once it had one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_controller_enabled: Option<bool>,
     pub created_time: i64,
     pub last_updated_time: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -71,6 +80,17 @@ pub enum Source {
     Content(Box<Content>),
 }
 
+impl Source {
+    /// What a model with it does, in capitals; one behind a connector can do anything.
+    #[must_use]
+    pub const fn algorithm(&self) -> &'static str {
+        match self {
+            Self::Content(content) => content.function.name(),
+            Self::ConnectorId(_) | Self::Connector(_) => "REMOTE",
+        }
+    }
+}
+
 /// A request to register a model.
 #[derive(Debug)]
 pub struct Registration {
@@ -82,6 +102,7 @@ pub struct Registration {
     pub config: Option<Map<String, Value>>,
     pub auto_deploy: Option<bool>,
     pub is_enabled: Option<bool>,
+    pub rate_limiter: Option<Limit>,
     pub source: Source,
 }
 
@@ -92,6 +113,29 @@ impl Registration {
     ///
     /// Something is missing or cannot be used, or it is a kind of model that Edgewit does not run.
     pub fn read(body: &Value) -> Result<Self, Refusal> {
+        Self::with(body, Content::read)
+    }
+
+    /// The model that `body` describes, whose content comes in chunks.
+    ///
+    /// # Errors
+    ///
+    /// Something is missing or cannot be used, or it is a kind of model that Edgewit does not run.
+    pub fn announced(body: &Value) -> Result<Self, Refusal> {
+        let wanted = Self::with(body, Content::announced)?;
+        if matches!(wanted.source, Source::Content(_)) {
+            return Ok(wanted);
+        }
+        Err(Refusal::bad(
+            "A model behind a connector has no content to send",
+        ))
+    }
+
+    /// The model that `body` describes. One that Edgewit runs itself has the content that `content` reads.
+    fn with(
+        body: &Value,
+        content: fn(&Fields, Function) -> Result<Content, Refusal>,
+    ) -> Result<Self, Refusal> {
         let fields = object(body, "model")?;
         let function = text(fields, "function_name")?.map(|name| name.to_uppercase());
         let function = function.as_deref().unwrap_or(Function::default().name());
@@ -107,7 +151,7 @@ impl Registration {
         unsupported(fields, UNSUPPORTED)?;
         let source = match own {
             None => connected(fields)?,
-            Some(own) => Source::Content(Box::new(Content::read(fields, own)?)),
+            Some(own) => Source::Content(Box::new(content(fields, own)?)),
         };
         let is_there = |name: &str| fields.get(name).is_some_and(|value| !value.is_null());
         if own.is_some() && (is_there("connector") || is_there("connector_id")) {
@@ -124,6 +168,7 @@ impl Registration {
             config: config(fields, None, &source)?,
             auto_deploy: auto_deploy(fields)?,
             is_enabled: flag(fields, "is_enabled")?,
+            rate_limiter: limit(fields)?,
             source,
         })
     }
@@ -225,6 +270,12 @@ fn config(
     Ok(Some(config))
 }
 
+fn limit(fields: &Fields) -> Result<Option<Limit>, Refusal> {
+    let value = fields.get("rate_limiter");
+    let value = value.filter(|value| !value.is_null());
+    value.map(Limit::read).transpose()
+}
+
 fn auto_deploy(fields: &Fields) -> Result<Option<bool>, Refusal> {
     match fields
         .get("deploy_setting")
@@ -252,6 +303,8 @@ impl Model {
             model_config: wanted.config,
             auto_deploy: wanted.auto_deploy,
             is_enabled: wanted.is_enabled,
+            rate_limiter: wanted.rate_limiter,
+            is_controller_enabled: None,
             created_time: now,
             last_updated_time: now,
             last_deployed_time: None,
@@ -308,6 +361,11 @@ impl Model {
         self.model_config = config(fields, self.model_config.as_ref(), &self.source)?;
         self.is_enabled = flag(fields, "is_enabled")?.or(self.is_enabled);
         self.auto_deploy = auto_deploy(fields)?.or(self.auto_deploy);
+        if let Some(changes) = limit(fields)? {
+            self.rate_limiter
+                .get_or_insert_with(Limit::default)
+                .update(changes);
+        }
         self.last_updated_time = now;
         Ok(())
     }
@@ -355,11 +413,17 @@ impl Model {
         Ok(())
     }
 
+    /// What the model does ([`Source::algorithm`]).
+    #[must_use]
+    pub const fn algorithm(&self) -> &'static str {
+        self.source.algorithm()
+    }
+
     /// The model as the API shows it.
     #[must_use]
     pub fn show(&self) -> Value {
         let mut shown = json!(self);
-        shown["algorithm"] = json!("REMOTE");
+        shown["algorithm"] = json!(self.algorithm());
         shown["model_version"] = json!(self.model_version.to_string());
         shown["is_hidden"] = json!(false);
         if let Source::Connector(connector) = &self.source {

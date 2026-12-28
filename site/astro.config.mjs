@@ -94,6 +94,7 @@ export default defineConfig({
 						{ label: 'Memory for agents', slug: 'guides/agent-memory' },
 						{ label: 'MCP server', slug: 'guides/mcp-server' },
 						{ label: 'Models inside Edgewit', slug: 'guides/models-inside-edgewit' },
+						{ label: 'Set up in one go', slug: 'guides/set-up-in-one-go' },
 						{ label: 'Highlighting', slug: 'guides/highlighting' },
 						{ label: 'The words of a document', slug: 'guides/words-of-a-document' },
 						{ label: 'Aggregations', slug: 'guides/aggregations' },

@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::{
     Refusal,
+    agent::INTERFACE,
     connector::Connector,
     fields::{Fields, list, object, text, texts},
     jsonpath::Path,
@@ -102,6 +103,8 @@ pub struct Plan {
     pub requests: Vec<Request>,
     post: Option<String>,
     filter: Option<String>,
+    /// What the model calls the way in which it is asked.
+    pub(crate) interface: Option<String>,
 }
 
 /// What `connector` asks its server for `input`.
@@ -112,7 +115,7 @@ pub struct Plan {
 pub fn plan(connector: &Connector, input: &Input) -> Result<Plan, Refusal> {
     let action = connector.predict()?;
     let mut requests = Vec::new();
-    let mut filter = None;
+    let (mut filter, mut interface) = (None, None);
     for part in parts(connector, input)? {
         let parameters = parameters(connector, &part)?;
         if let Some(name) = UNSUPPORTED
@@ -151,11 +154,13 @@ pub fn plan(connector: &Connector, input: &Input) -> Result<Plan, Refusal> {
             body,
         });
         filter = parameters.get(FILTER).cloned();
+        interface = parameters.get(INTERFACE).cloned();
     }
     Ok(Plan {
         requests,
         post: action.post_process_function.clone(),
         filter,
+        interface,
     })
 }
 

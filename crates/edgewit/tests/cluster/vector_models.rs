@@ -1,5 +1,7 @@
 //! Trained models of vectors in a cluster (ADR 0442): any node takes the request, and the fields of every node know the model.
 
+use std::collections::BTreeMap;
+
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -123,4 +125,31 @@ async fn every_node_knows_a_trained_model() {
     assert_eq!(status, StatusCode::OK, "{answer}");
     let (status, _) = cluster.call(follower, Method::GET, &path, None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_data_nodes_can_be_preferred() {
+    let cluster = Cluster::start().await;
+    let follower = cluster.follower().await;
+    let field = json!({"type": "knn_vector", "dimension": 2});
+    let body = index(&field, 1);
+    let made = cluster.call(follower, Method::PUT, "/open-vectors", Some(&body));
+    assert_eq!(made.await.0, StatusCode::OK);
+    let open = training("open-vectors");
+    let nodes = cluster.get(follower, "/_nodes").await;
+    let nodes = nodes["nodes"].as_object().unwrap().iter();
+    let ids = nodes.map(|(id, node)| (node["name"].as_str().unwrap().to_owned(), id.clone()));
+    let ids: BTreeMap<String, String> = ids.collect();
+    for (name, expected) in [
+        ("c1", StatusCode::BAD_REQUEST),
+        ("nobody", StatusCode::BAD_REQUEST),
+        ("n1", StatusCode::OK),
+    ] {
+        let node = ids.get(name).map_or(name, String::as_str);
+        let path = format!("{PATH}/of-{name}/_train?preference={node}");
+        let (status, answer) = cluster
+            .call(follower, Method::POST, &path, Some(&open))
+            .await;
+        assert_eq!(status, expected, "{name}: {answer}");
+    }
 }

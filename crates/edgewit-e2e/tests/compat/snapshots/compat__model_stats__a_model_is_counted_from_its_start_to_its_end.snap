@@ -1,0 +1,115 @@
+---
+source: crates/edgewit-e2e/tests/compat/model_stats.rs
+expression: "Value::Object(all)"
+---
+{
+  "a body": {
+    "nodes": {
+      "NODE": {
+        "models": {
+          "ID": {
+            "model_state": "DEPLOYED",
+            "target_worker_nodes": [
+              "NODE"
+            ],
+            "worker_nodes": [
+              "NODE"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "a body with a node": {},
+  "a body without anything": {},
+  "another action": {
+    "nodes": {
+      "NODE": {
+        "algorithms": {},
+        "models": {
+          "ID": {}
+        }
+      }
+    }
+  },
+  "deployed": {
+    "nodes": {
+      "NODE": {
+        "algorithms": {},
+        "models": {
+          "ID": {
+            "deploy": {
+              "ml_action_request_count": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "profile": {
+    "nodes": {
+      "NODE": {
+        "models": {
+          "ID": {
+            "model_state": "DEPLOYED",
+            "target_worker_nodes": [
+              "NODE"
+            ],
+            "worker_nodes": [
+              "NODE"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "profile by model": {
+    "models": {
+      "ID": {
+        "nodes": {
+          "NODE": {
+            "model_state": "DEPLOYED"
+          }
+        },
+        "target_worker_nodes": [
+          "NODE"
+        ],
+        "worker_nodes": [
+          "NODE"
+        ]
+      }
+    }
+  },
+  "profile in another view": {},
+  "profile, registered": {},
+  "profile, undeployed": {},
+  "registered": {},
+  "tasks": {},
+  "undeploy": {
+    "stats": {
+      "ID": "undeployed"
+    }
+  },
+  "undeploy again": {
+    "stats": {
+      "ID": "not_found"
+    }
+  },
+  "undeployed": {
+    "nodes": {
+      "NODE": {
+        "algorithms": {},
+        "models": {
+          "ID": {
+            "deploy": {
+              "ml_action_request_count": 1
+            },
+            "undeploy": {
+              "ml_action_request_count": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

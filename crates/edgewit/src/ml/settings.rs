@@ -20,6 +20,9 @@ pub const AUTO_DEPLOY: &str = "plugins.ml_commons.model_auto_deploy.enable";
 /// Whether models may be called over the network at all.
 pub const REMOTE: &str = "plugins.ml_commons.remote_inference.enabled";
 
+/// Whether models have controllers, which limit how often each user calls them (ADR 0373).
+pub const CONTROLLERS: &str = "plugins.ml_commons.controller_enabled";
+
 /// Whether the cluster keeps conversations, and whether models answer questions out of the hits of a search (ADR 0350).
 pub const CONVERSATIONS: &str = "plugins.ml_commons.memory_feature_enabled";
 pub const GENERATED: &str = "plugins.ml_commons.rag_pipeline_feature_enabled";
@@ -46,11 +49,16 @@ pub const MOST_HISTORY: &str = "plugins.ml_commons.memory.default_history_max_co
 /// Whether the cluster has agents (ADR 0351).
 pub const AGENTS: &str = "plugins.ml_commons.agent_framework_enabled";
 
+/// Whether models and agents may answer bit by bit (ADR 0375).
+pub const STREAMS: &str = "plugins.ml_commons.stream_enabled";
+
 /// Whether the cluster lends tools to other programs (ADR 0352).
 pub const MCP: &str = "plugins.ml_commons.mcp_server_enabled";
 
 /// Whether a request may say where a model is fetched from, and which addresses it may name.
 pub const VIA_URL: &str = "plugins.ml_commons.allow_registering_model_via_url";
+/// Whether a client may send a model itself, in chunks (ADR 0374).
+pub const VIA_FILE: &str = "plugins.ml_commons.allow_registering_model_via_local_file";
 pub const TRUSTED_URL: &str = "plugins.ml_commons.trusted_url_regex";
 pub const DEFAULT_TRUSTED_URL: &str =
     r"^(https?|ftp|file)://[-a-zA-Z0-9+&@#/%?=~_|!:,.;]*[-a-zA-Z0-9+&@#/%=~_|]";
@@ -80,6 +88,18 @@ pub const DEFAULT_TRUSTED: &str = r#"[
 "^https://comprehend\\.[a-z]{2,4}-[a-z]+(-[a-z]+)?-[0-9]+\\.amazonaws\\.com$",
 "^https://rekognition(-fips)?\\.[a-z]{2,4}-[a-z]+(-[a-z]+)?-[0-9]+\\.amazonaws\\.com$"
 ]"#;
+
+/// The refusal of a request for `what` while the setting `name` is off.
+#[must_use]
+pub fn disabled(what: &str, name: &str) -> Refusal {
+    let reason = format!(
+        "{what} is currently disabled. To enable it, update the setting \"{name}\" to true."
+    );
+    Refusal {
+        kind: "illegal_state_exception",
+        ..Refusal::status(500, reason)
+    }
+}
 
 /// The most bytes that all expressions together take once they are read.
 const MAX_BYTES: usize = 10 * 1024 * 1024;

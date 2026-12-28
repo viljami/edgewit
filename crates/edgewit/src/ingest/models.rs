@@ -7,11 +7,12 @@ use edgewit_core::{
     error::{ErrorKind, IndexError},
     ingest::{models::Models, processor::Target},
 };
+use edgewit_neural_stats::usage::Usage;
 use edgewit_security::Subject;
 use serde_json::{Map, Value};
 use tokio::runtime::Handle;
 
-use crate::{ml::asked, node::Node};
+use crate::{ml::asked, node::Node, nodes::neural_stats::Counter};
 
 /// The models that a node knows.
 #[derive(Clone)]
@@ -24,6 +25,11 @@ impl fmt::Debug for Asker {
 }
 
 impl Asker {
+    /// Counts the processors that are `used`.
+    pub(super) fn count(&self, used: &[Usage]) {
+        Counter::of(&self.0).add(used);
+    }
+
     /// Asks what `models` waits for, as `caller` when security is on. What goes wrong is the answer of the texts that it
     /// went wrong for.
     pub(super) fn ask(&self, models: &mut Models, caller: Option<&Subject>) {

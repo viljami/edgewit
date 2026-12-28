@@ -9,6 +9,7 @@ fn run(step: &dyn Step, answer: &mut Value) -> Result<(), IndexError> {
         state: &State::default(),
         search: &Map::new(),
         models: &mut Models::default(),
+        used: &mut Vec::new(),
     };
     step.run(answer, &mut context)
 }

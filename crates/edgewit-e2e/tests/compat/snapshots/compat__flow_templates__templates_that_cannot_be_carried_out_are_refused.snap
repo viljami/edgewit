@@ -1,0 +1,408 @@
+---
+source: crates/edgewit-e2e/tests/compat/flow_templates.rs
+expression: all
+---
+[
+  [
+    null,
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "IOException: template content invalid for specified Content-Type."
+      }
+    ]
+  ],
+  [
+    {},
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "A template object requires a name."
+      }
+    ]
+  ],
+  [
+    {
+      "name": "t",
+      "x": 1
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "Unable to parse field [x] in a template object."
+      }
+    ]
+  ],
+  [
+    {
+      "name": "t",
+      "version": {
+        "template": "abc"
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "IOException: template content invalid for specified Content-Type."
+      }
+    ]
+  ],
+  [
+    {
+      "name": "t",
+      "workflows": {
+        "provision": {}
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "A workflow must have at least one node."
+      }
+    ]
+  ],
+  [
+    {
+      "description": "d",
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "nodes": [
+            {
+              "id": "a"
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "An node object requires both an id and type field."
+      }
+    ]
+  ],
+  [
+    {
+      "description": "d",
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "nodes": [
+            {
+              "id": "a",
+              "type": "noop",
+              "x": 1
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "Unable to parse field [x] in a node object."
+      }
+    ]
+  ],
+  [
+    {
+      "description": "d",
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "nodes": [
+            {
+              "id": "a",
+              "type": "nix"
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      501,
+      {
+        "error": "Workflow step type [nix] is not implemented."
+      }
+    ]
+  ],
+  [
+    {
+      "description": "d",
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "nodes": [
+            {
+              "id": "a",
+              "type": "delete_index",
+              "user_inputs": {
+                "index_name": "x"
+              }
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      403,
+      {
+        "error": "The step type [delete_index] for node [a] can not be used in a workflow."
+      }
+    ]
+  ],
+  [
+    {
+      "description": "d",
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "nodes": [
+            {
+              "id": "a",
+              "type": "create_index",
+              "user_inputs": {
+                "index_name": "x"
+              }
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "Invalid workflow, node [a] missing the following required inputs : [configurations]"
+      }
+    ]
+  ],
+  [
+    {
+      "description": "d",
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "nodes": [
+            {
+              "id": "a",
+              "type": "noop"
+            },
+            {
+              "id": "a",
+              "type": "noop"
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "Duplicate node id a."
+      }
+    ]
+  ],
+  [
+    {
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "edges": [
+            {
+              "dest": "b",
+              "source": "a"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "a",
+              "type": "noop"
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "Edge destination b does not correspond to a node."
+      }
+    ]
+  ],
+  [
+    {
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "edges": [
+            {
+              "dest": "a",
+              "source": "b"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "a",
+              "type": "noop"
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "Edge source b does not correspond to a node."
+      }
+    ]
+  ],
+  [
+    {
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "edges": [
+            {
+              "dest": "a",
+              "source": "a"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "a",
+              "type": "noop"
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "Edge connects node a to itself."
+      }
+    ]
+  ],
+  [
+    {
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "edges": [
+            {
+              "source": "a"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "a",
+              "type": "noop"
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "An edge object requires both a source and dest field."
+      }
+    ]
+  ],
+  [
+    {
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "edges": [
+            {
+              "dest": "b",
+              "source": "a"
+            },
+            {
+              "dest": "a",
+              "source": "b"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "a",
+              "type": "noop"
+            },
+            {
+              "id": "b",
+              "type": "noop"
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "No start node detected: all nodes have a predecessor."
+      }
+    ]
+  ],
+  [
+    {
+      "name": "t",
+      "workflows": {
+        "provision": {
+          "edges": [
+            {
+              "dest": "b",
+              "source": "a"
+            },
+            {
+              "dest": "c",
+              "source": "b"
+            },
+            {
+              "dest": "b",
+              "source": "c"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "a",
+              "type": "noop"
+            },
+            {
+              "id": "b",
+              "type": "noop"
+            },
+            {
+              "id": "c",
+              "type": "noop"
+            }
+          ]
+        }
+      }
+    },
+    [
+      "POST FLOW",
+      400,
+      {
+        "error": "Cycle detected: [b->c, c->b]"
+      }
+    ]
+  ]
+]

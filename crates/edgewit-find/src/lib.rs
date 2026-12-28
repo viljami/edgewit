@@ -2,6 +2,8 @@
 //! OpenSearch keeps them in indices of its own and lets its search look through them; here [`Finder`] reads the queries
 //! that its clients send for them.
 
+pub mod table;
+
 use std::cmp::Ordering;
 
 use serde_json::{Map, Value, json};
