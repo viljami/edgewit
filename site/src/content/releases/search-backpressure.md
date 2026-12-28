@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 28.3.0
 ---
 
 [Search backpressure](../../guides/sharing-a-node/#stop-searches-when-the-node-is-busy): a node that is short of processors or memory names the searches that use too much,
