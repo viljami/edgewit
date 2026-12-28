@@ -321,6 +321,8 @@
 
 | SQL and PPL: a date whose format has no time | the type `date`, `2024-01-01` | the type `timestamp`, `2024-01-01 00:00:00` |
 
+| Settings of notifications | `host_deny_list` replaces that of `opensearch.yml`; a name in it is looked up | it comes on top of that of the configuration; a name is compared with that in the URL (vNEXT) |
+
 | PPL: `plugins.ppl.subsearch.maxout` | 10,000: `in [source=…]` leaves further rows out without a word | 0, which looks among all (28.1.0) |
 
 | PPL: [`v = [source=…]`](../../guides/ppl/#ask-another-index-in-a-condition) and `in` with an `integer` and a `long` | finds nothing | compares the numbers (28.1.0) |

@@ -240,7 +240,7 @@ curl localhost:9200/_plugins/_alerting/comments/_search \
   role `all_access` may.
 - Messages of query- and bucket-level triggers can show the three newest:
   `{{#ctx.alert.comments}}{{user}}: {{content}} {{/ctx.alert.comments}}`.
-- An alert takes 500 comments of 2000 characters. They are kept for 60 days, also after the alert is over.
+- An alert takes 500 comments of 2000 characters. They are kept for 60 days, also after the alert is over; the settings are [below](#limits).
 
 | Setting | Default |
 |---|---|
@@ -248,6 +248,43 @@ curl localhost:9200/_plugins/_alerting/comments/_search \
 | `plugins.alerting.max_comment_character_length` | `2000` |
 | `plugins.alerting.max_comments_per_alert` | `500` |
 | `plugins.alerting.max_comments_per_notification` | `3` |
+
+## Limits
+
+`PUT /_cluster/settings` changes these while Edgewit runs (vNEXT). This lets an action wait for a week between two messages, and keeps alerts for ten days:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json' -d '{
+  "persistent": {
+    "plugins.alerting.action_throttle_max_value": "7d",
+    "plugins.alerting.alert_history_retention_period": "10d"
+  }
+}'
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `plugins.alerting.monitor.max_monitors` | `1000` | How many monitors there may be |
+| `plugins.alerting.monitor.max_triggers` | `10` | How many triggers a monitor or a workflow may have, at most 50 |
+| `plugins.alerting.action_throttle_max_value` | `24h` | The longest `throttle` of a monitor's action |
+| `plugins.alerting.max_actionable_alert_count` | `50` | Past so many alerts a trigger sends one message about all; `-1` is no limit |
+| `plugins.alerting.input_timeout` | `30s` | How long a run waits for its search |
+| `plugins.alerting.alert_history_enabled` | `true` | `false` deletes an alert when it is over |
+| `plugins.alerting.alert_history_retention_period` | `60d` | How long alerts that are over are kept, in whole months |
+| `plugins.alerting.finding_history_retention_period` | `60d` | The same for findings |
+| `plugins.alerting.comments_history_retention_period` | `60d` | The same for comments |
+
+These are about messages:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `opensearch.notifications.core.http.host_deny_list` | none | Hosts and networks such as `10.0.0.0/8` that get no message, next to those of `notifications.host_deny_list` |
+| `opensearch.notifications.core.http.connection_timeout` | `5000` | How many milliseconds a server has to take a connection |
+| `opensearch.notifications.core.http.socket_timeout` | `50000` | How many milliseconds it has to answer |
+| `opensearch.notifications.core.email.size_limit` | `10000000` | The longest mail, at least 10000 |
+| `opensearch.notifications.core.email.minimum_header_length` | `160` | What its headers count |
+| `opensearch.notifications.core.allowed_config_types` | all seven | The types of channels that OpenSearch Dashboards offers |
+| `opensearch.notifications.core.tooltip_support` | `true` | Whether it shows explanations |
 
 ## Who may do what
 
