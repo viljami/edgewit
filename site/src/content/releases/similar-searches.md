@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 30.0.0
 ---
 
 [Query insights](../../guides/slow-searches/#count-similar-searches-together) count similar searches together, keep the top ones [for days](../../guides/slow-searches/#look-at-last-night)

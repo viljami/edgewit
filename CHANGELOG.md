@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [30.0.0](https://github.com/viljami/edgewit/compare/v29.0.1...v30.0.0) - 2026-12-28
+
+### Added
+
+- *(logging)* [**breaking**] a request is followed by its name, and the log changes while a node runs
+- similar searches count together, and the top ones are kept for days
+
 ## [29.0.1](https://github.com/viljami/edgewit/compare/v29.0.0...v29.0.1) - 2026-12-28
 
 ### Fixed

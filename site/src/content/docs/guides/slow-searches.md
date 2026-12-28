@@ -69,7 +69,7 @@ do not.
 
 ### Count similar searches together
 
-An application sends one search a thousand times with other words. Each takes 40 ms, so none is ever in the list. Group them (vNEXT):
+An application sends one search a thousand times with other words. Each takes 40 ms, so none is ever in the list. Group them (30.0.0):
 
 ```bash
 curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
@@ -94,7 +94,7 @@ whatever the values. `source` is the first of them. The group has the same name 
 
 ### Look at last night
 
-Without a setting, a node remembers two windows. To keep the top searches of each window for days (vNEXT):
+Without a setting, a node remembers two windows. To keep the top searches of each window for days (30.0.0):
 
 ```bash
 curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
@@ -113,8 +113,8 @@ With `exporter.type: debug` the searches go to the log instead. OpenSearch write
 
 ### Leave some out
 
-- **Indices:** `"search.insights.top_queries.excluded_indices": ["health-*", "logs"]` ignores each search that reads one of them (vNEXT).
-- **Other people's searches:** `search.insights.top_queries.filter_by_mode` is `none`, `username` or `backend_roles` (vNEXT). With `username` users see their own searches, with
+- **Indices:** `"search.insights.top_queries.excluded_indices": ["health-*", "logs"]` ignores each search that reads one of them (30.0.0).
+- **Other people's searches:** `search.insights.top_queries.filter_by_mode` is `none`, `username` or `backend_roles` (30.0.0). With `username` users see their own searches, with
   `backend_roles` those of their team as well, in this list and among the [running ones](#stop-a-search). Users with the role `all_access` see all. Without security everybody sees an empty
   list. Whoever may read the indices `top_queries-*` still sees all that is in them.
 
