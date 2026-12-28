@@ -94,7 +94,7 @@ is trusted besides the system's authorities.
 |---|---|
 | `cluster:admin/opensearch/notifications/configs/*` | Read and change channels, their secret addresses included |
 | `cluster:admin/opensearch/notifications/channels/get` | See the channels' names |
-| `cluster:admin/opensearch/notifications/test_message` | Send a test message |
+| `cluster:admin/opensearch/notifications/test_notification` | Send a test message (`…/test_message` before vNEXT) |
 | `cluster:admin/opensearch/notifications/features` | See which types there are |
 
 ## Limits
