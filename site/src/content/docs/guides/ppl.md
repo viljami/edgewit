@@ -26,27 +26,27 @@ The examples below read five requests:
 | Command | What it does |
 |---|---|
 | `where ms > 100` | Keeps the rows for which the condition is true. The [functions](../sql/#functions) and the [search of texts](../sql/#search-the-text) are SQL's |
-| `fields a, b*`, `fields - a` | Keeps or drops columns; `*` stands for any part of a name (vNEXT). `table` is the same command (vNEXT) |
-| `rename a as b, x_* as y_*` | Gives columns another name, with `*` many at once (vNEXT) |
+| `fields a, b*`, `fields - a` | Keeps or drops columns; `*` stands for any part of a name (25.11.0). `table` is the same command (25.11.0) |
+| `rename a as b, x_* as y_*` | Gives columns another name, with `*` many at once (25.11.0) |
 | `eval kb = bytes / 1024` | Computes columns |
-| `sort - a, b`, `sort 5 a desc` | Orders the rows and keeps the first 5 (vNEXT). `num(a)`, `str(a)` and `ip(a)` compare texts as numbers, numbers as texts, and addresses (vNEXT) |
-| `reverse` | Turns the last order around (vNEXT) |
+| `sort - a, b`, `sort 5 a desc` | Orders the rows and keeps the first 5 (25.11.0). `num(a)`, `str(a)` and `ip(a)` compare texts as numbers, numbers as texts, and addresses (25.11.0) |
+| `reverse` | Turns the last order around (25.11.0) |
 | `head 5 from 10` | Keeps 5 rows after the first 10 |
 | `stats avg(ms) by host` | [One row for each group](../sql/#groups) |
-| `eventstats avg(ms) by host` | Every row, with the values of its group beside it (vNEXT) |
-| `trendline sma(3, ms)` | The average of each row and those before it (vNEXT) |
+| `eventstats avg(ms) by host` | Every row, with the values of its group beside it (25.11.0) |
+| `trendline sma(3, ms)` | The average of each row and those before it (25.11.0) |
 | `dedup 2 host` | Keeps the first 2 rows of each value |
 | `top 3 host`, `rare host` | The most or least common values |
-| `parse`, `grok`, `rex` | [New columns out of a text](#read-fields-out-of-a-text) (vNEXT) |
-| `regex line = '^GET'` | Keeps the rows whose text has a match, with `!=` those without (vNEXT) |
-| `replace 'a' with 'b' in line` | Changes texts (vNEXT) |
-| `fillnull with 0 in ms` | Puts a value where there is none (vNEXT) |
-| `addtotals`, `addcoltotals` | [The sum of each row or column](#add-totals) (vNEXT) |
-| `flatten o` | Makes a column of each field of an object (vNEXT) |
-| `transpose 5` | Turns 5 rows into columns (vNEXT) |
-| `join`, `lookup` | [Rows of another index beside these](#join-two-indices) (vNEXT) |
-| `append`, `union`, `multisearch`, `appendpipe` | [More rows below](#put-rows-below-each-other) (vNEXT) |
-| `appendcol [stats count() as all]` | The columns of another search on the same index, row by row beside these (vNEXT) |
+| `parse`, `grok`, `rex` | [New columns out of a text](#read-fields-out-of-a-text) (25.11.0) |
+| `regex line = '^GET'` | Keeps the rows whose text has a match, with `!=` those without (25.11.0) |
+| `replace 'a' with 'b' in line` | Changes texts (25.11.0) |
+| `fillnull with 0 in ms` | Puts a value where there is none (25.11.0) |
+| `addtotals`, `addcoltotals` | [The sum of each row or column](#add-totals) (25.11.0) |
+| `flatten o` | Makes a column of each field of an object (25.11.0) |
+| `transpose 5` | Turns 5 rows into columns (25.11.0) |
+| `join`, `lookup` | [Rows of another index beside these](#join-two-indices) (25.11.0) |
+| `append`, `union`, `multisearch`, `appendpipe` | [More rows below](#put-rows-below-each-other) (25.11.0) |
+| `appendcol [stats count() as all]` | The columns of another search on the same index, row by row beside these (25.11.0) |
 
 ## Read fields out of a text
 
