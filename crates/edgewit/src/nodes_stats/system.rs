@@ -5,7 +5,7 @@ use std::{
     fs,
     path::Path,
     sync::Mutex,
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use serde_json::{Value, json};
@@ -80,6 +80,18 @@ pub fn cpu_ticks(text: &str) -> Option<(u64, u64)> {
 /// [`cpu_ticks`] of now.
 pub(crate) fn machine_ticks() -> Option<(u64, u64)> {
     cpu_ticks(&read("/proc/stat")?)
+}
+
+/// The processor time of this process so far, in ticks of [`TICKS_PER_SECOND`].
+pub(crate) fn own_ticks() -> Option<u64> {
+    process_ticks(&read("/proc/self/stat")?).map(|(ticks, _)| ticks)
+}
+
+/// The share of the processors that `ticks` of [`own_ticks`] are of `time`, in percent.
+pub(crate) fn busy_percent(ticks: u64, time: Duration) -> u64 {
+    let wall = u64::try_from(time.as_millis()).unwrap_or(u64::MAX);
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
+    percent(ticks, wall.saturating_mul(TICKS_PER_SECOND * cores) / 1000)
 }
 
 /// The process's fields of `/proc/self/stat` after its name: `(user + system ticks, start ticks after boot)`.

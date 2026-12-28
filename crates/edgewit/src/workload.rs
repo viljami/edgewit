@@ -13,6 +13,7 @@ pub mod api;
 pub(crate) mod between;
 pub(crate) mod jobs;
 mod permit;
+pub mod pressure;
 pub mod rules;
 pub mod settings;
 pub mod state;
