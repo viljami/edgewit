@@ -11,6 +11,7 @@ use crate::{
     error::OpenSearchError,
     indices::{blocking, reject_path},
     params, render,
+    workload::busy,
 };
 use axum::{
     body::Bytes,
@@ -99,6 +100,7 @@ pub async fn update(
         check_write(&meta, &index, Op::Change)?;
         meta.settings.allow(&meta.name, Level::Write)?;
         meta.settings.followed(&meta.name)?;
+        busy::refuse_write()?;
         let mut mapped = false;
         for document in request.doc.iter().chain(&request.upsert) {
             mapped |= engine

@@ -1,11 +1,8 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
 use edgewit_alerting::limits as alerting;
-use edgewit_cluster::state::{disk::Watermark, enable, limit};
-use edgewit_core::{
-    aggs::render::java_double, ingest, ism::rules, java_number, java_regex::JavaRegex, setting,
-    settings::slow_logs, units,
-};
+use edgewit_cluster::state::{enable, limit};
+use edgewit_core::{ingest, ism::rules};
 
 use super::{
     lookup::MAX_SHARDS,
@@ -17,13 +14,11 @@ use crate::{
     auto_create,
     cat::limits::Table,
     contexts::limits as contexts,
-    error::OpenSearchError,
     flow,
     geojson::settings as geojson,
     guards,
     insights::{settings as insights, slow},
     ip2geo::settings as ip2geo,
-    memory,
     ml::settings as ml,
     nodes::neural_stats,
     notifications::limits as notifications,
@@ -33,8 +28,12 @@ use crate::{
     relevance::settings as relevance,
     search::{cancel, phases, pool, rolled_up, shard_count, timeout, whole},
     shard_limit,
-    workload::{pressure::settings as pressure, settings as workload},
+    workload::{busy::settings as busy, pressure::settings as pressure, settings as workload},
 };
+
+mod check;
+
+pub(super) use check::check;
 
 /// How a setting's value is checked.
 #[derive(Debug, Clone, Copy)]
@@ -80,8 +79,8 @@ pub(super) enum Kind {
     Idle,
     /// The mode of the workload groups.
     WorkloadMode,
-    /// Whether search backpressure stops searches.
-    PressureMode,
+    /// Whether a node that is short of something refuses or stops work; with OpenSearch's name of the modes.
+    Mode(&'static str),
     /// A number above zero, up to this.
     AboveZero(f64),
     /// A share of a whole: a number from zero to one.
@@ -356,7 +355,17 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (workload::CPU_CANCELLATION, Kind::Threshold(0.95), "0.9"),
     (workload::MEMORY_REJECTION, Kind::Threshold(0.9), "0.8"),
     (workload::MEMORY_CANCELLATION, Kind::Threshold(0.95), "0.9"),
-    (pressure::MODE, Kind::PressureMode, "monitor_only"),
+    (busy::MODE, Kind::Mode(busy::MODES), "disabled"),
+    (busy::CPU_MODE, Kind::Mode(busy::MODES), "disabled"),
+    (busy::IO_MODE, Kind::Mode(busy::MODES), "disabled"),
+    (busy::SEARCH_CPU, Kind::AtLeast(i64::MIN), "95"),
+    (busy::SEARCH_IO, Kind::AtLeast(i64::MIN), "95"),
+    (busy::INDEXING_CPU, Kind::AtLeast(i64::MIN), "95"),
+    (busy::INDEXING_IO, Kind::AtLeast(i64::MIN), "95"),
+    (busy::CPU_WINDOW, Kind::Length, busy::WINDOW),
+    (busy::MEMORY_WINDOW, Kind::Length, busy::WINDOW),
+    (busy::IO_WINDOW, Kind::Length, busy::LONG_WINDOW),
+    (pressure::MODE, Kind::Mode(pressure::MODES), "monitor_only"),
     (pressure::CPU, Kind::Share, "0.9"),
     (pressure::MEMORY, Kind::Share, "0.7"),
     (pressure::BREACHES, Kind::Int(1), "3"),
@@ -396,71 +405,4 @@ pub(super) fn default_of(name: &str) -> &'static str {
         .iter()
         .find(|(known, ..)| *known == name)
         .map_or("", |(.., default)| default)
-}
-
-/// Refuses a value its setting does not take, with OpenSearch's wording.
-pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearchError> {
-    let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
-    match kind {
-        Kind::Off if text == "true" => refused(format!(
-            "[{name}] cannot be true: Edgewit does not limit who may use a connector or a model"
-        )),
-        Kind::Bool | Kind::Off => Ok(setting::boolean(text).map(|_| ())?),
-        Kind::Int(min) => Ok(setting::whole(name, text, min, i32::MAX).map(|_| ())?),
-        Kind::Level => Ok(slow_logs::check_level(text)?),
-        Kind::AtLeast(min) => Ok(setting::whole(name, text, min, i64::MAX).map(|_| ())?),
-        Kind::Between(min, max) => Ok(setting::whole(name, text, min, max).map(|_| ())?),
-        Kind::Double(min) => check_double(name, text, (min, f64::MAX)),
-        Kind::Share => check_double(name, text, (0.0, 1.0)),
-        // OpenSearch names the setting without `cluster.routing.` and the value in upper case.
-        Kind::OneOf(words) if !words.contains(&text.to_ascii_lowercase().as_str()) => {
-            refused(format!(
-                "Illegal {} value [{}]",
-                name.trim_start_matches("cluster.routing."),
-                text.to_ascii_uppercase()
-            ))
-        }
-        Kind::Exactly(words) if !words.contains(&text) => refused(format!(
-            "Failed to parse value [{text}] for setting [{name}], must be one of [{}]",
-            words.join(", ")
-        )),
-        Kind::Memory if memory::share(text, 0).is_none() => refused(format!(
-            "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
-        )),
-        Kind::Watermark if Watermark::parse(text).is_none() => refused(format!(
-            "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
-        )),
-        Kind::Expression => Ok(JavaRegex::whole(text).map(|_| ())?),
-        Kind::Time => Ok(units::time_value(name, text).map(|_| ())?),
-        Kind::Length if units::time_value(name, text)?.is_none() => refused(format!(
-            "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"
-        )),
-        Kind::Window => insights::check_window(name, text),
-        Kind::Idle => insights::check_idle(name, text),
-        Kind::WorkloadMode => workload::check_mode(text),
-        Kind::PressureMode => pressure::check_mode(text),
-        Kind::Threshold(most) => workload::check_threshold(name, double(name, text)?, most),
-        Kind::AboveZero(most) => pressure::check_above_zero(name, double(name, text)?, most),
-        Kind::AutoCreate => auto_create::check(text).or_else(refused),
-        _ => Ok(()),
-    }
-}
-
-/// The number that `text` is.
-fn double(name: &str, text: &str) -> Result<f64, OpenSearchError> {
-    java_number::parse_double(text).ok_or_else(|| setting::unreadable(name, text).into())
-}
-
-/// Refuses a number under or over its limits.
-fn check_double(name: &str, text: &str, (min, max): (f64, f64)) -> Result<(), OpenSearchError> {
-    let number = double(name, text)?;
-    let limit = if number < min {
-        format!(">= {min:?}")
-    } else if number > max {
-        format!("<= {}", java_double(max))
-    } else {
-        return Ok(());
-    };
-    let reason = format!("Failed to parse value [{text}] for setting [{name}] must be {limit}");
-    Err(OpenSearchError::illegal_argument(reason))
 }

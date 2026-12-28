@@ -63,7 +63,10 @@ pub const OLD_RATIO: &str = "search_backpressure.cancellation_ratio";
 pub const OLD_RATE: &str = "search_backpressure.cancellation_rate";
 pub const OLD_BURST: &str = "search_backpressure.cancellation_burst";
 
-/// `search_backpressure.mode`.
+/// OpenSearch's name of the modes, for its error.
+pub(crate) const MODES: &str = "SearchBackpressureMode";
+
+/// `search_backpressure.mode`, and those of admission control.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
     Enforced,
@@ -72,7 +75,7 @@ pub(crate) enum Mode {
 }
 
 impl Mode {
-    fn named(name: &str) -> Option<Self> {
+    pub(crate) fn named(name: &str) -> Option<Self> {
         match name.to_ascii_lowercase().as_str() {
             "enforced" => Some(Self::Enforced),
             "monitor_only" => Some(Self::MonitorOnly),
@@ -94,14 +97,13 @@ impl Mode {
     }
 }
 
-/// Refuses a mode that there is not.
+/// Refuses a mode that there is not, `modes` being OpenSearch's name of them.
 ///
 /// # Errors
 ///
 /// OpenSearch's 400.
-pub(crate) fn check_mode(text: &str) -> Result<(), OpenSearchError> {
-    let refused =
-        || OpenSearchError::illegal_argument(format!("Invalid SearchBackpressureMode: {text}"));
+pub(crate) fn check_mode(modes: &str, text: &str) -> Result<(), OpenSearchError> {
+    let refused = || OpenSearchError::illegal_argument(format!("Invalid {modes}: {text}"));
     Mode::named(text).map(|_| ()).ok_or_else(refused)
 }
 

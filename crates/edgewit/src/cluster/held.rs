@@ -37,7 +37,7 @@ use super::{
 use crate::{
     contexts::{self, Context, Contexts, Scroll},
     error::OpenSearchError,
-    search::refusable,
+    search::{continuing, refusable},
     security::{
         identity::Identity,
         restrictions::{self, Reader},
@@ -181,10 +181,13 @@ async fn admitted<T: Send + 'static>(
     run: impl FnOnce(Ask) -> T + Send + 'static,
     ask: Ask,
 ) -> Result<T, OpenSearchError> {
-    if matches!(ask, Ask::Free(_)) {
-        Ok(crate::indices::blocking(move || Ok(run(ask))).await?)
-    } else {
-        refusable("", move || run(ask)).await
+    match ask {
+        Ask::Free(_) => Ok(crate::indices::blocking(move || Ok(run(ask))).await?),
+        // The next page of a scroll, and opening a point in time, which searches nothing.
+        Ask::Page { after: Some(_), .. } | Ask::Open { scroll: false, .. } => {
+            continuing("", move || run(ask)).await
+        }
+        _ => refusable("", move || run(ask)).await,
     }
 }
 

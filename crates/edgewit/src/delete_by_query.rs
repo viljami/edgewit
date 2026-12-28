@@ -34,6 +34,7 @@ use crate::{
     },
     state::AppState,
     tasks::{self, rethrottle},
+    workload::busy,
 };
 
 /// The parameters besides the global ones. `slices`, `scroll`, `wait_for_active_shards` and `timeout` are accepted and change nothing: one shard deletes in one pass.
@@ -165,6 +166,7 @@ pub(crate) async fn by_query(
     let work: tasks::api::Work = Box::new(move |progress| {
         progress.pace().set(rate);
         let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
+        busy::refuse_search()?;
         let targets = only.searched(&engine, &index, targets)?;
         let targets = (&targets[..], &filters);
         let done = delete_by_query::run(targets, &request, refresh, progress)?;

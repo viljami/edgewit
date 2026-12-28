@@ -48,6 +48,7 @@ use crate::{
     node::Node,
     params, pressure, render,
     search::{cancel, phases, pool, timeout},
+    workload::busy,
 };
 
 const GET_PARAMS: &[&str] = &[
@@ -130,6 +131,10 @@ impl Values {
         let queue_size = self.get(pool::QUEUE_SIZE).map(lookup::text);
         pool::node().set_queue_size(queue_size.and_then(|text| text.parse().ok()));
         effect::of_limits(|name| self.text(name));
+        busy::set(
+            |name| self.get(name).map(lookup::text),
+            |name| self.text(name),
+        );
     }
 }
 
@@ -140,6 +145,21 @@ pub struct Store {
     values: Mutex<Values>,
 }
 
+/// The persistent settings kept in `dir`, none when the file does not exist yet.
+fn read(dir: &Path) -> io::Result<Map<String, Value>> {
+    let mut persistent: Map<String, Value> = match edgewit_core::atomic_file::read(&dir.join(FILE))
+    {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Map::new(),
+        Err(err) => return Err(err),
+    };
+    // Releases before 6.0 kept it, though it changed nothing.
+    if persistent.remove(RECOVERY_RATE).is_some() {
+        tracing::warn!("ignoring the cluster setting [{RECOVERY_RATE}]: {NOT_THROTTLED}");
+    }
+    Ok(persistent)
+}
+
 impl Store {
     /// The settings kept in `dir`, none when the file does not exist yet.
     ///
@@ -147,18 +167,8 @@ impl Store {
     ///
     /// The file cannot be read or parsed.
     pub fn load(dir: &Path) -> io::Result<Self> {
-        let mut persistent: Map<String, Value> =
-            match edgewit_core::atomic_file::read(&dir.join(FILE)) {
-                Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
-                Err(err) if err.kind() == io::ErrorKind::NotFound => Map::new(),
-                Err(err) => return Err(err),
-            };
-        // Releases before 6.0 kept it, though it changed nothing.
-        if persistent.remove(RECOVERY_RATE).is_some() {
-            tracing::warn!("ignoring the cluster setting [{RECOVERY_RATE}]: {NOT_THROTTLED}");
-        }
         let values = Values {
-            persistent,
+            persistent: read(dir)?,
             transient: Map::new(),
         };
         values.take_effect();
@@ -178,7 +188,8 @@ impl Store {
         let Some(dir) = &self.dir else {
             return Ok(());
         };
-        let persistent = Self::load(dir)?.values().persistent;
+        // Read without effect: the transient ones would be out of it for a moment.
+        let persistent = read(dir)?;
         let mut values = self.values.lock().unwrap_or_else(PoisonError::into_inner);
         values.persistent = persistent;
         values.take_effect();

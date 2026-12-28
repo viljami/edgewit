@@ -87,6 +87,11 @@ pub(crate) fn own_ticks() -> Option<u64> {
     process_ticks(&read("/proc/self/stat")?).map(|(ticks, _)| ticks)
 }
 
+/// The memory that this process holds, in bytes.
+pub(crate) fn own_memory() -> Option<u64> {
+    resident_bytes(&read("/proc/self/status")?)
+}
+
 /// The share of the processors that `ticks` of [`own_ticks`] are of `time`, in percent.
 pub(crate) fn busy_percent(ticks: u64, time: Duration) -> u64 {
     let wall = u64::try_from(time.as_millis()).unwrap_or(u64::MAX);
@@ -125,7 +130,18 @@ pub fn max_open_files(text: &str) -> Option<u64> {
 /// `VmSize` from `/proc/self/status`, in bytes.
 #[must_use]
 pub fn virtual_bytes(text: &str) -> Option<u64> {
-    let line = text.lines().find(|line| line.starts_with("VmSize:"))?;
+    kibibytes(text, "VmSize:")
+}
+
+/// `VmRSS` from `/proc/self/status`, in bytes: the memory that this process holds.
+#[must_use]
+pub fn resident_bytes(text: &str) -> Option<u64> {
+    kibibytes(text, "VmRSS:")
+}
+
+/// The bytes that the line `name` of `/proc/self/status` says.
+fn kibibytes(text: &str, name: &str) -> Option<u64> {
+    let line = text.lines().find(|line| line.starts_with(name))?;
     Some(line.split_whitespace().nth(1)?.parse::<u64>().ok()? * 1024)
 }
 

@@ -15,7 +15,8 @@ use super::{Holders, page};
 use crate::{
     cluster::Cluster,
     contexts::{self, Context, Contexts},
-    search::searching,
+    error::OpenSearchError,
+    search::continuing,
     workload::admission,
 };
 
@@ -46,8 +47,10 @@ pub(crate) async fn page_of(
         return joined.run(fetched).await;
     }
     let contexts = Arc::clone(contexts);
-    let fetched = searching(move || fetch(&contexts, number, keep_alive));
-    joined.run(async { Ok(fetched.await?) }).await
+    let fetched = continuing("", move || fetch(&contexts, number, keep_alive));
+    joined
+        .run(async { Ok(fetched.await?.map_err(OpenSearchError::from)?) })
+        .await
 }
 
 fn fetch(
