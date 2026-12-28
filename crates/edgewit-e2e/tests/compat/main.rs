@@ -233,6 +233,7 @@ mod ppl_functions;
 mod ppl_patterns;
 mod ppl_rows;
 mod ppl_searches;
+mod ppl_subsearches;
 mod ppl_values;
 mod profile;
 mod protective_settings;

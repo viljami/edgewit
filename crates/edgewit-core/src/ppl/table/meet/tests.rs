@@ -13,7 +13,7 @@ fn table(rows: &[Value]) -> Table {
 }
 
 /// The places on the right that each row on the left meets, `None` for one that has no value to match by.
-fn met(condition: Option<&str>) -> Vec<Option<Vec<usize>>> {
+fn met(condition: Option<&str>, is_any: bool) -> Vec<Option<Vec<usize>>> {
     let left = table(&[
         json!({"k": "a", "n": 1}),
         json!({"n": 2}),
@@ -34,8 +34,11 @@ fn met(condition: Option<&str>) -> Vec<Option<Vec<usize>>> {
         Command::Where(condition) => Some(condition),
         _ => None,
     });
-    let meeting =
+    let mut meeting =
         Meeting::new(condition, &left, &right).unwrap_or_else(|error| panic!("{error:?}"));
+    if is_any {
+        meeting = meeting.any();
+    }
     let mut found = Vec::new();
     let done = meeting.each(left.rows, &right.rows, |_, met| {
         found.push(met.map(<[usize]>::to_vec));
@@ -59,5 +62,11 @@ fn rows_meet_by_their_values(
     #[case] condition: Option<&str>,
     #[case] expected: [Option<Vec<usize>>; 3],
 ) {
-    assert_eq!(met(condition), expected);
+    assert_eq!(met(condition, false), expected);
+}
+
+#[test]
+fn a_row_stops_at_the_first_that_it_meets() {
+    let found = met(Some("`<n` > `>n`"), true);
+    assert_eq!(found, [Some(vec![3]), Some(vec![2]), Some(vec![2])]);
 }

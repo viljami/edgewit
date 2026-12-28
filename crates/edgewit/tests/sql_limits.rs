@@ -295,6 +295,41 @@ async fn a_join_reads_the_most_rows_of_the_setting(
 }
 
 #[rstest]
+#[case::listed(1, "where k in [source=jr | fields k]", "[[1],[5]]")]
+#[case::after_its_commands(
+    1,
+    "where k in [source=jr | stats count() by k | sort - k | fields k]",
+    "[]"
+)]
+#[case::two(2, "where k in [source=jr | fields k]", "[[1],[2],[5]]")]
+#[case::named_around(
+    1,
+    "where k in [source=jr | where jr.k = jl.k | fields k]",
+    "[[1],[5]]"
+)]
+#[case::several_values(
+    1,
+    "where (k, 1) in [source=jr | eval n = 1 | fields k, n]",
+    "[[1],[5]]"
+)]
+#[case::any_row(1, "where exists [source=jr | where jr.k = jl.k]", "[[1],[2],[5]]")]
+#[case::zero_is_all(0, "where k in [source=jr | fields k]", "[[1],[2],[5]]")]
+#[tokio::test]
+async fn an_in_looks_among_the_most_rows_of_the_setting(
+    #[case] most: i32,
+    #[case] condition: &str,
+    #[case] expected: &str,
+) {
+    let (_turn, server) = alone(json!({"plugins.ppl.subsearch.maxout": most})).await;
+
+    let query = format!("source=jl | {condition} | fields id");
+    let rows = ask(&server, "ppl", &query).await;
+
+    let expected: Value = serde_json::from_str(expected).unwrap();
+    assert_eq!(sorted(&rows), sorted(&expected));
+}
+
+#[rstest]
 #[case::two(2, r#"[["200","400"],["400","200","300","100","500"]]"#)]
 #[case::zero_is_all(
     0,
