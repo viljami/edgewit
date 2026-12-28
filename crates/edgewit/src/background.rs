@@ -41,7 +41,7 @@ async fn recover(engine: Arc<Engine>) {
             eprintln!("edgewit: recovery failed: {err}");
             std::process::exit(1);
         }
-        Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+        Err(failed) => edgewit::shutdown::resume(failed).await,
     }
 }
 
@@ -52,8 +52,8 @@ async fn refresh_scheduler(engine: Arc<Engine>) {
     loop {
         tick.tick().await;
         let engine = Arc::clone(&engine);
-        if let Err(panicked) = tokio::task::spawn_blocking(move || engine.refresh_due()).await {
-            std::panic::resume_unwind(panicked.into_panic());
+        if let Err(failed) = tokio::task::spawn_blocking(move || engine.refresh_due()).await {
+            edgewit::shutdown::resume(failed).await;
         }
     }
 }
@@ -80,7 +80,7 @@ async fn retention_scheduler(engine: Arc<Engine>, node: Arc<edgewit::node::Node>
                     tracing::info!("index [{index}]: {count} documents expired");
                 }
             }
-            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+            Err(failed) => edgewit::shutdown::resume(failed).await,
         }
     }
 }
@@ -117,7 +117,7 @@ pub async fn ism_scheduler(
                     tracing::warn!("ISM: {failure}");
                 }
             }
-            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+            Err(failed) => edgewit::shutdown::resume(failed).await,
         }
     }
 }
@@ -134,9 +134,8 @@ async fn rollup_scheduler(engine: Arc<Engine>, node: Arc<edgewit::node::Node>) {
         }
         let engine = Arc::clone(&engine);
         let now_ms = edgewit_core::search::now();
-        if let Err(panicked) = tokio::task::spawn_blocking(move || engine.run_rollups(now_ms)).await
-        {
-            std::panic::resume_unwind(panicked.into_panic());
+        if let Err(failed) = tokio::task::spawn_blocking(move || engine.run_rollups(now_ms)).await {
+            edgewit::shutdown::resume(failed).await;
         }
     }
 }

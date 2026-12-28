@@ -302,7 +302,7 @@ pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) 
 async fn join<T>(task: tokio::task::JoinHandle<T>) -> T {
     match task.await {
         Ok(result) => result,
-        Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+        Err(failed) => crate::shutdown::resume(failed).await,
     }
 }
 
@@ -324,7 +324,7 @@ pub async fn run_sm(context: Arc<Context>, api: axum::Router) {
         .await
         {
             Ok(changed) => changed,
-            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+            Err(failed) => crate::shutdown::resume(failed).await,
         };
         if changed {
             let _metadata = context.cluster.lock_metadata().await;
