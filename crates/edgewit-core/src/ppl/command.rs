@@ -10,7 +10,10 @@ use crate::sql::{
     parser::{Order, Select},
 };
 
+mod found;
 pub mod named;
+
+pub use found::{Graph, Patterns, Start};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -55,6 +58,8 @@ pub enum Command {
     /// `eval a = n + 1, b = upper(k)`: each field and its expression, in order.
     Eval(Vec<(String, Expr)>),
     Convert(Convert),
+    Patterns(Box<Patterns>),
+    Graph(Box<Graph>),
     /// `spath input=j [output=o]`: each value in a JSON text by its path, as an object.
     Spath {
         input: String,

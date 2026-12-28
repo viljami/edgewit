@@ -1,7 +1,7 @@
 //! What a command reads besides the rows (ADR 0409): other searches, and fields by names with the index or the alias
 //! before them (`l.a`).
 
-use super::{Command, Fill, Over};
+use super::{Command, Fill, Foreach, Over, Start};
 use crate::{
     ppl::parser::Query,
     sql::{
@@ -63,6 +63,7 @@ impl Command {
             Self::Multisearch(searches) | Self::Union { searches, .. } => searches.iter().collect(),
             Self::Join(join) => vec![&join.search],
             Self::Lookup(lookup) => vec![&lookup.search],
+            Self::Graph(graph) => vec![&graph.search],
             _ => Vec::new(),
         }
     }
@@ -102,18 +103,16 @@ impl Command {
                     names.push(&mut conversion.field);
                 }
             }
-            Self::Foreach(foreach) => {
-                match &mut foreach.over {
-                    Over::Fields(fields) => names.extend(fields),
-                    Over::List(expr) | Over::Json(expr) | Over::Any(Some(expr)) => {
-                        *expr = renamed(expr, known);
-                    }
-                    Over::Any(None) => {}
-                }
-                for (_, expr) in &mut foreach.eval {
-                    *expr = renamed(expr, known);
+            Self::Patterns(patterns) => {
+                patterns.field = renamed(&patterns.field, known);
+                names.extend(&mut patterns.by);
+            }
+            Self::Graph(graph) => {
+                if let Start::Field(field) = &mut graph.start {
+                    names.push(field);
                 }
             }
+            Self::Foreach(foreach) => names.extend(each(foreach, known)),
             Self::Series(series) => {
                 names.extend([&mut series.row, &mut series.column]);
                 names.extend(&mut series.values);
@@ -168,6 +167,21 @@ impl Command {
             put(name, known);
         }
         self
+    }
+}
+
+/// Renames in the expressions of `foreach`; the fields that it names itself are still to do.
+fn each<'a>(foreach: &'a mut Foreach, known: Known) -> &'a mut [String] {
+    for (_, expr) in &mut foreach.eval {
+        *expr = renamed(expr, known);
+    }
+    match &mut foreach.over {
+        Over::Fields(fields) => fields,
+        Over::List(expr) | Over::Json(expr) | Over::Any(Some(expr)) => {
+            *expr = renamed(expr, known);
+            &mut []
+        }
+        Over::Any(None) => &mut [],
     }
 }
 

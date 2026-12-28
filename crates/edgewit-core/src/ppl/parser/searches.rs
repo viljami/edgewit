@@ -72,6 +72,7 @@ impl Parser {
             "appendcol" => self.append_columns(),
             "appendpipe" => self.append_pipe(),
             "lookup" => self.lookup(),
+            "graphlookup" => self.graph(false),
             "union" => self.union(),
             _ if BEFORE_JOIN.contains(&word) => self.join(word),
             _ => return None,

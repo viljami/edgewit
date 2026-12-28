@@ -18,6 +18,9 @@ impl Parser {
         if self.take_keyword("makeresults") {
             return self.make().map(Some);
         }
+        if self.take_keyword("graphlookup") {
+            return self.graph(true).map(Some);
+        }
         if self.take_keyword("describe") {
             return Ok(Some(Command::Describe(self.name()?)));
         }

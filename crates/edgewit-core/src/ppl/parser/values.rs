@@ -15,6 +15,7 @@ impl Parser {
             "spath" => self.spath(),
             "xyseries" => self.xyseries(),
             "foreach" => self.foreach(),
+            "patterns" => self.patterns(),
             _ => return None,
         })
     }

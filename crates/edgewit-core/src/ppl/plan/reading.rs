@@ -27,6 +27,7 @@ fn is_by_row(command: &Command) -> bool {
         Command::Totals(totals) => !totals.column,
         // Only a field of times needs no other option, and it refuses the others.
         Command::Bin(bin) => matches!(bin.width, Width::Span(_)),
+        Command::Patterns(patterns) => !patterns.is_brain && !patterns.is_grouped,
         Command::Where(_)
         | Command::Regex { .. }
         | Command::Fields { .. }
@@ -69,6 +70,7 @@ pub fn needed(commands: &[Command], most: Option<u64>) -> Option<u64> {
         // A row counts those before it alone.
         | Command::Streamstats(_) => most,
         Command::Join(join) if join.kept == Kept::Left => most,
+        Command::Graph(graph) if !graph.is_batch => most,
         command if is_by_row(command) && !is_filter(command) => most,
         _ => None,
     })
