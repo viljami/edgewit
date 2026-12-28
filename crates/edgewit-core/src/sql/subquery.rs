@@ -12,7 +12,7 @@ use super::{
 };
 
 /// The most values that an `IN` compares with: as many as a search takes.
-const MOST: usize = 65_536;
+pub(crate) const MOST: usize = 65_536;
 
 /// The statement that answers `part`, a subquery, with the fewest rows that tell the answer; `None` for any other part.
 #[must_use]
@@ -86,7 +86,7 @@ pub fn answered(part: &Expr, columns: &[Column], rows: Vec<Vec<Value>>) -> Resul
 }
 
 /// `value` as a constant of the type `kind`, where it alone would read as another.
-fn typed(value: Value, kind: &Kind) -> Expr {
+pub(crate) fn typed(value: Value, kind: &Kind) -> Expr {
     let is_null = value.is_null();
     let value = Expr::Literal(value);
     match kind.core() {

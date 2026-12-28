@@ -3,16 +3,22 @@
 
 use serde_json::Value;
 
+use subsearch::search;
+
 use super::{Aggregate, Arith, Dialect, Expr, Join, signature::Function};
-use crate::sql::{
-    lexer::Token,
-    parser::{Op, Select, number},
+use crate::{
+    ppl::{parser::Query, subsearch::Ask},
+    sql::{
+        lexer::Token,
+        parser::{Op, Select, number},
+    },
 };
 
 mod aggregate;
 mod full_text;
 mod lambda;
 mod special;
+mod subsearch;
 mod window;
 
 /// The functions that are no entry of a signature table.
@@ -164,6 +170,9 @@ impl Reader<'_> {
 
     /// A value, and what is asked of it: nothing, a comparison, `IS`, `IN`, `BETWEEN`, `LIKE` or `REGEXP`.
     fn condition(&mut self) -> Result<Expr, usize> {
+        if let Some(found) = self.values_among()? {
+            return Ok(found);
+        }
         let mut left = self.additive()?;
         while let Some(op) = self.comparison() {
             self.at += 1;
@@ -197,6 +206,8 @@ impl Reader<'_> {
                 self.at += 1;
                 Expr::In(left, self.arguments()?)
             }
+        } else if let Some(query) = self.search_after("IN") {
+            search(Ask::In(vec![*left]), query)
         } else if self.take_word("BETWEEN") {
             let low = self.additive()?;
             self.word("AND")?;
@@ -296,6 +307,9 @@ impl Reader<'_> {
                     let select = self.select()?.ok_or(self.at)?;
                     return Ok(Expr::Exists(select));
                 }
+                if let Some(query) = self.search_after("EXISTS") {
+                    return Ok(search(Ask::Exists, query));
+                }
                 if let Some(special) = self.special(&word)? {
                     return Ok(special);
                 }
@@ -318,6 +332,7 @@ impl Reader<'_> {
                 }
                 Expr::Field(word)
             }
+            Token::Search(query) => search(Ask::Value, Query::clone(query)),
             Token::Symbol(_) | Token::Select(_) => return Err(at),
         };
         self.at += 1;

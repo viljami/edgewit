@@ -20,6 +20,7 @@ mod reduce;
 mod rows;
 mod searches;
 mod stats;
+mod subsearches;
 mod values;
 mod wrap;
 
@@ -91,7 +92,11 @@ impl Query {
             if let Command::AppendPipe(inner) = command {
                 commands.extend(inner);
             }
-            for search in command.searches() {
+            let within = command
+                .subsearches()
+                .into_iter()
+                .map(|search| &search.query);
+            for search in command.searches().into_iter().chain(within) {
                 found.extend(search.indices());
             }
         }
@@ -183,7 +188,11 @@ impl Parser {
             match self.charted() {
                 Some(chart) => commands.extend(chart?),
                 None if self.take_keyword("timewrap") => commands.push(self.timewrap(&commands)?),
-                None => commands.push(self.command()?),
+                None => match self.command()? {
+                    // A search in brackets may name a field that is made before it in the same `eval`.
+                    eval @ Command::Eval(_) if eval.asks() => commands.extend(eval.each_apart()),
+                    command => commands.push(command),
+                },
             }
             commands.extend(kept.map(|count| Command::Head { count, from: 0 }));
             if !self.take_symbol("|") {
@@ -202,7 +211,10 @@ impl Parser {
         }
         self.at += 1;
         match word.as_str() {
-            "where" => Ok(Command::Where(self.expression()?)),
+            "where" => {
+                self.searches_read()?;
+                Ok(Command::Where(self.expression()?))
+            }
             "fields" | "table" => self.fields(),
             "sort" => self.sort(),
             "head" => {
@@ -216,8 +228,14 @@ impl Parser {
             }
             "rename" => self.rename(),
             "reverse" => Ok(Command::Reverse),
-            "stats" => self.stats(),
-            "eval" => self.eval(),
+            "stats" => {
+                self.searches_read()?;
+                self.stats()
+            }
+            "eval" => {
+                self.searches_read()?;
+                self.eval()
+            }
             "dedup" => self.dedup(),
             "top" | "rare" => self.top(word == "rare"),
             "eventstats" => self.eventstats(),
@@ -318,6 +336,7 @@ impl Parser {
             Token::Text(text) => format!("'{text}'"),
             // PPL reads no `SELECT`.
             Token::Select(_) => "SELECT".to_owned(),
+            Token::Search(_) => "[".to_owned(),
             Token::Symbol(symbol) => (*symbol).to_owned(),
         };
         let end = self

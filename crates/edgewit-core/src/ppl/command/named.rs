@@ -33,12 +33,12 @@ fn order(order: &mut Order, known: Known) {
     order.expr = renamed(&order.expr, known);
 }
 
-/// `select`, whose columns are still called as written.
-fn select(select: &mut Select, known: Known) {
+/// `select` with what `each` makes of its expressions, whose columns are still called as written.
+pub(super) fn select(select: &mut Select, each: &dyn Fn(&Expr) -> Expr) {
     if let Columns::Named(columns) = &mut select.columns {
         for column in columns {
             let expr = column.item.expr();
-            let read = renamed(&expr, known);
+            let read = each(&expr);
             if read != expr {
                 let name = column.item.name().to_owned();
                 *column = Column {
@@ -49,7 +49,7 @@ fn select(select: &mut Select, known: Known) {
         }
     }
     for expr in select.group.iter_mut().chain(&mut select.having) {
-        *expr = renamed(expr, known);
+        *expr = each(expr);
     }
 }
 
@@ -72,14 +72,15 @@ impl Command {
     #[must_use]
     pub fn known(mut self, known: Known) -> Self {
         let mut names: Vec<&mut String> = Vec::new();
+        let read = |expr: &Expr| renamed(expr, known);
         match &mut self {
             Self::Where(expr)
             | Self::Parse { source: expr, .. }
             | Self::Fillnull(Fill::All(expr)) => *expr = renamed(expr, known),
             Self::Sort(by) => by.iter_mut().for_each(|by| order(by, known)),
-            Self::Stats(stats) | Self::Eventstats(stats) => select(stats, known),
+            Self::Stats(stats) | Self::Eventstats(stats) => select(stats, &read),
             Self::Streamstats(stream) => {
-                select(&mut stream.select, known);
+                select(&mut stream.select, &read);
                 for condition in stream.before.iter_mut().chain(&mut stream.after) {
                     *condition = renamed(condition, known);
                 }

@@ -34,10 +34,10 @@ pub struct Plan {
 /// After the first command that brings rows of another search, the table knows them.
 #[must_use]
 pub fn unqualified(mut query: Query, mappings: &Mappings) -> Query {
-    let table = query.alias.clone();
-    let table = table.unwrap_or_else(|| query.index.clone());
+    let tables = [query.alias.clone(), Some(query.index.clone())];
     let known = |name: &str| {
-        let own = name.strip_prefix(&table)?.strip_prefix('.')?;
+        let mut tables = tables.iter().flatten();
+        let own = tables.find_map(|table| name.strip_prefix(table)?.strip_prefix('.'))?;
         let is_own = rows::known(name, mappings).is_none() && rows::known(own, mappings).is_some();
         is_own.then(|| own.to_owned())
     };

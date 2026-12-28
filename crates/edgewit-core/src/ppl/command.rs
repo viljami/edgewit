@@ -10,9 +10,11 @@ use crate::sql::{
     parser::{Order, Select},
 };
 
+mod asked;
 mod found;
 pub mod named;
 
+pub use asked::AROUND;
 pub use found::{Graph, Patterns, Start};
 
 #[derive(Debug, Clone, PartialEq)]

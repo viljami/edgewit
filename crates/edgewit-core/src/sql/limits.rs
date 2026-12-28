@@ -12,6 +12,8 @@ pub struct Limits {
     pub shows_lists: bool,
     /// The most rows of the search that a PPL join reads, `None` for all: `plugins.ppl.join.subsearch_maxout`.
     pub join_rows: Option<u64>,
+    /// The most rows of the search that an `in [...]` of PPL looks among, `None` for all: `plugins.ppl.subsearch.maxout`.
+    pub listed_rows: Option<u64>,
     /// The most values of PPL's `values()`, `None` for all: `plugins.ppl.values.max.limit`.
     pub values: Option<usize>,
     /// The most matches of PPL's `rex`: `plugins.ppl.rex.max_match.limit`.
@@ -35,11 +37,13 @@ pub struct Patterns {
     pub at_once: usize,
 }
 
-/// OpenSearch's defaults, but for the rows that a join reads: OpenSearch stops at 50,000 without a word.
+/// OpenSearch's defaults, but for the rows that a join and an `in [...]` read: OpenSearch stops at 50,000 and 10,000 without
+/// a word.
 pub const DEFAULT: Limits = Limits {
     rows: 10_000,
     shows_lists: true,
     join_rows: None,
+    listed_rows: None,
     values: None,
     matches: 10,
     allows_all_joins: false,

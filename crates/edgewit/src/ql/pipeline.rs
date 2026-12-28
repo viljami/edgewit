@@ -25,20 +25,34 @@ use serde_json::json;
 use super::{Runner, merged, select::off};
 
 /// What the memory of a query's rows is called in the error of too much of it.
-const WHAT: &str = "ppl";
+pub(super) const WHAT: &str = "ppl";
 
 /// Rows on their way.
 type Coming<'a> = Pin<Box<dyn Future<Output = Result<Table, SqlError>> + Send + 'a>>;
 
 impl Runner<'_> {
     /// The rows of `query`, at least the first `most` of them where there are so many; `None` for all.
-    pub fn table(&self, query: Query, most: Option<u64>) -> Coming<'_> {
+    pub fn table(&self, mut query: Query, most: Option<u64>) -> Coming<'_> {
         Box::pin(async move {
             // What the rows of the searches keep is held while the query runs.
             let mut kept = Kept::default();
+            let tail = self.split(&mut query, &mut kept).await?;
+            if tail.is_empty() {
+                return self.searched(query, most, &mut kept).await;
+            }
+            let first = needed(&tail, most);
+            let table = self.searched(query, first, &mut kept).await?;
+            kept.grew(table.size(), WHAT, Dialect::Ppl)?;
+            self.after(table, &tail, most, &mut kept).await
+        })
+    }
+
+    /// The rows of `query`, whose searches in brackets are answered.
+    fn searched<'a>(&'a self, query: Query, most: Option<u64>, kept: &'a mut Kept) -> Coming<'a> {
+        Box::pin(async move {
             if query.index.is_empty() {
                 let table = Table::empty();
-                return self.after(table, &query.commands, most, &mut kept).await;
+                return self.after(table, &query.commands, most, kept).await;
             }
             let mappings = merged(&self.indices(&query.index)?);
             let names = [Some(query.index.clone()), query.alias.clone()];
@@ -53,15 +67,13 @@ impl Runner<'_> {
                 (Table::of_groups(columns, rows), planned.rest)
             } else {
                 let reading = planned.reading(most);
-                let table = self
-                    .read(&reading, (&mappings, &context), &mut kept)
-                    .await?;
+                let table = self.read(&reading, (&mappings, &context), kept).await?;
                 (table, reading.rest)
             };
             for name in names.iter().flatten() {
                 table = table.called(name);
             }
-            self.after(table, &rest, most, &mut kept).await
+            self.after(table, &rest, most, kept).await
         })
     }
 
@@ -131,6 +143,15 @@ impl Runner<'_> {
     ) -> Result<Table, SqlError> {
         for (at, command) in commands.iter().enumerate() {
             let most = needed(&commands[at + 1..], most);
+            if command.asks() {
+                let command = self.settled(command.clone(), &table, kept).await?;
+                table = if command.asks() {
+                    self.told(table, command, kept).await?
+                } else {
+                    off(move || table.step(command, Vec::new())).await?
+                };
+                continue;
+            }
             let mut found = Vec::new();
             if let Command::Describe(index) = command {
                 let mappings = merged(&self.indices(index)?);

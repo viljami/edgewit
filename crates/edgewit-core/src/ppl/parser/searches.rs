@@ -134,7 +134,7 @@ impl Parser {
     }
 
     /// `[source=a | ...]`.
-    fn search(&mut self) -> Result<Query, SqlError> {
+    pub(super) fn search(&mut self) -> Result<Query, SqlError> {
         self.bracketed(Self::query)
     }
 

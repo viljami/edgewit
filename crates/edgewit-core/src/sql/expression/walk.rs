@@ -1,7 +1,7 @@
 //! Going through the parts of an expression: which fields and aggregates it has, and what to put in their place.
 
 use super::{Aggregate, Case, Expr, Window, full_text::FullText, highlight::Highlight};
-use crate::sql::rows::HIGHLIGHTED;
+use crate::{ppl::subsearch::Subsearch, sql::rows::HIGHLIGHTED};
 
 impl Expr {
     /// The expressions right under this one, in the order written.
@@ -36,6 +36,7 @@ impl Expr {
                     .collect()
             }
             Self::Call(_, args) => args.iter().collect(),
+            Self::Search(search) => search.values().iter().collect(),
             Self::FullText(call) => call.field.iter().collect(),
             Self::Aggregate(aggregate) => aggregate.inner(),
             Self::Window(window) => window.inner(),
@@ -143,6 +144,16 @@ impl Expr {
         }
     }
 
+    /// Adds the searches in brackets of the expression to `found`.
+    pub fn subsearches<'a>(&'a self, found: &mut Vec<&'a Subsearch>) {
+        if let Self::Search(search) = self {
+            found.push(search);
+        }
+        for inner in self.inner() {
+            inner.subsearches(found);
+        }
+    }
+
     /// The expression with what `other` gives for a part in the place of that part, from the outside in.
     #[must_use]
     pub fn replaced(&self, other: &dyn Fn(&Self) -> Option<Self>) -> Self {
@@ -187,6 +198,7 @@ impl Expr {
                 otherwise: case.otherwise.as_ref().map(each),
             })),
             Self::Call(name, args) => Self::Call(name.clone(), all(args)),
+            Self::Search(search) => Self::Search(Box::new(search.with(&each))),
             Self::FullText(call) => Self::FullText(Box::new(FullText {
                 field: call.field.as_ref().map(each),
                 ..(**call).clone()

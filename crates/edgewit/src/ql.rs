@@ -57,6 +57,7 @@ mod scan;
 pub(crate) mod select;
 pub mod settings;
 pub mod stats;
+mod subsearch;
 
 impl Runner<'_> {
     /// `error` as the language answers it.

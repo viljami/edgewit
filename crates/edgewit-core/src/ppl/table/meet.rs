@@ -30,6 +30,8 @@ pub struct Meeting {
     /// The two sides of each `=`: that of the rows so far, and that of the search.
     keys: Vec<(Bound, Bound)>,
     rest: Vec<Bound>,
+    /// Whether it is enough to know that a row meets one.
+    is_any: bool,
 }
 
 /// The value of `name`, with its side before it, in a pair of rows.
@@ -61,6 +63,7 @@ impl Meeting {
             context: Context::new(Dialect::Ppl),
             keys: Vec::new(),
             rest: Vec::new(),
+            is_any: false,
         };
         let kind = |name: &str| {
             let found = match name.strip_prefix(LEFT) {
@@ -106,6 +109,20 @@ impl Meeting {
         Ok(Some(values))
     }
 
+    /// The same, for who asks only whether a row meets one: of several it finds the first.
+    pub fn any(self) -> Self {
+        Self {
+            is_any: true,
+            ..self
+        }
+    }
+
+    /// Whether a row meets all rows with its values on the sides of the `=`s, so that two rows meet the same or none in
+    /// common.
+    pub fn is_by_values(&self) -> bool {
+        self.rest.is_empty()
+    }
+
     /// Hands `take` each row of `left` with the places in `right` of those that it meets, `None` for a row without a value
     /// to match by.
     ///
@@ -130,6 +147,11 @@ impl Meeting {
             met.clear();
             let key = self.key((Some(&row), None), |(left, _)| left)?;
             let found = key.as_ref().and_then(|key| places.get(key));
+            if self.is_by_values() {
+                let found = found.map_or(&[][..], Vec::as_slice);
+                take(row, key.is_some().then_some(found))?;
+                continue;
+            }
             for at in found.into_iter().flatten() {
                 seen += 1;
                 if seen.is_multiple_of(PACE) {
@@ -142,6 +164,9 @@ impl Meeting {
                 }
                 if is_met {
                     met.push(*at);
+                    if self.is_any {
+                        break;
+                    }
                 }
             }
             take(row, key.is_some().then_some(&met))?;

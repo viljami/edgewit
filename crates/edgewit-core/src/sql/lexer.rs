@@ -3,6 +3,7 @@
 //! 0048) reads the same tokens, with its `|`, `==`, `+` and `-`.
 
 use super::parser::Select;
+use crate::ppl::parser::Query;
 
 /// One token, with the character position it starts at.
 #[derive(Debug, Clone, PartialEq)]
@@ -16,6 +17,8 @@ pub enum Token {
     Symbol(&'static str),
     /// A `SELECT` in parentheses, already read (ADR 0331).
     Select(Box<Select>),
+    /// A search of PPL in brackets, already read (ADR 0447).
+    Search(Box<Query>),
 }
 
 const SYMBOLS: &[&str] = &[

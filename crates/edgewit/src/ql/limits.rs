@@ -17,6 +17,8 @@ pub(crate) const JOIN_ROWS: &str = "plugins.ppl.join.subsearch_maxout";
 pub(crate) const VALUES: &str = "plugins.ppl.values.max.limit";
 /// The most matches of `rex`.
 pub(crate) const MATCHES: &str = "plugins.ppl.rex.max_match.limit";
+/// How many rows of its search an `in [...]` of PPL looks among.
+pub(crate) const LISTED_ROWS: &str = "plugins.ppl.subsearch.maxout";
 /// Whether PPL has right, full and cross joins.
 pub(crate) const ALL_JOINS: &str = "plugins.calcite.all_join_types.allowed";
 /// What `patterns` does where a query does not say.
@@ -41,6 +43,7 @@ fn read(value: impl Fn(&str) -> String) -> Limits {
         rows: value(ROWS).parse().unwrap_or(DEFAULT.rows),
         shows_lists: !is(SHOWS_LISTS, "false"),
         join_rows: above_zero(JOIN_ROWS),
+        listed_rows: above_zero(LISTED_ROWS),
         values: above_zero(VALUES).and_then(|most| usize::try_from(most).ok()),
         matches: count(MATCHES, DEFAULT.matches),
         allows_all_joins: is(ALL_JOINS, "true"),
