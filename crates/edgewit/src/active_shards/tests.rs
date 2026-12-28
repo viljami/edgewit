@@ -28,9 +28,7 @@ fn shard(replicas: u32) -> (tempfile::TempDir, IndexMeta, Arc<Shard>) {
 
 #[rstest]
 #[case::default(&[], Wanted::Setting)]
-#[case::index_setting(&[("wait_for_active_shards", "index-setting")], Wanted::Setting)]
 #[case::all(&[("wait_for_active_shards", "all")], Wanted::All)]
-#[case::upper_all(&[("wait_for_active_shards", "ALL")], Wanted::All)]
 #[case::none(&[("wait_for_active_shards", "0")], Wanted::Count(0))]
 #[case::two(&[("wait_for_active_shards", "2")], Wanted::Count(2))]
 fn wanted_copies(#[case] pairs: &[(&str, &str)], #[case] wanted: Wanted) {
@@ -39,7 +37,9 @@ fn wanted_copies(#[case] pairs: &[(&str, &str)], #[case] wanted: Wanted) {
 
 #[rstest]
 #[case::negative("-1", "shard count cannot be a negative value")]
-#[case::word("some", "For input string: \"some\"")]
+#[case::word("some", "cannot parse ActiveShardCount[some]")]
+#[case::upper_all("ALL", "cannot parse ActiveShardCount[ALL]")]
+#[case::the_setting("index-setting", "cannot parse ActiveShardCount[index-setting]")]
 fn bad_counts_are_refused_as_opensearch_refuses_them(#[case] value: &str, #[case] reason: &str) {
     let error = ActiveShards::parse(&query(&[("wait_for_active_shards", value)])).unwrap_err();
     assert_eq!(error.status(), axum::http::StatusCode::BAD_REQUEST);

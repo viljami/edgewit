@@ -31,13 +31,14 @@ async fn cat_indices_lists_every_index_and_refuses_other_formats() {
         async move {
             let response = reqwest::get(url).await.unwrap();
             let status = response.status();
-            (status, response.json::<Value>().await.unwrap())
+            (status, response.text().await.unwrap())
         }
     };
 
     let (status, rows) = get("?format=json").await;
-    let (yaml_status, yaml) = get("?format=yaml").await;
-    let (column_status, column) = get("?h=creation.date.year").await;
+    let (yaml_status, yaml) = get("?format=yaml&h=index,rep&s=index&limit=1").await;
+    let (column_status, column) = get("?h=creation.date.year,index&s=index&limit=2").await;
+    let rows: Value = serde_json::from_str(&rows).expect("JSON");
 
     assert_eq!(status, StatusCode::OK, "{rows}");
     let mut seen: Vec<(String, String, String)> = rows
@@ -60,15 +61,8 @@ async fn cat_indices_lists_every_index_and_refuses_other_formats() {
     .map(|(name, health, rep)| ((*name).to_owned(), (*health).to_owned(), (*rep).to_owned()))
     .collect();
     assert_eq!(seen, expected);
-    assert_eq!(yaml_status, StatusCode::BAD_REQUEST);
-    assert_eq!(yaml["error"]["type"], "illegal_argument_exception");
-    assert_eq!(
-        yaml["error"]["reason"],
-        "Edgewit supports format [text] and [json] for _cat APIs, got [yaml]"
-    );
-    assert_eq!(column_status, StatusCode::BAD_REQUEST);
-    assert_eq!(
-        column["error"]["reason"],
-        "Edgewit does not support _cat/indices column [creation.date.year]"
-    );
+    assert_eq!(yaml_status, StatusCode::OK);
+    assert_eq!(yaml, "---\n- index: \"a\"\n  rep: \"0\"\n");
+    assert_eq!(column_status, StatusCode::OK);
+    assert_eq!(column, "a\nb\n");
 }

@@ -1,0 +1,43 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_url_values.rs
+expression: answers
+---
+[
+  "GET /_cat/allocation?timeout=x -> 400 illegal_argument_exception: failed to parse setting [NodesStatsRequest.timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "GET /_cat/nodes?timeout=x -> 400 illegal_argument_exception: failed to parse setting [NodesInfoRequest.timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "GET /_cat/nodeattrs?timeout=x -> 400 illegal_argument_exception: failed to parse setting [NodesInfoRequest.timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "GET /_cat/plugins?timeout=x -> 400 illegal_argument_exception: failed to parse setting [NodesInfoRequest.timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "GET /_cat/thread_pool/search?timeout=x -> 400 illegal_argument_exception: failed to parse setting [NodesInfoRequest.timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "GET /_cat/recovery/INDEX?timeout=x -> 400 illegal_argument_exception: failed to parse setting [RecoveryRequest.timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "GET /_cat/recovery/INDEX?detailed=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /_cat/recovery/INDEX?master_timeout=1s -> 400 illegal_argument_exception: request [/_cat/recovery/INDEX] contains unrecognized parameter: [master_timeout]",
+  "GET /_cat/segment_replication/INDEX?timeout=x -> 400 illegal_argument_exception: failed to parse setting [SegmentReplicationStatsRequest.timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "GET /_cat/segment_replication/INDEX?shards=a -> 400 number_format_exception: For input string: \"a\"",
+  "GET /_component_template?local=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /_index_template?local=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /_template?local=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /INDEX/_alias?local=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "HEAD /INDEX?flat_settings=x -> 400 : ",
+  "HEAD /INDEX?include_defaults=x -> 400 : ",
+  "GET /_cluster/settings?timeout=1s -> 400 illegal_argument_exception: request [/_cluster/settings] contains unrecognized parameter: [timeout]",
+  "GET /_cluster/state/version?allow_no_indices=x -> 400 illegal_argument_exception: Could not convert [allow_no_indices] to boolean",
+  "GET /_cluster/state/version?ignore_unavailable=x -> 400 illegal_argument_exception: Could not convert [ignore_unavailable] to boolean",
+  "GET /_cluster/state/metadata/INDEX?flat_settings=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /_cluster/state/version?local=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /_cluster/state/version?pretty=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /_cluster/state/version?wait_for_metadata_version=x -> 400 illegal_argument_exception: Failed to parse long parameter [wait_for_metadata_version] with value [x]",
+  "GET /_cluster/state/version?wait_for_timeout=x -> 400 illegal_argument_exception: failed to parse setting [wait_for_timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "GET /_cluster/decommission/awareness/zone/_status?master_timeout=1s -> 400 illegal_argument_exception: request [/_cluster/decommission/awareness/zone/_status] contains unrecognized parameter: [master_timeout]",
+  "GET /_nodes/hot_threads?pretty=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /_nodes/stats?timeout=x -> 400 illegal_argument_exception: failed to parse setting [NodesStatsRequest.timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "GET /_nodes/_local/stats?include_segment_file_sizes=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /INDEX/_stats?forbid_closed_indices=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /INDEX/_stats?include_segment_file_sizes=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /INDEX/_stats?include_unloaded_segments=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /INDEX/_stats?level=x -> 400 illegal_argument_exception: level parameter must be one of [cluster] or [indices] or [shards] but was [x]",
+  "GET /_search/pipeline?master_timeout=1s -> 400 illegal_argument_exception: request [/_search/pipeline] contains unrecognized parameter: [master_timeout] -> did you mean [cluster_manager_timeout]?",
+  "GET /_search/point_in_time/_all?timeout=1s -> 400 illegal_argument_exception: request [/_search/point_in_time/_all] contains unrecognized parameter: [timeout]",
+  "GET /_search/point_in_time/_all?master_timeout=1s -> 400 illegal_argument_exception: request [/_search/point_in_time/_all] contains unrecognized parameter: [master_timeout]",
+  "GET /_snapshot?timeout=1s -> 400 illegal_argument_exception: request [/_snapshot] contains unrecognized parameter: [timeout]",
+  "GET /_snapshot?local=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed."
+]
