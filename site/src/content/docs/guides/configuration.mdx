@@ -370,6 +370,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `search.insights.top_queries.*` | see the guide | Which [expensive searches](../slow-searches/#find-the-searches-that-cost-most) are remembered (25.8.0) |
 | `wlm.workload_group.*`, `wlm.autotagging.max_rules`, `node.workload_group.max_count` | see the guide | How [groups of searches](../sharing-a-node/#settings) and the rules for them are limited (25.8.0) |
 | `search_backpressure.*` | see the guide | Whether a busy node [stops the searches that use too much](../sharing-a-node/#stop-searches-when-the-node-is-busy), and from when (28.3.0) |
+| `admission_control.*` | see the guide | Whether a busy node [refuses new searches and writes](../sharing-a-node/#refuse-new-work-when-the-node-is-busy), and from when (vNEXT) |
 | `plugins.alerting.*` | see the guide | [Limits of monitors and how long alerts are kept](../alerting/#limits) (28.2.0), [comments on alerts](../alerting/#write-down-what-you-tried) (23.5.0) |
 | `plugins.index_state_management.enabled` | `true` | Whether index policies run (28.2.0) |
 | `plugins.index_state_management.job_interval` | that of `ism.job_interval_secs` | How many minutes pass between two steps of an index (28.2.0) |

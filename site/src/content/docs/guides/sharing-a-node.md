@@ -174,6 +174,48 @@ curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json'
 }'
 ```
 
+## Refuse new work when the node is busy
+
+Search backpressure stops what runs. Admission control (vNEXT) refuses what comes new, searches and writes, before the node does any of it.
+Turn it on, here from 80 % of the processors for searches:
+
+```bash
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
+  "persistent": {
+    "admission_control.transport.mode": "enforced",
+    "admission_control.search.cpu_usage.limit": 80
+  }
+}'
+```
+
+Edgewit averages the use of its processors over 30 seconds and that of the disk with its data over 2 minutes. While one is at its limit, a new search gets a
+429, and so does each document of a `_bulk` that would go to a shard on this node:
+
+```json
+{ "type": "rejected_execution_exception",
+  "reason": "CPU usage admission controller rejected the request for action [indices:data/write/bulk[s][p]] as CPU limit reached for action-type [INDEXING]" }
+```
+
+Send it again a little later; OpenSearch's clients do that by themselves for a 429. The next page of a scroll, reads of a document by its id and the
+cluster's own APIs always go through.
+
+Set the mode to `monitor_only` first to see how much it would refuse:
+
+```bash
+curl 'localhost:9200/_nodes/stats/admission_control,resource_usage_stats'
+```
+
+```json
+{ "resource_usage_stats": { "kZ1…": {
+    "timestamp": 1798469787775,
+    "cpu_utilization_percent": "29.1",
+    "memory_utilization_percent": "12.4",
+    "io_usage_stats": { "max_io_utilization_percent": "0.5" } } },
+  "admission_control": {
+    "global_cpu_usage": { "transport": { "rejection_count": { "search": 40, "indexing": 10 } } },
+    "global_io_usage": { "transport": { "rejection_count": {} } } } }
+```
+
 ## See what each group uses
 
 ```bash
@@ -219,6 +261,16 @@ and `search_shard_task` for the part of one node:
 | `*.total_heap_percent_threshold` | `0.05` | The share of the memory that all of them must have asked for before one is stopped |
 | `*.cancellation_rate`, `*.cancellation_ratio` | `0.003`, `0.1` | How many may be stopped for each millisecond, and for each search that is done |
 | `*.cancellation_burst` | `5.0`, `10.0` | How many may be stopped at once |
+
+| Setting `admission_control.…` | Default | What it does |
+|---|---|---|
+| `transport.mode` | `disabled` | `enforced` refuses new work, `monitor_only` counts it, `disabled` does not look |
+| `transport.cpu_usage.mode_override`, `transport.io_usage.mode_override` | the mode | The mode for the processors, or for the disk |
+| `search.cpu_usage.limit`, `indexing.cpu_usage.limit` | `95` | From how many percent of the processors searches, or writes, are refused |
+| `search.io_usage.limit`, `indexing.io_usage.limit` | `95` | The same for the time that the disk is busy |
+
+The averages cover `node.resource.tracker.global_cpu_usage.window_duration` (`30s`), `….global_io_usage.window_duration` (`120s`) and, for the memory,
+`….global_jvmmp.window_duration` (`30s`).
 
 ## Who may change groups
 
