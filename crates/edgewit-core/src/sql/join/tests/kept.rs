@@ -65,3 +65,35 @@ fn many_pairs_are_not_matched_when_nobody_waits() {
     let refused = matched(41).map_err(|error| error.status);
     assert_eq!(refused, Err(429));
 }
+
+/// The count of the rows up to each of a table of one text.
+fn numbered() -> Join {
+    let schema = columns(&[("a", FieldType::Keyword)]);
+    let select = select_of("SELECT COUNT(*) OVER (ORDER BY a) FROM t");
+    match Join::new(&select, vec![schema], (Context::new(Dialect::Sql), MOST)) {
+        Ok(join) => join,
+        Err(error) => panic!("{error:?}"),
+    }
+}
+
+#[test]
+fn the_values_of_a_window_are_counted() {
+    let join = numbered();
+    let kept = join
+        .matched(Rows::default(), same(2))
+        .and_then(|rows| join.over(rows))
+        .map(|rows| rows.kept.rest);
+
+    let row = size_of::<Vec<u32>>() + size_of::<Vec<Value>>() + breaker::size_of(&json!(2));
+    assert_eq!(kept, Ok(2 * size_of::<u32>() + 2 * row));
+}
+
+#[test]
+fn a_window_is_not_added_up_when_nobody_waits() {
+    let join = numbered();
+    let rows = join.matched(Rows::default(), same(2)).expect("rows");
+    let signal = Signal::default();
+    signal.stop();
+
+    assert!(listening(&signal, || join.over(rows)).is_err());
+}
