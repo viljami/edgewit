@@ -24,6 +24,11 @@ impl Doc {
         values.next()?.ok()
     }
 
+    /// The JSON value that is all of `text`, or what is wrong with it.
+    pub fn parse(text: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(text)
+    }
+
     /// The JSON value that is all of `text`.
     pub fn whole(text: &str) -> Option<Self> {
         serde_json::from_str(text).ok()

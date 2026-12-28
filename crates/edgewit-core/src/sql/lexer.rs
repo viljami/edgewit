@@ -7,7 +7,7 @@ use super::parser::Select;
 /// One token, with the character position it starts at.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Token {
-    /// A name or keyword, dots included (`o.x`).
+    /// A name or keyword, dots included (`o.x`), and `<<x>>`.
     Name(String),
     /// A `` `quoted` `` name: never a keyword.
     Quoted(String),
@@ -70,13 +70,21 @@ pub fn tokens(sql: &str) -> Result<Vec<(Token, usize)>, usize> {
             out.push((Token::Number(chars[start..at].iter().collect()), start));
             continue;
         }
-        if c.is_alphabetic() || matches!(c, '_' | '@' | '.') || (patterns && c == '%') {
-            while at < chars.len()
-                && (chars[at].is_alphanumeric()
-                    || matches!(chars[at], '_' | '.' | '-' | '*' | '@')
-                    || (patterns && chars[at] == '%'))
-            {
-                at += 1;
+        let part = |at: usize| {
+            let is_letter = chars.get(at).is_some_and(|c| {
+                c.is_alphanumeric()
+                    || matches!(c, '_' | '.' | '-' | '*' | '@')
+                    || (patterns && *c == '%')
+            });
+            usize::from(is_letter) + placeholder(&chars[at..])
+        };
+        if c.is_alphabetic()
+            || matches!(c, '_' | '@' | '.')
+            || (patterns && c == '%')
+            || placeholder(&chars[at..]) > 0
+        {
+            while part(at) > 0 {
+                at += part(at);
             }
             out.push((Token::Name(chars[start..at].iter().collect()), start));
             continue;
@@ -115,6 +123,18 @@ fn joined(tokens: Vec<(Token, usize)>) -> Vec<(Token, usize)> {
         }
     }
     out
+}
+
+/// How long the `<<name>>` is that `chars` start with, or 0 where none does: what PPL's `foreach` puts a name or a value
+/// for.
+fn placeholder(chars: &[char]) -> usize {
+    let Some(rest) = chars.strip_prefix(&['<', '<']) else {
+        return 0;
+    };
+    let is_letter = |c: &&char| c.is_alphanumeric() || **c == '_';
+    let name = rest.iter().take_while(is_letter).count();
+    let ends = rest.get(name..name + 2) == Some(&['>', '>']);
+    if name > 0 && ends { name + 4 } else { 0 }
 }
 
 /// How long the exponent is that `chars` start with: `e3`, `E-3`, or 0 where none does.

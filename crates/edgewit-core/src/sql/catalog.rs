@@ -50,6 +50,11 @@ const FIELD_COLUMNS: &[(&str, char)] = &[
     ("IS_GENERATEDCOLUMN", 'k'),
 ];
 
+/// The places of some of them.
+const COLUMN_NAME: usize = 3;
+const TYPE_NAME: usize = 5;
+const ORDINAL_POSITION: usize = 16;
+
 fn column(name: &str, kind: FieldType) -> Column {
     Column::plain(name, kind)
 }
@@ -151,6 +156,24 @@ pub fn fields(
                 json!(""),
             ]);
         }
+    }
+    rows
+}
+
+/// The fields of `mappings` as `DESCRIBE`'s rows with PPL's names of their types (ADR 0416), under the name `index` as it
+/// was asked for and numbered from 0.
+#[must_use]
+pub fn described(cluster: &str, index: &str, mappings: &Mappings) -> Vec<Vec<Value>> {
+    let mut rows = fields(cluster, &[(index.to_owned(), mappings.clone())], None);
+    for (position, row) in rows.iter_mut().enumerate() {
+        let kind = row[COLUMN_NAME].as_str().and_then(|name| {
+            let kind = crate::fields::lookup(mappings, name)?;
+            Some(crate::ppl::type_name(&kind.clone().into()))
+        });
+        if let Some(kind) = kind {
+            row[TYPE_NAME] = kind.into();
+        }
+        row[ORDINAL_POSITION] = position.into();
     }
     rows
 }

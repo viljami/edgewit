@@ -10,7 +10,7 @@ use super::{
 use crate::{java_number, sql::kind::Kind};
 
 mod decimal;
-mod strftime;
+pub(crate) mod strftime;
 
 const SHOWN: &str = "{[WHOLE,STRING]|[DOUBLE,STRING]|[STRING,STRING],[ANY]}";
 const TIMED: &str = "{[WHOLE,STRING]|[DOUBLE,STRING]|[TIMESTAMP,STRING]}";

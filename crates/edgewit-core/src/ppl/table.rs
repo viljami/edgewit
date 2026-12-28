@@ -3,7 +3,10 @@
 
 use serde_json::{Map, Value};
 
-use super::{command::Command, field_not_found};
+use super::{
+    command::{Command, Timewrap},
+    field_not_found,
+};
 use crate::{
     fields,
     mapping::{FieldType, Mappings, Properties},
@@ -27,6 +30,10 @@ pub struct Table {
     ordered: bool,
     /// The tables that may stand before the name of a field.
     aliases: Vec<Alias>,
+    /// The objects of `spath`, whose values are read by their names.
+    extracted: Vec<String>,
+    /// The `timewrap` whose periods are still in rows of their own.
+    wrapped: Option<Timewrap>,
 }
 
 /// `l` of `l.a`.
@@ -39,6 +46,8 @@ struct Alias {
 
 mod beside;
 mod bin;
+mod convert;
+mod each;
 mod extract;
 mod join;
 mod lists;
@@ -48,8 +57,11 @@ mod names;
 mod order;
 mod pivot;
 mod reduce;
+mod series;
+mod spath;
 mod stream;
 mod together;
+mod wrap;
 
 use lists::Expansion;
 
@@ -90,6 +102,8 @@ impl Table {
             rows,
             ordered: false,
             aliases: Vec::new(),
+            extracted: Vec::new(),
+            wrapped: None,
         }
     }
 
@@ -119,6 +133,8 @@ impl Table {
             rows,
             ordered: true,
             aliases: Vec::new(),
+            extracted: Vec::new(),
+            wrapped: None,
         }
     }
 
@@ -140,6 +156,17 @@ impl Table {
     ///
     /// Those of [`Table::apply`], columns that do not go together, and more rows than the node has memory for.
     pub fn step(self, command: Command, found: Vec<Self>) -> Result<Self, SqlError> {
+        let mut table = if found.is_empty() {
+            self
+        } else {
+            self.finished()
+        };
+        let found = found.into_iter().map(Self::finished).collect();
+        table.read_below(&command);
+        table.renamed_step(command, found)
+    }
+
+    fn renamed_step(self, command: Command, found: Vec<Self>) -> Result<Self, SqlError> {
         if self.aliases.is_empty() {
             return self.run(&command, found);
         }
@@ -258,6 +285,14 @@ impl Table {
             Command::Combine(field) => return self.combine(field),
             Command::Lines(field) => return self.lines(field),
             Command::Eval(assignments) => return self.eval(assignments),
+            Command::Convert(convert) => return self.converted(convert),
+            Command::Spath { input, output } => return self.spath(input, output),
+            Command::Foreach(foreach) => return self.foreach(foreach),
+            Command::Series(series) => return self.series(series),
+            Command::Timewrap(wrap) => return self.wrap(wrap),
+            Command::Make(made) => {
+                return Ok(Self::of_groups(made.columns.clone(), made.rows.clone()));
+            }
             Command::Dedup {
                 count,
                 fields,
@@ -336,4 +371,4 @@ fn free(name: &str, taken: &[Column]) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::ppl) mod tests;

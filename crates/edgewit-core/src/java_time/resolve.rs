@@ -229,6 +229,13 @@ impl Fields {
         }
         within(self.get('K').unwrap_or(0), 0..=11)?;
         let given = ['H', 'm', 's', 'n'].map(|field| self.get(field));
+        if let (Some(half), None, [None, None, None, None]) = (self.get('a'), self.get('K'), given)
+            && style != Style::Strict
+        {
+            // The middle of the half of the day.
+            *time = Some([half * 12 + 6, 0, 0, 0]);
+            return Some(());
+        }
         for (value, last) in given.into_iter().zip([24, 59, 59, NANOS_PER_SECOND - 1]) {
             within(value.unwrap_or(0), 0..=last)?;
         }

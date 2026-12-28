@@ -158,7 +158,7 @@ fn of_ppl(
         }
         let parsed = ppl::parser::parse(&text)?;
         if parsed.indices() != [parsed.index.as_str()] {
-            let what = "Explaining a query with more than one search";
+            let what = "Explaining a query that is not one search";
             return Err(ppl::unsupported(what));
         }
         let runner = runner(state, reader, ppl::engine);
@@ -182,6 +182,7 @@ fn runner<'a>(
         wrap,
         held: Holders::from_ref(state),
         owner: None,
+        cluster_name: &state.node.cluster_name,
     }
 }
 

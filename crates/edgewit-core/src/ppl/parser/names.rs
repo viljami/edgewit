@@ -115,7 +115,7 @@ impl Parser {
     }
 
     /// A name with a `*` for any part of it.
-    fn pattern(&mut self) -> Result<String, SqlError> {
+    pub(super) fn pattern(&mut self) -> Result<String, SqlError> {
         let mut pattern = String::new();
         let mut end = None;
         while let Some((token, start)) = self.tokens.get(self.at) {

@@ -10,7 +10,7 @@ use super::{
 };
 use crate::java_hash;
 
-mod doc;
+pub(crate) mod doc;
 mod edit;
 mod path;
 

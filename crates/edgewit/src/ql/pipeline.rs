@@ -12,7 +12,7 @@ use edgewit_core::{
         table::Table,
     },
     sql::{
-        SqlError, dsl,
+        SqlError, catalog, dsl,
         expression::{Context, Dialect},
         grouped::Grouping,
         memory::Kept,
@@ -131,6 +131,12 @@ impl Runner<'_> {
         for (at, command) in commands.iter().enumerate() {
             let most = needed(&commands[at + 1..], most);
             let mut found = Vec::new();
+            if let Command::Describe(index) = command {
+                let mappings = merged(&self.indices(index)?);
+                let rows = catalog::described(self.cluster_name, index, &mappings);
+                table = Table::of_groups(catalog::field_columns(), rows);
+                continue;
+            }
             if let Command::AppendPipe(inner) = command {
                 kept.grew(table.size(), WHAT, Dialect::Ppl)?;
                 found.push(Box::pin(self.after(table.clone(), inner, None, kept)).await?);
