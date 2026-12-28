@@ -15,7 +15,7 @@ use crate::{
     sql::{
         SqlError,
         expression::{Expr, Join},
-        parser::{Columns, Select},
+        parser::Select,
         rows,
     },
 };
@@ -160,10 +160,8 @@ fn counted(query: &Query) -> Result<Option<Plan>, SqlError> {
 /// `Field [x] not found.` for a field the index does not have.
 pub fn check(select: &Select, mappings: &Mappings) -> Result<(), SqlError> {
     let mut named = Vec::new();
-    if let Columns::Named(columns) = &select.columns {
-        for column in columns {
-            column.item.expr().fields(&mut named);
-        }
+    for column in select.columns.named() {
+        column.item.expr().fields(&mut named);
     }
     let order = select.order.iter().map(|order| &order.expr);
     let having = select.having.iter();
@@ -180,7 +178,14 @@ pub fn check(select: &Select, mappings: &Mappings) -> Result<(), SqlError> {
         .iter()
         .find(|name| rows::known(name, mappings).is_none())
     {
-        Some(missing) => Err(field_not_found(missing)),
+        Some(missing) => {
+            let mut aggregates = Vec::new();
+            for column in select.columns.named() {
+                column.item.expr().aggregates(&mut aggregates);
+            }
+            let unnamed = aggregates.iter().find_map(|call| call.unnamed(missing));
+            Err(unnamed.unwrap_or_else(|| field_not_found(missing)))
+        }
         None => Ok(()),
     }
 }

@@ -1,4 +1,4 @@
-//! PPL queries (ADR 0048, ADR 0050, ADR 0408, ADR 0409): `[search] source=<index>[, <index>] [<condition>]`, then commands after `|`,
+//! PPL queries (ADR 0048, ADR 0050, ADR 0408, ADR 0409, ADR 0414): `[search] source=<index>[, <index>] [<condition>]`, then commands after `|`,
 //! each a [`Command`].
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/ppl/functions/>
 
@@ -9,6 +9,8 @@ use crate::sql::{
     lexer::{Token, tokens},
 };
 
+mod charts;
+mod lists;
 mod names;
 mod reduce;
 mod rows;
@@ -29,16 +31,8 @@ pub struct Query {
 /// The commands PPL has that Edgewit does not run yet.
 const LATER: &[&str] = &[
     "patterns",
-    "streamstats",
-    "mvexpand",
-    "mvcombine",
-    "nomv",
-    "expand",
-    "timechart",
     "timewrap",
-    "chart",
     "xyseries",
-    "bin",
     "convert",
     "fieldformat",
     "foreach",
@@ -114,6 +108,14 @@ impl Query {
     }
 }
 
+/// A command that parses and is refused.
+fn invalid(message: impl Into<String>) -> SqlError {
+    SqlError {
+        reason: "Invalid Query".to_owned(),
+        ..super::illegal(message)
+    }
+}
+
 struct Parser {
     text: String,
     tokens: Vec<(Token, usize)>,
@@ -176,7 +178,10 @@ impl Parser {
         loop {
             // `sort 3 n` keeps the first three rows.
             let kept = self.kept_by_sort();
-            commands.push(self.command()?);
+            match self.charted() {
+                Some(chart) => commands.extend(chart?),
+                None => commands.push(self.command()?),
+            }
             commands.extend(kept.map(|count| Command::Head { count, from: 0 }));
             if !self.take_symbol("|") {
                 return Ok(commands);
@@ -213,8 +218,12 @@ impl Parser {
             "dedup" => self.dedup(),
             "top" | "rare" => self.top(word == "rare"),
             "eventstats" => self.eventstats(),
+            "streamstats" => self.streamstats(),
             _ => {
                 if let Some(command) = self.on_rows(&word) {
+                    return command;
+                }
+                if let Some(command) = self.on_lists(&word) {
                     return command;
                 }
                 if let Some(command) = self.on_searches(&word) {

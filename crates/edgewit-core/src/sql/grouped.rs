@@ -21,6 +21,7 @@ use crate::{aggs::composite::value_order, breaker, mapping::Mappings};
 
 pub mod hits;
 pub mod pushed;
+pub mod running;
 
 /// What starts the names of a group's keys and aggregates, as no field's does.
 const KEY: &str = "\u{0}g";
@@ -250,11 +251,7 @@ impl Grouping {
                 .zip(&self.calls)
                 .map(|(tally, call)| tally.value(call))
                 .collect();
-            let read = |name: &str| match place(name) {
-                Some(Place::Key(at)) => keys[at].clone(),
-                Some(Place::Call(at)) => values[at].clone(),
-                None => Value::Null,
-            };
+            let read = |name: &str| of_group(&keys, &values, name);
             if let Some(having) = &self.having
                 && !having.is_met(context, &read)?
             {
@@ -336,6 +333,15 @@ impl Groups {
 enum Place {
     Key(usize),
     Call(usize),
+}
+
+/// The value that `name` stands for on a group with `keys` and the `values` of its aggregates.
+fn of_group(keys: &[Value], values: &[Value], name: &str) -> Value {
+    match place(name) {
+        Some(Place::Key(at)) => keys[at].clone(),
+        Some(Place::Call(at)) => values[at].clone(),
+        None => Value::Null,
+    }
 }
 
 fn place(name: &str) -> Option<Place> {

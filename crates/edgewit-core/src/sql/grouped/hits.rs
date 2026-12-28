@@ -41,7 +41,7 @@ impl Hits {
         let aggregates = grouping.calls.iter().map(|call| &call.aggregate);
         let parts = aggregates.flat_map(|aggregate| {
             let argument = aggregate.argument.iter();
-            argument.chain(&aggregate.filter)
+            argument.chain(&aggregate.filter).chain(&aggregate.time)
         });
         for expr in grouping.keys.iter().map(|(key, _)| key).chain(parts) {
             asked(expr).fields(&mut names);

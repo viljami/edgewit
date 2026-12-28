@@ -95,6 +95,9 @@ impl Display for Aggregate {
             Some(argument) => argument.fmt(f)?,
             None => f.write_str("*")?,
         }
+        if let Some(time) = &self.time {
+            write!(f, ", {time}")?;
+        }
         f.write_str(")")?;
         match &self.filter {
             Some(filter) => write!(f, " filter(where {filter})"),

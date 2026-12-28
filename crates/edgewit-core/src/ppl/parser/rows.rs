@@ -1,7 +1,7 @@
 //! The commands that change the rows one by one or beside their neighbours (ADR 0408): `regex`, `parse`, `grok`, `rex`,
 //! `replace`, `fillnull`, `trendline`, `addtotals`, `addcoltotals`, `flatten` and `transpose`.
 
-use super::{Command, Parser};
+use super::{Command, Parser, invalid};
 use crate::{
     ppl::command::{Fill, Rex, Totals, Trend},
     sql::{SqlError, lexer::Token},
@@ -12,14 +12,6 @@ const MOST_MATCHES: usize = 10;
 
 /// The most rows that a `transpose` may show.
 const MOST_ROWS: u64 = 10_000;
-
-/// A command that parses and is refused.
-fn invalid(message: impl Into<String>) -> SqlError {
-    SqlError {
-        reason: "Invalid Query".to_owned(),
-        ..crate::ppl::illegal(message)
-    }
-}
 
 impl Parser {
     /// The command `word`, whose name was read; `None` for one that is not here.
@@ -288,7 +280,7 @@ impl Parser {
         Ok(is_on)
     }
 
-    fn text(&mut self) -> Result<String, SqlError> {
+    pub(super) fn text(&mut self) -> Result<String, SqlError> {
         let Some((Token::Text(text), _)) = self.tokens.get(self.at) else {
             return Err(self.unexpected());
         };
@@ -298,7 +290,7 @@ impl Parser {
     }
 
     /// A whole number, which may be negative.
-    fn whole(&mut self) -> Result<i64, SqlError> {
+    pub(super) fn whole(&mut self) -> Result<i64, SqlError> {
         let Some((Token::Number(text), _)) = self.tokens.get(self.at) else {
             return Err(self.unexpected());
         };

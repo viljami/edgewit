@@ -3,7 +3,10 @@
 
 use super::Reader;
 use crate::sql::{
-    expression::{Aggregate, Dialect, Expr, Function, aggregate::Percent},
+    expression::{
+        Aggregate, Dialect, Expr, Function,
+        aggregate::{Percent, TIME},
+    },
     lexer::Token,
     parser::number,
 };
@@ -28,6 +31,7 @@ impl Reader<'_> {
                 argument: None,
                 distinct: false,
                 filter: None,
+                time: None,
             }));
         }
         let is_median = word.eq_ignore_ascii_case("median");
@@ -35,7 +39,9 @@ impl Reader<'_> {
         let distinct = once || sql && self.take_word("DISTINCT");
         let mut filter = None;
         let counts = function == Function::Count && !distinct;
-        let argument = if counts && (sql && self.take_symbol("*") || !sql && self.is_end()) {
+        let argument = if function == Function::RowNumber
+            || counts && (sql && self.take_symbol("*") || !sql && self.is_end())
+        {
             None
         } else if counts && !sql && self.is_word(0, "eval") {
             self.at += 1;
@@ -57,6 +63,15 @@ impl Reader<'_> {
             *percent = read.and_then(Percent::new).ok_or(self.at)?;
             self.at += 1;
         }
+        let time = if matches!(function, Function::Earliest | Function::Latest) {
+            Some(if self.take_symbol(",") {
+                self.expr()?
+            } else {
+                Expr::Field(TIME.to_owned())
+            })
+        } else {
+            None
+        };
         self.symbol(")")?;
         if sql
             && self.is_word(0, "FILTER")
@@ -72,6 +87,7 @@ impl Reader<'_> {
             argument,
             distinct,
             filter,
+            time,
         }))
     }
 

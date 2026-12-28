@@ -38,7 +38,11 @@ impl Table {
             let bound = self.bound(expr)?;
             for row in &mut self.rows {
                 let field = |field: &str| row.get(field).cloned().unwrap_or(Value::Null);
-                let value = bound.evaluate(&context, &field)?;
+                let value = match expr {
+                    // With every value that the field has.
+                    Expr::Field(from) => field(from),
+                    _ => bound.evaluate(&context, &field)?,
+                };
                 row.insert(name.clone(), value);
             }
             self.set(name, bound.kind.clone());
@@ -108,6 +112,7 @@ impl Table {
             .map(|name| self.field(name))
             .collect::<Result<Vec<_>, _>>()?;
         let names: Vec<String> = columns.iter().map(|shown| shown.name.clone()).collect();
+        self.each_value(&names)?;
         let mut counts: BTreeMap<String, (Vec<Value>, u64)> = BTreeMap::new();
         for row in &self.rows {
             let values = values_of(row, &names);

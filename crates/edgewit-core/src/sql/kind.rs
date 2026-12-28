@@ -13,7 +13,7 @@ pub enum Kind {
     Undefined,
     /// Several values, as `list` and `values` of PPL give them.
     Array,
-    /// The parts of a text that SQL's `highlight` gives.
+    /// The objects of a `nested` field, and the parts of a text that SQL's `highlight` gives.
     Parts,
     /// Those of several fields, by their names.
     PartsByField,

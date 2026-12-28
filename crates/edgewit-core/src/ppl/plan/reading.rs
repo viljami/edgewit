@@ -3,7 +3,7 @@
 
 use super::Plan;
 use crate::{
-    ppl::command::{Command, Kept},
+    ppl::command::{Command, Kept, Width},
     sql::{dsl::MAX_ROWS, parser::Select},
 };
 
@@ -21,10 +21,12 @@ pub struct Reading {
     pub rest: Vec<Command>,
 }
 
-/// Whether `command` makes of each row one row or none, whatever the others are.
+/// Whether `command` makes the same of a row whatever the others are.
 fn is_by_row(command: &Command) -> bool {
     match command {
         Command::Totals(totals) => !totals.column,
+        // Only a field of times needs no other option, and it refuses the others.
+        Command::Bin(bin) => matches!(bin.width, Width::Span(_)),
         Command::Where(_)
         | Command::Regex { .. }
         | Command::Fields { .. }
@@ -34,14 +36,19 @@ fn is_by_row(command: &Command) -> bool {
         | Command::Rex(_)
         | Command::Replace { .. }
         | Command::Fillnull(_)
-        | Command::Flatten { .. } => true,
+        | Command::Flatten { .. }
+        | Command::Expand { .. }
+        | Command::Lines(_) => true,
         _ => false,
     }
 }
 
-/// Whether `command` drops rows by what is in them.
+/// Whether `command` drops rows, or makes several of one, by what is in them.
 fn is_filter(command: &Command) -> bool {
-    matches!(command, Command::Where(_) | Command::Regex { .. })
+    matches!(
+        command,
+        Command::Where(_) | Command::Regex { .. } | Command::Expand { .. }
+    )
 }
 
 /// How many of the first rows `commands` need for the first `most` that come out.
@@ -55,7 +62,9 @@ pub fn needed(commands: &[Command], most: Option<u64>) -> Option<u64> {
         Command::Append(_)
         | Command::AppendColumns { .. }
         | Command::Union { .. }
-        | Command::Lookup(_) => most,
+        | Command::Lookup(_)
+        // A row counts those before it alone.
+        | Command::Streamstats(_) => most,
         Command::Join(join) if join.kept == Kept::Left => most,
         command if is_by_row(command) && !is_filter(command) => most,
         _ => None,

@@ -1,7 +1,5 @@
-//! The commands that read the rows beside each other (ADR 0408): `eventstats`, `trendline`, `addtotals` and `addcoltotals`,
+//! The commands that read the rows beside each other (ADR 0408): `trendline`, `addtotals` and `addcoltotals`,
 //! and `fillnull`.
-
-use std::collections::HashMap;
 
 use serde_json::{Map, Value};
 
@@ -15,64 +13,12 @@ use crate::{
     sql::{
         SqlError,
         expression::{Bound, Context, Dialect, Expr},
-        grouped::{Grouping, Groups},
         kind::Kind,
-        parser::{Columns, Select},
+        rows::first,
     },
 };
 
 impl Table {
-    /// Each row with the values of the group that `select` puts it in.
-    pub(super) fn eventstats(mut self, select: &Select) -> Result<Self, SqlError> {
-        let context = Context::new(Dialect::Ppl);
-        let field = |name: &str| self.field(name).map(|found| found.kind);
-        let Columns::Named(columns) = &select.columns else {
-            return Ok(self);
-        };
-        let wanted = columns.len() - select.group.len();
-        for column in &columns[..wanted] {
-            if let Expr::Aggregate(aggregate) = column.item.expr()
-                && !aggregate.function.is_of_window()
-            {
-                let name = column.item.name().split('(').next().unwrap_or_default();
-                return Err(refused(
-                    "CalciteUnsupportedException",
-                    format!("Unexpected window function: {}", name.to_lowercase()),
-                ));
-            }
-        }
-        let keys = columns[wanted..]
-            .iter()
-            .map(|column| self.bound(&column.item.expr()))
-            .collect::<Result<Vec<_>, _>>()?;
-        let grouping = Grouping::new(select, &[], Dialect::Ppl, &field)?.of_rows();
-        let mut groups = Groups::default();
-        for row in &self.rows {
-            grouping.add(&mut groups, &context, &reader(row))?;
-        }
-        let mut values: HashMap<String, Vec<Value>> = HashMap::new();
-        for mut row in grouping.rows(groups, &context)? {
-            let key = Value::from(row.split_off(wanted)).to_string();
-            values.insert(key, row);
-        }
-        let mut added: Vec<Vec<Value>> = vec![Vec::new(); wanted];
-        for row in &self.rows {
-            let key = keys
-                .iter()
-                .map(|key| key.evaluate(&context, &reader(row)))
-                .collect::<Result<Vec<_>, _>>()?;
-            // Without `bucket_nullable`, a row without a key is in no group.
-            let found = values.get(&Value::from(key).to_string());
-            for (at, column) in added.iter_mut().enumerate() {
-                column.push(found.map_or(Value::Null, |found| found[at].clone()));
-            }
-        }
-        for (shown, values) in grouping.columns.into_iter().zip(added) {
-            self.add(&shown.alias.unwrap_or(shown.name), shown.kind, values);
-        }
-        Ok(self)
-    }
-
     /// The table without the rows that lack a value of a trend, and each trend's average as a column.
     pub(super) fn trendline(mut self, trends: &[Trend]) -> Result<Self, SqlError> {
         for trend in trends {
@@ -86,7 +32,8 @@ impl Table {
             }
         }
         let has = |row: &Map<String, Value>, trend: &Trend| {
-            row.get(&trend.field).is_some_and(|value| !value.is_null())
+            row.get(&trend.field)
+                .is_some_and(|value| !first(value).is_null())
         };
         self.rows
             .retain(|row| trends.iter().all(|trend| has(row, trend)));
@@ -96,7 +43,7 @@ impl Table {
                 let numbers: Vec<f64> = self
                     .rows
                     .iter()
-                    .filter_map(|row| row.get(&trend.field)?.as_f64())
+                    .filter_map(|row| first(row.get(&trend.field)?).as_f64())
                     .collect();
                 averages(trend, &numbers)
             })
@@ -178,7 +125,7 @@ impl Table {
         let sums: Vec<Value> = summed
             .iter()
             .map(|(name, is_whole)| {
-                let numbers = self.rows.iter().filter_map(|row| row.get(name));
+                let numbers = self.rows.iter().filter_map(|row| row.get(name).map(first));
                 sum(numbers.filter(|value| !value.is_null()), *is_whole)
             })
             .collect();
@@ -189,7 +136,7 @@ impl Table {
             let of_row = |row: &Map<String, Value>| {
                 let numbers: Option<Vec<&Value>> = summed
                     .iter()
-                    .map(|(name, _)| row.get(name).filter(|value| !value.is_null()))
+                    .map(|(name, _)| row.get(name).map(first).filter(|value| !value.is_null()))
                     .collect();
                 numbers.map_or(Value::Null, |numbers| sum(numbers.into_iter(), is_whole))
             };
@@ -228,7 +175,7 @@ impl Table {
 }
 
 /// Reads the fields of `row`.
-fn reader(row: &Map<String, Value>) -> impl Fn(&str) -> Value {
+pub(super) fn reader(row: &Map<String, Value>) -> impl Fn(&str) -> Value {
     |name| row.get(name).cloned().unwrap_or_default()
 }
 

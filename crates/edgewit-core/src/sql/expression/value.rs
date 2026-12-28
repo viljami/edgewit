@@ -86,6 +86,11 @@ impl Val {
     pub fn read(kind: &Kind, json: Value) -> Self {
         match (kind.core(), json) {
             (_, Value::Null) => Self::Null,
+            // An expression computes with the first of several values.
+            (core, Value::Array(items)) if core != "ARRAY" => {
+                let first = items.into_iter().next();
+                first.map_or(Self::Null, |first| Self::read(kind, first))
+            }
             (_, Value::Bool(value)) => Self::Bool(value),
             ("TIMESTAMP", Value::String(text)) => text.parse::<DateTime>().ok().into(),
             ("DATE", Value::String(text)) => text.parse::<Date>().ok().into(),

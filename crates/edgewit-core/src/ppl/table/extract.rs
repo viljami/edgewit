@@ -14,6 +14,7 @@ use crate::{
         expression::{Context, Dialect, Expr},
         kind::Kind,
         memory::{self, Kept},
+        rows::first,
     },
 };
 use grok::Grok;
@@ -42,7 +43,7 @@ impl Table {
         let regex = JavaRegex::new(pattern, "").map_err(unread)?;
         self.rows.retain(|row| {
             row.get(field)
-                .and_then(Value::as_str)
+                .and_then(|value| first(value).as_str())
                 .is_some_and(|text| regex.matches(text) == is_kept)
         });
         Ok(self)
@@ -113,7 +114,7 @@ impl Table {
         let texts: Vec<Option<String>> = self
             .rows
             .iter()
-            .map(|row| Some(row.get(&rex.field)?.as_str()?.to_owned()))
+            .map(|row| Some(first(row.get(&rex.field)?).as_str()?.to_owned()))
             .collect();
         if rex.is_sed {
             let sed = Sed::read(&rex.pattern)?;

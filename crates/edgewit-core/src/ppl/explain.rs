@@ -128,6 +128,33 @@ fn of_rows(command: &Command) -> Option<Step> {
                 json!({"function": aggregates(&stats.columns), "partitionBy": listed(&groups)}),
             )
         }
+        Command::Streamstats(stream) => {
+            let groups: Vec<String> = stream
+                .select
+                .group
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            Step::new(
+                "WindowOperator",
+                json!({"function": aggregates(&stream.select.columns), "partitionBy": listed(&groups),
+                       "window": stream.frame.window, "current": stream.frame.is_current}),
+            )
+        }
+        Command::Bin(bin) => Step::new(
+            "BinOperator",
+            json!({"field": bin.field, "alias": bin.name, "width": bin.width.to_string()}),
+        ),
+        Command::Pivot(pivot) => Step::new(
+            "ChartOperator",
+            json!({"limit": pivot.split.as_ref().map(|split| split.limit),
+                   "other": pivot.split.as_ref().map(|split| split.other.clone())}),
+        ),
+        Command::Expand { field, name, .. } => {
+            Step::new("ExpandOperator", json!({"field": field, "alias": name}))
+        }
+        Command::Combine(field) => Step::new("CombineOperator", json!({ "field": field })),
+        Command::Lines(field) => Step::new("LinesOperator", json!({ "field": field })),
         Command::Regex {
             field,
             pattern,
