@@ -7,13 +7,18 @@ use std::fmt::Write;
 use reqwest::StatusCode;
 use rstest::rstest;
 use serde_json::{Map, Value, json};
+use tokio::sync::Mutex;
 
 use crate::{
     bucket_aggs::{with, x},
     call::{call, ok},
-    filter_aggs::aggregated,
+    filter_aggs::{aggregated, aggregated_by},
     index::{delete_index_quietly, put_index, unique_name},
 };
+
+/// Held while a search looks for copied words. OpenSearch 3.10.1 writes the hash of each word to one object that all its
+/// threads share, so two at the same moment can read each other's, and a copy is missed.
+static COPIES: Mutex<()> = Mutex::const_new(());
 
 const WORDS: [&str; 11] = [
     "ash", "birch", "cedar", "elm", "fir", "hazel", "larch", "maple", "oak", "pine", "rowan",
@@ -100,15 +105,24 @@ pub async fn reports(shards: u32) -> String {
 }
 
 /// The answer of `index` to each of `requests`, aggregations of what matches `about` by the name of what they show.
+/// It is asked one shard at a time, and for copied words by one test at a time: see `COPIES`.
 pub async fn answers(
     index: String,
     about: &str,
     requests: impl IntoIterator<Item = (&str, Value)>,
 ) -> Value {
+    let path = format!("/{index}/_search?max_concurrent_shard_requests=1");
+    let query = json!({"match": {"about": about}});
     let mut shown = Map::new();
     for (name, aggs) in requests {
-        let query = json!({"match": {"about": about}});
-        let mut answer = aggregated(&index, &query, &aggs).await;
+        let finds_copies = aggs.to_string().contains(r#""filter_duplicate_text":true"#);
+        let alone = if finds_copies {
+            Some(COPIES.lock().await)
+        } else {
+            None
+        };
+        let mut answer = aggregated_by(&path, &query, &aggs).await;
+        drop(alone);
         order_ties(&mut answer);
         shown.insert(name.to_owned(), answer);
     }
