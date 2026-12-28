@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 29.0.1
 ---
 
 [Loading and searching are faster again](https://github.com/viljami/edgewit/issues/884): a bulk request looks up its index once instead of for every document, and hands documents
