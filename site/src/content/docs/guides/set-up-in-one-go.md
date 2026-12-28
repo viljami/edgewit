@@ -8,7 +8,7 @@ index that names the pipeline. Each needs an id that the one before has just ans
 to send one file.
 
 That file is a template of [Flow Framework](https://docs.opensearch.org/latest/automating-configurations/index/), as OpenSearch has it.
-Edgewit takes the same templates since vNEXT.
+Edgewit takes the same templates since 25.12.0.
 
 ## Start from a ready one
 
