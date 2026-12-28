@@ -21,6 +21,7 @@ pub mod live;
 pub mod options;
 pub(crate) mod record;
 pub mod settings;
+pub(crate) mod slow;
 mod top;
 
 use self::{
@@ -104,13 +105,17 @@ impl Asked {
         source.map_or_else(|_| "{}".to_owned(), |source| source.to_string())
     }
 
-    /// The search as OpenSearch describes its task.
-    pub(crate) fn description(&self) -> String {
-        let kind = if self.dfs {
+    fn search_type(&self) -> &'static str {
+        if self.dfs {
             "DFS_QUERY_THEN_FETCH"
         } else {
             "QUERY_THEN_FETCH"
-        };
+        }
+    }
+
+    /// The search as OpenSearch describes its task.
+    pub(crate) fn description(&self) -> String {
+        let kind = self.search_type();
         let scroll = self.scroll.as_ref();
         let scroll = scroll.map_or_else(String::new, |keep| format!("scroll[{keep}], "));
         format!(
@@ -156,7 +161,7 @@ pub struct Insights {
 
 impl Insights {
     /// Notes the search `asked` of `who` with its task, which cost `usages`, if it is among the top ones or somebody follows the
-    /// searches that end. One that failed before any node searched does not count.
+    /// searches that end. One that failed before any node searched does not count. The slow log tells of it if it was slow.
     pub(crate) fn note(
         &self,
         settings: &Store,
@@ -164,6 +169,9 @@ impl Insights {
         who: impl FnOnce() -> Who,
         (usages, ended): (Vec<Usage>, Ended<'_>),
     ) {
+        if let Ended::Answered(answer) = ended {
+            slow::log(asked, answer);
+        }
         if asked.is_profiled || (usages.is_empty() && matches!(ended, Ended::Failed)) {
             return;
         }

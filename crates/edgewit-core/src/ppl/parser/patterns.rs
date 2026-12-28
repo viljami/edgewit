@@ -9,7 +9,7 @@ use crate::{
         illegal,
         table::patterns::brain::{SHARE, WORDS},
     },
-    sql::{SqlError, lexer::Token},
+    sql::{SqlError, lexer::Token, limits},
 };
 
 impl Parser {
@@ -21,16 +21,17 @@ impl Parser {
         } else {
             Vec::new()
         };
+        let usual = limits::node().patterns;
         let mut read = Patterns {
             field,
             by,
             name: "patterns_field".to_owned(),
-            is_brain: false,
+            is_brain: usual.is_brain,
             pattern: None,
-            is_grouped: false,
-            is_numbered: false,
-            samples: 10,
-            at_once: 100_000,
+            is_grouped: usual.is_grouped,
+            is_numbered: usual.is_numbered,
+            samples: usual.samples,
+            at_once: usual.at_once,
             words: WORDS,
             share: SHARE,
         };

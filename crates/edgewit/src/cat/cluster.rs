@@ -20,6 +20,7 @@ use edgewit_core::{
 use super::{
     columns::{HEALTH, NODES, SHARDS},
     epoch_and_time,
+    limits::Table,
     table::Cell,
 };
 use crate::{
@@ -190,6 +191,7 @@ pub async fn shards_all(
         return Ok(help);
     }
     let every = with_hidden("_all");
+    Table::Shards.check(&engine, &every)?;
     let metas = engine.catalog().list().into_iter();
     let closed: Vec<ShardCopy> = metas
         .filter(|meta| meta.closed)
@@ -223,6 +225,7 @@ pub async fn shards_some(
     if let Some(help) = SHARDS.check(&uri, &query, &["local"])? {
         return Ok(help);
     }
+    Table::Shards.check(&engine, &index)?;
     let copies = copies_of(engine, &node, cluster, index).await?;
     SHARDS.answer(&query, &copies, shard_cell)
 }

@@ -10,6 +10,7 @@ use edgewit_core::sql::{
     grouped::Grouping,
     join::{Fetch, Join, Rows, Schema},
     kind::Kind,
+    limits,
     memory::{self, Kept},
     parser::{Select, Source},
     rows::{self, Column},
@@ -62,8 +63,10 @@ impl Runner<'_> {
             let wanted = select
                 .limit
                 .map(|limit| limit.saturating_add(select.offset));
-            let is_long = wanted.is_none_or(|wanted| wanted > MAX_ROWS);
-            if whose == For::Statement && select.reads() && !select.is_grouped() && is_long {
+            // A client's statement without a limit is one search: it answers in the order of the documents.
+            let is_long =
+                wanted.map_or(matches!(whose, For::Statement), |wanted| wanted > MAX_ROWS);
+            if select.reads() && !select.is_grouped() && is_long {
                 return self.joined(&select.as_table(), whose).await;
             }
             self.single(select).await
@@ -142,7 +145,7 @@ impl Runner<'_> {
             }
         }
         let most = match whose {
-            For::Client => MAX_ROWS,
+            For::Client => limits::node().rows.max(MAX_ROWS),
             For::Statement => u64::MAX,
         };
         let join = Arc::new(Join::new(select, schemas, (context, most))?);

@@ -1,5 +1,7 @@
 //! Settings that no index has: how they are written, and OpenSearch's words for a value that they do not take.
 
+use std::{fmt::Display, str::FromStr};
+
 use serde_json::{Map, Value};
 
 use crate::error::IndexError;
@@ -37,8 +39,13 @@ pub fn unreadable(name: &str, text: &str) -> IndexError {
 /// # Errors
 ///
 /// OpenSearch's 400 for the setting `name`.
-pub fn whole(name: &str, text: &str, min: i32, max: i32) -> Result<i32, IndexError> {
-    let number: i32 = text.parse().map_err(|_| unreadable(name, text))?;
+pub fn whole<T: Copy + FromStr + PartialOrd + Display>(
+    name: &str,
+    text: &str,
+    min: T,
+    max: T,
+) -> Result<T, IndexError> {
+    let number: T = text.parse().map_err(|_| unreadable(name, text))?;
     let limit = if number < min {
         format!(">= {min}")
     } else if number > max {

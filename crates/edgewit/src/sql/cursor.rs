@@ -12,6 +12,11 @@ use edgewit_core::sql::{
 };
 use serde_json::{Value, json};
 
+use std::{
+    borrow::Cow,
+    sync::{PoisonError, RwLock},
+};
+
 use crate::{
     contexts,
     preference::Preference,
@@ -19,8 +24,18 @@ use crate::{
     search::scroll::{self, Holders, freed_parts, page_of},
 };
 
-/// The plugin's `plugins.sql.cursor.keep_alive`.
-const KEEP_ALIVE: &str = "1m";
+/// How long a cursor lives after each page: `plugins.sql.cursor.keep_alive`.
+static KEEP_ALIVE: RwLock<Cow<'static, str>> = RwLock::new(Cow::Borrowed("1m"));
+
+/// Sets how long, as the setting says it.
+pub(crate) fn set_keep_alive(text: String) {
+    *KEEP_ALIVE.write().unwrap_or_else(PoisonError::into_inner) = text.into();
+}
+
+fn keep_alive() -> Cow<'static, str> {
+    let kept = KEEP_ALIVE.read();
+    kept.unwrap_or_else(PoisonError::into_inner).clone()
+}
 
 /// The first page of `select` (written as `query`), `fetch` rows, from a new scroll owned by `owner`, answered with
 /// the cursor to the next page when there may be one. With `LIMIT`, the plugin's `total` is the rows the statement
@@ -49,12 +64,13 @@ pub(super) async fn first(
     // A scroll counts all it finds, and `LIMIT` may ask for more than a search counts otherwise.
     body["track_total_hits"] = true.into();
     let request = runner.request(&body)?;
+    let keep = keep_alive();
     let opened = scroll::start(
         runner.held.clone(),
         (runner.owner.clone(), runner.reader.clone()),
         (select.index.clone(), body.to_string().into()),
         request,
-        (KEEP_ALIVE, Preference::default()),
+        (&keep, Preference::default()),
     );
     let answered = match opened.await {
         Ok(answered) => answered,
@@ -95,7 +111,7 @@ pub(super) async fn next(runner: &Runner<'_>, text: &str) -> Result<Value, SqlEr
     };
     let mappings = ql::merged(&runner.indices(&select.index)?);
     let columns = rows::columns(&select, &mappings)?;
-    let keep = crate::params::duration(KEEP_ALIVE);
+    let keep = crate::params::duration(&keep_alive());
     let answered = match page_of(held, number, keep).await {
         Ok(answered) => answered,
         Err(response) => return Err(runner.answered(response).await),

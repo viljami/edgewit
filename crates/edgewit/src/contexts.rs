@@ -17,15 +17,9 @@ use edgewit_core::{
 use serde_json::Value;
 
 use crate::{cluster::search::FailedShard, error::OpenSearchError};
+use limits::Kind;
 
-/// OpenSearch's `search.max_keep_alive` and `point_in_time.max_keep_alive`.
-pub const MAX_KEEP_ALIVE: Duration = Duration::from_secs(86_400);
-
-/// OpenSearch's `search.max_open_scroll_context`.
-pub const MAX_SCROLLS: usize = 500;
-
-/// OpenSearch's `search.max_open_pit_context`.
-pub const MAX_PITS: usize = 300;
+pub mod limits;
 
 const SCROLL_PREFIX: &str = "edgewit-scroll:";
 const PIT_PREFIX: &str = "edgewit-pit:";
@@ -176,24 +170,12 @@ impl Contexts {
     ///
     /// # Errors
     ///
-    /// OpenSearch's 429 when [`MAX_SCROLLS`] scrolls or [`MAX_PITS`] points in time are open.
+    /// OpenSearch's 429 when as many are open as the node keeps ([`limits`]).
     pub fn insert(&self, context: Context) -> Result<String, IndexError> {
         let scroll = context.scroll.is_some();
         let mut open = self.lock();
-        let (limit, what, setting) = if scroll {
-            (MAX_SCROLLS, "scroll", "search.max_open_scroll_context")
-        } else {
-            (MAX_PITS, "Point In Time", "search.max_open_pit_context")
-        };
-        if open.count(scroll) >= limit {
-            return Err(IndexError::of(
-                ErrorKind::RejectedExecutionException,
-                format!(
-                    "Trying to create too many {what} contexts. Must be less than or equal to: [{limit}]. This limit \
-                     can be set by changing the [{setting}] setting."
-                ),
-            ));
-        }
+        let kind = if scroll { Kind::Scroll } else { Kind::Pit };
+        limits::get().check_open(kind, open.count(scroll))?;
         open.next += 1;
         let id = open.next;
         open.by_id.insert(id, context);
@@ -349,25 +331,6 @@ pub fn missing(id: u64) -> IndexError {
         format!("No search context found for id [{id}]"),
     )
     .on_no_shard()
-}
-
-/// Checks a keep-alive against [`MAX_KEEP_ALIVE`], with OpenSearch's message naming `setting`.
-///
-/// # Errors
-///
-/// A 400 `illegal_argument_exception` when it is longer.
-pub fn check_keep_alive(
-    keep_alive: Duration,
-    value: &str,
-    setting: &str,
-) -> Result<(), IndexError> {
-    if keep_alive > MAX_KEEP_ALIVE {
-        return Err(IndexError::illegal_argument(format!(
-            "Keep alive for request ({value}) is too large. It must be less than (1d). This limit can be set by \
-             changing the [{setting}] cluster level setting."
-        )));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

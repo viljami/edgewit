@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     cluster::Cluster,
+    guards,
     index_options::{Closed, available_or_none},
     node::Node,
     params,
@@ -62,7 +63,7 @@ fn index_metadata(meta: &IndexMeta) -> Value {
 }
 
 /// The blocks of `metas`, by index and block id; an empty object without one.
-fn blocks(metas: &[IndexMeta]) -> Value {
+fn blocks(metas: &[IndexMeta], creation_blocked: bool) -> Value {
     let blocked: Map<String, Value> = metas
         .iter()
         .map(|meta| {
@@ -80,10 +81,18 @@ fn blocks(metas: &[IndexMeta]) -> Value {
         .filter(|(_, blocks)| !blocks.is_empty())
         .map(|(name, blocks)| (name, blocks.into()))
         .collect();
-    if blocked.is_empty() {
-        return json!({});
+    let mut blocks = json!({});
+    if creation_blocked {
+        blocks["global"] = json!({"10": {
+            "description": "cluster create-index blocked (api)",
+            "retryable": false,
+            "levels": ["create_index"],
+        }});
     }
-    json!({ "indices": blocked })
+    if !blocked.is_empty() {
+        blocks["indices"] = blocked.into();
+    }
+    blocks
 }
 
 /// The cluster state as `metrics` select it (every part for `_all` or none), with the metadata and routing of the
@@ -131,7 +140,7 @@ pub(crate) fn state(
         out["cluster_manager_node"] = json!(manager);
     }
     if wants("blocks") {
-        out["blocks"] = blocks(&metas);
+        out["blocks"] = blocks(&metas, node.settings.is_on(guards::CREATE_INDEX));
     }
     if wants("nodes") {
         out["nodes"] = nodes(node, applied.as_deref());

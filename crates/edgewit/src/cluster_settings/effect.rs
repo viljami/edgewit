@@ -1,0 +1,46 @@
+//! Puts the settings that whole parts of the node keep to in effect, on every node of a cluster.
+
+use edgewit_core::{
+    ingest,
+    search::query_string::size,
+    settings::cluster_wide::{self, Defaults},
+};
+
+use super::{
+    known::{LONG_QUERY_LOGGED, QUERY_DEPTH, QUERY_LENGTH, REPLICAS},
+    order::{DEFAULT_REFRESH, SHORTEST_REFRESH},
+};
+use crate::{
+    cat, contexts,
+    insights::slow,
+    params, ql,
+    search::{shard_count, whole},
+};
+
+/// Sets the limits of searches, tables and pipelines and the defaults of indices (ADR 0444), each setting read with
+/// `value`.
+pub(super) fn of_limits(value: impl Fn(&str) -> String) {
+    let is_on = |name| value(name) == "true";
+    let refresh = value(DEFAULT_REFRESH);
+    cluster_wide::set(Defaults {
+        replicas: value(REPLICAS).parse().unwrap_or(1),
+        refresh_every: (refresh.trim() != "-1")
+            .then(|| params::duration(&refresh))
+            .flatten(),
+        shortest_refresh: params::duration(&value(SHORTEST_REFRESH)).unwrap_or_default(),
+    });
+    size::set(size::Limits {
+        length: value(QUERY_LENGTH).parse().unwrap_or(size::DEFAULT.length),
+        logs_only: is_on(LONG_QUERY_LOGGED),
+        depth: value(QUERY_DEPTH).parse().unwrap_or(size::DEFAULT.depth),
+    });
+    contexts::limits::set(&value);
+    shard_count::set(value(shard_count::SETTING).parse().ok());
+    slow::set(&value);
+    whole::set_partial(is_on(whole::PARTIAL));
+    ingest::limit::set(value(ingest::limit::SETTING).parse().ok());
+    ql::limits::set(&value);
+    for table in cat::limits::TABLES {
+        table.set_limit(&value(table.setting()));
+    }
+}

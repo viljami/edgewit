@@ -12,7 +12,7 @@ use edgewit_core::{
     alias::routing::Routes, catalog::IndexMeta, engine::Engine, error::IndexError, search::Target,
 };
 
-use crate::params;
+use crate::{params, search::shard_count};
 
 /// What a search's `preference` asks for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -57,6 +57,22 @@ impl Only {
         let routes = self.routes(engine, expr);
         targets.retain(|(meta, shard)| self.keeps(&routes, meta, shard.number()));
         targets
+    }
+
+    /// [`Only::keep`] for a search, which may read only so many shards ([`shard_count`]).
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch's `illegal_argument_exception` for more.
+    pub fn searched(
+        &self,
+        engine: &Engine,
+        expr: &str,
+        targets: Vec<Target>,
+    ) -> Result<Vec<Target>, IndexError> {
+        let targets = self.keep(engine, expr, targets);
+        shard_count::check(targets.len())?;
+        Ok(targets)
     }
 }
 

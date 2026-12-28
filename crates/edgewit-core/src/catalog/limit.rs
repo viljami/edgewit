@@ -4,10 +4,24 @@
 use std::sync::{PoisonError, RwLock};
 
 use super::Indices;
-use crate::error::{ErrorKind, IndexError};
+use crate::{
+    catalog::IndexMeta,
+    data_stream,
+    error::{ErrorKind, IndexError},
+};
 
-/// How many shard copies the open indices may have now.
-type Most = Box<dyn Fn() -> u64 + Send + Sync>;
+/// What the cluster settings allow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Allowed {
+    /// How many shard copies the open indices may have together.
+    pub copies: u64,
+    /// Whether an index whose name starts with a dot may be created past that (`cluster.ignore_dot_indexes`), but for
+    /// those of a data stream.
+    pub ignores_dots: bool,
+}
+
+/// What is allowed now.
+type Most = Box<dyn Fn() -> Allowed + Send + Sync>;
 
 /// The limit; none until it is set.
 #[derive(Default)]
@@ -35,10 +49,23 @@ impl Limit {
             return Ok(());
         }
         let limit = self.0.read().unwrap_or_else(PoisonError::into_inner);
-        let Some(most) = limit.as_ref().map(|most| most()) else {
+        let Some(allowed) = limit.as_ref().map(|most| most()) else {
             return Ok(());
         };
-        if after <= most {
+        let most = allowed.copies;
+        let ignored = |(name, _): &(&String, &IndexMeta)| {
+            allowed.ignores_dots
+                && name.starts_with('.')
+                && !name.starts_with(data_stream::PREFIX)
+                && indices.get(*name).is_none_or(|meta| meta.closed)
+        };
+        let after = after
+            - next
+                .iter()
+                .filter(ignored)
+                .map(|(_, meta)| copies(meta))
+                .sum::<u64>();
+        if after <= most.max(before) {
             return Ok(());
         }
         Err(IndexError::of(
@@ -54,13 +81,15 @@ impl Limit {
 
 /// The shard copies of the open indices: the primaries, the replicas and those that only search, allocated or not.
 fn open_shards(indices: &Indices) -> u64 {
-    indices
-        .values()
-        .filter(|meta| !meta.closed)
-        .map(|meta| {
-            u64::from(meta.settings.number_of_shards).saturating_mul(meta.settings.copies())
-        })
-        .fold(0, u64::saturating_add)
+    indices.values().map(copies).fold(0, u64::saturating_add)
+}
+
+/// The shard copies of an index, none while it is closed.
+fn copies(meta: &IndexMeta) -> u64 {
+    if meta.closed {
+        return 0;
+    }
+    u64::from(meta.settings.number_of_shards).saturating_mul(meta.settings.copies())
 }
 
 #[cfg(test)]

@@ -19,6 +19,7 @@ use crate::{
     cluster_settings::{ADAPTIVE, STRICT_SEARCH},
     nodes::selects_member,
     preference::{Candidate, Only, Pick, Preference},
+    search::shard_count,
     weighted::Shares,
 };
 
@@ -276,6 +277,10 @@ fn plan_to(
             }
         }
         plan.metas.insert(meta.name.clone(), meta);
+    }
+    // Only what reads documents counts as a search.
+    if level.is_some() {
+        shard_count::check(plan.shards())?;
     }
     Ok(plan)
 }

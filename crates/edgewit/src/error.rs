@@ -211,7 +211,12 @@ impl OpenSearchError {
             let shown = match value.parse::<u64>() {
                 _ if *key == "script_stack" => json!([]),
                 // The limits a refused search passed: numbers in OpenSearch.
-                Ok(number) if key.starts_with("bytes_") || *key == "max_buckets" => number.into(),
+                Ok(number)
+                    if key.starts_with("bytes_")
+                        || ["max_buckets", "response_limit"].contains(key) =>
+                {
+                    number.into()
+                }
                 _ => value.as_str().into(),
             };
             cause.insert((*key).into(), shown);
@@ -241,7 +246,7 @@ impl OpenSearchError {
         if let Some(inner) = self.inner() {
             // OpenSearch groups identical shard failures: Edgewit reports the first shard's (ADR 0008).
             cause.remove("index");
-            cause.insert("phase".into(), "query".into());
+            cause.entry("phase").or_insert_with(|| "query".into());
             cause.insert("grouped".into(), true.into());
             // A failure no shard owns, such as a scroll that expired, names shard -1 and no index or node.
             let shard = match &self.index {

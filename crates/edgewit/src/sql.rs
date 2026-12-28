@@ -12,10 +12,11 @@ use axum::{
 };
 use edgewit_core::sql::{
     SqlError, catalog,
+    dsl::MAX_ROWS,
     expression::Dialect,
     format::{self, Format},
-    memory,
-    parser::{self, Statement},
+    limits, memory,
+    parser::{self, Select, Statement},
     rows::Column,
 };
 use serde_json::{Value, json};
@@ -34,6 +35,8 @@ use crate::{
 };
 
 mod cursor;
+
+pub(crate) use cursor::set_keep_alive;
 
 pub(crate) const PARAMS: &[&str] = &["format", "sanitize"];
 
@@ -261,6 +264,16 @@ async fn execute(
             catalog::field_columns(),
             catalog::fields(runner.cluster_name, &listed(statement)?, columns.as_deref()),
         )),
+        // A join is held to its own most rows.
+        Statement::Select(select) if select.tables.is_empty() => {
+            let most = limits::node().rows;
+            let mut select = Select::clone(select);
+            let usual = Some(most).filter(|most| *most > MAX_ROWS);
+            select.limit = select.limit.map(|limit| limit.min(most)).or(usual);
+            let (columns, mut rows) = runner.answer(&select, For::Client).await?;
+            rows.truncate(usize::try_from(most).unwrap_or(usize::MAX));
+            Ok((columns, rows))
+        }
         Statement::Select(select) => runner.answer(select, For::Client).await,
     }
 }

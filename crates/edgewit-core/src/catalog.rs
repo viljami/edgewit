@@ -361,9 +361,9 @@ impl Catalog {
         Ok(result)
     }
 
-    /// Refuses from now on a change after which the open indices have more shard copies than `most` answers then
+    /// Refuses from now on a change after which the open indices have more shard copies than `most` allows then
     /// (ADR 0133), unless it adds none.
-    pub fn limit_shards(&self, most: impl Fn() -> u64 + Send + Sync + 'static) {
+    pub fn limit_shards(&self, most: impl Fn() -> Allowed + Send + Sync + 'static) {
         self.limit.set(Box::new(most));
     }
 
@@ -459,6 +459,7 @@ mod synonyms;
 mod vector_models;
 
 pub(crate) use blocks::check_blocks;
+pub use limit::Allowed;
 use limit::Limit;
 pub use synonyms::Changed;
 use synonyms::Synonyms;

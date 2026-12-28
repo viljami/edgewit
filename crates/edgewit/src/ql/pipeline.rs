@@ -6,7 +6,7 @@ use std::{future::Future, pin::Pin};
 use edgewit_core::{
     mapping::Mappings,
     ppl::{
-        command::Command,
+        command::{Command, Kept as Rows},
         parser::Query,
         plan::{self, Plan, Reading, needed},
         table::Table,
@@ -15,6 +15,7 @@ use edgewit_core::{
         SqlError, catalog, dsl,
         expression::{Context, Dialect},
         grouped::Grouping,
+        limits,
         memory::Kept,
     },
 };
@@ -143,10 +144,17 @@ impl Runner<'_> {
             }
             let of_search = match command {
                 Command::Append(_) | Command::AppendColumns { .. } | Command::Union { .. } => most,
+                // A row is kept or not by whether it meets one of all.
+                Command::Join(join) if !matches!(join.kept, Rows::Matched | Rows::Unmatched) => {
+                    limits::node().join_rows
+                }
                 _ => None,
             };
             for search in command.searches() {
-                let next = self.table(search.clone(), of_search).await?;
+                let mut next = self.table(search.clone(), of_search).await?;
+                if let (Command::Join(_), Some(most)) = (command, of_search) {
+                    next.cut(most);
+                }
                 kept.grew(next.size(), WHAT, Dialect::Ppl)?;
                 found.push(next);
             }

@@ -340,6 +340,10 @@ pub enum Kept {
     Pairs,
     /// Those, and the rows that meet none.
     Left,
+    /// Those of `Pairs`, and the rows of the search that meet none.
+    Right,
+    /// Those of `Pairs`, and the rows of both that meet none.
+    Full,
     /// The rows that meet one, alone.
     Matched,
     /// The rows that meet none.

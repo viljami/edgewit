@@ -36,6 +36,14 @@ impl OpenSearchError {
         }
     }
 
+    /// The error with the extra field `key`.
+    #[must_use]
+    pub(crate) fn with_metadata(mut self, key: &'static str, value: String) -> Self {
+        let detail = self.detail.get_or_insert_with(Box::default);
+        detail.metadata.push((key, value));
+        self
+    }
+
     /// The error with another reason; its cause keeps its own.
     #[must_use]
     pub(crate) fn saying(mut self, reason: String) -> Self {

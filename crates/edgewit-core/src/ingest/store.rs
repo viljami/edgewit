@@ -13,6 +13,7 @@ use serde_json::Value;
 use super::{
     Pipeline,
     geo::{self, Databases},
+    limit,
 };
 use crate::{
     atomic_file,
@@ -75,6 +76,7 @@ impl Pipelines {
     /// Those of [`Pipeline::parse`]; `i_o_exception`.
     pub fn put(&self, id: &str, body: Value) -> Result<(), IndexError> {
         let pipeline = Arc::new(self.parse(id, &body)?);
+        limit::check(&pipeline)?;
         self.change(|map| {
             map.insert(id.to_owned(), Stored { body, pipeline });
             Ok(())

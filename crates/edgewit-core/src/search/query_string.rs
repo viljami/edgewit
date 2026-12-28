@@ -28,6 +28,7 @@ mod comparison;
 mod exists;
 mod expand;
 mod gone;
+pub mod size;
 pub mod syntax;
 
 use expand::Expander;
@@ -246,15 +247,17 @@ fn clauses(expander: &Expander<'_>) -> Result<Vec<(Occur, Node)>, String> {
     let query = expander.query;
     let gone = Gone::new(expander);
     let is_gone: IsGone<'_> = &|field, node| gone.is_gone(field, node);
-    match query.simple {
-        Some(flags) => simple::parse(&query.query, query.default_operator, flags, is_gone).map_err(|_| {
-            format!(
-                "[simple_query_string] query text nests parentheses deeper than the limit of [{}]",
-                simple::MAX_DEPTH
-            )
-        }),
-        None => syntax::parse(&query.query, query.default_operator, is_gone),
-    }
+    let Some(flags) = query.simple else {
+        size::check(&query.query)?;
+        return syntax::parse(&query.query, query.default_operator, is_gone);
+    };
+    let read = simple::parse(&query.query, query.default_operator, flags, is_gone);
+    read.map_err(|_| {
+        format!(
+            "[simple_query_string] query text nests parentheses deeper than the limit of [{}]",
+            simple::MAX_DEPTH
+        )
+    })
 }
 
 /// A query that finds nothing.
@@ -286,6 +289,9 @@ fn unparsed(ctx: &Context<'_>, text: &str, why: String) -> IndexError {
         return shard_error(ctx, format!("{reason}: {why}"));
     }
     let error = shard_error(ctx, reason);
+    if size::is_reason(&why) {
+        return error.with_caused_by(IndexError::parse(why));
+    }
     if why != LEADING_WILDCARD {
         return error;
     }

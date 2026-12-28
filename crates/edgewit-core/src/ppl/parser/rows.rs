@@ -4,11 +4,8 @@
 use super::{Command, Parser, invalid};
 use crate::{
     ppl::command::{Fill, Rex, Totals, Trend},
-    sql::{SqlError, lexer::Token},
+    sql::{SqlError, lexer::Token, limits},
 };
-
-/// The most matches of a `rex` that a group may list (`plugins.ppl.rex.max_match.limit`).
-const MOST_MATCHES: usize = 10;
 
 /// The most rows that a `transpose` may show.
 const MOST_ROWS: u64 = 10_000;
@@ -302,10 +299,11 @@ impl Parser {
 
 /// How many matches `max_match` asks for: 0 is as many as there may be, and a negative one the first.
 fn matches_of(asked: i64) -> Result<usize, SqlError> {
+    let limit = limits::node().matches;
     match usize::try_from(asked) {
-        Ok(0) => Ok(MOST_MATCHES),
-        Ok(most) if most > MOST_MATCHES => Err(invalid(format!(
-            "Rex command max_match value ({most}) exceeds the configured limit ({MOST_MATCHES}). Consider using a smaller \
+        Ok(0) => Ok(limit),
+        Ok(most) if most > limit => Err(invalid(format!(
+            "Rex command max_match value ({most}) exceeds the configured limit ({limit}). Consider using a smaller \
              max_match value or adjust the plugins.ppl.rex.max_match.limit setting."
         ))),
         Ok(most) => Ok(most),

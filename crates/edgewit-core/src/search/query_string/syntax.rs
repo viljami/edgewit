@@ -4,7 +4,10 @@
 //! `fuzzy~` terms (ADR 0080).
 
 pub use super::ast::{IsGone, Node, Occur, Operator};
-use super::ast::{fuzzy, term, unescape, with_boost};
+use super::{
+    ast::{fuzzy, term, unescape, with_boost},
+    size,
+};
 
 mod words;
 
@@ -50,10 +53,6 @@ pub fn parse(
     }
     Ok(clauses)
 }
-
-/// How deep `query_string` groups may nest: OpenSearch's `search.query.max_query_nesting_depth`. A deeper text would
-/// overflow the stack of a recursive parser.
-const MAX_DEPTH: usize = 200;
 
 struct Parser<'a> {
     chars: Vec<char>,
@@ -222,8 +221,8 @@ impl Parser<'_> {
             Some('(') => {
                 self.at += 1;
                 self.depth += 1;
-                if self.depth > MAX_DEPTH {
-                    return Err(too_deep(MAX_DEPTH, self.depth));
+                if self.depth > size::DEEPEST {
+                    return Err(size::too_deep(size::DEEPEST, self.depth));
                 }
                 self.skip_spaces();
                 if self.peek() == Some(')') {
@@ -477,13 +476,4 @@ impl Parser<'_> {
             boost: None,
         })
     }
-}
-
-/// OpenSearch's reason for groups nested `depth` deep where `max_depth` is the most allowed.
-#[must_use]
-fn too_deep(max_depth: usize, depth: usize) -> String {
-    format!(
-        "Query string parenthesis nesting depth exceeds max allowed depth {max_depth} \
-         (search.query.max_query_nesting_depth); actual depth: {depth}"
-    )
 }

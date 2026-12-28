@@ -7,6 +7,7 @@ pub mod attributes;
 pub mod cluster;
 mod columns;
 pub mod count;
+pub(crate) mod limits;
 pub mod list;
 pub mod node_info;
 pub mod paged;
@@ -31,6 +32,7 @@ use axum::{
 };
 use edgewit_core::{catalog::IndexMeta, date_render, engine::Engine};
 
+use self::limits::Table;
 use self::{columns::INDICES, table::Cell};
 use crate::{
     cluster::{Cluster, shards::Figures},
@@ -121,6 +123,7 @@ async fn indices(
     params::boolean(query, "include_unloaded_segments")?;
     let health = params::last(query, "health").map(health).transpose()?;
     let expr = index_options::available_or_none(engine.catalog(), query, &expr, Closed::Kept)?;
+    Table::Indices.check(&engine, &expr)?;
     let mut indices = rows_of(engine, cluster, expr).await?;
     if let Some(health) = health {
         indices.retain(|row| shown_health(row) == health);

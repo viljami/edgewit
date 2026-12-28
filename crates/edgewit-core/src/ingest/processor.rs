@@ -191,6 +191,13 @@ impl<'a> Env<'a> {
     }
 }
 
+impl Processor {
+    /// How many processors it is, with those of its `on_failure`.
+    pub(super) fn count(&self) -> usize {
+        1 + self.on_failure.iter().map(Self::count).sum::<usize>()
+    }
+}
+
 /// The `_ingest` fields set while `on_failure` processors run.
 const FAILURE_FIELDS: [&str; 3] = [
     "on_failure_message",

@@ -213,15 +213,13 @@ impl IndexSettings {
         }
     }
 
-    /// How often the index refreshes (spec §3 D6): `refresh_interval`, `1s` when unset, `None` for `-1` (never).
+    /// How often the index refreshes (spec §3 D6): `refresh_interval`, that of the cluster when unset, `None` for `-1`.
     /// A value it cannot read counts as unset.
     #[must_use]
     pub fn refresh_every(&self) -> Option<Duration> {
-        const DEFAULT: Duration = Duration::from_secs(1);
-        match self.refresh_interval.as_deref() {
-            None => Some(DEFAULT),
-            Some(text) => refresh_interval(REFRESH_INTERVAL, text).unwrap_or(Some(DEFAULT)),
-        }
+        let own = self.refresh_interval.as_deref();
+        own.and_then(|text| refresh_interval(REFRESH_INTERVAL, text).ok())
+            .unwrap_or_else(|| cluster_wide::get().refresh_every)
     }
 
     /// How long a cluster waits for a node that left before it gives the node's replicas to other nodes:
@@ -281,7 +279,9 @@ impl IndexSettings {
                     .map(|value| at_least(PARTITION_SIZE, value, 1))
                     .transpose()?;
             }
-            (REPLICAS, None) => self.number_of_replicas = default.number_of_replicas,
+            (REPLICAS, None) => {
+                self.set(REPLICAS, Some(&cluster_wide::get().replicas.to_string()))?;
+            }
             (REPLICAS, Some(value)) => self.number_of_replicas = at_least(REPLICAS, value, 0)?,
             (search::REPLICAS, value) => {
                 let copies = value.map(|value| at_least(search::REPLICAS, value, 0));
@@ -439,6 +439,7 @@ fn is_default<T: Default + PartialEq>(part: &T) -> bool {
 }
 
 pub mod blocks;
+pub mod cluster_wide;
 pub mod default_fields;
 pub mod defaults;
 pub mod enabled;

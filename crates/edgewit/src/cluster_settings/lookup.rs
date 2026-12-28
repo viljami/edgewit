@@ -5,7 +5,7 @@ use std::sync::PoisonError;
 use serde_json::{Map, Value};
 
 use super::{Store, known::default_of};
-use crate::guards::{self, Guards};
+use crate::guards::{self, Creation, Guards};
 
 /// The setting that limits the shards of the open indices.
 pub(super) const MAX_SHARDS: &str = "cluster.max_shards_per_node";
@@ -49,6 +49,11 @@ impl Store {
             requires_name: on(guards::REQUIRES_NAME),
             read_only: on(guards::READ_ONLY),
             allow_delete: on(guards::ALLOW_DELETE),
+            creation: if on(guards::CREATE_INDEX) {
+                Creation::Blocked
+            } else {
+                Creation::Allowed
+            },
         }
     }
 

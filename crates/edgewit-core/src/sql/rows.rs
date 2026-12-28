@@ -7,6 +7,7 @@ use super::{
     SqlError,
     expression::{Bound, Context, Dialect, Expr, bind},
     kind::Kind,
+    limits,
     parser::{Item, Select},
 };
 use crate::{
@@ -236,7 +237,8 @@ pub(super) fn field_kind(name: &str, mappings: &Mappings) -> Result<FieldType, S
 /// The top-level fields of an index with `mappings` in the order that `*` shows them: the plugin copies its map of them.
 #[must_use]
 pub fn every(mappings: &Mappings) -> Vec<String> {
-    let mut names = hash_order(mappings.properties.keys().cloned().collect());
+    let mut names: Vec<String> = mappings.properties.keys().cloned().collect();
+    names.sort();
     java_hash::in_copy_order(&mut names, String::as_str);
     names
 }
@@ -297,6 +299,13 @@ pub fn value_at<'a>(source: &'a Value, path: &str) -> Option<&'a Value> {
 /// A source value as its column shows it.
 #[must_use]
 pub fn cell(kind: &Kind, value: &Value) -> Value {
+    let is_point = matches!(kind, Kind::Field(FieldType::GeoPoint)) && is_position(value);
+    let is_list = value.is_array() && !matches!(kind, Kind::Parts) && !is_point;
+    let value = if is_list && !limits::node().shows_lists {
+        first(value)
+    } else {
+        value
+    };
     match kind {
         Kind::Field(kind) => field_cell(kind, value),
         Kind::Parts if value.is_object() => json!([value]),
@@ -305,17 +314,19 @@ pub fn cell(kind: &Kind, value: &Value) -> Value {
     }
 }
 
+/// Whether `value` is a point as a list of its numbers.
+fn is_position(value: &Value) -> bool {
+    value.get(0).is_some_and(Value::is_number)
+}
+
 /// A source value of a field of the type `kind`, as a column shows it. Several numbers or texts stay as they were
 /// written.
 pub fn field_cell(kind: &FieldType, value: &Value) -> Value {
     if let Value::Array(items) = value {
-        let is_point = |items: &[Value]| {
-            matches!(kind, FieldType::GeoPoint) && items.first().is_some_and(Value::is_number)
-        };
         match kind {
             _ if items.is_empty() => return Value::Null,
             FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::GeoPoint
-                if !is_point(items) =>
+                if !(matches!(kind, FieldType::GeoPoint) && is_position(value)) =>
             {
                 return items.iter().map(|item| field_cell(kind, item)).collect();
             }
