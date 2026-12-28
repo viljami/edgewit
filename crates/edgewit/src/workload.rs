@@ -1,6 +1,7 @@
 //! Workload management (ADRs 0410 and 0411): searches in groups that share the node, each up to its limits. What a group is, is in
 //! `edgewit-workload`; here are the API ([`api`], [`rules`], [`stats`]), the file and the numbers of the node ([`state`]), who gets
-//! in ([`admission`]) and what the searches cost while they run ([`jobs`]).
+//! in ([`admission`]) and what the searches cost while they run ([`jobs`]). [`pressure`] stops searches on a node that is short
+//! of something, and [`busy`] refuses new work.
 //! <https://docs.opensearch.org/3.10/tuning-your-cluster/availability-and-recovery/workload-management/wlm-feature-overview/>
 
 use axum::http::Method;
@@ -11,6 +12,7 @@ use crate::{documented, state::AppState};
 pub(crate) mod admission;
 pub mod api;
 pub(crate) mod between;
+pub mod busy;
 pub(crate) mod jobs;
 mod permit;
 pub mod pressure;

@@ -40,6 +40,7 @@ use crate::{
     },
     state::AppState,
     tasks::{self, rethrottle},
+    workload::busy,
 };
 
 /// The action of the task a reindex runs as.
@@ -133,6 +134,10 @@ pub async fn post(
             engine.create_index(&engine.new_for_write(&dest, &create)?)?;
         }
         let source = restrictions::targets(&engine, &reader, &request.source)?;
+        // A resize of the cluster goes on.
+        if !request.whole {
+            busy::refuse_search()?;
+        }
         let done = reindex::run(&engine, source, &request, progress, &mut |operations| {
             write(
                 &engine,

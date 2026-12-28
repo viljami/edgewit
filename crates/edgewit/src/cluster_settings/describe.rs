@@ -124,6 +124,7 @@ fn validation(kind: Kind) -> Option<Value> {
         Kind::Bool | Kind::Off => json!({"type": "boolean"}),
         Kind::Int(i32::MIN) => json!({"type": "integer"}),
         Kind::Int(min) => json!({"type": "integer", "min": min.to_string()}),
+        Kind::AtLeast(i64::MIN) => json!({"type": "long"}),
         Kind::AtLeast(min) => json!({"type": "long", "min": min.to_string()}),
         Kind::Between(min, max) => {
             json!({"type": "integer", "min": min.to_string(), "max": max.to_string()})
@@ -147,7 +148,7 @@ fn validation(kind: Kind) -> Option<Value> {
         | Kind::Window
         | Kind::Idle
         | Kind::AboveZero(_)
-        | Kind::PressureMode
+        | Kind::Mode(_)
         | Kind::WorkloadMode => return None,
     })
 }

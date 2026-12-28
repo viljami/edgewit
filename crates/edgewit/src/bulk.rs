@@ -36,6 +36,7 @@ use crate::{
         batch::{Batch, Place, has_failed, in_order},
     },
     params, render,
+    workload::busy,
 };
 
 /// A batch is written once it holds this many operations or source bytes, whichever comes first.
@@ -377,6 +378,7 @@ async fn write(
         let written = written(&engine, batch, refresh, &|meta, shard| {
             if !replay {
                 meta.settings.followed(&meta.name)?;
+                busy::refuse_write()?;
             }
             active.wait(meta, shard)
         })?;

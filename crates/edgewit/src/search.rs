@@ -27,7 +27,7 @@ use crate::{
     state::AppState,
 };
 use prepared::Prepared;
-pub(crate) use waiting::{listening, refusable, searching};
+pub(crate) use waiting::{continuing, listening, refusable, searching};
 
 /// The URL parameters `_search` takes besides the global ones.
 const SEARCH_PARAMS: &[&str] = &[

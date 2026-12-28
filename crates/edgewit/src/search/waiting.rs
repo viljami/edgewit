@@ -11,7 +11,10 @@ use tokio::task::JoinError;
 use super::pool::{self, Refused, Slot};
 use crate::{
     error::OpenSearchError,
-    workload::jobs::{self, Started},
+    workload::{
+        busy,
+        jobs::{self, Started},
+    },
 };
 
 /// Tells the search to stop when it is dropped.
@@ -50,8 +53,21 @@ pub(crate) async fn searching<T: Send + 'static>(
 ///
 /// # Errors
 ///
-/// OpenSearch's 429 when they do.
+/// OpenSearch's 429 when they do, or when the node is too busy for more.
 pub(crate) async fn refusable<T: Send + 'static>(
+    indices: &str,
+    search: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, OpenSearchError> {
+    busy::refuse_search()?;
+    continuing(indices, search).await
+}
+
+/// [`refusable`] for what goes on with a search that the node let in before: a busy node does not refuse it.
+///
+/// # Errors
+///
+/// OpenSearch's 429 when too many others wait already.
+pub(crate) async fn continuing<T: Send + 'static>(
     indices: &str,
     search: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, OpenSearchError> {

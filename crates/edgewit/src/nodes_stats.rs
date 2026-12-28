@@ -16,7 +16,7 @@ use axum::{
 use edgewit_core::{breaker, engine::Engine, error::IndexError, index_stats, units::bytes_text};
 use serde_json::{Map, Value, json};
 
-use crate::{node::Node, nodes, rollups::answer, search::pool};
+use crate::{node::Node, nodes, rollups::answer, search::pool, workload::busy};
 
 pub mod system;
 
@@ -336,6 +336,12 @@ pub(crate) fn stats(
     }
     if metrics.contains(&"search_backpressure") {
         out["search_backpressure"] = crate::workload::pressure::stats(node);
+    }
+    if metrics.contains(&"admission_control") {
+        out["admission_control"] = busy::stats();
+    }
+    if metrics.contains(&"resource_usage_stats") {
+        out["resource_usage_stats"] = busy::usage_stats(&node.id);
     }
     if metrics.contains(&"file_cache") && node.roles.iter().any(|role| role == "warm") {
         out["aggregate_file_cache"] = crate::searchable::file_cache(engine.cache_stats());

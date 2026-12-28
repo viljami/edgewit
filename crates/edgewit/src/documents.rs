@@ -30,6 +30,7 @@ use crate::{
     indices::{blocking, reject_path},
     ingest::Ingest,
     params, render,
+    workload::busy,
 };
 
 /// The parameters of every write besides the global ones.
@@ -282,6 +283,7 @@ pub async fn delete(
         meta.settings.followed(&meta.name)?;
         check_write(&meta, &index, Op::Change)?;
         meta.settings.allow(&meta.name, Level::Delete)?;
+        busy::refuse_write()?;
         active.wait(&meta, &shard)?;
         let delete = condition.guard(
             &meta,

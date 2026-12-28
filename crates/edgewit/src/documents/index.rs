@@ -38,6 +38,7 @@ use crate::{
         batch::{Batch, result, unconditional},
     },
     params, render,
+    workload::busy,
 };
 
 /// An index request as the handlers receive it.
@@ -216,6 +217,7 @@ pub(super) async fn run(
             Ready::Split(batch) => {
                 let mut items = crate::bulk::written(&engine, batch, refresh, &|meta, shard| {
                     meta.settings.followed(&meta.name)?;
+                    busy::refuse_write()?;
                     asked.active.wait(meta, shard)
                 })?;
                 return Ok(Indexed::Split(items.pop().unwrap_or_default()));
@@ -229,6 +231,7 @@ pub(super) async fn run(
         check_write(&meta, &index, mode.op(&condition))?;
         meta.settings.allow(&meta.name, Level::Write)?;
         meta.settings.followed(&meta.name)?;
+        busy::refuse_write()?;
         let fields = document::parse(source.as_bytes())?;
         let by = of_document(&meta, &index, routing.as_deref())?;
         let routed = Routed::By(by.as_deref());
