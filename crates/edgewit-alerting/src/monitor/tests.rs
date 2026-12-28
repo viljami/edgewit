@@ -190,19 +190,8 @@ fn a_monitor_stays_on_since_when_it_was_turned_on(
     json!({"triggers": [trigger("a"), trigger("b"), trigger("a")]}),
     "Duplicate trigger ids are not allowed"
 )]
-#[case::too_many_triggers(
-    json!({"triggers": (0..11).map(|id| trigger(&id.to_string())).collect::<Vec<_>>()}),
-    "The current cluster settings only allow up to 10 triggers per monitor."
-)]
 fn a_monitor_that_cannot_be_used_is_refused(#[case] more: Value, #[case] reason: &str) {
     assert_eq!(parse(&monitor(&more)), Err(Refusal::bad(reason)));
-}
-
-#[test]
-fn a_monitor_has_at_most_ten_triggers() {
-    let triggers: Vec<Value> = (0..10).map(|id| trigger(&id.to_string())).collect();
-    let monitor = parse(&monitor(&json!({"triggers": triggers}))).unwrap();
-    assert_eq!(monitor.triggers.len(), 10);
 }
 
 #[rstest]

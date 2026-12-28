@@ -36,6 +36,10 @@ fn app() -> Router {
             post(|body: Bytes| async move { body.len().to_string() }),
         )
         .route("/streamed", post(streamed))
+        .route(
+            "/mail",
+            post(|_: Bytes| async { (StatusCode::PAYLOAD_TOO_LARGE, "the mail is too long") }),
+        )
         .layer(axum::extract::DefaultBodyLimit::disable());
     limit_body(router, MAX)
 }
@@ -79,6 +83,18 @@ async fn a_body_over_the_limit_gets_413_without_a_body(
 ) {
     let (status, body) = send(path, 1025, declared).await;
 
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert!(body.is_empty(), "{body:?}");
+}
+
+/// The request fits: what is too large is something else.
+#[tokio::test]
+async fn another_413_says_why() {
+    let (status, body) = send("/mail", 1024, true).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(body, "the mail is too long");
+
+    let (status, body) = send("/mail", 1025, false).await;
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     assert!(body.is_empty(), "{body:?}");
 }
