@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     jobs::Jobs,
+    pressure::Pressure,
     tally::{Counts, Tally},
 };
 use crate::cluster::Cluster;
@@ -41,6 +42,7 @@ pub struct Workload {
     changing: Mutex<()>,
     tallies: Mutex<HashMap<String, Arc<Tally>>>,
     pub(super) jobs: Mutex<Jobs>,
+    pub(super) pressure: Mutex<Pressure>,
     /// The searches that this node let in, by who shares their limit on each node.
     pub(super) here: Mutex<Permits>,
     /// The searches of the cluster whose shared limit this node counts.

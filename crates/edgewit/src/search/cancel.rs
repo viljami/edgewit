@@ -14,7 +14,7 @@ use edgewit_core::{
 };
 use serde_json::Value;
 
-use crate::{error::OpenSearchError, params, tasks::search::BY_REQUEST};
+use crate::{error::OpenSearchError, params};
 
 /// The URL parameter, and the key in a header.
 pub(crate) const PARAM: &str = "cancel_after_time_interval";
@@ -59,9 +59,9 @@ pub(crate) fn expired(limit: Duration, index: &str) -> IndexError {
     cancelled(reason, index)
 }
 
-/// The error of a search of `index` that somebody stopped.
-pub(crate) fn by_request(index: &str) -> IndexError {
-    cancelled(format!("cancelled task with reason: {BY_REQUEST}"), index)
+/// The error of a search of `index` that was stopped because of `reason`.
+pub(crate) fn because(reason: &str, index: &str) -> IndexError {
+    cancelled(format!("cancelled task with reason: {reason}"), index)
 }
 
 fn cancelled(reason: String, index: &str) -> IndexError {

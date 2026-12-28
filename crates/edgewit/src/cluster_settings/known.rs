@@ -3,7 +3,8 @@
 use edgewit_alerting::limits as alerting;
 use edgewit_cluster::state::{disk::Watermark, enable, limit};
 use edgewit_core::{
-    ingest, ism::rules, java_number, java_regex::JavaRegex, setting, settings::slow_logs, units,
+    aggs::render::java_double, ingest, ism::rules, java_number, java_regex::JavaRegex, setting,
+    settings::slow_logs, units,
 };
 
 use super::{
@@ -32,7 +33,7 @@ use crate::{
     relevance::settings as relevance,
     search::{cancel, phases, pool, rolled_up, shard_count, timeout, whole},
     shard_limit,
-    workload::settings as workload,
+    workload::{pressure::settings as pressure, settings as workload},
 };
 
 /// How a setting's value is checked.
@@ -79,6 +80,12 @@ pub(super) enum Kind {
     Idle,
     /// The mode of the workload groups.
     WorkloadMode,
+    /// Whether search backpressure stops searches.
+    PressureMode,
+    /// A number above zero, up to this.
+    AboveZero(f64),
+    /// A share of a whole: a number from zero to one.
+    Share,
     /// The part of a group's limit, from zero to this, at which something happens.
     Threshold(f64),
     /// A share of the node's memory (`60%`) or a byte size (ADR 0103).
@@ -349,6 +356,35 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (workload::CPU_CANCELLATION, Kind::Threshold(0.95), "0.9"),
     (workload::MEMORY_REJECTION, Kind::Threshold(0.9), "0.8"),
     (workload::MEMORY_CANCELLATION, Kind::Threshold(0.95), "0.9"),
+    (pressure::MODE, Kind::PressureMode, "monitor_only"),
+    (pressure::CPU, Kind::Share, "0.9"),
+    (pressure::MEMORY, Kind::Share, "0.7"),
+    (pressure::BREACHES, Kind::Int(1), "3"),
+    (pressure::OLD_RATIO, Kind::AboveZero(1.0), "0.1"),
+    (pressure::OLD_RATE, Kind::AboveZero(f64::INFINITY), "0.003"),
+    (pressure::OLD_BURST, Kind::Double(1.0), "10.0"),
+    (pressure::WHOLE.ratio, Kind::AboveZero(1.0), "0.1"),
+    (
+        pressure::WHOLE.rate,
+        Kind::AboveZero(f64::INFINITY),
+        "0.003",
+    ),
+    (pressure::WHOLE.burst, Kind::Double(1.0), "5.0"),
+    (pressure::WHOLE.all, Kind::Share, "0.05"),
+    (pressure::WHOLE.cpu, Kind::AtLeast(0), "30000"),
+    (pressure::WHOLE.elapsed, Kind::AtLeast(0), "45000"),
+    (pressure::WHOLE.memory, Kind::Share, "0.02"),
+    (pressure::WHOLE.variance, Kind::Double(0.0), "2.0"),
+    (pressure::WHOLE.window, Kind::Int(1), "100"),
+    (pressure::PART.ratio, Kind::AboveZero(1.0), "0.1"),
+    (pressure::PART.rate, Kind::AboveZero(f64::INFINITY), "0.003"),
+    (pressure::PART.burst, Kind::Double(1.0), "10.0"),
+    (pressure::PART.all, Kind::Share, "0.05"),
+    (pressure::PART.cpu, Kind::AtLeast(0), "15000"),
+    (pressure::PART.elapsed, Kind::AtLeast(0), "30000"),
+    (pressure::PART.memory, Kind::Share, "0.005"),
+    (pressure::PART.variance, Kind::Double(0.0), "2.0"),
+    (pressure::PART.window, Kind::Int(1), "100"),
 ];
 
 /// How fast OpenSearch copies a shard to another node. Edgewit refuses it (ADR 0133).
@@ -374,13 +410,8 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         Kind::Level => Ok(slow_logs::check_level(text)?),
         Kind::AtLeast(min) => Ok(setting::whole(name, text, min, i64::MAX).map(|_| ())?),
         Kind::Between(min, max) => Ok(setting::whole(name, text, min, max).map(|_| ())?),
-        Kind::Double(min) => match java_number::parse_double(text) {
-            None => Err(setting::unreadable(name, text).into()),
-            Some(number) if number < min => refused(format!(
-                "Failed to parse value [{text}] for setting [{name}] must be >= {min:?}"
-            )),
-            Some(_) => Ok(()),
-        },
+        Kind::Double(min) => check_double(name, text, (min, f64::MAX)),
+        Kind::Share => check_double(name, text, (0.0, 1.0)),
         // OpenSearch names the setting without `cluster.routing.` and the value in upper case.
         Kind::OneOf(words) if !words.contains(&text.to_ascii_lowercase().as_str()) => {
             refused(format!(
@@ -407,11 +438,29 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         Kind::Window => insights::check_window(name, text),
         Kind::Idle => insights::check_idle(name, text),
         Kind::WorkloadMode => workload::check_mode(text),
-        Kind::Threshold(most) => match java_number::parse_double(text) {
-            Some(number) => workload::check_threshold(name, number, most),
-            None => Err(setting::unreadable(name, text).into()),
-        },
+        Kind::PressureMode => pressure::check_mode(text),
+        Kind::Threshold(most) => workload::check_threshold(name, double(name, text)?, most),
+        Kind::AboveZero(most) => pressure::check_above_zero(name, double(name, text)?, most),
         Kind::AutoCreate => auto_create::check(text).or_else(refused),
         _ => Ok(()),
     }
+}
+
+/// The number that `text` is.
+fn double(name: &str, text: &str) -> Result<f64, OpenSearchError> {
+    java_number::parse_double(text).ok_or_else(|| setting::unreadable(name, text).into())
+}
+
+/// Refuses a number under or over its limits.
+fn check_double(name: &str, text: &str, (min, max): (f64, f64)) -> Result<(), OpenSearchError> {
+    let number = double(name, text)?;
+    let limit = if number < min {
+        format!(">= {min:?}")
+    } else if number > max {
+        format!("<= {}", java_double(max))
+    } else {
+        return Ok(());
+    };
+    let reason = format!("Failed to parse value [{text}] for setting [{name}] must be {limit}");
+    Err(OpenSearchError::illegal_argument(reason))
 }

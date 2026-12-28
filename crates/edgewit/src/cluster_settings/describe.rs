@@ -129,6 +129,7 @@ fn validation(kind: Kind) -> Option<Value> {
             json!({"type": "integer", "min": min.to_string(), "max": max.to_string()})
         }
         Kind::Double(min) => json!({"type": "double", "min": format!("{min:?}")}),
+        Kind::Share => json!({"type": "double", "min": "0.0", "max": "1.0"}),
         Kind::Length => json!({"type": "time", "min": "0ms"}),
         Kind::Memory => json!({"type": "memory_size", "min": "0%", "max": "100%"}),
         Kind::OneOf(_)
@@ -145,6 +146,8 @@ fn validation(kind: Kind) -> Option<Value> {
         | Kind::Watermark
         | Kind::Window
         | Kind::Idle
+        | Kind::AboveZero(_)
+        | Kind::PressureMode
         | Kind::WorkloadMode => return None,
     })
 }

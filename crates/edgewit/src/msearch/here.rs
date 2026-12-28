@@ -20,7 +20,8 @@ use crate::{
     preference::Only,
     search::{Searched, answer, cancel, options, rolled_up, searching},
     security::restrictions::Reader,
-    workload::{admission::Joined, jobs},
+    tasks::search::BY_REQUEST,
+    workload::{admission::Joined, jobs, pressure::Whole},
 };
 
 /// The searches of one group, with their places in the request.
@@ -90,7 +91,7 @@ fn one(
     let asked = Arc::new(Asked::new(&item.index, &item.parsed, &item.raw));
     let signal = Signal::inner();
     let stop = signal.clone();
-    let _listed = item.joined.list(&asked, move || stop.stop());
+    let listed = item.joined.list(&asked, move || stop.stop());
     let before = meter::so_far();
     let searched = Searched {
         index: &index,
@@ -109,7 +110,8 @@ fn one(
     let is_cancelled = found.is_err() && signal.is_stopped();
     let found = found.map_err(|error| {
         OpenSearchError::from(if is_cancelled {
-            cancel::by_request(&index)
+            let reason = listed.as_ref().and_then(Whole::reason);
+            cancel::because(reason.as_deref().unwrap_or(BY_REQUEST), &index)
         } else {
             error
         })
