@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [26.1.1](https://github.com/viljami/edgewit/compare/v26.1.0...v26.1.1) - 2026-12-28
+
+### Fixed
+
+- a replica that indexed writes itself takes its primary's segments
+- a server that stops no longer crashes when a scheduler was about to run
+
 ## [26.1.0](https://github.com/viljami/edgewit/compare/v26.0.1...v26.1.0) - 2026-12-28
 
 ### Added
