@@ -131,7 +131,7 @@ curl -X PUT localhost:9200/_wlm/workload_group/reports -H 'content-type: applica
 
 ## Stop searches when the node is busy
 
-You need no groups to protect a node from a search that never ends. Search backpressure (vNEXT) watches all searches without a
+You need no groups to protect a node from a search that never ends. Search backpressure (28.3.0) watches all searches without a
 group. Turn it on:
 
 ```bash
@@ -204,7 +204,7 @@ again with the node. A search counts once as a whole and once for the part of ea
 | `node.workload_group.max_count` | `100` | How many groups there may be |
 | `wlm.autotagging.max_rules` | `200` | How many rules there may be, from 10 to 500 |
 
-For [searches without a group](#stop-searches-when-the-node-is-busy) (vNEXT), where `*` is `search_task` for whole searches
+For [searches without a group](#stop-searches-when-the-node-is-busy) (28.3.0), where `*` is `search_task` for whole searches
 and `search_shard_task` for the part of one node:
 
 | Setting `search_backpressure.…` | Default | What it does |

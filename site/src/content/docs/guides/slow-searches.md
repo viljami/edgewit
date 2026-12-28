@@ -22,7 +22,7 @@ curl 'localhost:9200/shop/_search?filter_path=profile' -H 'content-type: applica
 
 A search that is slow because it reads a lot can [run while you do something else](../long-searches/), and a group for it keeps it from
 [slowing down the others](../sharing-a-node/) (25.8.0). A busy node can
-[stop the longest ones itself](../sharing-a-node/#stop-searches-when-the-node-is-busy) (vNEXT).
+[stop the longest ones itself](../sharing-a-node/#stop-searches-when-the-node-is-busy) (28.3.0).
 
 ## Find the searches that cost most
 
