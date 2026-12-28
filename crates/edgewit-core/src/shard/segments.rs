@@ -23,15 +23,20 @@ mod mirror;
 impl Shard {
     /// Makes this copy take its primary's segments (`true`, a replica of an index with segment replication) or index
     /// every write itself (`false`, a primary or a replica with document replication). A copy that stops following
-    /// indexes the writes it held first, so a new primary searches every acknowledged write at its next refresh.
+    /// indexes the writes it held first, so a new primary searches every acknowledged write at its next refresh. One
+    /// that starts to follow commits the writes it indexed first: it commits none later, and takes no segments before.
     ///
     /// # Errors
     ///
-    /// Indexing the held writes fails.
+    /// Indexing the held writes, or committing the indexed ones, fails.
     pub fn follow(&self, follows: bool) -> io::Result<()> {
         let mut inner = self.lock();
         if inner.follows == follows {
             return Ok(());
+        }
+        if follows {
+            inner.commit()?;
+            inner.segments_of = None;
         }
         inner.follows = follows;
         if follows || inner.discarded {

@@ -96,7 +96,11 @@ pub fn published(cluster: &Arc<Cluster>, uuid: &str, shard: u32) {
 /// As [`fetch`].
 pub fn follow(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Result<(), String> {
     cluster.lags.told(uuid, shard);
-    fetch(cluster, engine, uuid, shard)
+    fetch(cluster, engine, uuid, shard).inspect_err(|err| {
+        tracing::info!(
+            "the replica of [{uuid}][{shard}] here did not copy the new segments: {err}"
+        );
+    })
 }
 
 /// Copies the last commit of the primary of shard `shard` of index `uuid` to this node's replica, which follows it.
