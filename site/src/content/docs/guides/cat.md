@@ -24,12 +24,12 @@ Every one of them takes:
 | `h=index,dc,creation*` | these columns: by name, short name or `*` pattern |
 | `s=ss:desc,index` | sort by the first, then by the next. Sizes, counts and times sort by value: `9.6kb` comes before `11.6kb` |
 | `help` | the columns, their short names and what they mean, in place of the table |
-| `limit=10` | the first ten rows after sorting (vNEXT) |
+| `limit=10` | the first ten rows after sorting (27.0.0) |
 | `format=json` | the rows as JSON, for a program |
-| `format=yaml` | the rows as [YAML](#answers-in-yaml) (vNEXT) |
+| `format=yaml` | the rows as [YAML](#answers-in-yaml) (27.0.0) |
 
 `bytes=mb` and `time=s` show sizes and times in one unit, on the APIs that have any. `_cat/indices?health=red` lists the red indices
-alone, and `_cat/health?ts=false` leaves out the time (both vNEXT).
+alone, and `_cat/health?ts=false` leaves out the time (both 27.0.0).
 
 ## Which columns are there
 
@@ -53,12 +53,12 @@ Some columns are shown only when `h` names them: `creation.date` and `creation.d
 `_cat/nodes` and `_cat/shards`.
 
 OpenSearch has more columns, such as those about its caches and its JVM. A column that does not exist is left out of the table, as in
-OpenSearch (vNEXT; a 400 before). A script that takes a table apart by position should ask for `format=json`, where each value has its
+OpenSearch (27.0.0; a 400 before). A script that takes a table apart by position should ask for `format=json`, where each value has its
 name.
 
 ## Answers in YAML
 
-`format=yaml`, or the header `Accept: application/yaml`, gives any answer in YAML, not only a table (vNEXT):
+`format=yaml`, or the header `Accept: application/yaml`, gives any answer in YAML, not only a table (27.0.0):
 
 ```sh
 curl 'localhost:9200/_cat/indices?h=index,dc&s=index&limit=2&format=yaml'

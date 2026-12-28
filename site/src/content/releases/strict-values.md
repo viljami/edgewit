@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 27.0.0
 ---
 
 **Breaking:** a value that OpenSearch refuses in the URL is a 400, such as `timeout=x`, `slices=0` or `df` without `q`, also where it changes nothing.

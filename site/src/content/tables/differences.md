@@ -222,7 +222,7 @@
 
 | `_cluster/stats` | JVM, network and cache sections | left out, as Edgewit has neither a JVM nor those caches; `packaging_types` is `edgewit` (7.7.0) |
 
-| `_cat` APIs | dozens of cache, merge and JVM columns; a column in `h` that does not exist is left out | the columns `help` lists; any other in `h` is left out too (vNEXT); JVM gauges in `_cat/nodes` are `-` |
+| `_cat` APIs | dozens of cache, merge and JVM columns; a column in `h` that does not exist is left out | the columns `help` lists; any other in `h` is left out too (27.0.0); JVM gauges in `_cat/nodes` are `-` |
 
 | `_nodes/hot_threads` | Java threads with their stack traces, by time on the processor, waiting or blocked | the threads of the operating system by time on the processor, without stack traces; `type` `wait` or `block` is a 400 (25.4.0) |
 
@@ -264,7 +264,7 @@
 
 | "did you mean" for a parameter in the URL | suggests what the route has read so far, such as `format` for `formt` anywhere | suggests what the route takes (19.5.0) |
 
-| `format` | `yaml`, `cbor` and `smile`, in the order of the fields as they were written | `yaml` (vNEXT), with the fields in the order of the alphabet, as in Edgewit's JSON; `cbor` and `smile` are a 400 |
+| `format` | `yaml`, `cbor` and `smile`, in the order of the fields as they were written | `yaml` (27.0.0), with the fields in the order of the alphabet, as in Edgewit's JSON; `cbor` and `smile` are a 400 |
 
 | `<` and `>` in the URL | taken as they are, as in `wait_for_nodes=>=3` | a 400 unless written as `%3C` and `%3E`; `ge(3)` works |
 
