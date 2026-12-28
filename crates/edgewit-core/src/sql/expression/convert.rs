@@ -97,10 +97,10 @@ fn parsed<T: Into<Val>>(context: &Context, text: &str, number: Option<T>) -> Res
 
 /// Java's error for text that reads as no number.
 pub fn not_a_number(text: &str) -> Bad {
-    Bad {
-        kind: "NumberFormatException",
-        message: format!("For input string: \"{text}\""),
-    }
+    Bad::of(
+        "NumberFormatException",
+        format!("For input string: \"{text}\""),
+    )
 }
 
 #[cfg(test)]

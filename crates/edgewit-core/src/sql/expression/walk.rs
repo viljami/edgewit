@@ -18,6 +18,7 @@ impl Expr {
             | Self::IsNull(inner)
             | Self::Cast(inner, _)
             | Self::Span(inner, _)
+            | Self::Lambda(_, inner)
             | Self::Interval(inner, _) => vec![inner],
             Self::Arith(_, left, right)
             | Self::Compare(_, left, right)
@@ -54,6 +55,12 @@ impl Expr {
         match self {
             Self::Field(name) => names.push(name.clone()),
             Self::Highlight(_) => names.push(HIGHLIGHTED.to_owned()),
+            Self::Lambda(own, inner) => {
+                let mut read = Vec::new();
+                inner.fields(&mut read);
+                names.extend(read.into_iter().filter(|name| !own.contains(name)));
+                return;
+            }
             _ => {}
         }
         for inner in self.inner() {
@@ -139,6 +146,11 @@ impl Expr {
             Self::Not(inner) => Self::Not(boxed(inner)),
             Self::IsNull(inner) => Self::IsNull(boxed(inner)),
             Self::Cast(inner, name) => Self::Cast(boxed(inner), name.clone()),
+            Self::Lambda(own, inner) => {
+                let is_own = |part: &Self| matches!(part, Self::Field(name) if own.contains(name));
+                let inner = inner.replaced(&|part| other(part).filter(|_| !is_own(part)));
+                Self::Lambda(own.clone(), Box::new(inner))
+            }
             Self::Span(inner, step) => Self::Span(boxed(inner), step.clone()),
             Self::Interval(inner, unit) => Self::Interval(boxed(inner), *unit),
             Self::Arith(op, left, right) => Self::Arith(*op, boxed(left), boxed(right)),

@@ -19,8 +19,8 @@ pub enum Token {
 }
 
 const SYMBOLS: &[&str] = &[
-    "<>", "!=", "<=", ">=", "==", "=", "<", ">", "(", ")", ",", "*", ";", "|", "+", "-", "/", "%",
-    "[", "]", "^",
+    "<>", "!=", "<=", ">=", "==", "->", "=", "<", ">", "(", ")", ",", "*", ";", "|", "+", "-", "/",
+    "%", "[", "]", "^",
 ];
 
 /// The tokens of `sql`, each with its position. A name holds `%` only in `SHOW` and `DESCRIBE`, whose patterns are

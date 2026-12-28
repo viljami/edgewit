@@ -6,11 +6,13 @@ use serde_json::{Map, Value};
 
 use super::{Table, column};
 use crate::{
+    breaker,
     mapping::FieldType,
     sql::{
         SqlError,
         expression::{Context, Dialect, Expr},
         grouped::{self, Grouping, Groups},
+        memory::{self, Kept},
         parser::Select,
     },
 };
@@ -34,8 +36,10 @@ impl Table {
     /// in OpenSearch.
     pub(super) fn eval(mut self, assignments: &[(String, Expr)]) -> Result<Self, SqlError> {
         let context = Context::new(Dialect::Ppl);
+        let mut kept = Kept::default();
         for (name, expr) in assignments {
             let bound = self.bound(expr)?;
+            memory::check(Dialect::Ppl)?;
             for row in &mut self.rows {
                 let field = |field: &str| row.get(field).cloned().unwrap_or(Value::Null);
                 let value = match expr {
@@ -43,6 +47,7 @@ impl Table {
                     Expr::Field(from) => field(from),
                     _ => bound.evaluate(&context, &field)?,
                 };
+                kept.grew(breaker::size_of(&value), "eval", Dialect::Ppl)?;
                 row.insert(name.clone(), value);
             }
             self.set(name, bound.kind.clone());

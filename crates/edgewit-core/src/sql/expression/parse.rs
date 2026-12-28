@@ -11,6 +11,7 @@ use crate::sql::{
 
 mod aggregate;
 mod full_text;
+mod lambda;
 mod special;
 
 /// The functions that are no entry of a signature table.
@@ -24,6 +25,19 @@ const CHOICES: &[&str] = &[
     "typeof",
     "like",
     "regexp",
+    "ilike",
+];
+
+/// The functions of PPL whose types follow from those of the values of a list.
+const LISTS: &[&str] = &[
+    "array",
+    "mvappend",
+    "mvmap",
+    "transform",
+    "filter",
+    "exists",
+    "forall",
+    "reduce",
 ];
 
 /// Reads an expression from `tokens` at `at`, and moves `at` past it. Names `reserved` says are keywords end it.
@@ -172,6 +186,7 @@ impl Reader<'_> {
                 .iter()
                 .any(|word| self.is_word(1, word));
         self.at += usize::from(negated);
+        let is_ppl = self.dialect == Dialect::Ppl;
         let left = Box::new(left);
         let asked = if self.is_word(0, "IN") && matches!(self.after(1), Some(Token::Symbol("("))) {
             self.at += 1;
@@ -185,7 +200,7 @@ impl Reader<'_> {
             let low = self.additive()?;
             self.word("AND")?;
             Expr::Between(left, Box::new(low), Box::new(self.additive()?))
-        } else if self.take_word("LIKE") {
+        } else if self.take_word("LIKE") || (is_ppl && !negated && self.take_word("ILIKE")) {
             Expr::Like(left, Box::new(self.additive()?))
         } else if self.is_word(0, "REGEXP") && matches!(self.after(1), Some(Token::Text(_))) {
             self.at += 1;
@@ -321,22 +336,32 @@ impl Reader<'_> {
     /// A call of the function `word`, which `(` follows.
     fn call(&mut self, word: &str) -> Result<Expr, usize> {
         let name = word.to_ascii_lowercase();
-        let known = CHOICES.contains(&name.as_str()) || Function::named(&name).is_some();
-        if self.dialect == Dialect::Ppl && !known {
+        let is_ppl = self.dialect == Dialect::Ppl;
+        let known = CHOICES.contains(&name.as_str())
+            || Function::named(&name, self.dialect).is_some()
+            || (is_ppl && LISTS.contains(&name.as_str()));
+        if is_ppl && !known {
             return Err(self.at + 1);
         }
         self.at += 2;
-        let mut args = self.arguments()?;
+        if is_ppl && name == "mvmap" {
+            return self.mvmap(name);
+        }
+        let mut args = if is_ppl && LISTS.contains(&name.as_str()) {
+            self.with_lambdas()?
+        } else {
+            self.arguments()?
+        };
         // `like(a, 'p%')` is `a LIKE 'p%'`.
-        if matches!(name.as_str(), "like" | "regexp")
+        if matches!(name.as_str(), "like" | "ilike" | "regexp")
             && args.len() == 2
             && let (Some(pattern), Some(value)) = (args.pop(), args.pop())
         {
             let (value, pattern) = (Box::new(value), Box::new(pattern));
-            return Ok(if name == "like" {
-                Expr::Like(value, pattern)
-            } else {
+            return Ok(if name == "regexp" {
                 Expr::Regexp(value, pattern)
+            } else {
+                Expr::Like(value, pattern)
             });
         }
         Ok(Expr::Call(name, args))

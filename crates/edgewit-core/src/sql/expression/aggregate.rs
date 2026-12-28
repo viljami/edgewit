@@ -225,7 +225,7 @@ impl Function {
             | Self::Last
             | Self::Earliest
             | Self::Latest => of.clone(),
-            Self::List | Self::Values => Kind::Array,
+            Self::List | Self::Values => Kind::list(FieldType::Keyword),
         })
     }
 }

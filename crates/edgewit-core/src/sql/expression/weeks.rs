@@ -13,10 +13,10 @@ fn mode(mode: i64) -> Result<(bool, i64), Bad> {
         4 | 6 => (false, 4),
         5 | 7 => (true, 7),
         _ => {
-            return Err(Bad {
-                kind: "SemanticCheckException",
-                message: format!("mode:{mode} is invalid, please use mode value between 0-7"),
-            });
+            return Err(Bad::of(
+                "SemanticCheckException",
+                format!("mode:{mode} is invalid, please use mode value between 0-7"),
+            ));
         }
     })
 }

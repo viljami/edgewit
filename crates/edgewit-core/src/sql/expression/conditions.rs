@@ -3,12 +3,16 @@
 use super::{Dialect, eval::Bad, value::Val};
 use crate::java_regex::JavaRegex;
 
-/// Whether `text` matches a `LIKE` pattern, in any case: `%` is any run, `_` one character, and either stands for
-/// itself after a `\`.
+/// Whether `text` matches a `LIKE` pattern, in any case.
 pub fn like(text: &str, pattern: &str) -> bool {
-    let text: Vec<char> = text.to_lowercase().chars().collect();
+    like_exactly(&text.to_lowercase(), &pattern.to_lowercase())
+}
+
+/// Whether `text` matches a `LIKE` pattern: `%` is any run, `_` one character, and either stands for itself after a `\`.
+pub fn like_exactly(text: &str, pattern: &str) -> bool {
+    let text: Vec<char> = text.chars().collect();
     let mut wanted = Vec::new();
-    let mut chars = pattern.chars().flat_map(char::to_lowercase);
+    let mut chars = pattern.chars();
     while let Some(c) = chars.next() {
         wanted.push(match c {
             '%' => Wanted::Run,
@@ -77,10 +81,7 @@ impl Pattern {
         };
         match regex {
             Ok(regex) => Ok(Self { regex, dialect }),
-            Err(error) => Err(Bad {
-                kind: "PatternSyntaxException",
-                message: error.reason,
-            }),
+            Err(error) => Err(Bad::of("PatternSyntaxException", error.reason)),
         }
     }
 

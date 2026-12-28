@@ -82,7 +82,12 @@ impl Table {
                 rows.push(row);
             }
         }
-        let kind = kind_of(rows.iter().filter_map(|row| row.get(name)));
+        let kind = match kind.element() {
+            Kind::Undefined | Kind::Field(FieldType::Object(_)) => {
+                kind_of(rows.iter().filter_map(|row| row.get(name)))
+            }
+            kind => kind,
+        };
         self.rows = rows;
         if field != name {
             for fields in [&mut self.columns, &mut self.available] {
@@ -153,7 +158,8 @@ impl Table {
     /// One row for those that are the same but for the values of `field`, with a list of these, in the order of the others'
     /// values.
     pub(super) fn combine(mut self, field: &str) -> Result<Self, SqlError> {
-        if self.field(field)?.kind.core() == "ARRAY" {
+        let kind = self.field(field)?.kind;
+        if kind.core() == "ARRAY" {
             return Err(refused(
                 "SemanticCheckException",
                 "mvcombine target cannot be an array/multivalue type, but got: ANY ARRAY",
@@ -207,10 +213,10 @@ impl Table {
         self.available.clone_from(&self.columns);
         if !self.has(field) {
             self.available
-                .push(super::column(field.to_owned(), Kind::Array));
+                .push(super::column(field.to_owned(), kind.clone()));
             self.columns.clone_from(&self.available);
         }
-        self.retype(field, &Kind::Array);
+        self.retype(field, &Kind::list(kind));
         Ok(self)
     }
 
