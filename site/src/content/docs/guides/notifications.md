@@ -102,7 +102,7 @@ is trusted besides the system's authorities.
 | `cluster:admin/opensearch/notifications/test_message` | Send a test message |
 | `cluster:admin/opensearch/notifications/features` | See which types there are |
 
-To let each team use only its own channels, [keep teams apart](../users-and-roles/#keep-teams-apart) (vNEXT).
+To let each team use only its own channels, [keep teams apart](../users-and-roles/#keep-teams-apart) (28.5.0).
 
 ## Limits
 

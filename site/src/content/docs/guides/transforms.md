@@ -130,7 +130,7 @@ right with care.
 
 Creating, starting and deleting transforms takes the cluster permission `cluster:admin/opendistro/transform/*`.
 
-To let each team see and change only its own transforms, [keep teams apart](../users-and-roles/#keep-teams-apart) (vNEXT).
+To let each team see and change only its own transforms, [keep teams apart](../users-and-roles/#keep-teams-apart) (28.5.0).
 
 ## Transform or rollup?
 
