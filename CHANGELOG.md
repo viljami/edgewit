@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [29.0.0](https://github.com/viljami/edgewit/compare/v28.5.1...v29.0.0) - 2026-12-28
+
+### Fixed
+
+- *(security)* [**breaking**] two permissions have OpenSearch's names, and OpenSearch's answers test the rest ([#880](https://github.com/viljami/edgewit/pull/880))
+
 ## [28.5.1](https://github.com/viljami/edgewit/compare/v28.5.0...v28.5.1) - 2026-12-28
 
 ### Fixed
