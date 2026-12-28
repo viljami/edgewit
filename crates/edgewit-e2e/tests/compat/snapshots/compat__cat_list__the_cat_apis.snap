@@ -16,6 +16,8 @@ expression: "paths.join(\"\\n\")"
 /_cat/nodeattrs
 /_cat/nodes
 /_cat/pending_tasks
+/_cat/pit_segments
+/_cat/pit_segments/{pit_id}
 /_cat/plugins
 /_cat/recovery
 /_cat/recovery/{index}

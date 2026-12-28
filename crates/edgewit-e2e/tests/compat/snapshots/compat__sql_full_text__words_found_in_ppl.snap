@@ -1,0 +1,96 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_full_text.rs
+expression: "answers.join(\"\\n\")"
+---
+source=docs | where match(t, 'quick fox') | fields id
+    int [[1],[4],[2]]
+source=docs | where match(t, 'quick fox', operator='and') | fields id
+    int [[1]]
+source=docs | where multi_match([t, u], 'red') | fields id
+    int [[1],[4]]
+source=docs | where multi_match(['t' ^ 2, 'u'], 'red') | fields id
+    int [[1],[4]]
+source=docs | where query_string([t], 'fox') | fields id
+    int [[4],[1]]
+source=docs | where simple_query_string([t], 'fox') | fields id
+    int [[4],[1]]
+source=docs | where match_bool_prefix(t, 'qui') | fields id
+    int [[1],[2]]
+source=docs | where match_phrase_prefix(t, 'quick br') | fields id
+    int [[1]]
+source=docs | where query_string('fox') | fields id
+    int [[4],[1]]
+source=docs | where simple_query_string('fox') | fields id
+    int [[4],[1]]
+source=docs | where multi_match('fox') | fields id
+    int [[4],[1]]
+source=docs | where not match(t, 'quick') | fields id
+    int [[3],[4]]
+source=docs | where match(t, 'quick') or id = 4 | fields id
+    int [[4],[1],[2]]
+source=docs | where match(t, 'fox') | fields id, _score
+    int,float [[4,0.40475747],[1,0.31506687]]
+source=docs | where match(t, 'fox') | sort _score | fields id, _score
+    int,float [[1,0.31506687],[4,0.40475747]]
+source=docs | where match(t, 'fox') | stats count()
+    bigint [[2]]
+source=docs | where match(id, 3) | fields id
+    int [[3]]
+source=docs | eval z = t | where match(z, 'fox') | fields id
+    int [[4],[1]]
+source=docs | where match(t, 'fox') and id > 1 | fields id, _score
+    int,float [[4,1.4047575]]
+source=docs | where match(t, 'fox') | where id > 0 | fields id, _score
+    int,float [[4,1.4047575],[1,1.3150668]]
+source=docs | where match(t, 'fox') or match(u, 'red') | fields id, _score
+    int,float [[4,0.7348275],[1,0.64513695]]
+source=docs | where match(t, 'fox') or id = 2 | fields id, _score
+    int,float [[2,1.0],[4,0.40475747],[1,0.31506687]]
+source=docs | where match(t, 'fox', boost=3) | fields id, _score
+    int,float [[4,1.2142724],[1,0.9452007]]
+source=docs | fields id, _score
+    int,float [[1,1.0],[2,1.0],[3,1.0],[4,1.0]]
+source=docs | where match(t, 'fox') | sort - _score | fields id
+    int [[4],[1]]
+source=docs | where match(t, 'fox') | sort id | fields id, _score
+    int,float [[1,null],[4,null]]
+source=docs | where id > 0 | fields id, _score
+    int,float [[1,1.0],[2,1.0],[3,1.0],[4,1.0]]
+source=docs | fields id, t | where match(t, 'fox') | fields id
+    int [[4],[1]]
+source=docs | rename t as z | where match(z, 'fox') | fields id
+    int [[4],[1]]
+source=docs | eval n = id + 1 | where match(t, 'fox') and n > 2 | fields id
+    int [[4]]
+source=docs | sort id | where match(t, 'fox') | fields id
+    int [[1],[4]]
+source=docs | where _score > 0.35 | fields id
+    int []
+source=docs | where match(t, 'fox') | head 1 | fields id
+    int [[4]]
+source=docs | where match(t, 3) | fields id
+    int []
+source=docs | where match('t', 'fox') | fields id
+    int [[4],[1]]
+source=docs | where match(t, 'fox', boost=2, lenient=true) | fields id
+    int [[4],[1]]
+source=docs | where multi_match([zz], 'fox') | fields id
+    int []
+source=docs | where match(t, 'fox') = true | fields id
+    int [[4],[1]]
+source=docs | stats count(eval(match(t, 'fox'))) as c
+    bigint [[2]]
+source=docs | where query_string([t^2, u], 'fox') | fields id
+    int [[4],[1]]
+source=docs | where not (match(t, 'quick') or id = 3) | fields id
+    int [[4]]
+source=docs | eval s = _score * 2 | fields id, s | head 1
+    int,float [[1,2.0]]
+source=docs | where match(t, 'fox') | eval s = _score + 1 | sort s | fields id, s
+    int,float [[1,1.3150668],[4,1.4047575]]
+source=docs | where like(k, 'a%') and match(t, 'fox') | fields id, _score
+    int,float [[1,1.3150668]]
+source=docs | where k = 'a_b' and match(t, 'fox') | fields id, _score
+    int,float [[1,1.3150668]]
+source=docs | where query_string('t:fox AND u:red') | fields id
+    int [[4],[1]]

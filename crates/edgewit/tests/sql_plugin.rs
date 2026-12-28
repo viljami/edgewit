@@ -186,3 +186,104 @@ async fn unknown_parameters_are_refused(#[case] path: &str) {
 
     answer.assert_status(StatusCode::BAD_REQUEST);
 }
+
+/// How many documents `many` puts into the index: more than a search answers.
+const MANY: usize = 10_050;
+
+async fn many() -> AppServer {
+    let server = with_index().await;
+    let lines: Vec<String> = (0..MANY)
+        .map(|n| format!("{{\"index\":{{}}}}\n{{\"n\":{n},\"k\":\"k{}\"}}\n", n % 3))
+        .collect();
+    server
+        .post("/a/_bulk?refresh=true")
+        .content_type("application/x-ndjson")
+        .bytes(lines.concat().into())
+        .await
+        .assert_status_ok();
+    server
+}
+
+/// Commands behind the search get every document that they need, and an answer ends where OpenSearch's does.
+#[tokio::test]
+async fn ppl_reads_as_many_documents_as_its_commands_need() {
+    let server = many().await;
+    let first: Vec<Value> = (0..2).map(|n| json!([n])).collect();
+    for (query, total, expected) in [
+        ("source=a | dedup n | stats count()", 1, json!([[MANY]])),
+        (
+            "source=a | head 10020 | stats count()",
+            1,
+            json!([[10_020]]),
+        ),
+        (
+            "source=a | head 10020 from 40 | stats count()",
+            1,
+            json!([[MANY - 40]]),
+        ),
+        (
+            "source=a | sort - n | regex k = 'k0' | fields n | reverse | head 1",
+            1,
+            json!([[0]]),
+        ),
+        (
+            "source=a | sort n | rename n as m | where m >= 10040 and m % 2 = 1 | head 1 | fields m",
+            1,
+            json!([[10_041]]),
+        ),
+        (
+            "source=a | rex field=k '(?<x>.)$' | where x = '2' and n > 10040 | fields n | head 1",
+            1,
+            json!([[10_043]]),
+        ),
+        (
+            "source=a | join left=l right=r on l.n = r.n a | stats count()",
+            1,
+            json!([[MANY]]),
+        ),
+        (
+            "source=a | sort n | fields n | append [source=a] | fields n | head 2",
+            2,
+            json!(first),
+        ),
+        (
+            "source=a | sort n | head 2 | fields n | append [source=a | where n = 10049 | fields n] | where n > 1",
+            1,
+            json!([[10_049]]),
+        ),
+    ] {
+        let (status, answer) = post(&server, "/_plugins/_ppl", &json!({"query": query})).await;
+        assert_eq!(status, StatusCode::OK, "{query}: {answer}");
+        assert_eq!(
+            (&answer["total"], &answer["datarows"]),
+            (&json!(total), &expected),
+            "{query}"
+        );
+    }
+    for query in [
+        "source=a",
+        "source=a | rename n as m",
+        "source=a | append [source=a]",
+        "| union a, a",
+        "source=a | left join left=l right=r on l.n = r.n a",
+    ] {
+        let (_, answer) = post(&server, "/_plugins/_ppl", &json!({"query": query})).await;
+        assert_eq!(answer["total"], 10_000, "{query}: {}", answer["error"]);
+    }
+}
+
+#[tokio::test]
+async fn a_query_of_several_searches_is_not_explained() {
+    let server = with_index().await;
+    let query = json!({"query": "source=a | append [source=a]"});
+
+    let (status, answer) = post(&server, "/_plugins/_ppl/_explain", &query).await;
+
+    assert_eq!(
+        (status, &answer["error"]["details"]),
+        (
+            StatusCode::BAD_REQUEST,
+            &json!("Explaining a query with more than one search is not supported by Edgewit yet")
+        )
+    );
+}

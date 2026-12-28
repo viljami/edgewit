@@ -10,6 +10,7 @@ use crate::sql::{
 };
 
 mod aggregate;
+mod full_text;
 mod special;
 
 /// The functions that are no entry of a signature table.
@@ -151,6 +152,12 @@ impl Reader<'_> {
         let mut left = self.additive()?;
         while let Some(op) = self.comparison() {
             self.at += 1;
+            if op == Op::Eq
+                && let Some(found) = self.searched(&left)?
+            {
+                left = found;
+                continue;
+            }
             let right = self.additive()?;
             left = Expr::Compare(op, Box::new(left), Box::new(right));
         }
@@ -281,6 +288,9 @@ impl Reader<'_> {
                         && let Some(aggregate) = self.aggregate()?
                     {
                         return Ok(aggregate.into());
+                    }
+                    if let Some(found) = self.full_text(&word)? {
+                        return Ok(found);
                     }
                     return self.call(&word);
                 }

@@ -37,6 +37,8 @@ const PATHS: &[&str] = &[
     "/_cat/repositories",
     "/_cat/snapshots/{repository}",
     "/_cat/templates",
+    "/_cat/pit_segments",
+    "/_cat/pit_segments/{pit_id}",
 ];
 
 /// Handles `GET /_cat`.

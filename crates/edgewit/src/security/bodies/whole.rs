@@ -98,8 +98,8 @@ pub async fn sql(
     }
 }
 
-/// `_plugins/_ppl`: `indices:data/read/search` on the index the query reads. A body without a query that parses is
-/// passed on, as for [`sql`].
+/// `_plugins/_ppl`: `indices:data/read/search` on every index the query and its searches in brackets read. A body without a
+/// query that parses is passed on, as for [`sql`].
 pub async fn ppl(
     layer: &Layer,
     subject: &Subject,
@@ -114,13 +114,17 @@ pub async fn ppl(
     else {
         return run(parts, bytes, next).await;
     };
-    let lacking = missing(
-        layer,
-        subject,
-        "indices:data/read/search",
-        &query.index,
-        false,
-    );
+    let mut lacking = Vec::new();
+    for index in query.indices() {
+        lacking.extend(missing(
+            layer,
+            subject,
+            "indices:data/read/search",
+            index,
+            false,
+        ));
+    }
+    lacking.dedup();
     if lacking.is_empty() {
         run(parts, bytes, next).await
     } else {

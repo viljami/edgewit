@@ -51,6 +51,8 @@ pub(super) enum Node {
     Interval(Box<Bound>, Unit),
     Call(Run, Vec<Bound>),
     Span(Box<Bound>, Step),
+    /// What a hit highlights of a field, or of those of a pattern.
+    Highlight(String),
 }
 
 /// How many constants of an `IN` are compared one by one.
@@ -75,7 +77,7 @@ struct Binder<'a> {
 }
 
 impl Bound {
-    fn new(kind: impl Into<Kind>, node: Node) -> Self {
+    pub(super) fn new(kind: impl Into<Kind>, node: Node) -> Self {
         Self {
             node,
             kind: kind.into(),
@@ -182,6 +184,8 @@ impl Binder<'_> {
             Expr::Select(_) | Expr::InSelect(..) | Expr::Exists(_) => {
                 return Err(SqlError::semantic("A subquery cannot stand here"));
             }
+            Expr::Highlight(call) => call.bound(self.field)?,
+            Expr::FullText(call) => return Err(call.misplaced(self.dialect)),
             Expr::Aggregate(aggregate) => {
                 let name = aggregate.function.name();
                 return Err(self.wrong(format!("can't evaluate on aggregator: {name}")));

@@ -434,6 +434,7 @@ pub(crate) fn shape(flat: &Map<String, Value>, keep_flat: bool) -> Value {
     nest(&sorted)
 }
 
+pub mod describe;
 mod known;
 mod lookup;
 

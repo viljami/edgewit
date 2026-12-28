@@ -1,0 +1,57 @@
+---
+title: 'Nobody parsed the log'
+description: 'PPL in Edgewit reads fields out of log lines when you ask, compares each row with its group and adds totals: 14 more commands of OpenSearch.'
+date: 2026-12-28T01:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The shop is slow. The access log is in the index, each line one long text, and no field says which page it was.'
+---
+
+The shop is slow. The access log is in the index, and each of its lines is one long text:
+
+```text
+GET /shop/hats 500
+```
+
+Which page fails? No field says so. Somebody meant to set up an ingest pipeline in spring.
+
+## Ask first, parse later
+
+PPL, OpenSearch's language of pipes, can now read the line while it answers:
+
+```text
+source=access
+  | grok line '%{WORD:verb} %{URIPATH:path} %{INT:status}'
+  | where status = '500'
+  | stats count() as errors, avg(ms) as ms by path
+```
+
+| `errors` | `ms` | `path` |
+|---|---|---|
+| 2 | 365 | /shop/hats |
+
+It is the hats. Nothing was written again, and the pipeline can wait until morning.
+
+`grok` knows 72 names such as `INT`. Where none fits, `parse` and `rex` take an expression of your own.
+
+## Slow for whom?
+
+310 ms sounds slow. For host `b` it is 137 ms more than usual, for host `a` it would be 90. `stats` cannot say that, because it gives one row for
+each host and drops the requests. `eventstats` keeps them, and writes the average of the group beside each:
+
+```text
+source=access | eventstats avg(ms) as usual by host
+              | eval above = ms - usual | sort - above | head 1
+```
+
+The first row is the request to look at: 420 ms where 220 are usual.
+
+## The backslash that was not there
+
+We sent 370 queries to OpenSearch 3.10.1 and to Edgewit and compared the answers. `parse` found nothing at first. The expression `\d+` had come out
+of the reader of strings as `d+`, and searched for the letter.
+
+SQL's `REGEXP` had read its strings the same way since 14.10.0. If a statement of yours has `\d` or `\w` and found nothing, ask it again.
+
+The [guide](../../guides/ppl/) has all commands. It is in Edgewit
+25.11.0.

@@ -16,6 +16,8 @@ mod date_text;
 mod dates;
 mod eval;
 mod finest;
+pub mod full_text;
+pub mod highlight;
 mod key;
 mod math;
 mod moment;
@@ -108,6 +110,10 @@ pub enum Expr {
     Call(String, Vec<Expr>),
     /// `span(a, step)` of PPL: where the step that `a` is in starts.
     Span(Box<Expr>, Step),
+    /// A full-text function: a query of the search.
+    FullText(Box<full_text::FullText>),
+    /// The parts of a field that the search finds.
+    Highlight(Box<highlight::Highlight>),
     /// An aggregate of the rows of a group.
     Aggregate(Box<Aggregate>),
     /// `(SELECT ...)`: the one value that it answers.

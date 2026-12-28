@@ -183,7 +183,7 @@ fn answer(
 }
 
 /// The answer of an API that asks each node of `nodes` for something: `entry` is this node's.
-fn of_this_node(node: &Node, nodes: &str, entry: Value) -> Value {
+pub(crate) fn of_this_node(node: &Node, nodes: &str, entry: Value) -> Value {
     let mut found = Map::new();
     if selects(node, nodes) {
         found.insert(node.id.clone(), entry);

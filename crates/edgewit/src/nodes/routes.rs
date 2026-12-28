@@ -31,4 +31,5 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             routes!(knn_stats::of_nodes_stat),
         ))
         .routes(documented(&[Method::POST], routes!(prune::files)))
+        .routes(documented(&[Method::POST], routes!(prune::blocks)))
 }

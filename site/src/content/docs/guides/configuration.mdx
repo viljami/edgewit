@@ -382,6 +382,13 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 Any other setting is refused with a 400. So is `indices.recovery.max_bytes_per_sec`: a shard's writes wait while its
 last changes are copied to another node, so a slower copy would make them wait longer.
 
+`GET /_cluster/settings/_describe` tells the default and the limits of settings, by name or by prefix (25.11.0):
+
+```bash
+curl "http://localhost:9200/_cluster/settings/_describe?settings=search.max_buckets,cluster.routing.weighted.*"
+# {"settings":{"search.max_buckets":{"default":"65535","dynamic":true,"validation":{"min":"0","type":"integer"}}, ...
+```
+
 ### Protect a node from its clients
 
 These work as in OpenSearch since 6.0.0. Earlier versions accepted them and did nothing.

@@ -1,6 +1,7 @@
 use rstest::rstest;
 
 use super::{Rule, load, save};
+use crate::ccr::settings::Own;
 
 fn rule(follower_index_pattern: Option<&str>) -> Rule {
     Rule {
@@ -9,6 +10,7 @@ fn rule(follower_index_pattern: Option<&str>) -> Rule {
         pattern: "logs-*".to_owned(),
         follower_index_pattern: follower_index_pattern.map(str::to_owned),
         user: None,
+        settings: Own::new(),
     }
 }
 

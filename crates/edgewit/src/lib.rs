@@ -24,6 +24,7 @@ pub mod data_streams;
 pub mod decommission;
 mod definition_routes;
 pub mod delete_by_query;
+pub mod deployments;
 pub mod detectors;
 mod documented;
 pub mod documents;
@@ -140,6 +141,7 @@ pub mod transforms;
 pub mod ubi;
 pub mod update;
 pub mod update_by_query;
+pub mod upgrade;
 pub mod vector_models;
 pub mod voting;
 pub mod weighted;
@@ -374,7 +376,7 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     let router = relevance::routes(ltr::routes(detectors::routes(decommission::routes(
-        weighted::routes(router),
+        deployments::routes(bulk::stream::routes(weighted::routes(router))),
     ))));
     let router = security_analytics::routes(vector_models::routes(nodes::routes::routes(router)));
     cat::routes::routes(ml::routes(transforms::routes(alerting::routes(

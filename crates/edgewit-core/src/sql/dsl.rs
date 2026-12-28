@@ -2,14 +2,14 @@
 //! `OFFSET` as `size` and `from`, as the SQL plugin pushes them down to OpenSearch. Where a part of the condition or of
 //! the order is computed on each hit, the search goes through the hits ([`super::scan`]).
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{
     SqlError,
-    expression::{Context, Expr},
+    expression::{Context, Dialect, Expr},
     filter::filter,
-    parser::Select,
-    rows::Computed,
+    parser::{Columns, Select},
+    rows::{self, Computed},
 };
 use crate::{
     fields,
@@ -62,6 +62,11 @@ pub fn search(select: &Select, mappings: &Mappings, context: &Context) -> Result
     let mut sort = Vec::new();
     for order in &select.order {
         if let Expr::Field(field) = &order.expr {
+            if field == rows::SCORE {
+                let direction = if order.ascending { "asc" } else { "desc" };
+                sort.push(json!({rows::SCORE: {"order": direction}}));
+                continue;
+            }
             let missing = if order.nulls_first { "_first" } else { "_last" };
             let direction = if order.ascending { "asc" } else { "desc" };
             sort.push(json!({sorted(field, mappings)?: {"order": direction, "missing": missing}}));
@@ -78,12 +83,65 @@ pub fn search(select: &Select, mappings: &Mappings, context: &Context) -> Result
     } else if !sort.is_empty() {
         search.body["sort"] = sort.into();
     }
+    if let Some(fields) = highlighted(&select.columns) {
+        search.body["highlight"] = json!({"fields": fields});
+    }
+    if let Some(sort) = by_text(select, &mut search, context) {
+        search.body["sort"] = sort;
+    }
     if search.is_whole() {
         let room = MAX_ROWS.saturating_sub(select.offset);
         search.body["from"] = select.offset.into();
         search.body["size"] = select.limit.map_or(room, |limit| limit.min(room)).into();
     }
     Ok(search)
+}
+
+/// What `columns` highlight, by field.
+fn highlighted(columns: &Columns) -> Option<Map<String, Value>> {
+    let Columns::Named(columns) = columns else {
+        return None;
+    };
+    let mut fields = Map::new();
+    for column in columns {
+        let expr = column.item.expr();
+        let mut calls = Vec::new();
+        expr.highlights(&mut calls);
+        for call in calls {
+            call.request(&mut fields);
+        }
+    }
+    (!fields.is_empty()).then_some(fields)
+}
+
+/// The sort of a statement that has no order of its own but has a full-text function or reads the score. PPL's rows come by
+/// their scores. SQL's come as the documents do, or by their scores where there is a `LIMIT`, and have a score only where
+/// `score` or the order asks for it.
+fn by_text(select: &Select, search: &mut Search, context: &Context) -> Option<Value> {
+    let mut calls = Vec::new();
+    if let Some(filter) = &select.filter {
+        filter.full_texts(&mut calls);
+    }
+    if context.dialect == Dialect::Ppl {
+        let is_free = search.order.is_empty() && search.body.get("sort").is_none();
+        return (is_free && !calls.is_empty()).then(|| json!([rows::SCORE]));
+    }
+    let reads = |exprs: &mut dyn Iterator<Item = Expr>| {
+        let mut names = Vec::new();
+        exprs.for_each(|expr| expr.fields(&mut names));
+        names.iter().any(|name| name == rows::SCORE)
+    };
+    let is_scored = calls.iter().any(|call| call.weight.is_some())
+        || reads(&mut select.order.iter().map(|order| order.expr.clone()));
+    if is_scored {
+        search.body["track_scores"] = true.into();
+    }
+    let is_shown = match &select.columns {
+        Columns::All => false,
+        Columns::Named(columns) => reads(&mut columns.iter().map(|column| column.item.expr())),
+    };
+    let is_free = select.order.is_empty() && select.limit.is_none();
+    (is_free && (is_shown || !calls.is_empty())).then(|| json!(["_doc"]))
 }
 
 /// SQL's `LIKE` pattern as a wildcard: `%` any run, `_` one character, `\` escaping either.

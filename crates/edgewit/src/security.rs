@@ -73,6 +73,9 @@ pub(crate) const SEARCH: &str = "indices:data/read/search";
 /// The action of freeing points in time.
 pub(crate) const DELETE_PIT: &str = "indices:data/read/point_in_time/delete";
 
+/// The action of showing the segments that points in time hold.
+pub(crate) const PIT_SEGMENTS: &str = "indices:monitor/point_in_time/segments";
+
 /// The environment variable with the password of the `admin` user created on the first start (spec §6).
 pub const INITIAL_ADMIN_ENV: &str = "EDGEWIT_INITIAL_ADMIN_PASSWORD";
 

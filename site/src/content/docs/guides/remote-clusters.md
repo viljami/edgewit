@@ -64,6 +64,17 @@ to the follower are refused until `_stop` makes it an ordinary index; `_pause` a
 replay. With security on, the site checks the user who started the replication with its own roles. A site of any size
 can be followed: the node the central cluster reaches reads each shard from its primary.
 
+The follower takes the leader's shards, replicas, refresh interval and analyzers. Give it settings of its own with
+`settings` in the `_start` body, or later:
+
+```sh
+curl -X PUT localhost:9200/_plugins/_replication/edge-1-logs/_update -H 'content-type: application/json' -d '{
+  "index.number_of_replicas": 2, "index.refresh_interval": "30s"
+}'
+```
+
+Each `_update` replaces the settings before it: one you leave out goes back to the leader's value.
+
 ## Copy every index that matches
 
 An auto-follow rule starts a follower for each index of a site that matches a pattern, those it has and those it creates
@@ -78,7 +89,7 @@ curl -s localhost:9200/_plugins/_replication/autofollow_stats
 ```
 
 The cluster manager asks the site for matching indices at once and then every 30 seconds, and starts a follower for
-each new one. A rule's `settings` are not applied. `DELETE` with `leader_alias` and `name` removes the rule; the followers it started keep replicating.
+each new one. `settings` in a rule go to every follower it starts. `DELETE` with `leader_alias` and `name` removes the rule; the followers it started keep replicating.
 
 ## Watch the replication
 

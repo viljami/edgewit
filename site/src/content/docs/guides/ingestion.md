@@ -49,6 +49,39 @@ again is still safe. The body may not exceed `limits.max_body_bytes` (100 MB by 
 Leave `refresh` unset: documents become searchable within the index's `refresh_interval` (1 s by default), and
 `?refresh=true` on every request costs a refresh per request.
 
+### One request that stays open
+
+`_bulk/stream` takes operations as they come and answers each batch while the request goes on (25.11.0). A producer with a trickle of
+documents needs no buffer of its own, and pays for one connection:
+
+```bash
+(for n in 1 2 3; do
+  printf '{"create":{"_index":"logs","_id":"EVENTS:%s"}}\n{"n":%s}\n' $n $n
+  sleep 1
+done) | curl -sN -X POST "http://localhost:9200/_bulk/stream" -T - \
+  -H 'content-type: application/x-ndjson'
+# {"took":3,"errors":false,"items":[{"create":{"_index":"logs","_id":"EVENTS:1", ...
+# {"took":2,"errors":false,"items":[{"create":{"_index":"logs","_id":"EVENTS:2", ...
+# {"took":2,"errors":false,"items":[{"create":{"_index":"logs","_id":"EVENTS:3", ...
+```
+
+Each line of the response is the answer of one `_bulk`, and says which documents are durable.
+
+| Parameter | When a batch is written |
+|---|---|
+| none | with each chunk that arrives |
+| `batch_size=500` | after 500 operations |
+| `batch_interval=2s` | 2 seconds after its first operation |
+| both | whichever comes first |
+
+- A batch also ends at 4 MB. `limits.max_body_bytes` limits one operation, not the stream.
+- A document that fails is an item of its batch's answer. A line that cannot be read ends the stream, with the error as its last answer.
+- After a dropped connection, send everything again that got no answer. With `create` and stable `_id`s, nothing is written twice.
+- Every batch costs an fsync, so many small ones are slower than a few large ones. Set `batch_size` or `batch_interval` when documents come fast.
+- The other parameters of `_bulk`, such as `pipeline` and `refresh`, apply to each batch.
+
+In OpenSearch the same requests need the plugin `transport-reactor-netty4` and `http.type: reactor-netty4`.
+
 ### Ordering
 
 Items of one request are applied in order. Requests sent at the same time are not ordered against each other. To

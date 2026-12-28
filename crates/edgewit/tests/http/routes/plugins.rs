@@ -240,6 +240,7 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_plugins/_replication/{index}/_start", &["put"]),
     ("/_plugins/_replication/{index}/_status", &["get"]),
     ("/_plugins/_replication/{index}/_stop", &["post"]),
+    ("/_plugins/_replication/{index}/_update", &["put"]),
     ("/_plugins/_rollup/jobs", &["get"]),
     ("/_plugins/_rollup/jobs/{id}", &["delete", "get", "put"]),
     ("/_plugins/_rollup/jobs/{id}/_explain", &["get"]),

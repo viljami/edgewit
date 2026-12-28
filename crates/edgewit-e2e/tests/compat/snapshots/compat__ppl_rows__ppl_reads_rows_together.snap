@@ -1,0 +1,226 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_rows.rs
+expression: "answers.join(\"\\n\").replace(&index, \"rows\")"
+---
+source=rows | fillnull with 0 in n | fields id, n
+    id,n
+    int,bigint [[1,5],[2,0],[3,7],[4,1],[5,9]]
+source=rows | fillnull with 0 in n, p | fields id, n, p
+    id,n,p
+    int,bigint,double [[1,5,1.5],[2,0,2.25],[3,7,0.0],[4,1,4.0],[5,9,0.5]]
+source=rows | fields n, p | fillnull with 0
+    n,p
+    bigint,double [[5,1.5],[0,2.25],[7,0.0],[1,4.0],[9,0.5]]
+source=rows | fields n, p | fillnull with 0.5
+    n,p
+    double,double [[5.0,1.5],[0.5,2.25],[7.0,0.5],[1.0,4.0],[9.0,0.5]]
+source=rows | fields n, p | fillnull with p in n
+    n,p
+    double,double [[5.0,1.5],[2.25,2.25],[7.0,null],[1.0,4.0],[9.0,0.5]]
+source=rows | fields n, p | fillnull with p + 1 in n
+    n,p
+    double,double [[5.0,1.5],[3.25,2.25],[7.0,null],[1.0,4.0],[9.0,0.5]]
+source=rows | fields n, k, t | fillnull using n = 0, k = 'none', t = k
+    n,k,t
+    bigint,string,string [[5,"red","GET /a?x=1 200"],[0,"blue","POST /b 404"],[7,"red","GET /c 500"],[1,"none","nothing here"],[9,"blue","blue"]]
+source=rows | fields n, k, t | fillnull using zz = 1
+    n,k,t
+    bigint,string,string [[5,"red","GET /a?x=1 200"],[null,"blue","POST /b 404"],[7,"red","GET /c 500"],[1,null,"nothing here"],[9,"blue",null]]
+source=rows | fields n, k, t | fillnull with 1 in zz
+    n,k,t
+    bigint,string,string [[5,"red","GET /a?x=1 200"],[null,"blue","POST /b 404"],[7,"red","GET /c 500"],[1,null,"nothing here"],[9,"blue",null]]
+source=rows | fields k, t | fillnull value='-' k
+    k,t
+    string,string [["red","GET /a?x=1 200"],["blue","POST /b 404"],["red","GET /c 500"],["-","nothing here"],["blue",null]]
+source=rows | fields k, t | fillnull value='-' k t
+    k,t
+    string,string [["red","GET /a?x=1 200"],["blue","POST /b 404"],["red","GET /c 500"],["-","nothing here"],["blue","-"]]
+source=rows | fields k, t | fillnull value='-'
+    k,t
+    string,string [["red","GET /a?x=1 200"],["blue","POST /b 404"],["red","GET /c 500"],["-","nothing here"],["blue","-"]]
+source=rows | fields k, t | fillnull value='-' k, t
+    k,t
+    string,string [["red","GET /a?x=1 200"],["blue","POST /b 404"],["red","GET /c 500"],["-","nothing here"],["blue","-"]]
+source=rows | fields k, b | fillnull with true in b
+    k,b
+    string,boolean [["red",true],["blue",false],["red",true],[null,true],["blue",false]]
+source=rows | fields k, ts | fillnull with 'a' in ts
+    k,ts
+    string,string [["red","2024-01-01 10:00:00"],["blue","2024-01-02 10:00:00"],["red","2024-01-03 10:00:00"],[null,"2024-01-04 10:00:00"],["blue","2024-01-05 10:00:00"]]
+source=rows | fillnull with 1 in o.a | fields o.a, o
+    o.a,o
+    bigint,struct [[1,{"a":1,"c":"x"}],[2,{"a":2}],[1,{"c":"y"}],[1,null],[5,{"a":5,"c":"z"}]]
+source=rows | trendline sma(2, n) | fields id, n, n_trendline
+    id,n,n_trendline
+    int,bigint,double [[1,5,null],[3,7,6.0],[4,1,4.0],[5,9,5.0]]
+source=rows | trendline sma(2, n) as a | fields id, n, a
+    id,n,a
+    int,bigint,double [[1,5,null],[3,7,6.0],[4,1,4.0],[5,9,5.0]]
+source=rows | trendline wma(3, id) as w | fields id, w
+    id,w
+    int,double [[1,null],[2,null],[3,2.3333333333333335],[4,3.3333333333333335],[5,4.333333333333333]]
+source=rows | trendline sma(1, id) as w | fields id, w
+    id,w
+    int,double [[1,1.0],[2,2.0],[3,3.0],[4,4.0],[5,5.0]]
+source=rows | trendline sma(2, id) as id | fields id, n
+    id,n
+    double,bigint [[null,5],[1.5,null],[2.5,7],[3.5,1],[4.5,9]]
+source=rows | trendline sma(9, id) as w | fields id, w
+    id,w
+    int,double [[1,null],[2,null],[3,null],[4,null],[5,null]]
+source=rows | trendline sma(2, id)
+    p,b,t,id,k,n,o,ts,id_trendline
+    double,boolean,string,int,string,bigint,struct,timestamp,double [[1.5,true,"GET /a?x=1 200",1,"red",5,{"a":1,"c":"x"},"2024-01-01 10:00:00",null],[2.25,false,"POST /b 404",2,"blue",null,{"a":2},"2024-01-02 10:00:00",1.5],[null,null,"GET /c 500",3,"red",7,{"c":"y"},"2024-01-03 10:00:00",2.5],[4.0,true,"nothing here",4,null,1,null,"2024-01-04 10:00:00",3.5],[0.5,false,null,5,"blue",9,{"a":5,"c":"z"},"2024-01-05 10:00:00",4.5]]
+source=rows | fields id, n, p, k | addtotals
+    id,n,p,k,Total
+    int,bigint,double,string,double [[1,5,1.5,"red",7.5],[2,null,2.25,"blue",null],[3,7,null,"red",null],[4,1,4.0,null,9.0],[5,9,0.5,"blue",14.5]]
+source=rows | fields id, n, p, k | addtotals n p
+    id,n,p,k,Total
+    int,bigint,double,string,double [[1,5,1.5,"red",6.5],[2,null,2.25,"blue",null],[3,7,null,"red",null],[4,1,4.0,null,5.0],[5,9,0.5,"blue",9.5]]
+source=rows | fields id, n, p, k | addtotals n, p
+    id,n,p,k,Total
+    int,bigint,double,string,double [[1,5,1.5,"red",6.5],[2,null,2.25,"blue",null],[3,7,null,"red",null],[4,1,4.0,null,5.0],[5,9,0.5,"blue",9.5]]
+source=rows | fields id, n, p, k | addtotals fieldname='s' n p
+    id,n,p,k,s
+    int,bigint,double,string,double [[1,5,1.5,"red",6.5],[2,null,2.25,"blue",null],[3,7,null,"red",null],[4,1,4.0,null,5.0],[5,9,0.5,"blue",9.5]]
+source=rows | fields id, n, p, k | addtotals col=true row=false
+    id,n,p,k
+    bigint,bigint,double,string [[1,5,1.5,"red"],[2,null,2.25,"blue"],[3,7,null,"red"],[4,1,4.0,null],[5,9,0.5,"blue"],[15,22,8.25,null]]
+source=rows | fields id, n, p, k | addtotals col=true
+    id,n,p,k,Total
+    bigint,bigint,double,string,double [[1,5,1.5,"red",7.5],[2,null,2.25,"blue",null],[3,7,null,"red",null],[4,1,4.0,null,9.0],[5,9,0.5,"blue",14.5],[15,22,8.25,null,null]]
+source=rows | fields id, n, p, k | addtotals col=true labelfield='k' label='sum'
+    id,n,p,k,Total
+    bigint,bigint,double,string,double [[1,5,1.5,"red",7.5],[2,null,2.25,"blue",null],[3,7,null,"red",null],[4,1,4.0,null,9.0],[5,9,0.5,"blue",14.5],[15,22,8.25,"sum",null]]
+source=rows | fields id, n, p, k | addtotals col=true labelfield='lab'
+    id,n,p,k,Total,lab
+    bigint,bigint,double,string,double,string [[1,5,1.5,"red",7.5,null],[2,null,2.25,"blue",null,null],[3,7,null,"red",null,null],[4,1,4.0,null,9.0,null],[5,9,0.5,"blue",14.5,null],[15,22,8.25,null,null,"Total"]]
+source=rows | fields id, n, p, k | addtotals col=true labelfield='n'
+    id,n,p,k,Total
+    bigint,bigint,double,string,double [[1,5,1.5,"red",7.5],[2,null,2.25,"blue",null],[3,7,null,"red",null],[4,1,4.0,null,9.0],[5,9,0.5,"blue",14.5],[15,22,8.25,null,null]]
+source=rows | fields id, n, p, k | addtotals row=false
+    id,n,p,k
+    int,bigint,double,string [[1,5,1.5,"red"],[2,null,2.25,"blue"],[3,7,null,"red"],[4,1,4.0,null],[5,9,0.5,"blue"]]
+source=rows | fields id, n, p, k | addtotals k
+    id,n,p,k
+    int,bigint,double,string [[1,5,1.5,"red"],[2,null,2.25,"blue"],[3,7,null,"red"],[4,1,4.0,null],[5,9,0.5,"blue"]]
+source=rows | fields id, n, p, k | addtotals zz
+    id,n,p,k
+    int,bigint,double,string [[1,5,1.5,"red"],[2,null,2.25,"blue"],[3,7,null,"red"],[4,1,4.0,null],[5,9,0.5,"blue"]]
+source=rows | fields k | addtotals
+    k
+    string [["red"],["blue"],["red"],[null],["blue"]]
+source=rows | fields id, n, p, k | addcoltotals
+    id,n,p,k
+    bigint,bigint,double,string [[1,5,1.5,"red"],[2,null,2.25,"blue"],[3,7,null,"red"],[4,1,4.0,null],[5,9,0.5,"blue"],[15,22,8.25,null]]
+source=rows | fields id, n, p, k | addcoltotals n
+    id,n,p,k
+    int,bigint,double,string [[1,5,1.5,"red"],[2,null,2.25,"blue"],[3,7,null,"red"],[4,1,4.0,null],[5,9,0.5,"blue"],[null,22,null,null]]
+source=rows | fields id, n, p, k | addcoltotals labelfield='k'
+    id,n,p,k
+    bigint,bigint,double,string [[1,5,1.5,"red"],[2,null,2.25,"blue"],[3,7,null,"red"],[4,1,4.0,null],[5,9,0.5,"blue"],[15,22,8.25,"Total"]]
+source=rows | fields id, n, p, k | addcoltotals labelfield='k' label='all' n p
+    id,n,p,k
+    int,bigint,double,string [[1,5,1.5,"red"],[2,null,2.25,"blue"],[3,7,null,"red"],[4,1,4.0,null],[5,9,0.5,"blue"],[null,22,8.25,"all"]]
+source=rows | fields id, n, p, k | addcoltotals n p labelfield='lab' label='Total of all'
+    id,n,p,k,lab
+    int,bigint,double,string,string [[1,5,1.5,"red",null],[2,null,2.25,"blue",null],[3,7,null,"red",null],[4,1,4.0,null,null],[5,9,0.5,"blue",null],[null,22,8.25,null,"Total of all"]]
+source=rows | addtotals | fields id, Total
+    id,Total
+    int,double [[1,8.5],[2,null],[3,null],[4,null],[5,19.5]]
+source=rows | fields id, n | addtotals fieldname='n'
+    id,n,n0
+    int,bigint,bigint [[1,5,6],[2,null,null],[3,7,10],[4,1,5],[5,9,14]]
+source=rows | fields id, k | eventstats count()
+    id,k,count()
+    int,string,bigint [[1,"red",5],[2,"blue",5],[3,"red",5],[4,null,5],[5,"blue",5]]
+source=rows | fields id, k, n | eventstats min(n), max(n), count(n), distinct_count(k), dc(n)
+    id,k,n,min(n),max(n),count(n),distinct_count(k),dc(n)
+    int,string,bigint,bigint,bigint,bigint,bigint,bigint [[1,"red",5,1,9,4,2,4],[2,"blue",null,1,9,4,2,4],[3,"red",7,1,9,4,2,4],[4,null,1,1,9,4,2,4],[5,"blue",9,1,9,4,2,4]]
+source=rows | fields id, k, n | eventstats count() as c by span(id, 2)
+    id,k,n,c
+    int,string,bigint,bigint [[1,"red",5,1],[2,"blue",null,2],[3,"red",7,2],[4,null,1,2],[5,"blue",9,2]]
+source=rows | fields id, k, n | eventstats var_pop(n), stddev_samp(n), var_samp(n), stddev_pop(n)
+    id,k,n,var_pop(n),stddev_samp(n),var_samp(n),stddev_pop(n)
+    int,string,bigint,double,double,double,double [[1,"red",5,8.75,3.415650255319866,11.666666666666666,2.958039891549808],[2,"blue",null,8.75,3.415650255319866,11.666666666666666,2.958039891549808],[3,"red",7,8.75,3.415650255319866,11.666666666666666,2.958039891549808],[4,null,1,8.75,3.415650255319866,11.666666666666666,2.958039891549808],[5,"blue",9,8.75,3.415650255319866,11.666666666666666,2.958039891549808]]
+source=rows | fields id, n | eventstats count() as n
+    id,n,n0
+    int,bigint,bigint [[1,5,5],[2,null,5],[3,7,5],[4,1,5],[5,9,5]]
+source=rows | fields id, n | eventstats avg(n + 1) as a
+    id,n,a
+    int,bigint,double [[1,5,6.5],[2,null,6.5],[3,7,6.5],[4,1,6.5],[5,9,6.5]]
+source=rows | fields id, k | eventstats sum(k)
+    id,k,sum(k)
+    int,string,double [[1,"red",null],[2,"blue",null],[3,"red",null],[4,null,null],[5,"blue",null]]
+source=rows | addtotals col=true fieldname='s' labelfield='s' n p | fields id, s
+    id,s
+    int,double [[1,6.5],[2,null],[3,null],[4,5.0],[5,9.5],[null,null]]
+source=rows | fields n | where n > 100 | addcoltotals
+    n
+    bigint [[0]]
+source=rows | fields n, p | addcoltotals labelfield='x' | addcoltotals labelfield='x'
+    n,p,x
+    bigint,double,string [[5,1.5,null],[null,2.25,null],[7,null,null],[1,4.0,null],[9,0.5,null],[22,8.25,"Total"],[44,16.5,"Total"]]
+source=rows | trendline sma(2, n) wma(2, n) as w | fields id, n_trendline, w
+    id,n_trendline,w
+    int,double,double [[1,null,null],[3,6.0,6.333333333333333],[4,4.0,3.0],[5,5.0,6.333333333333333]]
+source=rows | trendline sma(2, o.a) as w | fields id, w
+    id,w
+    int,double [[1,null],[2,1.5],[5,3.5]]
+source=rows | fields id, k | fillnull using k = upper('x')
+    id,k
+    int,string [[1,"red"],[2,"blue"],[3,"red"],[4,"X"],[5,"blue"]]
+source=rows | stats count() as c by k | addcoltotals labelfield='k'
+    c,k
+    bigint,string [[1,null],[2,"blue"],[2,"red"],[5,"Total"]]
+source=rows | stats count() as c by k | fillnull with 'none' in k
+    c,k
+    bigint,string [[1,"none"],[2,"blue"],[2,"red"]]
+source=rows | stats count() as c by k | transpose
+    column,row 1,row 2,row 3,row 4,row 5
+    string,string,string,string,string,string [["c","1","2","2",null,null],["k",null,"blue","red",null,null]]
+source=rows | stats count() as c by k | eventstats sum(c) as total | eval share = c * 100 / total
+    c,k,total,share
+    bigint,string,bigint,bigint [[1,null,5,20],[2,"blue",5,40],[2,"red",5,40]]
+source=rows | table id, n | where n > 1 | stats count()
+    count()
+    bigint [[3]]
+source=rows | rename n* as m* | stats sum(m) as s by k
+    s,k
+    bigint,string [[1,null],[9,"blue"],[12,"red"]]
+source=rows | rename zz as y | stats count()
+    count()
+    bigint [[5]]
+source=rows | stats sum(n) as s by id
+    s,id
+    bigint,int [[5,1],[0,2],[7,3],[1,4],[9,5]]
+source=rows | fields id, n | stats sum(n) as s by id
+    s,id
+    bigint,int [[5,1],[0,2],[7,3],[1,4],[9,5]]
+source=rows | addtotals n | fields Total
+    Total
+    bigint [[5],[null],[7],[1],[9]]
+source=rows | addtotals o.a | fields Total
+    Total
+    bigint [[1],[2],[null],[null],[5]]
+source=rows | addcoltotals | fields id, o.a
+    id,o.a
+    bigint,bigint [[1,1],[2,2],[3,null],[4,null],[5,5],[15,8]]
+source=rows | eval s = _score | addtotals | fields Total
+    Total
+    double [[9.5],[null],[null],[null],[20.5]]
+source=rows | head 5 | stats sum(n) as s by id
+    s,id
+    bigint,int [[5,1],[null,2],[7,3],[1,4],[9,5]]
+source=rows | eval m = n + 0 | stats sum(m) as s by id
+    s,id
+    bigint,int [[5,1],[0,2],[7,3],[1,4],[9,5]]
+source=rows | where id = 2 | head 1 | stats sum(n), avg(n), max(n), count(n)
+    sum(n),avg(n),max(n),count(n)
+    bigint,double,bigint,bigint [[null,null,null,0]]
+source=rows | where id = 2 | stats sum(n), avg(n), max(n), count(n)
+    sum(n),avg(n),max(n),count(n)
+    bigint,double,bigint,bigint [[0,null,null,0]]
+source=rows | eventstats sum(n) as s by id | fields id, s
+    id,s
+    int,bigint [[1,5],[2,null],[3,7],[4,1],[5,9]]

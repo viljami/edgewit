@@ -205,7 +205,7 @@ impl Engine {
     /// `cluster_block_exception` before recovery ends, those of [`Catalog::resolve`], or `index_closed_exception` for
     /// a closed index that `expr` names or asks for with `expand_wildcards`; one that a pattern reaches otherwise is
     /// left out, as OpenSearch does. `illegal_argument_exception` when a pattern asks for closed indices only.
-    fn open_indices(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
+    pub fn open_indices(&self, expr: &str) -> Result<Vec<IndexMeta>, IndexError> {
         if !self.is_recovered() {
             return Err(IndexError::recovering());
         }

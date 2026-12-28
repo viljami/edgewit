@@ -1,0 +1,8 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_full_text.rs
+expression: "answers.join(\"\\n\")"
+---
+source=docs | eval x = match(t, 'quick') | fields id, x
+    500 "SQLException" "Failed to prepare the query plan for execution." "Relevance search query functions are only supported when they are pushed down"
+source=docs | where match(zz, 'quick') | fields id
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."

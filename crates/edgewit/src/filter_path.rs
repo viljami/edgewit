@@ -16,7 +16,7 @@ use axum::{
 };
 use serde_json::{Map, Value};
 
-use crate::params;
+use crate::{bulk::stream::is_stream, params};
 
 /// `router` with `filter_path` applied to every response.
 pub fn layer<S: Clone + Send + Sync + 'static>(router: Router<S>) -> Router<S> {
@@ -24,6 +24,10 @@ pub fn layer<S: Clone + Send + Sync + 'static>(router: Router<S>) -> Router<S> {
 }
 
 async fn filter(mut request: Request, next: Next) -> Response {
+    // Each of its answers is filtered on its own.
+    if is_stream(request.uri().path()) {
+        return next.run(request).await;
+    }
     let query: Vec<(String, String)> =
         Query::try_from_uri(request.uri()).map_or_else(|_| Vec::new(), |Query(query)| query);
     let Some(paths) = params::last(&query, "filter_path").map(str::to_owned) else {

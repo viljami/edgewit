@@ -38,7 +38,7 @@ fn rows(sql: &str) -> Result<Vec<Value>, SqlError> {
     let context = Context::new(Dialect::Sql);
     let grouping = Grouping::of_index(&select, &mappings, Dialect::Sql)?;
     let filter = filter(select.filter.as_ref(), &mappings, &context)?;
-    let (hits, _) = Hits::new(&grouping, filter, &mappings);
+    let (hits, _) = Hits::new(&grouping, filter, &mappings).unwrap();
     let mut groups = Groups::default();
     hits.add(&grouping, &mut groups, (&sources(), &context))?;
     let rows = grouping.rows(groups, &context)?;

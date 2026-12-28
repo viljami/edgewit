@@ -114,6 +114,18 @@ fn resize() -> Access {
 )]
 #[case::cat_indices("GET", "/_cat/indices", index("indices:monitor/stats", "*", false))]
 #[case::cat_list("GET", "/_cat", cluster(&[]))]
+#[case::upgrade("POST", "/_upgrade", index("indices:admin/upgrade", "*", false))]
+#[case::upgrade_of_an_index(
+    "POST",
+    "/logs/_upgrade",
+    index("indices:admin/upgrade", "logs", false)
+)]
+#[case::upgrade_status("GET", "/_upgrade", index("indices:monitor/upgrade", "*", false))]
+#[case::upgrade_status_of_an_index(
+    "GET",
+    "/logs/_upgrade",
+    index("indices:monitor/upgrade", "logs", false)
+)]
 #[case::cat_tasks("GET", "/_cat/tasks", cluster(&["cluster:monitor/tasks/lists"]))]
 #[case::segments(
     "GET",
@@ -159,12 +171,17 @@ fn resize() -> Access {
 #[case::cat_allocation("GET", "/_cat/allocation/n1", cluster(&["cluster:monitor/state", "cluster:monitor/nodes/stats"]))]
 #[case::cluster_state("GET", "/_cluster/state/metadata/logs", cluster(&["cluster:monitor/state"]))]
 #[case::cat_snapshots("GET", "/_cat/snapshots/r1", cluster(&["cluster:admin/snapshot/get"]))]
+#[case::deployments("GET", "/_cluster/deployment", cluster(&["cluster:monitor/deployment/get"]))]
+#[case::a_deployment("GET", "/_cluster/deployment/a", cluster(&["cluster:monitor/deployment/get"]))]
+#[case::drain_nodes("POST", "/_cluster/deployment/a/drain", cluster(&["cluster:admin/deployment/transition"]))]
 #[case::take_a_zone_out("PUT", "/_cluster/decommission/awareness/zone/a", cluster(&["cluster:admin/decommission/awareness/put"]))]
 #[case::read_the_status("GET", "/_cluster/decommission/awareness/zone/_status", cluster(&["cluster:admin/decommission/awareness/get"]))]
 #[case::bring_a_zone_back("DELETE", "/_cluster/decommission/awareness", cluster(&["cluster:admin/decommission/awareness/delete"]))]
 #[case::weigh("PUT", "/_cluster/routing/awareness/zone/weights", cluster(&["cluster:admin/routing/awareness/weights/put"]))]
 #[case::read_weights("GET", "/_cluster/routing/awareness/zone/weights", cluster(&["cluster:admin/routing/awareness/weights/get"]))]
 #[case::clear_weights("DELETE", "/_cluster/routing/awareness/weights", cluster(&["cluster:admin/routing/awareness/weights/delete"]))]
+#[case::stream("POST", "/_bulk/stream", cluster(&["indices:data/write/bulk"]))]
+#[case::stream_to_an_index("PUT", "/logs/_bulk/stream", cluster(&["indices:data/write/bulk"]))]
 #[case::cluster_settings("PUT", "/_cluster/settings", cluster(&["cluster:admin/settings/update"]))]
 #[case::nodes_stats("GET", "/_nodes/n1/stats/jvm", cluster(&["cluster:monitor/nodes/stats"]))]
 #[case::template("PUT", "/_index_template/t", cluster(&["indices:admin/index_template/put"]))]
@@ -206,6 +223,11 @@ fn resize() -> Access {
     "GET",
     "/_plugins/_replication/copy/_status",
     index("indices:admin/plugins/replication/index/status_check", "copy", false)
+)]
+#[case::replication_update(
+    "PUT",
+    "/_plugins/_replication/copy/_update",
+    index("indices:admin/plugins/replication/index/update", "copy", false)
 )]
 #[case::autofollow_add("POST", "/_plugins/_replication/_autofollow", cluster(&["cluster:admin/plugins/replication/autofollow/update"]))]
 #[case::autofollow_stats("GET", "/_plugins/_replication/autofollow_stats", cluster(&["indices:admin/plugins/replication/autofollow/stats"]))]
@@ -443,7 +465,7 @@ fn security_endpoints_go_to_the_security_layer(#[case] path: &str, #[case] rest:
 #[case::unknown_system("GET", "/_no_such_api")]
 #[case::unknown_endpoint("GET", "/logs/_no_such_api")]
 #[case::trailing_slash("GET", "/logs/_search/")]
-#[case::unknown_cat("GET", "/_cat/pit_segments")]
+#[case::unknown_cat("GET", "/_cat/nope")]
 fn an_endpoint_missing_from_the_table_is_closed(#[case] method: &str, #[case] path: &str) {
     assert_eq!(classify(method, path), cluster(&[UNCLASSIFIED]));
 }

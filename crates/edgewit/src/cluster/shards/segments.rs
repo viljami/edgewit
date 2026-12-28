@@ -8,6 +8,7 @@ use axum::{
     extract::State,
     response::{IntoResponse, Response},
 };
+use edgewit_cluster::Member;
 use edgewit_core::{engine::Engine, error::IndexError, shard::maintenance::Segment};
 use serde::{Deserialize, Serialize};
 
@@ -61,7 +62,7 @@ pub async fn gather(
     let here = blocking(move || local(&engine, &id));
     let there = async {
         match cluster {
-            Some(cluster) => reported(cluster, PATH).await,
+            Some(cluster) => reported(cluster, PATH, Member::is_data).await,
             None => Vec::new(),
         }
     };

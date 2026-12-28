@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use super::{
     in_cluster, no_such_remote,
     rules::{self, LEADER_INDEX, Rule},
+    settings,
 };
 use crate::{
     cluster::ccs::RemoteUser, error::OpenSearchError, indices::blocking, params, remote, render,
@@ -183,6 +184,7 @@ fn parse(body: &[u8], method: &Method) -> Result<Rule, OpenSearchError> {
         pattern: pattern.unwrap_or_default(),
         follower_index_pattern: follower,
         user: None,
+        settings: settings::of_body(&body)?,
     })
 }
 

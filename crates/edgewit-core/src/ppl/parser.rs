@@ -1,81 +1,49 @@
-//! PPL queries (ADR 0048, ADR 0050): `[search] source=<index>[, <index>] [<condition>]`, then commands after `|`:
-//! `where`, `fields`, `sort`, `head`, `rename`, `stats`, `eval`, `dedup`, `top` and `rare`.
+//! PPL queries (ADR 0048, ADR 0050, ADR 0408, ADR 0409): `[search] source=<index>[, <index>] [<condition>]`, then commands after `|`,
+//! each a [`Command`].
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/ppl/functions/>
 
-use super::{syntax, unsupported};
+use super::{command::Command, syntax, unsupported};
 use crate::sql::{
     SqlError,
     expression::Expr,
     lexer::{Token, tokens},
-    parser::{Order, Select},
 };
 
+mod names;
 mod reduce;
+mod rows;
+mod searches;
 mod stats;
 
 /// A query: the index expression, the search's condition, and the commands after it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Query {
+    /// Empty where the first command brings the rows.
     pub index: String,
+    /// What the index is called in names: `source=a as b`.
+    pub alias: Option<String>,
     pub filter: Option<Expr>,
     pub commands: Vec<Command>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub enum Command {
-    Where(Expr),
-    /// `fields [+] a, b` keeps the fields, `fields - a, b` drops them.
-    Fields {
-        exclude: bool,
-        names: Vec<String>,
-    },
-    Sort(Vec<Order>),
-    Head {
-        count: u64,
-        from: u64,
-    },
-    /// `rename a as b, c as d`.
-    Rename(Vec<(String, String)>),
-    /// `stats count() as c, avg(n) by span(ts, 1h), k`, as the statement its groups are of.
-    Stats(Box<Select>),
-    /// `eval a = n + 1, b = upper(k)`: each field and its expression, in order.
-    Eval(Vec<(String, Expr)>),
-    /// `dedup [count] a, b [keepempty=true] [consecutive=true]`.
-    Dedup {
-        count: u64,
-        fields: Vec<String>,
-        keepempty: bool,
-        consecutive: bool,
-    },
-    /// `top [count] a, b [by c]`, or `rare` with `rare` set: the most (or least) common values and their counts.
-    Top {
-        rare: bool,
-        count: u64,
-        fields: Vec<String>,
-        by: Vec<String>,
-    },
-}
-
 /// The commands PPL has that Edgewit does not run yet.
 const LATER: &[&str] = &[
-    "parse",
-    "grok",
     "patterns",
-    "trendline",
-    "eventstats",
-    "fillnull",
+    "streamstats",
+    "mvexpand",
+    "mvcombine",
+    "nomv",
     "expand",
-    "flatten",
-    "join",
-    "lookup",
-    "append",
     "timechart",
+    "timewrap",
     "chart",
+    "xyseries",
     "bin",
-    "reverse",
-    "regex",
-    "rex",
+    "convert",
+    "fieldformat",
+    "foreach",
     "spath",
+    "graphlookup",
     "describe",
     "show",
     "explain",
@@ -106,40 +74,116 @@ pub fn parse(query: &str) -> Result<Query, SqlError> {
         text: query.to_owned(),
         tokens: read,
         at: 0,
+        index: String::new(),
+        depth: 0,
     };
-    parser.take_keyword("search");
-    parser.keyword("source")?;
-    parser.symbol("=")?;
-    let mut indices = vec![parser.name()?];
-    while parser.take_symbol(",") {
-        indices.push(parser.name()?);
-    }
-    let filter = if parser.at < parser.tokens.len() && !parser.peek_symbol("|") {
-        Some(parser.expression()?)
-    } else {
-        None
-    };
-    let mut commands = Vec::new();
-    while parser.take_symbol("|") {
-        commands.push(parser.command()?);
-    }
+    let query = parser.query()?;
     if parser.at < parser.tokens.len() {
         return Err(parser.unexpected());
     }
-    Ok(Query {
-        index: indices.join(","),
-        filter,
-        commands,
-    })
+    Ok(query)
+}
+
+impl Query {
+    /// Every row of `index`.
+    #[must_use]
+    pub fn of_index(index: String) -> Self {
+        Self {
+            index,
+            alias: None,
+            filter: None,
+            commands: Vec::new(),
+        }
+    }
+
+    /// Every index expression that the query reads.
+    #[must_use]
+    pub fn indices(&self) -> Vec<&str> {
+        let own = Some(self.index.as_str()).filter(|index| !index.is_empty());
+        let mut found: Vec<&str> = own.into_iter().collect();
+        let mut commands: Vec<&Command> = self.commands.iter().collect();
+        while let Some(command) = commands.pop() {
+            if let Command::AppendPipe(inner) = command {
+                commands.extend(inner);
+            }
+            for search in command.searches() {
+                found.extend(search.indices());
+            }
+        }
+        found
+    }
 }
 
 struct Parser {
     text: String,
     tokens: Vec<(Token, usize)>,
     at: usize,
+    /// The index of the query that is being read.
+    index: String,
+    /// How many brackets with a search are open.
+    depth: usize,
 }
 
 impl Parser {
+    /// A query, up to its end or to the bracket after it.
+    fn query(&mut self) -> Result<Query, SqlError> {
+        let has_pipe = self.take_symbol("|");
+        if let Some(start) = self.start()? {
+            self.index = String::new();
+            let mut commands = vec![start];
+            if self.take_symbol("|") {
+                commands.extend(self.pipeline()?);
+            }
+            return Ok(Query {
+                commands,
+                ..Query::of_index(String::new())
+            });
+        }
+        if has_pipe {
+            return Err(self.unexpected());
+        }
+        self.take_keyword("search");
+        self.keyword("source")?;
+        self.symbol("=")?;
+        self.index = self.list(Self::name)?.join(",");
+        let index = self.index.clone();
+        let alias = if self.take_keyword("as") {
+            Some(self.name()?)
+        } else {
+            None
+        };
+        let filter = if self.is_done() {
+            None
+        } else {
+            Some(self.expression()?)
+        };
+        let commands = if self.take_symbol("|") {
+            self.pipeline()?
+        } else {
+            Vec::new()
+        };
+        Ok(Query {
+            index,
+            alias,
+            filter,
+            commands,
+        })
+    }
+
+    /// Commands with `|` between them.
+    fn pipeline(&mut self) -> Result<Vec<Command>, SqlError> {
+        let mut commands = Vec::new();
+        loop {
+            // `sort 3 n` keeps the first three rows.
+            let kept = self.kept_by_sort();
+            commands.push(self.command()?);
+            commands.extend(kept.map(|count| Command::Head { count, from: 0 }));
+            if !self.take_symbol("|") {
+                return Ok(commands);
+            }
+        }
+    }
+
     fn command(&mut self) -> Result<Command, SqlError> {
         let Some((Token::Name(word), _)) = self.tokens.get(self.at) else {
             return Err(self.unexpected());
@@ -151,17 +195,8 @@ impl Parser {
         self.at += 1;
         match word.as_str() {
             "where" => Ok(Command::Where(self.expression()?)),
-            "fields" => {
-                let exclude = self.take_symbol("-");
-                if !exclude {
-                    self.take_symbol("+");
-                }
-                Ok(Command::Fields {
-                    exclude,
-                    names: self.list(Self::name)?,
-                })
-            }
-            "sort" => Ok(Command::Sort(self.list(Self::order)?)),
+            "fields" | "table" => self.fields(),
+            "sort" => self.sort(),
             "head" => {
                 let count = self.optional_count(10)?;
                 let from = if self.take_keyword("from") {
@@ -171,40 +206,24 @@ impl Parser {
                 };
                 Ok(Command::Head { count, from })
             }
-            "rename" => Ok(Command::Rename(self.list(|parser| {
-                let from = parser.name()?;
-                parser.keyword("as")?;
-                Ok((from, parser.name()?))
-            })?)),
+            "rename" => self.rename(),
+            "reverse" => Ok(Command::Reverse),
             "stats" => self.stats(),
             "eval" => self.eval(),
             "dedup" => self.dedup(),
             "top" | "rare" => self.top(word == "rare"),
+            "eventstats" => self.eventstats(),
             _ => {
+                if let Some(command) = self.on_rows(&word) {
+                    return command;
+                }
+                if let Some(command) = self.on_searches(&word) {
+                    return command;
+                }
                 self.at -= 1;
                 Err(self.unexpected())
             }
         }
-    }
-
-    /// `[+|-] field [asc|desc]`: rows without the field first ascending and last descending.
-    fn order(&mut self) -> Result<Order, SqlError> {
-        let mut ascending = !self.take_symbol("-");
-        if ascending {
-            self.take_symbol("+");
-        }
-        let field = self.name()?;
-        if self.take_keyword("desc") {
-            ascending = false;
-        } else {
-            self.take_keyword("asc");
-        }
-        Ok(Order {
-            expr: Expr::Field(field.clone()),
-            field,
-            ascending,
-            nulls_first: ascending,
-        })
     }
 
     fn list<T>(&mut self, item: fn(&mut Self) -> Result<T, SqlError>) -> Result<Vec<T>, SqlError> {

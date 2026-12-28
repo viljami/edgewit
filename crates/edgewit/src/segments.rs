@@ -8,7 +8,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_cluster::state::Kind;
+use edgewit_cluster::state::{ClusterState, Kind};
 use edgewit_core::{
     catalog::IndexMeta,
     engine::Engine,
@@ -36,6 +36,7 @@ type Params = Query<Vec<(String, String)>>;
 const ALLOWED: &[&str] = &[
     "allow_no_indices",
     "expand_wildcards",
+    "human",
     "ignore_unavailable",
     "verbose",
 ];
@@ -91,27 +92,21 @@ async fn answer(
 ) -> Result<Response, Response> {
     params::check(uri, query, ALLOWED)?;
     let pretty = render::is_pretty(query)?;
-    params::boolean(query, "verbose")?;
+    for flag in ["human", "verbose"] {
+        params::boolean(query, flag)?;
+    }
     let expr = available_or_none(engine.catalog(), query, expr, Closed::LeftOut)?;
-    let own = Arc::clone(&engine);
-    let metas = blocking(move || {
-        let catalog = own.catalog();
-        let names = catalog.resolve_for(&expr, Level::MetadataRead)?;
-        let metas = names.iter().filter_map(|name| catalog.get(name));
-        Ok(metas.filter(|meta| !meta.closed).collect::<Vec<_>>())
-    })
-    .await?;
-    let segments = gather(cluster.as_deref(), engine, node.id.clone()).await?;
-    let state = cluster.map(|cluster| cluster.state());
+    let listed = Listed::of(engine, node, cluster, expr).await?;
     let (mut total, mut shown) = (0, 0);
     let mut indices = Map::new();
-    for meta in &metas {
+    for meta in &listed.metas {
         let mut shards = Map::new();
-        for copy in copies::of(meta, &node.id, state.as_deref()) {
+        for (copy, segments) in listed.copies(meta) {
             total += 1;
-            let Some(rendered) = render_copy(meta, &copy, &segments) else {
+            let (Some(node), Some(segments)) = (&copy.node, segments) else {
                 continue;
             };
+            let rendered = render_copy(meta, (&copy, node), segments);
             shown += 1;
             let copies = shards
                 .entry(copy.shard.to_string())
@@ -129,28 +124,75 @@ async fn answer(
     Ok(render::json(&body, pretty))
 }
 
-/// `copy` of a shard of `meta` with its segments; `None` when no node listed them.
-fn render_copy(meta: &IndexMeta, copy: &Copy, segments: &Segments) -> Option<Value> {
-    let node = copy.node.clone()?;
+/// The open indices of an expression, and the segments of their copies.
+pub(crate) struct Listed {
+    pub metas: Vec<IndexMeta>,
+    node: String,
+    state: Option<Arc<ClusterState>>,
+    segments: Segments,
+}
+
+impl Listed {
+    /// Those of `expr`, from every node of `cluster`.
+    ///
+    /// # Errors
+    ///
+    /// The refusals of `expr`, and when this node cannot read its own shards.
+    pub(crate) async fn of(
+        engine: Arc<Engine>,
+        node: &Node,
+        cluster: Option<Arc<Cluster>>,
+        expr: String,
+    ) -> Result<Self, Response> {
+        let own = Arc::clone(&engine);
+        let metas = blocking(move || {
+            own.catalog().resolve_for(&expr, Level::MetadataRead)?;
+            own.open_indices(&expr)
+        })
+        .await?;
+        Ok(Self {
+            metas,
+            node: node.id.clone(),
+            segments: gather(cluster.as_deref(), engine, node.id.clone()).await?,
+            state: cluster.map(|cluster| cluster.state()),
+        })
+    }
+
+    /// Each copy of `meta`; without segments when no node listed them.
+    pub(crate) fn copies<'a>(
+        &'a self,
+        meta: &'a IndexMeta,
+    ) -> impl Iterator<Item = (Copy, Option<&'a Vec<Segment>>)> {
+        let copies = copies::of(meta, &self.node, self.state.as_deref());
+        copies.into_iter().map(|copy| {
+            let node = copy.node.clone().unwrap_or_default();
+            let held = (meta.uuid.clone(), copy.shard, node);
+            let segments = self.segments.get(&held);
+            (copy, segments)
+        })
+    }
+}
+
+/// `copy` of a shard of `meta`, which is on `node`, with its segments.
+fn render_copy(meta: &IndexMeta, (copy, node): (&Copy, &str), segments: &[Segment]) -> Value {
     let state = if copy.initializing {
         "INITIALIZING"
     } else {
         "STARTED"
     };
     let routing = json!({"state": state, "primary": copy.kind == Kind::Primary, "node": node});
-    let segments = segments.get(&(meta.uuid.clone(), copy.shard, node))?;
     let sort = kept_order::shown(&meta.mappings);
     let shown: Map<String, Value> = segments
         .iter()
         .enumerate()
         .map(|(at, segment)| (format!("_{at}"), render_segment(at, segment, &sort)))
         .collect();
-    Some(json!({
+    json!({
         "routing": routing,
         "num_committed_segments": segments.len(),
         "num_search_segments": segments.len(),
         "segments": shown,
-    }))
+    })
 }
 
 /// The segment at place `at` of an index in the order `sort`. A refresh commits (spec §3 D5), so each one a search reads is committed.

@@ -1,0 +1,34 @@
+---
+source: crates/edgewit-e2e/tests/compat/sql_full_text.rs
+expression: "answers.join(\"\\n\")"
+---
+SELECT id, _score FROM docs WHERE match(t, 'fox') ORDER BY _score DESC
+    integer,float [[4,0.40475747],[1,0.31506687]]
+SELECT id, _score FROM docs WHERE score(match(t, 'fox'), 2) ORDER BY _score
+    integer,float [[1,0.63013375],[4,0.80951494]]
+SELECT id, _score FROM docs WHERE scorequery(match(t, 'fox'), 2.5)
+    integer,float [[1,0.7876672],[4,1.0118937]]
+SELECT _score FROM docs
+    float [[null],[null],[null],[null]]
+SELECT id FROM docs ORDER BY _score
+    integer [[1],[2],[3],[4]]
+SELECT id FROM docs WHERE _score > 0.35 AND match(t, 'fox')
+    integer []
+SELECT id, _score+1 FROM docs WHERE match(t, 'fox')
+    integer,float [[1,null],[4,null]]
+SELECT id, _score FROM docs WHERE score(match(t, 'fox'), 2) AND id > 1 ORDER BY _score
+    integer,float [[4,0.0]]
+SELECT id, _score FROM docs WHERE match(t, 'fox') AND id > 0 ORDER BY _score DESC
+    integer,float [[1,0.0],[4,0.0]]
+SELECT id, _score FROM docs WHERE score(match(t, 'fox', boost=3), 2)
+    integer,float [[1,1.8904014],[4,2.4285448]]
+SELECT id, _score FROM docs WHERE match(t, 'fox', boost=3) ORDER BY _score
+    integer,float [[1,0.9452007],[4,1.2142724]]
+SELECT id, _score FROM docs WHERE id > 1 ORDER BY _score
+    integer,float [[2,1.0],[3,1.0],[4,1.0]]
+SELECT id, _score FROM docs ORDER BY _score DESC, id DESC
+    integer,float [[4,1.0],[3,1.0],[2,1.0],[1,1.0]]
+SELECT id, _score s FROM docs WHERE match(t, 'fox') ORDER BY s DESC
+    integer,float [[4,0.40475747],[1,0.31506687]]
+SELECT id, _score FROM docs WHERE score(match(t, 'fox'), 2) OR match(u, 'red')
+    integer,float [[1,0.9602038],[4,1.139585]]

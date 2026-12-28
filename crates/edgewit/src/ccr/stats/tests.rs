@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use serde_json::json;
 
 use super::{Follow, Lead, Stats, follower_stats, leader_stats, merge};
+use crate::ccr::settings::Own;
 use crate::ccr::store::{Follower, Followers, Status};
 
 fn follower(status: Status, cursor: Option<&str>, leader_visible: u64) -> Follower {
@@ -15,6 +16,7 @@ fn follower(status: Status, cursor: Option<&str>, leader_visible: u64) -> Follow
         leader_visible,
         user: None,
         generation: 1,
+        settings: Own::new(),
     }
 }
 

@@ -69,6 +69,26 @@ pub fn segment_version() -> String {
         })
 }
 
+impl Segment {
+    /// The segments that `searcher` reads, in the order they were written.
+    ///
+    /// # Errors
+    ///
+    /// When a segment's size cannot be read.
+    pub fn all(searcher: &tantivy::Searcher) -> io::Result<Vec<Self>> {
+        let readers = searcher.segment_readers().iter();
+        readers
+            .map(|reader| {
+                Ok(Self {
+                    docs: u64::from(reader.num_docs()),
+                    deleted: u64::from(reader.num_deleted_docs()),
+                    bytes: reader.space_usage()?.total().get_bytes(),
+                })
+            })
+            .collect()
+    }
+}
+
 impl Shard {
     /// The segments of the last refresh, in the order they were written.
     ///
@@ -76,17 +96,7 @@ impl Shard {
     ///
     /// When a segment's size cannot be read.
     pub fn segments(&self) -> io::Result<Vec<Segment>> {
-        self.searcher()
-            .segment_readers()
-            .iter()
-            .map(|reader| {
-                Ok(Segment {
-                    docs: u64::from(reader.num_docs()),
-                    deleted: u64::from(reader.num_deleted_docs()),
-                    bytes: reader.space_usage()?.total().get_bytes(),
-                })
-            })
-            .collect()
+        Segment::all(&self.searcher())
     }
 }
 

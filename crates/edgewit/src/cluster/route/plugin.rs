@@ -36,7 +36,7 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         ["_alerting", "monitors" | "workflows", ..]
         | ["_security_analytics", ..]
         | ["_search_relevance", "experiments", "schedule", ..]
-        | ["_replication", _, "_start"]
+        | ["_replication", _, "_start" | "_update"]
             if write =>
         {
             Kind::RemoteMetadata

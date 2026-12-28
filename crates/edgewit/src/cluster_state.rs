@@ -142,6 +142,10 @@ pub(crate) fn state(
         if let Some(gone) = node.decommission.get() {
             out["metadata"]["decommissionedAttribute"] = gone.shown();
         }
+        let deployments = node.deployments.shown(None);
+        if deployments != json!({}) {
+            out["metadata"]["deployment"] = json!({"deployments": deployments});
+        }
         if let Some(weights) = node.weighted.get().shown() {
             out["metadata"]["weighted_shard_routing"] = weights;
         }

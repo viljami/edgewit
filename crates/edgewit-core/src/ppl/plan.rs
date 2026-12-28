@@ -2,22 +2,25 @@
 //! SQL statement; else the source's condition and the `where` commands right after it, a `sort` and a `head`. The
 //! commands after that run on the rows ([`super::table`]).
 
+pub use reading::{Reading, needed};
 use scope::Scope;
 
 use super::{
+    command::{Command, named::renamed},
     field_not_found,
-    parser::{Command, Query},
+    parser::Query,
 };
 use crate::{
-    fields,
     mapping::Mappings,
     sql::{
         SqlError,
         expression::{Expr, Join},
         parser::{Columns, Select},
+        rows,
     },
 };
 
+mod reading;
 mod scope;
 
 /// The search's statement, and the commands left for the rows.
@@ -25,6 +28,28 @@ mod scope;
 pub struct Plan {
     pub select: Select,
     pub rest: Vec<Command>,
+}
+
+/// `query` on an index with `mappings`: the names of its fields without the index or the alias that may stand before them.
+/// After the first command that brings rows of another search, the table knows them.
+#[must_use]
+pub fn unqualified(mut query: Query, mappings: &Mappings) -> Query {
+    let table = query.alias.clone();
+    let table = table.unwrap_or_else(|| query.index.clone());
+    let known = |name: &str| {
+        let own = name.strip_prefix(&table)?.strip_prefix('.')?;
+        let is_own = rows::known(name, mappings).is_none() && rows::known(own, mappings).is_some();
+        is_own.then(|| own.to_owned())
+    };
+    query.filter = query.filter.map(|filter| renamed(&filter, &known));
+    let own = query.commands.iter().take_while(|command| {
+        command.searches().is_empty() && !matches!(command, Command::AppendPipe(_))
+    });
+    let own = own.count();
+    for command in &mut query.commands[..own] {
+        *command = command.clone().known(&known);
+    }
+    query
 }
 
 /// Splits `query` into its search and the rest.
@@ -36,8 +61,8 @@ pub fn plan(query: &Query) -> Result<Plan, SqlError> {
     if let Some(counted) = counted(query)? {
         return Ok(counted);
     }
-    let mut commands = query.commands.iter().peekable();
-    let mut filter = query.filter.clone();
+    let (mut filter, commands) = searched(query);
+    let mut commands = commands.iter().peekable();
     while let Some(Command::Where(condition)) = commands.peek() {
         filter = Some(match filter {
             Some(before) => Expr::Join(Join::And, Box::new(before), Box::new(condition.clone())),
@@ -50,9 +75,17 @@ pub fn plan(query: &Query) -> Result<Plan, SqlError> {
         filter,
         ..Select::default()
     };
-    if let Some(Command::Sort(order)) = commands.peek() {
+    if let Some(Command::Sort(order)) = commands.peek()
+        && order.iter().all(|by| matches!(by.expr, Expr::Field(_)))
+    {
         select.order.clone_from(order);
         commands.next();
+        while let Some(Command::Reverse) = commands.peek() {
+            for by in &mut select.order {
+                *by = by.reversed();
+            }
+            commands.next();
+        }
     }
     if let Some(Command::Head { count, from }) = commands.peek() {
         select.limit = Some(*count);
@@ -63,6 +96,33 @@ pub fn plan(query: &Query) -> Result<Plan, SqlError> {
         select,
         rest: commands.cloned().collect(),
     })
+}
+
+/// The condition of the source, and the commands, of `query`: with its full-text conditions among the former where nothing
+/// but commands that a [`Scope`] follows, and a `sort`, is before them.
+fn searched(query: &Query) -> (Option<Expr>, Vec<Command>) {
+    let mut scope = Scope::default();
+    scope.filter.clone_from(&query.filter);
+    let mut left = Vec::new();
+    let mut commands = query.commands.iter();
+    for command in commands.by_ref() {
+        if let Command::Where(condition) = command
+            && condition.searches()
+            && matches!(scope.follow(command), Ok(true))
+        {
+            continue;
+        }
+        left.push(command.clone());
+        let filter = scope.filter.clone();
+        let goes_on =
+            matches!(command, Command::Sort(_)) || matches!(scope.follow(command), Ok(true));
+        if !goes_on {
+            break;
+        }
+        scope.filter = filter;
+    }
+    left.extend(commands.cloned());
+    (scope.filter, left)
 }
 
 /// The plan of a query whose first `stats` the search can count: only commands that a [`Scope`] follows are before it.
@@ -118,7 +178,7 @@ pub fn check(select: &Select, mappings: &Mappings) -> Result<(), SqlError> {
     }
     match named
         .iter()
-        .find(|name| fields::lookup(mappings, name).is_none())
+        .find(|name| rows::known(name, mappings).is_none())
     {
         Some(missing) => Err(field_not_found(missing)),
         None => Ok(()),

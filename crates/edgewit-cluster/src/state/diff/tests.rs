@@ -56,6 +56,13 @@ const CATALOG: &str = r#"{
     metadata(&[], &[]),
     Metadata { per_node: crate::state::limit::PerNode(3), ..metadata(&[], &[]) },
 )]
+#[case::nodes_drained(
+    metadata(&[], &[]),
+    Metadata {
+        drains: crate::state::drain::Drains(vec![BTreeMap::from([("color".to_owned(), "blue".to_owned())])]),
+        ..metadata(&[], &[])
+    },
+)]
 #[case::index_added(
     metadata(&[("catalog.json", CATALOG)], &[("u1", "logs")]),
     metadata(

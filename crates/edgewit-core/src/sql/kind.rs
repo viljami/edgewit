@@ -13,6 +13,10 @@ pub enum Kind {
     Undefined,
     /// Several values, as `list` and `values` of PPL give them.
     Array,
+    /// The parts of a text that SQL's `highlight` gives.
+    Parts,
+    /// Those of several fields, by their names.
+    PartsByField,
 }
 
 impl From<FieldType> for Kind {
@@ -36,8 +40,8 @@ impl Kind {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Field(FieldType::Date(_) | FieldType::DateNanos(_)) => "timestamp",
-            Self::Field(FieldType::Object(_)) => "object",
-            Self::Field(FieldType::Knn(_)) => "nested",
+            Self::Field(FieldType::Object(_)) | Self::PartsByField => "object",
+            Self::Field(FieldType::Knn(_)) | Self::Parts => "nested",
             Self::Field(other) => other.name(),
             Self::Date => "date",
             Self::Time => "time",
@@ -56,7 +60,8 @@ impl Kind {
             Self::Time => return "TIME",
             Self::Interval => return "INTERVAL",
             Self::Undefined => return "UNDEFINED",
-            Self::Array => return "ARRAY",
+            Self::Array | Self::Parts => return "ARRAY",
+            Self::PartsByField => return "STRUCT",
         };
         match field.main() {
             FieldType::Keyword | FieldType::Text(_) => "STRING",

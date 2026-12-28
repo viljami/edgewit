@@ -189,7 +189,7 @@ fn grouped(select: &Select, mappings: &Mappings, context: &Context) -> Result<Ve
     }
     steps.push(Step::groups(&aggregates(&select.columns), &select.group));
     steps.extend(computed(&filter.rest));
-    let (_, body) = Hits::new(&grouping, filter, mappings);
+    let (_, body) = Hits::new(&grouping, filter, mappings)?;
     steps.push(Step::search(&select.index, &body));
     Ok(steps)
 }

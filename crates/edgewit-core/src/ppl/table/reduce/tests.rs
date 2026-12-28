@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use crate::{
     mapping::Mappings,
     ppl::{field_not_found, parser::parse, table::Table},
-    sql::SqlError,
+    sql::{SqlError, expression::Expr, parser::Order},
 };
 
 /// The answers of OpenSearch 3.10 on these rows, `g` and `c` keywords and `v` a long.
@@ -24,7 +24,16 @@ fn table(ordered: bool) -> Table {
         json!({"g": "z", "c": "blue", "v": 8}),
         json!({"g": "x", "c": "red", "v": 9}),
     ];
-    Table::of_sources(&mappings, &rows).sorted(ordered)
+    let order = Order {
+        field: "v".to_owned(),
+        expr: Expr::Field("v".to_owned()),
+        ascending: true,
+        nulls_first: true,
+    };
+    let order = if ordered { vec![order] } else { Vec::new() };
+    Table::of_sources(&mappings, &rows)
+        .sorted(&order)
+        .unwrap_or_else(|error| panic!("{error:?}"))
 }
 
 fn after(query: &str) -> Result<(Vec<String>, Vec<Vec<Value>>), SqlError> {
@@ -100,14 +109,14 @@ fn eval_adds_columns_last_and_reads_earlier_ones() {
 }
 
 #[test]
-fn eval_replaces_a_field_in_place() {
+fn a_field_that_eval_replaces_comes_last() {
     let found = after("eval v = v * 10 | head 1").map(|(names, rows)| (names, rows[0].clone()));
 
     assert_eq!(
         found,
         Ok((
-            vec!["c".into(), "v".into(), "g".into()],
-            vec![json!("red"), json!(10), json!("x")]
+            vec!["c".into(), "g".into(), "v".into()],
+            vec![json!("red"), json!("x"), json!(10)]
         ))
     );
 }

@@ -1,12 +1,17 @@
 //! Going through the parts of an expression: which fields and aggregates it has, and what to put in their place.
 
-use super::{Aggregate, Case, Expr};
+use super::{Aggregate, Case, Expr, full_text::FullText, highlight::Highlight};
+use crate::sql::rows::HIGHLIGHTED;
 
 impl Expr {
     /// The expressions right under this one, in the order written.
     pub(super) fn inner(&self) -> Vec<&Self> {
         match self {
-            Self::Field(_) | Self::Literal(_) | Self::Select(_) | Self::Exists(_) => Vec::new(),
+            Self::Field(_)
+            | Self::Literal(_)
+            | Self::Highlight(_)
+            | Self::Select(_)
+            | Self::Exists(_) => Vec::new(),
             Self::InSelect(inner, _)
             | Self::Negate(inner)
             | Self::Not(inner)
@@ -30,6 +35,7 @@ impl Expr {
                     .collect()
             }
             Self::Call(_, args) => args.iter().collect(),
+            Self::FullText(call) => call.field.iter().collect(),
             Self::Aggregate(aggregate) => {
                 aggregate.argument.iter().chain(&aggregate.filter).collect()
             }
@@ -44,8 +50,10 @@ impl Expr {
 
     /// Adds the fields the expression reads to `names`.
     pub fn fields(&self, names: &mut Vec<String>) {
-        if let Self::Field(name) = self {
-            names.push(name.clone());
+        match self {
+            Self::Field(name) => names.push(name.clone()),
+            Self::Highlight(_) => names.push(HIGHLIGHTED.to_owned()),
+            _ => {}
         }
         for inner in self.inner() {
             inner.fields(names);
@@ -71,6 +79,34 @@ impl Expr {
         matches!(self, Self::Aggregate(_)) || self.inner().into_iter().any(Self::has_aggregate)
     }
 
+    /// Adds the full-text functions of the expression to `found`.
+    pub fn full_texts<'a>(&'a self, found: &mut Vec<&'a FullText>) {
+        if let Self::FullText(call) = self {
+            found.push(call);
+        }
+        for inner in self.inner() {
+            inner.full_texts(found);
+        }
+    }
+
+    /// Adds what the expression highlights to `found`.
+    pub fn highlights<'a>(&'a self, found: &mut Vec<&'a Highlight>) {
+        if let Self::Highlight(call) = self {
+            found.push(call);
+        }
+        for inner in self.inner() {
+            inner.highlights(found);
+        }
+    }
+
+    /// Whether the expression searches: it has a full-text function.
+    #[must_use]
+    pub fn searches(&self) -> bool {
+        let mut found = Vec::new();
+        self.full_texts(&mut found);
+        !found.is_empty()
+    }
+
     /// Adds the parts that are answered by a `SELECT` to `found`, and none that stands in another of them.
     pub fn subqueries<'a>(&'a self, found: &mut Vec<&'a Self>) {
         if matches!(self, Self::Select(_) | Self::InSelect(..) | Self::Exists(_)) {
@@ -92,7 +128,11 @@ impl Expr {
         let boxed = |inner: &Self| Box::new(each(inner));
         let all = |list: &[Self]| list.iter().map(each).collect();
         match self {
-            Self::Field(_) | Self::Literal(_) | Self::Select(_) | Self::Exists(_) => self.clone(),
+            Self::Field(_)
+            | Self::Literal(_)
+            | Self::Highlight(_)
+            | Self::Select(_)
+            | Self::Exists(_) => self.clone(),
             Self::InSelect(inner, select) => Self::InSelect(boxed(inner), select.clone()),
             Self::Negate(inner) => Self::Negate(boxed(inner)),
             Self::Not(inner) => Self::Not(boxed(inner)),
@@ -117,6 +157,10 @@ impl Expr {
                 otherwise: case.otherwise.as_ref().map(each),
             })),
             Self::Call(name, args) => Self::Call(name.clone(), all(args)),
+            Self::FullText(call) => Self::FullText(Box::new(FullText {
+                field: call.field.as_ref().map(each),
+                ..(**call).clone()
+            })),
             Self::Aggregate(aggregate) => Self::Aggregate(Box::new(Aggregate {
                 argument: aggregate.argument.as_ref().map(each),
                 filter: aggregate.filter.as_ref().map(each),

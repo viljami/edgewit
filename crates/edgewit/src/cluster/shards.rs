@@ -9,12 +9,14 @@ use axum::{
     extract::State,
     response::{IntoResponse, Response},
 };
+use edgewit_cluster::Member;
 use edgewit_core::{engine::Engine, shard::Shard};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use super::{Cluster, route::Context};
 use crate::indices::blocking;
 
+pub mod pinned;
 pub mod segments;
 
 /// The transport path a node answers with its own shards.
@@ -90,12 +92,16 @@ pub fn local(
         .collect())
 }
 
-/// What the other live data nodes list at the transport path `path`. A node that does not answer leaves its part out.
-async fn reported<T: DeserializeOwned>(cluster: &Cluster, path: &str) -> Vec<T> {
+/// What the other live nodes that are `asked` list at the transport path `path`. A node that does not answer leaves its part out.
+async fn reported<T: DeserializeOwned>(
+    cluster: &Cluster,
+    path: &str,
+    asked: impl Fn(&Member) -> bool,
+) -> Vec<T> {
     let state = cluster.state();
     let asked = state
         .live_members()
-        .filter(|member| member.is_data() && member.id != cluster.local.id)
+        .filter(|member| asked(member) && member.id != cluster.local.id)
         .map(|member| {
             let list = cluster
                 .client
@@ -119,7 +125,7 @@ async fn reported<T: DeserializeOwned>(cluster: &Cluster, path: &str) -> Vec<T> 
 ///
 /// This node cannot read its own shards.
 pub async fn gather(cluster: &Cluster, engine: Arc<Engine>) -> Result<Stats, Response> {
-    let remote = reported::<ShardStat>(cluster, PATH);
+    let remote = reported::<ShardStat>(cluster, PATH, Member::is_data);
     let id = cluster.local.id.clone();
     let mut stats = blocking(move || local(&engine, &id))
         .await

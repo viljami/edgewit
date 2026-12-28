@@ -10,10 +10,11 @@ use axum::{
 use edgewit_core::{
     catalog::IndexMeta,
     engine::copies::{FailedCopy, Ran},
+    shard::maintenance::segment_version,
 };
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
-use crate::{error::OpenSearchError, render};
+use crate::{error::OpenSearchError, info::OPENSEARCH_VERSION, render};
 
 /// The indices a node's answer is about, on the answer: the node that adds up the answers looks for their copies.
 #[derive(Debug, Clone)]
@@ -47,6 +48,8 @@ pub(crate) enum Style {
     Synced,
     /// Nothing: a 200 that names the failures, and the updateable analyzers of the other indices.
     Analyzers,
+    /// Nothing: a 200 that names the failures, and the versions of the other indices (`_upgrade`, ADR 0404).
+    Upgraded,
 }
 
 impl Counted {
@@ -68,7 +71,14 @@ impl Counted {
         let failed = self.failed.min(total);
         // A moving copy is on two nodes.
         let successful = self.done.min(total - failed);
-        let refreshed = (style == Style::Analyzers).then(|| refreshed(indices, &self.failures));
+        let more = match style {
+            Style::Analyzers => {
+                let refreshed = refreshed(indices, &self.failures);
+                Some(("successful_refresh_details", refreshed))
+            }
+            Style::Upgraded => Some(("upgraded_indices", upgraded(indices, &self.failures))),
+            _ => None,
+        };
         let mut shards = json!({"total": total, "successful": successful, "failed": failed});
         let first = self.failures.values().next().map(|failure| failure.status);
         if first.is_some() && style != Style::Synced {
@@ -86,14 +96,14 @@ impl Counted {
                 .collect();
         }
         let code = match style {
-            Style::Told | Style::Analyzers => None,
+            Style::Told | Style::Analyzers | Style::Upgraded => None,
             Style::Status => first,
             Style::Synced => (failed > 0).then_some(StatusCode::CONFLICT),
         };
         let code = code.unwrap_or(StatusCode::OK);
         let mut body = json!({"_shards": shards});
-        if let Some(refreshed) = refreshed {
-            body["successful_refresh_details"] = refreshed;
+        if let Some((key, value)) = more {
+            body[key] = value;
         }
         (code, render::json(&body, pretty)).into_response()
     }
@@ -110,6 +120,24 @@ fn refreshed(indices: &[IndexMeta], failures: &BTreeMap<String, Failure>) -> Val
             json!({"index": meta.name, "refreshed_analyzers": analyzers})
         })
         .collect()
+}
+
+/// The versions that `indices` without one of `failures` are at.
+fn upgraded(indices: &[IndexMeta], failures: &BTreeMap<String, Failure>) -> Value {
+    let segments = segment_version();
+    let upgraded = indices
+        .iter()
+        .filter(|meta| !failures.contains_key(&meta.name));
+    let upgraded: Map<String, Value> = upgraded
+        .map(|meta| {
+            let versions = json!({
+                "upgrade_version": OPENSEARCH_VERSION,
+                "oldest_lucene_segment_version": segments,
+            });
+            (meta.name.clone(), versions)
+        })
+        .collect();
+    upgraded.into()
 }
 
 /// This node's answer.

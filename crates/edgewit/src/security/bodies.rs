@@ -133,12 +133,16 @@ fn allow(
     ))
 }
 
-/// Whether `request`, which needs `action`, searches a point in time or frees some by their ids. What it needs then
+/// Whether `request`, which needs `action`, searches a point in time or frees or shows some by their ids. What it needs then
 /// depends on their indices, which only its handler knows and checks ([`allow_on`]).
 pub async fn names_pit(request: Request, action: &str) -> (Request, bool) {
     let path = request.uri().path();
     if action == super::DELETE_PIT {
         let by_id = path == crate::search::pit::PATH;
+        return (request, by_id);
+    }
+    if action == super::PIT_SEGMENTS {
+        let by_id = path == crate::cat::pit_segments::PATH;
         return (request, by_id);
     }
     if action != super::SEARCH || !matches!(path, "/_search" | "/_plugins/_asynchronous_search") {
