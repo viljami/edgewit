@@ -138,6 +138,20 @@ fn creating_is_refused_as_the_plugin_refuses(
 }
 
 #[test]
+fn a_token_may_live_as_long_as_the_maximum() {
+    let made = create(
+        &[],
+        request("ok", 7_776_000),
+        Settings::default(),
+        NOW,
+        None,
+    );
+
+    let made = made.expect("created").stored;
+    assert_eq!(made.expires_at, NOW + 7_776_000_000);
+}
+
+#[test]
 fn the_most_tokens_counts_revoked_ones() {
     let settings = Settings {
         max_tokens: 1,

@@ -266,7 +266,7 @@ fn notifications(method: &str, rest: &[&str]) -> Access {
         ("DELETE", ["configs", ..]) => "cluster:admin/opensearch/notifications/configs/delete",
         (_, ["features"]) => "cluster:admin/opensearch/notifications/features",
         (_, ["channels"]) => "cluster:admin/opensearch/notifications/channels/get",
-        (_, ["feature", "test", _]) => "cluster:admin/opensearch/notifications/test_message",
+        (_, ["feature", "test", _]) => "cluster:admin/opensearch/notifications/test_notification",
         _ => UNCLASSIFIED,
     }])
 }

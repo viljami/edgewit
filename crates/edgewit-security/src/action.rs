@@ -190,8 +190,7 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
 /// the alias.
 fn aliases_of(method: &str, target: &str, alias: Option<&str>) -> Access {
     match method {
-        "GET" => index("indices:admin/aliases/get", target),
-        "HEAD" => index("indices:admin/aliases/exists", target),
+        "GET" | "HEAD" => index("indices:admin/aliases/get", target),
         "DELETE" => Access::Check(Required {
             indices: [Some(target), alias]
                 .into_iter()

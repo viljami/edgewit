@@ -24,6 +24,16 @@ use super::{Json, diff};
     r#"{"a": "x", "b": "x"}"#,
     r#"[{"op":"copy","from":"/a","path":"/b"}]"#
 )]
+#[case::copied_from_the_second_value_that_stays(
+    r#"{"a": 1, "b": "x"}"#,
+    r#"{"a": 1, "b": "x", "c": "x"}"#,
+    r#"[{"op":"copy","from":"/b","path":"/c"}]"#
+)]
+#[case::last_of_an_array_replaced(
+    r#"{"t": [1, 2]}"#,
+    r#"{"t": [1, 3]}"#,
+    r#"[{"op":"replace","path":"/t/1","value":3}]"#
+)]
 #[case::appended(
     r#"{"t": [1, 2]}"#,
     r#"{"t": [1, 2, 3]}"#,

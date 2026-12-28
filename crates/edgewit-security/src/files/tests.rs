@@ -118,3 +118,32 @@ fn a_directory_with_a_built_in_role_name_is_refused() {
         "roles.yml: role [all_access] is built in and cannot be defined"
     );
 }
+
+/// What cannot be enforced is refused as the server starts, not passed over.
+#[rstest]
+#[case::a_user_without_a_hash(
+    Kind::InternalUsers,
+    "kirk:\n  backend_roles: [\"admin\"]\n",
+    "internal_users.yml: user [kirk]: hash is missing: every internal user needs a bcrypt password hash"
+)]
+#[case::a_role_with_a_filter_that_is_none(
+    Kind::Roles,
+    "crew:\n  index_permissions:\n    - index_patterns: [\"logs\"]\n      dls: \"owner: kirk\"\n",
+    "roles.yml: role [crew]: dls (document-level security) is not a JSON object: owner: kirk"
+)]
+fn a_directory_with_an_entry_that_cannot_be_enforced_is_refused(
+    #[case] kind: Kind,
+    #[case] entries: &str,
+    #[case] message: &str,
+) {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let text = format!(
+        "_meta:\n  type: {}\n  config_version: 2\n{entries}",
+        kind.meta_type()
+    );
+    fs::write(dir.path().join(kind.file_name()), text).expect("write");
+
+    let err = read_dir(dir.path()).expect_err("refused");
+
+    assert_eq!(err.0, message);
+}

@@ -13,8 +13,8 @@ const SEARCHES: &[&str] = &[
     "indices:data/read/rank_eval",
 ];
 
-/// The actions that list aliases.
-pub(super) const ALIASES: &[&str] = &["indices:admin/aliases/get", "indices:admin/aliases/exists"];
+/// The action that lists aliases.
+pub(super) const ALIASES: &str = "indices:admin/aliases/get";
 
 /// The actions of `action` (and of creating the index, for a write that `creates`) that `privileges` lack on
 /// `expression`.
@@ -28,7 +28,7 @@ pub fn missing(
 ) -> Vec<&'static str> {
     let mut missing = Vec::new();
     // Listing aliases shows those of hidden indices without being asked.
-    let expression = if ALIASES.contains(&action) {
+    let expression = if action == ALIASES {
         &with_hidden(expression)
     } else {
         expression

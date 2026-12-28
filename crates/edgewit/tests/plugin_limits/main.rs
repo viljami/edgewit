@@ -22,6 +22,8 @@ mod alerts;
 mod messages;
 mod policies;
 mod rollups;
+#[path = "../common/slow.rs"]
+mod slow;
 
 static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
