@@ -93,6 +93,7 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::upgrade_status(Method::GET, "/logs/_upgrade", Kind::Local)]
 #[case::stream(Method::POST, "/_bulk/stream", Kind::Local)]
 #[case::stream_to_an_index(Method::PUT, "/logs/_bulk/stream", Kind::Local)]
+#[case::a_template_called_simulate(Method::PUT, "/_index_template/_simulate", Kind::Metadata)]
 #[case::pit_segments(Method::GET, "/_cat/pit_segments", Kind::Local)]
 #[case::prune_blocks(Method::POST, "/_blockcache/prune", Kind::NodesStats)]
 #[case::synced_flush(Method::POST, "/_flush/synced", Kind::Broadcast)]

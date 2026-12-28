@@ -107,3 +107,14 @@ fn a_replica_waiting_for_its_node_is_delayed_and_the_cluster_yellow() {
         (1, 1, 1)
     );
 }
+
+#[test]
+fn a_replica_that_is_being_copied_is_initializing_and_the_cluster_yellow() {
+    let health = Health::of_cluster(&cluster(&["a", "b"], 2, 1));
+
+    assert_eq!(health.status, Status::Yellow);
+    assert_eq!(
+        (health.active, health.initializing, health.unassigned),
+        (2, 2, 0)
+    );
+}

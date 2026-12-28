@@ -143,6 +143,32 @@ fn the_reason_that_the_server_was_given_is_the_error(#[case] kind: &str) {
     assert_eq!((error.kind.as_str(), error.reason.as_str()), (kind, "why"));
 }
 
+#[rstest]
+#[case::missing(IndexError::not_found("i").for_documents())]
+#[case::missing_in_a_search(IndexError::not_found("i"))]
+#[case::closed(IndexError::closed("i", "u"))]
+#[case::without_an_index(IndexError::security("no"))]
+fn the_error_of_the_read_comes_back_with_its_index(#[case] error: IndexError) {
+    let query = json!({"geo_shape": {"s": {"indexed_shape": {"id": "1"}}}}).to_string();
+    let place = places(&query).remove(0);
+
+    let filled = fill(&query, &[(place, Err(error.clone()))]);
+
+    let given = refusal(&serde_json::from_str(&filled).unwrap());
+    let named = |error: IndexError| {
+        let IndexError {
+            kind,
+            reason,
+            index,
+            index_uuid,
+            resource_type,
+            ..
+        } = error;
+        (kind, reason, index, index_uuid, resource_type)
+    };
+    assert_eq!(named(given), named(error));
+}
+
 #[test]
 fn the_term_strategy_has_one_relation() {
     let of = |relation: &str| json!({"geo_shape": {"s": {"shape": "POINT (1 2)", "strategy": "term", "relation": relation}}});

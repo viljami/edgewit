@@ -43,6 +43,12 @@ fn a_search_that_cannot_be_read_is_refused(#[case] given: &[(&str, &str)], #[cas
     assert!(reason.contains(why), "{reason}");
 }
 
+#[test]
+fn a_query_that_cannot_be_used_is_a_parsing_exception() {
+    let refusal = invalid("why");
+    assert_eq!((refusal.status, refusal.kind), (400, "parsing_exception"));
+}
+
 const MADE: [(&str, &str); 3] = [("index", "a"), ("embedding_field", "f"), ("model_id", "m")];
 
 #[rstest]

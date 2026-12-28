@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::{ONLY_ASKED, Read, Request, layer};
 
 /// Answers a request without a document in its path with `read`, and one for a document with what it was sent. The index
-/// `closed` refuses it, and `private` knows nobody.
+/// `closed` refuses it, `shut` does as a closed index, and `private` knows nobody.
 fn server(read: Read) -> TestServer {
     let handler = async move |request: Sent| -> Response {
         let (parts, body) = request.into_parts();
@@ -27,6 +27,10 @@ fn server(read: Read) -> TestServer {
         let refused = axum::Json(json!({"error": {"type": "closed"}, "status": 403}));
         if path.starts_with("/closed/") {
             return (StatusCode::FORBIDDEN, refused).into_response();
+        }
+        if path.starts_with("/shut/") {
+            let shut = json!({"error": {"type": "index_closed_exception"}, "status": 400});
+            return (StatusCode::BAD_REQUEST, axum::Json(shut)).into_response();
         }
         if path.starts_with("/private/") {
             return (StatusCode::UNAUTHORIZED, refused).into_response();
@@ -120,6 +124,16 @@ async fn each_document_has_its_place() {
         };
         assert_eq!(document, &expected);
     }
+}
+
+#[tokio::test]
+async fn a_closed_index_fails_them_all() {
+    let requests = vec![of("logs", Some("1")), of("shut", Some("2"))];
+    let answer = posted(Read::Several(requests), "/_mtermvectors").await;
+
+    assert_eq!(answer.status_code(), StatusCode::BAD_REQUEST);
+    let refused = json!({"error": {"type": "index_closed_exception"}, "status": 400});
+    assert_eq!(answer.json::<Value>(), refused);
 }
 
 #[tokio::test]

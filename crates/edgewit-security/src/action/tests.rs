@@ -5,6 +5,7 @@ use rstest::rstest;
 use super::{Access, Body, Required, UNCLASSIFIED, classify, percent_decode};
 
 mod aliases;
+mod cat;
 mod every_index;
 mod flow;
 mod ml;
@@ -189,6 +190,8 @@ fn resize() -> Access {
 #[case::template("PUT", "/_index_template/t", cluster(&["indices:admin/index_template/put"]))]
 #[case::simulated_index("POST", "/_index_template/_simulate_index/a", cluster(&["indices:admin/index_template/simulate_index"]))]
 #[case::simulated_template("POST", "/_index_template/_simulate/t", cluster(&["indices:admin/index_template/simulate"]))]
+#[case::a_template_with_that_name("GET", "/_index_template/_simulate", cluster(&["indices:admin/index_template/get"]))]
+#[case::a_simulation_is_posted("PUT", "/_index_template/_simulate_index/a", cluster(&["indices:admin/index_template/put"]))]
 #[case::simulated_body("POST", "/_index_template/_simulate", cluster(&["indices:admin/index_template/simulate"]))]
 #[case::legacy_template("PUT", "/_template/t", cluster(&["indices:admin/template/put"]))]
 #[case::delete_legacy_template("DELETE", "/_template/t", cluster(&["indices:admin/template/delete"]))]

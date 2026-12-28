@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 
 use http::{Method, StatusCode};
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Cluster, REPLICATED, slow};
@@ -211,8 +212,11 @@ async fn a_job_that_waits_answers_with_the_rate_of_the_whole() {
     assert!((490..=500).contains(&throttled), "{done}");
 }
 
+#[rstest]
+#[case::by_its_id(true)]
+#[case::by_its_action(false)]
 #[tokio::test(flavor = "multi_thread")]
-async fn a_search_is_seen_and_stopped_from_any_node() {
+async fn a_search_is_seen_and_stopped_from_any_node(#[case] by_id: bool) {
     let cluster = Cluster::start().await;
     let [at, n1, n2] = ["c1", "n1", "n2"].map(|name| cluster.node(name));
     let index = r#"{"settings":{"number_of_shards":3,"number_of_replicas":0}}"#;
@@ -241,9 +245,15 @@ async fn a_search_is_seen_and_stopped_from_any_node() {
             assert_eq!(part["description"], "indices[slow]");
         }
         let id = live["id"].as_str().expect("an id");
-        let cancel = format!("/_tasks/{id}/_cancel");
-        let (status, _) = cluster.call(n2, Method::POST, &cancel, None).await;
+        let cancel = if by_id {
+            format!("/_tasks/{id}/_cancel")
+        } else {
+            "/_tasks/_cancel?actions=*search".to_owned()
+        };
+        let (status, stopped) = cluster.call(n2, Method::POST, &cancel, None).await;
         assert_eq!(status, StatusCode::OK);
+        let (node, _) = id.split_once(':').expect("a node and a number");
+        assert!(stopped["nodes"][node]["tasks"][id].is_object(), "{stopped}");
     };
     let ((status, answer), ()) = tokio::join!(search, stop);
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);

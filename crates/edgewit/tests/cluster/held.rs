@@ -173,6 +173,22 @@ async fn a_point_in_time_searches_every_node_as_it_was() {
     let buckets = json!([{"doc_count": 3}, {"doc_count": 7}]);
     assert_eq!(counted["aggregations"]["split"]["buckets"], buckets);
 
+    for refused in [
+        json!({"aggs": {"top": {"top_hits": {}}}}),
+        json!({"collapse": {"field": "tag", "inner_hits": {"name": "all"}}}),
+    ] {
+        let mut body = refused;
+        body["pit"] = json!({"id": pit});
+        let body = body.to_string();
+        let asked = cluster.call(at, Method::POST, "/_search", Some(&body));
+        let (status, answer) = asked.await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+        assert_eq!(
+            answer["error"]["reason"],
+            "top_hits and collapse inner_hits are not available in a point in time search in a cluster yet"
+        );
+    }
+
     let (status, listed) = cluster
         .call(
             cluster.node("n3"),
