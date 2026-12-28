@@ -8,13 +8,13 @@ use std::{
     sync::{Arc, PoisonError},
 };
 
-use edgewit_core::{atomic_file, engine::Engine};
+use edgewit_core::{atomic_file, engine::Engine, error::IndexError};
 use edgewit_security::user::User;
 use edgewit_transform::{Refusal, definition::Definition, state::State};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, node::Node};
+use crate::{error::OpenSearchError, indices::blocking, ism::teams::Keeper, node::Node};
 
 /// The file, below `data_dir`.
 pub const FILE: &str = "_transform/transforms.json";
@@ -42,6 +42,12 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// The backend roles of who wrote it.
+    #[must_use]
+    pub fn owners(&self) -> Option<&[String]> {
+        self.user.as_ref().map(|user| user.backend_roles.as_slice())
+    }
+
     /// What it does.
     ///
     /// # Errors
@@ -76,6 +82,15 @@ impl Entry {
     }
 }
 
+/// What `keeper` refused, as a transform's refusal.
+fn forbidden(error: IndexError) -> Refusal {
+    Refusal {
+        status: 403,
+        kind: "index_management_exception",
+        reason: error.reason,
+    }
+}
+
 impl Stored {
     /// Puts `entry` in as the newest version of the transform `id`.
     pub fn put(&mut self, id: &str, mut entry: Entry) -> &Entry {
@@ -104,6 +119,25 @@ impl Stored {
         let seq_no = entry.seq_no;
         self.transforms.insert(id.to_owned(), entry);
         seq_no
+    }
+
+    /// Leaves in what lists show to the user of `keeper`.
+    pub(crate) fn narrow(&mut self, keeper: &Keeper) {
+        self.transforms
+            .retain(|_, entry| keeper.may_use(entry.owners()));
+    }
+
+    /// The transform `id`, for the user of `keeper`.
+    ///
+    /// # Errors
+    ///
+    /// 404 when there is none, 403 when it belongs to another team.
+    pub(crate) fn used_by(&self, keeper: &Keeper, id: &str) -> Result<&Entry, Refusal> {
+        let entry = self.get(id)?;
+        keeper
+            .check_use("transform", id, entry.owners())
+            .map_err(forbidden)?;
+        Ok(entry)
     }
 
     /// The transform `id`.

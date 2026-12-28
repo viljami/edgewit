@@ -1,20 +1,24 @@
 //! The alerts of the workflows.
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
     response::Response,
 };
-use edgewit_alerting::{Refusal, find};
+use edgewit_alerting::find;
 use serde_json::{Value, json};
 
 use crate::{
-    alerting::{Params, alerts, kept::OF_MONITORS, store},
+    alerting::{Params, alerts, kept::OF_MONITORS, store, teams::Team},
     error::OpenSearchError,
     params, render,
+    security::Caller,
     state::AppState,
 };
+
+use super::WORKFLOW;
 
 const PARAMS: &[&str] = &[
     "workflowIds",
@@ -54,12 +58,16 @@ const PARAMS: &[&str] = &[
 )]
 pub async fn list(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    let body = find::of_workflows(&query).map_err(OpenSearchError::from)?;
+    let mut body = find::of_workflows(&query).map_err(OpenSearchError::from)?;
+    let team = Team::of(&state, caller.as_ref());
+    let monitors = store::read(&state).await?;
+    team.narrow(&monitors, &mut body);
     let api = state.node.alerting.api()?;
     let (found, total) = alerts::found(&api, &OF_MONITORS, &body).await?;
     let mut associated = Vec::new();
@@ -68,7 +76,10 @@ pub async fn list(
     if wants.is_some_and(|wants| wants.eq_ignore_ascii_case("true")) {
         let ids = found.iter().map(|alert| &alert["associated_alert_ids"]);
         let ids: Vec<&Value> = ids.filter_map(Value::as_array).flatten().collect();
-        let body = json!({"query": {"terms": {"id": ids}}, "size": 10_000, "version": true});
+        let filter = [json!({"terms": {"id": ids}})];
+        let mut body =
+            json!({"query": {"bool": {"filter": filter}}, "size": 10_000, "version": true});
+        team.narrow(&monitors, &mut body);
         (associated, _) = alerts::found(&api, &OF_MONITORS, &body).await?;
     }
     let answer = json!({"alerts": found, "associatedAlerts": associated, "totalAlerts": total});
@@ -93,6 +104,7 @@ pub async fn list(
 )]
 pub async fn acknowledge(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Query<Params>,
@@ -101,14 +113,12 @@ pub async fn acknowledge(
     params::check(&uri, &query, &["refresh"])?;
     let pretty = render::is_pretty(&query)?;
     let named = alerts::named(&body)?;
-    if !store::read(&state).await?.workflows.contains_key(&id) {
-        let refusal = Refusal {
-            status: 500,
-            cause: "org.opensearch.ResourceNotFoundException",
-            reason: format!("No workflow found with id [{id}]"),
-        };
-        return Err(OpenSearchError::from(refusal).into());
-    }
+    let monitors = store::read(&state).await?;
+    let stored = monitors.workflows.get(&id);
+    let stored = stored.ok_or_else(|| alerts::no_such(WORKFLOW, &id))?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check_use(WORKFLOW, &id, Some(stored))
+        .map_err(OpenSearchError::from)?;
     let answer = alerts::take_care(&state, &OF_MONITORS, &id, ("workflow_id", &named))
         .await?
         .1;

@@ -1,8 +1,8 @@
 //! Monitors and alerts (ADR 0195): `_plugins/_alerting`, as the plugin of OpenSearch answers it. What a monitor is and
 //! what a run of it makes of its alerts is `edgewit-alerting`; here are the API of the monitors ([`monitors`]), the alerts
 //! ([`alerts`]) and the findings ([`findings`]), the file of the monitors ([`store`]), the indices of the others
-//! ([`kept`]) and the runs ([`run`]), with those over new documents apart ([`documents`]). [`workflows`] run monitors in order, and
-//! people write [`comments`] on alerts.
+//! ([`kept`]) and the runs ([`run`]), with those over new documents apart ([`documents`]). [`workflows`] run monitors in order,
+//! people write [`comments`] on alerts, and [`teams`] can be kept apart.
 
 pub mod alerts;
 pub mod comments;
@@ -12,6 +12,7 @@ pub(crate) mod kept;
 pub mod monitors;
 pub mod run;
 pub mod store;
+pub(crate) mod teams;
 pub mod workflows;
 
 use std::{

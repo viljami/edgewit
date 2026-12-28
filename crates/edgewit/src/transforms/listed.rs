@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     error::OpenSearchError,
+    ism::teams::Keeper,
     params,
     plugin_list::{PARAMS, Wanted, named},
     render,
@@ -43,13 +44,15 @@ type Params = Query<Vec<(String, String)>>;
 )]
 pub async fn list(
     State(state): State<AppState>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let wanted = Wanted::read(&query, "transform.transform_id.keyword")?;
-    let stored = store::read(&state.node).await?;
+    let mut stored = store::read(&state.node).await?;
+    stored.narrow(&keeper);
     let answer = listed(&wanted, &stored)?;
     Ok(render::json(&answer, pretty))
 }
@@ -78,13 +81,16 @@ fn listed(wanted: &Wanted<'_>, stored: &Stored) -> Result<Value, OpenSearchError
 pub async fn get(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
     let stored = store::read(&state.node).await?;
-    let entry = stored.get(&id).map_err(OpenSearchError::from)?;
+    let entry = stored
+        .used_by(&keeper, &id)
+        .map_err(OpenSearchError::from)?;
     Ok(render::json(&entry.show(&id), pretty))
 }
 
@@ -103,12 +109,14 @@ pub async fn get(
 pub async fn explain(
     State(state): State<AppState>,
     Path(ids): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
-    let stored = store::read(&state.node).await?;
+    let mut stored = store::read(&state.node).await?;
+    stored.narrow(&keeper);
     let mut answer = Map::new();
     let (found, plain) = named(&ids, stored.transforms.keys());
     answer.extend(plain.into_iter().map(|name| (name, Value::Null)));

@@ -34,6 +34,9 @@ pub struct Policy {
     /// When the policy's job was first scheduled: the start of its one-minute interval.
     pub schedule_start: i64,
     pub notification: Option<Value>,
+    /// The backend roles of who wrote it. None while security was off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owners: Option<Vec<String>>,
 }
 
 /// When snapshots are taken.
@@ -141,6 +144,7 @@ impl Policy {
                 .get("notification")
                 .filter(|value| !value.is_null())
                 .cloned(),
+            owners: None,
         })
     }
 

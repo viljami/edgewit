@@ -25,7 +25,7 @@ pub fn channel(kind: &str, fields: &Map<String, Value>) -> Result<Channels, Refu
     };
     let config = json!({"name": ID, "config_type": kind, kind: body});
     let mut channels = Channels::default();
-    channels.create(ID, Config::parse(&config)?, 0)?;
+    channels.create(ID, Config::parse(&config)?, Vec::new(), 0)?;
     Ok(channels)
 }
 

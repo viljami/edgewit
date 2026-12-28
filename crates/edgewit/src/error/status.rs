@@ -93,9 +93,9 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
             StatusCode::TOO_MANY_REQUESTS
         }
         ErrorKind::ChangesExpiredException => StatusCode::GONE,
-        ErrorKind::SecurityException | ErrorKind::PreferenceBasedSearchNotAllowedException => {
-            StatusCode::FORBIDDEN
-        }
+        ErrorKind::SecurityException
+        | ErrorKind::IndexManagementForbidden
+        | ErrorKind::PreferenceBasedSearchNotAllowedException => StatusCode::FORBIDDEN,
         ErrorKind::SearchPhaseExecutionException => of_search(error),
         // A block's status is the first part of its description, as OpenSearch reports it.
         ErrorKind::ClusterBlockException if error.reason.contains("[FORBIDDEN/") => {
