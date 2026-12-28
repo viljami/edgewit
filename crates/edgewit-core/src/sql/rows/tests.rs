@@ -19,6 +19,8 @@ fn every_field_comes_in_java_hash_map_order() {
 
 /// `*` shows a copy of the map, whose table is smaller for up to six fields.
 #[rstest]
+#[case::three_in_one_place(&["w", "k", "id"], &["id", "k", "w"])]
+#[case::three(&["v", "k", "id"], &["v", "id", "k"])]
 #[case::five(&["id", "t", "u", "k", "d"], &["id", "k", "d", "t", "u"])]
 #[case::seven(&["id", "t", "u", "k", "d", "a", "b"], &["a", "b", "d", "t", "u", "id", "k"])]
 fn every_field_is_shown_in_the_order_of_a_copy(#[case] names: &[&str], #[case] shown: &[&str]) {

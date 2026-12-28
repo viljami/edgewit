@@ -33,6 +33,9 @@ fn tables(sql: &str) -> Vec<String> {
 #[case::full_outer("FROM a FULL OUTER JOIN b ON a.i = b.i", &["a a a_0 Inner", "b b b_1 Full on"])]
 #[case::cross("FROM a CROSS JOIN b", &["a a a_0 Inner", "b b b_1 Inner"])]
 #[case::a_comma("FROM a x, b y WHERE x.i = y.i", &["a x x Inner", "b y y Inner"])]
+#[case::a_comma_and_a_name_with_its_index("FROM a, b WHERE a.i = 1", &["a a a_0 Inner", "b b b_1 Inner"])]
+#[case::a_comma_and_one_alias("FROM a, b y", &["a a a_0 Inner", "b y y Inner"])]
+#[case::a_comma_and_a_join("FROM a, b CROSS JOIN c", &["a a a_0 Inner", "b b b_1 Inner", "c c c_2 Inner"])]
 #[case::three("FROM a x JOIN b y ON x.i = y.i LEFT JOIN c z ON z.j = y.j", &["a x x Inner", "b y y Inner on", "c z z Left on"])]
 #[case::a_select("FROM a x JOIN (SELECT i FROM b) y ON x.i = y.i", &["a x x Inner", "(b) y y Inner on"])]
 fn tables_are_joined(#[case] from: &str, #[case] expected: &[&str]) {
@@ -57,6 +60,16 @@ fn what_keeps_rows_without_a_match() {
         kept,
         [(false, false), (true, false), (false, true), (true, true)]
     );
+}
+
+#[rstest]
+#[case::two("SELECT k FROM a, b", "a,b")]
+#[case::with_clauses("SELECT k FROM a, b, c-* WHERE i = 1 ORDER BY k LIMIT 3", "a,b,c-*")]
+#[case::everything("SELECT * FROM `a.b`, c", "a.b,c")]
+#[case::a_field_that_starts_like_an_index("SELECT ab.k FROM a, b", "a,b")]
+fn indices_with_commas_between_them_are_one_expression(#[case] sql: &str, #[case] index: &str) {
+    let select = select_of(sql);
+    assert_eq!((select.index.as_str(), select.tables.len()), (index, 0));
 }
 
 #[rstest]

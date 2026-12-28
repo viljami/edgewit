@@ -230,3 +230,28 @@ async fn a_select_reads_the_rows_of_a_select() {
         "can't resolve Symbol(namespace=FIELD_NAME, name=zz) in type env"
     );
 }
+
+#[tokio::test]
+async fn indices_with_a_comma_between_them_are_read_one_after_the_other() {
+    let (emp, dep) = company().await;
+    let cases = vec![
+        (format!("SELECT count(*) FROM {emp}, {dep}"), json!([[8]])),
+        (
+            format!("SELECT name FROM {emp},{dep} WHERE name < 'b'"),
+            json!([["A"], ["B"], ["C"], ["ann"]]),
+        ),
+        (
+            format!("SELECT id, title FROM {emp}, {dep} WHERE pay > 20 OR boss = 2"),
+            json!([[3, null], [null, "Beta"]]),
+        ),
+        (
+            format!("SELECT max(id), max(boss) FROM {emp}, {dep}"),
+            json!([[5, 3]]),
+        ),
+    ];
+    let found = answers(&cases).await;
+    for index in [&emp, &dep] {
+        delete_index_quietly(index).await;
+    }
+    assert_eq!(found, expected(cases));
+}

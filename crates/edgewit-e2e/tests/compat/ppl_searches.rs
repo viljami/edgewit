@@ -6,6 +6,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
+    cluster_settings,
     index::{delete_index_quietly, unique_name},
     ppl_rows::{names, put_docs, put_rows},
     sql_full_text::line,
@@ -301,6 +302,8 @@ async fn commands_on_several_searches(
     // No `-`, which PPL reads as a minus in a name with its index before it.
     let prefix = format!("{}_", unique_name("ppl-searches").replace('-', "_"));
     put_all(&prefix).await;
+    // Another test allows the joins that are refused.
+    let settings = cluster_settings::lock().await;
     let mut answers = Vec::new();
     for query in queries {
         let mut answer = ppl(&on(query, &prefix)).await;
@@ -313,6 +316,7 @@ async fn commands_on_several_searches(
             line(&answer)
         ));
     }
+    drop(settings);
     for index in INDICES {
         delete_index_quietly(&format!("{prefix}{index}")).await;
     }

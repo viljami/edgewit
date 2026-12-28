@@ -6,7 +6,7 @@ use std::sync::{
 use tempfile::TempDir;
 
 use crate::{
-    catalog::{Catalog, IndexMeta},
+    catalog::{Allowed, Catalog, IndexMeta},
     error::{ErrorKind, IndexError},
 };
 
@@ -20,11 +20,18 @@ fn index(name: &str, shards: u32, replicas: u32) -> IndexMeta {
 
 /// A catalog whose limit is the number, which the test can change.
 fn limited(most: u64) -> (Catalog, Arc<AtomicU64>, TempDir) {
+    limited_but_for_dots(most, false)
+}
+
+fn limited_but_for_dots(most: u64, ignores_dots: bool) -> (Catalog, Arc<AtomicU64>, TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let catalog = Catalog::open(dir.path()).unwrap();
     let limit = Arc::new(AtomicU64::new(most));
     let read = Arc::clone(&limit);
-    catalog.limit_shards(move || read.load(Ordering::Relaxed));
+    catalog.limit_shards(move || Allowed {
+        copies: read.load(Ordering::Relaxed),
+        ignores_dots,
+    });
     (catalog, limit, dir)
 }
 
@@ -83,4 +90,27 @@ fn a_catalog_without_a_limit_takes_any_number() {
     let dir = tempfile::tempdir().unwrap();
     let catalog = Catalog::open(dir.path()).unwrap();
     catalog.create(index("a", 1000, 9)).unwrap();
+}
+
+#[test]
+fn an_index_with_a_dot_may_go_past_the_limit_that_ignores_it() {
+    let (catalog, _, _dir) = limited_but_for_dots(2, true);
+    catalog.create(index("a", 2, 0)).unwrap();
+    catalog.create(index(".b", 1, 1)).unwrap();
+    assert_eq!(
+        catalog.create(index("c", 1, 0)),
+        Err(refusal(1, 4, 2)),
+        "it counts for the others"
+    );
+    assert_eq!(
+        catalog.create(index(".ds-x-000001", 1, 0)),
+        Err(refusal(1, 4, 2)),
+        "an index of a data stream is not ignored"
+    );
+}
+
+#[test]
+fn an_index_with_a_dot_counts_as_any_other_by_default() {
+    let (catalog, _, _dir) = limited(1);
+    assert_eq!(catalog.create(index(".b", 1, 1)), Err(refusal(2, 0, 1)));
 }
