@@ -1,6 +1,6 @@
 //! Going through the parts of an expression: which fields and aggregates it has, and what to put in their place.
 
-use super::{Aggregate, Case, Expr, full_text::FullText, highlight::Highlight};
+use super::{Aggregate, Case, Expr, Window, full_text::FullText, highlight::Highlight};
 use crate::sql::rows::HIGHLIGHTED;
 
 impl Expr {
@@ -37,10 +37,8 @@ impl Expr {
             }
             Self::Call(_, args) => args.iter().collect(),
             Self::FullText(call) => call.field.iter().collect(),
-            Self::Aggregate(aggregate) => {
-                let parts = [&aggregate.argument, &aggregate.filter, &aggregate.time];
-                parts.into_iter().flatten().collect()
-            }
+            Self::Aggregate(aggregate) => aggregate.inner(),
+            Self::Window(window) => window.inner(),
         }
     }
 
@@ -85,6 +83,25 @@ impl Expr {
     #[must_use]
     pub fn has_aggregate(&self) -> bool {
         matches!(self, Self::Aggregate(_)) || self.inner().into_iter().any(Self::has_aggregate)
+    }
+
+    /// Adds the window functions of the expression that `found` does not have.
+    pub fn windows(&self, found: &mut Vec<Window>) {
+        if let Self::Window(window) = self {
+            if !found.contains(window) {
+                found.push((**window).clone());
+            }
+            return;
+        }
+        for inner in self.inner() {
+            inner.windows(found);
+        }
+    }
+
+    /// Whether the expression has a window function.
+    #[must_use]
+    pub fn has_window(&self) -> bool {
+        matches!(self, Self::Window(_)) || self.inner().into_iter().any(Self::has_window)
     }
 
     /// Adds the full-text functions of the expression to `found`.
@@ -174,13 +191,35 @@ impl Expr {
                 field: call.field.as_ref().map(each),
                 ..(**call).clone()
             })),
-            Self::Aggregate(aggregate) => Self::Aggregate(Box::new(Aggregate {
-                argument: aggregate.argument.as_ref().map(each),
-                filter: aggregate.filter.as_ref().map(each),
-                time: aggregate.time.as_ref().map(each),
-                ..(**aggregate).clone()
-            })),
+            Self::Aggregate(aggregate) => Self::Aggregate(Box::new(aggregate.with(&each))),
+            Self::Window(window) => Self::Window(Box::new(window.with(&each))),
         }
+    }
+}
+
+impl Aggregate {
+    /// The expressions right under it.
+    pub(super) fn inner(&self) -> Vec<&Expr> {
+        let parts = [&self.argument, &self.filter, &self.time];
+        parts.into_iter().flatten().collect()
+    }
+
+    /// The aggregate with what `each` makes of the expressions right under it.
+    pub(super) fn with(&self, each: &dyn Fn(&Expr) -> Expr) -> Self {
+        Self {
+            argument: self.argument.as_ref().map(each),
+            filter: self.filter.as_ref().map(each),
+            time: self.time.as_ref().map(each),
+            ..self.clone()
+        }
+    }
+}
+
+impl Window {
+    /// Whether one of its expressions has a window function itself.
+    #[must_use]
+    pub fn holds_window(&self) -> bool {
+        self.inner().into_iter().any(Expr::has_window)
     }
 }
 

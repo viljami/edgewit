@@ -18,6 +18,7 @@ mod names;
 mod nested;
 mod statement;
 mod table;
+mod windows;
 
 pub use statement::{Column, Columns, Expression, Item, Op, Order, Select, Statement};
 pub use table::{How, Source, Table};
@@ -95,7 +96,7 @@ impl Parser<'_> {
         let distinct = self.is_distinct();
         let columns = self.columns()?;
         if columns.are_values() && (self.at == self.tokens.len() || self.peek_symbol(";")) {
-            return Ok(Select::of_values(columns));
+            return Select::of_values(columns).windowed();
         }
         self.keyword("FROM")?;
         let (tables, after) = match read {
@@ -137,7 +138,7 @@ impl Parser<'_> {
             limit,
             offset,
         };
-        select.filtered().read()
+        select.filtered().read()?.windowed()
     }
 
     /// `LIMIT count`, `LIMIT offset, count` (the `MySQL` form) and `OFFSET offset`.
@@ -172,10 +173,15 @@ impl Parser<'_> {
     }
 
     fn columns(&mut self) -> Result<Columns, SqlError> {
-        if self.take_symbol("*") {
+        if !self.take_symbol("*") {
+            return self.list(Self::column).map(Columns::Named);
+        }
+        if !self.take_symbol(",") {
             return Ok(Columns::All);
         }
-        self.list(Self::column).map(Columns::Named)
+        let mut columns = vec![Column::every()];
+        columns.extend(self.list(Self::column)?);
+        Ok(Columns::Named(columns))
     }
 
     fn order(&mut self) -> Result<Order, SqlError> {

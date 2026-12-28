@@ -11,7 +11,7 @@ use crate::{
         expression::Expr,
         kind::Kind,
         parser::{Column, Columns, Item, Order, Select, Table},
-        rows::{field_kind, hash_order},
+        rows::{every, field_kind, hash_order},
     },
 };
 
@@ -168,6 +168,12 @@ impl<'a> Names<'a> {
             }
             Columns::Named(named) => {
                 for column in named {
+                    if column.is_every() {
+                        for table in 0..self.tables.len() {
+                            self.every(table, &mut columns)?;
+                        }
+                        continue;
+                    }
                     let of_table = match &column.item {
                         Item::Field(name) => self.whole(name),
                         Item::Expression(_) => None,
@@ -222,7 +228,12 @@ impl<'a> Names<'a> {
 
     /// Adds every field of `table` to `columns`.
     fn every(&mut self, table: usize, columns: &mut Vec<Column>) -> Result<(), SqlError> {
-        for field in self.schemas[table].every() {
+        let fields = match (&self.schemas[table], self.tables) {
+            // As where the search gives the answer.
+            (Schema::Index(mappings, _), [_]) => every(mappings),
+            (schema, _) => schema.every(),
+        };
+        for field in fields {
             let written = match self.tables {
                 [_] => field,
                 tables => format!("{}.{field}", tables[table].name),

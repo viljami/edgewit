@@ -9,7 +9,16 @@ use crate::sql::{
 
 /// Whether the rows of `inner` are the documents of its index, one for one and all that its condition finds.
 fn is_open(inner: &Select) -> bool {
-    !inner.index.is_empty() && !inner.is_grouped() && inner.limit.is_none() && inner.offset == 0
+    !inner.index.is_empty()
+        && !inner.is_grouped()
+        && inner.limit.is_none()
+        && inner.offset == 0
+        && !has_every(inner)
+}
+
+/// Whether `select` has columns beside `*`, whose names only the index tells.
+fn has_every(select: &Select) -> bool {
+    select.columns.named().iter().any(Column::is_every)
 }
 
 /// `outer`, which reads the rows of `inner`, as one statement; `None` where the rows of `inner` must be known first.
@@ -18,7 +27,7 @@ fn is_open(inner: &Select) -> bool {
 ///
 /// A field that `inner` does not show.
 pub(super) fn folded(outer: &Select, inner: &Select) -> Result<Option<Select>, SqlError> {
-    if !is_open(inner) {
+    if !is_open(inner) || has_every(outer) {
         return Ok(None);
     }
     let of = |expr: &Expr| -> Result<Expr, SqlError> {

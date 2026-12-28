@@ -2,7 +2,10 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use super::{Aggregate, Case, Expr, Join, Step, Unit, full_text::FullText, highlight::Highlight};
+use super::{
+    Aggregate, Case, Expr, Join, Over, Step, Unit, Window, full_text::FullText,
+    highlight::Highlight,
+};
 
 /// `name(a, b)`.
 fn call(f: &mut Formatter, name: impl Display, arguments: &[&dyn Display]) -> fmt::Result {
@@ -54,6 +57,7 @@ impl Display for Expr {
             },
             Self::Span(value, step) => call(f, "span", &[value, step]),
             Self::Aggregate(aggregate) => aggregate.fmt(f),
+            Self::Window(window) => window.fmt(f),
             Self::FullText(call) => call.fmt(f),
             Self::Highlight(call) => call.fmt(f),
             Self::Select(_) => f.write_str("subquery()"),
@@ -86,6 +90,18 @@ impl Display for Case {
             write!(f, " else {otherwise}")?;
         }
         f.write_str(" end")
+    }
+}
+
+impl Display for Window {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        match &self.function {
+            Over::RowNumber => f.write_str("row_number()")?,
+            Over::Rank => f.write_str("rank()")?,
+            Over::DenseRank => f.write_str("dense_rank()")?,
+            Over::Aggregate(aggregate) => aggregate.fmt(f)?,
+        }
+        f.write_str(" over()")
     }
 }
 

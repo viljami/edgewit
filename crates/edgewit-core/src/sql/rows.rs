@@ -7,7 +7,7 @@ use super::{
     SqlError,
     expression::{Bound, Context, Dialect, Expr, bind},
     kind::Kind,
-    parser::{Columns, Item, Select},
+    parser::{Item, Select},
 };
 use crate::{
     date_format, date_render, fields, geo, java_hash,
@@ -196,29 +196,24 @@ impl Column {
 ///
 /// A column, condition or order field the index does not have.
 pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlError> {
-    match &select.columns {
-        Columns::All => Ok(every(mappings)
-            .into_iter()
-            .filter_map(|name| Column::of_field(name, mappings))
-            .collect()),
-        Columns::Named(named) => named
-            .iter()
-            .map(|column| {
-                let name = column.item.name();
-                let computed = computed(&column.item, mappings)?;
-                Ok(Column {
-                    name: name.to_owned(),
-                    alias: column.alias.clone(),
-                    path: fields::source_path(mappings, &mappings.target(name)).to_owned(),
-                    kind: match &computed {
-                        Some(computed) => computed.bound.kind.clone(),
-                        None => shown(name, &field_kind(name, mappings)?, mappings),
-                    },
-                    computed,
-                })
+    let columns = select.columns.each(|| every(mappings));
+    columns
+        .into_iter()
+        .map(|column| {
+            let name = column.item.name();
+            let computed = computed(&column.item, mappings)?;
+            Ok(Column {
+                name: name.to_owned(),
+                path: fields::source_path(mappings, &mappings.target(name)).to_owned(),
+                kind: match &computed {
+                    Some(computed) => computed.bound.kind.clone(),
+                    None => shown(name, &field_kind(name, mappings)?, mappings),
+                },
+                computed,
+                alias: column.alias,
             })
-            .collect(),
-    }
+        })
+        .collect()
 }
 
 /// The expression of a computed column, with the fields it reads.
