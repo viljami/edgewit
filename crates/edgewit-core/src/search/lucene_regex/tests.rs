@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{ALL, ANYSTRING, COMPLEMENT, INTERVAL, Regex, parse_flags};
+use super::{ALL, ANYSTRING, COMPLEMENT, INTERVAL, MAX_DETERMINIZED_STATES, Regex, parse_flags};
 
 fn matches(pattern: &str, text: &str) -> bool {
     Regex::new(pattern, ALL, false).unwrap().is_match(text)
@@ -94,6 +94,24 @@ fn case_insensitive_folds_characters_but_not_ranges() {
 #[case::unknown_class("\\q", "invalid character class \\q")]
 fn bad_patterns_get_lucenes_errors(#[case] pattern: &str, #[case] reason: &str) {
     assert_eq!(Regex::new(pattern, ALL, false), Err(reason.to_owned()));
+}
+
+#[rstest]
+#[case::literal("a", 1)]
+#[case::concat("ab", 3)]
+#[case::union("a|b", 3)]
+#[case::counted("a{100}", 101)]
+#[case::nested_repeat("(a{200}){200}", 40201)]
+fn states_measures_how_large_the_automaton_would_be(#[case] pattern: &str, #[case] states: usize) {
+    assert_eq!(Regex::new(pattern, ALL, false).unwrap().states(), states);
+}
+
+#[test]
+fn a_huge_bounded_repetition_is_past_the_determinize_limit() {
+    // The cost of matching grows with the repetition count, so this must be refused rather than matched.
+    assert!(Regex::new("a{2000000}", ALL, false).unwrap().states() > MAX_DETERMINIZED_STATES);
+    // An ordinary pattern stays well under the limit.
+    assert!(Regex::new("fo.*x", ALL, false).unwrap().states() <= MAX_DETERMINIZED_STATES);
 }
 
 #[test]
