@@ -42,4 +42,4 @@ lost without a word. OpenSearch 3.10.1 shows them all.
 ## Consequences
 
 - Clients that read a column of a field with several values, or of a `nested` one, get lists.
-- Next: the functions that make lists (`array`, `split`, `mvappend`), `patterns`, `spath`, `makeresults`, `convert`, `xyseries` and others.
+- Next: the functions that make lists (ADR 0415), `patterns`, `spath`, `makeresults`, `convert`, `xyseries` and others.
