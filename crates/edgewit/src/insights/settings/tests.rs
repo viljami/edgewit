@@ -1,8 +1,11 @@
 use rstest::rstest;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::{CPU, LATENCY, Limits, MEMORY, Metric, check_window};
+use super::{
+    CPU, GROUP_BY, LATENCY, Limits, MEMORY, MOST_GROUPS, Metric, SINK, Sink, check_window, days,
+    read_excluded, sink,
+};
 use crate::node::Node;
 
 #[rstest]
@@ -49,11 +52,12 @@ fn each_metric_has_its_own_limits() {
         enabled: true,
         size: 10,
         window: 300_000,
+        groups: None,
     };
     for metric in Metric::ALL {
         assert_eq!(limits(metric), default);
     }
-    let set = json!({LATENCY[0]: "false", CPU[1]: "7", MEMORY[2]: "3601s"});
+    let set = json!({LATENCY[0]: "false", CPU[1]: "7", MEMORY[2]: "3601s", MOST_GROUPS: "3"});
     let set = set.as_object().expect("an object");
     node.settings.set_transient(set);
     let expected = [
@@ -72,4 +76,35 @@ fn each_metric_has_its_own_limits() {
         },
     ];
     assert_eq!(Metric::ALL.map(limits), expected);
+    let set = json!({GROUP_BY: "Similarity", MOST_GROUPS: "3"});
+    node.settings
+        .set_transient(set.as_object().expect("an object"));
+    assert_eq!(
+        Metric::ALL.map(|metric| limits(metric).groups),
+        [Some(3); 3]
+    );
+}
+
+#[rstest]
+#[case::default(json!({}), Sink::Nowhere)]
+#[case::log(json!({SINK: "Debug"}), Sink::Log)]
+#[case::index(json!({SINK: "LOCAL_INDEX"}), Sink::Index)]
+fn the_top_searches_go_where_the_settings_say(#[case] set: Value, #[case] expected: Sink) {
+    let node = Node::default();
+    node.settings
+        .set_transient(set.as_object().expect("an object"));
+    assert_eq!(sink(&node.settings), expected);
+    assert_eq!(days(&node.settings), 7);
+}
+
+#[rstest]
+#[case::nothing(json!(""), json!([]))]
+#[case::text(json!("a, b*"), json!(["a", "b*"]))]
+#[case::comma_at_the_end(json!("a,,"), json!(["a"]))]
+#[case::comma_at_the_start(json!(",a"), json!(null))]
+#[case::space(json!(" "), json!(null))]
+#[case::list(json!(["a", "b"]), json!(["a", "b"]))]
+#[case::blank_in_a_list(json!(["a", ""]), json!(null))]
+fn excluded_indices_are_a_list_or_a_text(#[case] value: Value, #[case] expected: Value) {
+    assert_eq!(json!(read_excluded(&value).ok()), expected);
 }

@@ -2,7 +2,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Listed, Metric, WHOLE, Wanted, live};
-use crate::insights::record::Who;
+use crate::insights::{record::Who, viewer::Viewer};
 
 /// A task that ran for `millis` and used `nanos` and `bytes`; a whole search of the group `g` without a parent.
 fn listed(id: &str, parent: Option<&str>, (millis, nanos, bytes): (u64, u64, u64)) -> Listed {
@@ -61,14 +61,36 @@ fn ids(shown: &[Value]) -> Vec<&str> {
 #[case::memory(Metric::Memory, 9, &["w1", "w2x"])]
 #[case::one(Metric::Cpu, 1, &["w2x"])]
 fn the_highest_come_first(#[case] metric: Metric, #[case] size: usize, #[case] expected: &[&str]) {
-    assert_eq!(ids(&live(all(), &wanted(metric, size), None)), expected);
+    assert_eq!(
+        ids(&live(
+            all(),
+            &Viewer::Everything,
+            &wanted(metric, size),
+            None
+        )),
+        expected
+    );
 }
 
 #[rstest]
 #[case::its_own("g", 2)]
 #[case::another("h", 0)]
 fn searches_of_a_group(#[case] group: &str, #[case] count: usize) {
-    let shown = live(all(), &wanted(Metric::Latency, 9), Some(group));
+    let shown = live(
+        all(),
+        &Viewer::Everything,
+        &wanted(Metric::Latency, 9),
+        Some(group),
+    );
+    assert_eq!(shown.len(), count);
+}
+
+#[rstest]
+#[case::own("u", 2)]
+#[case::of_another("v", 0)]
+fn a_user_sees_the_searches_that_run_for(#[case] name: &str, #[case] count: usize) {
+    let viewer = Viewer::Name(name.to_owned());
+    let shown = live(all(), &viewer, &wanted(Metric::Latency, 9), None);
     assert_eq!(shown.len(), count);
 }
 
@@ -80,7 +102,12 @@ fn a_search_has_all_that_is_below_it() {
             "running_time_nanos": millis * 1_000_000, "cpu_nanos": nanos, "memory_bytes": bytes,
         })
     };
-    let shown = live(all(), &wanted(Metric::Latency, 1), None);
+    let shown = live(
+        all(),
+        &Viewer::Everything,
+        &wanted(Metric::Latency, 1),
+        None,
+    );
     let expected = json!([{
         "id": "w1", "status": "running", "start_time": 5, "wlm_group_id": "g", "total_latency_millis": 9,
         "total_cpu_nanos": 3, "total_memory_bytes": 6, "username": "u", "user_roles": ["r"],
@@ -97,5 +124,13 @@ fn a_search_has_all_that_is_below_it() {
 #[test]
 fn a_search_below_a_task_that_is_no_search_is_shown() {
     let below = vec![listed("w1", Some("job"), (9, 0, 0))];
-    assert_eq!(ids(&live(below, &wanted(Metric::Latency, 9), None)), ["w1"]);
+    assert_eq!(
+        ids(&live(
+            below,
+            &Viewer::Everything,
+            &wanted(Metric::Latency, 9),
+            None
+        )),
+        ["w1"]
+    );
 }
