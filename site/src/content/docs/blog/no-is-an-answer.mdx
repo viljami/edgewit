@@ -1,0 +1,58 @@
+---
+title: 'No is an answer too'
+description: 'Admission control in Edgewit refuses new searches and writes while the processors or the disk are busy, with OpenSearch’s settings. A measurement with 24 clients.'
+date: 2026-12-28T20:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: '24 clients ask a machine with four processors for the same chart, again and again. We let the machine say no from 60 % on, and measured what changed.'
+---
+
+24 clients ask a machine with four processors for the same chart: 20,000 readings in 1,000 groups. Each asks again as soon as it has its answer, or half a second after a refusal.
+No single search is heavy, so [search backpressure](../four-reports-at-once/) finds nobody to stop. There are just too many of them.
+
+With admission control, the machine can say no:
+
+```bash
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
+  "persistent": {
+    "admission_control.transport.mode": "enforced",
+    "admission_control.search.cpu_usage.limit": 60
+  }
+}'
+```
+
+We ran both for 36 seconds, with a build for tests, which is slower than the released one:
+
+| | Off | On, limit 60 % |
+|---|---|---|
+| Processors in use | 95 % | 58 % |
+| Searches answered | 2,761 | 1,686 |
+| Searches refused | 0 | 720 |
+| Half of the answers came within | 315 ms | 307 ms |
+| Half of the refusals came within | | 4 ms |
+
+A third of the processors stays free, for the writes of your sensors or for another program on the same machine. A client that is refused knows it after 4 ms and can wait,
+where before it took its place in the line.
+
+## What a client sees
+
+A 429, as from OpenSearch, so its clients already know to try again later:
+
+```json
+{ "type": "rejected_execution_exception",
+  "reason": "CPU usage admission controller rejected the request for action [indices:data/read/search[phase/query]] as CPU limit reached for action-type [SEARCH]" }
+```
+
+In a `_bulk`, each document that a busy node refuses has its own 429, and the others are written. What has begun goes on: the next page of a scroll, a copy to a replica.
+Reading a document by its id always works.
+
+## Four answers to a busy node
+
+| Too much of | Tool |
+|---|---|
+| bytes of writes at once | [`indexing_pressure.memory.limit`](../../guides/ingestion/#backpressure), always on |
+| one kind of search | [workload groups](../../guides/sharing-a-node/#make-a-group) |
+| time for one search | [search backpressure](../../guides/sharing-a-node/#stop-searches-when-the-node-is-busy) |
+| everything | [admission control](../../guides/sharing-a-node/#refuse-new-work-when-the-node-is-busy) |
+
+The last three wait for you to turn them on. `monitor_only` counts first what they would have refused.

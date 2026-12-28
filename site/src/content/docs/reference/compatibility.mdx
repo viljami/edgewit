@@ -113,7 +113,7 @@ or the OpenSearch Docker image's environment variables.
 - **The searches that cost most:** [query insights](../../guides/slow-searches/#find-the-searches-that-cost-most) list the slowest searches and those that used the most processor time or memory (25.8.0),
   and [those that run now](../../guides/slow-searches/#stop-a-search), which can be stopped (25.13.0).
 - **A share for each application:** [workload management](../../guides/sharing-a-node/) puts searches in groups with limits on processors, memory and searches at once, by a header or by rules on their indices and users (25.8.0).
-- **A node that defends itself:** [search backpressure](../../guides/sharing-a-node/#stop-searches-when-the-node-is-busy) stops the searches that use too much while processors or memory are short (28.3.0).
+- **A node that defends itself:** [search backpressure](../../guides/sharing-a-node/#stop-searches-when-the-node-is-busy) stops the searches that use too much while processors or memory are short (28.3.0), and [admission control](../../guides/sharing-a-node/#refuse-new-work-when-the-node-is-busy) refuses new searches and writes while processors or disk are busy (vNEXT).
 - **Summaries that stay up to date:** [transforms](../../guides/transforms/) write a document for each group of documents, once or as new ones come (22.5.0).
 - **What is odd:** [anomaly detection](../../guides/anomaly-detection/) learns what is usual in a stream of numbers and says what is not (23.0.0).
 - **Did you mean:** `suggest` with the `term` suggester, which corrects each word, and the `phrase` suggester, which
