@@ -1,0 +1,28 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_charts.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+select o.a from lists where o.a = 2
+    o.a
+    integer [[1]]
+select k, count(*) from lists group by k
+    k,count(*)
+    keyword,long [[null,2],["r",1],["s",1],["z",1]]
+select v from lists order by v
+    v
+    integer [[null],[null],[[3,4]],[5]]
+select distinct v from lists
+    v
+    integer [[null],[3],[4],[5]]
+select max(v), sum(v), count(v) from lists
+    max(v),sum(v),count(v)
+    integer,integer,long [[5,12,3]]
+select k from lists where k = 's'
+    k
+    keyword [[["r","s"]]]
+select v from lists where upper(k) = 'R'
+    v
+    integer [[[3,4]]]
+select d from lists
+    d
+    timestamp [[["2024-01-01 00:00:00","2024-01-02 00:00:00"]],[null],[null],[null]]

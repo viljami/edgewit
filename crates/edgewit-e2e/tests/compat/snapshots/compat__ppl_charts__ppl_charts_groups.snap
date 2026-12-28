@@ -1,0 +1,109 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_charts.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=events | chart count() by h
+    h,count()
+    string,bigint [["u",4],["v",3]]
+source=events | chart count() over h
+    h,count()
+    string,bigint [["u",4],["v",3]]
+source=events | chart sum(n) by h, k
+    h,k,sum(n)
+    string,string,bigint [["u","NULL",55],["u","a",10],["u","b",20],["v","a",35],["v","b",-7],["v","c",40]]
+source=events | chart sum(n) over h by k
+    h,k,sum(n)
+    string,string,bigint [["u","NULL",55],["u","a",10],["u","b",20],["v","a",35],["v","b",-7],["v","c",40]]
+source=events | chart sum(n) as s over h by k
+    h,k,s
+    string,string,bigint [["u","NULL",55],["u","a",10],["u","b",20],["v","a",35],["v","b",-7],["v","c",40]]
+source=events | chart limit=1 sum(n) over h by k
+    h,k,sum(n)
+    string,string,bigint [["u","NULL",55],["u","OTHER",20],["u","a",10],["v","OTHER",33],["v","a",35]]
+source=events | chart limit=top1 sum(n) over h by k
+    h,k,sum(n)
+    string,string,bigint [["u","NULL",55],["u","OTHER",20],["u","a",10],["v","OTHER",33],["v","a",35]]
+source=events | chart limit=bottom1 sum(n) over h by k
+    h,k,sum(n)
+    string,string,bigint [["u","NULL",55],["u","OTHER",10],["u","b",20],["v","OTHER",75],["v","b",-7]]
+source=events | chart limit=1 useother=false sum(n) over h by k
+    h,k,sum(n)
+    string,string,bigint [["u","a",10],["v","a",35]]
+source=events | chart limit=1 otherstr='rest' nullstr='none' sum(n) over h by k
+    h,k,sum(n)
+    string,string,bigint [["u","a",10],["u","none",55],["u","rest",20],["v","a",35],["v","rest",33]]
+source=events | chart usenull=false sum(n) over h by k
+    h,k,sum(n)
+    string,string,bigint [["u","a",10],["u","b",20],["v","a",35],["v","b",-7],["v","c",40]]
+source=events | chart limit=0 sum(n) over h by k
+    h,k,sum(n)
+    string,string,bigint [["u",null,55],["u","a",10],["u","b",20],["v","a",35],["v","b",-7],["v","c",40]]
+source=events | chart limit=1 avg(n) over h by k
+    h,k,avg(n)
+    string,string,double [["u","NULL",55.0],["u","OTHER",20.0],["u","a",10.0],["v","OTHER",16.5],["v","a",35.0]]
+source=events | chart limit=1 count() over h by k
+    h,k,count()
+    string,string,bigint [["u","NULL",1],["u","OTHER",1],["u","a",2],["v","OTHER",2],["v","a",1]]
+source=events | chart limit=1 max(n) over h by k
+    h,k,max(n)
+    string,string,int [["u","NULL",55],["u","OTHER",20],["u","a",10],["v","OTHER",40],["v","a",35]]
+source=events | chart limit=1 min(n) over h by k
+    h,k,min(n)
+    string,string,int [["u","NULL",55],["u","OTHER",20],["u","a",10],["v","OTHER",-7],["v","a",35]]
+source=events | chart limit=1 dc(id) over h by k
+    h,k,dc(id)
+    string,string,bigint [["u","NULL",1],["u","OTHER",1],["u","a",2],["v","OTHER",2],["v","a",1]]
+source=events | chart limit=1 stddev_samp(n) over h by k
+    h,k,stddev_samp(n)
+    string,string,double [["u","NULL",null],["u","OTHER",null],["u","a",null],["v","OTHER",null],["v","a",null]]
+source=events | chart count() over h by b
+    h,b,count()
+    string,string,bigint [["u","FALSE",2],["u","TRUE",2],["v","NULL",1],["v","TRUE",2]]
+source=events | chart count() over b by n
+    b,n,count()
+    boolean,string,bigint [[false,"100",1],[false,"20",1],[false,"NULL",1],[true,"-7",1],[true,"10",1],[true,"35",1],[true,"55",1]]
+source=events | chart count()
+    count()
+    bigint [[8]]
+source=events | chart sum(n) over h by k limit=1
+    h,k,sum(n)
+    string,string,bigint [["u","NULL",55],["u","OTHER",20],["u","a",10],["v","OTHER",33],["v","a",35]]
+source=events | chart sum(n) over h by k | where k = 'a'
+    h,k,sum(n)
+    string,string,bigint [["u","a",10],["v","a",35]]
+source=events | chart usenull=true count() over k
+    k,count()
+    string,bigint [["a",3],["b",3],["c",1]]
+source=events | chart usenull=false count() over k
+    k,count()
+    string,bigint [["a",3],["b",3],["c",1]]
+source=events | chart limit=-1 count() over h by k
+    h,k,count()
+    string,string,bigint [["u","NULL",1],["u","OTHER",3],["v","OTHER",3]]
+source=events | chart count() over h by p
+    h,p,count()
+    string,string,bigint [["u","-3.5",1],["u","1.5",1],["u","120.0",1],["u","2.5",1],["v","33.0",1],["v","9.25",1],["v","NULL",1]]
+source=events | chart limit=1 avg(p) over b by k
+    b,k,avg(p)
+    boolean,string,double [[false,"OTHER",1.5],[false,"a",120.0],[true,"NULL",-3.5],[true,"OTHER",33.0],[true,"a",1.5]]
+source=events | chart limit=2 sum(n) over k by k
+    k,k0,sum(n)
+    string,string,bigint [["a","a",45],["b","b",113],["c","OTHER",40]]
+source=events | chart limit=1 latest(n) over h by k
+    h,k,latest(n)
+    string,string,int [["u","NULL",55],["u","OTHER",20],["u","a",10],["v","OTHER",40],["v","a",35]]
+source=events | chart limit=0 sum(n) over h by b
+    h,b,sum(n)
+    string,boolean,bigint [["u",false,20],["u",true,65],["v",null,40],["v",true,28]]
+source=events | chart count() over h limit=1 useother=false
+    h,count()
+    string,bigint [["u",4],["v",3]]
+source=events | chart count() over h by h
+    h,h0,count()
+    string,string,bigint [["u","u",4],["v","v",3]]
+source=events | bin n span=50 | chart sum(p) over n by h
+    n,h,sum(p)
+    string,string,double [["-50-0","v",33.0],["0-50","u",4.0],["0-50","v",9.25],["100-150","NULL",0.5],["50-100","u",-3.5]]
+source=events | stats count() as c, sum(n) by h | chart max(c) over h
+    h,max(c)
+    string,bigint [["u",4],["v",3]]

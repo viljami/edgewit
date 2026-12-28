@@ -1,0 +1,28 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_charts.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=objects | mvcombine l | fields id
+    
+    400 "SemanticCheckException" "mvcombine target cannot be an array/multivalue type, but got: ANY ARRAY" "mvcombine target cannot be an array/multivalue type, but got: ANY ARRAY"
+source=objects | fields k, l | head 2 | mvcombine l
+    
+    400 "SemanticCheckException" "mvcombine target cannot be an array/multivalue type, but got: ANY ARRAY" "mvcombine target cannot be an array/multivalue type, but got: ANY ARRAY"
+source=objects | mvcombine zz
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=objects | fields id, k | where id < 3 | mvcombine nosuch delim='x'
+    
+    400 "IllegalArgumentException" "Field [nosuch] not found." "Field [nosuch] not found."
+source=objects | expand zz
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=objects | fields id, l | mvexpand l limit=0
+    
+    400 "IllegalArgumentException" "Invalid Query" "Limit must be a positive number, got: 0"
+source=objects | mvexpand zz
+    
+    400 "SemanticCheckException" "Field 'zz' not found in the schema" "Field 'zz' not found in the schema"
+source=objects | fields k, h | nomv k
+    
+    400 "ExpressionEvaluationException" "ARRAY_COMPACT function expects {[ARRAY]}, but got [STRING]" "ARRAY_COMPACT function expects {[ARRAY]}, but got [STRING]"

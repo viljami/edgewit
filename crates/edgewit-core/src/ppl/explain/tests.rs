@@ -45,6 +45,17 @@ fn between(commands: &str) -> Value {
     "eventstats sum(m) as s by k",
     json!([["WindowOperator", {"function": ["s"], "partitionBy": "[k]"}]])
 )]
+#[case::with_those_before(
+    "streamstats window=2 current=false sum(m) as s by k",
+    json!([["WindowOperator", {"function": ["s"], "partitionBy": "[k]", "window": 2, "current": false}]])
+)]
+#[case::in_ranges("bin m span=5 as x", json!([["BinOperator", {"field": "m", "alias": "x", "width": "span=5"}]]))]
+#[case::in_wider_ranges("bin m minspan=5", json!([["BinOperator", {"field": "m", "alias": "m", "width": "minspan=5"}]]))]
+#[case::in_some_ranges("bin m bins=5", json!([["BinOperator", {"field": "m", "alias": "m", "width": "bins=5"}]]))]
+#[case::between_ends("bin m start=1", json!([["BinOperator", {"field": "m", "alias": "m", "width": "start=1"}]]))]
+#[case::apart("mvexpand k", json!([["ExpandOperator", {"field": "k", "alias": "k"}]]))]
+#[case::combined("mvcombine k", json!([["CombineOperator", {"field": "k"}]]))]
+#[case::in_lines("mvcombine k | nomv k", json!([["LinesOperator", {"field": "k"}], ["CombineOperator", {"field": "k"}]]))]
 #[case::found("regex k != 'a'", json!([["RegexOperator", {"field": "k", "pattern": "a", "negated": true}]]))]
 #[case::parsed(
     "parse k '(?<x>.)'",
@@ -181,5 +192,26 @@ fn a_wrong_field_is_refused_as_when_it_runs() {
     assert_eq!(
         refused.map_err(|error| error.details),
         Err("Field [nope] not found.".to_owned())
+    );
+}
+
+#[test]
+fn a_chart_is_counted_by_the_search() {
+    let steps = explained("source=a | chart limit=2 count() over n by k").unwrap_or_default();
+
+    let names: Vec<&str> = steps.iter().map(|(name, _)| *name).collect();
+    let chart = steps.iter().find(|(name, _)| *name == "ChartOperator");
+    assert_eq!(
+        names,
+        [
+            "ProjectOperator",
+            "ChartOperator",
+            "FilterOperator",
+            "OpenSearchIndexScan"
+        ]
+    );
+    assert_eq!(
+        chart.map(|(_, about)| about),
+        Some(&json!({"limit": 2, "other": "OTHER"}))
     );
 }

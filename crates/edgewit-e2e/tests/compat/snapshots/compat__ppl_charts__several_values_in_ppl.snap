@@ -1,0 +1,46 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_charts.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=lists | fields o, o.a, o.k
+    o,o.a,o.k
+    struct,int,string [[[{"a":1,"k":"p"},{"a":2}],1,"p"],[{"a":9},9,null],[null,null,null],[[{"k":"n"},{"a":3}],null,"n"]]
+source=lists | fields v, k, d
+    v,k,d
+    int,string,timestamp [[[3,4],["r","s"],["2024-01-01 00:00:00","2024-01-02 00:00:00"]],[5,"z",null],[null,null,null],[null,null,null]]
+source=lists | fields v | mvexpand v
+    v
+    int [[[3,4]],[5],[null],[null]]
+source=lists | expand l | expand l.m | fields l.m
+    l.m
+    struct [[{"y":"a"}],[{"y":"b"}],[{"y":"q"}],[{"y":"q"}]]
+source=lists | fields l.m | expand l.m
+    l.m
+    struct [[{"y":"a"}],[{"y":"b"}],[{"y":"q"}]]
+source=lists | eval z = v | fields z
+    z
+    int [[[3,4]],[5],[null],[null]]
+source=lists | sort v | fields v
+    v
+    int [[null],[null],[[3,4]],[5]]
+source=lists | head 9 | sort v | fields v
+    v
+    int [[null],[null],[[3,4]],[5]]
+source=lists | stats count() by v
+    count(),v
+    bigint,int [[2,null],[1,3],[1,4],[1,5]]
+source=lists | where v = 4 | fields v
+    v
+    int [[[3,4]]]
+source=lists | head 9 | where k = 's' | fields k
+    k
+    string []
+source=lists | trendline sma(1, v) | fields v
+    v
+    int [[[3,4]],[5]]
+source=lists | regex k='r' | fields k
+    k
+    string [[["r","s"]]]
+source=lists | top v
+    v,count
+    int,bigint [[null,2],[3,1],[4,1],[5,1]]

@@ -1,0 +1,118 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_charts.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=events | sort id | streamstats window=-1 sum(n) as s | fields id, s
+    
+    400 "IllegalArgumentException" "Invalid Query" "Window size must be >= 0, but got: -1"
+source=events | sort id | streamstats first(k), last(k) | fields id, `first(k)`, `last(k)`
+    
+    400 "CalciteUnsupportedException" "Unexpected window function: first" "Unexpected window function: first"
+source=events | sort id | streamstats list(k) | fields id, `list(k)`
+    
+    400 "CalciteUnsupportedException" "Unexpected window function: list" "Unexpected window function: list"
+source=events | sort id | streamstats percentile(n, 50) | fields id
+    
+    400 "CalciteUnsupportedException" "Unexpected window function: percentile" "Unexpected window function: percentile"
+source=events | streamstats sum(zz)
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=events | sort id | streamstats reset_before=zz=1 count() as s | fields id, s
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=events | fields id, k | streamstats latest(k)
+    
+    400 "IllegalArgumentException" "Default @timestamp field not found. Please specify a time field explicitly." "Default @timestamp field not found. Please specify a time field explicitly."
+source=events | bin n bins=1 | fields id, n
+    
+    400 "IllegalArgumentException" "Invalid Query" "The bins parameter must be between 2 and 50000, got: 1"
+source=events | bin n bins=50001 | fields id, n
+    
+    400 "IllegalArgumentException" "Invalid Query" "The bins parameter must be between 2 and 50000, got: 50001"
+source=events | bin @timestamp span=1w | fields id, `@timestamp`
+    
+    400 "NumberFormatException" "For input string: \"1w\"" "For input string: \"1w\""
+source=events | bin @timestamp span=1q | fields id, `@timestamp`
+    
+    400 "NumberFormatException" "For input string: \"1q\"" "For input string: \"1q\""
+source=events | bin @timestamp span=1y | fields id, `@timestamp`
+    
+    400 "NumberFormatException" "For input string: \"1y\"" "For input string: \"1y\""
+source=events | bin @timestamp minspan=1h | fields id, `@timestamp`
+    
+    400 "IllegalArgumentException" "Minspan binning is only supported for numeric fields, not time-based fields" "Minspan binning is only supported for numeric fields, not time-based fields"
+source=events | bin b span=10 | fields id, b
+    
+    400 "SemanticCheckException" "Cannot apply binning to field 'b': unsupported type" "Cannot apply binning to field 'b': unsupported type"
+source=events | bin n span=10 span=5 | fields id, n
+    
+    400 "IllegalArgumentException" "Invalid Query" "Duplicate span parameter in bin command"
+source=events | bin n bins=0
+    
+    400 "IllegalArgumentException" "Invalid Query" "The bins parameter must be between 2 and 50000, got: 0"
+source=events | bin zz
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=events | chart count() over h by o
+    
+    400 "IllegalArgumentException" "Cannot chart by [o] because it is an object." "Cannot chart by [o] because it is an object."
+source=events | chart count() over zz
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=events | timechart timefield=zz count()
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=events | fields id, k | timechart count()
+    
+    400 "IllegalArgumentException" "Field [@timestamp] not found." "Field [@timestamp] not found."
+source=events | timechart count() by zz
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=events | stats per_second(n)
+    
+    400 "SyntaxCheckException" "Invalid Query" "per_second function can only be used within timechart command"
+source=events | chart per_second(n) by h
+    
+    400 "SyntaxCheckException" "Invalid Query" "per_second function can only be used within timechart command"
+source=events | stats latest(k, zz)
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=events | fields id, k | stats latest(k)
+    
+    400 "IllegalArgumentException" "Default @timestamp field not found. Please specify a time field explicitly." "Default @timestamp field not found. Please specify a time field explicitly."
+source=events | bin b
+    
+    400 "SemanticCheckException" "Cannot apply binning to field 'b': unsupported type" "Cannot apply binning to field 'b': unsupported type"
+source=events | bin o
+    
+    400 "SemanticCheckException" "Cannot apply binning to field 'o': unsupported type" "Cannot apply binning to field 'o': unsupported type"
+source=events | bin @timestamp span=log10
+    
+    400 "NumberFormatException" "For input string: \"log10\"" "For input string: \"log10\""
+source=events | bin @timestamp span=1.5h | fields id, `@timestamp`
+    
+    400 "IllegalArgumentException" "Invalid Query" "Span length [1.5h] is invalid: floating-point time intervals are not supported."
+source=events | bin n span=log1
+    
+    400 "IllegalArgumentException" "Log base must be > 1.0, got: 1.0" "Log base must be > 1.0, got: 1.0"
+source=events | bin n span=0log10
+    
+    400 "IllegalArgumentException" "Log coefficient must be > 0.0, got coefficient=0.0, base=10.0" "Log coefficient must be > 0.0, got coefficient=0.0, base=10.0"
+source=events | bin n span=2.5h | fields id, n
+    
+    400 "IllegalArgumentException" "Invalid Query" "Span length [2.5h] is invalid: floating-point time intervals are not supported."
+source=events | bin @timestamp span=1000ms | fields id, `@timestamp`
+    
+    400 "IllegalArgumentException" "Sub-second span 1000ms must be less than 1 second" "Sub-second span 1000ms must be less than 1 second"
+source=events | bin @timestamp span=7m aligntime='@d+xm' | fields id, `@timestamp`
+    
+    400 "NumberFormatException" "For input string: \"x\"" "For input string: \"x\""
+source=events | bin n bins=3 bins=4 | fields id, n
+    
+    400 "IllegalArgumentException" "Invalid Query" "Duplicate bins parameter in bin command"
+source=events | bin zz span=3
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=events | stats count() by span(`@timestamp`, 1h) | bin c span=3
+    
+    400 "IllegalArgumentException" "Field [c] not found." "Field [c] not found."

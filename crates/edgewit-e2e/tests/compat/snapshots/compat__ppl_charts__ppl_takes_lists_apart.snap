@@ -1,0 +1,73 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_charts.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=objects | fields k | mvcombine k | nomv k
+    k
+    string [["a\nb\na\nc\na\nb\nb"]]
+source=objects | fields k | mvcombine k | mvexpand k | head 2
+    k
+    string [["a"],["b"]]
+source=objects | mvexpand l | fields id, l
+    id,l
+    int,struct [[1,{"x":0,"y":"y0"}],[1,{"x":1,"y":"y1"}],[2,{"x":0,"y":"y0"}],[2,{"x":1,"y":"y1"}],[2,{"x":2,"y":"y2"}]]
+source=objects | expand l | fields id, l, l.y | head 1
+    id,l,l.y
+    int,struct,string [[1,{"x":0,"y":"y0"},"y0"]]
+source=objects | fields id, l | expand l | fields id, l.y | head 1
+    id,l.y
+    int,string [[1,"y0"]]
+source=objects | expand l as l | fields id | head 1
+    id
+    int [[1]]
+source=objects | mvexpand l.x | fields id
+    id
+    int [[1],[2],[3],[4],[5],[6],[7],[8]]
+source=objects | fields id, l | expand l
+    id,l
+    int,struct [[1,{"x":0,"y":"y0"}],[1,{"x":1,"y":"y1"}],[2,{"x":0,"y":"y0"}],[2,{"x":1,"y":"y1"}],[2,{"x":2,"y":"y2"}]]
+source=objects | fields id, l | expand l as z
+    id,z
+    int,struct [[1,{"x":0,"y":"y0"}],[1,{"x":1,"y":"y1"}],[2,{"x":0,"y":"y0"}],[2,{"x":1,"y":"y1"}],[2,{"x":2,"y":"y2"}]]
+source=objects | expand l | fields id, l.x
+    id,l.x
+    int,int [[1,0],[1,0],[2,0],[2,0],[2,0]]
+source=objects | expand l as z | fields id, z
+    id,z
+    int,struct [[1,{"x":0,"y":"y0"}],[1,{"x":1,"y":"y1"}],[2,{"x":0,"y":"y0"}],[2,{"x":1,"y":"y1"}],[2,{"x":2,"y":"y2"}]]
+source=objects | fields id, l | mvexpand l
+    id,l
+    int,struct [[1,{"x":0,"y":"y0"}],[1,{"x":1,"y":"y1"}],[2,{"x":0,"y":"y0"}],[2,{"x":1,"y":"y1"}],[2,{"x":2,"y":"y2"}]]
+source=objects | fields id, l | mvexpand l limit=1
+    id,l
+    int,struct [[1,{"x":0,"y":"y0"}],[2,{"x":0,"y":"y0"}]]
+source=objects | fields id, k | mvexpand k
+    id,k
+    int,string [[1,"a"],[2,"b"],[3,"a"],[4,"c"],[5,null],[6,"a"],[7,"b"],[8,"b"]]
+source=objects | where id < 3 | rex field=t '(?<c>[a-z])' max_match=3 | fields id, c | expand c
+    id,c
+    int,string [[1,"t"],[1,"e"],[1,"x"],[2,"t"],[2,"e"],[2,"x"]]
+source=objects | where id < 3 | rex field=t '(?<c>[a-z])' max_match=3 | fields id, c | mvexpand c limit=2
+    id,c
+    int,string [[1,"t"],[1,"e"],[2,"t"],[2,"e"]]
+source=objects | where id < 3 | rex field=t '(?<c>[a-z])' max_match=3 | fields id, c | nomv c
+    id,c
+    int,string [[1,"t\ne\nx"],[2,"t\ne\nx"]]
+source=objects | stats list(k) as l | expand l
+    l
+    string [["a"],["b"],["a"],["c"],["a"],["b"],["b"]]
+source=objects | stats values(k) as l | mvexpand l
+    l
+    string [["a"],["b"],["c"]]
+source=objects | fields k, h | mvcombine k
+    k,h
+    array,string [[["b"],null],[["a","b","a"],"u"],[["a","c","b"],"v"]]
+source=objects | fields k, h | mvcombine k delim='-'
+    k,h
+    array,string [[["b"],null],[["a","b","a"],"u"],[["a","c","b"],"v"]]
+source=objects | fields id | mvcombine id
+    id
+    array [[[1,2,3,4,5,6,7,8]]]
+source=objects | expand l | sort id | head 3 | fields id, k
+    id,k
+    int,string [[1,"a"],[1,"a"],[2,"b"]]
