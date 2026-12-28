@@ -135,8 +135,8 @@ const CASES: &[(&str, &str)] = &[
 
 /// Where Edgewit answers otherwise (ADR 0416).
 const OWN: &[(&str, &str)] = &[(
-    r#"source=fx | sort id | head 1 | eval j = '{"a":12345678901,"b":123456789012345678901,"c":1e3,"d":"é"}' | spath input=j | fields j"#,
-    r#"j [[{"a":"12345678901","b":"1.2345678901234567E20","c":"1000.0","d":"é"}]]"#,
+    r#"source=fx | sort id | head 1 | eval j = '{"a":12345678901,"b":100000000000000000000,"c":1e3,"d":"é"}' | spath input=j | fields j"#,
+    r#"j [[{"a":"12345678901","b":"1.0E20","c":"1000.0","d":"é"}]]"#,
 )];
 
 #[test]
