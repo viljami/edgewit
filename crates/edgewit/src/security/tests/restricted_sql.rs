@@ -137,6 +137,24 @@ async fn sql_cursor_pages_only_own_documents_for_their_owner() {
 }
 
 #[rstest]
+#[case::describe("describe people", StatusCode::FORBIDDEN)]
+#[case::own_rows("makeresults | append [source=people | fields owner]", StatusCode::OK)]
+#[case::other_index("makeresults | append [source=secrets]", StatusCode::FORBIDDEN)]
+#[tokio::test]
+async fn ppl_without_a_source_needs_what_it_names(#[case] query: &str, #[case] status: StatusCode) {
+    let (fixture, (name, value)) = people().await;
+
+    let response = fixture
+        .server
+        .post("/_plugins/_ppl")
+        .add_header(name, value)
+        .json(&json!({ "query": query }))
+        .await;
+
+    assert_eq!(response.status_code(), status, "{}", response.text());
+}
+
+#[rstest]
 #[case::own("_sql", "SELECT owner FROM people", StatusCode::OK)]
 #[case::hidden_field("_sql", "SELECT ssn FROM people", StatusCode::BAD_REQUEST)]
 #[case::other_index("_sql", "SELECT k FROM secrets", StatusCode::FORBIDDEN)]

@@ -1,0 +1,107 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_values.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=fx | fields id, k, n | xyseries id k in ("blue") n
+    id,blue
+    int,bigint [[1,5],[2,null],[3,null]]
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+a,200,9,3' | xyseries h s in ("200", "500") c
+    h,200,500
+    string,int,int [["a",9,1],["b",7,null]]
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+a,200,9,3' | xyseries h s in ("200", "500") c, b
+    h,c: 200,c: 500,b: 200,b: 500
+    string,int,int,int,int [["a",9,1,50,10],["b",7,null,70,null]]
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+a,200,9,3' | xyseries sep="-" h s in ("200", "500") c, b
+    h,c-200,c-500,b-200,b-500
+    string,int,int,int,int [["a",9,1,50,10],["b",7,null,70,null]]
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+a,200,9,3' | xyseries format="$AGG$_$VAL$" h s in ("200", "500") c, b
+    h,c_200,c_500,b_200,b_500
+    string,int,int,int,int [["a",9,1,50,10],["b",7,null,70,null]]
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+a,200,9,3' | xyseries format="x" h s in ("200", "500") c, b
+    
+    400 "IllegalArgumentException" "xyseries produced duplicate output column name 'x'. Use a format template containing both $AGG$ and $VAL$ so column names are unique." "xyseries produced duplicate output column name 'x'. Use a format template containing both $AGG$ and $VAL$ so column names are unique."
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+a,200,9,3' | xyseries h s in ("200", "500") c b
+    h,c: 200,c: 500,b: 200,b: 500
+    string,int,int,int,int [["a",9,1,50,10],["b",7,null,70,null]]
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+a,200,9,3' | xyseries h c in ("5", "7") b
+    h,5,7
+    string,int,int [["a",50,null],["b",null,70]]
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+a,200,9,3' | xyseries h s in ("200") h
+    h,200
+    string,string [["a","a"],["b","b"]]
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+a,200,9,3' | xyseries h s in ("200", "200") c
+    h,200
+    string,int [["a",9],["b",7]]
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+,200,9,3' | xyseries h s in ("200") c
+    h,200
+    string,int [["a",5],["b",7],[null,9]]
+makeresults format=csv data='h,s,c:int,b:int
+a,200,5,50
+a,500,1,10
+b,200,7,70
+b,404,2,20
+a,200,9,3' | stats sum(c) as c by h, s | xyseries h s in ("200", "500", "404") c
+    h,200,500,404
+    string,bigint,bigint,bigint [["a",14,1,null],["b",7,null,2]]
+show datasources
+    DATASOURCE_NAME,CONNECTOR_TYPE
+    string,string []
+show datasources | fields DATASOURCE_NAME
+    DATASOURCE_NAME
+    string []
+describe fx | fields TABLE_NAME, COLUMN_NAME, TYPE_NAME, ORDINAL_POSITION | sort COLUMN_NAME
+    TABLE_NAME,COLUMN_NAME,TYPE_NAME,ORDINAL_POSITION
+    string,string,string,int [["fx","id","int",2],["fx","ip","ip",0],["fx","j","string",1],["fx","k","string",3],["fx","n","bigint",4],["fx","tags","string",5],["fx","ts","timestamp",6]]
+describe fx | where TYPE_NAME = 'keyword' or TYPE_NAME = 'string' | stats count()
+    count()
+    bigint [[3]]

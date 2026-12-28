@@ -189,6 +189,8 @@ fn index(name: &str) -> Table {
             ],
         ),
         "events" => events(),
+        "fx" => mixed(),
+        "tw" => months(),
         _ => return five(),
     };
     let mappings = Mappings::parse(&json!({ "properties": properties })).unwrap_or_default();
@@ -240,8 +242,48 @@ fn events() -> (Value, Vec<Value>) {
     (properties, sources)
 }
 
+/// Three rows with a list, an address, an exact time and JSON texts.
+fn mixed() -> (Value, Vec<Value>) {
+    let properties = json!({
+        "id": {"type": "integer"}, "n": {"type": "long"}, "k": {"type": "keyword"}, "tags": {"type": "keyword"},
+        "ip": {"type": "ip"}, "ts": {"type": "date"}, "j": {"type": "keyword"},
+    });
+    let sources = vec![
+        json!({"id": 1, "n": 5, "k": "blue", "tags": ["x", "y"], "ip": "10.1.1.1", "ts": "2024-01-02T03:04:05Z",
+               "j": r#"{"a":{"b":1}}"#}),
+        json!({"id": 2, "k": "", "tags": "z", "ip": "192.168.0.1", "ts": "2024-07-02T13:04:05.123Z", "j": "[1,2]"}),
+        json!({"id": 3, "n": -7}),
+    ];
+    (properties, sources)
+}
+
+/// Numbers of three days, and of other months and years.
+fn months() -> (Value, Vec<Value>) {
+    let times = [
+        "2024-07-01T00:00:00Z",
+        "2024-07-01T06:10:00Z",
+        "2024-07-01T12:30:00Z",
+        "2024-07-02T06:20:00Z",
+        "2024-07-02T18:00:00Z",
+        "2024-07-03T00:00:05Z",
+        "2024-07-03T12:45:00Z",
+        "2024-06-15T06:00:00Z",
+        "2024-02-29T12:00:00Z",
+        "2023-07-02T06:00:00Z",
+        "2023-01-31T23:59:59Z",
+    ];
+    let sources = times.iter().zip(1..).map(|(time, n)| {
+        let h = if n % 2 == 1 { "a" } else { "b" };
+        json!({"@timestamp": time, "h": h, "n": n})
+    });
+    let properties = json!({
+        "@timestamp": {"type": "date"}, "h": {"type": "keyword"}, "n": {"type": "integer"},
+    });
+    (properties, sources.collect())
+}
+
 /// The rows of `query`, each search read whole.
-fn answer(query: &Query) -> Result<Table, SqlError> {
+pub fn answer(query: &Query) -> Result<Table, SqlError> {
     let mut table = if query.index.is_empty() {
         Table::empty()
     } else {
@@ -272,7 +314,7 @@ fn after_all(mut table: Table, commands: &[Command]) -> Result<Table, SqlError> 
 /// The names of the columns and the rows of `query`, which may leave out the source of the five rows, or the error's
 /// kind and details.
 fn shown(query: &str) -> String {
-    let starts = ["source=", "|", "multisearch", "union"];
+    let starts = ["source=", "|", "multisearch", "union", "makeresults"];
     let query = if starts.iter().any(|start| query.starts_with(start)) {
         query.to_owned()
     } else {
@@ -280,6 +322,7 @@ fn shown(query: &str) -> String {
     };
     match parse(&query).and_then(|query| answer(&query)) {
         Ok(done) => {
+            let done = done.finished();
             let names: Vec<&str> = done
                 .columns
                 .iter()

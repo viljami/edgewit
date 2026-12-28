@@ -1,0 +1,88 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_values.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=fx | sort id | spath input=j | fields id, j
+    id,j
+    int,struct [[1,{"a.b":"1"}],[2,{"{}":"[1, 2]"}],[3,null]]
+source=fx | sort id | spath input=j output=o | fields id, o
+    id,o
+    int,struct [[1,{"a.b":"1"}],[2,{"{}":"[1, 2]"}],[3,null]]
+source=fx | sort id | spath input=j output=o path=a.b | fields id, o
+    id,o
+    int,string [[1,"1"],[2,null],[3,null]]
+source=fx | sort id | spath input=j path=a.b | fields id, `a.b`
+    id,a.b
+    int,string [[1,"1"],[2,null],[3,null]]
+source=fx | sort id | spath input=j path=a.b | fields id, a.b
+    id,a.b
+    int,string [[1,"1"],[2,null],[3,null]]
+source=fx | sort id | fields id, j | spath input=j path=a.b
+    id,j,a.b
+    int,string,string [[1,"{\"a\":{\"b\":1}}","1"],[2,"[1,2]",null],[3,null,null]]
+source=fx | sort id | fields id, j | spath path=a input=j
+    id,j,a
+    int,string,string [[1,"{\"a\":{\"b\":1}}","{\"b\":1}"],[2,"[1,2]",null],[3,null,null]]
+source=fx | sort id | fields id, j | spath input=j a.b
+    id,j,a.b
+    int,string,string [[1,"{\"a\":{\"b\":1}}","1"],[2,"[1,2]",null],[3,null,null]]
+source=fx | sort id | fields id, j | spath a.b input=j
+    id,j,a.b
+    int,string,string [[1,"{\"a\":{\"b\":1}}","1"],[2,"[1,2]",null],[3,null,null]]
+source=fx | sort id | fields id, j | spath input=j path="a.b"
+    id,j,a.b
+    int,string,string [[1,"{\"a\":{\"b\":1}}","1"],[2,"[1,2]",null],[3,null,null]]
+source=fx | sort id | fields id, j | spath input=j path='a{}.b' output=x
+    id,j,x
+    int,string,string [[1,"{\"a\":{\"b\":1}}","[]"],[2,"[1,2]",null],[3,null,null]]
+source=fx | sort id | fields id, j | spath path=a
+    
+    400 "IllegalArgumentException" "Invalid Query" "`input` parameter is required for `spath`"
+source=fx | sort id | fields id, j | spath
+    
+    400 "IllegalArgumentException" "Invalid Query" "`input` parameter is required for `spath`"
+source=fx | sort id | fields id, j | spath input=zz
+    
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."
+source=fx | sort id | fields id, j | spath input=id
+    
+    400 "ExpressionEvaluationException" "JSON_EXTRACT_ALL function expects {[STRING]}, but got [INTEGER]" "JSON_EXTRACT_ALL function expects {[STRING]}, but got [INTEGER]"
+source=fx | sort id | fields id, j | spath input=j output=o | eval r = o.a.b | fields r
+    r
+    string [["1"],[null],[null]]
+source=fx | sort id | fields id, j | spath input=j output=o | eval r = o.`a.b` | fields r
+    r
+    string [["1"],[null],[null]]
+source=fx | sort id | fields id, j | spath input=j output=o | eval r = typeof(o) | fields r
+    r
+    string [["STRUCT"],["STRUCT"],["STRUCT"]]
+source=fx | sort id | fields id, j | spath input=j output=o | where o.a.b = 1 | fields id
+    id
+    int [[1]]
+source=fx | sort id | fields id, j | spath input=j | stats count() by j.a.b
+    count(),j.a.b
+    bigint,string [[2,null],[1,"1"]]
+source=fx | sort id | head 1 | eval j = '{"a":{"b":1,"c":[1,2,{"d":5}],"e":null,"f":true,"g":1.50},"h":"x","i":[],"k":{},"l":[{"m":1},{"m":2}],"n":[[1,2],[3]]}' | spath input=j | fields j
+    j
+    struct [[{"a.b":"1","a.c{}":"[1, 2]","a.c{}.d":"5","a.e":"null","a.f":"true","a.g":"1.5","h":"x","l{}.m":"[1, 2]","n{}{}":"[1, 2, 3]"}]]
+source=fx | sort id | head 1 | eval j = '{"a.b":1,"a":{"b":2}}' | spath input=j | fields j
+    j
+    struct [[{"a.b":"[1, 2]"}]]
+source=fx | sort id | head 1 | eval j = '{"a":1,"a":2}' | spath input=j | fields j
+    j
+    struct [[{"a":"[1, 2]"}]]
+source=fx | sort id | head 1 | eval j = '5' | spath input=j | fields j
+    j
+    struct [[null]]
+source=fx | sort id | head 1 | eval j = '{"a":1' | spath input=j | fields j
+    j
+    struct [[{"a":"1"}]]
+source=fx | sort id | head 1 | eval j = '[{"a":1},{"a":"x"}]' | spath input=j | fields j
+    j
+    struct [[{"{}.a":"[1, x]"}]]
+source=fx | sort id | head 1 | eval j = '{}' | spath input=j | fields j
+    j
+    struct [[{}]]
+source=fx | sort id | head 1 | eval j = 'null' | spath input=j | fields j
+    j
+    struct [[null]]

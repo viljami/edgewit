@@ -39,6 +39,14 @@ fn tokens_are_read(#[case] sql: &str, #[case] expected: Vec<Token>) {
 }
 
 #[rstest]
+#[case::name("<<ITEM>>.a", 1)]
+#[case::no_name("<<>>", 3)]
+#[case::one_end("<<a>", 4)]
+fn a_placeholder_is_a_name_between_two_brackets(#[case] text: &str, #[case] parts: usize) {
+    assert_eq!(tokens(text).map(|read| read.len()), Ok(parts));
+}
+
+#[rstest]
 #[case::open_string("SELECT 'a", 7)]
 #[case::open_escape(r"SELECT 'a\", 7)]
 #[case::unknown("SELECT #", 7)]

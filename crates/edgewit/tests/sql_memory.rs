@@ -198,3 +198,21 @@ async fn what_functions_make_of_a_short_text_counts() {
         (StatusCode::OK, &json!([[8]]))
     );
 }
+
+/// A `timewrap` of few rows can have a column for each.
+#[tokio::test]
+async fn the_cells_of_a_wide_answer_count() {
+    let (_turn, server) = alone().await;
+    // Each an hour and a second after the one before.
+    let times: Vec<String> = (0..2_000).map(|n| (n * 3_601).to_string()).collect();
+    let query = format!(
+        "makeresults format=csv data='t:long\n{}' | eval t = from_unixtime(t) | eval n = 1 | timewrap 1h",
+        times.join("\n")
+    );
+    limit(&server, json!("20mb")).await;
+
+    let (status, answer) = ask(&server, "_ppl", &query).await;
+
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{answer}");
+    assert_eq!(used(&server).await, 0);
+}

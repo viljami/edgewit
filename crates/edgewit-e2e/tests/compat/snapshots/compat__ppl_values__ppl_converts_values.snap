@@ -1,0 +1,73 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_values.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=fx | sort id | convert num(k) | fields id, k
+    id,k
+    int,double [[1,null],[2,null],[3,null]]
+source=fx | sort id | convert auto(id), num(n) as m | fields id, n, m
+    id,n,m
+    double,bigint,double [[1.0,5,5.0],[2.0,null,null],[3.0,-7,-7.0]]
+source=fx | sort id | convert auto(ts) | fields id, ts
+    id,ts
+    int,double [[1,2024.0],[2,2024.0],[3,null]]
+source=fx | sort id | convert ctime(id) | fields id
+    id
+    string [["01/01/1970 00:00:01"],["01/01/1970 00:00:02"],["01/01/1970 00:00:03"]]
+source=fx | sort id | convert ctime(n) as c, mktime(k) as m | fields id, c, m
+    id,c,m
+    int,string,double [[1,"01/01/1970 00:00:05",null],[2,null,null],[3,"12/31/1969 23:59:53",null]]
+source=fx | sort id | convert timeformat="%Y-%m-%d" ctime(id) as c, mktime(ts) as m | fields id, c, m
+    id,c,m
+    int,string,double [[1,"1970-01-01",null],[2,"1970-01-01",null],[3,"1970-01-01",null]]
+source=fx | sort id | convert none(id) as c | fields id, c
+    id,c
+    int,int [[1,1],[2,2],[3,3]]
+source=fx | sort id | convert none(id) | fields id
+    id
+    int [[1],[2],[3]]
+source=fx | sort id | convert none(id) as id | fields id
+    id
+    int [[1],[2],[3]]
+source=fx | sort id | convert num(id) as n | fields id, n
+    
+    400 "SemanticCheckException" "AS name 'n' conflicts with existing field" "AS name 'n' conflicts with existing field"
+source=fx | sort id | convert num(id) as x, num(n) as x | fields id, x
+    
+    400 "SemanticCheckException" "AS name 'x' is used multiple times in convert" "AS name 'x' is used multiple times in convert"
+source=fx | sort id | convert num(id) as x, num(id) as y | fields id, x
+    
+    400 "SemanticCheckException" "Field 'id' cannot be converted more than once" "Field 'id' cannot be converted more than once"
+source=fx | sort id | convert NUM(id) as x | fields id, x
+    id,x
+    int,double [[1,1.0],[2,2.0],[3,3.0]]
+source=fx | sort id | convert num(id) as `a b` | fields id, `a b`
+    id,a b
+    int,double [[1,1.0],[2,2.0],[3,3.0]]
+source=fx | sort id | convert num(tags) as t, num(ip) as i | fields id, t, i
+    
+    400 "ExpressionEvaluationException" "NUM function expects {[ANY]|[]}, but got [IP]" "NUM function expects {[ANY]|[]}, but got [IP]"
+source=fx | sort id | convert num(id) as x num(n) as y | fields id, x, y
+    id,x,y
+    int,double,double [[1,1.0,5.0],[2,2.0,null],[3,3.0,-7.0]]
+source=fx | sort id | convert num(n)
+    ip,j,id,k,n,tags,ts
+    ip,string,int,string,double,string,timestamp [["10.1.1.1","{\"a\":{\"b\":1}}",1,"blue",5.0,["x","y"],"2024-01-02 03:04:05"],["192.168.0.1","[1,2]",2,"",null,"z","2024-07-02 13:04:05.123"],[null,null,3,null,-7.0,null,null]]
+source=fx | sort id | fields id, n, k | convert num(n) as m, auto(id)
+    id,n,k,m
+    double,bigint,string,double [[1.0,5,"blue",5.0],[2.0,null,"",null],[3.0,-7,null,-7.0]]
+source=fx | sort id | fields id | fieldformat x = id * 2
+    id,x
+    int,bigint [[1,2],[2,4],[3,6]]
+source=fx | sort id | fields id | fieldformat x = "a".tostring(id, "hex")
+    id,x
+    int,string [[1,"a1"],[2,"a2"],[3,"a3"]]
+source=fx | sort id | fields id | fieldformat x = tostring(id, "hex")." b"
+    id,x
+    int,string [[1,"1 b"],[2,"2 b"],[3,"3 b"]]
+source=fx | sort id | fields id | fieldformat x = id + 1, y = x + 1
+    id,x,y
+    int,bigint,bigint [[1,2,3],[2,3,4],[3,4,5]]
+source=fx | sort id | fields id, k | fieldformat k = concat(k, "z")
+    id,k
+    int,string [[1,"bluez"],[2,"z"],[3,null]]

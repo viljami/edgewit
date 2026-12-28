@@ -112,3 +112,23 @@ fn many_runs_take_no_longer_than_one() {
     assert!(!like(&name, &pattern));
     assert!(started.elapsed().as_secs() < 5);
 }
+
+#[test]
+fn a_described_index_has_the_names_that_ppl_gives_types() {
+    let mappings = mappings(&json!({"a": {"type": "keyword"}, "n": {"type": "long"}}));
+    let rows = super::described("test-cluster", "i*", &mappings);
+    let mut shown: Vec<_> = rows
+        .iter()
+        .map(|row| (row[2].clone(), row[3].clone(), row[5].clone()))
+        .collect();
+    shown.sort_by_key(|(_, name, _)| name.to_string());
+    assert_eq!(
+        shown,
+        [
+            (json!("i*"), json!("a"), json!("string")),
+            (json!("i*"), json!("n"), json!("bigint"))
+        ]
+    );
+    let places: Vec<_> = rows.iter().map(|row| row[16].clone()).collect();
+    assert_eq!(places, [json!(0), json!(1)]);
+}

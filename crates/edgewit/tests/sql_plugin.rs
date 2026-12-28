@@ -272,10 +272,14 @@ async fn ppl_reads_as_many_documents_as_its_commands_need() {
     }
 }
 
+#[rstest]
+#[case::several("source=a | append [source=a]")]
+#[case::none("makeresults")]
+#[case::fields("describe a")]
 #[tokio::test]
-async fn a_query_of_several_searches_is_not_explained() {
+async fn only_a_query_of_one_search_is_explained(#[case] query: &str) {
     let server = with_index().await;
-    let query = json!({"query": "source=a | append [source=a]"});
+    let query = json!({ "query": query });
 
     let (status, answer) = post(&server, "/_plugins/_ppl/_explain", &query).await;
 
@@ -283,7 +287,7 @@ async fn a_query_of_several_searches_is_not_explained() {
         (status, &answer["error"]["details"]),
         (
             StatusCode::BAD_REQUEST,
-            &json!("Explaining a query with more than one search is not supported by Edgewit yet")
+            &json!("Explaining a query that is not one search is not supported by Edgewit yet")
         )
     );
 }

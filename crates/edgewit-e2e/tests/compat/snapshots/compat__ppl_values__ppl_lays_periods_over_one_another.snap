@@ -1,0 +1,115 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_values.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=tw | where @timestamp >= '2024-07-01' and @timestamp <= '2024-07-03 23:59:59' | timechart span=6h sum(n) | timewrap 1d
+    @timestamp,sum(n)_2days_before,sum(n)_1day_before,sum(n)_latest_day
+    timestamp,bigint,bigint,bigint [["2024-07-03 00:00:00",1,null,6],["2024-07-03 06:00:00",2,4,null],["2024-07-03 12:00:00",3,null,7],["2024-07-03 18:00:00",null,null,5]]
+source=tw | where @timestamp >= '2024-07-01 00:00:00' and @timestamp <= '2024-07-02 12:00:00' | timechart span=6h sum(n) | timewrap 1day
+    @timestamp,sum(n)_1day_before,sum(n)_latest_day
+    timestamp,bigint,bigint [["2024-07-02 00:00:00",1,null],["2024-07-02 06:00:00",2,4],["2024-07-02 12:00:00",null,3]]
+source=tw | where @timestamp >= '2024-07-01 00:00:00' and @timestamp < '2024-07-04 00:00:00' | timechart span=6h sum(n) | timewrap 1d
+    @timestamp,sum(n)_2days_before,sum(n)_1day_before,sum(n)_latest_day
+    timestamp,bigint,bigint,bigint [["2024-07-03 00:00:00",1,null,6],["2024-07-03 06:00:00",2,4,null],["2024-07-03 12:00:00",3,null,7],["2024-07-03 18:00:00",null,null,5]]
+source=tw | where @timestamp >= '2024-07-01 00:00:00' and @timestamp < '2024-07-03 00:00:00' | timechart span=6h sum(n) | timewrap 1d series=short
+    @timestamp,sum(n)_s1,sum(n)_s0
+    timestamp,bigint,bigint [["2024-07-02 00:00:00",1,null],["2024-07-02 06:00:00",2,4],["2024-07-02 12:00:00",3,null],["2024-07-02 18:00:00",null,5]]
+source=tw | where @timestamp >= '2024-07-01 00:00:00' and @timestamp < '2024-07-03 00:00:00' | timechart span=6h sum(n) | timewrap 1d series=exact time_format="%Y-%m-%d"
+    @timestamp,sum(n)_s1,sum(n)_s0
+    timestamp,bigint,bigint [["2024-07-02 00:00:00",1,null],["2024-07-02 06:00:00",2,4],["2024-07-02 12:00:00",3,null],["2024-07-02 18:00:00",null,5]]
+source=tw | where @timestamp >= '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) | timewrap 2d
+    @timestamp,sum(n)_2days_before,sum(n)_latest_day
+    timestamp,bigint,bigint [["2024-07-02 06:00:00",null,4],["2024-07-02 18:00:00",null,5],["2024-07-03 00:00:00",1,6],["2024-07-03 06:00:00",2,null],["2024-07-03 12:00:00",3,7]]
+source=tw | where @timestamp >= '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) | timewrap 2d series=short
+    @timestamp,sum(n)_s2,sum(n)_s0
+    timestamp,bigint,bigint [["2024-07-02 06:00:00",null,4],["2024-07-02 18:00:00",null,5],["2024-07-03 00:00:00",1,6],["2024-07-03 06:00:00",2,null],["2024-07-03 12:00:00",3,7]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' and @timestamp > '2024-07-01 00:00:00' | timechart span=6h sum(n) by h | timewrap 1d
+    @timestamp,h_3days_before,sum(n)_3days_before,h_2days_before,sum(n)_2days_before,h_1day_before,sum(n)_1day_before
+    timestamp,string,bigint,string,bigint,string,bigint [["2024-07-03 00:00:00",null,null,null,null,"b",6],["2024-07-03 06:00:00","b",2,"b",4,null,null],["2024-07-03 12:00:00","a",3,null,null,"a",7],["2024-07-03 18:00:00",null,null,null,null,"a",5]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' and @timestamp > '2024-07-01 00:00:00' | timechart span=6h count() | timewrap 1d
+    @timestamp,count()_3days_before,count()_2days_before,count()_1day_before
+    timestamp,bigint,bigint,bigint [["2024-07-03 00:00:00",null,null,1],["2024-07-03 06:00:00",1,1,null],["2024-07-03 12:00:00",1,null,1],["2024-07-03 18:00:00",null,null,1]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' | timechart span=1d sum(n) | timewrap 1mon
+    @timestamp,sum(n)_18months_before,sum(n)_12months_before,sum(n)_5months_before,sum(n)_1month_before,sum(n)_latest_month
+    timestamp,bigint,bigint,bigint,bigint,bigint [["2024-07-01 00:00:00",null,null,null,null,6],["2024-07-02 00:00:00",null,10,null,null,9],["2024-07-03 00:00:00",null,null,null,null,13],["2024-07-15 00:00:00",null,null,null,8,null],["2024-07-29 00:00:00",null,null,9,null,null],["2024-07-31 00:00:00",11,null,null,null,null]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' | timechart span=1d sum(n) | timewrap 1month
+    @timestamp,sum(n)_18months_before,sum(n)_12months_before,sum(n)_5months_before,sum(n)_1month_before,sum(n)_latest_month
+    timestamp,bigint,bigint,bigint,bigint,bigint [["2024-07-01 00:00:00",null,null,null,null,6],["2024-07-02 00:00:00",null,10,null,null,9],["2024-07-03 00:00:00",null,null,null,null,13],["2024-07-15 00:00:00",null,null,null,8,null],["2024-07-29 00:00:00",null,null,9,null,null],["2024-07-31 00:00:00",11,null,null,null,null]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' | timechart span=1d sum(n) | timewrap 1M
+    @timestamp,sum(n)_18months_before,sum(n)_12months_before,sum(n)_5months_before,sum(n)_1month_before,sum(n)_latest_month
+    timestamp,bigint,bigint,bigint,bigint,bigint [["2024-07-01 00:00:00",null,null,null,null,6],["2024-07-02 00:00:00",null,10,null,null,9],["2024-07-03 00:00:00",null,null,null,null,13],["2024-07-15 00:00:00",null,null,null,8,null],["2024-07-29 00:00:00",null,null,9,null,null],["2024-07-31 00:00:00",11,null,null,null,null]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' | timechart span=1d sum(n) | timewrap 1q
+    @timestamp,sum(n)_6quarters_before,sum(n)_4quarters_before,sum(n)_2quarters_before,sum(n)_1quarter_before,sum(n)_latest_quarter
+    timestamp,bigint,bigint,bigint,bigint,bigint [["2024-07-01 00:00:00",null,null,null,null,6],["2024-07-02 00:00:00",null,10,null,null,9],["2024-07-03 00:00:00",null,null,null,null,13],["2024-07-31 00:00:00",11,null,null,null,null],["2024-08-29 00:00:00",null,null,9,null,null],["2024-09-14 00:00:00",null,null,null,8,null]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' | timechart span=1d sum(n) | timewrap 1y
+    @timestamp,sum(n)_1year_before,sum(n)_latest_year
+    timestamp,bigint,bigint [["2024-01-31 00:00:00",11,null],["2024-02-29 00:00:00",null,9],["2024-06-15 00:00:00",null,8],["2024-07-01 00:00:00",10,6],["2024-07-02 00:00:00",null,9],["2024-07-03 00:00:00",null,13]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' | timechart span=1d sum(n) | timewrap 1year
+    @timestamp,sum(n)_1year_before,sum(n)_latest_year
+    timestamp,bigint,bigint [["2024-01-31 00:00:00",11,null],["2024-02-29 00:00:00",null,9],["2024-06-15 00:00:00",null,8],["2024-07-01 00:00:00",10,6],["2024-07-02 00:00:00",null,9],["2024-07-03 00:00:00",null,13]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' | timechart span=1d sum(n) | timewrap 2y
+    @timestamp,sum(n)_2years_before,sum(n)_latest_year
+    timestamp,bigint,bigint [["2024-01-31 00:00:00",11,null],["2024-02-29 00:00:00",null,9],["2024-06-15 00:00:00",null,8],["2024-07-01 00:00:00",10,6],["2024-07-02 00:00:00",null,9],["2024-07-03 00:00:00",null,13]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' | timechart span=1month sum(n) | timewrap 1y
+    @timestamp,sum(n)_1year_before,sum(n)_latest_year
+    timestamp,bigint,bigint [["2024-01-01 00:00:00",11,null],["2024-02-01 00:00:00",null,9],["2024-06-01 00:00:00",null,8],["2024-06-30 00:00:00",10,null],["2024-07-01 00:00:00",null,28]]
+source=tw | where @timestamp < '2024-07-05 00:00:00' | timechart span=1h sum(n) | timewrap 1w
+    @timestamp,sum(n)_74weeks_before,sum(n)_52weeks_before,sum(n)_17weeks_before,sum(n)_2weeks_before,sum(n)_latest_week
+    timestamp,bigint,bigint,bigint,bigint,bigint [["2024-06-27 12:00:00",null,null,9,null,null],["2024-06-29 06:00:00",null,null,null,8,null],["2024-06-30 06:00:00",null,10,null,null,null],["2024-07-01 00:00:00",null,null,null,null,1],["2024-07-01 06:00:00",null,null,null,null,2],["2024-07-01 12:00:00",null,null,null,null,3],["2024-07-02 06:00:00",null,null,null,null,4],["2024-07-02 18:00:00",null,null,null,null,5],["2024-07-02 23:00:00",11,null,null,null,null],["2024-07-03 00:00:00",null,null,null,null,6],["2024-07-03 12:00:00",null,null,null,null,7]]
+source=tw | where '2024-07-05 00:00:00' > @timestamp and @timestamp > '2024-07-01 00:00:00' | timechart span=6h sum(n) | timewrap 1d
+    @timestamp,sum(n)_3days_before,sum(n)_2days_before,sum(n)_1day_before
+    timestamp,bigint,bigint,bigint [["2024-07-03 00:00:00",null,null,6],["2024-07-03 06:00:00",2,4,null],["2024-07-03 12:00:00",3,null,7],["2024-07-03 18:00:00",null,null,5]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' | where @timestamp < '2024-07-05 00:00:00' | where @timestamp < '2024-07-06 00:00:00' | timechart span=6h sum(n) | timewrap 1d
+    @timestamp,sum(n)_3days_before,sum(n)_2days_before,sum(n)_1day_before
+    timestamp,bigint,bigint,bigint [["2024-07-03 00:00:00",null,null,6],["2024-07-03 06:00:00",2,4,null],["2024-07-03 12:00:00",3,null,7],["2024-07-03 18:00:00",null,null,5]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and (@timestamp < '2024-07-04 00:00:00' or n = 1) | timechart span=6h sum(n) | timewrap 1000y
+    @timestamp,sum(n)_latest_year
+    timestamp,bigint [["2024-07-01 06:00:00",2],["2024-07-01 12:00:00",3],["2024-07-02 06:00:00",4],["2024-07-02 18:00:00",5],["2024-07-03 00:00:00",6],["2024-07-03 12:00:00",7]]
+source=tw | where @timestamp > '2024-07-01T00:00:00Z' and @timestamp < '2024-07-05T00:00:00Z' | timechart span=6h sum(n) | timewrap 1d
+    @timestamp,sum(n)_3days_before,sum(n)_2days_before,sum(n)_1day_before
+    timestamp,bigint,bigint,bigint [["2024-07-03 00:00:00",null,null,6],["2024-07-03 06:00:00",2,4,null],["2024-07-03 12:00:00",3,null,7],["2024-07-03 18:00:00",null,null,5]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) | timewrap 1d | fields @timestamp
+    @timestamp
+    timestamp [["2024-07-03 00:00:00"],["2024-07-03 06:00:00"],["2024-07-03 06:00:00"],["2024-07-03 12:00:00"],["2024-07-03 12:00:00"],["2024-07-03 18:00:00"]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) | timewrap 1d | head 2
+    @timestamp,sum(n)_2days_before,sum(n)_1day_before
+    timestamp,bigint,bigint [["2024-07-03 00:00:00",null,6],["2024-07-03 06:00:00",4,null]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) as s | timewrap 1d | eval x = 1
+    @timestamp,s_3days_before,x_3days_before,s_2days_before,x_2days_before,s_1day_before,x_1day_before
+    timestamp,bigint,int,bigint,int,bigint,int [["2024-07-03 00:00:00",null,null,null,null,6,1],["2024-07-03 06:00:00",2,1,4,1,null,null],["2024-07-03 12:00:00",3,1,null,null,7,1],["2024-07-03 18:00:00",null,null,null,null,5,1]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) as s | timewrap 1d | sort - @timestamp
+    @timestamp,s_3days_before,s_2days_before,s_1day_before
+    timestamp,bigint,bigint,bigint [["2024-07-03 18:00:00",null,null,5],["2024-07-03 12:00:00",3,null,7],["2024-07-03 06:00:00",2,4,null],["2024-07-03 00:00:00",null,null,6]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | sort @timestamp | fields @timestamp, n | timewrap 1d
+    @timestamp,n_3days_before,n_2days_before,n_1day_before
+    timestamp,int,int,int [["2024-07-03 00:00:05",null,null,6],["2024-07-03 06:10:00",2,null,null],["2024-07-03 06:20:00",null,4,null],["2024-07-03 12:30:00",3,null,null],["2024-07-03 12:45:00",null,null,7],["2024-07-03 18:00:00",null,null,5]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | stats sum(n) as s by span(@timestamp, 6h) as t | fields t, s | timewrap 1d
+    t,s_3days_before,s_2days_before,s_1day_before
+    timestamp,bigint,bigint,bigint [["2024-07-03 00:00:00",null,null,6],["2024-07-03 06:00:00",2,4,null],["2024-07-03 12:00:00",3,null,7],["2024-07-03 18:00:00",null,null,5]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) as s | timewrap 1
+    
+    400 "SemanticCheckException" "Invalid Query" "Invalid timewrap span unit: "
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) as s | timewrap 1ms
+    
+    400 "SemanticCheckException" "Unsupported time unit in timewrap: ms" "Unsupported time unit in timewrap: ms"
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) as s | timewrap 1d SERIES=SHORT align=end
+    @timestamp,s_s3,s_s2,s_s1
+    timestamp,bigint,bigint,bigint [["2024-07-03 00:00:00",null,null,6],["2024-07-03 06:00:00",2,4,null],["2024-07-03 12:00:00",3,null,7],["2024-07-03 18:00:00",null,null,5]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) as s | timewrap 1d series=short series=relative
+    @timestamp,s_3days_before,s_2days_before,s_1day_before
+    timestamp,bigint,bigint,bigint [["2024-07-03 00:00:00",null,null,6],["2024-07-03 06:00:00",2,4,null],["2024-07-03 12:00:00",3,null,7],["2024-07-03 18:00:00",null,null,5]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05 00:00:00' | timechart span=6h sum(n) as s | timewrap 1000y align=now
+    @timestamp,s_latest_year
+    timestamp,bigint [["2024-07-01 06:00:00",2],["2024-07-01 12:00:00",3],["2024-07-02 06:00:00",4],["2024-07-02 18:00:00",5],["2024-07-03 00:00:00",6],["2024-07-03 12:00:00",7]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-03 00:00:00' | timechart span=6h sum(n) as s | timewrap 1h
+    @timestamp,s_42hours_before,s_36hours_before,s_18hours_before,s_6hours_before
+    timestamp,bigint,bigint,bigint,bigint [["2024-07-02 18:00:00",2,3,4,5]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-03 00:00:00' | timechart span=10m sum(n) as s | timewrap 720m
+    @timestamp,s_1440minutes_before,s_latest_minute
+    timestamp,bigint,bigint [["2024-07-02 12:30:00",3,null],["2024-07-02 18:00:00",null,5],["2024-07-02 18:10:00",2,null],["2024-07-02 18:20:00",null,4]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-02 00:00:00' | timechart span=6h sum(n) as s | timewrap 21600s
+    @timestamp,s_64800seconds_before,s_43200seconds_before
+    timestamp,bigint,bigint [["2024-07-01 12:00:00",2,3]]
+source=tw | where @timestamp > '2024-07-01 00:00:00' and @timestamp < '2024-07-05' | timechart span=6h sum(n) as s | timewrap 100000d
+    @timestamp,s_latest_day
+    timestamp,bigint [["2024-07-01 06:00:00",2],["2024-07-01 12:00:00",3],["2024-07-02 06:00:00",4],["2024-07-02 18:00:00",5],["2024-07-03 00:00:00",6],["2024-07-03 12:00:00",7]]
