@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [28.5.1](https://github.com/viljami/edgewit/compare/v28.5.0...v28.5.1) - 2026-12-28
+
+### Fixed
+
+- *(index)* refuse a document source that is not valid UTF-8
+
 ## [28.5.0](https://github.com/viljami/edgewit/compare/v28.4.1...v28.5.0) - 2026-12-28
 
 ### Added
