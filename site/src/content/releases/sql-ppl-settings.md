@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 28.0.0
 ---
 
 [12 settings of SQL and PPL](../../guides/sql/#limits-and-defaults): `plugins.query.size_limit` for answers of more or fewer than 10,000 rows, how long a cursor

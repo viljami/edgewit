@@ -100,7 +100,7 @@
 
 | Routing | `_id` or a custom `routing` value | the same, with `_routing.required` (3.45.0); scroll and point in time follow `routing` and `preference` (7.1.0); `_delete_by_query`, `_update_by_query`, `dest.routing` in `_reindex` and, on a single node, pipelines take it (7.6.0); `routing_partition_size` and `number_of_routing_shards` (7.9.0); queries on `_routing` and alias routing (7.9.0). A query on `_routing` scores 1.0, where OpenSearch uses BM25, and finds documents written before 7.9.0 once they are written again |
 
-| Cluster settings | change the cluster's behavior | a [common subset](../../guides/configuration/#cluster-settings) works, `cluster.blocks.*`, `action.destructive_requires_name`, `cluster.max_shards_per_node` and the two `cluster.routing.*.enable` settings since 6.0.0, the limits of searches, `_cat` tables and pipelines and the defaults of new indices since vNEXT; any other is refused, `indices.recovery.max_bytes_per_sec` too. In a cluster, transient settings outlive a restart of all nodes; a restore past the shard limit there answers `i_o_exception`; and `POST /_aliases` on a read-only cluster answers without the indices' names |
+| Cluster settings | change the cluster's behavior | a [common subset](../../guides/configuration/#cluster-settings) works, `cluster.blocks.*`, `action.destructive_requires_name`, `cluster.max_shards_per_node` and the two `cluster.routing.*.enable` settings since 6.0.0, the limits of searches, `_cat` tables and pipelines and the defaults of new indices since 28.0.0; any other is refused, `indices.recovery.max_bytes_per_sec` too. In a cluster, transient settings outlive a restart of all nodes; a restore past the shard limit there answers `i_o_exception`; and `POST /_aliases` on a read-only cluster answers without the indices' names |
 
 | `search.allow_expensive_queries: false` | refuses an alias with an expensive filter; an aggregation's filter is a 500 | refuses the searches through that alias; an aggregation's filter is a 400 (19.6.0) |
 
@@ -117,7 +117,7 @@
 | Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_script_fields`, `index.max_refresh_listeners` and 62 more, such as `index.gc_deletes` and all of `index.merge.*` and `index.store.*`, tune storage, caches, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the 62 since 20.1.0) |
 
 | Index settings that change answers | `index.write.wait_for_active_shards` also makes the creation of an index wait up to 30 seconds and answer `shards_acknowledged: false` | writes wait for the copies (20.2.0), the creation answers `true` at once |
-| Slow logs | searches and writes above `index.search.slowlog.threshold.*` and `index.indexing.slowlog.threshold.*` go to files of their own, as text and JSON | the same lines (20.1.0) in the server's log on stderr, whatever `log.level` is; `source` is the body as sent; `_count` is not logged. `cluster.search.request.slowlog.*` (vNEXT) logs whole requests, `_count` too, with all the time as that of `query` |
+| Slow logs | searches and writes above `index.search.slowlog.threshold.*` and `index.indexing.slowlog.threshold.*` go to files of their own, as text and JSON | the same lines (20.1.0) in the server's log on stderr, whatever `log.level` is; `source` is the body as sent; `_count` is not logged. `cluster.search.request.slowlog.*` (28.0.0) logs whole requests, `_count` too, with all the time as that of `query` |
 
 | Query size | at most 1024 clauses (`indices.query.bool.max_clause_count`) in one `bool` and in the whole query, and 65,536 values in one `terms` (`index.max_terms_count`) | the same limits, settings and errors (3.47.0), counted over the whole query (3.54.0); clauses that OpenSearch drops because of a shard's values count, and the last word of a `match_phrase_prefix` counts as one instead of as the terms it expands to |
 
@@ -321,7 +321,7 @@
 
 | SQL and PPL: a date whose format has no time | the type `date`, `2024-01-01` | the type `timestamp`, `2024-01-01 00:00:00` |
 
-| PPL: `plugins.ppl.join.subsearch_maxout` | 50,000: a join leaves further rows out without a word | 0, which reads all; more than the memory holds is a 429 (vNEXT) |
+| PPL: `plugins.ppl.join.subsearch_maxout` | 50,000: a join leaves further rows out without a word | 0, which reads all; more than the memory holds is a 429 (28.0.0) |
 
 | SQL: a window function beside `ORDER BY` or `LIMIT` | both come first and change its numbers: `COUNT(*) OVER () … LIMIT 2` is 2 | both come last: it is the number of all rows (26.1.0) |
 

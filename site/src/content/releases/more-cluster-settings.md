@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 28.0.0
 ---
 
 27 more [cluster settings](../../guides/configuration/#cluster-settings): the replicas and the refresh interval of new indices, how many shards, characters and

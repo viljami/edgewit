@@ -358,7 +358,7 @@ source=access | where ms > 100 | left join left=l right=r on l.host = r.host hos
 - In place of an index, `[source=hosts | where team = 'shop']` joins the rows of a query.
 - `max=1` takes the first match only.
 - `right join` keeps all rows of the second index, `full join` those of both, `cross join` takes any condition. They are a 400 until
-  [`plugins.calcite.all_join_types.allowed`](../sql/#limits-and-defaults) is `true` (vNEXT).
+  [`plugins.calcite.all_join_types.allowed`](../sql/#limits-and-defaults) is `true` (28.0.0).
 
 `lookup` adds chosen columns and keeps every row:
 
