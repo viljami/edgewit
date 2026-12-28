@@ -401,3 +401,51 @@ fn a_field_that_a_document_adds_is_indexed_for_the_next() {
     let new = columns.dynamic_column_handles("_fields.new").unwrap();
     assert_eq!(new.len(), 1);
 }
+
+#[test]
+fn an_invalid_utf8_source_line_becomes_a_not_utf8_operation() {
+    let mut parser = Parser::new(Some("logs".to_owned()));
+    assert!(parser.line(r#"{"index":{"_id":"1"}}"#).unwrap().is_none());
+    let operation = parser.invalid_utf8_line(0xff).unwrap().unwrap();
+    assert_eq!(operation.action, Action::Index);
+    assert_eq!(operation.id.as_deref(), Some("1"));
+    assert_eq!(operation.payload, Payload::NotUtf8(0xff));
+}
+
+#[rstest]
+#[case::action_line(&[])]
+#[case::update_line(&[r#"{"update":{"_id":"1"}}"#])]
+fn an_invalid_utf8_action_or_update_line_fails_the_whole_request(#[case] before: &[&str]) {
+    let mut parser = Parser::new(Some("logs".to_owned()));
+    for line in before {
+        assert!(parser.line(line).unwrap().is_none());
+    }
+    let error = parser.invalid_utf8_line(0xfe).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::JsonParseException);
+    assert_eq!(error.reason, "Invalid UTF-8 start byte 0xfe");
+}
+
+#[test]
+fn an_invalid_utf8_source_line_still_counts_toward_later_line_numbers() {
+    let mut parser = Parser::new(Some("logs".to_owned()));
+    assert!(parser.line(r#"{"index":{"_id":"1"}}"#).unwrap().is_none());
+    parser.invalid_utf8_line(0xff).unwrap();
+    let error = parser.line(r#"{"frobnicate":{}}"#).unwrap_err();
+    assert!(error.reason.contains("[3]"), "{}", error.reason);
+}
+
+#[test]
+fn execute_reports_a_source_that_is_not_valid_utf8_per_item() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let mut parser = Parser::new(Some("logs".to_owned()));
+    assert!(parser.line(r#"{"index":{"_id":"1"}}"#).unwrap().is_none());
+    let operation = parser.invalid_utf8_line(0xff).unwrap().unwrap();
+    let items = execute(&engine, vec![operation], false, &|_, _| Ok(())).unwrap();
+    let error = items[0].result.as_ref().unwrap_err();
+    assert_eq!(error.kind, ErrorKind::MapperParsingException);
+    assert_eq!(error.reason, "failed to parse");
+    let caused_by = error.detail.as_ref().unwrap().caused_by.as_ref().unwrap();
+    assert_eq!(caused_by.kind, ErrorKind::JsonParseException);
+    assert_eq!(caused_by.reason, "Invalid UTF-8 start byte 0xff");
+}
