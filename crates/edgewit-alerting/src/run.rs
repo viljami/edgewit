@@ -19,6 +19,7 @@ use crate::{
     action::{Action, Category, Policy},
     alert::{Alert, Origin, State},
     buckets::Selector,
+    limits,
     monitor::{Kind, Monitor},
     template::{LONGEST, Template},
     time,
@@ -28,9 +29,6 @@ use outcome::Picked;
 
 /// The most alerts that a monitor has at once.
 pub const MAX_ALERTS: usize = 10_000;
-
-/// With more alerts than this, a trigger sends one message about all of them, as in OpenSearch.
-const MAX_MESSAGES: usize = 50;
 
 /// How many bytes all messages of a run have together, and again in the answer, which repeats a message for each bucket
 /// it is about.
@@ -325,7 +323,7 @@ impl Found<'_> {
         let default = Policy::PerAlert(vec![Category::Deduped, Category::New]);
         match action.policy.as_ref().unwrap_or(&default) {
             _ if failed => vec![message_about(loud)],
-            Policy::PerAlert(wanted) if alerts.len() <= MAX_MESSAGES => loud
+            Policy::PerAlert(wanted) if alerts.len() <= limits::get().messages => loud
                 .into_iter()
                 .filter(|at| wanted.contains(&groups[*at]))
                 .map(|at| message_about(vec![at]))

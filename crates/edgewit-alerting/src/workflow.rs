@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::{
     Refusal,
     fields::{Fields, flag, list, needed, object, text},
-    monitor::{Kind, MAX_TRIGGERS, Monitor},
+    monitor::{Kind, Monitor},
     schedule::Schedule,
     trigger::{Trigger, When},
 };
@@ -296,12 +296,6 @@ fn triggers(fields: &Fields, make_id: &mut dyn FnMut() -> String) -> Result<Vec<
             "Incompatible trigger [{}] for workflow. ",
             trigger.name
         )));
-    }
-    if triggers.len() > MAX_TRIGGERS {
-        return Err(Refusal::bad(format!(
-            "The current cluster settings only allow up to {MAX_TRIGGERS} triggers per monitor."
-        ))
-        .into());
     }
     let mut ids: Vec<&str> = triggers.iter().map(|trigger| trigger.id.as_str()).collect();
     ids.sort_unstable();

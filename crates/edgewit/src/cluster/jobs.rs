@@ -15,13 +15,14 @@ use edgewit_core::{
     catalog::IndexMeta,
     engine::{Held, peers::Peers},
     error::IndexError,
+    ism::rules,
     progress::Progress,
     rollup::run::Document,
 };
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
-use crate::data_streams;
+use crate::{data_streams, search::rolled_up, sm_jobs::ism_pause};
 
 use super::{
     replication::block_on,
@@ -256,13 +257,13 @@ async fn outcome(response: impl Future<Output = Response>) -> Result<Map<String,
     Err(failure(reason))
 }
 
-/// Runs the due rollup jobs every second and ISM every `ism_every`, while this node is the cluster manager, and
+/// Runs the due rollup jobs every second and ISM every `ism_every` or as often as [`ism_pause`] says, while this node is the cluster manager, and
 /// publishes what they changed. Both wait while the cluster is read-only (ADR 0133). ISM's snapshots and force
 /// merges go through the coordinating API `api`.
 pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) {
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let mut ism_due = Instant::now() + ism_every;
+    let mut last_ism = Instant::now();
     let merges = Arc::default();
     loop {
         tick.tick().await;
@@ -276,14 +277,20 @@ pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) 
         let now_ms = edgewit_core::search::now();
         // Without the metadata lock: a rollup writes to other nodes, which may wait until this one has followed the
         // cluster state.
-        join(tokio::task::spawn_blocking(move || {
-            engine.run_rollups(now_ms);
-        }))
-        .await;
-        if Instant::now() < ism_due || !context.cluster.is_leader() {
+        if context.node.settings.is_on(rolled_up::JOBS) {
+            join(tokio::task::spawn_blocking(move || {
+                engine.run_rollups(now_ms);
+            }))
+            .await;
+        }
+        let pause = ism_pause(&context.node, ism_every);
+        if last_ism.elapsed() < pause || !context.cluster.is_leader() {
             continue;
         }
-        ism_due = Instant::now() + ism_every;
+        last_ism = Instant::now();
+        if !context.node.settings.is_on(rules::ENABLED) {
+            continue;
+        }
         // It takes the metadata lock itself, once its snapshots are taken.
         let (nodes, router, merges) = (Arc::clone(&context), api.clone(), Arc::clone(&merges));
         let failures = join(tokio::task::spawn_blocking(move || {

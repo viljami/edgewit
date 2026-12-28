@@ -19,6 +19,7 @@ pub mod managed;
 pub mod notification;
 mod parse;
 pub mod rollover;
+pub mod rules;
 pub mod run;
 mod script;
 mod shrink;

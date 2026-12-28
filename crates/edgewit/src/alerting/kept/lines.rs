@@ -4,11 +4,12 @@ use std::collections::BTreeMap;
 
 use axum::{Router, http::Method};
 use edgewit_alerting::{
-    alert::{self, Alert},
+    alert::{self, Alert, State},
     documents::{
         finding::{self, Finding},
         position::{self, Positions},
     },
+    limits,
 };
 use edgewit_core::engine::Engine;
 use edgewit_siem::correlation::{self, Pair};
@@ -34,13 +35,19 @@ impl Lines {
         }
     }
 
-    /// The alerts `after` that were not `before`; those that are over move into the history.
+    /// The alerts `after` that were not `before`; those that are over move into the history. Without one those that ended
+    /// are deleted, and the others stay.
     pub fn alerts(&mut self, before: &[Alert], after: &[Alert], now: i64) -> Result<(), Failed> {
+        let keeps_history = limits::get().keeps_history;
         for alert in after.iter().filter(|alert| !before.contains(alert)) {
             let mut index = self.shelf.open.to_owned();
-            if alert.is_over() {
+            let has_ended = matches!(alert.state, State::Completed | State::Deleted);
+            if keeps_history && alert.is_over() {
                 self.remove(self.shelf.open, &alert.id);
                 index = history_at(self.shelf.history, now);
+            } else if has_ended {
+                self.remove(self.shelf.open, &alert.id);
+                continue;
             }
             let document = serde_json::to_value(alert).map_err(Failed::without_answer)?;
             self.put(&index, alert::index, &alert.id, &document);

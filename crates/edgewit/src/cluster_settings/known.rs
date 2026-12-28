@@ -1,7 +1,10 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
+use edgewit_alerting::limits as alerting;
 use edgewit_cluster::state::{disk::Watermark, enable, limit};
-use edgewit_core::{ingest, java_number, setting, settings::slow_logs, units};
+use edgewit_core::{
+    ingest, ism::rules, java_number, java_regex::JavaRegex, setting, settings::slow_logs, units,
+};
 
 use super::{
     lookup::MAX_SHARDS,
@@ -22,11 +25,12 @@ use crate::{
     memory,
     ml::settings as ml,
     nodes::neural_stats,
+    notifications::limits as notifications,
     observability::settings as observability,
     open_close::CLOSING,
     ql,
     relevance::settings as relevance,
-    search::{cancel, phases, pool, shard_count, timeout, whole},
+    search::{cancel, phases, pool, rolled_up, shard_count, timeout, whole},
     shard_limit,
     workload::settings as workload,
 };
@@ -39,8 +43,8 @@ pub(super) enum Kind {
     Int(i32),
     /// A level of a slow log.
     Level,
-    /// A whole number at least 1, no larger than Java's `long`.
-    Count,
+    /// A whole number at least this, no larger than Java's `long`.
+    AtLeast(i64),
     /// A whole number from the first to the second.
     Between(i32, i32),
     /// A number at least this.
@@ -59,6 +63,10 @@ pub(super) enum Kind {
     Off,
     /// A list of regular expressions (ADR 0340).
     Expressions,
+    /// One regular expression.
+    Expression,
+    /// A list of words.
+    Words,
     /// A list of networks and addresses (ADR 0441).
     Networks,
     /// Any text: a byte size or a percentage.
@@ -196,7 +204,11 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (QUERY_LENGTH, Kind::Int(1), "32000"),
     (LONG_QUERY_LOGGED, Kind::Bool, "false"),
     (QUERY_DEPTH, Kind::Between(1, 400), "200"),
-    (shard_count::SETTING, Kind::Count, "9223372036854775807"),
+    (
+        shard_count::SETTING,
+        Kind::AtLeast(1),
+        "9223372036854775807",
+    ),
     (contexts::DEFAULT_KEEP_ALIVE, Kind::Length, "5m"),
     (contexts::SCROLL_KEEP_ALIVE, Kind::Length, "24h"),
     (contexts::PIT_KEEP_ALIVE, Kind::Length, "24h"),
@@ -276,6 +288,38 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (ml::MEMORY, Kind::Int(0), "90"),
     (ml::MODEL_ACCESS, Kind::Off, "false"),
     (ml::CONNECTOR_ACCESS, Kind::Off, "false"),
+    (rules::ENABLED, Kind::Bool, "true"),
+    (rules::EVERY, Kind::Int(1), "5"),
+    (rules::ACTIONS, Kind::Words, rules::DEFAULT_ACTIONS),
+    (rules::REPOSITORIES, Kind::Words, "[]"),
+    (
+        rules::RESTRICTED,
+        Kind::Expression,
+        rules::DEFAULT_RESTRICTED,
+    ),
+    (rolled_up::JOBS, Kind::Bool, "true"),
+    (rolled_up::REWRITES, Kind::Bool, "true"),
+    (rolled_up::ALL_JOBS, Kind::Bool, "false"),
+    (
+        notifications::KINDS_OFFERED,
+        Kind::Words,
+        notifications::DEFAULT_KINDS,
+    ),
+    (notifications::TOOLTIPS, Kind::Bool, "true"),
+    (notifications::DENIED, Kind::Words, "[]"),
+    (notifications::CONNECTION, Kind::Int(i32::MIN), "5000"),
+    (notifications::ANSWER, Kind::Int(i32::MIN), "50000"),
+    (notifications::MAIL, Kind::Int(10_000), "10000000"),
+    (notifications::HEADERS, Kind::Int(i32::MIN), "160"),
+    (alerting::MONITORS, Kind::Int(i32::MIN), "1000"),
+    (alerting::TRIGGERS, Kind::Between(0, 50), "10"),
+    (alerting::THROTTLE, Kind::Length, "24h"),
+    (alerting::MESSAGES, Kind::AtLeast(-1), "50"),
+    (alerting::PATIENCE, Kind::Length, "30s"),
+    (alerting::HISTORY, Kind::Bool, "true"),
+    (alerting::ALERTS_KEPT, Kind::Length, "60d"),
+    (alerting::FINDINGS_KEPT, Kind::Length, "60d"),
+    (alerting::COMMENTS_KEPT, Kind::Length, "60d"),
     (comments::ENABLED, Kind::Bool, "true"),
     (comments::LONGEST, Kind::Int(0), "2000"),
     (comments::MOST, Kind::Int(0), "500"),
@@ -328,7 +372,7 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         Kind::Bool | Kind::Off => Ok(setting::boolean(text).map(|_| ())?),
         Kind::Int(min) => Ok(setting::whole(name, text, min, i32::MAX).map(|_| ())?),
         Kind::Level => Ok(slow_logs::check_level(text)?),
-        Kind::Count => Ok(setting::whole(name, text, 1, i64::MAX).map(|_| ())?),
+        Kind::AtLeast(min) => Ok(setting::whole(name, text, min, i64::MAX).map(|_| ())?),
         Kind::Between(min, max) => Ok(setting::whole(name, text, min, max).map(|_| ())?),
         Kind::Double(min) => match java_number::parse_double(text) {
             None => Err(setting::unreadable(name, text).into()),
@@ -355,6 +399,7 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         Kind::Watermark if Watermark::parse(text).is_none() => refused(format!(
             "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
         )),
+        Kind::Expression => Ok(JavaRegex::whole(text).map(|_| ())?),
         Kind::Time => Ok(units::time_value(name, text).map(|_| ())?),
         Kind::Length if units::time_value(name, text)?.is_none() => refused(format!(
             "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"

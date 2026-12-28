@@ -18,6 +18,7 @@ use edgewit_core::{
         calls::{Calls, Channels, Refused},
         force_merge::{Merge, Merges},
         notification::Target,
+        rules,
     },
     sm::{
         random_suffix,
@@ -35,6 +36,17 @@ use crate::{
 
 /// How often the policies are checked. Schedules have minutes as their unit.
 pub const EVERY: Duration = Duration::from_secs(10);
+
+/// How long an index waits for its next step: as many minutes as the cluster setting says (ADR 0448), or `configured`
+/// while nobody set it.
+#[must_use]
+pub fn ism_pause(node: &Node, configured: Duration) -> Duration {
+    let minutes = node.settings.get(rules::EVERY);
+    let minutes = minutes.and_then(|minutes| minutes.parse::<u64>().ok());
+    minutes.map_or(configured, |minutes| {
+        Duration::from_secs(minutes.saturating_mul(60))
+    })
+}
 
 /// The API of a router: this node's own.
 struct Api<'a> {

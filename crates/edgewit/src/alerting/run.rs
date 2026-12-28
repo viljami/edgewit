@@ -10,11 +10,12 @@ use std::{
 use axum::{Router, http::Method};
 use edgewit_alerting::{
     alert::Alert,
+    limits,
     monitor::{Input, Kind, Monitor, body},
     run::{Fate, Found, Outcome},
     workflow::Workflow,
 };
-use edgewit_core::{engine::Engine, id};
+use edgewit_core::{engine::Engine, id, units};
 use edgewit_notifications::message::Message;
 use edgewit_security::user::User;
 use edgewit_sigma::rule::Rule;
@@ -46,8 +47,11 @@ const TIDY: i64 = 60 * 60 * 1000;
 /// How many monitors run at once.
 const AT_ONCE: usize = 4;
 
-/// How long the search of a monitor may take.
-pub(super) const PATIENCE: Duration = Duration::from_secs(30);
+/// Why a run failed whose search took longer than `patience`.
+pub(super) fn late(patience: Duration) -> String {
+    let patience = i64::try_from(patience.as_millis()).unwrap_or(i64::MAX);
+    format!("no answer within {}", units::time_text(patience))
+}
 
 /// The most buckets of a composite aggregation that a run looks at.
 const MAX_BUCKETS: usize = 10_000;
@@ -289,9 +293,9 @@ impl Run<'_> {
         let start = self.monitor.schedule.start_of(end);
         let (id, version) = self.id.unwrap_or_default();
         let execution = self.execution(end)?;
-        let result = match timeout(PATIENCE, self.look(start, end)).await {
+        let result = match timeout(limits::get().patience, self.look(start, end)).await {
             Ok(found) => found.map_err(|failed| failed.reason),
-            Err(_) => Err(format!("no answer within {} seconds", PATIENCE.as_secs())),
+            Err(_) => Err(late(limits::get().patience)),
         };
         let found = Found {
             monitor: self.monitor,

@@ -12,8 +12,8 @@ use edgewit_notifications::{
 };
 use tokio::time::timeout;
 
-use super::{Notifier, connect::Stream};
-use crate::{outbound::exchange, security::audit::now_millis};
+use super::{Notifier, connect::Stream, limits};
+use crate::{contexts::limits::shown, outbound::exchange, security::audit::now_millis};
 
 /// How long one message may take, with all its mails.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -35,7 +35,9 @@ impl Notifier {
         if !config.enabled {
             return done(Status::new(423, "The channel is muted"));
         }
-        let sent = timeout(PATIENCE, async {
+        let limits = limits::get();
+        let patience = PATIENCE.max(limits.connection + limits.answer);
+        let sent = timeout(patience, async {
             if let Body::Email(email) = &config.body {
                 return match self.mails(channels, email, message).await {
                     Ok(mails) => done(Status::new(200, "")).with_mails(mails),
@@ -51,10 +53,9 @@ impl Notifier {
             }))
         });
         sent.await.unwrap_or_else(|_| {
-            let seconds = PATIENCE.as_secs();
             done(Status::new(
                 504,
-                format!("The channel did not answer within {seconds} seconds"),
+                format!("The channel did not answer within {}", shown(patience)),
             ))
         })
     }
@@ -73,7 +74,10 @@ impl Notifier {
             Box::new(stream)
         };
         let (method, headers) = (request.method, request.headers);
-        let answer = exchange(stream, url, method, headers, request.body.into()).await?;
+        let patience = limits::get().answer;
+        let answer = exchange(stream, url, method, headers, request.body.into());
+        let late = |_| format!("no answer within {}", shown(patience));
+        let answer = timeout(patience, answer).await.map_err(late)??;
         let status = answer.status();
         let text = status.canonical_reason().unwrap_or("");
         if status.is_success() {
@@ -112,6 +116,14 @@ impl Notifier {
         }
         let failed =
             |code, why: String| Status::new(code, format!("sendEmail Error, status:{why}"));
+        let limits = limits::get();
+        if limits.is_too_long(&message.title, &message.text) {
+            let why = format!("Email size larger than {}", limits.mail);
+            let all = recipients.into_iter();
+            return Ok(all
+                .map(|to| (to.clone(), Status::new(413, why.clone())))
+                .collect());
+        }
         let mut session = match self.sign_in(name, server).await {
             Ok(session) => session,
             Err(why) => {

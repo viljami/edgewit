@@ -5,6 +5,7 @@ use axum::{Extension, http::Method, response::Response};
 use edgewit_alerting::{
     Refusal,
     documents::{self, position},
+    limits,
     monitor::{Input, Monitor},
 };
 use edgewit_core::{catalog::parts, engine::Engine, error::IndexError, id};
@@ -47,6 +48,15 @@ pub(super) fn requested(
     }
     let user = authorized(state, caller, [&monitor])?;
     Ok((monitor, user))
+}
+
+/// Refuses what the settings do not allow a monitor. OpenSearch asks this only of one that is kept.
+pub(crate) fn check_limits(monitor: &Monitor) -> Result<(), OpenSearchError> {
+    let limits = limits::get();
+    let checked = limits.check_throttles(&monitor.triggers);
+    checked
+        .and_then(|()| limits.check_count(&monitor.triggers))
+        .map_err(refused)
 }
 
 /// Refuses names of indices that are not there. A pattern may match nothing yet, and another cluster is asked later.

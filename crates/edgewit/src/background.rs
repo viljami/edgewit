@@ -2,7 +2,8 @@
 
 use std::{sync::Arc, time::Duration};
 
-use edgewit_core::engine::Engine;
+use edgewit::search::rolled_up;
+use edgewit_core::{engine::Engine, ism::rules};
 
 /// Starts recovery and the schedulers. In a cluster the manager runs rollups and ISM
 /// ([`edgewit::cluster::jobs`]).
@@ -85,7 +86,11 @@ async fn retention_scheduler(engine: Arc<Engine>, node: Arc<edgewit::node::Node>
     }
 }
 
-/// Steps the indices ISM policies manage every `every` (ADR 0016), while the node is not read-only.
+/// How soon a change of the interval counts.
+const LOOKS: Duration = Duration::from_secs(5);
+
+/// Steps the indices ISM policies manage every `every` (ADR 0016), or as often as the cluster setting says (ADR 0448),
+/// while the node is not read-only.
 pub async fn ism_scheduler(
     engine: Arc<Engine>,
     node: Arc<edgewit::node::Node>,
@@ -93,11 +98,16 @@ pub async fn ism_scheduler(
     every: Duration,
 ) {
     let merges = Arc::default();
-    let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
-    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut last = tokio::time::Instant::now();
     loop {
-        tick.tick().await;
-        if node.settings.guards().blocked() {
+        // The setting may change while this waits.
+        let rest = edgewit::sm_jobs::ism_pause(&node, every).saturating_sub(last.elapsed());
+        if !rest.is_zero() {
+            tokio::time::sleep(rest.min(LOOKS)).await;
+            continue;
+        }
+        last = tokio::time::Instant::now();
+        if node.settings.guards().blocked() || !node.settings.is_on(rules::ENABLED) {
             continue;
         }
         let (engine, api, merges) = (Arc::clone(&engine), api.clone(), Arc::clone(&merges));
@@ -129,7 +139,7 @@ async fn rollup_scheduler(engine: Arc<Engine>, node: Arc<edgewit::node::Node>) {
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tick.tick().await;
-        if node.settings.guards().blocked() {
+        if node.settings.guards().blocked() || !node.settings.is_on(rolled_up::JOBS) {
             continue;
         }
         let engine = Arc::clone(&engine);

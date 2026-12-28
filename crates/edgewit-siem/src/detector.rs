@@ -4,7 +4,8 @@ mod trigger;
 
 use edgewit_alerting::{
     fields::{Fields, flag, list, object, text},
-    monitor::{MAX_TRIGGERS, Monitor},
+    limits,
+    monitor::Monitor,
     schedule::Schedule,
 };
 use edgewit_core::date_render;
@@ -64,9 +65,10 @@ impl Detector {
         }
         let (description, indices, rules) = input(fields)?;
         let triggers = list(fields, "triggers")?;
-        if triggers.len() > MAX_TRIGGERS {
+        let most = limits::get().triggers;
+        if triggers.len() > most {
             return Err(Refusal::bad(format!(
-                "A detector has at most {MAX_TRIGGERS} triggers"
+                "A detector has at most {most} triggers"
             )));
         }
         let triggers = triggers.iter();

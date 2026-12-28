@@ -3,12 +3,13 @@
 
 use serde_json::{Value, json};
 
-use super::{Found, MAX_ALERTS, MAX_MESSAGES, Message, Outcome, Picked, ROOM, Room};
+use super::{Found, MAX_ALERTS, Message, Outcome, Picked, ROOM, Room};
 use crate::{
     action::{Action, Policy},
     alert::{Alert, Origin},
     condition::Condition,
     documents::{Documents, Query, finding::Finding, meets},
+    limits,
     trigger::{Trigger, When},
 };
 
@@ -152,7 +153,7 @@ impl Found<'_> {
             room.message(action, &model, about, false, self.now)
         };
         let all = 0..alerts.len();
-        if action.policy == Some(Policy::PerExecution) || alerts.len() > MAX_MESSAGES {
+        if action.policy == Some(Policy::PerExecution) || alerts.len() > limits::get().messages {
             return vec![message_about(all.collect())];
         }
         all.map(|at| message_about(vec![at])).collect()

@@ -13,7 +13,7 @@ use axum::{
     response::Response,
 };
 use edgewit_alerting::{
-    ILLEGAL_STATE, Refusal,
+    ILLEGAL_STATE, Refusal, limits,
     monitor::{Kind, Monitor},
     workflow::{self, Workflow},
 };
@@ -67,6 +67,9 @@ pub async fn create(
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let workflow = requested(&state, &body)?;
+    limits::get()
+        .check_count(&workflow.triggers)
+        .map_err(refused)?;
     let monitors = store::read(&state).await?;
     let user = checked(&state, caller, (&workflow, &monitors))?;
     let id = id::generate().map_err(|err| refused(Refusal::status(500, err.to_string())))?;
@@ -114,6 +117,9 @@ pub async fn update(
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let workflow = requested(&state, &body)?;
+    limits::get()
+        .check_count(&workflow.triggers)
+        .map_err(refused)?;
     let seq_no = number(&query, "if_seq_no")?;
     let term = number(&query, "if_primary_term")?;
     let busy = state.node.alerting.busy(&id);

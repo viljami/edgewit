@@ -40,7 +40,8 @@ status of some indices (ADR 0401). Done in 25.11.0: `_bulk/stream` (ADR 0403), `
 `_blockcache/prune` (ADR 0404), deployments (`_cluster/deployment`, ADR 0405) and `_plugins/_replication/{index}/_update` (ADR 0406). Done in
 27.0.0 (ADR 0419, ADR 0443): `human`, YAML answers, and the other URL parameters of OpenSearch's own list, whose values are checked as OpenSearch
 does. `_cluster/health` waits for nodes and copies. Done in 28.0.0 (ADR 0444): 27 cluster settings that limit searches, tables and pipelines and give new
-indices their defaults, and 12 of SQL and PPL (ADR 0446). Still missing:
+indices their defaults, and 12 of SQL and PPL (ADR 0446). Done in vNEXT (ADR 0448): 24 of alerting,
+index policies, rollups and notifications. Still missing:
 
 | Missing | Note |
 |---|---|

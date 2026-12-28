@@ -12,7 +12,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{IsmTemplate, Policy, SCHEMA_VERSION, managed::Managed};
+use super::{IsmTemplate, Policy, SCHEMA_VERSION, managed::Managed, rules};
 use crate::{
     atomic_file,
     catalog::{IndexMeta, glob_matches},
@@ -239,12 +239,21 @@ impl Store {
                 return Err(policy_missing(format!("Could not find policy={policy_id}")));
             }
             let mut changed = Changed::default();
+            let rules = rules::get();
             for meta in indices {
                 if meta.closed {
                     changed.failed.push((
                         meta.name.clone(),
                         meta.uuid.clone(),
                         "This index is closed".to_owned(),
+                    ));
+                    continue;
+                }
+                if rules.restricts(&meta.name) {
+                    changed.failed.push((
+                        meta.name.clone(),
+                        meta.uuid.clone(),
+                        "Matches restricted index pattern defined in the cluster setting".to_owned(),
                     ));
                     continue;
                 }
@@ -341,6 +350,9 @@ impl Store {
     ///
     /// `i_o_exception`.
     pub fn on_created(&self, meta: &IndexMeta) -> Result<(), IndexError> {
+        if rules::get().restricts(meta.stream().unwrap_or(&meta.name)) {
+            return Ok(());
+        }
         let creation_date = i64::try_from(meta.creation_date).unwrap_or(i64::MAX);
         let chosen = self.read(|registry| {
             registry

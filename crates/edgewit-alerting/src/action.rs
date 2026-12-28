@@ -137,11 +137,6 @@ fn throttle(action: &Fields) -> Result<Option<i64>, Refusal> {
     if minutes <= 0 {
         return Err(Refusal::bad("Can only set positive throttle period"));
     }
-    if minutes > 1440 {
-        return Err(Refusal::bad(
-            "The current throttle value must be at most 1440 minutes",
-        ));
-    }
     Ok(Some(minutes))
 }
 
