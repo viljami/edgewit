@@ -206,6 +206,8 @@
 
 | Errors | malformed JSON and the syntax of a `query_string` are explained in the words of their Java parsers | malformed JSON gets Edgewit's own message, a `query_string` that does not parse has no `caused_by`; other refused queries name [every cause](../../guides/how-a-query-is-read/#a-query-that-is-refused) (19.19.0), and so do [templates](../../guides/index-templates/#a-template-that-is-refused), settings and mappings (20.0.0) |
 
+| JSON strings | a lone surrogate escape (`\uD800`) in a string is accepted | refused as invalid JSON, a `mapper_parsing_exception`, because Edgewit does not store invalid Unicode; an invalid UTF-8 byte in the body is refused by both |
+
 | Unknown route or method | a plain string error | the structured error shape, with OpenSearch's wording in `reason` |
 
 | Filtered `_source` | keys in document order | keys sorted |
