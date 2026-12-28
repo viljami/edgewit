@@ -321,6 +321,10 @@
 
 | SQL and PPL: a date whose format has no time | the type `date`, `2024-01-01` | the type `timestamp`, `2024-01-01 00:00:00` |
 
+| PPL: `plugins.ppl.subsearch.maxout` | 10,000: `in [source=…]` leaves further rows out without a word | 0, which looks among all (vNEXT) |
+
+| PPL: [`v = [source=…]`](../../guides/ppl/#ask-another-index-in-a-condition) and `in` with an `integer` and a `long` | finds nothing | compares the numbers (vNEXT) |
+
 | PPL: `plugins.ppl.join.subsearch_maxout` | 50,000: a join leaves further rows out without a word | 0, which reads all; more than the memory holds is a 429 (28.0.0) |
 
 | SQL: a window function beside `ORDER BY` or `LIMIT` | both come first and change its numbers: `COUNT(*) OVER () … LIMIT 2` is 2 | both come last: it is the number of all rows (26.1.0) |
