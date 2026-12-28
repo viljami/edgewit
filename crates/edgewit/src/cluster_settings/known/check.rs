@@ -12,7 +12,7 @@ use crate::{
     auto_create,
     error::OpenSearchError,
     insights::settings as insights,
-    memory,
+    limits::breakers,
     workload::{pressure::settings as pressure, settings as workload},
 };
 
@@ -50,9 +50,7 @@ pub(in crate::cluster_settings) fn check(
             "Failed to parse value [{text}] for setting [{name}], must be one of [{}]",
             words.join(", ")
         )),
-        Kind::Memory if memory::share(text, 0).is_none() => refused(format!(
-            "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
-        )),
+        Kind::Memory => breakers::check(name, text).or_else(refused),
         Kind::Watermark if Watermark::parse(text).is_none() => refused(format!(
             "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
         )),

@@ -16,6 +16,7 @@ use super::{
 use crate::{
     cat, contexts,
     insights::slow,
+    limits::breakers,
     logging::requests,
     ml::settings::listed,
     notifications::limits as notifications,
@@ -60,6 +61,7 @@ pub(super) fn of_limits(value: impl Fn(&str) -> String) {
         words(&value(requests::INCLUDE)),
         words(&value(requests::EXCLUDE)),
     );
+    breakers::set(&value);
     search_templates::set_most(value(search_templates::MOST).parse().ok());
     for table in cat::limits::TABLES {
         table.set_limit(&value(table.setting()));

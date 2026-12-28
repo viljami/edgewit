@@ -20,6 +20,7 @@ use crate::{
     insights::{settings as insights, slow},
     ip2geo::settings as ip2geo,
     ism::teams as index_teams,
+    limits::breakers,
     logging::requests,
     ml::settings as ml,
     nodes::neural_stats,
@@ -111,9 +112,6 @@ pub(super) const REPLICAS: &str = "cluster.default_number_of_replicas";
 pub(super) const QUERY_LENGTH: &str = "search.query.max_query_string_length";
 pub(super) const LONG_QUERY_LOGGED: &str = "search.query.max_query_string_length_monitor_only";
 pub(super) const QUERY_DEPTH: &str = "search.query.max_query_nesting_depth";
-
-/// The most memory the running searches may keep together.
-pub(super) const REQUEST_LIMIT: &str = "indices.breaker.request.limit";
 
 /// Whether a search without a preference reads only the copies that only search, of an index that has them (ADR 0144).
 pub const STRICT_SEARCH: &str = "cluster.routing.search_replica.strict";
@@ -213,7 +211,13 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
         "all",
     ),
     (limit::CLUSTER, Kind::Int(-1), "-1"),
-    (REQUEST_LIMIT, Kind::Memory, "60%"),
+    (breakers::REQUEST.limit, Kind::Memory, "60%"),
+    (breakers::REQUEST.overhead, Kind::Double(0.0), "1.0"),
+    (breakers::FIELDDATA.limit, Kind::Memory, "40%"),
+    (breakers::FIELDDATA.overhead, Kind::Double(0.0), "1.03"),
+    (breakers::IN_FLIGHT.limit, Kind::Memory, "100%"),
+    (breakers::IN_FLIGHT.overhead, Kind::Double(0.0), "2.0"),
+    (breakers::TOTAL, Kind::Memory, "70%"),
     (MAX_CLAUSES, Kind::Int(1), "1024"),
     (ALLOW_EXPENSIVE, Kind::Bool, "true"),
     (QUERY_LENGTH, Kind::Int(1), "32000"),

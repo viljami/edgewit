@@ -298,7 +298,7 @@ fn counted(body: Body, held: Arc<Held>, refusal: Arc<OnceLock<IndexError>>) -> B
 
 /// Reads the rest of a refused body without keeping it: a client that is still sending would see a closed connection
 /// instead of the answer.
-async fn discard(chunks: &mut BodyDataStream) {
+pub(crate) async fn discard(chunks: &mut BodyDataStream) {
     while let Some(Ok(_)) = chunks.next().await {}
 }
 

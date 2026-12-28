@@ -21,6 +21,9 @@ use http_body_util::{BodyExt, LengthLimitError, Limited};
 
 use crate::bulk::stream::is_stream;
 
+pub mod breakers;
+pub mod in_flight;
+
 /// `router` with request bodies limited to `max_body_bytes`. A `Content-Length` over the limit is refused before the
 /// body is read; a body without one (chunked) is refused once it passes the limit.
 pub fn limit_body(router: Router, max_body_bytes: u64) -> Router {

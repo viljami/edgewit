@@ -25,7 +25,7 @@ use axum::{
 };
 use edgewit_cluster::state::disk::{self, Thresholds};
 use edgewit_core::{
-    aggs, breaker,
+    aggs,
     catalog::glob_matches,
     error::{ErrorKind, IndexError},
     search::{expensive, limits},
@@ -38,14 +38,11 @@ use serde_json::{Map, Value, json};
 pub use self::known::{
     ADAPTIVE, DEFAULT_WEIGHT, FAIL_OPEN, IGNORE_WEIGHTS, STRICT_SEARCH, STRICT_WEIGHTS,
 };
-use self::known::{
-    ALLOW_EXPENSIVE, KNOWN, Kind, MAX_CLAUSES, RECOVERY_RATE, REQUEST_LIMIT, check, default_of,
-};
+use self::known::{ALLOW_EXPENSIVE, KNOWN, Kind, MAX_CLAUSES, RECOVERY_RATE, check, default_of};
 use crate::{
     error::OpenSearchError,
     insights::settings as insights,
     logging::loggers,
-    memory,
     ml::settings::listed,
     node::Node,
     params, pressure, render,
@@ -113,7 +110,7 @@ impl Values {
     }
 
     /// Makes the settings that change what the node does take effect: `search.max_buckets`, the most buckets an
-    /// aggregation may return, [`MAX_CLAUSES`], [`ALLOW_EXPENSIVE`], [`REQUEST_LIMIT`], [`timeout::DEFAULT`],
+    /// aggregation may return, [`MAX_CLAUSES`], [`ALLOW_EXPENSIVE`], [`timeout::DEFAULT`],
     /// [`cancel::DEFAULT`], [`phases::DEFAULT`] and [`pool::QUEUE_SIZE`]. The others are read where they apply.
     fn take_effect(&self) {
         let max_buckets = self.number("search.max_buckets");
@@ -121,11 +118,6 @@ impl Values {
         limits::set_max_clauses(self.number(MAX_CLAUSES).unwrap_or(limits::MAX_CLAUSES));
         let allowed = self.get(ALLOW_EXPENSIVE).map(lookup::text);
         expensive::set_allowed(allowed.as_deref() != Some("false"));
-        let text = self
-            .get(REQUEST_LIMIT)
-            .map_or_else(|| default_of(REQUEST_LIMIT).to_owned(), lookup::text);
-        let limit = memory::total().and_then(|total| memory::share(&text, total));
-        breaker::set_limit(limit.unwrap_or(u64::MAX));
         timeout::set_default(self.get(timeout::DEFAULT).map(lookup::text));
         cancel::set_default(self.get(cancel::DEFAULT).map(lookup::text));
         let phases = self.get(phases::DEFAULT).map(lookup::text);
