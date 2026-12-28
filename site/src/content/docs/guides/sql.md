@@ -45,7 +45,7 @@ curl 'localhost:9200/_plugins/_ppl' -H 'Content-Type: application/json' -d '{
 }'
 ```
 
-[31 commands](../ppl/) filter, order, group and change the rows, read fields out of log lines (vNEXT), add totals (vNEXT) and join indices (vNEXT).
+[31 commands](../ppl/) filter, order, group and change the rows, read fields out of log lines (25.11.0), add totals (25.11.0) and join indices (25.11.0).
 
 ## Functions
 
@@ -99,7 +99,7 @@ beside it.
 
 ## Search the text
 
-*From vNEXT.* `LIKE` compares a text as a whole. `match` searches its words, as a search does, with the analyzer of the field:
+*From 25.11.0.* `LIKE` compares a text as a whole. `match` searches its words, as a search does, with the analyzer of the field:
 
 ```sql
 SELECT url, _score, highlight(message) FROM requests

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [25.11.0](https://github.com/viljami/edgewit/compare/v25.10.0...v25.11.0) - 2026-12-28
+
+### Added
+
+- PPL joins and full-text search, a bulk request that stays open, and drained nodes ([#823](https://github.com/viljami/edgewit/pull/823))
+
 ## [25.10.0](https://github.com/viljami/edgewit/compare/v25.9.0...v25.10.0) - 2026-12-27
 
 ### Added

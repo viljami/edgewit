@@ -403,7 +403,7 @@ zones of one such node each, start the one that is down before you take another 
 ## Replace nodes
 
 When you stop a node, its primaries go to replicas elsewhere, and a shard without a replica is gone until the node is back. Move the primaries
-away first (vNEXT). Give each generation of nodes an attribute, such as `node.attr.color: blue`, start the `green` nodes, and
+away first (25.11.0). Give each generation of nodes an attribute, such as `node.attr.color: blue`, start the `green` nodes, and
 drain the `blue` ones:
 
 ```sh

@@ -51,7 +51,7 @@ Leave `refresh` unset: documents become searchable within the index's `refresh_i
 
 ### One request that stays open
 
-`_bulk/stream` takes operations as they come and answers each batch while the request goes on (vNEXT). A producer with a trickle of
+`_bulk/stream` takes operations as they come and answers each batch while the request goes on (25.11.0). A producer with a trickle of
 documents needs no buffer of its own, and pays for one connection:
 
 ```bash

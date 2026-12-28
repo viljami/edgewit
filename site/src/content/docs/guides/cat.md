@@ -92,7 +92,7 @@ All of the `_cat` APIs are in the [compatibility tables](../../reference/compati
 ## Disk space that points in time hold
 
 Deleted documents and merged segments leave the disk when no open [point in time](../../reference/compatibility/) reads them any more.
-`_cat/pit_segments` lists what is still held, for all points in time or for the ones you name (vNEXT):
+`_cat/pit_segments` lists what is still held, for all points in time or for the ones you name (25.11.0):
 
 ```bash
 curl "http://localhost:9200/_cat/pit_segments/_all?v&h=index,shard,prirep,segment,docs.count,size"
