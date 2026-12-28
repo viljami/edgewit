@@ -66,13 +66,13 @@ do not.
 | `search.insights.top_queries.latency.window_size`, `cpu.…`, `memory.…` | `5m` | How long a window is: `1m`, `5m`, `10m`, `30m`, or whole hours up to `1d` |
 | `search.insights.top_queries.max_source_length` | `524288` | How many characters of a search are kept; `0` keeps none |
 
-Change them with `PUT /_cluster/settings`, or under shorter names with `PUT /_insights/settings` (vNEXT):
+Change them with `PUT /_cluster/settings`, or under shorter names with `PUT /_insights/settings` (25.13.0):
 `{"cpu": {"enabled": true, "top_n_size": 5, "window_size": "1h"}}`. The list shows what others searched for: with security on, reading it needs
 `cluster:admin/opensearch/insights/top_queries`.
 
 ## Stop a search
 
-A search that runs is a task (vNEXT). This lists all of them, the one that has run longest first:
+A search that runs is a task (25.13.0). This lists all of them, the one that has run longest first:
 
 ```bash
 curl 'localhost:9200/_insights/live_queries'
