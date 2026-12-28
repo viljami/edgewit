@@ -23,7 +23,6 @@ const READING: &[&str] = &[
     "indices:monitor/settings/get",
     "indices:monitor/stats",
     "indices:admin/aliases/get",
-    "indices:admin/aliases/exists",
 ];
 
 /// Reaches no index, whichever states a request gives its wildcards.
@@ -62,7 +61,7 @@ pub(super) fn leave_out(
 
 /// `expression` with wildcards that reach what those of a request to `uri` reach when it does not say.
 fn by_default(action: &str, uri: &Uri, expression: &str) -> String {
-    if indices::ALIASES.contains(&action) {
+    if action == indices::ALIASES {
         with_hidden(expression)
     } else if States::of(expression).is_some()
         || uri.path().starts_with("/_cat/indices")
