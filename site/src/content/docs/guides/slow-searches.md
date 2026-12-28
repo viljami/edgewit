@@ -67,6 +67,59 @@ do not.
 | `search.insights.top_queries.latency.window_size`, `cpu.…`, `memory.…` | `5m` | How long a window is: `1m`, `5m`, `10m`, `30m`, or whole hours up to `1d` |
 | `search.insights.top_queries.max_source_length` | `524288` | How many characters of a search are kept; `0` keeps none |
 
+### Count similar searches together
+
+An application sends one search a thousand times with other words. Each takes 40 ms, so none is ever in the list. Group them (vNEXT):
+
+```bash
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
+  "persistent": { "search.insights.top_queries.grouping.group_by": "similarity" }
+}'
+```
+
+```json
+{ "query_group_hashcode": "83e92df8653802b2e24216d93aca7895", "group_by": "SIMILARITY",
+  "source": "{\"query\":{\"term\":{\"k\":\"a\"}}}",
+  "measurements": { "latency": { "number": 41200, "count": 1030, "aggregationType": "AVERAGE" } } }
+```
+
+`number` is the sum: 41,200 ms for 1,030 searches, 40 ms each. The highest average comes first. Similar searches have the same queries, aggregations and sort orders on the same fields,
+whatever the values. `source` is the first of them. The group has the same name in OpenSearch.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `search.insights.top_queries.grouping.group_by` | `none` | `similarity` groups them; a change starts the lists anew |
+| `search.insights.top_queries.grouping.attributes.field_name`, `….field_type` | `true` | Whether searches on other fields, or on fields of other types, are other groups |
+| `search.insights.top_queries.grouping.max_groups_excluding_topn` | `100` | How many groups are counted in a window beside the top ones, up to 10,000; searches of further groups are left out |
+
+### Look at last night
+
+Without a setting, a node remembers two windows. To keep the top searches of each window for days (vNEXT):
+
+```bash
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
+  "persistent": { "search.insights.top_queries.exporter.type": "local_index" }
+}'
+```
+
+Each day gets an index such as `top_queries-2026.12.28-19111`, which you can search like any other. `?from=…&to=…` reads it for you:
+
+```bash
+curl 'localhost:9200/_insights/top_queries?type=cpu&from=2026-12-28T01:00:00.000Z&to=2026-12-28T05:00:00.000Z'
+```
+
+It finds up to 500. The indices are deleted after 7 days; `search.insights.top_queries.exporter.delete_after_days` takes 0 to 180, and 0 deletes them all.
+With `exporter.type: debug` the searches go to the log instead. OpenSearch writes the indices unless you turn it off; Edgewit writes them when you turn it on.
+
+### Leave some out
+
+- **Indices:** `"search.insights.top_queries.excluded_indices": ["health-*", "logs"]` ignores each search that reads one of them (vNEXT).
+- **Other people's searches:** `search.insights.top_queries.filter_by_mode` is `none`, `username` or `backend_roles` (vNEXT). With `username` users see their own searches, with
+  `backend_roles` those of their team as well, in this list and among the [running ones](#stop-a-search). Users with the role `all_access` see all. Without security everybody sees an empty
+  list. Whoever may read the indices `top_queries-*` still sees all that is in them.
+
+### Settings
+
 Change them with `PUT /_cluster/settings`, or under shorter names with `PUT /_insights/settings` (25.13.0):
 `{"cpu": {"enabled": true, "top_n_size": 5, "window_size": "1h"}}`. The list shows what others searched for: with security on, reading it needs
 `cluster:admin/opensearch/insights/top_queries`.

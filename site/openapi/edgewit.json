@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "28.4.0"
+    "version": "28.5.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2936,7 +2936,7 @@
             }
           },
           {
-            "description": "Only searches that started at this time or later. Needs `to`.",
+            "description": "Only searches that started at this time or later, also those kept in indices. Needs `to`.",
             "in": "query",
             "name": "from",
             "required": false,

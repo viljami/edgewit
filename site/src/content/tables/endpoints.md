@@ -63,7 +63,7 @@
 | `GET`, `PUT /_rules/workload_group`, `GET`, `PUT`, `DELETE /_rules/workload_group/{id}` | [Rules](../../guides/sharing-a-node/#let-rules-choose-the-group) that put searches in workload groups by their indices, users and roles (25.8.0) |
 
 | `GET /_wlm[/{node_id}]/stats[/{workload_group_id}]`, `/_list/wlm_stats` with the same parts | [What each group used](../../guides/sharing-a-node/#see-what-each-group-uses) on each node, as JSON or as a table in pages (25.8.0) |
-| `GET /_insights/top_queries[/{node_id}]` | [The searches that cost most](../../guides/slow-searches/#find-the-searches-that-cost-most), by time, processor or memory (25.8.0) |
+| `GET /_insights/top_queries[/{node_id}]` | [The searches that cost most](../../guides/slow-searches/#find-the-searches-that-cost-most), by time, processor or memory (25.8.0), [similar ones together](../../guides/slow-searches/#count-similar-searches-together) and for days (vNEXT) |
 | `GET /_insights/live_queries` | [The searches that run now](../../guides/slow-searches/#stop-a-search), with what they used so far (25.13.0) |
 | `GET`, `PUT /_insights/settings`, `GET /_insights/settings/{metric}`, `GET /_insights/health_stats` | The settings of query insights, and how many searches each node keeps (25.13.0) |
 
