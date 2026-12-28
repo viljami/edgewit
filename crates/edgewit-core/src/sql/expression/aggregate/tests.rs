@@ -110,7 +110,7 @@ fn aggregates_of_sql_have_types(
 #[case::the_greatest_flag("max", "b", Ok(FieldType::Boolean.into()))]
 #[case::a_median("median", "n", Ok(FieldType::Integer.into()))]
 #[case::the_first("first", "ts", Ok(Kind::TIMESTAMP))]
-#[case::values("values", "n", Ok(Kind::Array))]
+#[case::values("values", "n", Ok(Kind::list(FieldType::Keyword)))]
 #[case::distinct("distinct_count", "k", Ok(FieldType::Long.into()))]
 #[case::one_of_sql("stddev", "n", Err("no function"))]
 fn aggregates_of_ppl_have_types(

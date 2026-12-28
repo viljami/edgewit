@@ -49,7 +49,7 @@ pub async fn ppl(query: &str) -> (StatusCode, Value) {
 }
 
 /// Each of `columns` with its type and its value on every row, a line each.
-fn lines(columns: &[&str], (status, answer): &(StatusCode, Value)) -> String {
+pub fn lines(columns: &[&str], (status, answer): &(StatusCode, Value)) -> String {
     assert_eq!(*status, StatusCode::OK, "{answer}");
     let rows: Vec<&Value> = answer["datarows"]
         .as_array()

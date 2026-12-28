@@ -80,3 +80,23 @@ fn subqueries_are_found_where_they_stand() {
         ]
     );
 }
+
+#[test]
+fn the_names_that_an_expression_for_values_gives_are_no_fields() {
+    let read = |text: &str| {
+        let tokens = crate::sql::lexer::tokens(text).unwrap_or_default();
+        super::super::parse(&tokens, &mut 0, super::super::Dialect::Ppl, |_| false)
+            .unwrap_or_else(|at| panic!("{text}: {at}"))
+    };
+    let found = read("transform(list, x -> x + y)");
+    let mut names = Vec::new();
+    found.fields(&mut names);
+
+    assert_eq!(names, ["list", "y"]);
+
+    let replaced = found.replaced(&|part| match part {
+        Expr::Field(name) if name != "list" => Some(Expr::Field("z".to_owned())),
+        _ => None,
+    });
+    assert_eq!(replaced, read("transform(list, x -> x + z)"));
+}

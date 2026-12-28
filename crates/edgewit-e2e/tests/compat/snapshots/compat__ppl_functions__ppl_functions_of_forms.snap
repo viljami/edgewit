@@ -1,0 +1,89 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_functions.rs
+expression: "answers.join(\"\\n\")"
+---
+tonumber('4598') | double | 4598.0
+tonumber('4598.678') | double | 4598.678
+tonumber('FA34', 16) | double | 64052.0
+tonumber('0101', 2) | double | 5.0
+tonumber('x') | double | null
+tonumber('-12') | double | -12.0
+tonumber(' 12 ') | double | null
+tonumber('FF.8', 16) | double | null
+tonumber('') | double | null
+tonumber('+5') | double | 5.0
+tonumber('1e3') | double | null
+tonumber('1.5e3') | double | 1500.0
+tonumber('.5') | double | 0.5
+tonumber('1.5 ') | double | 1.5
+tonumber('1.5d') | double | 1.5
+tonumber('ZZ', 36) | double | 1295.0
+tonumber('zz', 36) | double | 1295.0
+tonumber('FFFFFFFFFFFFFFFFFF', 16) | double | -1.0
+tonumber('-FF', 16) | double | -255.0
+tonumber(k) | double | null
+tonumber('99999999999999999999') | double | null
+tostring(39801, 'hex') | string | "9b79"
+tostring(1234567.891, 'commas') | string | "1,234,567.89"
+tostring(1234567, 'commas') | string | "1,234,567"
+tostring(5, 'binary') | string | "101"
+tostring(6500, 'duration') | string | "01:48:20"
+tostring(96500, 'duration') | string | "02:48:20"
+tostring(6500, 'duration_millis') | string | "00:00:06"
+tostring(true) | string | "TRUE"
+tostring(12) | string | "12"
+tostring(12.5) | string | "12.5"
+tostring(id, 'x') | string | "1" "2" "3"
+tostring(k) | string | "blue" "" null
+tostring(-5, 'binary') | string | "-101"
+tostring(0.5, 'commas') | string | "0.5"
+tostring(-65.4, 'duration') | string | "23:58:55"
+tostring(ts) | string | "2024-01-02 03:04:05" "2024-07-02 13:04:05.123" null
+tostring(1.0) | string | "1.0"
+tostring(10000000000) | string | "10000000000"
+tostring('255', 'hex') | string | "ff"
+tostring('abc', 'hex') | string | null
+tostring('1.50', 'none') | string | "1.50"
+tostring(1.5, 'none') | string | "1.5"
+tostring(n, 'hex') | string | "5" null "-7"
+tostring(k, 'hex') | string | null
+tostring(5, 'HEX') | string | "5"
+tostring(12.7, 'binary') | string | "1100"
+tostring(1234.5, 'commas') | string | "1,234.5"
+tostring(-1234.565, 'commas') | string | "-1,234.56"
+tostring(1234.575, 'commas') | string | "1,234.58"
+tostring(0.125, 'commas') | string | "0.12"
+tostring(0.135, 'commas') | string | "0.14"
+tostring(0, 'commas') | string | "0"
+tostring(-0.001, 'commas') | string | "-0"
+tostring(86399, 'duration') | string | "23:59:59"
+tostring(3000000, 'duration') | string | "00:17:12"
+tostring(-1, 'duration') | string | "23:59:59"
+strftime(1700000000, '%Y-%m-%d %H:%M:%S') | string | "2023-11-14 22:13:20"
+strftime(ts, '%Y %b %d %A %p %I') | string | "2024 Jan 02 Tue AM 03" "2024 Jul 02 Tue PM 01" null
+strftime('x', '%Y') | string | null
+strftime(1700000000, '%q') | string | "%q"
+strftime(1700000000.123, '%F %T.%3N') | string | "2023-11-14 22:13:20.122"
+strftime(0, '%c') | string | "Thu Jan 01 00:00:00 1970"
+strftime(1700000000, '%+') | string | "Tue Nov 14 22:13:20 UTC 2023"
+strftime(1700000000, '%Ez %z %:z %::z %:::z %Z') | string | "+0 +0000 +00:00 +00:00:20 +00 UTC"
+strftime(1700000000, '%f %k %e %s %X %x') | string | "000000 22 14 1700000000 22:13:20 11/14/2023"
+strftime(1700000000, '%a %w %j %V %U %B %C %g %G %y') | string | "Tue 2 318 46 45 Nov 20 23 2023 23"
+strftime(1700000000.123456, '%N %3N %6N %9N %Q %3Q %6Q %9Q') | string | "123456001 123 123456 123456001 123 123 123456 123456001"
+strftime(1700000000, '%%Y %%%Y') | string | "%Y %2023"
+strftime(1700000000, 'plain') | string | "plain"
+strftime(1700000000, '') | string | ""
+strftime(1700000000, '%_d %D %h %n') | string | "%_d %D %h %n"
+strftime(-1, '%F %T') | string | "1969-12-31 23:59:59"
+strftime(-1.5, '%F %T') | string | "1969-12-31 23:59:58"
+strftime(1700000000000, '%F') | string | "2023-11-14"
+strftime(99999999999, '%F') | string | null
+strftime(32536771199, '%F') | string | "3001-01-18"
+strftime(32536771200, '%F') | string | null
+strftime(date('2024-02-03'), '%F %T') | string | "2024-02-03 00:00:00"
+strftime(time('10:11:12'), '%F %T') | string | "2026-12-28 10:11:12"
+strftime(n, '%F') | string | "1970-01-01" null "1969-12-31"
+strftime(ts, k) | string | "blue" "" null
+strftime('2024-01-02 03:04:05', '%F') | string | null
+strftime(1704067200, '%U %V %G') | string | "00 01 2024"
+strftime(1736000000, '%U %V %G') | string | "00 01 2025"

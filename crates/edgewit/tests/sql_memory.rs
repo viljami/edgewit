@@ -1,5 +1,5 @@
 //! What a statement of SQL or PPL keeps on the node counts towards `indices.breaker.request.limit` (ADR 0330). The limit is
-//! the node's, so this file runs alone in its own process, and its one test looks at one statement after another.
+//! the node's, so this file runs alone in its own process, and its tests look at one statement after another.
 
 mod common;
 
@@ -7,9 +7,17 @@ use axum::http::StatusCode;
 use axum_test::TestServer;
 use common::server;
 use serde_json::{Value, json};
+use tokio::sync::{Mutex, MutexGuard};
 
 /// How many documents there are, each with a `k` of its own.
 const MANY: usize = 6_000;
+
+/// What searches keep is counted for the whole process, so one test runs at a time.
+static TURN: Mutex<()> = Mutex::const_new(());
+
+async fn alone() -> (MutexGuard<'static, ()>, common::AppServer) {
+    (TURN.lock().await, server())
+}
 
 async fn limit(server: &TestServer, limit: Value) {
     server
@@ -39,7 +47,7 @@ async fn used(server: &TestServer) -> Value {
 
 #[tokio::test]
 async fn a_statement_that_would_keep_too_much_is_refused_and_the_node_goes_on() {
-    let server = server();
+    let (_turn, server) = alone().await;
     server
         .put("/logs")
         .json(&json!({"mappings": {"properties": {"k": {"type": "keyword"}, "g": {"type": "keyword"}, "n": {"type": "long"}}}}))
@@ -153,4 +161,40 @@ async fn a_statement_that_would_keep_too_much_is_refused_and_the_node_goes_on() 
     let (status, answer) = ask(&server, "_sql", "SELECT k FROM logs GROUP BY k").await;
     assert_eq!((status, &answer["total"]), (StatusCode::OK, &json!(MANY)));
     assert_eq!(used(&server).await, 0);
+}
+
+#[tokio::test]
+async fn what_functions_make_of_a_short_text_counts() {
+    let (_turn, server) = alone().await;
+    server
+        .put("/notes/_doc/1?refresh=true")
+        .json(&json!({"k": "x".repeat(200)}))
+        .await
+        .assert_status(StatusCode::CREATED);
+    limit(&server, json!("3500kb")).await;
+
+    let doubled = ["r = concat(r, r)"; 16].join(", ");
+    let nested = (0..16).fold("k".to_owned(), |text, _| {
+        format!("replace({text}, 'x', 'xx')")
+    });
+    for eval in [
+        // Values that stay, one after the other.
+        format!("r = concat(k, k), {doubled}"),
+        // Values on the way to one, which itself is short.
+        format!("r = length({nested})"),
+        "r = array_length(transform(split(k, ''), x -> mvjoin(transform(split(k, ''), y -> k), '')))".to_owned(),
+        "r = length(reduce(split(k, ''), k, (acc, x) -> concat(acc, acc)))".to_owned(),
+    ] {
+        let query = format!("source=notes | eval {eval} | fields k");
+        let (status, answer) = ask(&server, "_ppl", &query).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{eval}: {answer}");
+        assert_eq!(used(&server).await, 0, "{eval}");
+    }
+
+    let few = "source=notes | eval r = length(reduce(split('abc', ''), 'x', (acc, x) -> concat(acc, acc))) | fields r";
+    let (status, answer) = ask(&server, "_ppl", few).await;
+    assert_eq!(
+        (status, &answer["datarows"]),
+        (StatusCode::OK, &json!([[8]]))
+    );
 }

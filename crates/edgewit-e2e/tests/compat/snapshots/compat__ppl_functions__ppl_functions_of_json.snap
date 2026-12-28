@@ -1,0 +1,112 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_functions.rs
+expression: "answers.join(\"\\n\")"
+---
+json('{"a":1}') | string | "{\"a\":1}"
+json('{a') | string | null
+json('1') | string | "1"
+json_valid('{a') | boolean | false
+json_object('a', array(1, 2)) | string | "{\"a\":[1,2]}"
+json_object('a', 1.5, 'c', true) | string | "{\"a\":1.5,\"c\":true}"
+json_object('b', 1, 'a', 2) | string | "{\"a\":2,\"b\":1}"
+json_array() | string | "[]"
+json_array_length('[1,2,3]') | int | 3
+json_array_length('x') | int | null
+json_keys('[1]') | string | null
+json_object('name', 1, 'age', 2, 'zeta', 3, 'alpha', 4, 'id', 5) | string | "{\"zeta\":3,\"alpha\":4,\"name\":1,\"id\":5,\"age\":2}"
+json_object('a', n) | string | "{\"a\":5}" "{\"a\":null}" "{\"a\":-7}"
+json_object('a', ts) | string | "{\"a\":\"2024-01-02 03:04:05\"}" "{\"a\":\"2024-07-02 13:04:05.123\"}" "{\"a\":null}"
+json_object('a', 'é"\\/') | string | "{\"a\":\"é\\\"\\\\/\"}"
+json_object() | string | "{}"
+json_array(n, k) | string | "[5,\"blue\"]" "[null,\"\"]" "[-7,null]"
+json_array(2.5, 10000000000) | string | "[2.5,10000000000]"
+json(k) | string | null
+json('') | string | null
+json('01') | string | null
+json('1 2') | string | "1 2"
+json('\'a\'') | string | null
+json_valid('') | boolean | false
+json_valid('nul') | boolean | false
+json_valid('{"a":1,}') | boolean | false
+json_valid('{"a":1} x') | boolean | true
+json_valid("{'a':1}") | boolean | false
+json_array_length('[]') | int | 0
+json_keys('{}') | string | "[]"
+json_keys('{"b":1,"a":2}') | string | "[\"b\",\"a\"]"
+json_keys(j) | string | "[\"a\"]" null null
+json_keys('{"a":1,"a":2}') | string | "[\"a\"]"
+json_array_length(' [1] ') | int | 1
+json_object('a', array()) | string | "{\"a\":[]}"
+json_object('a', true, 'b', array(1.0, 2)) | string | "{\"a\":true,\"b\":[1.0,2.0]}"
+json_extract('{"a":[{"b":1},{"b":2}]}', 'a{}.b') | string | "[1,2]"
+json_extract('{"a":[{"b":1},{"b":2}]}', 'a{0}.b') | string | "1"
+json_extract('{"a":[{"b":1},{"b":2}]}', 'a') | string | "[{\"b\":1},{\"b\":2}]"
+json_extract('{"a":{"b":1}}', 'a.b') | string | "1"
+json_extract('{"a":{"b":"x"}}', 'a.b', 'a') | string | "[\"x\",{\"b\":\"x\"}]"
+json_extract('{"a":null}', 'a') | string | null
+json_extract('{a', 'a') | string | null
+json_extract('[1,2]', '{0}') | string | "1"
+json_extract('{"a":1.50}', 'a') | string | "1.5"
+json_extract('{"a":true}', 'a') | string | "true"
+json_extract('{"a":{"z":1,"b":2.0}}', 'a') | string | "{\"z\":1,\"b\":2.0}"
+json_extract('{"a":{"z":1,"b":2.0}}', '$') | string | "{\"a\":{\"z\":1,\"b\":2.0}}"
+json_extract('{"a b":1}', 'a b') | string | null
+json_extract('{"a":[1,2,3]}', 'a{9}') | string | null
+json_extract('{"a":[1,2,3]}', 'a{0:2}') | string | "[1,2]"
+json_extract('{"a":[1,2,3]}', 'a{ 1 }') | string | "2"
+json_extract('{"a":[[1,2],[3]]}', 'a{}{}') | string | "[1,2,3]"
+json_extract('{"a":[]}', 'a{}') | string | "[]"
+json_extract('{"a":{}}', 'a') | string | "{}"
+json_extract('{"a":{"b":1,"c":2}}', 'a.*') | string | "[1,2]"
+json_extract('{"a":1}', 'a', 'b') | string | "[1,null]"
+json_extract('{"a":"x\\"y"}', 'a') | string | "x\"y"
+json_extract('{"a":["x"]}', 'a{}') | string | "[\"x\"]"
+json_extract(j, 'a') | string | "{\"b\":1}" null null
+json_extract('{"a":1,"a":2}', 'a') | string | "2"
+json_extract('{"a/b":1,"1":2}', 'a/b', '1') | string | "[1,2]"
+json_extract('{"a":1}', 'b{}') | string | null
+json_extract('{"a":1}', 'b{}.c') | string | null
+json_extract('{"a":[1,2,3]}', 'a{1:}') | string | "[2,3]"
+json_extract('{"a":[1,2,3]}', 'a{:-1}') | string | "[1,2]"
+json_extract('{"a":[1,2,3]}', "a['b']") | string | null
+json_extract('{"a":[{"b":1}]}', 'a.b') | string | null
+json_extract('{"a":1}', '.a') | string | "[1]"
+json_extract('{"a":{"b":null}}', 'a{}.b') | string | "[]"
+json_extract('{"a":[1,[2,3]]}', 'a{1}{0}') | string | "2"
+json_extract('{"a":100000000.0}', 'a') | string | "1.0E8"
+json_delete('{"a":1,"b":2}', 'a') | string | "{\"b\":2}"
+json_delete('{"a":[{"b":1,"c":3},{"b":2}]}', 'a{}.b') | string | "{\"a\":[{\"c\":3},{}]}"
+json_delete('{"a":[1,2]}', 'a{0}') | string | "{\"a\":[2]}"
+json_set('{"a":[{"b":1},{"b":2}]}', 'a{0}.b', 'x') | string | "{\"a\":[{\"b\":\"x\"},{\"b\":2}]}"
+json_set('{"a":1}', 'a', json_object('x', 1)) | string | "{\"a\":\"{\\\"x\\\":1}\"}"
+json_append('{"a":[1]}', 'a', json_array(2, 3)) | string | "{\"a\":[1,\"[2,3]\"]}"
+json_append('{"a":1}', 'a', 2) | string | "{\"a\":1}"
+json_extend('{"a":[1]}', 'a', json_array(2, 3)) | string | "{\"a\":[1,2.0,3.0]}"
+json_extend('{"a":[1]}', 'a', '[2,3]') | string | "{\"a\":[1,2.0,3.0]}"
+json_delete('{"b":1.50, "a" : [1e3, null, "x"]}', 'z') | string | "{\"b\":1.5,\"a\":[1000.0,null,\"x\"]}"
+json_delete('[1,2]', '{0}') | string | "[2]"
+json_delete('{"a":[1,2,3]}', 'a{}') | string | "{\"a\":[]}"
+json_delete('{"a":1,"b":2}', '*') | string | "{}"
+json_set('{"a":1}', 'a', 2.5) | string | "{\"a\":2.5}"
+json_set('{"a":1}', 'a', n) | string | "{\"a\":5}" null "{\"a\":-7}"
+json_set('{"a":{"x":1}}', 'a.c', 2) | string | "{\"a\":{\"x\":1,\"c\":\"2\"}}"
+json_set('{"a":[1,2]}', 'a{}', 9) | string | "{\"a\":[9,9]}"
+json_set('{"a":[1,2]}', 'a', array(1)) | string | "{\"a\":[1]}"
+json_append('{"a":[1]}', 'a', 'x', 'a', 'y') | string | "{\"a\":[1,\"x\",\"y\"]}"
+json_append('{"a":[1]}', 'a', n) | string | "{\"a\":[1,5]}" null "{\"a\":[1,-7]}"
+json_extend('{"a":[1]}', 'a', array(2, 3)) | string | "{\"a\":[1,2,3]}"
+json_extend('{"a":[1]}', 'a', '["x", {"b":1}]') | string | "{\"a\":[1,\"x\",{\"b\":1.0}]}"
+json_extend('{"a":[1]}', 'a', true) | string | "{\"a\":[1,true]}"
+json_extend('{"a":[1]}', 'a', '[a b') | string | "{\"a\":[1,\"[a b\"]}"
+json_set('{"a":1}', 'a.b', 2, 'c', true) | string | "{\"a\":1,\"c\":\"true\"}"
+json_set('{"a":[1]}', 'b{0}', 2) | string | "{\"a\":[1]}"
+json_set('{"a":null}', 'a', 2) | string | "{\"a\":\"2\"}"
+json_set('{"a":1}', 'b', 2.5) | string | "{\"a\":1,\"b\":\"2.5\"}"
+json_set('{"a":1}', 'b', array(1, 2)) | string | "{\"a\":1,\"b\":\"[1, 2]\"}"
+json_set('[1,2]', 'a', 3) | string | "[1,2,3]"
+json_append('{"a":[1]}', 'a', 2.5) | string | "{\"a\":[1,2.5]}"
+json_append('{"a":null}', 'a', 1) | string | "{\"a\":null}"
+json_extend('{"a":[1]}', 'a', '5') | string | "{\"a\":[1,\"5\"]}"
+json_delete('{"a":1,"b":2}', 'a', n) | string | "{\"b\":2}" null "{\"b\":2}"
+json_delete('{"a":[1,2,3]}', 'a{0,1}') | string | "{\"a\":[3]}"
+json_delete('{"a":[1,2,3]}', 'a{0}', 'a{0}') | string | "{\"a\":[3]}"

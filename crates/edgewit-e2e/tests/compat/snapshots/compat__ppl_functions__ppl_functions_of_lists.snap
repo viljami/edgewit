@@ -1,0 +1,66 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_functions.rs
+expression: "answers.join(\"\\n\")"
+---
+array_length(array(1, 2, 3)) | int | 3
+split('a b c', ' ') | array | ["a","b","c"]
+split('a,b,,c', ',') | array | ["a","b","","c"]
+split('a.b', '.') | array | ["a","b"]
+mvdedup(array('b', 'a', 'b')) | array | ["b","a"]
+mvfind(array('apple', 'banana'), 'an') | int | 1
+mvfind(array(1, 22), '2') | int | 1
+mvindex(array('a', 'b', 'c'), 1, 2) | array | ["b","c"]
+mvindex(array('a', 'b', 'c'), 5) | string | null
+mvindex(array('a', 'b', 'c'), 2, 1) | array | []
+mvzip(array('a', 'b'), array('x', 'y'), '|') | array | ["a|x","b|y"]
+max(1, 3, 2) | int | 3
+min(1, 'a', 2) | int | 1
+max('b', 'a') | string | "b"
+max(id) | int | 1 2 3
+max(k, n) | string | "blue" "" -7
+min(array(1), 2) | int | 2
+max(n, n) | bigint | 5 null -7
+array_length(array(n, 1)) | int | 2
+mvjoin(array('a', k, 'b'), '-', '?') | string | "a-blue-b" "a--b" "a-?-b"
+mvdedup(array(n, n, 1)) | array | [5,1] [null,1] [-7,1]
+mvdedup(array()) | array | []
+mvfind(array('a', 'b'), k) | int | null 0 null
+mvfind(array('a','B'), '(?i)b') | int | 1
+mvindex(array(1, 2, 3), 0, 2) | array | [1,2,3]
+mvindex(array(1, 2.5), 0) | double | 1.0
+mvindex(array(), 0) | string | null
+mvzip(array(), array(1)) | array | []
+split(k, 'l') | array | ["b","ue"] [] null
+split('a--b--', '--') | array | ["a","b",""]
+split('ab\nc', '') | array | ["a","b","\\","n","c"]
+split(k, k) | array | ["",""] [] null
+mvjoin(split('a,b', ','), ';') | string | "a;b"
+mvzip(array(ts), array(1)) | array | ["2024-01-02 03:04:05,1"] ["2024-07-02 13:04:05.123,1"] [",1"]
+mvindex(split('a,b,c', ','), 1) | string | "b"
+min('b', 'a', 1) | int | 1
+array(1, 2, 3) | array | [1,2,3]
+array(1, 'a') | array | ["1","a"]
+array(1, 2.5) | array | [1.0,2.5]
+array() | array | []
+array(true, false) | array | [true,false]
+array('a') | array | ["a"]
+array(id, n) | array | [1,5] [2,null] [3,-7]
+mvappend(1, 2) | array | [1,2]
+mvappend(1, 'a') | array | [1,"a"]
+mvappend(array(1, 2), 3) | array | [1,2,3]
+mvappend(array(1, 2), array(3, 4), 5) | array | [1,2,3,4,5]
+mvappend('a') | array | ["a"]
+mvappend(n, id) | array | [5,1] [2] [-7,3]
+mvappend(n) | array | [5] null [-7]
+mvappend(array(n, id), k) | array | [5,1,"blue"] [2,""] [-7,3]
+mvappend(1, 2.5) | array | [1.0,2.5]
+mvappend(array('a'), 1) | array | ["a",1]
+mvappend(true, 'a') | array | [true,"a"]
+mvappend(array()) | array | null
+array(n, 1.5) | array | [5.0,1.5] [null,1.5] [-7.0,1.5]
+array(ts) | array | ["2024-01-02 03:04:05"] ["2024-07-02 13:04:05.123"] [null]
+array(ip) | array | ["10.1.1.1"] ["192.168.0.1"] [null]
+array(k, 1) | array | ["blue","1"] ["","1"] [null,"1"]
+array(2.0, 'a') | array | ["2.0","a"]
+array(n, 'a') | array | ["5","a"] [null,"a"] ["-7","a"]
+mvappend(array(1), k) | array | [1,"blue"] [1,""] [1]
