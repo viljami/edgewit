@@ -17,6 +17,7 @@ mod response;
 mod transcript;
 
 mod address_order;
+mod admission_control;
 mod agents;
 mod agents_plan;
 mod aggregations;

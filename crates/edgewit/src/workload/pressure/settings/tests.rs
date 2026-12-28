@@ -13,7 +13,7 @@ fn reason(checked: Result<(), OpenSearchError>) -> Option<String> {
 #[case::shouted("MONITOR_ONLY", Mode::MonitorOnly)]
 #[case::mixed("Disabled", Mode::Disabled)]
 fn a_mode_is_read_in_any_case(#[case] text: &str, #[case] expected: Mode) {
-    assert_eq!(reason(check_mode(text)), None);
+    assert_eq!(reason(check_mode(MODES, text)), None);
     assert_eq!(Mode::named(text), Some(expected));
     assert_eq!(expected.name(), text.to_ascii_lowercase());
 }
@@ -21,7 +21,7 @@ fn a_mode_is_read_in_any_case(#[case] text: &str, #[case] expected: Mode) {
 #[test]
 fn another_mode_is_refused() {
     let expected = Some("Invalid SearchBackpressureMode: enabled".to_owned());
-    assert_eq!(reason(check_mode("enabled")), expected);
+    assert_eq!(reason(check_mode(MODES, "enabled")), expected);
 }
 
 #[rstest]
