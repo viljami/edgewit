@@ -234,6 +234,40 @@ SELECT count(*) FROM requests WHERE EXISTS (SELECT * FROM incidents WHERE open =
 - A `SELECT` in the place of a value must have one column and at most one row. No row is `NULL`.
 - The rows of a `SELECT` in the `FROM` are not held to 10,000, only to memory.
 
+## Number and add up rows
+
+A group gives one row for many. A window function keeps the rows and gives each a value from the others (vNEXT):
+
+```sql
+SELECT host, url, ms,
+       RANK() OVER (PARTITION BY host ORDER BY ms DESC) AS place,
+       AVG(ms) OVER (PARTITION BY host) AS usual
+FROM requests
+WHERE status = 200
+```
+
+| Function | What each row gets |
+|---|---|
+| `ROW_NUMBER()` | 1, 2, 3, … |
+| `RANK()` | equal rows share a number, and the next one counts them: 1, 2, 2, 4 |
+| `DENSE_RANK()` | the same without the gap: 1, 2, 2, 3 |
+| `SUM`, `AVG`, `COUNT`, `MIN`, `MAX`, `VARIANCE`, `STDDEV`, … | with an `ORDER BY`, a running value up to this row; without one, the value of the whole part |
+
+`PARTITION BY` starts anew for each value, `ORDER BY` says who comes first, and either can be left out. For the slowest request of each host, put the
+statement in a `FROM`:
+
+```sql
+SELECT host, url, ms
+FROM (SELECT host, url, ms, ROW_NUMBER() OVER (PARTITION BY host ORDER BY ms DESC) AS place FROM requests) AS t
+WHERE place = 1
+```
+
+- `WHERE`, `GROUP BY` and `HAVING` come first, `ORDER BY` and `LIMIT` last: `COUNT(*) OVER ()` beside a `LIMIT 10` still counts all rows. OpenSearch 3.10.1
+  counts 10.
+- `RANK() OVER (ORDER BY SUM(bytes) DESC)` ranks groups. OpenSearch refuses it.
+- Edgewit reads all rows that the `WHERE` finds before it numbers the first. They count towards the memory limit, so let the `WHERE` leave out what you do
+  not need.
+
 ## Mistakes answer with a reason
 
 A function given the wrong thing says what it takes:
@@ -266,7 +300,7 @@ The search finds `status >= 500` in the index. `round(ms)` is in no index, so Ed
 `WHERE ms >= 1000.5` asks for the same rows and leaves only the search. Look for a `FilterOperator`, a `SortOperator` or an `AggregationOperator`
 right above the search when a statement is slow.
 
-`_plugins/_ppl/_explain` does the same for PPL. A `JOIN`, a subquery, `SHOW`, `DESCRIBE` and a PPL query with a second search are not explained.
+`_plugins/_ppl/_explain` does the same for PPL. A `JOIN`, a subquery, a window function, `SHOW`, `DESCRIBE` and a PPL query with a second search are not explained.
 
 ## Count the statements
 
@@ -290,9 +324,9 @@ language on again. The user needs `cluster:admin/settings/update`.
 
 ## What does not work yet
 
-- `JOIN … USING` and window functions (`OVER`). In PPL, `eventstats` does part of what they do.
+- `JOIN … USING`, and frames of a window (`ROWS BETWEEN …`).
 - The [other commands of PPL](../ppl/#what-does-not-work-yet).
-- Statements without `fetch_size` return up to 10,000 rows. Groups have no such limit but memory. A statement whose condition or order is computed, and one with a join or a subquery, ignores `fetch_size` and returns
+- Statements without `fetch_size` return up to 10,000 rows. Groups have no such limit but memory. A statement whose condition or order is computed, and one with a join, a subquery or a window function, ignores `fetch_size` and returns
   its rows at once.
 
 With security on, a user needs `cluster:admin/opensearch/ql/sql/query` for SQL, `cluster:admin/opensearch/ppl` for PPL, and the right to
