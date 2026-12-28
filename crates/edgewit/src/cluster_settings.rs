@@ -26,6 +26,7 @@ use axum::{
 use edgewit_cluster::state::disk::{self, Thresholds};
 use edgewit_core::{
     aggs, breaker,
+    catalog::glob_matches,
     error::{ErrorKind, IndexError},
     search::{expensive, limits},
     setting::flatten,
@@ -344,6 +345,10 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
     }
     flat.into_iter()
         .map(|(name, value)| {
+            // `search.insights.*`: all set ones that fit, also none.
+            if value.is_null() && name.ends_with('*') {
+                return Ok((name, Value::Null));
+            }
             if crate::remote::is_setting(&name) {
                 return Ok((
                     name.clone(),
@@ -414,14 +419,15 @@ fn is_allocation(name: &str) -> bool {
             })
 }
 
-/// Sets each change in `values`, removing those set to `null`.
+/// Removes from `values` what `changes` set to `null`, by name or by a pattern, and then sets the others.
 fn apply(values: &mut Map<String, Value>, changes: &Map<String, Value>) {
-    for (name, value) in changes {
-        if value.is_null() {
-            values.remove(name);
-        } else {
-            values.insert(name.clone(), value.clone());
-        }
+    let (removed, set): (Vec<_>, Vec<_>) = changes.iter().partition(|(_, value)| value.is_null());
+    values.retain(|name, _| {
+        let fits = |(pattern, _): &(&String, &Value)| glob_matches(pattern, name);
+        !removed.iter().any(fits)
+    });
+    for (name, value) in set {
+        values.insert(name.clone(), value.clone());
     }
 }
 

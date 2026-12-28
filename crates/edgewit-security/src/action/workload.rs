@@ -5,8 +5,16 @@ use super::{Access, cluster};
 /// What a node counted of its workload groups.
 pub(super) const STATS: &str = "cluster:monitor/wlm/stats";
 
-/// The searches that took longest or used most, with their sources.
-pub(super) const TOP_QUERIES: &str = "cluster:admin/opensearch/insights/top_queries";
+/// The action of `method` on `/_insights/` and `rest`: searches of all users with their sources, and the settings of what is kept.
+pub(super) fn insights(method: &str, rest: &[&str]) -> Access {
+    cluster(&[match (rest, method) {
+        (["live_queries"], _) => "cluster:admin/opensearch/insights/live_queries",
+        (["health_stats"], _) => "cluster:admin/opensearch/insights/health_stats",
+        (["settings", ..], "PUT") => "cluster:admin/opensearch/insights/settings/update",
+        (["settings", ..], _) => "cluster:admin/opensearch/insights/settings/get",
+        _ => "cluster:admin/opensearch/insights/top_queries",
+    }])
+}
 
 /// The action of `method` on `/_wlm/` and `rest`.
 pub(super) fn action(method: &str, rest: &[&str]) -> Access {

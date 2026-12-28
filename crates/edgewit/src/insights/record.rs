@@ -7,7 +7,7 @@ use edgewit_security::Subject;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{Asked, cost::Usage};
+use super::{Asked, Ended, cost::Usage};
 
 /// What the searches are compared by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +29,10 @@ impl Metric {
             Self::Cpu => "cpu",
             Self::Memory => "memory",
         }
+    }
+
+    pub(super) fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|metric| metric.name() == name)
     }
 }
 
@@ -82,6 +86,19 @@ impl Who {
         });
         self
     }
+
+    /// Adds the user and their roles to `shown`.
+    pub(super) fn show_user(&self, shown: &mut Value) {
+        let Some((name, roles, backend_roles)) = &self.user else {
+            return;
+        };
+        shown["username"] = json!(name);
+        for (key, roles) in [("user_roles", roles), ("backend_roles", backend_roles)] {
+            if !roles.is_empty() {
+                shown[key] = json!(roles);
+            }
+        }
+    }
 }
 
 /// A search among the top ones.
@@ -99,19 +116,22 @@ pub(crate) struct Record {
     /// The shards that the answer tells of; 0 when it failed.
     shards: u64,
     failed: bool,
+    /// The id of its task, and how it ended. Older nodes do not say.
+    #[serde(default)]
+    pub task: Option<String>,
+    #[serde(default)]
+    status: Option<String>,
 }
 
 impl Record {
-    /// The search `asked` of `who`, with its cost and its answer, if it has one. The source has up to `longest` characters.
+    /// The search `asked` of `who`, its task, its cost and how it ended. The source has up to `longest` characters.
     pub(super) fn new(
-        asked: &Asked,
+        (asked, task): (&Asked, Option<&str>),
         who: Who,
-        (cost, answer): (Cost, Option<&Value>),
+        (cost, ended): (Cost, Ended<'_>),
         longest: usize,
     ) -> Self {
-        // Without the spaces that it was sent with.
-        let source = serde_json::from_slice::<Value>(&asked.source);
-        let mut source = source.map_or_else(|_| "{}".to_owned(), |source| source.to_string());
+        let mut source = asked.source();
         let end = source.char_indices().nth(longest).map(|(end, _)| end);
         if let Some(end) = end {
             source.truncate(end);
@@ -126,10 +146,13 @@ impl Record {
             source,
             is_truncated: end.is_some(),
             dfs: asked.dfs,
-            shards: answer
+            shards: ended
+                .answer()
                 .and_then(|answer| answer["_shards"]["total"].as_u64())
                 .unwrap_or_default(),
-            failed: answer.is_none(),
+            failed: ended.answer().is_none(),
+            task: task.map(str::to_owned),
+            status: Some(ended.name().to_owned()),
         }
     }
 
@@ -161,30 +184,42 @@ impl Record {
             "source_truncated": self.is_truncated,
             "measurements": measurements,
         });
-        if let Some((name, roles, backend_roles)) = &self.who.user {
-            shown["username"] = json!(name);
-            for (key, roles) in [("user_roles", roles), ("backend_roles", backend_roles)] {
-                if !roles.is_empty() {
-                    shown[key] = json!(roles);
-                }
-            }
-        }
+        self.who.show_user(&mut shown);
         if is_whole {
             shown["source"] = json!(self.source);
             // A shard finds its hits and shows them in one step (ADR 0358).
             shown["phase_latency_map"] =
                 json!({"query": self.cost.latency, "fetch": 0, "expand": 0});
-            shown["task_resource_usages"] = self.cost.usages.iter().map(part).collect();
+            shown["task_resource_usages"] = self.parts().collect();
+        }
+        shown
+    }
+
+    /// What each part cost.
+    fn parts(&self) -> impl Iterator<Item = Value> {
+        let number = self.task.as_ref().and_then(|id| id.rsplit(':').next());
+        let whole: i64 = number.and_then(|text| text.parse().ok()).unwrap_or(-1);
+        self.cost.usages.iter().map(move |usage| part(usage, whole))
+    }
+
+    /// The record as one of the searches that ended lately shows it: with the id that it had while it ran.
+    pub(super) fn finished(&self) -> Value {
+        let mut shown = self.shown(true);
+        shown["top_n_id"] = json!(self.id);
+        shown["id"] = json!(self.task);
+        shown["status"] = json!(self.status);
+        if !self.is_truncated {
+            shown["source"] = serde_json::from_str(&self.source).unwrap_or_default();
         }
         shown
     }
 }
 
-fn part(usage: &Usage) -> Value {
+fn part(usage: &Usage, whole: i64) -> Value {
     json!({
         "action": "indices:data/read/search[phase/query]",
         "taskId": usage.number,
-        "parentTaskId": -1,
+        "parentTaskId": whole,
         "nodeId": usage.node,
         "taskResourceUsage": {"cpu_time_in_nanos": usage.nanos, "memory_in_bytes": usage.bytes},
     })

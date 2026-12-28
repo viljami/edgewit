@@ -21,6 +21,7 @@ fn of_searches() -> Router<Arc<Context>> {
     Router::new()
         .route(between::PATH, post(between::endpoint))
         .route(insights::PATH, post(insights::endpoint))
+        .route(insights::NOW, post(insights::now))
 }
 
 /// The transport's routes over `context`, with request bodies limited to `max_body_bytes`.

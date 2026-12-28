@@ -222,7 +222,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_remote", "info"] => cluster(&["cluster:monitor/remote/info"]),
         ["_prometheus", "metrics"] => cluster(&["cluster:monitor/prometheus/metrics"]),
         ["_wlm", rest @ ..] => workload::action(method, rest),
-        ["_insights", ..] => cluster(&[workload::TOP_QUERIES]),
+        ["_insights", rest @ ..] => workload::insights(method, rest),
         ["_rules", rest @ ..] => workload::rules(method, rest),
         ["_list", "wlm_stats", ..] => cluster(&[workload::STATS]),
         ["_cat" | "_list", rest @ ..] => cat(rest),

@@ -58,6 +58,11 @@ impl Top {
         self.current.truncate(size);
     }
 
+    /// How many this window has.
+    pub(super) fn len(&self) -> usize {
+        self.current.len()
+    }
+
     pub(super) fn all(&self) -> impl Iterator<Item = &Arc<Record>> {
         self.current.iter().chain(&self.before)
     }

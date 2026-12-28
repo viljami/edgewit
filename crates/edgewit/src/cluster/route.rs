@@ -104,7 +104,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
     let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
     let write = matches!(*method, Method::PUT | Method::POST | Method::DELETE);
     match segments.as_slice() {
-        ["_cluster", "settings"] if method == Method::PUT => Kind::Metadata,
+        ["_cluster" | "_insights", "settings"] if method == Method::PUT => Kind::Metadata,
         ["_cluster", "reroute"] | ["_remotestore", "_restore"] if method == Method::POST => {
             Kind::Metadata
         }

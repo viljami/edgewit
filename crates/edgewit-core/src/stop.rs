@@ -23,11 +23,30 @@ use crate::{
 
 /// Tells a search on another thread that nobody waits for its answer.
 #[derive(Debug, Clone, Default)]
-pub struct Signal(Arc<AtomicBool>);
+pub struct Signal {
+    own: Arc<AtomicBool>,
+    /// The one of the search that this is a part of.
+    outer: Option<Arc<AtomicBool>>,
+}
 
 impl Signal {
+    /// A signal for one of the searches of this thread, which also stops when the thread's own signal says so.
+    #[must_use]
+    pub fn inner() -> Self {
+        Self {
+            own: Arc::default(),
+            outer: Some(SIGNAL.with_borrow(|signal| Arc::clone(&signal.own))),
+        }
+    }
+
     pub fn stop(&self) {
-        self.0.store(true, Ordering::Relaxed);
+        self.own.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether [`Self::stop`] was called.
+    #[must_use]
+    pub fn is_stopped(&self) -> bool {
+        self.own.load(Ordering::Relaxed)
     }
 }
 
@@ -143,7 +162,10 @@ fn run<T>(clock: Option<Clock>, search: impl FnOnce() -> T) -> (T, bool) {
 }
 
 fn cancelled() -> bool {
-    SIGNAL.with_borrow(|signal| signal.0.load(Ordering::Relaxed))
+    SIGNAL.with_borrow(|signal| {
+        let outer = signal.outer.as_ref();
+        signal.is_stopped() || outer.is_some_and(|outer| outer.load(Ordering::Relaxed))
+    })
 }
 
 /// Whether this thread's search stopped looking: it must take no more documents.

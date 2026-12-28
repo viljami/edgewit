@@ -3,11 +3,12 @@
 //! `wait_for_completion=false` the request answers `{"task": "<node>:<id>"}` at once, and `GET /_tasks/{id}` shows the
 //! task's counters, then its response or error once it is done. Results are kept in memory, the last
 //! [`KEPT`] of them, not in a `.tasks` index: a restart forgets them. In a cluster a request runs on every data node
-//! as one task each, under a parent task on the coordinating node (ADR 0098).
+//! as one task each, under a parent task on the coordinating node (ADR 0098). Searches are tasks too ([`search`], ADR 0413).
 //! <https://docs.opensearch.org/3.10/api-reference/tasks/>
 
 pub mod api;
 pub mod rethrottle;
+pub(crate) mod search;
 
 use std::{
     collections::BTreeMap,
@@ -22,6 +23,7 @@ use edgewit_core::progress::{Progress, Rate};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
+use self::search::Search;
 use crate::opaque_id;
 
 /// How many finished tasks keep their result.
@@ -48,8 +50,9 @@ struct Entry {
     description: String,
     start_millis: u64,
     started: Instant,
-    /// `None`: a task that cannot be cancelled and has no counters (listing tasks).
-    progress: Option<Arc<Progress>>,
+    work: Work,
+    /// When somebody asked it to stop, in epoch milliseconds.
+    cancelled: Option<u64>,
     /// Set once it is done and its result is kept.
     finished: Option<(Outcome, u64)>,
     /// The task on the coordinating node that this one is a part of (ADR 0098).
@@ -57,6 +60,51 @@ struct Entry {
     /// What the client called its request.
     opaque_id: Option<String>,
     done: watch::Sender<bool>,
+}
+
+/// What a task does, which says how it stops and what it shows.
+#[derive(Debug, Clone)]
+enum Work {
+    /// It is over at once, so nobody can stop it: a list of tasks.
+    Short,
+    /// A `_reindex` or by-query job.
+    Job(Arc<Progress>),
+    Search(Arc<Search>),
+}
+
+impl Work {
+    /// OpenSearch's `type`: the parts of a search are started by the node itself.
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::Search(search) if search.is_part() => "direct",
+            Self::Short | Self::Job(_) | Self::Search(_) => "transport",
+        }
+    }
+
+    fn progress(&self) -> Option<&Arc<Progress>> {
+        match self {
+            Self::Job(progress) => Some(progress),
+            Self::Short | Self::Search(_) => None,
+        }
+    }
+
+    /// Asks it to stop. `false` when it cannot.
+    fn cancel(&self) -> bool {
+        match self {
+            Self::Short => return false,
+            Self::Job(progress) => progress.cancel(),
+            Self::Search(search) => search.stop(),
+        }
+        true
+    }
+}
+
+/// The epoch milliseconds now.
+fn now() -> u64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |since| {
+        u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+    })
 }
 
 /// What a task shows of itself: with `detailed`, its description and counters too.
@@ -100,29 +148,38 @@ impl Tasks {
         cancellable: bool,
         parent: Option<String>,
     ) -> Started {
+        let progress: Option<Arc<Progress>> = cancellable.then(Arc::default);
+        let work = progress.clone().map_or(Work::Short, Work::Job);
+        let id = self.enter(action, description, work, parent);
+        Started { id, progress }
+    }
+
+    /// Lists a task that starts now: its number.
+    fn enter(
+        &self,
+        action: &'static str,
+        description: String,
+        work: Work,
+        parent: Option<String>,
+    ) -> u64 {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
-        let progress = cancellable.then(Arc::default);
-        let start_millis = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| {
-                u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
-            });
         let (done, _) = watch::channel(false);
         self.entries().insert(
             id,
             Entry {
                 action,
                 description,
-                start_millis,
+                start_millis: now(),
                 started: Instant::now(),
-                progress: progress.clone(),
+                work,
+                cancelled: None,
                 finished: None,
                 parent,
                 opaque_id: opaque_id::current(),
                 done,
             },
         );
-        Started { id, progress }
+        id
     }
 
     /// Ends task `id`: with `outcome` it is kept to be read, with `None` it is forgotten. Once more than [`KEPT`]
@@ -133,15 +190,12 @@ impl Tasks {
             return;
         };
         entry.done.send_replace(true);
-        match outcome {
-            Some(outcome) => {
-                let nanos = u64::try_from(entry.started.elapsed().as_nanos()).unwrap_or(u64::MAX);
-                entry.finished = Some((outcome, nanos));
-            }
-            None => {
-                entries.remove(&id);
-            }
-        }
+        let Some(outcome) = outcome else {
+            entries.remove(&id);
+            return;
+        };
+        let nanos = u64::try_from(entry.started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        entry.finished = Some((outcome, nanos));
         let kept: Vec<u64> = entries
             .iter()
             .filter(|(_, entry)| entry.finished.is_some())
@@ -198,19 +252,18 @@ impl Tasks {
         only: Option<u64>,
         wanted: impl Fn(&str, Option<&str>) -> bool,
     ) -> BTreeMap<u64, Value> {
-        let entries = self.entries();
-        entries
-            .iter()
-            .filter(|(id, entry)| {
-                entry.finished.is_none()
-                    && only.is_none_or(|only| only == **id)
-                    && wanted(entry.action, entry.parent.as_deref())
-            })
-            .filter_map(|(id, entry)| {
-                entry.progress.as_ref()?.cancel();
-                Some((*id, self.info(*id, entry, Detail::Brief)))
-            })
-            .collect()
+        let mut entries = self.entries();
+        let mut asked = BTreeMap::new();
+        for (id, entry) in entries.iter_mut() {
+            let is_wanted = entry.finished.is_none()
+                && only.is_none_or(|only| only == *id)
+                && wanted(entry.action, entry.parent.as_deref());
+            if is_wanted && entry.work.cancel() {
+                entry.cancelled.get_or_insert_with(now);
+                asked.insert(*id, self.info(*id, entry, Detail::Brief));
+            }
+        }
+        asked
     }
 
     /// Forgets the result of task `id`.
@@ -238,7 +291,7 @@ impl Tasks {
         });
         running
             .filter_map(|(id, entry)| {
-                entry.progress.as_ref()?.pace().set(rate);
+                entry.work.progress()?.pace().set(rate);
                 Some((*id, self.info(*id, entry, Detail::Detailed)))
             })
             .collect()
@@ -265,23 +318,27 @@ impl Tasks {
         let mut out = json!({
             "node": self.node,
             "id": id,
-            "type": "transport",
+            "type": entry.work.kind(),
             "action": entry.action,
         });
         if detail == Detail::Detailed {
-            if let Some(progress) = &entry.progress {
-                out["status"] = status(progress);
-            }
             out["description"] = entry.description.as_str().into();
+            match &entry.work {
+                Work::Short => {}
+                Work::Job(progress) => out["status"] = status(progress),
+                Work::Search(search) => search.show(&mut out),
+            }
         }
         out["start_time_in_millis"] = entry.start_millis.into();
         out["running_time_in_nanos"] = nanos.into();
-        out["cancellable"] = entry.progress.is_some().into();
-        out["cancelled"] = entry
-            .progress
-            .as_ref()
-            .is_some_and(|progress| progress.is_cancelled())
-            .into();
+        out["cancellable"] = (!matches!(entry.work, Work::Short)).into();
+        let progress = entry.work.progress();
+        let is_cancelled =
+            entry.cancelled.is_some() || progress.is_some_and(|progress| progress.is_cancelled());
+        out["cancelled"] = is_cancelled.into();
+        if let Some(at) = entry.cancelled {
+            out["cancellation_time_millis"] = at.into();
+        }
         if let Some(parent) = &entry.parent {
             out["parent_task_id"] = parent.as_str().into();
         }

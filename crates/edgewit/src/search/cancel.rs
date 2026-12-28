@@ -14,7 +14,7 @@ use edgewit_core::{
 };
 use serde_json::Value;
 
-use crate::{error::OpenSearchError, params};
+use crate::{error::OpenSearchError, params, tasks::search::BY_REQUEST};
 
 /// The URL parameter, and the key in a header.
 pub(crate) const PARAM: &str = "cancel_after_time_interval";
@@ -56,6 +56,15 @@ pub(super) fn asked(query: &[(String, String)]) -> Result<Option<Limit>, OpenSea
 pub(crate) fn expired(limit: Duration, index: &str) -> IndexError {
     let limit = units::nanos_text(u64::try_from(limit.as_nanos()).unwrap_or(u64::MAX));
     let reason = format!("cancelled task with reason: Cancellation timeout of {limit} is expired");
+    cancelled(reason, index)
+}
+
+/// The error of a search of `index` that somebody stopped.
+pub(crate) fn by_request(index: &str) -> IndexError {
+    cancelled(format!("cancelled task with reason: {BY_REQUEST}"), index)
+}
+
+fn cancelled(reason: String, index: &str) -> IndexError {
     let error = IndexError::of(ErrorKind::TaskCancelledException, reason);
     if index.is_empty() {
         error.on_no_shard()

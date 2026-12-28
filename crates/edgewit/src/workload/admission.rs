@@ -23,6 +23,7 @@ use edgewit_workload::{
     search_settings::{self, CANCEL_AFTER, TIMEOUT},
 };
 use serde_json::Value;
+use tokio::sync::Notify;
 
 use super::{
     permit::{self, Permit},
@@ -31,13 +32,17 @@ use super::{
 use crate::{
     error::OpenSearchError,
     insights::{
-        Asked,
+        Asked, Ended,
         cost::{Costs, Usage},
         record::Who,
     },
     node::Node,
     search::{cancel, timeout},
     security::Caller,
+    tasks::{
+        self,
+        search::{self as listed, Running},
+    },
 };
 
 /// The header that names a group by its id.
@@ -54,6 +59,8 @@ struct Place {
     is_admitted: bool,
     /// What the parts of the search cost.
     costs: Costs,
+    /// The task that this is a part of, and the indices that it searches (ADR 0413).
+    task: Option<(String, Arc<str>)>,
 }
 
 tokio::task_local! {
@@ -77,17 +84,25 @@ pub(crate) fn layer_between<S: Clone + Send + Sync + 'static>(
 }
 
 async fn keep(State(node): State<Arc<Node>>, request: Request, next: Next) -> Response {
-    run_in(Costs::default(), node, request, next).await
+    run_in((Costs::default(), None), node, request, next).await
 }
 
 async fn keep_telling(State(node): State<Arc<Node>>, request: Request, next: Next) -> Response {
     let costs = Costs::default();
-    let mut response = run_in(costs.clone(), node, request, next).await;
+    let parent = request.headers().get(tasks::PARENT);
+    let parent = parent.and_then(|id| id.to_str().ok());
+    let task = parent.map(|id| (id.to_owned(), Arc::default()));
+    let mut response = run_in((costs.clone(), task), node, request, next).await;
     costs.write(response.headers_mut());
     response
 }
 
-async fn run_in(costs: Costs, node: Arc<Node>, request: Request, next: Next) -> Response {
+async fn run_in(
+    (costs, task): (Costs, Option<(String, Arc<str>)>),
+    node: Arc<Node>,
+    request: Request,
+    next: Next,
+) -> Response {
     let caller = request.extensions().get::<Caller>();
     let place = Place {
         node,
@@ -95,6 +110,7 @@ async fn run_in(costs: Costs, node: Arc<Node>, request: Request, next: Next) -> 
         user: caller.map(|caller| Arc::clone(&caller.0)),
         is_admitted: false,
         costs,
+        task,
     };
     CURRENT.scope(place, next.run(request)).await
 }
@@ -102,8 +118,12 @@ async fn run_in(costs: Costs, node: Arc<Node>, request: Request, next: Next) -> 
 /// The headers for a request to another node, which does a part of the search that runs here.
 pub(crate) fn headers() -> HeaderMap {
     let mut headers = crate::opaque_id::headers();
-    let id = CURRENT.try_with(|place| place.id.clone()).ok().flatten();
-    headers.extend(id.map(|id| (HEADER, id)));
+    let _ = CURRENT.try_with(|place| {
+        headers.extend(place.id.clone().map(|id| (HEADER, id)));
+        let task = place.task.as_ref();
+        let task = task.and_then(|(id, _)| HeaderValue::from_str(id).ok());
+        headers.extend(task.map(|id| (HeaderName::from_static(tasks::PARENT), id)));
+    });
     headers
 }
 
@@ -135,6 +155,7 @@ pub(crate) fn joined(node: &Arc<Node>, indices: &str) -> Joined {
         user: None,
         is_admitted: false,
         costs: Costs::default(),
+        task: None,
     });
     if place.id.is_none() && !place.is_admitted {
         place.id = place.found(indices);
@@ -196,20 +217,45 @@ impl Joined {
         &self.place.costs
     }
 
-    /// Notes the search `asked`, which cost `usages` and has the `answer`, if it is among the top ones.
-    pub(crate) fn note(&self, asked: &Asked, usages: Vec<Usage>, answer: Option<&Value>) {
-        let node = self.node();
-        let who = || {
-            let who = Who {
-                node: node.id.clone(),
-                group: self.id().to_owned(),
-                label: crate::opaque_id::current(),
-                user: None,
-            };
-            who.with_user(self.place.user.as_deref())
+    /// The task that this is a part of, and the indices that it searches.
+    pub(super) fn task(&self) -> Option<&(String, Arc<str>)> {
+        self.place.task.as_ref()
+    }
+
+    /// Who asks for the search.
+    fn who(&self) -> Who {
+        let who = Who {
+            node: self.node().id.clone(),
+            group: self.id().to_owned(),
+            label: crate::opaque_id::current(),
+            user: None,
         };
-        let done = (usages, answer);
-        node.insights.note(&node.settings, asked, who, done);
+        who.with_user(self.place.user.as_deref())
+    }
+
+    /// Lists the search `asked` as a task, which `stop` stops; none before the API of the node is built.
+    pub(crate) fn list(
+        &mut self,
+        asked: &Arc<Asked>,
+        stop: impl Fn() + Send + Sync + 'static,
+    ) -> Option<Running> {
+        let tasks = self.node().tasks.get()?;
+        let described = Arc::clone(asked);
+        let describe = Box::new(move || described.description());
+        let search = listed::Search::whole(self.who(), describe, Box::new(stop));
+        let outer = self.task().map(|(id, _)| id.clone());
+        let running = listed::start(tasks, search, outer);
+        self.place.task = Some((running.id(), asked.indices.as_str().into()));
+        Some(running)
+    }
+
+    /// Notes the search `asked`, which cost `usages` and has the `answer`, if it is among the top ones.
+    pub(crate) fn note(&self, asked: &Asked, usages: Vec<Usage>, ended: Ended<'_>) {
+        let node = self.node();
+        let task = self.task().map(|(id, _)| id.as_str());
+        let done = (usages, ended);
+        node.insights
+            .note(&node.settings, (asked, task), || self.who(), done);
     }
 
     /// [`Self::run`] for the search `asked`, which counts for the top ones.
@@ -224,13 +270,27 @@ impl Joined {
     ) -> impl Future<Output = Result<Value, Response>> {
         let costs = Costs::default();
         self.place.costs = costs.clone();
+        let asked = Arc::new(asked);
+        let halt = Arc::new(Notify::new());
+        let stop = Arc::clone(&halt);
+        // One that is stopped before it waits is stopped as well.
+        let running = self.list(&asked, move || stop.notify_one());
         let search = self.clone().run(search);
         async move {
-            let result = search.await;
+            let _running = running;
+            let result = tokio::select! {
+                result = search => Some(result),
+                () = halt.notified() => None,
+            };
+            let Some(result) = result else {
+                self.note(&asked, costs.take(), Ended::Cancelled);
+                return Err(OpenSearchError::from(cancel::by_request(&asked.indices)).into());
+            };
             // An index that is missing is found missing before anything is searched.
             let is_missing = |refused: &Response| refused.status() == StatusCode::NOT_FOUND;
             if !result.as_ref().is_err_and(is_missing) {
-                self.note(&asked, costs.take(), result.as_ref().ok());
+                let ended = result.as_ref().map_or(Ended::Failed, Ended::Answered);
+                self.note(&asked, costs.take(), ended);
             }
             result
         }

@@ -140,6 +140,7 @@ fn validation(kind: Kind) -> Option<Value> {
         | Kind::Threshold(_)
         | Kind::Watermark
         | Kind::Window
+        | Kind::Idle
         | Kind::WorkloadMode => return None,
     })
 }
