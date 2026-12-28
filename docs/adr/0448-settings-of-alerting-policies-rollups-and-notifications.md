@@ -30,4 +30,4 @@ policies and the denied hosts of notifications were in its configuration alone.
 - Edgewit sends no mail for longer than 60 seconds, or the two HTTP timeouts together if that is more; a timeout of 0 or less is the default, not unlimited.
 - Not taken, as Edgewit has nothing that they would change: how often histories roll over, `max_http_response_size` and `max_connections*`,
   `allow_running_on_red_cluster`, `jitter`, the history index of policies, and `default_items_query_count`, which OpenSearch does not read.
-- Not taken yet: `filter_by_backend_roles` of each plugin, `plugins.rollup.search.search_source_indices`, and the old names that begin with `opendistro.`.
+- Not taken yet: `plugins.rollup.search.search_source_indices` and the old names that begin with `opendistro.`.
