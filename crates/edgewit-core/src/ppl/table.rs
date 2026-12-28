@@ -49,12 +49,14 @@ mod bin;
 mod convert;
 mod each;
 mod extract;
+mod graph;
 mod join;
 mod lists;
 mod lookup;
 mod meet;
 mod names;
 mod order;
+pub(in crate::ppl) mod patterns;
 mod pivot;
 mod reduce;
 mod series;
@@ -286,6 +288,7 @@ impl Table {
             Command::Lines(field) => return self.lines(field),
             Command::Eval(assignments) => return self.eval(assignments),
             Command::Convert(convert) => return self.converted(convert),
+            Command::Patterns(patterns) => return self.patterns(patterns),
             Command::Spath { input, output } => return self.spath(input, output),
             Command::Foreach(foreach) => return self.foreach(foreach),
             Command::Series(series) => return self.series(series),

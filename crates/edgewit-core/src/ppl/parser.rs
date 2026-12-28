@@ -11,9 +11,11 @@ use crate::sql::{
 
 mod charts;
 mod each;
+mod graph;
 mod lists;
 mod made;
 mod names;
+mod patterns;
 mod reduce;
 mod rows;
 mod searches;
@@ -33,7 +35,7 @@ pub struct Query {
 }
 
 /// The commands PPL has that Edgewit does not run yet.
-const LATER: &[&str] = &["patterns", "graphlookup", "explain", "ml", "kmeans", "ad"];
+const LATER: &[&str] = &["explain", "ml", "kmeans", "ad"];
 
 /// Parses a query.
 ///

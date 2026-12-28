@@ -55,7 +55,7 @@ impl Parser {
     }
 
     /// The place among `words` of the next one.
-    fn one_of(&mut self, words: &[&str]) -> Result<usize, SqlError> {
+    pub(super) fn one_of(&mut self, words: &[&str]) -> Result<usize, SqlError> {
         let found = words.iter().position(|word| self.take_keyword(word));
         found.ok_or_else(|| self.unexpected())
     }

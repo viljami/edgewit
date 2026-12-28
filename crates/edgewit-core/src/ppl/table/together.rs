@@ -131,6 +131,7 @@ impl Table {
             }
             Command::AppendColumns { replaces, .. } => self.beside(found, *replaces),
             Command::Join(join) => self.joined(join, found),
+            Command::Graph(graph) => self.reaching(graph, &found),
             Command::Lookup(lookup) => self.looked_up(lookup, found),
             _ => Ok(self),
         }
