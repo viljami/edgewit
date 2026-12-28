@@ -29,7 +29,7 @@
 
 | ISM | the actions `search_only`, `stop_replication` and `convert_index_to_remote` |
 
-| SQL and PPL | Window functions; search terms after PPL's `source=`; [PPL's other commands](../../guides/ppl/#what-does-not-work-yet), such as `timechart` and `streamstats`; an explanation of a `JOIN`, a subquery, a PPL query with a second search, `SHOW` or `DESCRIBE`; making data sources; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than `enabled` |
+| SQL and PPL | Window functions; search terms after PPL's `source=`; [PPL's other commands](../../guides/ppl/#what-does-not-work-yet), such as `patterns` and `spath`; an explanation of a `JOIN`, a subquery, a PPL query with a second search, `SHOW` or `DESCRIBE`; making data sources; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than `enabled` |
 
 | Security | Revocation lists of client certificates; `api/nodesdn`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
 

@@ -1,6 +1,6 @@
 ---
 title: PPL commands
-description: The 31 commands of OpenSearch's Piped Processing Language that Edgewit runs, with what each does to the rows. Read fields out of log lines, compare a row with its group, add totals, join two indices.
+description: The 39 commands of OpenSearch's Piped Processing Language that Edgewit runs, with what each does to the rows. Read fields out of log lines, chart them over time, add totals, take lists apart, join two indices.
 ---
 
 A PPL query starts with `source=` and an index. Each `|` hands the rows to the next command:
@@ -34,15 +34,19 @@ The examples below read five requests:
 | `head 5 from 10` | Keeps 5 rows after the first 10 |
 | `stats avg(ms) by host` | [One row for each group](../sql/#groups) |
 | `eventstats avg(ms) by host` | Every row, with the values of its group beside it (25.11.0) |
+| `streamstats sum(ms) by host` | Every row, with the values of its group [up to this row](#count-up-to-each-row) (vNEXT) |
 | `trendline sma(3, ms)` | The average of each row and those before it (25.11.0) |
 | `dedup 2 host` | Keeps the first 2 rows of each value |
 | `top 3 host`, `rare host` | The most or least common values |
+| `timechart`, `chart` | [Groups by time or by a field, split by another](#chart-groups-over-time) (vNEXT) |
+| `bin ms span=100` | [The range each number is in](#put-numbers-into-ranges) (vNEXT) |
 | `parse`, `grok`, `rex` | [New columns out of a text](#read-fields-out-of-a-text) (25.11.0) |
 | `regex line = '^GET'` | Keeps the rows whose text has a match, with `!=` those without (25.11.0) |
 | `replace 'a' with 'b' in line` | Changes texts (25.11.0) |
 | `fillnull with 0 in ms` | Puts a value where there is none (25.11.0) |
 | `addtotals`, `addcoltotals` | [The sum of each row or column](#add-totals) (25.11.0) |
 | `flatten o` | Makes a column of each field of an object (25.11.0) |
+| `expand`, `mvexpand`, `mvcombine`, `nomv` | [Lists to rows, and rows to lists](#take-lists-apart) (vNEXT) |
 | `transpose 5` | Turns 5 rows into columns (25.11.0) |
 | `join`, `lookup` | [Rows of another index beside these](#join-two-indices) (25.11.0) |
 | `append`, `union`, `multisearch`, `appendpipe` | [More rows below](#put-rows-below-each-other) (25.11.0) |
@@ -116,6 +120,85 @@ source=access | stats count() as hits by host | addcoltotals labelfield='host' l
 
 `addtotals` adds a column `Total` with the sum of each row's numbers. `addtotals col=true` does both.
 
+## Chart groups over time
+
+`timechart` counts by steps of time, and `by` splits each step:
+
+```
+source=access | timechart timefield=day span=1mon count() by host
+```
+
+| `day` | `host` | `count()` |
+|---|---|---|
+| 2026-12-01 | a | 3 |
+| 2026-12-01 | b | 2 |
+
+- Without `timefield` it reads `@timestamp`, without `span` it takes a minute.
+- `per_second(bytes)`, `per_minute`, `per_hour` and `per_day` give the sum of a step as a rate.
+- `chart avg(ms) over host by status` does the same for any two fields.
+- `by` keeps the 10 values with the greatest sums. The others are together under `OTHER`, and those without a value under `NULL`. `limit=5`,
+  `limit=bottom5`, `useother=false`, `otherstr='rest'` and, in `chart`, `usenull` and `nullstr` change that.
+
+## Put numbers into ranges
+
+```
+source=access | bin ms span=200 | chart count() over ms by host
+```
+
+| `ms` | `host` | `count()` |
+|---|---|---|
+| 0-200 | a | 1 |
+| 0-200 | b | 1 |
+| 200-400 | b | 1 |
+| 400-600 | a | 1 |
+
+In place of a width, `bins=20` asks for 20 ranges at most, and `span=log10` for powers of ten. A date takes `span=1h`; `bin day span=1d as d` keeps `day` beside
+the new column.
+
+## Count up to each row
+
+```
+source=access | sort day | streamstats sum(ms) as so_far by host | fields day, host, ms, so_far
+```
+
+| `day` | `host` | `ms` | `so_far` |
+|---|---|---|---|
+| 2026-12-21 | a | 20 | 20 |
+| 2026-12-22 | b | 310 | 310 |
+| 2026-12-23 | a | | 20 |
+| 2026-12-24 | a | 420 | 440 |
+| 2026-12-25 | b | 35 | 345 |
+
+`window=5` counts the last 5 rows only, `current=false` leaves the row itself out, and `reset_after=(ms > 400)` starts anew. `earliest(line)` and `latest(line)` take the
+value with the first and the last `@timestamp`, `latest(line, day)` that of another field; `stats` has them too.
+
+## Take lists apart
+
+The index `orders` has `tags` with one or more words, and `items`, which is [`nested`](../mappings/):
+
+| `id` | `tags` | `items` |
+|---|---|---|
+| 1 | `["new", "gift"]` | `[{"sku": "shoe", "price": 80}, {"sku": "hat", "price": 20}]` |
+| 2 | `new` | `[{"sku": "hat", "price": 20}]` |
+
+`expand` makes a row of each object:
+
+```
+source=orders | expand items as item | fields id, item.sku, item.price
+```
+
+| `id` | `item.sku` | `item.price` |
+|---|---|---|
+| 1 | shoe | 80 |
+| 1 | hat | 20 |
+| 2 | hat | 20 |
+
+- Give the objects a name of their own. After `expand items`, `items.sku` is still that of the document's first item, as in OpenSearch.
+- `mvexpand items limit=1` takes the first of each list, and leaves a field that is no list as it is.
+- `mvcombine host` goes the other way: rows that differ in `host` alone become one, with a list. `nomv host` turns that list into one text with a line for each
+  value.
+- `top tags` counts every tag. Other commands compute with the first value of a field that has several.
+
 ## Join two indices
 
 The index `hosts` knows who runs which host:
@@ -178,8 +261,9 @@ A user needs the right to read every index that the query names. The answer ends
 
 ## What does not work yet
 
-`bin`, `chart`, `timechart`,
-`streamstats`, `patterns`, `spath`, `expand` and `mvexpand`. `right`, `full` and `cross` joins, which OpenSearch refuses until a setting allows them. Search terms after `source=`. In `eventstats`: `earliest`, `latest` and `row_number`.
+`patterns`, `spath`, `makeresults`, `convert`, `foreach`, `xyseries` and a few others, and the functions that make lists, such as `split`. `right`, `full` and `cross` joins, which OpenSearch refuses until a setting allows them.
+Search terms after `source=`.
 
-Where answers differ from OpenSearch's is in the decision records on [rows](https://github.com/viljami/edgewit/blob/main/docs/adr/0408-ppl-commands-on-rows.md) and
+Where answers differ from OpenSearch's is in the decision records on [rows](https://github.com/viljami/edgewit/blob/main/docs/adr/0408-ppl-commands-on-rows.md),
+[charts and lists](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md) and
 [several searches](https://github.com/viljami/edgewit/blob/main/docs/adr/0409-ppl-commands-that-read-several-searches.md) and on the [compatibility page](../../reference/compatibility/).
