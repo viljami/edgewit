@@ -36,6 +36,7 @@ fn norwegian_accents(#[case] word: &str, #[case] stem: &str) {
 #[case(Stemmer::OlderEnglish, "evenings", "even")]
 #[case(Stemmer::OlderEnglish, "generously", "generous")]
 #[case(Stemmer::OlderGerman, "häuser", "haus")]
+#[case(Stemmer::OlderGerman, "höher", "hoh")]
 #[case(Stemmer::OlderFrench, "continuellement", "continuel")]
 #[case(Stemmer::OlderSpanish, "caballos", "caball")]
 #[case(Stemmer::OlderTurkish, "kitaplar", "kitap")]

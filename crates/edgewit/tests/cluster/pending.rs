@@ -31,26 +31,37 @@ async fn index_creations_sent_at_once_wait_in_the_managers_queue() {
         answers
     };
     let watch = async {
-        let mut seen: Vec<Value> = Vec::new();
+        let (mut seen, mut listed) = (Vec::<Value>::new(), Vec::<Value>::new());
         while !done.load(Ordering::SeqCst) {
             let body = cluster.get(coordinator, "/_cluster/pending_tasks").await;
             seen.extend(body["tasks"].as_array().cloned().unwrap_or_default());
+            let rows = cluster
+                .get(coordinator, "/_cat/pending_tasks?format=json")
+                .await;
+            listed.extend(rows.as_array().cloned().unwrap_or_default());
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
-        seen
+        (seen, listed)
     };
-    let (answers, seen) = tokio::join!(create, watch);
+    let (answers, (seen, listed)) = tokio::join!(create, watch);
     for (status, body) in &answers {
         assert_eq!(*status, StatusCode::OK, "{body}");
     }
-    let creation = seen
-        .iter()
-        .find(|task| {
+    let creation = |tasks: &[Value]| {
+        let of_burst = tasks.iter().find(|task| {
             task["source"]
                 .as_str()
                 .is_some_and(|source| source.starts_with("create-index [burst-"))
-        })
-        .unwrap_or_else(|| panic!("no index creation was ever pending: {seen:?}"));
+        });
+        of_burst
+            .cloned()
+            .unwrap_or_else(|| panic!("no index creation was ever pending: {tasks:?}"))
+    };
+    let row = creation(&listed);
+    assert_eq!(row["priority"], "URGENT", "{row}");
+    let order = row["insertOrder"].as_str().expect("text");
+    assert!(order.parse::<u64>().is_ok(), "{row}");
+    let creation = creation(&seen);
     assert_eq!(creation["priority"], "URGENT", "{creation}");
     assert!(creation["insert_order"].is_u64(), "{creation}");
     assert!(creation["executing"].is_boolean(), "{creation}");

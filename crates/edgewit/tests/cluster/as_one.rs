@@ -125,6 +125,33 @@ async fn a_query_is_validated_on_an_index_that_blocks_reads() {
     assert_eq!(searched, StatusCode::FORBIDDEN);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn the_health_of_an_index_leaves_the_others_out() {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(REPLICATED).await;
+    let far = r#"{"settings":{"number_of_shards":1,"number_of_replicas":9}}"#;
+    let (status, made) = cluster.call(at, Method::PUT, "/far", Some(far)).await;
+    assert_eq!(status, StatusCode::OK, "{made}");
+    let green = "/_cluster/health/logs?wait_for_status=green&timeout=30s";
+    let logs = cluster.get(at, green).await;
+    let all = cluster.get(at, "/_cluster/health").await;
+
+    assert_eq!(
+        (
+            &logs["status"],
+            &logs["active_primary_shards"],
+            &logs["active_shards"]
+        ),
+        (&json!("green"), &json!(3), &json!(6)),
+        "{logs}"
+    );
+    assert_eq!(
+        (&all["status"], &all["active_primary_shards"]),
+        (&json!("yellow"), &json!(4)),
+        "{all}"
+    );
+}
+
 /// The rows of a `_cat` table, as text, in order.
 async fn rows(cluster: &Cluster, at: usize, path: &str) -> Vec<String> {
     let table = cluster.get(at, path).await;

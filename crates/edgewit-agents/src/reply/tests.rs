@@ -31,7 +31,8 @@ fn claude(content: impl Serialize, end: &str) -> Value {
 )]
 #[case::deepseek_with_words(Interface::DeepSeek, claude(json!([{"text": "Yes"}]), "end_turn"))]
 fn a_model_answers(#[case] interface: Interface, #[case] answer: Value) {
-    let reply = read_json(Some(interface), answer).unwrap();
+    let reply = read_json(Some(interface), answer.clone()).unwrap();
+    assert_eq!(reply.said, answer.to_string());
     assert_eq!((reply.answer.as_deref(), reply.call), (Some("Yes"), None));
 }
 
@@ -164,4 +165,12 @@ fn a_model_writes_an_answer(#[case] said: Value, #[case] answer: &str) {
 fn an_action_that_is_null_is_none() {
     let reply = read_json(None, json!({"action": null, "final_answer": "Yes"})).unwrap();
     assert_eq!((reply.answer.as_deref(), reply.call), (Some("Yes"), None));
+}
+
+#[test]
+fn a_response_beside_other_fields_is_not_all_of_the_answer() {
+    let answer = json!({"response": "Yes", "action": "find", "action_input": "a"});
+    let reply = read_json(None, answer).unwrap();
+    let call = reply.call.unwrap();
+    assert_eq!((call.tool.as_str(), call.input.as_str()), ("find", "a"));
 }

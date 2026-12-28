@@ -33,6 +33,7 @@ fn server() -> TestServer {
             ("both", _) => return refused("illegal_argument_exception"),
             (_, "unrouted") => return refused("routing_missing_exception"),
             (_, "secret") => return refused("security_exception"),
+            (_, "closed") => return refused("index_closed_exception"),
             (_, "none") => return Json(json!({"_index": index, "found": false})).into_response(),
             _ => {}
         }
@@ -120,6 +121,12 @@ async fn a_search_is_told_that_a_routing_is_missing() {
     let item = given("/a/_search", &json!({"_id": "unrouted"})).await;
     let why = json!(["illegal_argument_exception", "routing_missing_exception"]);
     assert_eq!(item["_edgewit_refused"], why);
+}
+
+#[tokio::test]
+async fn a_search_is_told_that_an_index_is_closed() {
+    let item = given("/a/_search", &json!({"_id": "closed"})).await;
+    assert_eq!(item["_edgewit_refused"][0], "index_closed_exception");
 }
 
 /// Both lists of a query, and each in the order of the request.

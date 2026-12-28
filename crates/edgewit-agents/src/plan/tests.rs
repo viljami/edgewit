@@ -198,8 +198,9 @@ fn a_plan_is_found_in_the_answer_of_an_interface() {
         "llm_response_filter not found. Please provide the path to the model output."
     );
     let mut own = begin(&[("llm_response_filter", "$.id")], &[]).unwrap();
-    let why = own.hear(&said).unwrap_err().reason;
-    assert_eq!(why, "Failed to parse LLM output due to invalid JSON");
+    let why = own.hear(&said).unwrap_err();
+    assert_eq!(why.kind, "illegal_state_exception");
+    assert_eq!(why.reason, "Failed to parse LLM output due to invalid JSON");
 }
 
 #[rstest]
@@ -274,10 +275,25 @@ fn a_step_has_what_its_tools_brought() {
 }
 
 #[test]
+fn the_tokens_of_a_step_are_no_answer() {
+    let mut plan = begin(&[], &[]).unwrap();
+    let mut answer = did("two");
+    answer.push(json!({"name": "token_usage", "dataAsMap": {"per_turn_usage": []}}));
+    assert_eq!(plan.learn("look", &answer).unwrap(), "two");
+}
+
+#[test]
 fn a_step_without_an_answer_is_refused() {
     let mut plan = begin(&[], &[]).unwrap();
-    let why = plan.learn("look", &did("")[..2]).unwrap_err().reason;
-    assert_eq!(why, "No valid response found in ReAct agent output");
+    let why = plan.learn("look", &did("")[..2]).unwrap_err();
+    assert_eq!(
+        (why.status, why.kind, why.reason.as_str()),
+        (
+            500,
+            "illegal_state_exception",
+            "No valid response found in ReAct agent output"
+        )
+    );
 }
 
 #[test]

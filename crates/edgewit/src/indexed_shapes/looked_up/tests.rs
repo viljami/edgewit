@@ -127,15 +127,12 @@ async fn a_lookup_in_the_query_of_another() {
 }
 
 #[rstest]
-#[case::no_index(by_query("none", &json!({})), "index_not_found_exception", "no such index [none]")]
-#[case::two_indices(by_query("5,6", &json!({})), "index_not_found_exception", "no such index [5,6]")]
-#[case::empty_id(json!({"index": "5", "id": "", "path": "p"}), "action_request_validation_exception", "Validation Failed: 1: id is missing;")]
+#[case::no_index(by_query("none", &json!({})), &["index_not_found_exception", "no such index [none]", "none", "_na_"])]
+#[case::two_indices(by_query("5,6", &json!({})), &["index_not_found_exception", "no such index [5,6]", "5,6", "_na_", "index_or_alias"])]
+#[case::empty_id(json!({"index": "5", "id": "", "path": "p"}), &["action_request_validation_exception", "Validation Failed: 1: id is missing;"])]
 #[tokio::test]
-async fn why_there_are_none(#[case] params: Value, #[case] kind: &str, #[case] reason: &str) {
-    assert_eq!(
-        given(params).await["_edgewit_refused"],
-        json!([kind, reason])
-    );
+async fn why_there_are_none(#[case] params: Value, #[case] why: &[&str]) {
+    assert_eq!(given(params).await["_edgewit_refused"], json!(why));
 }
 
 #[tokio::test]

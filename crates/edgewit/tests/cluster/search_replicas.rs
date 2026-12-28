@@ -219,6 +219,17 @@ async fn an_index_is_left_only_its_search_copies_and_gets_the_others_back() {
         cluster
             .wait(at, &path, |counted| counted["count"] == 12)
             .await;
+        let path = format!("/logs/_search_shards?preference={preference}");
+        let asked = cluster.get(at, &path).await;
+        for copies in asked["shards"].as_array().expect("shards") {
+            let only: Vec<&Value> = copies
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|copy| &copy["searchOnly"])
+                .collect();
+            assert_eq!(only, [preference == "_search_replica"], "{asked}");
+        }
     }
     let (_, seen) = cluster.call(at, Method::GET, "/logs/_doc/1", None).await;
     assert_eq!(seen["found"], true, "{seen}");

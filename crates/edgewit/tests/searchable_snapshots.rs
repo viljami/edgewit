@@ -31,7 +31,9 @@ fn start(dir: &Path) -> TestServer {
 async fn node() -> (TestServer, TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let server = start(dir.path());
-    let logs = json!({"settings": {"number_of_shards": 2, "refresh_interval": "7s"}, "aliases": {"all": {}}});
+    let logs = json!({"settings": {
+        "number_of_shards": 2, "refresh_interval": "7s", "replication.type": "SEGMENT",
+    }, "aliases": {"all": {}}});
     server.put("/logs").json(&logs).await.assert_status_ok();
     for id in [1, 2, 3, 3] {
         let path = format!("/logs/_doc/{id}");
@@ -82,6 +84,7 @@ async fn it_reads_as_the_index_did() {
     let shown: Value = server.get("/cold/_settings").await.json();
     let shown = &shown["cold"]["settings"]["index"];
     assert_eq!(shown["store"], json!({"type": "remote_snapshot"}));
+    assert_eq!(shown["replication"], json!({"type": "DOCUMENT"}));
     let of = &shown["searchable_snapshot"];
     assert_eq!(
         (&of["repository"], &of["snapshot_id"]["name"]),

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use edgewit_cluster::{ClusterState, state::Copies};
 use rstest::rstest;
 
-use super::{PeerRecovery, settle};
+use super::{PeerRecovery, Recoveries, settle};
 
 #[rstest]
 #[case::in_sync("n2", true)]
@@ -39,4 +39,18 @@ fn a_recovery_is_over_once_the_asking_nodes_state_says_so(
     settle(&state, &mut reported);
 
     assert_eq!(reported[0].done, done);
+}
+
+#[test]
+fn a_recovery_counts_what_its_parts_brought() {
+    let recoveries = Recoveries::default();
+    recoveries.start("uuid", 0, "n1", "n2", false);
+    recoveries.add("uuid", 0, 2, 20);
+    recoveries.add("uuid", 0, 1, 15);
+    // Another shard has none.
+    recoveries.add("uuid", 1, 5, 50);
+
+    let kept = recoveries.lock();
+    let counts: Vec<_> = kept.values().map(|one| (one.ops, one.bytes)).collect();
+    assert_eq!(counts, [(3, 35)]);
 }

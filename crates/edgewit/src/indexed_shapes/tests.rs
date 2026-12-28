@@ -24,13 +24,17 @@ fn server() -> TestServer {
            -> Response {
         let caller = headers.get("x-caller").and_then(|name| name.to_str().ok());
         let error = |status: StatusCode, kind: &str| {
-            let error = json!({"type": kind, "reason": format!("{kind} of {index}")});
+            let error = json!({
+                "type": kind, "reason": format!("{kind} of {index}"),
+                "index": index, "index_uuid": "u", "resource.type": "index_expression",
+            });
             (status, Json(json!({"error": error}))).into_response()
         };
         match (id.as_str(), caller) {
             (_, None) => (StatusCode::UNAUTHORIZED, "who?").into_response(),
             ("none", _) => (StatusCode::NOT_FOUND, Json(json!({"found": false}))).into_response(),
             ("no_index", _) => error(StatusCode::NOT_FOUND, "index_not_found_exception"),
+            ("closed", _) => error(StatusCode::BAD_REQUEST, "index_closed_exception"),
             ("secret", _) => error(StatusCode::FORBIDDEN, "security_exception"),
             ("broken", _) => error(StatusCode::INTERNAL_SERVER_ERROR, "exception"),
             _ => {
@@ -69,22 +73,18 @@ async fn a_search_is_given_the_shape(#[case] place: Value, #[case] shape: Value)
 }
 
 #[rstest]
-#[case::no_document("none", "illegal_argument_exception", "Shape with ID [none] not found")]
-#[case::no_index("no_index", "index_not_found_exception", "no such index [shapes]")]
-#[case::not_allowed("secret", "security_exception", "security_exception of shapes")]
-#[case::failed("broken", "illegal_argument_exception", "exception of shapes")]
+#[case::no_document("none", &["illegal_argument_exception", "Shape with ID [none] not found"])]
+#[case::no_index("no_index", &[
+    "index_not_found_exception", "no such index [shapes]", "shapes", "_na_", "index_expression"
+])]
+#[case::closed("closed", &["index_closed_exception", "closed", "shapes", "u"])]
+#[case::not_allowed("secret", &["security_exception", "security_exception of shapes"])]
+#[case::failed("broken", &["illegal_argument_exception", "exception of shapes"])]
 #[tokio::test]
-async fn a_search_is_given_why_there_is_no_shape(
-    #[case] id: &str,
-    #[case] kind: &str,
-    #[case] reason: &str,
-) {
+async fn a_search_is_given_why_there_is_no_shape(#[case] id: &str, #[case] why: &[&str]) {
     let body = json!({"indexed_shape": {"id": id}}).to_string();
     let filled: Value = serde_json::from_str(&sent("/_search", &body).await).unwrap();
-    assert_eq!(
-        filled["indexed_shape"]["_edgewit_refused"],
-        json!([kind, reason])
-    );
+    assert_eq!(filled["indexed_shape"]["_edgewit_refused"], json!(why));
 }
 
 #[tokio::test]

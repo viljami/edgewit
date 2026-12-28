@@ -1,7 +1,10 @@
 //! Remote-backed indices in a cluster (ADR 0142): a shard whose only node is lost for good comes back on another node
 //! with every acknowledged write.
 
-use std::path::Path;
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use http::{Method, StatusCode};
 use rstest::rstest;
@@ -161,6 +164,49 @@ async fn a_closed_index_is_restored_and_opens() {
     }
 }
 
+/// How many files in the directories of index `uuid` are under `dir`.
+fn files_of(uuid: &str, dir: &Path) -> usize {
+    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    let counts = entries.map(|entry| {
+        let path = entry.path();
+        if path.is_dir() {
+            return files_of(uuid, &path);
+        }
+        usize::from(path.to_string_lossy().contains(uuid))
+    });
+    counts.sum()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_deleted_index_leaves_the_repositories_and_the_others_stay() {
+    let cluster = Cluster::start_with(storage).await;
+    let at = cluster.logs(LOGS).await;
+    let (status, made) = cluster.call(at, Method::PUT, "/kept", Some(LOGS)).await;
+    assert_eq!(status, StatusCode::OK, "{made}");
+    let settings = cluster.get(at, "/logs,kept/_settings").await;
+    let uuid = |name: &str| {
+        let uuid = settings[name]["settings"]["index"]["uuid"].as_str();
+        uuid.expect("a uuid").to_owned()
+    };
+    let (gone, kept) = (uuid("logs"), uuid("kept"));
+    let repo = cluster.dir.path().join("repo");
+    let started = Instant::now();
+    while files_of(&gone, &repo) == 0 || files_of(&kept, &repo) == 0 {
+        assert!(started.elapsed() < super::SETTLE, "nothing was uploaded");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+
+    let (status, deleted) = cluster.call(at, Method::DELETE, "/logs", None).await;
+    assert_eq!(status, StatusCode::OK, "{deleted}");
+
+    let started = Instant::now();
+    while files_of(&gone, &repo) > 0 {
+        assert!(started.elapsed() < super::SETTLE, "the index stayed");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(files_of(&kept, &repo) > 0);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_node_that_keeps_its_indices_elsewhere_may_not_join() {
     let mut cluster = Cluster::start_with(storage).await;
@@ -169,10 +215,10 @@ async fn a_node_that_keeps_its_indices_elsewhere_may_not_join() {
     cluster.env = env;
     let log = cluster.dir.path().join(cluster.manager(0).await + ".log");
     let refused = "a non remote store node [n4] is trying to join a remote store cluster";
-    let started = std::time::Instant::now();
+    let started = Instant::now();
     while !std::fs::read_to_string(&log).unwrap().contains(refused) {
         assert!(started.elapsed() < super::SETTLE, "n4 was not refused");
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        tokio::time::sleep(Duration::from_millis(200)).await;
     }
     cluster.wait_for_nodes(0, 4).await;
     cluster.stop(other).await;
