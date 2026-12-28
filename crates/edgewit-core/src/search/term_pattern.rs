@@ -159,9 +159,7 @@ fn pattern(kind: Kind, node: &Node) -> Result<Option<String>, IndexError> {
 /// OpenSearch's `query_shard_exception` on a field that is neither `keyword` nor `text`, and for a regular expression
 /// that is too long.
 pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, IndexError> {
-    if let Kind::Regexp(_) = query.kind {
-        limits::check_regex(ctx, &query.value, "Regexp Query request")?;
-    }
+    limits::check_regexp(ctx, query)?;
     if let Some(start) = runs::starting(ctx.mappings, query) {
         return super::compile::compile(&start, ctx);
     }

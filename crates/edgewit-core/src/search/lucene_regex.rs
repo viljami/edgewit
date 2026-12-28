@@ -20,6 +20,12 @@ pub const ALL: u32 = 0xff;
 /// `~`, which Lucene 10 keeps only when asked for.
 pub const COMPLEMENT: u32 = 0x1_0000;
 
+/// The largest automaton a user regular expression may imply before it is refused as too complex, matching
+/// OpenSearch's `index.max_determinized_states` default. A large bounded repetition such as `a{2000000}` would
+/// otherwise make matching a single term cost millions of steps, so an expression past this is refused with
+/// OpenSearch's `too_complex_to_determinize_exception`.
+pub const MAX_DETERMINIZED_STATES: usize = 10_000;
+
 /// Parses OpenSearch's `flags`: names joined with `|`, in any case; empty is `ALL`.
 ///
 /// # Errors
@@ -110,6 +116,13 @@ impl Regex {
             exp,
             case_insensitive,
         })
+    }
+
+    /// A measure of how large an automaton the expression implies ([`MAX_DETERMINIZED_STATES`]). A pattern whose
+    /// measure is past that limit is refused rather than matched, because matching it would be too slow.
+    #[must_use]
+    pub fn states(&self) -> usize {
+        self.exp.states()
     }
 
     /// Whether the whole of `text` matches.
@@ -258,6 +271,29 @@ impl Regex {
 }
 
 impl Exp {
+    /// A measure of how large an automaton the expression implies, used to refuse one so large that matching a
+    /// term against it would be too slow. A repetition multiplies its inner cost by how many times it may repeat,
+    /// so nested repetitions multiply; the arithmetic saturates so that it cannot overflow.
+    fn states(&self) -> usize {
+        match self {
+            Self::Union(a, b) | Self::Concat(a, b) | Self::Intersection(a, b) => {
+                a.states().saturating_add(b.states()).saturating_add(1)
+            }
+            Self::Repeat(inner, min, max) => {
+                let times = max.unwrap_or(*min).max(*min).max(1);
+                inner.states().saturating_mul(times).saturating_add(1)
+            }
+            Self::Complement(inner) => inner.states().saturating_add(1),
+            Self::Text(chars) => chars.len().max(1),
+            Self::Class(..)
+            | Self::AnyChar
+            | Self::AnyString
+            | Self::Nothing
+            | Self::Named(_)
+            | Self::Interval(..) => 1,
+        }
+    }
+
     /// Lucene's errors that only building the automaton finds: a named automaton, which OpenSearch has none of.
     fn check(&self) -> Result<(), String> {
         match self {
