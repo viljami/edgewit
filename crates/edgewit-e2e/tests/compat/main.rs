@@ -288,6 +288,7 @@ mod script_score;
 mod scroll;
 mod search;
 mod search_as_you_type;
+mod search_backpressure;
 mod search_body;
 mod search_body_keys;
 mod search_groups;
