@@ -40,6 +40,28 @@ const NO_UNIT: &str = "failed to parse setting [{name}] with value [{value}] as 
 #[case::alerts_kept("plugins.alerting.alert_history_retention_period", "5", NO_UNIT)]
 #[case::findings_kept("plugins.alerting.finding_history_retention_period", "5", NO_UNIT)]
 #[case::comments_kept("plugins.alerting.comments_history_retention_period", "5", NO_UNIT)]
+#[case::teams("plugins.alerting.filter_by_backend_roles", "x", NOT_A_BOOLEAN)]
+#[case::strategy(
+    "plugins.alerting.filter_by_backend_roles_access_strategy",
+    "some",
+    "Setting value must be one of [[all, exact, intersect]]"
+)]
+#[case::teams_of_policies("plugins.index_management.filter_by_backend_roles", "x", NOT_A_BOOLEAN)]
+#[case::teams_of_snapshots(
+    "plugins.snapshot_management.filter_by_backend_roles",
+    "x",
+    NOT_A_BOOLEAN
+)]
+#[case::teams_of_channels(
+    "opensearch.notifications.general.filter_by_backend_roles",
+    "x",
+    NOT_A_BOOLEAN
+)]
+#[case::strategy_of_channels(
+    "opensearch.notifications.general.filter_by_backend_roles_access_strategy",
+    "some",
+    "Setting value must be one of [[all, exact, intersect]]"
+)]
 #[case::policies("plugins.index_state_management.enabled", "x", NOT_A_BOOLEAN)]
 #[case::interval(
     "plugins.index_state_management.job_interval",

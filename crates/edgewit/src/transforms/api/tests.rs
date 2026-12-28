@@ -82,7 +82,13 @@ fn an_update_keeps_the_state() {
 #[test]
 fn transforms_that_are_on_are_deleted_only_by_force() {
     let mut stored = stored();
-    let refusal = remove(&mut stored, "off,t,x", false).unwrap_err();
+    let refusal = remove(
+        &mut stored,
+        &crate::ism::teams::Keeper::default(),
+        "off,t,x",
+        false,
+    )
+    .unwrap_err();
     assert_eq!(refusal.status, 409);
     assert_eq!(
         refusal.reason,
@@ -90,7 +96,13 @@ fn transforms_that_are_on_are_deleted_only_by_force() {
     );
     assert_eq!(stored.transforms.len(), 2);
 
-    let items = remove(&mut stored, "off,t,x", true).unwrap();
+    let items = remove(
+        &mut stored,
+        &crate::ism::teams::Keeper::default(),
+        "off,t,x",
+        true,
+    )
+    .unwrap();
     let of = |item: &Value| {
         let item = &item["delete"];
         ["_id", "result", "status", "_version", "_seq_no"].map(|name| item[name].clone())

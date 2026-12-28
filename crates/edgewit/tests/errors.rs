@@ -43,9 +43,6 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::RoutingMissingException => IndexError::routing_missing("logs", "1"),
         ErrorKind::ActionRequestValidationException => IndexError::validation("no script"),
         ErrorKind::ValidationException => IndexError::of(kind, "Validation Failed: 1: x;"),
-        ErrorKind::XContentParseException | ErrorKind::JsonParseException => {
-            IndexError::of(kind, "[1:2] [UpdateRequest] unknown field [x]")
-        }
         ErrorKind::ClusterBlockException => IndexError::recovering(),
         ErrorKind::UnavailableShardsException => IndexError::shard_unavailable("logs", 1),
         ErrorKind::StatusException
@@ -78,7 +75,8 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::IndexTemplateMissingException
         | ErrorKind::InvalidIndexTemplateException
         | ErrorKind::QueryValidationException
-        | ErrorKind::IndexManagementException => IndexError::of(kind, "a problem with [t]"),
+        | ErrorKind::IndexManagementException
+        | ErrorKind::IndexManagementForbidden => IndexError::of(kind, "a problem with [t]"),
         ErrorKind::SearchPhaseExecutionException => {
             IndexError::parsing("unknown query [nope]", AT).on_shard("logs")
         }
@@ -117,7 +115,9 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::NamedObjectNotFoundException
         | ErrorKind::ClassNotFoundException
         | ErrorKind::DateTimeException
-        | ErrorKind::ZoneRulesException => IndexError::of(kind, "a reason"),
+        | ErrorKind::ZoneRulesException
+        | ErrorKind::XContentParseException
+        | ErrorKind::JsonParseException => IndexError::of(kind, "a reason"),
         ErrorKind::ChangesExpiredException => IndexError::changes_expired("logs", 0, 12),
         ErrorKind::SecurityException => IndexError::security("a sort on masked field [ssn]"),
     }
@@ -179,6 +179,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::template_missing(ErrorKind::IndexTemplateMissingException, StatusCode::NOT_FOUND)]
 #[case::invalid_template(ErrorKind::InvalidIndexTemplateException, StatusCode::BAD_REQUEST)]
 #[case::index_management(ErrorKind::IndexManagementException, StatusCode::BAD_REQUEST)]
+#[case::of_another_team(ErrorKind::IndexManagementForbidden, StatusCode::FORBIDDEN)]
 #[case::illegal_state(ErrorKind::IllegalStateException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::runtime(ErrorKind::RuntimeException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::repository(ErrorKind::RepositoryException, StatusCode::INTERNAL_SERVER_ERROR)]
