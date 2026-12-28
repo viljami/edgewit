@@ -226,11 +226,15 @@ async fn check(cluster: &Cluster, told: &Versions) {
         for (at, preference) in copies {
             let held = held(cluster, at, index, preference).await;
             let lost = lost(index, &held, told);
-            assert!(
-                lost.is_empty(),
-                "{index} {preference} of n{}: {lost:?}",
-                at + 1
-            );
+            if !lost.is_empty() {
+                let path = "/_cat/segment_replication?v";
+                let lags = cluster.try_call(at, Method::GET, path, None).await;
+                panic!(
+                    "{index} {preference} of n{}: {lost:?}\n{lags:?}\n{}",
+                    at + 1,
+                    cluster.logs_end()
+                );
+            }
             let first = first.get_or_insert_with(|| held.clone());
             assert_eq!(*first, held, "{index} {preference} of n{}", at + 1);
         }
