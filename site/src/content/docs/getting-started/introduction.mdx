@@ -53,7 +53,9 @@ Choose something else when you need:
   there. The compatibility page has [the share of each area](../../reference/compatibility/#api-parity) and
   [what is missing](../../reference/compatibility/#not-supported-yet).
 - **A server open to the internet.** Edgewit serves HTTPS and checks who signs in, but it is built and tested for
-  private networks. Keep it on one.
+  private networks. Keep it on one. If a node must be reached from an untrusted network, put a trusted reverse proxy
+  in front of it to terminate and normalize HTTP, so a client cannot slip a second request past the proxy on one
+  connection.
 
 ## Next steps
 
