@@ -153,9 +153,14 @@ async fn run(
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&axum::http::Method::POST, uri.path(), &source)?;
-    params::check(&uri, &query, PARAMS)?;
-    let pretty = render::is_pretty(&query)?;
     let wait = tasks::api::waits(&query)?;
+    // The longest a resize in the background may take is known only to one that runs there.
+    let known = PARAMS
+        .iter()
+        .copied()
+        .filter(|name| *name != "task_execution_timeout" || !wait);
+    params::check(&uri, &query, &known.collect::<Vec<_>>())?;
+    let pretty = render::is_pretty(&query)?;
     if params::boolean(&query, "copy_settings")? == Some(false) {
         let reason = "parameter [copy_settings] can not be explicitly set to [false]";
         return Err(OpenSearchError::illegal_argument(reason).into());

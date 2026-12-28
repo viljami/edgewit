@@ -1,4 +1,4 @@
-//! The `q` URL parameter of `_search` and `_count`: a `query_string` query that replaces the body's query, as in OpenSearch.
+//! The `q` URL parameter of `_search`, `_count` and the requests by query: a `query_string` query that replaces the body's query, as in OpenSearch.
 
 use axum::body::Bytes;
 use serde_json::{Map, Value};
@@ -14,13 +14,38 @@ const OPTIONS: &[(&str, &str)] = &[
     ("lenient", "lenient"),
 ];
 
+/// `q` and the parameters that shape its query.
+pub(crate) const PARAMS: &[&str] = &[
+    "q",
+    "df",
+    "default_operator",
+    "analyzer",
+    "analyze_wildcard",
+    "lenient",
+];
+
 /// Whether `param` is `q` or one of the parameters that shape its query.
-pub(super) fn is_query_param(param: &str) -> bool {
-    param == "q" || OPTIONS.iter().any(|(name, _)| *name == param)
+fn is_query_param(param: &str) -> bool {
+    PARAMS.contains(&param)
+}
+
+/// `allowed` without those of the parameters that nothing reads: what shapes `q` is known only beside it, and none of
+/// them, `q` included, where `replaced` by a body.
+pub(crate) fn known<'a>(
+    query: &[(String, String)],
+    allowed: &[&'a str],
+    replaced: bool,
+) -> Vec<&'a str> {
+    let asks = params::last(query, "q").is_some();
+    allowed
+        .iter()
+        .copied()
+        .filter(|name| !is_query_param(name) || !replaced && (asks || *name == "q"))
+        .collect()
 }
 
 /// Returns the body with its query replaced by the `q` parameter's `query_string`, or the body unchanged without `q`.
-pub(super) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, OpenSearchError> {
+pub(crate) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, OpenSearchError> {
     let Some(text) = params::last(query, "q") else {
         return Ok(body);
     };

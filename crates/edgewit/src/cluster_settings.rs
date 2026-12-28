@@ -55,7 +55,6 @@ const GET_PARAMS: &[&str] = &[
     "local",
     "cluster_manager_timeout",
     "master_timeout",
-    "timeout",
 ];
 const PUT_PARAMS: &[&str] = &[
     "flat_settings",

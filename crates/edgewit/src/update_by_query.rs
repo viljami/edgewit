@@ -39,5 +39,5 @@ pub async fn post(
 ) -> Result<Response, Response> {
     let request = (&uri, &headers);
     let state = (state, Reader::new(caller.as_deref()));
-    crate::delete_by_query::by_query(state, index, request, &query, &body, Rewrite::Update).await
+    crate::delete_by_query::by_query(state, index, request, &query, body, Rewrite::Update).await
 }

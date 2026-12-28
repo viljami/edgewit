@@ -62,6 +62,9 @@ pub(crate) fn search_type(name: Option<&str>) -> Result<bool, OpenSearchError> {
     match name {
         None | Some("query_then_fetch") => Ok(false),
         Some("dfs_query_then_fetch") => Ok(true),
+        Some(old @ ("query_and_fetch" | "dfs_query_and_fetch")) => Err(
+            OpenSearchError::illegal_argument(format!("Unsupported search type [{old}]")),
+        ),
         Some(other) => Err(OpenSearchError::illegal_argument(format!(
             "No search type for [{other}]"
         ))),
@@ -303,7 +306,7 @@ pub(crate) mod rolled_up;
 pub mod scroll;
 mod suggest_url;
 pub(crate) mod timeout;
-mod url_query;
+pub(crate) mod url_query;
 pub mod validate;
 mod waiting;
 pub(crate) mod whole;

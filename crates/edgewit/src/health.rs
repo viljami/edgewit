@@ -14,6 +14,7 @@ use axum::{
 use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError};
 use serde_json::{Value, json};
 
+use self::waits::Waits;
 use crate::{
     cluster::Cluster, error::OpenSearchError, index_options, indices::blocking, node::Node, params,
     render,
@@ -55,9 +56,8 @@ pub fn index_status(meta: &IndexMeta) -> &'static str {
     }
 }
 
-/// Handles `GET /_cluster/health`. With `wait_for_status`, waits up to `timeout` (30 s by default) for the status
-/// and answers 408 with `timed_out` when it is not reached, as OpenSearch does; `wait_for_no_relocating_shards`
-/// waits the same way until no copy is moving (ADR 0024). The other `wait_for_*` parameters are met at once.
+/// Handles `GET /_cluster/health`. Waits up to `timeout` (30 s by default) for the status, nodes and shards that the
+/// `wait_for_*` parameters name, and answers 408 with `timed_out` when one is not reached, as OpenSearch does.
 ///
 /// # Errors
 ///
@@ -110,14 +110,14 @@ async fn answer(
 ) -> Result<Response, Response> {
     params::check(uri, query, ALLOWED)?;
     let pretty = render::is_pretty(query)?;
-    let (wanted, level) = validate(query)?;
+    let level = validate(query)?;
+    let waits = Waits::parse(query)?;
     let attribute = params::last(query, "awareness_attribute");
     check_awareness(level, attribute, expr.is_some())?;
     // OpenSearch checks them and waits for a missing index all the same.
     index_options::flag(query, "ignore_unavailable")?;
     index_options::flag(query, "allow_no_indices")?;
     let expr = expr.map(|expr| crate::wildcards::hidden_by_default(query, expr));
-    let settled = params::boolean(query, "wait_for_no_relocating_shards")?.unwrap_or(false);
     let timeout = params::last(query, "timeout")
         .and_then(params::duration)
         .unwrap_or(DEFAULT_TIMEOUT);
@@ -125,9 +125,7 @@ async fn answer(
     loop {
         let (health, indices) = measure(&engine, cluster.as_ref(), expr.as_deref(), level).await?;
         // A named index that does not exist yet is waited for, as OpenSearch does.
-        let reached = indices.is_some()
-            && wanted.is_none_or(|wanted| health.status >= wanted)
-            && (!settled || health.relocating == 0);
+        let reached = indices.is_some() && waits.met(&health);
         if reached || tokio::time::Instant::now() >= deadline {
             let mut body = body(node, &health, !reached);
             if let Some(Some(indices)) = indices {
@@ -293,19 +291,8 @@ enum Level {
     Shards,
 }
 
-/// Checks the values of the accepted parameters, with OpenSearch's wording. Returns the status to wait for, and the
-/// `level`.
-fn validate(query: &[(String, String)]) -> Result<(Option<Status>, Level), OpenSearchError> {
-    let wanted = match params::last(query, "wait_for_status") {
-        None => None,
-        Some(text) => Some(Status::parse(text).ok_or_else(|| {
-            // OpenSearch reports Java's failed enum lookup of the value in upper case.
-            OpenSearchError::illegal_argument(format!(
-                "No enum constant org.opensearch.cluster.health.ClusterHealthStatus.{}",
-                text.to_uppercase()
-            ))
-        })?),
-    };
+/// Checks the values of the accepted parameters, with OpenSearch's wording. Returns the `level`.
+fn validate(query: &[(String, String)]) -> Result<Level, OpenSearchError> {
     params::time_value(query, "timeout")?;
     params::time_value(query, "cluster_manager_timeout")?;
     params::boolean(query, "local")?;
@@ -316,7 +303,7 @@ fn validate(query: &[(String, String)]) -> Result<(Option<Status>, Level), OpenS
         Some("awareness_attributes") => Level::Awareness,
         _ => Level::Cluster,
     };
-    Ok((wanted, level))
+    Ok(level)
 }
 
 /// Refuses an awareness attribute without its level, and both for the health of indices.
@@ -339,3 +326,4 @@ mod awareness;
 mod counts;
 #[cfg(test)]
 mod tests;
+mod waits;

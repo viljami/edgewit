@@ -419,7 +419,7 @@ fn missing(task_id: &str) -> IndexError {
 }
 
 /// The node and number of a task id, `<node>:<number>`; a negative number is `None`.
-pub(super) fn parse(task_id: &str) -> Result<(&str, Option<u64>), OpenSearchError> {
+pub(crate) fn parse(task_id: &str) -> Result<(&str, Option<u64>), OpenSearchError> {
     let malformed = || IndexError::illegal_argument(format!("malformed task id {task_id}"));
     let parts = task_id.split_once(':');
     let (node, number) = parts

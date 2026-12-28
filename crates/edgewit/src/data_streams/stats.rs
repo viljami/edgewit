@@ -9,13 +9,13 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, error::IndexError, units};
+use edgewit_core::{engine::Engine, error::IndexError};
 use serde_json::{Value, json};
 
 use super::Params;
 use crate::{cluster::Cluster, health::Health, indices::blocking, params, render};
 
-const PARAMS: &[&str] = &["human"];
+const PARAMS: &[&str] = &[];
 
 /// Handles `GET /_data_stream/_stats`: every data stream.
 ///
@@ -66,9 +66,7 @@ async fn answer(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    let human = params::boolean(&query, "human")?.unwrap_or(false);
-    let shown =
-        blocking(move || stats(&engine, cluster.as_deref(), names.as_deref(), human)).await?;
+    let shown = blocking(move || stats(&engine, cluster.as_deref(), names.as_deref())).await?;
     Ok(render::json(&shown, pretty))
 }
 
@@ -76,7 +74,6 @@ fn stats(
     engine: &Engine,
     cluster: Option<&Cluster>,
     names: Option<&str>,
-    human: bool,
 ) -> Result<Value, IndexError> {
     let streams = engine.catalog().streams(names)?;
     let (mut total, mut successful, mut backing, mut size) = (0, 0, 0, 0);
@@ -90,26 +87,20 @@ fn stats(
         successful += Health::of_some(engine, cluster, &stream.indices).active;
         backing += stream.indices.len();
         size += bytes;
-        let mut entry = json!({
+        let entry = json!({
             "data_stream": stream.name,
             "backing_indices": stream.indices.len(),
             "store_size_bytes": bytes,
             "maximum_timestamp": engine.latest_timestamp(stream)?,
         });
-        if human {
-            entry["store_size"] = units::bytes_text(bytes).into();
-        }
         shown.push(entry);
     }
-    let mut out = json!({
+    let out = json!({
         "_shards": {"total": total, "successful": successful, "failed": 0},
         "data_stream_count": streams.len(),
         "backing_indices": backing,
         "total_store_size_bytes": size,
         "data_streams": shown,
     });
-    if human {
-        out["total_store_size"] = units::bytes_text(size).into();
-    }
     Ok(out)
 }

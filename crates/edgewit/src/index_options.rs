@@ -18,6 +18,7 @@ use crate::{
 
 /// The parameters this module reads.
 pub(crate) const OPTIONS: &[&str] = &[
+    "ignore_throttled",
     "ignore_unavailable",
     "allow_no_indices",
     params::EXPAND_WILDCARDS,
@@ -26,6 +27,7 @@ pub(crate) const OPTIONS: &[&str] = &[
 /// The parameters of a request for index metadata. `local` changes nothing: a node always answers from its own copy
 /// of the metadata.
 pub(crate) const PARAMS: &[&str] = &[
+    "ignore_throttled",
     "ignore_unavailable",
     "allow_no_indices",
     params::EXPAND_WILDCARDS,
@@ -55,6 +57,8 @@ pub(crate) fn available(
 ) -> Result<Option<String>, OpenSearchError> {
     let allow_no_indices = flag(query, "allow_no_indices")?.unwrap_or(true);
     let ignore_unavailable = flag(query, "ignore_unavailable")?.unwrap_or(false);
+    // No index is throttled, in OpenSearch neither.
+    flag(query, "ignore_throttled")?;
     let reaches_none = |expr: &str| catalog.resolve(expr).is_ok_and(|names| names.is_empty());
     if !allow_no_indices {
         let mut globs = parts(expr).filter(|part| part.text.contains('*'));

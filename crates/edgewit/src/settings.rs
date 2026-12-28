@@ -17,7 +17,7 @@ use edgewit_core::{
     setting::flatten,
     settings::{IndexSettings, Update, defaults::missing_from},
 };
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 
 use crate::{
     cluster_settings::shape,
@@ -29,7 +29,11 @@ use crate::{
 };
 
 /// The parameters `GET /{index}/_settings` accepts beside the index options.
-const GET_PARAMS: &[&str] = &["flat_settings", "include_defaults"];
+pub(crate) const GET_PARAMS: &[&str] = &["flat_settings", "include_defaults"];
+
+/// `flat_settings` changes nothing, as there are no settings in the answer. Nor does `timeout`, which is how long the
+/// other nodes have for the change.
+const PUT_PARAMS: &[&str] = &["flat_settings", "preserve_existing", "timeout"];
 
 /// Handles `GET /{index}/_settings`: each resolved index's settings, as `GET /{index}` shows them, and with
 /// `include_defaults=true` the defaults of the settings it was not given.
@@ -102,6 +106,18 @@ pub async fn get_named_singular(
     get_named(catalog, path, uri, query).await
 }
 
+/// `shown`, an index as `GET /{index}` shows it, with its settings as `flat_settings` and `include_defaults` ask.
+pub(crate) fn as_asked(shown: &mut Value, flat: bool, with_defaults: bool) {
+    let mut all = Map::new();
+    flatten("", &shown["settings"], &mut all);
+    if flat {
+        shown["settings"] = shape(&all, flat);
+    }
+    if with_defaults {
+        shown["defaults"] = shape(&missing_from(&all), flat);
+    }
+}
+
 async fn settings(
     catalog: Arc<Catalog>,
     index: String,
@@ -165,12 +181,41 @@ pub async fn put(
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::PUT, uri.path(), &index)?;
-    params::check(&uri, &query, index_options::OPTIONS)?;
+    params::check(&uri, &query, &[PUT_PARAMS, index_options::OPTIONS].concat())?;
+    params::time_value(&query, "timeout")?;
+    let preserves = params::boolean(&query, "preserve_existing")? == Some(true);
     let pretty = render::is_pretty(&query)?;
     let update = Update::from_body(&body).map_err(OpenSearchError::from)?;
     let index = index_options::needed(engine.catalog(), &query, &index)?;
-    blocking(move || change(&engine, &index, &update, |_, _| ())).await?;
+    let how = if preserves {
+        Existing::Kept
+    } else {
+        Existing::Replaced
+    };
+    blocking(move || apply(&engine, &index, (&update, how), |_, _| ())).await?;
     Ok(render::json(&json!({ "acknowledged": true }), pretty))
+}
+
+/// What a change does with a setting that an index has already.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Existing {
+    /// The index keeps its value.
+    Kept,
+    Replaced,
+}
+
+/// [`apply`], which replaces what the indices have.
+///
+/// # Errors
+///
+/// Those of [`apply`].
+pub(crate) fn change(
+    engine: &Engine,
+    expr: &str,
+    update: &Update,
+    see: impl Fn(&IndexMeta, &IndexSettings),
+) -> Result<Vec<String>, IndexError> {
+    apply(engine, expr, (update, Existing::Replaced), see)
 }
 
 /// Applies `update` to every index `expr` resolves to, or to none, and shows each index before the change and its new
@@ -179,10 +224,10 @@ pub async fn put(
 /// # Errors
 ///
 /// Those of [`Catalog::update_resolved`] and [`Engine::check_blocking`].
-pub(crate) fn change(
+fn apply(
     engine: &Engine,
     expr: &str,
-    update: &Update,
+    (update, existing): (&Update, Existing),
     see: impl Fn(&IndexMeta, &IndexSettings),
 ) -> Result<Vec<String>, IndexError> {
     let catalog = engine.catalog();
@@ -191,7 +236,10 @@ pub(crate) fn change(
     crate::security::audit::compliance::index_settings_changed(expr, catalog, update.entries());
     catalog.update_resolved(expr, update.level(), |meta| {
         let before = meta.clone();
-        meta.update_settings(update)?;
+        match existing {
+            Existing::Kept => meta.update_settings(&update.beside(&before))?,
+            Existing::Replaced => meta.update_settings(update)?,
+        }
         see(&before, &meta.settings);
         Ok(())
     })

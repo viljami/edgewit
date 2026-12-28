@@ -17,7 +17,7 @@ use crate::{
     error::OpenSearchError,
     index_options::{Closed, available_or_none},
     indices::{blocking, reject_path},
-    params, render,
+    params, render, tasks,
 };
 
 /// The parameters both take; Edgewit has no other copies to wait for, nor a cluster manager to time out on.
@@ -83,7 +83,12 @@ pub async fn open(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     reject_path(&Method::POST, uri.path(), &index)?;
-    params::check(&uri, &query, PARAMS)?;
+    params::check(&uri, &query, &[PARAMS, &["wait_for_completion"]].concat())?;
+    if !tasks::api::waits(&query)? {
+        let reason =
+            "Edgewit answers once the index is open: [wait_for_completion] cannot be [false]";
+        return Err(OpenSearchError::illegal_argument(reason).into());
+    }
     let pretty = render::is_pretty(&query)?;
     let index = available_or_none(engine.catalog(), &query, &index, Closed::Kept)?;
     blocking(move || engine.open(&index)).await?;

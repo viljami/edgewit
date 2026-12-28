@@ -8,7 +8,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, index_stats};
+use edgewit_core::{engine::Engine, index_stats, units};
 
 use crate::{
     error::OpenSearchError,
@@ -30,6 +30,7 @@ const PARAMS: &[&str] = &[
     "allow_no_indices",
     "expand_wildcards",
     "forbid_closed_indices",
+    "timeout",
 ];
 
 /// The groups of searches that `groups` names.
@@ -47,6 +48,9 @@ async fn run(
     let metrics =
         index_stats::metrics(uri.path(), metric.as_deref()).map_err(OpenSearchError::from)?;
     params::check(&uri, &query, PARAMS)?;
+    if let Some(timeout) = params::last(&query, "timeout") {
+        units::time_value("IndicesStatsRequest.timeout", timeout).map_err(OpenSearchError::from)?;
+    }
     let index = available_or_none(engine.catalog(), &query, &index, Closed::LeftOut)?;
     let groups = groups(&query);
     answer(&uri, &query, PARAMS, move || {

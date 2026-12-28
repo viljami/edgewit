@@ -202,7 +202,7 @@ pub fn router(context: Arc<Context>) -> Router {
     let router = crate::nodes::usage::layer(router, Arc::clone(&node));
     let router = crate::guards::layer(router, engine, node);
     let router = crate::error_trace::layer(crate::manager_timeout::layer(router));
-    let router = crate::filter_path::layer(router);
+    let router = crate::params::answers(router);
     crate::opaque_id::layer(crate::metrics::layer(router))
 }
 

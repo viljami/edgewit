@@ -13,7 +13,7 @@ use axum::{
     http::{Method, Uri},
     response::Response,
 };
-use edgewit_core::{catalog::Catalog, mapping::MappingUpdate, settings::Level};
+use edgewit_core::{catalog::Catalog, error::IndexError, mapping::MappingUpdate, settings::Level};
 use serde_json::{Map, json};
 
 use crate::{
@@ -24,6 +24,9 @@ use crate::{
     params, render,
     security::{Caller, restrictions::Reader},
 };
+
+/// `timeout` changes nothing: it is how long the other nodes have for the change.
+const PUT_PARAMS: &[&str] = &["timeout", "write_index_only"];
 
 /// Handles `GET /{index}/_mapping`: each resolved index's mappings, as `GET /{index}` shows them.
 ///
@@ -112,11 +115,18 @@ pub async fn put(
     body: Bytes,
 ) -> Result<Response, Response> {
     reject_path(&Method::PUT, uri.path(), &index)?;
-    params::check(&uri, &query, index_options::OPTIONS)?;
+    params::check(&uri, &query, &[PUT_PARAMS, index_options::OPTIONS].concat())?;
+    params::time_value(&query, "timeout")?;
+    let written = params::boolean(&query, "write_index_only")? == Some(true);
     let pretty = render::is_pretty(&query)?;
     let update = MappingUpdate::from_body(&body).map_err(OpenSearchError::from)?;
     let index = index_options::needed(&catalog, &query, &index)?;
     blocking(move || {
+        let index = if written {
+            write_indices(&catalog, &index)?
+        } else {
+            index
+        };
         catalog.update_resolved(&index, Some(Level::MetadataWrite), |meta| {
             meta.mappings.check_nesting(&update)?;
             meta.merge_mappings(&update)
@@ -124,4 +134,10 @@ pub async fn put(
     })
     .await?;
     Ok(render::json(&json!({ "acknowledged": true }), pretty))
+}
+
+/// The index that a write to each name in `index` goes to, as an expression.
+fn write_indices(catalog: &Catalog, index: &str) -> Result<String, IndexError> {
+    let names = index.split(',').map(|name| catalog.write_index(name));
+    Ok(names.collect::<Result<Vec<_>, _>>()?.join(","))
 }

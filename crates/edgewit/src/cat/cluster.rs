@@ -89,7 +89,7 @@ pub async fn nodes(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    if let Some(help) = NODES.check(&uri, &query, &["full_id"])? {
+    if let Some(help) = NODES.check(&uri, &query, &["full_id", "local"])? {
         return Ok(help);
     }
     let full_id = params::boolean(&query, "full_id")?.unwrap_or(false);
@@ -186,7 +186,7 @@ pub async fn shards_all(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    if let Some(help) = SHARDS.check(&uri, &query, &["bytes"])? {
+    if let Some(help) = SHARDS.check(&uri, &query, &["local"])? {
         return Ok(help);
     }
     let every = with_hidden("_all");
@@ -220,7 +220,7 @@ pub async fn shards_some(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    if let Some(help) = SHARDS.check(&uri, &query, &["bytes"])? {
+    if let Some(help) = SHARDS.check(&uri, &query, &["local"])? {
         return Ok(help);
     }
     let copies = copies_of(engine, &node, cluster, index).await?;

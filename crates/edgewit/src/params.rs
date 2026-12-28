@@ -1,6 +1,6 @@
 //! Strict query parameters: each route accepts only its documented parameters, like OpenSearch.
 
-use axum::{extract::Query, http::Uri};
+use axum::{Router, extract::Query, http::Uri};
 use edgewit_core::{
     catalog::{States, as_sent},
     error::IndexError,
@@ -10,14 +10,26 @@ use edgewit_core::{
 
 use crate::error::OpenSearchError;
 
+mod checked;
+pub mod format;
+pub mod human;
+pub mod yaml;
+
 /// Accepted on every route.
 const GLOBAL: &[&str] = &["pretty"];
 
 /// Taken off the request before it comes to its route.
-const TAKEN: &[&str] = &["error_trace", "filter_path", "human"];
+const TAKEN: &[&str] = &["error_trace", "filter_path", "format", "human"];
 
 /// Which indices a wildcard reaches ([`crate::wildcards`]).
 pub(crate) const EXPAND_WILDCARDS: &str = "expand_wildcards";
+
+/// `router` with the parameters that shape every answer, `format` and `filter_path` after `human`.
+pub fn answers<S: Clone + Send + Sync + 'static>(router: Router<S>) -> Router<S> {
+    format::layer(crate::filter_path::layer(human::layer(checked::layer(
+        router,
+    ))))
+}
 
 /// The parameters in the query of `uri`; none when it cannot be read.
 #[must_use]

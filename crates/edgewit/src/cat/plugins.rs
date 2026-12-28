@@ -19,7 +19,7 @@ pub async fn plugins(
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    if let Some(help) = PLUGINS.check(&uri, &query, &[])? {
+    if let Some(help) = PLUGINS.check(&uri, &query, &["local"])? {
         return Ok(help);
     }
     let none: [(); 0] = [];

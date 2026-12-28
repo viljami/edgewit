@@ -36,7 +36,6 @@ type Params = Query<Vec<(String, String)>>;
 const ALLOWED: &[&str] = &[
     "allow_no_indices",
     "expand_wildcards",
-    "human",
     "ignore_unavailable",
     "verbose",
 ];
@@ -92,9 +91,7 @@ async fn answer(
 ) -> Result<Response, Response> {
     params::check(uri, query, ALLOWED)?;
     let pretty = render::is_pretty(query)?;
-    for flag in ["human", "verbose"] {
-        params::boolean(query, flag)?;
-    }
+    params::boolean(query, "verbose")?;
     let expr = available_or_none(engine.catalog(), query, expr, Closed::LeftOut)?;
     let listed = Listed::of(engine, node, cluster, expr).await?;
     let (mut total, mut shown) = (0, 0);

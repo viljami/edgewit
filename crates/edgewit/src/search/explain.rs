@@ -103,14 +103,16 @@ async fn answer(
     query: &[(String, String)],
     body: Bytes,
 ) -> Result<Response, Response> {
-    params::check(uri, query, PARAMS)?;
+    let has_body = !body.iter().all(u8::is_ascii_whitespace);
+    let known = [&["q"], &*url_query::known(query, PARAMS, has_body)].concat();
+    params::check(uri, query, &known)?;
     let pretty = render::is_pretty(query)?;
     // In a cluster the request reaches the node holding the document's shard (ADR 0091).
     // A body's query wins over `q`, as OpenSearch reads `q` only without one.
-    let body = if body.iter().all(u8::is_ascii_whitespace) {
-        url_query::apply(query, body)?
-    } else {
+    let body = if has_body {
         body
+    } else {
+        url_query::apply(query, body)?
     };
     let parsed = parse(&body).map_err(OpenSearchError::from)?;
     let engine = state.engine;

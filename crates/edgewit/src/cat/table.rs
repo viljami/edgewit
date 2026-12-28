@@ -11,14 +11,32 @@ use axum::{
 };
 use edgewit_core::{
     catalog::glob_matches,
+    error::IndexError,
     units::{TIME_UNITS, bytes_text, nanos_text},
 };
 use serde_json::{Map, Value, json};
 
 use crate::{error::OpenSearchError, params, render};
 
-/// The parameters every `_cat` API takes besides the global ones.
-const PARAMS: [&str; 5] = ["format", "h", "help", "s", "v"];
+/// The parameters every `_cat` API takes besides the global ones, also where it has no size, time or limit to write.
+const PARAMS: [&str; 12] = [
+    "bytes", "format", "h", "help", "limit", "pri", "s", "size", "time", "timeout", "ts", "v",
+];
+
+/// What OpenSearch calls the last part of the path of a table that it does not read for help.
+const NAMED: [(&str, &str); 11] = [
+    ("aliases", "alias"),
+    ("allocation", "nodes"),
+    ("count", "index"),
+    ("fielddata", "fields"),
+    ("indices", "index"),
+    ("recovery", "index"),
+    ("segment_replication", "index"),
+    ("segments", "index"),
+    ("shards", "index"),
+    ("snapshots", "repository"),
+    ("templates", "name"),
+];
 
 /// A column of a `_cat` API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -161,6 +179,24 @@ pub(super) struct Next(pub Option<String>);
 /// A column an answer shows, under the name `h` gives it.
 type Shown<'a> = (&'static Column, &'a str);
 
+/// Refuses what a request for help names besides it: nothing reads that.
+fn helped(uri: &Uri, query: &[(String, String)]) -> Result<(), OpenSearchError> {
+    let path: Vec<&str> = uri.path().trim_matches('/').split('/').collect();
+    let table = path.get(1).copied().unwrap_or_default();
+    let mut asked = query.to_vec();
+    if path.len() > 2
+        && let Some((_, name)) = NAMED.iter().find(|(named, _)| *named == table)
+    {
+        asked.push(((*name).to_owned(), String::new()));
+    }
+    let read: &[&str] = match table {
+        "indices" => &["health", "local"],
+        "tasks" => &["detailed"],
+        _ => &[],
+    };
+    params::check(uri, &asked, &[&PARAMS, read].concat())
+}
+
 impl Table {
     /// Refuses any parameter that is neither one of every `_cat` API nor in `allowed`. Answers a request for `help`.
     pub(super) fn check(
@@ -170,8 +206,12 @@ impl Table {
         allowed: &[&str],
     ) -> Result<Option<Response>, Response> {
         params::check(uri, query, &[&PARAMS, allowed].concat())?;
-        let help = params::boolean(query, "help")?.unwrap_or(false);
-        Ok(help.then(|| self.help()))
+        params::boolean(query, "local")?;
+        if params::boolean(query, "help")? != Some(true) {
+            return Ok(None);
+        }
+        helped(uri, query)?;
+        Ok(Some(self.help()))
     }
 
     /// The name, short names and description of each column.
@@ -211,7 +251,10 @@ impl Table {
         next: Option<&Next>,
     ) -> Result<Response, Response> {
         let format = format(query)?;
-        let columns = self.shown(params::last(query, "h"))?;
+        let mut columns = self.shown(params::last(query, "h"));
+        if params::boolean(query, "ts")? == Some(false) && params::last(query, "h").is_none() {
+            columns.retain(|(column, _)| !["epoch", "timestamp"].contains(&column.name));
+        }
         let keys = self.keys(params::last(query, "s"))?;
         let mut sorted: Vec<&R> = rows.iter().collect();
         if !keys.is_empty() {
@@ -222,6 +265,9 @@ impl Table {
                     .collect(),
                 keys: &keys,
             });
+        }
+        if let Some(limit) = limit(query)? {
+            sorted.truncate(limit);
         }
         let units = (params::last(query, "bytes"), params::last(query, "time"));
         let row = |row: &R| -> Vec<Option<String>> {
@@ -258,11 +304,11 @@ impl Table {
         named.or_else(|| self.columns.iter().rfind(|column| column.has_short(name)))
     }
 
-    /// The columns `h` selects, in its order: names, short names and `*` patterns. Without `h`, all but the hidden.
-    fn shown<'a>(&self, selected: Option<&'a str>) -> Result<Vec<Shown<'a>>, OpenSearchError> {
+    /// The columns `h` selects, in its order: names, short names and `*` patterns; unknown ones are left out. Without `h`, all but the hidden.
+    fn shown<'a>(&self, selected: Option<&'a str>) -> Vec<Shown<'a>> {
         let Some(selected) = selected else {
             let shown = self.columns.iter().filter(|column| !column.hidden);
-            return Ok(shown.map(|column| (column, column.name)).collect());
+            return shown.map(|column| (column, column.name)).collect();
         };
         let mut columns: Vec<Shown<'a>> = Vec::new();
         for name in list(selected) {
@@ -270,13 +316,8 @@ impl Table {
                 let matching = self.columns.iter().filter(|column| column.matches(name));
                 matching.map(|column| (column, column.name)).collect()
             } else {
-                let column = self.column(name).ok_or_else(|| {
-                    OpenSearchError::illegal_argument(format!(
-                        "Edgewit does not support _cat/{} column [{name}]",
-                        self.api
-                    ))
-                })?;
-                vec![(column, name)]
+                let column = self.column(name);
+                column.map(|column| (column, name)).into_iter().collect()
             };
             for (column, name) in found {
                 if !columns.iter().any(|(_, shown)| *shown == name) {
@@ -284,7 +325,7 @@ impl Table {
                 }
             }
         }
-        Ok(columns)
+        columns
     }
 
     /// The columns `s` sorts by, the first one first, and whether each is descending: `docs.count:desc,index:asc`.
@@ -355,19 +396,29 @@ enum Format {
     Json { pretty: bool },
 }
 
+/// `limit`: how many rows are shown at most.
+fn limit(query: &[(String, String)]) -> Result<Option<usize>, OpenSearchError> {
+    let Some(limit) = params::int(query, "limit")? else {
+        return Ok(None);
+    };
+    match usize::try_from(limit) {
+        Ok(limit) if limit > 0 => Ok(Some(limit)),
+        _ => {
+            let reason = format!("Invalid value for 'limit' [{limit}]. Must be a positive integer");
+            Err(IndexError::parse(reason).into())
+        }
+    }
+}
+
 fn format(query: &[(String, String)]) -> Result<Format, Response> {
     let pretty = render::is_pretty(query)?;
     // OpenSearch reads the format case-insensitively.
     let format = params::last(query, "format").map(str::to_ascii_lowercase);
     match format.as_deref() {
-        None | Some("text") => Ok(Format::Text {
+        Some("json") => Ok(Format::Json { pretty }),
+        _ => Ok(Format::Text {
             header: params::boolean(query, "v")?.unwrap_or(false),
         }),
-        Some("json") => Ok(Format::Json { pretty }),
-        Some(other) => Err(OpenSearchError::illegal_argument(format!(
-            "Edgewit supports format [text] and [json] for _cat APIs, got [{other}]"
-        ))
-        .into()),
     }
 }
 

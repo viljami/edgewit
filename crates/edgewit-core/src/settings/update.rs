@@ -7,7 +7,10 @@ use super::{
     IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat,
     joined, lenient, queries, sorted, storage, without_effect,
 };
-use crate::{analysis::definitions, error::IndexError, mapping::Mappings, similarity};
+use crate::{
+    analysis::definitions, catalog::IndexMeta, error::IndexError, mapping::Mappings, render,
+    similarity,
+};
 
 /// A `PUT /{index}/_settings` body.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +34,19 @@ impl Update {
     #[must_use]
     pub fn entries(&self) -> &[(String, Option<String>)] {
         &self.settings
+    }
+
+    /// What is left of the change where the settings that `index` has already stay as they are.
+    #[must_use]
+    pub fn beside(&self, index: &IndexMeta) -> Self {
+        let known = flat(&render::index(index)["settings"]);
+        let is_new = |key: &str| known.iter().all(|(has, _)| has != key);
+        let new = self.settings.iter().filter(|(key, _)| is_new(key));
+        let analysis = self.analysis.iter().filter(|(key, _)| is_new(key));
+        Self {
+            settings: new.cloned().collect(),
+            analysis: analysis.cloned().collect(),
+        }
     }
 
     /// Parses a `PUT /{index}/_settings` body: settings in plain, nested or `index.`-prefixed form, optionally

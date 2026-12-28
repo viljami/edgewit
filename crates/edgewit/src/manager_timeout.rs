@@ -44,8 +44,9 @@ pub fn layer<S: Clone + Send + Sync + 'static>(router: Router<S>) -> Router<S> {
 async fn take(mut request: Request, next: Next) -> Response {
     let path = request.uri().path();
     let kind = classify(request.method(), path);
-    if matches!(kind, Kind::Metadata | Kind::RemoteMetadata | Kind::Manager)
-        || reads_state(request.method(), path)
+    if !unknown_on(request.method(), request.uri())
+        && (matches!(kind, Kind::Metadata | Kind::RemoteMetadata | Kind::Manager)
+            || reads_state(request.method(), path))
     {
         match timeout_of(request.uri()) {
             Ok(Some(timeout)) => {
@@ -61,6 +62,21 @@ async fn take(mut request: Request, next: Next) -> Response {
         }
     }
     next.run(request).await
+}
+
+/// Whether OpenSearch does not know the parameter on the path of `uri`, though its cluster manager is asked there too.
+fn unknown_on(method: &Method, uri: &Uri) -> bool {
+    let segments: Vec<&str> = uri.path().trim_matches('/').split('/').collect();
+    match segments.as_slice() {
+        ["_data_stream", rest @ ..] => rest != ["_modify"],
+        ["_cluster", "routing", .., "weights"] => *method == Method::GET,
+        ["_cluster", "decommission", .., "_status"]
+        | ["_ingest", .., "_simulate"]
+        | ["_list", "wlm_stats", ..] => true,
+        // Younger than the old name.
+        ["_search", "pipeline", ..] => params::last(&params::pairs(uri), NAMES[1]).is_some(),
+        _ => false,
+    }
 }
 
 /// Whether the request reads the cluster state in OpenSearch, which asks the cluster manager for it.

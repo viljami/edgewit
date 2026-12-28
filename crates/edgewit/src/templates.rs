@@ -27,9 +27,9 @@ use crate::{
 pub mod simulate;
 
 /// Accepted besides `create`; `cause`, `timeout` and `cluster_manager_timeout` change nothing on one node.
-const PUT_PARAMS: &[&str] = &["create", "cause", "timeout", "cluster_manager_timeout"];
+const PUT_PARAMS: &[&str] = &["create", "cause", "cluster_manager_timeout"];
 const GET_PARAMS: &[&str] = &["flat_settings", "local", "cluster_manager_timeout"];
-const DELETE_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout"];
+const DELETE_PARAMS: &[&str] = &["cluster_manager_timeout"];
 
 type Params = Query<Vec<(String, String)>>;
 

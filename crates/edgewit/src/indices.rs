@@ -27,6 +27,7 @@ use crate::{
     index_options::{self, Closed},
     params, render,
     security::{Caller, restrictions::Reader},
+    settings::{GET_PARAMS, as_asked},
 };
 
 /// Accepted and ignored (ADR 0002): a single node has no cluster manager to wait for.
@@ -113,14 +114,20 @@ pub async fn get(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     reject_path(&Method::GET, uri.path(), &index)?;
-    params::check(&uri, &query, index_options::PARAMS)?;
+    params::check(&uri, &query, &[GET_PARAMS, index_options::PARAMS].concat())?;
     let pretty = render::is_pretty(&query)?;
+    let flat = params::boolean(&query, "flat_settings")?.unwrap_or(false);
+    let with_defaults = params::boolean(&query, "include_defaults")?.unwrap_or(false);
     let reader = Reader::new(caller.as_deref());
     let indices = index_options::metadata(catalog, reader, &query, &index).await?;
 
     let body: Map<_, _> = indices
         .iter()
-        .map(|meta| (meta.name.clone(), data_streams::index(meta)))
+        .map(|meta| {
+            let mut shown = data_streams::index(meta);
+            as_asked(&mut shown, flat, with_defaults);
+            (meta.name.clone(), shown)
+        })
         .collect();
     Ok(render::json(&body.into(), pretty))
 }
@@ -186,7 +193,7 @@ pub async fn head(
     let path = uri.path();
     if reject_path(&Method::HEAD, path, &index).is_err()
         || (path.starts_with("/_") && index != "_all")
-        || params::check(&uri, &query, index_options::PARAMS).is_err()
+        || params::check(&uri, &query, &[GET_PARAMS, index_options::PARAMS].concat()).is_err()
         || render::is_pretty(&query).is_err()
     {
         return Err(bodiless(StatusCode::BAD_REQUEST, "application/json"));
