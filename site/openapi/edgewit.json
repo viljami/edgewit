@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "25.9.0"
+    "version": "25.10.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -264,6 +264,32 @@
         "summary": "Handles `POST /_analyze`, as `GET`."
       }
     },
+    "/_blockcache/prune": {
+      "post": {
+        "description": "# Errors\n\n400 for an unrecognized parameter, a bad `timeout`, and for `nodes` none of which is a `warm` one.",
+        "operationId": "blocks",
+        "parameters": [
+          {
+            "description": "Node ids, names or patterns; every `warm` node without it.",
+            "in": "query",
+            "name": "nodes",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Each `warm` node, with `cleared: false`: no node has such a cache."
+          }
+        },
+        "summary": "Handles `POST /_blockcache/prune`."
+      }
+    },
     "/_bulk": {
       "post": {
         "description": "# Errors\n\nOpenSearch's request-level 400s (empty body, malformed or unterminated NDJSON, a missing index or id), and 503\nduring recovery. Failures of single operations are items of a 200.",
@@ -306,6 +332,50 @@
           }
         },
         "summary": "Handles `PUT /_bulk`, the same as `POST`."
+      }
+    },
+    "/_bulk/stream": {
+      "post": {
+        "description": "# Errors\n\nOpenSearch's 400 for a parameter that it refuses. A batch that is refused later is the last answer of a 200.",
+        "operationId": "post_all",
+        "requestBody": {
+          "content": {
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Action and source lines, in chunks.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The answer of `_bulk` for each batch, one after the other."
+          }
+        },
+        "summary": "Handles `POST /_bulk/stream`: each action names its index."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of `POST /_bulk/stream`.",
+        "operationId": "put_all",
+        "requestBody": {
+          "content": {
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Action and source lines, in chunks.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The answer of `_bulk` for each batch, one after the other."
+          }
+        },
+        "summary": "Handles `PUT /_bulk/stream`, the same as `POST`."
       }
     },
     "/_cache/clear": {
@@ -580,6 +650,30 @@
           }
         },
         "summary": "Handles `GET /_cat/pending_tasks`: the cluster manager's task queue ([`crate::pending_tasks`])."
+      }
+    },
+    "/_cat/pit_segments": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter or column, a wrong body and one that names no point in time, 403 when the user may\nsee these neither in the cluster nor on their indices.",
+        "operationId": "of_some",
+        "responses": {
+          "200": {
+            "description": "Each segment of each shard of the points in time in `pit_id`."
+          }
+        },
+        "summary": "Handles `GET /_cat/pit_segments`: the segments that the points in time in the body's `pit_id` hold."
+      }
+    },
+    "/_cat/pit_segments/_all": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter or column.",
+        "operationId": "of_all",
+        "responses": {
+          "200": {
+            "description": "Each segment of each shard of each open point in time."
+          }
+        },
+        "summary": "Handles `GET /_cat/pit_segments/_all`: the segments that any point in time holds."
       }
     },
     "/_cat/plugins": {
@@ -993,6 +1087,76 @@
         "summary": "Handles `PUT /_cluster/decommission/awareness/{attribute}/{value}`: takes the nodes with this value out of service.\nThe answer comes at once; `_status` tells how far it is."
       }
     },
+    "/_cluster/deployment": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The deployments, each with its state and the attributes of its nodes."
+          }
+        },
+        "summary": "Handles `GET /_cluster/deployment`: every deployment under way."
+      }
+    },
+    "/_cluster/deployment/{deployment_id}": {
+      "get": {
+        "description": "# Errors\n\n400 for an unknown parameter.",
+        "operationId": "one",
+        "parameters": [
+          {
+            "description": "The name it was started with.",
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The deployment, or no deployment."
+          }
+        },
+        "summary": "Handles `GET /_cluster/deployment/{deployment_id}`: one deployment, or none when it is not under way."
+      }
+    },
+    "/_cluster/deployment/{deployment_id}/{action}": {
+      "post": {
+        "description": "# Errors\n\n400 for another action, a drain without attributes, or one that does not go together with those under way.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "description": "A name for the deployment, without `_` in front.",
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`drain` or `finish`.",
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The deployment is under way, or over."
+          },
+          "400": {
+            "description": "Its attributes are missing, or another deployment has them."
+          }
+        },
+        "summary": "Handles `POST /_cluster/deployment/{deployment_id}/{action}`: `drain` moves the primaries off the nodes with the\n`attributes` of the body, `finish` lets them come back."
+      }
+    },
     "/_cluster/health": {
       "get": {
         "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
@@ -1205,6 +1369,29 @@
           }
         },
         "summary": "Handles `PUT /_cluster/settings`: sets the settings in `persistent` and `transient`, and removes those set to\n`null`. A refused setting changes nothing."
+      }
+    },
+    "/_cluster/settings/_describe": {
+      "get": {
+        "description": "# Errors\n\n400 for an unrecognized parameter, without a name, and for a wildcard anywhere but after a last dot.",
+        "operationId": "describe",
+        "parameters": [
+          {
+            "description": "Names of settings, and prefixes such as `search.*`.",
+            "in": "query",
+            "name": "settings",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`settings`: of each one whether it is `dynamic`, its `default` and its `validation`."
+          }
+        },
+        "summary": "Handles `GET /_cluster/settings/_describe?settings=`: a comma list of names, and of prefixes such as `search.*`. A name\nthat is no setting is left out."
       }
     },
     "/_cluster/state": {
@@ -10094,6 +10281,29 @@
         "summary": "Handles `POST /_plugins/_replication/{index}/_stop`: the follower becomes an ordinary index."
       }
     },
+    "/_plugins/_replication/{index}/_update": {
+      "put": {
+        "description": "# Errors\n\n400 outside a cluster, for an unknown setting, a bad value, one that is fixed while the index is open, and an\nindex that is not replicating; the leader's error when a setting goes back to the leader's value.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "description": "The follower index.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          }
+        },
+        "summary": "Handles `PUT /_plugins/_replication/{index}/_update`: the body's settings replace those the follower had of its\nown."
+      }
+    },
     "/_plugins/_rollup/jobs": {
       "get": {
         "description": "# Errors\n\n400 for a parameter that cannot be used.",
@@ -14279,6 +14489,34 @@
         "summary": "Handles `POST /_update_by_query/{task_id}/_rethrottle`."
       }
     },
+    "/_upgrade": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or an invalid value.",
+        "operationId": "status_of_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The size of the indices, and how much of it an older version wrote: nothing."
+          }
+        },
+        "summary": "Handles `GET /_upgrade`."
+      },
+      "post": {
+        "description": "# Errors\n\nA 400 for a bad parameter, a 503 during recovery.",
+        "operationId": "upgrade_all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The version that each index is at; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `POST /_upgrade`."
+      }
+    },
     "/_validate/query": {
       "get": {
         "description": "# Errors\n\n400 for an unrecognized parameter, and in a cluster.",
@@ -15184,6 +15422,72 @@
           }
         },
         "summary": "Handles `PUT /{index}/_bulk`, the same as `POST`."
+      }
+    },
+    "/{index}/_bulk/stream": {
+      "post": {
+        "description": "# Errors\n\nThose of `POST /_bulk/stream`.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The index for actions that name none.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Action and source lines, in chunks.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The answer of `_bulk` for each batch, one after the other."
+          }
+        },
+        "summary": "Handles `POST /{index}/_bulk/stream`: actions without `_index` write to `index`."
+      },
+      "put": {
+        "description": "# Errors\n\nThose of `POST /_bulk/stream`.",
+        "operationId": "put",
+        "parameters": [
+          {
+            "description": "The index for actions that name none.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-ndjson": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Action and source lines, in chunks.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The answer of `_bulk` for each batch, one after the other."
+          }
+        },
+        "summary": "Handles `PUT /{index}/_bulk/stream`, the same as `POST`."
       }
     },
     "/{index}/_cache/clear": {
@@ -17253,6 +17557,56 @@
           }
         },
         "summary": "Handles `POST /{index}/_update_by_query`, with the parameters of `_delete_by_query`."
+      }
+    },
+    "/{index}/_upgrade": {
+      "get": {
+        "description": "# Errors\n\nAs `/_upgrade`, and a 404 for a missing index.",
+        "operationId": "status_of_some",
+        "parameters": [
+          {
+            "description": "An index expression.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The size of the indices, and how much of it an older version wrote: nothing."
+          }
+        },
+        "summary": "Handles `GET /{index}/_upgrade`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `/_upgrade`, a 403 for an index with a block on its metadata and a 404 for a missing index.",
+        "operationId": "upgrade_some",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The version that each index is at; `_shards` counts the copies."
+          }
+        },
+        "summary": "Handles `POST /{index}/_upgrade`."
       }
     },
     "/{index}/_validate/query": {
