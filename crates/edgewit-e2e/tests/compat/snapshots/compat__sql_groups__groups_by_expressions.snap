@@ -45,7 +45,7 @@ SELECT k, sum(n) / count(*), avg(n) + 1, abs(max(n)) FROM $ GROUP BY k
 SELECT date_format(max(ts), '%Y') FROM $
   date_format(max(ts), '%Y'): keyword | [["2024"]]
 SELECT stddev(n), std(n), variance(n), var_pop(n), var_samp(f), stddev_samp(f) FROM $
-  stddev(n): double, std(n): double, variance(n): double, var_pop(n): double, var_samp(f): double, stddev_samp(f): double | [[3.006659275674582,3.006659275674582,9.04,9.04,14.729166666666666,3.8378596465564847]]
+  stddev(n): double, std(n): double, variance(n): double, var_pop(n): double, var_samp(f): double, stddev_samp(f): double | [[3.006659275674582,3.006659275674582,9.040000000000001,9.040000000000001,14.729166666666666,3.8378596465564847]]
 SELECT percentile(n, 50), percentile(f, 90) FROM $
   percentile(n, 50): integer, percentile(f, 90): double | [[2,9.0]]
 SELECT k, percentile(n, 50) FROM $ GROUP BY k

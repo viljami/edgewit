@@ -134,8 +134,8 @@ async fn the_default_image_without_any_user_stops_at_startup() {
 
     let code = container.docker("wait", &[]).await;
 
-    assert_eq!(code.trim(), "1");
     let logs = container.logs().await;
+    assert_eq!(code.trim(), "1", "{logs}");
     assert!(
         logs.contains("there is no internal user: add internal_users.yml to security.config_dir, or set OPENSEARCH_INITIAL_ADMIN_PASSWORD for the first start"),
         "{logs}"
@@ -149,8 +149,8 @@ async fn the_removed_token_stops_at_startup() {
 
     let code = container.docker("wait", &[]).await;
 
-    assert_eq!(code.trim(), "1");
     let logs = container.logs().await;
+    assert_eq!(code.trim(), "1", "{logs}");
     let removed = "EDGEWIT_AUTH_TOKEN is no longer supported: Edgewit 3.0 removed the token (auth.*); use \
                    security.enabled with internal users, as in OpenSearch (OPENSEARCH_INITIAL_ADMIN_PASSWORD creates \
                    the user admin), or DISABLE_SECURITY_PLUGIN=true. See Upgrading to 3.0";

@@ -8,7 +8,7 @@ expression: "sibling_results(\"extended_stats_bucket\").await"
     "count": 5,
     "max": 2.0,
     "min": 1.0,
-    "std_deviation": 0.4,
+    "std_deviation": 0.39999999999999997,
     "std_deviation_bounds": {
       "lower": 0.4,
       "lower_population": 0.4,
@@ -17,8 +17,8 @@ expression: "sibling_results(\"extended_stats_bucket\").await"
       "upper_population": 2.0,
       "upper_sampling": 2.094427190999916
     },
-    "std_deviation_population": 0.4,
-    "std_deviation_sampling": 0.4472135954999578,
+    "std_deviation_population": 0.39999999999999997,
+    "std_deviation_sampling": 0.44721359549995787,
     "sum": 6.0,
     "sum_of_squares": 8.0,
     "variance": 0.15999999999999998,
@@ -39,8 +39,8 @@ expression: "sibling_results(\"extended_stats_bucket\").await"
       "lower": -6.161301920630361,
       "lower_population": -6.161301920630361,
       "lower_sampling": -7.462534856222311,
-      "upper": 10.66130192063036,
-      "upper_population": 10.66130192063036,
+      "upper": 10.661301920630361,
+      "upper_population": 10.661301920630361,
       "upper_sampling": 11.96253485622231
     },
     "std_deviation_bounds_as_string": {
@@ -78,14 +78,14 @@ expression: "sibling_results(\"extended_stats_bucket\").await"
       "lower_sampling": -6.848699324175862,
       "upper": 9.535631842325486,
       "upper_population": 9.535631842325486,
-      "upper_sampling": 10.448699324175864
+      "upper_sampling": 10.448699324175863
     },
     "std_deviation_population": 3.867815921162743,
     "std_deviation_sampling": 4.324349662087931,
     "sum": 9.0,
     "sum_of_squares": 91.0,
-    "variance": 14.96,
-    "variance_population": 14.96,
+    "variance": 14.959999999999999,
+    "variance_population": 14.959999999999999,
     "variance_sampling": 18.7
   },
   "no buckets": {
@@ -128,8 +128,8 @@ expression: "sibling_results(\"extended_stats_bucket\").await"
     "std_deviation_sampling": 4.024922359499621,
     "sum": 9.0,
     "sum_of_squares": 81.0,
-    "variance": 12.96,
-    "variance_population": 12.96,
+    "variance": 12.959999999999999,
+    "variance_population": 12.959999999999999,
     "variance_sampling": 16.2
   }
 }

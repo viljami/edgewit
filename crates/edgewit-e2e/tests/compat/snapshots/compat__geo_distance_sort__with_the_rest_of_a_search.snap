@@ -46,7 +46,7 @@ expression: "sorted(\"distance-search\", &searches).await"
             "_id": "5",
             "_score": null,
             "sort": [
-              15199.240887358024,
+              15199.240887358023,
               5
             ]
           },

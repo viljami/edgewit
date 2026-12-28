@@ -1,0 +1,35 @@
+---
+source: crates/edgewit-e2e/tests/compat/named_documents.rs
+expression: "lines.join(\"\\n\\n\")"
+---
+[missing] 404 Not Found
+{
+  "index": "[missing]",
+  "index_uuid": "_na_",
+  "reason": "no such index [[missing]]",
+  "resource.id": "[missing]",
+  "resource.type": "index_expression",
+  "root_cause": {
+    "index": "[missing]",
+    "index_uuid": "_na_",
+    "reason": "no such index [[missing]]",
+    "resource.id": "[missing]",
+    "resource.type": "index_expression",
+    "type": "index_not_found_exception"
+  },
+  "type": "index_not_found_exception"
+}
+
+[closed] 400 Bad Request
+{
+  "index": "[closed]",
+  "index_uuid": "[uuid]",
+  "reason": "closed",
+  "root_cause": {
+    "index": "[closed]",
+    "index_uuid": "[uuid]",
+    "reason": "closed",
+    "type": "index_closed_exception"
+  },
+  "type": "index_closed_exception"
+}

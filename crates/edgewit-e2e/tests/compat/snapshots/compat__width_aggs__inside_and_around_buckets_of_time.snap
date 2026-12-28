@@ -292,7 +292,7 @@ expression: shown.await
         },
         {
           "change": {
-            "normalized_value": 113.52083333333331,
+            "normalized_value": 113.52083333333333,
             "value": 2724.5
           },
           "doc_count": 20,

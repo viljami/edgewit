@@ -45,7 +45,7 @@ stats distinct_count(k), dc(n), c(), count(f), values(k), list(k)
 stats distinct_count_approx(k), max(n + 1), min(upper(k))
   distinct_count_approx(k): bigint, max(n + 1): bigint, min(upper(k)): string | [[4,6,"A"]]
 stats var_pop(n), var_samp(n), stddev_pop(n), stddev_samp(n)
-  var_pop(n): double, var_samp(n): double, stddev_pop(n): double, stddev_samp(n): double | [[9.04,11.3,3.006659275674582,3.361547262794322]]
+  var_pop(n): double, var_samp(n): double, stddev_pop(n): double, stddev_samp(n): double | [[9.040000000000001,11.3,3.006659275674582,3.361547262794322]]
 stats percentile(n, 50), median(n), first(n), last(n)
   percentile(n, 50): int, median(n): int, first(n): int, last(n): int | [[2,2,1,5]]
 stats percentile(f, 90) by b
