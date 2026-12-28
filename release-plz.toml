@@ -67,11 +67,13 @@ changelog_include = [
   "edgewit-detector",
   "edgewit-encoder",
   "edgewit-find",
+  "edgewit-flow",
   "edgewit-forest",
   "edgewit-hunspell",
   "edgewit-ltr",
   "edgewit-metrics",
   "edgewit-ml",
+  "edgewit-neural-stats",
   "edgewit-notifications",
   "edgewit-objectstore",
   "edgewit-relevance",
@@ -214,10 +216,8 @@ git_only = false
 
 [[package]]
 name = "edgewit-flow"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-neural-stats"
-release = false
-git_only = false
+version_group = "edgewit"
