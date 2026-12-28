@@ -1,0 +1,70 @@
+---
+title: 'Four reports at once'
+description: 'Four heavy searches keep all processors of a small machine busy. Search backpressure in Edgewit stops them after 15 seconds of processor time, by the rules of OpenSearch.'
+date: 2026-12-28T18:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Somebody opens a report, waits, and presses the button three more times. The machine has four processors. Now nobody else gets an answer.'
+---
+
+Somebody opens a report, waits, and presses the button three more times. The report groups 200,000 orders by customer, each customer by
+article, and wants 12 lists of percentiles for each. The machine has four processors, and now it has four of these searches.
+This is what `_nodes/stats` says every five seconds:
+
+| After | Processors in use | The longest search used |
+|---|---|---|
+| 5 s | 43 % | 4.9 s |
+| 10 s | 99 % | 9.9 s |
+| 15 s | 99 % | 14.9 s |
+
+A search for a single order waits behind them, and so does the page that shows whether the shop is open.
+
+## The node says no
+
+With search backpressure on, it ends there. After 17 seconds each of the four has an answer:
+
+```json
+{ "error": { "root_cause": [ {
+  "type": "task_cancelled_exception",
+  "reason": "cancelled task with reason: cpu usage exceeded [15.6s >= 15s]"
+} ] }, "status": 500 }
+```
+
+One setting turns it on:
+
+```bash
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
+  "persistent": {"search_backpressure.mode": "enforced"}
+}'
+```
+
+The rules are those of OpenSearch, down to the 25 settings and the texts of the errors. Three things have to come together:
+
+1. **The node is short of something:** 90 % of its processors are busy, or searches hold 70 % of the memory for them, three seconds in a row.
+2. **The searches are to blame:** together they asked for at least 5 % of the memory.
+3. **This search is past a limit:** 15 seconds of processor time or 30 seconds on the clock on one node, or twice the memory of the last 100 searches.
+
+On a quiet node a search may take an hour. Nobody waits for it, so nobody has to stop it.
+
+## Look before you turn it on
+
+You do not have to guess whom it would hit. The default mode stops nothing and writes the reasons to the log:
+
+```text
+[monitor_only mode] a part of a search uses too much: cpu usage exceeded [15.6s >= 15s]
+```
+
+Leave it like that for a week. If the only lines come from the report, switch.
+
+## Three tools for a busy node
+
+| You want | Use |
+|---|---|
+| no search to run forever | [search backpressure](../../guides/sharing-a-node/#stop-searches-when-the-node-is-busy), for all searches at once |
+| the report to have a tenth of the machine, and the door the rest | [workload groups](../../guides/sharing-a-node/#make-a-group) |
+| to stop this one, now | [`_cancel`](../../guides/slow-searches/#stop-a-search) |
+
+They know of each other: a search in a group with limits answers to its group, and backpressure leaves it alone.
+
+And the report? It has a better way as well: an [asynchronous search](../../guides/long-searches/) runs once, however often somebody presses
+the button to look at it.
