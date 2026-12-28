@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [25.12.1](https://github.com/viljami/edgewit/compare/v25.12.0...v25.12.1) - 2026-12-28
+
+### Other
+
+- edgewit-flow and edgewit-neural-stats take the workspace version
+
 ## [25.12.0](https://github.com/viljami/edgewit/compare/v25.11.1...v25.12.0) - 2026-12-28
 
 ### Added
