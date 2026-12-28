@@ -131,6 +131,36 @@ async fn findings_about_the_same_address_belong_together() {
     assert_eq!(lately["findings"].as_array().map(Vec::len), Some(2));
 }
 
+/// Without a start, `GET correlations` goes five minutes back.
+#[tokio::test]
+async fn pairs_of_the_last_five_minutes_are_shown() {
+    let app = App::start().await;
+    let index = ".opensearch-sap-correlation-history-2026.01.01-1";
+    let id = json!({"type": "keyword"});
+    let mappings =
+        json!({"properties": {"timestamp": {"type": "date"}, "finding1": id, "finding2": id}});
+    app.ok(
+        &format!("PUT /{index}"),
+        Some(json!({"mappings": mappings})),
+    )
+    .await;
+    let since = std::time::SystemTime::UNIX_EPOCH.elapsed();
+    let now = since.expect("a time after 1970").as_millis();
+    for minutes in [4, 6] {
+        let pair = json!({
+            "finding1": format!("{minutes} minutes ago"),
+            "finding2": "another",
+            "timestamp": u64::try_from(now).expect("a time") - minutes * 60_000,
+        });
+        let request = format!("PUT /{index}/_doc/{minutes}?refresh=true");
+        app.ok(&request, Some(pair)).await;
+    }
+
+    let lately = app.ok("GET ~/correlations", None).await;
+    let shown = json!([{"finding1": "4 minutes ago", "finding2": "another"}]);
+    assert_eq!(lately, json!({"findings": shown}));
+}
+
 #[tokio::test]
 async fn rules_are_kept_and_found() {
     let app = App::start().await;
