@@ -90,7 +90,8 @@ curl 'localhost:9200/tickets/_mtermvectors' -H 'Content-Type: application/json' 
 }'
 ```
 
-`docs` in place of `ids` names an `_index` and other parameters for each document.
+`docs` in place of `ids` names an `_index` and other parameters for each document. A missing index is an error of its
+document alone; a closed one fails the whole request (vNEXT).
 
 ## Who may ask
 
