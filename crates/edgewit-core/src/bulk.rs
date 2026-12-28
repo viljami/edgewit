@@ -114,17 +114,16 @@ pub fn execute(
     if !engine.is_recovered() {
         return Err(IndexError::recovering());
     }
-    // Shared, not copied, by every operation on the index: its mappings can be large.
-    let mut targets: HashMap<String, Result<Arc<IndexMeta>, IndexError>> = HashMap::new();
+    let mut targets: HashMap<String, Result<Target, IndexError>> = HashMap::new();
     let mut items = Vec::with_capacity(operations.len());
     let mut streams: HashMap<String, String> = HashMap::new();
     let mut batches: HashMap<(String, u32), Batch> = HashMap::new();
     for mut operation in operations {
         let target = targets
             .entry(operation.index.clone())
-            .or_insert_with(|| resolve(engine, &operation.index).map(Arc::new));
-        if let Ok(meta) = target
-            && let Err(error) = enter(meta, &mut operation, &mut streams)
+            .or_insert_with(|| resolve(engine, &operation.index).map(Target::new));
+        if let Ok(target) = target
+            && let Err(error) = enter(&target.meta, &mut operation, &mut streams)
         {
             let id = operation.id.clone().unwrap_or_default();
             items.push(item(&operation, id, 0, Err(error)));
@@ -137,26 +136,26 @@ pub fn execute(
                 continue;
             }
         };
-        if let Ok(meta) = target
+        if let Ok(Target { meta, .. }) = target
             && let Err(error) = meta.settings.allow(&meta.name, operation.action.level())
         {
             items.push(item(&operation, id, 0, Err(error)));
             continue;
         }
-        if let Ok(meta) = target
-            && let Err(error) = map_dynamic(engine, meta, &id, &operation)
+        if let Ok(target) = target
+            && let Err(error) = map_dynamic(engine, target, &id, &operation)
         {
             items.push(item(&operation, id, 0, Err(error)));
             continue;
         }
         let routed = match target {
-            Ok(meta) => engine
-                .shard_routed(meta, &id, operation.routing.as_deref())
-                .map(|shard| (Arc::clone(meta), shard)),
+            Ok(target) => target
+                .shard(engine, &id, operation.routing.as_deref())
+                .map(|shard| (Arc::clone(&target.meta), shard, target.takes_all)),
             Err(error) => Err(error.clone()),
         };
         match routed {
-            Ok((meta, shard)) => {
+            Ok((meta, shard, takes_all)) => {
                 let copies = meta.settings.copies();
                 let payload = std::mem::replace(&mut operation.payload, Payload::None);
                 let seen = match &payload {
@@ -164,7 +163,7 @@ pub fn execute(
                     _ => None,
                 };
                 let decide = decider(
-                    Arc::clone(&meta),
+                    (Arc::clone(&meta), takes_all),
                     (id.clone(), operation.routing.clone()),
                     operation.action,
                     payload,
@@ -269,14 +268,15 @@ fn moved_away(engine: &Engine, meta: &IndexMeta, shard: &Shard, error: IndexErro
     }
 }
 
-/// Maps the fields that `operation` on document `id` adds to `meta` under `dynamic: true`, and keeps `meta` as it is then.
+/// Maps the fields that `operation` on document `id` adds to `target` under `dynamic: true`, and keeps the index as it is
+/// then.
 fn map_dynamic(
     engine: &Engine,
-    meta: &mut Arc<IndexMeta>,
+    target: &mut Target,
     id: &str,
     operation: &Operation,
 ) -> Result<(), IndexError> {
-    if !meta.mappings.may_add_fields() {
+    if !target.meta.mappings.may_add_fields() {
         return Ok(());
     }
     let mut routed = Routed::By(operation.routing.as_deref());
@@ -292,8 +292,8 @@ fn map_dynamic(
         Payload::None => Vec::new(),
     };
     for document in &documents {
-        if let Some(mapped) = engine.map_dynamic(meta, id, routed, document)? {
-            *meta = Arc::new(mapped);
+        if let Some(mapped) = engine.map_dynamic(&target.meta, id, routed, document)? {
+            *target = Target::new(mapped);
         }
     }
     Ok(())
@@ -377,14 +377,17 @@ fn item(
 
 /// The change one operation makes, decided from the document's current state.
 fn decider(
-    meta: Arc<IndexMeta>,
+    (meta, takes_all): (Arc<IndexMeta>, bool),
     (id, routing): (String, Option<String>),
     action: Action,
     payload: Payload,
     seen: Option<Seen>,
 ) -> Decide<'static> {
     Box::new(move |current| {
-        let rules = Rules::of(&meta).routed_by(routing.as_deref());
+        let rules = Rules {
+            takes_all,
+            ..Rules::of(&meta).routed_by(routing.as_deref())
+        };
         match (action, payload) {
             (Action::Delete, _) => Ok(Change::Delete),
             (Action::Update, Payload::Update(request)) => {
@@ -429,5 +432,9 @@ pub fn source_line(source: &str) -> String {
 
 mod line;
 mod parser;
+mod target;
+
+use target::Target;
+
 #[cfg(test)]
 mod tests;

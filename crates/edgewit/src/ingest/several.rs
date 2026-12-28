@@ -12,6 +12,7 @@ use super::{
     Ingest,
     apply::{ROOM, ROUNDS, Write, too_many_rounds},
     batch::{Batch, Done},
+    named::Named,
 };
 
 impl Ingest {
@@ -38,7 +39,7 @@ impl Ingest {
         let mut batch = Batch::default();
         let mut run = Together {
             ingest: self,
-            engine,
+            named: Named::on(engine),
             requested,
             room,
             models: Models::default(),
@@ -91,7 +92,7 @@ struct Waiting {
 /// The pipelines of the operations of one request.
 struct Together<'a> {
     ingest: &'a Ingest,
-    engine: &'a Engine,
+    named: Named<'a>,
     requested: Option<&'a str>,
     room: &'a mut usize,
     models: Models,
@@ -112,7 +113,7 @@ impl Together<'_> {
             pipeline: operation.pipeline.as_deref().or(self.requested),
         };
         let kept = (&mut self.models, &mut waiting.at);
-        let ran = self.ingest.attempt(self.engine, write, self.room, kept);
+        let ran = self.ingest.attempt(&self.named, write, self.room, kept);
         let place = (waiting.position, 0);
         match ran {
             None => self.waiting.push(waiting),

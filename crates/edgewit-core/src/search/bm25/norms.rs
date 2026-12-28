@@ -30,6 +30,7 @@ impl Norms {
     }
 
     /// The length of the text of `doc`; 0 without one.
+    #[inline]
     pub(super) fn first(&self, doc: DocId) -> i64 {
         let shared = self.shared.as_ref().map_or(0, |shared| shared.first(doc));
         self.places.first(doc) + shared
@@ -99,6 +100,7 @@ impl Numbers {
         }
     }
 
+    #[inline]
     fn first(&self, doc: DocId) -> i64 {
         match self {
             Self::I64(column) => column.first(doc).unwrap_or(0),

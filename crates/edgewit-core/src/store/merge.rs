@@ -4,12 +4,13 @@ use std::io;
 
 use tantivy::index::SegmentMeta;
 
-use super::Store;
+use super::{Store, ahead::Ahead};
 
 impl Store {
     /// Drops the writes since the last commit and waits for the writer's threads and merges to end, so nothing writes
     /// to the index's files any more.
     pub fn abandon(&mut self) {
+        self.ahead = Ahead::default();
         if let Some(writer) = self.writer.take()
             && let Err(err) = writer.wait_merging_threads()
         {

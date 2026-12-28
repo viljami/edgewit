@@ -18,7 +18,7 @@ use axum::{
 };
 use edgewit_cluster::{ClusterState, Member, state::ShardState};
 use edgewit_core::{alias::routing::of_document, bulk::Parser, engine::Engine};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use tokio::time::Instant;
 
 use super::{
@@ -28,7 +28,8 @@ use super::{
 use crate::{
     active_shards::WriteTimeout,
     auto_create::wanted,
-    ingest::batch::{has_failed, in_order},
+    bulk::{answer, millis},
+    ingest::batch::in_order,
     params,
     pressure::FromClient,
     render,
@@ -182,16 +183,8 @@ pub async fn run(context: &Arc<Context>, request: Request) -> Response {
     }
     let places = operations.iter().map(|operation| (operation.position, 0));
     let items = in_order(places.zip(items).collect(), &split);
-    let errors = items.iter().any(has_failed);
-    let ingest_took = ingest_took.map(|took| u64::try_from(took.as_millis()).unwrap_or(u64::MAX));
-    let mut body = json!({
-        "took": took + ingest_took.unwrap_or_default(),
-        "errors": errors,
-        "items": items,
-    });
-    if let Some(ingest_took) = ingest_took {
-        body["ingest_took"] = ingest_took.into();
-    }
+    let ingest_took = ingest_took.map(millis);
+    let body = answer(took + ingest_took.unwrap_or_default(), items, ingest_took);
     render::json(&body, pretty)
 }
 

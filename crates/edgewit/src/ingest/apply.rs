@@ -20,7 +20,7 @@ use edgewit_core::{
 use edgewit_neural_stats::usage::Usage;
 use serde_json::Value;
 
-use super::{Ingest, Stage, models::Indices};
+use super::{Ingest, Stage, models::Indices, named::Named};
 use crate::security::bodies;
 
 /// What a write does after its pipelines.
@@ -78,10 +78,11 @@ impl Ingest {
         write: Write<'_>,
         room: &mut usize,
     ) -> Result<Ran, IndexError> {
+        let named = Named::on(engine);
         let mut models = Models::default();
         let mut at = None;
         for _ in 0..ROUNDS {
-            if let Some(ran) = self.attempt(engine, write, room, (&mut models, &mut at)) {
+            if let Some(ran) = self.attempt(&named, write, room, (&mut models, &mut at)) {
                 return ran;
             }
             self.models.ask(&mut models, self.caller.as_deref());
@@ -93,7 +94,7 @@ impl Ingest {
     /// the document came.
     pub(super) fn attempt(
         &self,
-        engine: &Engine,
+        named: &Named<'_>,
         write: Write<'_>,
         room: &mut usize,
         (models, at): (&mut Models, &mut Option<String>),
@@ -102,7 +103,7 @@ impl Ingest {
             return Some(Ok((unchanged(write), false)));
         }
         let mut used = Vec::new();
-        let ran = self.run(engine, write, *room, (models, at, &mut used));
+        let ran = self.run(named, write, *room, (models, at, &mut used));
         if models.take_wait() {
             // What ran runs again.
             return None;
@@ -123,20 +124,16 @@ impl Ingest {
     /// What the pipelines of `write` leave, and the bytes that it was split into when any ran.
     fn run(
         &self,
-        engine: &Engine,
+        named: &Named<'_>,
         write: Write<'_>,
         room: usize,
         (models, at, used): (&mut Models, &mut Option<String>, &mut Vec<Usage>),
     ) -> Result<(Prepared, Option<usize>), IndexError> {
-        let settings = settings_for(engine, write.index);
-        let first = match write.pipeline {
-            Some(named) => Some(named.to_owned()),
-            None => settings
-                .as_ref()
-                .and_then(|settings| settings.default_pipeline.clone()),
-        }
-        .filter(|id| id != "_none");
-        let last = final_pipeline(settings.as_ref());
+        let engine = named.engine;
+        let own = named.by(write.index);
+        let first = write.pipeline.or(own.default.as_deref());
+        let first = first.filter(|id| *id != "_none");
+        let last = &own.last;
         if first.is_none() && last.is_none() {
             return Ok((unchanged(write), None));
         }
@@ -150,16 +147,16 @@ impl Ingest {
         env.target = Some(&indices);
         let before = env.room.bytes;
         let mut docs = Docs::Whole(document(write, at.get_or_insert_with(timestamp))?);
-        if let Some(id) = &first {
+        if let Some(id) = first {
             docs = docs.each(|doc| run(&lookup, id, doc, &mut env))?;
         }
         docs = docs.each(|doc| {
             resolve_date_math(doc)?;
             // A pipeline that moved the document to another index runs that index's final pipeline instead.
             let index = current_index(doc);
-            let moved = (index != write.index).then(|| settings_for(engine, &index));
-            let last = moved.map_or_else(|| last.clone(), |moved| final_pipeline(moved.as_ref()));
-            let Some(id) = &last else {
+            let moved = (index != write.index).then(|| named.by(&index));
+            let last = moved.as_ref().map_or(last, |moved| &moved.last);
+            let Some(id) = last else {
                 return Ok(Flow::Continue);
             };
             let mut flow = run(&lookup, id, doc, &mut env)?;
@@ -348,12 +345,6 @@ fn resolve_date_math(doc: &mut Document) -> Result<(), IndexError> {
     doc.ctx_mut()
         .insert("_index".to_owned(), Value::String(resolved));
     Ok(())
-}
-
-fn final_pipeline(settings: Option<&IndexSettings>) -> Option<String> {
-    settings
-        .and_then(|settings| settings.final_pipeline.clone())
-        .filter(|id| id != "_none")
 }
 
 /// The settings of index `name` (an index or an alias), or those a new index of that name would get from its

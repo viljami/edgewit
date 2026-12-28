@@ -227,13 +227,26 @@ async fn run(
         .with_alias_only(alias_only(query)?)
         .with_source(wanted::given_source(query).map_err(OpenSearchError::from)?);
     let (items, ingest_took) = read(&writer, parser, body).await?;
-    let errors = items.iter().any(has_failed);
-    let millis = |elapsed: Duration| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
-    let mut answer = json!({"took": millis(started.elapsed()), "errors": errors, "items": items});
-    if let Some(ingest_took) = ingest_took {
-        answer["ingest_took"] = millis(ingest_took).into();
-    }
+    let answer = answer(millis(started.elapsed()), items, ingest_took.map(millis));
     Ok(render::json(&answer, pretty))
+}
+
+pub(crate) fn millis(elapsed: Duration) -> u64 {
+    u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+}
+
+/// The answer to a request that took `took` milliseconds, and its pipelines `ingest_took` when any ran.
+pub(crate) fn answer(took: u64, items: Vec<Value>, ingest_took: Option<u64>) -> Value {
+    let errors = items.iter().any(has_failed);
+    // Not with `json!`, which copies the items.
+    let mut answer = Map::new();
+    answer.insert("took".into(), took.into());
+    answer.insert("errors".into(), errors.into());
+    answer.insert("items".into(), items.into());
+    if let Some(ingest_took) = ingest_took {
+        answer.insert("ingest_took".into(), ingest_took.into());
+    }
+    Value::Object(answer)
 }
 
 /// What a bulk request writes with.

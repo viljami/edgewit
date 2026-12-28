@@ -29,8 +29,8 @@ use tantivy::{
 };
 
 use crate::{
-    fields::{self, Indexed, SEQ_NO},
-    kept_order::{self, Place},
+    fields::{self, SEQ_NO},
+    kept_order,
     mapping::Mappings,
     search::{
         column::{ColumnQuery, Num, Test},
@@ -41,6 +41,7 @@ use crate::{
 /// The JSON field of mapped values.
 pub const FIELDS: &str = "_fields";
 
+use ahead::Ahead;
 use files::Files;
 use queue::{Queue, Queued};
 pub use segments::CommitPoint;
@@ -84,6 +85,8 @@ pub struct Store {
     writer: Option<IndexWriter<Queued>>,
     /// The documents the writer has not taken yet.
     queue: Arc<Queue>,
+    /// The writes that the writer does not know of yet.
+    ahead: Ahead,
     /// The writer's memory budget in bytes.
     memory: usize,
     reader: IndexReader,
@@ -214,6 +217,7 @@ impl Store {
             index,
             writer: None,
             queue: Arc::default(),
+            ahead: Ahead::default(),
             memory,
             reader,
             id,
@@ -269,74 +273,6 @@ impl Store {
         }
     }
 
-    /// Replaces document `id` with `doc` in the next commit.
-    ///
-    /// # Errors
-    ///
-    /// Any tantivy failure.
-    pub fn put(
-        &mut self,
-        id: &str,
-        doc: &StoredDoc,
-        values: &[(String, Indexed)],
-    ) -> io::Result<()> {
-        let term = self.term(id);
-        self.writer()?.delete_term(term);
-        self.add(id, doc, values)
-    }
-
-    /// Adds document `id` in the next commit, without deleting an older one: for an id no document has (ADR 0083).
-    ///
-    /// # Errors
-    ///
-    /// Any tantivy failure.
-    pub fn add(
-        &mut self,
-        id: &str,
-        doc: &StoredDoc,
-        values: &[(String, Indexed)],
-    ) -> io::Result<()> {
-        let mut document = TantivyDocument::new();
-        document.add_text(self.id, id);
-        document.add_bytes(self.source, doc.source.as_bytes());
-        // The schema is fixed per index, so the routing is a second value of `_source` (ADR 0097): no rebuild.
-        if let Some(routing) = &doc.routing {
-            document.add_bytes(self.source, routing.as_bytes());
-            let value = (
-                fields::ROUTING.to_owned(),
-                Indexed::Keyword(routing.clone()),
-            );
-            memory::add_values(&mut document, &self.schema_fields(), &[value]);
-        }
-        document.add_u64(self.version, doc.version);
-        document.add_u64(self.seq_no, doc.seq_no);
-        memory::add_values(&mut document, &self.schema_fields(), values);
-        if let Some(field) = self.order {
-            match kept_order::place(&self.kept, values) {
-                Place::Number(place) => document.add_u64(field, place),
-                Place::Bytes(place) => document.add_bytes(field, &place),
-            }
-        }
-        let size = id.len() + doc.source.len() + queue::size(values);
-        self.writer()?;
-        let queued = self.queue.enter(document, size, self.memory);
-        self.writer()?
-            .add_document(queued)
-            .map(drop)
-            .map_err(io::Error::other)
-    }
-
-    /// Removes document `id` in the next commit.
-    ///
-    /// # Errors
-    ///
-    /// When the writer cannot be created.
-    pub fn remove(&mut self, id: &str) -> io::Result<()> {
-        let term = self.term(id);
-        self.writer()?.delete_term(term);
-        Ok(())
-    }
-
     /// Deletes, in the next commit, every document whose values at `field` (a `_fields` date path) are all before
     /// `cutoff_ms` (ADR 0012). Returns how many there are; with none, no writer is opened, so nothing is committed.
     /// A segment left without documents is dropped at the commit, without a merge.
@@ -374,6 +310,7 @@ impl Store {
             .search(&query, &Count)
             .map_err(io::Error::other)?;
         if expired > 0 {
+            self.send()?;
             self.writer()?
                 .delete_query(Box::new(query))
                 .map_err(io::Error::other)?;
@@ -392,6 +329,7 @@ impl Store {
             return Ok(());
         };
         self.lost = true;
+        self.ahead.send(&writer)?;
         let payload = serde_json::to_string(&Payload { next_seq_no }).map_err(io::Error::other)?;
         let mut prepared = writer.prepare_commit().map_err(io::Error::other)?;
         prepared.set_payload(&payload);
@@ -468,6 +406,7 @@ impl std::fmt::Debug for Store {
     }
 }
 
+mod ahead;
 mod columns;
 mod export;
 mod feed;

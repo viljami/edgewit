@@ -23,6 +23,29 @@ const VALUE: usize = 128;
 /// How many fields an unmapped text becomes: a `text` with a `keyword`.
 const NEW: usize = 2;
 
+/// The most times that `mappings` index a value besides once.
+#[must_use]
+pub fn most(mappings: &Mappings) -> usize {
+    fn of(mappings: &Mappings, properties: &Properties, path: &str) -> usize {
+        let fields = properties.iter().map(|(name, field)| {
+            let full = join(path, name);
+            match field {
+                FieldType::Object(inner) => of(mappings, inner, &full),
+                leaf => copies(mappings, leaf, &full),
+            }
+        });
+        fields.max().unwrap_or_default()
+    }
+    of(mappings, &mappings.properties, "")
+}
+
+/// Whether a mapping that indexes no value more than `most` times besides once takes any document, so that [`check`] need
+/// not count.
+#[must_use]
+pub fn takes_all(most: usize) -> bool {
+    most <= TIMES
+}
+
 /// Refuses `document` when `mappings` make too much of it.
 ///
 /// # Errors
@@ -99,17 +122,22 @@ impl Count<'_> {
         if let Some(copies) = self.copies.get(&path) {
             return *copies;
         }
-        let targets = self.mappings.copied_to(&path).map(|target| {
-            let field = fields::whole(&self.mappings.properties, target);
-            field.map_or(NEW, |field| 1 + more(self.mappings, field, target))
-        });
-        let copies = targets.sum::<usize>() + more(self.mappings, field, &path);
+        let copies = copies(self.mappings, field, &path);
         self.copies.insert(path, copies);
         copies
     }
 }
 
-/// How often a value of `field` at `path` is indexed besides once.
+/// How often a value of `field` at `path` is indexed besides once, its copies included.
+fn copies(mappings: &Mappings, field: &FieldType, path: &str) -> usize {
+    let targets = mappings.copied_to(path).map(|target| {
+        let field = fields::whole(&mappings.properties, target);
+        field.map_or(NEW, |field| 1 + more(mappings, field, target))
+    });
+    targets.sum::<usize>() + more(mappings, field, path)
+}
+
+/// How often `field` itself, at `path`, indexes a value besides once.
 fn more(mappings: &Mappings, field: &FieldType, path: &str) -> usize {
     let own = match field.main() {
         // The starts of a run are longer together than any word of it.
