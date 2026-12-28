@@ -266,6 +266,9 @@ each search under an `edgewit-core::meter::Meter`, which `stop` and `breaker` fe
 `rules` serves `_rules`. A search without the header is put in a group by them: `admission::joined` gets the indices as the request
 names them, and `edgewit-workload::matching` finds the group.
 
+`pressure` is search backpressure (ADR 0449): it looks once a second at the parts in `jobs` and the whole searches that
+`admission::Joined::list` enters, and stops those that `edgewit-workload::pressure` finds too expensive for a busy node.
+
 ### Top searches (ADR 0412)
 
 `crates/edgewit::insights` serves `_insights/top_queries` (`api`, and `between` for the other nodes). A search runs through
