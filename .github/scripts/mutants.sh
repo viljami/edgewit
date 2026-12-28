@@ -49,8 +49,9 @@ files() {
 pass() {
   local scope=$1 out=$2 time=$3 status=0
   shift 3
-  # `timeout` runs programs, not functions, so it runs this script.
-  timeout --signal INT --kill-after 60 "$time" "$0" pass "$scope" \
+  # `timeout` runs programs, not functions, so it runs this script. Without `--kill-after`: Ubuntu 26.04's `timeout`
+  # (uutils) then answers 137 instead of 124 even when the program stopped at the first signal.
+  timeout --signal INT "$time" "$0" pass "$scope" \
     --shuffle --sharding round-robin --output "$out" "$@" || status=$?
   case $status in
     0 | 2 | 3) ;; # all caught, some missed, some timed out
