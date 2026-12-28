@@ -30,3 +30,17 @@ fn gsub_refuses_a_pattern_that_does_not_compile() {
             .starts_with("[pattern] Invalid regex pattern.")
     );
 }
+
+#[test]
+fn gsub_refuses_a_replacement_that_grows_a_value_past_the_limit() {
+    // A short input with a long replacement over many matches would otherwise build an unbounded string and
+    // exhaust memory, so an over-limit gsub must be refused rather than grown.
+    let input = "a".repeat(80);
+    let replacement = "X".repeat(1_000_000); // overshoots the 64 MiB cap without landing on it exactly
+    let reason = run(
+        &json!({"gsub": {"field": "a", "pattern": "a", "replacement": replacement}}),
+        &json!({"a": input}),
+    )
+    .expect_err("an over-limit gsub must be refused, not grown without bound");
+    assert!(reason.contains("67108864"), "{reason}");
+}
