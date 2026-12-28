@@ -35,7 +35,7 @@ const PUT_PARAMS: &[&str] = &[
     "master_timeout",
 ];
 const DELETE_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout", "master_timeout"];
-const GET_PARAMS: &[&str] = &["local", "cluster_manager_timeout", "master_timeout"];
+const GET_PARAMS: &[&str] = &["local"];
 
 type Params = Query<Vec<(String, String)>>;
 

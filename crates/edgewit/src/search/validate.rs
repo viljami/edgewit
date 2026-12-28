@@ -148,12 +148,7 @@ async fn answer(
 ) -> Result<Response, Response> {
     // With a body, OpenSearch reads no `q` parameters, so it refuses them as unrecognized.
     let has_body = !body.iter().all(u8::is_ascii_whitespace);
-    let allowed: Vec<&str> = PARAMS
-        .iter()
-        .copied()
-        .filter(|param| !has_body || !url_query::is_query_param(param))
-        .collect();
-    params::check(uri, query, &allowed)?;
+    params::check(uri, query, &url_query::known(query, PARAMS, has_body))?;
     let pretty = render::is_pretty(query)?;
     let explain = params::boolean(query, "explain")?.unwrap_or(false);
     let all_shards = params::boolean(query, "all_shards")?.unwrap_or(false);

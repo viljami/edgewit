@@ -22,10 +22,12 @@ use serde_json::{Value, json};
 
 use crate::{
     error::OpenSearchError,
+    index_options::{self, Closed, available_or_none},
     indices::reject_path,
     params,
     preference::Preference,
     render,
+    search::{search_type, url_query},
     security::{
         Caller,
         restrictions::{self, Reader},
@@ -46,9 +48,22 @@ const PARAMS: &[&str] = &[
     "wait_for_active_shards",
     "wait_for_completion",
     "timeout",
-    "expand_wildcards",
     "routing",
     "preference",
+    "size",
+];
+
+/// The parameters of a search that OpenSearch takes here too, where they change nothing: what they shape is not in the
+/// answer. `from`, and `request_cache` when it is on, are known and refused.
+const OF_A_SEARCH: &[&str] = &[
+    "_source",
+    "_source_excludes",
+    "_source_includes",
+    "from",
+    "request_cache",
+    "search_type",
+    "stats",
+    "version",
 ];
 
 /// Handles `POST /{index}/_delete_by_query`.
@@ -77,10 +92,40 @@ pub async fn post(
         index,
         (&uri, &headers),
         &query,
-        &body,
+        body,
         Rewrite::Delete,
     )
     .await
+}
+
+/// Refuses the parameters that a request by query does not take, and the flags that are none.
+fn check(uri: &Uri, query: &[(String, String)]) -> Result<(), OpenSearchError> {
+    let known = [
+        PARAMS,
+        OF_A_SEARCH,
+        index_options::OPTIONS,
+        url_query::PARAMS,
+    ]
+    .concat();
+    params::check(uri, query, &url_query::known(query, &known, false))?;
+    params::boolean(query, "version")?;
+    search_type(params::last(query, "search_type"))?;
+    let from = params::int(query, "from")?;
+    let mut failures = Vec::new();
+    if from.is_some_and(|from| from > 0) {
+        failures.push("using [from] is not allowed in a scroll context".to_owned());
+    }
+    if params::boolean(query, "request_cache")? == Some(true) {
+        failures.push("[request_cache] cannot be used in a scroll context".to_owned());
+    }
+    if from.is_some() {
+        failures.push("from is not supported in this context".to_owned());
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(IndexError::validations(&failures).into())
+    }
 }
 
 /// Runs a delete or update by query on this node's primaries, as a task (ADR 0041), of the documents `reader` may see
@@ -90,11 +135,11 @@ pub(crate) async fn by_query(
     index: String,
     (uri, headers): (&Uri, &HeaderMap),
     query: &[(String, String)],
-    body: &[u8],
+    body: Bytes,
     rewrite: Rewrite,
 ) -> Result<Response, Response> {
     reject_path(&Method::POST, uri.path(), &index)?;
-    params::check(uri, query, PARAMS)?;
+    check(uri, query)?;
     let pretty = render::is_pretty(query)?;
     let refresh = params::boolean(query, "refresh")?.unwrap_or(false);
     let wait = tasks::api::waits(query)?;
@@ -103,7 +148,9 @@ pub(crate) async fn by_query(
         .only();
     let rate = rethrottle::check(query)?;
     let started = Instant::now();
-    let request = parse(query, body, rewrite)?;
+    let body = url_query::apply(query, body)?;
+    let request = parse(query, &body, rewrite)?;
+    let index = available_or_none(state.engine.catalog(), query, &index, Closed::LeftOut)?;
     let task = match rewrite {
         Rewrite::Delete => (
             "indices:data/write/delete/byquery",
@@ -170,7 +217,7 @@ fn parse(
             )));
         }
     };
-    let mut max_docs = params::int(query, "max_docs")?.map(i64::from);
+    let mut max_docs = max_docs(query)?;
     // An update by query without a body updates every document.
     let body = if rewrite == Rewrite::Update && body.iter().all(u8::is_ascii_whitespace) {
         b"{}".as_slice()
@@ -217,6 +264,17 @@ fn parse(
         batch: batch(query)?,
         proceed,
     })
+}
+
+/// `max_docs`, which `size` is the old name of.
+fn max_docs(query: &[(String, String)]) -> Result<Option<i64>, OpenSearchError> {
+    let (now, before) = (params::int(query, "max_docs")?, params::int(query, "size")?);
+    match (now, before) {
+        (Some(now), Some(before)) if now != before => Err(OpenSearchError::illegal_argument(
+            format!("[max_docs] set to two different values [{before}] and [{now}]"),
+        )),
+        _ => Ok(now.or(before).map(i64::from)),
+    }
 }
 
 /// `scroll_size`: how many documents a batch has at most.

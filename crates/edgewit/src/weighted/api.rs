@@ -20,7 +20,7 @@ use super::{SINCE, Weights, body, unsupported};
 use crate::{cluster::Cluster, error::OpenSearchError, node::Node, params, render};
 
 const PARAMS: &[&str] = &["timeout", "cluster_manager_timeout", "master_timeout"];
-const GET_PARAMS: &[&str] = &["local", "cluster_manager_timeout", "master_timeout"];
+const GET_PARAMS: &[&str] = &["local"];
 
 type Params = Query<Vec<(String, String)>>;
 

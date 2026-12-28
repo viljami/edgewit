@@ -135,7 +135,7 @@ async fn run(
     let allowed = if body.is_empty() { PARAMS } else { BODY_PARAMS };
     params::check(&uri, &query, allowed)?;
     let pretty = render::is_pretty(&query)?;
-    params::boolean(&query, "create")?;
+    let create = params::boolean(&query, "create")?.unwrap_or(false);
     let kind = kind.to_owned();
     let found = blocking(move || {
         let given = if body.is_empty() {
@@ -146,6 +146,10 @@ async fn run(
                 None => format!("{kind}_{}", id::generate()?.to_lowercase()),
             };
             let template = template::parse(&name, &body)?;
+            if create && engine.templates().get(Some(&name)).is_ok() {
+                let reason = format!("index template [{name}] already exists");
+                return Err(IndexError::illegal_argument(reason));
+            }
             validate(&engine, &name, &template)?;
             Some((name, template))
         };

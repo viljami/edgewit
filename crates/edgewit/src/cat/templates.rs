@@ -57,7 +57,7 @@ async fn templates(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    if let Some(help) = TEMPLATES.check(uri, query, &[])? {
+    if let Some(help) = TEMPLATES.check(uri, query, &["local"])? {
         return Ok(help);
     }
     let rows = blocking(move || rows(&engine)).await?;

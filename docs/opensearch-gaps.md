@@ -37,8 +37,9 @@ templates and `_scripts`. Done in 14.1.0 (ADR 0222): `_source/{id}`, `_search_sh
 `DELETE /_tasks/{id}`. Done in 25.4.0 (ADR 0397): `_nodes/usage`, `_nodes/hot_threads`, `_nodes/reload_secure_settings`, `_list` and
 `_plugins/_refresh_search_analyzers`. Done in 25.5.0: `_data_stream/_modify` (ADR 0400), `_dangling`, `_filecache/prune` and the snapshot
 status of some indices (ADR 0401). Done in 25.11.0: `_bulk/stream` (ADR 0403), `_upgrade`, `_cat/pit_segments`, `_cluster/settings/_describe`,
-`_blockcache/prune` (ADR 0404), deployments (`_cluster/deployment`, ADR 0405) and `_plugins/_replication/{index}/_update` (ADR 0406). Still
-missing:
+`_blockcache/prune` (ADR 0404), deployments (`_cluster/deployment`, ADR 0405) and `_plugins/_replication/{index}/_update` (ADR 0406). Done in
+vNEXT (ADR 0419, ADR 0443): `human`, YAML answers, and the other URL parameters of OpenSearch's own list, whose values are checked as OpenSearch
+does. `_cluster/health` waits for nodes and copies. Still missing:
 
 | Missing | Note |
 |---|---|

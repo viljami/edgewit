@@ -18,19 +18,14 @@ use crate::{
     params, render,
 };
 
-const PUT_PARAMS: &[&str] = &[
-    "create",
-    "timeout",
-    "cluster_manager_timeout",
-    "master_timeout",
-];
+const PUT_PARAMS: &[&str] = &["create", "cluster_manager_timeout", "master_timeout"];
 const GET_PARAMS: &[&str] = &[
     "flat_settings",
     "local",
     "cluster_manager_timeout",
     "master_timeout",
 ];
-const DELETE_PARAMS: &[&str] = &["timeout", "cluster_manager_timeout", "master_timeout"];
+const DELETE_PARAMS: &[&str] = &["cluster_manager_timeout", "master_timeout"];
 
 type Params = Query<Vec<(String, String)>>;
 

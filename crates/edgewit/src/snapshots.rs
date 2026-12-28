@@ -72,7 +72,8 @@ async fn repositories(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    params::check(uri, query, REPOSITORY_PARAMS)?;
+    let known = ["cluster_manager_timeout", "master_timeout", "local"];
+    params::check(uri, query, &known)?;
     let pretty = render::is_pretty(query)?;
     let found = blocking(move || {
         let all = engine.repositories().all()?;

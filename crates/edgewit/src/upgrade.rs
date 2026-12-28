@@ -9,7 +9,7 @@ use axum::{
     http::{Method, Uri},
     response::Response,
 };
-use edgewit_core::{engine::Engine, settings::Level, units};
+use edgewit_core::{engine::Engine, settings::Level};
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -111,9 +111,8 @@ async fn status(
     expr: &str,
     (uri, query): (&Uri, &[(String, String)]),
 ) -> Result<Response, Response> {
-    params::check(uri, query, &[&["human"], index_options::OPTIONS].concat())?;
+    params::check(uri, query, index_options::OPTIONS)?;
     let pretty = render::is_pretty(query)?;
-    let human = params::boolean(query, "human")?.unwrap_or(false);
     let expr = available_or_none(engine.catalog(), query, expr, Closed::LeftOut)?;
     let listed = Listed::of(engine, node, cluster, expr).await?;
     let mut total = 0;
@@ -122,28 +121,20 @@ async fn status(
         let segments = listed.copies(meta).filter_map(|(_, segments)| segments);
         let bytes = segments.flatten().map(|segment| segment.bytes).sum();
         total += bytes;
-        indices.insert(meta.name.clone(), sizes(bytes, human));
+        indices.insert(meta.name.clone(), sizes(bytes));
     }
-    let mut body = sizes(total, human);
+    let mut body = sizes(total);
     body["indices"] = indices.into();
     Ok(render::json(&body, pretty))
 }
 
 /// `bytes` of which none needs an upgrade.
-fn sizes(bytes: u64, human: bool) -> Value {
-    let sizes = [
-        ("size", bytes),
-        ("size_to_upgrade", 0),
-        ("size_to_upgrade_ancient", 0),
-    ];
-    let mut shown = Map::new();
-    for (name, bytes) in sizes {
-        if human {
-            shown.insert(name.to_owned(), units::bytes_text(bytes).into());
-        }
-        shown.insert(format!("{name}_in_bytes"), json!(bytes));
-    }
-    shown.into()
+fn sizes(bytes: u64) -> Value {
+    json!({
+        "size_in_bytes": bytes,
+        "size_to_upgrade_in_bytes": 0,
+        "size_to_upgrade_ancient_in_bytes": 0,
+    })
 }
 
 async fn upgrade(
@@ -155,11 +146,9 @@ async fn upgrade(
     if let Some(index) = &index {
         reject_path(&Method::POST, uri.path(), index)?;
     }
-    let allowed = [&["human", "only_ancient_segments"], index_options::OPTIONS].concat();
+    let allowed = [&["only_ancient_segments"], index_options::OPTIONS].concat();
     params::check(uri, query, &allowed)?;
-    for flag in ["human", "only_ancient_segments"] {
-        params::boolean(query, flag)?;
-    }
+    params::boolean(query, "only_ancient_segments")?;
     let pretty = render::is_pretty(query)?;
     let expr = index.as_deref().unwrap_or("_all");
     let expr = available_or_none(engine.catalog(), query, expr, Closed::LeftOut)?;

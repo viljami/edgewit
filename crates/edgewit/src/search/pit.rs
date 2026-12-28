@@ -187,8 +187,10 @@ pub(super) async fn search_in(
 )]
 pub async fn list(
     State(contexts): State<Arc<Contexts>>,
+    uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
+    params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
     let pits: Vec<Value> = contexts
         .pits()
@@ -280,8 +282,10 @@ pub async fn delete(
 )]
 pub async fn delete_all(
     State(held): State<Holders>,
+    uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
+    params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
     let mut pits = Vec::new();
     for (id, context) in held.contexts.remove_all(false, None) {

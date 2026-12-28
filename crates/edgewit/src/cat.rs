@@ -38,6 +38,7 @@ use crate::{
     health::Health,
     index_options::{self, Closed},
     indices::blocking,
+    params,
 };
 
 /// Handles `GET /_cat/indices`: every index.
@@ -92,6 +93,21 @@ struct Row {
     health: Option<&'static str>,
 }
 
+/// What a list of indices takes beside the index options. Every segment is loaded, so `include_unloaded_segments`
+/// changes nothing.
+const LISTED: &[&str] = &["health", "include_unloaded_segments"];
+
+/// The health that `name` names, in any case.
+fn health(name: &str) -> Result<&'static str, OpenSearchError> {
+    let known = ["green", "yellow", "red"];
+    let health = known
+        .into_iter()
+        .find(|health| health.eq_ignore_ascii_case(name));
+    health.ok_or_else(|| {
+        OpenSearchError::illegal_argument(format!("unknown cluster health status [{name}]"))
+    })
+}
+
 async fn indices(
     engine: Arc<Engine>,
     cluster: Option<Arc<Cluster>>,
@@ -99,11 +115,16 @@ async fn indices(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    if let Some(help) = INDICES.check(uri, query, &[index_options::OPTIONS, &["bytes"]].concat())? {
+    if let Some(help) = INDICES.check(uri, query, &[index_options::PARAMS, LISTED].concat())? {
         return Ok(help);
     }
+    params::boolean(query, "include_unloaded_segments")?;
+    let health = params::last(query, "health").map(health).transpose()?;
     let expr = index_options::available_or_none(engine.catalog(), query, &expr, Closed::Kept)?;
-    let indices = rows_of(engine, cluster, expr).await?;
+    let mut indices = rows_of(engine, cluster, expr).await?;
+    if let Some(health) = health {
+        indices.retain(|row| shown_health(row) == health);
+    }
     INDICES.answer(query, &indices, cell)
 }
 
@@ -234,6 +255,11 @@ fn row(
     }))
 }
 
+fn shown_health(row: &Row) -> &'static str {
+    row.health
+        .unwrap_or_else(|| crate::health::index_status(&row.meta))
+}
+
 /// One cell. An index has its primaries assigned; it is yellow when it asks for replicas, which one node cannot
 /// assign (ADR 0019). A closed index shows no counts or sizes.
 fn cell(row: &Row, column: &str) -> Option<Cell> {
@@ -242,10 +268,7 @@ fn cell(row: &Row, column: &str) -> Option<Cell> {
     } = row;
     let closed = meta.closed;
     Some(match column {
-        "health" => row
-            .health
-            .unwrap_or_else(|| crate::health::index_status(meta))
-            .into(),
+        "health" => shown_health(row).into(),
         "status" if closed => "close".into(),
         "status" => "open".into(),
         "index" => meta.name.as_str().into(),

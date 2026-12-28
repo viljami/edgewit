@@ -71,14 +71,7 @@ async fn recovery(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    let accepted = [
-        "active_only",
-        "bytes",
-        "detailed",
-        "time",
-        "cluster_manager_timeout",
-        "master_timeout",
-    ];
+    let accepted = ["active_only", "bytes", "detailed", "time"];
     if let Some(help) = RECOVERY.check(uri, query, &accepted)? {
         return Ok(help);
     }

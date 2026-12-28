@@ -67,26 +67,34 @@ impl Wanted {
     }
 }
 
+/// The copies that a `wait_for_active_shards` of `value` waits for; none for `all`.
+///
+/// # Errors
+///
+/// A 400 when it is neither `all` nor a count.
+pub(crate) fn copies(value: &str) -> Result<Option<u64>, OpenSearchError> {
+    if value == "all" {
+        return Ok(None);
+    }
+    let count: i32 = value.parse().map_err(|_| {
+        IndexError::illegal_argument(format!("cannot parse ActiveShardCount[{value}]"))
+            .with_caused_by(IndexError::number_format(value))
+    })?;
+    if count < 0 {
+        return Err(OpenSearchError::illegal_argument(
+            "shard count cannot be a negative value",
+        ));
+    }
+    Ok(Some(count.unsigned_abs().into()))
+}
+
 impl ActiveShards {
     /// The last `wait_for_active_shards` and `timeout` parameters, with OpenSearch's errors for bad values.
     pub(crate) fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
         let timeout = WriteTimeout::parse(query)?;
         let wanted = match params::last(query, "wait_for_active_shards") {
-            None | Some("index-setting") => Wanted::Setting,
-            Some(value) if value.eq_ignore_ascii_case("all") => Wanted::All,
-            Some(value) => match value.parse::<i64>() {
-                Ok(count) if count < 0 => {
-                    return Err(OpenSearchError::illegal_argument(
-                        "shard count cannot be a negative value",
-                    ));
-                }
-                Ok(count) => Wanted::Count(count.unsigned_abs()),
-                Err(_) => {
-                    return Err(OpenSearchError::illegal_argument(format!(
-                        "For input string: \"{value}\""
-                    )));
-                }
-            },
+            None => Wanted::Setting,
+            Some(value) => copies(value)?.map_or(Wanted::All, Wanted::Count),
         };
         Ok(Self { wanted, timeout })
     }

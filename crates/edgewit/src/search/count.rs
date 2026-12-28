@@ -42,6 +42,7 @@ const PARAMS: &[&str] = &[
     "analyzer",
     "analyze_wildcard",
     "lenient",
+    "ignore_throttled",
     "ignore_unavailable",
     "allow_no_indices",
     "expand_wildcards",
@@ -122,7 +123,9 @@ pub async fn count_get(
 /// Counts what `request` matches, on this node or over the cluster.
 pub(super) async fn count(state: AppState, mut request: Request) -> Result<Response, Response> {
     reject_path(&request.method, request.uri.path(), &request.index)?;
-    params::check(&request.uri, &request.query, PARAMS)?;
+    let has_body = !request.body.iter().all(u8::is_ascii_whitespace);
+    let known = url_query::known(&request.query, PARAMS, has_body);
+    params::check(&request.uri, &request.query, &known)?;
     request.body = url_query::apply(&request.query, request.body)?;
     let pretty = render::is_pretty(&request.query)?;
     let index = if request.indexless {

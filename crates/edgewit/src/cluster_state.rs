@@ -27,7 +27,7 @@ pub(crate) mod copies;
 type Params = Query<Vec<(String, String)>>;
 
 /// The parameters OpenSearch takes on `_cluster/state`.
-const ACCEPTED: [&str; 11] = [
+const ACCEPTED: [&str; 10] = [
     "local",
     "cluster_manager_timeout",
     "master_timeout",
@@ -38,7 +38,6 @@ const ACCEPTED: [&str; 11] = [
     "allow_no_indices",
     "expand_wildcards",
     "pretty",
-    "human",
 ];
 
 /// An index's metadata as the cluster state shows it.

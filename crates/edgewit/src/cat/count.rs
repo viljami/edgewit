@@ -14,6 +14,7 @@ use axum::{
 use edgewit_core::{
     alias::asked::asks_for,
     alias::{self, Alias},
+    catalog::States,
     engine::Engine,
     search,
 };
@@ -24,7 +25,10 @@ use super::{
     table::Cell,
 };
 use crate::{
+    error::OpenSearchError,
+    index_options,
     indices::blocking,
+    params,
     security::{
         Caller,
         permitted::Permitted,
@@ -174,9 +178,13 @@ async fn aliases(
     uri: &Uri,
     query: &[(String, String)],
 ) -> Result<Response, Response> {
-    if let Some(help) = ALIASES.check(uri, query, &[])? {
+    if let Some(help) = ALIASES.check(uri, query, index_options::PARAMS)? {
         return Ok(help);
     }
+    let states = params::last(query, params::EXPAND_WILDCARDS)
+        .map(States::parse)
+        .transpose()
+        .map_err(OpenSearchError::from)?;
     let patterns: Vec<String> = names
         .filter(|names| names != "_all")
         .map(|names| names.split(',').map(str::to_owned).collect())
@@ -185,6 +193,10 @@ async fn aliases(
         let mut metas = engine.catalog().list();
         if let Some(Extension(Permitted(names))) = permitted {
             metas.retain(|meta| names.contains(&meta.name));
+        }
+        if let Some(states) = states {
+            let reached = engine.catalog().resolve(&states.mark("_all"))?;
+            metas.retain(|meta| reached.contains(&meta.name));
         }
         blocks::check(&metas, Level::MetadataRead)?;
         // Every backing index of a data stream shows the aliases of that stream.

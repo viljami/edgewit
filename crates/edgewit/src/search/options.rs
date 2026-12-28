@@ -47,7 +47,8 @@ pub(super) fn check(uri: &Uri, query: &[(String, String)], own: &[&str]) -> Resu
         super::suggest_url::params(query),
     ]
     .concat();
-    Ok(params::check(uri, query, &accepted)?)
+    let known = super::url_query::known(query, &accepted, false);
+    Ok(params::check(uri, query, &known)?)
 }
 
 /// Whether `hits.total` is a plain number, as before OpenSearch 7.

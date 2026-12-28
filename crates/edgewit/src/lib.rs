@@ -218,9 +218,9 @@ pub fn app_in_cluster(
     let router = if standalone {
         let router = nodes::usage::layer(router, Arc::clone(&guarded.1));
         let router = guards::layer(router, guarded.0, guarded.1);
-        metrics::layer(filter_path::layer(error_trace::layer(
-            manager_timeout::layer(router),
-        )))
+        metrics::layer(params::answers(error_trace::layer(manager_timeout::layer(
+            router,
+        ))))
     } else {
         pressure::primary_layer(router, pressure)
     };
