@@ -357,6 +357,8 @@ source=access | where ms > 100 | left join left=l right=r on l.host = r.host hos
 - With `on`, such a field of the second index is `r.host`.
 - In place of an index, `[source=hosts | where team = 'shop']` joins the rows of a query.
 - `max=1` takes the first match only.
+- `right join` keeps all rows of the second index, `full join` those of both, `cross join` takes any condition. They are a 400 until
+  [`plugins.calcite.all_join_types.allowed`](../sql/#limits-and-defaults) is `true` (vNEXT).
 
 `lookup` adds chosen columns and keeps every row:
 
@@ -387,14 +389,14 @@ Columns with the same name become one, so they must have the same type. `union` 
 `source=access | union old_access, [source=archive | head 100]`. `| multisearch [source=a] [source=b]` starts a query with the rows of both, the
 newest `@timestamp` first. `appendpipe [stats sum(hits) as hits]` puts what the commands make of the rows below them.
 
-A user needs the right to read every index that the query names. The answer ends at 10,000 rows. The rows in between are held in memory, up to
+A user needs the right to read every index that the query names. The answer ends at 10,000 rows, or at [`plugins.query.size_limit`](../sql/#limits-and-defaults). The rows in between are held in memory, up to
 [`indices.breaker.request.limit`](../sql/#groups): keep the second index of a join the smaller one, and choose its fields with
 `[source=b | fields host, team]`.
 
 ## What does not work yet
 
-`ml`, `kmeans` and `ad`, which train models. `right`, `full` and `cross` joins, which OpenSearch refuses until a setting allows them.
-Search terms after `source=`.
+`ml`, `kmeans` and `ad`, which train models. Search terms after `source=`. Conditions with a search in brackets:
+`where host in [source=hosts | fields host]`.
 
 Where answers differ from OpenSearch's is in the decision records on [rows](https://github.com/viljami/edgewit/blob/main/docs/adr/0408-ppl-commands-on-rows.md),
 [charts and lists](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md),

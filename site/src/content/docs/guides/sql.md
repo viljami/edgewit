@@ -187,7 +187,7 @@ ORDER BY failed DESC
 | `LEFT JOIN` | those of the tables before it stay, with `NULL` for the other's fields |
 | `RIGHT JOIN` | those of the table after it stay |
 | `FULL JOIN` | all stay |
-| `CROSS JOIN`, or a comma | there is no condition: every pair |
+| `CROSS JOIN`, or a comma between tables with aliases | there is no condition: every pair |
 
 This finds the hosts that never answered a request:
 
@@ -322,11 +322,37 @@ curl -X PUT 'localhost:9200/_plugins/_query/settings' -H 'Content-Type: applicat
 Every PPL query is a 400 from then on, on each node of the cluster (25.6.0). `plugins.sql.enabled` does the same for SQL, `null` switches the
 language on again. The user needs `cluster:admin/settings/update`.
 
+## Limits and defaults
+
+These [cluster settings](../configuration/#cluster-settings) hold for every node (vNEXT). Anyone with `cluster:admin/settings/update` changes them as above.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `plugins.query.size_limit` | `10000` | The most rows of an answer, groups included. Totals and subqueries read all |
+| `plugins.query.field_type_tolerance` | `true` | `false` shows the first of several values, not the list. `nested` fields stay lists |
+| `plugins.sql.cursor.keep_alive` | `1m` | How long a cursor waits for the next page |
+| `plugins.ppl.join.subsearch_maxout` | `0` | How many rows a PPL join reads of its second search. `0` is all; OpenSearch stops at 50,000 |
+| `plugins.ppl.values.max.limit` | `0` | The most values of `values()`. `0` is all |
+| `plugins.ppl.rex.max_match.limit` | `10` | The most matches of `rex` |
+| `plugins.calcite.all_join_types.allowed` | `false` | `true` allows [right, full and cross joins](../ppl/#join-two-indices) in PPL |
+| `plugins.ppl.pattern.method`, `.mode` | `SIMPLE_PATTERN`, `LABEL` | What [`patterns`](../ppl/#find-what-log-lines-have-in-common) does where a query does not say; also `BRAIN`, `AGGREGATION` |
+| `plugins.ppl.pattern.max.sample.count` | `10` | The examples that it shows of each pattern |
+| `plugins.ppl.pattern.buffer.limit` | `100000` | How many lines `brain` compares together, at least 50,000 |
+| `plugins.ppl.pattern.show.numbered.token` | `false` | `true` numbers the parts that change: `<token1>` |
+
+A client that needs more rows at once raises the first one:
+
+```sh
+curl -X PUT 'localhost:9200/_plugins/_query/settings' -H 'Content-Type: application/json' -d '{
+  "persistent": { "plugins.query.size_limit": 50000 }
+}'
+```
+
 ## What does not work yet
 
 - `JOIN … USING`, and frames of a window (`ROWS BETWEEN …`).
 - The [other commands of PPL](../ppl/#what-does-not-work-yet).
-- Statements without `fetch_size` return up to 10,000 rows. Groups have no such limit but memory. A statement whose condition or order is computed, and one with a join, a subquery or a window function, ignores `fetch_size` and returns
+- Statements without `fetch_size` return up to [`plugins.query.size_limit`](#limits-and-defaults) rows. A statement whose condition or order is computed, and one with a join, a subquery or a window function, ignores `fetch_size` and returns
   its rows at once.
 
 With security on, a user needs `cluster:admin/opensearch/ql/sql/query` for SQL, `cluster:admin/opensearch/ppl` for PPL, and the right to
