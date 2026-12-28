@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "26.0.1"
+    "version": "26.1.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1169,7 +1169,7 @@
             "description": "Cluster health."
           }
         },
-        "summary": "Handles `GET /_cluster/health`. With `wait_for_status`, waits up to `timeout` (30 s by default) for the status\nand answers 408 with `timed_out` when it is not reached, as OpenSearch does; `wait_for_no_relocating_shards`\nwaits the same way until no copy is moving (ADR 0024). The other `wait_for_*` parameters are met at once."
+        "summary": "Handles `GET /_cluster/health`. Waits up to `timeout` (30 s by default) for the status, nodes and shards that the\n`wait_for_*` parameters name, and answers 408 with `timed_out` when one is not reached, as OpenSearch does."
       }
     },
     "/_cluster/health/{index}": {
