@@ -1,0 +1,55 @@
+---
+title: 'Second place'
+description: 'SQL in Edgewit has window functions: the slowest request of each host, a running sum, and the place of a row among the others.'
+date: 2026-12-28T08:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'GROUP BY knows how slow the slowest request was. It has forgotten which one.'
+---
+
+You ask for the slowest request of each host. `GROUP BY` answers at once:
+
+```sql
+SELECT host, MAX(ms) FROM requests GROUP BY host
+```
+
+| `host` | `MAX(ms)` |
+|---|---|
+| a | 420 |
+| b | 310 |
+
+Good. Which request was it? `GROUP BY` has made one row of thousands, and the address is gone.
+
+## Keep the rows, add a number
+
+A window function leaves the rows as they are and writes beside each what the others say about it:
+
+```sql
+SELECT host, url, ms
+FROM (SELECT host, url, ms,
+             ROW_NUMBER() OVER (PARTITION BY host ORDER BY ms DESC) AS place
+      FROM requests) AS t
+WHERE place = 1
+```
+
+Each host starts to count at 1, its slowest request first. `place = 1` is the one you asked about, and `place = 2` is there too, for the day when somebody
+says that the first was only a fluke.
+
+`RANK()` lets two equally slow requests share a place. `SUM(bytes) OVER (ORDER BY ts)` adds up as it goes, so the last row has the traffic of the day
+and the row before it the traffic up to then.
+
+## Ten of how many?
+
+A page of results wants two things: ten rows, and how many there are.
+
+```sql
+SELECT url, ms, COUNT(*) OVER () AS found FROM requests WHERE status = 500 LIMIT 10
+```
+
+OpenSearch 3.10.1 says 10. It stops reading after ten rows and counts those. The SQL standard counts first and stops last, and so does Edgewit: `found`
+is the number of all requests that failed.
+
+We asked both 125 questions about windows. Where OpenSearch answers as the standard says, Edgewit gives the same rows in the same order. Where it fails, as
+for `ROW_NUMBER() OVER (…) + 1`, Edgewit computes.
+
+The [guide](../../guides/sql/#number-and-add-up-rows) has the functions. They are in Edgewit vNEXT.
