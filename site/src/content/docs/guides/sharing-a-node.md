@@ -176,7 +176,7 @@ curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json'
 
 ## Refuse new work when the node is busy
 
-Search backpressure stops what runs. Admission control (vNEXT) refuses what comes new, searches and writes, before the node does any of it.
+Search backpressure stops what runs. Admission control (28.4.0) refuses what comes new, searches and writes, before the node does any of it.
 Turn it on, here from 80 % of the processors for searches:
 
 ```bash

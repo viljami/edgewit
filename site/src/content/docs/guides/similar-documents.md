@@ -46,7 +46,7 @@ The hit is `2`, which shares seven words with the bread. The bread itself is lef
 
 `unlike` takes the same, and removes its words from those of `like`.
 
-A document is read with the rights of the user who searches. One that the user may not read adds no words, nor does one of a missing index. One of a closed index is a 400 (vNEXT).
+A document is read with the rights of the user who searches. One that the user may not read adds no words, nor does one of a missing index. One of a closed index is a 400 (28.4.0).
 
 ## Which words count
 

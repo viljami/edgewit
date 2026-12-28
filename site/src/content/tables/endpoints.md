@@ -3,7 +3,7 @@
 
 | `GET /`, `HEAD /` | Cluster info, with the configured `cluster.name` and `node.name` |
 
-| `GET /_cluster/health` | Cluster health: `green`; `yellow` while a replica is unassigned; `red` while recovering (a new node without an index too since vNEXT) or while a primary is unassigned. `wait_for_status` and `wait_for_no_relocating_shards`; `wait_for_nodes`, `wait_for_active_shards` and `wait_for_no_initializing_shards` wait too (27.0.0) |
+| `GET /_cluster/health` | Cluster health: `green`; `yellow` while a replica is unassigned; `red` while recovering (a new node without an index too since 28.4.0) or while a primary is unassigned. `wait_for_status` and `wait_for_no_relocating_shards`; `wait_for_nodes`, `wait_for_active_shards` and `wait_for_no_initializing_shards` wait too (27.0.0) |
 
 | `GET`, `PUT /_cluster/settings` | Cluster settings (a common subset, validated and kept); `"search.insights.*": null` removes all that fit (25.13.0) |
 
@@ -17,7 +17,7 @@
 
 | `POST /_nodes[/{node_id}]/reload_secure_settings` | Answers as OpenSearch without a keystore password; password files are read whenever they are needed (25.4.0) |
 
-| `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker`, `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (11.0.0), `search_backpressure` (28.3.0), `admission_control` and `resource_usage_stats` (vNEXT); the JVM and transport metrics are left out |
+| `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker`, `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (11.0.0), `search_backpressure` (28.3.0), `admission_control` and `resource_usage_stats` (28.4.0); the JVM and transport metrics are left out |
 
 | `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
 

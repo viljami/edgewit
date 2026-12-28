@@ -132,7 +132,7 @@ busy Edgewit slows the sender down through TCP flow control. When all clients to
 `indexing_pressure.memory.limit` in flight, 10% of the node's memory by default, further writes get a 429, as in
 OpenSearch. Nothing of a refused request is written, unless it was sent without a `Content-Length`. In a cluster a
 `_bulk` can also answer 200 with a 429 for some of its items, when the node that holds their shard is busy (5.1.0),
-and so can a node alone with [admission control](../sharing-a-node/#refuse-new-work-when-the-node-is-busy) (vNEXT): send those items again. Waiting for
+and so can a node alone with [admission control](../sharing-a-node/#refuse-new-work-when-the-node-is-busy) (28.4.0): send those items again. Waiting for
 each answer before sending the next request, and waiting longer after a 429, is all the flow control a producer needs.
 
 ### Read the document that an update leaves
@@ -585,7 +585,7 @@ refused when the pipeline is stored:
 - processors that are not in the table, such as `text_image_embedding`.
 
 A `gsub` whose replacement would grow a value past 64 MiB fails that document with a 400, so a short pattern with a
-long replacement cannot exhaust a node's memory (vNEXT).
+long replacement cannot exhaust a node's memory (28.4.0).
 
 With security on, a pipeline moves a document only to an index its user may write to. Other documents fail with a 403.
 
