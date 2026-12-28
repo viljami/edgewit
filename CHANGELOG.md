@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [27.0.0](https://github.com/viljami/edgewit/compare/v26.1.1...v27.0.0) - 2026-12-28
+
+### Added
+
+- *(api)* [**breaking**] URL parameters are taken and refused as OpenSearch does
+
 ## [26.1.1](https://github.com/viljami/edgewit/compare/v26.1.0...v26.1.1) - 2026-12-28
 
 ### Fixed
