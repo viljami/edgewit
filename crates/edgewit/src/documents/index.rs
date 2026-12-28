@@ -15,7 +15,7 @@ use edgewit_core::{
     data_stream::check_write,
     document::{self, Routed, Rules},
     engine::Engine,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     id,
     if_match::IfMatch,
     settings::Level,
@@ -40,6 +40,18 @@ use crate::{
     params, render,
     workload::busy,
 };
+
+/// The request body as text, or OpenSearch's 400 for a body that is not valid UTF-8: a `mapper_parsing_exception`
+/// ("failed to parse") wrapping a `json_parse_exception`, as the oracle records for a source with an invalid byte.
+fn require_utf8(body: &[u8]) -> Result<&str, IndexError> {
+    std::str::from_utf8(body).map_err(|err| {
+        let byte = body[err.valid_up_to()];
+        IndexError::mapper_parsing("failed to parse").with_caused_by(IndexError::of(
+            ErrorKind::JsonParseException,
+            format!("Invalid UTF-8 start byte 0x{byte:02x}"),
+        ))
+    })
+}
 
 /// An index request as the handlers receive it.
 pub(crate) struct IndexRequest {
@@ -119,7 +131,7 @@ impl IndexRequest {
             index: &self.index,
             id: self.id.as_deref(),
             routing: asked.routing.as_deref(),
-            source: &String::from_utf8_lossy(&self.body),
+            source: require_utf8(&self.body)?,
             pipeline: asked.pipeline.as_deref(),
         };
         let Ingested {
@@ -279,3 +291,6 @@ enum Indexed {
     /// An ingest pipeline dropped it: the index and id it had.
     Dropped(String, String),
 }
+
+#[cfg(test)]
+mod tests;
