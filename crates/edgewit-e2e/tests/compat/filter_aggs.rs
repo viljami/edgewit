@@ -56,8 +56,13 @@ pub async fn index() -> String {
 
 /// The aggregations of a search with `query`, or its status and the type and reason of what caused its error.
 pub async fn aggregated(index: &str, query: &Value, aggs: &Value) -> Value {
+    aggregated_by(&format!("/{index}/_search"), query, aggs).await
+}
+
+/// The same for the search at `path`, which can have parameters.
+pub async fn aggregated_by(path: &str, query: &Value, aggs: &Value) -> Value {
     let body = json!({"size": 0, "query": query, "aggs": aggs}).to_string();
-    let (status, answer) = call("POST", &format!("/{index}/_search"), Some(&body)).await;
+    let (status, answer) = call("POST", path, Some(&body)).await;
     let root = &answer["error"]["root_cause"][0];
     if root.is_null() {
         return answer["aggregations"].clone();
