@@ -1,0 +1,91 @@
+---
+title: 'Who never came back?'
+description: 'PPL in Edgewit asks a second index inside a condition: who is not in it, whose order is above their own average, when each customer last bought. OpenSearch gives the same answers.'
+date: 2026-12-28T14:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A shop wants to write to the customers who have not ordered since October. The customers are in one index, the orders in another.'
+---
+
+A shop wants to write to the customers who have not ordered since October. The customers are in one index, the orders in another:
+
+| `name` | `city` |
+|---|---|
+| Ada | Turku |
+| Ben | Oulu |
+| Cleo | Turku |
+| Dan | Oulu |
+
+| `customer` | `article` | `total` | `day` |
+|---|---|---|---|
+| Ada | kettle | 35 | 2 October |
+| Ada | stove | 480 | 11 December |
+| Ben | kettle | 35 | 14 September |
+| Ben | cups | 28 | 14 September |
+| Ben | fridge | 620 | 27 November |
+| Cleo | cups | 28 | 30 August |
+
+Until now that took two queries, and a script that carried the names from one to the other.
+
+## One question in another
+
+PPL can now put the second search in brackets, right in the condition:
+
+```
+source=customers
+| where name not in [source=orders | where day >= '2026-11-01 00:00:00' | fields customer]
+| fields name, city
+```
+
+| `name` | `city` |
+|---|---|
+| Cleo | Turku |
+| Dan | Oulu |
+
+Edgewit runs the search in the brackets first. Its names then go into the search around it, which looks them up in its index.
+
+## A question about each row
+
+Did Cleo stop, or did Cleo never start? The search in brackets can name a field of the row around it:
+
+```
+source=customers
+| eval last = [source=orders | where orders.customer = customers.name | stats max(day)]
+| fields name, last
+```
+
+| `name` | `last` |
+|---|---|
+| Ada | 2026-12-11 00:00:00 |
+| Ben | 2026-11-27 00:00:00 |
+| Cleo | 2026-08-30 00:00:00 |
+| Dan | |
+
+Cleo gets a letter that says "we miss you". Dan gets one that says "welcome".
+
+## Large for whom?
+
+An order of 480 is a lot for Ada. The same index, asked twice, finds what is above each customer's own average:
+
+```
+source=orders as o
+| where total > [source=orders as all | where all.customer = o.customer | stats avg(total)]
+| fields customer, article, total
+```
+
+| `customer` | `article` | `total` |
+|---|---|---|
+| Ada | stove | 480 |
+| Ben | fridge | 620 |
+
+This does not run a search for each order. Both sides are read once and meet by the customer. Orders of the same customer share one average.
+
+## Asked twice
+
+We put 184 such queries to OpenSearch 3.10.1 and to Edgewit. OpenSearch answered 151 of them with rows, and Edgewit gave the same rows to 142 of these.
+In five of the other nine, OpenSearch compared an `integer` with a `long` and found nothing. In four it took a name that Edgewit refuses or reads
+otherwise.
+
+The [guide](../../guides/ppl/#ask-another-index-in-a-condition) has more examples, and the
+[decision record](https://github.com/viljami/edgewit/blob/main/docs/adr/0447-ppl-searches-in-brackets.md) every difference. Of PPL's commands, only the three
+that train models are left.

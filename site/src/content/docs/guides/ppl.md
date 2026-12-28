@@ -59,6 +59,7 @@ The examples below read five requests:
 | `patterns line` | [What log lines have in common](#find-what-log-lines-have-in-common) (26.1.0) |
 | `graphlookup staff start=boss edge=boss-->name as chain` | [Documents that lead on to others](#follow-documents-that-name-one-another) (26.1.0) |
 | `join`, `lookup` | [Rows of another index beside these](#join-two-indices) (25.11.0) |
+| `where host in [source=hosts]` | [Another search in a condition or a value](#ask-another-index-in-a-condition) (vNEXT) |
 | `append`, `union`, `multisearch`, `appendpipe` | [More rows below](#put-rows-below-each-other) (25.11.0) |
 | `appendcol [stats count() as all]` | The columns of another search on the same index, row by row beside these (25.11.0) |
 
@@ -373,6 +374,40 @@ source=access | lookup hosts host replace team as owner | stats count() as hits 
 
 With `append` for `replace`, a column that is there already is only filled where it has no value.
 
+## Ask another index in a condition
+
+A search in brackets can stand in `where` and `eval` (vNEXT). `in` looks a value up among its rows:
+
+```
+source=access | where host in [source=hosts | where team = 'shop' | fields host] | fields host, ms
+```
+
+| `host` | `ms` |
+|---|---|
+| a | 20 |
+| a | |
+| a | 420 |
+
+- `not in` keeps the others, `(host, team) in […]` compares two values. A search with a `null` among its values leaves `not in` without a row: put
+  `where isnotnull(host)` in it.
+- `exists [source=hosts | where hosts.host = access.host]` asks whether there is a row at all. Here the search names a field of the row around it,
+  `access.host`. `source=access as a` makes it `a.host`.
+
+A search with one row and one column is a value:
+
+```
+source=access | where ms > [source=access | stats avg(ms)] | fields host, ms
+source=hosts | eval hits = [source=access | where access.host = hosts.host | stats count()] | fields host, hits
+```
+
+| `host` | `hits` |
+|---|---|
+| a | 3 |
+| c | 0 |
+
+An `=` between the two indices makes the search fast: they meet as in a join. `in` looks among all rows of its search, or among the first
+[`plugins.ppl.subsearch.maxout`](../sql/#limits-and-defaults).
+
 ## Put rows below each other
 
 ```
@@ -395,11 +430,11 @@ A user needs the right to read every index that the query names. The answer ends
 
 ## What does not work yet
 
-`ml`, `kmeans` and `ad`, which train models. Search terms after `source=`. Conditions with a search in brackets:
-`where host in [source=hosts | fields host]`.
+`ml`, `kmeans` and `ad`, which train models. Search terms after `source=`.
 
 Where answers differ from OpenSearch's is in the decision records on [rows](https://github.com/viljami/edgewit/blob/main/docs/adr/0408-ppl-commands-on-rows.md),
 [charts and lists](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md),
 [rows and values](https://github.com/viljami/edgewit/blob/main/docs/adr/0416-ppl-commands-that-make-rows-and-values.md),
-[patterns and graphs](https://github.com/viljami/edgewit/blob/main/docs/adr/0417-ppl-patterns-and-graphlookup.md) and
-[several searches](https://github.com/viljami/edgewit/blob/main/docs/adr/0409-ppl-commands-that-read-several-searches.md) and on the [compatibility page](../../reference/compatibility/).
+[patterns and graphs](https://github.com/viljami/edgewit/blob/main/docs/adr/0417-ppl-patterns-and-graphlookup.md) 
+[several searches](https://github.com/viljami/edgewit/blob/main/docs/adr/0409-ppl-commands-that-read-several-searches.md) and
+[searches in brackets](https://github.com/viljami/edgewit/blob/main/docs/adr/0447-ppl-searches-in-brackets.md), and on the [compatibility page](../../reference/compatibility/).
