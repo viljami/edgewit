@@ -1,0 +1,66 @@
+---
+title: 'The second shoe'
+description: Edgewit's PPL has timechart, chart, bin, streamstats and expand now, and SQL and PPL show every value of a field, where they showed only the first.
+date: 2026-12-28T06:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: An order holds a shoe and a hat. Ask for the order in SQL, and Edgewit showed you a shoe.
+---
+
+An order holds a shoe for 80 and a hat for 20. Here is what `SELECT items FROM orders` gave you in Edgewit 25:
+
+```json
+{"sku": "shoe", "price": 80}
+```
+
+No hat, no error. The search found the order by its hat, and the row did not show why.
+
+SQL grew up with one value in each cell, and Edgewit took that at its word: the first value went into the cell, the others
+went nowhere. OpenSearch puts the whole list in. So does Edgewit 26:
+
+```json
+[{"sku": "shoe", "price": 80}, {"sku": "hat", "price": 20}]
+```
+
+A client that expects one word in `tags` and now gets `["new", "gift"]` may stumble. That is why the number before the dot went
+up, and why there is [a page about it](../../project/upgrading-to-26/).
+
+## A row for each thing in the box
+
+We found the missing hat while building the command that needs it. `expand` turns a list into rows:
+
+```
+source=orders | expand items as item | fields id, item.sku, item.price
+```
+
+| `id` | `item.sku` | `item.price` |
+|---|---|---|
+| 1 | shoe | 80 |
+| 1 | hat | 20 |
+| 2 | hat | 20 |
+
+From there on it is arithmetic. `| stats sum(item.price) as total by id` says 100 for the first order, 20 for the second.
+
+## Rows for a chart
+
+A chart over time wants one row for each step and each line. `timechart` makes them:
+
+```
+source=access | timechart span=1h per_second(bytes) by host
+```
+
+With 300 hosts that would be 300 lines. `timechart` keeps the ten with the greatest sums and calls the rest `OTHER`.
+
+Three more commands came with it:
+
+- **`chart`** does the same for any two fields: `chart avg(ms) over host by status`.
+- **`bin`** says that 35 is in `0-100`, or in a range of ten times the last one with `span=log10`.
+- **`streamstats`** counts up to each row: the bytes so far, the average of the last five, a count that starts anew after each error.
+
+## What we held it against
+
+271 queries run in our tests against OpenSearch 3.10.1 and Edgewit, and the answers have to be the same, down to a cell that
+reads `0E0-100.0`. Where they differ on purpose, it is
+[written down](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md).
+
+[The guide](../../guides/ppl/#chart-groups-over-time) has each command with the rows it gives.
