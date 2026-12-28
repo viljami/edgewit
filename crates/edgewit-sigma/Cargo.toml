@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-sigma"
 description = "Sigma detection rules as OpenSearch's security analytics plugin reads them: from their YAML to a condition that documents are held against, without searching anything (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

@@ -76,6 +76,8 @@ changelog_include = [
   "edgewit-objectstore",
   "edgewit-relevance",
   "edgewit-security",
+  "edgewit-siem",
+  "edgewit-sigma",
   "edgewit-transform",
   "edgewit-wordpiece",
   "edgewit-workload",
@@ -163,6 +165,14 @@ name = "edgewit-security"
 version_group = "edgewit"
 
 [[package]]
+name = "edgewit-siem"
+version_group = "edgewit"
+
+[[package]]
+name = "edgewit-sigma"
+version_group = "edgewit"
+
+[[package]]
 name = "edgewit-bench"
 version_group = "edgewit"
 
@@ -199,16 +209,6 @@ git_only = false
 
 [[package]]
 name = "edgewit-testkit-kerberos"
-release = false
-git_only = false
-
-[[package]]
-name = "edgewit-siem"
-release = false
-git_only = false
-
-[[package]]
-name = "edgewit-sigma"
 release = false
 git_only = false
 
