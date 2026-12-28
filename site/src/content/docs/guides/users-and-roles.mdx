@@ -132,6 +132,42 @@ A user who may read `logs-app-*` then gets this from `GET /logs-*/_search`:
 It works for searches, counts, `_field_caps`, points in time, `_settings`, `_stats`, aliases and their `_cat` forms. Writes, SQL and PPL are
 still refused. An alias gives way to its permitted indices, without its filter.
 
+## Keep teams apart
+
+A role says whether a user may, for example, change rollups, but not whose. Four settings add that: a user then sees and changes only
+what was made by users who share a backend role with them. All are off by default.
+
+| Setting | Keeps apart |
+|---|---|
+| `plugins.alerting.filter_by_backend_roles` (vNEXT) | [Monitors and workflows](../alerting/#monitors-of-a-team), with their alerts, findings and comments |
+| `plugins.index_management.filter_by_backend_roles` (vNEXT) | Index policies, [rollups](../rollups/) and [transforms](../transforms/) |
+| `plugins.snapshot_management.filter_by_backend_roles` (vNEXT) | [Snapshot policies](../backups/#on-a-schedule) |
+| `opensearch.notifications.general.filter_by_backend_roles` (vNEXT) | [Notification channels](../notifications/), mail servers and groups of addresses |
+
+```sh
+curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_cluster/settings \
+  -H 'Content-Type: application/json' \
+  -d '{"persistent": {"plugins.index_management.filter_by_backend_roles": true}}'
+```
+
+When somebody of the team `web` then opens a rollup of the team `shop`, the answer is a 403:
+
+```json
+{"type": "index_management_exception", "reason": "Do not have permission for rollup [sales-by-day]"}
+```
+
+- Lists leave out what belongs to others.
+- Users with the role `all_access` use everything. Everybody needs a backend role to make something, they too.
+- An index policy, job or snapshot policy belongs to the backend roles of the user who wrote it **last**. So when an administrator
+  changes one, its team needs a user of its own to write it again, or shares a backend role with the administrator. A channel stays with
+  the user who made it.
+- What was made while security was off is everybody's; only monitors are nobody's then. Rollups, snapshot policies and channels from before
+  vNEXT are everybody's too, until somebody writes them again. For a channel, that means to delete it and make it anew.
+- Jobs go on as before, and a monitor may still send to another team's channel.
+
+Monitors and channels also have a `…filter_by_backend_roles_access_strategy`: `intersect` asks for one shared backend role, `all` for all of
+those of the monitor or channel, `exact` for the same ones.
+
 ## The REST API
 
 | Endpoint | What it does |

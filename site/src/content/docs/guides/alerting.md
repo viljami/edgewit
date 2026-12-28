@@ -304,6 +304,35 @@ A monitor searches as the user who last wrote it, with the roles that user has a
 search its indices. Fields and documents hidden from the user are hidden from the monitor. If you turn security on after
 you made monitors, write them again.
 
+### Monitors of a team
+
+These permissions are about all monitors. To let each team see and change only its own, turn on the filter:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' \
+  -d '{"persistent": {"plugins.alerting.filter_by_backend_roles": true}}'
+```
+
+A monitor then belongs to the backend roles of the user who made it, and so do its alerts, findings and comments. Say a user of the
+team `web` opens a monitor of the team `shop`:
+
+```json
+{"type": "alerting_exception", "reason": "Do not have permissions to resource, monitor, with id, mk2Q…"}
+```
+
+- Users with the role `all_access` see everything. A user without backend roles sees nothing and gets a 403 for making a monitor.
+- Somebody in both teams can share a monitor with one of them: `"rbac_roles": ["web"]` in the body. Without it, the monitor belongs to both.
+- A monitor stays its team's, also when an administrator changes it.
+- What was made while security was off belongs to nobody: only `all_access` sees it.
+
+| `plugins.alerting.filter_by_backend_roles_access_strategy` | Opens a monitor to a user who has |
+|---|---|
+| `intersect` (default) | one of its backend roles |
+| `all` | all of its backend roles |
+| `exact` | the same backend roles as the monitor |
+
+Searches and lists ask for one shared backend role, whatever the strategy is.
+
 :::caution
 Whoever may see alerts sees what is in their buckets, and whoever reads the channel sees the messages, whatever roles they
 have. Do not put more into them than those people may know.

@@ -1,0 +1,51 @@
+---
+title: 'Whose rollup is it?'
+description: 'Edgewit keeps the monitors, index policies, rollups, transforms, snapshot policies and notification channels of teams apart, with OpenSearch’s settings.'
+date: 2026-12-28T22:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Two teams share a node. Both may change rollups, so each could change the other’s. Four settings end that.'
+---
+
+The team `shop` and the team `web` share an Edgewit node. Their indices were always apart: a role names the indices it opens. Their rollups were not. Whoever may change
+rollups could change every rollup, because a role can only say "rollups", not "ours".
+
+Now a setting can:
+
+```bash
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
+  "persistent": { "plugins.index_management.filter_by_backend_roles": true }
+}'
+```
+
+Ann of `shop` made `sales-by-day`. When Bob of `web` asks for it:
+
+```json
+{ "type": "index_management_exception",
+  "reason": "Do not have permission for rollup [sales-by-day]" }
+```
+
+In his list it does not appear. Abe, who works for both, sees the rollups of both.
+
+## What makes a team
+
+Backend roles: the groups that come with a user from your directory, your sign-in provider or the user's own entry. Edgewit keeps those of the writer with everything that is
+written, also while the setting is off. So you can turn it on
+later. Rollups, snapshot policies and channels from before vNEXT have no backend roles yet: they stay everybody's until somebody writes them again.
+
+| Setting | Keeps apart |
+|---|---|
+| `plugins.alerting.filter_by_backend_roles` | monitors, workflows, alerts, findings, comments |
+| `plugins.index_management.filter_by_backend_roles` | index policies, rollups, transforms |
+| `plugins.snapshot_management.filter_by_backend_roles` | snapshot policies |
+| `opensearch.notifications.general.filter_by_backend_roles` | channels, mail servers, groups of addresses |
+
+## Where we say no and OpenSearch does not
+
+We asked OpenSearch 3.10.1 the same questions as six users, and compared the answers. Two of them we did not copy.
+
+With the filter on, Bob cannot read Ann's index policy in OpenSearch. But he can replace it, and then it is his: Ann gets the 403. Edgewit refuses him.
+
+And a monitor in Edgewit stays its team's when an administrator corrects a typo in it, while its searches run with the administrator's permissions, as those of the last writer always do.
+
+[The guide](../../guides/users-and-roles/#keep-teams-apart) has the details, among them who sees what was made before you had users at all.
