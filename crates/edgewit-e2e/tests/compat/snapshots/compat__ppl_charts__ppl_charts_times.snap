@@ -1,0 +1,79 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_charts.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=events | timechart count()
+    @timestamp,count()
+    timestamp,bigint [["2024-01-01 10:00:00",2],["2024-01-01 10:01:00",1],["2024-01-01 10:03:00",2],["2024-01-01 11:00:00",1],["2024-01-02 10:00:00",1]]
+source=events | timechart span=1h count()
+    @timestamp,count()
+    timestamp,bigint [["2024-01-01 10:00:00",5],["2024-01-01 11:00:00",1],["2024-01-02 10:00:00",1]]
+source=events | timechart span=1h count() by h
+    @timestamp,h,count()
+    timestamp,string,bigint [["2024-01-01 10:00:00","u",3],["2024-01-01 10:00:00","v",2],["2024-01-01 11:00:00","u",1],["2024-01-02 10:00:00","v",1]]
+source=events | timechart span=1h sum(n) by k limit=1
+    @timestamp,k,sum(n)
+    timestamp,string,bigint [["2024-01-01 10:00:00","NULL",55],["2024-01-01 10:00:00","OTHER",60],["2024-01-01 10:00:00","a",45],["2024-01-02 10:00:00","OTHER",-7]]
+source=events | timechart span=1h limit=1 sum(n) by k
+    @timestamp,k,sum(n)
+    timestamp,string,bigint [["2024-01-01 10:00:00","NULL",55],["2024-01-01 10:00:00","OTHER",60],["2024-01-01 10:00:00","a",45],["2024-01-02 10:00:00","OTHER",-7]]
+source=events | timechart span=1h limit=1 useother=false sum(n) by k
+    @timestamp,k,sum(n)
+    timestamp,string,bigint [["2024-01-01 10:00:00","a",45]]
+source=events | timechart span=1d avg(n) as a by h
+    @timestamp,h,a
+    timestamp,string,double [["2024-01-01 00:00:00","u",28.333333333333332],["2024-01-01 00:00:00","v",37.5],["2024-01-02 00:00:00","v",-7.0]]
+source=events | timechart span=1d avg(n) as a
+    @timestamp,a
+    timestamp,double [["2024-01-01 00:00:00",32.0],["2024-01-02 00:00:00",-7.0]]
+source=events | timechart span=1m per_second(n)
+    @timestamp,per_second(n)
+    timestamp,double [["2024-01-01 10:00:00",0.5],["2024-01-01 10:01:00",0.5833333333333334],["2024-01-01 10:03:00",1.5833333333333333],["2024-01-02 10:00:00",-0.11666666666666668]]
+source=events | timechart span=1m per_minute(n) by h
+    @timestamp,h,per_minute(n)
+    timestamp,string,double [["2024-01-01 10:00:00","u",30.0],["2024-01-01 10:01:00","v",35.0],["2024-01-01 10:03:00","u",55.0],["2024-01-01 10:03:00","v",40.0],["2024-01-02 10:00:00","v",-7.0]]
+source=events | timechart span=1h per_hour(n)
+    @timestamp,per_hour(n)
+    timestamp,double [["2024-01-01 10:00:00",160.0],["2024-01-02 10:00:00",-7.0]]
+source=events | timechart span=10m per_hour(n) as r
+    @timestamp,per_hour(n)
+    timestamp,double [["2024-01-01 10:00:00",960.0],["2024-01-02 10:00:00",-42.0]]
+source=events | timechart span=1mon count()
+    @timestamp,count()
+    timestamp,bigint [["2024-01-01 00:00:00",7]]
+source=events | timechart span=1w count()
+    @timestamp,count()
+    timestamp,bigint [["2024-01-01 00:00:00",7]]
+source=events | timechart span=1q count()
+    @timestamp,count()
+    timestamp,bigint [["2024-01-01 00:00:00",7]]
+source=events | timechart span=1y count()
+    @timestamp,count()
+    timestamp,bigint [["2024-01-01 00:00:00",7]]
+source=events | timechart span=30s count()
+    @timestamp,count()
+    timestamp,bigint [["2024-01-01 10:00:00",1],["2024-01-01 10:00:30",1],["2024-01-01 10:01:00",1],["2024-01-01 10:03:00",1],["2024-01-01 10:03:30",1],["2024-01-01 11:00:00",1],["2024-01-02 10:00:00",1]]
+source=events | timechart span=500ms count()
+    @timestamp,count()
+    timestamp,bigint [["2024-01-01 10:00:00",1],["2024-01-01 10:00:40",1],["2024-01-01 10:01:10",1],["2024-01-01 10:03:00",1],["2024-01-01 10:03:59",1],["2024-01-01 11:00:00",1],["2024-01-02 10:00:00",1]]
+source=events | timechart span=1 count()
+    @timestamp,count()
+    timestamp,bigint [["2024-01-01 10:00:00",1],["2024-01-01 10:00:40",1],["2024-01-01 10:01:10",1],["2024-01-01 10:03:00",1],["2024-01-01 10:03:59",1],["2024-01-01 11:00:00",1],["2024-01-02 10:00:00",1]]
+source=events | timechart span=1h count() by b
+    @timestamp,b,count()
+    timestamp,string,bigint [["2024-01-01 10:00:00","FALSE",1],["2024-01-01 10:00:00","NULL",1],["2024-01-01 10:00:00","TRUE",3],["2024-01-01 11:00:00","FALSE",1],["2024-01-02 10:00:00","TRUE",1]]
+source=events | timechart span=1h limit=0 count() by k
+    @timestamp,k,count()
+    timestamp,string,bigint [["2024-01-01 10:00:00",null,1],["2024-01-01 10:00:00","a",2],["2024-01-01 10:00:00","b",1],["2024-01-01 10:00:00","c",1],["2024-01-01 11:00:00","a",1],["2024-01-02 10:00:00","b",1]]
+source=events | timechart span=1h max(p) | head 2
+    @timestamp,max(p)
+    timestamp,double [["2024-01-01 10:00:00",9.25],["2024-01-01 11:00:00",120.0]]
+source=events | timechart span=1h per_second(p) by k
+    @timestamp,k,per_second(p)
+    timestamp,string,double [["2024-01-01 10:00:00","NULL",-0.0009722222222222222],["2024-01-01 10:00:00","a",0.0004166666666666667],["2024-01-01 10:00:00","b",0.0006944444444444445],["2024-01-01 10:00:00","c",0.0025694444444444445],["2024-01-01 11:00:00","a",0.03333333333333333],["2024-01-02 10:00:00","b",0.009166666666666668]]
+source=events | timechart span=1h limit=1 per_second(p) by k
+    @timestamp,k,per_second(p)
+    timestamp,string,double [["2024-01-01 10:00:00","NULL",-0.0009722222222222222],["2024-01-01 10:00:00","OTHER",0.003263888888888889],["2024-01-01 10:00:00","a",0.0004166666666666667],["2024-01-01 11:00:00","a",0.03333333333333333],["2024-01-02 10:00:00","OTHER",0.009166666666666668]]
+source=events | timechart per_hour(n) span=1d
+    @timestamp,per_hour(n)
+    timestamp,double [["2024-01-01 00:00:00",6.666666666666667],["2024-01-02 00:00:00",-0.2916666666666667]]

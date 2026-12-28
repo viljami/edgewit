@@ -1,0 +1,223 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_charts.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=events | bin n | fields id, n
+    id,n
+    int,string [[1,"0E0-100.0"],[2,"0E0-100.0"],[3,"0E0-100.0"],[4,"0E0-100.0"],[5,"0E0-100.0"],[6,null],[7,"-100.0-0E0"],[8,"100.0-200.0"]]
+source=events | bin n as m | fields id, n, m
+    id,n,m
+    int,int,string [[1,10,"0E0-100.0"],[2,20,"0E0-100.0"],[3,35,"0E0-100.0"],[4,40,"0E0-100.0"],[5,55,"0E0-100.0"],[6,null,null],[7,-7,"-100.0-0E0"],[8,100,"100.0-200.0"]]
+source=events | bin n span=10 | fields id, n
+    id,n
+    int,string [[1,"10-20"],[2,"20-30"],[3,"30-40"],[4,"40-50"],[5,"50-60"],[6,null],[7,"-10-0"],[8,"100-110"]]
+source=events | bin n span=7 | fields id, n
+    id,n
+    int,string [[1,"7-14"],[2,"14-21"],[3,"35-42"],[4,"35-42"],[5,"49-56"],[6,null],[7,"-7-0"],[8,"98-105"]]
+source=events | bin n span=2.5 | fields id, n
+    id,n
+    int,string [[1,"10.0-12.5"],[2,"20.0-22.5"],[3,"35.0-37.5"],[4,"40.0-42.5"],[5,"55.0-57.5"],[6,null],[7,"-7.5--5.0"],[8,"100.0-102.5"]]
+source=events | bin p span=10 | fields id, p
+    id,p
+    int,string [[1,"0-10"],[2,"0-10"],[3,null],[4,"0-10"],[5,"-10-0"],[6,"120-130"],[7,"30-40"],[8,"0-10"]]
+source=events | bin p span=2.5 | fields id, p
+    id,p
+    int,string [[1,"0.0-2.5"],[2,"2.5-5.0"],[3,null],[4,"7.5-10.0"],[5,"-5.0--2.5"],[6,"120.0-122.5"],[7,"32.5-35.0"],[8,"0.0-2.5"]]
+source=events | bin p span=0.1 | fields id, p
+    id,p
+    int,string [[1,"1.50-1.60"],[2,"2.50-2.60"],[3,null],[4,"9.20-9.30"],[5,"-3.50--3.40"],[6,"120.00-120.10"],[7,"33.00-33.10"],[8,"0.50-0.60"]]
+source=events | bin n bins=3 | fields id, n
+    id,n
+    int,string [[1,"0-100"],[2,"0-100"],[3,"0-100"],[4,"0-100"],[5,"0-100"],[6,null],[7,"-100-0"],[8,"100-200"]]
+source=events | bin n bins=10 | fields id, n
+    id,n
+    int,string [[1,"0-100"],[2,"0-100"],[3,"0-100"],[4,"0-100"],[5,"0-100"],[6,null],[7,"-100-0"],[8,"100-200"]]
+source=events | bin n bins=2 | fields id, n
+    id,n
+    int,string [[1,"0-1000"],[2,"0-1000"],[3,"0-1000"],[4,"0-1000"],[5,"0-1000"],[6,null],[7,"-1000-0"],[8,"0-1000"]]
+source=events | bin n bins=100 | fields id, n
+    id,n
+    int,string [[1,"10-20"],[2,"20-30"],[3,"30-40"],[4,"40-50"],[5,"50-60"],[6,null],[7,"-10-0"],[8,"100-110"]]
+source=events | bin p bins=5 | fields id, p
+    id,p
+    int,string [[1,"0-100"],[2,"0-100"],[3,null],[4,"0-100"],[5,"-100-0"],[6,"100-200"],[7,"0-100"],[8,"0-100"]]
+source=events | bin n minspan=5 | fields id, n
+    id,n
+    int,string [[1,"0-100"],[2,"0-100"],[3,"0-100"],[4,"0-100"],[5,"0-100"],[6,null],[7,"-100-0"],[8,"100-200"]]
+source=events | bin n minspan=15 | fields id, n
+    id,n
+    int,string [[1,"0-100"],[2,"0-100"],[3,"0-100"],[4,"0-100"],[5,"0-100"],[6,null],[7,"-100-0"],[8,"100-200"]]
+source=events | bin n minspan=150 | fields id, n
+    id,n
+    int,string [[1,"0-1000"],[2,"0-1000"],[3,"0-1000"],[4,"0-1000"],[5,"0-1000"],[6,null],[7,"-1000-0"],[8,"0-1000"]]
+source=events | bin p minspan=15 | fields id, p
+    id,p
+    int,string [[1,"0-100"],[2,"0-100"],[3,null],[4,"0-100"],[5,"-100-0"],[6,"100-200"],[7,"0-100"],[8,"0-100"]]
+source=events | bin n start=0 end=1000 | fields id, n
+    id,n
+    int,string [[1,"0-1000"],[2,"0-1000"],[3,"0-1000"],[4,"0-1000"],[5,"0-1000"],[6,null],[7,"-1000-0"],[8,"0-1000"]]
+source=events | bin n start=0 end=50 | fields id, n
+    id,n
+    int,string [[1,"0-100"],[2,"0-100"],[3,"0-100"],[4,"0-100"],[5,"0-100"],[6,null],[7,"-100-0"],[8,"100-200"]]
+source=events | bin n start=0 | fields id, n
+    id,n
+    int,string [[1,null],[2,null],[3,null],[4,null],[5,null],[6,null],[7,null],[8,null]]
+source=events | bin n end=1000 | fields id, n
+    id,n
+    int,string [[1,null],[2,null],[3,null],[4,null],[5,null],[6,null],[7,null],[8,null]]
+source=events | bin n bins=5 start=0 end=1000 | fields id, n
+    id,n
+    int,string [[1,"0-100"],[2,"0-100"],[3,"0-100"],[4,"0-100"],[5,"0-100"],[6,null],[7,"-100-0"],[8,"100-200"]]
+source=events | bin n minspan=5 start=0 end=1000 | fields id, n
+    id,n
+    int,string [[1,"0-100"],[2,"0-100"],[3,"0-100"],[4,"0-100"],[5,"0-100"],[6,null],[7,"-100-0"],[8,"100-200"]]
+source=events | bin n span=log10 | fields id, n
+    id,n
+    int,string [[1,"10.0-100.0"],[2,"10.0-100.0"],[3,"10.0-100.0"],[4,"10.0-100.0"],[5,"10.0-100.0"],[6,"Invalid"],[7,"Invalid"],[8,"100.0-1000.0"]]
+source=events | bin n span=2log10 | fields id, n
+    id,n
+    int,string [[1,"2.0-20.0"],[2,"20.0-200.0"],[3,"20.0-200.0"],[4,"20.0-200.0"],[5,"20.0-200.0"],[6,"Invalid"],[7,"Invalid"],[8,"20.0-200.0"]]
+source=events | bin n span=log2 | fields id, n
+    id,n
+    int,string [[1,"8.0-16.0"],[2,"16.0-32.0"],[3,"32.0-64.0"],[4,"32.0-64.0"],[5,"32.0-64.0"],[6,"Invalid"],[7,"Invalid"],[8,"64.0-128.0"]]
+source=events | bin n span=1.5log3 | fields id, n
+    id,n
+    int,string [[1,"4.5-13.5"],[2,"13.5-40.5"],[3,"13.5-40.5"],[4,"13.5-40.5"],[5,"40.5-121.5"],[6,"Invalid"],[7,"Invalid"],[8,"40.5-121.5"]]
+source=events | bin p span=log10 | fields id, p
+    id,p
+    int,string [[1,"1.0-10.0"],[2,"1.0-10.0"],[3,"Invalid"],[4,"1.0-10.0"],[5,"Invalid"],[6,"100.0-1000.0"],[7,"10.0-100.0"],[8,"0.1-1.0"]]
+source=events | bin @timestamp span=1h | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 10:00:00"],[2,"2024-01-01 10:00:00"],[3,"2024-01-01 10:00:00"],[4,"2024-01-01 10:00:00"],[5,"2024-01-01 10:00:00"],[6,"2024-01-01 11:00:00"],[7,"2024-01-02 10:00:00"],[8,null]]
+source=events | bin @timestamp span=1m | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 10:00:00"],[2,"2024-01-01 10:00:00"],[3,"2024-01-01 10:01:00"],[4,"2024-01-01 10:03:00"],[5,"2024-01-01 10:03:00"],[6,"2024-01-01 11:00:00"],[7,"2024-01-02 10:00:00"],[8,null]]
+source=events | bin @timestamp span=30s | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 10:00:00"],[2,"2024-01-01 10:00:30"],[3,"2024-01-01 10:01:00"],[4,"2024-01-01 10:03:00"],[5,"2024-01-01 10:03:30"],[6,"2024-01-01 11:00:00"],[7,"2024-01-02 10:00:00"],[8,null]]
+source=events | bin @timestamp span=7m | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 09:56:00"],[2,"2024-01-01 09:56:00"],[3,"2024-01-01 09:56:00"],[4,"2024-01-01 10:03:00"],[5,"2024-01-01 10:03:00"],[6,"2024-01-01 10:59:00"],[7,"2024-01-02 09:58:00"],[8,null]]
+source=events | bin @timestamp span=1d | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 00:00:00"],[2,"2024-01-01 00:00:00"],[3,"2024-01-01 00:00:00"],[4,"2024-01-01 00:00:00"],[5,"2024-01-01 00:00:00"],[6,"2024-01-01 00:00:00"],[7,"2024-01-02 00:00:00"],[8,null]]
+source=events | bin @timestamp span=2mon | fields id, `@timestamp`
+    id,@timestamp
+    int,string [[1,"2024-01"],[2,"2024-01"],[3,"2024-01"],[4,"2024-01"],[5,"2024-01"],[6,"2024-01"],[7,"2024-01"],[8,null]]
+source=events | bin @timestamp span=1M | fields id, `@timestamp`
+    id,@timestamp
+    int,string [[1,"2024-01"],[2,"2024-01"],[3,"2024-01"],[4,"2024-01"],[5,"2024-01"],[6,"2024-01"],[7,"2024-01"],[8,null]]
+source=events | bin @timestamp span=500ms | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 10:00:00"],[2,"2024-01-01 10:00:40"],[3,"2024-01-01 10:01:10"],[4,"2024-01-01 10:03:00"],[5,"2024-01-01 10:03:59"],[6,"2024-01-01 11:00:00"],[7,"2024-01-02 10:00:00"],[8,null]]
+source=events | bin @timestamp span=5cs | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 10:00:00"],[2,"2024-01-01 10:00:40"],[3,"2024-01-01 10:01:10"],[4,"2024-01-01 10:03:00"],[5,"2024-01-01 10:03:59"],[6,"2024-01-01 11:00:00"],[7,"2024-01-02 10:00:00"],[8,null]]
+source=events | bin @timestamp span=5ds | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 10:00:00"],[2,"2024-01-01 10:00:40"],[3,"2024-01-01 10:01:10"],[4,"2024-01-01 10:03:00"],[5,"2024-01-01 10:03:59"],[6,"2024-01-01 11:00:00"],[7,"2024-01-02 10:00:00"],[8,null]]
+source=events | bin @timestamp span=5us | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 10:00:00"],[2,"2024-01-01 10:00:40"],[3,"2024-01-01 10:01:10"],[4,"2024-01-01 10:03:00"],[5,"2024-01-01 10:03:59"],[6,"2024-01-01 11:00:00"],[7,"2024-01-02 10:00:00"],[8,null]]
+source=events | bin @timestamp span=7h aligntime=earliest | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 09:00:00"],[2,"2024-01-01 09:00:00"],[3,"2024-01-01 09:00:00"],[4,"2024-01-01 09:00:00"],[5,"2024-01-01 09:00:00"],[6,"2024-01-01 09:00:00"],[7,"2024-01-02 06:00:00"],[8,null]]
+source=events | bin @timestamp span=7h aligntime=latest | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 09:00:00"],[2,"2024-01-01 09:00:00"],[3,"2024-01-01 09:00:00"],[4,"2024-01-01 09:00:00"],[5,"2024-01-01 09:00:00"],[6,"2024-01-01 09:00:00"],[7,"2024-01-02 06:00:00"],[8,null]]
+source=events | bin @timestamp span=7h aligntime=1500000000 | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 07:40:00"],[2,"2024-01-01 07:40:00"],[3,"2024-01-01 07:40:00"],[4,"2024-01-01 07:40:00"],[5,"2024-01-01 07:40:00"],[6,"2024-01-01 07:40:00"],[7,"2024-01-02 04:40:00"],[8,null]]
+source=events | bin @timestamp span=7h aligntime='2024-01-01 03:00:00' | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 09:00:00"],[2,"2024-01-01 09:00:00"],[3,"2024-01-01 09:00:00"],[4,"2024-01-01 09:00:00"],[5,"2024-01-01 09:00:00"],[6,"2024-01-01 09:00:00"],[7,"2024-01-02 06:00:00"],[8,null]]
+source=events | bin @timestamp span=7h aligntime='@d+3h' | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 10:00:00"],[2,"2024-01-01 10:00:00"],[3,"2024-01-01 10:00:00"],[4,"2024-01-01 10:00:00"],[5,"2024-01-01 10:00:00"],[6,"2024-01-01 10:00:00"],[7,"2024-01-02 07:00:00"],[8,null]]
+source=events | bin @timestamp | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 10:00:00"],[2,"2024-01-01 10:00:00"],[3,"2024-01-01 10:00:00"],[4,"2024-01-01 10:00:00"],[5,"2024-01-01 10:00:00"],[6,"2024-01-01 11:00:00"],[7,"2024-01-02 10:00:00"],[8,null]]
+source=events | bin @timestamp span=10 | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 08:00:00"],[2,"2024-01-01 08:00:00"],[3,"2024-01-01 08:00:00"],[4,"2024-01-01 08:00:00"],[5,"2024-01-01 08:00:00"],[6,"2024-01-01 08:00:00"],[7,"2024-01-02 04:00:00"],[8,null]]
+source=events | bin k span=10 | fields id, k
+    id,k
+    int,string [[1,null],[2,null],[3,null],[4,null],[5,null],[6,null],[7,null],[8,null]]
+source=events | bin k | fields id, k
+    id,k
+    int,string [[1,null],[2,null],[3,null],[4,null],[5,null],[6,null],[7,null],[8,null]]
+source=events | bin t span=10 | fields id, t
+    id,t
+    int,string [[1,null],[2,null],[3,null],[4,null],[5,null],[6,null],[7,null],[8,null]]
+source=events | bin n span=1h | fields id, n
+    id,n
+    int,string [[1,"10-11"],[2,"20-21"],[3,"35-36"],[4,"40-41"],[5,"55-56"],[6,null],[7,"-7--6"],[8,"100-101"]]
+source=events | bin n span=0 | fields id, n
+    id,n
+    int,string [[1,null],[2,null],[3,null],[4,null],[5,null],[6,null],[7,null],[8,null]]
+source=events | bin n span=10 bins=3 minspan=4 | fields id, n
+    id,n
+    int,string [[1,"10-20"],[2,"20-30"],[3,"30-40"],[4,"40-50"],[5,"50-60"],[6,null],[7,"-10-0"],[8,"100-110"]]
+source=events | bin n span=50 | stats count() by n
+    count(),n
+    bigint,string [[1,null],[1,"-50-0"],[4,"0-50"],[1,"100-150"],[1,"50-100"]]
+source=events | bin n span=100000000 | fields id, n
+    id,n
+    int,string [[1,"0-100000000"],[2,"0-100000000"],[3,"0-100000000"],[4,"0-100000000"],[5,"0-100000000"],[6,null],[7,"-100000000-0"],[8,"0-100000000"]]
+source=events | eval m = '15' | bin m span=10 | fields id, m
+    id,m
+    int,string [[1,"10-20"],[2,"10-20"],[3,"10-20"],[4,"10-20"],[5,"10-20"],[6,"10-20"],[7,"10-20"],[8,"10-20"]]
+source=events | stats count() as c by k | bin c span=2
+    k,c
+    string,string [[null,"0-2"],["a","2-4"],["b","2-4"],["c","0-2"]]
+source=events | bin n span=10 AS q | fields id, n, q
+    id,n,q
+    int,int,string [[1,10,"10-20"],[2,20,"20-30"],[3,35,"30-40"],[4,40,"40-50"],[5,55,"50-60"],[6,null,null],[7,-7,"-10-0"],[8,100,"100-110"]]
+source=events | bin n span=10m | fields id, n
+    id,n
+    int,string [[1,"10-20"],[2,"20-30"],[3,"30-40"],[4,"40-50"],[5,"50-60"],[6,null],[7,"-10-0"],[8,"100-110"]]
+source=events | bin @timestamp span=0h | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,null],[2,null],[3,null],[4,null],[5,null],[6,null],[7,null],[8,null]]
+source=events | bin @timestamp span=7m aligntime='@d-1m' | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2024-01-01 09:54:00"],[2,"2024-01-01 09:54:00"],[3,"2024-01-01 10:01:00"],[4,"2024-01-01 10:01:00"],[5,"2024-01-01 10:01:00"],[6,"2024-01-01 10:57:00"],[7,"2024-01-02 09:56:00"],[8,null]]
+source=events | bin @timestamp span=2d aligntime='@d+3h' | fields id, `@timestamp`
+    id,@timestamp
+    int,timestamp [[1,"2023-12-31 00:00:00"],[2,"2023-12-31 00:00:00"],[3,"2023-12-31 00:00:00"],[4,"2023-12-31 00:00:00"],[5,"2023-12-31 00:00:00"],[6,"2023-12-31 00:00:00"],[7,"2024-01-02 00:00:00"],[8,null]]
+source=events | bin n span=10 aligntime=5 | fields id, n
+    id,n
+    int,string [[1,"10-20"],[2,"20-30"],[3,"30-40"],[4,"40-50"],[5,"50-60"],[6,null],[7,"-10-0"],[8,"100-110"]]
+source=events | bin n minspan=0 | fields id, n
+    id,n
+    int,string [[1,null],[2,null],[3,null],[4,null],[5,null],[6,null],[7,null],[8,null]]
+source=events | bin n start=-50 end=100 | fields id, n
+    id,n
+    int,string [[1,"0-100"],[2,"0-100"],[3,"0-100"],[4,"0-100"],[5,"0-100"],[6,null],[7,"-100-0"],[8,"100-200"]]
+source=events | bin n start=0.5 end=10.5 | fields id, n
+    id,n
+    int,string [[1,"0-100"],[2,"0-100"],[3,"0-100"],[4,"0-100"],[5,"0-100"],[6,null],[7,"-100-0"],[8,"100-200"]]
+source=events | where id = 1 | bin n bins=3 | fields id, n
+    id,n
+    int,string [[1,null]]
+source=events | where id > 100 | bin n | fields id, n
+    id,n
+    int,string []
+source=events | eval w = p / 1000 | bin w span=0.001 | fields id, w
+    id,w
+    int,string [[1,"0.0010-0.0020"],[2,"0.0020-0.0030"],[3,null],[4,"0.0090-0.0100"],[5,"-0.0040--0.0030"],[6,"0.1200-0.1210"],[7,"0.0330-0.0340"],[8,"0.0000-0.0010"]]
+source=events | eval w = p / 1000 | bin w | fields id, w
+    id,w
+    int,string [[1,null],[2,null],[3,null],[4,null],[5,null],[6,null],[7,null],[8,null]]
+source=events | eval w = n * 1000000 | bin w | fields id, w
+    id,w
+    int,string [[1,"0E0-1.0E8"],[2,"0E0-1.0E8"],[3,"0E0-1.0E8"],[4,"0E0-1.0E8"],[5,"0E0-1.0E8"],[6,null],[7,"-1.0E8-0E0"],[8,"1.0E8-2.0E8"]]
+source=events | bin @timestamp span=1M as z | fields id, z
+    id,z
+    int,string [[1,"2024-01"],[2,"2024-01"],[3,"2024-01"],[4,"2024-01"],[5,"2024-01"],[6,"2024-01"],[7,"2024-01"],[8,null]]
+source=events | bin n span=10 | sort n | fields n
+    n
+    string [[null],["-10-0"],["10-20"],["100-110"],["20-30"],["30-40"],["40-50"],["50-60"]]
+source=events | bin n end=10 start=0 as z | fields z
+    z
+    string [["0-100"],["0-100"],["0-100"],["0-100"],["0-100"],[null],["-100-0"],["100-200"]]

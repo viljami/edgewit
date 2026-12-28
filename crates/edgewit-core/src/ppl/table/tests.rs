@@ -188,6 +188,7 @@ fn index(name: &str) -> Table {
                 json!({"v": 4, "u": "y"}),
             ],
         ),
+        "events" => events(),
         _ => return five(),
     };
     let mappings = Mappings::parse(&json!({ "properties": properties })).unwrap_or_default();
@@ -200,6 +201,43 @@ fn index(name: &str) -> Table {
         })
         .collect();
     Table::of_sources(&mappings, &sources)
+}
+
+/// Rows with times, nulls, objects and, in `l`, lists of `nested` ones.
+fn events() -> (Value, Vec<Value>) {
+    let times = [
+        "2024-01-01T10:00:00Z",
+        "2024-01-01T10:00:40Z",
+        "2024-01-01T10:01:10Z",
+        "2024-01-01T10:03:00Z",
+        "2024-01-01T10:03:59Z",
+        "2024-01-01T11:00:00Z",
+        "2024-01-02T10:00:00Z",
+    ];
+    let mut sources = vec![
+        json!({"k": "a", "h": "u", "n": 10, "p": 1.5, "b": true, "l": [{"x": 0, "y": "y0"}, {"x": 1, "y": "y1"}]}),
+        json!({"k": "b", "h": "u", "n": 20, "p": 2.5, "b": false, "l": {"x": 5, "y": "y5"}}),
+        json!({"k": "a", "h": "v", "n": 35, "b": true}),
+        json!({"k": "c", "h": "v", "n": 40, "p": 9.25}),
+        json!({"h": "u", "n": 55, "p": -3.5, "b": true}),
+        json!({"k": "a", "h": "u", "p": 120.0, "b": false}),
+        json!({"k": "b", "h": "v", "n": -7, "p": 33.0, "b": true}),
+        json!({"k": "b", "n": 100, "p": 0.5, "b": false, "v": [3, 4]}),
+    ];
+    for (source, id) in sources.iter_mut().zip(1..) {
+        source["id"] = id.into();
+        source["o"] = json!({"a": id * 2});
+    }
+    for (source, time) in sources.iter_mut().zip(times) {
+        source["@timestamp"] = time.into();
+    }
+    let properties = json!({
+        "id": {"type": "integer"}, "@timestamp": {"type": "date"}, "k": {"type": "keyword"},
+        "h": {"type": "keyword"}, "n": {"type": "integer"}, "p": {"type": "double"}, "b": {"type": "boolean"},
+        "v": {"type": "integer"}, "o": {"properties": {"a": {"type": "integer"}}},
+        "l": {"type": "nested", "properties": {"x": {"type": "integer"}, "y": {"type": "keyword"}}},
+    });
+    (properties, sources)
 }
 
 /// The rows of `query`, each search read whole.
@@ -276,6 +314,13 @@ pub fn check(cases: &[(&str, &str)]) {
 #[case::sums("fields id, p | addtotals", &["INTEGER", "DOUBLE", "DOUBLE"])]
 #[case::averages("fields id | trendline sma(2, id)", &["INTEGER", "DOUBLE"])]
 #[case::lists("fields id, t | rex field=t '(?<a>.)' max_match=2", &["INTEGER", "STRING", "ARRAY"])]
+#[case::flags("fields b | mvcombine b | expand b", &["BOOLEAN"])]
+#[case::numbers("fields n | mvcombine n | expand n", &["LONG"])]
+#[case::fractions("fields p | mvcombine p | expand p", &["DOUBLE"])]
+#[case::objects("fields o | mvcombine o | expand o", &["STRUCT"])]
+#[case::texts_after_a_null("fields k | sort k | stats list(k) as l | expand l", &["STRING"])]
+#[case::months("fields ts | bin ts span=1mon", &["STRING"])]
+#[case::hours("fields ts | bin ts span=1h", &["TIMESTAMP"])]
 #[case::texts("fields id | transpose 1", &["STRING", "STRING"])]
 fn a_command_gives_its_columns_types(#[case] commands: &str, #[case] expected: &[&str]) {
     let query =

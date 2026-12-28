@@ -31,6 +31,7 @@ fn kind(name: &str, field: &str, dialect: Dialect) -> Result<Kind, String> {
         argument: Some(Expr::Field(field.to_owned())),
         distinct,
         filter: None,
+        time: None,
     };
     let call = Call::new(aggregate, dialect, &field_kind);
     call.map(|call| call.kind).map_err(|error| error.details)
@@ -71,6 +72,9 @@ fn kind(name: &str, field: &str, dialect: Dialect) -> Result<Kind, String> {
 )]
 #[case::a_deviation("stddev_samp", "n", Ok(FieldType::Double.into()))]
 #[case::a_percentile("percentile", "n", Ok(FieldType::Integer.into()))]
+#[case::no_earliest("earliest", "k", Err("no function"))]
+#[case::no_latest("latest", "k", Err("no function"))]
+#[case::no_row_number("row_number", "k", Err("no function"))]
 #[case::a_percentile_of_text(
     "percentile",
     "k",
@@ -135,4 +139,27 @@ fn a_percent_is_a_part_of_a_hundred(#[case] percent: f64, #[case] expected: bool
     let found = Percent::new(percent).map(Percent::value);
 
     assert_eq!(found, expected.then_some(percent));
+}
+
+/// Only an aggregate that reads the time without naming it says so.
+#[rstest]
+#[case::the_default(Some("@timestamp"), "@timestamp", true)]
+#[case::another_field(Some("@timestamp"), "k", false)]
+#[case::a_time_of_its_own(Some("ts"), "@timestamp", false)]
+#[case::no_time(None, "@timestamp", false)]
+fn a_time_that_nobody_named_is_missing(
+    #[case] time: Option<&str>,
+    #[case] missing: &str,
+    #[case] expected: bool,
+) {
+    let field = |name: &str| Expr::Field(name.to_owned());
+    let aggregate = Aggregate {
+        function: Function::Latest,
+        argument: Some(field("k")),
+        distinct: false,
+        filter: None,
+        time: time.map(field),
+    };
+
+    assert_eq!(aggregate.unnamed(missing).is_some(), expected);
 }

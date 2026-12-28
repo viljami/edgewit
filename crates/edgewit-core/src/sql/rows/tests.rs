@@ -56,7 +56,7 @@ fn rows_show_each_value_in_its_column_type() {
             json!("2024-02-02 00:00:00"),
             json!(2.0),
             json!("5"),
-            json!(7),
+            json!(["7", 8]),
             json!("p"),
             json!({"lat": 1.0, "lon": 2.0}),
             json!({"x": "p"}),
@@ -66,6 +66,49 @@ fn rows_show_each_value_in_its_column_type() {
         row(&columns, &json!({}), &Context::new(Dialect::Sql)),
         Ok(vec![Value::Null; 7])
     );
+}
+
+/// A field shows every value it has, and objects that are `nested` are a list even where there is one, as OpenSearch 3.10
+/// shows them.
+#[rstest]
+#[case::numbers_as_written("n", json!({"n": ["7", 8.6]}), json!(["7", 8.6]))]
+#[case::one_in_a_list("n", json!({"n": [7]}), json!([7]))]
+#[case::none_in_a_list("n", json!({"n": []}), Value::Null)]
+#[case::with_a_null("k", json!({"k": ["a", null]}), json!(["a", null]))]
+#[case::dates("ts", json!({"ts": ["2024-01-01", 0]}), json!(["2024-01-01 00:00:00", "1970-01-01 00:00:00"]))]
+#[case::points("g", json!({"g": ["1,2", "3,4"]}), json!([{"lat": 1.0, "lon": 2.0}, {"lat": 3.0, "lon": 4.0}]))]
+#[case::objects("o", json!({"o": [{"x": "p"}, {"x": "q"}]}), json!([{"x": "p"}, {"x": "q"}]))]
+#[case::of_the_first_object("o.x", json!({"o": [{"x": ["p", "q"]}, {"x": "r"}]}), json!(["p", "q"]))]
+#[case::nested("l", json!({"l": {"y": 1}}), json!([{"y": 1}]))]
+#[case::nested_ones("l", json!({"l": [{"y": 1}, {"y": 2}]}), json!([{"y": 1}, {"y": 2}]))]
+#[case::nested_in_an_empty_list("l", json!({"l": []}), Value::Null)]
+#[case::a_point_in_a_list("g", json!({"g": [1.0, 2.0]}), json!({"lat": 2.0, "lon": 1.0}))]
+#[case::no_nested_one("l", json!({"l": null}), Value::Null)]
+fn a_field_shows_every_value(#[case] field: &str, #[case] source: Value, #[case] expected: Value) {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "ts": {"type": "date"}, "k": {"type": "keyword"}, "n": {"type": "long"}, "g": {"type": "geo_point"},
+        "o": {"properties": {"x": {"type": "keyword"}}},
+        "l": {"type": "nested", "properties": {"y": {"type": "long"}}},
+    }}))
+    .unwrap_or_default();
+    let select = select_of(&format!("SELECT {field} FROM a"));
+    let columns = columns(&select, &mappings).unwrap_or_default();
+
+    let found = row(&columns, &source, &Context::new(Dialect::Sql));
+
+    assert_eq!(found, Ok(vec![expected]));
+}
+
+/// What is computed from a field takes the first of its values.
+#[test]
+fn an_expression_takes_the_first_value() {
+    let select = select_of("SELECT n + 1, upper(k) FROM a");
+    let columns = columns(&select, &mappings()).unwrap_or_default();
+    let source = json!({"n": [7, 8], "k": ["a", "b"]});
+
+    let found = row(&columns, &source, &Context::new(Dialect::Sql));
+
+    assert_eq!(found, Ok(vec![json!(8), json!("A")]));
 }
 
 fn mappings() -> Mappings {

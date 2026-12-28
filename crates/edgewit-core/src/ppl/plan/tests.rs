@@ -173,3 +173,17 @@ fn the_search_turns_an_order_around() {
     assert_eq!(order, [("n", false, false), ("k", true, true)]);
     assert_eq!((found.select.limit, found.rest.len()), (Some(2), 0));
 }
+
+#[rstest]
+#[case::left_out(
+    "fields k | stats latest(k)",
+    "Default @timestamp field not found. Please specify a time field explicitly."
+)]
+#[case::another("fields k | stats latest(n)", "Field [n] not found.")]
+fn an_aggregate_misses_its_time(#[case] commands: &str, #[case] details: &str) {
+    let query = parse(&format!("source=a | {commands}"));
+    let found = query.and_then(|query| plan(&query)).err();
+
+    let found = found.map(|error| error.details).unwrap_or_default();
+    assert_eq!(found, details);
+}

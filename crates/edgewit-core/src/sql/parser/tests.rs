@@ -157,6 +157,7 @@ fn a_grouped_select_is_read() {
         argument: argument.map(read),
         distinct,
         filter: None,
+        time: None,
     };
     let shown = |aggregate: Aggregate, name: &str, alias: Option<&str>| Column {
         item: Item::Expression(Expression {
@@ -224,6 +225,7 @@ fn aggregates_are_read(
                 argument: argument.map(expr),
                 distinct: false,
                 filter: filter.map(expr),
+                time: None,
             }
             .into(),
             name: field(text),
