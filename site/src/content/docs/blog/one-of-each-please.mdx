@@ -1,0 +1,57 @@
+---
+title: 'One of each, please'
+description: 'PPL in Edgewit sorts log lines by what they have in common and follows documents that name one another. That leaves three commands of OpenSearch.'
+date: 2026-12-28T07:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The machine wrote 40,000 lines last night. You would like to see one of each kind.'
+---
+
+The machine wrote 40,000 lines last night. Most of them say that somebody signed in. You would like to see one of each kind.
+
+But which kinds are there? To search for a kind you have to know it first.
+
+## Let the lines sort themselves
+
+`patterns` lays the lines next to one another and looks at which words change:
+
+```text
+source=app-logs
+  | patterns line method=brain mode=aggregation variable_count_threshold=3
+```
+
+| `patterns_field` | `pattern_count` | `sample_logs` |
+|---|---|---|
+| `user <*> signed in from <*IP*>` | 3 | `user ann signed in from 10.0.0.7`, … |
+| `GET /cart took <*> ms` | 1 | `GET /cart took 1204 ms` |
+
+Nobody told it that `ann` is a name. Ann, Bob and Eve stood in the same place, and three different words in one place are enough here to call it
+a gap.
+
+The method is called Brain. OpenSearch has it, and Edgewit follows it step by step, down to the order in which Java walks through a map, because
+that order decides some patterns.
+
+## Who is the boss of the boss?
+
+Dev has a problem that Dev's boss cannot solve. Each document in `staff` names one boss and no more:
+
+```text
+graphlookup staff start="Dev" edge=boss-->name maxDepth=5 depthField=step as chain
+  | expand chain | fields chain.step, chain.name, chain.boss
+```
+
+| `chain.step` | `chain.name` | `chain.boss` |
+|---|---|---|
+| 0 | Dev | Eliot |
+| 1 | Eliot | Ron |
+| 2 | Ron | Andrew |
+| 3 | Andrew | |
+
+Andrew it is. The same walk goes from a part to the machine it sits in, or from a reply to the first message.
+
+## What is left
+
+Three of PPL's commands: `ml`, `kmeans` and `ad`. They train a model on the rows, and Edgewit says so when you ask.
+
+For these two commands we compared 97 queries with OpenSearch 3.10.1, and they run again with every change. The [guide](../../guides/ppl/) has all commands. It is in Edgewit
+vNEXT.

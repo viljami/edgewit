@@ -56,6 +56,8 @@ The examples below read five requests:
 | `timewrap 1d` | [A day beside the day before](#compare-a-day-with-the-one-before) (vNEXT) |
 | `makeresults count=3` | Starts a query with rows of its own, also from CSV or JSON in `data` (vNEXT) |
 | `describe access` | Starts a query with the fields of an index and their types (vNEXT) |
+| `patterns line` | [What log lines have in common](#find-what-log-lines-have-in-common) (vNEXT) |
+| `graphlookup staff start=boss edge=boss-->name as chain` | [Documents that lead on to others](#follow-documents-that-name-one-another) (vNEXT) |
 | `join`, `lookup` | [Rows of another index beside these](#join-two-indices) (25.11.0) |
 | `append`, `union`, `multisearch`, `appendpipe` | [More rows below](#put-rows-below-each-other) (25.11.0) |
 | `appendcol [stats count() as all]` | The columns of another search on the same index, row by row beside these (25.11.0) |
@@ -288,6 +290,47 @@ source=visits | where @timestamp >= '2026-12-25 00:00:00' and @timestamp < '2026
 - The days are counted back from the end in `where`. Without one, or with `align=now`, from now.
 - `timewrap 1w`, `1mon`, `1q` and `1y` work too. `series=short` names the columns `hits_s0`, `hits_s1` and so on.
 
+## Find what log lines have in common
+
+`patterns` gives each line its pattern, or with `mode=aggregation` counts the lines of each. `method=brain` compares the lines with one another:
+
+```
+source=app-logs | patterns line method=brain mode=aggregation variable_count_threshold=3
+```
+
+| `patterns_field` | `pattern_count` | `sample_logs` |
+|---|---|---|
+| `user <*> signed in from <*IP*>` | 3 | `user ann signed in from 10.0.0.7`, … |
+| `GET /cart took <*> ms` | 1 | `GET /cart took 1204 ms` |
+
+- **`variable_count_threshold`** is how many words must stand in one place before it becomes `<*>`: 5 unless you say so. Lower it for few lines.
+- **`method=simple_pattern`**, the default, looks at one line at a time. `patterns line pattern='[0-9]+'` turns `disk sda1 is 91% full` into
+  `disk sda<*> is <*>% full`.
+- **`patterns line by host`** compares the lines of each host apart. `by` comes right after the field.
+- **`show_numbered_token=true`** names the places `<token1>`, `<token2>` and shows in `tokens` what stood there.
+- **`max_sample_count=3`** keeps three lines of each pattern, `new_field='p'` names the column.
+
+## Follow documents that name one another
+
+`graphlookup` starts from a value, finds the documents that have it, and goes on from what these name. Here from a person to the boss, and to the
+boss's boss:
+
+```
+graphlookup staff start="Dev" edge=boss-->name maxDepth=5 depthField=step as chain
+  | expand chain | fields chain.step, chain.name, chain.boss
+```
+
+| `chain.step` | `chain.name` | `chain.boss` |
+|---|---|---|
+| 0 | Dev | Eliot |
+| 1 | Eliot | Ron |
+| 2 | Ron | Andrew |
+| 3 | Andrew | |
+
+- **After a source**, `source=trips | graphlookup staff start=traveller edge=boss-->name as chain` gives each row a list in `chain`.
+- **`maxDepth`** is how many steps follow the first: 0 unless you say so.
+- **`edge=boss<->name`** goes both ways. `filter=(pay > 20)` leaves documents out. `batchMode=true` starts from all rows together.
+
 ## Join two indices
 
 The index `hosts` knows who runs which host:
@@ -350,10 +393,11 @@ A user needs the right to read every index that the query names. The answer ends
 
 ## What does not work yet
 
-`patterns` and `graphlookup`. `right`, `full` and `cross` joins, which OpenSearch refuses until a setting allows them.
+`ml`, `kmeans` and `ad`, which train models. `right`, `full` and `cross` joins, which OpenSearch refuses until a setting allows them.
 Search terms after `source=`.
 
 Where answers differ from OpenSearch's is in the decision records on [rows](https://github.com/viljami/edgewit/blob/main/docs/adr/0408-ppl-commands-on-rows.md),
 [charts and lists](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md),
-[rows and values](https://github.com/viljami/edgewit/blob/main/docs/adr/0416-ppl-commands-that-make-rows-and-values.md) and
+[rows and values](https://github.com/viljami/edgewit/blob/main/docs/adr/0416-ppl-commands-that-make-rows-and-values.md),
+[patterns and graphs](https://github.com/viljami/edgewit/blob/main/docs/adr/0417-ppl-patterns-and-graphlookup.md) and
 [several searches](https://github.com/viljami/edgewit/blob/main/docs/adr/0409-ppl-commands-that-read-several-searches.md) and on the [compatibility page](../../reference/compatibility/).
