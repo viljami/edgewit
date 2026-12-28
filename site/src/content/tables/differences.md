@@ -342,6 +342,8 @@
 | PPL: `json_append` to an object | adds a field `meaningless_key` | leaves the object as it is (26.0.0) |
 
 | Workload groups | need a plugin that the default distribution lacks; `memory` is a share of the Java heap; `total_completions` counts one for each shard; a body without a name or limits is a 500 | [built in](../../guides/sharing-a-node/); a share of the node's memory; one for each node's part of a search; a 400 (25.8.0) |
+| [Search backpressure](../../guides/sharing-a-node/#stop-searches-when-the-node-is-busy) | charges a whole search with what the node that was asked does itself; stops searches in no order; settings for native memory, and `interval_millis` in its file | charges it with what its parts on that node used; the longest one goes first; refuses those settings, and looks every second (vNEXT) |
+
 | Rules of workload groups | hold after up to 5 seconds; without the security plugin `principal` is refused, and with it turned off no rule holds | hold at once; without security, a rule with `principal` fits no search and the others work (25.8.0) |
 | Query insights | keeps the top searches of each day in an index; one entry per shard in `task_resource_usages`; `grouping` and `exporter`; 1,000 finished searches | keeps the last two windows in memory; one entry per node; the time of a search is not split into phases (25.8.0); 50 finished searches for each node (25.13.0) |
 | Tasks | a search has a task for each shard, and a `_msearch` and each scroll page one of their own | a search has a task for each node, and so has each search of a `_msearch` (25.13.0) |
