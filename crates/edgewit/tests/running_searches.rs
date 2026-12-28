@@ -315,7 +315,7 @@ async fn the_settings_of_insights_have_shorter_names() {
     let default = json!({"enabled": true, "top_n_size": 10, "window_size": "5m"});
     let all = json!({"persistent": {
         "latency": default, "cpu": default, "memory": default, "grouping": {"group_by": "none"},
-        "exporter": {"type": "none"},
+        "exporter": {"type": "none", "delete_after_days": 7},
     }});
     assert_eq!(get(&server, settings).await, all);
 
@@ -351,8 +351,8 @@ const NOTHING: &str = "Validation Failed: 1: no settings to update;";
 #[case::flag(json!({"cpu": {"enabled": "maybe"}}), "Failed to parse value [maybe] as only [true] or [false] are allowed.")]
 #[case::window(json!({"latency": {"window_size": "7m"}}), "Window size should be a multiple of 1 hour, or one of [1m, 5m, 10m, 30m], was (7m)")]
 #[case::size(json!({"latency": {"top_n_size": 0}}), "Failed to parse value [0] for setting [search.insights.top_queries.latency.top_n_size] must be >= 1")]
-#[case::grouping(json!({"grouping": {"group_by": "similarity"}}), "persistent setting [search.insights.top_queries.grouping.group_by], not recognized")]
-#[case::exporter(json!({"exporter": {"type": "none"}}), "persistent setting [search.insights.top_queries.exporter.type], not recognized")]
+#[case::grouping(json!({"grouping": {"group_by": "x"}}), "Invalid grouping type [x], type should be one of [NONE, SIMILARITY]")]
+#[case::exporter(json!({"exporter": {"delete_after_days": 181}}), "Failed to parse value [181] for setting [search.insights.top_queries.exporter.delete_after_days] must be <= 180")]
 #[tokio::test]
 async fn settings_of_insights_refuse(#[case] body: Value, #[case] reason: &str) {
     let server = server();

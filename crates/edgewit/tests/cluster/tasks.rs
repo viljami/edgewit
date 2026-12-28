@@ -4,11 +4,11 @@
 
 use std::collections::BTreeSet;
 
-use http::{Method, StatusCode};
+use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Cluster, REPLICATED, slow};
+use super::{Cluster, REPLICATED, SETTLE, slow};
 
 /// The task `path` started without waiting, read on node `at` once it is done.
 async fn finished(cluster: &Cluster, start: usize, at: usize, path: &str, body: &str) -> Value {
@@ -264,4 +264,48 @@ async fn a_search_is_seen_and_stopped_from_any_node(#[case] by_id: bool) {
     cluster
         .wait(n1, path, |shown| shown["tasks"] == json!([]))
         .await;
+}
+
+/// The list of tasks is a task on each of the four nodes, and a slow update has one on the node that was asked and one on
+/// each of the three that hold data. All have the names of the request that started them.
+#[rstest]
+#[case::at_once("cluster:monitor/tasks/lists", 4)]
+#[case::in_the_background("indices:data/write/update/byquery", 4)]
+#[tokio::test(flavor = "multi_thread")]
+async fn the_names_of_a_request_reach_every_node(#[case] action: &str, #[case] count: usize) {
+    let cluster = Cluster::start().await;
+    let at = cluster.logs(REPLICATED).await;
+    let node = cluster.nodes[at].http.to_string();
+    let mut names = HeaderMap::new();
+    names.insert("x-opaque-id", HeaderValue::from_static("shop"));
+    names.insert("x-request-id", HeaderValue::from_static("7"));
+    let call = async |method: Method, path: &str| {
+        let body = Vec::new().into();
+        let sent = cluster
+            .client
+            .send(&node, method, path, &names, body, SETTLE);
+        let reply = sent.await.map_err(|error| error.message).expect("answer");
+        assert_eq!(reply.status, StatusCode::OK, "{path}");
+        serde_json::from_slice::<Value>(&reply.body).expect("JSON")
+    };
+    let update =
+        "/logs/_update_by_query?scroll_size=1&requests_per_second=0.75&wait_for_completion=false";
+    call(Method::POST, update).await;
+
+    let list = format!("/_tasks?actions={action}&group_by=none");
+    let expected = json!({"X-Opaque-Id": "shop", "X-Request-Id": "7"});
+    let deadline = tokio::time::Instant::now() + SETTLE;
+    loop {
+        let body = call(Method::GET, &list).await;
+        let tasks = body["tasks"].as_array().expect("tasks");
+        let headers = tasks.iter().map(|task| &task["headers"]);
+        assert!(
+            headers.clone().all(|headers| *headers == expected),
+            "{body}"
+        );
+        if headers.count() == count {
+            break;
+        }
+        assert!(tokio::time::Instant::now() < deadline, "{body}");
+    }
 }
