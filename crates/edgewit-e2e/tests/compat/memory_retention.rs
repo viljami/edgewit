@@ -26,6 +26,21 @@ async fn turn(on: Value) {
     done("PUT", "/_cluster/settings", &settings).await;
 }
 
+/// Waits until OpenSearch has scheduled the job that removes memories, which it does a moment after [`turn`]. Until then
+/// a dry run of the container `id` warns that there is none.
+async fn scheduled(id: &str) {
+    let dry = format!("{API}/{id}/_retention/_dry_run");
+    let mut report = Value::Null;
+    for _ in 0..300 {
+        report = done("POST", &dry, &Value::Null).await;
+        if !report["warnings"].to_string().contains("no retention job") {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("no job after 30 seconds: {report}");
+}
+
 /// What each of `requests` is answered: the status with the error, or with the whole answer, and `id` as `ID`.
 async fn answers(id: &str, requests: &[(&str, &str, Value)]) -> Map<String, Value> {
     let mut all = Map::new();
@@ -287,6 +302,7 @@ async fn memories_run_out() {
     make(&id, json!({})).await;
     off(&id).await;
     turn(json!(true)).await;
+    scheduled(&id).await;
     rules(&id).await;
     remove(&id).await;
 
