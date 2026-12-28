@@ -5,7 +5,10 @@
 
 pub mod endpoints;
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 
 use axum::{
     Router,
@@ -15,6 +18,7 @@ use axum::{
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
+use edgewit_core::error::IndexError;
 use serde_json::Value;
 use tower::ServiceExt;
 
@@ -39,6 +43,29 @@ const SENT_ON: &[&str] = &[
     "search_type",
     "typed_keys",
 ];
+
+/// The cluster setting for how many templates a `_msearch/template` may have.
+pub(crate) const MOST: &str = "search.max_multi_search_template_requests";
+
+/// How many it may have without the setting.
+const DEFAULT_MOST: usize = 1024;
+
+static MOST_TEMPLATES: AtomicUsize = AtomicUsize::new(DEFAULT_MOST);
+
+/// Lets a `_msearch/template` have `most` templates.
+pub(crate) fn set_most(most: Option<usize>) {
+    MOST_TEMPLATES.store(most.unwrap_or(DEFAULT_MOST), Ordering::Relaxed);
+}
+
+/// Refuses a `_msearch/template` of `count` templates if it may only have `most`.
+fn check_count(count: usize, most: usize) -> Result<(), IndexError> {
+    if count <= most {
+        return Ok(());
+    }
+    Err(IndexError::illegal_argument(format!(
+        "Batch size {count} exceeds {MOST} limit of {most}. Reduce the number of templates per request or raise the limit."
+    )))
+}
 
 /// What an endpoint of [`endpoints`] made of its templates, in the extensions of its answer.
 #[derive(Debug, Clone)]

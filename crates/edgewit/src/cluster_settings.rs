@@ -44,6 +44,7 @@ use self::known::{
 use crate::{
     error::OpenSearchError,
     insights::settings as insights,
+    logging::loggers,
     memory,
     ml::settings::listed,
     node::Node,
@@ -132,6 +133,7 @@ impl Values {
         let queue_size = self.get(pool::QUEUE_SIZE).map(lookup::text);
         pool::node().set_queue_size(queue_size.and_then(|text| text.parse().ok()));
         effect::of_limits(|name| self.text(name));
+        crate::logging::follow(self.persistent.iter().chain(&self.transient));
         busy::set(
             |name| self.get(name).map(lookup::text),
             |name| self.text(name),
@@ -375,6 +377,10 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
                         crate::remote::check(&name, &value)?
                     },
                 ));
+            }
+            if loggers::is_setting(&name) {
+                let kept = loggers::check(section, &name, &value)?;
+                return Ok((name, kept));
             }
             // Read from the configuration when the node starts.
             if [pressure::SETTING, pool::SIZE].contains(&name.as_str()) {

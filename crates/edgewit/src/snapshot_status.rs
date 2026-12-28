@@ -16,7 +16,7 @@ use axum::{
 use edgewit_core::snapshot::store::Store;
 use edgewit_core::{
     engine::Engine,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     snapshot::{
         blobs::Files,
         layout::{self, Info},
@@ -26,7 +26,8 @@ use serde_json::{Map, Value, json};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    documented, error::OpenSearchError, indices::blocking, params, render, state::AppState,
+    documented, error::OpenSearchError, indices::blocking, node::Node, params, render,
+    state::AppState,
 };
 
 const ALLOWED: &[&str] = &[
@@ -34,6 +35,28 @@ const ALLOWED: &[&str] = &[
     "master_timeout",
     "ignore_unavailable",
 ];
+
+/// The cluster setting for how many shards one answer may describe.
+pub(crate) const MOST: &str = "snapshot.max_shards_allowed_in_status_api";
+
+/// Refuses to describe `snapshots` of `repository` if they have more shards than `node` allows.
+fn check_shards(node: &Node, repository: &str, snapshots: &[Info]) -> Result<(), IndexError> {
+    let most = node.settings.value(MOST).parse().unwrap_or(u64::MAX);
+    let indices = snapshots.iter().flat_map(|info| info.indices.values());
+    let count: u64 = indices.map(|index| u64::from(index.shards)).sum();
+    if count <= most {
+        return Ok(());
+    }
+    let reason = format!(
+        "[{repository}] Total shard count [{count}] is more than the maximum allowed value of shard count [{most}] for \
+         snapshot status request. Try narrowing down the request by using a snapshot list or an index list for a \
+         singular snapshot."
+    );
+    Err(IndexError::of(ErrorKind::CircuitBreakingException, reason)
+        .with_metadata("bytes_wanted", "0")
+        .with_metadata("bytes_limit", "0")
+        .with_metadata("durability", "PERMANENT"))
+}
 
 /// Shard counts by stage, and the files the shards hold.
 #[derive(Default)]
@@ -102,6 +125,7 @@ fn files(files: Files) -> Value {
 )]
 pub async fn status(
     State(engine): State<Arc<Engine>>,
+    State(node): State<Arc<Node>>,
     Path((repository, names)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -111,7 +135,10 @@ pub async fn status(
     let ignore_unavailable = params::boolean(&query, "ignore_unavailable")?.unwrap_or(false);
     let snapshots = blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
-        crate::snapshots::find(&engine, &location, &repository, &names, ignore_unavailable)?
+        let found =
+            crate::snapshots::find(&engine, &location, &repository, &names, ignore_unavailable)?;
+        check_shards(&node, &repository, &found)?;
+        found
             .iter()
             .map(|info| describe(&location, &repository, info))
             .collect::<Result<Vec<Value>, IndexError>>()
@@ -138,6 +165,7 @@ pub async fn status(
 )]
 pub async fn of_indices(
     State(engine): State<Arc<Engine>>,
+    State(node): State<Arc<Node>>,
     Path((repository, snapshot, indices)): Path<(String, String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -148,6 +176,7 @@ pub async fn of_indices(
     if indices.eq_ignore_ascii_case("_all") {
         return status(
             State(engine),
+            State(node),
             Path((repository, snapshot)),
             uri,
             Query(query),
@@ -164,6 +193,7 @@ pub async fn of_indices(
             .ok_or_else(|| layout::missing(&repository, &snapshot))?;
         let info = only(info, &indices, ignore_unavailable)
             .map_err(|missing| not_in(&missing, &repository, &snapshot))?;
+        check_shards(&node, &repository, std::slice::from_ref(&info))?;
         describe(&location, &repository, &info)
     })
     .await?;

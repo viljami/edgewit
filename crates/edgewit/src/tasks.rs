@@ -58,7 +58,7 @@ struct Entry {
     /// The task on the coordinating node that this one is a part of (ADR 0098).
     parent: Option<String>,
     /// What the client called its request.
-    opaque_id: Option<String>,
+    names: Value,
     done: watch::Sender<bool>,
 }
 
@@ -175,7 +175,7 @@ impl Tasks {
                 cancelled: None,
                 finished: None,
                 parent,
-                opaque_id: opaque_id::current(),
+                names: opaque_id::shown(),
                 done,
             },
         );
@@ -342,10 +342,7 @@ impl Tasks {
         if let Some(parent) = &entry.parent {
             out["parent_task_id"] = parent.as_str().into();
         }
-        out["headers"] = json!({});
-        if let Some(id) = &entry.opaque_id {
-            out["headers"][opaque_id::HEADER] = id.as_str().into();
-        }
+        out["headers"] = entry.names.clone();
         out
     }
 }

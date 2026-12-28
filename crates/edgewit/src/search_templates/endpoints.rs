@@ -1,7 +1,7 @@
 //! `[/{index}]/_search/template`, `[/{index}]/_msearch/template` and `/_render/template[/{id}]`. The first two answer with
 //! the searches their templates make, which [`super::layer`] runs.
 
-use std::sync::Arc;
+use std::sync::{Arc, atomic::Ordering};
 
 use axum::{
     body::Bytes,
@@ -12,7 +12,7 @@ use axum::{
 use edgewit_core::{engine::Engine, error::IndexError, search_template::TemplateRequest};
 use serde_json::Value;
 
-use super::Rendered;
+use super::{MOST_TEMPLATES, Rendered, check_count};
 use crate::{error::OpenSearchError, indices::blocking, msearch, params, render, search};
 
 type Params = Query<Vec<(String, String)>>;
@@ -224,6 +224,7 @@ async fn several(
         for (_, request) in &requests {
             request.validate()?;
         }
+        check_count(requests.len(), MOST_TEMPLATES.load(Ordering::Relaxed))?;
         let (mut searches, mut refused) = (String::new(), Vec::new());
         for (at, (header, request)) in requests.iter().enumerate() {
             match request.search(engine.scripts()) {

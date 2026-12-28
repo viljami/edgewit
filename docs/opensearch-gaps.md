@@ -41,7 +41,8 @@ status of some indices (ADR 0401). Done in 25.11.0: `_bulk/stream` (ADR 0403), `
 27.0.0 (ADR 0419, ADR 0443): `human`, YAML answers, and the other URL parameters of OpenSearch's own list, whose values are checked as OpenSearch
 does. `_cluster/health` waits for nodes and copies. Done in 28.0.0 (ADR 0444): 27 cluster settings that limit searches, tables and pipelines and give new
 indices their defaults, and 12 of SQL and PPL (ADR 0446). Done in 28.2.0 (ADR 0448): 24 of alerting,
-index policies, rollups and notifications. Done in 28.5.0 (ADR 0451, 0452): monitors, policies, jobs and channels that belong to a team. Still missing:
+index policies, rollups and notifications. Done in 28.5.0 (ADR 0451, 0452): monitors, policies, jobs and channels that belong to a team. Done in
+vNEXT (ADR 0455, 0456): `X-Request-Id`, `logger.*`, `http.tracer.*`, and limits of template searches and of the status of snapshots. Still missing:
 
 | Missing | Note |
 |---|---|

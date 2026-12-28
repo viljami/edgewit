@@ -266,13 +266,15 @@ pub(crate) fn find(
         let matching: Vec<_> = all
             .iter()
             .filter(|info| edgewit_core::catalog::glob_matches(pattern, &info.snapshot))
-            .filter(|info| !found.contains(info))
-            .cloned()
             .collect();
         if matching.is_empty() && !pattern.contains('*') && !ignore_unavailable {
             return Err(layout::missing(repository, pattern));
         }
-        found.extend(matching);
+        for info in matching {
+            if !found.contains(info) {
+                found.push(info.clone());
+            }
+        }
     }
     Ok(found)
 }
