@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 29.0.0
 ---
 
 **Breaking:** two permissions have OpenSearch's names now. A test message of a notification channel needs
