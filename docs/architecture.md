@@ -278,6 +278,10 @@ names them, and `edgewit-workload::matching` finds the group.
 `admission::Joined::run_noted`, which collects what its parts cost (`cost`): `workload::jobs` adds the meter of each part, and a
 part on another node comes back in the header `x-edgewit-cost`. `top` keeps the highest of a window and of the one before, without IO.
 
+With grouping on (ADR 0453), `shape` writes a search without its values when it ends, and `top` adds it to the record with the same
+hash. `viewer` says whose searches a user sees. `history` looks every 5 seconds for windows that ended and writes their records to the
+index of the day through the node's own API (ADR 0454); `history::read` finds them again.
+
 ### Searches as tasks (ADR 0413)
 
 `tasks::search` lists a search while it runs: `run_noted` enters the whole, `workload::jobs` the part of each node, whose parent
