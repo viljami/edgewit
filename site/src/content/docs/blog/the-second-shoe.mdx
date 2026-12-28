@@ -57,10 +57,25 @@ Three more commands came with it:
 - **`bin`** says that 35 is in `0-100`, or in a range of ten times the last one with `span=log10`.
 - **`streamstats`** counts up to each row: the bytes so far, the average of the last five, a count that starts anew after each error.
 
+## Lists out of texts
+
+Some orders keep their things in one text, `shoe,hat`. PPL has 41 more functions now, and `split` is one:
+
+```
+source=orders | eval thing = split(line, ',') | mvexpand thing | stats count() by thing
+```
+
+`transform` and `filter` take an expression for each value: `filter(prices, x -> x > 50)`. `json_extract` reads a JSON text by a
+path, `cidrmatch` says whether an address is in a range. [Each has an answer beside it](../../guides/ppl-functions/).
+
+One function that was there answers differently. `replace('a.b', '.', '-')` gives `---`, because OpenSearch reads the dot as a
+regular expression. We read it as a dot.
+
 ## What we held it against
 
-271 queries run in our tests against OpenSearch 3.10.1 and Edgewit, and the answers have to be the same, down to a cell that
+708 queries and calls run in our tests against OpenSearch 3.10.1 and Edgewit, and the answers have to be the same, down to a cell that
 reads `0E0-100.0`. Where they differ on purpose, it is
-[written down](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md).
+written down, for [charts and lists](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md) and for
+[functions](https://github.com/viljami/edgewit/blob/main/docs/adr/0415-ppl-functions-of-lists-and-json.md).
 
 [The guide](../../guides/ppl/#chart-groups-over-time) has each command with the rows it gives.
