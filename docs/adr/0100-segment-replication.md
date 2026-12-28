@@ -58,3 +58,10 @@ A replica that takes files of deletes again needs those it has until it installs
 names them, and it may become the primary at any moment. So the new ones are written beside them, as `<name>.new`, and
 renamed into place just before `meta.json` is written. When the primary dies during the copy, the replica keeps its last
 commit and indexes the writes in its WAL as usual. What a copy left unfinished is removed with the next commit.
+
+## Amendment: a copy commits before it starts to follow
+
+A copy can index writes itself before it learns that it follows its primary, such as one that is opened while the node
+takes in a new cluster state. A copy that follows never commits, and one with uncommitted writes of its own takes no
+segments. So it would refuse every commit of its primary, and its searches would stay at the last one it had. It now
+commits those writes when it starts to follow, and takes the primary's files of deletes again, as after a repair.
