@@ -10,7 +10,7 @@ An application says that a search failed at 14:02. Two headers and one setting s
 | Header | Who sets it | What it is for |
 |---|---|---|
 | `X-Opaque-Id` | the application | Which program or user asked, such as `shop-search`. Many requests may have the same |
-| `X-Request-Id` | mostly a proxy | This one request, such as a UUID (vNEXT) |
+| `X-Request-Id` | mostly a proxy | This one request, such as a UUID (30.0.0) |
 
 ```bash
 curl -i 'localhost:9200/shop/_search?q=mug' -H 'X-Opaque-Id: shop-search' -H 'X-Request-Id: 7f3a9c'
@@ -27,7 +27,7 @@ curl -i 'localhost:9200/shop/_search?q=mug' -H 'X-Opaque-Id: shop-search' -H 'X-
 
 ## Log each request
 
-Turn on a line for each request and one for its answer (vNEXT):
+Turn on a line for each request and one for its answer (30.0.0):
 
 ```bash
 curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
@@ -57,7 +57,7 @@ curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json'
 
 ## Change the level while the server runs
 
-`logger.<name>` takes `off`, `error`, `warn`, `info`, `debug` or `trace`, for all nodes at once (vNEXT). `null` goes back to
+`logger.<name>` takes `off`, `error`, `warn`, `info`, `debug` or `trace`, for all nodes at once (30.0.0). `null` goes back to
 [`log.level`](../configuration/) of each node.
 
 | Name | What it is for |
