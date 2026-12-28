@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [26.0.0](https://github.com/viljami/edgewit/compare/v25.13.0...v26.0.0) - 2026-12-28
+
+### Added
+
+- *(ppl)* [**breaking**] charts, lists and every value of a field
+- *(ppl)* [**breaking**] functions of lists, JSON and text
+
 ## [25.13.0](https://github.com/viljami/edgewit/compare/v25.12.1...v25.13.0) - 2026-12-28
 
 ### Added
