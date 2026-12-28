@@ -1133,7 +1133,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-flow"
-version = "25.11.0"
+version = "25.11.1"
 dependencies = [
  "edgewit-find",
  "rstest",
@@ -1193,7 +1193,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-neural-stats"
-version = "25.11.0"
+version = "25.11.1"
 dependencies = [
  "rstest",
  "serde_json",
