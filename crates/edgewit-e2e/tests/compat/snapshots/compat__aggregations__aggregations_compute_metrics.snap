@@ -109,7 +109,7 @@ expression: t.finish().await
       },
       "aggregations": {
         "avg": {
-          "value": 15.45625
+          "value": 15.456249999999999
         },
         "count": {
           "value": 8
@@ -121,14 +121,14 @@ expression: t.finish().await
           "value": -1.0
         },
         "stats": {
-          "avg": 15.45625,
+          "avg": 15.456249999999999,
           "count": 8,
           "max": 100.0,
           "min": -1.0,
-          "sum": 123.65
+          "sum": 123.64999999999999
         },
         "sum": {
-          "value": 123.65
+          "value": 123.64999999999999
         }
       },
       "hits": {

@@ -27,7 +27,8 @@ tokio = { version = "1", features = [
     "process",
     "sync",
 ] }
-serde_json = "1.0.157"
+# `float_roundtrip`: a number is read to its last digit, else the tests would call two different answers the same.
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 rstest = "0.26"
 insta = { version = "1", features = ["json", "redactions"] }
 h2 = "0.4"

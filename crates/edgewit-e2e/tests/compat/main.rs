@@ -202,6 +202,7 @@ mod more_like_this;
 mod msearch;
 mod multi_match;
 mod multi_terms;
+mod named_documents;
 mod nameless;
 mod nested_aggs;
 mod nested_query;

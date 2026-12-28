@@ -49,7 +49,7 @@ source=events | sort id | streamstats distinct_count(k) as d, dc(h) | fields id,
     int,bigint,bigint [[1,1,1],[2,2,1],[3,2,2],[4,3,2],[5,3,2],[6,3,2],[7,3,2],[8,3,2]]
 source=events | sort id | streamstats stddev_samp(n), var_pop(n) | fields id, `stddev_samp(n)`, `var_pop(n)`
     id,stddev_samp(n),var_pop(n)
-    int,double,double [[1,null,0.0],[2,7.0710678118654755,25.0],[3,12.583057392117915,105.5555555555556],[4,13.768926368215256,142.1875],[5,17.53567791675018,246.0],[6,17.53567791675018,246.0],[7,22.34949663862701,416.25],[8,34.77273151684891,1036.4081632653065]]
+    int,double,double [[1,null,0.0],[2,7.0710678118654755,25.0],[3,12.583057392117917,105.55555555555559],[4,13.768926368215256,142.1875],[5,17.53567791675018,246.0],[6,17.53567791675018,246.0],[7,22.34949663862701,416.25],[8,34.77273151684891,1036.4081632653063]]
 source=events | sort id | streamstats earliest(k), latest(k) | fields id, `earliest(k)`, `latest(k)`
     id,earliest(k),latest(k)
     int,string,string [[1,"a","a"],[2,"a","b"],[3,"a","a"],[4,"a","c"],[5,"a","c"],[6,"a","a"],[7,"a","b"],[8,"a","b"]]

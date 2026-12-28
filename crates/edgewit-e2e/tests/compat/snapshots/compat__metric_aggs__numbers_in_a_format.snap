@@ -42,8 +42,8 @@ expression: shown
         "lower": -24.238158288740692,
         "lower_population": -24.238158288740692,
         "lower_sampling": -25.36460931362052,
-        "upper": 224.7024440030264,
-        "upper_population": 224.7024440030264,
+        "upper": 224.70244400302641,
+        "upper_population": 224.70244400302641,
         "upper_sampling": 225.82889502790624
       },
       "std_deviation_bounds_as_string": {
@@ -85,8 +85,8 @@ expression: shown
         "lower": -0.5797958971132713,
         "lower_population": -0.5797958971132713,
         "lower_sampling": -0.5880643635111419,
-        "upper": 1.379795897113271,
-        "upper_population": 1.379795897113271,
+        "upper": 1.3797958971132713,
+        "upper_population": 1.3797958971132713,
         "upper_sampling": 1.388064363511142
       },
       "std_deviation_bounds_as_string": {
@@ -105,9 +105,9 @@ expression: shown
       "sum_as_string": true,
       "sum_of_squares": 24.0,
       "sum_of_squares_as_string": true,
-      "variance": 0.24,
+      "variance": 0.24000000000000002,
       "variance_as_string": true,
-      "variance_population": 0.24,
+      "variance_population": 0.24000000000000002,
       "variance_population_as_string": true,
       "variance_sampling": 0.2440677966101695,
       "variance_sampling_as_string": true
@@ -127,10 +127,10 @@ expression: shown
       "std_deviation_bounds": {
         "lower": 1766460333040.691,
         "lower_population": 1766460333040.691,
-        "lower_sampling": 1766411221056.4077,
+        "lower_sampling": 1766411221056.4075,
         "upper": 1778099666959.309,
         "upper_population": 1778099666959.309,
-        "upper_sampling": 1778148778943.5923
+        "upper_sampling": 1778148778943.5925
       },
       "std_deviation_bounds_as_string": {
         "lower": "2025-12-23T03:25:33.040Z",
@@ -146,7 +146,7 @@ expression: shown
       "std_deviation_sampling_as_string": "1970-02-03T23:06:29.471Z",
       "sum": 106336800000000.0,
       "sum_as_string": "5339-09-06T00:00:00.000Z",
-      "sum_of_squares": 188459091931852800000000000.0,
+      "sum_of_squares": 188459091931852780000000000.0,
       "sum_of_squares_as_string": "+292278994-08-17T07:12:55.807Z",
       "variance": 8467130879318723000.0,
       "variance_as_string": "+268314666-05-04T02:45:22.560Z",

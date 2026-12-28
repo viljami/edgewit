@@ -149,8 +149,8 @@ async fn an_added_field_is_applied_and_a_changed_type_stops_startup() {
     container.docker("start", &[]).await;
     let code = container.docker("wait", &[]).await;
 
-    assert_eq!(code.trim(), "1");
     let logs = container.logs().await;
+    assert_eq!(code.trim(), "1", "{logs}");
     assert!(
         logs.contains("/defs/logs.json") && logs.contains("[level]"),
         "the error should name the file and the field:\n{logs}"

@@ -124,7 +124,7 @@ expression: shown
           "doc_count": 20,
           "key": "a",
           "x": {
-            "avg": 93.94736842105264,
+            "avg": 93.94736842105263,
             "count": 19,
             "max": 210.0,
             "min": 0.0,
@@ -156,14 +156,14 @@ expression: shown
           "doc_count": 20,
           "key": "b",
           "x": {
-            "avg": 107.15789473684212,
+            "avg": 107.15789473684211,
             "count": 19,
             "max": 203.0,
             "min": 14.0,
             "std_deviation": 58.81752617240503,
             "std_deviation_bounds": {
-              "lower": -10.477157607967952,
-              "lower_population": -10.477157607967952,
+              "lower": -10.477157607967953,
+              "lower_population": -10.477157607967953,
               "lower_sampling": -13.700632582213828,
               "upper": 224.7929470816522,
               "upper_population": 224.7929470816522,
@@ -182,7 +182,7 @@ expression: shown
           "doc_count": 20,
           "key": "a",
           "x": {
-            "avg": 93.94736842105264,
+            "avg": 93.94736842105263,
             "count": 19,
             "max": 210.0,
             "min": 0.0,
@@ -193,7 +193,7 @@ expression: shown
               "lower_sampling": -41.072751370547365,
               "upper": 225.3663027040875,
               "upper_population": 225.3663027040875,
-              "upper_sampling": 228.96748821265265
+              "upper_sampling": 228.96748821265263
             },
             "std_deviation_population": 65.70946714151744,
             "std_deviation_sampling": 67.5100598958,
@@ -240,7 +240,7 @@ expression: shown
           "doc_count": 20,
           "key": "b",
           "x": {
-            "avg": 107.15789473684212,
+            "avg": 107.15789473684211,
             "count": 19,
             "max": 203.0,
             "min": 14.0,

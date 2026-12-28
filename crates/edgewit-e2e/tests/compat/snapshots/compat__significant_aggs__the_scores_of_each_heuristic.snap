@@ -263,7 +263,7 @@ expression: shown.await
           "bg_count": 25,
           "doc_count": 3,
           "key": "ash",
-          "score": 0.23040681091520376
+          "score": 0.23040681091520374
         }
       ],
       "doc_count": 30
@@ -335,7 +335,7 @@ expression: shown.await
           "bg_count": 25,
           "doc_count": 3,
           "key": "ash",
-          "score": 0.01927088562423764
+          "score": 0.019270885624237642
         },
         {
           "bg_count": 25,
@@ -433,19 +433,19 @@ expression: shown.await
           "bg_count": 24,
           "doc_count": 5,
           "key": "birch",
-          "score": 0.20833333333333337
+          "score": 0.20833333333333334
         },
         {
           "bg_count": 24,
           "doc_count": 5,
           "key": "elm",
-          "score": 0.20833333333333337
+          "score": 0.20833333333333334
         },
         {
           "bg_count": 24,
           "doc_count": 5,
           "key": "larch",
-          "score": 0.20833333333333337
+          "score": 0.20833333333333334
         },
         {
           "bg_count": 25,
@@ -463,13 +463,13 @@ expression: shown.await
           "bg_count": 11,
           "doc_count": 2,
           "key": "maple",
-          "score": 0.18181818181818185
+          "score": 0.18181818181818182
         },
         {
           "bg_count": 11,
           "doc_count": 2,
           "key": "pine",
-          "score": 0.18181818181818185
+          "score": 0.18181818181818182
         },
         {
           "bg_count": 25,

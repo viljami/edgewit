@@ -374,7 +374,7 @@ expression: answers(asked).await
   },
   {
     "answer": {
-      "value": 180143985094820100.0,
+      "value": 180143985094820060.0,
       "value_as_string": "180,143,985,094,820,064"
     },
     "asked": {

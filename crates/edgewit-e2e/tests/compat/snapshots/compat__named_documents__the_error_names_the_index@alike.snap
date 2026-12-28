@@ -1,0 +1,36 @@
+---
+source: crates/edgewit-e2e/tests/compat/named_documents.rs
+expression: "lines.join(\"\\n\\n\")"
+---
+[missing] 200 OK
+{}
+
+[closed] 400 Bad Request
+{
+  "caused_by": {
+    "index": "[closed]",
+    "index_uuid": "[uuid]",
+    "reason": "closed",
+    "type": "index_closed_exception"
+  },
+  "failed_shard": {
+    "caused_by": {
+      "index": "[closed]",
+      "index_uuid": "[uuid]",
+      "reason": "closed",
+      "type": "index_closed_exception"
+    },
+    "index": "[searched]",
+    "index_uuid": "[uuid]",
+    "reason": "failed to create query: closed",
+    "type": "query_shard_exception"
+  },
+  "reason": "all shards failed",
+  "root_cause": {
+    "index": "[closed]",
+    "index_uuid": "[uuid]",
+    "reason": "closed",
+    "type": "index_closed_exception"
+  },
+  "type": "search_phase_execution_exception"
+}

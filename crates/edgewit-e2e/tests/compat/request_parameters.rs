@@ -125,6 +125,17 @@ async fn an_index_says_its_versions_and_defaults_when_asked() {
 }
 
 #[rstest]
+#[case::unknown("bogus=1")]
+#[case::no_boolean("pretty=maybe")]
+#[tokio::test]
+async fn a_bad_parameter_is_refused_without_a_body(#[case] parameter: &str) {
+    let index = index_with("head", &json!({})).await;
+    let (head, _) = call("HEAD", &format!("/{index}?{parameter}"), None).await;
+    delete_index_quietly(&index).await;
+    assert_eq!(head.as_u16(), 400);
+}
+
+#[rstest]
 #[case::parameter("&format=yaml", "*/*")]
 #[case::in_capitals("&format=YAML", "*/*")]
 #[case::header("", "application/yaml")]
