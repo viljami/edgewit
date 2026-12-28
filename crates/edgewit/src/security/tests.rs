@@ -469,6 +469,7 @@ mod config_changes;
 mod external_config;
 pub mod fixture;
 mod hidden;
+mod insights;
 mod kept_apart;
 mod kerberos;
 mod left_out;

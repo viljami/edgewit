@@ -1,14 +1,15 @@
 //! `GET /_insights/top_queries`: the searches that cost most.
 //! <https://docs.opensearch.org/3.10/observing-your-data/query-insights/top-n-queries/>
 
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
     call::{ok, refused},
-    index::changing_cluster,
+    cluster_settings::lock,
+    index::{delete_index_quietly, unique_name},
 };
 
 const TOP: &str = "/_insights/top_queries";
@@ -44,6 +45,7 @@ fn fields(record: &Value) -> Vec<&str> {
 #[case::memory("memory")]
 #[tokio::test]
 async fn the_highest_searches_come_first(#[case] metric: &str) {
+    let _alone = lock().await;
     ok("GET", "/_search?size=1", None).await;
     let whole = records(&format!("type={metric}")).await;
     let short = [
@@ -152,6 +154,29 @@ async fn a_parameter_cannot_be(#[case] query: &str, #[case] reason: &str) {
     "-1",
     "Failed to parse value [-1] for setting [search.insights.top_queries.max_source_length] must be >= 0"
 )]
+#[case::groups(
+    "grouping.max_groups_excluding_topn",
+    "10001",
+    "Failed to parse value [10001] for setting [search.insights.top_queries.grouping.max_groups_excluding_topn] \
+     must be <= 10000"
+)]
+#[case::flag(
+    "grouping.attributes.field_name",
+    "x",
+    "Failed to parse value [x] as only [true] or [false] are allowed."
+)]
+#[case::viewer(
+    "filter_by_mode",
+    "x",
+    "Invalid filter_by_mode value: [x]. Valid values are: none, username, backend_roles"
+)]
+#[case::blank("excluded_indices", " ", "Excluded index name cannot be blank.")]
+#[case::large("excluded_indices", "Ab", "Index name must be lowercase.")]
+#[case::days(
+    "exporter.delete_after_days",
+    "181",
+    "Failed to parse value [181] for setting [search.insights.top_queries.exporter.delete_after_days] must be <= 180"
+)]
 #[tokio::test]
 async fn a_setting_cannot_be(#[case] name: &str, #[case] value: &str, #[case] reason: &str) {
     let name = format!("search.insights.top_queries.{name}");
@@ -163,6 +188,88 @@ async fn a_setting_cannot_be(#[case] name: &str, #[case] value: &str, #[case] re
     );
     let refused = refused("PUT", "/_cluster/settings", Some(&body)).await;
     assert_eq!(refused, expected);
+}
+
+/// OpenSearch lists what it could be in an order that changes from start to start.
+#[rstest]
+#[case::group(
+    "grouping.group_by",
+    "Invalid grouping type [x], type should be one of ["
+)]
+#[case::exporter("exporter.type", "Invalid exporter type [x], type should be one of [")]
+#[tokio::test]
+async fn a_type_cannot_be(#[case] name: &str, #[case] start: &str) {
+    let name = format!("search.insights.top_queries.{name}");
+    let body = json!({"transient": {name: "x"}}).to_string();
+    let (status, kind, reason) = refused("PUT", "/_cluster/settings", Some(&body)).await;
+    assert_eq!((status, kind.as_str()), (400, "illegal_argument_exception"));
+    assert!(reason.starts_with(start), "{reason}");
+}
+
+const HELD_BY_K: &str = "83e92df8653802b2e24216d93aca7895";
+
+/// The groups of searches in `index` once there are two, by their name with their count.
+async fn groups(index: &str) -> BTreeMap<String, Value> {
+    for _ in 0..80 {
+        let shown = ok("GET", &format!("{TOP}?type=latency"), None).await;
+        let records = shown["top_queries"].as_array().expect("a list").iter();
+        let ours = records.filter(|record| record["indices"] == json!([index]));
+        let named = |record: &Value| {
+            let group = record["query_group_hashcode"].as_str().expect("a group");
+            let latency = &record["measurements"]["latency"];
+            assert_eq!(latency["aggregationType"], "AVERAGE");
+            assert_eq!(record["group_by"], "SIMILARITY");
+            (group.to_owned(), latency["count"].clone())
+        };
+        let found: BTreeMap<String, Value> = ours.map(named).collect();
+        if found.len() == 2 {
+            return found;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    panic!("no groups of {index}");
+}
+
+#[tokio::test]
+async fn similar_searches_count_together() {
+    let _alone = lock().await;
+    let index = unique_name("0-similar");
+    let hidden = unique_name("a-hidden");
+    let mappings = json!({"mappings": {"properties": {"k": {"type": "keyword"}}}}).to_string();
+    for name in [&index, &hidden] {
+        ok("PUT", &format!("/{name}"), Some(&mappings)).await;
+    }
+    // No other test's searches take a place in the list.
+    let others: Vec<String> = ('a'..='z').map(|first| format!("{first}*")).collect();
+    let grouping = json!({"search.insights.top_queries": {
+        "excluded_indices": others,
+        "grouping.group_by": "similarity",
+        "latency.top_n_size": 100,
+    }});
+    set_all(&grouping).await;
+    for query in [
+        json!({"term": {"k": "a"}}),
+        json!({"term": {"k": {"value": "b", "boost": 2}}}),
+        json!({"match_all": {}}),
+    ] {
+        for name in [&index, &hidden] {
+            let body = json!({ "query": query }).to_string();
+            ok("POST", &format!("/{name}/_search"), Some(&body)).await;
+        }
+    }
+    let found = groups(&index).await;
+    let shown = ok("GET", TOP, None).await.to_string();
+    set_all(&json!({"search.insights.*": null})).await;
+    for name in [&index, &hidden] {
+        delete_index_quietly(name).await;
+    }
+    assert_eq!(found[HELD_BY_K], 2);
+    assert!(!shown.contains(&hidden));
+}
+
+async fn set_all(settings: &Value) {
+    let body = json!({ "transient": settings }).to_string();
+    ok("PUT", "/_cluster/settings", Some(&body)).await;
 }
 
 #[rstest]
@@ -213,7 +320,7 @@ async fn searches_that_ended_are_kept_once_somebody_asked() {
 
 #[tokio::test]
 async fn insights_have_settings_with_short_names() {
-    let _changing = changing_cluster().await;
+    let _alone = lock().await;
     let body = json!({"memory": {"enabled": true, "top_n_size": 9, "window_size": "10m"}});
     let set = ok("PUT", "/_insights/settings", Some(&body.to_string())).await;
     let shown = ok("GET", "/_insights/settings/MEMORY", None).await;
