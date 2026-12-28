@@ -24,4 +24,4 @@ cursor of one minute, ten matches of `rex`, and PPL without right, full and cros
 - A `JOIN` of SQL ends at `size_limit` or at 10,000 rows, whichever is more. OpenSearch's older engine, which runs it, has neither.
 - `_explain` shows the size of the default limit.
 - Not taken: `plugins.query.buckets`, `plugins.query.memory_limit`, `plugins.ppl.query.timeout` and `plugins.sql.slowlog`, which tune parts that Edgewit does not have;
-  `plugins.query.max_expression_depth`; `plugins.ppl.subsearch.maxout`, as PPL has no conditions with a search in brackets yet; `plugins.calcite.enabled`, as there is one engine.
+  `plugins.query.max_expression_depth`; `plugins.ppl.subsearch.maxout`, as PPL had no conditions with a search in brackets yet (there since [ADR 0447](0447-ppl-searches-in-brackets.md)); `plugins.calcite.enabled`, as there is one engine.
