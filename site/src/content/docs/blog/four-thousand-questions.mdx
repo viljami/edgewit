@@ -1,0 +1,61 @@
+---
+title: '4,580 questions'
+description: 'Edgewit and OpenSearch were asked with every URL parameter there is, once with a good value and once with a bad one. Edgewit 27 is what came of it.'
+date: 2026-12-28T11:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A script asked for three nodes. It got one, and a green light.'
+---
+
+A deployment script starts three nodes and asks:
+
+```sh
+curl 'localhost:9200/_cluster/health?wait_for_nodes=3&timeout=1m'
+```
+
+Edgewit answered at once. One node was up. The script went on.
+
+`wait_for_nodes` was on the list of parameters that Edgewit knows, and nothing read it.
+
+## Asking for everything
+
+OpenSearch publishes a list of its endpoints, with the parameters each takes and their types. So we asked: every endpoint, every parameter, a value that
+fits and one that does not, of OpenSearch 3.10.1 and of Edgewit. 4,580 requests to each, and 757 of them had another status.
+
+Two kinds of mistake were left when the noise was gone.
+
+**Edgewit refused what OpenSearch takes.** `human`, which writes `11.6kb` beside `11972`, on 112 endpoints. `format=yaml`. `limit` in the `_cat` tables.
+`q` in `_delete_by_query`. They work now:
+
+```sh
+curl 'localhost:9200/devices/_stats/store?human&format=yaml&filter_path=_all.primaries'
+```
+
+```yaml
+---
+_all:
+  primaries:
+    store:
+      reserved: "0b"
+      reserved_in_bytes: 0
+      size: "11.6kb"
+      size_in_bytes: 11972
+```
+
+**Edgewit took what OpenSearch refuses.** `timeout=10` on a delete, with no unit. `flush=yes`. `slices=0`. On 68 endpoints a typo went by without a word, because the
+parameter changes nothing in Edgewit and nobody had looked at it.
+
+## A silent parameter is a wrong answer
+
+`timeout=10` does no harm in Edgewit. It does on the day the same script meets OpenSearch, or when the parameter was `wait_for_nodes`.
+
+So 27.0 reads the value even when it does not need it, and says what OpenSearch would say:
+
+```json
+{"reason": "failed to parse setting [timeout] with value [10] as a time value: unit is missing or unrecognized"}
+```
+
+And the script that waits for three nodes waits for three nodes. After a minute without them it gets a 408, and `"timed_out": true`.
+
+What was taken before and is a 400 now is in [Upgrading to 27.0](../../project/upgrading-to-27/). What Edgewit still answers differently is in the
+[compatibility tables](../../reference/compatibility/).

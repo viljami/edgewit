@@ -3,7 +3,7 @@
 
 | `GET /`, `HEAD /` | Cluster info, with the configured `cluster.name` and `node.name` |
 
-| `GET /_cluster/health` | Cluster health: `green`; `yellow` while a replica is unassigned; `red` while recovering or while a primary is unassigned. `wait_for_*` parameters |
+| `GET /_cluster/health` | Cluster health: `green`; `yellow` while a replica is unassigned; `red` while recovering or while a primary is unassigned. `wait_for_status` and `wait_for_no_relocating_shards`; `wait_for_nodes`, `wait_for_active_shards` and `wait_for_no_initializing_shards` wait too (vNEXT) |
 
 | `GET`, `PUT /_cluster/settings` | Cluster settings (a common subset, validated and kept); `"search.insights.*": null` removes all that fit (25.13.0) |
 
@@ -55,7 +55,7 @@
 
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
 
-| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins`, `/_cat/tasks` (14.1.0), and `/_cat`, which lists them (14.1.0) | `_cat` APIs, as text or `?format=json`, with `v`, `h`, `s`, `help` and `bytes`. In a cluster `_cat/segments` and `_cat/recovery` list the copies of every node (12.1.0) |
+| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins`, `/_cat/tasks` (14.1.0), and `/_cat`, which lists them (14.1.0) | `_cat` APIs, as text, `?format=json` or [`yaml`](../../guides/cat/#answers-in-yaml), with `v`, `h`, `s`, `help`, `bytes`, `time`, and `limit` and `ts` (vNEXT). In a cluster `_cat/segments` and `_cat/recovery` list the copies of every node (12.1.0) |
 
 | `GET /_list/indices[/{index}]`, `/_list/shards[/{index}]`, and `/_list`, which lists them | [`_cat/indices` and `_cat/shards` in pages](../../guides/cat/#thousands-of-indices), with `size`, `sort` and `next_token` (25.4.0) |
 
@@ -88,11 +88,11 @@
 
 | `GET`, `POST [/{index}]/_search_shards` | The shard copies a search reads, for a `preference`, a `routing` (14.1.0) and a `slice` (23.10.0) |
 
-| `PUT`, `POST`, `GET /{index}/_mapping`, `GET /_mapping` | Add fields; get mappings. `_mappings` is the same (14.11.0) |
+| `PUT`, `POST`, `GET /{index}/_mapping`, `GET /_mapping` | Add fields; get mappings. `_mappings` is the same (14.11.0). `write_index_only` adds the fields to the write index of an alias (vNEXT) |
 
 | `GET [/{index}]/_mapping/field/{fields}` | The mapping of single fields, by full name or `*` pattern (12.0.0) |
 
-| `PUT`, `GET [/{index}]/_settings`, `GET [/{index}]/_settings/{name}`, `GET /{index}/_setting/{name}` (25.2.0) | Get and change index settings, with `flat_settings`; without an index, those of every index (14.11.0) |
+| `PUT`, `GET [/{index}]/_settings`, `GET [/{index}]/_settings/{name}`, `GET /{index}/_setting/{name}` (25.2.0) | Get and change index settings, with `flat_settings`; without an index, those of every index (14.11.0). `preserve_existing` changes only the settings an index does not have yet (vNEXT) |
 
 | `GET`, `POST /_plugins/_sql` | SQL `SELECT` of fields, `*`, [expressions](../../guides/sql/#functions) (arithmetic, `CASE`, `CAST`, and 137 functions) and [aggregates](../../guides/sql/#groups), with `DISTINCT`, `WHERE`, `GROUP BY`, `HAVING` and `ORDER BY` on fields and expressions, [full-text functions](../../guides/sql/#search-the-text) such as `match`, `_score` and `highlight` (25.11.0), [`JOIN`](../../guides/sql/#joins) and [subqueries](../../guides/sql/#subqueries), `LIMIT` and `OFFSET`; `SHOW TABLES` and `DESCRIBE`; answered in `jdbc`, `csv` or `raw`, and paged with `fetch_size` and a cursor |
 
@@ -154,9 +154,9 @@
 
 | `POST /_reindex/{task_id}/_rethrottle`, the same under `_update_by_query` and `_delete_by_query` | Give a running job another [`requests_per_second`](../../guides/ingestion/#copy-and-rewrite-gently) (25.3.0) |
 
-| `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0). A document written since the last refresh is a version conflict, here and in `_update_by_query` (15.1.0) |
+| `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0), and `q` with `df`, `analyzer`, `default_operator` and `lenient` can stand for the body (vNEXT). A document written since the last refresh is a version conflict, here and in `_update_by_query` (15.1.0) |
 
-| `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (7.6.0) |
+| `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (7.6.0), and `q` can stand for the body (vNEXT) |
 
 | `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline`, `routing` (7.6.0) and `version_type` (23.0.0), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
 

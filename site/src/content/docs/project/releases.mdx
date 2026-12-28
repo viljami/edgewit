@@ -11,6 +11,7 @@ first change is ready, so there are many of them.
 
 | Major version | Released | What changed for existing users | Upgrade |
 |---|---|---|---|
+| **27** | 28 December 2026 | Values of URL parameters that OpenSearch refuses are a 400, such as `timeout=x`; `_cluster/health` waits for `wait_for_nodes` and `wait_for_active_shards` | [Upgrading to 27.0](../upgrading-to-27/) |
 | **26** | 28 December 2026 | PPL charts and lists; SQL and PPL show every value of a field, and `nested` fields as lists; PPL's `replace` reads a regular expression | [Upgrading to 26.0](../upgrading-to-26/) |
 | **25** | 27 December 2026 | Rollup jobs by cron, by month and in a time zone, searched on every node; rollup bodies and searches that OpenSearch refuses are a 400 | [Upgrading to 25.0](../upgrading-to-25/) |
 | **24** | 27 December 2026 | `stored_fields` shows the fields with `store: true`; ISM policies with `null` for a list and `_shard_doc` without a point in time are a 400 | [Upgrading to 24.0](../upgrading-to-24/) |
@@ -39,11 +40,15 @@ first change is ready, so there are many of them.
 
 Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md).
 
-## 26.x
+## 27.x
 
 {/* One file for each change, in src/content/releases/: see site/README.md. A new major version moves `latest` to its own section. */}
 
-<ReleaseTable major={26} latest />
+<ReleaseTable major={27} latest />
+
+## 26.x
+
+<ReleaseTable major={26} />
 
 ## 25.x
 

@@ -24,9 +24,12 @@ Every one of them takes:
 | `h=index,dc,creation*` | these columns: by name, short name or `*` pattern |
 | `s=ss:desc,index` | sort by the first, then by the next. Sizes, counts and times sort by value: `9.6kb` comes before `11.6kb` |
 | `help` | the columns, their short names and what they mean, in place of the table |
+| `limit=10` | the first ten rows after sorting (vNEXT) |
 | `format=json` | the rows as JSON, for a program |
+| `format=yaml` | the rows as [YAML](#answers-in-yaml) (vNEXT) |
 
-`bytes=mb` and `time=s` show sizes and times in one unit, on the APIs that have any.
+`bytes=mb` and `time=s` show sizes and times in one unit, on the APIs that have any. `_cat/indices?health=red` lists the red indices
+alone, and `_cat/health?ts=false` leaves out the time (both vNEXT).
 
 ## Which columns are there
 
@@ -49,8 +52,42 @@ node   | n                     | name of node where it lives
 Some columns are shown only when `h` names them: `creation.date` and `creation.date.string` of `_cat/indices`, and `id` of
 `_cat/nodes` and `_cat/shards`.
 
-OpenSearch has more columns, such as those about its caches and its JVM. Edgewit answers a column it does not have with a
-400 that names it, so a script finds out at once.
+OpenSearch has more columns, such as those about its caches and its JVM. A column that does not exist is left out of the table, as in
+OpenSearch (vNEXT; a 400 before). A script that takes a table apart by position should ask for `format=json`, where each value has its
+name.
+
+## Answers in YAML
+
+`format=yaml`, or the header `Accept: application/yaml`, gives any answer in YAML, not only a table (vNEXT):
+
+```sh
+curl 'localhost:9200/_cat/indices?h=index,dc&s=index&limit=2&format=yaml'
+```
+
+```yaml
+---
+- dc: "120"
+  index: "devices"
+- dc: "8000"
+  index: "sensors-2026.12.22"
+```
+
+`human` puts a readable form beside each size and time:
+
+```sh
+curl 'localhost:9200/devices/_stats/store?human&format=yaml&filter_path=_all.primaries'
+```
+
+```yaml
+---
+_all:
+  primaries:
+    store:
+      reserved: "0b"
+      reserved_in_bytes: 0
+      size: "11.6kb"
+      size_in_bytes: 11972
+```
 
 ## Thousands of indices
 
