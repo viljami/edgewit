@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [28.3.0](https://github.com/viljami/edgewit/compare/v28.2.0...v28.3.0) - 2026-12-28
+
+### Added
+
+- *(search)* search backpressure
+
 ## [28.2.0](https://github.com/viljami/edgewit/compare/v28.1.0...v28.2.0) - 2026-12-28
 
 ### Added
