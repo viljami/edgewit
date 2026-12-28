@@ -168,6 +168,7 @@ export default defineConfig({
 						{ label: 'Upgrading to 25.0', slug: 'project/upgrading-to-25' },
 						{ label: 'Upgrading to 26.0', slug: 'project/upgrading-to-26' },
 						{ label: 'Upgrading to 27.0', slug: 'project/upgrading-to-27' },
+						{ label: 'Upgrading to 28.0', slug: 'project/upgrading-to-28' },
 						{ label: 'Support and security', slug: 'project/support' },
 						{ label: 'Contributing and discussion', slug: 'project/contributing' },
 					],
