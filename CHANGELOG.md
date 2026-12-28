@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [26.1.0](https://github.com/viljami/edgewit/compare/v26.0.1...v26.1.0) - 2026-12-28
+
+### Added
+
+- *(ppl)* commands that make rows and values
+- *(sql)* window functions, and columns beside SELECT *
+- *(ppl)* patterns and graphlookup
+
 ## [26.0.0](https://github.com/viljami/edgewit/compare/v25.13.0...v26.0.0) - 2026-12-28
 
 ### Added

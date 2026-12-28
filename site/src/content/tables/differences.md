@@ -315,7 +315,7 @@
 
 | SQL and PPL: a date whose format has no time | the type `date`, `2024-01-01` | the type `timestamp`, `2024-01-01 00:00:00` |
 
-| SQL: a window function beside `ORDER BY` or `LIMIT` | both come first and change its numbers: `COUNT(*) OVER () … LIMIT 2` is 2 | both come last: it is the number of all rows (vNEXT) |
+| SQL: a window function beside `ORDER BY` or `LIMIT` | both come first and change its numbers: `COUNT(*) OVER () … LIMIT 2` is 2 | both come last: it is the number of all rows (26.1.0) |
 
 | PPL: `streamstats` with `window` and `by` | a 500 beside object fields, and with `dc` | the aggregates of the window (26.0.0) |
 

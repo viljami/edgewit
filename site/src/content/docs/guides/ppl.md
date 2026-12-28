@@ -48,16 +48,16 @@ The examples below read five requests:
 | `flatten o` | Makes a column of each field of an object (25.11.0) |
 | `expand`, `mvexpand`, `mvcombine`, `nomv` | [Lists to rows, and rows to lists](#take-lists-apart) (26.0.0) |
 | `transpose 5` | Turns 5 rows into columns (25.11.0) |
-| `convert num(size)` | [Numbers, sizes, durations and times out of texts](#turn-texts-into-numbers) (vNEXT) |
-| `fieldformat ms = tostring(ms, "commas")." ms"` | An `eval` that may have a text before or after its value (vNEXT) |
-| `spath input=doc` | [The values of a JSON text](#take-json-texts-apart) (vNEXT) |
-| `foreach a* [eval …]` | [The same for several fields or values](#do-the-same-for-several-fields) (vNEXT) |
-| `xyseries day host in ("a", "b") n` | [A column for each value of a field](#make-a-wide-table) (vNEXT) |
-| `timewrap 1d` | [A day beside the day before](#compare-a-day-with-the-one-before) (vNEXT) |
-| `makeresults count=3` | Starts a query with rows of its own, also from CSV or JSON in `data` (vNEXT) |
-| `describe access` | Starts a query with the fields of an index and their types (vNEXT) |
-| `patterns line` | [What log lines have in common](#find-what-log-lines-have-in-common) (vNEXT) |
-| `graphlookup staff start=boss edge=boss-->name as chain` | [Documents that lead on to others](#follow-documents-that-name-one-another) (vNEXT) |
+| `convert num(size)` | [Numbers, sizes, durations and times out of texts](#turn-texts-into-numbers) (26.1.0) |
+| `fieldformat ms = tostring(ms, "commas")." ms"` | An `eval` that may have a text before or after its value (26.1.0) |
+| `spath input=doc` | [The values of a JSON text](#take-json-texts-apart) (26.1.0) |
+| `foreach a* [eval …]` | [The same for several fields or values](#do-the-same-for-several-fields) (26.1.0) |
+| `xyseries day host in ("a", "b") n` | [A column for each value of a field](#make-a-wide-table) (26.1.0) |
+| `timewrap 1d` | [A day beside the day before](#compare-a-day-with-the-one-before) (26.1.0) |
+| `makeresults count=3` | Starts a query with rows of its own, also from CSV or JSON in `data` (26.1.0) |
+| `describe access` | Starts a query with the fields of an index and their types (26.1.0) |
+| `patterns line` | [What log lines have in common](#find-what-log-lines-have-in-common) (26.1.0) |
+| `graphlookup staff start=boss edge=boss-->name as chain` | [Documents that lead on to others](#follow-documents-that-name-one-another) (26.1.0) |
 | `join`, `lookup` | [Rows of another index beside these](#join-two-indices) (25.11.0) |
 | `append`, `union`, `multisearch`, `appendpipe` | [More rows below](#put-rows-below-each-other) (25.11.0) |
 | `appendcol [stats count() as all]` | The columns of another search on the same index, row by row beside these (25.11.0) |
