@@ -309,6 +309,8 @@ fn shown(token: &Token) -> String {
         Token::Text(text) => format!("'{text}'"),
         Token::Symbol(symbol) => (*symbol).to_owned(),
         Token::Select(_) => "SELECT".to_owned(),
+        // SQL reads no searches.
+        Token::Search(_) => "[".to_owned(),
     }
 }
 

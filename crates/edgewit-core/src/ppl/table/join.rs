@@ -105,7 +105,7 @@ impl Table {
             other = other.first_by(condition, most)?;
         }
         if matches!(join.kept, Kept::Matched | Kept::Unmatched) {
-            return self.kept(&meeting, &other, join.kept == Kept::Matched);
+            return self.kept(&meeting.any(), &other, join.kept == Kept::Matched);
         }
         // Of a name that both have, one is shown, or the search's under its own name with the table before it.
         let (mut gone, mut left_out) = (Vec::new(), Vec::new());

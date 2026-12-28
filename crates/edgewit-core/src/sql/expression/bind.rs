@@ -218,6 +218,9 @@ impl Binder<'_> {
             Expr::Select(_) | Expr::InSelect(..) | Expr::Exists(_) => {
                 return Err(SqlError::semantic("A subquery cannot stand here"));
             }
+            Expr::Search(_) => {
+                return Err(self.wrong("A search in brackets cannot stand here".to_owned()));
+            }
             // Read as a field by the statement that has its values.
             Expr::Window(_) => {
                 return Err(SqlError::semantic("A window function cannot stand here"));

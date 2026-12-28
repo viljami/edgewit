@@ -7,6 +7,7 @@
 use serde_json::Value;
 
 use super::parser::{Op, Select};
+use crate::ppl::subsearch::Subsearch;
 
 mod aggregate;
 mod bind;
@@ -137,6 +138,8 @@ pub enum Expr {
     InSelect(Box<Expr>, Box<Select>),
     /// `EXISTS (SELECT ...)`.
     Exists(Box<Select>),
+    /// A search of PPL in brackets, and what is asked of it.
+    Search(Box<Subsearch>),
 }
 
 /// `CASE [operand] WHEN condition THEN value ... [ELSE otherwise] END`.

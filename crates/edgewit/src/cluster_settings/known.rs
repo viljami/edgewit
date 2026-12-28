@@ -120,6 +120,7 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (ql::limits::KEEP_ALIVE, Kind::Length, "1m"),
     // OpenSearch's default is 50000, and a join leaves the rest out without a word (ADR 0409, ADR 0446).
     (ql::limits::JOIN_ROWS, Kind::Int(i32::MIN), "0"),
+    (ql::limits::LISTED_ROWS, Kind::Int(i32::MIN), "0"),
     (ql::limits::VALUES, Kind::Int(i32::MIN), "0"),
     (ql::limits::MATCHES, Kind::Int(1), "10"),
     (ql::limits::ALL_JOINS, Kind::Bool, "false"),

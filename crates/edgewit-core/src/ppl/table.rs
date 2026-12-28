@@ -44,6 +44,7 @@ struct Alias {
     fields: Vec<(String, String)>,
 }
 
+mod among;
 mod beside;
 mod bin;
 mod convert;
@@ -63,6 +64,7 @@ mod series;
 mod spath;
 mod stream;
 mod together;
+pub mod within;
 mod wrap;
 
 use lists::Expansion;

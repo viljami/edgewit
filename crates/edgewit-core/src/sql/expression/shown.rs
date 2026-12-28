@@ -63,6 +63,7 @@ impl Display for Expr {
             Self::Select(_) => f.write_str("subquery()"),
             Self::InSelect(value, _) => write!(f, "in({value}, subquery())"),
             Self::Exists(_) => f.write_str("exists(subquery())"),
+            Self::Search(_) => f.write_str("search()"),
         }
     }
 }
