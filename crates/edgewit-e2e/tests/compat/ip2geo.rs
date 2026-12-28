@@ -106,7 +106,8 @@ async fn a_datasource_that_is_not_there() {
     );
     assert_eq!(refused("DELETE", &path, None).await, missing);
     let change = json!({"update_interval_in_days": 5}).to_string();
-    let settings = format!("{path}/_settings");
+    // OpenSearch gives the lock on a name back only after it has answered, so that a second request for it can be early.
+    let settings = format!("{PATH}/{}/_settings", unique_name("source"));
     assert_eq!(refused("PUT", &settings, Some(&change)).await, missing);
     assert_eq!(ok("GET", &path, None).await, json!({"datasources": []}));
     assert_eq!(ok("GET", PATH, None).await, json!({"datasources": []}));
