@@ -9,6 +9,8 @@ use crate::{
     sql::{SqlError, kind::Kind, lexer::tokens, rows::cell},
 };
 
+pub mod answers;
+
 pub(super) fn read(text: &str, dialect: Dialect) -> Result<Expr, usize> {
     let tokens = tokens(text).unwrap_or_default();
     let mut at = 0;

@@ -228,6 +228,8 @@ mod pipeline_refusals;
 mod point_in_time;
 mod ppl;
 mod ppl_charts;
+mod ppl_function_lists;
+mod ppl_functions;
 mod ppl_rows;
 mod ppl_searches;
 mod profile;

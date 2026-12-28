@@ -1,0 +1,47 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_functions.rs
+expression: "answers.join(\"\\n\")"
+---
+isblank('') | boolean | true
+isblank(' ') | boolean | true
+isblank('a') | boolean | false
+isempty('') | boolean | true
+isempty(' ') | boolean | false
+ispresent(n) | boolean | true false true
+ispresent(k) | boolean | true true false
+md5('hello') | string | "5d41402abc4b2a76b9719d911017c592"
+sha1('hello') | string | "aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d"
+sha2('hello', 256) | string | "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+sha2('hello', 384) | string | "59e1748777448c69de6b800d7a33bbfb9ff1b463e44354c3553bcdb9c666fa90125a3c79f90397bdf5f6a13de828684f"
+sha2('hello', 512) | string | "9b71d224bd62f3785d96d46ad3ea3d73319bfbc2890caadae2dff72519673ca72323c3d99ba5c11d7c7acc6e14b8c5da0c4663475c2e5c3adef46f73bcdec043"
+regexp_match(k, '^b') | boolean | true false null
+regexp_replace('hello', 'l+', 'L') | string | "heLo"
+regexp_replace('hello', 'l', 'L') | string | "heLLo"
+regexp_replace('hello', 'L', 'x') | string | "hello"
+regex_match('hello', 'l') | boolean | true
+like('hello', 'H%') | boolean | true
+like('hello', 'H%', false) | boolean | true
+ilike('hello', 'H%') | boolean | true
+isblank(tags) | boolean | false false true
+isempty(tags) | boolean | false false true
+ispresent(tags) | boolean | true true false
+isblank('\t') | boolean | false
+md5('é') | string | "66ddcd97cfdeabb2f6fb8a999b4bc76f"
+regexp_match(k, k) | boolean | true true null
+regexp_match('a\nb', 'a.b') | boolean | false
+regexp_replace('hello', '(l)(l)', '$2-\1') | string | "hel-lo"
+regexp_replace('hello', '', '-') | string | "-h-e-l-l-o-"
+replace('hello', 'l+', 'L') | string | "heLo"
+replace('hello', '(l)', '<\1>') | string | "he<l><l>o"
+replace('a.b', '.', '-') | string | "---"
+like('Hello', 'h%', true) | boolean | false
+like('Hello', 'h%', false) | boolean | true
+ilike('Hello', 'h_llo') | boolean | true
+'a' ilike 'A' | boolean | true
+cidrmatch('10.1.2.3', '10.0.0.0/8') | boolean | true
+cidrmatch('11.1.2.3', '10.0.0.0/8') | boolean | false
+cidrmatch(ip, '10.0.0.0/8') | boolean | true false null
+cidrmatch('2001:db8::1', '2001:db8::/32') | boolean | true
+cidrmatch('10.1.2.3', '10.1.2.9/24') | boolean | false
+cidrmatch('10.1.2.3', '::/0') | boolean | true
+cidrmatch('::ffff:10.1.2.3', '10.0.0.0/8') | boolean | true

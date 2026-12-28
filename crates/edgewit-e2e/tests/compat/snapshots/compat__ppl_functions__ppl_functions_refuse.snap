@@ -1,0 +1,144 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_functions.rs
+expression: "answers.join(\"\\n\")"
+---
+array_length(id)
+    ExpressionEvaluationException: ARRAY_LENGTH function expects {[ARRAY]}, but got [INTEGER]
+array_length(null)
+    IllegalArgumentException: Field [null] not found.
+array_length(tags)
+    ExpressionEvaluationException: ARRAY_LENGTH function expects {[ARRAY]}, but got [STRING]
+split('abc')
+    ExpressionEvaluationException: SPLIT function expects {[STRING,STRING]}, but got [STRING]
+split(id, ',')
+    ExpressionEvaluationException: SPLIT function expects {[STRING,STRING]}, but got [INTEGER,STRING]
+split(null, ',')
+    IllegalArgumentException: Field [null] not found.
+mvjoin(array('a', null, 'b'), '-')
+    IllegalArgumentException: Field [null] not found.
+mvjoin('a', '-')
+    ExpressionEvaluationException: MVJOIN function expects {[ARRAY,STRING]|[ARRAY,STRING,STRING]}, but got [STRING,STRING]
+mvjoin(tags, ',')
+    ExpressionEvaluationException: MVJOIN function expects {[ARRAY,STRING]|[ARRAY,STRING,STRING]}, but got [STRING,STRING]
+mvjoin(array('a'), null)
+    IllegalArgumentException: Field [null] not found.
+mvdedup(array(1, null, null))
+    IllegalArgumentException: Field [null] not found.
+mvdedup('a')
+    ExpressionEvaluationException: MVDEDUP function expects {[ARRAY]}, but got [STRING]
+mvindex(array('a', 'b', 'c'), 1.5)
+    ExpressionEvaluationException: MVINDEX function expects {[ARRAY,INTEGER]|[ARRAY,INTEGER,INTEGER]}, but got [ARRAY,DOUBLE]
+mvindex(array('a', 'b', 'c'), 'x')
+    ExpressionEvaluationException: MVINDEX function expects {[ARRAY,INTEGER]|[ARRAY,INTEGER,INTEGER]}, but got [ARRAY,STRING]
+max(1, null)
+    IllegalArgumentException: Field [null] not found.
+mvfind(array('a'), 1)
+    ExpressionEvaluationException: MVFIND function expects {[ARRAY,STRING]}, but got [ARRAY,INTEGER]
+mvindex(array(1, 2, 3), 0, -9)
+    IllegalArgumentException: fromIndex(0) > toIndex(-5)
+mvzip(array(1), 2)
+    ExpressionEvaluationException: MVZIP function expects {[ARRAY,ARRAY]|[ARRAY,ARRAY,STRING]}, but got [ARRAY,INTEGER]
+mvzip(array(1))
+    ExpressionEvaluationException: MVZIP function expects {[ARRAY,ARRAY]|[ARRAY,ARRAY,STRING]}, but got [ARRAY]
+mvzip(array(1), array(2), 3)
+    ExpressionEvaluationException: MVZIP function expects {[ARRAY,ARRAY]|[ARRAY,ARRAY,STRING]}, but got [ARRAY,ARRAY,INTEGER]
+array(1, null)
+    IllegalArgumentException: Field [null] not found.
+array(array(1), array(2, 3))
+    ExpressionEvaluationException: unsupported object class org.apache.calcite.avatica.util.ArrayImpl
+array(1, true)
+    ExpressionEvaluationException: Cannot resolve function: ARRAY, arguments: [INTEGER,BOOLEAN], caused by: fail to create array with fixed type: At line 0, column 0: Cannot infer return type for array; operand types: [INTEGER, BOOLEAN]
+mvappend(null, 1)
+    IllegalArgumentException: Field [null] not found.
+mvappend(id, n, null)
+    IllegalArgumentException: Field [null] not found.
+array(true, 'a')
+    ExpressionEvaluationException: Cannot resolve function: ARRAY, arguments: [BOOLEAN,STRING], caused by: fail to create array with fixed type: At line 0, column 0: Cannot infer return type for array; operand types: [BOOLEAN, CHAR(1)]
+transform(array(array(1)), x -> x)
+    ExpressionEvaluationException: unsupported object class org.apache.calcite.avatica.util.ArrayImpl
+json(null)
+    IllegalArgumentException: Field [null] not found.
+json_valid(null)
+    IllegalArgumentException: Field [null] not found.
+json_object('a', null)
+    IllegalArgumentException: Field [null] not found.
+json_array(1, 'a', true, null)
+    IllegalArgumentException: Field [null] not found.
+json_array_length(null)
+    IllegalArgumentException: Field [null] not found.
+json_valid(1)
+    ExpressionEvaluationException: JSON_VALID function expects {[STRING]}, but got [INTEGER]
+json_array_length(5)
+    ExpressionEvaluationException: JSON_ARRAY_LENGTH function expects {[STRING]}, but got [INTEGER]
+json_array_length(array(1))
+    ExpressionEvaluationException: JSON_ARRAY_LENGTH function expects {[STRING]}, but got [ARRAY]
+json_extract('{"a":[1,2,3]}', 'a{1')
+    IllegalArgumentException: Unmatched { in input when converting json path
+isblank(null)
+    IllegalArgumentException: Field [null] not found.
+isempty(null)
+    IllegalArgumentException: Field [null] not found.
+md5(id)
+    ExpressionEvaluationException: MD5 function expects {[STRING]|[BINARY]}, but got [INTEGER]
+sha2('hello', 0)
+    IllegalArgumentException: Unsupported SHA2 algorithm: 0. Only 224, 256, 384, and 512 are supported.
+sha2('hello', 100)
+    IllegalArgumentException: Unsupported SHA2 algorithm: 100. Only 224, 256, 384, and 512 are supported.
+sha2('hello')
+    ExpressionEvaluationException: SHA2 function expects {[STRING,INTEGER]}, but got [STRING]
+isempty()
+    ExpressionEvaluationException: IS_EMPTY function expects {[ANY]}, but got []
+ispresent()
+    ExpressionEvaluationException: IS_PRESENT function expects {[ANY]}, but got []
+sha2('a', '256')
+    ExpressionEvaluationException: SHA2 function expects {[STRING,INTEGER]}, but got [STRING,STRING]
+sha2('a', 256.0)
+    ExpressionEvaluationException: SHA2 function expects {[STRING,INTEGER]}, but got [STRING,DOUBLE]
+md5(ip)
+    ExpressionEvaluationException: MD5 function expects {[STRING]|[BINARY]}, but got [IP]
+regexp_match(id, '1')
+    ExpressionEvaluationException: REGEXP_MATCH function expects {[STRING,STRING]}, but got [INTEGER,STRING]
+regexp_match('a', 1)
+    ExpressionEvaluationException: REGEXP_MATCH function expects {[STRING,STRING]}, but got [STRING,INTEGER]
+regexp_match('a')
+    ExpressionEvaluationException: REGEXP_MATCH function expects {[STRING,STRING]}, but got [STRING]
+regexp_replace('hello', 'l')
+    ExpressionEvaluationException: REPLACE function expects {[STRING,STRING,STRING]}, but got [STRING,STRING]
+ilike('a')
+    ExpressionEvaluationException: ILIKE function expects {[STRING,STRING]}, but got [STRING]
+cidrmatch('x', '10.0.0.0/8')
+    SemanticCheckException: IP address string 'x' is not valid. Error details: x IP Address error: validation options do not allow you to specify a non-segmented single value
+cidrmatch('10.1.2.3', '10.0')
+    SemanticCheckException: IP address range string '10.0' is not valid. Error details: 10.0 IP Address error: options do not allow IPv4 address with less than four segments
+cidrmatch('10.1.2.3', '10.0.0.0/33')
+    SemanticCheckException: IP address range string '10.0.0.0/33' is not valid. Error details: 10.0.0.0/33 IP Address error: the network prefix bit-length is negative or exceeds the address bit-length
+cidrmatch(ip, 'x')
+    SemanticCheckException: IP address range string 'x' is not valid. Error details: x IP Address error: validation options do not allow you to specify a non-segmented single value
+cidrmatch(id, '10.0.0.0/8')
+    ExpressionEvaluationException: CIDRMATCH function expects {[IP,STRING]|[STRING,STRING]|[BINARY,STRING]}, but got [INTEGER,STRING]
+cidrmatch(ip, 5)
+    ExpressionEvaluationException: CIDRMATCH function expects {[IP,STRING]|[STRING,STRING]|[BINARY,STRING]}, but got [IP,INTEGER]
+cidrmatch(k, '10.0.0.0/8')
+    SemanticCheckException: IP address string 'blue' is not valid. Error details: blue IP Address error: validation options do not allow you to specify a non-segmented single value
+cidrmatch('10.1.2.3', k)
+    SemanticCheckException: IP address range string 'blue' is not valid. Error details: blue IP Address error: validation options do not allow you to specify a non-segmented single value
+cidrmatch(ip)
+    ExpressionEvaluationException: CIDRMATCH function expects {[IP,STRING]|[STRING,STRING]|[BINARY,STRING]}, but got [IP]
+tonumber('7', 40)
+    IllegalArgumentException: Base has to be between 2 and 36.
+tonumber(id)
+    ExpressionEvaluationException: TONUMBER function expects {[STRING]|[STRING,INTEGER]}, but got [INTEGER]
+tonumber('5', '10')
+    ExpressionEvaluationException: TONUMBER function expects {[STRING]|[STRING,INTEGER]}, but got [STRING,STRING]
+tonumber('5', 10.0)
+    ExpressionEvaluationException: TONUMBER function expects {[STRING]|[STRING,INTEGER]}, but got [STRING,DOUBLE]
+tostring(true, 'hex')
+    ExpressionEvaluationException: TOSTRING function expects {[INTEGER,STRING]|[DOUBLE,STRING]|[STRING,STRING],[ANY]}, but got [BOOLEAN,STRING]
+tostring()
+    ExpressionEvaluationException: TOSTRING function expects {[INTEGER,STRING]|[DOUBLE,STRING]|[STRING,STRING],[ANY]}, but got []
+tostring(1, 'a', 2)
+    ExpressionEvaluationException: TOSTRING function expects {[INTEGER,STRING]|[DOUBLE,STRING]|[STRING,STRING],[ANY]}, but got [INTEGER,STRING,INTEGER]
+strftime(true, '%F')
+    ExpressionEvaluationException: STRFTIME function expects {[INTEGER,STRING]|[DOUBLE,STRING]|[TIMESTAMP,STRING]}, but got [BOOLEAN,STRING]
+strftime(ts, 5)
+    ExpressionEvaluationException: STRFTIME function expects {[INTEGER,STRING]|[DOUBLE,STRING]|[TIMESTAMP,STRING]}, but got [TIMESTAMP,INTEGER]

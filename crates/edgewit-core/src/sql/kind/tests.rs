@@ -54,3 +54,10 @@ fn dates_and_times_are_temporal() {
     assert_eq!(temporal, [true; 3]);
     assert!(!Kind::Interval.is_temporal());
 }
+
+#[test]
+fn each_value_of_nested_objects_is_an_object() {
+    assert_eq!(Kind::Parts.element().name(), "object");
+    assert_eq!(Kind::list(Kind::Date).element(), Kind::Date);
+    assert_eq!(Kind::Date.element(), Kind::Undefined);
+}
