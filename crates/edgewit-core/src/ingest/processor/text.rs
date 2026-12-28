@@ -34,6 +34,10 @@ pub fn gsub(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
     Ok(Box::new(Strings::parse(config, Box::new(change))?))
 }
 
+/// How large a value a `gsub` may grow to. A short pattern with a long replacement over many matches would
+/// otherwise build an unbounded string and exhaust memory; the Mustache renderer caps its output the same way.
+const MAX_OUTPUT_BYTES: usize = 64 << 20;
+
 /// `text` with each match of `pattern` replaced as Java's `Matcher.replaceAll` replaces it.
 fn replace_all(pattern: &Regex, text: &str, replacement: &str) -> Result<String, IndexError> {
     let mut out = String::new();
@@ -51,6 +55,11 @@ fn replace_all(pattern: &Regex, text: &str, replacement: &str) -> Result<String,
         }
         if let Some(with) = &with {
             with.write(&captures, &mut out);
+        }
+        if out.len() > MAX_OUTPUT_BYTES {
+            return Err(IndexError::illegal_argument(format!(
+                "the gsub replacement grows the value past the maximum of {MAX_OUTPUT_BYTES} bytes"
+            )));
         }
         last = whole.end();
     }

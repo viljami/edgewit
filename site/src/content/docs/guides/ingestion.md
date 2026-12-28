@@ -584,6 +584,9 @@ refused when the pipeline is stored:
 - `script` processors and `if` conditions, since Edgewit has no Painless;
 - processors that are not in the table, such as `text_image_embedding`.
 
+A `gsub` whose replacement would grow a value past 64 MiB fails that document with a 400, so a short pattern with a
+long replacement cannot exhaust a node's memory (vNEXT).
+
 With security on, a pipeline moves a document only to an index its user may write to. Other documents fail with a 403.
 
 A pipeline may set `_index`, `_id` and `_routing`, which `date_index_name` does for daily indices. In a cluster the node you
