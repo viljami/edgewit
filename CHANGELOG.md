@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [28.4.0](https://github.com/viljami/edgewit/compare/v28.3.0...v28.4.0) - 2026-12-28
+
+### Added
+
+- admission control refuses new work on a busy node
+
+### Fixed
+
+- *(search)* errors of a named document name its index, and a closed one is a 400
+- *(health)* red until recovery ends, also without an index
+- *(core)* read numbers to their last digit in every build
+- cap gsub ingest output at 64 MiB to stop memory amplification
+
 ## [28.3.0](https://github.com/viljami/edgewit/compare/v28.2.0...v28.3.0) - 2026-12-28
 
 ### Added
