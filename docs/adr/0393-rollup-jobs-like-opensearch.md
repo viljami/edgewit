@@ -36,7 +36,7 @@ A search read the answer of a rewritten request and put it together again, which
 - `avg` can order a `terms`, where OpenSearch fails with a 500. A few bodies that OpenSearch answers with a 500, such as
   an unknown time zone, are a 400.
 - ISM refuses `target_index_settings` that no index can have when the policy is saved; OpenSearch fails the action later.
-- `plugins.rollup.search.search_all_jobs` and `plugins.rollup.search.search_source_indices` are unknown settings.
+- `plugins.rollup.search.search_source_indices` is an unknown setting (`search_all_jobs` works since [ADR 0448](0448-settings-of-alerting-policies-rollups-and-notifications.md)).
 
 ## Consequences
 
