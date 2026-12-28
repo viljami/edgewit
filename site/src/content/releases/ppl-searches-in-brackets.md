@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 28.1.0
 ---
 
 PPL can [ask another index in a condition](../../guides/ppl/#ask-another-index-in-a-condition): `where host in [source=hosts | fields host]`,
