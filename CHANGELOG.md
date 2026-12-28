@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [25.12.0](https://github.com/viljami/edgewit/compare/v25.11.1...v25.12.0) - 2026-12-28
+
+### Added
+
+- templates that set up models, pipelines and indices in one go
+- limits on how often models are called, uploads in chunks, and answers bit by bit
+- statistics of neural search, and of learning to rank on every node
+- statistics and profiles of models, and sessions that begin on their own
+
+### Changed
+
+- *(security)* the permissions of _cat are a module of their own
+- *(security)* the permissions of machine learning are a module of their own
+
 ## [25.11.0](https://github.com/viljami/edgewit/compare/v25.10.0...v25.11.0) - 2026-12-28
 
 ### Added

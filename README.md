@@ -45,7 +45,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   say what is not, with the API of OpenSearch's plugin (23.0.0).
 - **[Models over the network](https://viljami.github.io/edgewit/guides/models/):** connectors to OpenAI, Cohere, Amazon Bedrock, or a model server of your own,
   with the API of OpenSearch's ML Commons plugin (22.0.0), how often they are called and how long that takes, limits for each
-  user, and answers that come bit by bit (vNEXT).
+  user, and answers that come bit by bit (25.12.0).
 - **[Search by meaning](https://viljami.github.io/edgewit/guides/semantic-search/):** Edgewit has a model make the vectors of documents and questions, with
   `text_embedding`, `text_chunking` and the `neural` query (22.7.0).
 - **[Rank with a model](https://viljami.github.io/edgewit/guides/reranking/):** the `rerank` processor has a model put the best hits first (22.7.0).
@@ -64,7 +64,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **[Memory for agents](https://viljami.github.io/edgewit/guides/agent-memory/):** a language model keeps the facts out of what is said, changes
   them when they change, and finds them again by what they mean (23.5.0). Old ones run out by rules (23.7.0).
 - **[Set up in one go](https://viljami.github.io/edgewit/guides/set-up-in-one-go/):** one template makes a connector, a model, a pipeline and an index in
-  order, as OpenSearch's Flow Framework does, and takes them away again. 16 ready ones are there (vNEXT).
+  order, as OpenSearch's Flow Framework does, and takes them away again. 16 ready ones are there (25.12.0).
 - **[MCP server](https://viljami.github.io/edgewit/guides/mcp-server/):** Claude, an editor or any other assistant that speaks the Model Context
   Protocol uses your searches as tools (23.5.0).
 - **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small models for embeddings, rankings and words run on the machine itself, without a
