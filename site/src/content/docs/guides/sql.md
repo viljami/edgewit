@@ -324,7 +324,7 @@ language on again. The user needs `cluster:admin/settings/update`.
 
 ## Limits and defaults
 
-These [cluster settings](../configuration/#cluster-settings) hold for every node (vNEXT). Anyone with `cluster:admin/settings/update` changes them as above.
+These [cluster settings](../configuration/#cluster-settings) hold for every node (28.0.0). Anyone with `cluster:admin/settings/update` changes them as above.
 
 | Setting | Default | What it does |
 |---|---|---|

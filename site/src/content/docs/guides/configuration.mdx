@@ -271,7 +271,7 @@ WARN index.search.slowlog.query: [logs][0] took[1.2s], took_millis[1234], total_
   `true` for all and `false` for none.
 
 The lines above are for each shard. One line for each request, however many indices and shards it searches, comes from
-settings of the cluster (vNEXT):
+settings of the cluster (28.0.0):
 
 ```sh
 curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json' -d '{
@@ -355,18 +355,18 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `search.cancel_after_time_interval` | `-1` (none) | After how long a search fails (23.8.0); a search can have its own in the URL |
 | `search.phase_took_enabled` | `false` | Whether every search shows `phase_took` (23.8.0); Edgewit has one phase, `query` |
 | `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn |
-| `search.default_allow_partial_results` | `true` | Whether a search that gives no `allow_partial_search_results` answers with what it found when a shard fails (vNEXT) |
-| `action.search.shard_count.limit` | no limit | The most shards one search, count, scroll, point in time or by-query request reads (vNEXT) |
-| `search.query.max_query_string_length` | `32000` | The longest `query_string` and `q`, in characters; `….max_query_string_length_monitor_only` logs a longer one and runs it (vNEXT) |
-| `search.query.max_query_nesting_depth` | `200` | How deep brackets in one may nest, at most 400 (vNEXT) |
-| `search.max_open_scroll_context`, `search.max_open_pit_context` | `500`, `300` | How many scrolls and points in time are open at once (vNEXT) |
-| `search.max_keep_alive`, `point_in_time.max_keep_alive` | `24h` | How long they may be kept (vNEXT); neither can be below `search.default_keep_alive`, `5m` |
-| `cluster.search.request.slowlog.level`, `….threshold.*` | `TRACE`, `-1` (none) | Which [requests are logged as slow](#find-slow-searches-and-writes) (vNEXT) |
-| `cluster.default_number_of_replicas` | `1` | The replicas of a new index that does not say how many it wants (vNEXT) |
-| `cluster.default.index.refresh_interval` | `1s` | How often an index refreshes that does not say it (vNEXT) |
-| `cluster.minimum.index.refresh_interval` | `0ms` | The shortest `refresh_interval` that an index or a template may ask for (vNEXT) |
-| `cluster.ingest.max_number_processors` | no limit | The most processors in one ingest pipeline, those in `on_failure` included (vNEXT) |
-| `cat.indices.response.limit.number_of_indices`, `cat.segments.response.limit.number_of_indices`, `cat.shards.response.limit.number_of_shards` | `-1` (none) | The largest [`_cat` tables](../cat/); past it the answer is a 429, and `_list` gives the table in pages (vNEXT) |
+| `search.default_allow_partial_results` | `true` | Whether a search that gives no `allow_partial_search_results` answers with what it found when a shard fails (28.0.0) |
+| `action.search.shard_count.limit` | no limit | The most shards one search, count, scroll, point in time or by-query request reads (28.0.0) |
+| `search.query.max_query_string_length` | `32000` | The longest `query_string` and `q`, in characters; `….max_query_string_length_monitor_only` logs a longer one and runs it (28.0.0) |
+| `search.query.max_query_nesting_depth` | `200` | How deep brackets in one may nest, at most 400 (28.0.0) |
+| `search.max_open_scroll_context`, `search.max_open_pit_context` | `500`, `300` | How many scrolls and points in time are open at once (28.0.0) |
+| `search.max_keep_alive`, `point_in_time.max_keep_alive` | `24h` | How long they may be kept (28.0.0); neither can be below `search.default_keep_alive`, `5m` |
+| `cluster.search.request.slowlog.level`, `….threshold.*` | `TRACE`, `-1` (none) | Which [requests are logged as slow](#find-slow-searches-and-writes) (28.0.0) |
+| `cluster.default_number_of_replicas` | `1` | The replicas of a new index that does not say how many it wants (28.0.0) |
+| `cluster.default.index.refresh_interval` | `1s` | How often an index refreshes that does not say it (28.0.0) |
+| `cluster.minimum.index.refresh_interval` | `0ms` | The shortest `refresh_interval` that an index or a template may ask for (28.0.0) |
+| `cluster.ingest.max_number_processors` | no limit | The most processors in one ingest pipeline, those in `on_failure` included (28.0.0) |
+| `cat.indices.response.limit.number_of_indices`, `cat.segments.response.limit.number_of_indices`, `cat.shards.response.limit.number_of_shards` | `-1` (none) | The largest [`_cat` tables](../cat/); past it the answer is a 429, and `_list` gives the table in pages (28.0.0) |
 | `search.insights.top_queries.*` | see the guide | Which [expensive searches](../slow-searches/#find-the-searches-that-cost-most) are remembered (25.8.0) |
 | `wlm.workload_group.*`, `wlm.autotagging.max_rules`, `node.workload_group.max_count` | see the guide | How [groups of searches](../sharing-a-node/#settings) and the rules for them are limited (25.8.0) |
 | `plugins.alerting.*` | see the guide | [Comments on alerts](../alerting/#write-down-what-you-tried) (23.5.0) |
@@ -387,12 +387,12 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.routing.rebalance.enable` | `all` | Which copies may move only to even out the nodes: `all`, `primaries`, `replicas` or `none` |
 | `cluster.blocks.read_only` | `false` | [Refuses every change](#protect-a-node-from-its-clients) |
 | `cluster.blocks.read_only_allow_delete` | `false` | Refuses every change but deleting an index |
-| `cluster.blocks.create_index` | `false` | Refuses `PUT /{index}` with a 403; a write, a rollover or a data stream still makes the index it needs (vNEXT) |
-| `cluster.indices.close.enable` | `true` | Whether indices can be closed (vNEXT) |
+| `cluster.blocks.create_index` | `false` | Refuses `PUT /{index}` with a 403; a write, a rollover or a data stream still makes the index it needs (28.0.0) |
+| `cluster.indices.close.enable` | `true` | Whether indices can be closed (28.0.0) |
 | `action.destructive_requires_name` | `false` | Refuses to delete, close or open indices by wildcard or `_all` |
 | `cluster.max_shards_per_node` | `1000` | The most shard copies of open indices, for each data node |
-| `cluster.routing.allocation.total_shards_limit` | `-1` (none) | The same for the whole cluster; not below `cluster.max_shards_per_node` (vNEXT) |
-| `cluster.ignore_dot_indexes` | `false` | Whether indices such as `.kibana` are created past both limits (vNEXT) |
+| `cluster.routing.allocation.total_shards_limit` | `-1` (none) | The same for the whole cluster; not below `cluster.max_shards_per_node` (28.0.0) |
+| `cluster.ignore_dot_indexes` | `false` | Whether indices such as `.kibana` are created past both limits (28.0.0) |
 | `plugins.geospatial.ip2geo.datasource.endpoint`, `….datasource.update_interval_in_days` | that of the OpenSearch project, `3` | The manifest and the interval of [datasources](../ingestion/#places-that-stay-up-to-date) that name none (25.7.0) |
 | `plugins.geospatial.ip2geo.datasource.endpoint.denylist` | private and reserved networks | The networks that no datasource is read from (25.7.0) |
 | `plugins.geospatial.ip2geo.timeout`, `….datasource.batch_size` | `30s`, `10000` | How long its server may take to answer, and how many lines are written at once (25.7.0) |
