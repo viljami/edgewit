@@ -10,6 +10,9 @@ mod every_index;
 mod flow;
 mod ml;
 mod nodes;
+mod one_index;
+mod recorded;
+mod unrecorded;
 mod workload;
 
 pub fn cluster(actions: &[&'static str]) -> Access {
@@ -292,7 +295,7 @@ fn resize() -> Access {
 #[case::notifications_delete_many("DELETE", "/_plugins/_notifications/configs", cluster(&["cluster:admin/opensearch/notifications/configs/delete"]))]
 #[case::notifications_features("GET", "/_plugins/_notifications/features", cluster(&["cluster:admin/opensearch/notifications/features"]))]
 #[case::notifications_channels("GET", "/_plugins/_notifications/channels", cluster(&["cluster:admin/opensearch/notifications/channels/get"]))]
-#[case::notifications_test("POST", "/_plugins/_notifications/feature/test/a", cluster(&["cluster:admin/opensearch/notifications/test_message"]))]
+#[case::notifications_test("POST", "/_plugins/_notifications/feature/test/a", cluster(&["cluster:admin/opensearch/notifications/test_notification"]))]
 #[case::rollup_start("POST", "/_plugins/_rollup/jobs/r/_start", cluster(&["cluster:admin/opendistro/rollup/start"]))]
 #[case::sql_close("POST", "/_plugins/_sql/close", cluster(&["cluster:admin/opensearch/ql/sql/query"]))]
 #[case::scroll("POST", "/_search/scroll", cluster(&["indices:data/read/scroll"]))]

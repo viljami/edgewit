@@ -184,3 +184,6 @@ impl Forest {
         all
     }
 }
+
+#[cfg(test)]
+mod tests;

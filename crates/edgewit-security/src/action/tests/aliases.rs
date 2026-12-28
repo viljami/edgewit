@@ -43,14 +43,20 @@ fn putting_an_alias_is_checked_with_its_body(
 }
 
 #[rstest]
-#[case::all("/_alias")]
-#[case::one("/_alias/logs")]
-#[case::plural("/_aliases")]
-fn reading_aliases_needs_the_permission_on_the_indices_shown(#[case] path: &str) {
+#[case::all("/_alias", "*")]
+#[case::one("/_alias/logs", "*")]
+#[case::plural("/_aliases", "*")]
+#[case::of_an_index("/logs-1/_alias", "logs-1")]
+#[case::one_of_an_index("/logs-1/_alias/logs", "logs-1")]
+fn reading_aliases_needs_the_permission_on_the_indices_shown(
+    #[case] path: &str,
+    #[case] of: &str,
+    #[values("GET", "HEAD")] method: &str,
+) {
     assert_eq!(
-        classify("GET", path),
+        classify(method, path),
         Access::Check(Required {
-            indices: vec![("indices:admin/aliases/get", "*".to_owned())],
+            indices: vec![("indices:admin/aliases/get", of.to_owned())],
             ..Required::default()
         })
     );
