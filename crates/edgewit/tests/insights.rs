@@ -179,6 +179,21 @@ async fn a_search_that_finds_no_index_or_shows_its_times_does_not_count() {
     assert_eq!(sources(&server).await, Vec::<String>::new());
 }
 
+#[rstest]
+#[case::by_name("/i/_search", 0)]
+#[case::by_alias("/a/_search", 0)]
+#[case::among_all("/_search", 0)]
+#[case::of_another("/other/_search", 1)]
+#[tokio::test]
+async fn searches_of_an_excluded_index_do_not_count(#[case] path: &str, #[case] count: usize) {
+    let server = indexed().await;
+    server.put("/i/_alias/a").await.assert_status_ok();
+    server.put("/other").await.assert_status_ok();
+    set(&server, "excluded_indices", json!(["i*"])).await;
+    server.get(path).await.assert_status_ok();
+    assert_eq!(top(&server, "").await.len(), count);
+}
+
 #[tokio::test]
 async fn a_search_that_fails_counts_as_failed() {
     let server = indexed().await;
