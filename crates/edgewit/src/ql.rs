@@ -44,6 +44,8 @@ pub(crate) struct Runner<'a> {
     /// What the scrolls it goes through the hits with are kept in, for `owner`.
     pub held: Holders,
     pub owner: Option<String>,
+    /// The name of the cluster, for `DESCRIBE`.
+    pub cluster_name: &'a str,
 }
 
 pub(crate) mod counts;

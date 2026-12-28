@@ -1,4 +1,4 @@
-//! PPL queries (ADR 0048, ADR 0050, ADR 0408, ADR 0409, ADR 0414): `[search] source=<index>[, <index>] [<condition>]`, then commands after `|`,
+//! PPL queries (ADR 0048, ADR 0050, ADR 0408, ADR 0409, ADR 0414, ADR 0416): `[search] source=<index>[, <index>] [<condition>]`, then commands after `|`,
 //! each a [`Command`].
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/ppl/functions/>
 
@@ -10,12 +10,16 @@ use crate::sql::{
 };
 
 mod charts;
+mod each;
 mod lists;
+mod made;
 mod names;
 mod reduce;
 mod rows;
 mod searches;
 mod stats;
+mod values;
+mod wrap;
 
 /// A query: the index expression, the search's condition, and the commands after it.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,22 +33,7 @@ pub struct Query {
 }
 
 /// The commands PPL has that Edgewit does not run yet.
-const LATER: &[&str] = &[
-    "patterns",
-    "timewrap",
-    "xyseries",
-    "convert",
-    "fieldformat",
-    "foreach",
-    "spath",
-    "graphlookup",
-    "describe",
-    "show",
-    "explain",
-    "ml",
-    "kmeans",
-    "ad",
-];
+const LATER: &[&str] = &["patterns", "graphlookup", "explain", "ml", "kmeans", "ad"];
 
 /// Parses a query.
 ///
@@ -106,6 +95,15 @@ impl Query {
         }
         found
     }
+
+    /// The index whose fields a `describe` lists, which reads its mappings alone.
+    #[must_use]
+    pub fn described(&self) -> Option<&str> {
+        match self.commands.first() {
+            Some(Command::Describe(index)) => Some(index),
+            _ => None,
+        }
+    }
 }
 
 /// A command that parses and is refused.
@@ -129,8 +127,10 @@ struct Parser {
 impl Parser {
     /// A query, up to its end or to the bracket after it.
     fn query(&mut self) -> Result<Query, SqlError> {
+        let is_whole = self.at == 0;
         let has_pipe = self.take_symbol("|");
-        if let Some(start) = self.start()? {
+        let made = if is_whole { self.made()? } else { None };
+        if let Some(start) = made.map_or_else(|| self.start(), |made| Ok(Some(made)))? {
             self.index = String::new();
             let mut commands = vec![start];
             if self.take_symbol("|") {
@@ -180,6 +180,7 @@ impl Parser {
             let kept = self.kept_by_sort();
             match self.charted() {
                 Some(chart) => commands.extend(chart?),
+                None if self.take_keyword("timewrap") => commands.push(self.timewrap(&commands)?),
                 None => commands.push(self.command()?),
             }
             commands.extend(kept.map(|count| Command::Head { count, from: 0 }));
@@ -224,6 +225,9 @@ impl Parser {
                     return command;
                 }
                 if let Some(command) = self.on_lists(&word) {
+                    return command;
+                }
+                if let Some(command) = self.on_values(&word) {
                     return command;
                 }
                 if let Some(command) = self.on_searches(&word) {

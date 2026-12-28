@@ -23,7 +23,7 @@ const BEFORE_JOIN: &[&str] = &[
 ];
 
 /// A query that parses and that no search can answer.
-fn invalid(kind: &str, message: impl Into<String>) -> SqlError {
+pub(super) fn invalid(kind: &str, message: impl Into<String>) -> SqlError {
     SqlError {
         reason: "Invalid Query".to_owned(),
         ..crate::ppl::refused(kind, message)

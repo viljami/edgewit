@@ -104,6 +104,7 @@ async fn run(
         wrap: SqlError::engine,
         held: Holders::from_ref(&state),
         owner,
+        cluster_name: &state.node.cluster_name,
     };
     let answered = match request {
         Request::Cursor(text) => cursor::next(&runner, &text).await.map(Answer::Page),
@@ -133,7 +134,7 @@ async fn run(
                 {
                     select.limit = Some(select.limit.map_or(fetch, |limit| limit.min(fetch)));
                 }
-                execute(&runner, &statement, &state.node.cluster_name)
+                execute(&runner, &statement)
                     .await
                     .map(|(columns, rows)| Answer::Table(columns, rows))
             }
@@ -241,12 +242,10 @@ pub(crate) fn request(body: &[u8]) -> Result<Request, SqlError> {
         .ok_or_else(payload)
 }
 
-/// Runs `statement`: a `SELECT` as searches on its index, `SHOW` and `DESCRIBE` from the catalog of the cluster
-/// `cluster`.
+/// Runs `statement`: a `SELECT` as searches on its index, `SHOW` and `DESCRIBE` from the catalog.
 async fn execute(
     runner: &Runner<'_>,
     statement: &Statement,
-    cluster: &str,
 ) -> Result<(Vec<Column>, Vec<Vec<Value>>), SqlError> {
     let listed = |statement: &Statement| {
         let pattern = statement.indices().pop().unwrap_or_default();
@@ -255,12 +254,12 @@ async fn execute(
     match statement {
         Statement::ShowTables(_) => {
             let names = listed(statement)?.into_iter().map(|(name, _)| name);
-            let tables = catalog::tables(cluster, names.collect());
+            let tables = catalog::tables(runner.cluster_name, names.collect());
             Ok((catalog::table_columns(), tables))
         }
         Statement::Describe { columns, .. } => Ok((
             catalog::field_columns(),
-            catalog::fields(cluster, &listed(statement)?, columns.as_deref()),
+            catalog::fields(runner.cluster_name, &listed(statement)?, columns.as_deref()),
         )),
         Statement::Select(select) => runner.answer(select, For::Client).await,
     }

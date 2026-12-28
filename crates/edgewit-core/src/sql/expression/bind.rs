@@ -86,6 +86,20 @@ pub fn bind(expr: &Expr, dialect: Dialect, field: Fields) -> Result<Bound, SqlEr
     binder.bind(expr)
 }
 
+/// `expr` of PPL as one for the values of a list: its sums keep the type of their numbers.
+///
+/// # Errors
+///
+/// Those of [`bind`].
+pub fn bind_each(expr: &Expr, field: Fields) -> Result<Bound, SqlError> {
+    let binder = Binder {
+        dialect: Dialect::Ppl,
+        field,
+        in_lambda: true,
+    };
+    binder.bind(expr)
+}
+
 struct Binder<'a> {
     dialect: Dialect,
     field: Fields<'a>,

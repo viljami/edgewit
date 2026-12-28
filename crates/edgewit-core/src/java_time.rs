@@ -174,6 +174,15 @@ impl Pattern {
         Self::compile(pattern, Locale::ROOT).ok()
     }
 
+    /// The pattern as Java reads with it unless asked to be strict: February 31st is the last day of February.
+    #[must_use]
+    pub fn smart(self) -> Self {
+        Self {
+            style: Style::Smart,
+            ..self
+        }
+    }
+
     /// Parses `pattern`.
     ///
     /// # Errors

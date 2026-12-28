@@ -1,7 +1,7 @@
 //! What a command reads besides the rows (ADR 0409): other searches, and fields by names with the index or the alias
 //! before them (`l.a`).
 
-use super::{Command, Fill};
+use super::{Command, Fill, Over};
 use crate::{
     ppl::parser::Query,
     sql::{
@@ -96,6 +96,28 @@ impl Command {
                 }
                 names.push(field);
             }
+            Self::Convert(convert) => {
+                for conversion in &mut convert.each {
+                    // Without a name of its own, the value takes the field's place.
+                    names.push(&mut conversion.field);
+                }
+            }
+            Self::Foreach(foreach) => {
+                match &mut foreach.over {
+                    Over::Fields(fields) => names.extend(fields),
+                    Over::List(expr) | Over::Json(expr) | Over::Any(Some(expr)) => {
+                        *expr = renamed(expr, known);
+                    }
+                    Over::Any(None) => {}
+                }
+                for (_, expr) in &mut foreach.eval {
+                    *expr = renamed(expr, known);
+                }
+            }
+            Self::Series(series) => {
+                names.extend([&mut series.row, &mut series.column]);
+                names.extend(&mut series.values);
+            }
             Self::Eval(fields) => {
                 for (_, expr) in fields {
                     *expr = renamed(expr, known);
@@ -119,7 +141,8 @@ impl Command {
             Self::Totals(totals) => names.extend(&mut totals.fields),
             Self::Top { fields, by, .. } => names.extend(fields.iter_mut().chain(by)),
             Self::Rename(pairs) => names.extend(pairs.iter_mut().map(|(from, _)| from)),
-            Self::Regex { field, .. }
+            Self::Spath { input: field, .. }
+            | Self::Regex { field, .. }
             | Self::Flatten { field, .. }
             | Self::Combine(field)
             | Self::Lines(field) => names.push(field),
@@ -127,7 +150,10 @@ impl Command {
             Self::Lookup(lookup) => {
                 names.extend(lookup.keys.iter_mut().map(|(_, beside)| beside));
             }
-            Self::Reverse
+            Self::Make(_)
+            | Self::Describe(_)
+            | Self::Timewrap(_)
+            | Self::Reverse
             | Self::Head { .. }
             | Self::Transpose { .. }
             | Self::Pivot(_)

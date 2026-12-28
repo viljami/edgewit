@@ -251,6 +251,8 @@ impl Table {
             .collect();
         Ok(Self {
             aliases: Vec::new(),
+            extracted: Vec::new(),
+            wrapped: None,
             available: columns.clone(),
             columns,
             rows,

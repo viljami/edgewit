@@ -3,9 +3,9 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use super::parser::Query;
+use super::{made::Made, parser::Query};
 use crate::sql::{
-    expression::{Expr, Function, Step},
+    expression::{Expr, Function, Step, Unit},
     grouped::running::Frame,
     parser::{Order, Select},
 };
@@ -14,6 +14,10 @@ pub mod named;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
+    /// `makeresults` and `show datasources`: rows that are in no index.
+    Make(Box<Made>),
+    /// `describe a`: the fields of an index.
+    Describe(String),
     Where(Expr),
     /// `fields [+] a, b*` keeps the fields, `fields - a, b*` drops them; also `table`.
     Fields {
@@ -50,6 +54,15 @@ pub enum Command {
     Lines(String),
     /// `eval a = n + 1, b = upper(k)`: each field and its expression, in order.
     Eval(Vec<(String, Expr)>),
+    Convert(Convert),
+    /// `spath input=j [output=o]`: each value in a JSON text by its path, as an object.
+    Spath {
+        input: String,
+        output: String,
+    },
+    Foreach(Box<Foreach>),
+    Series(Series),
+    Timewrap(Timewrap),
     /// `dedup [count] a, b [keepempty=true] [consecutive=true]`.
     Dedup {
         count: u64,
@@ -192,6 +205,114 @@ pub struct Split {
     pub other: Option<String>,
     /// What the column of the rows without one is called, `None` to leave it out.
     pub null: Option<String>,
+}
+
+/// `convert [timeformat="%Y"] num(a) as b, ctime(c)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Convert {
+    pub format: Option<String>,
+    pub each: Vec<Conversion>,
+}
+
+/// `num(a) [as b]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conversion {
+    pub to: To,
+    pub field: String,
+    pub name: Option<String>,
+}
+
+/// The functions of `convert`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum To {
+    Mstime,
+    Ctime,
+    Dur2sec,
+    Num,
+    Memk,
+    Auto,
+    /// `none`: the value as it is.
+    Same,
+    Mktime,
+    Rmcomma,
+    Rmunit,
+}
+
+impl To {
+    /// All, in the order that the error of an unknown one lists them.
+    pub const ALL: [Self; 10] = [
+        Self::Mstime,
+        Self::Ctime,
+        Self::Dur2sec,
+        Self::Num,
+        Self::Memk,
+        Self::Auto,
+        Self::Same,
+        Self::Mktime,
+        Self::Rmcomma,
+        Self::Rmunit,
+    ];
+
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Mstime => "mstime",
+            Self::Ctime => "ctime",
+            Self::Dur2sec => "dur2sec",
+            Self::Num => "num",
+            Self::Memk => "memk",
+            Self::Auto => "auto",
+            Self::Same => "none",
+            Self::Mktime => "mktime",
+            Self::Rmcomma => "rmcomma",
+            Self::Rmunit => "rmunit",
+        }
+    }
+}
+
+/// `foreach [mode=multifield] a* b [eval <<FIELD>> = <<FIELD>> * 2]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Foreach {
+    pub over: Over,
+    /// Other names for what `<<FIELD>>` and its like stand for, by those.
+    pub names: Vec<(String, String)>,
+    pub eval: Vec<(String, Expr)>,
+}
+
+/// What a `foreach` goes through.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Over {
+    /// The fields that names and patterns name.
+    Fields(Vec<String>),
+    /// The values of a list.
+    List(Expr),
+    /// The values of a JSON text.
+    Json(Expr),
+    /// Those of either, or of the first list of the rows.
+    Any(Option<Expr>),
+}
+
+/// `xyseries [sep=": "] [format="$AGG$: $VAL$"] a b in ("x", "y") c, d`: a row for each `a`, a column for each value of `b`
+/// that is named and each of the last fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Series {
+    pub row: String,
+    pub column: String,
+    pub shown: Vec<String>,
+    pub values: Vec<String>,
+    /// How a column is called.
+    pub format: String,
+}
+
+/// `timewrap 2d`: the periods of the first column, which has times, over one another.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Timewrap {
+    pub count: i64,
+    pub unit: Unit,
+    /// Whether a period is called `s1` instead of `1day_before`.
+    pub is_short: bool,
+    /// The second that the periods are counted back from, `None` for now.
+    pub reference: Option<i64>,
 }
 
 /// `left join left=l right=r on l.a = r.b c`.

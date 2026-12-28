@@ -78,9 +78,14 @@ async fn run(
         wrap: ppl::engine,
         held: Holders::from_ref(state),
         owner: user_name(caller),
+        cluster_name: &state.node.cluster_name,
     };
     let table = runner.table(parsed, Some(MAX_ROWS));
     let table = table.await.map_err(|error| refused(&error))?;
+    let table = table.finished();
+    // A column for each period or value can make a wide answer of few rows.
+    let room = table.cells().saturating_mul(size_of::<Value>());
+    let _shown = memory::hold(room, "ppl", Dialect::Ppl).map_err(|error| refused(&error))?;
     let mut rows = table.rows();
     let columns = table.columns;
     // PPL reads `fetch_size` as the most rows to answer, without a cursor.

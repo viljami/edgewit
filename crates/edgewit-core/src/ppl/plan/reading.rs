@@ -32,6 +32,9 @@ fn is_by_row(command: &Command) -> bool {
         | Command::Fields { .. }
         | Command::Rename(_)
         | Command::Eval(_)
+        | Command::Convert(_)
+        | Command::Spath { .. }
+        | Command::Foreach(_)
         | Command::Parse { .. }
         | Command::Rex(_)
         | Command::Replace { .. }

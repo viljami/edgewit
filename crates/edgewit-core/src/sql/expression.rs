@@ -39,12 +39,14 @@ mod weeks;
 mod words;
 
 pub use aggregate::{Aggregate, Call, Function};
-pub use bind::{Bound, bind};
+pub use bind::{Bound, bind, bind_each};
 pub use eval::Context;
 pub use finest::finest_unit;
 pub use instant::Instant;
+pub(crate) use json::doc;
 pub use key::Key;
 pub(super) use moment::stamp;
+pub(crate) use numbers::strftime;
 pub use parse::{aggregate, parse};
 pub use span::Step;
 pub use tally::{Answer, Tally};
