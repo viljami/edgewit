@@ -178,7 +178,7 @@ pub fn item(node: &Node) -> Result<Item, IndexError> {
                 item.version_type = Some(name);
             }
             FOUND => item.found = Some(Ok(items::read(&value.to_value())?)),
-            REFUSED => item.found = Some(Err(refusal(&value.to_value()).reason)),
+            REFUSED => item.found = Some(Err(refusal(&value.to_value()))),
             name => return Err(refused(&format!("unknown field [{name}]"))),
         }
     }

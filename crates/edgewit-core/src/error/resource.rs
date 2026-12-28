@@ -20,4 +20,12 @@ impl ResourceType {
             Self::Aliases => "aliases",
         }
     }
+
+    /// The type that [`Self::as_str`] gives as `name`.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        [Self::IndexOrAlias, Self::IndexExpression, Self::Aliases]
+            .into_iter()
+            .find(|kind| kind.as_str() == name)
+    }
 }

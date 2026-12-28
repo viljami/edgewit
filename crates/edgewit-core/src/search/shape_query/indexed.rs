@@ -7,7 +7,7 @@ use edgewit_ltr::element;
 use serde_json::{Value, json};
 
 use crate::{
-    error::{ErrorKind, IndexError},
+    error::{ErrorKind, IndexError, ResourceType},
     geo::shape::{self, Geometry, Reading, Surface},
     json_tree::{self, Field, Kind, Node, Pos},
     search::{
@@ -30,7 +30,7 @@ const TERMS: &str = "terms";
 /// Where [`fill`] puts the shape or the document. OpenSearch passes over names it does not know, so nobody else's is ever read.
 pub const FOUND: &str = "_edgewit_shape";
 
-/// Where [`fill`] puts why there is none: the type of the error, and its reason.
+/// Where [`fill`] puts why there is none: the error as [`told`] gives it.
 pub(in crate::search) const REFUSED: &str = "_edgewit_refused";
 
 /// A document that a request names.
@@ -311,7 +311,7 @@ pub fn fill(request: &str, found: &[(Place, Result<Value, IndexError>)]) -> Stri
         if let Some((_, found)) = found.next_if(|(place, _)| place.at == Pos { line, col }) {
             let (name, value) = match found {
                 Ok(shape) => (FOUND, shape.clone()),
-                Err(error) => (REFUSED, json!([error.kind.as_str(), error.reason])),
+                Err(error) => (REFUSED, told(error)),
             };
             // Behind the brace that opens the object, which has an `id` at least.
             out.push_str(&[&Value::from(name).to_string(), ":", &value.to_string(), ","].concat());
@@ -330,6 +330,17 @@ pub(in crate::search) fn unread(what: &str) -> IndexError {
     IndexError::illegal_argument(format!("{what} is not supported here by Edgewit")).of_read()
 }
 
+/// The type of `error` and its reason, then the index that it names with its uuid and `resource.type`, if any.
+fn told(error: &IndexError) -> Value {
+    let mut told = vec![error.kind.as_str(), &error.reason];
+    if let Some(index) = &error.index {
+        let uuid = error.index_uuid.as_deref().unwrap_or_default();
+        told.extend([index, uuid]);
+        told.extend(error.resource_type.map(ResourceType::as_str));
+    }
+    json!(told)
+}
+
 /// The error that [`fill`] wrote.
 pub(in crate::search) fn refusal(value: &Value) -> IndexError {
     let part = |at: usize| value.get(at).and_then(Value::as_str).unwrap_or_default();
@@ -344,7 +355,13 @@ pub(in crate::search) fn refusal(value: &Value) -> IndexError {
     ];
     let kind = kinds.into_iter().find(|kind| kind.as_str() == part(0));
     let kind = kind.unwrap_or(ErrorKind::IllegalArgumentException);
-    IndexError::of_kind(kind, part(1)).of_read()
+    let named = |at: usize| Some(part(at).to_owned()).filter(|name| !name.is_empty());
+    IndexError {
+        index: named(2),
+        index_uuid: named(3),
+        resource_type: ResourceType::named(part(4)),
+        ..IndexError::of_kind(kind, part(1)).of_read()
+    }
 }
 
 /// The shape that the server put into an `indexed_shape`; `None` for one without an `id`.

@@ -96,7 +96,7 @@ pub fn rewrite(ctx: &Context<'_>, query: &MoreLikeThis) -> Result<Query, IndexEr
     let analyzer = |text: &str| words_of(ctx, first, query.analyzer.as_deref(), text);
     let of_items = |likes: &Likes| {
         items::words(ctx, &likes.items, query.fields.as_ref().map(|_| &*fields))
-            .map_err(|why| failed(&why))
+            .map_err(|why| uncreated::by(ctx, why))
     };
 
     let mut skipped = Skipped::new(&query.stop_words, query.limits);

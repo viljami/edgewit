@@ -14,14 +14,14 @@ use axum::{
     extract::{Query, State},
     http::{HeaderValue, Method, StatusCode, header, request::Parts},
     middleware::{self, Next},
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use edgewit_core::term_vectors::{ONLY_ASKED, Request};
 use futures_util::{StreamExt, stream};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use crate::{filter_path, params, render, sm_jobs::encode};
+use crate::{filter_path, indexed_shapes::CLOSED, params, render, sm_jobs::encode};
 
 type Params = Vec<(String, String)>;
 
@@ -79,14 +79,21 @@ async fn run(
         .collect();
     let answers = stream::iter(sent).map(|sent| answered(&reads, sent));
     let answers: Vec<Response> = answers.buffered(AT_ONCE).collect().await;
+    let is_pretty = params::boolean(&query, "pretty").ok().flatten() == Some(true);
     let mut documents = Vec::new();
     for (request, answer) in requests.iter().zip(answers) {
         if answer.status() == StatusCode::UNAUTHORIZED {
             return answer;
         }
-        documents.push(item(request, answer).await);
+        let status = answer.status();
+        let document = item(request, answer).await;
+        // As in OpenSearch, a closed index fails them all.
+        if document["error"]["type"] == CLOSED {
+            let refused = json!({"error": document["error"], "status": status.as_u16()});
+            return (status, render::json(&refused, is_pretty)).into_response();
+        }
+        documents.push(document);
     }
-    let is_pretty = params::boolean(&query, "pretty").ok().flatten() == Some(true);
     let answer = render::json(&json!({"docs": documents}), is_pretty);
     match params::last(&query, "filter_path") {
         Some(paths) => filter_path::filtered(answer, paths, is_pretty).await,

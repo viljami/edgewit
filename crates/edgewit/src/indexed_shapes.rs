@@ -13,7 +13,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_core::{
-    error::{ErrorKind, IndexError},
+    error::{ErrorKind, IndexError, ResourceType},
     search::shape_query::indexed::{self, Place},
 };
 use edgewit_security::action::percent_decode;
@@ -24,6 +24,9 @@ use crate::{error::OpenSearchError, internal, limits::is_too_large, node::Node, 
 
 mod liked;
 mod looked_up;
+
+/// The type of the error for a closed index.
+pub(crate) const CLOSED: &str = "index_closed_exception";
 
 /// Where documents are read.
 struct Reads {
@@ -220,8 +223,11 @@ pub(crate) fn refused_by(error: &Value, index: &str) -> IndexError {
     let root = error["root_cause"].get(0).unwrap_or(error);
     let part = |name: &str| root.get(name).and_then(Value::as_str).unwrap_or_default();
     match part("type") {
-        "index_not_found_exception" => IndexError::not_found(index),
-        "index_closed_exception" => IndexError::of(ErrorKind::IndexClosedException, part("reason")),
+        "index_not_found_exception" => IndexError {
+            resource_type: ResourceType::named(part("resource.type")),
+            ..IndexError::not_found(index)
+        },
+        CLOSED => IndexError::closed(part("index"), part("index_uuid")),
         "security_exception" => IndexError::of(ErrorKind::SecurityException, part("reason")),
         _ => IndexError::illegal_argument(part("reason")),
     }
