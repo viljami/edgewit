@@ -269,6 +269,9 @@ names them, and `edgewit-workload::matching` finds the group.
 `pressure` is search backpressure (ADR 0449): it looks once a second at the parts in `jobs` and the whole searches that
 `admission::Joined::list` enters, and stops those that `edgewit-workload::pressure` finds too expensive for a busy node.
 
+`busy` is admission control (ADR 0450): `usage` samples the processors, the memory and the disk (`disks`) of the process twice a second, and
+`refuse_search` (in `search::refusable`) and `refuse_write` (before a shard writes) answer 429 while they are past their limits.
+
 ### Top searches (ADR 0412)
 
 `crates/edgewit::insights` serves `_insights/top_queries` (`api`, and `between` for the other nodes). A search runs through
