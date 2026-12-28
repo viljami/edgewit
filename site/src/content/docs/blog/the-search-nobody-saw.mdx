@@ -1,0 +1,60 @@
+---
+title: 'The search that nobody saw'
+description: 'Query insights in Edgewit group similar searches, keep the top ones for days and show each team its own.'
+date: 2026-12-28T23:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'It took 40 ms, a thousand times in five minutes. The list of slow searches never showed it.'
+---
+
+A shop's search box sends one search for each letter that somebody types. Each takes 40 ms. In five minutes there are a thousand of them: 40 seconds of work.
+
+The list of slow searches shows a report that somebody ran once. It took 412 ms.
+
+Both lists are right. Only one of them says what to fix:
+
+```bash
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
+  "persistent": { "search.insights.top_queries.grouping.group_by": "similarity" }
+}'
+```
+
+From now on, searches that differ only in their values are one entry, with their number and their sum:
+
+```json
+{ "query_group_hashcode": "83e92df8653802b2e24216d93aca7895", "group_by": "SIMILARITY",
+  "measurements": { "latency": { "number": 41200, "count": 1030, "aggregationType": "AVERAGE" } } }
+```
+
+## What is similar?
+
+The same queries, aggregations and sort orders on the same fields. OpenSearch writes that down as a text without values and takes its hash:
+
+```
+bool []
+  must:
+    match [title, text]
+  filter:
+    term [brand, keyword]
+```
+
+Edgewit writes the same text. We sent 100 kinds of searches to OpenSearch 3.10.1 and to Edgewit and compared the hashes. At the first try 90 were equal. The others taught us that OpenSearch
+looks only one level into `boosting` and span queries, that it calls `field_masking_span` by another name, and that it loses a search with `span_within`
+altogether, with an error in its log. Now a group keeps its name when you move from one to the other. The [record of the decision](https://github.com/viljami/edgewit/blob/main/docs/adr/0453-similar-searches-count-together.md)
+lists what still differs.
+
+## What happened at three?
+
+The list held two windows of five minutes. A slow night was gone by morning. `exporter.type: local_index` keeps the top searches of each window in an index for each day, for 7 days or as many as you say:
+
+```bash
+curl 'localhost:9200/_insights/top_queries?type=cpu&from=2026-12-28T01:00:00.000Z&to=2026-12-28T05:00:00.000Z'
+```
+
+OpenSearch does this unless you turn it off. On a Raspberry Pi with an SD card, an index a day should be your choice, so in Edgewit it is off until you turn it on.
+
+## Who may look?
+
+What people search for can be private. With `filter_by_mode: username` users see their own searches; with `backend_roles`, those of their team.
+
+[The guide](../../guides/slow-searches/#count-similar-searches-together) has all settings.
