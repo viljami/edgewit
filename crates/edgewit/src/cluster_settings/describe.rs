@@ -134,6 +134,7 @@ fn validation(kind: Kind) -> Option<Value> {
         Kind::Length => json!({"type": "time", "min": "0ms"}),
         Kind::Memory => json!({"type": "memory_size", "min": "0%", "max": "100%"}),
         Kind::OneOf(_)
+        | Kind::Sharing
         | Kind::Exactly(_)
         | Kind::Level
         | Kind::Time

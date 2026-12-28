@@ -25,6 +25,9 @@ pub struct Entry {
     #[serde(rename = "last_updated_time_ms")]
     pub updated: i64,
     pub config: Config,
+    /// The backend roles of who made it. Without any it is everybody's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub access: Vec<String>,
 }
 
 impl Serialize for Config {
@@ -83,12 +86,23 @@ impl Channels {
         self.0.get(id)
     }
 
-    /// Adds `config` as `id`.
+    /// Keeps only what `may_stay`.
+    pub fn retain(&mut self, may_stay: impl Fn(&Entry) -> bool) {
+        self.0.retain(|_, entry| may_stay(entry));
+    }
+
+    /// Adds `config` as `id`, for the backend roles `access`.
     ///
     /// # Errors
     ///
     /// 409 when the id is taken, and those of a mail channel whose server or groups are not there.
-    pub fn create(&mut self, id: &str, config: Config, now: i64) -> Result<(), Refusal> {
+    pub fn create(
+        &mut self,
+        id: &str,
+        config: Config,
+        access: Vec<String>,
+        now: i64,
+    ) -> Result<(), Refusal> {
         if self.0.contains_key(id) {
             let reason = format!(
                 "Document version conflict putting {id} in index .opensearch-notifications-config"
@@ -100,6 +114,7 @@ impl Channels {
             created: now,
             updated: now,
             config,
+            access,
         };
         self.0.insert(id.to_owned(), entry);
         Ok(())

@@ -8,6 +8,6 @@ const file = (path: string) => path.split('/').pop();
 	Latency and load: <a href={sourceUrl(latest.source)}>{file(latest.source)}</a>. Memory and disk:
 	<a href={sourceUrl(memory.source)}>{file(memory.source)}</a>. Ingest speed:
 	<a href={sourceUrl(ingest.source)}>{file(ingest.source)}</a>{ingest.version && ` (Edgewit ${ingest.version})`}.
-	Both servers ran in Docker with 2 CPUs and 2 GiB of memory each, OpenSearch 3.10.1 with a 1 GiB heap and its
+	All three servers ran in Docker with 2 CPUs and 2 GiB of memory each, OpenSearch 3.10.1 with a 1 GiB heap and its
 	request cache off.
 </p>

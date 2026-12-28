@@ -9,7 +9,7 @@ use super::{
     order::{DEFAULT_REFRESH, SHORTEST_REFRESH},
 };
 use crate::{
-    alerting::comments,
+    alerting::{comments, teams},
     async_search::limits,
     auto_create,
     cat::limits::Table,
@@ -19,9 +19,10 @@ use crate::{
     guards,
     insights::{settings as insights, slow},
     ip2geo::settings as ip2geo,
+    ism::teams as index_teams,
     ml::settings as ml,
     nodes::neural_stats,
-    notifications::limits as notifications,
+    notifications::{limits as notifications, teams as channel_teams},
     observability::settings as observability,
     open_close::CLOSING,
     ql,
@@ -51,6 +52,8 @@ pub(super) enum Kind {
     Double(f64),
     /// One of these words.
     OneOf(&'static [&'static str]),
+    /// Which backend roles two users have to share.
+    Sharing,
     /// One of these words, written like this: any other one costs OpenSearch 3.10.1 its cluster manager.
     Exactly(&'static [&'static str]),
     /// A time value such as `30s`, or `-1`.
@@ -326,6 +329,12 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (alerting::ALERTS_KEPT, Kind::Length, "60d"),
     (alerting::FINDINGS_KEPT, Kind::Length, "60d"),
     (alerting::COMMENTS_KEPT, Kind::Length, "60d"),
+    (teams::FILTER, Kind::Bool, "false"),
+    (teams::STRATEGY, Kind::Sharing, "intersect"),
+    (index_teams::FILTER, Kind::Bool, "false"),
+    (index_teams::SNAPSHOT_FILTER, Kind::Bool, "false"),
+    (channel_teams::FILTER, Kind::Bool, "false"),
+    (channel_teams::STRATEGY, Kind::Sharing, "intersect"),
     (comments::ENABLED, Kind::Bool, "true"),
     (comments::LONGEST, Kind::Int(0), "2000"),
     (comments::MOST, Kind::Int(0), "500"),

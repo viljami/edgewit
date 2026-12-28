@@ -10,12 +10,18 @@ use axum::{
     http::{StatusCode, Uri},
     response::Response,
 };
-use edgewit_core::{engine::Engine, error::IndexError, rollup::Job, search::now};
+use edgewit_core::{
+    engine::Engine,
+    error::{ErrorKind, IndexError},
+    rollup::Job,
+    search::now,
+};
 use serde_json::{Map, Value, json};
 
 use crate::{
     error::OpenSearchError,
     indices::blocking,
+    ism::teams::Keeper,
     params,
     plugin_list::{PARAMS, Wanted, named},
     render,
@@ -32,6 +38,15 @@ pub(crate) async fn answer(
     let pretty = render::is_pretty(query)?;
     let body = blocking(call).await?;
     Ok(render::json(&body, pretty))
+}
+
+/// Refuses the job `id` of another team. One that is not there is for the caller to refuse.
+fn check_use(engine: &Engine, keeper: &Keeper, id: &str) -> Result<(), IndexError> {
+    match engine.rollups().get(id) {
+        Ok(entry) => keeper.check_use("rollup", id, entry.job.owners.as_deref()),
+        Err(error) if error.kind == ErrorKind::StatusException => Ok(()),
+        Err(error) => Err(error),
+    }
 }
 
 /// Handles `PUT /_plugins/_rollup/jobs/{id}`: creates a job, or with `if_seq_no` and `if_primary_term` replaces it.
@@ -59,6 +74,7 @@ pub(crate) async fn answer(
 pub async fn put(
     State(engine): State<Arc<Engine>>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
@@ -67,13 +83,18 @@ pub async fn put(
     let pretty = render::is_pretty(&query)?;
     let seq_no = params::long(&query, "if_seq_no")?;
     let version = seq_no.zip(params::long(&query, "if_primary_term")?);
-    let job = Job::parse(&id, &body, now()).map_err(OpenSearchError::from)?;
+    let mut job = Job::parse(&id, &body, now()).map_err(OpenSearchError::from)?;
+    job.owners = keeper.owners();
     let entry = blocking(move || {
+        keeper.check()?;
         if let Some(since) = job.since() {
             engine.check_since("a rollup job like this one", since)?;
         }
         match version {
-            Some(version) => engine.rollups().replace(job, version, now()),
+            Some(version) => {
+                check_use(&engine, &keeper, &job.id)?;
+                engine.rollups().replace(job, version, now())
+            }
             None => engine.rollups().create(job, now()),
         }
     });
@@ -98,10 +119,12 @@ pub async fn put(
 pub async fn get(
     State(engine): State<Arc<Engine>>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
+        check_use(&engine, &keeper, &id)?;
         engine.rollups().get(&id).map(|entry| entry.render())
     })
     .await
@@ -126,6 +149,7 @@ pub async fn get(
 )]
 pub async fn list(
     State(engine): State<Arc<Engine>>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
@@ -135,6 +159,7 @@ pub async fn list(
     let jobs = blocking(move || engine.rollups().list()).await?;
     let shown = jobs
         .iter()
+        .filter(|entry| keeper.may_use(entry.job.owners.as_deref()))
         .map(|entry| (entry.job.id.clone(), entry.render()));
     let (total, page) = wanted.of(shown.collect())?;
     let answer = json!({"total_rollups": total, "rollups": page});
@@ -155,10 +180,12 @@ pub async fn list(
 pub async fn delete(
     State(engine): State<Arc<Engine>>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &["refresh"], move || {
+        check_use(&engine, &keeper, &id)?;
         let entry = engine.rollups().delete(&id)?;
         Ok(json!({
             "_index": ".opendistro-ism-config",
@@ -188,10 +215,12 @@ pub async fn delete(
 pub async fn start(
     State(engine): State<Arc<Engine>>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
+        check_use(&engine, &keeper, &id)?;
         engine.rollups().set_enabled(&id, true, now())?;
         Ok(json!({"acknowledged": true}))
     })
@@ -212,10 +241,12 @@ pub async fn start(
 pub async fn stop(
     State(engine): State<Arc<Engine>>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
+        check_use(&engine, &keeper, &id)?;
         engine.rollups().set_enabled(&id, false, now())?;
         Ok(json!({"acknowledged": true}))
     })
@@ -237,11 +268,13 @@ pub async fn stop(
 pub async fn explain(
     State(engine): State<Arc<Engine>>,
     Path(ids): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
-        let jobs = engine.rollups().list()?;
+        let mut jobs = engine.rollups().list()?;
+        jobs.retain(|entry| keeper.may_use(entry.job.owners.as_deref()));
         let (found, plain) = named(&ids, jobs.iter().map(|entry| &entry.job.id));
         let mut out: Map<String, Value> =
             plain.into_iter().map(|name| (name, Value::Null)).collect();

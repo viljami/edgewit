@@ -3,6 +3,7 @@
 use std::{fs, net::SocketAddr, sync::Arc};
 
 use axum::{
+    Router,
     extract::{ConnectInfo, Request},
     middleware,
 };
@@ -12,10 +13,12 @@ use edgewit_core::{catalog::Catalog, engine::Engine};
 use edgewit_security::{Security, apitoken, certificate::Certificate};
 use tempfile::TempDir;
 
-use super::{HASH, MAPPING, ROLES, Settings, USERS};
+use super::{MAPPING, ROLES, Settings, USERS};
 use crate::config::security::Kerberos;
 use crate::nodes::neural_stats::Counter;
 use crate::{
+    alerting::run,
+    forward::{Forwarder, run::Source},
     node::Node,
     security::{
         Layer,
@@ -26,6 +29,9 @@ use crate::{
     },
     tls::{renew::Certificates, session::Session},
 };
+
+/// A bcrypt hash of the test users' password with 4 rounds, so tests stay fast.
+pub const HASH: &str = "$2b$04$kvQPRrRp1LwUqzrRiFrPM.sKVcgLzfN4eU9FDAxiVI6CkPnOvOefS";
 
 /// The header that names the client's address (`ip:port`) in a test, as the connection does in the server. A request
 /// without it comes from an unknown client.
@@ -64,6 +70,18 @@ pub struct Fixture {
     pub dirs: (TempDir, TempDir),
     /// The certificates of the server, which has none at first.
     pub certificates: Arc<Certificates>,
+    /// What the jobs of the node work with.
+    source: Source,
+    /// The API without sign-in.
+    open: Router,
+}
+
+impl Fixture {
+    /// This server, with the job that runs monitors.
+    pub fn with_monitors(self) -> Self {
+        run::start(self.source.clone(), self.open.clone());
+        self
+    }
 }
 
 /// A security configuration file of `kind` with `body`, `HASH` standing for the test users' hash.
@@ -138,6 +156,8 @@ pub fn fixture_with_tokens(
     let node = Node {
         cluster_name: "ship".to_owned(),
         certificates: Some(Arc::clone(&certificates)),
+        data_dir: data_dir.path().to_owned(),
+        forwarder: Arc::new(Forwarder::with_security()),
         ..Node::default()
     };
     let mut layer = Layer::new(security, Arc::clone(&engine), store, &settings)
@@ -149,8 +169,15 @@ pub fn fixture_with_tokens(
         layer = layer.with_auditor(auditor);
     }
     let counter = Counter::of(&node);
-    let app = crate::app_with(Arc::clone(&engine), Arc::new(node));
-    let protected = protect(app, Arc::new(layer));
+    let layer = Arc::new(layer);
+    let _ = node.forwarder.security.set(Arc::clone(&layer));
+    let source = Source {
+        engine: Arc::clone(&engine),
+        node: Arc::new(node),
+        cluster: None,
+    };
+    let open = crate::app_with(Arc::clone(&engine), Arc::clone(&source.node));
+    let protected = protect(open.clone(), layer);
     let protected = crate::indexed_shapes::layer(protected, Arc::default());
     let protected = crate::neural_queries::layer(protected, engine, counter);
     let protected = crate::wildcards::layer(protected.layer(middleware::map_request(connected)));
@@ -166,5 +193,7 @@ pub fn fixture_with_tokens(
         server,
         dirs: (config_dir, data_dir),
         certificates,
+        source,
+        open,
     }
 }

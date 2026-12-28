@@ -29,7 +29,7 @@ go over it by one.
 
 - The settings `comments_history_*` are unknown: Edgewit has one index for each month, which nothing has to roll over.
 - `content` that is a number is a 400. OpenSearch answers a 500 with a `class_cast_exception`.
-- `filter_by_backend_roles` is not there, so whoever may search comments finds those on all alerts.
+- Whoever may search comments finds those on all alerts, unless `filter_by_backend_roles` is on ([ADR 0451](0451-monitors-of-a-team.md)).
 - A search with a `_source` filter answers what the filter leaves.
 
 ## Alternatives

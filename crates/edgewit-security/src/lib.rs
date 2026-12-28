@@ -33,6 +33,7 @@ pub mod privileges;
 pub mod rest;
 pub mod restriction;
 pub mod statics;
+pub mod teams;
 pub mod tenancy;
 pub mod tenants;
 pub mod user;

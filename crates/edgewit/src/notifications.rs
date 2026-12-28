@@ -6,6 +6,7 @@ pub mod connect;
 pub mod limits;
 pub mod send;
 pub mod store;
+pub mod teams;
 
 use std::{
     collections::BTreeMap,
@@ -26,6 +27,8 @@ use edgewit_notifications::{
 };
 use serde_json::{Value, json};
 use utoipa_axum::{router::OpenApiRouter, routes};
+
+use teams::Keeper;
 
 use crate::{
     config::notifications::Notifications, documented, error::OpenSearchError, indices::blocking,
@@ -119,6 +122,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
 )]
 pub async fn create(
     State(state): State<AppState>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Params>,
     body: Bytes,
@@ -130,7 +134,10 @@ pub async fn create(
             Some(id) => id.to_owned(),
             None => id::generate().map_err(|err| Refusal::status(500, err.to_string()))?,
         };
-        channels.create(&id, requested(&body)?, now)?;
+        let config = requested(&body)?;
+        keeper.check()?;
+        keeper.check_mail(channels, &config)?;
+        channels.create(&id, config, keeper.access(), now)?;
         Ok(json!({"config_id": id}))
     })
     .await
@@ -154,6 +161,7 @@ pub async fn create(
 pub async fn update(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Params>,
     body: Bytes,
@@ -161,7 +169,11 @@ pub async fn update(
     params::check(&uri, &query, &[])?;
     let body = parse(&body)?;
     change(&state, &query, move |channels, now| {
-        channels.update(&id, requested(&body)?, now)?;
+        let config = requested(&body)?;
+        keeper.check()?;
+        keeper.check_mail(channels, &config)?;
+        keeper.check_use(channels, [id.as_str()])?;
+        channels.update(&id, config, now)?;
         Ok(json!({"config_id": id}))
     })
     .await
@@ -184,11 +196,17 @@ pub async fn update(
 pub async fn delete(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
-    change(&state, &query, move |channels, _| channels.delete(&[&id])).await
+    change(&state, &query, move |channels, _| {
+        keeper.check()?;
+        keeper.check_use(channels, [id.as_str()])?;
+        channels.delete(&[&id])
+    })
+    .await
 }
 
 /// Handles `DELETE /_plugins/_notifications/configs?config_id_list=…`: removes all of them, or none.
@@ -208,6 +226,7 @@ pub async fn delete(
 )]
 pub async fn delete_many(
     State(state): State<AppState>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
@@ -225,7 +244,10 @@ pub async fn delete_many(
         return Err((StatusCode::BAD_REQUEST, plain, text).into_response());
     }
     change(&state, &query, move |channels, _| {
-        channels.delete(&ids.iter().map(String::as_str).collect::<Vec<_>>())
+        let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+        keeper.check()?;
+        keeper.check_use(channels, ids.iter().copied())?;
+        channels.delete(&ids)
     })
     .await
 }
@@ -242,12 +264,23 @@ pub async fn delete_many(
 )]
 pub async fn list(
     State(state): State<AppState>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    let found = load(&state).await?.list(&query);
+    keeper.check().map_err(OpenSearchError::from)?;
+    let mut channels = load(&state).await?;
+    let ids = Channels::named(&query);
+    if ids.is_empty() {
+        keeper.narrow(&mut channels);
+    } else if ids.iter().all(|id| channels.get(id).is_some()) {
+        keeper
+            .check_use(&channels, ids)
+            .map_err(OpenSearchError::from)?;
+    }
+    let found = channels.list(&query);
     Ok(render::json(&found.map_err(OpenSearchError::from)?, pretty))
 }
 
@@ -268,12 +301,16 @@ pub async fn list(
 pub async fn get(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
-    let found = load(&state).await?.show(&id);
+    keeper.check().map_err(OpenSearchError::from)?;
+    let channels = load(&state).await?;
+    let usable = keeper.check_use(&channels, [id.as_str()]);
+    let found = usable.and_then(|()| channels.show(&id));
     Ok(render::json(&found.map_err(OpenSearchError::from)?, pretty))
 }
 
@@ -310,12 +347,16 @@ pub async fn features(uri: Uri, Query(query): Query<Params>) -> Result<Response,
 )]
 pub async fn channels(
     State(state): State<AppState>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
-    Ok(render::json(&load(&state).await?.features(), pretty))
+    keeper.check().map_err(OpenSearchError::from)?;
+    let mut channels = load(&state).await?;
+    keeper.narrow(&mut channels);
+    Ok(render::json(&channels.features(), pretty))
 }
 
 /// Handles `POST /_plugins/_notifications/feature/test/{id}`: sends a message that says it is a test.
@@ -336,10 +377,11 @@ pub async fn channels(
 pub async fn test_post(
     state: State<AppState>,
     id: Path<String>,
+    keeper: Keeper,
     uri: Uri,
     query: Query<Params>,
 ) -> Result<Response, Response> {
-    test(state, id, uri, query).await
+    test(state, id, keeper, uri, query).await
 }
 
 /// Handles `GET /_plugins/_notifications/feature/test/{id}`, which does what `POST` does.
@@ -356,17 +398,22 @@ pub async fn test_post(
 pub async fn test(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
+    keeper.check().map_err(OpenSearchError::from)?;
     let message = Message {
         title: format!("Test Message Title-{id}"),
         text: format!("Test message content body for config id {id}"),
     };
     let channels = load(&state).await?;
-    let delivery = state.node.notifier.deliver(&channels, &id, &message).await;
+    let delivery = match keeper.refused(&channels, &id) {
+        Some(refused) => refused,
+        None => state.node.notifier.deliver(&channels, &id, &message).await,
+    };
     let answer = delivery.answer(&message.title);
     Ok(render::json(
         &answer.map_err(OpenSearchError::from)?,

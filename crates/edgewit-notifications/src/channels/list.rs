@@ -69,18 +69,24 @@ const MOST: usize = 100;
 type Params<'a> = &'a [(String, String)];
 
 impl Channels {
+    /// The ids that `params` name.
+    #[must_use]
+    pub fn named(params: Params<'_>) -> Vec<&str> {
+        params
+            .iter()
+            .filter(|(name, _)| matches!(name.as_str(), "config_id" | "config_id_list"))
+            .flat_map(|(_, ids)| ids.split(','))
+            .filter(|id| !id.is_empty())
+            .collect()
+    }
+
     /// Every configuration that `params` ask for.
     ///
     /// # Errors
     ///
     /// 404 when an id it names is not there, and a parameter that cannot be used.
     pub fn list(&self, params: Params) -> Result<Value, Refusal> {
-        let ids: Vec<&str> = params
-            .iter()
-            .filter(|(name, _)| matches!(name.as_str(), "config_id" | "config_id_list"))
-            .flat_map(|(_, ids)| ids.split(','))
-            .filter(|id| !id.is_empty())
-            .collect();
+        let ids = Self::named(params);
         self.all(&ids)?;
         let mut found = Vec::new();
         for (id, entry) in &self.0 {

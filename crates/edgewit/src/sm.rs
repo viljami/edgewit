@@ -13,13 +13,19 @@ use axum::{
 use edgewit_core::{
     catalog::glob_matches,
     engine::Engine,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     search::now,
     sm::{self, Policy},
 };
 use serde_json::{Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, params, render, rollups::answer};
+use crate::{
+    error::OpenSearchError,
+    indices::blocking,
+    ism::teams::{Keeper, SnapshotKeeper},
+    params, render,
+    rollups::answer,
+};
 
 /// The policy `name` that `body` describes, refused as OpenSearch refuses it.
 fn parse(name: &str, body: &[u8]) -> Result<Policy, IndexError> {
@@ -44,6 +50,16 @@ fn written(entry: &sm::store::Entry, status: StatusCode, pretty: bool) -> Respon
     response
 }
 
+/// Refuses the policy `name` of another team. One that is not there is for the caller to refuse.
+fn check_use(engine: &Engine, keeper: &Keeper, name: &str) -> Result<(), IndexError> {
+    let what = "snapshot management policy";
+    match engine.sm().get(name) {
+        Ok(entry) => keeper.check_use(what, name, entry.policy.owners.as_deref()),
+        Err(error) if error.kind == ErrorKind::StatusException => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 /// Handles `POST /_plugins/_sm/policies/{name}`: creates a policy.
 ///
 /// # Errors
@@ -62,14 +78,20 @@ fn written(entry: &sm::store::Entry, status: StatusCode, pretty: bool) -> Respon
 pub async fn create(
     State(engine): State<Arc<Engine>>,
     Path(name): Path<String>,
+    SnapshotKeeper(keeper): SnapshotKeeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &["refresh"])?;
     let pretty = render::is_pretty(&query)?;
-    let policy = parse(&name, &body).map_err(OpenSearchError::from)?;
-    let entry = blocking(move || engine.sm().create(policy, now())).await?;
+    let mut policy = parse(&name, &body).map_err(OpenSearchError::from)?;
+    policy.owners = keeper.owners();
+    let entry = blocking(move || {
+        keeper.check()?;
+        engine.sm().create(policy, now())
+    });
+    let entry = entry.await?;
     Ok(written(&entry, StatusCode::CREATED, pretty))
 }
 
@@ -91,6 +113,7 @@ pub async fn create(
 pub async fn update(
     State(engine): State<Arc<Engine>>,
     Path(name): Path<String>,
+    SnapshotKeeper(keeper): SnapshotKeeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
@@ -103,7 +126,8 @@ pub async fn update(
             .find(|(k, _)| k == key)
             .and_then(|(_, v)| v.parse::<u64>().ok())
     };
-    let policy = parse(&name, &body).map_err(OpenSearchError::from)?;
+    let mut policy = parse(&name, &body).map_err(OpenSearchError::from)?;
+    policy.owners = keeper.owners();
     let (Some(seq_no), Some(primary_term)) = (number("if_seq_no"), number("if_primary_term"))
     else {
         return Err(OpenSearchError::from(IndexError::validation(
@@ -111,7 +135,12 @@ pub async fn update(
         ))
         .into());
     };
-    let entry = blocking(move || engine.sm().update(policy, seq_no, primary_term, now())).await?;
+    let entry = blocking(move || {
+        keeper.check()?;
+        check_use(&engine, &keeper, &name)?;
+        engine.sm().update(policy, seq_no, primary_term, now())
+    });
+    let entry = entry.await?;
     Ok(written(&entry, StatusCode::OK, pretty))
 }
 
@@ -129,10 +158,12 @@ pub async fn update(
 pub async fn get(
     State(engine): State<Arc<Engine>>,
     Path(name): Path<String>,
+    SnapshotKeeper(keeper): SnapshotKeeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
+        check_use(&engine, &keeper, &name)?;
         engine.sm().get(&name).map(|entry| entry.render(true))
     })
     .await
@@ -151,6 +182,7 @@ pub async fn get(
 )]
 pub async fn list(
     State(engine): State<Arc<Engine>>,
+    SnapshotKeeper(keeper): SnapshotKeeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
@@ -170,6 +202,7 @@ pub async fn list(
             .list()?
             .into_iter()
             .filter(|entry| glob_matches(&pattern, &entry.policy.name))
+            .filter(|entry| keeper.may_use(entry.policy.owners.as_deref()))
             .collect();
         if descending {
             entries.reverse();
@@ -200,10 +233,12 @@ pub async fn list(
 pub async fn delete(
     State(engine): State<Arc<Engine>>,
     Path(name): Path<String>,
+    SnapshotKeeper(keeper): SnapshotKeeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &["refresh"], move || {
+        check_use(&engine, &keeper, &name)?;
         let entry = engine.sm().delete(&name)?;
         Ok(json!({
             "_index": ".opendistro-ism-config",
@@ -233,10 +268,12 @@ pub async fn delete(
 pub async fn start(
     State(engine): State<Arc<Engine>>,
     Path(name): Path<String>,
+    SnapshotKeeper(keeper): SnapshotKeeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
+        check_use(&engine, &keeper, &name)?;
         engine.sm().set_enabled(&name, true, now())?;
         Ok(json!({"acknowledged": true}))
     })
@@ -257,10 +294,12 @@ pub async fn start(
 pub async fn stop(
     State(engine): State<Arc<Engine>>,
     Path(name): Path<String>,
+    SnapshotKeeper(keeper): SnapshotKeeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
+        check_use(&engine, &keeper, &name)?;
         engine.sm().set_enabled(&name, false, now())?;
         Ok(json!({"acknowledged": true}))
     })
@@ -282,6 +321,7 @@ pub async fn stop(
 pub async fn explain(
     State(engine): State<Arc<Engine>>,
     Path(names): Path<String>,
+    SnapshotKeeper(keeper): SnapshotKeeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
@@ -295,6 +335,7 @@ pub async fn explain(
                     .split(',')
                     .any(|name| glob_matches(name.trim(), &entry.policy.name))
             })
+            .filter(|entry| keeper.may_use(entry.policy.owners.as_deref()))
             .map(sm::store::Entry::explain)
             .collect();
         Ok(json!({"policies": policies}))

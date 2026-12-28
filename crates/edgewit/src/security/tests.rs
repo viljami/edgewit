@@ -15,9 +15,6 @@ pub(super) const PASSWORD: &str = "test-password";
 /// A password the default policy accepts, and obviously fake.
 const NEW_PASSWORD: &str = "changeme-Correct-Horse-7";
 
-/// A bcrypt hash of [`PASSWORD`] with 4 rounds, so tests stay fast.
-const HASH: &str = "$2b$04$kvQPRrRp1LwUqzrRiFrPM.sKVcgLzfN4eU9FDAxiVI6CkPnOvOefS";
-
 const USERS: &str = "
 admin:
   hash: HASH
@@ -472,6 +469,7 @@ mod config_changes;
 mod external_config;
 pub mod fixture;
 mod hidden;
+mod kept_apart;
 mod kerberos;
 mod left_out;
 mod lockout;
@@ -493,6 +491,7 @@ mod security_config;
 mod shapes;
 mod sign_in;
 mod sweep;
+mod teams;
 mod templates;
 mod tenants;
 mod term_vectors;

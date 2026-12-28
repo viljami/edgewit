@@ -76,6 +76,15 @@ impl Forwarder {
         })
     }
 
+    /// The forwarder of a node with security.
+    #[cfg(test)]
+    pub(crate) fn with_security() -> Self {
+        Self {
+            secured: true,
+            ..Self::default()
+        }
+    }
+
     /// Held while `forward.json` is read and replaced, by the API and by the job.
     fn lock(&self) -> MutexGuard<'_, ()> {
         self.file.lock().unwrap_or_else(PoisonError::into_inner)

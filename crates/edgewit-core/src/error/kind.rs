@@ -99,6 +99,8 @@ pub enum ErrorKind {
     InvalidIndexTemplateException,
     /// An ISM policy the index-management plugin refuses beyond parsing, such as a clashing `ism_template` (400).
     IndexManagementException,
+    /// [`ErrorKind::IndexManagementException`] for what belongs to another team (403).
+    IndexManagementForbidden,
     /// A shard whose node is not live, in a cluster (503, ADR 0022).
     UnavailableShardsException,
     /// A snapshot repository that cannot be registered or used (500).
@@ -240,7 +242,9 @@ impl ErrorKind {
             Self::ResourceNotFoundException => "resource_not_found_exception",
             Self::IndexTemplateMissingException => "index_template_missing_exception",
             Self::InvalidIndexTemplateException => "invalid_index_template_exception",
-            Self::IndexManagementException => "index_management_exception",
+            Self::IndexManagementException | Self::IndexManagementForbidden => {
+                "index_management_exception"
+            }
             Self::UnavailableShardsException => "unavailable_shards_exception",
             Self::RepositoryException => "repository_exception",
             Self::RepositoryVerificationException => "repository_verification_exception",

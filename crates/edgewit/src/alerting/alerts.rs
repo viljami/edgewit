@@ -3,7 +3,7 @@
 use std::{collections::HashMap, sync::PoisonError};
 
 use axum::{
-    Router,
+    Extension, Router,
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
@@ -15,11 +15,17 @@ use serde_json::{Map, Value, json};
 use super::{
     Params,
     kept::{self, OF_MONITORS, Shelf},
+    monitors::MONITOR,
     parse, store,
+    teams::Team,
 };
 use crate::{
-    error::OpenSearchError, indices::blocking, internal::Failed, params, render,
-    security::audit::now_millis, state::AppState,
+    error::OpenSearchError,
+    indices::blocking,
+    internal::Failed,
+    params, render,
+    security::{Caller, audit::now_millis},
+    state::AppState,
 };
 
 const PARAMS: &[&str] = &[
@@ -57,12 +63,15 @@ const PARAMS: &[&str] = &[
 )]
 pub async fn list(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    let body = find::alerts(&query).map_err(OpenSearchError::from)?;
+    let mut body = find::alerts(&query).map_err(OpenSearchError::from)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.narrow(&store::read(&state).await?, &mut body);
     let api = state.node.alerting.api()?;
     let (alerts, total) = found(&api, &OF_MONITORS, &body).await?;
     let answer = json!({"alerts": alerts, "totalAlerts": total});
@@ -91,18 +100,20 @@ pub(crate) async fn found(
 ///
 /// # Errors
 ///
-/// 400 without an alert.
+/// 400 without an alert, 500 without the monitor, as in OpenSearch.
 #[utoipa::path(
     post,
     path = "/_plugins/_alerting/monitors/{id}/_acknowledge/alerts",
     params(("id" = String, Path, description = "The monitor.")),
     responses(
         (status = 200, description = "The ids of the alerts under `success` and `failed`."),
-        (status = 400, description = "No alert is named.")
+        (status = 400, description = "No alert is named."),
+        (status = 500, description = "No such monitor.")
     )
 )]
 pub async fn acknowledge(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Query<Params>,
@@ -111,10 +122,29 @@ pub async fn acknowledge(
     params::check(&uri, &query, &["refresh"])?;
     let pretty = render::is_pretty(&query)?;
     let named = named(&body)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check().map_err(OpenSearchError::from)?;
+    let monitors = store::read(&state).await?;
+    let stored = monitors.monitors.get(&id);
+    let stored = stored.ok_or_else(|| no_such(MONITOR, &id))?;
+    if !team.may_use(stored) {
+        let reason = "Not allowed to acknowledge alerts for this monitor";
+        return Err(OpenSearchError::from(Refusal::status(403, reason)).into());
+    }
     let answer = take_care(&state, &OF_MONITORS, &id, ("monitor_id", &named))
         .await?
         .1;
     Ok(render::json(&answer, pretty))
+}
+
+/// That the monitor or workflow `id` is not there, as whoever acknowledges its alerts is told.
+pub(super) fn no_such(what: &str, id: &str) -> OpenSearchError {
+    let refusal = Refusal {
+        status: 500,
+        cause: "org.opensearch.ResourceNotFoundException",
+        reason: format!("No {what} found with id [{id}]"),
+    };
+    refusal.into()
 }
 
 /// The ids of the alerts in `body`, each once.

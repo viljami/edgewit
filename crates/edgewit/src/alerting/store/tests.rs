@@ -19,6 +19,7 @@ fn monitors_are_there_after_a_restart() {
         seq_no: 4,
         monitor: json!({"name": "errors"}),
         user: Some(user),
+        owners: None,
     };
     let rule = StoredRule {
         version: 1,

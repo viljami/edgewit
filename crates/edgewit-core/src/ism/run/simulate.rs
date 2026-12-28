@@ -19,7 +19,7 @@ use crate::{
 /// What a request asks: a stored policy or the one in it, on indices.
 #[derive(Debug)]
 pub struct Request {
-    policy_id: Option<String>,
+    pub policy_id: Option<String>,
     pub policy: Option<Policy>,
     indices: Vec<String>,
 }

@@ -83,6 +83,11 @@ Whoever may write channels chooses where a node connects to. Two things limit th
 - **Always denied:** the addresses `169.254.0.0/16` and `fe80::/10`, where clouds hand out the credentials of their
   machines.
 
+Everything else, private networks included, is allowed by default, as in OpenSearch. A user who may write channels can
+therefore make a node connect to an internal service. On a node that untrusted users can reach, deny your internal
+ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8` and any host that should stay private) so a
+channel cannot be turned into a request against them.
+
 Edgewit follows no redirects and never shows what a server answered, only its status.
 
 If your mail server's certificate is signed by an authority of your own, name its PEM file in `notifications.ca_file`. It
@@ -96,6 +101,8 @@ is trusted besides the system's authorities.
 | `cluster:admin/opensearch/notifications/channels/get` | See the channels' names |
 | `cluster:admin/opensearch/notifications/test_notification` | Send a test message (`…/test_message` before vNEXT) |
 | `cluster:admin/opensearch/notifications/features` | See which types there are |
+
+To let each team use only its own channels, [keep teams apart](../users-and-roles/#keep-teams-apart) (vNEXT).
 
 ## Limits
 

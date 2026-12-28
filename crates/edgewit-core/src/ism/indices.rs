@@ -22,19 +22,26 @@ fn metas(engine: &Engine, names: &[String]) -> Vec<IndexMeta> {
         .collect()
 }
 
-/// `POST /_plugins/_ism/add/{index}` with body `{"policy_id": ...}`. A missing concrete index is no failure, as in
+/// The `policy_id` of a request to put indices under a policy.
+///
+/// # Errors
+///
+/// 400 for a body without it.
+pub fn policy_id(body: &[u8]) -> Result<String, IndexError> {
+    let body: Value = serde_json::from_slice(body)
+        .map_err(|err| IndexError::of(ErrorKind::JsonParseException, err.to_string()))?;
+    let id = body.get("policy_id").and_then(Value::as_str);
+    let id = id.ok_or_else(|| IndexError::illegal_argument("Missing policy_id"))?;
+    Ok(id.to_owned())
+}
+
+/// `POST /_plugins/_ism/add/{index}` with the policy `policy_id`. A missing concrete index is no failure, as in
 /// OpenSearch: nothing is updated.
 ///
 /// # Errors
 ///
-/// 400 for a body without `policy_id`, 404 `status_exception` for a missing policy, `i_o_exception`.
-pub fn add(engine: &Engine, expr: &str, body: &[u8]) -> Result<Changed, IndexError> {
-    let body: Value = serde_json::from_slice(body)
-        .map_err(|err| IndexError::of(ErrorKind::JsonParseException, err.to_string()))?;
-    let policy_id = body
-        .get("policy_id")
-        .and_then(Value::as_str)
-        .ok_or_else(|| IndexError::illegal_argument("Missing policy_id"))?;
+/// 404 `status_exception` for a missing policy, `i_o_exception`.
+pub fn add(engine: &Engine, expr: &str, policy_id: &str) -> Result<Changed, IndexError> {
     let names = match engine.catalog().resolve(expr) {
         Ok(names) => names,
         Err(err) if err.kind == ErrorKind::IndexNotFoundException => Vec::new(),

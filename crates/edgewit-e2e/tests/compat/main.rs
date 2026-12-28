@@ -23,6 +23,7 @@ mod agents_plan;
 mod aggregations;
 mod alert_comments;
 mod alerting;
+mod alerting_teams;
 mod alias_actions;
 mod alias_put;
 mod aliases;

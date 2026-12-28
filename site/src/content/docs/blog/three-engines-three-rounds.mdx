@@ -1,0 +1,125 @@
+---
+title: 'Three engines, three rounds'
+description: 'Edgewit 28.4, OpenSearch 3.10 and Quickwit 0.9 on the same 2.7 million logs again. Edgewit answers most searches first with a tenth of the memory, OpenSearch loads faster and wins three searches, and Edgewit is slower than it was a week ago.'
+date: 2026-12-28T20:45:00+02:00
+authors: edgewit
+tags: [performance, benchmark]
+excerpt: 'After one round, Edgewit had won everything. So we ran two more.'
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A week and 25 major versions ago we last put Edgewit beside OpenSearch and Quickwit. Much of what Edgewit does
+today came in that week, and none of it was measured against the other two. Time to ask again: Edgewit 28.4.0,
+OpenSearch 3.10.1 and Quickwit 0.9.3, the newest of each, with the same 2,708,746 web server log lines, the same 21
+searches, and 2 CPUs and 2 GiB of memory each.
+
+The first round was a triumph. Edgewit was faster than OpenSearch on all 21 searches, and loaded the logs faster too.
+
+Then we ran OpenSearch again. Same machine, same data, and it loaded 27% more documents a second than in the first round,
+and served 58% more searches under load. The machine is a rented one in a cloud, and those have better and worse moments.
+The first round had probably caught OpenSearch in a bad one.
+
+So we ran three rounds of each, and every number here is the median of the three.
+
+## One search at a time
+
+Times are p50 for one client. Bold is the fastest.
+
+| search | Edgewit 28.4 | OpenSearch | Quickwit |
+|---|---:|---:|---:|
+| `match_all` | **0.74 ms** | 3.49 ms | 9.84 ms |
+| term on a keyword | **0.92 ms** | 3.82 ms | 10.98 ms |
+| term + filter | **1.93 ms** | 4.41 ms | 11.45 ms |
+| one-day date range | **1.35 ms** | 3.67 ms | 24.23 ms |
+| date range + status 200 | **1.91 ms** | 4.08 ms | 13.47 ms |
+| date range + status 400 | **1.29 ms** | 3.25 ms | 12.32 ms |
+| numeric range | 2.57 ms | **2.49 ms** | 9.49 ms |
+| hourly histogram | **4.99 ms** | 5.35 ms | 33.07 ms |
+| filtered hourly histogram + min/max/avg | **27.2 ms** | 121.1 ms | 79.6 ms |
+| `terms` aggregation | **19.0 ms** | 45.5 ms | 19.5 ms |
+| sort by size, descending | **2.67 ms** | 2.94 ms | 21.50 ms |
+| sort by size, ascending | **1.80 ms** | 2.21 ms | 26.15 ms |
+| sort by time, newest first | **2.10 ms** | 4.83 ms | 21.10 ms |
+| sort by time, oldest first | **1.77 ms** | 7.41 ms | 22.22 ms |
+| `match`, one word | **1.96 ms** | 2.76 ms | 12.44 ms |
+| `match`, three words, AND | 18.9 ms | **13.0 ms** | 14.3 ms |
+| `match_phrase` | 41.4 ms | 37.0 ms | **15.5 ms** |
+| `multi_match` | 3.24 ms | **2.53 ms** | 12.79 ms |
+| `prefix` | **1.41 ms** | 2.38 ms | 16.82 ms |
+| leading wildcard on a keyword | **5.47 ms** | 11.62 ms | 34.26 ms |
+| `match` sorted by time | 2.56 ms | **2.53 ms** | 31.15 ms |
+
+Call it even when two are within 10% of each other, and the score is:
+
+- **Edgewit against OpenSearch:** faster on 15, even on 3, slower on 3. The three are full text: `match` with `AND`,
+  `match_phrase` and `multi_match`.
+- **Edgewit against Quickwit:** faster on 18, even on 1, slower on 2. Quickwit finds a phrase in 15.5 ms, where
+  the other two need about 40.
+
+## Everybody at once
+
+A dashboard does not send one search and wait. Here every search is sent in turn, by 1, 4 and 16 clients:
+
+| clients | Edgewit 28.4 | OpenSearch | Quickwit |
+|---:|---:|---:|---:|
+| 1 | **141 req/s** | 77 req/s | 43 req/s |
+| 4 | **297 req/s** | 136 req/s | 78 req/s |
+| 16 | **288 req/s** | 151 req/s | 66 req/s |
+
+At 16 clients Edgewit serves 1.9 times the searches of OpenSearch, and the slowest one in a hundred takes 167 ms, against
+434 ms on OpenSearch and 405 ms on Quickwit.
+
+## What it costs
+
+| | Edgewit 28.4 | OpenSearch | Quickwit |
+|---|---:|---:|---:|
+| memory after the searches | **139 MiB** | 1,515 MiB | 396 MiB |
+| disk | **138 MiB** | 179 MiB | 763 MiB |
+| `_bulk` ingest, until searchable | 52,254 docs/s | **60,943 docs/s** | 4,546 docs/s |
+
+The memory is what Edgewit is for. On a Raspberry Pi with 2 GB, OpenSearch would take most of it before the first
+dashboard opens. OpenSearch holds a 1 GiB heap here because we gave it one, as its documentation advises.
+
+Loading is OpenSearch's again, by 17%. A week ago it was Edgewit's.
+
+## We got slower
+
+That last line bothered us, because last week's post was called [Smaller on disk, faster `_bulk`](../smaller-on-disk-faster-bulk/).
+Last week's machine was a faster one, so the old numbers prove nothing. We built Edgewit 3.43 again and ran it on this one:
+
+| | Edgewit 3.43 | Edgewit 28.4 |
+|---|---:|---:|
+| `_bulk` ingest, until searchable | **75,992 docs/s** | 52,250 docs/s |
+| searches, 16 clients | **366 req/s** | 279 req/s |
+| memory after the searches | 231 MiB | **133 MiB** |
+| disk | 138 MiB | 138 MiB |
+
+(Medians of two runs of 3.43 and four of 28.4, so 28.4 differs a little from the tables above.)
+
+It was not the machine. Edgewit 28.4 loads 31% fewer documents a second than 3.43 did, and a search takes 1.26 times as
+long on average. It uses less memory, which is good, but we never meant to pay this much for it.
+
+We do not know the cause yet. One suspect is out: the image has told its memory allocator since then to give memory back
+sooner, and undoing that explains only a small part of the loading and nothing of the searches. One clue is in: with the same memory for
+writing, 28.4 fills it after about 520,000 documents, where 3.43 fitted 815,000. Something takes more room for each
+document. [Issue 884](https://github.com/viljami/edgewit/issues/884) has the numbers and is open.
+
+<Aside type="tip" title="What we take from this">
+Every one of those versions passed its tests. The tests put a limit on how long a search may take, but none compares a
+version with the one before it. A comparison that we run once a week finds a slowdown a week late.
+</Aside>
+
+## Read with care
+
+- **One machine, amd64 only:** 4 cores in a cloud, which others may use at the same time. The rounds of OpenSearch show what
+  that does. We have not run this on a Raspberry Pi 5.
+- **Quickwit is built for another job:** many splits in object storage, searched by many machines. On one small box
+  each search pays a fixed price of about 10 ms. It loaded the logs once and not three times, because that takes ten minutes.
+- **Quickwit's totals are its own.** For six searches it reported fewer hits than there are, such as 752 for a term in
+  more than 10,000 documents.
+- **Repeated searches are not answered from a cache.** The caches of whole answers are off in OpenSearch and in Quickwit.
+
+Every round is in the [results](https://github.com/viljami/edgewit/blob/main/docs/benchmarks/three-way-2026-12-28.md),
+and the method, with the commands to run it yourself, is on the [benchmarks page](../../reference/benchmarks/). The
+[comparison before](../edgewit-opensearch-quickwit/), with Edgewit 2.8 and 2.12, stays where it was.
