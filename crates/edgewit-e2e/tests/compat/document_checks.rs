@@ -2,10 +2,16 @@
 //! types. Strict mappings refuse unmapped fields, `dynamic: false` keeps them in `_source` only.
 //! <https://docs.opensearch.org/3.10/field-types/>
 
+use edgewit_e2e::{base_url, client};
 use insta::assert_json_snapshot;
-use serde_json::json;
+use reqwest::{StatusCode, header::CONTENT_TYPE};
+use serde_json::{Value, json};
 
-use crate::{documents::strict_index, transcript::Transcript};
+use crate::{
+    documents::strict_index,
+    index::{delete_index_quietly, put_index, unique_name},
+    transcript::Transcript,
+};
 
 #[tokio::test]
 async fn strict_mapping_refuses_unmapped_fields() {
@@ -107,4 +113,28 @@ async fn a_document_must_be_a_json_object() {
     t.send("PUT", "/{index}/_doc/1", None).await;
     t.send("POST", "/{index}/_doc", Some("[1]")).await;
     assert_json_snapshot!(t.finish().await);
+}
+
+#[tokio::test]
+async fn a_source_that_is_not_valid_utf8_is_refused() {
+    // A raw 0xFF byte in a string value is not valid UTF-8. OpenSearch's JSON parser refuses the
+    // document with a mapper_parsing_exception ("failed to parse"); Edgewit must do the same rather
+    // than silently replacing the byte. The caused_by differs per parser, so only the root cause is
+    // pinned (the compat harness drops caused_by for the same reason).
+    let name = unique_name("docs-utf8");
+    put_index(&name, None).await;
+    let response = client()
+        .post(format!("{}/{name}/_doc/1", base_url()))
+        .header(CONTENT_TYPE, "application/json")
+        .body(b"{\"msg\":\"ab\xffcd\"}".to_vec())
+        .send()
+        .await
+        .unwrap();
+    let status = response.status();
+    let error: Value = response.json().await.unwrap();
+    delete_index_quietly(&name).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    let root = &error["error"]["root_cause"][0];
+    assert_eq!(root["type"], "mapper_parsing_exception", "{error}");
+    assert_eq!(root["reason"], "failed to parse", "{error}");
 }
