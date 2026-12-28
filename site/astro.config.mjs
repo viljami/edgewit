@@ -75,6 +75,7 @@ export default defineConfig({
 						{ label: 'Search pipelines', slug: 'guides/search-pipelines' },
 						{ label: 'SQL and PPL', slug: 'guides/sql' },
 						{ label: 'PPL commands', slug: 'guides/ppl' },
+						{ label: 'PPL functions', slug: 'guides/ppl-functions' },
 						{ label: 'Several fields at once', slug: 'guides/several-fields' },
 						{ label: 'Rank by parts of words', slug: 'guides/ranking-by-parts-of-words' },
 						{ label: 'The newest and the nearest first', slug: 'guides/newest-and-nearest' },

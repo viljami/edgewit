@@ -319,6 +319,12 @@
 
 | PPL: `timechart timefield=n` of a number | steps of 60,000 | a 400 (vNEXT) |
 
+| PPL: `filter(l, x -> x > 1 and x < 5)` and other conditions of several parts, or that read a field or `null` | a 500 | the values that meet it (vNEXT) |
+
+| PPL: JSON functions of a text that is no JSON | a 500 from `json_set`, `json_delete`, `json_append`, `json_extend`, `json_keys` | `null` (vNEXT) |
+
+| PPL: `json_append` to an object | adds a field `meaningless_key` | leaves the object as it is (vNEXT) |
+
 | Workload groups | need a plugin that the default distribution lacks; `memory` is a share of the Java heap; `total_completions` counts one for each shard; a body without a name or limits is a 500 | [built in](../../guides/sharing-a-node/); a share of the node's memory; one for each node's part of a search; a 400 (25.8.0) |
 | Rules of workload groups | hold after up to 5 seconds; without the security plugin `principal` is refused, and with it turned off no rule holds | hold at once; without security, a rule with `principal` fits no search and the others work (25.8.0) |
 | Query insights | keeps the top searches of each day in an index; one entry per shard in `task_resource_usages`; `grouping` and `exporter`; 1,000 finished searches | keeps the last two windows in memory; one entry per node; the time of a search is not split into phases (25.8.0); 50 finished searches for each node (vNEXT) |

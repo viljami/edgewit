@@ -25,7 +25,7 @@ The examples below read five requests:
 
 | Command | What it does |
 |---|---|
-| `where ms > 100` | Keeps the rows for which the condition is true. The [functions](../sql/#functions) and the [search of texts](../sql/#search-the-text) are SQL's |
+| `where ms > 100` | Keeps the rows for which the condition is true. The [functions](../ppl-functions/) include SQL's, and the [search of texts](../sql/#search-the-text) are SQL's |
 | `fields a, b*`, `fields - a` | Keeps or drops columns; `*` stands for any part of a name (25.11.0). `table` is the same command (25.11.0) |
 | `rename a as b, x_* as y_*` | Gives columns another name, with `*` many at once (25.11.0) |
 | `eval kb = bytes / 1024` | Computes columns |
@@ -261,7 +261,7 @@ A user needs the right to read every index that the query names. The answer ends
 
 ## What does not work yet
 
-`patterns`, `spath`, `makeresults`, `convert`, `foreach`, `xyseries` and a few others, and the functions that make lists, such as `split`. `right`, `full` and `cross` joins, which OpenSearch refuses until a setting allows them.
+`patterns`, `spath`, `makeresults`, `convert`, `foreach`, `xyseries` and a few others. `right`, `full` and `cross` joins, which OpenSearch refuses until a setting allows them.
 Search terms after `source=`.
 
 Where answers differ from OpenSearch's is in the decision records on [rows](https://github.com/viljami/edgewit/blob/main/docs/adr/0408-ppl-commands-on-rows.md),
