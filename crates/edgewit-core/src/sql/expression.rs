@@ -36,6 +36,7 @@ mod units;
 mod value;
 mod walk;
 mod weeks;
+mod window;
 mod words;
 
 pub use aggregate::{Aggregate, Call, Function};
@@ -51,6 +52,7 @@ pub use parse::{aggregate, parse};
 pub use span::Step;
 pub use tally::{Answer, Tally};
 pub use units::Unit;
+pub use window::{By, Over, Window};
 
 /// The language an expression is written in: their types and errors differ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,6 +129,8 @@ pub enum Expr {
     Highlight(Box<highlight::Highlight>),
     /// An aggregate of the rows of a group.
     Aggregate(Box<Aggregate>),
+    /// A function `OVER` rows around this one.
+    Window(Box<Window>),
     /// `(SELECT ...)`: the one value that it answers.
     Select(Box<Select>),
     /// `a IN (SELECT ...)`.

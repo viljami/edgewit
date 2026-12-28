@@ -13,6 +13,7 @@ mod aggregate;
 mod full_text;
 mod lambda;
 mod special;
+mod window;
 
 /// The functions that are no entry of a signature table.
 const CHOICES: &[&str] = &[
@@ -299,10 +300,13 @@ impl Reader<'_> {
                     return Ok(special);
                 }
                 if matches!(self.after(1), Some(Token::Symbol("("))) && !(self.reserved)(&word) {
-                    if self.dialect == Dialect::Sql
-                        && let Some(aggregate) = self.aggregate()?
-                    {
-                        return Ok(aggregate.into());
+                    if self.dialect == Dialect::Sql {
+                        if let Some(ranking) = self.ranking(&word)? {
+                            return Ok(ranking);
+                        }
+                        if let Some(aggregate) = self.aggregate()? {
+                            return self.of_rows(aggregate);
+                        }
                     }
                     if let Some(found) = self.full_text(&word)? {
                         return Ok(found);

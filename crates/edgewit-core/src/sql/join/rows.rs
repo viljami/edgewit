@@ -54,6 +54,20 @@ impl Rows {
         found.cloned().unwrap_or_default()
     }
 
+    /// The rows with one more table: `values`, and the rows at `places`, each with the place of its values.
+    pub(super) fn with<'a>(
+        &mut self,
+        values: Vec<Vec<Value>>,
+        places: impl Iterator<Item = (usize, &'a Vec<u32>)>,
+    ) {
+        self.places.clear();
+        for (at, tuple) in places {
+            self.places.extend(tuple);
+            self.places.push(u32::try_from(at).unwrap_or(NONE));
+        }
+        self.tables.push(values);
+    }
+
     fn push(&mut self, join: &Join, tuple: &[u32]) -> Result<(), SqlError> {
         self.places.extend(tuple);
         self.kept

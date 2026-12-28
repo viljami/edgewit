@@ -218,6 +218,10 @@ impl Binder<'_> {
             Expr::Select(_) | Expr::InSelect(..) | Expr::Exists(_) => {
                 return Err(SqlError::semantic("A subquery cannot stand here"));
             }
+            // Read as a field by the statement that has its values.
+            Expr::Window(_) => {
+                return Err(SqlError::semantic("A window function cannot stand here"));
+            }
             Expr::Highlight(call) => call.bound(self.field)?,
             Expr::FullText(call) => return Err(call.misplaced(self.dialect)),
             Expr::Aggregate(aggregate) => {

@@ -23,6 +23,9 @@ impl Join {
     ///
     /// Those of [`Grouping::new`], a value that cannot be computed, and more rows than the node has memory for.
     pub fn answer(&self, mut rows: Rows) -> Result<(Vec<Column>, Vec<Vec<Value>>), SqlError> {
+        if !self.windows.is_empty() {
+            rows = self.over(rows)?;
+        }
         let kept = std::mem::take(&mut rows.kept);
         let answer = if self.select.is_grouped() {
             self.grouped(&rows)

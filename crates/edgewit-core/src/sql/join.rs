@@ -19,6 +19,7 @@ use crate::mapping::Mappings;
 mod answer;
 mod names;
 mod narrow;
+mod over;
 mod rows;
 
 pub use names::Schema;
@@ -35,6 +36,7 @@ pub struct Join {
     tables: Vec<Read>,
     /// What a row must meet at last.
     rest: Vec<Bound>,
+    windows: Vec<over::Typed>,
     /// The most rows of an answer without groups.
     most: u64,
 }
@@ -135,8 +137,10 @@ impl Join {
                 })
                 .collect(),
             rest: Vec::new(),
+            windows: Vec::new(),
             most,
         };
+        join.with_windows()?;
         // A condition holds before a join as after it, unless a later join adds rows that do not meet it.
         let is_early = !hows.iter().any(|how| how.keeps_right());
         let filter = join.select.filter.take();

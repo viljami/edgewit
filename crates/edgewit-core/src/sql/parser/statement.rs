@@ -222,6 +222,26 @@ impl Columns {
         }
     }
 
+    /// Each column, with the fields `every` gives in the place of `*`.
+    #[must_use]
+    pub fn each(&self, every: impl Fn() -> Vec<String>) -> Vec<Column> {
+        let all = || every().into_iter().map(Column::of_field);
+        match self {
+            Self::All => all().collect(),
+            Self::Named(columns) => {
+                let mut each = Vec::new();
+                for column in columns {
+                    if column.is_every() {
+                        each.extend(all());
+                    } else {
+                        each.push(column.clone());
+                    }
+                }
+                each
+            }
+        }
+    }
+
     /// Whether they are all expressions, which may read no field.
     pub(super) fn are_values(&self) -> bool {
         matches!(self, Self::Named(columns)
@@ -241,7 +261,29 @@ pub struct Column {
     pub alias: Option<String>,
 }
 
+/// The field that stands for all of them where other columns come after `*`.
+const EVERY: &str = "*";
+
 impl Column {
+    /// `*` before other columns.
+    pub(super) fn every() -> Self {
+        Self::of_field(EVERY.to_owned())
+    }
+
+    /// The field `name` as it is.
+    fn of_field(name: String) -> Self {
+        Self {
+            item: Item::Field(name),
+            alias: None,
+        }
+    }
+
+    /// Whether the column stands for all fields.
+    #[must_use]
+    pub fn is_every(&self) -> bool {
+        matches!(&self.item, Item::Field(name) if name == EVERY)
+    }
+
     /// What a statement around this one names the column by: its alias, or what it shows.
     #[must_use]
     pub fn name(&self) -> &str {

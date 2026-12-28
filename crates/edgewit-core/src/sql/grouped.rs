@@ -14,7 +14,7 @@ use super::{
     expression::{Bound, Call, Context, Dialect, Expr, Tally, bind},
     kind::Kind,
     memory::Kept,
-    parser::{Columns, Order, Select},
+    parser::{Order, Select},
     rows::{Column, field_kind, hash_order},
 };
 use crate::{aggs::composite::value_order, breaker, mapping::Mappings};
@@ -90,19 +90,14 @@ impl Grouping {
         dialect: Dialect,
         field: &dyn Fn(&str) -> Result<Kind, SqlError>,
     ) -> Result<Self, SqlError> {
-        let columns: Vec<(&str, Option<&str>, Expr)> = match &select.columns {
-            Columns::All => every
-                .iter()
-                .map(|name| (name.as_str(), None, Expr::Field(name.clone())))
-                .collect(),
-            Columns::Named(columns) => columns
-                .iter()
-                .map(|column| {
-                    let name = column.item.name();
-                    (name, column.alias.as_deref(), column.item.expr())
-                })
-                .collect(),
-        };
+        let named = select.columns.each(|| every.to_vec());
+        let columns: Vec<(&str, Option<&str>, Expr)> = named
+            .iter()
+            .map(|column| {
+                let name = column.item.name();
+                (name, column.alias.as_deref(), column.item.expr())
+            })
+            .collect();
         let mut aggregates = Vec::new();
         for expr in columns
             .iter()
