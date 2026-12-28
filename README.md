@@ -36,7 +36,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Security, on by default:** HTTPS, users, roles, sign-in with OpenID Connect, SAML, JSON Web Tokens, LDAP or Active Directory, Kerberos, a client certificate, a proxy, anonymous access where you allow it, document- and field-level security,
   field masking, API keys, ten-minute tokens for services that act for a user, new certificates and sign-in settings without a restart, a list of the only requests that are answered, audit logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.
 - **[Alerting](https://viljami.github.io/edgewit/guides/alerting/):** monitors that search on a schedule and tell you when something is wrong, about each
-  document that matches a rule, or only when several of them agree (23.5.0), with the API of OpenSearch's plugin. Each team can have its own (vNEXT), and [its own policies, jobs and channels](https://viljami.github.io/edgewit/guides/users-and-roles/#keep-teams-apart) too (vNEXT).
+  document that matches a rule, or only when several of them agree (23.5.0), with the API of OpenSearch's plugin. Each team can have its own (28.5.0), and [its own policies, jobs and channels](https://viljami.github.io/edgewit/guides/users-and-roles/#keep-teams-apart) too (28.5.0).
 - **[Security analytics](https://viljami.github.io/edgewit/guides/security-analytics/):** detectors hold every new log line against
   [Sigma](https://sigmahq.io/) rules, tell you about failed sign-ins and worse, and put together what belongs together, with the API of OpenSearch's plugin (25.10.0).
 - **[Notifications](https://viljami.github.io/edgewit/guides/notifications/):** messages to Slack, Microsoft Teams, Amazon Chime, webhooks and email, with the API
