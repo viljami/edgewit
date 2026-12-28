@@ -8,7 +8,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use common::server;
+use common::{AppServer, server};
 use edgewit::{config::Level, logging};
 use serde_json::json;
 
@@ -38,7 +38,11 @@ impl Log {
                 let (before, rest) = line.split_once("took[").unwrap();
                 let (_, rest) = rest.split_once("], took_millis[").unwrap();
                 let (_, after) = rest.split_once("], ").unwrap();
-                format!("{before}{after}")
+                let Some((start, end)) = after.split_once("query=") else {
+                    return format!("{before}{after}");
+                };
+                let end = end.trim_start_matches(|c: char| c.is_ascii_digit());
+                format!("{before}{start}query=_{end}")
             })
             .collect()
     }
@@ -102,4 +106,51 @@ async fn slow_searches_and_writes_are_logged() {
         .await
         .assert_status_success();
     assert_eq!(log.lines(uuid), [""; 0]);
+
+    a_search_is_logged_as_a_whole(&server, &log).await;
+}
+
+/// The cluster's own slow log has a line for each request, however many shards it searched.
+async fn a_search_is_logged_as_a_whole(server: &AppServer, log: &Log) {
+    let set = async |settings| {
+        let body = json!({ "transient": settings });
+        let answer = server.put("/_cluster/settings").json(&body).await;
+        answer.assert_status_ok();
+    };
+    let slow = "cluster.search.request.slowlog";
+    set(json!({format!("{slow}.level"): "info", format!("{slow}.threshold"): {"info": "0", "trace": "0"}})).await;
+    let wide = json!({"settings": {"number_of_shards": 2}});
+    server.put("/wide").json(&wide).await.assert_status_ok();
+    server
+        .post("/logs,wide/_search")
+        .add_header("x-opaque-id", "me")
+        .json(&json!({"size": 0}))
+        .await
+        .assert_status_ok();
+    server.get("/wide/_count").await.assert_status_ok();
+    server
+        .get("/missing/_search")
+        .await
+        .assert_status_not_found();
+    let start =
+        "INFO cluster.search.request.slowlog: phase_took_millis[{expand=0, query=_, fetch=0}]";
+    let shards = |all| format!("shards[{{total:{all}, successful:{all}, skipped:0, failed:0}}]");
+    assert_eq!(
+        log.lines("-"),
+        [
+            format!(
+                "{start}, total_hits[1 hits], search_type[QUERY_THEN_FETCH], {}, indices[logs, wide], \
+                 source[{{\"size\":0}}], id[me]request_id[]",
+                shards(3)
+            ),
+            format!(
+                "{start}, total_hits[0 hits], search_type[QUERY_THEN_FETCH], {}, indices[wide], \
+                 source[{{\"size\":0,\"track_total_hits\":2147483647}}], id[], request_id[]",
+                shards(2)
+            ),
+        ]
+    );
+    set(json!({format!("{slow}.level"): "WARN"})).await;
+    server.get("/wide/_search").await.assert_status_ok();
+    assert_eq!(log.lines("-"), [""; 0]);
 }

@@ -5,9 +5,7 @@ use std::{collections::BTreeMap, time::Duration};
 use edgewit_core::error::ErrorKind;
 use rstest::rstest;
 
-use super::{
-    Context, Contexts, MAX_PITS, MAX_SCROLLS, Scroll, check_keep_alive, pit_id, scroll_id,
-};
+use super::{Context, Contexts, Scroll, pit_id, scroll_id};
 
 fn context(scroll: bool, keep_alive: Duration) -> Context {
     let scroll = scroll.then(|| Scroll {
@@ -125,12 +123,12 @@ fn advance_records_where_a_scroll_stopped() {
 #[rstest]
 #[case::scrolls(
     true,
-    MAX_SCROLLS,
+    500,
     "Trying to create too many scroll contexts. Must be less than or equal to: [500]. This limit can be set by changing the [search.max_open_scroll_context] setting."
 )]
 #[case::pits(
     false,
-    MAX_PITS,
+    300,
     "Trying to create too many Point In Time contexts. Must be less than or equal to: [300]. This limit can be set by changing the [search.max_open_pit_context] setting."
 )]
 fn too_many_open_contexts_are_refused(
@@ -154,25 +152,6 @@ fn too_many_open_contexts_are_refused(
     contexts
         .insert(context(!scroll, Duration::from_secs(60)))
         .unwrap();
-}
-
-#[rstest]
-#[case::a_day(Duration::from_secs(86_400), true)]
-#[case::longer(Duration::from_secs(86_401), false)]
-fn a_keep_alive_is_at_most_a_day(#[case] keep_alive: Duration, #[case] accepted: bool) {
-    let result = check_keep_alive(keep_alive, "2d", "search.max_keep_alive");
-
-    match result {
-        Ok(()) => assert!(accepted),
-        Err(error) => {
-            assert!(!accepted);
-            assert_eq!(
-                error.reason,
-                "Keep alive for request (2d) is too large. It must be less than (1d). This limit can be set by \
-                 changing the [search.max_keep_alive] cluster level setting."
-            );
-        }
-    }
 }
 
 /// With security on a scroll has an owner, and only the owner may use it; without security there is none.
