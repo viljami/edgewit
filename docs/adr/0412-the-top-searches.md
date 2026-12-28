@@ -42,9 +42,8 @@ The parameters, the errors and the records were compared with OpenSearch 3.10.1.
 
 - **Similar searches as one** (`grouping.*`). It needs OpenSearch's description of the structure of a query, letter by letter, to
   give the same groups. Workload rules and `X-Opaque-Id` say already where a search comes from.
-- **Searches that run now** (`_insights/live_queries`): `GET /_tasks?actions=*search*&detailed` shows them.
-- **`_insights/settings` and `_insights/health_stats`**: the first repeats `_cluster/settings`, the second counts the queues of
-  a Java plugin.
+- Searches that run now, `_insights/settings` and `_insights/health_stats` came with
+  [ADR 0413](0413-searches-are-tasks.md).
 - `excluded_indices`, `filter_by_mode` and `recommendations.*`.
 
 ## Consequences
