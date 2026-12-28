@@ -5,7 +5,7 @@
 
 | `GET /_cluster/health` | Cluster health: `green`; `yellow` while a replica is unassigned; `red` while recovering or while a primary is unassigned. `wait_for_*` parameters |
 
-| `GET`, `PUT /_cluster/settings` | Cluster settings (a common subset, validated and kept); `"search.insights.*": null` removes all that fit (vNEXT) |
+| `GET`, `PUT /_cluster/settings` | Cluster settings (a common subset, validated and kept); `"search.insights.*": null` removes all that fit (25.13.0) |
 
 | `POST`, `DELETE /_cluster/voting_config_exclusions`, `POST …/{node_name}` | Voting configuration exclusions, in a cluster |
 
@@ -64,12 +64,12 @@
 
 | `GET /_wlm[/{node_id}]/stats[/{workload_group_id}]`, `/_list/wlm_stats` with the same parts | [What each group used](../../guides/sharing-a-node/#see-what-each-group-uses) on each node, as JSON or as a table in pages (25.8.0) |
 | `GET /_insights/top_queries[/{node_id}]` | [The searches that cost most](../../guides/slow-searches/#find-the-searches-that-cost-most), by time, processor or memory (25.8.0) |
-| `GET /_insights/live_queries` | [The searches that run now](../../guides/slow-searches/#stop-a-search), with what they used so far (vNEXT) |
-| `GET`, `PUT /_insights/settings`, `GET /_insights/settings/{metric}`, `GET /_insights/health_stats` | The settings of query insights, and how many searches each node keeps (vNEXT) |
+| `GET /_insights/live_queries` | [The searches that run now](../../guides/slow-searches/#stop-a-search), with what they used so far (25.13.0) |
+| `GET`, `PUT /_insights/settings`, `GET /_insights/settings/{metric}`, `GET /_insights/health_stats` | The settings of query insights, and how many searches each node keeps (25.13.0) |
 
 | `POST /_plugins/_refresh_search_analyzers/{index}` | [Reads changed files of synonyms and stop words again](../../guides/custom-analyzers/#words-from-files) while the index stays open (25.4.0) |
 
-| `GET /_tasks`, `GET`, `DELETE /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel searches (vNEXT), and `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (3.45.0); results are kept in memory, not in a `.tasks` index |
+| `GET /_tasks`, `GET`, `DELETE /_tasks/{task_id}`, `POST /_tasks[/{task_id}]/_cancel` | Follow and cancel searches (25.13.0), and `_reindex`, `_delete_by_query` and `_update_by_query`, which `wait_for_completion=false` runs in the background, in a cluster as a parent task with a child on every data node (3.45.0); results are kept in memory, not in a `.tasks` index |
 
 | `PUT`, `GET`, `HEAD`, `DELETE /{index}` | Create, get, check and delete indices |
 

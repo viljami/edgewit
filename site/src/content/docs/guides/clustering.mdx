@@ -582,7 +582,7 @@ curl 'localhost:9202/_tasks/<node id>:12?wait_for_completion=true'
 curl -X POST 'localhost:9200/_tasks/<node id>:12/_cancel'
 ```
 
-`GET /_tasks` lists the tasks of every node, [searches](../slow-searches/#stop-a-search) too (vNEXT). The result is kept in memory on the node that started the task.
+`GET /_tasks` lists the tasks of every node, [searches](../slow-searches/#stop-a-search) too (25.13.0). The result is kept in memory on the node that started the task.
 
 ## What it does not do yet
 
