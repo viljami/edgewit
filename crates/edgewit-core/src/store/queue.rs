@@ -3,7 +3,7 @@
 //! those before it have the writer's memory.
 
 use std::{
-    sync::{Arc, Condvar, Mutex, PoisonError},
+    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
 
@@ -15,14 +15,38 @@ use crate::fields::Indexed;
 /// to the write.
 const PATIENCE: Duration = Duration::from_secs(60);
 
+/// What waits.
+#[derive(Debug, Default)]
+struct Waiting {
+    /// The bytes of the documents in the queue.
+    bytes: usize,
+    /// How many writes wait for room.
+    writes: usize,
+}
+
+impl Waiting {
+    fn is_full(&self, size: usize, most: usize) -> bool {
+        self.bytes > 0 && self.bytes.saturating_add(size) > most
+    }
+}
+
 /// How many bytes wait.
 #[derive(Debug, Default)]
 pub(super) struct Queue {
-    waiting: Mutex<usize>,
+    waiting: Mutex<Waiting>,
     taken: Condvar,
 }
 
 impl Queue {
+    /// Whether a document of `size` bytes has to wait before it may [`Queue::enter`].
+    pub fn is_full(&self, size: usize, most: usize) -> bool {
+        self.lock().is_full(size, most)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Waiting> {
+        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Puts `document` of `size` bytes in the queue once those in it leave it room among `most` bytes. An empty queue takes
     /// any.
     pub fn enter(self: &Arc<Self>, document: TantivyDocument, size: usize, most: usize) -> Queued {
@@ -36,13 +60,16 @@ impl Queue {
         size: usize,
         most: usize,
     ) -> Queued {
-        let waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
-        let is_full = |waiting: &mut usize| *waiting > 0 && waiting.saturating_add(size) > most;
+        let is_full =
+            |waiting: &mut Waiting| waiting.bytes > 0 && waiting.bytes.saturating_add(size) > most;
+        let mut waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+        waiting.writes += 1;
         let (mut waiting, _) = self
             .taken
             .wait_timeout_while(waiting, patience, is_full)
             .unwrap_or_else(PoisonError::into_inner);
-        *waiting = waiting.saturating_add(size);
+        waiting.writes -= 1;
+        waiting.bytes = waiting.bytes.saturating_add(size);
         Queued {
             document,
             _place: Place {
@@ -61,13 +88,12 @@ struct Place {
 
 impl Drop for Place {
     fn drop(&mut self) {
-        let mut waiting = self
-            .queue
-            .waiting
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        *waiting = waiting.saturating_sub(self.size);
-        self.queue.taken.notify_all();
+        let mut waiting = self.queue.lock();
+        waiting.bytes = waiting.bytes.saturating_sub(self.size);
+        // To wake no one costs a call to the kernel too, for every document.
+        if waiting.writes > 0 {
+            self.queue.taken.notify_all();
+        }
     }
 }
 

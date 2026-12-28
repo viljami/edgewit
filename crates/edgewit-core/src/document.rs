@@ -59,7 +59,9 @@ pub fn stored(source: &str) -> Result<Map<String, Value>, IndexError> {
 /// for a value its field type refuses, or a document that is too deep, has too many `nested` objects, or has not one
 /// timestamp where a data stream needs one.
 pub fn check(rules: &Rules<'_>, id: &str, document: &Map<String, Value>) -> Result<(), IndexError> {
-    spread::check(rules.mappings, document)?;
+    if !rules.takes_all {
+        spread::check(rules.mappings, document)?;
+    }
     let copied = rules.mappings.with_copies(document);
     if let Cow::Owned(copied) = &copied
         && let Some(alias) = rules.mappings.alias_copied_to(document, copied)

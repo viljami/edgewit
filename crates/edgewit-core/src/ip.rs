@@ -60,7 +60,13 @@ fn to_v6(address: IpAddr) -> Ipv6Addr {
 }
 
 fn hex(address: Ipv6Addr) -> String {
-    format!("{:032x}", u128::from(address))
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    // Every address of a document comes here, and `format!` takes several times as long.
+    let octets = address.octets().into_iter();
+    octets
+        .flat_map(|octet| [octet >> 4, octet & 15])
+        .map(|digit| char::from(DIGITS[usize::from(digit)]))
+        .collect()
 }
 
 #[cfg(test)]

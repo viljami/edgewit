@@ -2,12 +2,12 @@
 //! thread, which notes both on its way ([`note`]), so that others see them while it runs.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use rustix::time::{ClockId, clock_gettime};
@@ -33,10 +33,26 @@ impl Meter {
     }
 }
 
+/// How long a search runs before it asks for its processor time again. The kernel takes longer to answer than a search
+/// needs for a hundred documents.
+const EVERY: Duration = Duration::from_millis(1);
+
 /// The meter of a thread's search, and the processor time of the thread when it started.
 struct Running {
     meter: Arc<Meter>,
     since: Duration,
+    /// When it last asked for its processor time.
+    asked: Cell<Instant>,
+}
+
+impl Running {
+    /// Notes the time until now.
+    fn time(&self) {
+        let nanos = spent().saturating_sub(self.since).as_nanos();
+        let nanos = u64::try_from(nanos).unwrap_or(u64::MAX);
+        self.meter.nanos.store(nanos, Ordering::Relaxed);
+        self.asked.set(Instant::now());
+    }
 }
 
 thread_local! {
@@ -54,8 +70,9 @@ struct Before(Option<Running>);
 
 impl Drop for Before {
     fn drop(&mut self) {
-        note(0);
-        RUNNING.set(self.0.take());
+        if let Some(running) = RUNNING.replace(self.0.take()) {
+            running.time();
+        }
     }
 }
 
@@ -64,6 +81,7 @@ pub fn measured<T>(meter: Arc<Meter>, search: impl FnOnce() -> T) -> T {
     let running = Running {
         meter,
         since: spent(),
+        asked: Cell::new(Instant::now()),
     };
     let _before = Before(RUNNING.replace(Some(running)));
     search()
@@ -72,22 +90,24 @@ pub fn measured<T>(meter: Arc<Meter>, search: impl FnOnce() -> T) -> T {
 /// The processor time in nanoseconds and the bytes that this thread's search has cost so far.
 #[must_use]
 pub fn so_far() -> (u64, u64) {
-    note(0);
     RUNNING.with_borrow(|running| {
-        running.as_ref().map_or((0, 0), |Running { meter, .. }| {
+        running.as_ref().map_or((0, 0), |running| {
+            running.time();
+            let meter = &running.meter;
             (meter.nanos.load(Ordering::Relaxed), meter.bytes())
         })
     })
 }
 
-/// Notes the time until now and `bytes` more on the meter of this thread's search, if it has one.
+/// Notes `bytes` more on the meter of this thread's search, if it has one, and the time until now when that was a while
+/// ago.
 pub(crate) fn note(bytes: u64) {
     RUNNING.with_borrow(|running| {
-        if let Some(Running { meter, since }) = running {
-            let nanos = spent().saturating_sub(*since).as_nanos();
-            let nanos = u64::try_from(nanos).unwrap_or(u64::MAX);
-            meter.nanos.store(nanos, Ordering::Relaxed);
-            meter.bytes.fetch_add(bytes, Ordering::Relaxed);
+        if let Some(running) = running {
+            running.meter.bytes.fetch_add(bytes, Ordering::Relaxed);
+            if running.asked.get().elapsed() >= EVERY {
+                running.time();
+            }
         }
     });
 }

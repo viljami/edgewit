@@ -15,7 +15,7 @@ use classes::CharGroup;
 use edgewit_wordpiece::bert;
 use grams::{Grams, Paths};
 use pattern::{Pattern, Simple};
-use tables::{STANDARD, UAX_URL_EMAIL};
+use tables::UAX_URL_EMAIL;
 
 mod boundaries;
 mod classes;
@@ -197,10 +197,10 @@ impl Tokenizer {
     /// The tokens of `text`, at positions 0, 1, 2, ..., until `budget` is spent.
     pub fn tokenize(&self, text: &str, budget: &mut Budget) -> Vec<Token> {
         let spans = match self {
-            Self::Standard(max) => boundaries::spans(&STANDARD, text, *max),
+            Self::Standard(max) => boundaries::standard(text, *max),
             Self::Persian => {
                 let text = text.replace(NON_JOINER, SPACES);
-                boundaries::spans(&STANDARD, &text, MAX_TOKEN_LENGTH)
+                boundaries::standard(&text, MAX_TOKEN_LENGTH)
             }
             Self::Whitespace(max) => runs(text, |c| !is_whitespace(c), *max),
             Self::Letter | Self::Lowercase => classes::letters(text, MAX_TOKEN_LENGTH),

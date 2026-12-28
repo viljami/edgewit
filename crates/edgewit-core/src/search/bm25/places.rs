@@ -11,7 +11,8 @@ use tantivy::{
 use super::{Clause, u32_f32};
 use crate::search::sloppy;
 
-/// The postings of one place: of a term, and of the others that it may hold instead.
+/// The postings of one place: of a term, and of the others that it may hold instead. Few places have others, and each
+/// document that a search reads comes through here, so one without them only asks its term.
 pub struct Place {
     term: SegmentPostings,
     others: Vec<SegmentPostings>,
@@ -37,6 +38,7 @@ impl Place {
 }
 
 impl DocSet for Place {
+    #[inline]
     fn advance(&mut self) -> DocId {
         if self.others.is_empty() {
             return self.term.advance();
@@ -47,6 +49,7 @@ impl DocSet for Place {
         self.doc()
     }
 
+    #[inline]
     fn seek(&mut self, target: DocId) -> DocId {
         if self.others.is_empty() {
             return self.term.seek(target);
@@ -58,7 +61,11 @@ impl DocSet for Place {
         self.doc()
     }
 
+    #[inline]
     fn doc(&self) -> DocId {
+        if self.others.is_empty() {
+            return self.term.doc();
+        }
         let others = self.others.iter().map(DocSet::doc);
         others.fold(self.term.doc(), DocId::min)
     }
@@ -70,7 +77,11 @@ impl DocSet for Place {
 }
 
 impl Postings for Place {
+    #[inline]
     fn term_freq(&self) -> u32 {
+        if self.others.is_empty() {
+            return self.term.term_freq();
+        }
         let doc = self.doc();
         std::iter::once(&self.term)
             .chain(&self.others)
@@ -80,12 +91,14 @@ impl Postings for Place {
     }
 
     fn append_positions_with_offset(&mut self, offset: u32, output: &mut Vec<u32>) {
+        if self.others.is_empty() {
+            self.term.append_positions_with_offset(offset, output);
+            return;
+        }
         let start = output.len();
         self.here()
             .for_each(|postings| postings.append_positions_with_offset(offset, output));
-        if !self.others.is_empty() {
-            output[start..].sort_unstable();
-        }
+        output[start..].sort_unstable();
     }
 }
 

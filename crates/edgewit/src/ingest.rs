@@ -6,6 +6,7 @@
 pub mod apply;
 pub mod batch;
 pub(crate) mod models;
+mod named;
 mod several;
 pub mod simulate;
 

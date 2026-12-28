@@ -22,6 +22,8 @@ pub struct Rules<'a> {
     /// The data stream the index is a backing index of (ADR 0130).
     pub data_stream: Option<&'a Backing>,
     pub routed: Routed<'a>,
+    /// Whether no document is too much for `mappings` ([`super::spread::takes_all`]). False too when that is not known.
+    pub takes_all: bool,
     /// The index, for the queries that a document saves.
     pub on: Place<'a>,
 }
@@ -42,6 +44,7 @@ impl<'a> Rules<'a> {
             nested_objects: own(limits.nested_objects()),
             data_stream: meta.data_stream.as_ref(),
             routed: Routed::By(None),
+            takes_all: false,
             on: Place::of(meta),
         }
     }
@@ -57,6 +60,7 @@ impl<'a> Rules<'a> {
             nested_objects: ctx.limits.nested_objects(),
             data_stream: None,
             routed: Routed::By(None),
+            takes_all: false,
             on: ctx.place(),
         }
     }

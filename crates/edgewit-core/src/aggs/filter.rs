@@ -170,7 +170,24 @@ pub fn open<'a>(
 
 /// Finds which of `docs`, the next block in order, the queries of `readers` match; not of all once the search is late.
 pub fn mark(aggs: &[Agg], readers: &mut [Reader], docs: &[DocId]) {
-    mark_block(aggs, readers, &Arc::from(docs));
+    if aggs.iter().any(is_marked) {
+        mark_block(aggs, readers, &Arc::from(docs));
+    }
+}
+
+/// Whether `agg`, or an aggregation inside that sees the same documents, looks at [`Marks`]. The others need no copy of the
+/// block.
+fn is_marked(agg: &Agg) -> bool {
+    let is_own = matches!(
+        agg.kind,
+        AggKind::Filter(_)
+            | AggKind::Filters(_)
+            | AggKind::Adjacency(_)
+            | AggKind::Range { .. }
+            | AggKind::IpRange(_)
+            | AggKind::GeoDistance(_)
+    );
+    is_own || !is_apart(&agg.kind) && agg.subs.iter().any(is_marked)
 }
 
 fn mark_block(aggs: &[Agg], readers: &mut [Reader], block: &Arc<[DocId]>) {
