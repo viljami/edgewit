@@ -92,3 +92,36 @@ async fn the_snapshot_is_named_in_full(#[case] snapshot: &str, #[case] reason: &
     assert_eq!(error["type"], "snapshot_missing_exception");
     assert_eq!(error["reason"], reason);
 }
+
+#[rstest]
+#[case::whole("s", Some(3))]
+#[case::twice("s,s", Some(3))]
+#[case::one_index("s/a", None)]
+#[case::two_indices("s/a,b", Some(3))]
+#[tokio::test]
+async fn an_answer_has_no_more_shards_than_allowed(
+    #[case] what: &str,
+    #[case] refused: Option<u32>,
+) {
+    let (server, _dir) = node().await;
+    let settings = json!({"transient": {"snapshot.max_shards_allowed_in_status_api": 2}});
+    let set = server.put("/_cluster/settings").json(&settings).await;
+    set.assert_status_ok();
+    let answer = server.get(&format!("/_snapshot/r/{what}/_status")).await;
+    let error = answer.json::<Value>()["error"].take();
+    let expected = refused.map(|count| {
+        let reason = format!(
+            "[r] Total shard count [{count}] is more than the maximum allowed value of shard count [2] for snapshot status \
+             request. Try narrowing down the request by using a snapshot list or an index list for a singular snapshot."
+        );
+        json!({"type": "circuit_breaking_exception", "reason": reason,
+               "bytes_wanted": 0, "bytes_limit": 0, "durability": "PERMANENT"})
+    });
+    let status = if refused.is_some() { 429 } else { 200 };
+    assert_eq!(answer.status_code(), status);
+    let mut error = error;
+    if let Some(error) = error.as_object_mut() {
+        error.remove("root_cause");
+    }
+    assert_eq!(error, expected.unwrap_or_default());
+}

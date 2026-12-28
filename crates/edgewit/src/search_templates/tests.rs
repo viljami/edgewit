@@ -10,7 +10,7 @@ use axum_test::TestServer;
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Rendered, layer, searched_path};
+use super::{Rendered, check_count, layer, searched_path};
 
 /// Answers a template with a search, `refused` having failed, and a search with what it was sent. An index `closed`
 /// refuses searches.
@@ -107,4 +107,15 @@ async fn a_search_that_fails_answers_as_it_does() {
 #[case::more("/_search/template/x", None)]
 fn a_path_leads_to_its_search(#[case] path: &str, #[case] expected: Option<&str>) {
     assert_eq!(searched_path(path), expected);
+}
+
+#[test]
+fn a_request_has_only_so_many_templates() {
+    assert!(check_count(2, 2).is_ok());
+    let expected = "Batch size 3 exceeds search.max_multi_search_template_requests limit of 2. Reduce the number of \
+                    templates per request or raise the limit.";
+    assert_eq!(
+        check_count(3, 2).map_err(|error| error.reason),
+        Err(expected.to_owned())
+    );
 }
