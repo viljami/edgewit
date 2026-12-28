@@ -230,6 +230,7 @@ mod ppl;
 mod ppl_charts;
 mod ppl_function_lists;
 mod ppl_functions;
+mod ppl_patterns;
 mod ppl_rows;
 mod ppl_searches;
 mod ppl_values;
