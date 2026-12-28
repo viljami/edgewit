@@ -372,3 +372,32 @@ fn a_line_says_whether_it_needs_an_alias(#[case] meta: &str, #[case] expected: b
     let operation = parser.line(&format!(r#"{{"delete":{{"_id":"1"{meta}}}}}"#));
     assert_eq!(operation.unwrap().unwrap().if_match.alias_only, expected);
 }
+
+/// A field that one operation adds is there for those after it in the same request, on the same shard.
+#[test]
+fn a_field_that_a_document_adds_is_indexed_for_the_next() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let mut meta = IndexMeta::new("open").unwrap();
+    meta.settings.number_of_replicas = 0;
+    engine.catalog().create(meta).unwrap();
+    let operations = parse(
+        Some("open"),
+        &[
+            r#"{"index":{"_id":"1"}}"#,
+            r#"{"n":1}"#,
+            r#"{"index":{"_id":"2"}}"#,
+            r#"{"n":2,"new":true}"#,
+        ],
+    );
+    let items = execute(&engine, operations.unwrap(), true, &|_, _| Ok(())).unwrap();
+    assert!(items.iter().all(|item| item.result.is_ok()));
+
+    let shard = engine
+        .shard_for(&engine.index("open").unwrap(), "2")
+        .unwrap();
+    let searcher = shard.searcher();
+    let columns = searcher.segment_reader(0).fast_fields();
+    let new = columns.dynamic_column_handles("_fields.new").unwrap();
+    assert_eq!(new.len(), 1);
+}

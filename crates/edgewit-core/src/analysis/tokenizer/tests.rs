@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::Tokenizer;
+use super::{Tokenizer, boundaries, tables::STANDARD};
 use crate::analysis::{budget::Budget, params::Params};
 
 /// `(text, start, end, type)` of each token.
@@ -153,5 +153,34 @@ fn the_longest_token_of_a_definition() {
         let settings = serde_json::json!({"max_token_length": 4});
         let params = Params::new(settings.as_object().unwrap());
         assert_eq!(Tokenizer::define(kind, &params, 1), Ok(Some(expected)));
+    }
+}
+
+/// The quick way for plain words finds what Lucene's rules do, in every text of up to four of these characters.
+#[rstest]
+#[case::whole_words(255)]
+#[case::words_of_two_characters(2)]
+#[case::words_of_one_character(1)]
+fn plain_words_are_those_of_the_rules(#[case] max: usize) {
+    let characters = [
+        'a', '7', ' ', '\t', '-', '.', ',', ':', ';', '\'', '"', '_', '\u{301}', 'é', '中', '😀',
+        'א',
+    ];
+    let mut texts = vec![String::new()];
+    let mut from = 0;
+    for _ in 0..4 {
+        let shorter = from..texts.len();
+        from = texts.len();
+        for at in shorter {
+            texts.extend(characters.map(|next| format!("{}{next}", texts[at])));
+        }
+    }
+    texts.push("GET /images/hm_bg.jpg HTTP/1.0 said it's 3.5, or 3 . 5".to_owned());
+    for text in texts {
+        assert_eq!(
+            boundaries::standard(&text, max),
+            boundaries::spans(&STANDARD, &text, max),
+            "{text:?}"
+        );
     }
 }
