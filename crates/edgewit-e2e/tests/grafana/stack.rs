@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use edgewit_e2e::{base_url, opensearch_version};
+use edgewit_e2e::{base_url, opensearch_version, pull};
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
 use tokio::{process::Command, time::sleep};
@@ -29,6 +29,7 @@ impl Grafana {
     pub async fn start(index: &str) -> Self {
         let port = edgewit_testkit_ports::free_port();
         let image = std::env::var("GRAFANA_IMAGE").unwrap_or_else(|_| IMAGE.to_owned());
+        pull(&image);
         let mut args: Vec<String> = ["run", "-d", "--network", "host"]
             .map(str::to_owned)
             .to_vec();

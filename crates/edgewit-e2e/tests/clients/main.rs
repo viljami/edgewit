@@ -7,7 +7,7 @@
 
 use std::{path::Path, time::Duration};
 
-use edgewit_e2e::base_url;
+use edgewit_e2e::{base_url, pull};
 use reqwest::{Method, Url};
 use serde_json::Value;
 use tokio::{
@@ -48,6 +48,7 @@ async fn run(program: &str, args: &[&str]) {
 
 /// `docker run` of `image` on the host network with the scripts in `/scripts`.
 async fn in_container(image: &str, args: &[&str]) {
+    pull(image);
     let mount = format!("{}:/scripts:ro", scripts());
     let docker = ["run", "--rm", "--network", "host", "-v", &mount, image];
     run("docker", &[&docker, args].concat()).await;
@@ -128,6 +129,7 @@ async fn fluent_bit_writes_to_a_missing_index() {
     let port = format!("Port={}", url.port_or_known_default().unwrap());
     let index_name = format!("Index={index}");
     let samples = format!("samples={EVENTS}");
+    pull(FLUENT_BIT);
     // `-o exit` would stop it before the last flush: it stops when its container is removed.
     let output = Command::new("docker")
         .args(["run", "-d", "--network", "host", FLUENT_BIT])

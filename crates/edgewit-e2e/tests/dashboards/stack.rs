@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use edgewit_e2e::base_url;
+use edgewit_e2e::{base_url, pull};
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
 use tokio::{process::Command, time::sleep};
@@ -24,6 +24,7 @@ impl Dashboards {
     pub async fn start() -> Self {
         let port = edgewit_testkit_ports::free_port();
         let image = std::env::var("DASHBOARDS_IMAGE").unwrap_or_else(|_| IMAGE.to_owned());
+        pull(&image);
         let output = Command::new("docker")
             .args(["run", "-d", "--network", "host"])
             .args(["-e", &format!("OPENSEARCH_HOSTS=[\"{}\"]", base_url())])
