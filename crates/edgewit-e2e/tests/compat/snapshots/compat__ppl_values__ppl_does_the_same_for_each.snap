@@ -1,0 +1,133 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_values.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+source=fx | sort id | fields id, n | foreach id n [eval <<FIELD>> = <<FIELD>> * 10]
+    id,n
+    bigint,bigint [[10,50],[20,null],[30,-70]]
+source=fx | sort id | fields id, n | foreach * [eval <<FIELD>>_x = <<FIELD>> + 1]
+    id,n,id_x,n_x
+    int,bigint,bigint,bigint [[1,5,2,6],[2,null,3,null],[3,-7,4,-6]]
+source=fx | sort id | fields id, n | foreach * [eval x_<<MATCHSTR>> = <<FIELD>> + 1]
+    id,n,x_id,x_n
+    int,bigint,bigint,bigint [[1,5,2,6],[2,null,3,null],[3,-7,4,-6]]
+source=fx | sort id | fields id, n | eval a_1 = 1, a_2 = 2 | foreach a_* [eval b_<<MATCHSTR>> = <<FIELD>> * 2]
+    id,n,a_1,a_2,b_1,b_2
+    int,bigint,int,int,bigint,bigint [[1,5,1,2,2,4],[2,null,1,2,2,4],[3,-7,1,2,2,4]]
+source=fx | sort id | fields id | eval a_1_x = 1, a_2_y = 2 | foreach a_*_* [eval <<MATCHSEG2>><<MATCHSEG1>> = <<FIELD>> * 2]
+    id,a_1_x,a_2_y,x1,y2
+    int,int,int,bigint,bigint [[1,1,2,2,4],[2,1,2,2,4],[3,1,2,2,4]]
+source=fx | sort id | fields id, n | eval t = 0 | foreach id n [eval t = t + <<FIELD>>]
+    id,n,t
+    int,bigint,bigint [[1,5,6],[2,null,null],[3,-7,-4]]
+source=fx | sort id | fields id, n | eval t = 0 | foreach mode=multifield id n [eval t = t + <<FIELD>>]
+    id,n,t
+    int,bigint,bigint [[1,5,6],[2,null,null],[3,-7,-4]]
+source=fx | sort id | fields id, n | foreach zz [eval <<FIELD>> = 1]
+    id,n
+    int,bigint [[1,5],[2,null],[3,-7]]
+source=fx | sort id | fields id, n | foreach id [eval x = '<<FIELD>>']
+    id,n,x
+    int,bigint,string [[1,5,"id"],[2,null,"id"],[3,-7,"id"]]
+source=fx | sort id | fields id, n | foreach id [eval x = "<<FIELD>>"]
+    id,n,x
+    int,bigint,string [[1,5,"id"],[2,null,"id"],[3,-7,"id"]]
+source=fx | sort id | fields id, n | foreach i* [eval x = "<<MATCHSTR>>"]
+    id,n,x
+    int,bigint,string [[1,5,"d"],[2,null,"d"],[3,-7,"d"]]
+source=fx | sort id | fields id, n | foreach i* [eval x = <<MATCHSTR>>]
+    id,n,x
+    int,bigint,string [[1,5,"d"],[2,null,"d"],[3,-7,"d"]]
+source=fx | sort id | fields id, n | foreach fieldstr=f id n [eval f = f + 1]
+    id,n,f
+    int,bigint,bigint [[1,5,6],[2,null,null],[3,-7,-6]]
+source=fx | sort id | fields id, n | foreach fieldstr=F id n [eval <<F>> = <<F>> + 1]
+    id,n
+    bigint,bigint [[2,6],[3,null],[4,-6]]
+source=fx | sort id | fields id, n | foreach matchstr=m i* [eval <<m>>q = <<FIELD>> + 1]
+    id,n,dq
+    int,bigint,bigint [[1,5,2],[2,null,3],[3,-7,4]]
+source=fx | sort id | fields id, n | foreach id n [eval a = <<FIELD>>, b = a + 1]
+    id,n,a,b
+    int,bigint,bigint,bigint [[1,5,5,6],[2,null,null,null],[3,-7,-7,-6]]
+source=fx | sort id | fields id | eval l = array(1, 2, 3), t = 0 | foreach mode=multivalue l [eval t = t + <<ITEM>>]
+    id,l,t
+    int,array,int [[1,[1,2,3],6],[2,[1,2,3],6],[3,[1,2,3],6]]
+source=fx | sort id | fields id | eval l = array(1, 2, 3), t = 0 | foreach mode=multivalue l [eval t = t + <<ITEM>> * id]
+    id,l,t
+    int,array,int [[1,[1,2,3],6],[2,[1,2,3],12],[3,[1,2,3],18]]
+source=fx | sort id | fields id | eval l = array(1, 2, 3), t = 0 | foreach mode=multivalue l [eval t = t + <<ITER>>]
+    id,l,t
+    int,array,int [[1,[1,2,3],3],[2,[1,2,3],3],[3,[1,2,3],3]]
+source=fx | sort id | fields id | eval l = array('a', 'b'), t = '' | foreach mode=multivalue l [eval t = concat(t, <<ITEM>>)]
+    id,l,t
+    int,array,string [[1,["a","b"],"ab"],[2,["a","b"],"ab"],[3,["a","b"],"ab"]]
+source=fx | sort id | fields id | eval l = array(1, 2, 3), t = 0 | foreach l [eval t = t + <<ITEM>>]
+    
+    400 "SemanticCheckException" "Unresolved foreach placeholder <<ITEM>>" "Unresolved foreach placeholder <<ITEM>>"
+source=fx | sort id | fields id | eval l = array(1, 2, 3), t = 0 | foreach mode=multivalue itemstr=v l [eval t = t + v]
+    id,l,t
+    int,array,int [[1,[1,2,3],6],[2,[1,2,3],6],[3,[1,2,3],6]]
+source=fx | sort id | fields id | eval l = array(1, 2, 3), t = 0, u = 1 | foreach mode=multivalue l [eval t = t + <<ITEM>>, u = u * <<ITEM>>]
+    id,l,t,u
+    int,array,int,int [[1,[1,2,3],6,6],[2,[1,2,3],6,6],[3,[1,2,3],6,6]]
+source=fx | sort id | fields id | eval l = array(1, 2, 3), t = 0, u = 1 | foreach mode=multivalue l [eval t = t + <<ITEM>>, u = t]
+    id,l,t,u
+    int,array,int,int [[1,[1,2,3],6,6],[2,[1,2,3],6,6],[3,[1,2,3],6,6]]
+source=fx | sort id | fields id | eval l = array(1, 2, 3) | foreach mode=multivalue l [eval t = <<ITEM>>]
+    
+    400 "IllegalArgumentException" "Field [t] not found." "Field [t] not found."
+source=fx | sort id | fields id | eval t = 0 | foreach mode=multivalue id [eval t = t + <<ITEM>>]
+    id,t
+    int,int [[1,0],[2,0],[3,0]]
+source=fx | sort id | fields id | eval t = 0 | foreach mode=json_array "[1,2,3]" [eval t = t + <<ITEM>>]
+    id,t
+    int,double [[1,6.0],[2,6.0],[3,6.0]]
+source=fx | sort id | fields id | eval t = 0 | foreach mode=json_array json_array(1,2,3) [eval t = t + <<ITEM>>]
+    id,t
+    int,double [[1,6.0],[2,6.0],[3,6.0]]
+source=fx | sort id | fields id | eval t = 0 | foreach mode=json_array json_array(1,'a') [eval t = t + <<ITEM>>]
+    
+    400 "SemanticCheckException" "foreach json_array elements must be consistently strings or numbers" "foreach json_array elements must be consistently strings or numbers"
+source=fx | sort id | fields id, j | eval t = 0 | foreach mode=json_array j [eval t = t + <<ITEM>>]
+    id,j,t
+    int,string,double [[1,"{\"a\":{\"b\":1}}",0.0],[2,"[1,2]",3.0],[3,null,null]]
+source=fx | sort id | fields id, j | eval t = '' | foreach mode=json_array j [eval t = concat(t, <<ITEM>>)]
+    id,j,t
+    int,string,string [[1,"{\"a\":{\"b\":1}}",""],[2,"[1,2]","12"],[3,null,null]]
+source=fx | sort id | fields id | eval l = array(1, 2, 3), t = 0 | foreach mode=auto_collections l [eval t = t + <<ITEM>>]
+    id,l,t
+    int,array,int [[1,[1,2,3],6],[2,[1,2,3],6],[3,[1,2,3],6]]
+source=fx | sort id | fields id | eval l = array(1, 2, 3), t = 0 | foreach mode=auto_collections [eval t = t + <<ITEM>>]
+    id,l,t
+    int,array,int [[1,[1,2,3],6],[2,[1,2,3],6],[3,[1,2,3],6]]
+source=fx | sort id | fields id | eval t = 0 | foreach mode=auto_collections [eval t = t + <<ITEM>>]
+    
+    400 "SemanticCheckException" "foreach auto_collections mode requires a multivalue field or JSON array" "foreach auto_collections mode requires a multivalue field or JSON array"
+source=fx | sort id | fields id | eval l = array(1), m = array(2), t = 0 | foreach mode=multivalue l m [eval t = t + <<ITEM>>]
+    
+    400 "IllegalArgumentException" "Invalid Query" "foreach collection modes accept exactly one field"
+source=fx | sort id | fields id | foreach mode=bad id [eval t = 1]
+    
+    400 "IllegalArgumentException" "Invalid Query" "foreach mode [bad] is not supported"
+source=fx | sort id | fields id | foreach [eval t = 1]
+    id
+    int [[1],[2],[3]]
+source=fx | sort id | fields id | foreach id [eval <<ZZ>> = 1]
+    id,<<ZZ>>
+    int,int [[1,1],[2,1],[3,1]]
+source=fx | sort id | fields id | foreach id [eval a = <<ZZ>>]
+    
+    400 "SemanticCheckException" "Unresolved foreach placeholder <<ZZ>>" "Unresolved foreach placeholder <<ZZ>>"
+source=fx | sort id | fields id, n, k | foreach n k [eval <<FIELD>>_null = isnull(<<FIELD>>)]
+    id,n,k,n_null,k_null
+    int,bigint,string,boolean,boolean [[1,5,"blue",false,false],[2,null,"",true,false],[3,-7,null,false,true]]
+source=fx | sort id | fields id | eval l = array(1, null, 3), t = 0 | foreach mode=multivalue l [eval t = t + <<ITEM>>]
+    
+    400 "IllegalArgumentException" "Field [null] not found." "Field [null] not found."
+source=fx | sort id | fields id | eval l = array(1, 2, 3), t = 0 | foreach mode=multivalue l [eval t = if(<<ITEM>> > 1, t + 1, t)]
+    id,l,t
+    int,array,int [[1,[1,2,3],2],[2,[1,2,3],2],[3,[1,2,3],2]]
+source=fx | sort id | fields id | eval t = 0 | foreach mode=json_array "[1,\"a\"]" [eval t = t + <<ITEM>>]
+    
+    400 "SemanticCheckException" "foreach json_array elements must be consistently strings or numbers" "foreach json_array elements must be consistently strings or numbers"

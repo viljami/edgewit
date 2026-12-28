@@ -1,0 +1,115 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_values.rs
+expression: "answers.join(\"\\n\").replace(&index, kept)"
+---
+makeresults | eval x = 1 | fields x
+    x
+    int [[1]]
+makeresults count=3 | eval x = 1 | fields x
+    x
+    int [[1],[1],[1]]
+| makeresults count=2 | eval x = 1 | fields x
+    x
+    int [[1],[1]]
+makeresults count=0
+    @timestamp
+    timestamp []
+makeresults count=-2
+    @timestamp
+    timestamp []
+makeresults count=5001
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults count must not exceed 5000"
+makeresults count=99999999999
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults count \"99999999999\" is not a valid integer within the allowed range"
+makeresults | eval t = typeof(@timestamp) | fields t
+    t
+    string [["TIMESTAMP"]]
+makeresults format=json
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults format and data must be provided together"
+makeresults data='[]'
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults format and data must be provided together"
+makeresults format=json data='[]'
+    @timestamp
+    timestamp []
+makeresults format=json data='[{"a":1,"b":"x"},{"a":"z","c":[1,{"q":2}]}]' | fields - @timestamp
+    a,b,c
+    string,string,string [["1","x",null],["z",null,"[1,{\"q\":2}]"]]
+makeresults format=json data='[{"a":1},{"a":2}]' | stats sum(a), count(@timestamp)
+    sum(a),count(@timestamp)
+    bigint,bigint [[3,2]]
+makeresults format=json data='[{"a":null}]'
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults column 'a' has only null values; provide at least one non-null value so its type can be determined"
+makeresults format=json data='[1]'
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults JSON data must be an array of objects"
+makeresults format=json data='{"a":1}'
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults JSON data must be an array of objects"
+makeresults format=json data='[{"a":12345678901234567890}]' | fields a
+    a
+    string [["12345678901234567890"]]
+makeresults format=json data='[{"@timestamp":"x","a":1}]'
+    @timestamp,a
+    string,bigint [["x",1]]
+makeresults format=json data='[{"a":{"b":1}}]' | fields a
+    a
+    string [["{\"b\":1}"]]
+makeresults format=csv data='a,b\n1,2'
+    a,b\n1,2
+    string,string,string []
+makeresults format=csv data='a,a,a
+1,2,3'
+    a,a0,a1
+    string,string,string [["1","2","3"]]
+makeresults format=csv data='a
+1,2'
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults CSV row has more columns than the header: 1,2"
+makeresults format=csv data='a:int
+x'
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults cannot parse \"x\" as INTEGER"
+makeresults format=csv data='a:boolean
+x'
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults cannot parse \"x\" as boolean; expected true or false"
+makeresults format=csv data='a:date
+x'
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults inline type 'date' is not yet supported; use string and cast"
+makeresults format=csv data='a:zz
+x'
+    a:zz
+    string [["x"]]
+makeresults format=csv data=''
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults CSV data must start with a header line"
+makeresults format=csv data=',b
+1,2'
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults CSV header has a blank column name: ,b"
+makeresults format=csv data='a
+"x'
+    
+    400 "SyntaxCheckException" "Invalid Query" "makeresults CSV data has an unterminated quoted field: \"x"
+makeresults format=csv data='a'
+    a
+    string []
+makeresults count=2 format=csv data='a
+1' 
+    a
+    string [["1"]]
+makeresults count=2 | streamstats count() as c | eval y = c * 2 | fields c, y
+    c,y
+    bigint,bigint [[1,2],[2,4]]
+makeresults format=json data='[{"a":1,"b":"x"},{"a":3,"b":"y"},{"a":3,"b":"z"}]' | stats count() as c by a | sort - a
+    c,a
+    bigint,bigint [[2,3],[1,1]]
+makeresults format=json data='[{"a":1,"b":"x"}]' | where a > 0 | head 1 | fields b
+    b
+    string [["x"]]
