@@ -1,6 +1,8 @@
 //! Requests that a server without the thing they are about still answers: dangling indices, the cache of `warm` nodes, the
 //! status of a snapshot's indices, and the statistics of vector searches.
 
+use std::time::Duration;
+
 use rstest::rstest;
 use serde_json::{Map, Value, json};
 
@@ -11,7 +13,15 @@ use crate::{
 
 #[tokio::test]
 async fn there_are_no_dangling_indices() {
+    // OpenSearch lists an index for a moment that another test has just deleted.
     let mut answer = ok("GET", "/_dangling", None).await;
+    for _ in 0..50 {
+        if answer["dangling_indices"] == json!([]) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        answer = ok("GET", "/_dangling", None).await;
+    }
     assert!(answer["cluster_name"].take().is_string());
     let nodes = json!({"total": 1, "successful": 1, "failed": 0});
     let expected = json!({"_nodes": nodes, "cluster_name": null, "dangling_indices": []});
