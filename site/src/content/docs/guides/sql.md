@@ -236,7 +236,7 @@ SELECT count(*) FROM requests WHERE EXISTS (SELECT * FROM incidents WHERE open =
 
 ## Number and add up rows
 
-A group gives one row for many. A window function keeps the rows and gives each a value from the others (vNEXT):
+A group gives one row for many. A window function keeps the rows and gives each a value from the others (26.1.0):
 
 ```sql
 SELECT host, url, ms,
