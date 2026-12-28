@@ -99,6 +99,28 @@ impl Parser {
         Ok(None)
     }
 
+    /// Reads the next line when it is not valid UTF-8; `byte` is its first invalid byte.
+    ///
+    /// # Errors
+    ///
+    /// OpenSearch refuses a `_bulk` document source per item, but fails the whole request on an action/metadata or
+    /// update line that is not valid UTF-8. This mirrors that: a source line becomes an operation that fails to parse
+    /// on its own, and any other line fails the whole request.
+    pub fn invalid_utf8_line(&mut self, byte: u8) -> Result<Option<Operation>, IndexError> {
+        self.line += 1;
+        match self.pending.take() {
+            Some((action @ (Action::Index | Action::Create), metadata)) => {
+                let mut operation = self.complete(action, metadata, "")?;
+                operation.payload = Payload::NotUtf8(byte);
+                Ok(Some(operation))
+            }
+            _ => Err(IndexError::of(
+                ErrorKind::JsonParseException,
+                format!("Invalid UTF-8 start byte 0x{byte:02x}"),
+            )),
+        }
+    }
+
     fn action(&self, text: &str) -> Result<(Action, Metadata), IndexError> {
         let line = self.line;
         let first = serde_json::from_str::<ActionLine>(text).map_err(|err| {
