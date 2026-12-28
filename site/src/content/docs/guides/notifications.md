@@ -78,7 +78,8 @@ travel unencrypted.
 Whoever may write channels chooses where a node connects to. Two things limit that:
 
 - **Your list.** `notifications.host_deny_list` names hosts, addresses and networks that get nothing:
-  `EDGEWIT_NOTIFICATIONS__HOST_DENY_LIST=10.0.0.0/8,db.example.com`.
+  `EDGEWIT_NOTIFICATIONS__HOST_DENY_LIST=10.0.0.0/8,db.example.com`. Whoever may change cluster settings can deny more while Edgewit runs, with
+  `opensearch.notifications.core.http.host_deny_list` ([all settings](../alerting/#limits), vNEXT).
 - **Always denied:** the addresses `169.254.0.0/16` and `fe80::/10`, where clouds hand out the credentials of their
   machines.
 
