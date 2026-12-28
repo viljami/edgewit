@@ -66,8 +66,45 @@ do not.
 | `search.insights.top_queries.latency.window_size`, `cpu.…`, `memory.…` | `5m` | How long a window is: `1m`, `5m`, `10m`, `30m`, or whole hours up to `1d` |
 | `search.insights.top_queries.max_source_length` | `524288` | How many characters of a search are kept; `0` keeps none |
 
-Change them with `PUT /_cluster/settings`. The list shows what others searched for: with security on, reading it needs
+Change them with `PUT /_cluster/settings`, or under shorter names with `PUT /_insights/settings` (vNEXT):
+`{"cpu": {"enabled": true, "top_n_size": 5, "window_size": "1h"}}`. The list shows what others searched for: with security on, reading it needs
 `cluster:admin/opensearch/insights/top_queries`.
+
+## Stop a search
+
+A search that runs is a task (vNEXT). This lists all of them, the one that has run longest first:
+
+```bash
+curl 'localhost:9200/_insights/live_queries'
+```
+
+```json
+{ "live_queries": [ {
+  "id": "AaKyukdMrrs31wWjnJlN:812", "status": "running", "start_time": 1798398467479,
+  "total_latency_millis": 9120, "total_cpu_nanos": 34120411000, "total_memory_bytes": 73400320,
+  "coordinator_task": {
+    "task_id": "AaKyukdMrrs31wWjnJlN:812", "node_id": "AaKyukdMrrs31wWjnJlN", "action": "indices:data/read/search",
+    "description": "indices[shop], search_type[QUERY_THEN_FETCH], source[{\"query\":{\"wildcard\":{\"title\":\"*mug*\"}}}]"
+  },
+  "shard_tasks": [ { "task_id": "AaKyukdMrrs31wWjnJlN:813", "action": "indices:data/read/search[phase/query]" } ]
+} ] }
+```
+
+The answer is shortened. Stop the search by its `id`, on whichever node it runs:
+
+```bash
+curl -X POST 'localhost:9200/_tasks/AaKyukdMrrs31wWjnJlN:812/_cancel'
+```
+
+Its client gets an error with the reason `cancelled task with reason: by user request`.
+
+- **`?sort=cpu` and `?sort=memory`** put those first that used most, `?size=5` shows five.
+- **`?use_finished_cache=true`** adds `finished_queries`. From the first such request on, each node keeps the last 50 searches that
+  ended, until nobody has asked for 5 minutes (`search.insights.live_queries.cache.idle_timeout`).
+- **`GET /_tasks?actions=*search*&detailed`** lists the same searches among the other tasks, and `POST /_tasks/_cancel?actions=*search*`
+  stops all of them.
+
+With security on, looking needs `cluster:admin/opensearch/insights/live_queries` and stopping `cluster:admin/tasks/cancel`.
 
 ## The query
 

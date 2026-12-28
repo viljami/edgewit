@@ -21,7 +21,7 @@
 
 | Index APIs | Tiers (`_tier`), ingestion from Kafka and Kinesis |
 
-| Cluster APIs | `_insights/live_queries`, `_insights/settings` and `_insights/health_stats`; the settings `grouping`, `exporter`, `excluded_indices`, `filter_by_mode` and `recommendations` of query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
+| Cluster APIs | The settings `grouping`, `exporter`, `excluded_indices`, `filter_by_mode` and `recommendations` of query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
 | Scripts | Painless everywhere, also in `_scripts`, which keeps [search templates](../../guides/search-templates/), and `_scripts/painless/_execute`; pipeline aggregations take a subset |
 

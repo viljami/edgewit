@@ -3,14 +3,19 @@
 use std::{sync::Arc, time::Instant};
 
 use axum::http::StatusCode;
-use edgewit_core::{breaker::Held, engine::Engine, meter, stop};
+use edgewit_core::{
+    breaker::Held,
+    engine::Engine,
+    meter,
+    stop::{self, Signal},
+};
 use serde_json::Value;
 use tokio::runtime::Handle;
 
 use super::{Item, finished, kept};
 use crate::{
     error::OpenSearchError,
-    insights::{Asked, cost::Usage},
+    insights::{Asked, Ended, cost::Usage},
     node::Node,
     preference::Only,
     search::{Searched, answer, cancel, options, rolled_up, searching},
@@ -82,7 +87,10 @@ fn one(
         Ok(None) => return kept(options::nothing(), started, held),
         Err(refused) => return refused.body(),
     };
-    let asked = Asked::new(&item.index, &item.parsed, &item.raw);
+    let asked = Arc::new(Asked::new(&item.index, &item.parsed, &item.raw));
+    let signal = Signal::inner();
+    let stop = signal.clone();
+    let _listed = item.joined.list(&asked, move || stop.stop());
     let before = meter::so_far();
     let searched = Searched {
         index: &index,
@@ -92,11 +100,20 @@ fn one(
             ..Only::default()
         },
     };
-    let (found, stopped) = stop::within(item.limit, || {
-        rolled_up::rewrite(engine, &index, &mut item.parsed, &item.raw)?;
-        answer(engine, &searched, &mut item.parsed, &item.raw)
+    let (found, stopped) = stop::listening(&signal, || {
+        stop::within(item.limit, || {
+            rolled_up::rewrite(engine, &index, &mut item.parsed, &item.raw)?;
+            answer(engine, &searched, &mut item.parsed, &item.raw)
+        })
     });
-    let found = found.map_err(OpenSearchError::from);
+    let is_cancelled = found.is_err() && signal.is_stopped();
+    let found = found.map_err(|error| {
+        OpenSearchError::from(if is_cancelled {
+            cancel::by_request(&index)
+        } else {
+            error
+        })
+    });
     // Its own `timeout` may have stopped it before.
     let expired = item
         .limit
@@ -109,8 +126,12 @@ fn one(
             nanos: now.0 - before.0,
             bytes: now.1 - before.1,
         };
-        let answer = found.as_ref().ok().filter(|_| expired.is_none());
-        item.joined.note(&asked, vec![usage], answer);
+        let ended = match &found {
+            Ok(answer) if expired.is_none() => Ended::Answered(answer),
+            _ if is_cancelled => Ended::Cancelled,
+            _ => Ended::Failed,
+        };
+        item.joined.note(&asked, vec![usage], ended);
     }
     if let Some(limit) = expired {
         return OpenSearchError::from(cancel::expired(limit, &index)).body();

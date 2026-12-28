@@ -48,9 +48,8 @@ impl Filter {
         let is_whole = params::boolean(query, "verbose")?.unwrap_or(true);
         let has_recommendations = params::boolean(query, "recommendations")?.unwrap_or(false);
         let name = last("type").unwrap_or("latency");
-        let metric = Metric::ALL.into_iter().find(|metric| metric.name() == name);
-        let metric =
-            metric.ok_or_else(|| refused(format!("contains invalid metric type [{name}]")))?;
+        let metric = Metric::named(name)
+            .ok_or_else(|| refused(format!("contains invalid metric type [{name}]")))?;
         let time = |name: &str, text: &str| {
             zoned(text).ok_or_else(|| {
                 refused(format!(

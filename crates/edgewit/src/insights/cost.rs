@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
+use edgewit_core::meter::Meter;
 use serde::{Deserialize, Serialize};
 
 /// The header: the number of the part on its node, the nanoseconds of the processor and the bytes.
@@ -15,6 +16,11 @@ pub(crate) struct Usage {
     pub number: u64,
     pub nanos: u64,
     pub bytes: u64,
+}
+
+/// The nanoseconds of the processor that `meter` counted so far.
+pub(crate) fn nanos(meter: &Meter) -> u64 {
+    u64::try_from(meter.cpu().as_nanos()).unwrap_or(u64::MAX)
 }
 
 /// What the parts of a search cost so far.

@@ -55,6 +55,27 @@ use super::{Access, classify};
     "/_insights/top_queries/n",
     "admin/opensearch/insights/top_queries"
 )]
+#[case::live(
+    "GET",
+    "/_insights/live_queries",
+    "admin/opensearch/insights/live_queries"
+)]
+#[case::health(
+    "GET",
+    "/_insights/health_stats",
+    "admin/opensearch/insights/health_stats"
+)]
+#[case::insights_settings("GET", "/_insights/settings", "admin/opensearch/insights/settings/get")]
+#[case::insights_settings_of_metric(
+    "GET",
+    "/_insights/settings/cpu",
+    "admin/opensearch/insights/settings/get"
+)]
+#[case::set_insights(
+    "PUT",
+    "/_insights/settings",
+    "admin/opensearch/insights/settings/update"
+)]
 fn a_request_on_workload_groups_or_rules_has_an_action(
     #[case] method: &str,
     #[case] path: &str,

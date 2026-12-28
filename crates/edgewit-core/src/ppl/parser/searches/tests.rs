@@ -269,3 +269,15 @@ fn searches_are_only_so_deep_in_each_other(#[case] depth: usize, #[case] is_read
     let refused = "A query may have searches in brackets up to 20 levels deep".to_owned();
     assert_eq!(found, if is_read { Ok(()) } else { Err(refused) });
 }
+
+#[test]
+fn searches_beside_each_other_are_not_deeper() {
+    let query = format!("source=a {}", "| appendpipe [head 1] ".repeat(30));
+    assert_eq!(parse(&query).map(|query| query.commands.len()), Ok(30));
+}
+
+#[test]
+fn a_name_with_its_index_before_it_is_a_condition() {
+    let on = join("join on l.k b").on;
+    assert!(matches!(on, On::Condition(_)), "{on:?}");
+}

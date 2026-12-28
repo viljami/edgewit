@@ -198,6 +198,7 @@ impl Prepared {
         let index = request.index.clone();
         let named = if request.indexless { "" } else { &index };
         let asked = insights::Asked::new(named, &parsed, &request.body);
+        let asked = asked.scrolled(params::last(&request.query, "scroll"));
         let search = search(held, request, parsed, pit, preference);
         let search = cancel::within(limit, &index, Box::pin(search));
         (piped, joined.run_noted(asked, search).await)

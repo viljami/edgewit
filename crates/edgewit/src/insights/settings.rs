@@ -26,6 +26,9 @@ pub const MEMORY: [&str; 3] = [
 /// The most characters that are kept of a search.
 pub const LONGEST_SOURCE: &str = "search.insights.top_queries.max_source_length";
 
+/// How long the searches that end are kept after somebody asked for them last.
+pub const IDLE: &str = "search.insights.live_queries.cache.idle_timeout";
+
 const MINUTE: u64 = 60_000;
 
 /// The windows shorter than an hour, in minutes.
@@ -61,6 +64,33 @@ pub(crate) fn check_window(name: &str, text: &str) -> Result<(), OpenSearchError
     ))
 }
 
+/// Refuses a time for [`IDLE`] that is neither none nor 2 to 10 minutes.
+///
+/// # Errors
+///
+/// OpenSearch's 400.
+pub(crate) fn check_idle(name: &str, text: &str) -> Result<(), OpenSearchError> {
+    let refused = |reason: String| Err(OpenSearchError::illegal_argument(reason));
+    let Some(idle) = units::time_value(name, text)? else {
+        return refused(format!(
+            "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"
+        ));
+    };
+    let is_known = |idle| (2 * MINUTE..=10 * MINUTE).contains(&idle);
+    if idle.is_zero() || is_known(u64::try_from(idle.as_millis()).unwrap_or(u64::MAX)) {
+        return Ok(());
+    }
+    refused(
+        "Live queries cache idle timeout must be 0 (disabled) or between 2 and 10 minutes"
+            .to_owned(),
+    )
+}
+
+/// The milliseconds of [`IDLE`].
+pub(super) fn idle(settings: &Store) -> u64 {
+    units::given_ms(&settings.value(IDLE)).unwrap_or_default()
+}
+
 /// The settings of one metric.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Limits {
@@ -70,13 +100,18 @@ pub(super) struct Limits {
     pub window: u64,
 }
 
+/// The names of the settings of `metric`.
+pub(super) const fn names(metric: Metric) -> [&'static str; 3] {
+    match metric {
+        Metric::Latency => LATENCY,
+        Metric::Cpu => CPU,
+        Metric::Memory => MEMORY,
+    }
+}
+
 impl Limits {
     pub(super) fn of(settings: &Store, metric: Metric) -> Self {
-        let [enabled, size, window] = match metric {
-            Metric::Latency => LATENCY,
-            Metric::Cpu => CPU,
-            Metric::Memory => MEMORY,
-        };
+        let [enabled, size, window] = names(metric);
         let window = units::given_ms(&settings.value(window)).unwrap_or_default();
         Self {
             enabled: settings.is_on(enabled),

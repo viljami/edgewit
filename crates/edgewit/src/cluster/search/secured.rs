@@ -129,5 +129,7 @@ pub async fn endpoint(State(context): State<Arc<Context>>, body: Bytes) -> Respo
         Err(refused) => return refused.into_response(),
     };
     let engine = Arc::clone(&context.engine);
-    super::respond(move || run_shards(&engine, &asked.search, &Phase::Alone, &reader)).await
+    let indices = asked.search.index.clone();
+    let search = move || run_shards(&engine, &asked.search, &Phase::Alone, &reader);
+    super::respond(&indices, search).await
 }

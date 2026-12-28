@@ -27,10 +27,14 @@ use super::{
 };
 use crate::{
     error::OpenSearchError,
-    insights::cost::{Costs, Usage},
+    insights::cost::{Costs, Usage, nanos},
     memory,
     node::Node,
     nodes_stats::system,
+    tasks::{
+        self,
+        search::{BY_REQUEST, Running, Search},
+    },
 };
 
 /// The share of the machine's processors from which it has too much to do, in percent.
@@ -69,6 +73,17 @@ struct Job {
 }
 
 impl Job {
+    /// Stops it because of `reason`, unless something else stopped it before.
+    fn cancel(&self, reason: String) -> bool {
+        let is_first = self.stopped.set(reason).is_ok();
+        if is_first {
+            self.stop.stop();
+        }
+        is_first
+    }
+}
+
+impl Job {
     /// The share of the node's `resource` that it used since it started, of `all`: cores or bytes.
     fn usage(&self, resource: Resource, all: f64) -> f64 {
         match resource {
@@ -92,6 +107,8 @@ pub(crate) struct Started {
     job: Arc<Job>,
     costs: Costs,
     max_buckets: Option<usize>,
+    /// Its place among the tasks.
+    listed: Option<Running>,
 }
 
 /// Tells whether a search was stopped, after it ended.
@@ -104,8 +121,9 @@ pub(crate) fn number(node: &Node) -> u64 {
     jobs.last
 }
 
-/// Counts the search that `stop` stops as running, when a request made it.
-pub(crate) fn start(stop: &Signal) -> Option<Started> {
+/// Counts the search of `indices` that `stop` stops as running, when a request made it. Without `indices` it searches those of
+/// the whole search.
+pub(crate) fn start(stop: &Signal, indices: &str) -> Option<Started> {
     let joined = admission::current()?;
     let node = Arc::clone(joined.node());
     let job = Arc::new(Job {
@@ -115,6 +133,7 @@ pub(crate) fn start(stop: &Signal) -> Option<Started> {
         stop: stop.clone(),
         stopped: OnceLock::new(),
     });
+    let listed = list(&joined, &job, indices);
     let mut jobs = lock(&node.workload.jobs);
     jobs.last += 1;
     let number = jobs.last;
@@ -129,7 +148,23 @@ pub(crate) fn start(stop: &Signal) -> Option<Started> {
         max_buckets: most_of(&joined),
         costs: joined.costs().clone(),
         node,
+        listed,
     })
+}
+
+/// Lists `job`, which searches `indices`, as a task: a part of the search `joined`.
+fn list(joined: &Joined, job: &Arc<Job>, indices: &str) -> Option<Running> {
+    let tasks = joined.node().tasks.get()?;
+    let (parent, searched) = joined.task().cloned().unzip();
+    let searched = searched.filter(|_| indices.is_empty());
+    let searched = searched.unwrap_or_else(|| indices.into());
+    let stopped = Arc::clone(job);
+    let stop = move || {
+        stopped.cancel(BY_REQUEST.to_owned());
+    };
+    let describe = move || format!("indices[{searched}]");
+    let part = Search::part(Arc::clone(&job.meter), Box::new(describe), Box::new(stop));
+    Some(tasks::search::start(tasks, part, parent))
 }
 
 /// The most buckets that a search of the group which runs here may answer with, if the group says so.
@@ -169,8 +204,8 @@ impl Drop for Started {
         let meter = &self.job.meter;
         self.costs.add(Usage {
             node: self.node.id.clone(),
-            number: self.number,
-            nanos: u64::try_from(meter.cpu().as_nanos()).unwrap_or(u64::MAX),
+            number: self.listed.as_ref().map_or(self.number, |task| task.number),
+            nanos: nanos(meter),
             bytes: meter.bytes(),
         });
     }
@@ -300,8 +335,7 @@ fn enforce(node: &Node, group: &Group, jobs: &[&Arc<Job>]) {
                 group.id,
                 resource.name()
             );
-            if job.stopped.set(reason).is_ok() {
-                job.stop.stop();
+            if job.cancel(reason) {
                 let mut counts = tally.counts();
                 counts.total_cancellations += 1;
                 counts.of(resource).cancellations += 1;

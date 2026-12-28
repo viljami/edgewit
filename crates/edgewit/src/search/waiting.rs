@@ -43,15 +43,16 @@ pub(crate) async fn listening<T: Send + 'static>(
 pub(crate) async fn searching<T: Send + 'static>(
     search: impl FnOnce() -> Result<T, IndexError> + Send + 'static,
 ) -> Result<T, OpenSearchError> {
-    refusable(search).await?.map_err(OpenSearchError::from)
+    refusable("", search).await?.map_err(OpenSearchError::from)
 }
 
-/// Runs `search`, a client's or a part of one that another node asks for, unless too many others wait already.
+/// Runs `search` in `indices`, a client's or a part of one that another node asks for, unless too many others wait already.
 ///
 /// # Errors
 ///
 /// OpenSearch's 429 when they do.
 pub(crate) async fn refusable<T: Send + 'static>(
+    indices: &str,
     search: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, OpenSearchError> {
     let search = crate::opaque_id::carried(crate::security::audit::carried(search));
@@ -62,7 +63,7 @@ pub(crate) async fn refusable<T: Send + 'static>(
         )
     })?;
     let waiting = Waiting(Signal::default());
-    let started = jobs::start(&waiting.0);
+    let started = jobs::start(&waiting.0, indices);
     let watched = started.as_ref().map(Started::watched);
     let search = move || match started {
         Some(started) => started.run(search),

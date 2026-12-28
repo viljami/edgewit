@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "25.10.0"
+    "version": "25.12.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2773,6 +2773,152 @@
           }
         },
         "summary": "Handles `GET /_ingest/processor/grok`: the built-in grok patterns by name. `s` sorts them in OpenSearch; Edgewit\nalways answers them sorted."
+      }
+    },
+    "/_insights/health_stats": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that cannot be.",
+        "operationId": "stats",
+        "parameters": [
+          {
+            "description": "Node ids, names or filters, comma-separated.",
+            "in": "query",
+            "name": "nodeId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "For each node how many searches it keeps for each metric."
+          },
+          "400": {
+            "description": "A parameter that cannot be."
+          }
+        },
+        "summary": "Handles `GET /_insights/health_stats`. A search is noted when it ends, so nothing waits in a queue, and none has a pool of\nthreads or a cache of its own."
+      }
+    },
+    "/_insights/live_queries": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that cannot be.",
+        "operationId": "queries",
+        "parameters": [
+          {
+            "description": "Node ids, names or filters, comma-separated.",
+            "in": "query",
+            "name": "nodeId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`false` leaves out what each searches for and what it used.",
+            "in": "query",
+            "name": "verbose",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "`latency` (the default), `cpu` or `memory`: the highest first.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "At most so many searches; 100 by default.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only searches of this workload group.",
+            "in": "query",
+            "name": "wlmGroupId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`true` adds `finished_queries`: those that ended since they were asked for first.",
+            "in": "query",
+            "name": "use_finished_cache",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`live_queries`, and `finished_queries` if they are asked for."
+          },
+          "400": {
+            "description": "A parameter that cannot be."
+          }
+        },
+        "summary": "Handles `GET /_insights/live_queries`: the searches that run now, those first that take longest or used most."
+      }
+    },
+    "/_insights/settings": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that it does not have.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "`persistent`: the settings of the top searches."
+          }
+        },
+        "summary": "Handles `GET /_insights/settings`."
+      },
+      "put": {
+        "description": "# Errors\n\n400 for a body without settings, and for a value that cannot be.",
+        "operationId": "put",
+        "responses": {
+          "200": {
+            "description": "`acknowledged`."
+          },
+          "400": {
+            "description": "No settings, or a refused value; nothing was changed."
+          }
+        },
+        "summary": "Handles `PUT /_insights/settings`: sets those that the body names, as persistent and as transient settings. A refused one\nchanges nothing."
+      }
+    },
+    "/_insights/settings/{metric_type}": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter that it does not have.",
+        "operationId": "of_metric",
+        "parameters": [
+          {
+            "description": "`latency`, `cpu` or `memory`.",
+            "in": "path",
+            "name": "metric_type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`persistent`: the settings of one metric."
+          }
+        },
+        "summary": "Handles `GET /_insights/settings/{metric_type}`; nothing for a metric that is none."
       }
     },
     "/_insights/top_queries": {

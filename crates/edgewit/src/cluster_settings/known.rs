@@ -56,6 +56,8 @@ pub(super) enum Kind {
     Watermark,
     /// How long a window of the top searches lasts.
     Window,
+    /// None, or 2 to 10 minutes.
+    Idle,
     /// The mode of the workload groups.
     WorkloadMode,
     /// The part of a group's limit, from zero to this, at which something happens.
@@ -226,6 +228,7 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (insights::MEMORY[0], Kind::Bool, "true"),
     (insights::MEMORY[1], Kind::Between(1, 100), "10"),
     (insights::MEMORY[2], Kind::Window, "5m"),
+    (insights::IDLE, Kind::Idle, "5m"),
     (insights::LONGEST_SOURCE, Kind::Int(0), "524288"),
     (workload::MODE, Kind::WorkloadMode, "monitor_only"),
     (workload::INTERVAL, Kind::Int(1000), "1000"),
@@ -289,6 +292,7 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
             "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"
         )),
         Kind::Window => insights::check_window(name, text),
+        Kind::Idle => insights::check_idle(name, text),
         Kind::WorkloadMode => workload::check_mode(text),
         Kind::Threshold(most) => match java_number::parse_double(text) {
             Some(number) => workload::check_threshold(name, number, most),

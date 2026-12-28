@@ -336,11 +336,9 @@ async fn ask_node(
     let asking = cluster.adaptive.ask(&member.id, request.shards.len());
     let (answer, late) = if member.id == cluster.local.id {
         let (engine, reader) = (Arc::clone(engine), reader.clone());
-        let (answer, load) = refusable(measured(move || {
-            run_shards(&engine, &request, &phase, &reader)
-        }))
-        .await
-        .map_err(refused)?;
+        let indices = request.index.clone();
+        let search = measured(move || run_shards(&engine, &request, &phase, &reader));
+        let (answer, load) = refusable(&indices, search).await.map_err(refused)?;
         asking.answered(Some(load));
         answer
     } else {
@@ -383,7 +381,9 @@ pub async fn shard_phase(State(context): State<Arc<Context>>, body: Bytes) -> Re
         return StatusCode::BAD_REQUEST.into_response();
     };
     let engine = Arc::clone(&context.engine);
-    respond(move || run_shards(&engine, &request, &Phase::Alone, &Reader::default())).await
+    let indices = request.index.clone();
+    let search = move || run_shards(&engine, &request, &Phase::Alone, &Reader::default());
+    respond(&indices, search).await
 }
 
 /// `search`, and how busy this node was with it.
@@ -399,9 +399,12 @@ fn measured<T>(search: impl FnOnce() -> T) -> impl FnOnce() -> (T, Load) {
     }
 }
 
-/// A node's answer to the coordinating node, which `search` finds for as long as that node waits for it.
-async fn respond(search: impl FnOnce() -> (ShardAnswer, bool) + Send + 'static) -> Response {
-    match refusable(measured(search)).await {
+/// A node's answer to the coordinating node, which `search` finds in `indices` for as long as that node waits for it.
+async fn respond(
+    indices: &str,
+    search: impl FnOnce() -> (ShardAnswer, bool) + Send + 'static,
+) -> Response {
+    match refusable(indices, measured(search)).await {
         Ok(((answer, late), load)) => {
             let mut response = late::respond(&answer, late);
             load.write(response.headers_mut());

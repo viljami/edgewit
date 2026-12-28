@@ -272,6 +272,12 @@ names them, and `edgewit-workload::matching` finds the group.
 `admission::Joined::run_noted`, which collects what its parts cost (`cost`): `workload::jobs` adds the meter of each part, and a
 part on another node comes back in the header `x-edgewit-cost`. `top` keeps the highest of a window and of the one before, without IO.
 
+### Searches as tasks (ADR 0413)
+
+`tasks::search` lists a search while it runs: `run_noted` enters the whole, `workload::jobs` the part of each node, whose parent
+comes in a header. `_cancel` raises the `edgewit-core::stop::Signal` of the task. `insights::live` puts wholes and parts of all nodes
+together, `finished` keeps those that ended while somebody looks, `options` and `health` serve the other two requests.
+
 ## Index transforms (ADR 0321)
 
 `crates/edgewit-transform` knows what a transform is, when it is due, what it searches and which documents it makes of

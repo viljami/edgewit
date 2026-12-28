@@ -2,10 +2,12 @@
 //! coordinating node, every data node runs its part, and any node shows the merged result. The tasks API lists every
 //! node's tasks.
 
-use http::{Method, StatusCode};
-use serde_json::Value;
+use std::collections::BTreeSet;
 
-use super::{Cluster, REPLICATED};
+use http::{Method, StatusCode};
+use serde_json::{Value, json};
+
+use super::{Cluster, REPLICATED, slow};
 
 /// The task `path` started without waiting, read on node `at` once it is done.
 async fn finished(cluster: &Cluster, start: usize, at: usize, path: &str, body: &str) -> Value {
@@ -207,4 +209,49 @@ async fn a_job_that_waits_answers_with_the_rate_of_the_whole() {
     // Ten documents at 20 a second for each of the three nodes.
     let throttled = done["throttled_millis"].as_u64().expect("millis");
     assert!((490..=500).contains(&throttled), "{done}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_is_seen_and_stopped_from_any_node() {
+    let cluster = Cluster::start().await;
+    let [at, n1, n2] = ["c1", "n1", "n2"].map(|name| cluster.node(name));
+    let index = r#"{"settings":{"number_of_shards":3,"number_of_replicas":0}}"#;
+    let (status, _) = cluster.call(at, Method::PUT, "/slow", Some(index)).await;
+    assert_eq!(status, StatusCode::OK);
+    let bulk = "/slow/_bulk?refresh=true";
+    let documents = slow::documents();
+    let written = cluster.call(at, Method::POST, bulk, Some(&documents));
+    assert_eq!(written.await.1["errors"], false);
+
+    let body = slow::search(&json!({}));
+    let search = cluster.call(at, Method::POST, "/slow/_search", Some(&body));
+    let stop = async {
+        let parts = |shown: &Value| {
+            let parts = shown["live_queries"][0]["shard_tasks"].as_array();
+            let nodes = parts
+                .into_iter()
+                .flatten()
+                .map(|part| part["node_id"].to_string());
+            nodes.collect::<BTreeSet<String>>().len()
+        };
+        let path = "/_insights/live_queries";
+        let shown = cluster.wait(n1, path, |shown| parts(shown) == 3).await;
+        let live = &shown["live_queries"][0];
+        for part in live["shard_tasks"].as_array().expect("a list") {
+            assert_eq!(part["description"], "indices[slow]");
+        }
+        let id = live["id"].as_str().expect("an id");
+        let cancel = format!("/_tasks/{id}/_cancel");
+        let (status, _) = cluster.call(n2, Method::POST, &cancel, None).await;
+        assert_eq!(status, StatusCode::OK);
+    };
+    let ((status, answer), ()) = tokio::join!(search, stop);
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let reason = &answer["error"]["root_cause"][0]["reason"];
+    assert_eq!(reason, "cancelled task with reason: by user request");
+    // The parts end on the other nodes as well.
+    let path = "/_tasks?actions=*search*&group_by=none";
+    cluster
+        .wait(n1, path, |shown| shown["tasks"] == json!([]))
+        .await;
 }

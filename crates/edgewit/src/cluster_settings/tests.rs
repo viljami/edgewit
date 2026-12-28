@@ -181,3 +181,30 @@ fn a_list_of_expressions_is_kept_as_a_list() {
     assert_eq!(removed[name], Value::Null);
     assert!(changes(&settings(json!(["("])), "persistent").is_err());
 }
+
+#[rstest]
+#[case::prefix(json!({"cluster.routing.*": null}), &["cluster.max_shards_per_node"])]
+#[case::all(json!({"*": null}), &[])]
+#[case::one(json!({"cluster.max_shards_per_node": null}), &["cluster.routing.allocation.exclude._name", "cluster.routing.allocation.include._name"])]
+#[case::nothing_fits(json!({"indices.*": null}), &["cluster.max_shards_per_node", "cluster.routing.allocation.exclude._name", "cluster.routing.allocation.include._name"])]
+#[case::and_set_again(json!({"cluster.*": null, "cluster.max_shards_per_node": 5}), &["cluster.max_shards_per_node"])]
+#[case::set_before_the_star(json!({"cluster.max_shards_per_node*": null, "cluster.max_shards_per_node": 5}), &["cluster.max_shards_per_node", "cluster.routing.allocation.exclude._name", "cluster.routing.allocation.include._name"])]
+fn a_pattern_removes_settings(#[case] body: Value, #[case] left: &[&str]) {
+    let mut values = flat(&json!({
+        "cluster.max_shards_per_node": "7", "cluster.routing.allocation.exclude._name": "a",
+        "cluster.routing.allocation.include._name": "b",
+    }));
+    let changes = changes(&json!({"persistent": body}), "persistent").unwrap();
+    apply(&mut values, &changes);
+    assert_eq!(values.keys().collect::<Vec<_>>(), left);
+}
+
+#[test]
+fn a_pattern_has_no_value() {
+    let body = json!({"persistent": {"cluster.*": 1}});
+    let refused = changes(&body, "persistent").unwrap_err();
+    assert_eq!(
+        refused.reason(),
+        "persistent setting [cluster.*], not recognized"
+    );
+}
