@@ -80,3 +80,23 @@ fn a_large_document_has_its_multi_fields() {
     let document = json!({"a": "x".repeat(30 * 1024 * 1024)});
     assert_eq!(check(&mappings, document.as_object().unwrap()), Ok(()));
 }
+
+/// The most of any field, wherever it is.
+#[rstest]
+#[case::no_fields(json!({}), 0)]
+#[case::once(json!({"a": {"type": "keyword"}}), 0)]
+#[case::the_most(json!({"a": {"type": "keyword"}, "b": {"type": "text", "index_phrases": true}, "c": {"type": "keyword"}}), 2)]
+#[case::in_an_object(json!({"o": {"properties": {"a": {"type": "keyword", "fields": {"k": {"type": "keyword"}}}}}}), 1)]
+#[case::copied_from_an_object(json!({"o": {"properties": {"a": {"type": "keyword", "copy_to": ["b", "c", "d"]}}}}), 6)]
+fn the_most_that_a_mapping_indexes_a_value(#[case] mapping: Value, #[case] expected: usize) {
+    let mappings = Mappings::parse(&json!({ "properties": mapping })).unwrap();
+    assert_eq!(most(&mappings), expected);
+}
+
+/// A document may be four times as large, so one that cannot be more is not counted.
+#[rstest]
+#[case(4, true)]
+#[case(5, false)]
+fn which_mappings_take_any_document(#[case] most: usize, #[case] expected: bool) {
+    assert_eq!(takes_all(most), expected);
+}
