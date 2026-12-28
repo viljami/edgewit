@@ -64,7 +64,7 @@ A column of `SELECT`, a condition, a group, an order and a value of `eval` may b
 | Dates and numbers | `unix_timestamp`, `from_unixtime`, `to_days`, `from_days`, `to_seconds`, `sec_to_time`, `time_to_sec` |
 | Now | `now`, `sysdate`, `curdate`, `curtime`, `utc_date`, `utc_time`, `utc_timestamp` |
 
-PPL has [41 more](../ppl-functions/), of lists, JSON and text (vNEXT).
+PPL has [41 more](../ppl-functions/), of lists, JSON and text (26.0.0).
 
 Other names of the same functions work too: `dayofmonth`, `ceiling`, `power`, `substr`. Dates are in UTC; `convert_tz(ts, '+00:00',
 'Europe/Helsinki')` shows them elsewhere.

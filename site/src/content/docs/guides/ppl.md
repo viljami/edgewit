@@ -34,19 +34,19 @@ The examples below read five requests:
 | `head 5 from 10` | Keeps 5 rows after the first 10 |
 | `stats avg(ms) by host` | [One row for each group](../sql/#groups) |
 | `eventstats avg(ms) by host` | Every row, with the values of its group beside it (25.11.0) |
-| `streamstats sum(ms) by host` | Every row, with the values of its group [up to this row](#count-up-to-each-row) (vNEXT) |
+| `streamstats sum(ms) by host` | Every row, with the values of its group [up to this row](#count-up-to-each-row) (26.0.0) |
 | `trendline sma(3, ms)` | The average of each row and those before it (25.11.0) |
 | `dedup 2 host` | Keeps the first 2 rows of each value |
 | `top 3 host`, `rare host` | The most or least common values |
-| `timechart`, `chart` | [Groups by time or by a field, split by another](#chart-groups-over-time) (vNEXT) |
-| `bin ms span=100` | [The range each number is in](#put-numbers-into-ranges) (vNEXT) |
+| `timechart`, `chart` | [Groups by time or by a field, split by another](#chart-groups-over-time) (26.0.0) |
+| `bin ms span=100` | [The range each number is in](#put-numbers-into-ranges) (26.0.0) |
 | `parse`, `grok`, `rex` | [New columns out of a text](#read-fields-out-of-a-text) (25.11.0) |
 | `regex line = '^GET'` | Keeps the rows whose text has a match, with `!=` those without (25.11.0) |
 | `replace 'a' with 'b' in line` | Changes texts (25.11.0) |
 | `fillnull with 0 in ms` | Puts a value where there is none (25.11.0) |
 | `addtotals`, `addcoltotals` | [The sum of each row or column](#add-totals) (25.11.0) |
 | `flatten o` | Makes a column of each field of an object (25.11.0) |
-| `expand`, `mvexpand`, `mvcombine`, `nomv` | [Lists to rows, and rows to lists](#take-lists-apart) (vNEXT) |
+| `expand`, `mvexpand`, `mvcombine`, `nomv` | [Lists to rows, and rows to lists](#take-lists-apart) (26.0.0) |
 | `transpose 5` | Turns 5 rows into columns (25.11.0) |
 | `join`, `lookup` | [Rows of another index beside these](#join-two-indices) (25.11.0) |
 | `append`, `union`, `multisearch`, `appendpipe` | [More rows below](#put-rows-below-each-other) (25.11.0) |

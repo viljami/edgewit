@@ -311,19 +311,19 @@
 
 | PPL: a pattern that does not compile, a trend of a text | a 500 | a 400 with the reason (25.11.0) |
 
-| SQL and PPL: an expression on a field with several values | a 400 or a 500 | takes the first value (vNEXT) |
+| SQL and PPL: an expression on a field with several values | a 400 or a 500 | takes the first value (26.0.0) |
 
 | SQL and PPL: a date whose format has no time | the type `date`, `2024-01-01` | the type `timestamp`, `2024-01-01 00:00:00` |
 
-| PPL: `streamstats` with `window` and `by` | a 500 beside object fields, and with `dc` | the aggregates of the window (vNEXT) |
+| PPL: `streamstats` with `window` and `by` | a 500 beside object fields, and with `dc` | the aggregates of the window (26.0.0) |
 
-| PPL: `timechart timefield=n` of a number | steps of 60,000 | a 400 (vNEXT) |
+| PPL: `timechart timefield=n` of a number | steps of 60,000 | a 400 (26.0.0) |
 
-| PPL: `filter(l, x -> x > 1 and x < 5)` and other conditions of several parts, or that read a field or `null` | a 500 | the values that meet it (vNEXT) |
+| PPL: `filter(l, x -> x > 1 and x < 5)` and other conditions of several parts, or that read a field or `null` | a 500 | the values that meet it (26.0.0) |
 
-| PPL: JSON functions of a text that is no JSON | a 500 from `json_set`, `json_delete`, `json_append`, `json_extend`, `json_keys` | `null` (vNEXT) |
+| PPL: JSON functions of a text that is no JSON | a 500 from `json_set`, `json_delete`, `json_append`, `json_extend`, `json_keys` | `null` (26.0.0) |
 
-| PPL: `json_append` to an object | adds a field `meaningless_key` | leaves the object as it is (vNEXT) |
+| PPL: `json_append` to an object | adds a field `meaningless_key` | leaves the object as it is (26.0.0) |
 
 | Workload groups | need a plugin that the default distribution lacks; `memory` is a share of the Java heap; `total_completions` counts one for each shard; a body without a name or limits is a 500 | [built in](../../guides/sharing-a-node/); a share of the node's memory; one for each node's part of a search; a 400 (25.8.0) |
 | Rules of workload groups | hold after up to 5 seconds; without the security plugin `principal` is refused, and with it turned off no rule holds | hold at once; without security, a rule with `principal` fits no search and the others work (25.8.0) |
