@@ -37,6 +37,7 @@ fn search(node: &Arc<Node>, id: &str, user: Option<&str>) -> Joined {
         user,
         is_admitted: false,
         costs: Costs::default(),
+        task: None,
     })
 }
 

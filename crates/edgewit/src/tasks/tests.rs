@@ -61,6 +61,18 @@ fn a_cancel_reaches_only_running_cancellable_tasks_it_selects() {
 }
 
 #[test]
+fn a_cancel_by_number_reaches_that_task_alone() {
+    let tasks = Tasks::new("node-a");
+    let one = tasks.start("indices:data/write/reindex", String::new(), true);
+    let other = tasks.start("indices:data/write/reindex", String::new(), true);
+
+    let cancelled = tasks.cancel(Some(one.id), |_, _| true);
+
+    assert_eq!(cancelled.keys().copied().collect::<Vec<_>>(), [one.id]);
+    assert!(!other.progress.expect("progress").is_cancelled());
+}
+
+#[test]
 fn a_part_shows_its_parent_and_a_cancel_selects_by_parent() {
     let tasks = Tasks::new("node-b");
     let part = tasks.start_under(

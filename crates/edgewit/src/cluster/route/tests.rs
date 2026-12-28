@@ -70,6 +70,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::get_search_pipeline(Method::GET, "/_search/pipeline/p", Kind::Local)]
 #[case::search_template(Method::POST, "/logs/_search/template", Kind::Local)]
 #[case::cluster_settings(Method::PUT, "/_cluster/settings", Kind::Metadata)]
+#[case::insights_settings(Method::PUT, "/_insights/settings", Kind::Metadata)]
+#[case::get_insights_settings(Method::GET, "/_insights/settings", Kind::Local)]
 #[case::rollover(Method::POST, "/logs/_rollover", Kind::Metadata)]
 #[case::get_index(Method::GET, "/logs", Kind::Local)]
 #[case::get_mapping(Method::GET, "/logs/_mapping", Kind::Local)]

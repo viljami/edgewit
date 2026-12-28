@@ -47,6 +47,7 @@ fn started(node: &Arc<Node>, group: &str) -> (Started, Signal) {
         number,
         job,
         max_buckets: None,
+        listed: None,
     };
     (started, stop)
 }

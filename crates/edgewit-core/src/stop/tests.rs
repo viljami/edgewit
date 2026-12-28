@@ -150,3 +150,24 @@ fn a_failure_outside_stays_the_first() {
         check().unwrap();
     });
 }
+
+#[test]
+fn an_inner_search_stops_alone_and_with_the_one_around_it() {
+    let outer = Signal::default();
+    listening(&outer, || {
+        let (one, other) = (Signal::inner(), Signal::inner());
+        one.stop();
+        assert!(listening(&one, now));
+        assert!(!listening(&other, now));
+        assert!(!now(), "the others go on");
+        outer.stop();
+        assert!(listening(&other, now));
+        assert!(!other.is_stopped());
+    });
+    assert!(one_is_new());
+}
+
+/// Whether an inner signal of a thread that nobody stopped goes on.
+fn one_is_new() -> bool {
+    !listening(&Signal::inner(), now)
+}

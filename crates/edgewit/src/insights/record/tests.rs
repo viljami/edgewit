@@ -1,7 +1,7 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Asked, Cost, Record, Usage, Who};
+use super::{Asked, Cost, Ended, Record, Usage, Who};
 use crate::insights::tests::record;
 
 fn usage(number: u64) -> Usage {
@@ -21,7 +21,7 @@ fn a_record_shows_the_whole_cost_and_that_of_each_part() {
         json!({
             "action": "indices:data/read/search[phase/query]",
             "taskId": number,
-            "parentTaskId": -1,
+            "parentTaskId": 7,
             "nodeId": format!("n{number}"),
             "taskResourceUsage": {"cpu_time_in_nanos": number, "memory_in_bytes": number * 10},
         })
@@ -45,6 +45,22 @@ fn a_record_shows_the_whole_cost_and_that_of_each_part() {
     expected["phase_latency_map"] = json!({"query": 7, "fetch": 0, "expand": 0});
     expected["task_resource_usages"] = json!([part(1), part(2)]);
     assert_eq!(record.shown(true), expected);
+    expected["id"] = json!("n:7");
+    expected["top_n_id"] = json!(record.id);
+    expected["status"] = json!("completed");
+    expected["source"] = json!({"size": 1});
+    assert_eq!(record.finished(), expected);
+}
+
+#[test]
+fn a_cut_source_stays_text_and_a_part_without_a_task_has_no_parent() {
+    let asked = Asked::count("a", &r#"{"size":1}"#.into());
+    let cost = Cost::new(1, vec![usage(1)]);
+    let record = Record::new((&asked, None), Who::default(), (cost, Ended::Cancelled), 4);
+    let shown = record.finished();
+    assert_eq!(shown["source"], r#"{"si"#);
+    assert_eq!(shown["status"], "cancelled");
+    assert_eq!(shown["task_resource_usages"][0]["parentTaskId"], -1);
 }
 
 #[test]
@@ -52,7 +68,7 @@ fn a_failed_search_of_all_indices_has_no_shards() {
     let mut asked = Asked::count("", &"".into());
     asked.dfs = true;
     let cost = Cost::new(1, Vec::new());
-    let shown = Record::new(&asked, Who::default(), (cost, None), 100).shown(true);
+    let shown = Record::new((&asked, None), Who::default(), (cost, Ended::Failed), 100).shown(true);
     let expected = [
         ("failed", json!(true)),
         ("indices", json!([])),
@@ -77,7 +93,13 @@ fn a_source_has_so_many_letters(
 ) {
     let asked = Asked::count("a", &r#"{"q":"ä"}"#.into());
     let cost = Cost::new(1, Vec::new());
-    let shown = Record::new(&asked, Who::default(), (cost, None), longest).shown(true);
+    let shown = Record::new(
+        (&asked, None),
+        Who::default(),
+        (cost, Ended::Failed),
+        longest,
+    )
+    .shown(true);
     assert_eq!(shown["source"], source);
     assert_eq!(shown["source_truncated"], is_truncated);
 }
@@ -90,7 +112,15 @@ fn a_record_names_who_asked() {
         let roles = roles.iter().map(|role| (*role).to_owned()).collect();
         Some(("u".to_owned(), roles, backend))
     };
-    let shown = |who: Who| Record::new(&asked, who, (Cost::new(1, vec![]), None), 9).shown(false);
+    let shown = |who: Who| {
+        Record::new(
+            (&asked, None),
+            who,
+            (Cost::new(1, vec![]), Ended::Failed),
+            9,
+        )
+        .shown(false)
+    };
     let known = shown(Who {
         user: user(&["r"]),
         label: Some("l".to_owned()),

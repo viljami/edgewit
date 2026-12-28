@@ -1,4 +1,11 @@
-use crate::ppl::table::tests::check;
+use rstest::rstest;
+use serde_json::{Value, json};
+
+use super::{Kind, size_of_row, widened, wider};
+use crate::{
+    mapping::{FieldType, Mappings},
+    ppl::table::{Table, tests::check},
+};
 
 /// Queries and what they show, as OpenSearch 3.10 answers them, but for the order of the rows (ADR 0409).
 const SHOWN: &[(&str, &str)] = &[
@@ -307,4 +314,60 @@ const SHOWN: &[(&str, &str)] = &[
 #[test]
 fn the_rows_of_several_searches() {
     check(SHOWN);
+}
+
+/// The kind of a field of the type `name`, an object for `object`.
+fn kind(name: &str) -> Kind {
+    let mappings = Mappings::parse(&json!({"properties": {
+        "keyword": {"type": "keyword"}, "long": {"type": "long"}, "double": {"type": "double"},
+        "boolean": {"type": "boolean"}, "object": {"properties": {"a": {"type": "long"}}},
+    }}));
+    let table = Table::of_sources(&mappings.unwrap_or_default(), &[]);
+    let field = table.columns.into_iter().find(|field| field.name == name);
+    field.map_or_else(|| FieldType::Keyword.into(), |field| field.kind)
+}
+
+#[rstest]
+#[case::the_wider_number("long", "double", Some("double"))]
+#[case::the_wider_number_first("double", "long", Some("double"))]
+#[case::else_a_text("long", "boolean", Some("keyword"))]
+#[case::an_object("object", "long", None)]
+#[case::an_object_last("keyword", "object", None)]
+fn two_types_in_one_column(
+    #[case] left: &str,
+    #[case] right: &str,
+    #[case] expected: Option<&str>,
+) {
+    let found = wider("x", &kind(left), &kind(right)).ok();
+    let core = |kind: &Kind| kind.core().to_owned();
+    assert_eq!(
+        found.as_ref().map(core),
+        expected.map(|name| core(&kind(name)))
+    );
+}
+
+#[rstest]
+#[case::null(Value::Null, "long", "keyword", Value::Null)]
+#[case::the_same_type(json!(5), "long", "long", json!(5))]
+#[case::a_number_as_text(json!(5), "long", "keyword", json!("5"))]
+#[case::a_flag_as_text(json!(true), "boolean", "keyword", json!("TRUE"))]
+#[case::a_wider_number(json!(5), "long", "double", json!(5.0))]
+fn a_value_in_a_wider_column(
+    #[case] value: Value,
+    #[case] from: &str,
+    #[case] to: &str,
+    #[case] expected: Value,
+) {
+    assert_eq!(widened(value, &kind(from), &kind(to)), expected);
+}
+
+#[test]
+fn a_table_knows_how_much_it_holds() {
+    let row = json!({"k": "some text"});
+    let table = Table::of_sources(&Mappings::default(), &[row.clone(), row]);
+    assert_eq!((table.len(), table.is_empty()), (2, false));
+    assert!(Table::empty().is_empty());
+    let sizes = table.rows.iter().map(size_of_row);
+    assert_eq!(table.size(), sizes.sum::<usize>());
+    assert!(size_of_row(&table.rows[0]) >= "some text".len());
 }

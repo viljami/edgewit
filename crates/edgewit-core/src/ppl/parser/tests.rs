@@ -145,3 +145,10 @@ fn head_takes_ten_by_default() {
 fn bad_queries_are_refused(#[case] query: &str, #[case] error: SqlError) {
     assert_eq!(parse(query), Err(error));
 }
+
+#[test]
+fn a_sort_has_its_direction_before_or_behind_the_field() {
+    let refused = |query: &str| parse(&format!("source=a | sort {query}")).is_err();
+    assert!(!refused("- n") && !refused("n desc") && !refused("n asc"));
+    assert!(refused("- n desc") && refused("+ n asc"));
+}

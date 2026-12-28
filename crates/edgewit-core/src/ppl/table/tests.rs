@@ -291,3 +291,11 @@ fn a_command_gives_its_columns_types(#[case] commands: &str, #[case] expected: &
 
     assert_eq!(kinds, expected);
 }
+
+#[test]
+fn a_lookup_shows_what_the_other_index_shows() {
+    let found = shown("source=colors | fields id | lookup rows id | head 1");
+    let (names, _) = found.split_once(' ').unwrap_or_default();
+    assert!(names.split(',').any(|name| name == "o"), "{names}");
+    assert!(!names.contains("o."), "{names}");
+}
