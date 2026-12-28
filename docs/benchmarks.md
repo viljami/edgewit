@@ -84,8 +84,9 @@ cgroup and the data directory's size, and checks that the servers report the sam
   [`2026-12-19-three-way.md`](../bench/compare/results/2026-12-19-three-way.md), and after ADRs 0082 to 0084 (compact
   ids, zstd documents and a faster `_bulk`, Edgewit 3.43.0)
   [`2026-12-21-smaller-faster-bulk.md`](../bench/compare/results/2026-12-21-smaller-faster-bulk.md). The latest is
-  [`three-way-2026-12-28.md`](benchmarks/three-way-2026-12-28.md), with Edgewit 28.4.0.
-- **Rounds:** one run can mislead. In the latest, OpenSearch loaded a quarter more documents a second in its second round
+  [`three-way-2026-12-29.md`](benchmarks/three-way-2026-12-29.md), with Edgewit 29.0.1. The day before,
+  [`three-way-2026-12-28.md`](benchmarks/three-way-2026-12-28.md) found that Edgewit 28.4.0 was slower than 3.43.0.
+- **Rounds:** one run can mislead. On 28 December, OpenSearch loaded a quarter more documents a second in its second round
   than in its first and served over half more requests under load, on the same machine, so the numbers are medians of
   three rounds. Do the same before publishing a comparison.
 
