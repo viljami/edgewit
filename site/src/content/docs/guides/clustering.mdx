@@ -119,7 +119,7 @@ curl -s 'localhost:9200/_cat/shards?v'
   lost copies are rebuilt on the nodes that are left when there is room for them.
 - **`_cluster/health`** is `red` while a primary has no node, `yellow` while a replica has none or is being copied, and
   `green` otherwise. In a script, ask it to wait: `wait_for_nodes=ge(3)&wait_for_status=green&timeout=1m` answers once three nodes are up and every
-  copy is in sync, or with a 408 after a minute (vNEXT).
+  copy is in sync, or with a 408 after a minute (27.0.0).
 
 Without replicas, a shard exists only on its node. While that node is gone, searches report the shard in
 `_shards.failed`, and a write to it waits for the shard up to its `timeout` (one minute by default) before it answers

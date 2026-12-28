@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 27.0.0
 ---
 
 [Answers in YAML](../../guides/cat/#answers-in-yaml) with `format=yaml`, readable sizes and times with `human` on every endpoint that has any, and `limit` in the
