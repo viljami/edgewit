@@ -9,7 +9,7 @@ PPL knows [SQL's functions](../sql/#functions) and those on this page. Use them 
 source=orders | eval tags = split(tag_line, ',') | where array_length(tags) > 1 | mvexpand tags
 ```
 
-They are in Edgewit since vNEXT. A name or a number may stand wherever an example has one.
+They are in Edgewit since 26.0.0. A name or a number may stand wherever an example has one.
 
 ## Lists
 
