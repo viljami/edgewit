@@ -71,7 +71,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   network or a GPU (22.7.0).
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
   (7.14.0). A second key encrypts snapshots, which come back on any device that has it (8.2.0).
-- **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, from
+- **Limits that protect the node:** searches, writes and request bodies that would take too much memory together get OpenSearch's 429, from
   the node a client asks and from the nodes that hold the shards, and a search stops at its `timeout`.
   [Running searches](https://viljami.github.io/edgewit/guides/slow-searches/#stop-a-search) are listed with what they used, and you can stop them (25.13.0).
   A node whose processors or disk are busy can [refuse new searches and writes](https://viljami.github.io/edgewit/guides/sharing-a-node/#refuse-new-work-when-the-node-is-busy) (28.4.0).
