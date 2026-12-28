@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_url_values.rs
+expression: answers
+---
+[
+  "GET /_cat/aliases/a?help -> 400 illegal_argument_exception: request [/_cat/aliases/a] contains unrecognized parameter: [alias]",
+  "GET /_cat/allocation/a?help -> 400 illegal_argument_exception: request [/_cat/allocation/a] contains unrecognized parameter: [nodes]",
+  "GET /_cat/count/a?help -> 400 illegal_argument_exception: request [/_cat/count/a] contains unrecognized parameter: [index]",
+  "GET /_cat/fielddata/a?help -> 400 illegal_argument_exception: request [/_cat/fielddata/a] contains unrecognized parameter: [fields]",
+  "GET /_cat/indices/a?help -> 400 illegal_argument_exception: request [/_cat/indices/a] contains unrecognized parameter: [index]",
+  "GET /_cat/recovery/a?help -> 400 illegal_argument_exception: request [/_cat/recovery/a] contains unrecognized parameter: [index]",
+  "GET /_cat/segment_replication/a?help -> 400 illegal_argument_exception: request [/_cat/segment_replication/a] contains unrecognized parameter: [index]",
+  "GET /_cat/segments/a?help -> 400 illegal_argument_exception: request [/_cat/segments/a] contains unrecognized parameter: [index]",
+  "GET /_cat/shards/a?help -> 400 illegal_argument_exception: request [/_cat/shards/a] contains unrecognized parameter: [index]",
+  "GET /_cat/snapshots/a?help -> 400 illegal_argument_exception: request [/_cat/snapshots/a] contains unrecognized parameter: [repository]",
+  "GET /_cat/templates/a?help -> 400 illegal_argument_exception: request [/_cat/templates/a] contains unrecognized parameter: [name]",
+  "GET /_cat/nodes?help&full_id=true -> 400 illegal_argument_exception: request [/_cat/nodes] contains unrecognized parameter: [full_id]",
+  "GET /_cat/repositories?help&local=true -> 400 illegal_argument_exception: request [/_cat/repositories] contains unrecognized parameter: [local]",
+  "GET /_cat/recovery?help&active_only -> 400 illegal_argument_exception: request [/_cat/recovery] contains unrecognized parameter: [active_only]"
+]

@@ -1,0 +1,22 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_url_values.rs
+expression: answers
+---
+[
+  "POST /INDEX/_search?df=a -> 400 illegal_argument_exception: request [/INDEX/_search] contains unrecognized parameter: [df]",
+  "POST /INDEX/_search?analyzer=a&lenient=true -> 400 illegal_argument_exception: request [/INDEX/_search] contains unrecognized parameters: [analyzer], [lenient]",
+  "POST /INDEX/_count?default_operator=AND -> 400 illegal_argument_exception: request [/INDEX/_count] contains unrecognized parameter: [default_operator]",
+  "POST /INDEX/_count?q=a -> 400 illegal_argument_exception: request [/INDEX/_count] contains unrecognized parameter: [q]",
+  "POST /INDEX/_explain/1?analyze_wildcard=true -> 400 illegal_argument_exception: request [/INDEX/_explain/1] contains unrecognized parameter: [analyze_wildcard]",
+  "POST /INDEX/_search/template?timeout=x -> 400 illegal_argument_exception: failed to parse setting [timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "POST /INDEX/_search/template?explain=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "POST /INDEX/_delete_by_query?scroll=x -> 400 illegal_argument_exception: failed to parse setting [scroll] with value [x] as a time value: unit is missing or unrecognized",
+  "POST /INDEX/_delete_by_query?slices=x -> 400 illegal_argument_exception: [slices] must be a positive integer or the string \"auto\", but was [x]",
+  "POST /INDEX/_delete_by_query?slices=0 -> 400 illegal_argument_exception: [slices] must be a positive integer or the string \"auto\", but was [0]",
+  "POST /INDEX/_update_by_query?timeout=x -> 400 illegal_argument_exception: failed to parse setting [timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "POST /INDEX/_update_by_query?wait_for_active_shards=a -> 400 illegal_argument_exception: cannot parse ActiveShardCount[a]",
+  "POST /_reindex?slices=-1 -> 400 illegal_argument_exception: [slices] must be a positive integer or the string \"auto\", but was [-1]",
+  "POST /_reindex?scroll=x -> 400 illegal_argument_exception: failed to parse setting [scroll] with value [x] as a time value: unit is missing or unrecognized",
+  "POST /_reindex?timeout=x -> 400 illegal_argument_exception: failed to parse setting [timeout] with value [x] as a time value: unit is missing or unrecognized",
+  "POST /_reindex?wait_for_active_shards=a -> 400 illegal_argument_exception: cannot parse ActiveShardCount[a]"
+]

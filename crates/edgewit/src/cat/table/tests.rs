@@ -68,6 +68,7 @@ async fn figures_end_at_the_right_and_nothing_follows_the_last_text() {
 
 #[rstest]
 #[case::names("h=crew,name", "crew name\n")]
+#[case::unknown_names("h=rank,name,x", "name\n")]
 #[case::short_names_as_given("h=c,ship", "c ship\n")]
 #[case::hidden("h=class", "class\n")]
 #[case::pattern("h=load*,n", "load.now load.then n\n")]
@@ -96,6 +97,8 @@ async fn a_short_name_of_two_columns_is_the_last() {
 #[case::then("s=crew:desc,name:asc", "defiant excelsior reliant botany_bay")]
 #[case::sizes_by_their_bytes("s=load.now&bytes=mb", "botany_bay excelsior defiant reliant")]
 #[case::times("s=age:desc", "reliant excelsior defiant botany_bay")]
+#[case::the_first_few("s=name&limit=2", "botany_bay defiant")]
+#[case::fewer_than_the_limit("s=name&limit=5", "botany_bay defiant excelsior reliant")]
 #[case::end_of_the_list("s=name,", "botany_bay defiant excelsior reliant")]
 #[case::hidden("s=class,name:desc", "reliant excelsior defiant botany_bay")]
 #[tokio::test]
@@ -106,11 +109,6 @@ async fn s_sorts_rows(#[case] sort: &str, #[case] expected: &str) {
 }
 
 #[rstest]
-#[case::unknown_column(
-    "h=name,rank",
-    400,
-    "Edgewit does not support _cat/ships column [rank]"
-)]
 #[case::unknown_key("s=rank", 500, "Unable to sort by unknown sort key `rank`")]
 #[case::unknown_order("s=name:up", 500, "Unable to sort by unknown sort key `name:up`")]
 #[case::two_orders(
@@ -118,10 +116,21 @@ async fn s_sorts_rows(#[case] sort: &str, #[case] expected: &str) {
     500,
     "Unable to sort by unknown sort key `name:asc`"
 )]
-#[case::format(
-    "format=yaml",
+#[case::no_limit(
+    "limit=0",
     400,
-    "Edgewit supports format [text] and [json] for _cat APIs, got [yaml]"
+    "Invalid value for 'limit' [0]. Must be a positive integer"
+)]
+#[case::limit_below_zero(
+    "limit=-1",
+    400,
+    "Invalid value for 'limit' [-1]. Must be a positive integer"
+)]
+#[case::limit_of_letters("limit=x", 400, "Failed to parse int parameter [limit] with value [x]")]
+#[case::time_of_day(
+    "ts=x",
+    400,
+    "Failed to parse value [x] as only [true] or [false] are allowed."
 )]
 #[tokio::test]
 async fn what_is_not_there_is_refused(
@@ -158,7 +167,8 @@ async fn help_lists_every_column() {
          age       | a      | how old it is        \n"
     );
     assert!(asked("help=false&bytes=b").unwrap().is_none());
-    assert_eq!(asked("time=ms").unwrap_err().status(), 400);
+    assert!(asked("time=ms").unwrap().is_none());
+    assert_eq!(asked("tims=ms").unwrap_err().status(), 400);
 }
 
 #[rstest]
@@ -207,4 +217,25 @@ fn a_short_time_shows_its_nanoseconds(#[case] nanos: u64, #[case] text: &str) {
 #[case("eb", "1.5pb")]
 fn bytes_names_the_unit_of_sizes(#[case] unit: &str, #[case] text: &str) {
     assert_eq!(size_text(3 << 49, Some(unit)), text);
+}
+
+#[rstest]
+#[case::by_default("v", "epoch timestamp name\n")]
+#[case::shown("v&ts=true", "epoch timestamp name\n")]
+#[case::left_out("v&ts=false", "name\n")]
+#[case::named("v&ts=false&h=epoch,name", "epoch name\n")]
+#[tokio::test]
+async fn ts_leaves_the_time_of_the_answer_out(#[case] query: &str, #[case] expected: &str) {
+    const TIMED: Table = Table {
+        api: "times",
+        columns: &[
+            Column::left("epoch", "t", ""),
+            Column::left("timestamp", "ts", ""),
+            Column::left("name", "n", ""),
+        ],
+    };
+    let answer = TIMED.answer(&pairs(query), &[] as &[()], |(), _| None);
+
+    let (_, text) = body(answer.unwrap_or_else(|refused| refused)).await;
+    assert_eq!(text, expected);
 }

@@ -1,0 +1,13 @@
+---
+source: crates/edgewit-e2e/tests/compat/refused_url_values.rs
+expression: answers
+---
+[
+  "GET /_cluster/health?wait_for_active_shards=a -> 400 illegal_argument_exception: cannot parse ActiveShardCount[a]",
+  "GET /_cluster/health?wait_for_active_shards=-1 -> 400 illegal_argument_exception: shard count cannot be a negative value",
+  "GET /_cluster/health?wait_for_events=x -> 400 illegal_argument_exception: No enum constant org.opensearch.common.Priority.X",
+  "GET /_cluster/health?wait_for_events= -> 400 illegal_argument_exception: No enum constant org.opensearch.common.Priority.",
+  "GET /_cluster/health?wait_for_no_initializing_shards=x -> 400 illegal_argument_exception: Failed to parse value [x] as only [true] or [false] are allowed.",
+  "GET /_cluster/health?wait_for_nodes=a -> 400 number_format_exception: For input string: \"a\"",
+  "GET /_cluster/health?wait_for_nodes=ge(x) -> 400 number_format_exception: For input string: \"x\""
+]
