@@ -47,6 +47,7 @@ mod async_search;
 mod auto_create;
 mod best_objects;
 mod binary_fields;
+mod breakers;
 mod bucket_aggs;
 mod bucket_refusals;
 mod bulk;

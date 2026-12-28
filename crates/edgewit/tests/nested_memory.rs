@@ -55,14 +55,18 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
     answer.assert_status_ok();
     let answer = answer.json::<Value>();
     assert_eq!(answer["aggregations"]["in"]["doc_count"], 5000, "{answer}");
-    let used = || async {
-        let stats = server.get("/_nodes/stats/breaker").await.json::<Value>();
+    let node_stats = &server;
+    let used = |breaker: &'static str| async move {
+        let stats = node_stats
+            .get("/_nodes/stats/breaker")
+            .await
+            .json::<Value>();
         let mut nodes = stats["nodes"].as_object().expect("nodes").values();
         let node = nodes.next().expect("this node");
-        let used = &node["breakers"]["request"]["estimated_size_in_bytes"];
+        let used = &node["breakers"][breaker]["estimated_size_in_bytes"];
         used.as_u64().expect("bytes")
     };
-    let kept = used().await;
+    let kept = used("fielddata").await;
     assert!((500 * 4..10_000).contains(&kept), "{kept}");
 
     // Which objects have a score is told by the objects themselves.
@@ -96,5 +100,6 @@ async fn nested_searches_that_read_too_much_are_refused_and_the_node_goes_on() {
         answer.assert_status_ok();
         assert_eq!(answer.json::<Value>()["hits"]["total"]["value"], total);
     }
-    assert_eq!(used().await, kept, "the memory is given back");
+    assert_eq!(used("fielddata").await, kept);
+    assert_eq!(used("request").await, 0, "the memory is given back");
 }
