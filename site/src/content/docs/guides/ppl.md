@@ -48,6 +48,14 @@ The examples below read five requests:
 | `flatten o` | Makes a column of each field of an object (25.11.0) |
 | `expand`, `mvexpand`, `mvcombine`, `nomv` | [Lists to rows, and rows to lists](#take-lists-apart) (26.0.0) |
 | `transpose 5` | Turns 5 rows into columns (25.11.0) |
+| `convert num(size)` | [Numbers, sizes, durations and times out of texts](#turn-texts-into-numbers) (vNEXT) |
+| `fieldformat ms = tostring(ms, "commas")." ms"` | An `eval` that may have a text before or after its value (vNEXT) |
+| `spath input=doc` | [The values of a JSON text](#take-json-texts-apart) (vNEXT) |
+| `foreach a* [eval …]` | [The same for several fields or values](#do-the-same-for-several-fields) (vNEXT) |
+| `xyseries day host in ("a", "b") n` | [A column for each value of a field](#make-a-wide-table) (vNEXT) |
+| `timewrap 1d` | [A day beside the day before](#compare-a-day-with-the-one-before) (vNEXT) |
+| `makeresults count=3` | Starts a query with rows of its own, also from CSV or JSON in `data` (vNEXT) |
+| `describe access` | Starts a query with the fields of an index and their types (vNEXT) |
 | `join`, `lookup` | [Rows of another index beside these](#join-two-indices) (25.11.0) |
 | `append`, `union`, `multisearch`, `appendpipe` | [More rows below](#put-rows-below-each-other) (25.11.0) |
 | `appendcol [stats count() as all]` | The columns of another search on the same index, row by row beside these (25.11.0) |
@@ -199,6 +207,87 @@ source=orders | expand items as item | fields id, item.sku, item.price
   value.
 - `top tags` counts every tag. Other commands compute with the first value of a field that has several.
 
+## Turn texts into numbers
+
+`makeresults` brings its own rows, which is handy to try a command:
+
+```
+makeresults format=csv data='host,size,asked
+a,3m,1798329600
+b,512k,1798333200' | convert memk(size) as kb, ctime(asked)
+```
+
+| `host` | `size` | `asked` | `kb` |
+|---|---|---|---|
+| a | 3m | 12/27/2026 00:00:00 | 3072 |
+| b | 512k | 12/27/2026 01:00:00 | 512 |
+
+| Function | From | To |
+|---|---|---|
+| `num`, `auto` | `1,200`, `5 ms` | the number |
+| `rmcomma`, `rmunit` | `1,200`, `5ms` | `1200`, `5` |
+| `memk` | `512k`, `3m`, `2g` | kilobytes |
+| `dur2sec`, `mstime` | `01:02:03`, `02:03.5` | seconds |
+| `ctime`, `mktime` | seconds, a time as text | the other one, by `timeformat="%Y-%m-%d"` |
+
+Without `as`, the value takes the place of the text. A text that cannot be read gives `null`.
+
+## Take JSON texts apart
+
+`spath` reads a field that holds JSON as text. With a path it takes one value: `spath input=payload path=user.name output=name`. Without one it takes all:
+
+```
+source=calls | spath input=payload output=p | fields id, p.user.name, p.ok
+```
+
+## Do the same for several fields
+
+`foreach` runs an `eval` for each field that a pattern finds, whose name takes the place of `<<FIELD>>`:
+
+```
+source=access | stats avg(ms) as avg_ms, max(ms) as max_ms by host
+              | foreach *_ms [eval <<FIELD>> = round(<<FIELD>> / 1000.0, 2)]
+```
+
+| `host` | `avg_ms` | `max_ms` |
+|---|---|---|
+| a | 0.22 | 0.42 |
+| b | 0.17 | 0.31 |
+
+## Make a wide table
+
+`xyseries` gives each value that you name a column of its own:
+
+```
+source=access | stats max(ms) as slowest by day, host | xyseries day host in ("a", "b") slowest
+```
+
+| `day` | `a` | `b` |
+|---|---|---|
+| 2026-12-21 | 20 | |
+| 2026-12-22 | | 310 |
+| 2026-12-23 | | |
+| 2026-12-24 | 420 | |
+| 2026-12-25 | | 35 |
+
+## Compare a day with the one before
+
+`timewrap` puts the periods of a `timechart` over one another:
+
+```
+source=visits | where @timestamp >= '2026-12-25 00:00:00' and @timestamp < '2026-12-28 00:00:00'
+              | timechart span=6h count() as hits | timewrap 1d
+```
+
+| `@timestamp` | `hits_2days_before` | `hits_1day_before` | `hits_latest_day` |
+|---|---|---|---|
+| 2026-12-27 00:00 | 1 | | 6 |
+| 2026-12-27 06:00 | 2 | 4 | |
+| 2026-12-27 12:00 | 3 | | 7 |
+
+- The days are counted back from the end in `where`. Without one, or with `align=now`, from now.
+- `timewrap 1w`, `1mon`, `1q` and `1y` work too. `series=short` names the columns `hits_s0`, `hits_s1` and so on.
+
 ## Join two indices
 
 The index `hosts` knows who runs which host:
@@ -261,9 +350,10 @@ A user needs the right to read every index that the query names. The answer ends
 
 ## What does not work yet
 
-`patterns`, `spath`, `makeresults`, `convert`, `foreach`, `xyseries` and a few others. `right`, `full` and `cross` joins, which OpenSearch refuses until a setting allows them.
+`patterns` and `graphlookup`. `right`, `full` and `cross` joins, which OpenSearch refuses until a setting allows them.
 Search terms after `source=`.
 
 Where answers differ from OpenSearch's is in the decision records on [rows](https://github.com/viljami/edgewit/blob/main/docs/adr/0408-ppl-commands-on-rows.md),
-[charts and lists](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md) and
+[charts and lists](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md),
+[rows and values](https://github.com/viljami/edgewit/blob/main/docs/adr/0416-ppl-commands-that-make-rows-and-values.md) and
 [several searches](https://github.com/viljami/edgewit/blob/main/docs/adr/0409-ppl-commands-that-read-several-searches.md) and on the [compatibility page](../../reference/compatibility/).
