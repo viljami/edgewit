@@ -1247,7 +1247,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-siem"
-version = "25.10.0"
+version = "25.11.0"
 dependencies = [
  "edgewit-alerting",
  "edgewit-core",
@@ -1258,7 +1258,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-sigma"
-version = "25.10.0"
+version = "25.11.0"
 dependencies = [
  "base64 0.22.1",
  "jiff",
