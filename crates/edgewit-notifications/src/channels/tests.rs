@@ -35,7 +35,9 @@ pub(super) fn channels() -> Channels {
         ("mail", config("Mail to ops", "email", &mail)),
     ];
     for (now, (id, config)) in (1..).zip(all) {
-        channels.create(id, config, now).expect("created");
+        channels
+            .create(id, config, Vec::new(), now)
+            .expect("created");
     }
     channels
 }
@@ -76,7 +78,11 @@ fn what_does_not_fit_the_others_is_refused() {
     };
     let mut channels = channels();
     let taken = "Document version conflict putting hook in index .opensearch-notifications-config";
-    refused(channels.create("hook", hook("a"), 9), 409, taken);
+    refused(
+        channels.create("hook", hook("a"), Vec::new(), 9),
+        409,
+        taken,
+    );
     refused(
         channels.update("other", hook("a"), 9),
         404,
@@ -95,17 +101,17 @@ fn what_does_not_fit_the_others_is_refused() {
     let wrong =
         |id: &str| format!("configId {id} is not a valid email group ID or email account ID");
     refused(
-        channels.create("a", mail("x", &["group", "y"]), 9),
+        channels.create("a", mail("x", &["group", "y"]), Vec::new(), 9),
         404,
         "Config IDs not found:[x, y]",
     );
     refused(
-        channels.create("a", mail("hook", &[]), 9),
+        channels.create("a", mail("hook", &[]), Vec::new(), 9),
         406,
         &wrong("hook"),
     );
     refused(
-        channels.create("a", mail("group", &[]), 9),
+        channels.create("a", mail("group", &[]), Vec::new(), 9),
         406,
         &wrong("group"),
     );

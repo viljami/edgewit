@@ -14,6 +14,7 @@ fn stored(seq_no: u64, enabled: bool) -> Stored {
         seq_no,
         monitor,
         user: None,
+        owners: None,
     }
 }
 

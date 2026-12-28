@@ -22,6 +22,7 @@ fn kept() -> Monitors {
         seq_no: 1,
         monitor: detector,
         user: None,
+        owners: None,
     };
     let mut kept = Monitors {
         next: 5,
