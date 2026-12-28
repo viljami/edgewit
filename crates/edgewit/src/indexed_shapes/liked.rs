@@ -11,6 +11,7 @@ use edgewit_core::{error::IndexError, search::shape_query::indexed::Place, term_
 use serde_json::{Map, Value, json};
 use tower::ServiceExt;
 
+use super::{CLOSED, refused_by};
 use crate::{sm_jobs::encode, term_vectors::for_document};
 
 /// The most indices in which a document that names none is looked for.
@@ -52,9 +53,13 @@ fn on(request: &Request, index: &str) -> Request {
     }
 }
 
-/// What `answer` tells; an error only for a document that cannot be found without its `routing`.
+/// What `answer` tells; an error only for a document that cannot be found without its `routing`, or whose index is
+/// closed.
 fn words(place: &Place, answer: &Value) -> Result<Value, IndexError> {
     let error = &answer["error"];
+    if error["type"] == CLOSED {
+        return Err(refused_by(error, &place.index));
+    }
     if error["type"] == "routing_missing_exception" {
         let reason = error["reason"].as_str().unwrap_or_default();
         return Err(IndexError::illegal_argument(reason));

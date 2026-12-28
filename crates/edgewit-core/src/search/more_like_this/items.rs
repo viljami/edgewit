@@ -34,7 +34,7 @@ pub struct Item {
     pub version: Option<i64>,
     pub version_type: Option<String>,
     /// What the server found, if it looked.
-    pub found: Option<Result<Found, String>>,
+    pub found: Option<Result<Found, IndexError>>,
 }
 
 /// The words of a document, by the index that it is in; an empty name stands for the one that the item names.
@@ -75,16 +75,15 @@ impl Item {
     }
 
     /// The words of the document on the index of `ctx`; `None` when it is not there, or cannot be read.
-    fn words(&self, ctx: &Context<'_>) -> Result<Option<FieldWords>, String> {
+    fn words(&self, ctx: &Context<'_>) -> Result<Option<FieldWords>, IndexError> {
         if let Some(found) = &self.found {
             let index = if self.index.is_some() { "" } else { ctx.index };
             return Ok(found.clone()?.remove(index));
         }
         let Some(document) = self.document.clone().filter(|_| self.index.is_none()) else {
-            return Err(
-                "[more_like_this] with a document of an index is not supported here by Edgewit"
-                    .to_owned(),
-            );
+            return Err(IndexError::illegal_argument(
+                "[more_like_this] with a document of an index is not supported here by Edgewit",
+            ));
         };
         let asked = Asked {
             fields: self.fields.clone(),
@@ -119,7 +118,7 @@ pub(super) fn words(
     ctx: &Context<'_>,
     items: &[Item],
     names: Option<&[String]>,
-) -> Result<Vec<FieldWords>, String> {
+) -> Result<Vec<FieldWords>, IndexError> {
     let mut all = Vec::with_capacity(items.len());
     for item in items {
         let Some(mut words) = item.words(ctx)? else {
