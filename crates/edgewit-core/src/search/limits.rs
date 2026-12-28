@@ -12,9 +12,11 @@ use std::{
 use super::{
     compile::Context,
     highlight::length,
+    lucene_regex,
     nested::Nested,
     query::Query,
     request::{Paging, SearchRequest},
+    term_pattern::{Kind, TermPattern},
     uncreated, unmapped,
 };
 use crate::{
@@ -211,6 +213,34 @@ pub fn check_regex(ctx: &Context<'_>, regex: &str, used_in: &str) -> Result<(), 
                 "The length of regex [{length}] used in the {used_in} has exceeded the allowed \
                  maximum of [{limit}]. This maximum can be set by changing the [index.max_regex_length] index level \
                  setting."
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses a `regexp` query whose pattern is too long ([`check_regex`]) or would need too large an automaton to
+/// match, before any term is read. A query that is not a `regexp` passes. The automaton-size limit matches
+/// OpenSearch's `index.max_determinized_states` default, so a short pattern with a huge bounded repetition such as
+/// `a{2000000}` is refused with `too_complex_to_determinize_exception` instead of pinning a core.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception` for an over-long pattern, or `too_complex_to_determinize_exception`
+/// for one whose automaton would be too large.
+pub fn check_regexp(ctx: &Context<'_>, query: &TermPattern) -> Result<(), IndexError> {
+    let Kind::Regexp(flags) = query.kind else {
+        return Ok(());
+    };
+    check_regex(ctx, &query.value, "Regexp Query request")?;
+    if let Ok(regex) = lucene_regex::Regex::new(&query.value, flags, query.case_insensitive)
+        && regex.states() > lucene_regex::MAX_DETERMINIZED_STATES
+    {
+        return Err(IndexError::of(
+            ErrorKind::TooComplexToDeterminizeException,
+            format!(
+                "Determinizing automaton would require more than {} states.",
+                lucene_regex::MAX_DETERMINIZED_STATES
             ),
         ));
     }

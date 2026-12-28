@@ -515,6 +515,7 @@ goes on:
 | Shards in one search | none | 400 | `action.search.shard_count.limit` (cluster) |
 | Values in one `terms` query | 65,536 | 400 | `index.max_terms_count` (index) |
 | Characters in a regular expression | 1000 | 400 | `index.max_regex_length` (index) |
+| States an automaton for a regular expression may need | 10,000 | `too_complex_to_determinize_exception` | fixed, matching OpenSearch's `index.max_determinized_states` default; a short pattern with a huge bounded repetition such as `a{2000000}` is refused (vNEXT) |
 | Hits a search may reach, `from` + `size` | 10,000 | 400 | `index.max_result_window` (index) |
 | Buckets in an answer | 65,535 | 503 `too_many_buckets_exception` inside | `search.max_buckets` (cluster) |
 | Size of a request body | 100 MiB | 413 | `limits.max_body_bytes` (config) |
