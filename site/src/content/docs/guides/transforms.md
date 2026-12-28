@@ -130,6 +130,8 @@ right with care.
 
 Creating, starting and deleting transforms takes the cluster permission `cluster:admin/opendistro/transform/*`.
 
+To let each team see and change only its own transforms, [keep teams apart](../users-and-roles/#keep-teams-apart) (vNEXT).
+
 ## Transform or rollup?
 
 Take a **transform** when you want documents about things: customers, devices, days. The target is a plain index. Take a
