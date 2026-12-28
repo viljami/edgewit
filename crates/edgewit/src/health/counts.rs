@@ -57,7 +57,8 @@ impl Status {
 }
 
 impl Health {
-    /// The health of every index the catalog holds. Before recovery ends the primaries are initializing.
+    /// The health of every index the catalog holds. Before recovery ends it is red, also without an index, and the
+    /// primaries are initializing.
     #[must_use]
     pub fn of(engine: &Engine) -> Self {
         Self::of_indices(engine, &engine.catalog().list())
@@ -75,7 +76,7 @@ impl Health {
             unassigned += shards * u64::from(settings.number_of_replicas);
             unassigned += shards * u64::from(settings.number_of_search_replicas());
         }
-        let status = if !recovered && primaries > 0 {
+        let status = if !recovered {
             Status::Red
         } else if unassigned > 0 {
             Status::Yellow
