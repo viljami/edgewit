@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use super::{
     Snapshot,
     managed::{Managed, Step},
+    rules,
     run::{count_failure, message},
 };
 use crate::{
@@ -69,6 +70,15 @@ fn attempt(
     snapshots: &dyn Snapshots,
 ) -> (&'static str, Map<String, Value>, Option<String>) {
     let index = &meta.name;
+    let rules = rules::get();
+    if rules.denies(&action.repository) {
+        let why = format!(
+            "Snapshot repository [{}] is blocked in [{}] [index={index}]",
+            action.repository,
+            rules.repositories.join(", ")
+        );
+        return ("failed", message(&why), None);
+    }
     let failed = |cause: String| {
         let mut info = message(&format!("Failed to create snapshot [index={index}]"));
         info.insert("cause".to_owned(), json!(cause));

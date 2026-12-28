@@ -9,7 +9,7 @@ use axum::{
     body::Bytes,
     extract::{Path, Query, State},
     http::{StatusCode, Uri},
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use edgewit_core::{
     engine::Engine,
@@ -17,7 +17,7 @@ use edgewit_core::{
         ActionKind, Policy,
         change::{Request, start_state},
         filter::Filter,
-        indices,
+        indices, rules,
         run::simulate,
     },
     search::{now, request},
@@ -66,6 +66,9 @@ pub async fn put_policy(
         })
         .transpose()?;
     let mut policy = read(&id, &body)?;
+    if let Some(refused) = not_allowed(&policy) {
+        return Ok(refused);
+    }
     policy.user = caller.map(|caller| json!(caller.0.0.user));
     let (entry, created) = blocking(move || {
         engine.check_policy(&policy)?;
@@ -77,6 +80,23 @@ pub async fn put_policy(
         *response.status_mut() = StatusCode::CREATED;
     }
     Ok(response)
+}
+
+/// The refusal of a policy with actions that [`rules::ACTIONS`] leaves out: a line of text, as in OpenSearch.
+fn not_allowed(policy: &Policy) -> Option<Response> {
+    let rules = rules::get();
+    let mut names = Vec::new();
+    for action in policy.states.iter().flat_map(|state| &state.actions) {
+        let name = action.name();
+        if !rules.allows(name) && !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    let why = format!(
+        "You have actions that are not allowed in your policy [{}]",
+        names.join(", ")
+    );
+    (!names.is_empty()).then(|| (StatusCode::FORBIDDEN, why).into_response())
 }
 
 /// The policy that `body` describes, its transforms checked.

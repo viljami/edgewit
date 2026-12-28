@@ -3,6 +3,7 @@
 
 pub mod address;
 pub mod connect;
+pub mod limits;
 pub mod send;
 pub mod store;
 
@@ -21,7 +22,6 @@ use edgewit_core::{error::IndexError, id};
 use edgewit_notifications::{
     Refusal,
     channels::{Channels, list::PARAMS, requested, requested_id},
-    config::KINDS,
     message::Message,
 };
 use serde_json::{Value, json};
@@ -290,9 +290,10 @@ pub async fn get(
 pub async fn features(uri: Uri, Query(query): Query<Params>) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
+    let limits = limits::get();
     let features = json!({
-        "allowed_config_type_list": KINDS,
-        "plugin_features": {"tooltip_support": "true"},
+        "allowed_config_type_list": limits.kinds,
+        "plugin_features": {"tooltip_support": limits.has_tooltips.to_string()},
     });
     Ok(render::json(&features, pretty))
 }

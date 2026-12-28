@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// Rewrites `parsed`, the search of `body` on `indices`, if one of them is a rollup index. The body to send to other
-/// nodes instead, when it changes.
+/// nodes instead, when it changes. It reads one of the jobs that can answer, or with `searches_all` each of them.
 ///
 /// # Errors
 ///
@@ -31,18 +31,20 @@ pub fn rewrite(
     jobs: &[Job],
     parsed: &mut SearchRequest,
     body: &[u8],
+    searches_all: bool,
 ) -> Result<Option<Vec<u8>>, IndexError> {
     let Some(first) = indices.iter().find(|meta| meta.settings.rollup_index) else {
         return Ok(None);
     };
     let node = request::body(body)?;
-    let rewritten = rewritten(indices, jobs, node.as_ref(), parsed.size).map_err(|err| {
-        if err.kind == ErrorKind::IllegalArgumentException {
-            err.on_shard(&first.name)
-        } else {
-            err
-        }
-    })?;
+    let rewritten =
+        rewritten(indices, jobs, (node.as_ref(), parsed.size), searches_all).map_err(|err| {
+            if err.kind == ErrorKind::IllegalArgumentException {
+                err.on_shard(&first.name)
+            } else {
+                err
+            }
+        })?;
     let Some(rewritten) = rewritten else {
         return Ok(None);
     };
@@ -61,8 +63,8 @@ fn refused(why: impl Into<String>) -> IndexError {
 fn rewritten(
     indices: &[&IndexMeta],
     jobs: &[Job],
-    body: Option<&Node>,
-    size: u64,
+    (body, size): (Option<&Node>, u64),
+    searches_all: bool,
 ) -> Result<Option<Value>, IndexError> {
     let field = |name: &str| {
         let mut fields = body.and_then(Node::fields).unwrap_or_default().iter();
@@ -100,6 +102,13 @@ fn rewritten(
         return Ok(None);
     }
     let job = pick(&kept, &asked)?;
+    // OpenSearch compares the ids of one job or of several with `terms`.
+    let ids: Vec<&String> = if searches_all {
+        let able = kept.iter().flatten().filter(|job| asked.are_in(job));
+        able.map(|job| &job.id).collect()
+    } else {
+        vec![&job.id]
+    };
     let mut rewritten = body.map_or_else(|| json!({}), Node::to_value);
     if let Some(body) = rewritten.as_object_mut() {
         body.remove("aggregations");
@@ -109,7 +118,7 @@ fn rewritten(
         // Without a query OpenSearch reads the documents of every job.
         *query = json!({"bool": {
             "must": [query.take()],
-            "filter": [{"term": {"rollup._id": job.id}}],
+            "filter": [{"terms": {"rollup._id": ids}}],
         }});
     }
     if let (Value::Object(body), Value::Object(read)) = (&mut rewritten, read) {

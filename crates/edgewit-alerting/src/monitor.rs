@@ -11,9 +11,6 @@ use crate::{
     trigger::{Trigger, When},
 };
 
-/// OpenSearch's limits for one monitor.
-pub const MAX_TRIGGERS: usize = 10;
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct Monitor {
     pub name: String,
@@ -91,11 +88,6 @@ impl Monitor {
         let kind = kind(fields)?;
         let schedule = Schedule::parse(fields.get("schedule"))?;
         let triggers = list(fields, "triggers")?;
-        if triggers.len() > MAX_TRIGGERS {
-            return Err(Refusal::bad(format!(
-                "The current cluster settings only allow up to {MAX_TRIGGERS} triggers per monitor."
-            )));
-        }
         let triggers = triggers
             .iter()
             .map(|trigger| Trigger::parse(trigger, make_id))

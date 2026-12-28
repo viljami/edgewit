@@ -10,7 +10,7 @@ use axum::{
     response::Response,
 };
 use edgewit_alerting::{
-    ILLEGAL_STATE, Refusal,
+    ILLEGAL_STATE, Refusal, limits,
     monitor::{Input, Kind, Monitor},
 };
 use edgewit_core::{
@@ -21,7 +21,7 @@ use edgewit_find::{Entry, Finder};
 use edgewit_security::user::User;
 use serde_json::{Value, json};
 
-use checks::{authorized, begin, requested};
+use checks::{authorized, begin, check_limits, requested};
 
 use super::{
     Params,
@@ -36,9 +36,6 @@ use crate::{
     security::{Caller, audit::now_millis},
     state::AppState,
 };
-
-/// The most monitors there can be, as in OpenSearch.
-const MAX_MONITORS: usize = 1000;
 
 /// The index that OpenSearch keeps monitors in, which its answers name.
 const INDEX: &str = ".opendistro-alerting-config";
@@ -76,6 +73,7 @@ pub async fn create(
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let (monitor, user) = requested(&state, caller, &body)?;
+    check_limits(&monitor)?;
     let id = id::generate().map_err(|err| refused(Refusal::status(500, err.to_string())))?;
     // So that the job does not run it before it is known where that starts.
     let busy = state.node.alerting.busy(&id);
@@ -83,9 +81,10 @@ pub async fn create(
     checks::queries(&state, &monitor, user.as_ref()).await?;
     begin(&state, &id, &monitor, &[]).await?;
     let answer = store::change(&state, move |monitors| {
-        if monitors.monitors.len() >= MAX_MONITORS {
+        let most = limits::get().monitors;
+        if monitors.monitors.len() >= most {
             return Err(Refusal::bad(format!(
-                "This request would create more than the allowed monitors [{MAX_MONITORS}]."
+                "This request would create more than the allowed monitors [{most}]."
             )));
         }
         Ok(put(monitors, &id, 1, &monitor, user))
@@ -122,6 +121,7 @@ pub async fn update(
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let (monitor, user) = requested(&state, caller, &body)?;
+    check_limits(&monitor)?;
     let expected = (
         number(&query, "if_seq_no")?,
         number(&query, "if_primary_term")?,

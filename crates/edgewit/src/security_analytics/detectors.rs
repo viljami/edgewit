@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use super::{Hit, Params, change, checked, needs_search, new_id, watch::Watch};
 use crate::{
     alerting::{
-        monitors::checks::{authorized, begin, check_watched, forget},
+        monitors::checks::{authorized, begin, check_limits, check_watched, forget},
         parse,
         store::{self, Monitors, Stored},
     },
@@ -253,6 +253,7 @@ fn requested(
         let reason = "Detector cannot be created as no compatible rules were provided";
         return Err(Refusal::new(400, Kind::Status, reason).into());
     }
+    check_limits(&watch.monitor)?;
     let user = authorized(state, caller, [&watch.monitor])?;
     Ok((detector, watch, user))
 }

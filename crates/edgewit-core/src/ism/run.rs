@@ -18,7 +18,7 @@ use super::{
     force_merge::{self, Merges},
     jobs,
     managed::{ActionMeta, Managed, Phase, Step},
-    notification, shrink, snapshot,
+    notification, rules, shrink, snapshot,
 };
 use crate::{
     catalog::IndexMeta,
@@ -199,6 +199,23 @@ fn step(run: &Run<'_>, meta: &IndexMeta, managed: Managed) -> Result<Outcome, In
     Ok(outcome)
 }
 
+/// Notes that `managed` is at `action`, the one at `index` of its state.
+fn begin(managed: &mut Managed, action: &Action, index: usize, now_ms: i64) {
+    managed.action = Some(ActionMeta {
+        name: action.name().to_owned(),
+        start_time: Some(now_ms),
+        index,
+        failed: false,
+    });
+    managed.consumed_retries = 0;
+    managed.snapshot_name = None;
+    managed.max_num_segments = None;
+    managed.job_kind = None;
+    managed.job_id = None;
+    managed.copy = None;
+    managed.failed_job = None;
+}
+
 fn advance(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outcome, IndexError> {
     let Run {
         engine,
@@ -273,19 +290,15 @@ fn advance(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outc
             .as_ref()
             .is_none_or(|current| current.index != next_action)
         {
-            managed.action = Some(ActionMeta {
-                name: action.name().to_owned(),
-                start_time: Some(now_ms),
-                index: next_action,
-                failed: false,
-            });
-            managed.consumed_retries = 0;
-            managed.snapshot_name = None;
-            managed.max_num_segments = None;
-            managed.job_kind = None;
-            managed.job_id = None;
-            managed.copy = None;
-            managed.failed_job = None;
+            if !rules::get().allows(action.name()) {
+                let why = format!(
+                    "Attempted to execute action={} which is not allowed.",
+                    action.name()
+                );
+                super::change::fail(&mut managed, &why);
+                return Ok(Outcome::Keep(Box::new(managed)));
+            }
+            begin(&mut managed, action, next_action, now_ms);
         }
         if timed_out(&mut managed, action, now_ms) {
             return Ok(Outcome::Keep(Box::new(managed)));

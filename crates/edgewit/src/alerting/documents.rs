@@ -13,6 +13,7 @@ use edgewit_alerting::{
         Documents,
         position::{BEGINNING, Index, Positions, Start},
     },
+    limits,
     run::{Found, Seen, by_query, most_documents},
 };
 use edgewit_core::{engine::Engine, error::IndexError};
@@ -21,7 +22,7 @@ use tokio::time::timeout;
 
 use super::{
     kept::{self, Lines},
-    run::{Came, PATIENCE, Run, new_id},
+    run::{Came, Run, late, new_id},
 };
 use crate::{
     internal::{Failed, send},
@@ -36,7 +37,7 @@ const PAGE: usize = 1000;
 /// How many bytes of documents a run keeps for its messages; the next one goes on behind them.
 const MOST_BYTES: usize = 16 * 1024 * 1024;
 
-/// How long a run looks for documents. The next one goes on behind them, so this is shorter than [`PATIENCE`].
+/// How long a run looks for documents. The next one goes on behind them, so this is shorter than a run may take.
 const LOOKS: Duration = Duration::from_secs(15);
 
 /// What a run has seen, and how much more it may.
@@ -80,9 +81,9 @@ impl Run<'_> {
         };
         let (id, version) = self.id.unwrap_or_default();
         let execution = self.execution(end)?;
-        let looked = match timeout(PATIENCE, self.see(input, positions)).await {
+        let looked = match timeout(limits::get().patience, self.see(input, positions)).await {
             Ok(looked) => looked.map_err(|failed| failed.reason),
-            Err(_) => Err(format!("no answer within {} seconds", PATIENCE.as_secs())),
+            Err(_) => Err(late(limits::get().patience)),
         };
         let found = Found {
             monitor: self.monitor,

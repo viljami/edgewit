@@ -17,12 +17,17 @@ use tokio::{
 };
 use tokio_rustls::{TlsConnector, client::TlsStream};
 
+use super::limits;
 use crate::{
     config::notifications::Notifications,
+    contexts::limits::shown,
     tls::{certificates, provider},
 };
 
-/// How long a server has to take a connection, as in the plugin.
+/// The part of the configuration about notifications.
+const NOTIFICATIONS: &str = "notifications";
+
+/// How long the TLS handshake may take.
 const PATIENCE: Duration = Duration::from_secs(5);
 
 /// A connection, encrypted or not.
@@ -56,14 +61,16 @@ impl Failure {
 
 /// Something nothing is sent to.
 #[derive(Debug, PartialEq, Eq)]
-enum Denied {
+pub enum Denied {
     Host(String),
     /// The first and the last address of a network, as [`ip::encode`] writes them.
     Network(String, String),
 }
 
 impl Denied {
-    fn of(entry: &str) -> Self {
+    /// What `entry` of a list names.
+    #[must_use]
+    pub fn of(entry: &str) -> Self {
         let address = ip::encode(entry).map(|address| (address.clone(), address));
         match ip::cidr(entry).or(address) {
             Some((first, last)) => Self::Network(first, last),
@@ -91,7 +98,7 @@ impl Connector {
     /// The authorities cannot be read.
     pub fn new(config: &Notifications) -> Result<Self, String> {
         Self::of(
-            "notifications",
+            NOTIFICATIONS,
             &config.host_deny_list,
             config.ca_file.as_ref(),
         )
@@ -125,7 +132,9 @@ impl Connector {
     ///
     /// Why it cannot be reached, or that it may not be.
     pub async fn open(&self, host: &str, port: u16) -> Result<TcpStream, String> {
-        let opened = self.open_within(host, port, PATIENCE, true).await;
+        let opened = self
+            .open_within(host, port, limits::get().connection, true)
+            .await;
         opened.map_err(Failure::why)
     }
 
@@ -151,7 +160,7 @@ impl Connector {
             why = match timeout(patience, TcpStream::connect(address)).await {
                 Ok(Ok(stream)) => return Ok(stream),
                 Ok(Err(err)) => err.to_string(),
-                Err(_) => format!("no answer within {} seconds", patience.as_secs()),
+                Err(_) => format!("no answer within {}", shown(patience)),
             };
         }
         Err(Failure::Other(format!(
@@ -172,8 +181,15 @@ impl Connector {
     ) -> Result<Vec<SocketAddr>, Failure> {
         let bare = host.trim_start_matches('[').trim_end_matches(']');
         let name = bare.trim_end_matches('.').to_lowercase();
-        if self.denied.contains(&Denied::Host(name)) {
+        let name = Denied::Host(name);
+        // The settings are about notifications alone.
+        let limits = (self.section == NOTIFICATIONS).then(limits::get);
+        let settings = limits.as_ref().map_or(&[][..], |limits| &limits.denied);
+        if self.denied.contains(&name) {
             return Err(Failure::Denied(self.refused(host)));
+        }
+        if settings.contains(&name) {
+            return Err(Failure::Denied(refused_by_setting(host)));
         }
         let found = timeout(patience, lookup_host((bare, port))).await;
         let addresses: Vec<SocketAddr> = match found {
@@ -193,32 +209,23 @@ impl Connector {
         if addresses.iter().any(|address| self.denies(address.ip())) {
             return Err(Failure::Denied(self.refused(host)));
         }
+        if addresses
+            .iter()
+            .any(|address| among(settings, address.ip()))
+        {
+            return Err(Failure::Denied(refused_by_setting(host)));
+        }
         Ok(addresses)
     }
 
     /// Whether nothing is sent to `address`: it is on the list, or on the link, where a cloud keeps the credentials of
-    /// its machines. The address of no machine, `0.0.0.0` or `::`, leads to this one, so it is taken for that.
+    /// its machines.
     fn denies(&self, address: IpAddr) -> bool {
-        let address = match address.to_canonical() {
-            IpAddr::V4(address) if address.is_unspecified() => {
-                return self.denies(Ipv4Addr::LOCALHOST.into());
-            }
-            IpAddr::V6(address) if address.is_unspecified() => {
-                return self.denies(Ipv6Addr::LOCALHOST.into());
-            }
-            address => address,
-        };
-        let link = match address {
+        let is_on_link = match address.to_canonical() {
             IpAddr::V4(address) => address.is_link_local(),
             IpAddr::V6(address) => address.is_unicast_link_local(),
         };
-        let written = ip::encode(&address.to_string());
-        link || self.denied.iter().any(|denied| match denied {
-            Denied::Network(first, last) => written
-                .as_ref()
-                .is_some_and(|written| (first..=last).contains(&written)),
-            Denied::Host(_) => false,
-        })
+        is_on_link || among(&self.denied, address)
     }
 
     /// `stream` to `host`, encrypted.
@@ -266,6 +273,26 @@ impl Connector {
     fn refused(&self, host: &str) -> String {
         format!("{host} is denied: see {}.host_deny_list", self.section)
     }
+}
+
+/// Whether `denied` names `address`. That of no machine, `0.0.0.0` or `::`, leads to this one, so it is taken for that.
+fn among(denied: &[Denied], address: IpAddr) -> bool {
+    let address = match address.to_canonical() {
+        IpAddr::V4(address) if address.is_unspecified() => Ipv4Addr::LOCALHOST.into(),
+        IpAddr::V6(address) if address.is_unspecified() => Ipv6Addr::LOCALHOST.into(),
+        address => address,
+    };
+    let Some(written) = ip::encode(&address.to_string()) else {
+        return false;
+    };
+    denied.iter().any(|denied| match denied {
+        Denied::Network(first, last) => (first..=last).contains(&&written),
+        Denied::Host(_) => false,
+    })
+}
+
+fn refused_by_setting(host: &str) -> String {
+    format!("{host} is denied: see {}", limits::DENIED)
 }
 
 /// Whether `address` is this machine or in a network that the internet does not reach.
