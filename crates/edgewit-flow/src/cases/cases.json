@@ -1,0 +1,706 @@
+{
+  "steps": {
+    "connector": {
+      "id": "create_connector",
+      "type": "create_connector",
+      "user_inputs": {
+        "name": "${{create_connector.name}}",
+        "description": "${{create_connector.description}}",
+        "version": "1",
+        "protocol": "${{create_connector.protocol}}",
+        "parameters": {
+          "endpoint": "${{?create_connector.endpoint}}",
+          "model": "${{?create_connector.model}}",
+          "input_type": "${{?create_connector.input_type}}",
+          "truncate": "${{?create_connector.truncate}}",
+          "region": "${{?create_connector.region}}",
+          "service_name": "${{?service}}"
+        },
+        "credential": {
+          "key": "${{?create_connector.credential.key}}",
+          "access_key": "${{?create_connector.credential.access_key}}",
+          "secret_key": "${{?create_connector.credential.secret_key}}",
+          "session_token": "${{?create_connector.credential.session_token}}"
+        },
+        "actions": [
+          {
+            "action_type": "predict",
+            "method": "POST",
+            "url": "${{create_connector.actions.url}}",
+            "headers": {
+              "Authorization": "${{?authorization}}",
+              "content-type": "application/json"
+            },
+            "request_body": "${{create_connector.actions.request_body}}",
+            "pre_process_function": "${{?create_connector.actions.pre_process_function}}",
+            "post_process_function": "${{?create_connector.actions.post_process_function}}"
+          }
+        ]
+      }
+    },
+    "register": {
+      "id": "register_model",
+      "type": "register_remote_model",
+      "previous_node_inputs": {
+        "create_connector": "connector_id"
+      },
+      "user_inputs": {
+        "name": "${{register_remote_model.name}}",
+        "function_name": "remote",
+        "description": "${{register_remote_model.description}}",
+        "deploy": true
+      }
+    },
+    "local": {
+      "id": "register_local_pretrained_model",
+      "type": "register_local_pretrained_model",
+      "user_inputs": {
+        "name": "${{register_local_pretrained_model.name}}",
+        "version": "${{register_local_pretrained_model.version}}",
+        "description": "${{register_local_pretrained_model.description}}",
+        "model_format": "${{register_local_pretrained_model.model_format}}",
+        "deploy": true
+      }
+    },
+    "ingest": {
+      "id": "create_ingest_pipeline",
+      "type": "create_ingest_pipeline",
+      "previous_node_inputs": {
+        "register_model": "model_id",
+        "register_local_pretrained_model": "model_id"
+      },
+      "user_inputs": {
+        "pipeline_id": "${{create_ingest_pipeline.pipeline_id}}",
+        "configurations": {
+          "description": "${{create_ingest_pipeline.description}}",
+          "processors": [
+            {
+              "text_embedding": {
+                "model_id": "${{model}}",
+                "field_map": {
+                  "${{text_embedding.field_map.input}}": "${{text_embedding.field_map.output}}"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "index": {
+      "id": "create_index",
+      "type": "create_index",
+      "previous_node_inputs": {
+        "create_ingest_pipeline": "pipeline_id"
+      },
+      "user_inputs": {
+        "index_name": "${{create_index.name}}",
+        "configurations": {
+          "settings": {
+            "index.knn": true,
+            "default_pipeline": "${{create_ingest_pipeline.pipeline_id}}",
+            "number_of_shards": "${{create_index.settings.number_of_shards}}",
+            "index.search.default_pipeline": "${{?create_search_pipeline.pipeline_id}}"
+          },
+          "mappings": {
+            "properties": {
+              "${{text_embedding.field_map.output}}": {
+                "type": "knn_vector",
+                "dimension": "${{text_embedding.field_map.output.dimension}}",
+                "method": {
+                  "engine": "${{create_index.mappings.method.engine}}",
+                  "space_type": "${{create_index.mappings.method.space_type}}",
+                  "name": "${{create_index.mappings.method.name}}",
+                  "parameters": {}
+                }
+              },
+              "${{text_embedding.field_map.input}}": {
+                "type": "text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sparse": {
+      "id": "register_local_sparse_encoding_model",
+      "type": "register_local_sparse_encoding_model",
+      "user_inputs": {
+        "name": "${{register_local_sparse_encoding_model.name}}",
+        "version": "${{register_local_sparse_encoding_model.version}}",
+        "description": "${{register_local_sparse_encoding_model.description}}",
+        "model_format": "${{register_local_sparse_encoding_model.model_format}}",
+        "deploy": true
+      }
+    },
+    "sparse_ingest": {
+      "id": "create_ingest_pipeline",
+      "type": "create_ingest_pipeline",
+      "previous_node_inputs": {
+        "register_local_sparse_encoding_model": "model_id"
+      },
+      "user_inputs": {
+        "pipeline_id": "${{create_ingest_pipeline.pipeline_id}}",
+        "configurations": {
+          "description": "${{create_ingest_pipeline.description}}",
+          "processors": [
+            {
+              "sparse_encoding": {
+                "model_id": "${{register_local_sparse_encoding_model.model_id}}",
+                "field_map": {
+                  "${{create_ingest_pipeline.text_embedding.field_map.input}}": "${{create_ingest_pipeline.text_embedding.field_map.output}}"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "sparse_index": {
+      "id": "create_index",
+      "type": "create_index",
+      "previous_node_inputs": {
+        "create_ingest_pipeline": "pipeline_id"
+      },
+      "user_inputs": {
+        "index_name": "${{create_index.name}}",
+        "configurations": {
+          "settings": {
+            "default_pipeline": "${{create_ingest_pipeline.pipeline_id}}"
+          },
+          "mappings": {
+            "properties": {
+              "${{create_ingest_pipeline.text_embedding.field_map.output}}": {
+                "type": "rank_features"
+              },
+              "${{create_ingest_pipeline.text_embedding.field_map.input}}": {
+                "type": "text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "enricher": {
+      "id": "create_search_pipeline",
+      "type": "create_search_pipeline",
+      "previous_node_inputs": {
+        "register_model": "model_id",
+        "register_local_pretrained_model": "model_id"
+      },
+      "user_inputs": {
+        "pipeline_id": "${{create_search_pipeline.pipeline_id}}",
+        "configurations": {
+          "request_processors": [
+            {
+              "neural_query_enricher": {
+                "description": "Names the model for queries that name none",
+                "default_model_id": "${{model}}"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "hybrid": {
+      "id": "create_search_pipeline",
+      "type": "create_search_pipeline",
+      "user_inputs": {
+        "pipeline_id": "${{create_search_pipeline.pipeline_id}}",
+        "configurations": {
+          "description": "Brings the scores of the parts of a hybrid search together",
+          "phase_results_processors": [
+            {
+              "normalization-processor": {
+                "normalization": {
+                  "technique": "${{normalization-processor.normalization.technique}}"
+                },
+                "combination": {
+                  "technique": "${{normalization-processor.combination.technique}}"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "rag": {
+      "id": "create_search_pipeline",
+      "type": "create_search_pipeline",
+      "previous_node_inputs": {
+        "register_model": "model_id"
+      },
+      "user_inputs": {
+        "pipeline_id": "${{create_search_pipeline.pipeline_id}}",
+        "configurations": {
+          "response_processors": [
+            {
+              "retrieval_augmented_generation": {
+                "model_id": "${{register_model.model_id}}",
+                "tag": "${{create_search_pipeline.retrieval_augmented_generation.tag}}",
+                "description": "${{create_search_pipeline.retrieval_augmented_generation.description}}",
+                "context_field_list": "${{create_search_pipeline.retrieval_augmented_generation.context_field_list}}",
+                "system_prompt": "${{create_search_pipeline.retrieval_augmented_generation.system_prompt}}",
+                "user_instructions": "${{create_search_pipeline.retrieval_augmented_generation.user_instructions}}"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "reindex": {
+      "id": "reindex",
+      "type": "reindex",
+      "previous_node_inputs": {
+        "create_index": "index_name"
+      },
+      "user_inputs": {
+        "source_index": "${{reindex.source_index}}",
+        "destination_index": "${{create_index.name}}",
+        "refresh": false,
+        "requests_per_second": "${{reindex.requests_per_second}}",
+        "slices": "${{reindex.slices}}"
+      }
+    }
+  },
+  "defaults": {
+    "openai_embedding": {
+      "create_connector.name": "OpenAI-embedding-connector",
+      "create_connector.description": "Connector to public OpenAI model",
+      "create_connector.protocol": "http",
+      "create_connector.endpoint": "api.openai.com",
+      "create_connector.model": "text-embedding-ada-002",
+      "create_connector.actions.url": "https://api.openai.com/v1/embeddings",
+      "create_connector.actions.request_body": "{ \"input\": ${parameters.input}, \"model\": \"${parameters.model}\" }",
+      "create_connector.actions.pre_process_function": "connector.pre_process.openai.embedding",
+      "create_connector.actions.post_process_function": "connector.post_process.openai.embedding",
+      "register_remote_model.name": "OpenAI embedding model",
+      "register_remote_model.description": "openai-embedding-model"
+    },
+    "openai_chat": {
+      "create_connector.name": "OpenAI Chat Connector",
+      "create_connector.description": "Connector to public OpenAI model",
+      "create_connector.protocol": "http",
+      "create_connector.endpoint": "api.openai.com",
+      "create_connector.model": "gpt-3.5-turbo",
+      "create_connector.actions.url": "https://${parameters.endpoint}/v1/chat/completions",
+      "create_connector.actions.request_body": "{ \"model\": \"${parameters.model}\", \"messages\": ${parameters.messages} }",
+      "register_remote_model.name": "OpenAI chat model",
+      "register_remote_model.description": "openai-chat-model"
+    },
+    "cohere_embedding": {
+      "create_connector.name": "cohere-embedding-connector",
+      "create_connector.description": "The connector to Cohere's public embed API",
+      "create_connector.protocol": "http",
+      "create_connector.model": "embed-english-v3.0",
+      "create_connector.input_type": "search_document",
+      "create_connector.truncate": "END",
+      "create_connector.actions.url": "https://api.cohere.ai/v1/embed",
+      "create_connector.actions.request_body": "{ \"texts\": ${parameters.texts}, \"truncate\": \"${parameters.truncate}\", \"model\": \"${parameters.model}\", \"input_type\": \"${parameters.input_type}\" }",
+      "create_connector.actions.pre_process_function": "connector.pre_process.cohere.embedding",
+      "create_connector.actions.post_process_function": "connector.post_process.cohere.embedding",
+      "register_remote_model.name": "Cohere english embed model",
+      "register_remote_model.description": "cohere-embedding-model"
+    },
+    "cohere_chat": {
+      "create_connector.name": "Cohere Chat Model",
+      "create_connector.description": "The connector to Cohere's public chat API",
+      "create_connector.protocol": "http",
+      "create_connector.endpoint": "api.cohere.ai",
+      "create_connector.model": "command",
+      "create_connector.actions.url": "https://api.cohere.ai/v1/chat",
+      "create_connector.actions.request_body": "{ \"message\": \"${parameters.message}\", \"model\": \"${parameters.model}\" }",
+      "register_remote_model.name": "Cohere chat model",
+      "register_remote_model.description": "cohere-chat-model"
+    },
+    "titan": {
+      "create_connector.name": "Amazon Bedrock Connector: embedding",
+      "create_connector.description": "The connector to bedrock Titan embedding model",
+      "create_connector.protocol": "aws_sigv4",
+      "create_connector.region": "us-east-1",
+      "create_connector.actions.url": "https://bedrock-runtime.${parameters.region}.amazonaws.com/model/amazon.titan-embed-text-v1/invoke",
+      "create_connector.actions.request_body": "{ \"inputText\": \"${parameters.inputText}\" }",
+      "create_connector.actions.pre_process_function": "connector.pre_process.bedrock.embedding",
+      "create_connector.actions.post_process_function": "connector.post_process.bedrock.embedding",
+      "register_remote_model.name": "Bedrock embedding model",
+      "register_remote_model.description": "bedrock-embedding-model"
+    },
+    "titan_images": {
+      "create_connector.name": "Amazon Bedrock Connector: multi-modal embedding",
+      "create_connector.description": "The connector to bedrock Titan multi-modal embedding model",
+      "create_connector.protocol": "aws_sigv4",
+      "create_connector.region": "us-east-1",
+      "create_connector.actions.url": "https://bedrock-runtime.${parameters.region}.amazonaws.com/model/amazon.titan-embed-image-v1/invoke",
+      "create_connector.actions.request_body": "{ \"inputText\": \"${parameters.inputText:-null}\", \"inputImage\": \"${parameters.inputImage:-null}\" }",
+      "create_connector.actions.pre_process_function": "connector.pre_process.bedrock.multimodal_embedding",
+      "create_connector.actions.post_process_function": "connector.post_process.bedrock.embedding",
+      "register_remote_model.name": "Bedrock multi-modal embedding model",
+      "register_remote_model.description": "bedrock-multi-modal-embedding-model"
+    },
+    "local": {
+      "register_local_pretrained_model.name": "huggingface/sentence-transformers/paraphrase-MiniLM-L3-v2",
+      "register_local_pretrained_model.description": "This is a sentence transformer model",
+      "register_local_pretrained_model.model_format": "TORCH_SCRIPT",
+      "register_local_pretrained_model.version": "1.0.2",
+      "text_embedding.field_map.output.dimension": "384"
+    },
+    "sparse": {
+      "register_local_sparse_encoding_model.name": "amazon/neural-sparse/opensearch-neural-sparse-encoding-v1",
+      "register_local_sparse_encoding_model.description": "This is a neural sparse encoding model",
+      "register_local_sparse_encoding_model.model_format": "TORCH_SCRIPT",
+      "register_local_sparse_encoding_model.version": "1.0.1",
+      "create_ingest_pipeline.pipeline_id": "nlp-ingest-pipeline-sparse",
+      "create_ingest_pipeline.description": "A sparse encoding ingest pipeline",
+      "create_ingest_pipeline.text_embedding.field_map.input": "passage_text",
+      "create_ingest_pipeline.text_embedding.field_map.output": "passage_embedding",
+      "create_index.name": "my-nlp-index"
+    },
+    "vectors": {
+      "create_ingest_pipeline.pipeline_id": "nlp-ingest-pipeline",
+      "create_ingest_pipeline.description": "A text embedding pipeline",
+      "text_embedding.field_map.input": "passage_text",
+      "text_embedding.field_map.output": "passage_embedding",
+      "text_embedding.field_map.output.dimension": "1024",
+      "create_index.name": "my-nlp-index",
+      "create_index.settings.number_of_shards": "2",
+      "create_index.mappings.method.engine": "lucene",
+      "create_index.mappings.method.space_type": "l2",
+      "create_index.mappings.method.name": "hnsw"
+    },
+    "enricher": {
+      "create_search_pipeline.pipeline_id": "default_model_pipeline"
+    },
+    "hybrid": {
+      "create_search_pipeline.pipeline_id": "nlp-search-pipeline",
+      "normalization-processor.normalization.technique": "min_max",
+      "normalization-processor.combination.technique": "arithmetic_mean"
+    },
+    "rag": {
+      "create_search_pipeline.pipeline_id": "rag-pipeline",
+      "create_search_pipeline.retrieval_augmented_generation.tag": "openai_pipeline_demo",
+      "create_search_pipeline.retrieval_augmented_generation.description": "Demo pipeline using a Cohere chat model",
+      "create_search_pipeline.retrieval_augmented_generation.context_field_list": "[\"text\"]",
+      "create_search_pipeline.retrieval_augmented_generation.system_prompt": "You are a helpful assistant",
+      "create_search_pipeline.retrieval_augmented_generation.user_instructions": "Generate a concise and informative answer in less than 100 words for the given question"
+    },
+    "reindex": {
+      "reindex.requests_per_second": "-1",
+      "reindex.slices": "1"
+    }
+  },
+  "cases": {
+    "open_ai_embedding_model_deploy": {
+      "name": "open_ai_embedding_model_deploy",
+      "description": "Deploying an OpenAI embedding model",
+      "says": "",
+      "steps": [
+        "connector",
+        "register"
+      ],
+      "defaults": [
+        "openai_embedding"
+      ],
+      "fixed": {
+        "authorization": "Bearer ${credential.key}"
+      },
+      "required": [
+        "create_connector.credential.key"
+      ]
+    },
+    "cohere_embedding_model_deploy": {
+      "name": "cohere_embedding_model_deploy",
+      "description": "Deploying a Cohere embedding model",
+      "says": "",
+      "steps": [
+        "connector",
+        "register"
+      ],
+      "defaults": [
+        "cohere_embedding"
+      ],
+      "fixed": {
+        "authorization": "Bearer ${credential.key}"
+      },
+      "required": [
+        "create_connector.credential.key"
+      ]
+    },
+    "bedrock_titan_embedding_model_deploy": {
+      "name": "bedrock_titan_embedding_model_deploy",
+      "description": "Deploying Amazon Bedrock Titan embedding model",
+      "says": "",
+      "steps": [
+        "connector",
+        "register"
+      ],
+      "defaults": [
+        "titan"
+      ],
+      "fixed": {
+        "service": "bedrock"
+      },
+      "required": [
+        "create_connector.credential.access_key",
+        "create_connector.credential.secret_key",
+        "create_connector.credential.session_token"
+      ]
+    },
+    "bedrock_titan_multimodal_model_deploy": {
+      "name": "bedrock_titan_multimodal_model_deploy",
+      "description": "Deploying Amazon Bedrock Titan multimodal embedding model",
+      "says": "",
+      "steps": [
+        "connector",
+        "register"
+      ],
+      "defaults": [
+        "titan_images"
+      ],
+      "fixed": {
+        "service": "bedrock"
+      },
+      "required": [
+        "create_connector.credential.access_key",
+        "create_connector.credential.secret_key",
+        "create_connector.credential.session_token"
+      ]
+    },
+    "cohere_chat_model_deploy": {
+      "name": "cohere_chat_model_deploy",
+      "description": "Deploying a Cohere chat model",
+      "says": "",
+      "steps": [
+        "connector",
+        "register"
+      ],
+      "defaults": [
+        "cohere_chat"
+      ],
+      "fixed": {
+        "authorization": "Bearer ${credential.key}"
+      },
+      "required": [
+        "create_connector.credential.key"
+      ]
+    },
+    "openai_chat_model_deploy": {
+      "name": "openai_chat_model_deploy",
+      "description": "Deploying an OpenAI chat model",
+      "says": "",
+      "steps": [
+        "connector",
+        "register"
+      ],
+      "defaults": [
+        "openai_chat"
+      ],
+      "fixed": {
+        "authorization": "Bearer ${credential.key}"
+      },
+      "required": [
+        "create_connector.credential.key"
+      ]
+    },
+    "local_neural_sparse_search_bi_encoder": {
+      "name": "local_neural_sparse_search_bi_encoder",
+      "description": "Setting up neural sparse search with pretrained local model",
+      "says": "",
+      "steps": [
+        "sparse",
+        "sparse_ingest",
+        "sparse_index"
+      ],
+      "defaults": [
+        "sparse"
+      ],
+      "fixed": {},
+      "required": []
+    },
+    "semantic_search": {
+      "name": "semantic_search",
+      "description": "Setting up semantic search, ingest pipeline and index",
+      "says": "SEMANTIC_SEARCH",
+      "steps": [
+        "ingest",
+        "index"
+      ],
+      "defaults": [
+        "vectors"
+      ],
+      "fixed": {
+        "model": "${{create_ingest_pipeline.model_id}}"
+      },
+      "required": [
+        "create_ingest_pipeline.model_id"
+      ]
+    },
+    "semantic_search_with_query_enricher": {
+      "name": "semantic_search",
+      "description": "Setting up semantic search, ingest pipeline and index",
+      "says": "SEMANTIC_SEARCH",
+      "steps": [
+        "ingest",
+        "enricher",
+        "index"
+      ],
+      "defaults": [
+        "vectors",
+        "enricher"
+      ],
+      "fixed": {
+        "model": "${{create_ingest_pipeline.model_id}}"
+      },
+      "required": [
+        "create_ingest_pipeline.model_id"
+      ]
+    },
+    "semantic_search_with_cohere_embedding": {
+      "name": "semantic search with cohere embedding",
+      "description": "Setting up semantic search, with a Cohere embedding model",
+      "says": "SEMANTIC_SEARCH",
+      "steps": [
+        "connector",
+        "register",
+        "ingest",
+        "index"
+      ],
+      "defaults": [
+        "cohere_embedding",
+        "vectors"
+      ],
+      "fixed": {
+        "authorization": "Bearer ${credential.key}",
+        "model": "${{register_model.model_id}}"
+      },
+      "required": [
+        "create_connector.credential.key"
+      ]
+    },
+    "semantic_search_with_cohere_embedding_query_enricher": {
+      "name": "semantic search with cohere embedding",
+      "description": "Setting up semantic search, with a Cohere embedding model",
+      "says": "SEMANTIC_SEARCH",
+      "steps": [
+        "connector",
+        "register",
+        "ingest",
+        "enricher",
+        "index"
+      ],
+      "defaults": [
+        "cohere_embedding",
+        "vectors",
+        "enricher"
+      ],
+      "fixed": {
+        "authorization": "Bearer ${credential.key}",
+        "model": "${{register_model.model_id}}"
+      },
+      "required": [
+        "create_connector.credential.key"
+      ]
+    },
+    "semantic_search_with_local_model": {
+      "name": "semantic search with local pretrained model",
+      "description": "Setting up semantic search, with a local pretrained embedding model",
+      "says": "SEMANTIC_SEARCH",
+      "steps": [
+        "local",
+        "ingest",
+        "index"
+      ],
+      "defaults": [
+        "vectors",
+        "local"
+      ],
+      "fixed": {
+        "model": "${{register_local_pretrained_model.model_id}}"
+      },
+      "required": []
+    },
+    "semantic_search_with_reindex": {
+      "name": "semantic search with cohere embedding",
+      "description": "Setting up semantic search, with a Cohere embedding model",
+      "says": "SEMANTIC_SEARCH",
+      "steps": [
+        "connector",
+        "register",
+        "ingest",
+        "index",
+        "reindex"
+      ],
+      "defaults": [
+        "cohere_embedding",
+        "vectors",
+        "reindex"
+      ],
+      "fixed": {
+        "authorization": "Bearer ${credential.key}",
+        "model": "${{register_model.model_id}}"
+      },
+      "required": [
+        "create_connector.credential.key",
+        "reindex.source_index"
+      ]
+    },
+    "hybrid_search": {
+      "name": "hybrid-search",
+      "description": "Setting up hybrid search, ingest pipeline and index",
+      "says": "HYBRID_SEARCH",
+      "steps": [
+        "ingest",
+        "hybrid",
+        "index"
+      ],
+      "defaults": [
+        "vectors",
+        "hybrid"
+      ],
+      "fixed": {
+        "model": "${{create_ingest_pipeline.model_id}}"
+      },
+      "required": [
+        "create_ingest_pipeline.model_id"
+      ]
+    },
+    "hybrid_search_with_local_model": {
+      "name": "hybrid-search",
+      "description": "Setting up hybrid search, ingest pipeline and index",
+      "says": "HYBRID_SEARCH",
+      "steps": [
+        "local",
+        "ingest",
+        "hybrid",
+        "index"
+      ],
+      "defaults": [
+        "vectors",
+        "local",
+        "hybrid"
+      ],
+      "fixed": {
+        "model": "${{register_local_pretrained_model.model_id}}"
+      },
+      "required": []
+    },
+    "conversational_search_with_llm_deploy": {
+      "name": "deploy-cohere-chat-model",
+      "description": "A template to deploy a Cohere chat model",
+      "says": "CONVERSATION_SEARCH",
+      "steps": [
+        "connector",
+        "register",
+        "rag"
+      ],
+      "defaults": [
+        "cohere_chat",
+        "rag"
+      ],
+      "fixed": {
+        "authorization": "Bearer ${credential.key}"
+      },
+      "required": [
+        "create_connector.credential.key"
+      ]
+    }
+  }
+}

@@ -1,5 +1,5 @@
 //! Agents (ADR 0351): `_plugins/_ml/agents` and `_plugins/_ml/tools`, as the ML Commons plugin of OpenSearch answers them.
-//! What agents do is `edgewit-agents`; here are the API ([`api`], [`execute`], [`list`]), a run of an agent ([`run`], [`plan`]) with
+//! What agents do is `edgewit-agents`; here are the API ([`api`], [`execute`], [`list`]), a run of an agent ([`run`], [`plan`]) also bit by bit ([`stream`]), with
 //! its tools ([`tools`]) and what it keeps of the conversation ([`talk`]), and the MCP server, which lends the tools to other
 //! programs ([`server`]). Everything that an agent asks goes through the API of the node with the rights of whoever runs it.
 
@@ -9,6 +9,7 @@ pub mod list;
 mod plan;
 mod run;
 pub mod server;
+pub mod stream;
 mod talk;
 mod tools;
 
@@ -33,6 +34,7 @@ pub(super) fn routes() -> OpenApiRouter<AppState> {
             routes!(api::get, api::update, api::delete),
         ))
         .routes(documented(&[Method::POST], routes!(execute::agent)))
+        .routes(documented(&[Method::POST], routes!(stream::agent)))
         .routes(documented(&[Method::POST], routes!(execute::tool)))
         .routes(documented(&[Method::GET], routes!(list::all)))
         .routes(documented(&[Method::GET], routes!(list::one)))
@@ -48,7 +50,8 @@ pub(super) fn routes() -> OpenApiRouter<AppState> {
 
 /// Whether a request for `path` runs an agent, which does everything with the rights of its caller.
 pub(crate) fn is_run(path: &str) -> bool {
-    path.starts_with("/_plugins/_ml/agents/") && path.ends_with("/_execute")
+    path.starts_with("/_plugins/_ml/agents/")
+        && (path.ends_with("/_execute") || path.ends_with("/_execute/stream"))
 }
 
 /// Refuses a request while the cluster has no agents.
@@ -56,16 +59,7 @@ fn check_on(node: &Node) -> Result<(), Refusal> {
     if node.settings.is_on(settings::AGENTS) {
         return Ok(());
     }
-    Err(Refusal {
-        kind: "illegal_state_exception",
-        ..Refusal::status(
-            500,
-            format!(
-                "Agent Framework is currently disabled. To enable it, update the setting \"{}\" to true.",
-                settings::AGENTS
-            ),
-        )
-    })
+    Err(settings::disabled("Agent Framework", settings::AGENTS))
 }
 
 impl From<OpenSearchError> for Fault {

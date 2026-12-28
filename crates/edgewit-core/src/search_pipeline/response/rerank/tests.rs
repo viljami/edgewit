@@ -26,6 +26,7 @@ fn after(options: &Value, answer: &mut Value, models: &mut Models) -> Result<(),
         state: &State::default(),
         search: search.as_object().unwrap(),
         models,
+        used: &mut Vec::new(),
     };
     let ran = parsed(options).unwrap().run(answer, &mut context);
     ran.map_err(|error| error.reason)

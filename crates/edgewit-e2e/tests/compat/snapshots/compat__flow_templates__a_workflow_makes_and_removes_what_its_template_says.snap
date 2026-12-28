@@ -1,0 +1,242 @@
+---
+source: crates/edgewit-e2e/tests/compat/flow_templates.rs
+expression: shown
+---
+[
+  [
+    "POST FLOW",
+    201,
+    {
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "GET FLOW/ID",
+    200,
+    {
+      "description": "d",
+      "name": "t",
+      "use_case": "",
+      "workflows": {
+        "provision": {
+          "edges": [
+            {
+              "dest": "p",
+              "source": "i"
+            }
+          ],
+          "nodes": [
+            {
+              "id": "i",
+              "previous_node_inputs": {},
+              "type": "create_index",
+              "user_inputs": {
+                "configurations": "{\"settings\":{\"index\":{\"number_of_replicas\":0,\"number_of_shards\":1}}}",
+                "index_name": "NAME"
+              }
+            },
+            {
+              "id": "p",
+              "previous_node_inputs": {
+                "i": "index_name"
+              },
+              "type": "create_ingest_pipeline",
+              "user_inputs": {
+                "configurations": "{\"processors\":[{\"set\":{\"field\":\"from\",\"value\":\"${{ i.index_name }}\"}}]}",
+                "pipeline_id": "NAME"
+              }
+            }
+          ],
+          "user_params": {}
+        }
+      }
+    }
+  ],
+  [
+    "GET FLOW/ID/_status",
+    200,
+    {
+      "state": "NOT_STARTED",
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "POST FLOW/ID/_provision?wait_for_completion_timeout=20s",
+    202,
+    {
+      "resources_created": [
+        {
+          "resource_id": "NAME",
+          "resource_type": "index_name",
+          "workflow_step_id": "i",
+          "workflow_step_name": "create_index"
+        },
+        {
+          "resource_id": "NAME",
+          "resource_type": "pipeline_id",
+          "workflow_step_id": "p",
+          "workflow_step_name": "create_ingest_pipeline"
+        }
+      ],
+      "state": "COMPLETED",
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "GET FLOW/ID/_status?all=true",
+    200,
+    {
+      "provisioning_progress": "DONE",
+      "resources_created": [
+        {
+          "resource_id": "NAME",
+          "resource_type": "index_name",
+          "workflow_step_id": "i",
+          "workflow_step_name": "create_index"
+        },
+        {
+          "resource_id": "NAME",
+          "resource_type": "pipeline_id",
+          "workflow_step_id": "p",
+          "workflow_step_name": "create_ingest_pipeline"
+        }
+      ],
+      "state": "COMPLETED",
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "GET /_ingest/pipeline/NAME",
+    200,
+    {
+      "NAME": {
+        "processors": [
+          {
+            "set": {
+              "field": "from",
+              "value": "NAME"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  [
+    "POST FLOW/ID/_provision",
+    400,
+    {
+      "error": "The workflow provisioning state is DONE and can not be provisioned unless its state is NOT_STARTED: ID. Deprovision the workflow to reset the state."
+    }
+  ],
+  [
+    "PUT FLOW/ID",
+    400,
+    {
+      "error": "The template can not be updated unless its provisioning state is NOT_STARTED: ID. Deprovision the workflow to reset the state."
+    }
+  ],
+  [
+    "PUT FLOW/ID?reprovision=true",
+    400,
+    {
+      "error": "Template does not contain any modifications"
+    }
+  ],
+  [
+    "PUT FLOW/ID?reprovision=true&wait_for_completion_timeout=20s",
+    202,
+    {
+      "resources_created": [
+        {
+          "resource_id": "NAME",
+          "resource_type": "index_name",
+          "workflow_step_id": "i",
+          "workflow_step_name": "create_index"
+        },
+        {
+          "resource_id": "NAME",
+          "resource_type": "pipeline_id",
+          "workflow_step_id": "p",
+          "workflow_step_name": "create_ingest_pipeline"
+        }
+      ],
+      "state": "COMPLETED",
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "GET /NAME/_settings/index.number_of_replicas",
+    200,
+    {
+      "NAME": {
+        "settings": {
+          "index": {
+            "number_of_replicas": "1"
+          }
+        }
+      }
+    }
+  ],
+  [
+    "PUT FLOW/ID?update_fields=true",
+    201,
+    {
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "POST FLOW/ID/_deprovision?allow_delete=NAME",
+    200,
+    {
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "GET /NAME",
+    404,
+    null
+  ],
+  [
+    "GET FLOW/ID/_status?all=true",
+    200,
+    {
+      "provisioning_progress": "NOT_STARTED",
+      "state": "NOT_STARTED",
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "DELETE FLOW/ID",
+    200,
+    {
+      "_id": "ID",
+      "_index": ".plugins-flow-framework-templates",
+      "forced_refresh": true,
+      "result": "deleted"
+    }
+  ],
+  [
+    "GET FLOW/ID",
+    404,
+    {
+      "error": "Failed to retrieve template (ID) from global context."
+    }
+  ],
+  [
+    "GET FLOW/ID/_status",
+    404,
+    {
+      "error": "Fail to find workflow status of ID"
+    }
+  ],
+  [
+    "DELETE FLOW/ID",
+    200,
+    {
+      "_id": "ID",
+      "_index": ".plugins-flow-framework-templates",
+      "forced_refresh": true,
+      "result": "not_found"
+    }
+  ]
+]

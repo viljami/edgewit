@@ -10,6 +10,7 @@ pub mod find;
 mod learn;
 pub mod memories;
 pub mod retention;
+pub mod sessions;
 
 use std::sync::Arc;
 
@@ -59,6 +60,7 @@ pub(super) fn routes() -> OpenApiRouter<AppState> {
             routes!(api::get, api::update, api::delete),
         ))
         .routes(documented(&[Method::POST], routes!(memories::add)))
+        .routes(documented(&[Method::POST], routes!(sessions::create)))
         .routes(documented(
             &ONE,
             routes!(memories::get, memories::update, memories::delete),
@@ -198,7 +200,7 @@ impl Containers {
             roles: caller.roles().iter().cloned().collect(),
         });
         Ok(Self {
-            api: node.api.with_neural(api),
+            api: internal::with_neural(&node, api),
             node,
             own,
             user,
@@ -207,7 +209,7 @@ impl Containers {
 
     /// All of them, for the node itself.
     fn of_node(node: &Arc<Node>) -> Result<Self, Failed> {
-        let api = node.api.with_neural(node.api.get()?);
+        let api = internal::with_neural(node, node.api.get()?);
         Ok(Self {
             node: Arc::clone(node),
             own: (api.clone(), Extensions::new()),

@@ -32,7 +32,7 @@ pub use escape::{percent_decode, rewritten, routing};
 pub(crate) use manager::{changing, changing_state};
 pub(super) use manager::{metadata, metadata_now};
 use plugin::classify_plugin;
-pub use sum::sum_into;
+pub use sum::{fill, sum_into};
 
 /// The transport path a forwarded request is sent to, followed by its own path.
 pub const FORWARD: &str = "/_cluster_internal/forward";

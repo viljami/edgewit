@@ -905,9 +905,11 @@ dependencies = [
  "edgewit-detector",
  "edgewit-encoder",
  "edgewit-find",
+ "edgewit-flow",
  "edgewit-ltr",
  "edgewit-metrics",
  "edgewit-ml",
+ "edgewit-neural-stats",
  "edgewit-notifications",
  "edgewit-objectstore",
  "edgewit-relevance",
@@ -1030,6 +1032,7 @@ dependencies = [
  "edgewit-hunspell",
  "edgewit-ltr",
  "edgewit-ml",
+ "edgewit-neural-stats",
  "edgewit-testkit-mmdb",
  "edgewit-wordpiece",
  "encoding_rs",
@@ -1124,6 +1127,17 @@ name = "edgewit-find"
 version = "25.11.1"
 dependencies = [
  "rstest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "edgewit-flow"
+version = "25.11.1"
+dependencies = [
+ "edgewit-find",
+ "rstest",
+ "serde",
  "serde_json",
 ]
 
@@ -1171,8 +1185,17 @@ dependencies = [
 name = "edgewit-ml"
 version = "25.11.1"
 dependencies = [
+ "edgewit-find",
  "rstest",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "edgewit-neural-stats"
+version = "25.11.1"
+dependencies = [
+ "rstest",
  "serde_json",
 ]
 

@@ -52,7 +52,10 @@ mod learning_to_rank;
 mod maintenance;
 mod metrics;
 mod ml;
+mod ml_limits;
+mod ml_uploads;
 mod narrowing;
+mod neural_stats;
 mod next_copy;
 mod nodes;
 mod notifications;
@@ -100,6 +103,7 @@ mod transport;
 mod vector_models;
 mod weighted;
 mod whole_results;
+mod workflows;
 mod workload;
 
 use std::{

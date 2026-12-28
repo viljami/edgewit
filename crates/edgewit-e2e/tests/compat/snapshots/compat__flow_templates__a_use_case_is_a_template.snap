@@ -1,0 +1,53 @@
+---
+source: crates/edgewit-e2e/tests/compat/flow_templates.rs
+expression: all.remove(1)
+---
+[
+  "GET FLOW/ID",
+  200,
+  {
+    "description": "Setting up semantic search, ingest pipeline and index",
+    "name": "semantic_search",
+    "use_case": "SEMANTIC_SEARCH",
+    "version": {
+      "compatibility": [
+        "2.12.0",
+        "3.0.0"
+      ],
+      "template": "1.0.0"
+    },
+    "workflows": {
+      "provision": {
+        "edges": [
+          {
+            "dest": "create_index",
+            "source": "create_ingest_pipeline"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "create_ingest_pipeline",
+            "previous_node_inputs": {},
+            "type": "create_ingest_pipeline",
+            "user_inputs": {
+              "configurations": "{\"description\":\"A text embedding pipeline\",\"processors\":[{\"text_embedding\":{\"field_map\":{\"passage_text\":\"passage_embedding\"},\"model_id\":\"m\"}}]}",
+              "pipeline_id": "nlp-ingest-pipeline"
+            }
+          },
+          {
+            "id": "create_index",
+            "previous_node_inputs": {
+              "create_ingest_pipeline": "pipeline_id"
+            },
+            "type": "create_index",
+            "user_inputs": {
+              "configurations": "{\"mappings\":{\"properties\":{\"passage_embedding\":{\"dimension\":\"1024\",\"method\":{\"engine\":\"lucene\",\"name\":\"hnsw\",\"parameters\":{},\"space_type\":\"l2\"},\"type\":\"knn_vector\"},\"passage_text\":{\"type\":\"text\"}}},\"settings\":{\"default_pipeline\":\"nlp-ingest-pipeline\",\"index.knn\":true,\"number_of_shards\":\"2\"}}",
+              "index_name": "NAME"
+            }
+          }
+        ],
+        "user_params": {}
+      }
+    }
+  }
+]

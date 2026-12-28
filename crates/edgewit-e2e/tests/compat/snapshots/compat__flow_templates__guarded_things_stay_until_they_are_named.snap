@@ -1,0 +1,69 @@
+---
+source: crates/edgewit-e2e/tests/compat/flow_templates.rs
+expression: all
+---
+[
+  [
+    "POST FLOW?provision=true&wait_for_completion_timeout=20s",
+    202,
+    {
+      "resources_created": [
+        {
+          "resource_id": "NAME",
+          "resource_type": "index_name",
+          "workflow_step_id": "i",
+          "workflow_step_name": "create_index"
+        }
+      ],
+      "state": "COMPLETED",
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "DELETE FLOW/ID",
+    200,
+    {
+      "_id": "ID",
+      "_index": ".plugins-flow-framework-templates",
+      "forced_refresh": true,
+      "result": "deleted"
+    }
+  ],
+  [
+    "GET FLOW/ID/_status",
+    200,
+    {
+      "resources_created": [
+        {
+          "resource_id": "NAME",
+          "resource_type": "index_name",
+          "workflow_step_id": "i",
+          "workflow_step_name": "create_index"
+        }
+      ],
+      "state": "COMPLETED",
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "POST FLOW/ID/_deprovision",
+    403,
+    {
+      "error": "These resources require the allow_delete parameter to deprovision: [index_name NAME]."
+    }
+  ],
+  [
+    "POST FLOW/ID/_deprovision?allow_delete=NAME",
+    200,
+    {
+      "workflow_id": "ID"
+    }
+  ],
+  [
+    "GET FLOW/ID/_status",
+    404,
+    {
+      "error": "Fail to find workflow status of ID"
+    }
+  ]
+]

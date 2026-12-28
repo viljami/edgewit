@@ -48,6 +48,7 @@ fn a_failure_is_ignored_when_the_processor_says_so() {
             state: &State::default(),
             search: &Map::new(),
             models: &mut Models::default(),
+            used: &mut Vec::new(),
         };
         let waits = pipeline.after(&mut answer, &mut context, 0)?;
         assert_eq!(waits, None);
@@ -74,6 +75,7 @@ fn an_answer_waits_at_the_processor_that_asks_a_model_and_goes_on_there() {
         state: &State::default(),
         search: search.as_object().unwrap(),
         models: &mut Models::default(),
+        used: &mut Vec::new(),
     };
     let mut answer = json!({"hits": {"hits": [{"_id": "1", "_source": {"a": "x"}}]}});
     let waits = pipeline.after(&mut answer, &mut context, 0).unwrap();

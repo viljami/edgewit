@@ -1,10 +1,13 @@
 //! Everything that is kept: connectors, models, groups, agents and tasks, and the rules between them.
 
 mod agents;
+pub mod controllers;
 pub mod local;
 mod served;
 mod tasks;
+mod uploads;
 
+use edgewit_find::table::{MAX, Table};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -12,12 +15,12 @@ use crate::{
     Refusal,
     agent::Agent,
     connector::Connector,
+    controller::Controller,
     fields::{Fields, flag, list, object, text, written},
     group::Group,
     id,
     model::{Model, Registration, Source, State},
     served::Served,
-    table::{MAX, Table},
     task::Task,
 };
 
@@ -41,6 +44,7 @@ pub struct Registry {
     pub tasks: Table<Task>,
     pub agents: Table<Agent>,
     pub served: Table<Served>,
+    pub controllers: Table<Controller>,
 }
 
 /// Where and when a change is made.
@@ -481,6 +485,7 @@ impl Registry {
                 "Model cannot be deleted in deploying or deployed state. Try undeploy model first then delete",
             ));
         }
+        self.controllers.entries.remove(id);
         Ok(self.models.remove(MODELS, id))
     }
 }

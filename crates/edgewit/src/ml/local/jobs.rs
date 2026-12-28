@@ -43,6 +43,16 @@ fn check_address(node: &Node, wanted: &Registration) -> Result<(), Refusal> {
     node.ml.local.address(&node.settings, false).check(url)
 }
 
+/// Refuses a model that this node cannot run.
+///
+/// # Errors
+///
+/// Its configuration asks for something that Edgewit does not have, or this node runs no models.
+pub fn check(node: &Node, wanted: &Registration) -> Result<(), Refusal> {
+    node.ml.local.check_on()?;
+    configured(wanted.config.as_ref()).map(drop)
+}
+
 /// Begins to register the model that `body` describes, and to deploy it afterwards with `deploy`.
 ///
 /// # Errors
@@ -54,8 +64,7 @@ pub async fn register(
     deploy: bool,
 ) -> Result<Value, OpenSearchError> {
     let wanted = Registration::read(body)?;
-    state.node.ml.local.check_on()?;
-    configured(wanted.config.as_ref())?;
+    check(&state.node, &wanted)?;
     check_address(&state.node, &wanted)?;
     let (wanted, task) = begin(state, move |registry, at| {
         let task = registry.accept(&wanted, at)?;
@@ -65,7 +74,10 @@ pub async fn register(
     let answer = begun(&task, false);
     let state = state.clone();
     tokio::spawn(async move {
+        let function = wanted.source.algorithm();
         let done = registered(&state, &task, wanted).await;
+        let counts = &state.node.ml.counts;
+        counts.count(function, None, "register", done.is_err());
         let id = ended(&state, &task, done).await;
         if let Some(id) = id.filter(|_| deploy)
             && let Err(err) = self::deploy(&state, id).await
@@ -183,7 +195,10 @@ async fn deployed(state: &AppState, task: &str, id: &str) -> Result<(), OpenSear
     let node = &state.node;
     let registry = store::read(state).await?;
     let model = registry.model(id)?;
-    node.ml.local.runner(node, id, model).await?;
+    let loaded = node.ml.local.runner(node, id, model).await;
+    let counts = &node.ml.counts;
+    counts.count(model.algorithm(), Some(id), "deploy", loaded.is_err());
+    loaded?;
     let (id, task) = (id.to_owned(), task.to_owned());
     store::change_later(state, move |registry, at| registry.deployed(&task, &id, at)).await
 }

@@ -79,7 +79,7 @@ impl Function {
 }
 
 /// How many bytes of a model OpenSearch keeps in one document, by which it counts them.
-const CHUNK: u64 = 10_000_000;
+pub const CHUNK: u64 = 10_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -95,6 +95,16 @@ impl Format {
             Self::Onnx => "onnx",
         }
     }
+}
+
+/// The number `name`.
+fn number<T: std::str::FromStr>(fields: &Fields, name: &str) -> Result<Option<T>, Refusal> {
+    let written = text(fields, name)?;
+    let number = written.map(|text| {
+        let number = text.parse();
+        number.map_err(|_| Refusal::bad(format!("[{name}] is no number that it can have: {text}")))
+    });
+    number.transpose()
 }
 
 /// The archive that a model is in.
@@ -115,6 +125,9 @@ pub struct Content {
     pub model_content_hash_value: Option<String>,
     #[serde(default)]
     pub model_content_size_in_bytes: u64,
+    /// How many chunks a client sends it in, when it has no address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_chunks: Option<u32>,
 }
 
 impl Content {
@@ -124,21 +137,7 @@ impl Content {
     ///
     /// It has no format or one that is not known, or is a pretrained model without a version.
     pub(crate) fn read(fields: &Fields, function: Function) -> Result<Self, Refusal> {
-        let named = text(fields, "model_format")?;
-        let format = match named.map(|name| name.to_uppercase()).as_deref() {
-            None => return Err(Refusal::bad("model format is null")),
-            Some("ONNX") => Format::Onnx,
-            Some("TORCH_SCRIPT") => Format::TorchScript,
-            Some(_) => return Err(Refusal::bad("Wrong model format")),
-        };
-        let content = Self {
-            function,
-            model_format: format,
-            version: text(fields, "version")?,
-            url: text(fields, "url")?,
-            model_content_hash_value: text(fields, "model_content_hash_value")?,
-            model_content_size_in_bytes: 0,
-        };
+        let content = Self::described(fields, function)?;
         let is_there = |name: &str| fields.get(name).is_some_and(|value| !value.is_null());
         if content.url.is_some() && !is_there("model_config") && function.needs_config() {
             return Err(Refusal::bad("model config is null"));
@@ -149,6 +148,50 @@ impl Content {
             ));
         }
         Ok(content)
+    }
+
+    /// The content for `function` that a client is going to send in chunks, as `fields` say.
+    ///
+    /// # Errors
+    ///
+    /// It has no format or one that is not known, no hash, no configuration or no number of chunks.
+    pub(crate) fn announced(fields: &Fields, function: Function) -> Result<Self, Refusal> {
+        let mut content = Self::described(fields, function)?;
+        content.url = None;
+        if content.model_content_hash_value.is_none() {
+            return Err(Refusal::bad("model content hash value is null"));
+        }
+        let is_there = |name: &str| fields.get(name).is_some_and(|value| !value.is_null());
+        if !is_there("model_config") && function.needs_config() {
+            return Err(Refusal::bad("model config is null"));
+        }
+        content.total_chunks = number(fields, "total_chunks")?;
+        if content.total_chunks.is_none() {
+            return Err(Refusal::bad("total chunks field is null"));
+        }
+        let size = number(fields, "model_content_size_in_bytes")?;
+        content.model_content_size_in_bytes = size.unwrap_or_default();
+        Ok(content)
+    }
+
+    /// What `fields` say of the content for `function`.
+    fn described(fields: &Fields, function: Function) -> Result<Self, Refusal> {
+        let named = text(fields, "model_format")?;
+        let format = match named.map(|name| name.to_uppercase()).as_deref() {
+            None => return Err(Refusal::bad("model format is null")),
+            Some("ONNX") => Format::Onnx,
+            Some("TORCH_SCRIPT") => Format::TorchScript,
+            Some(_) => return Err(Refusal::bad("Wrong model format")),
+        };
+        Ok(Self {
+            function,
+            model_format: format,
+            version: text(fields, "version")?,
+            url: text(fields, "url")?,
+            model_content_hash_value: text(fields, "model_content_hash_value")?,
+            model_content_size_in_bytes: 0,
+            total_chunks: None,
+        })
     }
 
     /// The directory of the pretrained model `name` in the `repository`, and the name of its archive there.
@@ -181,6 +224,8 @@ impl Content {
     /// Adds what the API shows of it to `shown`.
     pub(crate) fn show(&self, shown: &mut Map<String, Value>) {
         let size = self.model_content_size_in_bytes;
+        let chunks = self.total_chunks.map(u64::from);
+        let chunks = chunks.unwrap_or_else(|| size.div_ceil(CHUNK));
         shown.extend([
             ("algorithm".to_owned(), json!(self.function)),
             ("model_format".to_owned(), json!(self.model_format)),
@@ -189,7 +234,7 @@ impl Content {
                 "model_content_hash_value".to_owned(),
                 json!(self.model_content_hash_value),
             ),
-            ("total_chunks".to_owned(), json!(size.div_ceil(CHUNK))),
+            ("total_chunks".to_owned(), json!(chunks)),
         ]);
     }
 }

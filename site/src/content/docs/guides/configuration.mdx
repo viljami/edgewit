@@ -367,8 +367,12 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `plugins.ml_commons.connector.private_ip_enabled` | `false` | Whether models are called in private networks (22.0.0) |
 | `plugins.ml_commons.model_auto_deploy.enable` | `true` | Whether models over the network can be called without deploying them first (22.0.0) |
 | `plugins.ml_commons.allow_registering_model_via_url` | `false` | Whether [models of your own](../models-inside-edgewit/#on-a-machine-without-internet) can be registered (22.7.0) |
+| `plugins.ml_commons.allow_registering_model_via_local_file` | `false` | Whether clients can [send models in chunks](../models-inside-edgewit/#sent-by-a-client) (vNEXT) |
 | `plugins.ml_commons.trusted_url_regex` | any web address or file | The addresses that they may come from, as a regular expression (22.7.0) |
+| `plugins.ml_commons.controller_enabled` | `true` | Whether models can have [limits for each user](../models/#limit-the-calls) (vNEXT) |
+| `plugins.ml_commons.stream_enabled` | `false` | Whether models and agents [answer bit by bit](../models/#read-the-answer-while-it-is-written) (vNEXT) |
 | `plugins.ml_commons.agent_framework_enabled` | `true` | Whether there are [agents](../agents/) and their tools (23.5.0) |
+| `plugins.neural_search.stats_enabled` | `false` | Whether nodes [count how often neural search is used](../semantic-search/#how-often-it-is-used) (vNEXT) |
 | `plugins.ml_commons.agentic_memory_enabled` | `true` | Whether there are [containers for the memory of agents](../agent-memory/) (23.5.0) |
 | `plugins.ml_commons.memory.retention_enabled` | `false` | Whether [memories run out](../agent-memory/#memories-that-run-out) (23.7.0) |
 | `plugins.ml_commons.memory.retention_job_interval_hours`, `….retention_job_throttle_seconds` | `24`, `5` | The hours between two runs, 1 to 168, and the seconds that a run rests after each container that lost something, 1 to 60 (23.7.0) |
@@ -377,6 +381,9 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `plugins.ml_commons.mcp_server_enabled` | `false` | Whether there is an [MCP server](../mcp-server/) (23.5.0) |
 | `plugins.ml_commons.memory_feature_enabled`, `plugins.ml_commons.rag_pipeline_feature_enabled` | `true` | Whether there are [conversations, and answers from documents](../answers-from-documents/) (23.5.0) |
 | `plugins.ml_commons.remote_inference.enabled` | `true` | Whether models are called at all (22.0.0) |
+| `plugins.flow_framework.enabled` | `true` | Whether [templates set things up](../set-up-in-one-go/) (vNEXT) |
+| `plugins.flow_framework.max_workflows` | `1000` | How many templates there can be, at most 10000 (vNEXT) |
+| `plugins.flow_framework.max_workflow_steps` | `50` | How many steps each may have, at most 500 (vNEXT) |
 | `cluster.remote.<alias>.*` | none | Remote clusters for [cross-cluster search and replication](../remote-clusters/) |
 
 Any other setting is refused with a 400. So is `indices.recovery.max_bytes_per_sec`: a shard's writes wait while its

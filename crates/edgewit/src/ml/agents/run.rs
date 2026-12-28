@@ -28,7 +28,18 @@ use serde_json::{Map, Value, json};
 
 use super::talk::Talk;
 use crate::{
-    internal, ml::store, node::Node, security::audit::now_millis, sm_jobs::encode, state::AppState,
+    error::OpenSearchError,
+    internal,
+    ml::{
+        asked::allowed,
+        limits::Asking,
+        store,
+        stream::{self, Listener},
+    },
+    node::Node,
+    security::audit::now_millis,
+    sm_jobs::encode,
+    state::AppState,
 };
 
 /// How deep agents may run other agents.
@@ -38,6 +49,9 @@ const DATE: &str = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
 /// What the steps of the model are kept as.
 const LLM: &str = "LLM";
+
+/// What a caller needs to have a model of an agent called that answers bit by bit.
+const STREAM: &str = "cluster:admin/opensearch/ml/predict/stream";
 
 /// Runs agents for one caller.
 #[derive(Clone)]
@@ -56,6 +70,8 @@ pub(super) struct Asked {
     pub params: Params,
     pub talk: Option<Talk>,
     pub depth: u32,
+    /// Who hears the answer as it is written, if anybody does.
+    pub listener: Option<Listener>,
 }
 
 impl Asked {
@@ -130,6 +146,25 @@ impl Run {
         }
     }
 
+    /// What the model `id` answers to `params`, which `listener` hears as it comes.
+    async fn said(
+        &self,
+        id: &str,
+        params: &Params,
+        listener: &Listener,
+    ) -> Result<Map<String, Value>, Fault> {
+        let caller = self.caller.as_deref();
+        allowed(caller, STREAM).map_err(OpenSearchError::from)?;
+        let call = Asking {
+            registry: &self.registry,
+            model: id,
+            user: caller.map(|caller| caller.user.name.as_str()),
+        };
+        let body = json!({"parameters": params});
+        let (answer, _) = stream::ask(&self.node, call, &body, listener).await?;
+        Ok(answer)
+    }
+
     /// Asks the agent `id`, `depth` agents deep.
     pub async fn begin(&self, id: &str, mut params: Params, depth: u32) -> Result<Asked, Fault> {
         if depth > MOST_DEPTH {
@@ -143,6 +178,7 @@ impl Run {
             params,
             talk,
             depth,
+            listener: None,
         })
     }
 
@@ -179,6 +215,7 @@ impl Run {
             params,
             talk,
             depth,
+            ..
         } = asked;
         let tools: Vec<Tool> = call::selected(agent.tools(), params)
             .into_iter()
@@ -267,6 +304,7 @@ impl Run {
             params,
             talk,
             depth,
+            listener,
         } = asked;
         let llm = agent.llm()?;
         let mut all = agent.parameters.clone().unwrap_or_default();
@@ -277,13 +315,24 @@ impl Run {
         let said = talk.as_ref().map(|talk| talk.said.as_slice());
         let mut chat = Chat::new(llm, (all, said.unwrap_or_default()), &offers, &time)?;
         let mut usage = self.counted(&llm.model_id);
+        let mut ids = Vec::new();
+        if let Some(talk) = &talk {
+            ids = talk.parts("parent_interaction_id");
+        }
+        let listener = listener.as_ref();
+        if let Some(listener) = listener {
+            listener.begin_with(ids.clone());
+        }
         let answer = loop {
-            let heard = self.model(&llm.model_id, chat.params()).await?;
+            let heard = match listener {
+                Some(listener) => self.said(&llm.model_id, chat.params(), listener).await?,
+                None => self.model(&llm.model_id, chat.params()).await?,
+            };
             usage.add(chat.interface(), &heard);
             let next = chat.hear(&heard)?;
             let (name, input) = match next {
                 Next::Answer(answer) => break answer,
-                Next::GiveUp => break self.sum_up(llm, &chat, &mut usage).await,
+                Next::GiveUp => break self.sum_up(llm, &chat, (&mut usage, listener)).await?,
                 Next::Use { tool, input } => (tool, input),
             };
             if let Some(talk) = talk {
@@ -305,24 +354,33 @@ impl Run {
             let output = output.map(|output| output.filtered(&made));
             let output = output.map_err(|fault| fault.reason);
             let goes_on = chat.learn(output, tool.include_output_in_agent_response)?;
+            if let Some(listener) = listener {
+                listener.say(chat.last(), false).await?;
+            }
             if let Some(talk) = talk {
                 talk.step(&name, &input, chat.last()).await?;
             }
             if !goes_on {
-                break self.sum_up(llm, &chat, &mut usage).await;
+                break self.sum_up(llm, &chat, (&mut usage, listener)).await?;
             }
         };
-        let mut ids = Vec::new();
         if let Some(talk) = talk {
             talk.step(LLM, &question, &answer).await?;
             talk.end(Some(&answer), Some(chat.info())).await?;
-            ids = talk.parts("parent_interaction_id");
+        }
+        if let (Some(listener), Some(usage)) = (listener, chat.usage(&usage)) {
+            listener.show(vec![usage]).await?;
         }
         Ok(chat.parts(ids, &answer, &usage))
     }
 
     /// The answer of an agent that took too many turns: what the model says about them.
-    async fn sum_up(&self, llm: &Llm, chat: &Chat, usage: &mut Usage) -> String {
+    async fn sum_up(
+        &self,
+        llm: &Llm,
+        chat: &Chat,
+        (usage, listener): (&mut Usage, Option<&Listener>),
+    ) -> Result<String, Fault> {
         let summary = match chat.summary() {
             Some(params) => self.model(&llm.model_id, &params).await.ok(),
             None => None,
@@ -330,6 +388,10 @@ impl Run {
         if let Some(summary) = &summary {
             usage.add(chat.interface(), summary);
         }
-        chat.gave_up(summary.as_ref())
+        let answer = chat.gave_up(summary.as_ref());
+        if let Some(listener) = listener {
+            listener.say(&answer, false).await?;
+        }
+        Ok(answer)
     }
 }

@@ -1,6 +1,9 @@
 //! Calls of models: `_plugins/_ml/models/{id}/_predict` and `_plugins/_ml/_predict/{algorithm}/{id}`.
 
+use std::time::{Duration, Instant};
+
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
@@ -10,7 +13,7 @@ use edgewit_ml::{
     embedding,
     pre::Input,
     predict::{self, input},
-    registry::{Called, Registry},
+    registry::Called,
     similarity,
     tensor::{self, Output},
     words,
@@ -20,10 +23,11 @@ use serde_json::Value;
 
 use super::{
     Params, checked,
+    limits::Asking,
     local::{self, Work},
     parse, settings, store,
 };
-use crate::{error::OpenSearchError, node::Node, render, state::AppState};
+use crate::{error::OpenSearchError, node::Node, render, security::Caller, state::AppState};
 
 /// What a model is asked: by a request, whose body is read as the model takes it, or for the vectors of texts,
 /// for the words that stand for them, or for how well they answer a question.
@@ -35,20 +39,52 @@ pub enum Question<'a> {
     Scores(similarity::Call),
 }
 
-/// What the model `id` of `registry` says to `question`.
+/// What the model that `call` names says to `question`.
 ///
 /// # Errors
 ///
 /// The model is not there or may not be called, or its server refuses the call.
 pub async fn ask(
     node: &Node,
-    registry: &Registry,
-    id: &str,
+    call: Asking<'_>,
     question: Question<'_>,
 ) -> Result<Vec<Output>, OpenSearchError> {
+    let Asking {
+        registry,
+        model: id,
+        ..
+    } = call;
     let called = registry.called(id, node.settings.is_on(settings::AUTO_DEPLOY))?;
+    let model = registry.model(id)?;
+    let counts = &node.ml.counts;
+    let _running = counts.begin();
+    let mut taken = None;
+    let begun = Instant::now();
+    let said = said(node, (call, called), question, &mut taken).await;
+    let is_failed = said.is_err();
+    counts.count(model.algorithm(), Some(id), "predict", is_failed);
+    let taken = taken.map(millis);
+    counts.time(id, |times| {
+        times.add(model.last_deployed_time, millis(begun.elapsed()), taken);
+    });
+    said
+}
+
+fn millis(time: Duration) -> f64 {
+    time.as_secs_f64() * 1000.0
+}
+
+/// What `called`, the model of `call`, says to `question`, and how long it takes to answer once the question is read.
+async fn said(
+    node: &Node,
+    (call, called): (Asking<'_>, Called<'_>),
+    question: Question<'_>,
+    taken: &mut Option<Duration>,
+) -> Result<Vec<Output>, OpenSearchError> {
     let read = |body| parse(body, "request body is required");
-    Ok(match called {
+    let may = || node.ml.limits.check(call);
+    let begun;
+    let said = match called {
         Called::Connector(connector) => {
             let input = match question {
                 Question::Body { algorithm, body } => input(algorithm, &read(body)?)?,
@@ -58,7 +94,10 @@ pub async fn ask(
                 }
                 Question::Scores(call) => predict::similarity(call.query, call.texts),
             };
-            node.ml.call(&node.settings, connector, &input).await?
+            begun = Instant::now();
+            node.ml
+                .call(&node.settings, connector, &input, &may)
+                .await?
         }
         Called::Model(model) => {
             let function = local::content(model)?.0.function;
@@ -74,13 +113,18 @@ pub async fn ask(
                 Question::Words(call) => Work::Find(call),
                 Question::Scores(call) => Work::Compare(call),
             };
-            node.ml.local.call(node, id, model, work).await?
+            may()?;
+            begun = Instant::now();
+            node.ml.local.call(node, call.model, model, work).await?
         }
-    })
+    };
+    *taken = Some(begun.elapsed());
+    Ok(said)
 }
 
 async fn answered(
     state: &AppState,
+    caller: Option<Extension<Caller>>,
     (algorithm, id): (&str, &str),
     uri: &Uri,
     query: &Params,
@@ -89,7 +133,12 @@ async fn answered(
     let pretty = checked(uri, query, &[])?;
     let registry = store::read(state).await?;
     let question = Question::Body { algorithm, body };
-    let outputs = ask(&state.node, &registry, id, question).await?;
+    let call = Asking {
+        registry: &registry,
+        model: id,
+        user: caller.as_ref().map(|caller| caller.0.0.user.name.as_str()),
+    };
+    let outputs = ask(&state.node, call, question).await?;
     Ok(render::json(&tensor::answer(&outputs), pretty))
 }
 
@@ -111,12 +160,13 @@ async fn answered(
 )]
 pub async fn model(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Query<Params>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    answered(&state, ("remote", &id), &uri, &query, &body).await
+    answered(&state, caller, ("remote", &id), &uri, &query, &body).await
 }
 
 /// Handles `POST /_plugins/_ml/_predict/{algorithm}/{id}`: calls a model with the input of `algorithm`, such as `text_embedding`.
@@ -137,10 +187,11 @@ pub async fn model(
 )]
 pub async fn algorithm(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path((algorithm, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Params>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    answered(&state, (&algorithm, &id), &uri, &query, &body).await
+    answered(&state, caller, (&algorithm, &id), &uri, &query, &body).await
 }

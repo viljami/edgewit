@@ -61,6 +61,8 @@ pub struct Node {
     pub notifier: Arc<crate::notifications::Notifier>,
     /// Calling models (ADR 0340).
     pub ml: Arc<crate::ml::Ml>,
+    /// The workflows (ADR 0430).
+    pub flows: Arc<crate::flow::Flows>,
     /// What the runs of monitors (ADR 0195) keep.
     pub alerting: Arc<crate::alerting::Alerting>,
     /// What the runs of index transforms (ADR 0321) keep.
@@ -83,6 +85,8 @@ pub struct Node {
     pub usage: Arc<crate::nodes::usage::Usage>,
     /// What learning to rank (ADR 0347) counts.
     pub ltr: Arc<crate::ltr::Counts>,
+    /// How often processors and queries of neural search ran (ADR 0372).
+    pub neural: Arc<edgewit_neural_stats::counts::Counts>,
     /// The API of the whole cluster, for the requests of the node itself. The job of the detectors owns it.
     pub api: Arc<crate::internal::Api>,
     /// The clusters `_reindex` may read from (ADR 0136).
@@ -133,11 +137,13 @@ impl Default for Node {
             forwarder: Arc::default(),
             notifier: Arc::default(),
             ml: Arc::default(),
+            flows: Arc::default(),
             alerting: Arc::default(),
             transforms: Arc::default(),
             detectors: Arc::new(crate::detectors::Detectors::new()),
             usage: Arc::default(),
             ltr: Arc::default(),
+            neural: Arc::default(),
             schedules: Arc::default(),
             relevance: Arc::default(),
             observability: Arc::default(),
@@ -220,11 +226,13 @@ impl Node {
                     .map_err(io::Error::other)?,
             ),
             ml: Arc::new(crate::ml::Ml::new(&config.ml).map_err(io::Error::other)?),
+            flows: Arc::default(),
             alerting: Arc::default(),
             transforms: Arc::default(),
             detectors: Arc::new(crate::detectors::Detectors::new()),
             usage: Arc::default(),
             ltr: Arc::default(),
+            neural: Arc::default(),
             schedules: Arc::default(),
             relevance: Arc::default(),
             observability: Arc::default(),

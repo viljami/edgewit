@@ -226,13 +226,20 @@
 
 | `GET /_plugins/_knn[/{node_id}]/stats[/{stat}]` | [How often each node searched vectors](../../guides/vector-search/#count-the-searches) (25.5.0) |
 | `/_plugins/_knn/models/…` | [Trained models](../../guides/vector-search/#trained-models) that `knn_vector` fields name with `model_id` (25.9.0) |
-| `/_ltr/…`, `/_plugins/_ltr/stats` | [Learning to rank](../../guides/learning-to-rank/): feature stores with features, sets and models, for the queries `sltr`, `ltr`, `match_explorer` and `term_stat` (23.2.0) |
+| `/_ltr/…`, `/_plugins/_ltr/stats` | [Learning to rank](../../guides/learning-to-rank/): feature stores with features, sets and models, for the queries `sltr`, `ltr`, `match_explorer` and `term_stat` (23.2.0), with statistics of every node (vNEXT) |
 | `/_plugins/_ml/agents/…`, `/_plugins/_ml/tools/…` | [Agents](../../guides/agents/) and their tools: make, change, search, remove and run them (23.5.0) |
 | `/_plugins/_ml/memory_containers/…` | [The memory of agents](../../guides/agent-memory/): containers, what is said, the facts out of it, and searches for them (23.5.0) |
 | `POST /_plugins/_ml/memory_containers/_retention/…`, `…/{id}/_retention/_dry_run` | [Memories that run out](../../guides/agent-memory/#memories-that-run-out): what would go, and a run now (23.7.0) |
 | `/_plugins/_ml/mcp`, `/_plugins/_ml/mcp/tools/…` | [The MCP server](../../guides/mcp-server/), and the tools that it lends to other programs (23.5.0) |
 | `/_plugins/_ml/memory/…` | [Conversations](../../guides/answers-from-documents/#a-conversation) and their messages: begin, list, change, search, remove (23.5.0) |
 | `/_plugins/_search_relevance/…`, `/_plugins/ubi/initialize` | [Search experiments](../../guides/search-experiments/): query sets, search configurations, judgments by hand, from clicks and by a language model, experiments that compare or measure searches, their schedules, and `stats` (23.3.0) |
+| `GET`, `POST`, `PUT`, `DELETE /_plugins/_ml/controllers/{id}` | [Limits](../../guides/models/#limit-the-calls) on how often each user calls a model (vNEXT) |
+| `POST /_plugins/_flow_framework/workflow`, `GET`, `PUT`, `DELETE …/workflow/{id}`, `POST …/{id}/_provision`, `…/_deprovision` | [Templates that set things up](../../guides/set-up-in-one-go/): connectors, models, agents, pipelines and indices in one go (vNEXT) |
+| `GET …/workflow/{id}/_status`, `…/workflow/_steps`, `GET`, `POST …/workflow/_search`, `…/workflow/state/_search` | How far a workflow is and what it made, and what the steps need (vNEXT) |
+| `POST /_plugins/_ml/models/_register_meta`, `…/models/{id}/upload_chunk/{number}` | [Models that a client sends in chunks](../../guides/models-inside-edgewit/#sent-by-a-client) (vNEXT) |
+| `POST /_plugins/_ml/models/{id}/_predict/stream`, `…/agents/{id}/_execute/stream` | Answers of [models](../../guides/models/#read-the-answer-while-it-is-written) and [agents](../../guides/agents/#read-along) while they are written (vNEXT) |
+| `GET /_plugins/_ml/stats`, `GET /_plugins/_ml/profile` | [How the models are doing](../../guides/models/#how-the-models-are-doing): calls, failures and how long they take (vNEXT) |
+| `GET /_plugins/_neural/stats` | [How often neural search is used](../../guides/semantic-search/#how-often-it-is-used): its processors and queries on each node, and how many pipelines have them (vNEXT) |
 | `/_plugins/_ml/…` | [Models over the network](../../guides/models/) (22.0.0) and [inside Edgewit](../../guides/models-inside-edgewit/) (22.7.0): connectors, models, model groups and tasks, and `_predict` |
 | `POST`, `PUT /_plugins/geospatial/geojson/_upload`, `GET /_plugins/geospatial/_upload/stats` | [Upload a GeoJSON map](../../guides/ingestion/#upload-a-map) into an index, one document per feature, and count the uploads (25.7.0) |
 | `/_plugins/geospatial/ip2geo/datasource`, `…/{name}`, `…/{name}/_settings` | [Places of IP addresses that the cluster keeps up to date](../../guides/ingestion/#places-that-stay-up-to-date), for the processor `ip2geo` (25.7.0) |

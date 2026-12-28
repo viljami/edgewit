@@ -6,6 +6,8 @@ use super::{Access, Body, Required, UNCLASSIFIED, classify, percent_decode};
 
 mod aliases;
 mod every_index;
+mod flow;
+mod ml;
 mod nodes;
 mod workload;
 
@@ -238,30 +240,6 @@ fn resize() -> Access {
 #[case::forward_pause("POST", "/_edgewit/_forward/up/_pause", cluster(&["cluster:admin/edgewit/forward/pause"]))]
 #[case::forward_resume("POST", "/_edgewit/_forward/up/_resume", cluster(&["cluster:admin/edgewit/forward/resume"]))]
 #[case::forward_delete("DELETE", "/_edgewit/_forward/up", cluster(&["cluster:admin/edgewit/forward/delete"]))]
-#[case::connector_create("POST", "/_plugins/_ml/connectors/_create", cluster(&["cluster:admin/opensearch/ml/create_connector"]))]
-#[case::connector_search("GET", "/_plugins/_ml/connectors/_search", cluster(&["cluster:admin/opensearch/ml/connectors/search"]))]
-#[case::connector_get("GET", "/_plugins/_ml/connectors/a", cluster(&["cluster:admin/opensearch/ml/connectors/get"]))]
-#[case::connector_update("PUT", "/_plugins/_ml/connectors/a", cluster(&["cluster:admin/opensearch/ml/connectors/update"]))]
-#[case::connector_delete("DELETE", "/_plugins/_ml/connectors/a", cluster(&["cluster:admin/opensearch/ml/connectors/delete"]))]
-#[case::model_register("POST", "/_plugins/_ml/models/_register", cluster(&["cluster:admin/opensearch/ml/register_model"]))]
-#[case::model_search("POST", "/_plugins/_ml/models/_search", cluster(&["cluster:admin/opensearch/ml/models/search"]))]
-#[case::model_get("GET", "/_plugins/_ml/models/a", cluster(&["cluster:admin/opensearch/ml/models/get"]))]
-#[case::model_update("PUT", "/_plugins/_ml/models/a", cluster(&["cluster:admin/opensearch/ml/models/update"]))]
-#[case::model_delete("DELETE", "/_plugins/_ml/models/a", cluster(&["cluster:admin/opensearch/ml/models/delete"]))]
-#[case::model_deploy("POST", "/_plugins/_ml/models/a/_deploy", cluster(&["cluster:admin/opensearch/ml/deploy_model"]))]
-#[case::model_undeploy("POST", "/_plugins/_ml/models/a/_undeploy", cluster(&["cluster:admin/opensearch/ml/undeploy_models"]))]
-#[case::models_undeploy("POST", "/_plugins/_ml/models/_undeploy", cluster(&["cluster:admin/opensearch/ml/undeploy_models"]))]
-#[case::model_predict("POST", "/_plugins/_ml/models/a/_predict", cluster(&["cluster:admin/opensearch/ml/predict"]))]
-#[case::algorithm_predict("POST", "/_plugins/_ml/_predict/text_embedding/a", cluster(&["cluster:admin/opensearch/ml/predict"]))]
-#[case::group_register("POST", "/_plugins/_ml/model_groups/_register", cluster(&["cluster:admin/opensearch/ml/register_model_group"]))]
-#[case::group_search("GET", "/_plugins/_ml/model_groups/_search", cluster(&["cluster:admin/opensearch/ml/model_groups/search"]))]
-#[case::group_get("GET", "/_plugins/_ml/model_groups/a", cluster(&["cluster:admin/opensearch/ml/model_groups/get"]))]
-#[case::group_update("PUT", "/_plugins/_ml/model_groups/a", cluster(&["cluster:admin/opensearch/ml/update_model_group"]))]
-#[case::group_delete("DELETE", "/_plugins/_ml/model_groups/a", cluster(&["cluster:admin/opensearch/ml/model_groups/delete"]))]
-#[case::task_search("GET", "/_plugins/_ml/tasks/_search", cluster(&["cluster:admin/opensearch/ml/tasks/search"]))]
-#[case::task_get("GET", "/_plugins/_ml/tasks/a", cluster(&["cluster:admin/opensearch/ml/tasks/get"]))]
-#[case::task_delete("DELETE", "/_plugins/_ml/tasks/a", cluster(&["cluster:admin/opensearch/ml/tasks/delete"]))]
-#[case::ml_unknown("GET", "/_plugins/_ml/stats", cluster(&[UNCLASSIFIED]))]
 #[case::detector_write("POST", "/_plugins/_anomaly_detection/detectors", cluster(&["cluster:admin/opendistro/ad/detector/write"]))]
 #[case::detector_replace("PUT", "/_plugins/_anomaly_detection/detectors/a", cluster(&["cluster:admin/opendistro/ad/detector/write"]))]
 #[case::detector_get("GET", "/_plugins/_anomaly_detection/detectors/a", cluster(&["cluster:admin/opendistro/ad/detectors/get"]))]

@@ -38,6 +38,7 @@ pub use self::ip2geo::wrong_name as wrong_datasource_name;
 
 use std::{fmt::Debug, sync::Arc};
 
+use edgewit_neural_stats::usage::{self, Usage};
 use serde_json::{Map, Value};
 
 use super::{Pipeline, config::Config, document::Document, geo::Databases, java, models::Models};
@@ -82,6 +83,8 @@ pub struct Processor {
     description: Option<String>,
     ignore_failure: bool,
     on_failure: Vec<Processor>,
+    /// What a run of it is counted as.
+    usage: Vec<Usage>,
     step: Box<dyn Step>,
 }
 
@@ -119,6 +122,8 @@ pub struct Env<'a> {
     pub models: Option<&'a mut Models>,
     /// The index that the document goes to; `None` where nothing is written.
     pub target: Option<&'a dyn Target>,
+    /// Where the processors that ran are counted.
+    pub used: Option<&'a mut Vec<Usage>>,
 }
 
 /// What processors ask of the index that a document goes to.
@@ -157,6 +162,7 @@ impl<'a> Env<'a> {
             room: Room::default(),
             models: None,
             target: None,
+            used: None,
         }
     }
 
@@ -242,6 +248,9 @@ fn run_until_split<'p>(
         // A `pipeline` processor shows before the processors of the pipeline it runs, without a document.
         if processor.kind == "pipeline" {
             env.record(processor, Status::Success, None);
+        }
+        if let Some(used) = &mut env.used {
+            used.extend(&processor.usage);
         }
         let flow = match processor.step.run(doc, env) {
             Ok(flow) => {
@@ -376,6 +385,7 @@ pub fn parse(kind: &str, options: &Value, databases: &Databases) -> Result<Proce
             .with_metadata("processor_type", kind));
         }
     };
+    let usage = usage::ingest(kind, &map);
     let tag = map.get("tag").and_then(Value::as_str).map(str::to_owned);
     let mut config = Config::new(kind, tag, map);
     let tag = config.opt_string("tag")?;
@@ -408,6 +418,7 @@ pub fn parse(kind: &str, options: &Value, databases: &Databases) -> Result<Proce
         description,
         ignore_failure,
         on_failure,
+        usage,
         step,
     })
 }

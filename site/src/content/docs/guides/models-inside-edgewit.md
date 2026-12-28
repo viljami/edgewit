@@ -90,6 +90,37 @@ The archive has two files: the model, `.onnx` or TorchScript's `.pt`, and its `t
 Many machines without internet? Put the archives on a server of your own, in the directories that OpenSearch's server has, and
 name it in `ml.model_repository`. Then models are registered by name, as above.
 
+### Sent by a client
+
+A client can send the archive itself, in chunks of up to 10 MB, when the cluster allows it. First say what the model is, then send the chunks
+as they are:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json' -d '{
+  "persistent": { "plugins.ml_commons.allow_registering_model_via_local_file": true }
+}'
+
+split -b 10000000 -d -a 1 all-MiniLM-L6-v2.zip chunk-
+curl -X POST localhost:9200/_plugins/_ml/models/_register_meta -H 'Content-Type: application/json' -d '{
+  "name": "all-MiniLM-L6-v2",
+  "model_id": "embedder",
+  "version": "1",
+  "function_name": "TEXT_EMBEDDING",
+  "model_format": "TORCH_SCRIPT",
+  "model_content_hash_value": "<sha256sum of the archive>",
+  "total_chunks": 10,
+  "model_config": { "model_type": "bert", "embedding_dimension": 384, "framework_type": "sentence_transformers" }
+}'
+
+for n in 0 1 2 3 4 5 6 7 8 9; do
+  curl -X POST localhost:9200/_plugins/_ml/models/embedder/upload_chunk/$n -H 'Content-Type: application/json' --data-binary @chunk-$n
+done
+curl -X POST localhost:9200/_plugins/_ml/models/embedder/_deploy
+```
+
+The model is `REGISTERING` until the last chunk is there. The chunks stay in a hidden index until the model is removed, so every node of a
+cluster can put it together.
+
 ## Use it
 
 It is a model like any other. Give its id to `text_embedding` and to `neural`, as [Search by meaning](../semantic-search/) shows, or

@@ -1,0 +1,91 @@
+---
+source: crates/edgewit-e2e/tests/compat/neural_stats.rs
+expression: "Value::Object(all)"
+---
+{
+  "/NODE/stats/cache": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "nodes": {
+        "NODE": {
+          "cache": {
+            "feature": {
+              "entry_count": 0,
+              "eviction_count": 0,
+              "hit_count": 0,
+              "memory_usage_in_bytes": 0,
+              "miss_count": 0
+            },
+            "featureset": {
+              "entry_count": 0,
+              "eviction_count": 0,
+              "hit_count": 0,
+              "memory_usage_in_bytes": 0,
+              "miss_count": 0
+            },
+            "model": {
+              "entry_count": 0,
+              "eviction_count": 0,
+              "hit_count": 0,
+              "memory_usage_in_bytes": 0,
+              "miss_count": 0
+            }
+          }
+        }
+      }
+    },
+    "status": 200
+  },
+  "/_local/stats/cache": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 1,
+        "total": 1
+      },
+      "nodes": {
+        "NODE": {
+          "cache": {
+            "feature": {
+              "entry_count": 0,
+              "eviction_count": 0,
+              "hit_count": 0,
+              "memory_usage_in_bytes": 0,
+              "miss_count": 0
+            },
+            "featureset": {
+              "entry_count": 0,
+              "eviction_count": 0,
+              "hit_count": 0,
+              "memory_usage_in_bytes": 0,
+              "miss_count": 0
+            },
+            "model": {
+              "entry_count": 0,
+              "eviction_count": 0,
+              "hit_count": 0,
+              "memory_usage_in_bytes": 0,
+              "miss_count": 0
+            }
+          }
+        }
+      }
+    },
+    "status": 200
+  },
+  "/nope/stats/cache": {
+    "answer": {
+      "_nodes": {
+        "failed": 0,
+        "successful": 0,
+        "total": 0
+      },
+      "nodes": {}
+    },
+    "status": 200
+  }
+}

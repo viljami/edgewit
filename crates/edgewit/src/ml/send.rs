@@ -18,6 +18,7 @@ use edgewit_ml::{
 };
 use edgewit_objectstore::s3::sign::{Credentials, Signed, authorization_for, encode, sha256_hex};
 use http_body_util::{BodyExt, Limited};
+use hyper::{Response, body::Incoming};
 use tokio::time::timeout;
 
 use super::{Ml, settings};
@@ -30,7 +31,7 @@ use crate::{
 };
 
 /// The most bytes that an answer may have.
-const MAX_ANSWER: usize = 100 * 1024 * 1024;
+pub(super) const MAX_ANSWER: usize = 100 * 1024 * 1024;
 
 /// How signatures write the time.
 const DATE: &str = "yyyyMMdd'T'HHmmss'Z'";
@@ -46,12 +47,13 @@ struct Answer {
     body: Bytes,
 }
 
-fn failed(why: &str) -> Refusal {
+pub(super) fn failed(why: &str) -> Refusal {
     Refusal::status(500, format!("Error communicating with remote model: {why}"))
 }
 
 impl Ml {
-    /// What the model behind `connector` says to `input`: an output for each request that it takes.
+    /// What the model behind `connector` says to `input`: an output for each request that it takes, if `may` lets it
+    /// through.
     ///
     /// # Errors
     ///
@@ -61,21 +63,11 @@ impl Ml {
         settings: &Store,
         connector: &Connector,
         input: &Input,
+        may: &(dyn Fn() -> Result<(), Refusal> + Sync),
     ) -> Result<Vec<Output>, Refusal> {
-        if !settings.is_on(settings::REMOTE) {
-            return Err(Refusal {
-                kind: "illegal_state_exception",
-                ..Refusal::status(
-                    500,
-                    "Remote Inference is currently disabled. To enable it, update the setting \
-                     \"plugins.ml_commons.remote_inference_enabled\" to true.",
-                )
-            });
-        }
-        let plan = plan(connector, input)?;
-        for request in &plan.requests {
-            // What a call brings can be part of the URL.
-            self.trusted.check(settings, &request.url)?;
+        let plan = self.planned(settings, connector, input)?;
+        for _ in &plan.requests {
+            may()?;
         }
         let aws = connector.aws()?;
         let config = connector.client_config.clone().unwrap_or_default();
@@ -85,6 +77,27 @@ impl Ml {
             .iter()
             .map(|request| self.answered(&plan, request, aws.as_ref(), &config, is_private));
         futures_util::future::try_join_all(calls).await
+    }
+
+    /// How the model behind `connector` is asked for `input`.
+    pub(super) fn planned(
+        &self,
+        settings: &Store,
+        connector: &Connector,
+        input: &Input,
+    ) -> Result<Plan, Refusal> {
+        if !settings.is_on(settings::REMOTE) {
+            return Err(settings::disabled(
+                "Remote Inference",
+                "plugins.ml_commons.remote_inference_enabled",
+            ));
+        }
+        let plan = plan(connector, input)?;
+        for request in &plan.requests {
+            // What a call brings can be part of the URL.
+            self.trusted.check(settings, &request.url)?;
+        }
+        Ok(plan)
     }
 
     /// The output of one request, tried again as `config` says.
@@ -111,13 +124,14 @@ impl Ml {
         }
     }
 
-    async fn once(
+    /// Sends a request, whose answer has begun to come.
+    pub(super) async fn begin(
         &self,
         request: &Request,
         aws: Option<&Aws>,
         config: &ClientConfig,
         is_private: bool,
-    ) -> Result<Answer, Refusal> {
+    ) -> Result<Response<Incoming>, Refusal> {
         let url = address(&request.url)?;
         let method = Method::from_bytes(request.method.as_bytes())
             .map_err(|_| Refusal::bad(format!("unsupported http method {}", request.method)))?;
@@ -145,29 +159,46 @@ impl Ml {
             Box::new(stream)
         };
         let body = Bytes::from(request.body.clone());
-        let read = async {
-            let answer = exchange(stream, &url, method, headers, body).await?;
-            let status = answer.status();
-            let named = answer.headers().get(AWS_ERROR);
-            let is_throttled = named
-                .and_then(|named| named.to_str().ok())
-                .is_some_and(|named| named.contains("Throttling"));
-            let body = Limited::new(answer.into_body(), MAX_ANSWER).collect().await;
-            Ok(Answer {
-                status,
-                is_busy: is_throttled || status == StatusCode::TOO_MANY_REQUESTS,
-                body: body.map_err(|err| err.to_string())?.to_bytes(),
-            })
-        };
-        let patience = Duration::from_secs(config.read_timeout);
-        match timeout(patience, read).await {
-            Ok(answer) => answer.map_err(|why: String| failed(&why)),
-            Err(_) => Err(failed(&format!(
-                "no answer within {} seconds",
-                patience.as_secs()
-            ))),
-        }
+        let sent = exchange(stream, &url, method, headers, body);
+        within(config, async { sent.await.map_err(|why| failed(&why)) }).await
     }
+
+    async fn once(
+        &self,
+        request: &Request,
+        aws: Option<&Aws>,
+        config: &ClientConfig,
+        is_private: bool,
+    ) -> Result<Answer, Refusal> {
+        let answer = self.begin(request, aws, config, is_private).await?;
+        within(config, read(answer)).await
+    }
+}
+
+/// The whole of an `answer`.
+async fn read(answer: Response<Incoming>) -> Result<Answer, Refusal> {
+    let status = answer.status();
+    let named = answer.headers().get(AWS_ERROR);
+    let is_throttled = named
+        .and_then(|named| named.to_str().ok())
+        .is_some_and(|named| named.contains("Throttling"));
+    let body = Limited::new(answer.into_body(), MAX_ANSWER).collect().await;
+    Ok(Answer {
+        status,
+        is_busy: is_throttled || status == StatusCode::TOO_MANY_REQUESTS,
+        body: body.map_err(|err| failed(&err.to_string()))?.to_bytes(),
+    })
+}
+
+/// What comes of `work`, which waits for a server no longer than `config` says.
+pub(super) async fn within<T>(
+    config: &ClientConfig,
+    work: impl Future<Output = Result<T, Refusal>>,
+) -> Result<T, Refusal> {
+    let patience = Duration::from_secs(config.read_timeout);
+    let done = timeout(patience, work).await;
+    let late = || failed(&format!("no answer within {} seconds", patience.as_secs()));
+    done.unwrap_or_else(|_| Err(late()))
 }
 
 /// `url` as an address to call.
