@@ -3,12 +3,15 @@
 //! <https://docs.opensearch.org/3.10/observing-your-data/query-insights/top-n-queries/>
 
 use std::{
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex, OnceLock, PoisonError},
     time::Instant,
 };
 
 use axum::{body::Bytes, http::Method};
-use edgewit_core::search::{now, profile::Profile, request::SearchRequest};
+use edgewit_core::{
+    catalog::Catalog,
+    search::{now, profile::Profile, request::SearchRequest},
+};
 use serde_json::Value;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -17,12 +20,16 @@ pub(crate) mod between;
 pub(crate) mod cost;
 mod finished;
 pub mod health;
+pub mod history;
 pub mod live;
 pub mod options;
 pub(crate) mod record;
 pub mod settings;
+mod shape;
+mod similar;
 pub(crate) mod slow;
 mod top;
+mod viewer;
 
 use self::{
     cost::Usage,
@@ -105,6 +112,11 @@ impl Asked {
         source.map_or_else(|_| "{}".to_owned(), |source| source.to_string())
     }
 
+    /// The parts of its expression of indices.
+    fn named(&self) -> impl Iterator<Item = &str> {
+        self.indices.split(',').filter(|name| !name.is_empty())
+    }
+
     fn search_type(&self) -> &'static str {
         if self.dfs {
             "DFS_QUERY_THEN_FETCH"
@@ -157,11 +169,13 @@ impl<'a> Ended<'a> {
 pub struct Insights {
     tops: Mutex<[Top; Metric::ALL.len()]>,
     finished: Finished,
+    /// The indices of the node, once its API is built.
+    pub(crate) catalog: OnceLock<Arc<Catalog>>,
 }
 
 impl Insights {
     /// Notes the search `asked` of `who` with its task, which cost `usages`, if it is among the top ones or somebody follows the
-    /// searches that end. One that failed before any node searched does not count. The slow log tells of it if it was slow.
+    /// searches that end. One of an excluded index does not count, nor one that failed before any node searched. The slow log tells of it if it was slow.
     pub(crate) fn note(
         &self,
         settings: &Store,
@@ -173,6 +187,10 @@ impl Insights {
             slow::log(asked, answer);
         }
         if asked.is_profiled || (usages.is_empty() && matches!(ended, Ended::Failed)) {
+            return;
+        }
+        let catalog = self.catalog.get();
+        if similar::is_excluded(settings, catalog, asked) {
             return;
         }
         let latency = u64::try_from(asked.since.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -194,7 +212,9 @@ impl Insights {
             return;
         }
         let longest = settings::longest_source(settings);
-        let record = Arc::new(Record::new((asked, task), who(), (cost, ended), longest));
+        let mut record = Record::new((asked, task), who(), (cost, ended), longest);
+        record.group = similar::group(settings, catalog, asked);
+        let record = Arc::new(record);
         if is_followed {
             self.finished.put(Arc::clone(&record), now);
         }
@@ -205,15 +225,31 @@ impl Insights {
         }
     }
 
+    /// The top searches of the windows that ended since the last call.
+    fn ended(&self, settings: &Store) -> Vec<(Metric, Arc<Record>)> {
+        let now = clock();
+        let mut tops = self.tops.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut ended = Vec::new();
+        for (metric, top) in Metric::ALL.into_iter().zip(tops.iter_mut()) {
+            top.turn(&Limits::of(settings, metric), now);
+            ended.extend(
+                top.ended()
+                    .iter()
+                    .map(|record| (metric, Arc::clone(record))),
+            );
+        }
+        ended
+    }
+
     /// The searches that ended lately, once somebody asked for them before.
     pub(crate) fn finished(&self, settings: &Store) -> Vec<Arc<Record>> {
         self.finished.follow(settings, clock())
     }
 
-    /// How many searches of this window are kept, for each metric.
-    pub(crate) fn sizes(&self) -> [usize; Metric::ALL.len()] {
+    /// For each metric, how many searches or groups of this window are among the top ones, and how many groups there are.
+    pub(crate) fn sizes(&self, settings: &Store) -> [(usize, usize); Metric::ALL.len()] {
         let tops = self.tops.lock().unwrap_or_else(PoisonError::into_inner);
-        tops.each_ref().map(Top::len)
+        Metric::ALL.map(|metric| tops[metric as usize].sizes(Limits::of(settings, metric).size))
     }
 
     /// The top searches by `metric` of this window and the one before.
@@ -222,8 +258,9 @@ impl Insights {
         let mut all = Metric::ALL.into_iter().zip(tops.iter_mut());
         let found = all.find(|(one, _)| *one == metric);
         found.map_or_else(Vec::new, |(_, top)| {
-            top.turn(&Limits::of(settings, metric), clock());
-            top.all().cloned().collect()
+            let limits = Limits::of(settings, metric);
+            top.turn(&limits, clock());
+            top.all(limits.size).cloned().collect()
         })
     }
 }

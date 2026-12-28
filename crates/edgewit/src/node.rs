@@ -12,7 +12,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use edgewit_core::ingest::store::Pipelines;
+use edgewit_core::{engine::Engine, ingest::store::Pipelines};
 
 use crate::{
     config::{Config, cluster},
@@ -172,6 +172,13 @@ fn pipelines(config: &Config) -> Pipelines {
 }
 
 impl Node {
+    /// Gives the node what the first of its APIs is built with.
+    pub(crate) fn know(&self, tasks: &Arc<crate::tasks::Tasks>, engine: &Engine) {
+        self.tasks.get_or_init(|| Arc::clone(tasks));
+        let catalog = || Arc::clone(engine.catalog());
+        self.insights.catalog.get_or_init(catalog);
+    }
+
     /// Notes that this node shows the certificate `identity` where `place` says.
     pub fn shows(
         &self,

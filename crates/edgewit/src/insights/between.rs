@@ -50,11 +50,15 @@ pub(crate) struct Seen {
     pub finished: Vec<Arc<Record>>,
     /// How many searches of this window are kept, for each metric.
     pub sizes: [usize; Metric::ALL.len()],
+    /// How many groups of similar searches there are. Older nodes have none.
+    #[serde(default)]
+    pub groups: [usize; Metric::ALL.len()],
 }
 
 fn seen(node: &Node, look: Look) -> Seen {
     let tasks = node.tasks.get();
     let insights = &node.insights;
+    let sizes = insights.sizes(&node.settings);
     Seen {
         node: node.id.clone(),
         running: tasks.map_or_else(Vec::new, |tasks| listed(tasks, look.is_whole)),
@@ -63,7 +67,8 @@ fn seen(node: &Node, look: Look) -> Seen {
         } else {
             Vec::new()
         },
-        sizes: insights.sizes(),
+        sizes: sizes.map(|(size, _)| size),
+        groups: sizes.map(|(_, groups)| groups),
     }
 }
 

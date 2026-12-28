@@ -143,6 +143,8 @@ fn validation(kind: Kind) -> Option<Value> {
         | Kind::Networks
         | Kind::Expression
         | Kind::Words
+        | Kind::Indices
+        | Kind::Choice(_)
         | Kind::Text
         | Kind::Threshold(_)
         | Kind::Watermark

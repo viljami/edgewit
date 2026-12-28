@@ -1,0 +1,197 @@
+{
+  "dynamic": true,
+  "_meta": {
+    "schema_version": 1,
+    "query_insights_feature_space": "top_n_queries"
+  },
+  "properties": {
+    "id": {
+      "type": "keyword"
+    },
+    "node_id": {
+      "type": "text",
+      "fields": {
+        "keyword": {
+          "type": "keyword",
+          "ignore_above": 256
+        }
+      }
+    },
+    "username": {
+      "type": "keyword"
+    },
+    "user_roles": {
+      "type": "keyword"
+    },
+    "backend_roles": {
+      "type": "keyword"
+    },
+    "timestamp": {
+      "type": "date",
+      "format": "epoch_millis"
+    },
+    "total_shards": {
+      "type": "long"
+    },
+    "group_by": {
+      "type": "text",
+      "fields": {
+        "keyword": {
+          "type": "keyword",
+          "ignore_above": 256
+        }
+      }
+    },
+    "indices": {
+      "type": "keyword"
+    },
+    "labels": {
+      "type": "object",
+      "enabled": true
+    },
+    "phase_latency_map": {
+      "properties": {
+        "can_match": {
+          "type": "long"
+        },
+        "dfs_pre_query": {
+          "type": "long"
+        },
+        "dfs_query": {
+          "type": "long"
+        },
+        "expand": {
+          "type": "long"
+        },
+        "fetch": {
+          "type": "long"
+        },
+        "query": {
+          "type": "long"
+        }
+      }
+    },
+    "query_group_hashcode": {
+      "type": "keyword"
+    },
+    "wlm_group_id": {
+      "type": "keyword"
+    },
+    "is_cancelled": {
+      "type": "boolean"
+    },
+    "search_type": {
+      "type": "text",
+      "fields": {
+        "keyword": {
+          "type": "keyword",
+          "ignore_above": 256
+        }
+      }
+    },
+    "source": {
+      "type": "match_only_text",
+      "index": false
+    },
+    "source_truncated": {
+      "type": "boolean"
+    },
+    "failed": {
+      "type": "boolean"
+    },
+    "task_resource_usages": {
+      "properties": {
+        "action": {
+          "type": "text",
+          "fields": {
+            "keyword": {
+              "type": "keyword",
+              "ignore_above": 256
+            }
+          }
+        },
+        "nodeId": {
+          "type": "text",
+          "fields": {
+            "keyword": {
+              "type": "keyword",
+              "ignore_above": 256
+            }
+          }
+        },
+        "parentTaskId": {
+          "type": "long"
+        },
+        "taskId": {
+          "type": "long"
+        },
+        "taskResourceUsage": {
+          "properties": {
+            "cpu_time_in_nanos": {
+              "type": "long"
+            },
+            "memory_in_bytes": {
+              "type": "long"
+            }
+          }
+        }
+      }
+    },
+    "measurements": {
+      "properties": {
+        "latency": {
+          "properties": {
+            "number": {
+              "type": "double"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "aggregationType": {
+              "type": "keyword"
+            }
+          }
+        },
+        "cpu": {
+          "properties": {
+            "number": {
+              "type": "double"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "aggregationType": {
+              "type": "keyword"
+            }
+          }
+        },
+        "memory": {
+          "properties": {
+            "number": {
+              "type": "double"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "aggregationType": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    },
+    "top_n_query": {
+      "properties": {
+        "cpu": {
+          "type": "boolean"
+        },
+        "latency": {
+          "type": "boolean"
+        },
+        "memory": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

@@ -18,6 +18,8 @@ pub fn spawn(
     tokio::spawn(edgewit::workload::busy::watch(node.data_dir.clone()));
     tokio::spawn(edgewit::snapshot_takers::end_own(Arc::clone(engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(engine)));
+    let insights = edgewit::insights::history::run(Arc::clone(node), cluster.clone());
+    tokio::spawn(insights);
     tokio::spawn(edgewit::remote_store::scheduler(
         Arc::clone(engine),
         cluster,

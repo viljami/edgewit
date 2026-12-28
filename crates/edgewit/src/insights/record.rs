@@ -62,6 +62,12 @@ impl Cost {
             Metric::Memory => self.memory,
         }
     }
+
+    fn add(&mut self, other: &Self) {
+        self.latency = self.latency.saturating_add(other.latency);
+        self.cpu = self.cpu.saturating_add(other.cpu);
+        self.memory = self.memory.saturating_add(other.memory);
+    }
 }
 
 /// Who asked, and where.
@@ -121,6 +127,12 @@ pub(crate) struct Record {
     pub task: Option<String>,
     #[serde(default)]
     status: Option<String>,
+    /// The group of the searches like it, if those count together.
+    #[serde(default)]
+    pub group: Option<String>,
+    /// How many searches its cost is the sum of; 0 for a search that counts alone.
+    #[serde(default)]
+    count: u64,
 }
 
 impl Record {
@@ -153,14 +165,39 @@ impl Record {
             failed: ended.answer().is_none(),
             task: task.map(str::to_owned),
             status: Some(ended.name().to_owned()),
+            group: None,
+            count: 0,
         }
+    }
+
+    /// What it cost, or what a search of its group cost on average.
+    pub(super) fn value(&self, metric: Metric) -> u64 {
+        self.cost.of(metric) / self.count.max(1)
+    }
+
+    /// Makes it the first search of its group, for which the next ones count as well.
+    pub(super) const fn lead(&mut self) {
+        self.count = 1;
+    }
+
+    /// Adds what another search of its group cost.
+    pub(super) fn add(&mut self, cost: &Cost) {
+        self.cost.add(cost);
+        self.count += 1;
+    }
+
+    /// Who asked.
+    pub(super) const fn who(&self) -> &Who {
+        &self.who
     }
 
     /// The record as the answer shows it; `is_whole` adds its source and what each part cost.
     pub(super) fn shown(&self, is_whole: bool) -> Value {
         let measured = |metric: Metric| {
-            let measured =
-                json!({"number": self.cost.of(metric), "count": 1, "aggregationType": "NONE"});
+            let kind = if self.count > 0 { "AVERAGE" } else { "NONE" };
+            let count = self.count.max(1);
+            let number = self.cost.of(metric);
+            let measured = json!({"number": number, "count": count, "aggregationType": kind});
             (metric.name(), measured)
         };
         let measurements: BTreeMap<&str, Value> = Metric::ALL.into_iter().map(measured).collect();
@@ -175,7 +212,7 @@ impl Record {
             "id": self.id,
             "search_type": if self.dfs { "dfs_query_then_fetch" } else { "query_then_fetch" },
             "failed": self.failed,
-            "group_by": "NONE",
+            "group_by": if self.count > 0 { "SIMILARITY" } else { "NONE" },
             "indices": self.indices,
             "wlm_group_id": self.who.group,
             "labels": labels,
@@ -184,12 +221,15 @@ impl Record {
             "source_truncated": self.is_truncated,
             "measurements": measurements,
         });
+        if let Some(group) = &self.group {
+            shown["query_group_hashcode"] = json!(group);
+        }
         self.who.show_user(&mut shown);
         if is_whole {
             shown["source"] = json!(self.source);
             // A shard finds its hits and shows them in one step (ADR 0358).
             shown["phase_latency_map"] =
-                json!({"query": self.cost.latency, "fetch": 0, "expand": 0});
+                json!({"query": self.value(Metric::Latency), "fetch": 0, "expand": 0});
             shown["task_resource_usages"] = self.parts().collect();
         }
         shown

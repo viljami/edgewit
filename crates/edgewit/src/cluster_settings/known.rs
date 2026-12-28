@@ -70,6 +70,10 @@ pub(super) enum Kind {
     Expression,
     /// A list of words.
     Words,
+    /// Names of indices, perhaps with `*`.
+    Indices,
+    /// One of a few words of query insights, in any case.
+    Choice(insights::Choice),
     /// A list of networks and addresses (ADR 0441).
     Networks,
     /// Any text: a byte size or a percentage.
@@ -353,6 +357,26 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (insights::MEMORY[0], Kind::Bool, "true"),
     (insights::MEMORY[1], Kind::Between(1, 100), "10"),
     (insights::MEMORY[2], Kind::Window, "5m"),
+    (
+        insights::GROUP_BY,
+        Kind::Choice(insights::Choice::Group),
+        "none",
+    ),
+    (insights::MOST_GROUPS, Kind::Between(0, 10_000), "100"),
+    (insights::BY_NAME, Kind::Bool, "true"),
+    (insights::BY_TYPE, Kind::Bool, "true"),
+    (insights::EXCLUDED, Kind::Indices, "[]"),
+    (
+        insights::FILTER,
+        Kind::Choice(insights::Choice::Filter),
+        "none",
+    ),
+    (insights::SINK, Kind::Choice(insights::Choice::Sink), "none"),
+    (insights::DAYS, Kind::Between(0, 180), "7"),
+    (insights::RECOMMENDATIONS[0], Kind::Bool, "true"),
+    (insights::RECOMMENDATIONS[1], Kind::Share, "0.5"),
+    (insights::RECOMMENDATIONS[2], Kind::Between(1, 100), "10"),
+    (insights::RECOMMENDATIONS[3], Kind::Words, "[]"),
     (insights::IDLE, Kind::Idle, "5m"),
     (insights::LONGEST_SOURCE, Kind::Int(0), "524288"),
     (workload::MODE, Kind::WorkloadMode, "monitor_only"),
