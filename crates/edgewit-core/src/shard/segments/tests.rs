@@ -219,6 +219,24 @@ fn a_primary_reads_only_files_of_its_last_commit() {
     assert_eq!(refused, [true; 3]);
 }
 
+/// A copy that indexed the primary's writes until now, such as one opened before the node knew it as a replica.
+#[test]
+fn a_copy_that_starts_to_follow_takes_segments_despite_writes_it_indexed() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let primary = open(a.path());
+    let replica = open(b.path());
+    let first = index(&primary, "a", "{}");
+    replica.apply_replicated(&[first], 1).unwrap();
+
+    replica.follow(true).unwrap();
+    let second = index(&primary, "b", "{}");
+    replica.apply_replicated(&[second], 1).unwrap();
+    primary.refresh().unwrap();
+    copy(&primary, &replica);
+
+    assert_eq!(searched(&replica), 2);
+}
+
 /// Records what a primary asks of its replicas.
 #[derive(Debug, Default)]
 struct Asked(std::sync::Mutex<Vec<&'static str>>);
