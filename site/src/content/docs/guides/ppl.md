@@ -59,7 +59,7 @@ The examples below read five requests:
 | `patterns line` | [What log lines have in common](#find-what-log-lines-have-in-common) (26.1.0) |
 | `graphlookup staff start=boss edge=boss-->name as chain` | [Documents that lead on to others](#follow-documents-that-name-one-another) (26.1.0) |
 | `join`, `lookup` | [Rows of another index beside these](#join-two-indices) (25.11.0) |
-| `where host in [source=hosts]` | [Another search in a condition or a value](#ask-another-index-in-a-condition) (vNEXT) |
+| `where host in [source=hosts]` | [Another search in a condition or a value](#ask-another-index-in-a-condition) (28.1.0) |
 | `append`, `union`, `multisearch`, `appendpipe` | [More rows below](#put-rows-below-each-other) (25.11.0) |
 | `appendcol [stats count() as all]` | The columns of another search on the same index, row by row beside these (25.11.0) |
 
@@ -376,7 +376,7 @@ With `append` for `replace`, a column that is there already is only filled where
 
 ## Ask another index in a condition
 
-A search in brackets can stand in `where` and `eval` (vNEXT). `in` looks a value up among its rows:
+A search in brackets can stand in `where` and `eval` (28.1.0). `in` looks a value up among its rows:
 
 ```
 source=access | where host in [source=hosts | where team = 'shop' | fields host] | fields host, ms

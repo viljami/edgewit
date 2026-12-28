@@ -332,7 +332,7 @@ These [cluster settings](../configuration/#cluster-settings) hold for every node
 | `plugins.query.field_type_tolerance` | `true` | `false` shows the first of several values, not the list. `nested` fields stay lists |
 | `plugins.sql.cursor.keep_alive` | `1m` | How long a cursor waits for the next page |
 | `plugins.ppl.join.subsearch_maxout` | `0` | How many rows a PPL join reads of its second search. `0` is all; OpenSearch stops at 50,000 |
-| `plugins.ppl.subsearch.maxout` | `0` | Among how many rows of its search PPL's `in [source=…]` looks. `0` is all; OpenSearch stops at 10,000 (vNEXT) |
+| `plugins.ppl.subsearch.maxout` | `0` | Among how many rows of its search PPL's `in [source=…]` looks. `0` is all; OpenSearch stops at 10,000 (28.1.0) |
 | `plugins.ppl.values.max.limit` | `0` | The most values of `values()`. `0` is all |
 | `plugins.ppl.rex.max_match.limit` | `10` | The most matches of `rex` |
 | `plugins.calcite.all_join_types.allowed` | `false` | `true` allows [right, full and cross joins](../ppl/#join-two-indices) in PPL |

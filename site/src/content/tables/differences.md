@@ -321,9 +321,9 @@
 
 | SQL and PPL: a date whose format has no time | the type `date`, `2024-01-01` | the type `timestamp`, `2024-01-01 00:00:00` |
 
-| PPL: `plugins.ppl.subsearch.maxout` | 10,000: `in [source=…]` leaves further rows out without a word | 0, which looks among all (vNEXT) |
+| PPL: `plugins.ppl.subsearch.maxout` | 10,000: `in [source=…]` leaves further rows out without a word | 0, which looks among all (28.1.0) |
 
-| PPL: [`v = [source=…]`](../../guides/ppl/#ask-another-index-in-a-condition) and `in` with an `integer` and a `long` | finds nothing | compares the numbers (vNEXT) |
+| PPL: [`v = [source=…]`](../../guides/ppl/#ask-another-index-in-a-condition) and `in` with an `integer` and a `long` | finds nothing | compares the numbers (28.1.0) |
 
 | PPL: `plugins.ppl.join.subsearch_maxout` | 50,000: a join leaves further rows out without a word | 0, which reads all; more than the memory holds is a 429 (28.0.0) |
 
