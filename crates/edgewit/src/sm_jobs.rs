@@ -298,8 +298,8 @@ pub async fn scheduler(engine: Arc<Engine>, api: Router) {
         every.tick().await;
         let (engine, api) = (Arc::clone(&engine), api.clone());
         let now = edgewit_core::search::now();
-        if let Err(panicked) = tokio::task::spawn_blocking(move || tick(&engine, &api, now)).await {
-            std::panic::resume_unwind(panicked.into_panic());
+        if let Err(failed) = tokio::task::spawn_blocking(move || tick(&engine, &api, now)).await {
+            crate::shutdown::resume(failed).await;
         }
     }
 }

@@ -373,8 +373,8 @@ pub async fn sweeper(node: Arc<Node>) {
     loop {
         tick.tick().await;
         let searches = Arc::clone(&node.async_searches);
-        if let Err(panicked) = tokio::task::spawn_blocking(move || searches.sweep(now())).await {
-            std::panic::resume_unwind(panicked.into_panic());
+        if let Err(failed) = tokio::task::spawn_blocking(move || searches.sweep(now())).await {
+            crate::shutdown::resume(failed).await;
         }
     }
 }

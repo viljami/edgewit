@@ -429,8 +429,8 @@ pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>, node: Arc<Node>) {
         })
         .await;
         drop(metadata);
-        if let Err(panicked) = applied {
-            std::panic::resume_unwind(panicked.into_panic());
+        if let Err(failed) = applied {
+            crate::shutdown::resume(failed).await;
         }
         if states.changed().await.is_err() {
             return;

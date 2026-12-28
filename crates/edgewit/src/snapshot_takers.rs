@@ -102,7 +102,7 @@ pub async fn end_own(engine: Arc<Engine>) {
         match pass {
             Ok((_, true)) => return,
             Ok((ended, false)) => done = ended,
-            Err(panicked) => std::panic::resume_unwind(panicked.into_panic()),
+            Err(failed) => crate::shutdown::resume(failed).await,
         }
         tokio::time::sleep(RETRY).await;
     }
