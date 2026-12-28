@@ -5,6 +5,7 @@ use edgewit_core::{
     aggs::render::java_double, java_number, java_regex::JavaRegex, setting, settings::slow_logs,
     units,
 };
+use edgewit_security::teams::Sharing;
 
 use super::Kind;
 use crate::{
@@ -41,6 +42,10 @@ pub(in crate::cluster_settings) fn check(
                 text.to_ascii_uppercase()
             ))
         }
+        Kind::Sharing if Sharing::read(text).is_none() => refused(format!(
+            "Setting value must be one of [[{}]]",
+            Sharing::NAMES.join(", ")
+        )),
         Kind::Exactly(words) if !words.contains(&text) => refused(format!(
             "Failed to parse value [{text}] for setting [{name}], must be one of [{}]",
             words.join(", ")

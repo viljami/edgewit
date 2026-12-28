@@ -32,6 +32,7 @@ use super::{
     parse,
     run::On,
     store::{self, Monitors, Stored},
+    teams::{self, Team},
 };
 use crate::{
     error::OpenSearchError,
@@ -42,6 +43,9 @@ use crate::{
 
 /// The most workflows there can be.
 const MAX_WORKFLOWS: usize = 1000;
+
+/// What errors call one.
+pub(super) const WORKFLOW: &str = "workflow";
 
 /// Handles `POST /_plugins/_alerting/workflows`: makes a workflow.
 ///
@@ -66,11 +70,15 @@ pub async fn create(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check().map_err(refused)?;
+    let owners = team.owners(teams::asked(&body)?, None).map_err(refused)?;
     let workflow = requested(&state, &body)?;
     limits::get()
         .check_count(&workflow.triggers)
         .map_err(refused)?;
-    let monitors = store::read(&state).await?;
+    let mut monitors = store::read(&state).await?;
+    monitors.monitors.retain(|_, stored| team.sees(stored));
     let user = checked(&state, caller, (&workflow, &monitors))?;
     let id = id::generate().map_err(|err| refused(Refusal::status(500, err.to_string())))?;
     // So that the job does not run it before it is known where that starts.
@@ -83,7 +91,7 @@ pub async fn create(
                 "This request would create more than the allowed workflows [{MAX_WORKFLOWS}]."
             )));
         }
-        put(monitors, &id, 1, &workflow, user)
+        put(monitors, (&id, 1), &workflow, (user, owners))
     })
     .await?;
     let mut response = render::json(&answer, pretty);
@@ -116,17 +124,22 @@ pub async fn update(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check().map_err(refused)?;
+    let asked = teams::asked(&body)?;
     let workflow = requested(&state, &body)?;
     limits::get()
         .check_count(&workflow.triggers)
         .map_err(refused)?;
     let seq_no = number(&query, "if_seq_no")?;
-    let term = number(&query, "if_primary_term")?;
+    let primary = number(&query, "if_primary_term")?;
     let busy = state.node.alerting.busy(&id);
     let _busy = busy.lock().await;
-    let monitors = store::read(&state).await?;
+    let mut monitors = store::read(&state).await?;
+    monitors.monitors.retain(|_, stored| team.sees(stored));
     let user = checked(&state, caller, (&workflow, &monitors))?;
-    if monitors.workflows.contains_key(&id) {
+    if let Some(old) = monitors.workflows.get(&id) {
+        team.check_use(WORKFLOW, &id, Some(old)).map_err(refused)?;
         begin(&state, &id, (&workflow, &monitors)).await?;
     }
     let answer = store::change(&state, move |monitors| {
@@ -134,7 +147,9 @@ pub async fn update(
         let old = old.ok_or_else(|| {
             Refusal::status(404, format!("Workflow with {id} is not found"))
         })?;
-        let (is, was) = (old.seq_no, (seq_no.unwrap_or(old.seq_no), term.unwrap_or(1)));
+        team.check_use(WORKFLOW, &id, Some(old))?;
+        let owners = team.owners(asked, Some(old))?;
+        let (is, was) = (old.seq_no, (seq_no.unwrap_or(old.seq_no), primary.unwrap_or(1)));
         if was != (is, 1) {
             return Err(Refusal {
                 status: 409,
@@ -151,7 +166,7 @@ pub async fn update(
             Ok(old) => workflow.replacing(&old),
             Err(_) => workflow,
         };
-        put(monitors, &id, version, &workflow, user)
+        put(monitors, (&id, version), &workflow, (user, owners))
     })
     .await?;
     Ok(render::json(&answer, pretty))
@@ -177,16 +192,23 @@ pub async fn update(
 )]
 pub async fn delete(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &["refresh", "deleteDelegateMonitors"])?;
     let pretty = render::is_pretty(&query)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check().map_err(refused)?;
     let with_monitors = params::boolean(&query, "deleteDelegateMonitors")?.unwrap_or(false);
     let gone = id.clone();
     let (removed, readers) = store::change(&state, move |monitors| {
         let removed = monitors.workflows.remove(&gone).ok_or_else(not_found)?;
+        if !team.may_use(&removed) {
+            let reason = "Not allowed to delete this workflow!";
+            return Err(Refusal::status(403, reason));
+        }
         monitors.next += 1;
         let workflow = Workflow::read(&removed.monitor);
         let sequence = workflow.iter().flat_map(Workflow::sequence);
@@ -196,13 +218,20 @@ pub async fn delete(
             .map(|one| run::reader(&gone, one))
             .collect();
         if with_monitors {
-            let used = |id: &&String| monitors.workflows_with(id).next().is_some();
-            let used: Vec<&str> = delegates.iter().filter(used).map(String::as_str).collect();
-            if !used.is_empty() {
+            let is_kept = |id: &&String| {
+                let of_others = monitors
+                    .monitors
+                    .get(*id)
+                    .is_some_and(|one| !team.sees(one));
+                of_others || monitors.workflows_with(id).next().is_some()
+            };
+            let kept = delegates.iter().filter(is_kept);
+            let kept: Vec<&str> = kept.map(String::as_str).collect();
+            if !kept.is_empty() {
                 return Err(Refusal {
                     status: 403,
                     cause: ILLEGAL_STATE,
-                    reason: format!("Not allowed to delete {} monitors", used.join(", ")),
+                    reason: format!("Not allowed to delete {} monitors", kept.join(", ")),
                 });
             }
             for delegate in delegates {
@@ -235,17 +264,22 @@ pub async fn delete(
 )]
 pub async fn get(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &["version"])?;
     let pretty = render::is_pretty(&query)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check().map_err(refused)?;
     let monitors = store::read(&state).await?;
     let stored = monitors
         .workflows
         .get(&id)
         .ok_or_else(|| refused(not_found()))?;
+    team.check_use(WORKFLOW, &id, Some(stored))
+        .map_err(refused)?;
     Ok(render::json(&shown(&id, stored), pretty))
 }
 
@@ -284,6 +318,9 @@ pub async fn execute(
             format!("Can't find workflow with id: {id}"),
         ))
     })?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check_use(WORKFLOW, &id, Some(stored))
+        .map_err(refused)?;
     let workflow = Workflow::read(&stored.monitor).map_err(OpenSearchError::from)?;
     let user = checked(&state, caller, (&workflow, &monitors))?;
     let busy = state.node.alerting.busy(&id);
@@ -358,10 +395,9 @@ async fn begin(
 /// Stores `workflow` as the `version` of `id`, and answers what the API shows.
 fn put(
     monitors: &mut Monitors,
-    id: &str,
-    version: u64,
+    (id, version): (&str, u64),
     workflow: &Workflow,
-    user: Option<User>,
+    (user, owners): (Option<User>, Option<Vec<String>>),
 ) -> Result<Value, Refusal> {
     // Again, now that nobody else changes them.
     workflow.check(&monitors_of(workflow, monitors))?;
@@ -370,6 +406,7 @@ fn put(
         seq_no: monitors.next,
         monitor: workflow.render(),
         user,
+        owners,
     };
     monitors.next += 1;
     let answer = shown(id, &stored);

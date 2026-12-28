@@ -29,6 +29,7 @@ use super::{
     parse,
     run::On,
     store::{self, Monitors, Stored},
+    teams::{self, Team},
 };
 use crate::{
     error::OpenSearchError,
@@ -39,6 +40,9 @@ use crate::{
 
 /// The index that OpenSearch keeps monitors in, which its answers name.
 const INDEX: &str = ".opendistro-alerting-config";
+
+/// What errors call one.
+pub(super) const MONITOR: &str = "monitor";
 
 /// How a search looks through the monitors.
 const MONITORS: Finder = Finder {
@@ -72,6 +76,9 @@ pub async fn create(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check().map_err(refused)?;
+    let owners = team.owners(teams::asked(&body)?, None).map_err(refused)?;
     let (monitor, user) = requested(&state, caller, &body)?;
     check_limits(&monitor)?;
     let id = id::generate().map_err(|err| refused(Refusal::status(500, err.to_string())))?;
@@ -87,7 +94,7 @@ pub async fn create(
                 "This request would create more than the allowed monitors [{most}]."
             )));
         }
-        Ok(put(monitors, &id, 1, &monitor, user))
+        Ok(put(monitors, (&id, 1), &monitor, (user, owners)))
     })
     .await?;
     let mut response = render::json(&answer, pretty);
@@ -120,6 +127,9 @@ pub async fn update(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, WRITE_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check().map_err(refused)?;
+    let asked = teams::asked(&body)?;
     let (monitor, user) = requested(&state, caller, &body)?;
     check_limits(&monitor)?;
     let expected = (
@@ -129,6 +139,7 @@ pub async fn update(
     let busy = state.node.alerting.busy(&id);
     let _busy = busy.lock().await;
     if let Some(old) = store::read(&state).await?.monitors.get(&id) {
+        team.check_use(MONITOR, &id, Some(old)).map_err(refused)?;
         checks::queries(&state, &monitor, user.as_ref()).await?;
         let old = Monitor::read(&old.monitor).ok().and_then(|old| old.input);
         let before = old.as_ref().map_or(&[][..], Input::indices);
@@ -136,6 +147,8 @@ pub async fn update(
     }
     let answer = store::change(&state, move |monitors| {
         let old = monitors.monitors.get(&id).ok_or_else(|| missing(&id))?;
+        team.check_use(MONITOR, &id, Some(old))?;
+        let owners = team.owners(asked, Some(old))?;
         let is_same = expected.0.is_none_or(|seq_no| seq_no == old.seq_no)
             && expected.1.is_none_or(|term| term == 1);
         if !is_same {
@@ -149,7 +162,7 @@ pub async fn update(
             Ok(old) => monitor.replacing(&old),
             Err(_) => monitor,
         };
-        Ok(put(monitors, &id, version, &monitor, user))
+        Ok(put(monitors, (&id, version), &monitor, (user, owners)))
     })
     .await?;
     Ok(render::json(&answer, pretty))
@@ -171,14 +184,20 @@ pub async fn update(
 )]
 pub async fn delete(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &["refresh"])?;
     let pretty = render::is_pretty(&query)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check().map_err(refused)?;
     let gone = id.clone();
     let removed = store::change(&state, move |monitors| {
+        if let Some(old) = monitors.monitors.get(&gone) {
+            team.check_use(MONITOR, &gone, Some(old))?;
+        }
         if monitors.workflows_with(&gone).next().is_some() {
             return Err(Refusal {
                 status: 403,
@@ -217,15 +236,20 @@ pub async fn delete(
 )]
 pub async fn get(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &["version"])?;
     let pretty = render::is_pretty(&query)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check().map_err(refused)?;
     let monitors = store::read(&state).await?;
     let stored = monitors.monitors.get(&id);
     let stored = stored.ok_or_else(|| refused(Refusal::status(404, "Monitor not found.")))?;
+    team.check_use(MONITOR, &id, Some(stored))
+        .map_err(refused)?;
     let mut answer = shown(&id, stored);
     let workflows = monitors.workflows_with(&id);
     let workflows = workflows.map(|(id, workflow)| json!({"id": id, "name": workflow.name}));
@@ -248,11 +272,12 @@ pub async fn get(
 )]
 pub async fn search_post(
     state: State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     query: Query<Params>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    search(state, uri, query, body).await
+    search(state, caller, uri, query, body).await
 }
 
 /// Handles `GET /_plugins/_alerting/monitors/_search`, which does what `POST` does.
@@ -267,6 +292,7 @@ pub async fn search_post(
 )]
 pub async fn search(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Params>,
     body: Bytes,
@@ -278,7 +304,10 @@ pub async fn search(
         return Err(OpenSearchError::from(IndexError::parse(reason)).into());
     }
     let body = parse(&body)?;
-    let monitors = store::read(&state).await?;
+    let mut monitors = store::read(&state).await?;
+    let team = Team::of(&state, caller.as_ref());
+    monitors.monitors.retain(|_, stored| team.sees(stored));
+    monitors.workflows.retain(|_, stored| team.sees(stored));
     let of_monitors = monitors.monitors.iter().map(|(id, stored)| Entry {
         id: id.clone(),
         source: stored.monitor.clone(),
@@ -343,6 +372,9 @@ pub async fn execute(
             format!("Can't find monitor with id: {id}"),
         ))
     })?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check_use(MONITOR, &id, Some(stored))
+        .map_err(refused)?;
     let monitor = Monitor::read(&stored.monitor).map_err(refused)?;
     let user = authorized(&state, caller, [&monitor])?;
     let busy = state.node.alerting.busy(&id);
@@ -406,16 +438,16 @@ async fn run(
 /// Stores `monitor` as the `version` of `id`, and answers what the API shows.
 fn put(
     monitors: &mut Monitors,
-    id: &str,
-    version: u64,
+    (id, version): (&str, u64),
     monitor: &Monitor,
-    user: Option<User>,
+    (user, owners): (Option<User>, Option<Vec<String>>),
 ) -> Value {
     let stored = Stored {
         version,
         seq_no: monitors.next,
         monitor: monitor.render(),
         user,
+        owners,
     };
     monitors.next += 1;
     let answer = shown(id, &stored);

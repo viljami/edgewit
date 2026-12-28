@@ -15,7 +15,13 @@ use edgewit_alerting::{
 use edgewit_core::{error::IndexError, id};
 use serde_json::{Value, json};
 
-use super::{Params, kept, parse};
+use super::{
+    Params, kept,
+    monitors::MONITOR,
+    parse, store,
+    teams::{self, Team},
+    workflows::WORKFLOW,
+};
 use crate::{
     cluster_settings::Store,
     error::OpenSearchError,
@@ -33,6 +39,9 @@ pub const LONGEST: &str = "plugins.alerting.max_comment_character_length";
 pub const MOST: &str = "plugins.alerting.max_comments_per_alert";
 /// How many of an alert's comments messages can show, the newest first.
 pub const SHOWN: &str = "plugins.alerting.max_comments_per_notification";
+
+/// The most alerts whose comments a search looks through while teams are apart: what one search finds.
+const MAX_ALERTS: usize = 10_000;
 
 /// Handles `POST /_plugins/_alerting/comments/{id}`: writes a comment on an alert, of a monitor or a workflow.
 ///
@@ -68,9 +77,12 @@ pub async fn create(
     let found = kept::find(&api, &kept::OF_MONITORS, &named)
         .await
         .map_err(refused)?;
-    if found["hits"]["hits"][0].is_null() {
+    let on = &found["hits"]["hits"][0]["_source"];
+    if on.is_null() {
         return Err(not_found("Alert").into());
     }
+    let team = Team::of(&state, caller.as_ref());
+    check_alert(&team, &store::read(&state).await?, on).map_err(OpenSearchError::from)?;
     let on_it =
         json!({"query": {"term": {"entity_id": alert}}, "size": 0, "track_total_hits": true});
     let already = find(&api, &on_it).await?["hits"]["total"]["value"].as_u64();
@@ -156,6 +168,8 @@ pub async fn delete(
     Query(query): Query<Params>,
 ) -> Result<Response, Response> {
     let pretty = asked(&state, &uri, &query)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.check().map_err(OpenSearchError::from)?;
     let api = state.node.alerting.api()?;
     let (at, comment, _) = kept_as(&api, id).await?;
     let reason = "Not allowed to delete this comment!";
@@ -178,11 +192,12 @@ pub async fn delete(
 )]
 pub async fn search_post(
     state: State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     query: Query<Params>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    search(state, uri, query, body).await
+    search(state, caller, uri, query, body).await
 }
 
 /// Handles `GET /_plugins/_alerting/comments/_search`, which does what `POST` does.
@@ -197,6 +212,7 @@ pub async fn search_post(
 )]
 pub async fn search(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Params>,
     body: Bytes,
@@ -213,6 +229,10 @@ pub async fn search(
         }
     }
     let api = state.node.alerting.api()?;
+    let team = Team::of(&state, caller.as_ref());
+    if let Some(seen) = team.filter(&store::read(&state).await?) {
+        narrow(&api, seen, &mut body).await?;
+    }
     let found = answer(api.as_ref().clone(), Method::POST, &all(), Some(&body)).await;
     let (status, mut found) = found.map_err(refused)?;
     let hits = found["hits"].get_mut("hits").and_then(Value::as_array_mut);
@@ -225,6 +245,46 @@ pub async fn search(
     let mut response = render::json(&found, pretty);
     *response.status_mut() = status;
     Ok(response)
+}
+
+/// Refuses a comment on `alert` from another team than the one of its monitor or workflow.
+fn check_alert(team: &Team, stored: &store::Monitors, alert: &Value) -> Result<(), Refusal> {
+    let id = |field: &str| alert[field].as_str().unwrap_or_default().to_owned();
+    let monitor = id("monitor_id");
+    if monitor.is_empty() {
+        let workflow = id("workflow_id");
+        return team.check_use(WORKFLOW, &workflow, stored.workflows.get(&workflow));
+    }
+    team.check_use(MONITOR, &monitor, stored.monitors.get(&monitor))
+}
+
+/// Lets the search `body` find only comments on alerts that `seen` finds.
+async fn narrow(api: &Router, seen: Value, body: &mut Value) -> Result<(), OpenSearchError> {
+    let Some(fields) = body.as_object_mut() else {
+        return Ok(());
+    };
+    // What these find does not have to match the query.
+    let outside = ["aggs", "aggregations", "suggest"];
+    if let Some(name) = outside.iter().find(|name| fields.contains_key(**name)) {
+        let reason = format!(
+            "[{name}] cannot be used on comments while [{}] is on",
+            teams::FILTER
+        );
+        return Err(Refusal::bad(reason).into());
+    }
+    let alerts = json!({"query": seen, "size": MAX_ALERTS, "_source": ["id"]});
+    let found = kept::find(api, &kept::OF_MONITORS, &alerts).await;
+    let mut found = found.map_err(refused)?;
+    let hits = found["hits"]["hits"].as_array_mut();
+    let ids = hits
+        .into_iter()
+        .flatten()
+        .map(|hit| hit["_source"]["id"].take());
+    let ids: Vec<Value> = ids.collect();
+    let mut query = vec![json!({"terms": {"entity_id": ids}})];
+    query.extend(fields.remove("query"));
+    fields.insert("query".to_owned(), json!({"bool": {"must": query}}));
+    Ok(())
 }
 
 /// Gives each of `alerts` its newest comments, for messages.

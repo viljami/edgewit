@@ -74,6 +74,17 @@ pub struct Stored {
     pub monitor: Value,
     /// Who wrote it, when security is on: it searches with the roles of this user.
     pub user: Option<User>,
+    /// The backend roles it is shared with (ADR 0451), where those are not the ones of `user`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owners: Option<Vec<String>>,
+}
+
+impl Stored {
+    /// The backend roles it is shared with. None when it was written while security was off.
+    pub fn owners(&self) -> Option<&[String]> {
+        let of_user = || self.user.as_ref().map(|user| &user.backend_roles);
+        self.owners.as_ref().or_else(of_user).map(Vec::as_slice)
+    }
 }
 
 /// The stored monitors; none without a file.

@@ -13,6 +13,8 @@ use serde_json::{Value, json};
 use super::{
     Params,
     kept::{self, OF_MONITORS, Shelf},
+    store,
+    teams::Team,
 };
 use crate::{
     error::OpenSearchError,
@@ -58,7 +60,9 @@ pub async fn search(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
-    let body = find::findings(&query).map_err(OpenSearchError::from)?;
+    let mut body = find::findings(&query).map_err(OpenSearchError::from)?;
+    let team = Team::of(&state, caller.as_ref());
+    team.narrow(&store::read(&state).await?, &mut body);
     let user = caller.map(|caller| caller.0.0.user.clone());
     let found = found(&state, &OF_MONITORS, user.as_ref(), &body).await;
     let (findings, total) = found.map_err(refused)?;

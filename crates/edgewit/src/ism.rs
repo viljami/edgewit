@@ -26,6 +26,9 @@ use edgewit_transform::definition::Definition;
 use serde_json::{Map, Value, json};
 
 pub mod nameless;
+pub mod teams;
+
+use teams::{Keeper, owners};
 
 use crate::{
     error::OpenSearchError, indices::blocking, params, render, rollups::answer, security::Caller,
@@ -52,6 +55,7 @@ pub async fn put_policy(
     State(engine): State<Arc<Engine>>,
     caller: Option<Extension<Caller>>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
@@ -71,6 +75,10 @@ pub async fn put_policy(
     }
     policy.user = caller.map(|caller| json!(caller.0.0.user));
     let (entry, created) = blocking(move || {
+        keeper.check()?;
+        if if_seq_no.is_some() {
+            keeper.check_policy(&engine, &id)?;
+        }
         engine.check_policy(&policy)?;
         engine.ism().put(policy, if_seq_no)
     })
@@ -160,11 +168,14 @@ fn complete(transform: &mut Value) -> Result<(), OpenSearchError> {
 pub async fn get_policy(
     State(engine): State<Arc<Engine>>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
-        engine.ism().get(&id).map(|entry| entry.render(true))
+        let entry = engine.ism().get(&id)?;
+        keeper.check_policy(&engine, &id)?;
+        Ok(entry.render(true))
     })
     .await
 }
@@ -181,6 +192,7 @@ pub async fn get_policy(
 )]
 pub async fn list_policies(
     State(engine): State<Arc<Engine>>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
@@ -190,6 +202,7 @@ pub async fn list_policies(
             .ism()
             .list()?
             .iter()
+            .filter(|entry| keeper.may_use(owners(&entry.policy).as_deref()))
             .map(|entry| entry.render(false))
             .collect();
         Ok(json!({"policies": policies, "total_policies": policies.len()}))
@@ -211,10 +224,12 @@ pub async fn list_policies(
 pub async fn delete_policy(
     State(engine): State<Arc<Engine>>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &["refresh"], move || {
+        keeper.check_policy(&engine, &id)?;
         let (version, seq_no) = engine.ism().delete(&id)?;
         Ok(json!({
             "_index": ".opendistro-ism-config",
@@ -244,12 +259,16 @@ pub async fn delete_policy(
 pub async fn add(
     State(engine): State<Arc<Engine>>,
     Path(index): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
     answer(&uri, &query, &[], move || {
-        indices::add(&engine, &index, &body).map(|changed| changed.render())
+        let policy_id = indices::policy_id(&body)?;
+        keeper.check()?;
+        keeper.check_policy(&engine, &policy_id)?;
+        indices::add(&engine, &index, &policy_id).map(|changed| changed.render())
     })
     .await
 }
@@ -292,6 +311,7 @@ pub async fn remove(
 pub async fn change_policy(
     State(engine): State<Arc<Engine>>,
     Path(index): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     caller: Option<Extension<Caller>>,
@@ -300,6 +320,8 @@ pub async fn change_policy(
     let user = caller.map(|caller| json!(caller.0.0.user));
     answer(&uri, &query, &[], move || {
         let request = Request::parse(&body, user)?;
+        keeper.check()?;
+        keeper.check_policy(&engine, &request.change.policy_id)?;
         indices::change_policy(&engine, &index, &request).map(|changed| changed.render())
     })
     .await
@@ -342,6 +364,7 @@ pub async fn retry(
 )]
 pub async fn simulate(
     State(engine): State<Arc<Engine>>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
@@ -352,6 +375,9 @@ pub async fn simulate(
         complete_all(policy)?;
     }
     answer(&uri, &query, &[], move || {
+        if let Some(id) = &request.policy_id {
+            keeper.check_policy(&engine, id)?;
+        }
         simulate::simulate(&engine, &request, at)
     })
     .await

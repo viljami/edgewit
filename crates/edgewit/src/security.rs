@@ -35,6 +35,7 @@ pub mod saml;
 mod saved;
 pub mod sign_in;
 pub mod store;
+pub(crate) mod teams;
 pub mod tenancy;
 #[cfg(test)]
 mod tests;

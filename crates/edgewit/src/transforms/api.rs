@@ -25,6 +25,7 @@ use super::{
 };
 use crate::{
     error::OpenSearchError,
+    ism::teams::Keeper,
     node::Node,
     params, render,
     search::{Request, prepared::Prepared, scroll::Holders},
@@ -81,6 +82,7 @@ pub async fn put(
     State(state): State<AppState>,
     caller: Who,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Params,
     body: Bytes,
@@ -96,10 +98,14 @@ pub async fn put(
         (seq_no, term) => Some((seq_no.unwrap_or(-2), term.unwrap_or(0))),
     };
     let new = parse(&body)?;
+    keeper.check().map_err(OpenSearchError::from)?;
     let user = authorized(&state.node, caller.as_deref(), &new, &[WRITE])?;
     check_source(&state.engine, &new)?;
     let path = format!("{PATH}/{}", encode(&id));
     let written = store::edit(&state.node, move |stored| {
+        if expected.is_some() {
+            stored.used_by(&keeper, &id)?;
+        }
         write(stored, &id, (new, user), expected).map(|entry| entry.show(&id))
     });
     let written = written.await?;
@@ -180,20 +186,40 @@ fn write<'a>(
 pub async fn delete(
     State(state): State<AppState>,
     Path(ids): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
     params::check(&uri, &query, &["force", "refresh"])?;
     let pretty = render::is_pretty(&query)?;
     let force = params::boolean(&query, "force")?.unwrap_or(false);
-    let items = store::edit(&state.node, move |stored| remove(stored, &ids, force)).await?;
+    let items = store::edit(&state.node, move |stored| {
+        remove(stored, &keeper, &ids, force)
+    });
+    let items = items.await?;
     let answer = json!({"took": 0, "errors": false, "items": items});
     Ok(render::json(&answer, pretty))
 }
 
 /// Deletes the transforms `ids`, all or none, and says what became of each.
-fn remove(stored: &mut Stored, ids: &str, force: bool) -> Result<Vec<Value>, Refusal> {
+fn remove(
+    stored: &mut Stored,
+    keeper: &Keeper,
+    ids: &str,
+    force: bool,
+) -> Result<Vec<Value>, Refusal> {
     let ids: Vec<&str> = ids.split(',').filter(|id| !id.is_empty()).collect();
+    let of_others = |id: &&str| {
+        let entry = stored.transforms.get(*id);
+        entry.is_some_and(|entry| !keeper.may_use(entry.owners()))
+    };
+    if ids.iter().any(of_others) {
+        let reason = format!(
+            "Don't have permission to delete some/all transforms in [[{}]]",
+            ids.join(", ")
+        );
+        return Err(Refusal::status(403, reason));
+    }
     let is_on = |id: &&&str| stored.transforms.get(**id).is_some_and(Entry::is_enabled);
     let on: Vec<&str> = ids.iter().filter(is_on).copied().collect();
     if !on.is_empty() && !force {
@@ -243,10 +269,11 @@ fn remove(stored: &mut Stored, ids: &str, force: bool) -> Result<Vec<Value>, Ref
 pub async fn start(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
-    turn(&state.node, id, (&uri, &query), true).await
+    turn((&state.node, keeper), id, (&uri, &query), true).await
 }
 
 /// Handles `POST /_plugins/_transform/{id}/_stop`: turns the transform off. A run ends soon, and goes on from there
@@ -267,15 +294,16 @@ pub async fn start(
 pub async fn stop(
     State(state): State<AppState>,
     Path(id): Path<String>,
+    keeper: Keeper,
     uri: Uri,
     Query(query): Params,
 ) -> Result<Response, Response> {
-    turn(&state.node, id, (&uri, &query), false).await
+    turn((&state.node, keeper), id, (&uri, &query), false).await
 }
 
 /// Turns the transform `id` on or off.
 async fn turn(
-    node: &Arc<Node>,
+    (node, keeper): (&Arc<Node>, Keeper),
     id: String,
     (uri, query): (&Uri, &[(String, String)]),
     on: bool,
@@ -283,7 +311,7 @@ async fn turn(
     params::check(uri, query, &[])?;
     let pretty = render::is_pretty(query)?;
     let turned = store::edit(node, move |stored| {
-        let mut entry = stored.get(&id)?.clone();
+        let mut entry = stored.used_by(&keeper, &id)?.clone();
         if entry.is_enabled() != on {
             let now = now();
             entry.enable(on, now);

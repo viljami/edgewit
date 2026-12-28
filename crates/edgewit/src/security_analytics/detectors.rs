@@ -271,6 +271,7 @@ fn put(
         seq_no: kept.next,
         monitor: detector.source(),
         user,
+        owners: None,
     };
     kept.next += 1;
     let answer = answer(id, &stored);

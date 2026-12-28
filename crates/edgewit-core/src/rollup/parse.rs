@@ -177,6 +177,7 @@ impl Given {
             dimensions: self.dimensions,
             metrics: self.metrics,
             routing_field: self.routing_field,
+            owners: None,
         })
     }
 }

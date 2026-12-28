@@ -57,6 +57,9 @@ pub struct Job {
     /// The terms dimension whose value routes a document of the target.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub routing_field: Option<String>,
+    /// The backend roles of who wrote it. None while security was off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owners: Option<Vec<String>>,
 }
 
 fn invalid(reason: impl Into<String>) -> IndexError {

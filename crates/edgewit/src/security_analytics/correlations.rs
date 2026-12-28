@@ -288,6 +288,7 @@ fn put(kept: &mut Monitors, id: String, source: Value, user: Option<User>) -> Re
         seq_no: kept.next,
         monitor: source,
         user,
+        owners: None,
     };
     kept.next += 1;
     kept.correlations.insert(id, stored);
