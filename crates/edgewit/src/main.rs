@@ -267,7 +267,8 @@ fn with_requests_read(
     let app = edgewit::source_param::layer(app);
     // Outside users and roles, whose checks of a `_bulk`'s items read its body.
     let app = edgewit::pressure::layer(app, Arc::clone(&node.pressure));
-    edgewit::limits::limit_body(app, config.limits.max_body_bytes)
+    let app = edgewit::limits::limit_body(app, config.limits.max_body_bytes);
+    edgewit::logging::requests::layer(app)
 }
 
 /// `api` with the paths of `sidecars` forwarded to them (ADR 0051), and their names.

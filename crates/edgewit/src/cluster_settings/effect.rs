@@ -16,10 +16,12 @@ use super::{
 use crate::{
     cat, contexts,
     insights::slow,
+    logging::requests,
     ml::settings::listed,
     notifications::limits as notifications,
-    params, ql,
+    opaque_id, params, ql,
     search::{rolled_up, shard_count, whole},
+    search_templates,
 };
 
 /// Sets the limits of searches, tables and pipelines and the defaults of indices (ADR 0444), each setting read with
@@ -53,6 +55,12 @@ pub(super) fn of_limits(value: impl Fn(&str) -> String) {
     whole::set_partial(is_on(whole::PARTIAL));
     ingest::limit::set(value(ingest::limit::SETTING).parse().ok());
     ql::limits::set(&value);
+    opaque_id::set_longest(value(opaque_id::LENGTH).parse().ok());
+    requests::set(
+        words(&value(requests::INCLUDE)),
+        words(&value(requests::EXCLUDE)),
+    );
+    search_templates::set_most(value(search_templates::MOST).parse().ok());
     for table in cat::limits::TABLES {
         table.set_limit(&value(table.setting()));
     }

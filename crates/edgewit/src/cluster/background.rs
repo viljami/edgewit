@@ -114,7 +114,7 @@ pub(super) async fn run(context: &Arc<Context>, mut parts: Parts, body: Bytes) -
     let progress = parent.progress.unwrap_or_default();
     progress.pace().set(told.rate());
     let id = parent.id;
-    tokio::spawn(async move {
+    let work = async move {
         let parts = async {
             let mine = outcome_of(&context.cluster.running, child).await;
             let theirs =
@@ -149,7 +149,8 @@ pub(super) async fn run(context: &Arc<Context>, mut parts: Parts, body: Bytes) -
             progress.set(counted(response));
         }
         context.cluster.running.finish(id, Some(outcome));
-    });
+    };
+    tokio::spawn(crate::opaque_id::carried_on(work));
     crate::render::json(&json!({"task": parent_id}), pretty)
 }
 

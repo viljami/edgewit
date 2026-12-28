@@ -399,7 +399,7 @@ async fn send(
     let Ok(body) = to_bytes(body, usize::MAX).await else {
         return Ok(StatusCode::BAD_REQUEST.into_response());
     };
-    let mut headers = HeaderMap::new();
+    let mut headers = crate::opaque_id::headers();
     let between = BETWEEN_NODES.map(header::HeaderName::from_static);
     for name in [header::CONTENT_TYPE, header::ACCEPT]
         .into_iter()
