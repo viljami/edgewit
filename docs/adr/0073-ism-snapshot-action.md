@@ -32,5 +32,5 @@ the action with 400, so such policies could not be loaded at all.
 ## Consequences
 
 - Policies that snapshot an index before deleting it run on Edgewit.
-- The plugin's repository deny list (`plugins.index_state_management.snapshot.deny_list`) is not read, and every
+- The plugin's repository deny list works since [ADR 0448](0448-settings-of-alerting-policies-rollups-and-notifications.md). Every
   failed start counts against `retry.count`, where the plugin waits without counting when another snapshot is running.
