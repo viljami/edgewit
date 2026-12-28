@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-flow"
 description = "Workflows as OpenSearch's Flow Framework has them: templates whose steps set up connectors, models, agents, pipelines and indices, and what each step asks for, without HTTP (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
