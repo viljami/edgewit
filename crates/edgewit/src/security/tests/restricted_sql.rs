@@ -140,6 +140,19 @@ async fn sql_cursor_pages_only_own_documents_for_their_owner() {
 #[case::describe("describe people", StatusCode::FORBIDDEN)]
 #[case::own_rows("makeresults | append [source=people | fields owner]", StatusCode::OK)]
 #[case::other_index("makeresults | append [source=secrets]", StatusCode::FORBIDDEN)]
+#[case::own_graph(
+    "graphlookup people start='kirk' edge=owner-->owner as r",
+    StatusCode::OK
+)]
+#[case::other_graph("graphlookup secrets start='x' edge=k-->k as r", StatusCode::FORBIDDEN)]
+#[case::other_graph_of_rows(
+    "source=people | graphlookup secrets start=owner edge=k-->k as r",
+    StatusCode::FORBIDDEN
+)]
+#[case::hidden_edge(
+    "graphlookup people start='kirk' edge=ssn-->owner as r",
+    StatusCode::BAD_REQUEST
+)]
 #[tokio::test]
 async fn ppl_without_a_source_needs_what_it_names(#[case] query: &str, #[case] status: StatusCode) {
     let (fixture, (name, value)) = people().await;
@@ -152,6 +165,27 @@ async fn ppl_without_a_source_needs_what_it_names(#[case] query: &str, #[case] s
         .await;
 
     assert_eq!(response.status_code(), status, "{}", response.text());
+}
+
+#[tokio::test]
+async fn a_graph_holds_only_own_documents_without_hidden_fields() {
+    let (fixture, (name, value)) = people().await;
+
+    let answer: Value = fixture
+        .server
+        .post("/_plugins/_ppl")
+        .add_header(name, value)
+        .json(
+            &json!({"query": "graphlookup people start='kirk' edge=owner-->owner as r \
+            | expand r | eval owner = r.owner | fields owner, r"}),
+        )
+        .await
+        .json();
+
+    let rows = answer["datarows"].as_array().expect("rows");
+    assert!(!rows.is_empty(), "{answer}");
+    assert!(rows.iter().all(|row| row[0] == "kirk"), "{answer}");
+    assert!(!answer.to_string().contains("ssn"), "{answer}");
 }
 
 #[rstest]

@@ -1,4 +1,6 @@
 use rstest::rstest;
+mod linked;
+
 use serde_json::{Value, json};
 
 use super::Table;
@@ -191,6 +193,9 @@ fn index(name: &str) -> Table {
         "events" => events(),
         "fx" => mixed(),
         "tw" => months(),
+        "lg" => linked::lines(),
+        "emp" => linked::staff(),
+        "trav" => linked::travellers(),
         _ => return five(),
     };
     let mappings = Mappings::parse(&json!({ "properties": properties })).unwrap_or_default();
@@ -314,7 +319,14 @@ fn after_all(mut table: Table, commands: &[Command]) -> Result<Table, SqlError> 
 /// The names of the columns and the rows of `query`, which may leave out the source of the five rows, or the error's
 /// kind and details.
 fn shown(query: &str) -> String {
-    let starts = ["source=", "|", "multisearch", "union", "makeresults"];
+    let starts = [
+        "source=",
+        "|",
+        "multisearch",
+        "union",
+        "makeresults",
+        "graphlookup",
+    ];
     let query = if starts.iter().any(|start| query.starts_with(start)) {
         query.to_owned()
     } else {

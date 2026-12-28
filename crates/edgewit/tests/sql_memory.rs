@@ -216,3 +216,25 @@ async fn the_cells_of_a_wide_answer_count() {
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{answer}");
     assert_eq!(used(&server).await, 0);
 }
+
+/// One document in the list of every row that leads to it.
+#[tokio::test]
+async fn documents_that_many_rows_lead_to_count_for_each() {
+    let (_turn, server) = alone().await;
+    server
+        .put("/parts/_doc/1?refresh=true")
+        .json(&json!({"k": "a", "next": "b", "text": "x".repeat(20_000)}))
+        .await
+        .assert_status(StatusCode::CREATED);
+    limit(&server, json!("5mb")).await;
+
+    for (rows, expected) in [(2, StatusCode::OK), (1_000, StatusCode::TOO_MANY_REQUESTS)] {
+        let query = format!(
+            "makeresults count={rows} | eval s = 'a' \
+             | graphlookup parts start=s edge=next-->k as r | fields r"
+        );
+        let (status, answer) = ask(&server, "_ppl", &query).await;
+        assert_eq!(status, expected, "{answer}");
+        assert_eq!(used(&server).await, 0);
+    }
+}
