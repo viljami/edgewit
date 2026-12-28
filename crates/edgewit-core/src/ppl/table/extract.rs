@@ -147,7 +147,7 @@ impl Table {
             None => vec![Value::Null; names.len() + 1],
         })?;
         let kind: Kind = if rex.most > 1 {
-            Kind::Array
+            Kind::list(FieldType::Keyword)
         } else {
             FieldType::Keyword.into()
         };

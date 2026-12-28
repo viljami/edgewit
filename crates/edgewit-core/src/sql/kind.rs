@@ -2,7 +2,7 @@
 //! expressions give, `date`, `time`, `interval`, `undefined` (of `NULL`) and `array`.
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/datatypes/>
 
-use crate::mapping::FieldType;
+use crate::mapping::{FieldType, Properties};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
@@ -11,8 +11,8 @@ pub enum Kind {
     Time,
     Interval,
     Undefined,
-    /// Several values, as `list` and `values` of PPL give them.
-    Array,
+    /// Several values of one type, as `list` and `array` of PPL give them; `Undefined` for those of several types.
+    Array(Box<Kind>),
     /// The objects of a `nested` field, and the parts of a text that SQL's `highlight` gives.
     Parts,
     /// Those of several fields, by their names.
@@ -35,6 +35,22 @@ impl Kind {
     /// The type of a date with a time, as `date` fields and `now()` have it.
     pub const TIMESTAMP: Self = Self::Field(FieldType::Date(None));
 
+    /// The type of several values of the type `of`.
+    #[must_use]
+    pub fn list(of: impl Into<Self>) -> Self {
+        Self::Array(Box::new(of.into()))
+    }
+
+    /// The type of each value of a list.
+    #[must_use]
+    pub fn element(&self) -> Self {
+        match self {
+            Self::Array(of) => (**of).clone(),
+            Self::Parts => FieldType::Object(Properties::default()).into(),
+            _ => Self::Undefined,
+        }
+    }
+
     /// The type as SQL's answers name it.
     #[must_use]
     pub fn name(&self) -> &'static str {
@@ -47,7 +63,7 @@ impl Kind {
             Self::Time => "time",
             Self::Interval => "interval",
             Self::Undefined => "undefined",
-            Self::Array => "array",
+            Self::Array(_) => "array",
         }
     }
 
@@ -60,7 +76,7 @@ impl Kind {
             Self::Time => return "TIME",
             Self::Interval => return "INTERVAL",
             Self::Undefined => return "UNDEFINED",
-            Self::Array | Self::Parts => return "ARRAY",
+            Self::Array(_) | Self::Parts => return "ARRAY",
             Self::PartsByField => return "STRUCT",
         };
         match field.main() {
@@ -135,13 +151,17 @@ const NUMBERS: [&str; 6] = ["BYTE", "SHORT", "INTEGER", "LONG", "FLOAT", "DOUBLE
 
 /// How far a value of the type `from` is from one of the type `to`, both by their core names: 0 for the same type,
 /// `None` where no value of one stands for the other. A number stands for a wider one, a string for a date, a time, a
-/// boolean or an address, a date or a time for a timestamp, and `NULL` for anything.
+/// boolean or an address, a date or a time for a timestamp, and `NULL` for anything. `ANY` takes every type, and `WHOLE`,
+/// which the errors call `INTEGER`, every whole number.
 #[must_use]
 pub fn distance(from: &str, to: &str) -> Option<usize> {
-    if from == to || from == "UNDEFINED" {
+    if from == to || from == "UNDEFINED" || to == "ANY" {
         return Some(0);
     }
     let rank = |name: &str| NUMBERS.iter().position(|number| *number == name);
+    if to == "WHOLE" {
+        return rank(from).filter(|rank| *rank <= 3).map(|_| 0);
+    }
     if let (Some(from), Some(to)) = (rank(from), rank(to)) {
         return to.checked_sub(from);
     }

@@ -19,9 +19,13 @@ mod finest;
 pub mod full_text;
 pub mod highlight;
 mod instant;
+mod json;
 mod key;
+mod lambda;
+mod lists;
 mod math;
 mod moment;
+mod numbers;
 mod parse;
 mod shown;
 mod signature;
@@ -32,6 +36,7 @@ mod units;
 mod value;
 mod walk;
 mod weeks;
+mod words;
 
 pub use aggregate::{Aggregate, Call, Function};
 pub use bind::{Bound, bind};
@@ -110,6 +115,8 @@ pub enum Expr {
     Interval(Box<Expr>, Unit),
     /// A function by its lowercase name, and its arguments.
     Call(String, Vec<Expr>),
+    /// `x -> a` or `(x, y) -> a`: what a function does with each value of a list, by the names of its parameters.
+    Lambda(Vec<String>, Box<Expr>),
     /// `span(a, step)` of PPL: where the step that `a` is in starts.
     Span(Box<Expr>, Step),
     /// A full-text function: a query of the search.

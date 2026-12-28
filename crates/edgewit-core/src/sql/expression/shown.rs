@@ -48,6 +48,10 @@ impl Display for Expr {
             Self::Cast(value, kind) => call(f, format_args!("cast_to_{kind}"), &[value]),
             Self::Interval(value, unit) => call(f, "interval", &[value, unit]),
             Self::Call(name, arguments) => call(f, name, &each(arguments).collect::<Vec<_>>()),
+            Self::Lambda(names, inner) => match names.as_slice() {
+                [name] => write!(f, "{name} -> {inner}"),
+                names => write!(f, "({}) -> {inner}", names.join(", ")),
+            },
             Self::Span(value, step) => call(f, "span", &[value, step]),
             Self::Aggregate(aggregate) => aggregate.fmt(f),
             Self::FullText(call) => call.fmt(f),

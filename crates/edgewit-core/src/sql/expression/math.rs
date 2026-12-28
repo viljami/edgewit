@@ -241,10 +241,9 @@ fn places(args: &[Val], function: impl Fn(f64) -> f64) -> Val {
 /// A logarithm: of nothing below or at 0, `NULL` in SQL and an error in PPL.
 fn logarithm(context: &Context, args: &[Val], function: impl Fn(f64) -> f64) -> Result<Val, Bad> {
     if context.dialect == Dialect::Ppl && args[0].number().is_some_and(|number| number <= 0.0) {
-        return Err(Bad {
-            kind: "IllegalArgumentException",
-            message: "Cannot take logarithm of zero or negative number".to_owned(),
-        });
+        return Err(Bad::illegal(
+            "Cannot take logarithm of zero or negative number",
+        ));
     }
     Ok(real(args, function))
 }

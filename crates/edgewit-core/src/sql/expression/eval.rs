@@ -1,7 +1,7 @@
 //! The value of a bound expression on a row: `NULL` in, `NULL` out; whole numbers stay whole, and a division by zero
 //! is `NULL`.
 
-use std::cmp::Ordering;
+use std::{borrow::Cow, cmp::Ordering};
 
 use jiff::civil::DateTime;
 use serde_json::Value;
@@ -9,13 +9,16 @@ use serde_json::Value;
 use super::{
     Arith, Dialect, Join, Key,
     bind::{Bound, Node},
-    conditions, convert, highlight,
+    conditions, convert, highlight, lists,
     value::Val,
 };
 use crate::{
     mapping::FieldType,
-    sql::{SqlError, parser::Op, rows},
+    sql::{SqlError, memory, parser::Op, rows},
 };
+
+/// How large a value is that may be too large.
+const LARGE: usize = 64 << 10;
 
 /// What every row of a statement is evaluated with.
 #[derive(Debug, Clone, Copy)]
@@ -34,21 +37,55 @@ impl Context {
             now: jiff::tz::TimeZone::UTC.to_datetime(jiff::Timestamp::now()),
         }
     }
+
+    /// Refuses a value of `bytes` where the node has no room for it. A few functions make far more than they are given,
+    /// and calls stand in calls.
+    ///
+    /// # Errors
+    ///
+    /// "Data too large" (429).
+    pub fn room(&self, bytes: usize) -> Result<(), Bad> {
+        if bytes >= LARGE {
+            memory::hold(bytes, "expression", self.dialect)?;
+        }
+        Ok(())
+    }
 }
 
 /// Why a value could not be computed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bad {
-    pub kind: &'static str,
+    pub kind: Cow<'static, str>,
     pub message: String,
+    pub status: u16,
+}
+
+impl From<SqlError> for Bad {
+    fn from(error: SqlError) -> Self {
+        Self {
+            kind: error.kind.into(),
+            message: error.details,
+            status: error.status,
+        }
+    }
 }
 
 impl Bad {
-    pub fn evaluation(message: String) -> Self {
+    /// A 400 of the exception `kind`.
+    pub fn of(kind: &'static str, message: impl Into<String>) -> Self {
         Self {
-            kind: "ExpressionEvaluationException",
-            message,
+            kind: kind.into(),
+            message: message.into(),
+            status: 400,
         }
+    }
+
+    pub fn evaluation(message: String) -> Self {
+        Self::of("ExpressionEvaluationException", message)
+    }
+
+    pub fn illegal(message: impl Into<String>) -> Self {
+        Self::of("IllegalArgumentException", message)
     }
 
     /// The error as `dialect` answers it.
@@ -58,8 +95,8 @@ impl Bad {
             Dialect::Ppl => self.message.clone(),
         };
         SqlError {
-            status: 400,
-            kind: self.kind.to_owned(),
+            status: self.status,
+            kind: self.kind.into_owned(),
             reason,
             details: self.message,
         }
@@ -78,12 +115,7 @@ impl Bound {
         field: &dyn Fn(&str) -> Value,
     ) -> Result<Value, SqlError> {
         match self.value(context, field) {
-            // PPL shows a whole number of a column of fractions with one, SQL as it is.
-            Ok(Val::Whole(whole))
-                if context.dialect == Dialect::Ppl && self.kind.rank() > Some(3) =>
-            {
-                Ok(Val::Whole(whole).number().into())
-            }
+            Ok(value) if context.dialect == Dialect::Ppl => Ok(value.shown(&self.kind)),
             Ok(value) => Ok(value.json(&self.kind)),
             Err(bad) => Err(bad.error(context.dialect)),
         }
@@ -196,14 +228,26 @@ impl Bound {
                 _ => Val::Null,
             },
             Node::Span(inner, step) => step.start(&of(inner)?),
-            Node::Call(run, args) => {
+            Node::Call(function, args) => {
                 let args = args.iter().map(of).collect::<Result<Vec<_>, _>>()?;
-                if args.iter().any(Val::is_null) {
+                if !function.sees_null && args.iter().any(Val::is_null) {
                     Val::Null
                 } else {
-                    run(context, &args)?
+                    let value = (function.run)(context, &args)?;
+                    context.room(value.size())?;
+                    value
                 }
             }
+            Node::List(args) => lists::made(self, args.iter().map(of).collect::<Result<_, _>>()?),
+            Node::Appended(args) => {
+                lists::appended(self, args.iter().map(of).collect::<Result<_, _>>()?)
+            }
+            Node::Values(name) => match field(name) {
+                Value::Null => Val::Null,
+                values => Val::Other(values),
+            },
+            Node::Each(each) => each.value(context, field)?,
+            Node::Reduce(reduce) => reduce.value(context, field)?,
         })
     }
 }
@@ -248,10 +292,7 @@ impl Op {
 
 /// The error of a whole number past what the type `name` holds.
 fn overflow(name: &str) -> Bad {
-    Bad {
-        kind: "ArithmeticException",
-        message: format!("{name} overflow"),
-    }
+    Bad::of("ArithmeticException", format!("{name} overflow"))
 }
 
 /// `left op right`, `NULL` where either is no number or for a division by zero.

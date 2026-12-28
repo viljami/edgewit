@@ -10,7 +10,8 @@ use super::{
     conditions::Pattern,
     convert,
     eval::{Bad, Context},
-    signature::{COMPARED, Function, NUMBER, NUMBERS, Run, resolve},
+    lambda::{Each, Reduce},
+    signature::{COMPARED, Function, NUMBER, NUMBERS, resolve},
     value::Val,
 };
 use crate::{
@@ -19,6 +20,7 @@ use crate::{
 };
 
 mod choice;
+mod lists;
 
 /// An expression ready to run, and the type of its values.
 #[derive(Debug, Clone)]
@@ -49,7 +51,15 @@ pub(super) enum Node {
     /// The value as one of the type of the whole.
     Cast(Box<Bound>),
     Interval(Box<Bound>, Unit),
-    Call(Run, Vec<Bound>),
+    Call(&'static Function, Vec<Bound>),
+    /// The list of the values.
+    List(Vec<Bound>),
+    /// That, with those of a list one by one.
+    Appended(Vec<Bound>),
+    /// Every value of a field.
+    Values(String),
+    Each(Box<Each>),
+    Reduce(Box<Reduce>),
     Span(Box<Bound>, Step),
     /// What a hit highlights of a field, or of those of a pattern.
     Highlight(String),
@@ -68,12 +78,19 @@ pub type Fields<'a> = &'a dyn Fn(&str) -> Result<Kind, SqlError>;
 /// What `field` answers for a field, a function or operator given arguments it does not take, and an unknown
 /// function.
 pub fn bind(expr: &Expr, dialect: Dialect, field: Fields) -> Result<Bound, SqlError> {
-    Binder { dialect, field }.bind(expr)
+    let binder = Binder {
+        dialect,
+        field,
+        in_lambda: false,
+    };
+    binder.bind(expr)
 }
 
 struct Binder<'a> {
     dialect: Dialect,
     field: Fields<'a>,
+    /// Whether the expression is one for the values of a list, whose sums keep their type.
+    in_lambda: bool,
 }
 
 impl Bound {
@@ -118,7 +135,8 @@ impl Binder<'_> {
             Expr::Arith(op, left, right) => {
                 let [left, right] = self.pair(op.symbol(), NUMBERS, left, right)?;
                 let summed = matches!(op, Arith::Add | Arith::Sub | Arith::Mul);
-                let kind = if self.dialect == Dialect::Ppl && summed && left.kind.is_whole() {
+                let is_widened = self.dialect == Dialect::Ppl && !self.in_lambda;
+                let kind = if is_widened && summed && left.kind.is_whole() {
                     FieldType::Long.into()
                 } else {
                     left.kind.clone()
@@ -172,6 +190,8 @@ impl Binder<'_> {
                 }
                 Bound::new(Kind::Interval, Node::Interval(Box::new(inner), *unit))
             }
+            Expr::Call(name, args) if self.is_of_lists(name) => self.list_call(name, args)?,
+            Expr::Lambda(..) => return Err(self.wrong("Cannot create lambda function".to_owned())),
             Expr::Call(name, args) => {
                 let args = args
                     .iter()
@@ -272,11 +292,7 @@ impl Binder<'_> {
 
     fn span(&self, inner: Bound, step: &Step) -> Result<Bound, SqlError> {
         if step.is_empty() {
-            return Err(Bad {
-                kind: "ArithmeticException",
-                message: "/ by zero".to_owned(),
-            }
-            .error(self.dialect));
+            return Err(Bad::of("ArithmeticException", "/ by zero").error(self.dialect));
         }
         let is_number = inner.kind.rank().is_some();
         if !is_number && !inner.kind.is_temporal() || is_number && step.unit.is_some() {
@@ -294,12 +310,13 @@ impl Binder<'_> {
 
     fn cast(&self, inner: Bound, name: &str) -> Result<Bound, SqlError> {
         let Some(kind) = convert::target(name) else {
-            return Err(Bad {
-                kind: "SqlParseException",
-                message: format!("Unsupported cast type {name}"),
-            }
-            .error(self.dialect));
+            let why = format!("Unsupported cast type {name}");
+            return Err(Bad::of("SqlParseException", why).error(self.dialect));
         };
+        if self.dialect == Dialect::Ppl && inner.kind.core() == "ARRAY" {
+            let why = format!("Cannot cast an array to {}", kind.core());
+            return Err(Bad::illegal(why).error(self.dialect));
+        }
         if let Some(sources) = convert::sources(&kind)
             && resolve(sources, std::slice::from_ref(&inner.kind)).is_none()
         {
@@ -309,7 +326,9 @@ impl Binder<'_> {
     }
 
     fn call(&self, name: &str, args: Vec<Bound>) -> Result<Bound, SqlError> {
-        if let Some(function) = Function::named(name) {
+        // `like` of three arguments is a function, of two an operator.
+        let function = Function::named(name, self.dialect);
+        if let Some(function) = function.filter(|_| name != "like" || args.len() == 3) {
             if name == "concat"
                 && self.dialect == Dialect::Sql
                 && let Some(other) = args
@@ -321,11 +340,22 @@ impl Binder<'_> {
                     "invalid to get stringValue from value of type {kind}"
                 )));
             }
-            let args = self.takes(name, function.takes, args)?;
+            // A text is no time here, and none is read from it.
+            if name == "strftime"
+                && args.len() == 2
+                && args[0].kind.is_string()
+                && args[1].kind.is_string()
+            {
+                return Ok(Bound {
+                    kind: FieldType::Keyword.into(),
+                    ..Bound::null()
+                });
+            }
+            let args = self.takes(shown_name(name), function.takes, args)?;
             let kinds: Vec<Kind> = args.iter().map(|arg| arg.kind.clone()).collect();
             return Ok(Bound::new(
                 function.kind(self.dialect, &kinds),
-                Node::Call(function.run, args),
+                Node::Call(function, args),
             ));
         }
         self.choose(name, args)
@@ -379,6 +409,7 @@ impl Binder<'_> {
             .map(|arg| arg.kind.core())
             .collect::<Vec<_>>()
             .join(",");
+        let expected = expected.replace("WHOLE", "INTEGER");
         self.wrong(match self.dialect {
             Dialect::Sql => format!("{name} function expected {expected}, but got [{got}]"),
             Dialect::Ppl => {
@@ -390,6 +421,18 @@ impl Binder<'_> {
 
     fn wrong(&self, message: String) -> SqlError {
         Bad::evaluation(message).error(self.dialect)
+    }
+}
+
+/// The name of the function `name` in the errors.
+fn shown_name(name: &str) -> &str {
+    match name {
+        "isempty" => "is_empty",
+        "isblank" => "is_blank",
+        "ispresent" => "is_present",
+        "regexp_replace" => "replace",
+        "regex_match" => "regexp_match",
+        name => name,
     }
 }
 

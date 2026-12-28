@@ -6,7 +6,7 @@ use jiff::civil::{Date, DateTime, Time};
 use serde_json::{Number, Value};
 
 use super::Unit;
-use crate::{breaker, mapping::FieldType, sql::kind::Kind};
+use crate::{aggs::render::java_double, breaker, java_hash, mapping::FieldType, sql::kind::Kind};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Val {
@@ -45,6 +45,12 @@ impl From<String> for Val {
 impl From<&str> for Val {
     fn from(text: &str) -> Self {
         Self::Text(text.to_owned())
+    }
+}
+
+impl From<Vec<Value>> for Val {
+    fn from(items: Vec<Value>) -> Self {
+        Self::Other(items.into())
     }
 }
 
@@ -118,6 +124,31 @@ impl Val {
             Self::Text(text) => text.into(),
             Self::Other(value) => value,
             other @ (Self::Date(_) | Self::Time(_) | Self::Stamp(_)) => other.text().into(),
+        }
+    }
+
+    /// [`Val::json`] as PPL shows it: a whole number of a column of fractions with one.
+    pub fn shown(self, kind: &Kind) -> Value {
+        match self {
+            Self::Whole(_) if kind.rank() > Some(3) => self.number().into(),
+            value => value.json(kind),
+        }
+    }
+
+    /// The value as Java writes it: `1.0E7`, `[1, 2]`.
+    pub fn java_text(&self) -> String {
+        match self {
+            Self::Real(real) => java_double(*real),
+            Self::Other(value) => java_hash::shown(value),
+            value => value.text(),
+        }
+    }
+
+    /// The values of a list.
+    pub fn items(&self) -> &[Value] {
+        match self {
+            Self::Other(Value::Array(items)) => items,
+            _ => &[],
         }
     }
 

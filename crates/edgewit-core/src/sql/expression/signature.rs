@@ -4,8 +4,9 @@
 use super::{
     Dialect, dates,
     eval::{Bad, Context},
-    math, text,
+    json, lists, math, numbers, text,
     value::Val,
+    words,
 };
 use crate::{
     mapping::FieldType,
@@ -32,6 +33,8 @@ pub struct Function {
     pub takes: &'static str,
     gives: Gives,
     pub run: Run,
+    /// Whether it is computed with `NULL` too, where another function is `NULL`.
+    pub sees_null: bool,
 }
 
 /// The type of a function's values, from those of its arguments.
@@ -42,6 +45,15 @@ pub enum Gives {
     Float,
     Double,
     Text,
+    Boolean,
+    /// A list of texts.
+    Texts,
+    /// A value of the list that is the first argument, or with a third argument several.
+    Element,
+    /// The type of the largest argument: the widest number, or one that is no number.
+    Largest,
+    /// The type of the least: the widest number where one is.
+    Least,
     Date,
     Time,
     Timestamp,
@@ -77,20 +89,40 @@ impl Function {
             takes,
             gives,
             run,
+            sees_null: false,
         }
     }
 
-    /// The function `name`, in lower case, names.
-    pub fn named(name: &str) -> Option<&'static Self> {
-        [
+    /// The function, computed also where an argument is `NULL`.
+    pub const fn with_nulls(self) -> Self {
+        Self {
+            sees_null: true,
+            ..self
+        }
+    }
+
+    /// The function that `name`, in lower case, names in `dialect`.
+    pub fn named(name: &str, dialect: Dialect) -> Option<&'static Self> {
+        let ppl: &[&[Self]] = match dialect {
+            Dialect::Ppl => &[
+                lists::FUNCTIONS,
+                json::FUNCTIONS,
+                words::FUNCTIONS,
+                numbers::FUNCTIONS,
+            ],
+            Dialect::Sql => &[],
+        };
+        let both = [
             math::FUNCTIONS,
             text::FUNCTIONS,
             dates::FUNCTIONS,
             dates::sums::FUNCTIONS,
-        ]
-        .into_iter()
-        .flatten()
-        .find(|function| function.names.contains(&name))
+        ];
+        ppl.iter()
+            .copied()
+            .chain(both)
+            .flatten()
+            .find(|function| function.names.contains(&name))
     }
 
     /// The type of the values of a call in `dialect` whose arguments are of the types `args`.
@@ -110,13 +142,18 @@ impl Function {
             Gives::Float => FieldType::Float.into(),
             Gives::Double => FieldType::Double.into(),
             Gives::Text => FieldType::Keyword.into(),
+            Gives::Boolean => FieldType::Boolean.into(),
+            Gives::Texts => Kind::list(FieldType::Keyword),
+            Gives::Element if args.len() == 2 => first().element(),
+            Gives::Largest => largest(args),
+            Gives::Least => widest(args),
             Gives::Date => Kind::Date,
             Gives::Time => Kind::Time,
             Gives::Sum => long_if(!sql && first().is_whole(), first()),
             Gives::Whole => long_if(sql, first()),
             Gives::Rounded if sql => long_if(first().is_whole(), FieldType::Double.into()),
             Gives::Sign if sql => FieldType::Integer.into(),
-            Gives::Argument | Gives::Rounded | Gives::Sign => first(),
+            Gives::Argument | Gives::Element | Gives::Rounded | Gives::Sign => first(),
             Gives::Epoch => long_if(args.is_empty(), FieldType::Double.into()),
             Gives::FromEpoch if args.len() == 2 => FieldType::Keyword.into(),
             Gives::Moved if first() == Kind::Date && args.get(1).is_some_and(Kind::is_whole) => {
@@ -125,6 +162,26 @@ impl Function {
             Gives::Clocked if first() == Kind::Time => Kind::Time,
             Gives::Timestamp | Gives::FromEpoch | Gives::Moved | Gives::Clocked => Kind::TIMESTAMP,
         }
+    }
+}
+
+/// The widest number of `kinds`, else the first.
+fn widest(kinds: &[Kind]) -> Kind {
+    let widest = kinds.iter().rev().max_by_key(|kind| kind.rank());
+    widest.cloned().unwrap_or(Kind::Undefined)
+}
+
+/// The type of the largest value of `kinds`, where anything is larger than a number: a text where several types may be,
+/// but `true` beside numbers stays one.
+fn largest(kinds: &[Kind]) -> Kind {
+    let mut others = kinds.iter().filter(|kind| kind.rank().is_none());
+    match others.next() {
+        None => widest(kinds),
+        Some(first) if kinds.iter().all(|kind| kind == first) => first.clone(),
+        Some(first) if *first == FieldType::Boolean && others.all(|kind| kind == first) => {
+            FieldType::Boolean.into()
+        }
+        Some(_) => FieldType::Keyword.into(),
     }
 }
 
@@ -153,17 +210,20 @@ pub fn resolve(takes: &'static str, got: &[Kind]) -> Option<Vec<&'static str>> {
 /// The signatures `takes` lists, one that ends in `...` with its last type repeated to `count` types.
 fn signatures(takes: &'static str, count: usize) -> impl Iterator<Item = Vec<&'static str>> {
     let inner = takes.trim_start_matches("{[").trim_end_matches("]}");
-    inner.split("],[").map(move |signature| {
-        if signature.is_empty() {
-            return Vec::new();
-        }
-        let mut types: Vec<&'static str> = signature.split(',').collect();
-        if let Some(repeated) = types.last().and_then(|last| last.strip_suffix("...")) {
-            types.pop();
-            types.resize(count.max(types.len() + 1), repeated);
-        }
-        types
-    })
+    inner
+        .split("],[")
+        .flat_map(|some| some.split("]|["))
+        .map(move |signature| {
+            if signature.is_empty() {
+                return Vec::new();
+            }
+            let mut types: Vec<&'static str> = signature.split(',').collect();
+            if let Some(repeated) = types.last().and_then(|last| last.strip_suffix("...")) {
+                types.pop();
+                types.resize(count.max(types.len() + 1), repeated);
+            }
+            types
+        })
 }
 
 #[cfg(test)]

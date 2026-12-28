@@ -54,6 +54,7 @@ impl Binder<'_> {
                 })
             }
             ("isnull" | "isnotnull" | "typeof", _) => Err(self.mismatch(name, "{[ANY]}", &args)),
+            ("ilike", _) => Err(self.mismatch(name, "{[STRING,STRING]}", &args)),
             ("coalesce", _) => Err(self.mismatch(name, "{[COMPARABLE_TYPE...]}", &args)),
             _ => Err(SqlError {
                 status: 400,
@@ -92,7 +93,7 @@ impl Binder<'_> {
 }
 
 /// The one type of values of the types `kinds`, of several number types the widest; `NULL` has any.
-fn common<'a>(kinds: impl Iterator<Item = &'a Kind>) -> Option<Kind> {
+pub(super) fn common<'a>(kinds: impl Iterator<Item = &'a Kind>) -> Option<Kind> {
     let mut found = Kind::Undefined;
     for kind in kinds {
         if found == Kind::Undefined || (found.rank().is_some() && kind.rank() > found.rank()) {

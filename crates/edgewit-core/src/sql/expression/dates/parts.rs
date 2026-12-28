@@ -45,13 +45,10 @@ pub fn extract(name: &str, at: DateTime) -> Option<i64> {
 
 /// The error for a name that is no unit of time.
 pub fn unknown(name: &str) -> Bad {
-    Bad {
-        kind: "IllegalArgumentException",
-        message: format!(
-            "No enum constant com.alibaba.druid.sql.dialect.mysql.ast.expr.MySqlIntervalUnit.{}",
-            name.to_ascii_uppercase()
-        ),
-    }
+    Bad::illegal(format!(
+        "No enum constant com.alibaba.druid.sql.dialect.mysql.ast.expr.MySqlIntervalUnit.{}",
+        name.to_ascii_uppercase()
+    ))
 }
 
 #[cfg(test)]
