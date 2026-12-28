@@ -12,7 +12,7 @@ use edgewit_core::units;
 use serde_json::{Value, json};
 
 use super::{
-    between::{self, Look},
+    between::{self, Look, Seen},
     record::Metric,
 };
 use crate::{params, render, state::AppState};
@@ -49,21 +49,21 @@ pub async fn stats(
     let seen = between::look(&state, nodes, Look::default()).await;
     let answer: BTreeMap<String, Value> = seen
         .into_iter()
-        .map(|seen| (seen.node, health(seen.sizes)))
+        .map(|seen| (seen.node.clone(), health(&seen)))
         .collect();
     Ok(render::json(&json!(answer), pretty))
 }
 
-/// The health of a node that keeps `sizes` searches.
-fn health(sizes: [usize; Metric::ALL.len()]) -> Value {
+/// The health of a node.
+fn health(seen: &Seen) -> Value {
     let kept: BTreeMap<&str, Value> = Metric::ALL
         .into_iter()
-        .zip(sizes)
-        .map(|(metric, size)| {
+        .zip(seen.sizes.into_iter().zip(seen.groups))
+        .map(|(metric, (size, groups))| {
             let kept = json!({
                 "TopQueriesHeapSize": size,
-                "QueryGroupCount_Total": 0,
-                "QueryGroupCount_MaxHeap": 0,
+                "QueryGroupCount_Total": groups,
+                "QueryGroupCount_MaxHeap": groups.saturating_sub(size),
             });
             (metric.name(), kept)
         })

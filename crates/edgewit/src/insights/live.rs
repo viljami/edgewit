@@ -4,6 +4,7 @@
 use std::{cmp::Reverse, collections::BTreeMap};
 
 use axum::{
+    Extension,
     extract::{Query, State},
     http::Uri,
     response::Response,
@@ -13,10 +14,12 @@ use serde_json::{Value, json};
 use super::{
     between::{self, Look},
     record::Metric,
+    viewer::Viewer,
 };
 use crate::{
     error::OpenSearchError,
     params, render,
+    security::Caller,
     state::AppState,
     tasks::search::{Listed, WHOLE},
 };
@@ -89,6 +92,7 @@ impl Wanted {
 )]
 pub async fn queries(
     State(state): State<AppState>,
+    caller: Option<Extension<Caller>>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
@@ -106,8 +110,10 @@ pub async fn queries(
         running.extend(node.running);
         finished.extend(node.finished);
     }
+    let viewer = Viewer::new(&state.node.settings, caller.as_deref());
+    finished.retain(|record| viewer.sees(Some(record.who())));
     let group = params::last(&query, "wlmGroupId");
-    let mut answer = json!({"live_queries": live(running, &wanted, group)});
+    let mut answer = json!({"live_queries": live(running, &viewer, &wanted, group)});
     if wanted.with_finished {
         finished.sort_by_key(|record| Reverse(record.cost.of(wanted.metric)));
         let shown = finished.iter().take(wanted.size);
@@ -116,8 +122,8 @@ pub async fn queries(
     Ok(render::json(&answer, pretty))
 }
 
-/// The whole searches among `running`, each with its parts.
-fn live(running: Vec<Listed>, wanted: &Wanted, group: Option<&str>) -> Vec<Value> {
+/// The whole searches among `running` that `viewer` sees, each with its parts.
+fn live(running: Vec<Listed>, viewer: &Viewer, wanted: &Wanted, group: Option<&str>) -> Vec<Value> {
     let (mut wholes, mut inner) = (Vec::new(), BTreeMap::<String, Vec<Listed>>::new());
     let ids: Vec<String> = running.iter().map(|task| task.id.clone()).collect();
     for task in running {
@@ -134,7 +140,7 @@ fn live(running: Vec<Listed>, wanted: &Wanted, group: Option<&str>) -> Vec<Value
         .into_iter()
         .filter(|whole| {
             let of = whole.who.as_ref().map(|who| who.group.as_str());
-            group.is_none_or(|group| of == Some(group))
+            viewer.sees(whole.who.as_ref()) && group.is_none_or(|group| of == Some(group))
         })
         .map(|whole| {
             let mut parts = Vec::new();
