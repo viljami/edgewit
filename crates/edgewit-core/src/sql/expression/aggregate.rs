@@ -16,6 +16,8 @@ pub struct Aggregate {
     pub distinct: bool,
     /// The condition of the rows it is of.
     pub filter: Option<Expr>,
+    /// What tells the earliest and the latest row.
+    pub time: Option<Expr>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,7 +39,16 @@ pub enum Function {
     List,
     /// Each value once, as texts, in order.
     Values,
+    /// The value of the row with the earliest time.
+    Earliest,
+    /// That of the row with the latest one.
+    Latest,
+    /// How many rows there are up to this one.
+    RowNumber,
 }
+
+/// The field that has the time of a row where none is named.
+pub const TIME: &str = "@timestamp";
 
 /// A part of a hundred, by its bits, so that it is the same as another or not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,6 +106,9 @@ impl Function {
             "last" if !sql => Self::Last,
             "list" if !sql => Self::List,
             "values" if !sql => Self::Values,
+            "earliest" if !sql => Self::Earliest,
+            "latest" if !sql => Self::Latest,
+            "row_number" if !sql => Self::RowNumber,
             _ => return None,
         };
         Some((function, false))
@@ -118,6 +132,9 @@ impl Function {
             Self::Last => "last",
             Self::List => "list",
             Self::Values => "values",
+            Self::Earliest => "earliest",
+            Self::Latest => "latest",
+            Self::RowNumber => "row_number",
         }
     }
 
@@ -134,7 +151,14 @@ impl Function {
                 "{[INTEGER,DOUBLE],[INTEGER,DOUBLE,DOUBLE],[LONG,DOUBLE],[LONG,DOUBLE,DOUBLE],[FLOAT,DOUBLE],\
                  [FLOAT,DOUBLE,DOUBLE],[DOUBLE,DOUBLE],[DOUBLE,DOUBLE,DOUBLE]}"
             }
-            Self::Count | Self::First | Self::Last | Self::List | Self::Values => return None,
+            Self::Count
+            | Self::First
+            | Self::Last
+            | Self::List
+            | Self::Values
+            | Self::Earliest
+            | Self::Latest
+            | Self::RowNumber => return None,
         })
     }
 
@@ -149,6 +173,9 @@ impl Function {
                 | Self::Last
                 | Self::List
                 | Self::Values
+                | Self::Earliest
+                | Self::Latest
+                | Self::RowNumber
         )
     }
 
@@ -179,7 +206,7 @@ impl Function {
         }
         let whole = || of.is_whole() || *of == Kind::Undefined;
         Ok(match self {
-            Self::Count => FieldType::Long.into(),
+            Self::Count | Self::RowNumber => FieldType::Long.into(),
             Self::Sum if dialect == Dialect::Ppl && whole() => FieldType::Long.into(),
             Self::Sum if *of == Kind::Undefined => FieldType::Integer.into(),
             Self::Sum if dialect == Dialect::Sql => of.clone(),
@@ -191,9 +218,36 @@ impl Function {
             | Self::StddevPop
             | Self::StddevSamp => FieldType::Double.into(),
             Self::Percentile(_) if of.is_string() => FieldType::Double.into(),
-            Self::Min | Self::Max | Self::Percentile(_) | Self::First | Self::Last => of.clone(),
+            Self::Min
+            | Self::Max
+            | Self::Percentile(_)
+            | Self::First
+            | Self::Last
+            | Self::Earliest
+            | Self::Latest => of.clone(),
             Self::List | Self::Values => Kind::Array,
         })
+    }
+}
+
+/// Whether `time` is the field that stands where none is named.
+fn is_default(time: &Expr) -> bool {
+    matches!(time, Expr::Field(name) if name == TIME)
+}
+
+/// The error of an `earliest` or a `latest` of rows without a time.
+fn no_time() -> SqlError {
+    crate::ppl::illegal(
+        "Default @timestamp field not found. Please specify a time field explicitly.",
+    )
+}
+
+impl Aggregate {
+    /// The error for `missing`, a field that the rows do not have, where the aggregate reads it without naming it.
+    #[must_use]
+    pub fn unnamed(&self, missing: &str) -> Option<SqlError> {
+        let is_asked = missing == TIME && self.time.as_ref().is_some_and(is_default);
+        is_asked.then(no_time)
     }
 }
 
@@ -203,6 +257,7 @@ pub struct Call {
     pub aggregate: Aggregate,
     pub argument: Option<Bound>,
     pub filter: Option<Bound>,
+    pub time: Option<Bound>,
     pub kind: Kind,
     /// Whether the sum of no value is 0, and not `NULL`.
     pub is_zero: bool,
@@ -232,6 +287,10 @@ impl Call {
                     Some(bind(&asked(filter), dialect, field)?)
                 }
                 filter => bound(filter)?,
+            },
+            time: match &aggregate.time {
+                Some(time) if is_default(time) && field(TIME).is_err() => return Err(no_time()),
+                time => bound(time)?,
             },
             argument,
             aggregate,

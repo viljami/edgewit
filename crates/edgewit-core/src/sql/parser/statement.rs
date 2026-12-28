@@ -213,6 +213,15 @@ pub enum Columns {
 }
 
 impl Columns {
+    /// Those that are named, none for `*`.
+    #[must_use]
+    pub fn named(&self) -> &[Column] {
+        match self {
+            Self::All => &[],
+            Self::Named(columns) => columns,
+        }
+    }
+
     /// Whether they are all expressions, which may read no field.
     pub(super) fn are_values(&self) -> bool {
         matches!(self, Self::Named(columns)

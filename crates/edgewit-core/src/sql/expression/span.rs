@@ -2,13 +2,11 @@
 //! from a Monday, months, quarters and years by the calendar.
 
 use jiff::civil::{Date, DateTime};
-use serde_json::Number;
+use serde_json::{Number, Value};
 
-use super::{
-    Unit,
-    moment::{DAYS_TO_EPOCH, day_number, day_numbered, micros, of_micros},
-    value::Val,
-};
+use super::{Unit, instant::Instant, moment::of_micros, value::Val};
+
+use crate::sql::kind::Kind;
 
 /// How far a step goes: `1h`, or a number without a unit.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,24 +71,60 @@ impl Step {
         self.size.as_i64().unwrap_or(1).max(1)
     }
 
+    /// How many months the unit has, `None` for one of another length.
+    fn months(&self) -> Option<i64> {
+        match self.unit? {
+            Unit::Month => Some(1),
+            Unit::Quarter => Some(3),
+            Unit::Year => Some(12),
+            _ => None,
+        }
+    }
+
+    /// The milliseconds from `start`, of a column of the type `kind`, to the start of the next step.
+    #[must_use]
+    pub fn length_from(&self, kind: &Kind, start: Value) -> Option<f64> {
+        let start = Instant::read(kind, start)?;
+        let count = self.count();
+        let end = match (self.months(), self.unit?) {
+            (Some(months), _) => {
+                Instant::of_months(start.months().checked_add(count.checked_mul(months)?)?)?
+            }
+            (None, Unit::Week) => {
+                Instant::of_days(start.days().checked_add(count.checked_mul(7)?)?)?
+            }
+            (None, Unit::Day) => Instant::of_days(start.days().checked_add(count)?)?,
+            _ => {
+                let size = self.micros()?;
+                return Some(num_traits::AsPrimitive::<f64>::as_(size) / 1000.0);
+            }
+        };
+        let length = end.micros().checked_sub(start.micros())?;
+        Some(num_traits::AsPrimitive::<f64>::as_(length) / 1000.0)
+    }
+
+    /// The microseconds of a step that is shorter than a day.
+    fn micros(&self) -> Option<i64> {
+        self.count().checked_mul(match self.unit {
+            Some(Unit::Hour) => 3_600_000_000,
+            Some(Unit::Minute) => 60_000_000,
+            Some(Unit::Second) => 1_000_000,
+            Some(_) => 1,
+            // A number without a unit counts milliseconds.
+            None => 1_000,
+        })
+    }
+
     fn floor(&self, stamp: DateTime) -> Option<DateTime> {
         let count = self.count();
-        let days = day_number(stamp.date()) - DAYS_TO_EPOCH;
-        let months = match self.unit {
-            Some(Unit::Month) => 1,
-            Some(Unit::Quarter) => 3,
-            Some(Unit::Year) => 12,
-            _ => 0,
-        };
-        if months > 0 {
+        let at = Instant::from(stamp);
+        let days = at.days();
+        if let Some(months) = self.months() {
             let size = count.checked_mul(months)?;
-            let month = (i64::from(stamp.year()) - 1970) * 12 + i64::from(stamp.month()) - 1;
-            let start = month.div_euclid(size) * size;
-            let year = i16::try_from(1970 + start.div_euclid(12)).ok()?;
-            let month = i8::try_from(start.rem_euclid(12) + 1).ok()?;
-            return Some(Date::new(year, month, 1).ok()?.at(0, 0, 0, 0));
+            let start = at.months().div_euclid(size) * size;
+            return Instant::of_months(start).map(DateTime::from);
         }
-        let whole = |days: i64| Some(day_numbered(days + DAYS_TO_EPOCH)?.at(0, 0, 0, 0));
+        let whole = |days: i64| Instant::of_days(days).map(DateTime::from);
         let size = match self.unit {
             Some(Unit::Day) => return whole(days.div_euclid(count) * count),
             Some(Unit::Week) => {
@@ -98,15 +132,9 @@ impl Step {
                 let size = count.checked_mul(7)?;
                 return whole((days + 3).div_euclid(size) * size - 3);
             }
-            Some(Unit::Hour) => count.checked_mul(3_600_000_000),
-            Some(Unit::Minute) => count.checked_mul(60_000_000),
-            Some(Unit::Second) => count.checked_mul(1_000_000),
-            Some(_) => Some(count),
-            // A number without a unit counts milliseconds.
-            None => count.checked_mul(1_000),
-        }?;
-        let micros = micros(stamp);
-        of_micros(micros.div_euclid(size) * size)
+            _ => self.micros()?,
+        };
+        of_micros(at.micros().div_euclid(size) * size)
     }
 }
 

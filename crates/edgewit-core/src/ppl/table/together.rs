@@ -53,6 +53,10 @@ pub(super) fn widened(value: Value, from: &Kind, to: &Kind) -> Value {
     if from.core() == to.core() || value.is_null() || value.is_string() {
         return value;
     }
+    if let Value::Array(items) = value {
+        let items = items.into_iter();
+        return items.map(|item| widened(item, from, to)).collect();
+    }
     if to.is_string() {
         return match value {
             Value::Bool(value) => if value { "TRUE" } else { "FALSE" }.into(),

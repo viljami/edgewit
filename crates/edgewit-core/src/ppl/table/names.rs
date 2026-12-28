@@ -260,7 +260,7 @@ impl Table {
 }
 
 /// A value as Java's SQL writes it in a text.
-fn written(value: &Value) -> Value {
+pub(super) fn written(value: &Value) -> Value {
     match value {
         Value::Null => Value::Null,
         Value::String(text) => text.clone().into(),

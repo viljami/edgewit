@@ -79,8 +79,10 @@ pub fn engine(error: &Failure) -> SqlError {
 /// The PPL type name of a field type.
 #[must_use]
 pub fn type_name(kind: &Kind) -> &'static str {
-    let Kind::Field(field) = kind else {
-        return kind.name();
+    let field = match kind {
+        Kind::Field(field) => field,
+        Kind::Parts => return "array",
+        kind => return kind.name(),
     };
     match field {
         FieldType::Keyword | FieldType::Text(_) => "string",

@@ -154,7 +154,7 @@ impl Column {
     /// The column of the field `name` of an index with `mappings`, if it has it.
     #[must_use]
     pub fn of_field(name: String, mappings: &Mappings) -> Option<Self> {
-        let kind = known(&name, mappings)?.clone();
+        let kind = shown(&name, known(&name, mappings)?, mappings);
         Some(Self {
             path: fields::source_path(mappings, &mappings.target(&name)).to_owned(),
             ..Self::plain(name, kind)
@@ -162,10 +162,18 @@ impl Column {
     }
 }
 
+/// The type of the column of the field `name`, of the type `kind`: several objects where it is `nested`.
+fn shown(name: &str, kind: &FieldType, mappings: &Mappings) -> Kind {
+    match kind {
+        FieldType::Object(_) if mappings.is_nested(&mappings.target(name)) => Kind::Parts,
+        kind => kind.clone().into(),
+    }
+}
+
 impl Column {
     /// The field's value in `source`.
     pub(super) fn read(&self, source: &Value) -> Value {
-        value_at(source, &self.path).map_or(Value::Null, |value| cell(&self.kind, value))
+        first_at(source, &self.path).map_or(Value::Null, |value| cell(&self.kind, value))
     }
 
     /// The column as the answer's `schema` lists it.
@@ -204,7 +212,7 @@ pub fn columns(select: &Select, mappings: &Mappings) -> Result<Vec<Column>, SqlE
                     path: fields::source_path(mappings, &mappings.target(name)).to_owned(),
                     kind: match &computed {
                         Some(computed) => computed.bound.kind.clone(),
-                        None => field_kind(name, mappings)?.into(),
+                        None => shown(name, &field_kind(name, mappings)?, mappings),
                     },
                     computed,
                 })
@@ -261,6 +269,26 @@ pub fn row(columns: &[Column], source: &Value, context: &Context) -> Result<Vec<
         .collect()
 }
 
+/// The value at the dotted `path` of `source`, as [`value_at`] has it, and of several objects on the way in the first.
+#[must_use]
+pub fn first_at<'a>(source: &'a Value, path: &str) -> Option<&'a Value> {
+    let source = first(source);
+    if let Some(found) = source.get(path) {
+        return Some(found);
+    }
+    let (head, rest) = path.split_once('.')?;
+    first_at(source.get(head)?, rest)
+}
+
+/// Of several values the first, which stands for them where one is needed.
+#[must_use]
+pub fn first(value: &Value) -> &Value {
+    match value {
+        Value::Array(items) => items.first().map_or(&Value::Null, first),
+        value => value,
+    }
+}
+
 /// The value at the dotted `path` of `source`, through objects or under a key that holds the dots.
 #[must_use]
 pub fn value_at<'a>(source: &'a Value, path: &str) -> Option<&'a Value> {
@@ -276,18 +304,29 @@ pub fn value_at<'a>(source: &'a Value, path: &str) -> Option<&'a Value> {
 pub fn cell(kind: &Kind, value: &Value) -> Value {
     match kind {
         Kind::Field(kind) => field_cell(kind, value),
+        Kind::Parts if value.is_object() => json!([value]),
+        _ if value.as_array().is_some_and(Vec::is_empty) => Value::Null,
         _ => value.clone(),
     }
 }
 
-/// A source value of a field of the type `kind`, as a column shows it.
+/// A source value of a field of the type `kind`, as a column shows it. Several numbers or texts stay as they were
+/// written.
 pub fn field_cell(kind: &FieldType, value: &Value) -> Value {
-    if let Value::Array(items) = value
-        && !matches!(kind, FieldType::GeoPoint | FieldType::Knn(_))
-    {
-        return items
-            .first()
-            .map_or(Value::Null, |first| field_cell(kind, first));
+    if let Value::Array(items) = value {
+        let is_point = |items: &[Value]| {
+            matches!(kind, FieldType::GeoPoint) && items.first().is_some_and(Value::is_number)
+        };
+        match kind {
+            _ if items.is_empty() => return Value::Null,
+            FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::GeoPoint
+                if !is_point(items) =>
+            {
+                return items.iter().map(|item| field_cell(kind, item)).collect();
+            }
+            FieldType::Date(_) | FieldType::DateNanos(_) | FieldType::GeoPoint => {}
+            _ => return value.clone(),
+        }
     }
     match kind {
         FieldType::Date(format) | FieldType::DateNanos(format) => {

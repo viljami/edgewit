@@ -87,7 +87,11 @@ impl Scope {
             let is_set = self.set.iter().any(|(known, _)| known == name);
             let is_left = self.only.as_ref().is_none_or(|only| only.contains(name));
             if !is_left || !is_set && self.gone.contains(name) {
-                return Err(field_not_found(name));
+                let unnamed = match expr {
+                    Expr::Aggregate(aggregate) => aggregate.unnamed(name),
+                    _ => None,
+                };
+                return Err(unnamed.unwrap_or_else(|| field_not_found(name)));
             }
         }
         Ok(expr.replaced(&|part| match part {

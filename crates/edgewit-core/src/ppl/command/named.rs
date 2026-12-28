@@ -77,6 +77,25 @@ impl Command {
             | Self::Fillnull(Fill::All(expr)) => *expr = renamed(expr, known),
             Self::Sort(by) => by.iter_mut().for_each(|by| order(by, known)),
             Self::Stats(stats) | Self::Eventstats(stats) => select(stats, known),
+            Self::Streamstats(stream) => {
+                select(&mut stream.select, known);
+                for condition in stream.before.iter_mut().chain(&mut stream.after) {
+                    *condition = renamed(condition, known);
+                }
+            }
+            Self::Bin(bin) => {
+                // Without a name of its own, the range has the field's.
+                if bin.name == bin.field {
+                    names.push(&mut bin.name);
+                }
+                names.push(&mut bin.field);
+            }
+            Self::Expand { field, name, .. } => {
+                if name == field {
+                    names.push(name);
+                }
+                names.push(field);
+            }
             Self::Eval(fields) => {
                 for (_, expr) in fields {
                     *expr = renamed(expr, known);
@@ -100,7 +119,10 @@ impl Command {
             Self::Totals(totals) => names.extend(&mut totals.fields),
             Self::Top { fields, by, .. } => names.extend(fields.iter_mut().chain(by)),
             Self::Rename(pairs) => names.extend(pairs.iter_mut().map(|(from, _)| from)),
-            Self::Regex { field, .. } | Self::Flatten { field, .. } => names.push(field),
+            Self::Regex { field, .. }
+            | Self::Flatten { field, .. }
+            | Self::Combine(field)
+            | Self::Lines(field) => names.push(field),
             Self::Rex(rex) => names.push(&mut rex.field),
             Self::Lookup(lookup) => {
                 names.extend(lookup.keys.iter_mut().map(|(_, beside)| beside));
@@ -108,6 +130,7 @@ impl Command {
             Self::Reverse
             | Self::Head { .. }
             | Self::Transpose { .. }
+            | Self::Pivot(_)
             | Self::Append(_)
             | Self::AppendColumns { .. }
             | Self::AppendPipe(_)

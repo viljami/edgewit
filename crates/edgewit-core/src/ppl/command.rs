@@ -1,9 +1,12 @@
-//! The commands of a PPL query (ADR 0048, ADR 0050, ADR 0408, ADR 0409).
+//! The commands of a PPL query (ADR 0048, ADR 0050, ADR 0408, ADR 0409, ADR 0414).
 //! <https://docs.opensearch.org/3.10/sql-and-ppl/ppl/commands/index/>
+
+use std::fmt::{self, Display, Formatter};
 
 use super::parser::Query;
 use crate::sql::{
-    expression::Expr,
+    expression::{Expr, Function, Step},
+    grouped::running::Frame,
     parser::{Order, Select},
 };
 
@@ -30,6 +33,21 @@ pub enum Command {
     Stats(Box<Select>),
     /// `eventstats count() as c by k`: the values of the group that each row is in, beside its own.
     Eventstats(Box<Select>),
+    Streamstats(Box<Stream>),
+    Bin(Bin),
+    /// What `chart` and `timechart` make of the rows of the `stats` that they start with.
+    Pivot(Pivot),
+    /// `expand l [as m]`, and `mvexpand l [limit=2]` with `is_lenient` set, which leaves what is no list: a row for each value.
+    Expand {
+        field: String,
+        name: String,
+        most: Option<usize>,
+        is_lenient: bool,
+    },
+    /// `mvcombine a`: the values of `a` in the rows that are the same but for them, as a list.
+    Combine(String),
+    /// `nomv a`: the texts of a list as one, a line for each.
+    Lines(String),
     /// `eval a = n + 1, b = upper(k)`: each field and its expression, in order.
     Eval(Vec<(String, Expr)>),
     /// `dedup [count] a, b [keepempty=true] [consecutive=true]`.
@@ -100,6 +118,80 @@ pub enum Command {
     },
     Join(Box<Join>),
     Lookup(Box<Lookup>),
+}
+
+/// `streamstats [current=true] [window=0] [global=true] [reset_before=(n > 1)] [reset_after=(n > 2)] sum(n) as s by k`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stream {
+    pub select: Select,
+    pub frame: Frame,
+    /// The condition of the rows that start anew, and of those that the next row starts anew after.
+    pub before: Option<Expr>,
+    pub after: Option<Expr>,
+}
+
+/// `bin n [span=10] [minspan=5] [bins=3] [start=0] [end=100] [aligntime='@d+3h'] [as m]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bin {
+    pub field: String,
+    pub name: String,
+    pub width: Width,
+    pub align: Option<String>,
+}
+
+/// How wide the ranges of a `bin` are.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Width {
+    /// As wide as the power of ten below the difference of the least and the greatest value.
+    Default,
+    /// As written: `10`, `2.5`, `1h` or `2log10`.
+    Span(String),
+    /// At least so wide.
+    Least(f64),
+    /// So wide that there are no more ranges than these.
+    Count(u32),
+    /// As wide as the power of ten below the difference of the two, or of the values where they go further.
+    Ends(Option<f64>, Option<f64>),
+}
+
+impl Display for Width {
+    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+        match self {
+            Self::Default => f.write_str("default"),
+            Self::Span(text) => write!(f, "span={text}"),
+            Self::Least(least) => write!(f, "minspan={least}"),
+            Self::Count(count) => write!(f, "bins={count}"),
+            Self::Ends(start, end) => {
+                let ends = [("start", start), ("end", end)].into_iter();
+                let written = ends.filter_map(|(name, end)| Some(format!("{name}={}", (*end)?)));
+                f.write_str(&written.collect::<Vec<_>>().join(" "))
+            }
+        }
+    }
+}
+
+/// The columns that a chart keeps of a table of a row, a column and a value.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pivot {
+    /// `None` where there is only a row and a value.
+    pub split: Option<Split>,
+    /// Of a `per_second` and its like: how many seconds it counts for, and the step of the rows.
+    pub rate: Option<(f64, Step)>,
+}
+
+/// Which columns a chart shows by their names.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Split {
+    /// How the values of the columns that are left out go together.
+    pub function: Function,
+    /// How many columns are shown, 0 for all as they are.
+    pub limit: i64,
+    /// Whether they are those with the least sums.
+    pub is_bottom: bool,
+    /// What the other columns are called, `None` to leave them out.
+    pub other: Option<String>,
+    /// What the column of the rows without one is called, `None` to leave it out.
+    pub null: Option<String>,
 }
 
 /// `left join left=l right=r on l.a = r.b c`.

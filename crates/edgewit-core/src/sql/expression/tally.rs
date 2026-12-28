@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashSet};
 use serde_json::Value;
 
 use super::{
-    Call, Function,
+    Bound, Call, Function,
     eval::{Bad, Context},
     moment::{epoch_seconds, micros, of_micros},
     value::Val,
@@ -32,6 +32,8 @@ pub enum Tally {
     /// The one value kept: the least, the greatest, the first or the last.
     One(Val),
     Distinct(HashSet<String>),
+    /// The time of the row kept, and its value.
+    Timed(Option<(Val, Val)>),
     /// With the most bytes that it kept so far: it grows and shrinks as numbers come.
     Digest(Box<Digest>, usize),
     List(Vec<String>),
@@ -54,7 +56,8 @@ impl Tally {
     pub fn new(call: &Call) -> Self {
         match call.aggregate.function {
             Function::Count if call.aggregate.distinct => Self::Distinct(HashSet::new()),
-            Function::Count => Self::Count(0),
+            Function::Count | Function::RowNumber => Self::Count(0),
+            Function::Earliest | Function::Latest => Self::Timed(None),
             Function::Sum
             | Function::Avg
             | Function::VarPop
@@ -100,12 +103,21 @@ impl Tally {
         {
             return Ok(0);
         }
-        let value = match &call.argument {
-            None => Val::Bool(true),
-            Some(argument) => argument
+        let value = |of: &Option<Bound>| match of {
+            None => Ok(Val::Bool(true)),
+            Some(of) => of
                 .value(context, field)
-                .map_err(|bad: Bad| bad.error(context.dialect))?,
+                .map_err(|bad: Bad| bad.error(context.dialect)),
         };
+        if let Self::Timed(kept) = self {
+            return Ok(timed(
+                kept,
+                call,
+                value(&call.time)?,
+                value(&call.argument)?,
+            ));
+        }
+        let value = value(&call.argument)?;
         Ok(if value.is_null() {
             0
         } else {
@@ -176,7 +188,7 @@ impl Tally {
                     return size;
                 }
             }
-            Self::Known(_) => {}
+            Self::Known(_) | Self::Timed(_) => {}
         }
         0
     }
@@ -214,7 +226,7 @@ impl Tally {
                         .json(&call.kind),
                 );
             }
-            Self::List(_) | Self::Values(_) | Self::Known(_) => {}
+            Self::List(_) | Self::Values(_) | Self::Known(_) | Self::Timed(_) => {}
         }
     }
 
@@ -234,6 +246,10 @@ impl Tally {
             }
             Self::Known(value) => return value.clone(),
             Self::One(value) => value.clone(),
+            Self::Timed(kept) => {
+                let value = kept.as_ref().map(|(_, value)| value.clone());
+                value.unwrap_or(Val::Null)
+            }
             Self::Digest(digest, _) => {
                 let Function::Percentile(percent) = call.aggregate.function else {
                     return Value::Null;
@@ -254,6 +270,35 @@ impl Tally {
         };
         found.json(&call.kind)
     }
+}
+
+/// Keeps `value` where `time` is before or after that of the row kept, as `call` asks for, and gives how many bytes more
+/// that keeps. Among the rows of an index, one without a time counts where no other is, and a missing value is a value.
+fn timed(kept: &mut Option<(Val, Val)>, call: &Call, time: Val, value: Val) -> usize {
+    if !call.is_zero && (time.is_null() || value.is_null()) {
+        return 0;
+    }
+    let is_kept = match kept {
+        None => true,
+        Some((before, _)) if before.is_null() => !time.is_null(),
+        Some((before, _)) => time.compare(before).is_some_and(|order| {
+            if call.aggregate.function == Function::Earliest {
+                order.is_lt()
+            } else {
+                order.is_gt()
+            }
+        }),
+    };
+    if !is_kept {
+        return 0;
+    }
+    let size = |kept: &Option<(Val, Val)>| {
+        let kept = kept.as_ref();
+        kept.map_or(0, |(time, value)| time.size() + value.size())
+    };
+    let before = size(kept);
+    *kept = Some((time, value));
+    size(kept).saturating_sub(before)
 }
 
 /// The count that a search answered, `0` where it answered none.

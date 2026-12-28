@@ -176,6 +176,15 @@ impl Runner<'_> {
 pub(crate) fn merged(indices: &[(String, Mappings)]) -> Mappings {
     let mut mappings = Mappings::default();
     for (_, index) in indices {
+        let new = |path: &str| {
+            let name = path.split('.').next().unwrap_or(path);
+            !mappings.properties.contains_key(name)
+        };
+        let nested = index.nested().filter(|path| new(path));
+        let nested: Vec<_> = nested
+            .filter_map(|path| Some((path.to_owned(), index.options.get(path)?.clone())))
+            .collect();
+        mappings.options.extend(nested);
         for (name, kind) in &index.properties {
             mappings
                 .properties

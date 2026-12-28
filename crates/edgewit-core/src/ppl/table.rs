@@ -38,14 +38,20 @@ struct Alias {
 }
 
 mod beside;
+mod bin;
 mod extract;
 mod join;
+mod lists;
 mod lookup;
 mod meet;
 mod names;
 mod order;
+mod pivot;
 mod reduce;
+mod stream;
 mod together;
+
+use lists::Expansion;
 
 fn column(name: String, kind: impl Into<Kind>) -> Column {
     Column::plain(name, kind)
@@ -72,7 +78,7 @@ impl Table {
                 available
                     .iter()
                     .filter_map(|field| {
-                        let value = rows::value_at(source, &field.path)?;
+                        let value = rows::first_at(source, &field.path)?;
                         Some((field.name.clone(), rows::cell(&field.kind, value)))
                     })
                     .collect()
@@ -233,6 +239,24 @@ impl Table {
             Command::Rename(pairs) => return self.rename(pairs),
             Command::Stats(select) => return self.stats(select),
             Command::Eventstats(select) => return self.eventstats(select),
+            Command::Streamstats(stream) => return self.streamstats(stream),
+            Command::Bin(bin) => return self.bin(bin),
+            Command::Pivot(pivot) => return self.pivot(pivot),
+            Command::Expand {
+                field,
+                name,
+                most,
+                is_lenient,
+            } => {
+                return self.expand(&Expansion {
+                    field,
+                    name,
+                    most: *most,
+                    is_lenient: *is_lenient,
+                });
+            }
+            Command::Combine(field) => return self.combine(field),
+            Command::Lines(field) => return self.lines(field),
             Command::Eval(assignments) => return self.eval(assignments),
             Command::Dedup {
                 count,

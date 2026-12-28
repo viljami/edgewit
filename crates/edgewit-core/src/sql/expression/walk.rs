@@ -37,7 +37,8 @@ impl Expr {
             Self::Call(_, args) => args.iter().collect(),
             Self::FullText(call) => call.field.iter().collect(),
             Self::Aggregate(aggregate) => {
-                aggregate.argument.iter().chain(&aggregate.filter).collect()
+                let parts = [&aggregate.argument, &aggregate.filter, &aggregate.time];
+                parts.into_iter().flatten().collect()
             }
         }
     }
@@ -164,6 +165,7 @@ impl Expr {
             Self::Aggregate(aggregate) => Self::Aggregate(Box::new(Aggregate {
                 argument: aggregate.argument.as_ref().map(each),
                 filter: aggregate.filter.as_ref().map(each),
+                time: aggregate.time.as_ref().map(each),
                 ..(**aggregate).clone()
             })),
         }
