@@ -1,8 +1,8 @@
 use rstest::rstest;
 
 use super::{
-    cpu_ticks, load_average, max_open_files, meminfo, percent, process_ticks, uptime_ticks,
-    virtual_bytes,
+    cpu_ticks, load_average, max_open_files, meminfo, percent, process_ticks, resident_bytes,
+    uptime_ticks, virtual_bytes,
 };
 
 #[test]
@@ -65,6 +65,13 @@ fn status_gives_the_virtual_size_in_bytes() {
         virtual_bytes("Name:\tedgewit\nVmSize:\t  2048 kB\n"),
         Some(2048 * 1024)
     );
+}
+
+#[test]
+fn status_gives_the_resident_size_in_bytes() {
+    let status = "VmSize:\t  2048 kB\nVmRSS:\t  1000 kB\n";
+    assert_eq!(resident_bytes(status), Some(1000 * 1024));
+    assert_eq!(resident_bytes("VmSize:\t  2048 kB\n"), None);
 }
 
 #[rstest]
