@@ -3,7 +3,7 @@
 
 use std::{
     collections::{BTreeMap, HashMap},
-    sync::{Arc, OnceLock},
+    sync::{Arc, OnceLock, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
@@ -22,6 +22,7 @@ use edgewit_workload::{
 
 use super::{
     admission::{self, Joined},
+    pressure,
     settings::{self, Mode as Management},
     state::lock,
 };
@@ -46,7 +47,7 @@ const FULL: f64 = 0.7;
 /// The searches that run.
 #[derive(Debug, Default)]
 pub(super) struct Jobs {
-    running: HashMap<u64, Arc<Job>>,
+    pub(super) running: HashMap<u64, Arc<Job>>,
     last: u64,
     is_watched: bool,
     /// How many looks in a row found the node with too much to do, and how many it takes.
@@ -63,18 +64,22 @@ impl Jobs {
 }
 
 #[derive(Debug)]
-struct Job {
-    group: String,
-    meter: Arc<Meter>,
-    since: Instant,
+pub(super) struct Job {
+    pub(super) group: String,
+    /// The search that it is a part of.
+    pub(super) parent: Option<String>,
+    pub(super) meter: Arc<Meter>,
+    pub(super) since: Instant,
     stop: Signal,
     /// Why it was stopped.
-    stopped: OnceLock<String>,
+    pub(super) stopped: OnceLock<String>,
+    /// Whether the log says that it uses too much.
+    pub(super) is_named: AtomicBool,
 }
 
 impl Job {
     /// Stops it because of `reason`, unless something else stopped it before.
-    fn cancel(&self, reason: String) -> bool {
+    pub(super) fn cancel(&self, reason: String) -> bool {
         let is_first = self.stopped.set(reason).is_ok();
         if is_first {
             self.stop.stop();
@@ -128,10 +133,12 @@ pub(crate) fn start(stop: &Signal, indices: &str) -> Option<Started> {
     let node = Arc::clone(joined.node());
     let job = Arc::new(Job {
         group: joined.id().to_owned(),
+        parent: joined.task().map(|(id, _)| id.clone()),
         meter: Arc::default(),
         since: Instant::now(),
         stop: stop.clone(),
         stopped: OnceLock::new(),
+        is_named: AtomicBool::new(false),
     });
     let listed = list(&joined, &job, indices);
     let mut jobs = lock(&node.workload.jobs);
@@ -142,6 +149,7 @@ pub(crate) fn start(stop: &Signal, indices: &str) -> Option<Started> {
         tokio::spawn(watch(Arc::clone(&node)));
     }
     drop(jobs);
+    pressure::watch(&node);
     Some(Started {
         number,
         job,
@@ -202,6 +210,9 @@ impl Drop for Started {
         lock(&self.node.workload.jobs).running.remove(&self.number);
         self.node.workload.tally(&self.job.group).completed();
         let meter = &self.job.meter;
+        // The whole search may be what was stopped.
+        let is_stopped = self.job.stop.is_stopped();
+        pressure::done(&self.node, false, meter.bytes(), is_stopped);
         self.costs.add(Usage {
             node: self.node.id.clone(),
             number: self.listed.as_ref().map_or(self.number, |task| task.number),
@@ -224,6 +235,25 @@ impl Watched {
             Err(error.on_no_shard().into())
         })
     }
+}
+
+/// Counts a part of the search `parent` in `group` as running on `node`, which nothing runs, with what it cost.
+#[cfg(test)]
+pub(super) fn idle(node: &Node, parent: &str, group: &str) -> Arc<Job> {
+    let job = Arc::new(Job {
+        group: group.to_owned(),
+        parent: Some(parent.to_owned()),
+        meter: Arc::default(),
+        since: Instant::now(),
+        stop: Signal::default(),
+        stopped: OnceLock::new(),
+        is_named: AtomicBool::new(false),
+    });
+    let mut jobs = lock(&node.workload.jobs);
+    jobs.last += 1;
+    let number = jobs.last;
+    jobs.running.insert(number, Arc::clone(&job));
+    job
 }
 
 /// Looks at the running searches of `node` until none is left.
@@ -289,7 +319,7 @@ fn is_busy((busy, all): (u64, u64), (busy_now, all_now): (u64, u64)) -> bool {
 }
 
 /// All that the node has of `resource`.
-fn whole(resource: Resource) -> f64 {
+pub(super) fn whole(resource: Resource) -> f64 {
     match resource {
         Resource::Cpu => {
             let cores = std::thread::available_parallelism().map_or(1, usize::from);

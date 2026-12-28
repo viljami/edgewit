@@ -39,6 +39,15 @@ impl Costs {
         std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
+    /// The nanoseconds of the processor and the bytes of the parts that `node` did, which stay noted.
+    pub(crate) fn of(&self, node: &str) -> (u64, u64) {
+        let parts = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let own = parts.iter().filter(|part| part.node == node);
+        own.fold((0, 0), |(nanos, bytes), part| {
+            (nanos + part.nanos, bytes + part.bytes)
+        })
+    }
+
     /// Says in `headers` what the parts cost.
     pub(crate) fn write(&self, headers: &mut HeaderMap) {
         for usage in self.take() {

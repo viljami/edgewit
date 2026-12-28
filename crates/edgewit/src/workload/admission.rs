@@ -27,6 +27,7 @@ use tokio::sync::Notify;
 
 use super::{
     permit::{self, Permit},
+    pressure::{Halt, Whole},
     settings::{self, Mode as Management},
 };
 use crate::{
@@ -41,7 +42,7 @@ use crate::{
     security::Caller,
     tasks::{
         self,
-        search::{self as listed, Running},
+        search::{self as listed, BY_REQUEST},
     },
 };
 
@@ -238,15 +239,20 @@ impl Joined {
         &mut self,
         asked: &Arc<Asked>,
         stop: impl Fn() + Send + Sync + 'static,
-    ) -> Option<Running> {
+    ) -> Option<Whole> {
         let tasks = self.node().tasks.get()?;
         let described = Arc::clone(asked);
         let describe = Box::new(move || described.description());
-        let search = listed::Search::whole(self.who(), describe, Box::new(stop));
+        let halt = Arc::new(Halt::new(Box::new(stop)));
+        let halted = Arc::clone(&halt);
+        let stop = Box::new(move || {
+            halted.cancel(BY_REQUEST.to_owned());
+        });
+        let search = listed::Search::whole(self.who(), describe, stop);
         let outer = self.task().map(|(id, _)| id.clone());
         let running = listed::start(tasks, search, outer);
         self.place.task = Some((running.id(), asked.indices.as_str().into()));
-        Some(running)
+        Some(Whole::start(self, running, halt))
     }
 
     /// Notes the search `asked`, which cost `usages` and has the `answer`, if it is among the top ones.
@@ -277,14 +283,16 @@ impl Joined {
         let running = self.list(&asked, move || stop.notify_one());
         let search = self.clone().run(search);
         async move {
-            let _running = running;
             let result = tokio::select! {
                 result = search => Some(result),
                 () = halt.notified() => None,
             };
+            let reason = running.as_ref().and_then(Whole::reason);
+            drop(running);
             let Some(result) = result else {
                 self.note(&asked, costs.take(), Ended::Cancelled);
-                return Err(OpenSearchError::from(cancel::by_request(&asked.indices)).into());
+                let reason = reason.as_deref().unwrap_or(BY_REQUEST);
+                return Err(OpenSearchError::from(cancel::because(reason, &asked.indices)).into());
             };
             // An index that is missing is found missing before anything is searched.
             let is_missing = |refused: &Response| refused.status() == StatusCode::NOT_FOUND;

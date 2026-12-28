@@ -129,6 +129,51 @@ curl -X PUT localhost:9200/_wlm/workload_group/reports -H 'content-type: applica
 | `search.max_buckets` | The most buckets in one answer |
 | `override_request_values` | With `true`, the two times also hold for a search that asks for others |
 
+## Stop searches when the node is busy
+
+You need no groups to protect a node from a search that never ends. Search backpressure (28.3.0) watches all searches without a
+group. Turn it on:
+
+```bash
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
+  "persistent": {"search_backpressure.mode": "enforced"}
+}'
+```
+
+Edgewit looks at the node once a second while searches run. When it was busy three times in a row, with 90 % of its processors or
+70 % of the memory for searches in use, it stops the searches past one of these:
+
+| A search that | Whole | On one node |
+|---|---|---|
+| runs for | 45 s | 30 s |
+| used the processors for, while these are short | 30 s | 15 s |
+| asked for this much of the memory, and twice what the last 100 searches did, while it is short | 2 % | 0.5 % |
+
+On a node alone, the limits of the last column are reached first. As long as all of them together asked for less than 5 % of the memory, none is stopped. The client gets a 500:
+
+```json
+{ "error": { "root_cause": [ {
+  "type": "task_cancelled_exception",
+  "reason": "cancelled task with reason: cpu usage exceeded [15.6s >= 15s]"
+} ] }, "status": 500 }
+```
+
+The default, `monitor_only`, stops nothing and writes a line to the log instead, so you can see first whom it would hit:
+
+```text
+[monitor_only mode] a part of a search uses too much: cpu usage exceeded [15.6s >= 15s]
+```
+
+`GET /_nodes/stats/search_backpressure` counts the searches that were done and stopped, by the reason, and shows what the running ones use.
+
+With 4 GB of memory, 5 % are 200 MB. To catch searches that need little memory and a lot of processor time, set that limit to `0`:
+
+```bash
+curl -X PUT localhost:9200/_cluster/settings -H 'content-type: application/json' -d '{
+  "persistent": {"search_backpressure.search_shard_task.total_heap_percent_threshold": 0}
+}'
+```
+
 ## See what each group uses
 
 ```bash
@@ -158,6 +203,22 @@ again with the node. A search counts once as a whole and once for the part of ea
 | `wlm.workload_group.node.cpu_cancellation_threshold`, `memory_…` | `0.9` | The part of its limit past which searches are stopped |
 | `node.workload_group.max_count` | `100` | How many groups there may be |
 | `wlm.autotagging.max_rules` | `200` | How many rules there may be, from 10 to 500 |
+
+For [searches without a group](#stop-searches-when-the-node-is-busy) (28.3.0), where `*` is `search_task` for whole searches
+and `search_shard_task` for the part of one node:
+
+| Setting `search_backpressure.…` | Default | What it does |
+|---|---|---|
+| `mode` | `monitor_only` | `enforced` stops searches, `monitor_only` names them in the log, `disabled` does not look |
+| `node_duress.cpu_threshold`, `node_duress.heap_threshold` | `0.9`, `0.7` | From which share of its processors, and of the memory, a node is busy |
+| `node_duress.num_successive_breaches` | `3` | After how many looks in a row |
+| `*.elapsed_time_millis_threshold` | `45000`, `30000` | How long a search may run on a busy node |
+| `*.cpu_time_millis_threshold` | `30000`, `15000` | How long it may use the processors |
+| `*.heap_percent_threshold` | `0.02`, `0.005` | Which share of the memory it may ask for |
+| `*.heap_variance`, `*.heap_moving_average_window_size` | `2.0`, `100` | How many times the average of the last searches that must be as well, and of how many |
+| `*.total_heap_percent_threshold` | `0.05` | The share of the memory that all of them must have asked for before one is stopped |
+| `*.cancellation_rate`, `*.cancellation_ratio` | `0.003`, `0.1` | How many may be stopped for each millisecond, and for each search that is done |
+| `*.cancellation_burst` | `5.0`, `10.0` | How many may be stopped at once |
 
 ## Who may change groups
 

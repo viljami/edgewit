@@ -135,7 +135,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-flow` | Templates that set up models, pipelines and indices |
 | `crates/edgewit-neural-stats` | What neural search counts, and how it is shown |
 | `crates/edgewit-ltr`, `crates/edgewit-relevance` | Learning to rank, and measuring search quality |
-| `crates/edgewit-workload` | Groups of searches, what each may use, and the rules that put searches in them |
+| `crates/edgewit-workload` | Groups of searches, what each may use, the rules that put searches in them, and which searches a busy node stops |
 | `crates/edgewit-find` | Searches over a few documents in memory, such as monitors and models |
 | `crates/edgewit-objectstore` | Snapshot repositories in S3, Azure and Google Cloud |
 | `crates/edgewit-metrics` | Reads OpenTelemetry and Prometheus metrics, one document for each data point |

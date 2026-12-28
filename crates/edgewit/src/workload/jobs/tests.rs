@@ -31,10 +31,12 @@ fn started(node: &Arc<Node>, group: &str) -> (Started, Signal) {
     let stop = Signal::default();
     let job = Arc::new(Job {
         group: group.to_owned(),
+        parent: None,
         meter: Arc::default(),
         since: Instant::now(),
         stop: stop.clone(),
         stopped: OnceLock::new(),
+        is_named: AtomicBool::new(false),
     });
     let mut jobs = lock(&node.workload.jobs);
     jobs.last += 1;
