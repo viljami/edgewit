@@ -125,3 +125,33 @@ async fn every_node_searches_the_summaries_of_all() {
         }
     }
 }
+
+/// ADR 0448.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_job_runs_while_a_setting_says_so() {
+    let cluster = Cluster::start().await;
+    readings(&cluster).await;
+    let at = cluster.node("c1");
+    let set = async |is_on: Value| {
+        let body = json!({"transient": {"plugins.rollup.enabled": is_on}}).to_string();
+        let path = "/_cluster/settings";
+        let (status, answer) = cluster.call(at, Method::PUT, path, Some(&body)).await;
+        assert!(status.is_success(), "{answer}");
+    };
+    set(json!(false)).await;
+    let path = "/_plugins/_rollup/jobs/off";
+    let body = job("off-sums").to_string();
+    let (status, answer) = cluster.call(at, Method::PUT, path, Some(&body)).await;
+    assert!(status.is_success(), "{answer}");
+    // Three times as long as the job waits.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let (status, answer) = cluster.call(at, Method::HEAD, "/off-sums", None).await;
+    assert_eq!(status, 404, "{answer}");
+    set(Value::Null).await;
+    let explain = format!("{path}/_explain");
+    cluster
+        .wait(at, &explain, |answer| {
+            answer["off"]["rollup_metadata"]["status"] == "finished"
+        })
+        .await;
+}

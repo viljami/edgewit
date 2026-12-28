@@ -60,10 +60,6 @@ fn an_action_without_an_id_gets_one(#[case] more: Value) {
     json!({"throttle": {"value": 0, "unit": "MINUTES"}}),
     "Can only set positive throttle period"
 )]
-#[case::throttle_of_more_than_a_day(
-    json!({"throttle": {"value": 1441, "unit": "MINUTES"}}),
-    "The current throttle value must be at most 1440 minutes"
-)]
 #[case::scope(
     json!({"action_execution_policy": {"action_execution_scope": {"x": {}}}}),
     "Invalid action execution scope"

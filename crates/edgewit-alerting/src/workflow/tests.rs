@@ -187,18 +187,6 @@ fn a_part_is_refused(#[case] more: Value, #[case] reason: &str) {
     );
 }
 
-#[test]
-fn a_workflow_has_ten_triggers_at_most() {
-    let triggers = |count: usize| {
-        let triggers = (0..count).map(|at| chained(&at.to_string(), "monitor[id=a]"));
-        json!({"triggers": triggers.collect::<Vec<_>>()})
-    };
-    assert!(parse(&body(&triggers(10))).is_ok());
-    let reason = "The current cluster settings only allow up to 10 triggers per monitor.";
-    let refused = Err(Refused::Alerting(Refusal::bad(reason)));
-    assert_eq!(parse(&body(&triggers(11))), refused);
-}
-
 fn monitor(kind: &str, indices: &[&str]) -> Monitor {
     let input = if kind == "doc_level_monitor" {
         json!({"doc_level_input": {"indices": indices, "queries": []}})

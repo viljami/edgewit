@@ -225,6 +225,7 @@ mod percolator;
 mod phrase;
 mod pipeline_aggs;
 mod pipeline_refusals;
+mod plugin_settings;
 mod point_in_time;
 mod ppl;
 mod ppl_charts;

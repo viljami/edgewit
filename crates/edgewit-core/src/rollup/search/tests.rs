@@ -84,7 +84,7 @@ fn rollup_search(
     let text = body.to_string();
     let node = request::body(text.as_bytes())?;
     let mut parsed = request::search(node.as_ref(), None, None)?;
-    rewrite(&indices, jobs, &mut parsed, text.as_bytes())?;
+    rewrite(&indices, jobs, &mut parsed, text.as_bytes(), false)?;
     crate::search::search(&targets, &parsed)
 }
 
@@ -255,9 +255,46 @@ fn a_search_that_names_no_field_stays_as_it_is() {
         let node = request::body(text.as_bytes()).unwrap();
         let mut parsed = request::search(node.as_ref(), None, None).unwrap();
         let jobs = std::slice::from_ref(&job);
-        let sent = rewrite(&[&target], jobs, &mut parsed, text.as_bytes()).unwrap();
+        let sent = rewrite(&[&target], jobs, &mut parsed, text.as_bytes(), false).unwrap();
         assert_eq!(sent, None, "{body}");
     }
+}
+
+/// The cluster setting `plugins.rollup.search.search_all_jobs`: the job without the field cannot answer.
+#[rstest]
+#[case::the_last_of_equal_ones(false, json!(["h"]))]
+#[case::every_job_that_can(true, json!(["b", "h"]))]
+fn a_search_reads_one_job_or_all(#[case] searches_all: bool, #[case] expected: Value) {
+    let dir = tempfile::tempdir().unwrap();
+    let (engine, job) = rolled_up(dir.path());
+    // A target that does not say whose it is has those of the list.
+    let mut target = IndexMeta::clone(&engine.catalog().get("dst").unwrap());
+    target.mappings.meta = None;
+    let another = |id: &str, field: &str| {
+        let mut job = job.clone();
+        job.id = id.to_owned();
+        let written = serde_json::to_string(&job).unwrap();
+        serde_json::from_str::<Job>(&written.replace(r#""s""#, &format!("{field:?}"))).unwrap()
+    };
+    let jobs = [another("b", "s"), job.clone(), another("c", "other")];
+    let query = json!({"match_all": {}});
+    let text = json!({"size": 0, "query": query, "aggs": {"s": {"terms": {"field": "s"}}}});
+    let text = text.to_string();
+    let node = request::body(text.as_bytes()).unwrap();
+    let mut parsed = request::search(node.as_ref(), None, None).unwrap();
+    let sent = rewrite(
+        &[&target],
+        &jobs,
+        &mut parsed,
+        text.as_bytes(),
+        searches_all,
+    )
+    .unwrap();
+    let sent: Value = serde_json::from_slice(&sent.unwrap()).unwrap();
+    assert_eq!(
+        sent["query"]["bool"]["filter"][0]["terms"]["rollup._id"],
+        expected
+    );
 }
 
 /// OpenSearch 3.10.1 fails an order by an average with a 500.
