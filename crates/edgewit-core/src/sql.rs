@@ -17,6 +17,7 @@ pub mod grouped;
 pub mod join;
 pub mod kind;
 pub mod lexer;
+pub mod limits;
 pub mod memory;
 pub mod parser;
 pub mod rows;

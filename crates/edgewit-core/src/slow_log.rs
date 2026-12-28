@@ -3,6 +3,7 @@
 //! OpenSearch logger.
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/logs/#slow-logs>
 
+pub mod requests;
 pub mod searches;
 pub mod writes;
 
@@ -13,7 +14,11 @@ use tracing::Level;
 use crate::{settings::slow_logs::Phase, units::nanos_text};
 
 /// The start of the slow logs' names, which the server logs whatever its level is.
-pub const TARGETS: [&str; 2] = ["index.search.slowlog", "index.indexing.slowlog"];
+pub const TARGETS: [&str; 3] = [
+    "index.search.slowlog",
+    "index.indexing.slowlog",
+    "cluster.search.request.slowlog",
+];
 
 /// A line of a slow log.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +54,7 @@ impl Line {
             Phase::Query => log!("index.search.slowlog.query"),
             Phase::Fetch => log!("index.search.slowlog.fetch"),
             Phase::Index => log!("index.indexing.slowlog.index"),
+            Phase::Request => log!("cluster.search.request.slowlog"),
         }
     }
 }

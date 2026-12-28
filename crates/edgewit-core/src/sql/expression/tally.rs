@@ -15,7 +15,7 @@ use crate::{
         kahan::Kahan,
         tdigest::{COMPRESSION, Digest},
     },
-    sql::{SqlError, kind::Kind},
+    sql::{SqlError, kind::Kind, limits},
 };
 
 /// About what a text in a list or a set keeps besides its bytes.
@@ -182,6 +182,12 @@ impl Tally {
                 }
             }
             Self::Values(values) => {
+                if limits::node()
+                    .values
+                    .is_some_and(|most| values.len() >= most)
+                {
+                    return 0;
+                }
                 let text = value.text();
                 let size = TEXT + text.len();
                 if values.insert(text) {

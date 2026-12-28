@@ -165,7 +165,8 @@ pub(crate) async fn by_query(
     let work: tasks::api::Work = Box::new(move |progress| {
         progress.pace().set(rate);
         let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
-        let targets = (&only.keep(&engine, &index, targets)[..], &filters);
+        let targets = only.searched(&engine, &index, targets)?;
+        let targets = (&targets[..], &filters);
         let done = delete_by_query::run(targets, &request, refresh, progress)?;
         Ok(respond(&done, rewrite, (progress, started)))
     });

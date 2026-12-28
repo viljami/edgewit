@@ -45,15 +45,30 @@ pub enum Phase {
     Fetch,
     /// Writing a document.
     Index,
+    /// A whole search, on all its shards.
+    Request,
 }
 
 impl Phase {
-    /// The start of its settings, and its name in those of its thresholds.
+    /// Its setting for the lowest level, and the start of those of its thresholds.
     fn names(self) -> (&'static str, &'static str) {
         match self {
-            Self::Query => ("index.search.slowlog.", "query"),
-            Self::Fetch => ("index.search.slowlog.", "fetch"),
-            Self::Index => ("index.indexing.slowlog.", "index"),
+            Self::Query => (
+                "index.search.slowlog.level",
+                "index.search.slowlog.threshold.query.",
+            ),
+            Self::Fetch => (
+                "index.search.slowlog.level",
+                "index.search.slowlog.threshold.fetch.",
+            ),
+            Self::Index => (
+                "index.indexing.slowlog.level",
+                "index.indexing.slowlog.threshold.index.",
+            ),
+            Self::Request => (
+                "cluster.search.request.slowlog.level",
+                "cluster.search.request.slowlog.threshold.",
+            ),
         }
     }
 }
@@ -63,6 +78,23 @@ impl Phase {
 pub struct Thresholds(Vec<(Duration, Level)>);
 
 impl Thresholds {
+    /// Those of `phase`, each setting read with `given`; `None` when it is never logged.
+    #[must_use]
+    pub fn of<T: AsRef<str>>(phase: Phase, given: impl Fn(&str) -> Option<T>) -> Option<Self> {
+        let (lowest, prefix) = phase.names();
+        let lowest = given(lowest).and_then(|name| level(name.as_ref()));
+        let thresholds: Vec<_> = LEVELS
+            .iter()
+            .filter(|(_, level)| lowest.is_none_or(|lowest| *level <= lowest))
+            .filter_map(|(level_name, level)| {
+                let key = format!("{prefix}{level_name}");
+                let threshold = units::time_value(&key, given(&key)?.as_ref()).ok()??;
+                Some((threshold, *level))
+            })
+            .collect();
+        (!thresholds.is_empty()).then_some(Self(thresholds))
+    }
+
     /// The level at which what took `took` is logged, if it is.
     #[must_use]
     pub fn level(&self, took: Duration) -> Option<Level> {
@@ -84,19 +116,7 @@ impl IndexSettings {
     /// When `phase` is logged; `None` when it never is, as by default.
     #[must_use]
     pub fn slow_log(&self, phase: Phase) -> Option<Thresholds> {
-        let (prefix, name) = phase.names();
-        let given = |key: String| self.without_effect.get(&key);
-        let lowest = given(format!("{prefix}level")).and_then(|name| level(name));
-        let thresholds: Vec<_> = LEVELS
-            .iter()
-            .filter(|(_, level)| lowest.is_none_or(|lowest| *level <= lowest))
-            .filter_map(|(level_name, level)| {
-                let key = format!("{prefix}threshold.{name}.{level_name}");
-                let threshold = units::time_value(&key, given(key.clone())?).ok()??;
-                Some((threshold, *level))
-            })
-            .collect();
-        (!thresholds.is_empty()).then_some(Thresholds(thresholds))
+        Thresholds::of(phase, |key| self.without_effect.get(key))
     }
 
     /// How the indexing slow log shows a source.
@@ -129,6 +149,21 @@ fn length(text: &str) -> Result<usize, IndexError> {
     }
 }
 
+/// Refuses a `name` that is no level.
+///
+/// # Errors
+///
+/// OpenSearch's `illegal_argument_exception`.
+pub fn check_level(name: &str) -> Result<(), IndexError> {
+    if level(name).is_some() {
+        return Ok(());
+    }
+    Err(IndexError::illegal_argument(format!(
+        "No enum constant org.opensearch.common.logging.SlowLogLevel.{}",
+        name.to_uppercase()
+    )))
+}
+
 /// Whether `key` is one of these settings.
 pub(super) fn is_known(key: &str) -> bool {
     DEFAULTS.iter().any(|(name, _)| *name == key)
@@ -141,11 +176,7 @@ pub(super) fn is_known(key: &str) -> bool {
 /// OpenSearch's `illegal_argument_exception`.
 pub(super) fn check(key: &str, value: &str) -> Result<(), IndexError> {
     match key.rsplit('.').next() {
-        Some("level") if level(value).is_none() => Err(IndexError::illegal_argument(format!(
-            "No enum constant org.opensearch.common.logging.SlowLogLevel.{}",
-            value.to_uppercase()
-        ))),
-        Some("level") => Ok(()),
+        Some("level") => check_level(value),
         Some("reformat") => boolean(value).map(drop),
         Some("source") => length(value).map(drop),
         _ => units::time_value(key, value).map(drop),

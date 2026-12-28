@@ -39,6 +39,20 @@ pub(super) fn equal(pairs: impl Iterator<Item = (String, String)>) -> Option<Exp
         .reduce(|before, next| Expr::Join(expression::Join::And, Box::new(before), Box::new(next)))
 }
 
+/// `row` with the fields `beside` of `other`, a row of the search.
+fn beside_row(
+    mut row: Map<String, Value>,
+    beside: &[Named],
+    other: &Map<String, Value>,
+) -> Map<String, Value> {
+    for (from, field) in beside {
+        if let Some(value) = other.get(from) {
+            row.insert(field.name.clone(), value.clone());
+        }
+    }
+    row
+}
+
 impl Table {
     /// The names that both tables have, those of the hits aside.
     fn shared(&self, other: &Self) -> Vec<String> {
@@ -123,6 +137,7 @@ impl Table {
         self.without(&gone);
         self.beside_names(&beside, &other.columns, name);
         let mut held = memory::Kept::default();
+        let mut are_met = vec![false; other.rows.len()];
         meeting.each(rows, &other.rows, |mut row, met| {
             row.retain(|name, _| !gone.contains(name));
             let mut push = |row: Map<String, Value>| {
@@ -132,19 +147,22 @@ impl Table {
             };
             let met = met.unwrap_or_default();
             for at in met {
-                let mut both = row.clone();
-                for (from, field) in &beside {
-                    if let Some(value) = other.rows[*at].get(from) {
-                        both.insert(field.name.clone(), value.clone());
-                    }
-                }
-                push(both)?;
+                are_met[*at] = true;
+                push(beside_row(row.clone(), &beside, &other.rows[*at]))?;
             }
-            if met.is_empty() && join.kept == Kept::Left {
+            if met.is_empty() && matches!(join.kept, Kept::Left | Kept::Full) {
                 push(row)?;
             }
             Ok(())
         })?;
+        if matches!(join.kept, Kept::Right | Kept::Full) {
+            let alone = other.rows.iter().zip(are_met).filter(|(_, is_met)| !is_met);
+            for (row, _) in alone {
+                let row = beside_row(Map::new(), &beside, row);
+                held.grew(size_of_row(&row), WHAT, Dialect::Ppl)?;
+                self.rows.push(row);
+            }
+        }
         Ok(self)
     }
 

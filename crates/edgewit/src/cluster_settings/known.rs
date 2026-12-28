@@ -1,26 +1,33 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
 use edgewit_cluster::state::{disk::Watermark, enable, limit};
-use edgewit_core::{java_number, setting, units};
+use edgewit_core::{ingest, java_number, setting, settings::slow_logs, units};
 
-use super::lookup::MAX_SHARDS;
+use super::{
+    lookup::MAX_SHARDS,
+    order::{DEFAULT_REFRESH, SHORTEST_REFRESH},
+};
 use crate::{
     alerting::comments,
     async_search::limits,
     auto_create,
+    cat::limits::Table,
+    contexts::limits as contexts,
     error::OpenSearchError,
     flow,
     geojson::settings as geojson,
     guards,
-    insights::settings as insights,
+    insights::{settings as insights, slow},
     ip2geo::settings as ip2geo,
     memory,
     ml::settings as ml,
     nodes::neural_stats,
     observability::settings as observability,
+    open_close::CLOSING,
     ql,
     relevance::settings as relevance,
-    search::{cancel, phases, pool, timeout},
+    search::{cancel, phases, pool, shard_count, timeout, whole},
+    shard_limit,
     workload::settings as workload,
 };
 
@@ -30,6 +37,10 @@ pub(super) enum Kind {
     Bool,
     /// A whole number at least this, no larger than Java's `int`.
     Int(i32),
+    /// A level of a slow log.
+    Level,
+    /// A whole number at least 1, no larger than Java's `long`.
+    Count,
     /// A whole number from the first to the second.
     Between(i32, i32),
     /// A number at least this.
@@ -71,6 +82,13 @@ pub(super) const ALLOW_EXPENSIVE: &str = "search.allow_expensive_queries";
 /// The most clauses one `bool` query may have.
 pub(super) const MAX_CLAUSES: &str = "indices.query.bool.max_clause_count";
 
+/// The replicas of an index that does not say how many it has.
+pub(super) const REPLICAS: &str = "cluster.default_number_of_replicas";
+/// The longest query string, whether a longer one is only logged, and how deep its brackets may nest.
+pub(super) const QUERY_LENGTH: &str = "search.query.max_query_string_length";
+pub(super) const LONG_QUERY_LOGGED: &str = "search.query.max_query_string_length_monitor_only";
+pub(super) const QUERY_DEPTH: &str = "search.query.max_query_nesting_depth";
+
 /// The most memory the running searches may keep together.
 pub(super) const REQUEST_LIMIT: &str = "indices.breaker.request.limit";
 
@@ -97,9 +115,41 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (auto_create::SETTING, Kind::AutoCreate, "true"),
     (ql::settings::SQL_ENABLED, Kind::Bool, "true"),
     (ql::settings::PPL_ENABLED, Kind::Bool, "true"),
+    (ql::limits::ROWS, Kind::Int(0), "10000"),
+    (ql::limits::SHOWS_LISTS, Kind::Bool, "true"),
+    (ql::limits::KEEP_ALIVE, Kind::Length, "1m"),
+    // OpenSearch's default is 50000, and a join leaves the rest out without a word (ADR 0409, ADR 0446).
+    (ql::limits::JOIN_ROWS, Kind::Int(i32::MIN), "0"),
+    (ql::limits::VALUES, Kind::Int(i32::MIN), "0"),
+    (ql::limits::MATCHES, Kind::Int(1), "10"),
+    (ql::limits::ALL_JOINS, Kind::Bool, "false"),
+    (
+        ql::limits::METHOD,
+        Kind::OneOf(&["simple_pattern", "brain"]),
+        "SIMPLE_PATTERN",
+    ),
+    (
+        ql::limits::MODE,
+        Kind::OneOf(&["label", "aggregation"]),
+        "LABEL",
+    ),
+    (ql::limits::SAMPLES, Kind::Int(0), "10"),
+    (ql::limits::BUFFER, Kind::Int(50_000), "100000"),
+    (ql::limits::NUMBERED, Kind::Bool, "false"),
     (guards::REQUIRES_NAME, Kind::Bool, "false"),
     (guards::READ_ONLY, Kind::Bool, "false"),
     (guards::ALLOW_DELETE, Kind::Bool, "false"),
+    (guards::CREATE_INDEX, Kind::Bool, "false"),
+    (REPLICAS, Kind::Int(i32::MIN), "1"),
+    (DEFAULT_REFRESH, Kind::Time, "1s"),
+    (SHORTEST_REFRESH, Kind::Length, "0ms"),
+    (shard_limit::IGNORES_DOTS, Kind::Bool, "false"),
+    (shard_limit::TOGETHER, Kind::Int(-1), "-1"),
+    (CLOSING, Kind::Bool, "true"),
+    (ingest::limit::SETTING, Kind::Int(1), "2147483647"),
+    (Table::Indices.setting(), Kind::Int(i32::MIN), "-1"),
+    (Table::Segments.setting(), Kind::Int(i32::MIN), "-1"),
+    (Table::Shards.setting(), Kind::Int(i32::MIN), "-1"),
     ("cluster.info.update.interval", Kind::Time, "30s"),
     (MAX_SHARDS, Kind::Int(1), "1000"),
     (STRICT_SEARCH, Kind::Bool, "true"),
@@ -142,6 +192,21 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (REQUEST_LIMIT, Kind::Memory, "60%"),
     (MAX_CLAUSES, Kind::Int(1), "1024"),
     (ALLOW_EXPENSIVE, Kind::Bool, "true"),
+    (QUERY_LENGTH, Kind::Int(1), "32000"),
+    (LONG_QUERY_LOGGED, Kind::Bool, "false"),
+    (QUERY_DEPTH, Kind::Between(1, 400), "200"),
+    (shard_count::SETTING, Kind::Count, "9223372036854775807"),
+    (contexts::DEFAULT_KEEP_ALIVE, Kind::Length, "5m"),
+    (contexts::SCROLL_KEEP_ALIVE, Kind::Length, "24h"),
+    (contexts::PIT_KEEP_ALIVE, Kind::Length, "24h"),
+    (contexts::SCROLLS, Kind::Int(0), "500"),
+    (contexts::PITS, Kind::Int(0), "300"),
+    (slow::LEVEL, Kind::Level, "TRACE"),
+    (slow::WARN, Kind::Time, "-1"),
+    (slow::INFO, Kind::Time, "-1"),
+    (slow::DEBUG, Kind::Time, "-1"),
+    (slow::TRACE, Kind::Time, "-1"),
+    (whole::PARTIAL, Kind::Bool, "true"),
     (timeout::DEFAULT, Kind::Time, "-1"),
     (cancel::DEFAULT, Kind::Time, "-1"),
     (phases::DEFAULT, Kind::Bool, "false"),
@@ -261,6 +326,8 @@ pub(super) fn check(name: &str, kind: Kind, text: &str) -> Result<(), OpenSearch
         )),
         Kind::Bool | Kind::Off => Ok(setting::boolean(text).map(|_| ())?),
         Kind::Int(min) => Ok(setting::whole(name, text, min, i32::MAX).map(|_| ())?),
+        Kind::Level => Ok(slow_logs::check_level(text)?),
+        Kind::Count => Ok(setting::whole(name, text, 1, i64::MAX).map(|_| ())?),
         Kind::Between(min, max) => Ok(setting::whole(name, text, min, max).map(|_| ())?),
         Kind::Double(min) => match java_number::parse_double(text) {
             None => Err(setting::unreadable(name, text).into()),

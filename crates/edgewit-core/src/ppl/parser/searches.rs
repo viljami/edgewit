@@ -11,6 +11,7 @@ use crate::{
         SqlError,
         expression::{self, Expr},
         lexer::Token,
+        limits,
     },
 };
 
@@ -33,16 +34,19 @@ pub(super) fn invalid(kind: &str, message: impl Into<String>) -> SqlError {
 /// What a join of the kind `words` keeps, `None` for words that are no kind.
 fn kept(words: &[String]) -> Option<Result<Kept, SqlError>> {
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    let costly = match words.as_slice() {
+    let (costly, kept) = match words.as_slice() {
         [] | ["inner"] => return Some(Ok(Kept::Pairs)),
         ["left" | "outer"] | ["left", "outer"] => return Some(Ok(Kept::Left)),
         ["semi"] | ["left", "semi"] => return Some(Ok(Kept::Matched)),
         ["anti"] | ["left", "anti"] => return Some(Ok(Kept::Unmatched)),
-        ["right"] | ["right", "outer"] => "RIGHT",
-        ["cross"] => "CROSS",
-        ["full"] | ["full", "outer"] => "FULL",
+        ["right"] | ["right", "outer"] => ("RIGHT", Kept::Right),
+        ["cross"] => ("CROSS", Kept::Pairs),
+        ["full"] | ["full", "outer"] => ("FULL", Kept::Full),
         _ => return None,
     };
+    if limits::node().allows_all_joins {
+        return Some(Ok(kept));
+    }
     Some(Err(invalid(
         "SemanticCheckException",
         format!(

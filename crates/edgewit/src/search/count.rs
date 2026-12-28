@@ -192,7 +192,7 @@ async fn counted(
     }
     let (count, targets) = searching(move || {
         let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
-        let targets = preference.only().keep(&engine, &index, targets);
+        let targets = preference.only().searched(&engine, &index, targets)?;
         Ok((
             search::count_filtered(&targets, &query, &filters)?,
             targets.len(),

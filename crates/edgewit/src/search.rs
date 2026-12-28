@@ -236,7 +236,7 @@ pub(crate) fn answer(
     pit::outside(parsed, searched.index)?;
     let (targets, filters) = restrictions::targets(engine, searched.reader, searched.index)?;
     restrictions::refuse_unsafe(targets.iter().map(|(meta, _)| meta), raw)?;
-    let targets = searched.only.keep(engine, searched.index, targets);
+    let targets = searched.only.searched(engine, searched.index, targets)?;
     parsed.filters = filters;
     parsed.asked = asked(&targets, raw);
     parsed.narrow.resolve(engine.catalog())?;
@@ -304,6 +304,7 @@ pub mod pool;
 pub(crate) mod prepared;
 pub(crate) mod rolled_up;
 pub mod scroll;
+pub(crate) mod shard_count;
 mod suggest_url;
 pub(crate) mod timeout;
 pub(crate) mod url_query;

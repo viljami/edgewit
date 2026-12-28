@@ -19,8 +19,7 @@ use crate::{
     catalog::{Catalog, IndexMeta, States},
     error::IndexError,
     rollup::jobs::Jobs,
-    settings::Level,
-    settings::remote_store::check_replication,
+    settings::{Level, cluster_wide, remote_store::check_replication},
     shard::{Shard, WAL_DIR},
     wal,
 };
@@ -365,6 +364,7 @@ impl Engine {
     ///
     /// The create body's errors, `illegal_argument_exception` when the template makes data streams, or `i_o_exception`.
     pub fn new_index(&self, name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
+        cluster_wide::check_refresh_of(body)?;
         let merged = self.templated(name, body)?;
         if self.catalog.remote().is_some() {
             check_replication(&merged)?;
@@ -458,7 +458,7 @@ pub fn index_from(name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
         settings,
         mappings,
         aliases,
-    } = crate::create_body::CreateBody::parse(body)?;
+    } = crate::create_body::CreateBody::parse(&cluster_wide::with_replicas(body))?;
     let meta = IndexMeta {
         settings,
         mappings,

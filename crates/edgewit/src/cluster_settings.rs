@@ -128,6 +128,7 @@ impl Values {
         phases::set_default(phases.as_deref() == Some("true"));
         let queue_size = self.get(pool::QUEUE_SIZE).map(lookup::text);
         pool::node().set_queue_size(queue_size.and_then(|text| text.parse().ok()));
+        effect::of_limits(|name| self.text(name));
     }
 }
 
@@ -300,6 +301,7 @@ pub async fn put(
     apply(&mut next.persistent, &persistent);
     apply(&mut next.transient, &transient);
     next.check_watermarks()?;
+    order::check(|name| next.text(name))?;
     crate::workload::settings::check_order(|name| next.text(name))?;
     let mut effective = next.persistent.clone();
     effective.extend(next.transient.clone());
@@ -440,8 +442,10 @@ pub(crate) fn shape(flat: &Map<String, Value>, keep_flat: bool) -> Value {
 }
 
 pub mod describe;
+mod effect;
 mod known;
 mod lookup;
+mod order;
 
 #[cfg(test)]
 mod tests;

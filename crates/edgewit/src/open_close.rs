@@ -10,13 +10,17 @@ use axum::{
     http::{Method, Uri},
     response::{IntoResponse, Response},
 };
-use edgewit_core::{engine::Engine, error::IndexError};
+use edgewit_core::{
+    engine::Engine,
+    error::{ErrorKind, IndexError},
+};
 use serde_json::{Map, Value, json};
 
 use crate::{
     error::OpenSearchError,
     index_options::{Closed, available_or_none},
     indices::{blocking, reject_path},
+    node::Node,
     params, render, tasks,
 };
 
@@ -31,6 +35,9 @@ const PARAMS: &[&str] = &[
     "expand_wildcards",
 ];
 
+/// Whether indices may be closed (ADR 0444).
+pub(crate) const CLOSING: &str = "cluster.indices.close.enable";
+
 /// Handles `POST /{index}/_close`.
 ///
 /// # Errors
@@ -44,6 +51,7 @@ const PARAMS: &[&str] = &[
 )]
 pub async fn close(
     State(engine): State<Arc<Engine>>,
+    State(node): State<Arc<Node>>,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -51,6 +59,14 @@ pub async fn close(
     reject_path(&Method::POST, uri.path(), &index)?;
     params::check(&uri, &query, PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    if !node.settings.is_on(CLOSING) {
+        let reason = format!(
+            "closing indices is disabled - set [{CLOSING}: true] to enable it. NOTE: closed indices still consume a \
+             significant amount of diskspace"
+        );
+        let refused = IndexError::of(ErrorKind::IllegalStateException, reason);
+        return Err(OpenSearchError::from(refused).into());
+    }
     let index = available_or_none(engine.catalog(), &query, &index, Closed::Kept)?;
     let closed = blocking(move || engine.close(&index)).await?;
     let indices: Map<String, Value> = closed

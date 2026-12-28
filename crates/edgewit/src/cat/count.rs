@@ -105,7 +105,7 @@ async fn count(
     }
     let total = blocking(move || {
         let (targets, filters) = restrictions::targets(&engine, &reader, &expr)?;
-        let targets = crate::preference::Only::default().keep(&engine, &expr, targets);
+        let targets = crate::preference::Only::default().searched(&engine, &expr, targets)?;
         let match_all = search::query::Query::MatchAll { boost: 1.0 };
         search::count_filtered(&targets, &match_all, &filters)
     })

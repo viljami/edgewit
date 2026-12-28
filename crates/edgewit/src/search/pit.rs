@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use super::scroll::Holders;
 use crate::{
     cluster::Cluster,
-    contexts::{self, Context, Contexts},
+    contexts::{self, Context, Contexts, limits::Kind},
     error::OpenSearchError,
     indices::blocking,
     params,
@@ -45,8 +45,6 @@ const CREATE_PARAMS: &[&str] = &[
 
 /// Where points in time are freed by their ids.
 pub(crate) const PATH: &str = "/_search/point_in_time";
-
-const SETTING: &str = "point_in_time.max_keep_alive";
 
 /// Handles `POST /{index}/_search/point_in_time?keep_alive=`.
 ///
@@ -74,7 +72,7 @@ pub async fn create(
             OpenSearchError::from(IndexError::validation("keep alive not specified")).into(),
         );
     };
-    let keep_alive = super::scroll::keep_alive(keep, "keep_alive", SETTING, |error| error)?;
+    let keep_alive = super::scroll::keep_alive(keep, "keep_alive", Kind::Pit, |error| error)?;
     let preference = Preference::parse(&query).map_err(OpenSearchError::from)?;
     if let Some(cluster) = cluster {
         let at = (&cluster, &engine);
@@ -83,11 +81,13 @@ pub async fn create(
     }
     let body = blocking(move || {
         let (targets, filters) = engine.search_targets(&index)?;
-        let targets = preference.only().keep(&engine, &index, targets);
+        let targets = preference.only().searched(&engine, &index, targets)?;
         let context = Context::open(targets, filters, keep_alive, None);
         let shards = context.targets.len();
         let created = context.created;
-        let id = contexts.insert(context)?;
+        let id = contexts
+            .insert(context)
+            .map_err(|error| error.on_shard(&index).with_metadata("phase", "create_pit"))?;
         Ok(json!({"pit_id": id, "_shards": super::shards(shards), "creation_time": created}))
     })
     .await?;
@@ -141,7 +141,15 @@ pub(super) async fn search_in(
     }
     let number = contexts::pit_id(&id).map_err(OpenSearchError::from)?;
     let keep_alive = keep
-        .map(|value| super::scroll::keep_alive(&value, "keep_alive", SETTING, |error| error))
+        .map(|value| {
+            let index = contexts
+                .touch(number, None)
+                .and_then(|context| context.indices().into_iter().next().map(str::to_owned));
+            super::scroll::keep_alive(&value, "keep_alive", Kind::Pit, |error| match index {
+                Some(index) => error.on_shard(&index),
+                None => error,
+            })
+        })
         .transpose()?;
     let Some(context) = contexts.touch(number, keep_alive) else {
         return Err(OpenSearchError::from(contexts::missing(number)).into());

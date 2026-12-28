@@ -2,6 +2,8 @@
 //! with what it found.
 //! <https://docs.opensearch.org/3.10/api-reference/search-apis/search/>
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
@@ -9,6 +11,17 @@ use axum::{
 use serde_json::{Value, json};
 
 use crate::{error::OpenSearchError, params};
+
+/// Whether a search without the parameter answers with what it found.
+pub(crate) const PARTIAL: &str = "search.default_allow_partial_results";
+
+/// Whether searches here do so, as `PUT _cluster/settings` last set it.
+static ALLOWED: AtomicBool = AtomicBool::new(true);
+
+/// Sets it.
+pub(crate) fn set_partial(allowed: bool) {
+    ALLOWED.store(allowed, Ordering::Relaxed);
+}
 
 /// The URL parameter.
 pub(super) const PARAM: &str = "allow_partial_search_results";
@@ -19,7 +32,7 @@ pub(super) const PARAM: &str = "allow_partial_search_results";
 ///
 /// A 400 for a value that is not a boolean.
 pub(super) fn asked(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
-    Ok(!params::boolean(query, PARAM)?.unwrap_or(true))
+    Ok(!params::boolean(query, PARAM)?.unwrap_or_else(|| ALLOWED.load(Ordering::Relaxed)))
 }
 
 /// OpenSearch's answer when `shards` (index name and shard number) have no copy to read.

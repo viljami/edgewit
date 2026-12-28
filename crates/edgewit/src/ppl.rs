@@ -12,10 +12,9 @@ use axum::{
 use edgewit_core::{
     ppl::{self, parser},
     sql::{
-        dsl::MAX_ROWS,
         expression::Dialect,
         format::{self, Format},
-        memory,
+        limits, memory,
     },
 };
 use serde_json::{Value, json};
@@ -80,8 +79,10 @@ async fn run(
         owner: user_name(caller),
         cluster_name: &state.node.cluster_name,
     };
-    let table = runner.table(parsed, Some(MAX_ROWS));
-    let table = table.await.map_err(|error| refused(&error))?;
+    let most = limits::node().rows;
+    let table = runner.table(parsed, Some(most));
+    let mut table = table.await.map_err(|error| refused(&error))?;
+    table.cut(most);
     let table = table.finished();
     // A column for each period or value can make a wide answer of few rows.
     let room = table.cells().saturating_mul(size_of::<Value>());

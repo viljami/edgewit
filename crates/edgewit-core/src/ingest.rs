@@ -10,6 +10,7 @@ pub mod geo;
 pub mod grok;
 pub mod index_name;
 pub mod java;
+pub mod limit;
 pub mod models;
 pub mod mustache;
 pub mod processor;
@@ -80,6 +81,13 @@ impl Pipeline {
             on_failure,
             unloaded: None,
         })
+    }
+
+    /// How many processors it has, those of the `on_failure` lists included. As in OpenSearch, a `foreach` is one.
+    #[must_use]
+    pub fn processors(&self) -> usize {
+        let all = self.processors.iter().chain(&self.on_failure);
+        all.map(Processor::count).sum()
     }
 
     /// The stored pipeline `id`, which `refused` keeps from running: every document fails with it, as in OpenSearch.

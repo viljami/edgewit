@@ -4,8 +4,8 @@
 use serde_json::Value;
 
 use super::{
-    IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis, flat,
-    joined, lenient, queries, sorted, storage, without_effect,
+    IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis,
+    cluster_wide, flat, joined, lenient, queries, sorted, storage, without_effect,
 };
 use crate::{
     analysis::definitions, catalog::IndexMeta, error::IndexError, mapping::Mappings, render,
@@ -79,6 +79,7 @@ impl Update {
             }
             scratch.set(key, value.as_deref())?;
         }
+        cluster_wide::get().check_refresh(&changes)?;
         Ok(Self {
             settings: changes,
             analysis: analysis(value),

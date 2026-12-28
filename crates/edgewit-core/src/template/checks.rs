@@ -7,7 +7,7 @@ use crate::{
     alias::{self, Alias},
     error::{ErrorKind, IndexError, numbered},
     name::INVALID_CHARS_LIST,
-    settings::{IndexSettings, given::joined, private},
+    settings::{IndexSettings, cluster_wide, given::joined, private},
 };
 
 /// The characters that a pattern may not have, but for `*`.
@@ -124,6 +124,7 @@ fn of_settings(settings: &Value) -> Result<Vec<String>, IndexError> {
             return Err(error);
         }
     }
+    cluster_wide::check_refresh_in(settings)?;
     read.settings.check_active_in_template(settings)?;
     let mut faults: Vec<String> = read
         .wrong

@@ -16,7 +16,7 @@ use edgewit_core::{
     ingest::{
         self,
         document::Document,
-        java,
+        java, limit,
         models::Models,
         processor::{Env, Flow, Status, Trace},
     },
@@ -110,10 +110,9 @@ fn simulate(
         (id.to_owned(), pipeline)
     } else {
         let config = body.get("pipeline").ok_or_else(|| missing("pipeline"))?;
-        (
-            INLINE.to_owned(),
-            Arc::new(ingest.pipelines.parse(INLINE, config)?),
-        )
+        let pipeline = ingest.pipelines.parse(INLINE, config)?;
+        limit::check(&pipeline)?;
+        (INLINE.to_owned(), Arc::new(pipeline))
     };
     let docs = match body.get("docs") {
         Some(Value::Array(docs)) if docs.is_empty() => {

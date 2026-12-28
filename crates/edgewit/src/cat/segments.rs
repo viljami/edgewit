@@ -14,7 +14,7 @@ use edgewit_core::{
     shard::maintenance::{Segment, segment_version},
 };
 
-use super::{cluster::host_of, columns::SEGMENTS, table::Cell};
+use super::{cluster::host_of, columns::SEGMENTS, limits::Table, table::Cell};
 use crate::{
     cluster::{Cluster, shards::segments::gather},
     indices::blocking,
@@ -44,6 +44,7 @@ async fn segments(
     if let Some(help) = SEGMENTS.check(uri, query, &accepted)? {
         return Ok(help);
     }
+    Table::Segments.check(&engine, &expr)?;
     let catalog = Arc::clone(&engine);
     let indices = blocking(move || {
         let catalog = catalog.catalog();

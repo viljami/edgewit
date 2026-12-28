@@ -79,7 +79,9 @@ const JOINS: &[(&[&str], How)] = &[
 impl Parser<'_> {
     /// The tables after a `FROM`.
     pub(super) fn tables(&mut self) -> Result<Vec<Table>, SqlError> {
+        let from = self.at;
         let mut tables = vec![self.table(How::Inner, 0)?];
+        let mut are_listed = true;
         loop {
             let at = tables.len();
             if self.take_symbol(",") {
@@ -90,11 +92,15 @@ impl Parser<'_> {
                 break;
             };
             self.at += words.len();
+            are_listed = false;
             let mut table = self.table(how, at)?;
             if self.take_keyword("ON") {
                 table.on = Some(self.condition()?);
             }
             tables.push(table);
+        }
+        if are_listed && let Some(index) = self.listed(from, &tables) {
+            return Ok(vec![Table::of_index(index)]);
         }
         if tables.len() > 1 && tables.iter().any(|table| table.name.is_empty()) {
             return Err(SqlError::semantic(
@@ -102,6 +108,29 @@ impl Parser<'_> {
             ));
         }
         Ok(tables)
+    }
+
+    /// The index expression that several `tables` with commas between them, the first at `from`, are together: as in
+    /// OpenSearch, `FROM a, b` reads both indices (ADR 0445). They are joined when one has an alias or a name in the
+    /// statement says which of them it is of (ADR 0331).
+    fn listed(&self, from: usize, tables: &[Table]) -> Option<String> {
+        let mut indices = Vec::new();
+        for table in tables {
+            match &table.source {
+                Source::Index(index) if *index == table.name => indices.push(index.as_str()),
+                _ => return None,
+            }
+        }
+        let is_of_one = |name: &str| {
+            let mut fields = indices.iter().filter_map(|index| name.strip_prefix(index));
+            fields.any(|field| field.starts_with('.'))
+        };
+        let mut others = self.tokens[..from].iter().chain(&self.tokens[self.at..]);
+        let is_joined = others.any(|(token, _)| match token {
+            Token::Name(name) | Token::Quoted(name) => is_of_one(name),
+            _ => false,
+        });
+        (indices.len() > 1 && !is_joined).then(|| indices.join(","))
     }
 
     /// One table, the one `at` its place among them.

@@ -22,6 +22,7 @@ use super::{
     cell,
     cluster::{ShardCopy, closed_copies, copies_of, shard_cell},
     columns::{INDICES, SHARDS},
+    limits::Table,
     rows_of,
     table::plain,
 };
@@ -251,6 +252,9 @@ async fn shards_on(
     query: &[(String, String)],
 ) -> Result<Response, Response> {
     let known = engine.catalog().known(expr);
+    if let Some(expr) = &known {
+        Table::Shards.check(&engine, expr)?;
+    }
     let listed = known.map_or_else(|| Ok(Vec::new()), |expr| metas(&engine, &expr))?;
     let (listed, next) = page.shards(listed)?;
     let mut copies: Vec<ShardCopy> = Vec::new();

@@ -24,7 +24,10 @@ use serde_json::{Value, json};
 
 use crate::{
     cluster::Cluster,
-    contexts::{self, Context, Contexts, Scroll},
+    contexts::{
+        self, Context, Contexts, Scroll,
+        limits::{self, Kind},
+    },
     error::OpenSearchError,
     node::Node,
     params,
@@ -65,16 +68,18 @@ impl axum::extract::FromRef<crate::state::AppState> for Holders {
 const PARAMS: &[&str] = &["scroll", "scroll_id", "rest_total_hits_as_int"];
 
 /// A keep-alive as a duration: a 400 for a value that is not a time value, and `wrap` around OpenSearch's error for
-/// one over [`contexts::MAX_KEEP_ALIVE`].
+/// one over what the node allows ([`limits`]).
 pub(super) fn keep_alive(
     value: &str,
     name: &str,
-    setting: &str,
+    kind: Kind,
     wrap: impl FnOnce(IndexError) -> IndexError,
 ) -> Result<std::time::Duration, OpenSearchError> {
     params::time_value(&[(name.to_owned(), value.to_owned())], name)?;
-    let duration = params::duration(value).unwrap_or(contexts::MAX_KEEP_ALIVE);
-    contexts::check_keep_alive(duration, value, setting).map_err(wrap)?;
+    let duration = params::duration(value).unwrap_or(std::time::Duration::MAX);
+    limits::get()
+        .check_keep_alive(kind, duration)
+        .map_err(wrap)?;
     Ok(duration)
 }
 
@@ -143,9 +148,7 @@ pub(crate) async fn start(
     if let Some(refused) = refused {
         return Err(OpenSearchError::from(refused).into());
     }
-    let keep_alive = keep_alive(keep, "scroll", "search.max_keep_alive", |error| {
-        error.on_shard(&index)
-    })?;
+    let keep_alive = keep_alive(keep, "scroll", Kind::Scroll, |error| error.on_shard(&index))?;
     // As in OpenSearch, a scroll has no `timeout`: a page cut short would lose the hits after it.
     parsed.timeout = None;
     parsed.paging = Paging::Scroll;
@@ -192,7 +195,7 @@ fn open(
     keep_alive: std::time::Duration,
 ) -> Result<Value, IndexError> {
     let (targets, filters) = restrictions::targets(engine, reader, index)?;
-    let targets = only.keep(engine, index, targets);
+    let targets = only.searched(engine, index, targets)?;
     parsed.filters.clone_from(&filters);
     parsed.asked = super::asked(&targets, raw);
     parsed.narrow.resolve(engine.catalog())?;
@@ -208,7 +211,11 @@ fn open(
         after,
         sorted,
     });
-    body["_scroll_id"] = Value::String(contexts.insert(context)?);
+    body["_scroll_id"] = Value::String(
+        contexts
+            .insert(context)
+            .map_err(|error| error.on_shard(index))?,
+    );
     Ok(body)
 }
 
@@ -346,14 +353,7 @@ async fn continue_scroll(
     // OpenSearch echoes the scroll id only when the request renews the keep-alive.
     let echo = keep.is_some().then(|| id.clone());
     let keep_alive = keep
-        .map(|value| {
-            keep_alive(
-                &value,
-                "scroll",
-                "search.max_keep_alive",
-                IndexError::on_no_shard,
-            )
-        })
+        .map(|value| keep_alive(&value, "scroll", Kind::Scroll, IndexError::on_no_shard))
         .transpose()?;
     let mut body = page_of(&held, number, keep_alive).await?;
     if let Some(id) = echo {

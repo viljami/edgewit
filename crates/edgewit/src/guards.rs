@@ -1,7 +1,8 @@
 //! The cluster settings that protect a cluster from its clients (ADR 0133), checked before a request runs:
 //! `action.destructive_requires_name` refuses to delete, close or open indices by wildcard or `_all`;
 //! `cluster.blocks.read_only` refuses every change of documents and metadata, and
-//! `cluster.blocks.read_only_allow_delete` all of them but deleting an index. Reads, `_refresh`, `_flush` and
+//! `cluster.blocks.read_only_allow_delete` all of them but deleting an index; `cluster.blocks.create_index` refuses
+//! `PUT /{index}` only, not the indices that writes, rollovers and resizes make, as in OpenSearch (ADR 0444). Reads, `_refresh`, `_flush` and
 //! snapshots go on, and so do the audit log and the security API, which must stay able to shut a user out.
 
 use std::sync::Arc;
@@ -27,6 +28,7 @@ use crate::{error::OpenSearchError, node::Node};
 pub(crate) const REQUIRES_NAME: &str = "action.destructive_requires_name";
 pub(crate) const READ_ONLY: &str = "cluster.blocks.read_only";
 pub(crate) const ALLOW_DELETE: &str = "cluster.blocks.read_only_allow_delete";
+pub(crate) const CREATE_INDEX: &str = "cluster.blocks.create_index";
 
 /// The changes that name no index in OpenSearch's answer, besides every `indices:data/write/…`.
 const OF_THE_CLUSTER: &[&str] = &[
@@ -101,6 +103,15 @@ pub struct Guards {
     pub requires_name: bool,
     pub read_only: bool,
     pub allow_delete: bool,
+    pub creation: Creation,
+}
+
+/// What `cluster.blocks.create_index` makes of `PUT /{index}`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Creation {
+    #[default]
+    Allowed,
+    Blocked,
 }
 
 impl Guards {
@@ -224,6 +235,17 @@ async fn guard(
         )
         .into_response();
     }
+    if guards.creation == Creation::Blocked
+        && matches!(change, Change::Creates(_))
+        && is_one_name(path)
+    {
+        return OpenSearchError::plugin(
+            StatusCode::FORBIDDEN,
+            "index_create_block_exception",
+            "blocked by: [FORBIDDEN/10/cluster create-index blocked (api)];".to_owned(),
+        )
+        .into_response();
+    }
     let Some(blocks) = guards.blocks(matches!(change, Change::Deletes(_))) else {
         return next.run(request).await;
     };
@@ -253,6 +275,11 @@ async fn guard(
         }
     };
     OpenSearchError::from(IndexError::of(ErrorKind::ClusterBlockException, reason)).into_response()
+}
+
+/// Whether `path` is `/{index}`.
+fn is_one_name(path: &str) -> bool {
+    !path.trim_matches('/').contains('/')
 }
 
 /// Whether OpenSearch counts `expr` as a wildcard. `_all` is `*` by now.
