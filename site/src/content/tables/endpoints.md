@@ -213,13 +213,13 @@
 
 | `POST [/{index}]/_plugins/_asynchronous_search`, `GET`, `DELETE /_plugins/_asynchronous_search/{id}`, `GET /_plugins/_asynchronous_search[/_nodes/{node}]/stats` | [Searches that go on without their client](../../guides/long-searches/), with a result to fetch later (22.3.0) |
 
-| `/_plugins/_rollup/jobs/…` | [Rollups](../../guides/rollups/): summaries of old measurements that answer the same aggregations, with `_start`, `_stop` and `_explain`; by cron, by month and in a time zone, on every node (25.0.0); with distinct counts (25.1.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (vNEXT) |
+| `/_plugins/_rollup/jobs/…` | [Rollups](../../guides/rollups/): summaries of old measurements that answer the same aggregations, with `_start`, `_stop` and `_explain`; by cron, by month and in a time zone, on every node (25.0.0); with distinct counts (25.1.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 
-| `/_plugins/_transform/…` | [Transforms](../../guides/transforms/): a document for each group of documents, once or continuously, with `_preview` and `_explain` (22.5.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (vNEXT) |
+| `/_plugins/_transform/…` | [Transforms](../../guides/transforms/): a document for each group of documents, once or continuously, with `_preview` and `_explain` (22.5.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 
-| `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); `alias`, `allocation`, `notification`, `rollup`, `transform` and `shrink` (23.1.0); `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` (24.1.0); the conditions `max_total_size` and `min_free_disk` (7.14.0), `cron`, `no_alias` and `min_state_age` (23.4.0); `change_policy`, `retry`, `simulate` and `error_notification` (23.4.0); `explain` with a filter (25.2.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (vNEXT) |
+| `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); `alias`, `allocation`, `notification`, `rollup`, `transform` and `shrink` (23.1.0); `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` (24.1.0); the conditions `max_total_size` and `min_free_disk` (7.14.0), `cron`, `no_alias` and `min_state_age` (23.4.0); `change_policy`, `retry`, `simulate` and `error_notification` (23.4.0); `explain` with a filter (25.2.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 
-| `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0), over each new document, with findings, workflows of monitors, and comments on alerts (23.5.0), and [monitors of a team](../../guides/alerting/#monitors-of-a-team) (vNEXT) |
+| `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0), over each new document, with findings, workflows of monitors, and comments on alerts (23.5.0), and [monitors of a team](../../guides/alerting/#monitors-of-a-team) (28.5.0) |
 | `/_plugins/_security_analytics/…` | [Security analytics](../../guides/security-analytics/) (25.10.0): Sigma rules (`rules`), detectors that hold each new document against them (`detectors`), their `findings/_search` and `alerts`, and `correlation/rules` that say which findings belong together (`correlations`, `findings/correlate`) |
 | `/_plugins/_anomaly_detection/…` | [Anomaly detection](../../guides/anomaly-detection/): detectors that watch documents come in or look at old ones, with `_preview`, `_validate`, `_profile`, `stats` and `_topAnomalies` (23.0.0) |
 | `GET /_plugins/_knn/warmup/{index}`, `POST /_plugins/_knn/clear_cache/{index}` | [Warm up](../../guides/vector-search/#warm-up-after-a-restart) vectors: read them into memory before the first search (23.9.0) |
@@ -245,9 +245,9 @@
 | `/_plugins/geospatial/ip2geo/datasource`, `…/{name}`, `…/{name}/_settings` | [Places of IP addresses that the cluster keeps up to date](../../guides/ingestion/#places-that-stay-up-to-date), for the processor `ip2geo` (25.7.0) |
 | `/_plugins/_observability/object`, `/_plugins/_observability/_local/stats` | [Saved notebooks, panels, queries and charts](../../guides/notebooks-and-panels/) of Dashboards' Observability (25.4.0) |
 
-| `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (vNEXT) |
+| `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 
-| `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count`; [each team's own](../../guides/users-and-roles/#keep-teams-apart) (vNEXT) |
+| `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count`; [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 
 | `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name |
 

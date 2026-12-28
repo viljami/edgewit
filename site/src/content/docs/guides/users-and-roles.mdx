@@ -139,10 +139,10 @@ what was made by users who share a backend role with them. All are off by defaul
 
 | Setting | Keeps apart |
 |---|---|
-| `plugins.alerting.filter_by_backend_roles` (vNEXT) | [Monitors and workflows](../alerting/#monitors-of-a-team), with their alerts, findings and comments |
-| `plugins.index_management.filter_by_backend_roles` (vNEXT) | Index policies, [rollups](../rollups/) and [transforms](../transforms/) |
-| `plugins.snapshot_management.filter_by_backend_roles` (vNEXT) | [Snapshot policies](../backups/#on-a-schedule) |
-| `opensearch.notifications.general.filter_by_backend_roles` (vNEXT) | [Notification channels](../notifications/), mail servers and groups of addresses |
+| `plugins.alerting.filter_by_backend_roles` (28.5.0) | [Monitors and workflows](../alerting/#monitors-of-a-team), with their alerts, findings and comments |
+| `plugins.index_management.filter_by_backend_roles` (28.5.0) | Index policies, [rollups](../rollups/) and [transforms](../transforms/) |
+| `plugins.snapshot_management.filter_by_backend_roles` (28.5.0) | [Snapshot policies](../backups/#on-a-schedule) |
+| `opensearch.notifications.general.filter_by_backend_roles` (28.5.0) | [Notification channels](../notifications/), mail servers and groups of addresses |
 
 ```sh
 curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_cluster/settings \
@@ -162,7 +162,7 @@ When somebody of the team `web` then opens a rollup of the team `shop`, the answ
   changes one, its team needs a user of its own to write it again, or shares a backend role with the administrator. A channel stays with
   the user who made it.
 - What was made while security was off is everybody's; only monitors are nobody's then. Rollups, snapshot policies and channels from before
-  vNEXT are everybody's too, until somebody writes them again. For a channel, that means to delete it and make it anew.
+  28.5.0 are everybody's too, until somebody writes them again. For a channel, that means to delete it and make it anew.
 - Jobs go on as before, and a monitor may still send to another team's channel.
 
 Monitors and channels also have a `…filter_by_backend_roles_access_strategy`: `intersect` asks for one shared backend role, `all` for all of
