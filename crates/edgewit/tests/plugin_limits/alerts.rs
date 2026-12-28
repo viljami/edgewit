@@ -3,7 +3,7 @@
 use edgewit_alerting::limits::{HISTORY, MESSAGES, MONITORS, PATIENCE, THROTTLE, TRIGGERS};
 use serde_json::{Value, json};
 
-use crate::{App, alone};
+use crate::{App, alone, slow};
 
 const PATH: &str = "/_plugins/_alerting/monitors";
 
@@ -119,14 +119,21 @@ async fn many_alerts_share_a_message() {
     assert_eq!(app.heard(), 5);
 }
 
+/// The search is a slow one: a quick one may be done before anyone looks at the clock.
 #[tokio::test]
 async fn a_run_waits_for_its_search_for_as_long_as_the_setting_says() {
-    let app = alone(json!({PATIENCE: "0s"})).await;
-    logs(&app).await;
-    let id = create(&app, monitor(&[trigger("a")])).await;
+    let app = alone(json!({PATIENCE: "100ms"})).await;
+    let documents = app.server.post("/logs/_bulk?refresh=true");
+    let documents = documents.content_type("application/x-ndjson");
+    let written = documents.bytes(slow::documents().into()).await;
+    written.assert_status_ok();
+    let mut patient = monitor(&[trigger("a")]);
+    patient["inputs"][0]["search"]["query"] =
+        serde_json::from_str(&slow::search(&json!({}))).expect("JSON");
+    let id = create(&app, patient).await;
     let answer = app.ok(&format!("POST {PATH}/{id}/_execute"), None).await;
     let error = answer["input_results"]["error"].to_string();
-    assert!(error.contains("no answer within 0ms"), "{answer}");
+    assert!(error.contains("no answer within 100ms"), "{answer}");
 }
 
 /// OpenSearch 3.10.1 keeps an acknowledged alert among the open ones until it is over, too.
