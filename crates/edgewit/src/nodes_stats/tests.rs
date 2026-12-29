@@ -67,7 +67,7 @@ fn metric_errors_are_opensearchs(
 fn index_metrics_are_those_edgewit_reports_of_the_named() {
     assert_eq!(
         selected_index_metrics(PATH, Some("store,merge,docs")).unwrap(),
-        ["docs", "store"]
+        ["docs", "merge", "store"]
     );
     assert_eq!(
         selected_index_metrics(PATH, Some("_all")).unwrap(),

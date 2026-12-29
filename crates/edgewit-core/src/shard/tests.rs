@@ -249,6 +249,7 @@ fn generated_op(id: &str, source: &str) -> Write<'static> {
         generated: true,
         routing: None,
         keeps_routing: false,
+        reads: false,
     }
 }
 

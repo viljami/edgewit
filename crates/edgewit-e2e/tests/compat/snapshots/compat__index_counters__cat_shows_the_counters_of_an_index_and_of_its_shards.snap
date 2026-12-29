@@ -1,0 +1,54 @@
+---
+source: crates/edgewit-e2e/tests/compat/index_counters.rs
+expression: all
+---
+{
+  "index": [
+    {
+      "get.missing_total": "0",
+      "get.total": "1",
+      "indexing.index_total": "1",
+      "merges.total": "0",
+      "pri.get.exists_total": "1",
+      "pri.indexing.index_total": "1",
+      "search.fetch_total": "1",
+      "search.query_total": "1",
+      "search.scroll_current": "0",
+      "search.throttled": "false",
+      "segments.count": "1",
+      "suggest.total": "0",
+      "system": "false",
+      "system.description": null
+    }
+  ],
+  "of the system": [],
+  "shards": [
+    {
+      "docs.deleted": "0",
+      "get.missing_total": "0",
+      "get.total": "1",
+      "indexing.index_total": "1",
+      "merges.total": "0",
+      "search.fetch_total": "1",
+      "search.query_total": "1",
+      "search.scroll_current": "0",
+      "segments.count": "1",
+      "seq_no.max": "0",
+      "unassigned.reason": null
+    }
+  ],
+  "with system": {
+    "docs.count": null,
+    "docs.deleted": null,
+    "health": null,
+    "index": null,
+    "pri": null,
+    "pri.store.size": null,
+    "rep": null,
+    "status": null,
+    "store.size": null,
+    "system": null,
+    "system.description": null,
+    "uuid": null
+  }
+}

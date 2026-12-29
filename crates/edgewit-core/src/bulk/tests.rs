@@ -188,6 +188,10 @@ fn execute_reports_each_item_and_keeps_going() {
         items[5].result.as_ref().unwrap_err().index_uuid.as_deref(),
         Some("_na_")
     );
+    // Of them all, only the update reads its document.
+    let (_, shard) = engine.index_for("logs", "1").unwrap();
+    let reads = shard.counters.snapshot();
+    assert_eq!((reads.found.total, reads.missing.total), (1, 0));
 }
 
 #[test]

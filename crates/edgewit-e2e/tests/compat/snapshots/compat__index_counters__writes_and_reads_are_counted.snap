@@ -1,0 +1,96 @@
+---
+source: crates/edgewit-e2e/tests/compat/index_counters.rs
+expression: added
+---
+[
+  {
+    "a document": {
+      "indexing.index_total": 1,
+      "translog.operations": 1
+    }
+  },
+  {
+    "the same again": {
+      "indexing.index_total": 1,
+      "translog.operations": 1
+    }
+  },
+  {
+    "one that is there": {
+      "indexing.index_failed": 1
+    }
+  },
+  {
+    "one that does not fit": {}
+  },
+  {
+    "a change": {
+      "get.exists_total": 1,
+      "get.total": 1,
+      "indexing.index_total": 1,
+      "translog.operations": 1
+    }
+  },
+  {
+    "no change": {
+      "get.exists_total": 1,
+      "get.total": 1,
+      "indexing.noop_update_total": 1
+    }
+  },
+  {
+    "a read": {
+      "get.exists_total": 1,
+      "get.total": 1
+    }
+  },
+  {
+    "a read of nothing": {
+      "get.missing_total": 1,
+      "get.total": 1
+    }
+  },
+  {
+    "its source": {
+      "get.exists_total": 1,
+      "get.total": 1
+    }
+  },
+  {
+    "several": {
+      "get.exists_total": 1,
+      "get.missing_total": 2,
+      "get.total": 3
+    }
+  },
+  {
+    "nothing to delete": {
+      "indexing.delete_total": 1,
+      "translog.operations": 1
+    }
+  },
+  {
+    "a bulk request": {
+      "indexing.delete_total": 1,
+      "indexing.index_total": 4,
+      "translog.operations": 5
+    }
+  },
+  {
+    "a flush": {
+      "translog.operations": -9
+    }
+  },
+  {
+    "one document more": {
+      "indexing.index_total": 1,
+      "translog.operations": 1
+    }
+  },
+  {
+    "one segment": {
+      "merges.total": 1,
+      "translog.operations": -1
+    }
+  }
+]

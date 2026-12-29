@@ -36,13 +36,14 @@ fn force_merge_leaves_the_segments_asked_for_and_every_document() {
 }
 
 /// The one segment of four documents, one of them deleted, after a merge down to `max_segments`: its documents and
-/// those deleted.
+/// those deleted, and how many merges read how many documents.
 #[rstest]
-#[case::to_one(1, (3, 0))]
-#[case::to_more_than_there_are(2, (3, 1))]
+#[case::to_one(1, (3, 0), (1, 3))]
+#[case::to_more_than_there_are(2, (3, 1), (0, 0))]
 fn force_merge_to_one_segment_drops_deleted_documents(
     #[case] max_segments: usize,
     #[case] left: (u64, u64),
+    #[case] merged: (u64, u64),
 ) {
     let dir = tempfile::tempdir().unwrap();
     let shard = Shard::open(dir.path(), 15 << 20, &crate::mapping::Mappings::default()).unwrap();
@@ -58,6 +59,8 @@ fn force_merge_to_one_segment_drops_deleted_documents(
 
     let segments = shard.segments().unwrap();
     assert_eq!((segments[0].docs, segments[0].deleted), left);
+    let merges = shard.counters.snapshot().merges;
+    assert_eq!((merges.times.total, merges.docs), merged);
     assert_eq!(shard.searcher().num_docs(), 3);
 }
 

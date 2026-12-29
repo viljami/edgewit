@@ -1,3 +1,5 @@
+mod clusters;
+
 use rstest::rstest;
 
 use super::*;
@@ -59,6 +61,7 @@ fn found(monitor: &Monitor, result: Result<Value, String>) -> Found<'_> {
         end: NOW,
         result,
         ppl: Answers::default(),
+        cluster: None,
         now: NOW,
     }
 }

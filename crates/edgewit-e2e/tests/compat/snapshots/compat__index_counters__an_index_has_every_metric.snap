@@ -1,0 +1,199 @@
+---
+source: crates/edgewit-e2e/tests/compat/index_counters.rs
+expression: names(index)
+---
+{
+  "completion": {
+    "size_in_bytes": null
+  },
+  "docs": {
+    "count": null,
+    "deleted": null
+  },
+  "fielddata": {
+    "evictions": null,
+    "memory_size_in_bytes": null
+  },
+  "flush": {
+    "periodic": null,
+    "total": null,
+    "total_time_in_millis": null
+  },
+  "get": {
+    "current": null,
+    "exists_time_in_millis": null,
+    "exists_total": null,
+    "getTime": null,
+    "missing_time_in_millis": null,
+    "missing_total": null,
+    "time_in_millis": null,
+    "total": null
+  },
+  "indexing": {
+    "delete_current": null,
+    "delete_time_in_millis": null,
+    "delete_total": null,
+    "index_current": null,
+    "index_failed": null,
+    "index_time_in_millis": null,
+    "index_total": null,
+    "is_throttled": null,
+    "max_last_index_request_timestamp": null,
+    "noop_update_total": null,
+    "throttle_time_in_millis": null
+  },
+  "merges": {
+    "current": null,
+    "current_docs": null,
+    "current_size_in_bytes": null,
+    "total": null,
+    "total_auto_throttle_in_bytes": null,
+    "total_docs": null,
+    "total_size_in_bytes": null,
+    "total_stopped_time_in_millis": null,
+    "total_throttled_time_in_millis": null,
+    "total_time_in_millis": null,
+    "unreferenced_file_cleanups_performed": null,
+    "warmer": {
+      "ongoing_count": null,
+      "total_bytes_received": null,
+      "total_bytes_sent": null,
+      "total_failure_count": null,
+      "total_invocations_count": null,
+      "total_receive_time_millis": null,
+      "total_send_time_millis": null,
+      "total_time_millis": null
+    }
+  },
+  "query_cache": {
+    "cache_count": null,
+    "cache_size": null,
+    "evictions": null,
+    "hit_count": null,
+    "memory_size_in_bytes": null,
+    "miss_count": null,
+    "total_count": null
+  },
+  "recovery": {
+    "current_as_source": null,
+    "current_as_target": null,
+    "throttle_time_in_millis": null
+  },
+  "refresh": {
+    "external_total": null,
+    "external_total_time_in_millis": null,
+    "listeners": null,
+    "total": null,
+    "total_time_in_millis": null
+  },
+  "request_cache": {
+    "evictions": null,
+    "hit_count": null,
+    "memory_size_in_bytes": null,
+    "miss_count": null
+  },
+  "search": {
+    "concurrent_avg_slice_count": null,
+    "concurrent_query_current": null,
+    "concurrent_query_time_in_millis": null,
+    "concurrent_query_total": null,
+    "fetch_current": null,
+    "fetch_time_in_millis": null,
+    "fetch_total": null,
+    "open_contexts": null,
+    "point_in_time_current": null,
+    "point_in_time_time_in_millis": null,
+    "point_in_time_total": null,
+    "query_current": null,
+    "query_failed": null,
+    "query_time_in_millis": null,
+    "query_total": null,
+    "scroll_current": null,
+    "scroll_time_in_millis": null,
+    "scroll_total": null,
+    "search_idle_reactivate_count_total": null,
+    "startree_query_current": null,
+    "startree_query_failed": null,
+    "startree_query_time_in_millis": null,
+    "startree_query_total": null,
+    "suggest_current": null,
+    "suggest_time_in_millis": null,
+    "suggest_total": null
+  },
+  "segments": {
+    "count": null,
+    "doc_values_memory_in_bytes": null,
+    "file_sizes": {},
+    "fixed_bit_set_memory_in_bytes": null,
+    "index_writer_memory_in_bytes": null,
+    "max_unsafe_auto_id_timestamp": null,
+    "memory_in_bytes": null,
+    "norms_memory_in_bytes": null,
+    "points_memory_in_bytes": null,
+    "remote_store": {
+      "download": {
+        "total_download_size": {
+          "failed_bytes": null,
+          "started_bytes": null,
+          "succeeded_bytes": null
+        },
+        "total_time_spent_in_millis": null
+      },
+      "upload": {
+        "max_refresh_time_lag_in_millis": null,
+        "pressure": {
+          "total_rejections": null
+        },
+        "refresh_size_lag": {
+          "max_bytes": null,
+          "total_bytes": null
+        },
+        "total_time_spent_in_millis": null,
+        "total_upload_size": {
+          "failed_bytes": null,
+          "started_bytes": null,
+          "succeeded_bytes": null
+        }
+      }
+    },
+    "segment_replication": {
+      "max_bytes_behind": null,
+      "max_replication_lag": null,
+      "total_bytes_behind": null
+    },
+    "stored_fields_memory_in_bytes": null,
+    "term_vectors_memory_in_bytes": null,
+    "terms_memory_in_bytes": null,
+    "version_map_memory_in_bytes": null
+  },
+  "store": {
+    "reserved_in_bytes": null,
+    "size_in_bytes": null
+  },
+  "translog": {
+    "earliest_last_modified_age": null,
+    "operations": null,
+    "remote_store": {
+      "upload": {
+        "total_upload_size": {
+          "failed_bytes": null,
+          "started_bytes": null,
+          "succeeded_bytes": null
+        },
+        "total_uploads": {
+          "failed": null,
+          "started": null,
+          "succeeded": null
+        }
+      }
+    },
+    "size_in_bytes": null,
+    "uncommitted_operations": null,
+    "uncommitted_size_in_bytes": null
+  },
+  "warmer": {
+    "current": null,
+    "total": null,
+    "total_time_in_millis": null
+  }
+}

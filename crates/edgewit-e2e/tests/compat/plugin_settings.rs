@@ -58,6 +58,11 @@ const NO_UNIT: &str = "failed to parse setting [{name}] with value [{value}] as 
 #[case::look_at_findings("plugins.alerting.alert_finding_rollover_period", "5", NO_UNIT)]
 #[case::look_at_comments("plugins.alerting.comments_history_rollover_period", "5", NO_UNIT)]
 #[case::findings_enabled("plugins.alerting.alert_finding_enabled", "x", NOT_A_BOOLEAN)]
+#[case::other_clusters(
+    "plugins.alerting.cross_cluster_monitoring_enabled",
+    "x",
+    NOT_A_BOOLEAN
+)]
 #[case::teams("plugins.alerting.filter_by_backend_roles", "x", NOT_A_BOOLEAN)]
 #[case::strategy(
     "plugins.alerting.filter_by_backend_roles_access_strategy",
