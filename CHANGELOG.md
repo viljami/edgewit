@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [33.2.0](https://github.com/viljami/edgewit/compare/v33.1.0...v33.2.0) - 2026-12-29
+
+### Added
+
+- name the indices of a request in a parameter
+- benchmark a cluster on a corpus of any size
+
 ## [33.1.0](https://github.com/viljami/edgewit/compare/v33.0.1...v33.1.0) - 2026-12-29
 
 ### Added
