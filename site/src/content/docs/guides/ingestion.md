@@ -564,6 +564,35 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/_update_by_query/AaKf7
 - In a cluster the data nodes share the rate.
 - `DELETE /_tasks/{id}` forgets the result of a job that is done.
 
+### Only some of the matches
+
+A `sort` with `max_docs` takes the first documents of an order (vNEXT). This deletes the 1,000 oldest lines:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_delete_by_query?max_docs=1000&sort=@timestamp:asc' \
+  -H 'content-type: application/json' -d '{"query": {"match_all": {}}}'
+```
+
+`_update_by_query` takes the same parameters, and `_reindex` has them in `source`. This copies the 500 best answers to a
+question:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST localhost:9200/_reindex -H 'content-type: application/json' -d '{
+  "max_docs": 500,
+  "source": { "index": "logs", "query": { "match": { "message": "disk full" } }, "sort": ["_score"] },
+  "dest": { "index": "disk-trouble" }
+}'
+```
+
+| In the search body | Takes |
+|---|---|
+| `min_score`, `post_filter` | the matches that pass |
+| `slice` | one part of the matches, so that several clients can share a job |
+| `terminate_after` | what each shard finds before it has this many |
+| `timeout` | everything, or nothing with a 408 when the search takes longer |
+
+In a cluster `max_docs` holds for all nodes together.
+
 ## Ingest pipelines
 
 A pipeline changes each document on its way in, as in OpenSearch. Store one, then name it on a write, in a `_bulk`
