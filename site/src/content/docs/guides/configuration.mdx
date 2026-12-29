@@ -397,6 +397,9 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.routing.allocation.require.*`, `include.*`, `exclude.*` | none | Which nodes may hold copies; `exclude` drains a node |
 | `cluster.routing.allocation.awareness.*` | none | Spreads copies over zones |
 | `cluster.routing.allocation.total_shards_per_node` | `-1` | The most shard copies one node of a cluster holds; `-1` is no limit (7.9.0) |
+| `cluster.routing.allocation.balance.*`, `rebalance.primary.*`, `allow_rebalance`, `cluster_concurrent_rebalance`, `shard_movement_strategy`, `same_shard.host` | see the guide | [How copies and primaries are spread](../clustering/#spread-the-primaries) (vNEXT) |
+| `cluster.routing.allocation.awareness.balance` | `false` | Refuses an index whose copies are no multiple of the zones in `awareness.force.*` (vNEXT) |
+| `cluster.routing.allocation.unassigned.node_left.delayed_timeout` | `1m` | How long the replicas of a node that left wait for it, unless their index says it (vNEXT) |
 | `cluster.routing.allocation.enable` | `all` | Which copies may be put on a node: `all`, `primaries`, `new_primaries` or `none`. See [Restarting a node](../clustering/#restarting-a-node) |
 | `cluster.routing.search_replica.strict` | `true` | Whether searches of an index with search replicas read only those (10.0.0) |
 | `cluster.routing.use_adaptive_replica_selection` | `true` | Whether searches read the [copy likely to answer first](../clustering/#searches-on-every-copy); `false` takes the copies in turn (11.0.0) |
