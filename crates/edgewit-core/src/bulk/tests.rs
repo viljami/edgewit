@@ -5,6 +5,8 @@ use rstest::rstest;
 use super::*;
 use crate::{catalog::Catalog, mapping::Mappings, search::source::SourceFilter, shard::Outcome};
 
+mod target;
+
 fn parse(default_index: Option<&str>, lines: &[&str]) -> Result<Vec<Operation>, IndexError> {
     let mut parser = Parser::new(default_index.map(str::to_owned));
     let mut operations = Vec::new();
