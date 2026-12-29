@@ -13,9 +13,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::{error::IndexError, wal::Record};
 
-use super::{Inner, Shard, history::Start, replica::index_record};
+use super::{Inner, Shard, history::Start};
 
+mod operations;
 mod take_back;
+
+pub use operations::Operations;
 
 /// What a copy holds: every operation below `next_seq_no`, of the primary of `term`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,7 +51,7 @@ pub struct Repair {
 }
 
 /// What a primary sends to a replica it repairs.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Source {
     /// The term the primary holds the shard in.
     pub term: u64,
@@ -57,7 +60,7 @@ pub struct Source {
     /// Records older than that are how the primary holds the documents the copy wrote itself.
     pub back: Option<u64>,
     /// The operations to send, oldest first.
-    pub records: Vec<Record>,
+    pub records: Operations,
     /// The primary's next `_seq_no`.
     pub next_seq_no: u64,
 }
@@ -90,7 +93,7 @@ impl Shard {
         }
     }
 
-    /// Every document of this primary, for a whole copy of it. Commits first, so the copy covers every acknowledged
+    /// Every document of this primary, for a whole copy of it, listed now and read later. Commits first, so the copy covers every acknowledged
     /// write. Call it inside [`Shard::exclusive`].
     ///
     /// # Errors
@@ -145,24 +148,24 @@ impl Shard {
         };
         let mut inner = self.lock_kept()?;
         let term = self.lead(&mut inner)?;
-        let Some(mut records) = inner.history.deletes_since(at) else {
+        let Some(deletes) = inner.history.deletes_since(at) else {
             return Ok(None);
         };
         inner.commit()?;
-        records.extend(
-            inner
-                .store
-                .docs_since(at)?
+        let mut records = Operations::since(&mut inner.store, at)?;
+        records.add(deletes);
+        if !undone.is_empty() {
+            let sent: HashSet<String> = records
+                .iter()
+                .map(|record| Ok(record?.id))
+                .collect::<io::Result<_>>()?;
+            let undone = undone
                 .into_iter()
-                .map(|(id, doc)| index_record(id, doc)),
-        );
-        let sent: HashSet<String> = records.iter().map(|record| record.id.clone()).collect();
-        for id in undone {
-            if !sent.contains(&id) {
-                records.push(inner.held(id)?);
-            }
+                .filter(|id| !sent.contains(id))
+                .map(|id| inner.held(id))
+                .collect::<io::Result<_>>()?;
+            records.add(undone);
         }
-        records.sort_by_key(|record| record.seq_no);
         Ok(Some(Source {
             term,
             starts: inner.history.starts().to_vec(),

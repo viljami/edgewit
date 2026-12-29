@@ -336,7 +336,7 @@ pub fn create_body(meta: &IndexMeta) -> Value {
 }
 
 /// Writes every shard of `indices` whose primary is on this node into `snapshot` at `location`, each as it is at one
-/// moment; writes wait only until its documents are read, not until they are written. Returns how many shards it wrote.
+/// moment; writes wait only until its documents are listed, not until they are read and written. Returns how many shards it wrote.
 ///
 /// # Errors
 ///
@@ -353,7 +353,13 @@ pub fn write_primaries(
             (0..meta.settings.number_of_shards).filter(|n| engine.is_local(&meta.uuid, *n))
         {
             let source = engine.with_snapshot(&meta.uuid, number, Ok)?;
-            layout::write_shard(location, snapshot, &meta.name, number, &source.records)?;
+            layout::write_shard(
+                location,
+                snapshot,
+                &meta.name,
+                number,
+                source.records.iter(),
+            )?;
             written += 1;
         }
     }

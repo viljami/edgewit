@@ -108,7 +108,7 @@ pub(super) fn send(
         let Some(source) = source else {
             return Ok(Err(None));
         };
-        if !is_last && !is_one_part(&source) {
+        if !is_last && !is_one_part(&source)? {
             return Ok(Err(Some(source)));
         }
         send(&source, false)?;

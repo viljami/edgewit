@@ -26,7 +26,7 @@ pub use batch::{Change, Decide, Write};
 pub use feed::Feed;
 pub use history::{FILE as HISTORY_FILE, Start};
 pub use outcome::{Outcome, Written};
-pub use repair::{Checkpoint, Repair, Source};
+pub use repair::{Checkpoint, Operations, Repair, Source};
 pub use term::{PrimaryTerms, Terms};
 
 use std::{

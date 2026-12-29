@@ -10,7 +10,7 @@ use crate::{
     wal::{Op, Record},
 };
 
-use super::{Inner, Shard};
+use super::{Inner, Shard, repair::Operations};
 
 /// Sends a primary's writes to the shard's replicas. Implemented by the cluster; a single node has none.
 pub trait Replicator: Send + Sync + std::fmt::Debug {
@@ -185,16 +185,10 @@ impl Shard {
     /// # Errors
     ///
     /// Any tantivy or I/O failure.
-    pub fn snapshot(&self) -> io::Result<(Vec<Record>, u64)> {
+    pub fn snapshot(&self) -> io::Result<(Operations, u64)> {
         let mut inner = self.lock_kept()?;
         inner.commit()?;
-        let mut records: Vec<Record> = inner
-            .store
-            .all_docs()?
-            .into_iter()
-            .map(|(id, doc)| index_record(id, doc))
-            .collect();
-        records.sort_by_key(|record| record.seq_no);
+        let records = Operations::since(&mut inner.store, 0)?;
         Ok((records, inner.next_seq_no))
     }
 }

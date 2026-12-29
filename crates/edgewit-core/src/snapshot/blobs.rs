@@ -79,12 +79,16 @@ pub struct Freed {
     pub bytes: u64,
 }
 
-/// Writes `records` as chunks into `location`, only those the repository does not hold yet. Returns the shard's list.
+/// Writes `records` as chunks into `location`, only those the repository does not hold yet, holding one chunk at a time.
+/// Returns the shard's list.
 ///
 /// # Errors
 ///
-/// A chunk cannot be written.
-pub fn write(location: &dyn Store, records: &[Record]) -> io::Result<List> {
+/// A record cannot be read, or a chunk not written.
+pub fn write(
+    location: &dyn Store,
+    records: impl IntoIterator<Item = io::Result<Record>>,
+) -> io::Result<List> {
     let started = std::time::Instant::now();
     let (mut blobs, mut incremental, mut total) = (Vec::new(), Files::default(), Files::default());
     let mut chunk = Vec::new();
@@ -100,7 +104,7 @@ pub fn write(location: &dyn Store, records: &[Record]) -> io::Result<List> {
         Ok(())
     };
     for record in records {
-        let mut line = serde_json::to_vec(record)?;
+        let mut line = serde_json::to_vec(&record?)?;
         line.push(b'\n');
         // Only a smaller `chunk_size` is a limit that a chunk stays below; the chunks cut without one stay the same.
         if most < MAX_CHUNK && !chunk.is_empty() && chunk.len() + line.len() > most {

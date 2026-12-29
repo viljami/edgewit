@@ -36,6 +36,9 @@ use crate::{
 /// Documents per `_bulk` request.
 const BATCH: usize = 1000;
 
+/// Chunks of a snapshot read at a time: about 1,024 documents each, and at most 8 MB.
+const CHUNKS: usize = 4;
+
 /// Handles `POST /_snapshot/{repository}/{snapshot}/_restore`.
 ///
 /// # Errors
@@ -227,10 +230,11 @@ pub(crate) fn restore_index(
     let mut shards = 0;
     for number in 0..info.indices[source].shards {
         if layout::has_shard(location, &info.snapshot, source, number) {
-            write(
-                engine,
-                target,
-                layout::read_shard(location, &info.snapshot, source, number)?,
+            layout::read_in_parts(
+                location,
+                (&info.snapshot, source, number),
+                CHUNKS,
+                |records| write(engine, target, records),
             )?;
             shards += 1;
         }

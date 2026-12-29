@@ -6,6 +6,7 @@
 use std::io;
 
 use super::super::{Inner, Shard, history::MAX_DELETES, replica::index_record};
+use super::Operations;
 use crate::wal::{Op, Record};
 
 impl Shard {
@@ -27,14 +28,13 @@ impl Shard {
             .filter(|(_, doc)| doc.as_ref().is_some_and(|doc| doc.seq_no >= seq_no))
             .map(|(id, _)| id.clone())
             .collect();
-        let mut ids: Vec<String> = inner
-            .store
-            .docs_since(seq_no)?
-            .into_iter()
-            .map(|(id, _)| id)
-            .chain(recent)
-            .chain(deletes.into_iter().map(|record| record.id))
-            .collect();
+        let written = Operations::since(&mut inner.store, seq_no)?;
+        let mut ids: Vec<String> = written
+            .iter()
+            .map(|record| Ok(record?.id))
+            .collect::<io::Result<_>>()?;
+        ids.extend(recent);
+        ids.extend(deletes.into_iter().map(|record| record.id));
         ids.sort_unstable();
         ids.dedup();
         Ok((ids.len() <= MAX_DELETES).then_some(ids))

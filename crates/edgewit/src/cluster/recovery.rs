@@ -1,10 +1,10 @@
 //! Recovery (ADR 0024): a primary brings a replica that is not in sync up to date: with only the operations it missed
 //! when it can ([`catch_up`], ADR 0052), else by copying its whole shard. The copy goes in parts of
-//! at most [`PART_BYTES`], so neither node holds a whole shard as one request body and the transport can keep its
-//! body limit. The first part replaces the replica ([`RECOVER`]); every later part extends it ([`RECOVER_MORE`]),
+//! at most [`PART_BYTES`], each read when it is sent (ADR 0475), so neither node holds a whole shard in memory and the
+//! transport can keep its body limit. The first part replaces the replica ([`RECOVER`]); every later part extends it ([`RECOVER_MORE`]),
 //! on a path of its own, so a node that does not know parts refuses them instead of taking each for a whole copy.
 
-use std::{sync::Arc, time::Duration};
+use std::{io, sync::Arc, time::Duration};
 
 use axum::{
     Json,
@@ -42,8 +42,15 @@ pub const PART_BYTES: usize = 8 * 1024 * 1024;
 const ROUNDS: u32 = 5;
 
 /// Whether `source` fits in one part.
-fn is_one_part(source: &Source) -> bool {
-    source.records.iter().map(record_bytes).sum::<usize>() <= PART_BYTES
+fn is_one_part(source: &Source) -> io::Result<bool> {
+    let mut size = 0;
+    for record in source.records.iter() {
+        size += record_bytes(&record?);
+        if size > PART_BYTES {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// What one record adds to a part: its document, id and a margin for the JSON around them.
@@ -52,21 +59,34 @@ pub(super) fn record_bytes(record: &Record) -> usize {
 }
 
 /// `records` cut into consecutive parts of at most `limit` bytes each ([`record_bytes`]), every part holding at least
-/// one record. No records give one empty part, so even an empty copy replaces the replica.
-#[must_use]
-pub fn parts(records: &[Record], limit: usize) -> Vec<&[Record]> {
-    let mut parts = Vec::new();
-    let (mut start, mut size) = (0, 0);
-    for (at, record) in records.iter().enumerate() {
-        let bytes = record_bytes(record);
-        if at > start && size + bytes > limit {
-            parts.push(&records[start..at]);
-            (start, size) = (at, 0);
+/// one record, and each read when it is asked for. No records give one empty part, so even an empty copy replaces the
+/// replica.
+pub fn parts(
+    records: impl Iterator<Item = io::Result<Record>>,
+    limit: usize,
+) -> impl Iterator<Item = io::Result<Vec<Record>>> {
+    let mut records = records.peekable();
+    let mut is_first = true;
+    std::iter::from_fn(move || {
+        if !std::mem::take(&mut is_first) && records.peek().is_none() {
+            return None;
         }
-        size += bytes;
-    }
-    parts.push(&records[start..]);
-    parts
+        let (mut part, mut size) = (Vec::new(), 0);
+        while let Some(record) = records.next_if(|next| {
+            next.as_ref().map_or(true, |next| {
+                part.is_empty() || size + record_bytes(next) <= limit
+            })
+        }) {
+            match record {
+                Ok(record) => {
+                    size += record_bytes(&record);
+                    part.push(record);
+                }
+                Err(err) => return Some(Err(err)),
+            }
+        }
+        Some(Ok(part))
+    })
 }
 
 pub mod catch_up;
@@ -143,17 +163,17 @@ impl Replica<'_> {
         part: impl Fn(&mut Records, &mut Repair, bool) -> &'static str,
     ) -> Result<(), IndexError> {
         let id = random_suffix()?;
-        let parts = parts(
-            &source.records,
-            limits::part_bytes(&self.cluster.settings, PART_BYTES),
-        );
-        let count = parts.len();
-        for (number, records) in parts.into_iter().enumerate() {
+        let limit = limits::part_bytes(&self.cluster.settings, PART_BYTES);
+        let mut parts = parts(source.records.iter(), limit).peekable();
+        let mut first = true;
+        while let Some(records) = parts.next() {
+            let records = records?;
+            let is_first = std::mem::take(&mut first);
             let (transport, mut message) = self.message()?;
             if message.term != source.term {
                 return Err(not_primary(self.uuid, self.shard));
             }
-            let last = number + 1 == count;
+            let last = parts.peek().is_none();
             let mut repair = Repair {
                 id: id.clone(),
                 from: None,
@@ -163,13 +183,13 @@ impl Replica<'_> {
                 } else {
                     Vec::new()
                 },
-                back: source.back.filter(|_| number == 0),
+                back: source.back.filter(|_| is_first),
             };
-            message.records = records.to_vec();
-            let path = part(&mut message, &mut repair, number == 0);
+            let bytes = records.iter().map(record_bytes).sum();
+            message.records = records;
+            let path = part(&mut message, &mut repair, is_first);
             message.repair = Some(repair);
             if is_paced {
-                let bytes = records.iter().map(record_bytes).sum();
                 let pace = &self.cluster.recoveries.pace;
                 limits::wait_to_send(pace, &self.cluster.settings, bytes);
             }
@@ -195,7 +215,7 @@ impl Replica<'_> {
             })
         };
         let left = engine.with_snapshot(self.uuid, self.shard, |source| {
-            if !ends_it && !is_one_part(&source) {
+            if !ends_it && !is_one_part(&source)? {
                 return Ok(Err(source));
             }
             send(&source, false)?;
