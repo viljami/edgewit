@@ -138,7 +138,8 @@ pub(super) fn neighbour<'a>(
 impl ClusterState {
     /// The host of each member by its id, when `cluster.routing.allocation.same_shard.host` is on (ADR 0458).
     pub(super) fn hosts(&self) -> BTreeMap<String, String> {
-        let members = self.members.values().filter(|_| self.balancing().by_host);
+        let by_host = self.balancing().by_host;
+        let members = self.members.values().filter(|_| by_host);
         members
             .map(|member| (member.id.clone(), member.host().to_owned()))
             .collect()

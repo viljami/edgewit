@@ -255,28 +255,43 @@ impl Load {
         })
     }
 
-    /// What `node` weighs more when a new copy of index `uuid` is placed, for what it holds its share of already.
-    fn held(&self, uuid: &str, node: &str) -> Weight {
-        if self.by < By::Settings {
-            return 0;
-        }
+    /// What a node weighs more when a new copy of index `uuid` is placed, for what it holds its share of already. What is
+    /// the same for every node is looked up once.
+    fn held(&self, uuid: &str) -> impl Fn(&str) -> Weight {
+        let applies = self.by == By::Settings;
         let nodes = self.nodes.len();
         let (copies, primaries) = self.wanted.get(uuid).copied().unwrap_or_default();
-        let (of_index, all) = self.primaries(uuid, node);
+        let own = self.indices.get(uuid);
+        let own_primaries = self.primaries.indices.get(uuid);
         let even = self.balancing.primaries.of_index;
-        let faults = [
-            (self.of(uuid, node) >= share(copies, nodes, 0), SHARE_HELD),
-            (even && of_index >= share(primaries, nodes, 0), SHARE_HELD),
-            (
-                even && all >= self.share_of_primaries(0),
-                self.balancing.penalty,
-            ),
-        ];
+        let share_of_all = if applies && even {
+            self.share_of_primaries(0)
+        } else {
+            0
+        };
+        let (copies, primaries) = (share(copies, nodes, 0), share(primaries, nodes, 0));
         let of_one = u128::from(self.balancing.shard + self.balancing.index) * u128::from(ONE);
-        let held = faults.into_iter().filter(|(held, _)| *held);
-        held.fold(0, |sum: u128, (_, more)| {
-            sum.saturating_add(u128::from(more).saturating_mul(of_one))
-        })
+        move |node| {
+            if !applies {
+                return 0;
+            }
+            let on = |counts: Option<&BTreeMap<String, usize>>| {
+                counts.and_then(|counts| counts.get(node)).copied()
+            };
+            let has = |counts, share| on(counts).unwrap_or(0) >= share;
+            let faults = [
+                (has(own, copies), SHARE_HELD),
+                (even && has(own_primaries, primaries), SHARE_HELD),
+                (
+                    even && has(Some(&self.primaries.nodes), share_of_all),
+                    self.balancing.penalty,
+                ),
+            ];
+            let held = faults.into_iter().filter(|(held, _)| *held);
+            held.fold(0, |sum: u128, (_, more)| {
+                sum.saturating_add(u128::from(more).saturating_mul(of_one))
+            })
+        }
     }
 
     /// The live data nodes from the lightest for index `uuid`, by id among equals, with their weights.
@@ -296,8 +311,13 @@ impl Load {
         takes: impl Fn(&String) -> bool,
     ) -> Option<String> {
         let mut best: Option<(Weight, &String)> = None;
+        let held = self.held(uuid);
         for (weight, node) in self.weights(uuid) {
-            let held = if new { self.held(uuid, node) } else { 0 };
+            // What it holds makes no node lighter.
+            if best.is_some_and(|(least, _)| weight >= least) {
+                continue;
+            }
+            let held = if new { held(node) } else { 0 };
             let weight = weight.saturating_add(held);
             if best.is_none_or(|(least, _)| weight < least)
                 && copies.primary.as_ref() != Some(node)

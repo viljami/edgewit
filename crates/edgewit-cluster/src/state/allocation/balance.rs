@@ -8,8 +8,9 @@ use super::{Move, Rules};
 use crate::state::{
     ClusterState, Copies,
     awareness::Placing,
-    balancing::Primaries,
+    balancing::{Balancing, Primaries},
     disk::Level,
+    enable::Enables,
     load::{Load, Weight},
 };
 
@@ -28,6 +29,10 @@ struct Found {
 /// settings say, then a copy of the index whose nodes differ most in weight, a replica before a primary.
 pub(super) fn balance(state: &mut ClusterState, load: &Load, rules: &Rules) {
     let mut load = load.clone();
+    let Balancing {
+        primaries, buffer, ..
+    } = state.balancing();
+    let share = load.share_of_primaries(buffer);
     while state.may_balance() {
         let best = |found: &dyn Fn(&String, &[Copies]) -> Option<Found>| {
             let found = state
@@ -41,6 +46,9 @@ pub(super) fn balance(state: &mut ClusterState, load: &Load, rules: &Rules) {
             state,
             load: &load,
             rules,
+            enables: state.enables(),
+            primaries,
+            share,
         };
         let found = best(&|uuid, shards| search.primary(uuid, shards))
             .or_else(|| best(&|uuid, shards| search.copy(uuid, shards)));
@@ -71,18 +79,21 @@ struct Search<'a> {
     state: &'a ClusterState,
     load: &'a Load,
     rules: &'a Rules,
+    /// What asks the version of every member is read once.
+    enables: Enables<'a>,
+    primaries: Primaries,
+    /// The most primaries a node should hold.
+    share: usize,
 }
 
 impl Search<'_> {
     /// The primary of index `uuid` to move so that the primaries are spread evenly.
     fn primary(self, uuid: &String, shards: &[Copies]) -> Option<Found> {
-        let balancing = self.state.balancing();
-        let Primaries { of_index, all } = balancing.primaries;
-        if !(of_index || all) || !self.state.enable_of(uuid).rebalances(true) {
+        let Primaries { of_index, all } = self.primaries;
+        if !(of_index || all) || !self.enables.of(uuid).rebalances(true) {
             return None;
         }
-        let share = self.load.share_of_primaries(balancing.buffer);
-        let has_share = |node| self.load.primaries(uuid, node).1 >= share;
+        let has_share = |node| self.load.primaries(uuid, node).1 >= self.share;
         let mut best: Option<Found> = None;
         for from in self.load.nodes() {
             for to in self.load.nodes() {
@@ -105,16 +116,19 @@ impl Search<'_> {
     /// The replica, or else the primary, of index `uuid` to move from its heaviest node to its lightest that may take
     /// it.
     fn copy(self, uuid: &String, shards: &[Copies]) -> Option<Found> {
-        let enable = self.state.enable_of(uuid);
+        let enable = self.enables.of(uuid);
         let nodes = self.load.lightest(uuid);
+        let holds = |node: &String| self.load.of(uuid, node) > 0;
+        let from: Vec<_> = nodes.iter().filter(|(_, node)| holds(node)).collect();
+        let has_replicas = shards.iter().any(|copies| !copies.replicas.is_empty());
         let kinds = [false, true].into_iter();
         kinds
-            .filter(|primary| enable.rebalances(*primary))
+            .filter(|primary| (*primary || has_replicas) && enable.rebalances(*primary))
             .find_map(|primary| {
                 nodes.iter().find_map(|&(light, to)| {
                     let least = light.saturating_add(self.load.threshold());
-                    let heavier = nodes.iter().rev().take_while(|(heavy, _)| *heavy > least);
-                    heavier.clone().find_map(|&(heavy, from)| {
+                    let mut heavier = from.iter().rev().take_while(|(heavy, _)| *heavy > least);
+                    heavier.find_map(|&&(heavy, from)| {
                         let found = self.shard(uuid, shards, (primary, from, to))?;
                         Some(Found {
                             gain: (0, heavy - light),
@@ -129,11 +143,7 @@ impl Search<'_> {
     fn more_primaries(self, uuid: &str, from: &str, to: &str) -> usize {
         let of = |node| {
             let (of_index, all) = self.load.primaries(uuid, node);
-            if self.state.balancing().primaries.all {
-                all
-            } else {
-                of_index
-            }
+            if self.primaries.all { all } else { of_index }
         };
         of(from).saturating_sub(of(to))
     }
@@ -145,7 +155,7 @@ impl Search<'_> {
         shards: &[Copies],
         (primary, from, to): (bool, &String, &String),
     ) -> Option<Found> {
-        let Primaries { of_index, all } = self.state.balancing().primaries;
+        let Primaries { of_index, all } = self.primaries;
         if self.state.over_limit(self.load, uuid, to, true).is_some()
             || primary && (of_index || all) && self.more_primaries(uuid, from, to) < 2
         {
