@@ -55,7 +55,7 @@
 
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
 
-| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins`, `/_cat/tasks` (14.1.0), and `/_cat`, which lists them (14.1.0) | `_cat` APIs, as text, `?format=json` or [`yaml`](../../guides/cat/#answers-in-yaml), with `v`, `h`, `s`, `help`, `bytes`, `time`, and `limit` and `ts` (27.0.0). In a cluster `_cat/segments` and `_cat/recovery` list the copies of every node (12.1.0) |
+| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins`, `/_cat/tasks` (14.1.0), and `/_cat`, which lists them (14.1.0) | `_cat` APIs, as text, `?format=json` or [`yaml`](../../guides/cat/#answers-in-yaml), with `v`, `h`, `s`, `help`, `bytes`, `time`, and `limit` and `ts` (27.0.0). `_cat/indices`, `_cat/shards` and `_cat/nodes` have [all columns of OpenSearch](../../guides/cat/#what-each-shard-did) (vNEXT). In a cluster `_cat/segments` and `_cat/recovery` list the copies of every node (12.1.0) |
 
 | `GET /_list/indices[/{index}]`, `/_list/shards[/{index}]`, and `/_list`, which lists them | [`_cat/indices` and `_cat/shards` in pages](../../guides/cat/#thousands-of-indices), with `size`, `sort` and `next_token` (25.4.0) |
 
@@ -118,7 +118,7 @@
 
 | `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped`, `ignore_unavailable` and an `index_filter` in the body (22.11.0) |
 
-| `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics, with [`groups`](../../guides/slow-searches/#which-page-searches-the-most) of searches (19.1.0) |
+| `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics: all sixteen metrics, `level`, `fields` and [what each shard did](../../guides/cat/#what-each-shard-did) (vNEXT), with [`groups`](../../guides/slow-searches/#which-page-searches-the-most) of searches (19.1.0) |
 
 | `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases of indices, with a filter, a write index or a `routing` (7.9.0), of data streams (8.1.0), and hidden from wildcards with `is_hidden` (23.10.0); also put by `PUT /_alias`, with the names in the body, and by `/_aliases/{name}` (25.2.0) |
 
@@ -219,7 +219,7 @@
 
 | `/_plugins/_ism/…` | Index State Management: `rollover`, `delete` and `snapshot` actions; `read_only`, `read_write`, `force_merge`, `replica_count`, `index_priority`, `close` and `open` (7.11.0); `alias`, `allocation`, `notification`, `rollup`, `transform` and `shrink` (23.1.0); `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` (24.1.0); the conditions `max_total_size` and `min_free_disk` (7.14.0), `cron`, `no_alias` and `min_state_age` (23.4.0); `change_policy`, `retry`, `simulate` and `error_notification` (23.4.0); `explain` with a filter (25.2.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 
-| `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0), over each new document, with findings, workflows of monitors, and comments on alerts (23.5.0), [monitors of a team](../../guides/alerting/#monitors-of-a-team) (28.5.0), and [PPL queries](../../guides/alerting/#ask-with-ppl) (30.2.0) |
+| `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0), over each new document, with findings, workflows of monitors, and comments on alerts (23.5.0), [monitors of a team](../../guides/alerting/#monitors-of-a-team) (28.5.0), [PPL queries](../../guides/alerting/#ask-with-ppl) (30.2.0), and [other clusters](../../guides/alerting/#watch-the-cluster-and-others) (vNEXT) |
 | `/_plugins/_security_analytics/…` | [Security analytics](../../guides/security-analytics/) (25.10.0): Sigma rules (`rules`), detectors that hold each new document against them (`detectors`), their `findings/_search` and `alerts`, and `correlation/rules` that say which findings belong together (`correlations`, `findings/correlate`) |
 | `/_plugins/_anomaly_detection/…` | [Anomaly detection](../../guides/anomaly-detection/): detectors that watch documents come in or look at old ones, with `_preview`, `_validate`, `_profile`, `stats` and `_topAnomalies` (23.0.0) |
 | `GET /_plugins/_knn/warmup/{index}`, `POST /_plugins/_knn/clear_cache/{index}` | [Warm up](../../guides/vector-search/#warm-up-after-a-restart) vectors: read them into memory before the first search (23.9.0) |

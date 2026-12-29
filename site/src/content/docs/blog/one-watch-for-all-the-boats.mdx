@@ -1,0 +1,61 @@
+---
+title: 'One watch for all the boats'
+description: 'A monitor in one Edgewit cluster can now watch the health, the indices and the shards of all the others, and says which of them needs help.'
+date: 2026-12-29T06:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Each of twelve boats has its own Edgewit, and each can tell when one of its indices is red. But a boat that is in trouble is the one that does not tell.'
+---
+
+Twelve boats, each with its own Edgewit in a locker under the bridge. Each has a monitor that sends a message when an index turns red. On a Tuesday the disk of the
+*Aino* fills up. The monitor runs on the same disk. Nobody hears anything until the *Aino* comes home.
+
+The one who watches has to stand somewhere else.
+
+## Name the boats
+
+The office has a cluster too. It knows the boats as [remote clusters](../../guides/remote-clusters/), so one monitor there can ask them all:
+
+```json
+POST _plugins/_alerting/monitors
+{
+  "name": "Boats",
+  "monitor_type": "cluster_metrics_monitor",
+  "enabled": true,
+  "schedule": { "period": { "interval": 5, "unit": "MINUTES" } },
+  "inputs": [ { "uri": { "path": "_cat/indices", "clusters": ["aino", "helmi", "otso"] } } ],
+  "triggers": [ { "query_level_trigger": {
+    "name": "red index",
+    "severity": "1",
+    "condition": { "script": { "lang": "painless", "source":
+      "for (boat in ctx.results[0].values()) { for (row in boat.indices) { if (row.health == 'red') { return true } } } return false" } },
+    "actions": []
+  } } ]
+}
+```
+
+The condition is asked about each boat alone. The alert says which ones it holds for:
+
+```json
+{ "state": "ACTIVE", "trigger_name": "red index", "clusters": ["aino"] }
+```
+
+And when the *Aino* does not answer at all, that is an alert as well: `unable to reach remote cluster [aino]`.
+
+## Why the loop is new
+
+Edgewit has had [monitors](../the-quiet-watcher/) since version 10, and they could ask for the health of their own cluster. `_cluster/health` is one object, so
+`ctx.results[0].status == 'red'` was enough. `_cat/indices` is a list, and "is any of them red" needs a way through it.
+
+Edgewit does not run Painless, OpenSearch's script language. It reads the part of it that conditions are made of, and refuses the rest when a monitor is saved. The part now
+has `for` over a list. In a script that can change nothing, a loop is a question: which is the first entry that the body returns something for? So that is what
+Edgewit does with it, for at most 100,000 entries in one run.
+
+## What a boat tells
+
+A remote cluster answers the requests that monitors make, and only those. Its own roles decide what the author of the monitor may see there. The setting
+`plugins.alerting.cross_cluster_monitoring_enabled` turns the asking off.
+
+All ten APIs of OpenSearch's cluster metrics monitors are there: health, statistics, settings, nodes, indices, shards, recovery, snapshots, tasks, and tasks that wait.
+[The guide](../../guides/alerting/#watch-the-cluster-and-others) has the table. This comes with Edgewit 31.0, where an input has to name its API as OpenSearch wants it:
+see [what to change](../../project/upgrading-to-31/).

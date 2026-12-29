@@ -226,7 +226,7 @@
 
 | `_cluster/stats` | JVM, network and cache sections | left out, as Edgewit has neither a JVM nor those caches; `packaging_types` is `edgewit` (7.7.0) |
 
-| `_cat` APIs | dozens of cache, merge and JVM columns; a column in `h` that does not exist is left out | the columns `help` lists; any other in `h` is left out too (27.0.0); JVM gauges in `_cat/nodes` are `-` |
+| `_stats`, and the columns of `_cat/indices`, `_cat/shards` and `_cat/nodes` | what its caches and its Java heap hold | zero for the caches Edgewit has not; the heap is what the `parent` circuit breaker counts, `jdk` is empty (vNEXT). A refresh adds to `flush.total`, and a request by query counts one search for each shard |
 
 | `_nodes/hot_threads` | Java threads with their stack traces, by time on the processor, waiting or blocked | the threads of the operating system by time on the processor, without stack traces; `type` `wait` or `block` is a 400 (25.4.0) |
 
@@ -272,7 +272,7 @@
 
 | `<` and `>` in the URL | taken as they are, as in `wait_for_nodes=>=3` | a 400 unless written as `%3C` and `%3E`; `ge(3)` works |
 
-| Parameters of the URL that Edgewit refuses | `sort`, `terminate_after` and `search_timeout` of `_delete_by_query` and `_update_by_query`; `system` in `_cat/indices`; `detailed` in `_cat/segment_replication`; `wait_for_completion=false` in `_open` | a 400 that names the parameter, because they would change what happens |
+| Parameters of the URL that Edgewit refuses | `sort`, `terminate_after` and `search_timeout` of `_delete_by_query` and `_update_by_query`; `detailed` in `_cat/segment_replication`; `wait_for_completion=false` in `_open` | a 400 that names the parameter, because they would change what happens |
 
 | `source` in the URL | YAML, CBOR and Smile too; empty is a 400 | JSON only; empty is no body (19.1.0) |
 

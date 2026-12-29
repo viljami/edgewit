@@ -55,11 +55,69 @@ Without `dryrun`, messages are sent and alerts are opened.
 |---|---|---|
 | `query_level_monitor` | The result of a search | `query_level_trigger`: one alert |
 | `bucket_level_monitor` | The buckets of an aggregation, all pages of a `composite` too | `bucket_level_trigger`: one alert for each bucket, such as each host |
-| `cluster_metrics_monitor` | `_cluster/health`, `_cluster/stats`, `_cluster/settings` or `_nodes/stats` | `query_level_trigger` |
+| `cluster_metrics_monitor` | [The state of clusters](#watch-the-cluster-and-others) | `query_level_trigger` |
 | `doc_level_monitor` (23.5.0) | Each document written since the last run | `document_level_trigger`: one alert for each document |
 
 A `schedule` is a `period` or a `cron` expression with a `timezone`:
 `{"cron": {"expression": "0 9 * * 1-5", "timezone": "Europe/Helsinki"}}`.
+
+## Watch the cluster, and others
+
+A `cluster_metrics_monitor` asks an API about the cluster instead of searching. This one tells when an index is red:
+
+```json
+{
+  "name": "Red indices",
+  "monitor_type": "cluster_metrics_monitor",
+  "enabled": true,
+  "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
+  "inputs": [{"uri": {"path": "_cat/indices"}}],
+  "triggers": [{"query_level_trigger": {
+    "name": "any is red",
+    "severity": "1",
+    "condition": {"script": {
+      "source": "for (row in ctx.results[0].indices) { if (row.health == 'red') { return true } } return false",
+      "lang": "painless"
+    }},
+    "actions": [{
+      "name": "tell",
+      "destination_id": "ops-slack",
+      "message_template": {"source": "Red:{{#ctx.results.0.indices}} {{index}} {{health}}{{/ctx.results.0.indices}}"}
+    }]
+  }}]
+}
+```
+
+| `path` | `path_params` | In `ctx.results[0]` |
+|---|---|---|
+| `_cluster/health` | indices | `status`, `number_of_nodes`, … |
+| `_cluster/stats` | nodes | `indices`, `nodes`, … |
+| `_cluster/settings` | | `persistent`, `transient` |
+| `_nodes/stats` | | `nodes`, by id |
+| `_cat/indices` (vNEXT) | indices | `indices`: rows |
+| `_cat/shards` (vNEXT) | indices | `shards`: rows, with `primaryOrReplica` |
+| `_cat/recovery` (vNEXT) | indices | each index, with its `shards` |
+| `_cat/snapshots` (vNEXT) | a repository, needed | `snapshots` |
+| `_cat/tasks` (vNEXT) | | `tasks` |
+| `_cat/pending_tasks` (vNEXT) | | `tasks` |
+
+`"path": "_cluster/health", "path_params": "logs"` asks about one index. The same as a `url` is `http://localhost:9200/_cluster/health/logs`, on
+whatever port Edgewit listens: OpenSearch takes no other.
+
+To watch several clusters from one, name them ([remote clusters](../remote-clusters/) in the settings of this one, and its own name):
+
+```json
+"inputs": [{"uri": {"path": "_cluster/health", "clusters": ["west", "east", "edgewit"]}}]
+```
+
+- The condition is asked about each cluster alone, with its answer below its name:
+  `for (cluster in ctx.results[0].values()) { if (cluster.status == 'red') { return true } }`.
+- There is one alert, and its `clusters` are those that the condition holds for.
+- Each cluster answers with the permissions that its own roles give the user who wrote the monitor.
+- A cluster that does not answer opens an alert in the state `ERROR`, which names it.
+
+`GET _plugins/_alerting/remote/indexes?indexes=west:logs-*` lists indices of other clusters with their health; add `include_mappings=true` for their fields.
+To turn all of this off, set `plugins.alerting.cross_cluster_monitoring_enabled` to `false`.
 
 ## One alert for each host
 
@@ -223,12 +281,13 @@ curl -X POST localhost:9200/_plugins/_alerting/monitors -H 'Content-Type: applic
 ## Conditions and messages
 
 A condition is a short script over `ctx`. Edgewit runs comparisons, arithmetic, `&&`, `||`, `!`, `? :`, `if`, variables,
-`Math`, `size()`, `length`, `contains` and checks for `null`. A script that needs more is refused when you save the
+`Math`, `size()`, `length`, `contains`, checks for `null`, and loops over lists, `keySet()` and `values()`: `for (row in list) { … }`
+(vNEXT). A script that needs more is refused when you save the
 monitor, not when it should have warned you.
 
 | In `ctx` | What it is |
 |---|---|
-| `ctx.results[0]` | The answer to the search |
+| `ctx.results[0]` | The answer to the search, or of the [cluster](#watch-the-cluster-and-others) |
 | `ctx.monitor`, `ctx.trigger` | Their `name`, and the trigger's `severity` |
 | `ctx.periodStart`, `ctx.periodEnd` | The time of this run |
 | `ctx.error` | Why the search failed |
