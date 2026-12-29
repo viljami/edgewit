@@ -5,6 +5,8 @@ use rstest::rstest;
 use super::*;
 use crate::{catalog::Catalog, mapping::Mappings, search::source::SourceFilter, shard::Outcome};
 
+mod target;
+
 fn parse(default_index: Option<&str>, lines: &[&str]) -> Result<Vec<Operation>, IndexError> {
     let mut parser = Parser::new(default_index.map(str::to_owned));
     let mut operations = Vec::new();
@@ -402,55 +404,50 @@ fn a_field_that_a_document_adds_is_indexed_for_the_next() {
     assert_eq!(new.len(), 1);
 }
 
-/// Every document goes to the shard that its id belongs to, whichever shards came before it in the request.
 #[test]
-fn documents_of_one_request_go_to_their_own_shards() {
-    let dir = tempfile::tempdir().unwrap();
-    let engine = engine(dir.path());
-    let mut meta = IndexMeta::new("two").unwrap();
-    meta.settings.number_of_replicas = 0;
-    meta.settings.number_of_shards = 2;
-    engine.catalog().create(meta).unwrap();
-    let ids: Vec<String> = (0..20).map(|id| id.to_string()).collect();
-    let lines: Vec<String> = ids
-        .iter()
-        .flat_map(|id| [format!(r#"{{"index":{{"_id":"{id}"}}}}"#), "{}".to_owned()])
-        .collect();
-    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let operations = parse(Some("two"), &lines).unwrap();
-    execute(&engine, operations, true, &|_, _| Ok(())).unwrap();
-
-    let meta = engine.index("two").unwrap();
-    let mut used = std::collections::BTreeSet::new();
-    for id in &ids {
-        let shard = engine.shard_for(&meta, id).unwrap();
-        assert!(shard.get(id).unwrap().is_some(), "document {id}");
-        used.insert(shard.number());
-    }
-    assert_eq!(used.len(), 2);
+fn an_invalid_utf8_source_line_becomes_a_not_utf8_operation() {
+    let mut parser = Parser::new(Some("logs".to_owned()));
+    assert!(parser.line(r#"{"index":{"_id":"1"}}"#).unwrap().is_none());
+    let operation = parser.invalid_utf8_line(0xff).unwrap().unwrap();
+    assert_eq!(operation.action, Action::Index);
+    assert_eq!(operation.id.as_deref(), Some("1"));
+    assert_eq!(operation.payload, Payload::NotUtf8(0xff));
 }
 
-/// 150 values in 900 more fields, whether or not the document may add fields to the mapping.
 #[rstest]
-#[case::may_add_fields(true)]
-#[case::may_not(false)]
-fn a_document_that_the_mapping_makes_too_large_is_refused(#[case] dynamic: bool) {
+#[case::action_line(&[])]
+#[case::update_line(&[r#"{"update":{"_id":"1"}}"#])]
+fn an_invalid_utf8_action_or_update_line_fails_the_whole_request(#[case] before: &[&str]) {
+    let mut parser = Parser::new(Some("logs".to_owned()));
+    for line in before {
+        assert!(parser.line(line).unwrap().is_none());
+    }
+    let error = parser.invalid_utf8_line(0xfe).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::JsonParseException);
+    assert_eq!(error.reason, "Invalid UTF-8 start byte 0xfe");
+}
+
+#[test]
+fn an_invalid_utf8_source_line_still_counts_toward_later_line_numbers() {
+    let mut parser = Parser::new(Some("logs".to_owned()));
+    assert!(parser.line(r#"{"index":{"_id":"1"}}"#).unwrap().is_none());
+    parser.invalid_utf8_line(0xff).unwrap();
+    let error = parser.line(r#"{"frobnicate":{}}"#).unwrap_err();
+    assert!(error.reason.contains("[3]"), "{}", error.reason);
+}
+
+#[test]
+fn execute_reports_a_source_that_is_not_valid_utf8_per_item() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
-    let targets: Vec<String> = (0..900).map(|n| format!("c{n}")).collect();
-    let mapping = serde_json::json!({
-        "dynamic": dynamic, "properties": {"a": {"type": "keyword", "copy_to": targets}},
-    });
-    let mut meta = IndexMeta::new("copies").unwrap();
-    meta.mappings = Mappings::parse(&mapping).unwrap();
-    meta.settings.number_of_replicas = 0;
-    engine.catalog().create(meta).unwrap();
-    let source = serde_json::json!({"a": vec!["x"; 150]}).to_string();
-    let operations = parse(Some("copies"), &[r#"{"index":{"_id":"1"}}"#, &source]).unwrap();
-
-    let items = execute(&engine, operations, false, &|_, _| Ok(())).unwrap();
-    let error = items[0].result.as_ref().err().unwrap();
+    let mut parser = Parser::new(Some("logs".to_owned()));
+    assert!(parser.line(r#"{"index":{"_id":"1"}}"#).unwrap().is_none());
+    let operation = parser.invalid_utf8_line(0xff).unwrap().unwrap();
+    let items = execute(&engine, vec![operation], false, &|_, _| Ok(())).unwrap();
+    let error = items[0].result.as_ref().unwrap_err();
     assert_eq!(error.kind, ErrorKind::MapperParsingException);
-    let copies = "The copy_to, fields, index_phrases and index_prefixes of the mapping make";
-    assert!(error.reason.starts_with(copies), "{}", error.reason);
+    assert_eq!(error.reason, "failed to parse");
+    let caused_by = error.detail.as_ref().unwrap().caused_by.as_ref().unwrap();
+    assert_eq!(caused_by.kind, ErrorKind::JsonParseException);
+    assert_eq!(caused_by.reason, "Invalid UTF-8 start byte 0xff");
 }
