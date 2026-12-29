@@ -15,5 +15,9 @@ What OpenSearch has and Edgewit lacks is on the compatibility page: [requests](.
 
 ## Later, if you need it
 
+- Tests with much more data: first a terabyte on one machine, then more on a cluster. Today's
+  [benchmark](../../reference/benchmarks/#how-much-data) has 2.7 million log lines. This takes machines more than code, so if
+  you can lend some, or run Edgewit on a lot of data yourself, please tell us.
+
 - WebAssembly plugins. [Sidecar plugins](../../guides/plugins/) cover whole features today; WebAssembly would add
   custom code per document, such as an ingest processor.

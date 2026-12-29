@@ -14,12 +14,11 @@
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 }
-.bench-table .faster {
-	color: var(--sl-color-green-high);
-	font-weight: 600;
-}
-.bench-table .slower {
-	color: var(--sl-color-orange-high);
+.bench-table caption {
+	padding-block: 0.25rem;
+	text-align: start;
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-3);
 }
 .bench-source {
 	font-size: var(--sl-text-sm);
@@ -29,7 +28,7 @@
 	overflow-x: auto;
 }
 .bench-table .search-name {
-	white-space: nowrap;
+	overflow-wrap: anywhere;
 }
 .bench-table .search-kind {
 	display: block;
@@ -38,6 +37,13 @@
 }
 .bench-table td.num {
 	white-space: nowrap;
+}
+
+@media (max-width: 50rem) {
+	.sl-markdown-content .bench-table :is(th, td) {
+		padding-inline: 0.35rem;
+		font-size: var(--sl-text-sm);
+	}
 }
 
 .parity {

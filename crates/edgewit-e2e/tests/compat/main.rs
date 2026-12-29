@@ -149,6 +149,7 @@ mod index_counters;
 mod index_filters;
 mod index_names;
 mod index_options;
+mod index_parameter;
 mod index_settings_common;
 mod index_sort;
 mod indexing_pressure;

@@ -134,6 +134,10 @@ pub enum ErrorKind {
     SearchContextMissingException,
     /// A search a context refuses, such as `search_after` in a scroll (500).
     SearchException,
+    /// A search of this node goes to no shard here: its weight is 0 (ADR 0211).
+    NodeWeighedAwayException,
+    /// This node was taken out of the cluster by its attribute.
+    NodeDecommissionedException,
     /// Too many open scrolls or points in time (429).
     RejectedExecutionException,
     /// A read or write of a closed index (400).
@@ -265,6 +269,8 @@ impl ErrorKind {
             Self::CircuitBreakingException => "circuit_breaking_exception",
             Self::SearchContextMissingException => "search_context_missing_exception",
             Self::SearchException => "search_exception",
+            Self::NodeWeighedAwayException => "node_weighed_away_exception",
+            Self::NodeDecommissionedException => "node_decommissioned_exception",
             Self::RejectedExecutionException => "rejected_execution_exception",
             Self::IndexClosedException => "index_closed_exception",
             Self::FailProcessorException => "fail_processor_exception",

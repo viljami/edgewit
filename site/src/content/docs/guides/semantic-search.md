@@ -174,9 +174,10 @@ To read them takes the permission `cluster:admin/neural_stats_action`.
 
 ## Limits
 
-- **`_update` does not run pipelines.** After a partial update of the text, the old vector stays. Write the whole document instead.
+- **An `update` in a `_bulk` runs no pipeline** when it has a `doc` alone, so the old vector stays. `_update` makes a new one
+  (33.0.0). See [Pipelines and updates](../ingestion/#pipelines-and-updates).
 - `skip_existing` looks for the stored document on the node that runs the pipeline. In a cluster it asks the model again when the
   document is on another node.
 - The vectors take disk and each search reads them: see [how large vectors are](../vector-search/).
 - `neural` does not work in the filter of an alias, in a [saved search](../saved-searches/) or in `filter_query`.
-- `semantic` fields are not there yet. The [roadmap](../../project/roadmap/) says what comes next.
+- `semantic` fields are not there yet.

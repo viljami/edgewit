@@ -35,8 +35,10 @@ services:
 Every request to `/_plugins/_reporting` or a path under it now goes to the sidecar. Other paths, including other
 `/_plugins/...` paths, stay with Edgewit.
 
-A name is `_` followed by lowercase letters, digits, `_` or `-`. The names Edgewit serves itself (`_security`,
-`_sql`, `_ppl`, `_ism`, `_sm`, `_rollup`, `_transform`, `_ml`, `_asynchronous_search`) are refused. The URL is plain HTTP with a host and an optional port: run the sidecar
+A name is `_` followed by lowercase letters, digits, `_` or `-`. Choose one that Edgewit does not serve itself: the
+[compatibility page](../../reference/compatibility/) lists its paths under `/_plugins/`. `_security`, `_sql`, `_ppl`, `_ism`,
+`_sm`, `_rollup`, `_transform`, `_ml` and `_asynchronous_search` are refused, and another one, such as `_alerting`, would
+go to the sidecar instead of to Edgewit. The URL is plain HTTP with a host and an optional port: run the sidecar
 on the same machine or a private container network. HTTPS to a sidecar is not supported yet.
 
 ## Permissions

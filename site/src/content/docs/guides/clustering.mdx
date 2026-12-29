@@ -311,7 +311,7 @@ curl -X PUT 'localhost:9200/_cluster/settings' -H 'content-type: application/jso
                       "cluster.routing.allocation.node_concurrent_recoveries": 4}}'
 ```
 
-`GET /_recovery` shows how much of each shard has come. The primary reads a shard into memory to send it, so with little memory keep the number low.
+`GET /_recovery` shows how much of each shard has come.
 
 ### Spread the primaries
 
@@ -448,6 +448,18 @@ can take searches again at once.
 - `_only_nodes` and `_prefer_nodes` are refused while weights are set, unless `cluster.routing.weighted.strict` is `false`.
 
 `GET /_cluster/health?level=awareness_attributes` shows the shards, nodes and weight of each zone.
+
+A load balancer can ask each node whether it takes searches (vNEXT):
+
+```sh
+curl 'localhost:9200/_cluster/health?local=true&ensure_node_weighed_in=true'
+```
+
+| Status | The node |
+|---|---|
+| 200 | takes searches |
+| 421 | is in a zone of weight 0 |
+| 424 | was taken out of the cluster with its zone |
 
 ## Take a zone out of service
 

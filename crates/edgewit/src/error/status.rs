@@ -99,6 +99,8 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::IndexManagementForbidden
         | ErrorKind::PreferenceBasedSearchNotAllowedException => StatusCode::FORBIDDEN,
         ErrorKind::SearchPhaseExecutionException => of_search(error),
+        ErrorKind::NodeWeighedAwayException => StatusCode::MISDIRECTED_REQUEST,
+        ErrorKind::NodeDecommissionedException => StatusCode::FAILED_DEPENDENCY,
         ErrorKind::ClusterBlockException => of_block(&error.reason),
         ErrorKind::UnavailableShardsException | ErrorKind::TooManyBucketsException => {
             StatusCode::SERVICE_UNAVAILABLE

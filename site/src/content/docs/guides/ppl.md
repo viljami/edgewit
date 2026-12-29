@@ -1,6 +1,6 @@
 ---
 title: PPL commands
-description: The 39 commands of OpenSearch's Piped Processing Language that Edgewit runs, with what each does to the rows. Read fields out of log lines, chart them over time, add totals, take lists apart, join two indices.
+description: The commands of OpenSearch's Piped Processing Language that Edgewit runs, with what each does to the rows. Read fields out of log lines, chart them over time, add totals, take lists apart, join two indices.
 ---
 
 A PPL query starts with `source=` and an index. Each `|` hands the rows to the next command:
@@ -435,6 +435,6 @@ A user needs the right to read every index that the query names. The answer ends
 Where answers differ from OpenSearch's is in the decision records on [rows](https://github.com/viljami/edgewit/blob/main/docs/adr/0408-ppl-commands-on-rows.md),
 [charts and lists](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md),
 [rows and values](https://github.com/viljami/edgewit/blob/main/docs/adr/0416-ppl-commands-that-make-rows-and-values.md),
-[patterns and graphs](https://github.com/viljami/edgewit/blob/main/docs/adr/0417-ppl-patterns-and-graphlookup.md) 
+[patterns and graphs](https://github.com/viljami/edgewit/blob/main/docs/adr/0417-ppl-patterns-and-graphlookup.md),
 [several searches](https://github.com/viljami/edgewit/blob/main/docs/adr/0409-ppl-commands-that-read-several-searches.md) and
 [searches in brackets](https://github.com/viljami/edgewit/blob/main/docs/adr/0447-ppl-searches-in-brackets.md), and on the [compatibility page](../../reference/compatibility/).

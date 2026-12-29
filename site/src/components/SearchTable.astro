@@ -1,25 +1,28 @@
 ---
-// Every search of the latest run, grouped, with OpenSearch's and Quickwit's times beside Edgewit's. The ratio compares
-// the servers within this one run, on the same machine.
-import { GROUPS, groupRows, SEARCH_KIND, ms, versus } from './bench';
+// Every search of the latest run, grouped, with OpenSearch's and Quickwit's times beside Edgewit's. How many times faster
+// one is, the SpeedChart shows.
+import { GROUPS, groupRows, SEARCH_KIND, ms } from './bench';
+
+const times = (row: ReturnType<typeof groupRows>[number]) => [row.edgewit_p50, row.opensearch_p50, row.quickwit_p50];
+const fastest = (row: ReturnType<typeof groupRows>[number]) => Math.min(...times(row).filter((time) => time !== null));
 ---
 
 <div class="bench-scroll">
 	<table class="bench-table">
+		<caption>p50 in milliseconds; the fastest is bold</caption>
 		<thead>
 			<tr>
-				<th>search</th>
-				<th class="num">Edgewit p50 ms</th>
-				<th class="num">OpenSearch p50 ms</th>
-				<th class="num">Quickwit p50 ms</th>
-				<th class="num">Edgewit vs OpenSearch</th>
+				<th>Search</th>
+				<th class="num">Edgewit</th>
+				<th class="num">OpenSearch</th>
+				<th class="num">Quickwit</th>
 			</tr>
 		</thead>
 		{
 			GROUPS.map((group) => (
 				<tbody>
 					<tr>
-						<th colspan="5">{group.name}</th>
+						<th colspan="4">{group.name}</th>
 					</tr>
 					{groupRows(group).map((row) => (
 						<tr>
@@ -27,12 +30,9 @@ import { GROUPS, groupRows, SEARCH_KIND, ms, versus } from './bench';
 								<code class="search-name">{row.search}</code>
 								<span class="search-kind">{SEARCH_KIND[row.search]}</span>
 							</td>
-							<td class="num">{ms(row.edgewit_p50)}</td>
-							<td class="num">{ms(row.opensearch_p50)}</td>
-							<td class="num">{ms(row.quickwit_p50)}</td>
-							<td class={`num ${row.ratio >= 1.1 ? 'faster' : row.ratio <= 1 / 1.1 ? 'slower' : ''}`}>
-								{versus(row.ratio)}
-							</td>
+							{times(row).map((time) => (
+								<td class="num">{time === fastest(row) ? <strong>{ms(time)}</strong> : ms(time)}</td>
+							))}
 						</tr>
 					))}
 				</tbody>
