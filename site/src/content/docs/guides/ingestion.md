@@ -620,7 +620,7 @@ write to runs the pipelines and then sends the document to its shard, so spread 
 
 ### Pipelines and updates
 
-Since vNEXT updated documents go through the pipelines of their index too:
+Since 33.0.0 updated documents go through the pipelines of their index too:
 
 | Request | What its pipelines get |
 |---|---|

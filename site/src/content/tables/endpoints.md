@@ -152,13 +152,13 @@
 
 | `GET`, `POST [/{index}]/_mget` | Multi-get, with the same parameters |
 
-| `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0); `_source` answers with the document (22.2.0); [ingest pipelines](../../guides/ingestion/#pipelines-and-updates) run (vNEXT) |
+| `POST /{index}/_update/{id}` | Partial update: `doc`, `upsert`, `doc_as_upsert`, `detect_noop`, `retry_on_conflict`, `if_seq_no` and `if_primary_term` (3.50.0); `_source` answers with the document (22.2.0); [ingest pipelines](../../guides/ingestion/#pipelines-and-updates) run (33.0.0) |
 
 | `POST /_reindex/{task_id}/_rethrottle`, the same under `_update_by_query` and `_delete_by_query` | Give a running job another [`requests_per_second`](../../guides/ingestion/#copy-and-rewrite-gently) (25.3.0) |
 
 | `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0), and `q` with `df`, `analyzer`, `default_operator` and `lenient` can stand for the body (27.0.0). A document written since the last refresh is a version conflict, here and in `_update_by_query` (15.1.0) |
 
-| `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (7.6.0), and `q` can stand for the body (27.0.0); `pipeline` and those of the index run (vNEXT) |
+| `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (7.6.0), and `q` can stand for the body (27.0.0); `pipeline` and those of the index run (33.0.0) |
 
 | `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline`, `routing` (7.6.0) and `version_type` (23.0.0), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0), which waits for a cluster that is away for a while (32.0.0) |
 
@@ -247,7 +247,7 @@
 | `/_plugins/geospatial/ip2geo/datasource`, `…/{name}`, `…/{name}/_settings` | [Places of IP addresses that the cluster keeps up to date](../../guides/ingestion/#places-that-stay-up-to-date), for the processor `ip2geo` (25.7.0) |
 | `/_plugins/_observability/object`, `/_plugins/_observability/_local/stats` | [Saved notebooks, panels, queries and charts](../../guides/notebooks-and-panels/) of Dashboards' Observability (25.4.0) |
 
-| `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0) and [messages of your own](../../guides/notifications/#send-a-message-of-your-own) (vNEXT); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
+| `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0) and [messages of your own](../../guides/notifications/#send-a-message-of-your-own) (33.0.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 
 | `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count`; [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 

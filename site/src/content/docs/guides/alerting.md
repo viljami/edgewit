@@ -410,7 +410,7 @@ These are about messages:
 | `opensearch.notifications.core.http.host_deny_list` | none | Hosts and networks such as `10.0.0.0/8` that get no message, next to those of `notifications.host_deny_list` |
 | `opensearch.notifications.core.http.connection_timeout` | `5000` | How many milliseconds a server has to take a connection |
 | `opensearch.notifications.core.http.socket_timeout` | `50000` | How many milliseconds it has to answer |
-| `opensearch.notifications.send_api.max_title_length`, `.max_text_length` | `99`, `16384` | The longest title and text of [a message of your own](../notifications/#send-a-message-of-your-own) (vNEXT) |
+| `opensearch.notifications.send_api.max_title_length`, `.max_text_length` | `99`, `16384` | The longest title and text of [a message of your own](../notifications/#send-a-message-of-your-own) (33.0.0) |
 | `opensearch.notifications.core.email.size_limit` | `10000000` | The longest mail, at least 10000 |
 | `opensearch.notifications.core.email.minimum_header_length` | `160` | What its headers count |
 | `opensearch.notifications.core.allowed_config_types` | all seven | The types of channels that OpenSearch Dashboards offers |

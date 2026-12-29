@@ -381,7 +381,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `http.tracer.include`, `http.tracer.exclude` | `[]` | The paths whose [requests are logged](../following-a-request/#log-each-request), once that is on (30.0.0) |
 | `http.request_id.max_length` | `128` | The longest [`X-Request-Id`](../following-a-request/), 16 to 1024 characters (30.0.0) |
 | `search.max_multi_search_template_requests` | `1024` | The most templates in one `_msearch/template` (30.0.0) |
-| `snapshot.max_concurrent_operations` | `1000` | How many [snapshots run at once](../backups/#how-fast-and-in-what-sizes), in all repositories; enforced once you set it (vNEXT) |
+| `snapshot.max_concurrent_operations` | `1000` | How many [snapshots run at once](../backups/#how-fast-and-in-what-sizes), in all repositories; enforced once you set it (33.0.0) |
 | `snapshot.max_shards_allowed_in_status_api` | `200000` | The most shards that one `_snapshot/…/_status` reads; more are a 429 (30.0.0) |
 | `search_backpressure.*` | see the guide | Whether a busy node [stops the searches that use too much](../sharing-a-node/#stop-searches-when-the-node-is-busy), and from when (28.3.0) |
 | `admission_control.*` | see the guide | Whether a busy node [refuses new searches and writes](../sharing-a-node/#refuse-new-work-when-the-node-is-busy), and from when (28.4.0) |
@@ -420,8 +420,8 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.routing.rebalance.enable` | `all` | Which copies may move only to even out the nodes: `all`, `primaries`, `replicas` or `none` |
 | `cluster.blocks.read_only` | `false` | [Refuses every change](#protect-a-node-from-its-clients) |
 | `cluster.blocks.read_only_allow_delete` | `false` | Refuses every change but deleting an index |
-| `cluster.blocks.create_index` | `false` | Refuses `PUT /{index}` with a 403; a write, a rollover or a data stream still makes the index it needs (28.0.0). A cluster [sets it by itself](../clustering/#disk-space) while every disk is nearly full (vNEXT) |
-| `cluster.blocks.create_index.auto_release` | `true` | A cluster releases that block once a disk has room, also one that you set. `false` leaves it until you do (vNEXT) |
+| `cluster.blocks.create_index` | `false` | Refuses `PUT /{index}` with a 403; a write, a rollover or a data stream still makes the index it needs (28.0.0). A cluster [sets it by itself](../clustering/#disk-space) while every disk is nearly full (33.0.0) |
+| `cluster.blocks.create_index.auto_release` | `true` | A cluster releases that block once a disk has room, also one that you set. `false` leaves it until you do (33.0.0) |
 | `cluster.indices.close.enable` | `true` | Whether indices can be closed (28.0.0) |
 | `action.destructive_requires_name` | `false` | Refuses to delete, close or open indices by wildcard or `_all` |
 | `cluster.max_shards_per_node` | `1000` | The most shard copies of open indices, for each data node |

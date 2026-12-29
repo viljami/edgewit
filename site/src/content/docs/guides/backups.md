@@ -62,7 +62,7 @@ These are settings of every type of repository (32.0.0). To change one, register
 
 A limit slows down only the snapshot. Writes to the indices go on.
 
-To limit how many snapshots run at once, in all repositories, set the cluster setting `snapshot.max_concurrent_operations` (vNEXT). At the limit, another
+To limit how many snapshots run at once, in all repositories, set the cluster setting `snapshot.max_concurrent_operations` (33.0.0). At the limit, another
 snapshot, a clone and a deletion are a 409.
 
 ### Share a repository between clusters

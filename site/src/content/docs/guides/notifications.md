@@ -35,7 +35,7 @@ Set `"is_enabled": false` to silence a channel without losing it.
 
 ## Send a message of your own
 
-A script or a deployment can use the same channels (vNEXT):
+A script or a deployment can use the same channels (33.0.0):
 
 ```sh
 curl -X POST localhost:9200/_plugins/_notifications/feature/send/ops-slack -H 'Content-Type: application/json' -d '{
@@ -113,7 +113,7 @@ is trusted besides the system's authorities.
 |---|---|
 | `cluster:admin/opensearch/notifications/configs/*` | Read and change channels, their secret addresses included |
 | `cluster:admin/opensearch/notifications/channels/get` | See the channels' names |
-| `cluster:admin/opensearch/notifications/channel/send` | Send a message of their own (vNEXT) |
+| `cluster:admin/opensearch/notifications/channel/send` | Send a message of their own (33.0.0) |
 | `cluster:admin/opensearch/notifications/test_notification` | Send a test message (`…/test_message` before 29.0.0) |
 | `cluster:admin/opensearch/notifications/features` | See which types there are |
 
