@@ -183,6 +183,43 @@ curl -X POST localhost:9200/_plugins/_alerting/workflows -H 'Content-Type: appli
   an earlier document-level monitor found.
 - A monitor that a workflow runs cannot be deleted. `DELETE …/workflows/<id>?deleteDelegateMonitors=true` removes both.
 
+## Ask with PPL
+
+Which hosts had more than ten errors? In [PPL](../sql/) that is one line, and a monitor can ask it (vNEXT):
+
+```sh
+curl -X POST localhost:9200/_plugins/_alerting/monitors -H 'Content-Type: application/json' -d '{
+  "name": "Hosts with errors",
+  "monitor_type": "ppl_monitor",
+  "enabled": true,
+  "schedule": {"period": {"interval": 5, "unit": "MINUTES"}},
+  "inputs": [{"ppl_input": {
+    "query": "source=logs-app | where `@timestamp` > date_sub(now(), interval 5 minute) | where level = \"error\" | stats count() as errors by host",
+    "query_language": "ppl"
+  }}],
+  "triggers": [{"ppl_trigger": {
+    "name": "more than ten",
+    "severity": "1",
+    "type": "custom",
+    "custom_condition": "where errors > 10",
+    "actions": [{
+      "name": "tell",
+      "destination_id": "ops-slack",
+      "message_template": {"source": "{{#ctx.ppl_query_results}}{{host}}: {{errors}} errors. {{/ctx.ppl_query_results}}"}
+    }]
+  }}]
+}'
+```
+
+- **`custom`** adds its `where` to the query and fires when a row is left. Its message sees those rows.
+- **`number_of_results`** counts the rows of the query: `"num_results_condition": ">", "num_results_value": 3`. It also takes `>=`, `<`, `<=`, `==`
+  and `!=`.
+- The query says which time it looks at; the schedule does not add one.
+- A monitor whose index or field is not there is refused when you save it.
+- The alert keeps the `query` and its rows as `query_results`. Past 3000 signs of rows, alerts and messages say that they were too large: let the query
+  count or `fields` leave out what nobody reads.
+- A workflow cannot run such a monitor, and every node of a cluster has to run vNEXT or later.
+
 ## Conditions and messages
 
 A condition is a short script over `ctx`. Edgewit runs comparisons, arithmetic, `&&`, `||`, `!`, `? :`, `if`, variables,
@@ -196,6 +233,7 @@ monitor, not when it should have warned you.
 | `ctx.periodStart`, `ctx.periodEnd` | The time of this run |
 | `ctx.error` | Why the search failed |
 | `ctx.newAlerts`, `ctx.dedupedAlerts`, `ctx.completedAlerts` | The buckets, in messages of a bucket-level trigger |
+| `ctx.ppl_query_results` | The rows, in messages of a monitor that asks with PPL |
 | `ctx.alerts` | In messages of a document-level trigger: each with `related_doc_ids`, `finding_ids`, `associated_queries` and `sample_documents` |
 
 Messages are mustache templates over the same names, with everything that
@@ -274,6 +312,18 @@ curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json'
 | `plugins.alerting.finding_history_retention_period` | `60d` | The same for findings |
 | `plugins.alerting.comments_history_retention_period` | `60d` | The same for comments |
 
+These are about [monitors that ask with PPL](#ask-with-ppl) (vNEXT):
+
+| Setting | Default | What it does |
+|---|---|---|
+| `plugins.alerting.monitor.max_ppl_triggers` | `10` | How many triggers one may have, at most 10 |
+| `plugins.alerting.ppl_query_max_execution_duration` | `30s` | How long a run waits for each query |
+| `plugins.alerting.ppl_monitor_max_query_length` | `2000` | How many signs the query may have |
+| `plugins.alerting.ppl_query_results_max_datarows` | `10000` | How many rows a run looks at |
+| `plugins.alerting.ppl_query_results_max_size` | `3000` | How many signs of rows alerts and messages show |
+| `plugins.alerting.notification_subject_source_max_length` | `1000` | How many signs the template of a subject may have, from 100 |
+| `plugins.alerting.notification_message_source_max_length` | `3000` | The same for a message, from 1000 |
+
 These are about messages:
 
 | Setting | Default | What it does |
@@ -345,7 +395,7 @@ node it is and when each monitor last ran.
 
 ## Limits
 
-- PPL monitors and destinations are not supported; they are refused.
+- Destinations are not supported; they are refused.
 - There can be 1000 monitors and 1000 workflows with 10 triggers each. Four run at once, and a search has 30 seconds.
 - A monitor has at most 10,000 alerts. A run that would make more fails. A document-level run tells of the first 10,000 documents, and
   the next run goes on from there.

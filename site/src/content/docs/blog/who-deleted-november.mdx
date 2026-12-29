@@ -1,0 +1,50 @@
+---
+title: 'Who deleted November?'
+description: 'Edgewit keeps every step of an index policy as a document you can search, in the indices and with the fields that OpenSearch uses.'
+date: 2026-12-29T04:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The index is gone, as the policy says. Was there a snapshot first? The policy can now answer.'
+---
+
+On Monday `logs-2026.11` is not there. That is right: its policy takes a snapshot after 30 days and then deletes the index. But did it take the snapshot?
+
+`_plugins/_ism/explain` knows where an index is now. This one is nowhere, so `explain` has nothing to say. Until today the next place to look was the log of the node
+that was cluster manager that night, if it still had the log.
+
+Now there is an index to ask:
+
+```bash
+curl 'localhost:9200/.opendistro-ism-managed-index-history-*/_search' \
+  -H 'content-type: application/json' -d '{
+  "query": { "term": { "managed_index_meta_data.index.raw": "logs-2026.11" } },
+  "sort": "managed_index_meta_data.history_timestamp" }'
+```
+
+These are the messages of its last night, from a run where the bucket was missing at first:
+
+| Step | Status | Message |
+|---|---|---|
+| | | Transitioning to gone |
+| `attempt_snapshot` | failed | Failed to create snapshot, cause: `[cloud] missing` |
+| `attempt_snapshot` | failed | Failed to create snapshot, cause: `[cloud] missing` |
+| `attempt_snapshot` | completed | Successfully started snapshot |
+| `wait_for_snapshot` | completed | Successfully created snapshot |
+| `attempt_delete` | completed | Successfully deleted index |
+
+The snapshot is there. It took three tries, and that is worth knowing before a month when it takes five and the policy allows three.
+
+## The same words as OpenSearch
+
+We gave four policies to OpenSearch 3.10.1, read the history that it wrote, and made those documents the tests of ours. A dashboard on OpenSearch's history works on Edgewit's.
+
+The comparison also corrected `explain` in three places. An action that failed for good showed one try too many, the time of the last try was always 0, and a finished policy still
+showed its last action.
+
+## What it costs
+
+A policy with three steps writes about four small documents for an index in its whole life. Waiting for a condition writes nothing. After 30 days the history deletes itself;
+[seven settings](../../guides/configuration/) change that or turn it off.
+
+To hear of a failed step the same minute instead of on Monday, let a [monitor](../../guides/alerting/) search the history for `step_status: failed`.
+[The guide](../../guides/ingestion/#see-what-a-policy-did) has the rest.
