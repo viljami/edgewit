@@ -109,6 +109,7 @@ async fn a_request_has_only_so_many_templates() {
 #[rstest]
 #[case::level("logger._root", json!("x"), "illegal_argument_exception", "Unknown level constant [X].")]
 #[case::at_start("logger.level", json!("info"), "settings_exception", "transient setting [logger.level], not dynamically updateable")]
+#[case::disk_checks("monitor.fs.health.refresh_interval", json!("5s"), "settings_exception", "transient setting [monitor.fs.health.refresh_interval], not dynamically updateable")]
 #[case::unnamed("logger.", json!("info"), "settings_exception", "transient setting [logger.], not recognized")]
 #[case::short("http.request_id.max_length", json!(15), "illegal_argument_exception", "Failed to parse value [15] for setting [http.request_id.max_length] must be >= 16")]
 #[case::long("http.request_id.max_length", json!(1025), "illegal_argument_exception", "Failed to parse value [1025] for setting [http.request_id.max_length] must be <= 1024")]

@@ -164,6 +164,17 @@ const NO_UNIT: &str = "failed to parse setting [{name}] with value [{value}] as 
     "Failed to parse value [0] for setting [{name}] must be >= 1"
 )]
 #[case::released("cluster.blocks.create_index.auto_release", "x", NOT_A_BOOLEAN)]
+#[case::disk_checks("monitor.fs.health.enabled", "x", NOT_A_BOOLEAN)]
+#[case::failed_disk(
+    "monitor.fs.health.healthy_timeout_threshold",
+    "0ms",
+    "failed to parse value [0ms] for setting [{name}], must be >= [1ms]"
+)]
+#[case::slow_disk(
+    "monitor.fs.health.slow_path_logging_threshold",
+    "-1",
+    "failed to parse value [-1] for setting [{name}], must be >= [1ms]"
+)]
 #[case::sent_title(
     "opensearch.notifications.send_api.max_title_length",
     "0",
