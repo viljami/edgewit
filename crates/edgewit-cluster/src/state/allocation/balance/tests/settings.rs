@@ -17,6 +17,13 @@ impl Log {
         self.apply(&Command::Metadata(metadata));
     }
 
+    /// Lets `moving` copies leave their nodes at once.
+    fn move_at_once(&mut self, moving: usize) {
+        let mut metadata = self.state.metadata.clone();
+        metadata.copying.moving = Some(moving);
+        self.apply(&Command::Metadata(metadata));
+    }
+
     /// How many primaries of index `uuid` each node holds.
     fn primaries(&self, uuid: &str) -> BTreeMap<&str, usize> {
         let nodes = self.state.members.keys();
@@ -383,6 +390,7 @@ fn the_copy_that_leaves_first_is_as_set(#[case] first: First, #[case] primary: b
         ..Balancing::default()
     };
     log.set(balancing);
+    log.move_at_once(1);
     log.index("one", 2, 1, -1);
     log.settle();
     let of_a = log.primaries("one")["a"];
