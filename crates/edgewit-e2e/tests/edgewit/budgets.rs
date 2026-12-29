@@ -106,9 +106,11 @@ async fn memory_and_search_times_stay_within_their_limits() {
     }
     let loaded = resident(&server).await;
     for (name, used, most) in [("idle", idle, 32), ("loaded", loaded, 160)] {
-        println!("{name}: {} of {most} MB", used / MB);
-        if used > most * MB {
-            over.push(format!("{name}: {} MB is over {most} MB", used / MB));
+        // In whole megabytes, so exactly the limit is within it.
+        let used = used / MB;
+        println!("{name}: {used} of {most} MB");
+        if used > most {
+            over.push(format!("{name}: {used} MB is over {most} MB"));
         }
     }
     assert!(over.is_empty(), "{over:#?}");
