@@ -170,3 +170,20 @@ fn a_file_that_cannot_be_read_is_an_error() {
     std::fs::create_dir(dir.path().join(FILE)).unwrap();
     assert!(Store::load(dir.path()).is_err());
 }
+
+#[rstest]
+#[case::none("a", 0.0, true)]
+#[case::less_than_one("a", 0.9, true)]
+#[case::some("a", 1.0, false)]
+#[case::of_another("b", 0.0, false)]
+fn a_node_with_no_weight_is_away(#[case] zone: &str, #[case] weight: f64, #[case] is_away: bool) {
+    let weights = Weights {
+        attribute: "zone".to_owned(),
+        values: BTreeMap::from([("a".to_owned(), weight)]),
+        version: 1,
+    };
+
+    let attributes = BTreeMap::from([("zone".to_owned(), zone.to_owned())]);
+
+    assert_eq!(weights.is_away(&attributes), is_away);
+}
