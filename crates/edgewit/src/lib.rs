@@ -199,7 +199,7 @@ pub fn app_in_cluster(
     // A node has one set of tasks, and one API.
     node.know(&tasks, &engine);
     let pressure = Arc::clone(&node.pressure);
-    let router = Router::from(documented_routes())
+    let router = Router::from(documented::only_served(documented_routes))
         .route(
             "/_edgewit/docs/{*file}",
             only(&[Method::GET], get(openapi::asset)),

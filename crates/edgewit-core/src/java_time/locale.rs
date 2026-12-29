@@ -161,6 +161,10 @@ impl Locale {
     /// The locale that `tag` names, as [`tag`] shows it; one that Java has no names for is the root.
     #[must_use]
     pub fn of(tag: &str) -> Self {
+        // Most dates name no locale, and the names of the others take 2 MB.
+        if tag.is_empty() {
+            return Self::ROOT;
+        }
         let mut parts = tag.split('_');
         let (language, country) = (
             parts.next().unwrap_or_default(),
