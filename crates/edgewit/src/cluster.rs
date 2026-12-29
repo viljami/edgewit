@@ -47,6 +47,7 @@ pub mod sync;
 pub mod tasks;
 pub mod throttled;
 pub mod transport;
+pub mod unwell;
 pub mod validate;
 pub mod verify;
 
@@ -54,7 +55,7 @@ use std::{
     io,
     net::{IpAddr, SocketAddr},
     path::Path,
-    sync::{Arc, OnceLock},
+    sync::{Arc, OnceLock, atomic::AtomicBool},
     time::Duration,
 };
 
@@ -99,6 +100,10 @@ pub struct Cluster {
     metadata: Mutex<()>,
     /// When this node last heard from the cluster (ADR 0127).
     contact: reach::Contact,
+    /// The nodes whose disk fails (ADR 0478), as this node heard as the manager.
+    pub unwell: unwell::Reports,
+    /// Whether this node does not stand for election, because its own disk fails.
+    steps_back: AtomicBool,
     /// The primaries here that end where their replicas do (ADR 0194).
     pub compared: replication::resume::Compared,
     /// The peer recoveries this node took as a replica (ADR 0053).
@@ -212,6 +217,8 @@ impl Cluster {
             synced,
             metadata: Mutex::new(()),
             contact: reach::Contact::default(),
+            unwell: unwell::Reports::default(),
+            steps_back: AtomicBool::new(false),
             compared: replication::resume::Compared::default(),
             recoveries: recovery::log::Recoveries::default(),
             lags: segments::lag::Lags::default(),

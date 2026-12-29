@@ -5,6 +5,7 @@ pub mod cluster;
 mod env;
 pub mod forward;
 pub mod ml;
+pub mod monitor;
 pub mod notifications;
 pub mod paths;
 pub mod plugins;
@@ -41,6 +42,7 @@ const KEYS: &[&str] = &[
     "limits.max_connections",
     "indexing_pressure.memory.limit",
     request_cache::SETTING,
+    monitor::SETTING,
     "thread_pool.search.size",
     "thread_pool.search.queue_size",
     "log.level",
@@ -142,6 +144,8 @@ pub struct Config {
     pub indexing_pressure: pressure::IndexingPressure,
     #[serde(default)]
     pub indices: request_cache::Indices,
+    #[serde(default)]
+    pub monitor: monitor::Monitor,
     #[serde(default)]
     pub thread_pool: thread_pool::ThreadPool,
     #[serde(default)]
@@ -376,6 +380,7 @@ pub fn load(
         .or_else(|| audit::check(&config.security.audit))
         .or_else(|| config.indexing_pressure.check())
         .or_else(|| config.indices.requests.cache.check())
+        .or_else(|| config.monitor.fs.health.check())
         .or_else(|| config.thread_pool.check())
         .or_else(|| config.encryption.check())
     {

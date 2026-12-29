@@ -38,6 +38,8 @@ pub struct Node {
     pub bind: SocketAddr,
     /// `limits.max_body_bytes`, reported as `http.max_content_length_in_bytes`.
     pub max_content_length: u64,
+    /// `monitor.fs.health.*`, read when the node started (ADR 0478).
+    pub disk_checks: crate::config::monitor::Health,
     /// The document writes in flight (ADR 0120).
     pub pressure: Arc<crate::pressure::Pressure>,
     /// The asynchronous searches that this node runs and the results it keeps (ADR 0320).
@@ -131,6 +133,7 @@ impl Default for Node {
             attributes: config_node.attr,
             bind: SocketAddr::from(([127, 0, 0, 1], 9200)),
             max_content_length: 104_857_600,
+            disk_checks: crate::config::monitor::Health::default(),
             pressure: Arc::default(),
             async_searches: Arc::default(),
             adaptive: Arc::default(),
@@ -225,6 +228,7 @@ impl Node {
             attributes: config.node.attr.clone(),
             bind: config.bind,
             max_content_length: config.limits.max_body_bytes,
+            disk_checks: config.monitor.fs.health.clone(),
             pressure: Arc::new(crate::pressure::Pressure::new(
                 &config.indexing_pressure.memory.limit,
             )),

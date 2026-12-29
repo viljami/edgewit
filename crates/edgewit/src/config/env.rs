@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use toml::{Table, Value};
 
-use super::{ConfigError, KEYS, request_cache};
+use super::{ConfigError, KEYS, monitor, request_cache};
 
 const PREFIX: &str = "EDGEWIT_";
 /// Names the config file; not a key.
@@ -85,6 +85,7 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
         "indexing_pressure.memory.limit",
     ),
     (request_cache::SETTING, request_cache::SETTING),
+    (monitor::SETTING, monitor::SETTING),
     ("thread_pool.search.size", "thread_pool.search.size"),
     (
         "thread_pool.search.queue_size",

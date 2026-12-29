@@ -1,11 +1,16 @@
-//! What a node does by itself when a disk fills up, a statement does not end, or much is asked at once (ADR 0471).
+//! What a node does by itself when a disk fills up or fails, a statement does not end, or much is asked at once (ADR 0471).
 
 use super::Kind;
-use crate::{cluster::disk::full, notifications::limits as notifications, ql, snapshot_limit};
+use crate::{
+    cluster::disk::full, disk_health, notifications::limits as notifications, ql, snapshot_limit,
+};
 
 /// These settings, with OpenSearch 3.10.1's defaults.
 pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (full::AUTO_RELEASE, Kind::Bool, "true"),
+    (disk_health::ENABLED, Kind::Bool, "true"),
+    (disk_health::TIMEOUT, Kind::Within(1, u64::MAX), "60s"),
+    (disk_health::SLOW, Kind::Within(1, u64::MAX), "5s"),
     (snapshot_limit::SETTING, Kind::Int(1), "1000"),
     (ql::patience::SETTING, Kind::Length, "300s"),
     (notifications::TITLE, Kind::Int(1), "99"),
