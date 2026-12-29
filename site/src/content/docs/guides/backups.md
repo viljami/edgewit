@@ -51,7 +51,7 @@ there as well, so take snapshots too.
 
 ### How fast, and in what sizes
 
-These are settings of every type of repository (vNEXT). To change one, register the repository again with all its settings.
+These are settings of every type of repository (32.0.0). To change one, register the repository again with all its settings.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -65,7 +65,7 @@ A limit slows down only the snapshot. Writes to the indices go on.
 ### Share a repository between clusters
 
 One cluster takes the snapshots, and another restores them, for example to try a new version with real data. Register the
-repository as read-only in the second one (vNEXT):
+repository as read-only in the second one (32.0.0):
 
 ```sh
 curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_snapshot/production \

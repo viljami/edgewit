@@ -27,7 +27,7 @@ curl 'localhost:9200/_cluster/health?filter_path=active_shards,unassigned_shards
   second answer adds up to what you have. Existing indices stay and work above the limit; a new index, more replicas or
   an opened index gets a 400 `validation_exception`. Raise the setting if you need more.
 - **`indices.recovery.max_bytes_per_sec` is refused** with a 400. Take it out of your scripts. A value set in 5.x is
-  ignored. (It works since vNEXT.)
+  ignored. (It works since 32.0.0.)
 
 In a cluster, the blocks set as `transient` and the two `cluster.routing.*.enable` settings apply once every node runs
 6.0.

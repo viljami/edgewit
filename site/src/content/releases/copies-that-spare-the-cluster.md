@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 32.0.0
 ---
 
 [Copies that spare the cluster](../../guides/clustering/#copies-that-spare-the-cluster): writes go on while a large shard is copied to another node, a node sends

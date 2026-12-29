@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [32.0.0](https://github.com/viljami/edgewit/compare/v31.0.0...v32.0.0) - 2026-12-29
+
+### Added
+
+- [**breaking**] copies of shards that spare the cluster, repositories that keep to their settings
+- a request cache, and copies that wait for their remote
+
 ## [31.0.0](https://github.com/viljami/edgewit/compare/v30.3.0...v31.0.0) - 2026-12-29
 
 ### Added

@@ -372,7 +372,7 @@ writer does not fill the sample.
 ## The same question again
 
 A dashboard sends the same aggregations each time somebody opens it. Each shard keeps what it found for them, and gives it again while it has the same
-documents to show (vNEXT). After one of the bodies above was sent twice, `_stats` says:
+documents to show (32.0.0). After one of the bodies above was sent twice, `_stats` says:
 
 ```bash
 curl 'localhost:9200/visits/_stats/request_cache?filter_path=_all.primaries'
