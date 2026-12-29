@@ -313,6 +313,14 @@ curl -X PUT 'localhost:9200/_cluster/settings' -H 'content-type: application/jso
 
 `GET /_recovery` shows how much of each shard has come.
 
+The same two limits hold when copies must leave a node: its disk is full, a filter excludes it, or it is drained. They leave
+together, so each of the other nodes takes two at a time (vNEXT; before, one copy moved in the whole cluster). Two more settings:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `cluster.routing.allocation.cluster_concurrent_recoveries` | `-1` | How many of these copies move at a time in the whole cluster; `0` for none, `-1` for no limit |
+| `indices.replication.max_bytes_per_sec` | `-1b` | What a node sends in a second to replicas of indices with `index.replication.type: SEGMENT`; `-1b` shares the 40 MB above |
+
 ### Spread the primaries
 
 A node that restarts gets its replicas back, not its primaries, and primaries do the most indexing work. Let the cluster spread
@@ -497,7 +505,7 @@ curl -XPOST localhost:9200/_cluster/deployment/v2/drain -H 'content-type: applic
 curl 'localhost:9200/_cat/shards?v&h=index,shard,prirep,state,node'
 ```
 
-- The primaries move one at a time, while the shards are searched and written to. `RELOCATING` marks the one that is on its way.
+- The primaries move two at a time to each node (vNEXT), while the shards are searched and written to. `RELOCATING` marks the one that is on its way.
 - New indices get their primaries on the other nodes. Replicas stay on the drained ones and may still come.
 - A primary needs a node that has no copy of its shard yet. With two nodes and one replica there is none, and it stays. A primary that
   does not move is explained by `_cluster/allocation/explain`.
