@@ -70,7 +70,7 @@ impl Shard {
     ///
     /// This copy's refresh fails.
     pub fn refresh_copies(&self) -> io::Result<()> {
-        self.counters.refresh();
+        let _running = self.counters.refreshes.begin();
         self.lock().commit()?;
         if let Some(replication) = &self.replication {
             replication.to.refresh(&replication.uuid, self.number);

@@ -50,7 +50,14 @@ pub async fn metrics(
             let stats =
                 nodes_stats::stats(&node, &engine, NODE_METRICS, (index_stats::SUPPORTED, ""))?;
             let every = edgewit_core::catalog::with_hidden("_all");
-            let indices = index_stats::stats(&engine, &every, index_stats::SUPPORTED, "")?;
+            let indices = index_stats::stats(
+                &engine,
+                &every,
+                &index_stats::Asked {
+                    metrics: index_stats::SUPPORTED,
+                    ..index_stats::Asked::default()
+                },
+            )?;
             Ok((stats, indices))
         })
         .await?

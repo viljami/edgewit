@@ -30,7 +30,7 @@ pub use repair::{Checkpoint, Repair, Source};
 pub use term::{PrimaryTerms, Terms};
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     io,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
@@ -171,15 +171,17 @@ impl Shard {
         }
         inner.commit()?;
         let view = inner.store.view();
+        let counters = counters::Counters::of(inner.store.work(), inner.wal.depth());
         if any_records {
             // Records the last commit already covered: a crash came between that commit and the WAL truncation.
             inner.wal.truncate()?;
         }
+        inner.wal.depth().begins(inner.next_seq_no);
         Ok(Self {
             inner: Mutex::new(inner),
             view,
             mappings: Mutex::new(mappings),
-            counters: counters::Counters::default(),
+            counters,
             number: 0,
             dir: dir.to_path_buf(),
             replication: None,
@@ -228,6 +230,12 @@ impl Shard {
         self.elsewhere
             + crate::engine::dir_size(&self.dir.join("tantivy"))
             + crate::engine::dir_size(&self.dir.join(WAL_DIR))
+    }
+
+    /// The bytes of its tantivy index's files on disk, by their ending.
+    #[must_use]
+    pub fn file_sizes(&self) -> BTreeMap<String, u64> {
+        crate::engine::file_sizes(&self.dir.join("tantivy"))
     }
 
     /// Writes document `id`: `decide` sees its current state and returns the change, or an error that leaves
@@ -355,6 +363,9 @@ impl Shard {
                 took.push(started.elapsed());
             }
         }
+        for (is_there, took) in &batch.read {
+            self.counters.got(*is_there, *took);
+        }
         if batch.records.is_empty() {
             return (results, Vec::new());
         }
@@ -395,7 +406,7 @@ impl Shard {
     ///
     /// Any tantivy or I/O failure.
     pub fn refresh(&self) -> io::Result<()> {
-        self.counters.refresh();
+        let _running = self.counters.refreshes.begin();
         let before = {
             let mut inner = self.lock();
             let before = inner.store.committed();
@@ -417,7 +428,7 @@ impl Shard {
         let due = interval.is_some_and(|interval| inner.last_refresh.elapsed() >= interval);
         let changed = !inner.live.is_empty() && !inner.follows;
         if changed && (due || inner.wal.total_bytes() >= MAX_WAL_BYTES) {
-            self.counters.refresh();
+            let _running = self.counters.refreshes.begin();
             let before = inner.store.committed();
             inner.commit()?;
             drop(inner);

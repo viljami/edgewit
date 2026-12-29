@@ -1,10 +1,9 @@
-//! `GET /_cat/health`, `GET /_cat/nodes` and `GET /_cat/shards[/{index}]` for one node (ADR 0019).
+//! `GET /_cat/health` and `GET /_cat/shards[/{index}]` for one node (ADR 0019).
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-health/>
-//! <https://docs.opensearch.org/3.10/api-reference/cat/cat-nodes/>
 //! <https://docs.opensearch.org/3.10/api-reference/cat/cat-shards/>
 
 use edgewit_core::settings::Level;
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use axum::{
     extract::{Path, Query, State},
@@ -16,19 +15,22 @@ use edgewit_core::{
     catalog::{IndexMeta, with_hidden},
     engine::Engine,
 };
+use serde_json::Value;
 
 use super::{
-    columns::{HEALTH, NODES, SHARDS},
+    columns::{HEALTH, SHARDS},
     epoch_and_time,
     limits::Table,
     table::Cell,
 };
 use crate::{
-    cluster::{Cluster, shards::Figures},
+    cluster::{
+        Cluster,
+        shards::{self, Figures},
+    },
     health::Health,
     indices::blocking,
     node::Node,
-    params,
 };
 
 /// Handles `GET /_cat/health`.
@@ -74,73 +76,6 @@ pub async fn health(
     })
 }
 
-/// Handles `GET /_cat/nodes`: this node, or every live member of its cluster.
-///
-/// # Errors
-///
-/// As [`health`].
-#[utoipa::path(
-    get,
-    path = "/_cat/nodes",
-    responses((status = 200, description = "The nodes, one row each."))
-)]
-pub async fn nodes(
-    State(node): State<Arc<Node>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
-    uri: Uri,
-    Query(query): Query<Vec<(String, String)>>,
-) -> Result<Response, Response> {
-    if let Some(help) = NODES.check(&uri, &query, &["full_id", "local"])? {
-        return Ok(help);
-    }
-    let full_id = params::boolean(&query, "full_id")?.unwrap_or(false);
-    let rows: Vec<NodeRow> = match &cluster {
-        Some(cluster) => {
-            let manager = cluster.manager().map(|member| member.id);
-            cluster
-                .state()
-                .live_members()
-                .map(|member| NodeRow {
-                    id: member.id.clone(),
-                    ip: host_of(&member.http),
-                    roles: member.roles.clone(),
-                    manager: manager.as_ref() == Some(&member.id),
-                    name: member.name.clone(),
-                })
-                .collect()
-        }
-        None => vec![NodeRow {
-            id: node.id.clone(),
-            ip: node.publish_address().ip().to_string(),
-            roles: node.sorted_roles(),
-            manager: true,
-            name: node.name.clone(),
-        }],
-    };
-    NODES.answer(&query, &rows, |row, column| {
-        Some(match column {
-            "id" if full_id => row.id.as_str().into(),
-            // Shortened, as OpenSearch does without `full_id`.
-            "id" => row.id.chars().take(4).collect::<String>().into(),
-            "ip" => row.ip.as_str().into(),
-            "node.role" => crate::node::role_letters(&row.roles).into(),
-            "node.roles" => row.roles.join(",").into(),
-            "cluster_manager" => if row.manager { "*" } else { "-" }.into(),
-            "name" => row.name.as_str().into(),
-            _ => "-".into(),
-        })
-    })
-}
-
-/// One row of `_cat/nodes`.
-struct NodeRow {
-    id: String,
-    ip: String,
-    roles: Vec<String>,
-    manager: bool,
-    name: String,
-}
-
 /// The host of a `host:port` address.
 pub(crate) fn host_of(address: &str) -> String {
     address
@@ -160,6 +95,28 @@ pub(super) struct ShardCopy {
     state: &'static str,
     placed: Option<Placed>,
     figures: Option<Figures>,
+    /// Its counters, when a column shows them.
+    stats: Option<Value>,
+}
+
+impl ShardCopy {
+    /// Why no node has it, as OpenSearch names it.
+    fn reason(&self) -> &'static str {
+        if self.meta.closed {
+            "INDEX_CLOSED"
+        } else {
+            "INDEX_CREATED"
+        }
+    }
+
+    /// Where it would come from.
+    fn source(&self) -> &'static str {
+        match self.kind {
+            Kind::Primary => "existing_store",
+            Kind::Replica => "peer",
+            Kind::Search => "empty_store",
+        }
+    }
 }
 
 /// The node a shard copy is on.
@@ -197,7 +154,7 @@ pub async fn shards_all(
         .filter(|meta| meta.closed)
         .flat_map(|meta| closed_copies(&meta))
         .collect();
-    let mut copies = copies_of(engine, &node, cluster, every).await?;
+    let mut copies = copies_of(engine, &node, cluster, every, SHARDS.counts(&query)).await?;
     copies.extend(closed);
     in_order(&mut copies);
     SHARDS.answer(&query, &copies, shard_cell)
@@ -226,7 +183,7 @@ pub async fn shards_some(
         return Ok(help);
     }
     Table::Shards.check(&engine, &index)?;
-    let copies = copies_of(engine, &node, cluster, index).await?;
+    let copies = copies_of(engine, &node, cluster, index, SHARDS.counts(&query)).await?;
     SHARDS.answer(&query, &copies, shard_cell)
 }
 
@@ -241,7 +198,13 @@ pub(super) async fn copies_of(
     node: &Node,
     cluster: Option<Arc<Cluster>>,
     expr: String,
+    counts: bool,
 ) -> Result<Vec<ShardCopy>, Response> {
+    let counted = if counts {
+        shards::counters(cluster.as_deref(), Arc::clone(&engine), &node.id).await?
+    } else {
+        Vec::new()
+    };
     let mut copies = if let Some(cluster) = cluster {
         cluster_copies(&cluster, engine, &expr).await?
     } else {
@@ -269,6 +232,16 @@ pub(super) async fn copies_of(
         })
         .await?
     };
+    let mut counted: HashMap<(String, u32, String), Value> = counted
+        .into_iter()
+        .map(|copy| ((copy.uuid, copy.shard, copy.node), copy.stats))
+        .collect();
+    for copy in &mut copies {
+        if let Some(placed) = &copy.placed {
+            let place = (copy.meta.uuid.clone(), copy.shard, placed.id.clone());
+            copy.stats = counted.remove(&place);
+        }
+    }
     in_order(&mut copies);
     Ok(copies)
 }
@@ -289,7 +262,11 @@ pub(super) fn shard_cell(copy: &ShardCopy, column: &str) -> Option<Cell> {
         "store" => Cell::Bytes(copy.figures?.bytes),
         "ip" => copy.placed.as_ref()?.ip.as_str().into(),
         "id" => copy.placed.as_ref()?.id.as_str().into(),
-        _ => copy.placed.as_ref()?.node.as_str().into(),
+        "node" => copy.placed.as_ref()?.node.as_str().into(),
+        "docs.deleted" => Cell::Number(copy.figures?.deleted),
+        "unassigned.reason" if copy.state == "UNASSIGNED" => copy.reason().into(),
+        "recoverysource.type" if copy.state == "UNASSIGNED" => copy.source().into(),
+        _ => return SHARDS.counted(column, copy.stats.as_ref()?),
     })
 }
 
@@ -386,5 +363,6 @@ fn copy(
         state,
         placed,
         figures,
+        stats: None,
     }
 }

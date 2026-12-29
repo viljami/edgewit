@@ -6,6 +6,7 @@ use crate::{
     Refusal,
     documents::Documents,
     fields::{Fields, flag, list, object, text},
+    metrics::Metrics,
     ppl,
     schedule::Schedule,
     template::{LONGEST, Template},
@@ -44,14 +45,6 @@ const KINDS: &[(&str, Kind)] = &[
     ("ppl_monitor", Kind::Ppl),
 ];
 
-/// The APIs that a cluster metrics monitor can look at.
-const APIS: &[(&str, &str)] = &[
-    ("CLUSTER_HEALTH", "_cluster/health"),
-    ("CLUSTER_STATS", "_cluster/stats"),
-    ("CLUSTER_SETTINGS", "_cluster/settings"),
-    ("NODES_STATS", "_nodes/stats"),
-];
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum Input {
     Search {
@@ -60,10 +53,8 @@ pub enum Input {
         query: Value,
         template: Template,
     },
-    Api {
-        name: &'static str,
-        path: &'static str,
-    },
+    /// One of the APIs about the cluster.
+    Api(Metrics),
     Documents(Documents),
     /// A query, whose rows are looked at.
     Ppl {
@@ -276,7 +267,7 @@ fn input(
         (None, Some(_)) if kind == Kind::Bucket => Err(Refusal::bad(
             "A bucket_level_monitor needs a [search] input",
         )),
-        (None, Some(uri)) => api_of(object(uri, "uri")?).map(Some),
+        (None, Some(uri)) => Ok(Some(Input::Api(Metrics::parse(object(uri, "uri")?)?))),
         (None, None) => Err(Refusal::bad(
             "This input is not supported by Edgewit: use [search] or [uri]",
         )),
@@ -306,37 +297,6 @@ fn search_of(search: &Fields) -> Result<Input, Refusal> {
     })
 }
 
-fn api_of(uri: &Fields) -> Result<Input, Refusal> {
-    let kind = text(uri, "api_type")?.unwrap_or_default();
-    let mut path = text(uri, "path")?.unwrap_or_default();
-    if path.is_empty() {
-        let url = text(uri, "url")?.unwrap_or_default();
-        let after = url.split_once("://").map_or(url.as_str(), |(_, rest)| rest);
-        path = after
-            .split_once('/')
-            .map(|(_, path)| path.to_owned())
-            .unwrap_or_default();
-    }
-    if text(uri, "path_params")?.is_some_and(|params| !params.is_empty()) {
-        return Err(Refusal::bad(
-            "[path_params] of a uri input is not supported by Edgewit",
-        ));
-    }
-    let path = path.trim_matches('/');
-    let found = APIS
-        .iter()
-        .find(|(name, known)| *known == path || path.is_empty() && *name == kind);
-    found
-        .map(|(name, path)| Input::Api { name, path })
-        .ok_or_else(|| {
-            let known: Vec<&str> = APIS.iter().map(|(_, path)| *path).collect();
-            Refusal::bad(format!(
-                "A monitor cannot look at [{path}] in Edgewit: use {}",
-                known.join(", ")
-            ))
-        })
-}
-
 impl Input {
     /// The indices that it looks at.
     #[must_use]
@@ -344,7 +304,7 @@ impl Input {
         match self {
             Self::Search { indices, .. } => indices,
             Self::Documents(input) => &input.indices,
-            Self::Api { .. } | Self::Ppl { .. } => &[],
+            Self::Api(_) | Self::Ppl { .. } => &[],
         }
     }
 
@@ -353,13 +313,7 @@ impl Input {
             Self::Search { indices, query, .. } => {
                 json!({"search": {"indices": indices, "query": query}})
             }
-            Self::Api { name, path } => json!({"uri": {
-                "api_type": name,
-                "path": path,
-                "path_params": "",
-                "url": format!("http://localhost:9200/{path}"),
-                "clusters": [],
-            }}),
+            Self::Api(metrics) => metrics.render(),
             Self::Documents(input) => input.render(),
             Self::Ppl { query } => {
                 json!({ppl::INPUT: {"query": query, "query_language": "ppl"}})

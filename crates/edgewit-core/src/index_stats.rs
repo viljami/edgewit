@@ -1,26 +1,16 @@
-//! `GET [/{index}]/_stats[/{metric}]` (T-154): per-index statistics in OpenSearch's shape. Edgewit reports `docs`,
-//! `store`, `indexing`, `search` and `refresh`; the operation counters count since the index was opened, as
-//! OpenSearch's count since its node started.
+//! `GET [/{index}]/_stats[/{metric}]` (T-154, ADR 0465): per-index statistics in OpenSearch's shape. The counters of
+//! operations count since the index was opened, as OpenSearch's count since its node started.
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/stats/>
 
 use crate::settings::Level;
 use serde_json::{Map, Value, json};
 
-use std::collections::BTreeMap;
+use crate::{engine::Engine, error::IndexError, search::Target};
+use section::Figures;
+pub use sum::add;
 
-use crate::{
-    engine::Engine,
-    error::IndexError,
-    search::Target,
-    shard::counters::{Snapshot, groups::Group},
-};
-
-/// The metrics Edgewit reports, in OpenSearch's order.
-pub const SUPPORTED: &[&str] = &["docs", "store", "indexing", "search", "refresh"];
-
-/// Every metric OpenSearch 3.10.1 knows; the others are accepted and left out of the answer.
-const KNOWN: &[&str] = &[
-    "_all",
+/// The metrics of indices, as OpenSearch 3.10.1 knows them.
+pub const SUPPORTED: &[&str] = &[
     "completion",
     "docs",
     "fielddata",
@@ -35,12 +25,11 @@ const KNOWN: &[&str] = &[
     "search",
     "segments",
     "store",
-    "suggest",
     "translog",
     "warmer",
 ];
 
-/// The metrics `list` (a comma list, or every one when `None` or `_all`) asks for, of those Edgewit reports.
+/// The metrics `list` (a comma list, or every one when `None` or `_all`) asks for, in their order.
 ///
 /// # Errors
 ///
@@ -50,10 +39,15 @@ pub fn metrics(path: &str, list: Option<&str>) -> Result<Vec<&'static str>, Inde
         return Ok(SUPPORTED.to_vec());
     };
     let asked: Vec<&str> = list.split(',').collect();
+    if asked.contains(&"_all") {
+        return Err(IndexError::illegal_argument(format!(
+            "request [{path}] contains _all and individual metrics [{list}]"
+        )));
+    }
     let unknown: Vec<&str> = asked
         .iter()
         .copied()
-        .filter(|metric| !KNOWN.contains(metric))
+        .filter(|metric| !SUPPORTED.contains(metric))
         .collect();
     match unknown.as_slice() {
         [] => {}
@@ -76,131 +70,62 @@ pub fn metrics(path: &str, list: Option<&str>) -> Result<Vec<&'static str>, Inde
         .collect())
 }
 
-/// One shard's statistics, the metrics `metrics` names; an index's are the sum of its shards'.
-fn of_shard((_, shard): &Target, metrics: &[&str], groups: &str) -> Map<String, Value> {
-    let searcher = shard.searcher();
-    let deleted: u64 = searcher
-        .segment_readers()
-        .iter()
-        .map(|reader| u64::from(reader.num_deleted_docs()))
-        .sum();
-    let figures = Figures {
-        docs: searcher.num_docs(),
-        deleted,
-        bytes: shard.size_on_disk(),
-        counters: shard.counters.snapshot(),
-        groups: shard.counters.groups.named(groups),
+/// What a request for statistics asks for.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Asked<'a> {
+    /// Some of [`SUPPORTED`].
+    pub metrics: &'a [&'a str],
+    /// The groups of searches: a comma list of names and patterns, or `_all`.
+    pub groups: &'a str,
+    /// The fields whose part of `completion` and of `fielddata` is shown too: comma lists of names and patterns.
+    pub completion_fields: Option<&'a str>,
+    pub fielddata_fields: Option<&'a str>,
+    /// Whether `segments` shows the bytes of each kind of file.
+    pub file_sizes: bool,
+    /// The id of the node, when each shard is to be shown.
+    pub shards_of: Option<&'a str>,
+}
+
+/// One shard's statistics; an index's are the sum of its shards'.
+fn of_shard((meta, shard): &Target, asked: &Asked<'_>) -> Map<String, Value> {
+    Figures::of(meta, shard, asked).section(asked)
+}
+
+/// Puts what only a single shard has into its `section`: the numbers of its operations, and where it is.
+fn alone(engine: &Engine, (_, shard): &Target, section: &mut Value) {
+    let next = shard.counters.snapshot().wal.next_seq_no;
+    let newest = i64::try_from(next).unwrap_or(i64::MAX) - 1;
+    let path = engine.data_dir().to_string_lossy();
+    section["seq_no"] = json!({
+        "max_seq_no": newest,
+        "local_checkpoint": newest,
+        "global_checkpoint": newest,
+    });
+    section["shard_path"] = json!({
+        "state_path": path,
+        "data_path": path,
+        "is_custom_data_path": false,
+    });
+}
+
+/// What `_cat/indices` and `_cat/shards` show of a shard: every metric.
+#[must_use]
+pub fn of_copy(engine: &Engine, target: &Target) -> Value {
+    let asked = Asked {
+        metrics: SUPPORTED,
+        ..Asked::default()
     };
-    section(&figures, metrics)
+    let mut section = Value::Object(of_shard(target, &asked));
+    alone(engine, target, &mut section);
+    section
 }
 
-/// What one shard's section is made of; zero for a node without indices.
-#[derive(Default)]
-struct Figures {
-    docs: u64,
-    deleted: u64,
-    bytes: u64,
-    counters: Snapshot,
-    groups: BTreeMap<String, Group>,
-}
-
-/// The metrics `metrics` names, in OpenSearch's shape.
-fn section(figures: &Figures, metrics: &[&str]) -> Map<String, Value> {
-    let Figures {
-        docs,
-        deleted,
-        bytes,
-        counters,
-        groups,
-    } = figures;
-    let mut out = Map::new();
-    for metric in metrics {
-        let value = match *metric {
-            "docs" => json!({"count": docs, "deleted": deleted}),
-            "store" => json!({"size_in_bytes": bytes, "reserved_in_bytes": 0}),
-            "indexing" => json!({
-                "index_total": counters.index_total,
-                "index_time_in_millis": counters.index_time_ms,
-                "index_current": 0,
-                "index_failed": counters.index_failed,
-                "delete_total": counters.delete_total,
-                "delete_time_in_millis": 0,
-                "delete_current": 0,
-                "noop_update_total": counters.noop_update_total,
-                "is_throttled": false,
-                "throttle_time_in_millis": 0,
-            }),
-            "search" => {
-                let mut all = searches(counters.query_total, counters.query_time_ms);
-                all["open_contexts"] = json!(0);
-                for (name, group) in groups {
-                    all["groups"][name] = searches(group.query_total, group.query_time_ms);
-                }
-                all
-            }
-            _ => json!({
-                "total": counters.refresh_total,
-                "total_time_in_millis": 0,
-                "external_total": counters.refresh_total,
-                "external_total_time_in_millis": 0,
-                "listeners": 0,
-            }),
-        };
-        out.insert((*metric).to_owned(), value);
-    }
-    out
-}
-
-/// How many searches ran, and for how long.
-fn searches(total: u64, millis: u64) -> Value {
-    json!({
-        "query_total": total,
-        "query_time_in_millis": millis,
-        "query_current": 0,
-        "fetch_total": total,
-        "fetch_time_in_millis": 0,
-        "fetch_current": 0,
-        "scroll_total": 0,
-        "scroll_time_in_millis": 0,
-        "scroll_current": 0,
-        "suggest_total": 0,
-        "suggest_time_in_millis": 0,
-        "suggest_current": 0,
-    })
-}
-
-/// Adds `more` into `sum`: numbers add up, `false` flags stay.
-fn add(sum: &mut Value, more: &Value) {
-    match (sum, more) {
-        (Value::Object(sum), Value::Object(more)) => {
-            for (key, value) in more {
-                match sum.get_mut(key) {
-                    Some(existing) => add(existing, value),
-                    None => {
-                        sum.insert(key.clone(), value.clone());
-                    }
-                }
-            }
-        }
-        (sum @ Value::Number(_), Value::Number(more)) => {
-            *sum = json!(sum.as_u64().unwrap_or(0) + more.as_u64().unwrap_or(0));
-        }
-        _ => {}
-    }
-}
-
-/// The `_stats` answer for the indices `expr` names: `primaries` sums the primaries on this node, `total` every copy. `groups` names
-/// those of the searches: a comma list of names and patterns, or `_all`.
+/// The `_stats` answer for the indices `expr` names: `primaries` sums the primaries on this node, `total` every copy.
 ///
 /// # Errors
 ///
 /// 404 `index_not_found_exception` for a missing concrete index; `i_o_exception`.
-pub fn stats(
-    engine: &Engine,
-    expr: &str,
-    metrics: &[&str],
-    groups: &str,
-) -> Result<Value, IndexError> {
+pub fn stats(engine: &Engine, expr: &str, asked: &Asked<'_>) -> Result<Value, IndexError> {
     engine.catalog().resolve_for(expr, Level::MetadataRead)?;
     let targets = engine.held(expr)?;
     let mut all = json!({"primaries": {}, "total": {}});
@@ -208,19 +133,31 @@ pub fn stats(
     let mut shards = 0;
     for target in &targets {
         let meta = &target.0;
-        let section = Value::Object(of_shard(target, metrics, groups));
-        let primary = engine.is_local(&meta.uuid, target.1.number());
+        let section = Value::Object(of_shard(target, asked));
+        let number = target.1.number();
+        let primary = engine.is_local(&meta.uuid, number);
         if primary {
             shards += meta.settings.copies();
         }
         let entry = indices
             .entry(meta.name.clone())
             .or_insert_with(|| json!({"uuid": meta.uuid, "primaries": {}, "total": {}}));
-        for sums in [&mut all, entry] {
+        for sums in [&mut all, &mut *entry] {
             if primary {
                 add(&mut sums["primaries"], &section);
             }
             add(&mut sums["total"], &section);
+        }
+        if let Some(node) = asked.shards_of {
+            let mut listed = section;
+            alone(engine, target, &mut listed);
+            listed["routing"] = json!({
+                "state": "STARTED",
+                "primary": primary,
+                "node": node,
+                "relocating_node": null,
+            });
+            entry["shards"][number.to_string()] = json!([listed]);
         }
     }
     Ok(json!({
@@ -230,21 +167,24 @@ pub fn stats(
     }))
 }
 
-/// The `indices` section of `_nodes/stats`: the metrics `metrics` names, summed over every copy on this node, and
-/// zero when there is none, with the `groups` of the searches as [`stats`] reads them.
+/// The `indices` section of `_nodes/stats`: what is `asked`, summed over every copy on this node, and zero when there
+/// is none.
 ///
 /// # Errors
 ///
 /// `i_o_exception` when an index cannot be read.
-pub fn node_totals(engine: &Engine, metrics: &[&str], groups: &str) -> Result<Value, IndexError> {
+pub fn node_totals(engine: &Engine, asked: &Asked<'_>) -> Result<Value, IndexError> {
     let every = crate::catalog::with_hidden("_all");
     let targets = engine.held(&every)?;
-    let mut all = Value::Object(section(&Figures::default(), metrics));
+    let mut all = Value::Object(Figures::default().section(asked));
     for target in &targets {
-        add(&mut all, &Value::Object(of_shard(target, metrics, groups)));
+        add(&mut all, &Value::Object(of_shard(target, asked)));
     }
     Ok(all)
 }
+
+mod section;
+mod sum;
 
 #[cfg(test)]
 mod tests;

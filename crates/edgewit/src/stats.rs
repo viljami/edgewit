@@ -8,16 +8,23 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, index_stats, units};
+use edgewit_core::{
+    engine::Engine,
+    error::IndexError,
+    index_stats::{self, Asked},
+    units,
+};
+use serde_json::Value;
 
 use crate::{
     error::OpenSearchError,
     index_options::{Closed, available_or_none},
+    node::Node,
     params,
     rollups::answer,
 };
 
-/// The URL parameters `_stats` takes; all but `groups` and those that choose indices change nothing here.
+/// The URL parameters `_stats` takes. Every segment is loaded, so `include_unloaded_segments` changes nothing.
 const PARAMS: &[&str] = &[
     "level",
     "fields",
@@ -38,8 +45,79 @@ pub(crate) fn groups(query: &[(String, String)]) -> String {
     params::last(query, "groups").unwrap_or_default().to_owned()
 }
 
+/// What `query` asks to be shown beside the metrics.
+struct Shown {
+    level: Level,
+    groups: String,
+    completion_fields: Option<String>,
+    fielddata_fields: Option<String>,
+    file_sizes: bool,
+}
+
+/// How deep the answer goes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Level {
+    Cluster,
+    Indices,
+    Shards,
+}
+
+impl Shown {
+    fn parse(query: &[(String, String)]) -> Result<Self, OpenSearchError> {
+        let level = match params::last(query, "level") {
+            None | Some("indices") => Level::Indices,
+            Some("cluster") => Level::Cluster,
+            Some("shards") => Level::Shards,
+            Some(other) => {
+                return Err(OpenSearchError::illegal_argument(format!(
+                    "level parameter must be one of [cluster] or [indices] or [shards] but was [{other}]"
+                )));
+            }
+        };
+        let fields = |name| {
+            let given = params::last(query, name).or_else(|| params::last(query, "fields"));
+            given.map(str::to_owned)
+        };
+        Ok(Self {
+            level,
+            groups: groups(query),
+            completion_fields: fields("completion_fields"),
+            fielddata_fields: fields("fielddata_fields"),
+            file_sizes: params::boolean(query, "include_segment_file_sizes")?.unwrap_or(false),
+        })
+    }
+
+    /// The statistics of `index` that the `metrics` name, on the node `node`.
+    fn of(
+        &self,
+        engine: &Engine,
+        index: &str,
+        metrics: &[&str],
+        node: &str,
+    ) -> Result<Value, IndexError> {
+        let asked = Asked {
+            metrics,
+            groups: &self.groups,
+            completion_fields: self.completion_fields.as_deref(),
+            fielddata_fields: self.fielddata_fields.as_deref(),
+            file_sizes: self.file_sizes,
+            shards_of: (self.level == Level::Shards).then_some(node),
+        };
+        let mut answer = index_stats::stats(engine, index, &asked)?;
+        if self.level == Level::Cluster
+            && let Some(answer) = answer.as_object_mut()
+        {
+            answer.remove("indices");
+        }
+        Ok(answer)
+    }
+}
+
+/// Where the statistics are.
+type At = (State<Arc<Engine>>, State<Arc<Node>>);
+
 async fn run(
-    engine: Arc<Engine>,
+    (State(engine), State(node)): At,
     index: String,
     metric: Option<String>,
     uri: Uri,
@@ -51,10 +129,10 @@ async fn run(
     if let Some(timeout) = params::last(&query, "timeout") {
         units::time_value("IndicesStatsRequest.timeout", timeout).map_err(OpenSearchError::from)?;
     }
+    let shown = Shown::parse(&query)?;
     let index = available_or_none(engine.catalog(), &query, &index, Closed::LeftOut)?;
-    let groups = groups(&query);
     answer(&uri, &query, PARAMS, move || {
-        index_stats::stats(&engine, &index, &metrics, &groups)
+        shown.of(&engine, &index, &metrics, &node.id)
     })
     .await
 }
@@ -67,14 +145,14 @@ async fn run(
 #[utoipa::path(
     get,
     path = "/_stats",
-    responses((status = 200, description = "`_all` and each index's `docs`, `store`, `indexing`, `search`, `refresh`."))
+    responses((status = 200, description = "`_all` and each index's `docs`, `store`, `indexing`, `search` and the other metrics."))
 )]
 pub async fn all(
-    State(engine): State<Arc<Engine>>,
+    at: At,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    run(engine, "_all".to_owned(), None, uri, query).await
+    run(at, "_all".to_owned(), None, uri, query).await
 }
 
 /// Handles `GET /_stats/{metric}`: the metrics named, of every index.
@@ -89,12 +167,12 @@ pub async fn all(
     responses((status = 200, description = "The metrics named."))
 )]
 pub async fn all_metric(
-    State(engine): State<Arc<Engine>>,
+    at: At,
     Path(metric): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    run(engine, "_all".to_owned(), Some(metric), uri, query).await
+    run(at, "_all".to_owned(), Some(metric), uri, query).await
 }
 
 /// Handles `GET /{index}/_stats`.
@@ -109,12 +187,12 @@ pub async fn all_metric(
     responses((status = 200, description = "The indices' statistics."))
 )]
 pub async fn index(
-    State(engine): State<Arc<Engine>>,
+    at: At,
     Path(index): Path<String>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    run(engine, index, None, uri, query).await
+    run(at, index, None, uri, query).await
 }
 
 /// Handles `GET /{index}/_stats/{metric}`.
@@ -132,10 +210,10 @@ pub async fn index(
     responses((status = 200, description = "The metrics named."))
 )]
 pub async fn index_metric(
-    State(engine): State<Arc<Engine>>,
+    at: At,
     Path((index, metric)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
-    run(engine, index, Some(metric), uri, query).await
+    run(at, index, Some(metric), uri, query).await
 }

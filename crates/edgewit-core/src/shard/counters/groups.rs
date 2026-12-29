@@ -4,6 +4,7 @@
 use std::{
     collections::BTreeMap,
     sync::{Mutex, MutexGuard, PoisonError},
+    time::Duration,
 };
 
 use crate::catalog::glob_matches;
@@ -15,7 +16,9 @@ pub const MOST: usize = 1000;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Group {
     pub query_total: u64,
-    pub query_time_ms: u64,
+    pub query_time: Duration,
+    pub fetch_total: u64,
+    pub fetch_time: Duration,
 }
 
 /// What each group's searches took.
@@ -27,8 +30,23 @@ impl Groups {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Counts a search that names `names` and took `millis`: a name given twice counts twice.
-    pub fn count(&self, names: &[String], millis: u64) {
+    /// Counts a search that names `names` and took `took`: a name given twice counts twice.
+    pub fn count(&self, names: &[String], took: Duration) {
+        self.each(names, |group| {
+            group.query_total += 1;
+            group.query_time += took;
+        });
+    }
+
+    /// Counts the reading of the hits of such a search.
+    pub fn fetched(&self, names: &[String], took: Duration) {
+        self.each(names, |group| {
+            group.fetch_total += 1;
+            group.fetch_time += took;
+        });
+    }
+
+    fn each(&self, names: &[String], add: impl Fn(&mut Group)) {
         if names.is_empty() {
             return;
         }
@@ -37,9 +55,7 @@ impl Groups {
             if groups.len() >= MOST && !groups.contains_key(name) {
                 continue;
             }
-            let group = groups.entry(name.clone()).or_default();
-            group.query_total += 1;
-            group.query_time_ms += millis;
+            add(groups.entry(name.clone()).or_default());
         }
     }
 

@@ -11,6 +11,8 @@ mod spelling;
 mod term;
 pub mod words;
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 use tantivy::Searcher;
 
@@ -28,6 +30,7 @@ use super::{
 use crate::{
     error::IndexError,
     json_tree::{Field, Kind, Node},
+    shard::Shard,
 };
 
 /// The body's `suggest`.
@@ -197,6 +200,23 @@ fn suggester(field: &Field) -> Result<(Shape, Suggester), IndexError> {
 /// What a shard gives for each suggestion: entries, and the texts of completions unless there are none.
 pub type Suggested = (Vec<Vec<Entry>>, Vec<Vec<Completed>>);
 
+/// Runs `search`, the query of `request` on `shard`, and counts it, unless the request only suggests, which
+/// [`on_shard`] counts.
+///
+/// # Errors
+///
+/// Those of `search`.
+pub(super) fn counted<T>(
+    request: &SearchRequest,
+    shard: &Shard,
+    search: impl FnOnce() -> Result<T, IndexError>,
+) -> Result<(T, Duration), IndexError> {
+    if request.suggest.as_ref().is_some_and(|of| of.alone) {
+        return Ok((search()?, Duration::ZERO));
+    }
+    shard.counters.query(&request.stats, search)
+}
+
 /// What the shard `target` of `targets` suggests for each suggestion of `request`: one entry for each part of its text, and
 /// for a completion the texts it finds.
 ///
@@ -210,6 +230,7 @@ pub fn on_shard(
     request: &SearchRequest,
 ) -> Result<Suggested, IndexError> {
     let (meta, shard) = &targets[target];
+    let _running = suggest.alone.then(|| shard.counters.suggests.begin());
     let searcher: Searcher = shard.searcher();
     let ctx = Context::of((meta, shard), &searcher, 0);
     let entries = suggest

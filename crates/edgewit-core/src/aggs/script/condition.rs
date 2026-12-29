@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use super::{
     Expr, Lang, document,
+    each::Budget,
     eval::{Failure, Scope, Val},
     parse::Parser,
     path::Step,
@@ -24,7 +25,7 @@ const CTX: &[&str] = &[
 ];
 
 /// The types a variable can be declared with.
-const TYPES: &[&str] = &[
+pub(super) const TYPES: &[&str] = &[
     "def", "boolean", "int", "long", "float", "double", "String", "Map", "List",
 ];
 
@@ -52,6 +53,8 @@ impl Condition {
             values: &[],
             lang: Lang::Painless,
             ctx,
+            entry: None,
+            budget: &Budget::default(),
         };
         match scope.eval(&self.0)? {
             Val::Bool(holds) => Ok(holds),
@@ -133,7 +136,14 @@ impl Parser<'_> {
                     return document::steps(before).map(Expr::Ctx);
                 }
                 let is_there = |name: &String| CTX.contains(&name.as_str());
-                let known = matches!(before.first(), Some(Step::Key(name)) if is_there(name));
+                let known = match before.first() {
+                    Some(Step::Key(name)) => is_there(name),
+                    Some(Step::Entry(_)) => true,
+                    _ => false,
+                };
+                let end = before.len().saturating_sub(1);
+                // Only a loop can do something with the values of an object.
+                let known = known && !before[..end].contains(&Step::Values);
                 known.then_some(Expr::Ctx(before))
             }
             expr if steps.is_empty() => Some(expr),
@@ -165,6 +175,8 @@ impl Parser<'_> {
         let step = match name {
             "size" | "length" => Step::Size,
             "isEmpty" => Step::IsEmpty,
+            "keySet" => Step::Keys,
+            "values" => Step::Values,
             "get" => self.key_or_index()?,
             "containsKey" | "contains" => Step::Contains(self.quoted()?),
             "equals" => Step::Equals(self.quoted()?),
@@ -173,9 +185,30 @@ impl Parser<'_> {
         self.eat(")").then_some(step)
     }
 
+    /// The name of a variable whose text is the key, such as the one of a loop over `keySet()`.
+    fn key_of_entry(&mut self) -> Option<Step> {
+        let is_part = |c: char| is_name(c) || c.is_ascii_digit();
+        let end = self.text.find(|c: char| !is_part(c))?;
+        let (name, rest) = self.text.split_at(end);
+        self.text = rest;
+        match self.variables.as_ref()?.get(name) {
+            Some((Expr::Ctx(steps), parts)) => {
+                let (steps, parts) = (steps.clone(), *parts);
+                self.add(parts)?;
+                Some(Step::By(steps))
+            }
+            Some((Expr::Literal(Val::Text(name)), _)) => Some(Step::Key(name.to_string())),
+            _ => None,
+        }
+    }
+
     fn key_or_index(&mut self) -> Option<Step> {
         if let Some(name) = self.quoted() {
             return Some(Step::Key(name));
+        }
+        self.skip();
+        if self.text.starts_with(is_name) {
+            return self.key_of_entry();
         }
         let is_negative = self.eat("-");
         let end = self.text.find(|c: char| !c.is_ascii_digit())?;
@@ -186,7 +219,7 @@ impl Parser<'_> {
     }
 }
 
-fn is_name(c: char) -> bool {
+pub(super) fn is_name(c: char) -> bool {
     c.is_ascii_alphabetic() || c == '_'
 }
 

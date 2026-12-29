@@ -8,6 +8,7 @@ use std::collections::HashMap;
 
 pub use condition::Condition;
 pub use document::DocScript;
+pub use each::Loop;
 pub use eval::{Failure, Val};
 use parse::Parser;
 use path::Step;
@@ -56,6 +57,8 @@ pub enum Expr {
     Binary(Op, Box<Expr>, Box<Expr>),
     /// `condition ? then : otherwise`, which an `if` becomes too.
     Choice(Box<Expr>, Box<Expr>, Box<Expr>),
+    /// A loop, which only a monitor's [`Condition`] has.
+    Each(Box<Loop>),
     /// A `Math` function.
     Math(&'static str, Vec<Expr>),
     /// `MovingFunctions.name(values, args)`.
@@ -182,6 +185,8 @@ impl Script {
             values,
             lang: self.lang,
             ctx: &serde_json::Value::Null,
+            entry: None,
+            budget: &each::Budget::default(),
         }
         .eval(&self.expr)
     }
@@ -189,6 +194,7 @@ impl Script {
 
 mod condition;
 mod document;
+mod each;
 mod eval;
 mod parse;
 mod path;

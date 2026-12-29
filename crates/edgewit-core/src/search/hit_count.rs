@@ -77,8 +77,9 @@ pub fn count_filtered(
         let searcher = shard.searcher();
         let ctx = Context::of((meta, shard), &searcher, now);
         let compiled = clauses::compile(query, &ctx).map_err(|err| err.on_shard(&meta.name))?;
-        let found = searcher
-            .search(&*compiled, &Count)
+        let found = shard
+            .counters
+            .pass(|| searcher.search(&*compiled, &Count))
             .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
         stop::check()?;
         total += u64::try_from(found)

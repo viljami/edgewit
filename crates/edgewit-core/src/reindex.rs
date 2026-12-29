@@ -154,7 +154,10 @@ pub fn run(
         if left == 0 || !done.failures.is_empty() {
             break;
         }
-        let mut matches = Matches::of(target, &request.query, &filters, left)?;
+        let mut matches = target
+            .1
+            .counters
+            .pass(|| Matches::of(target, &request.query, &filters, left))?;
         if !request.whole {
             matches = matches.with_source(&target.0)?;
         }

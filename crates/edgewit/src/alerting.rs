@@ -5,12 +5,14 @@
 //! people write [`comments`] on alerts, and [`teams`] can be kept apart.
 
 pub mod alerts;
+pub mod clusters;
 pub mod comments;
 mod documents;
 pub mod findings;
 pub(crate) mod kept;
 pub mod monitors;
 mod ppl;
+pub mod remote_indexes;
 pub mod run;
 pub mod store;
 pub(crate) mod teams;
@@ -105,6 +107,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(alerts::acknowledge)))
         .routes(documented(&[Method::GET], routes!(alerts::stats)))
         .routes(documented(&[Method::GET], routes!(findings::search)))
+        .routes(documented(&[Method::GET], routes!(remote_indexes::list)))
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(comments::search, comments::search_post),

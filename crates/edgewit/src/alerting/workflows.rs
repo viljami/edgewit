@@ -328,6 +328,7 @@ pub async fn execute(
     let on = On {
         node: &state.node,
         engine: &state.engine,
+        cluster: state.cluster.as_deref(),
         api: &*state.node.alerting.api()?,
         user: user.as_ref(),
         is_dry,

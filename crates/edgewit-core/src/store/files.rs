@@ -34,6 +34,12 @@ impl Files {
         })
     }
 
+    /// Where the files are.
+    #[must_use]
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     fn mapped(&self) -> MmapDirectory {
         self.mapped
             .read()

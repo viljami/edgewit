@@ -234,11 +234,10 @@ fn placed(
             charge: &charge,
             clocks: None,
         };
-        let started = std::time::Instant::now();
-        let result = collect_target(meta, shard, request, engine_aggs.as_deref(), &plan);
-        let took = started.elapsed();
-        shard.counters.query(took, &request.stats);
-        let (collected, shard_aggs) = result.map_err(|err| err.on_shard(&meta.name))?;
+        let ((collected, shard_aggs), took) = suggest::counted(request, shard, || {
+            collect_target(meta, shard, request, engine_aggs.as_deref(), &plan)
+        })
+        .map_err(|err| err.on_shard(&meta.name))?;
         times.searched(took, collected.total);
         let fetching = std::time::Instant::now();
         let mut hits = collected.hits;
@@ -253,7 +252,9 @@ fn placed(
             .collect::<Result<Vec<_>, IndexError>>()?;
         inner_hits::add(targets, request, &hits, now, &mut shown)?;
         annotate::add(targets, request, &hits, now, &mut shown)?;
-        times.fetched(fetching.elapsed(), hits.iter().map(|hit| hit.target));
+        let took = fetching.elapsed();
+        shard.counters.fetch(&request.stats, 1, 1, took);
+        times.fetched(took, hits.iter().map(|hit| hit.target));
         let hits = hits
             .iter()
             .zip(shown)

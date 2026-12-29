@@ -23,6 +23,9 @@ pub const MESSAGES: &str = "plugins.alerting.max_actionable_alert_count";
 /// How long a run waits for its search.
 pub const PATIENCE: &str = "plugins.alerting.input_timeout";
 
+/// Whether monitors look at other clusters. When not, those that name some look at their own.
+pub const CLUSTERS: &str = "plugins.alerting.cross_cluster_monitoring_enabled";
+
 /// How many triggers a monitor may have that asks with PPL.
 pub const PPL_TRIGGERS: &str = "plugins.alerting.monitor.max_ppl_triggers";
 /// How long a run waits for each of its PPL queries.
@@ -52,6 +55,7 @@ pub struct Limits {
     /// Findings are kept in any case.
     pub findings: Rolling,
     pub comments: Rolling,
+    pub clusters: bool,
     pub ppl_triggers: usize,
     pub ppl_patience: Duration,
     pub ppl_query: usize,
@@ -71,6 +75,7 @@ pub const DEFAULT: Limits = Limits {
     alerts: histories::DEFAULT,
     findings: histories::DEFAULT,
     comments: histories::DEFAULT,
+    clusters: true,
     ppl_triggers: 10,
     ppl_patience: Duration::from_secs(30),
     ppl_query: 2000,
@@ -115,6 +120,7 @@ impl Limits {
             alerts: Rolling::of(&histories::ALERTS, &DEFAULT.alerts, &value),
             findings: Rolling::of(&histories::FINDINGS, &DEFAULT.findings, &value),
             comments: Rolling::of(&histories::COMMENTS, &DEFAULT.comments, &value),
+            clusters: value(CLUSTERS) != "false",
             ppl_triggers: number(PPL_TRIGGERS, DEFAULT.ppl_triggers),
             ppl_patience: time(PPL_PATIENCE, DEFAULT.ppl_patience),
             ppl_query: number(PPL_QUERY, DEFAULT.ppl_query),

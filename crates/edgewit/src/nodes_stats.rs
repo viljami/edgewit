@@ -13,7 +13,11 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{engine::Engine, error::IndexError, index_stats};
+use edgewit_core::{
+    engine::Engine,
+    error::IndexError,
+    index_stats::{self, Asked},
+};
 use serde_json::{Map, Value, json};
 
 use crate::{node::Node, nodes, rollups::answer, search::pool, workload::busy};
@@ -63,26 +67,6 @@ const METRICS: &[&str] = &[
     "caches",
     "remote_store",
     "native_memory",
-];
-
-/// The index metrics OpenSearch 3.10.1 knows under `indices`.
-const INDEX_METRICS: &[&str] = &[
-    "docs",
-    "store",
-    "indexing",
-    "get",
-    "search",
-    "merge",
-    "refresh",
-    "flush",
-    "warmer",
-    "query_cache",
-    "fielddata",
-    "completion",
-    "segments",
-    "translog",
-    "request_cache",
-    "recovery",
 ];
 
 /// The request's path parts: which nodes, metrics and index metrics.
@@ -305,7 +289,14 @@ pub(crate) fn stats(
         "attributes": node.attributes,
     });
     if metrics.contains(&"indices") {
-        out["indices"] = index_stats::node_totals(engine, index_metrics, groups)?;
+        out["indices"] = index_stats::node_totals(
+            engine,
+            &Asked {
+                metrics: index_metrics,
+                groups,
+                ..Asked::default()
+            },
+        )?;
     }
     // One CPU sample per request: a second one would cover only the microseconds since the first.
     let cpu = ["os", "process"]
@@ -427,7 +418,7 @@ fn selected_index_metrics(path: &str, list: Option<&str>) -> Result<Vec<&'static
     let unknown: Vec<&str> = names
         .iter()
         .copied()
-        .filter(|name| !INDEX_METRICS.contains(name))
+        .filter(|name| !index_stats::SUPPORTED.contains(name))
         .collect();
     if !unknown.is_empty() {
         let plural = if unknown.len() > 1 { "s" } else { "" };

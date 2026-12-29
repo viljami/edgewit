@@ -331,6 +331,7 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     (alerting::THROTTLE, Kind::Length, "24h"),
     (alerting::MESSAGES, Kind::AtLeast(-1), "50"),
     (alerting::PATIENCE, Kind::Length, "30s"),
+    (alerting::CLUSTERS, Kind::Bool, "true"),
     (alerting::PPL_TRIGGERS, Kind::Between(0, 10), "10"),
     (alerting::PPL_PATIENCE, Kind::Length, "30s"),
     (alerting::PPL_QUERY, Kind::Int(0), "2000"),
