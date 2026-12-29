@@ -6,16 +6,16 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub use edgewit_cluster::state::copying::{SENT, TAKEN};
 use edgewit_core::{pace::Pace, units};
 
+use super::log::Recoveries;
 use crate::cluster_settings::Store;
 
-/// How many copies a node sends, and takes, at once, where the two settings after it do not say it.
-pub const AT_ONCE: &str = "cluster.routing.allocation.node_concurrent_recoveries";
-pub const TAKEN: &str = "cluster.routing.allocation.node_concurrent_incoming_recoveries";
-pub const SENT: &str = "cluster.routing.allocation.node_concurrent_outgoing_recoveries";
 /// How many bytes a node sends in a second.
 pub const RATE: &str = "indices.recovery.max_bytes_per_sec";
+/// How many bytes a node sends in a second to the replicas that copy its segments; below 0 it is [`RATE`] (ADR 0482).
+pub const RATE_OF_SEGMENTS: &str = "indices.replication.max_bytes_per_sec";
 
 /// The settings' defaults, as OpenSearch has them.
 const COPIES: usize = 2;
@@ -50,6 +50,21 @@ pub fn part_bytes(settings: &Store, most: usize) -> usize {
 /// Waits until the node may send `bytes` more, after what it sent at `pace` before.
 pub fn wait_to_send(pace: &Pace, settings: &Store, bytes: usize) {
     pace.wait(bytes, rate(settings));
+}
+
+/// Waits until the node may send `bytes` more of its segments. They share the pace of the shards that are copied unless
+/// [`RATE_OF_SEGMENTS`] gives them one of their own.
+pub fn wait_to_send_segments(recoveries: &Recoveries, settings: &Store, bytes: usize) {
+    match rate_of_segments(settings) {
+        Some(rate) => recoveries.pace_of_segments.wait(bytes, rate),
+        None => wait_to_send(&recoveries.pace, settings, bytes),
+    }
+}
+
+/// The segments' own rate, 0 for no limit.
+fn rate_of_segments(settings: &Store) -> Option<u64> {
+    let own = units::byte_size(RATE_OF_SEGMENTS, &settings.value(RATE_OF_SEGMENTS));
+    own.ok()?.try_into().ok()
 }
 
 /// The copies this node is taking that come in more than one part, with when the last part came.

@@ -65,6 +65,8 @@ pub struct Recoveries {
     /// Those under way that take a place (ADR 0468).
     pub taking: Taking,
     pub pace: Pace,
+    /// What it sent to the replicas that copy its segments, when these have a rate of their own.
+    pub pace_of_segments: Pace,
     /// The copies on other nodes that are sent parts while writes go on.
     pub sending: Sending,
 }

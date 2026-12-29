@@ -3,7 +3,11 @@ use std::time::Instant;
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{AT_ONCE, LOST, RATE, SENT, TAKEN, Taking, copies, part_bytes};
+use edgewit_cluster::state::copying::AT_ONCE;
+
+use super::{
+    LOST, RATE, RATE_OF_SEGMENTS, SENT, TAKEN, Taking, copies, part_bytes, rate_of_segments,
+};
 use crate::cluster_settings::Store;
 
 fn store(settings: &Value) -> Store {
@@ -60,4 +64,14 @@ fn one_setting_is_the_default_of_two(
 ) {
     let store = store(&set);
     assert_eq!((copies(&store, TAKEN), copies(&store, SENT)), (taken, sent));
+}
+
+#[rstest]
+#[case::unset(json!({}), None)]
+#[case::that_of_recoveries(json!({RATE: "2mb"}), None)]
+#[case::shared(json!({RATE_OF_SEGMENTS: "-1b"}), None)]
+#[case::its_own(json!({RATE_OF_SEGMENTS: "2mb"}), Some(2 << 20))]
+#[case::no_limit(json!({RATE_OF_SEGMENTS: "0"}), Some(0))]
+fn segments_may_have_a_rate_of_their_own(#[case] settings: Value, #[case] expected: Option<u64>) {
+    assert_eq!(rate_of_segments(&store(&settings)), expected);
 }

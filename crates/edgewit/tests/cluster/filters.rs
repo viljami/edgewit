@@ -25,6 +25,41 @@ async fn exclude(cluster: &Cluster, at: usize, names: Value) {
     assert_eq!(status, StatusCode::OK, "{answer}");
 }
 
+async fn moving_at_once(cluster: &Cluster, at: usize, most: Value) {
+    let name = "cluster.routing.allocation.cluster_concurrent_recoveries";
+    let body = json!({"persistent": {name: most}}).to_string();
+    let path = "/_cluster/settings";
+    let (status, answer) = cluster.call(at, Method::PUT, path, Some(&body)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+}
+
+/// A limit of 0 keeps the copies where they are until it is lifted (ADR 0482).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_is_emptied_as_fast_as_the_cluster_allows() {
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.logs(REPLICATED).await;
+    let leaving = cluster.follower().await;
+    let name = cluster.nodes[leaving].name.clone();
+    let before = held_by(&cluster, coordinator, &name).await;
+    assert!(before > 0);
+
+    moving_at_once(&cluster, coordinator, json!(0)).await;
+    exclude(&cluster, coordinator, json!(name)).await;
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    assert_eq!(held_by(&cluster, coordinator, &name).await, before);
+
+    moving_at_once(&cluster, coordinator, Value::Null).await;
+    let rows = "/_cat/shards/logs?format=json";
+    cluster
+        .wait(coordinator, rows, |rows| {
+            let rows = rows.as_array().map_or(&[][..], Vec::as_slice);
+            let has_left = |row: &Value| row["state"] == "STARTED" && row["node"] != name.as_str();
+            rows.len() == 6 && rows.iter().all(has_left)
+        })
+        .await;
+    assert_eq!(cluster.get(coordinator, "/logs/_count").await["count"], 10);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn an_excluded_node_hands_its_copies_to_the_others() {
     let cluster = Cluster::start().await;

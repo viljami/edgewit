@@ -78,6 +78,11 @@ const PREFIX: &str = "cluster.routing.allocation";
     "-1",
     "Failed to parse value [-1] for setting [{}] must be >= 0"
 )]
+#[case::copies_in_the_cluster(
+    "cluster_concurrent_recoveries",
+    "-2",
+    "Failed to parse value [-2] for setting [{}] must be >= -1"
+)]
 #[case::one_host(
     "same_shard.host",
     "x",
@@ -144,7 +149,9 @@ async fn a_setting_is_kept_as_written(
 async fn the_defaults_are_those_of_opensearch() {
     let path = "/_cluster/settings?include_defaults=true&flat_settings=true";
     let defaults = &ok("GET", path, None).await["defaults"];
+    assert_eq!(defaults["indices.replication.max_bytes_per_sec"], "-1b");
     for (name, expected) in [
+        ("cluster_concurrent_recoveries", "-1"),
         ("balance.shard", "0.45"),
         ("balance.index", "0.55"),
         ("balance.threshold", "1.0"),
@@ -173,16 +180,20 @@ async fn the_defaults_are_those_of_opensearch() {
      non-fractional bytes values instead: found for setting [{}]"
 )]
 #[tokio::test]
-async fn a_speed_is_a_size(#[case] value: &str, #[case] reason: &str) {
-    const RATE: &str = "indices.recovery.max_bytes_per_sec";
-    let body = json!({"persistent": {RATE: value}}).to_string();
+async fn a_speed_is_a_size(
+    #[values("recovery", "replication")] of: &str,
+    #[case] value: &str,
+    #[case] reason: &str,
+) {
+    let rate = format!("indices.{of}.max_bytes_per_sec");
+    let body = json!({"persistent": {(rate.clone()): value}}).to_string();
     let (status, kind, said) = refused("PUT", "/_cluster/settings", Some(&body)).await;
     assert_eq!(
         (status, kind.as_str(), said),
         (
             400,
             "illegal_argument_exception",
-            reason.replace("{}", RATE)
+            reason.replace("{}", &rate)
         )
     );
 }

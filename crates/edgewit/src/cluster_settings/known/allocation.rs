@@ -1,6 +1,6 @@
 //! Where shard copies go: `cluster.routing.allocation.*` and `cluster.routing.rebalance.*`.
 
-use edgewit_cluster::state::{balancing, enable, limit};
+use edgewit_cluster::state::{balancing, copying, enable, limit};
 
 use super::Kind;
 use crate::{cluster::recovery::limits, cluster_settings::effect};
@@ -54,17 +54,19 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     ),
     (balancing::PRIMARY_FIRST, Kind::Bool, "false"),
     (balancing::BY_HOST, Kind::Bool, "false"),
-    (limits::AT_ONCE, Kind::Int(0), "2"),
-    (limits::TAKEN, Kind::Int(0), "2"),
-    (limits::SENT, Kind::Int(0), "2"),
+    (copying::AT_ONCE, Kind::Int(0), "2"),
+    (copying::TAKEN, Kind::Int(0), "2"),
+    (copying::SENT, Kind::Int(0), "2"),
+    (copying::MOVING, Kind::Int(-1), "-1"),
     (limits::RATE, Kind::Size, "41943040b"),
+    (limits::RATE_OF_SEGMENTS, Kind::Size, "-1b"),
     (effect::EVEN_COPIES, Kind::Bool, "false"),
     (effect::DELAYED, Kind::Length, "1m"),
 ];
 
 /// The setting whose value the setting `name` has while nobody set `name`.
 pub fn wider(name: &str) -> Option<&'static str> {
-    [limits::TAKEN, limits::SENT]
+    [copying::TAKEN, copying::SENT]
         .contains(&name)
-        .then_some(limits::AT_ONCE)
+        .then_some(copying::AT_ONCE)
 }
