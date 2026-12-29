@@ -333,7 +333,7 @@ and let `hot` lead to it with `"state_name": "warm"` and `"min_rollover_age": "1
 | `{"close": {}}`, `{"open": {}}` | Closes the index, which keeps its files and frees its memory, or opens it |
 
 - Each action is one step or more, and an index takes one step every `ism.job_interval_secs` (5 minutes by default).
-- A failed action is tried 3 more times, after 1, 2 and 4 minutes at the earliest (the wait since vNEXT).
+- A failed action is tried 3 more times, after 1, 2 and 4 minutes at the earliest (the wait since 30.2.0).
   `"retry": {"count": 5, "backoff": "constant", "delay": "10m"}` beside it makes that 5 times, 10 minutes apart; `linear` waits 10, 20, 30 minutes.
   `"timeout": "2h"` ends an action that takes longer, its waits included. `explain` shows the reason in `info.cause`.
 - A closed index has no document count and no size, so leave a state that closes it by age.
@@ -476,7 +476,7 @@ A state can also end by three more conditions:
 
 ### See what a policy did
 
-`explain` shows where an index is now. How it got there, and what happened to an index that is gone, is in the history (vNEXT): one document for each step.
+`explain` shows where an index is now. How it got there, and what happened to an index that is gone, is in the history (30.2.0): one document for each step.
 
 ```sh
 curl 'localhost:9200/.opendistro-ism-managed-index-history-*/_search?filter_path=hits.hits._source' \

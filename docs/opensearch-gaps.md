@@ -45,7 +45,7 @@ index policies, rollups and notifications. Done in 28.5.0 (ADR 0451, 0452): moni
 30.0.0 (ADR 0455, 0456): `X-Request-Id`, `logger.*`, `http.tracer.*`, and limits of template searches and of the status of snapshots. Done in
 30.1.0 (ADR 0457): the circuit breakers `in_flight_requests`, `fielddata` and `parent`. Done in
 30.1.0 (ADR 0458): 14 settings of how shards are spread over nodes (`cluster.routing.allocation.*`). Done in
-vNEXT (ADR 0459): monitors that ask with PPL, and their seven settings; eighteen settings under their old
+30.2.0 (ADR 0459): monitors that ask with PPL, and their seven settings; eighteen settings under their old
 names `opendistro.*` (ADR 0460); a history of what index policies did (ADR 0461), and
 their wait before they try again (ADR 0462). Still missing:
 

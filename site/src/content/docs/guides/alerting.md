@@ -185,7 +185,7 @@ curl -X POST localhost:9200/_plugins/_alerting/workflows -H 'Content-Type: appli
 
 ## Ask with PPL
 
-Which hosts had more than ten errors? In [PPL](../sql/) that is one line, and a monitor can ask it (vNEXT):
+Which hosts had more than ten errors? In [PPL](../sql/) that is one line, and a monitor can ask it (30.2.0):
 
 ```sh
 curl -X POST localhost:9200/_plugins/_alerting/monitors -H 'Content-Type: application/json' -d '{
@@ -218,7 +218,7 @@ curl -X POST localhost:9200/_plugins/_alerting/monitors -H 'Content-Type: applic
 - A monitor whose index or field is not there is refused when you save it.
 - The alert keeps the `query` and its rows as `query_results`. Past 3000 signs of rows, alerts and messages say that they were too large: let the query
   count or `fields` leave out what nobody reads.
-- A workflow cannot run such a monitor, and every node of a cluster has to run vNEXT or later.
+- A workflow cannot run such a monitor, and every node of a cluster has to run 30.2.0 or later.
 
 ## Conditions and messages
 
@@ -312,7 +312,7 @@ curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json'
 | `plugins.alerting.finding_history_retention_period` | `60d` | The same for findings |
 | `plugins.alerting.comments_history_retention_period` | `60d` | The same for comments |
 
-These are about [monitors that ask with PPL](#ask-with-ppl) (vNEXT):
+These are about [monitors that ask with PPL](#ask-with-ppl) (30.2.0):
 
 | Setting | Default | What it does |
 |---|---|---|
