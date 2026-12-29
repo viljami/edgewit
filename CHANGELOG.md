@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [33.0.1](https://github.com/viljami/edgewit/compare/v33.0.0...v33.0.1) - 2026-12-29
+
+### Changed
+
+- build the API reference only when it is asked for
+- searches share work
+
+### Fixed
+
+- a statement without any time ends at once
+
 ## [33.0.0](https://github.com/viljami/edgewit/compare/v32.0.0...v33.0.0) - 2026-12-29
 
 ### Added

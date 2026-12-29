@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 33.0.1
 ---
 
 [Searches are as fast as in 3.43 again](https://github.com/viljami/edgewit/issues/884), and faster over many fields: one over 40 indices with 500 fields each takes 1.3 ms instead of 5.8,
