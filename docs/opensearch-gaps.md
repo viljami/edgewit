@@ -51,7 +51,7 @@ their wait before they try again (ADR 0462). Done in
 30.3.0 (ADR 0463): the histories of alerting roll over, with ten settings and three more old names. Done in
 31.0.0 (ADR 0464): monitors that watch ten APIs of a cluster, and of other clusters; the counters of `_stats`, with all columns of
 `_cat/indices`, `_cat/shards` and `_cat/nodes` (ADR 0465). Done in 32.0.0: a limit of the number and speed of shard copies, while writes go on (ADR 0468), and read-only snapshot repositories with a limit of their speed (ADR 0469). Done in
-vNEXT (ADR 0471): no new indices while every disk is full, a time limit for SQL and PPL, a limit of parallel snapshots, and messages of the caller to a channel. Still missing:
+33.0.0 (ADR 0471): no new indices while every disk is full, a time limit for SQL and PPL, a limit of parallel snapshots, and messages of the caller to a channel. Still missing:
 
 | Missing | Note |
 |---|---|

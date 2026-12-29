@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [33.0.0](https://github.com/viljami/edgewit/compare/v32.0.0...v33.0.0) - 2026-12-29
+
+### Added
+
+- [**breaking**] limits that act by themselves, and updates through ingest pipelines
+
 ## [32.0.0](https://github.com/viljami/edgewit/compare/v31.0.0...v32.0.0) - 2026-12-29
 
 ### Added
