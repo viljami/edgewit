@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{
-    IndexShards, Metadata, awareness::Awareness, balancing::Balancing, disk::Thresholds,
-    drain::Drains, enable::Enable, filter::Filters, limit::PerNode, transient::Transient,
+    IndexShards, Metadata, awareness::Awareness, balancing::Balancing, copying::Limits,
+    disk::Thresholds, drain::Drains, enable::Enable, filter::Filters, limit::PerNode,
+    transient::Transient,
 };
 
 /// The first Edgewit version (major, minor) that applies [`MetadataDiff`]: until every member runs it, the manager
@@ -46,6 +47,8 @@ pub struct MetadataDiff {
     pub per_node: Option<PerNode>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balancing: Option<Balancing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copying: Option<Limits>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drains: Option<Drains>,
     /// All the transient settings, when one changed.
@@ -88,6 +91,7 @@ impl MetadataDiff {
             enable: (old.enable != new.enable).then_some(new.enable),
             per_node: (old.per_node != new.per_node).then_some(new.per_node),
             balancing: (old.balancing != new.balancing).then_some(new.balancing),
+            copying: (old.copying != new.copying).then_some(new.copying),
             drains: (old.drains != new.drains).then(|| new.drains.clone()),
             transient: (old.transient != new.transient).then(|| new.transient.clone()),
         }
@@ -144,6 +148,9 @@ impl MetadataDiff {
         }
         if let Some(balancing) = self.balancing {
             metadata.balancing = balancing;
+        }
+        if let Some(copying) = self.copying {
+            metadata.copying = copying;
         }
         if let Some(drains) = &self.drains {
             metadata.drains.clone_from(drains);

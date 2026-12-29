@@ -18,11 +18,12 @@ use axum::{
     http::{HeaderMap, Method, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use edgewit_core::{engine::Engine, store::CommitPoint};
+use edgewit_core::{engine::Engine, error::IndexError, store::CommitPoint};
 use serde::{Deserialize, Serialize};
 
 use super::{
     Cluster,
+    recovery::limits,
     replication::{REFRESH, ShardOf, block_on},
     route::Context,
 };
@@ -254,14 +255,16 @@ pub async fn commit(State(context): State<Arc<Context>>, Json(message): Json<Sha
 
 /// The transport endpoint of a part of a primary's segment file, as raw bytes.
 pub async fn file(State(context): State<Arc<Context>>, Json(part): Json<FilePart>) -> Response {
-    let engine = Arc::clone(&context.engine);
+    let (engine, cluster) = (Arc::clone(&context.engine), Arc::clone(&context.cluster));
     let bytes = tokio::task::spawn_blocking(move || {
-        engine.read_segment_file(
+        let bytes = engine.read_segment_file(
             (&part.uuid, part.shard),
             &part.name,
             part.offset,
             part.len.min(PART),
-        )
+        )?;
+        limits::wait_to_send_segments(&cluster.recoveries, &cluster.settings, bytes.len());
+        Ok::<_, IndexError>(bytes)
     })
     .await;
     match bytes {

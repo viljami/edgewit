@@ -16,6 +16,7 @@ use edgewit_cluster::{
     state::{
         IndexShards,
         balancing::Balancing,
+        copying,
         diff::{self, MetadataDiff},
         disk::Thresholds,
         drain::{self, Drains},
@@ -142,6 +143,7 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
             .and_then(|limit| limit.parse().ok())
             .map_or_else(PerNode::default, PerNode),
         balancing: Balancing::from_settings(|name| node.settings.get(name)),
+        copying: copying::Limits::from_settings(|name| node.settings.get(name)),
         drains: node.deployments.drains(),
         transient: Transient::of(node.settings.transient()),
     })
@@ -175,6 +177,9 @@ pub async fn publish(cluster: &Cluster, engine: &Engine, node: &Node) -> Result<
     }
     if !state.has_balancing() {
         metadata.balancing = Balancing::default();
+    }
+    if !state.all_have(copying::SINCE) {
+        metadata.copying = copying::Limits::default();
     }
     if !state.all_have(drain::SINCE) {
         metadata.drains = Drains::default();

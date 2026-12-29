@@ -129,6 +129,9 @@ pub struct Metadata {
     /// How the copies are spread over the nodes (ADR 0458).
     #[serde(default, skip_serializing_if = "balancing::Balancing::is_default")]
     pub balancing: balancing::Balancing,
+    /// How many copies may be on their way at once.
+    #[serde(default, skip_serializing_if = "copying::Limits::is_default")]
+    pub copying: copying::Limits,
     /// The nodes that deployments drain (ADR 0405).
     #[serde(default, skip_serializing_if = "drain::Drains::is_empty")]
     pub drains: drain::Drains,
@@ -477,6 +480,7 @@ pub mod allocation;
 pub mod awareness;
 pub mod balancing;
 mod copies;
+pub mod copying;
 pub mod diff;
 pub mod disk;
 pub mod drain;
