@@ -4,7 +4,16 @@ use super::*;
 
 /// A forest that learnt `rows`.
 fn learnt(rows: &[[f32; 2]]) -> Forest {
-    let mut forest = Forest::new((2, 2), 0.001, 1.0, 0, 7);
+    let mut forest = Forest::new(&Plan {
+        size: 2,
+        step: 2,
+        trees: 50,
+        sample: 256,
+        decay: 0.001,
+        first: 1.0,
+        ready_after: 0,
+        seed: 7,
+    });
     for row in rows {
         forest.update(row, false);
     }

@@ -41,6 +41,7 @@ fn detector(set_up: &str) -> Detector {
         },
         ignored,
         seed: set_up[3].parse().unwrap(),
+        ..Settings::new(width, 1)
     })
 }
 
