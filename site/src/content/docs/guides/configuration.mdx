@@ -91,6 +91,7 @@ edgewit --config edgewit.toml
 | `limits.max_concurrent_streams` | `EDGEWIT_LIMITS__MAX_CONCURRENT_STREAMS` | `100` | Requests in flight on one HTTP/2 connection. HTTP/2 connections are also pinged every 30 s and closed when a ping goes unanswered for 20 s |
 | `limits.max_connections` | `EDGEWIT_LIMITS__MAX_CONNECTIONS` | `1024` | Connections open at once, on the API and on the cluster transport each. Further clients wait until one closes. An idle HTTP/1 keep-alive connection is closed after 30 s |
 | `indexing_pressure.memory.limit` | `EDGEWIT_INDEXING_PRESSURE__MEMORY__LIMIT` or `indexing_pressure.memory.limit` | `10%` | The body bytes of document writes in flight, as a share of the node's memory or a size; further writes get a 429 |
+| `indices.requests.cache.size` | `EDGEWIT_INDICES__REQUESTS__CACHE__SIZE` or `indices.requests.cache.size` | `1%` | What the [request cache](../aggregations/#the-same-question-again) may hold, as a share of the node's memory or a size (vNEXT) |
 | `thread_pool.search.size` | `EDGEWIT_THREAD_POOL__SEARCH__SIZE` or `thread_pool.search.size` | one and a half per core, plus one | Searches that run at once |
 | `thread_pool.search.queue_size` | `EDGEWIT_THREAD_POOL__SEARCH__QUEUE_SIZE` or `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn; further ones get a 429. A negative number is no limit |
 | `log.level` | `EDGEWIT_LOG__LEVEL` | `info` | `error`, `warn`, `info`, `debug` or `trace` |
@@ -136,7 +137,7 @@ edgewit --config edgewit.toml
 - **OpenSearch's variables work too,** so the `environment:` block of an OpenSearch compose file carries over:
   `cluster.name`, `node.name`, `node.roles`, `node.attr.<name>`, `discovery.type`, `discovery.seed_hosts`,
   `cluster.initial_cluster_manager_nodes` (and its old name `cluster.initial_master_nodes`), `transport.port`,
-  `transport.host`, `transport.publish_host`, `path.repo`, `path.analysis`, `ingest.geoip.database_path`, `indexing_pressure.memory.limit`, `thread_pool.search.*` and
+  `transport.host`, `transport.publish_host`, `path.repo`, `path.analysis`, `ingest.geoip.database_path`, `indexing_pressure.memory.limit`, `indices.requests.cache.size`, `thread_pool.search.*` and
   the [`plugins.security.*` settings](../users-and-roles/#settings) of audit logs and field masking. An `EDGEWIT_*`
   variable for the same key wins. The `encryption.*` keys can be written with dots as well (since 10.0.0; before, such a variable
   did nothing, and the files stayed readable).
@@ -212,7 +213,7 @@ the ones in force.
 
 `codec`, `translog.durability`, `translog.sync_interval`, `priority` and
 `append_only.enabled: false` are accepted, checked and shown, and change nothing: templates written for OpenSearch
-apply as they are. So are the 62 settings that tune how OpenSearch stores, merges, caches and recovers its files, such as
+apply as they are. So are the 61 settings that tune how OpenSearch stores, merges, caches and recovers its files, such as
 `gc_deletes`, `merge.policy.max_merged_segment`, `store.preload` and `translog.flush_threshold_size` (20.1.0). Any other
 setting is refused with OpenSearch's `settings_exception`.
 
@@ -363,6 +364,10 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `search.query.max_query_string_length` | `32000` | The longest `query_string` and `q`, in characters; `….max_query_string_length_monitor_only` logs a longer one and runs it (28.0.0) |
 | `search.query.max_query_nesting_depth` | `200` | How deep brackets in one may nest, at most 400 (28.0.0) |
 | `search.max_open_scroll_context`, `search.max_open_pit_context` | `500`, `300` | How many scrolls and points in time are open at once (28.0.0) |
+| `indices.requests.cache.enabled` | `true` | Whether [answers are kept](../aggregations/#the-same-question-again) for the same request (vNEXT) |
+| `reindex.remote.retry.max_count` | `15` | How often a copy from another cluster [asks again](../moving-from-opensearch/) for a batch while that cluster is busy, fails or is away: 1 to 100 (vNEXT) |
+| `reindex.remote.retry.initial_backoff` | `500ms` | The first pause before it asks again, `50ms` to `5000ms`; each later one is longer (vNEXT) |
+| `indices.requests.cache.maximum_cacheable_size` | `0` | Answers with up to this many hits are kept without `request_cache=true`, at most 10,000 (vNEXT) |
 | `search.max_keep_alive`, `point_in_time.max_keep_alive` | `24h` | How long they may be kept (28.0.0); neither can be below `search.default_keep_alive`, `5m` |
 | `cluster.search.request.slowlog.level`, `….threshold.*` | `TRACE`, `-1` (none) | Which [requests are logged as slow](#find-slow-searches-and-writes) (28.0.0) |
 | `cluster.default_number_of_replicas` | `1` | The replicas of a new index that does not say how many it wants (28.0.0) |

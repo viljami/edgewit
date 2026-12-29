@@ -368,3 +368,31 @@ compares with part of the index, such as last week's documents.
 
 `diversified_sampler` takes one document of each value of a `field`, or `max_docs_per_value` of them, so that one busy
 writer does not fill the sample.
+
+## The same question again
+
+A dashboard sends the same aggregations each time somebody opens it. Each shard keeps what it found for them, and gives it again while it has the same
+documents to show (vNEXT). After one of the bodies above was sent twice, `_stats` says:
+
+```bash
+curl 'localhost:9200/visits/_stats/request_cache?filter_path=_all.primaries'
+```
+
+```json
+{"_all": {"primaries": {"request_cache": {"evictions": 0, "hit_count": 1, "memory_size_in_bytes": 1748, "miss_count": 1}}}}
+```
+
+| A request | is kept |
+|---|---|
+| `_count`, or a search with `"size": 0` | yes |
+| a search with hits | with `?request_cache=true` |
+| `?request_cache=false` | no |
+| one with `now` or an unseeded `random_score` | no; `now/d` counts as `now` |
+| one from a user whose roles hide documents or fields | no |
+
+A refresh that shows a new document ends an answer, so an index that takes writes every second gains little, and last week's index much. For a time
+range that ends now, send the hour or the minute as a date instead of `now`: everybody who opens the dashboard in that minute asks the same.
+
+`"index.requests.cache.enable": false` turns it off for an index, and `indices.requests.cache.enabled` for the cluster. The answers of a node have 1% of its
+memory ([`indices.requests.cache.size`](../configuration/)); the one that nobody asked for the longest goes first.
+`POST /visits/_cache/clear` empties it.

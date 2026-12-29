@@ -143,7 +143,8 @@ curl 'localhost:9200/shop/_stats/search,merge?level=shards'
 | `merges.total_time` | what writing costs after the write |
 | `translog.operations` in `_stats` | writes that a restart would replay |
 
-The caches that Edgewit does not have, `query_cache` and `request_cache`, are always zero.
+`request_cache.hit_count` beside `request_cache.miss_count` says how often the [request cache](../aggregations/#the-same-question-again)
+had the answer. `query_cache`, which Edgewit does not have, is always zero.
 
 ## Questions they answer
 
