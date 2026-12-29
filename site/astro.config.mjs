@@ -171,6 +171,7 @@ export default defineConfig({
 						{ label: 'Upgrading to 27.0', slug: 'project/upgrading-to-27' },
 						{ label: 'Upgrading to 30.0', slug: 'project/upgrading-to-30' },
 						{ label: 'Upgrading to 31.0', slug: 'project/upgrading-to-31' },
+						{ label: 'Upgrading to 32.0', slug: 'project/upgrading-to-32' },
 						{ label: 'Upgrading to 29.0', slug: 'project/upgrading-to-29' },
 						{ label: 'Upgrading to 28.0', slug: 'project/upgrading-to-28' },
 						{ label: 'Support and security', slug: 'project/support' },

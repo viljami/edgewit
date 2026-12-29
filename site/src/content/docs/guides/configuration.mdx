@@ -449,10 +449,11 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `plugins.flow_framework.enabled` | `true` | Whether [templates set things up](../set-up-in-one-go/) (25.12.0) |
 | `plugins.flow_framework.max_workflows` | `1000` | How many templates there can be, at most 10000 (25.12.0) |
 | `plugins.flow_framework.max_workflow_steps` | `50` | How many steps each may have, at most 500 (25.12.0) |
+| `cluster.routing.allocation.node_concurrent_recoveries` | `2` | How many large shards a node [sends and takes at once](../clustering/#copies-that-spare-the-cluster); `….node_concurrent_outgoing_recoveries` and `….node_concurrent_incoming_recoveries` set one of the two (vNEXT) |
+| `indices.recovery.max_bytes_per_sec` | `40mb` | How much of them a node sends in a second; `-1` for no limit (vNEXT) |
 | `cluster.remote.<alias>.*` | none | Remote clusters for [cross-cluster search and replication](../remote-clusters/) |
 
-Any other setting is refused with a 400. So is `indices.recovery.max_bytes_per_sec`: a shard's writes wait while its
-last changes are copied to another node, so a slower copy would make them wait longer.
+Any other setting is refused with a 400.
 
 `GET /_cluster/settings/_describe` tells the default and the limits of settings, by name or by prefix (25.11.0):
 

@@ -49,6 +49,33 @@ A cluster that [keeps its shards in object storage](../clustering/#keep-shards-i
 repositories too (7.13.0). They hold the latest state of each index, not its past: a deleted document or index is gone
 there as well, so take snapshots too.
 
+### How fast, and in what sizes
+
+These are settings of every type of repository (vNEXT). To change one, register the repository again with all its settings.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `max_snapshot_bytes_per_sec` | `40mb` | What each node writes in a second; `0` for no limit |
+| `max_restore_bytes_per_sec` | `0` | What a restore reads in a second |
+| `chunk_size` | 8 MB | The most a file of documents holds, unless one document is larger |
+| `readonly` | `false` | [Nothing is written into the repository](#share-a-repository-between-clusters) |
+
+A limit slows down only the snapshot. Writes to the indices go on.
+
+### Share a repository between clusters
+
+One cluster takes the snapshots, and another restores them, for example to try a new version with real data. Register the
+repository as read-only in the second one (vNEXT):
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_snapshot/production \
+  -H 'content-type: application/json' \
+  -d '{"type": "s3", "settings": {"bucket": "edgewit-backups", "region": "eu-north-1", "readonly": true}}'
+```
+
+It lists, searches and restores the snapshots there. To take, clone or delete one is an error, for a policy too:
+`[production] cannot delete snapshot from a readonly repository`.
+
 To encrypt what goes into a repository, see [Encrypt snapshots](../encryption/#encrypt-snapshots) (8.2.0).
 
 ## Take and restore a snapshot

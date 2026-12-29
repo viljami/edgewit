@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "30.3.0"
+    "version": "31.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -12864,6 +12864,67 @@
           }
         },
         "summary": "Handles `POST /_remotestore/_restore`."
+      }
+    },
+    "/_remotestore/metadata/{index}": {
+      "get": {
+        "description": "# Errors\n\n400 for a parameter or a closed index, 404 for a missing index.",
+        "operationId": "index",
+        "parameters": [
+          {
+            "description": "An index, an alias or a `*` pattern.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "What the repositories hold of each shard."
+          }
+        },
+        "summary": "Handles `GET /_remotestore/metadata/{index}`."
+      }
+    },
+    "/_remotestore/metadata/{index}/{shard}": {
+      "get": {
+        "description": "# Errors\n\nAs [`index`], and 400 for a shard that is no number.",
+        "operationId": "shard",
+        "parameters": [
+          {
+            "description": "An index, an alias or a `*` pattern.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A shard number.",
+            "in": "path",
+            "name": "shard",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "What the repositories hold of the shard."
+          }
+        },
+        "summary": "Handles `GET /_remotestore/metadata/{index}/{shard}`."
       }
     },
     "/_remotestore/stats/{index}": {

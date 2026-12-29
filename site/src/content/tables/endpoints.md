@@ -51,6 +51,8 @@
 
 | `POST /_remotestore/_restore`, `GET /_remotestore/stats/{index}[/{shard}]` | [Shards kept in object storage](../../guides/clustering/#keep-shards-in-object-storage): bring back those of a lost node, with `restore_all_shards`; uploads and downloads of each primary, with `local` (7.13.0) |
 
+| `GET /_remotestore/metadata/{index}[/{shard}]` | [What the repository holds](../../guides/clustering/#keep-shards-in-object-storage) of each shard, also when its node is lost (vNEXT) |
+
 | `GET /_resolve/index/{name}` | The indices and aliases a list of names and patterns resolves to |
 
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
