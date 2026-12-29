@@ -13,7 +13,7 @@ fn flags_set_targets_and_limits() {
     assert_eq!(options.data, "d.json");
     assert_eq!(options.docs, Some(1000));
     assert_eq!(options.clients, 2);
-    assert_eq!(options.targets[0].url, "http://e:1");
+    assert_eq!(options.targets[0].url(), "http://e:1");
     assert_eq!(options.targets[0].container.as_deref(), Some("ew"));
     assert_eq!(options.targets[1].container.as_deref(), Some("os"));
 }
@@ -61,26 +61,28 @@ fn quickwit_is_a_third_target() {
     ))
     .unwrap();
     assert_eq!(parsed.targets.len(), 3);
-    assert_eq!(parsed.targets[2].url, "http://q:7280");
+    assert_eq!(parsed.targets[2].url(), "http://q:7280");
     assert_eq!(parsed.targets[2].container.as_deref(), Some("qw"));
     let parsed = options(&args("--data d.json --quickwit none")).unwrap();
     assert_eq!(parsed.targets.len(), 2);
 }
 
 #[test]
-fn rate_limited_items_go_again_and_other_failures_stop() {
-    let batch = || vec!["a".to_owned(), "b".to_owned()];
-    assert!(
-        rate_limited(r#"{"errors":false,"items":[]}"#, batch())
-            .unwrap()
-            .is_empty()
-    );
-    let answer =
-        r#"{"errors": true, "items": [{"index": {"status": 201}}, {"index": {"status": 429}}]}"#;
-    assert_eq!(rate_limited(answer, batch()).unwrap(), ["b"]);
-    let answer =
-        r#"{"errors": true, "items": [{"index": {"status": 400}}, {"index": {"status": 429}}]}"#;
-    assert!(rate_limited(answer, batch()).is_err());
-    assert!(rate_limited(r#"{"errors": true, "items": []}"#, batch()).is_err());
-    assert!(rate_limited("nope", batch()).is_err());
+fn a_cluster_is_a_list_of_nodes_with_shards_and_replicas() {
+    let parsed = options(&args(
+        "--data d.json --grow-to 5000 --shards 12 --replicas 1 --edgewit http://a:1,http://b:2",
+    ))
+    .unwrap();
+    assert_eq!(parsed.targets[0].nodes, ["http://a:1", "http://b:2"]);
+    assert_eq!(parsed.grow_to, Some(5000));
+    assert_eq!((parsed.layout.shards, parsed.layout.replicas), (12, 1));
+    assert!(options(&args("--data d.json --grow-to 0")).is_err());
+    assert!(options(&args("--data d.json --shards 0")).is_err());
+}
+
+#[test]
+fn the_store_size_counts_every_copy() {
+    let stats = r#"{"_all":{"primaries":{"store":{"size_in_bytes":5}},"total":{"store":{"size_in_bytes":10}}}}"#;
+    assert_eq!(store_size(stats), Some(10));
+    assert_eq!(store_size("{}"), None);
 }

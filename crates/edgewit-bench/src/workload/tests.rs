@@ -18,3 +18,23 @@ fn searches_have_unique_names_and_object_bodies() {
     assert_eq!(names.len(), searches.len());
     assert!(searches.iter().all(|search| search.body.is_object()));
 }
+
+#[test]
+fn the_index_has_the_layout_asked_for() {
+    let settings = |layout| {
+        let body: Value = serde_json::from_str(&index_body(layout)).unwrap();
+        body["settings"].clone()
+    };
+    assert_eq!(
+        settings(Layout::default()),
+        json!({"number_of_shards": 1, "number_of_replicas": 0})
+    );
+    let layout = Layout {
+        shards: 12,
+        replicas: 2,
+    };
+    assert_eq!(
+        settings(layout),
+        json!({"number_of_shards": 12, "number_of_replicas": 2})
+    );
+}
