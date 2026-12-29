@@ -387,7 +387,7 @@ fn a_transition_that_failed_is_tried_again() {
         let managed = case.managed();
         assert_eq!(
             (managed.consumed_retries, managed.failed),
-            (tries, tries == 4)
+            (tries.min(3), tries == 4)
         );
     }
     retry(&case, None);

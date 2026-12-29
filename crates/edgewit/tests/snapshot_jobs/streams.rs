@@ -76,7 +76,7 @@ async fn a_policy_rolls_a_stream_over_and_deletes_its_old_backing_indices() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_policy_cannot_delete_the_index_that_takes_the_writes() {
     let node = managed(json!([
-        {"name": "first", "actions": [{"retry": {"count": 1}, "delete": {}}]},
+        {"name": "first", "actions": [{"retry": {"count": 1, "delay": "1s"}, "delete": {}}]},
     ]))
     .await;
 

@@ -173,9 +173,11 @@ async fn a_message_reaches_an_address_of_the_policy() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_message_reaches_a_channel() {
     let (url, mut heard) = listener().await;
-    let node = managed(json!({"retry": {"count": 1}, "notification": {
-        "channel": {"id": "c"}, "message_template": {"source": "{{ctx.index}}"}
-    }}))
+    let node = managed(
+        json!({"retry": {"count": 1, "delay": "1s"}, "notification": {
+            "channel": {"id": "c"}, "message_template": {"source": "{{ctx.index}}"}
+        }}),
+    )
     .await;
     tick(&node, NOW + 1000).await;
     let explained = explain(&node).await;

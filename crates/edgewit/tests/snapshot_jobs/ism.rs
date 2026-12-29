@@ -46,7 +46,7 @@ async fn managed(node: &Node, repository: &str, retries: u64) {
             "description": "snapshot, then done",
             "default_state": "backup",
             "states": [{"name": "backup", "actions": [{
-                "retry": {"count": retries},
+                "retry": {"count": retries, "delay": "1s"},
                 "snapshot": {"repository": repository, "snapshot": "{{ctx.index}}-bak"}
             }]}]
         }}))

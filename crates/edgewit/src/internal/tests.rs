@@ -51,6 +51,9 @@ fn a_search_that_reads_more_than_its_indices(#[case] search: Value, #[case] does
 #[case::of_no_shard(
     json!({"error": {"reason": "all shards failed", "root_cause": []}}), Some("all shards failed")
 )]
+#[case::of_a_query_that_cannot_be_read(
+    json!({"error": {"reason": "Invalid Query", "details": "[foo] is not a valid term"}}), Some("[foo] is not a valid term")
+)]
 #[case::none(json!({"error": "x"}), None)]
 fn a_failed_request_says_why(#[case] answer: Value, #[case] reason: Option<&str>) {
     assert_eq!(reason_of(&answer), reason);

@@ -313,7 +313,7 @@ fn a_step_keeps_the_time_when_it_started_until_it_is_completed() {
     explained(&case, "rollup_metadata", &json!({"status": "started"}));
     case.run();
     let wait = started();
-    assert_eq!(wait, attempt + 2000);
+    assert_eq!(wait, case.now.get());
     explained(&case, "rollup_metadata", &json!({"status": "finished"}));
     assert_eq!(case.run()[1], "completed");
     assert_eq!(started(), wait);

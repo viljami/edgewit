@@ -213,7 +213,7 @@ async fn a_blocked_action_is_tried_again_and_then_fails(
     #[case] name: &str,
     #[case] message: &str,
 ) {
-    action["retry"] = json!({"count": 1});
+    action["retry"] = json!({"count": 1, "delay": "1s"});
     let node = managed(state(&json!([action]))).await;
     change(&node, json!({"index.blocks.read_only": true})).await;
 
@@ -224,7 +224,7 @@ async fn a_blocked_action_is_tried_again_and_then_fails(
             explained["info"]["cause"],
             "index [logs] blocked by: [FORBIDDEN/5/index read-only (api)];"
         );
-        assert_eq!(explained["action"]["consumed_retries"], seconds);
+        assert_eq!(explained["action"]["consumed_retries"], 1);
         assert_eq!(explained["action"]["failed"], failed, "{explained}");
     }
 }
@@ -325,7 +325,7 @@ async fn a_force_merge_of_a_closed_index_fails_with_the_reason() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_action_past_its_timeout_fails_the_policy() {
     let node = managed(state(
-        &json!([{"timeout": "1m", "retry": {"count": 9}, "close": {}}]),
+        &json!([{"timeout": "1m", "retry": {"count": 9, "delay": "0ms"}, "close": {}}]),
     ))
     .await;
     change(&node, json!({"index.blocks.read_only": true})).await;

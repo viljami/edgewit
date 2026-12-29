@@ -8,7 +8,7 @@ use super::*;
 use crate::{
     alias::Alias,
     data_stream::Backing,
-    ism::{calls::Refused, notification::Target},
+    ism::{calls::Refused, history::History, notification::Target},
     settings::{Level, Update},
 };
 
@@ -22,6 +22,8 @@ pub(in crate::ism) struct Case {
     pub answers: RefCell<Vec<Result<Value, Refused>>>,
     /// What was asked: the user, the request or address, and the body or text.
     pub asked: RefCell<Vec<Value>>,
+    /// What the history got.
+    pub history: RefCell<Vec<Value>>,
     _dir: TempDir,
 }
 
@@ -51,6 +53,14 @@ impl Channels for Case {
         self.asked.borrow_mut().push(json!([title, to, text]));
         let answer = self.answers.borrow_mut().remove(0);
         answer.map(|_| ()).map_err(|refused| refused.reason)
+    }
+}
+
+impl History for Case {
+    fn keep(&self, steps: &[Value]) -> Result<(), String> {
+        assert!(!steps.is_empty(), "nothing to keep");
+        self.history.borrow_mut().extend_from_slice(steps);
+        Ok(())
     }
 }
 
@@ -112,6 +122,7 @@ pub(in crate::ism) fn under(parts: &Value, prepare: impl FnOnce(&mut IndexMeta))
         merges: RefCell::default(),
         answers: RefCell::default(),
         asked: RefCell::default(),
+        history: RefCell::default(),
         _dir: dir,
     };
     let loaded = case.run();
@@ -136,9 +147,16 @@ pub(in crate::ism) fn writes(index: &mut IndexMeta) {
 }
 
 impl Case {
-    /// Runs ISM a second later: the step, its status and the message, without the name of the index.
+    /// Runs ISM a second later, or once a step that failed may be tried again: the step, its status and the message,
+    /// without the name of the index.
     pub fn run(&self) -> [String; 3] {
-        self.now.set(self.now.get() + 1000);
+        let tries = self.managed().consumed_retries;
+        self.run_after(if tries > 0 { 1000 << 9 } else { 1000 })
+    }
+
+    /// Runs ISM so many milliseconds later: as [`Self::run`].
+    pub fn run_after(&self, millis: i64) -> [String; 3] {
+        self.now.set(self.now.get() + millis);
         assert_eq!(run_all(&self.engine, self.now.get(), self), [""; 0]);
         let managed = self.managed();
         let (step, status) = managed
@@ -210,7 +228,7 @@ fn a_failed_action_is_tried_again_as_often_as_it_may() {
     let case = case(&action, without_changes);
     let text = "Failed to set number_of_replicas to 2";
     let failed = ["attempt_set_replica_count", "failed", text].map(str::to_owned);
-    for (consumed, over) in [(1, false), (2, true), (2, true)] {
+    for (consumed, over) in [(1, false), (1, true), (1, true)] {
         assert_eq!(case.run(), failed);
         let managed = case.managed();
         let action = managed.action.expect("an action").failed;
@@ -344,4 +362,43 @@ fn a_block_on_deleting_the_index_is_an_error_of_the_run() {
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("blocked by"), "{errors:?}");
     assert_eq!(blocked.managed().step, before.step);
+}
+
+/// The minutes from one try to the next, as OpenSearch counts them.
+#[rstest]
+#[case::by_default(json!({"count": 3}), [1, 2, 4])]
+#[case::exponential(json!({"count": 3, "backoff": "exponential", "delay": "2m"}), [2, 4, 8])]
+#[case::linear(json!({"count": 3, "backoff": "linear", "delay": "2m"}), [2, 4, 6])]
+#[case::constant(json!({"count": 3, "backoff": "constant", "delay": "2m"}), [2, 2, 2])]
+fn a_failed_action_waits_for_its_next_try(#[case] retry: Value, #[case] minutes: [i64; 3]) {
+    let action = json!([{"replica_count": {"number_of_replicas": 2}, "retry": retry}]);
+    let case = case(&action, without_changes);
+    case.run_after(1000);
+    for (tries, minutes) in (1..).zip(minutes) {
+        let millis = minutes * 60_000;
+        case.run_after(millis - 1);
+        let waiting = case.managed();
+        assert_eq!((waiting.consumed_retries, waiting.failed), (tries, false));
+        assert_eq!(waiting.last_retry_time, Some(case.now.get() - millis + 1));
+        case.run_after(1);
+        let tried = case.managed();
+        let expected = ((tries + 1).min(3), tries == 3);
+        assert_eq!((tried.consumed_retries, tried.failed), expected);
+    }
+}
+
+#[test]
+fn only_what_changed_goes_into_the_history() {
+    let case = case(&json!([{"close": {}}]), |_| {});
+    for _ in 0..4 {
+        case.run();
+    }
+    let steps = case.history.borrow();
+    let shown = steps.iter().map(|step| {
+        let step = &step["managed_index_meta_data"];
+        let name = step["step"]["name"].as_str().unwrap_or_default();
+        (name, step["policy_completed"] == true)
+    });
+    let shown: Vec<_> = shown.collect();
+    assert_eq!(shown, [("", false), ("attempt_close", false), ("", true)]);
 }

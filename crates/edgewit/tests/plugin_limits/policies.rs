@@ -19,8 +19,14 @@ fn policy(actions: &[Value], patterns: &[&str]) -> Value {
     }})
 }
 
-/// One ISM run at `now`.
-async fn tick(app: &App, now: i64) {
+/// One ISM run at `now`, in which no step fails.
+pub async fn tick(app: &App, now: i64) {
+    let failures = run(app, now).await;
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+/// One ISM run at `now`: what failed.
+pub async fn run(app: &App, now: i64) -> Vec<String> {
     let (engine, node, api) = (
         Arc::clone(&app.engine),
         Arc::clone(&app.node),
@@ -31,8 +37,7 @@ async fn tick(app: &App, now: i64) {
         let storage = || Ok(vec![edgewit::sm_jobs::local_storage(&engine, &data)]);
         edgewit::sm_jobs::ism_tick(&engine, &node, &api, &Arc::default(), &storage, now)
     };
-    let failures = tokio::task::spawn_blocking(run).await.expect("a run");
-    assert!(failures.is_empty(), "{failures:?}");
+    tokio::task::spawn_blocking(run).await.expect("a run")
 }
 
 async fn explain(app: &App, index: &str) -> Value {
