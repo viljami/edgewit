@@ -56,6 +56,7 @@ mod metrics;
 mod ml;
 mod ml_limits;
 mod ml_uploads;
+mod named_nodes;
 mod narrowing;
 mod neural_stats;
 mod next_copy;

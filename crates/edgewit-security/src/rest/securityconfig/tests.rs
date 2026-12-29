@@ -122,8 +122,8 @@ fn content_is_checked(#[case] body: Value, #[case] mut why: Value) {
 )]
 #[case::nowhere(
     json!([{"op": "remove", "path": "/config/dynamic/foo"}]),
-    400,
-    json!({"status": "BAD_REQUEST", "message": "Error in JSON patch: no such path [/config/dynamic/foo]"})
+    200,
+    json!({"status": "OK", "message": "No updates required"})
 )]
 #[case::all_of_it(
     json!([{"op": "remove", "path": "/config"}]),

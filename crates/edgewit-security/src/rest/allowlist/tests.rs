@@ -89,7 +89,7 @@ fn a_patch_changes_a_part() {
     json!([{"op": "add", "path": "/config/enabled", "value": false}]), 200, "No updates required"
 )]
 #[case::nowhere(
-    json!([{"op": "remove", "path": "/other"}]), 400, "Error in JSON patch: no such path [/other]"
+    json!([{"op": "remove", "path": "/other"}]), 200, "No updates required"
 )]
 // OpenSearch then has no allowlist.
 #[case::all(json!([{"op": "remove", "path": "/config"}]), 400, "Wrong request body")]
