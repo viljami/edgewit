@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 746,
+	"served": 752,
 	"areas": [
 		{
 			"area": "core",
@@ -212,18 +212,12 @@
 		{
 			"area": "security",
 			"total": 88,
-			"served": 77,
+			"served": 83,
 			"missing": [
 				"GET /_plugins/_security/api/cache",
 				"POST /_plugins/_security/api/cache",
 				"PUT /_plugins/_security/api/cache",
 				"POST /_plugins/_security/api/migrate",
-				"GET /_plugins/_security/api/nodesdn",
-				"PATCH /_plugins/_security/api/nodesdn",
-				"DELETE /_plugins/_security/api/nodesdn/{cluster_name}",
-				"GET /_plugins/_security/api/nodesdn/{cluster_name}",
-				"PATCH /_plugins/_security/api/nodesdn/{cluster_name}",
-				"PUT /_plugins/_security/api/nodesdn/{cluster_name}",
 				"GET /_plugins/_security/api/validate"
 			]
 		},

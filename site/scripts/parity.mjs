@@ -107,7 +107,7 @@ const password = `Aa1-${randomUUID()}`;
 // Some requests need a permission that `all_access` leaves out, and that only files give.
 const configDir = join(dataDir, 'security');
 mkdirSync(configDir);
-const roles = { keeper: { cluster_permissions: ['restapi:admin/allowlist', 'restapi:admin/config/update'] } };
+const roles = { keeper: { cluster_permissions: ['restapi:admin/allowlist', 'restapi:admin/config/update', 'restapi:admin/nodesdn'] } };
 const mappings = { keeper: { users: ['admin'] }, all_access: { backend_roles: ['admin'] } };
 for (const [file, type, entries] of [
 	['roles.yml', 'roles', roles],
@@ -118,6 +118,8 @@ for (const [file, type, entries] of [
 const child = spawn(server, {
 	env: {
 		EDGEWIT_SECURITY__CONFIG_DIR: configDir,
+		// OpenSearch answers `api/nodesdn` only with it as well.
+		EDGEWIT_SECURITY__NODES_DN_DYNAMIC_CONFIG_ENABLED: 'true',
 		EDGEWIT_DATA_DIR: dataDir,
 		EDGEWIT_BIND: `127.0.0.1:${port}`,
 		EDGEWIT_LOG__LEVEL: 'error',
