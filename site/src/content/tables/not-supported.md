@@ -31,7 +31,7 @@
 
 | SQL and PPL | Window frames (`ROWS BETWEEN`), `NTILE`, `LAG` and `LEAD`, which OpenSearch's SQL does not have either; search terms after PPL's `source=`; [PPL's commands that train models](../../guides/ppl/#what-does-not-work-yet), `ml`, `kmeans` and `ad`; an explanation of a `JOIN`, a subquery, a window function, a PPL query with a second search, `SHOW` or `DESCRIBE`; making data sources; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than [these](../../guides/sql/#limits-and-defaults) |
 
-| Security | Revocation lists of client certificates; `api/nodesdn`; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
+| Security | Revocation lists of client certificates; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
 
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 

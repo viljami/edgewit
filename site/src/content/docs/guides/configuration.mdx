@@ -113,6 +113,8 @@ edgewit --config edgewit.toml
 | `cluster.initial_cluster_manager_nodes` | the same pattern | empty | The `node.name`s that bootstrap a new cluster |
 | `transport.port`, `transport.host`, `transport.publish_host` | the same pattern | `9300`, the host of `bind`, found from the seed hosts | Where other nodes reach this one |
 | `transport.tls.cert_file`, `transport.tls.key_file`, `transport.tls.ca_file` | `EDGEWIT_TRANSPORT__TLS__CERT_FILE`, … | unset | Mutual TLS between nodes; all three or none |
+| `security.nodes_dn` | `EDGEWIT_SECURITY__NODES_DN` or `plugins.security.nodes_dn` | none: any certificate of the authority | The [nodes that may join](../clustering/#name-the-nodes), by the names in their certificates, separated by `;` in the variable (vNEXT) |
+| `security.nodes_dn_dynamic_config_enabled` | `EDGEWIT_SECURITY__NODES_DN_DYNAMIC_CONFIG_ENABLED` or `plugins.security.nodes_dn_dynamic_config_enabled` | `false` | Whether the REST API may add nodes (vNEXT) |
 | `ingest.geoip.database_path` | `EDGEWIT_INGEST__GEOIP__DATABASE_PATH` or `ingest.geoip.database_path` | `<data_dir>/ingest-geoip` | Directory of the [`geoip` processor](../ingestion/#places-of-ip-addresses)'s MaxMind databases |
 | `path.analysis` | `EDGEWIT_PATH__ANALYSIS` or `path.analysis` | `<data_dir>/analysis` | Directory of the files that analyzers read: [lists of words and rules](../custom-analyzers/#words-from-files), and [Hunspell dictionaries](../custom-analyzers/#dictionaries) in `hunspell/<locale>/` (19.8.0) |
 | `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories `fs` snapshot repositories may live in; none until set |

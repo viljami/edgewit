@@ -182,6 +182,7 @@ those of the monitor or channel, `exact` for the same ones.
 | `GET`, `POST /_plugins/_security/api/apitokens`, `DELETE …/apitokens/{id}` | [API keys](#api-keys) |
 | `GET`, `PATCH /_plugins/_security/api/audit`, `PUT …/audit/config` | What the [audit log](../audit-logs/) records |
 | `GET`, `PUT`, `PATCH /_plugins/_security/api/allowlist` | [The only requests that are answered](#answer-only-some-requests) |
+| `GET`, `PATCH /_plugins/_security/api/nodesdn`, `GET`, `PUT`, `PATCH`, `DELETE …/nodesdn/{name}` | [The nodes that may join a cluster](../clustering/#name-the-nodes) |
 | `GET /_plugins/_security/api/permissionsinfo` | Which of these endpoints you may use |
 | `GET /_plugins/_security/dashboardsinfo`, `GET`, `PUT …/api/tenancy/config` | The [multitenancy settings](#dashboards-tenants), as Dashboards reads and changes them |
 | `GET`, `PATCH /_plugins/_security/api/securityconfig`, `PUT …/securityconfig/config` | [How users sign in](../single-sign-on/#change-it-over-the-rest-api) |
@@ -505,7 +506,7 @@ wins over `security.dashboards.*` from then on, on every node of a cluster.
 ## Not supported yet
 
 - Revocation lists of [client certificates](../more-ways-to-sign-in/#client-certificates).
-- `api/nodesdn`. `api/migrate` and `api/validate` are not in OpenSearch 3.10 either.
+- `api/migrate` and `api/validate`, which are not in OpenSearch 3.10 either.
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Passwords travel in clear text over plain HTTP. Set `tls.cert_file` and `tls.key_file`

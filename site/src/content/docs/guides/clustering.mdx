@@ -545,6 +545,35 @@ so an Edgewit node only ever talks to other Edgewit nodes.
 
 [Renew these certificates](../authentication/#renew-a-certificate) without a restart, node by node (25.4.0).
 
+### Name the nodes
+
+An authority often signs for more than the nodes of one cluster, and each of its certificates opens the transport, which
+can read and write everything. Name the certificates that are your nodes' (vNEXT):
+
+```yaml
+      EDGEWIT_SECURITY__NODES_DN: "CN=edgewit-*; CN=reports,O=Example"
+```
+
+- **A name is the whole subject** of a certificate, the most specific part first. `*` and `?` stand for any characters, case does
+  not count, and a text between slashes is a regular expression. In a variable `;` separates the names, in a file they
+  are a list. `plugins.security.nodes_dn` works too.
+- **Any other certificate gets a 403**, and the log of the node says once whose it was.
+- **Give every node the same names.** A node whose own certificate they leave out does not start.
+- **Another cluster that searches or follows this one** calls the transport as well: name its nodes too.
+
+To add nodes without a restart, set `security.nodes_dn_dynamic_config_enabled` to `true` on every node. A user with the
+permission `restapi:admin/nodesdn`, which `all_access` leaves out and only `roles.yml` can give, then adds and removes names:
+
+```sh
+curl -u "keeper:$PASSWORD" -X PUT "$EDGEWIT/_plugins/_security/api/nodesdn/reports" -H 'Content-Type: application/json' \
+  -d '{"nodes_dn": ["CN=reports-*,O=Example"]}'
+```
+
+They count at once on every node, next to those of the configuration, which `?show_all=true` shows as well. With
+`security.source = "files"` they come from `nodes_dn.yml` in `security.config_dir`.
+
+### Without TLS
+
 Without transport TLS, a node whose transport listens on an address other machines can reach logs a warning at
 startup: whoever can reach port 9300 can join as a node. Two limits hold either way. A node that is already a member keeps its address: a join that would move it elsewhere is refused while it still
 answers at the old one. And the transport takes no request body over twice `limits.max_body_bytes` (a request
