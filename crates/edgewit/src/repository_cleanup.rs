@@ -42,6 +42,9 @@ pub async fn cleanup(
     params::time_value(&query, "timeout")?;
     let pretty = render::is_pretty(&query)?;
     let freed = blocking(move || {
+        engine
+            .repositories()
+            .check_writable(&repository, "run cleanup on")?;
         let (_, location) = engine.repositories().get(&repository)?;
         Ok(blobs::collect_garbage(&location, blobs::GRACE)?)
     })

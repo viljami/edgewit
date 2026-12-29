@@ -128,6 +128,23 @@ impl Log {
         Ok(())
     }
 
+    /// The objects of primary term `term` as the first and the last `_seq_no` in each, in their order.
+    ///
+    /// # Errors
+    ///
+    /// The repository cannot be read.
+    pub fn parts(&self, term: u64) -> io::Result<Vec<(u64, u64)>> {
+        let objects = self.objects(term)?.into_iter();
+        let mut parts: Vec<_> = objects
+            .filter_map(|(key, last)| {
+                let (first, _) = key.rsplit_once('/')?.1.split_once('-')?;
+                Some((first.parse().ok()?, last))
+            })
+            .collect();
+        parts.sort_unstable();
+        Ok(parts)
+    }
+
     /// Removes everything of this shard.
     ///
     /// # Errors

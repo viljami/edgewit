@@ -50,6 +50,10 @@ pub async fn verify(
     let id = node.id.clone();
     blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
+        // Nothing is written into it, not even to see whether that works.
+        if engine.repositories().is_read_only(&repository)? {
+            return Ok(());
+        }
         check(&location, &id).map_err(|err| {
             IndexError::of(
                 ErrorKind::RepositoryVerificationException,

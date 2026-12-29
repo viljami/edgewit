@@ -55,7 +55,7 @@ pub struct File {
     pub name: String,
     pub size: u64,
     /// The primary term that uploaded it.
-    term: u64,
+    pub term: u64,
 }
 
 /// A commit in the repository: the primary term that made it and the next `_seq_no` it records.
@@ -132,17 +132,32 @@ impl Segments {
     ///
     /// The repository cannot be read.
     pub fn latest(&self) -> io::Result<Option<Manifest>> {
-        let Some((term, seq_no)) = self.commits()?.pop() else {
+        let Some(seen) = self.commits()?.pop() else {
             return Ok(None);
         };
-        let key = self.commit_key(term, seq_no);
-        let bytes = self
-            .store
-            .read(&key)?
-            .ok_or_else(|| io::Error::other(format!("[{key}] is gone")))?;
-        serde_json::from_slice(&bytes)
-            .map(Some)
-            .map_err(io::Error::other)
+        self.commit(seen)?.map(Some).ok_or_else(|| {
+            let (term, seq_no) = seen;
+            io::Error::other(format!("[{}] is gone", self.commit_key(term, seq_no)))
+        })
+    }
+
+    /// Every commit that is there, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// The repository cannot be read.
+    pub fn all(&self) -> io::Result<Vec<Manifest>> {
+        let commits = self.commits()?.into_iter();
+        commits
+            // One that a newer commit replaced meanwhile is left out.
+            .filter_map(|seen| self.commit(seen).transpose())
+            .collect()
+    }
+
+    fn commit(&self, (term, seq_no): Seen) -> io::Result<Option<Manifest>> {
+        let bytes = self.store.read(&self.commit_key(term, seq_no))?;
+        let read = |bytes: Vec<u8>| serde_json::from_slice(&bytes).map_err(io::Error::other);
+        bytes.map(read).transpose()
     }
 
     /// Uploads the last commit of the primary of `term`: the files the repository lacks, then the manifest, which it

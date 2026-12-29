@@ -1,13 +1,9 @@
 //! Replicas (ADR 0022). A primary sends the WAL records of each write to every replica of its shard before the write
 //! is acknowledged ([`Replicas`]); a replica that cannot take them is reported stale to the cluster manager first,
 //! so only replicas holding every acknowledged write may take over. A new or returning replica is copied from its
-//! primary while writes to that shard wait ([`run`]), and then reported in sync.
+//! primary ([`run`]), and then reported in sync.
 
-use std::{
-    collections::HashSet,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{sync::Arc, time::Duration};
 
 use axum::{
     Json,
@@ -27,7 +23,11 @@ use edgewit_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::{Cluster, route::Context};
+use super::{
+    Cluster,
+    recovery::{limits, queue::Queue},
+    route::Context,
+};
 
 pub mod resume;
 
@@ -59,6 +59,12 @@ pub struct Records {
     /// For a part of a recovery: which one (ADR 0052). An older release sends none and ignores it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repair: Option<Repair>,
+    /// For a recovery of a large shard: its primary waits while the replica's node takes enough others (ADR 0468).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub waits: bool,
+    /// For a later round of a recovery, which counts with those before it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub again: bool,
 }
 
 /// [`Records`] as a primary sends them, without a copy of the documents.
@@ -107,6 +113,10 @@ impl Replicator for Replicas {
         };
         // A replica whose node is away is waited for (ADR 0051), not written to: it is caught up when it returns.
         let sends = copies.replicas.iter().filter_map(|node| {
+            let is_behind = !copies.in_sync.contains(node);
+            if is_behind && cluster.recoveries.sending.has(uuid, shard, node) {
+                return None;
+            }
             let member = state
                 .live_members()
                 .find(|member| member.id == *node)?
@@ -337,15 +347,16 @@ pub async fn propose(
 }
 
 /// Compares each primary on this node with its in-sync replicas when it may have ended ahead of them ([`resume`]), and
-/// copies it to those that are not in sync, one shard at a time each, on every state change, until the process ends.
+/// copies it to those that are not in sync, a few large ones at a time ([`Queue`]), on every state change, until the process ends.
 pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>) {
-    let running: Arc<Mutex<HashSet<(String, u32, String)>>> = Arc::default();
+    let queue: Arc<Queue> = Arc::default();
     let mut states = cluster.subscribe();
     let mut tick = tokio::time::interval(Duration::from_secs(2));
     loop {
         tokio::select! {
             changed = states.changed() => if changed.is_err() { return },
             _ = tick.tick() => {}
+            () = queue.freed() => {}
         }
         let state = cluster.state();
         if cluster.synced() < state.version {
@@ -364,20 +375,28 @@ pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>) {
                 .filter(|node| !copies.in_sync.contains(*node) && state.live.contains(*node));
             for node in own.into_iter().chain(behind) {
                 let key = (uuid.clone(), shard, node.clone());
-                if !lock(&running).insert(key.clone()) {
+                let is_own = *node == cluster.local.id;
+                let is_large = !is_own && super::recovery::is_large(&engine, &uuid, shard);
+                if !queue.start(
+                    &key,
+                    is_large,
+                    limits::copies(&cluster.settings, limits::SENT),
+                ) {
                     continue;
                 }
-                let (cluster, engine, running) = (
+                let (cluster, engine, queue) = (
                     Arc::clone(&cluster),
                     Arc::clone(&engine),
-                    Arc::clone(&running),
+                    Arc::clone(&queue),
                 );
                 tokio::task::spawn_blocking(move || {
-                    let done = if key.2 == cluster.local.id {
+                    let done = if is_own {
                         resume::compare(&cluster, &engine, &key.0, key.1)
                     } else {
-                        super::recovery::copy_to(&cluster, &engine, &key.0, key.1, &key.2)
+                        super::recovery::copy_to(&cluster, &engine, &key.0, key.1, &key.2, is_large)
                     };
+                    let has_no_room =
+                        matches!(&done, Err(err) if err.reason.contains(limits::BUSY));
                     if let Err(err) = done {
                         tracing::info!(
                             "copying [{}][{}] to [{}]: {}",
@@ -387,17 +406,11 @@ pub async fn run(cluster: Arc<Cluster>, engine: Arc<Engine>) {
                             err.reason
                         );
                     }
-                    lock(&running).remove(&key);
+                    queue.end(&key, has_no_room);
                 });
             }
         }
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[cfg(test)]

@@ -81,7 +81,8 @@ pub async fn create(
         })?
     };
     let info = blocking(move || {
-        let (_, location) = engine.repositories().get(&repository)?;
+        validate_name(&repository, &name)?;
+        let location = engine.repositories().for_snapshots(&repository)?;
         match part.as_deref() {
             Some("start") => start(&engine, &node, &location, &repository, &name, &body).map(Some),
             Some("shards") => shards(&engine, &location, &repository, &name).map(|()| None),
@@ -144,7 +145,6 @@ fn start(
     name: &str,
     body: &Value,
 ) -> Result<layout::Info, IndexError> {
-    validate_name(repository, name)?;
     if layout::exists(location, name) {
         return Err(IndexError::of(
             ErrorKind::InvalidSnapshotNameException,

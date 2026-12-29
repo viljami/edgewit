@@ -65,6 +65,8 @@ pub(super) fn compare(
             records: Vec::new(),
             next_seq_no: None,
             repair: None,
+            waits: false,
+            again: false,
         };
         let live = |node: &&String| copies.replicas.contains(node) && state.live.contains(*node);
         for node in copies.in_sync.iter().filter(live) {

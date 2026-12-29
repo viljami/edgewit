@@ -12,6 +12,7 @@ pub(super) fn action(method: &str, segments: &[&str]) -> Access {
         (_, ["_blockcache", "prune"]) => "cluster:admin/blockcache/prune",
         (_, ["_remotestore", "_restore"]) => "cluster:admin/remotestore/restore",
         (_, ["_remotestore", "stats", ..]) => "cluster:monitor/_remotestore/stats",
+        (_, ["_remotestore", "metadata", ..]) => "cluster:admin/remote_store/metadata",
         _ => UNCLASSIFIED,
     }])
 }

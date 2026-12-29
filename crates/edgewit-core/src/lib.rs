@@ -50,6 +50,7 @@ pub mod murmur;
 pub mod mustache;
 pub mod name;
 mod object_shape;
+pub mod pace;
 pub mod ppl;
 pub mod progress;
 pub mod prune;

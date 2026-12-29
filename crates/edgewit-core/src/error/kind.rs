@@ -78,6 +78,8 @@ pub enum ErrorKind {
     SslException,
     /// The catalog could not be committed to disk; OpenSearch reports `java.io.IOException` as `i_o_exception`.
     IoException,
+    /// A file or directory that is not there, as the cause of another error (500).
+    NoSuchFileException,
     /// An alias name OpenSearch refuses (400).
     InvalidAliasNameException,
     /// An alias that a remove or a delete names does not exist (404).
@@ -201,6 +203,7 @@ impl ErrorKind {
             Self::JsonParseException => "json_parse_exception",
             Self::ClusterBlockException => "cluster_block_exception",
             Self::IoException => "i_o_exception",
+            Self::NoSuchFileException => "no_such_file_exception",
             Self::StatusException
             | Self::RefusedStatusException
             | Self::RemoteStatusException(_) => "status_exception",

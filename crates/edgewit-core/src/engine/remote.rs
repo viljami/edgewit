@@ -23,12 +23,27 @@ impl Engine {
         meta: &IndexMeta,
         number: u32,
     ) -> Result<Option<Backup>, IndexError> {
+        let places = self.remote_places(meta, number)?;
+        Ok(places.map(|(segments, log)| Backup::new(segments, log)))
+    }
+
+    /// The commits and the log that shard `number` of `meta` has in its repositories; `None` when its index is not
+    /// remote-backed.
+    ///
+    /// # Errors
+    ///
+    /// A repository is not registered or cannot be opened.
+    pub fn remote_places(
+        &self,
+        meta: &IndexMeta,
+        number: u32,
+    ) -> Result<Option<(Segments, Log)>, IndexError> {
         let Some(remote) = &meta.settings.remote_store else {
             return Ok(None);
         };
         let (_, segments) = self.repositories.get(&remote.segments)?;
         let (_, log) = self.repositories.get(&remote.translog)?;
-        Ok(Some(Backup::new(
+        Ok(Some((
             Segments::new(segments, &meta.uuid, number),
             Log::new(log, &meta.uuid, number),
         )))

@@ -3,7 +3,7 @@
 use edgewit_cluster::state::{balancing, enable, limit};
 
 use super::Kind;
-use crate::cluster_settings::effect;
+use crate::{cluster::recovery::limits, cluster_settings::effect};
 
 /// These settings, with OpenSearch 3.10.1's defaults.
 pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
@@ -54,6 +54,17 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     ),
     (balancing::PRIMARY_FIRST, Kind::Bool, "false"),
     (balancing::BY_HOST, Kind::Bool, "false"),
+    (limits::AT_ONCE, Kind::Int(0), "2"),
+    (limits::TAKEN, Kind::Int(0), "2"),
+    (limits::SENT, Kind::Int(0), "2"),
+    (limits::RATE, Kind::Size, "41943040b"),
     (effect::EVEN_COPIES, Kind::Bool, "false"),
     (effect::DELAYED, Kind::Length, "1m"),
 ];
+
+/// The setting whose value the setting `name` has while nobody set `name`.
+pub fn wider(name: &str) -> Option<&'static str> {
+    [limits::TAKEN, limits::SENT]
+        .contains(&name)
+        .then_some(limits::AT_ONCE)
+}

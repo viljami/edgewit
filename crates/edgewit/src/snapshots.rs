@@ -120,9 +120,10 @@ pub async fn put(
 ) -> Result<Response, Response> {
     params::check(&uri, &query, REPOSITORY_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
+    let verify = params::boolean(&query, "verify")?.unwrap_or(true);
     let body: Value = serde_json::from_slice(&body)
         .map_err(|_| OpenSearchError::from(IndexError::parse("request body is required")))?;
-    blocking(move || engine.repositories().put(&name, &body)).await?;
+    blocking(move || engine.repositories().register(&name, &body, verify)).await?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))
 }
 
@@ -236,6 +237,12 @@ pub async fn delete_snapshot(
     let pretty = render::is_pretty(&query)?;
     blocking(move || {
         let (_, location) = engine.repositories().get(&repository)?;
+        if engine.repositories().is_read_only(&repository)? {
+            find(&engine, &location, &repository, &names, false)?;
+            engine
+                .repositories()
+                .check_writable(&repository, "delete snapshot from a")?;
+        }
         engine.check_unused(&repository, &names)?;
         for name in names.split(',') {
             layout::delete(&location, &repository, name)?;

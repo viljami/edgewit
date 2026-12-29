@@ -306,6 +306,13 @@ impl Engine {
         Ok(shard.catch_up(records, next_seq_no, term, repair)?)
     }
 
+    /// The bytes on disk of this node's copy of shard `number` of index `uuid`, 0 without one.
+    #[must_use]
+    pub fn size_of(&self, uuid: &str, number: u32) -> u64 {
+        self.copy_of(uuid, number)
+            .map_or(0, |(_, shard)| shard.size_on_disk())
+    }
+
     /// Gives `send` every document of this node's primary of shard `number` of index `uuid`. No write reaches the shard
     /// until `send` ends, so it can bring a replica up to date.
     ///

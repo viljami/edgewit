@@ -70,6 +70,7 @@ pub(in crate::cluster_settings) fn check(
         Kind::Length if units::time_value(name, text)?.is_none() => refused(format!(
             "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"
         )),
+        Kind::Size => Ok(units::byte_size(name, text).map(|_| ())?),
         Kind::Within(least, most) => {
             let millis = units::time_value(name, text)?.map_or(0, |time| time.as_millis());
             let limit = if millis < u128::from(least) {

@@ -140,6 +140,7 @@ fn validation(kind: Kind) -> Option<Value> {
         | Kind::Exactly(_)
         | Kind::Level
         | Kind::Time
+        | Kind::Size
         | Kind::AutoCreate
         | Kind::Expressions
         | Kind::Networks
