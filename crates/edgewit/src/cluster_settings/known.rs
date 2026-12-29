@@ -39,6 +39,7 @@ use crate::{
 
 mod allocation;
 mod check;
+mod histories;
 pub(super) mod old_names;
 
 pub(super) use check::check;
@@ -142,6 +143,7 @@ pub(super) fn all() -> impl Iterator<Item = &'static (&'static str, Kind, &'stat
     KNOWN
         .iter()
         .chain(allocation::KNOWN)
+        .chain(histories::KNOWN)
         .chain(old_names::KNOWN)
 }
 
@@ -329,10 +331,6 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     (alerting::THROTTLE, Kind::Length, "24h"),
     (alerting::MESSAGES, Kind::AtLeast(-1), "50"),
     (alerting::PATIENCE, Kind::Length, "30s"),
-    (alerting::HISTORY, Kind::Bool, "true"),
-    (alerting::ALERTS_KEPT, Kind::Length, "60d"),
-    (alerting::FINDINGS_KEPT, Kind::Length, "60d"),
-    (alerting::COMMENTS_KEPT, Kind::Length, "60d"),
     (alerting::PPL_TRIGGERS, Kind::Between(0, 10), "10"),
     (alerting::PPL_PATIENCE, Kind::Length, "30s"),
     (alerting::PPL_QUERY, Kind::Int(0), "2000"),

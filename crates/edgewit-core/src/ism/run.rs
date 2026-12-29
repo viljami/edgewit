@@ -146,7 +146,7 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
         .iter()
         .map(|(name, managed)| notification::tell(name, managed, api));
     failures.extend(sent.filter_map(Result::err));
-    if history::get().enabled
+    if history::get().rolling.enabled
         && !steps.is_empty()
         && let Err(reason) = api.keep(&steps)
     {

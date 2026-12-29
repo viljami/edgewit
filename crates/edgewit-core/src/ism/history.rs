@@ -9,7 +9,7 @@ use std::{
 use serde_json::{Value, json};
 
 use super::managed::Managed;
-use crate::{date_render, units};
+use crate::rolling::{self, Names, Rolling};
 
 /// The alias that the newest index of the history has.
 pub const WRITE: &str = ".opendistro-ism-managed-index-history-write";
@@ -27,14 +27,18 @@ pub const KEPT: &str = "plugins.index_state_management.history.rollover_retentio
 pub const SHARDS: &str = "plugins.index_state_management.history.number_of_shards";
 pub const REPLICAS: &str = "plugins.index_state_management.history.number_of_replicas";
 
+const NAMES: Names = Names {
+    enabled: Some(ENABLED),
+    most: MOST,
+    oldest: OLDEST,
+    every: EVERY,
+    kept: KEPT,
+};
+
 /// What the settings say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rules {
-    pub enabled: bool,
-    pub most: u64,
-    pub oldest: Duration,
-    pub every: Duration,
-    pub kept: Duration,
+    pub rolling: Rolling,
     /// These two are what somebody set: an index cannot be made with every number.
     pub shards: i32,
     pub replicas: i32,
@@ -44,11 +48,13 @@ const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Those of OpenSearch.
 const DEFAULT: Rules = Rules {
-    enabled: true,
-    most: 2_500_000,
-    oldest: DAY,
-    every: Duration::from_secs(8 * 60 * 60),
-    kept: DAY.saturating_mul(30),
+    rolling: Rolling {
+        enabled: true,
+        most: 2_500_000,
+        oldest: DAY,
+        every: Duration::from_secs(8 * 60 * 60),
+        kept: DAY.saturating_mul(30),
+    },
     shards: 1,
     replicas: 1,
 };
@@ -60,16 +66,8 @@ impl Rules {
     /// Those where the setting of a name has this `value`.
     #[must_use]
     pub fn of(value: impl Fn(&str) -> String) -> Self {
-        let time = |name, default| {
-            let read = units::time_value(name, &value(name));
-            read.ok().flatten().unwrap_or(default)
-        };
         Self {
-            enabled: value(ENABLED) != "false",
-            most: value(MOST).parse().unwrap_or(DEFAULT.most),
-            oldest: time(OLDEST, DEFAULT.oldest),
-            every: time(EVERY, DEFAULT.every),
-            kept: time(KEPT, DEFAULT.kept),
+            rolling: Rolling::of(&NAMES, &DEFAULT.rolling, &value),
             shards: value(SHARDS).parse().unwrap_or(DEFAULT.shards),
             replicas: value(REPLICAS).parse().unwrap_or(DEFAULT.replicas),
         }
@@ -118,7 +116,7 @@ pub(super) fn document(name: &str, managed: &Managed, now: i64) -> Option<Value>
 /// The name of the index that begins at `now`.
 #[must_use]
 pub fn index_at(now: i64) -> String {
-    format!("{PREFIX}{}-1", date_render::render("yyyy.MM.dd", now))
+    rolling::index_at(PREFIX, now)
 }
 
 /// The settings and mappings of its indices, those of OpenSearch.

@@ -60,6 +60,7 @@ pub mod remote;
 pub mod render;
 pub mod resize;
 pub mod restrict;
+pub mod rolling;
 pub mod rollover;
 pub mod rollup;
 pub mod routing;

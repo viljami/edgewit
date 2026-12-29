@@ -15,8 +15,11 @@ use edgewit_core::engine::Engine;
 use edgewit_siem::correlation::{self, Pair};
 use serde_json::{Value, json};
 
-use super::{OF_MONITORS, Shelf, history_at};
-use crate::internal::{Failed, send};
+use super::{OF_MONITORS, Shelf, histories, history_at};
+use crate::{
+    internal::{Failed, send},
+    security::audit::now_millis,
+};
 
 /// The lines of the `_bulk`, and the indices they need with their settings and mappings.
 pub struct Lines {
@@ -38,13 +41,13 @@ impl Lines {
     /// The alerts `after` that were not `before`; those that are over move into the history. Without one those that ended
     /// are deleted, and the others stay.
     pub fn alerts(&mut self, before: &[Alert], after: &[Alert], now: i64) -> Result<(), Failed> {
-        let keeps_history = limits::get().keeps_history;
+        let keeps_history = limits::get().alerts.enabled;
         for alert in after.iter().filter(|alert| !before.contains(alert)) {
             let mut index = self.shelf.open.to_owned();
             let has_ended = matches!(alert.state, State::Completed | State::Deleted);
             if keeps_history && alert.is_over() {
                 self.remove(self.shelf.open, &alert.id);
-                index = history_at(self.shelf.history, now);
+                index = self.shelf.history_at(now);
             } else if has_ended {
                 self.remove(self.shelf.open, &alert.id);
                 continue;
@@ -56,7 +59,7 @@ impl Lines {
     }
 
     pub fn findings(&mut self, findings: &[Finding], now: i64) {
-        let index = history_at(self.shelf.findings, now);
+        let index = self.shelf.findings_at(now);
         for finding in findings {
             self.put(&index, finding::index, &finding.id, &finding.body);
         }
@@ -132,13 +135,25 @@ impl Default for Lines {
     }
 }
 
-/// Makes the index `name` unless it is there, with all its fields.
+/// Makes the index `name` unless it is there, with all its fields. For the alias of a history that is its newest index.
 pub async fn create(
     api: &Router,
     engine: &Engine,
     name: &str,
     definition: &Value,
 ) -> Result<(), Failed> {
+    let mut written = None;
+    if let Some(history) = histories::of(name) {
+        if history.written(engine).is_none() {
+            let definition = definition.clone();
+            history.begin(api, engine, definition, now_millis()).await?;
+        }
+        written = history.written(engine);
+        if written.is_none() {
+            return Ok(());
+        }
+    }
+    let name = written.as_deref().unwrap_or(name);
     if let Some(index) = engine.catalog().get(name) {
         // One from before there were workflows, or monitors that ask with PPL.
         let ours = &definition["mappings"]["properties"];

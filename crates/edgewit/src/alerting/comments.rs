@@ -100,7 +100,7 @@ pub async fn create(
         name: caller.0.0.user.name.clone(),
     });
     let comment = Comment::new(alert, content, author, now);
-    let index = kept::history_at(HISTORY, now);
+    let index = kept::histories::COMMENTS.to_owned();
     let made = kept::create(&api, &state.engine, &index, &comment::index()).await;
     made.map_err(refused)?;
     let at = Place { index, id };

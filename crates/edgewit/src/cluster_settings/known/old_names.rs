@@ -20,6 +20,21 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
         "true",
     ),
     (
+        "opendistro.alerting.alert_history_max_age",
+        Kind::Length,
+        "30d",
+    ),
+    (
+        "opendistro.alerting.alert_history_max_docs",
+        Kind::AtLeast(0),
+        "1000",
+    ),
+    (
+        "opendistro.alerting.alert_history_rollover_period",
+        Kind::Length,
+        "12h",
+    ),
+    (
         "opendistro.alerting.alert_history_retention_period",
         Kind::Length,
         "60d",

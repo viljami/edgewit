@@ -47,7 +47,8 @@ index policies, rollups and notifications. Done in 28.5.0 (ADR 0451, 0452): moni
 30.1.0 (ADR 0458): 14 settings of how shards are spread over nodes (`cluster.routing.allocation.*`). Done in
 30.2.0 (ADR 0459): monitors that ask with PPL, and their seven settings; eighteen settings under their old
 names `opendistro.*` (ADR 0460); a history of what index policies did (ADR 0461), and
-their wait before they try again (ADR 0462). Still missing:
+their wait before they try again (ADR 0462). Done in
+vNEXT (ADR 0463): the histories of alerting roll over, with ten settings and three more old names. Still missing:
 
 | Missing | Note |
 |---|---|

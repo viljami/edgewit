@@ -6,9 +6,19 @@ use edgewit_core::{
     engine::Engine,
     ism::history::{self, PREFIX, Rules, WRITE},
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::internal::{Failed, data_nodes, send};
+use crate::internal::{
+    Failed, data_nodes,
+    rolled::{Family, Looked, Since},
+    send,
+};
+
+const FAMILY: Family = Family {
+    write: WRITE,
+    prefix: PREFIX,
+    since: Since::Made,
+};
 
 /// Writes `steps`, each a document, and makes their index first when there is none.
 ///
@@ -21,11 +31,9 @@ pub(crate) async fn keep(
     steps: &[Value],
     now: i64,
 ) -> Result<(), Failed> {
-    if !is_there(engine) {
-        let mut index = index(api, &history::get()).await;
-        index["aliases"] = json!({WRITE: {}});
-        let path = format!("/{}", history::index_at(now));
-        send(api.clone(), Method::PUT, &path, Some(&index)).await?;
+    if FAMILY.written(engine).is_none() {
+        let index = index(api, &history::get()).await;
+        FAMILY.begin(api, engine, index, now).await?;
     }
     let lines = steps.iter().fold(String::new(), |lines, step| {
         lines + "{\"index\":{}}\n" + &step.to_string() + "\n"
@@ -45,14 +53,6 @@ pub(crate) async fn keep(
         .map_or(Ok(()), |error| Err(Failed::without_answer(error)))
 }
 
-/// Whether there is an index to write to.
-fn is_there(engine: &Engine) -> bool {
-    let indices = engine.catalog().list();
-    indices
-        .iter()
-        .any(|index| index.aliases.contains_key(WRITE))
-}
-
 /// What a new index of it has. It gets no more replicas than there are nodes for.
 async fn index(api: &Router, rules: &Rules) -> Value {
     let others = data_nodes(api.clone()).await.saturating_sub(1);
@@ -66,50 +66,18 @@ async fn index(api: &Router, rules: &Rules) -> Value {
 
 /// When the indices of the history were last looked at.
 #[derive(Debug, Default)]
-pub struct Tidier(Option<i64>);
+pub struct Tidier(Looked);
 
 impl Tidier {
     /// Rolls the history over and deletes what is old, when that is due at `now`.
     pub async fn tidy(&mut self, api: &Router, engine: &Engine, now: i64) {
-        let every = i64::try_from(history::get().every.as_millis()).unwrap_or(i64::MAX);
-        let is_early = |last: i64| now.saturating_sub(last) < every;
-        if !engine.is_recovered() || self.0.is_some_and(is_early) {
+        let rules = history::get();
+        if !engine.is_recovered() || !self.0.is_due(&rules.rolling, now) {
             return;
         }
-        self.0 = Some(now);
-        if let Err(failed) = tidy(api, engine, now).await {
+        let becomes = (&rules.rolling, index(api, &rules).await);
+        if let Err(failed) = FAMILY.tidy(api, engine, becomes, now).await {
             tracing::warn!("ISM: the history cannot be tidied: {}", failed.reason);
         }
     }
-}
-
-/// Rolls the history over when its newest index is full or old at `now`, and deletes those that were made longer ago than
-/// they are kept.
-///
-/// # Errors
-///
-/// An index cannot be rolled over or deleted.
-pub(crate) async fn tidy(api: &Router, engine: &Engine, now: i64) -> Result<(), Failed> {
-    let rules = history::get();
-    let next = history::index_at(now);
-    // There is one new index a day at most, as its name says.
-    if rules.enabled && is_there(engine) && engine.catalog().get(&next).is_none() {
-        let mut body = index(api, &rules).await;
-        body["conditions"] = json!({
-            "max_docs": rules.most,
-            "max_age": format!("{}ms", rules.oldest.as_millis()),
-        });
-        let path = format!("/{WRITE}/_rollover/{next}");
-        send(api.clone(), Method::POST, &path, Some(&body)).await?;
-    }
-    let kept = i64::try_from(rules.kept.as_millis()).unwrap_or(i64::MAX);
-    let oldest = u64::try_from(now.saturating_sub(kept)).unwrap_or_default();
-    for index in engine.catalog().list() {
-        let is_written = rules.enabled && index.aliases.contains_key(WRITE);
-        if index.name.starts_with(PREFIX) && index.creation_date < oldest && !is_written {
-            let path = format!("/{}", index.name);
-            send(api.clone(), Method::DELETE, &path, None).await?;
-        }
-    }
-    Ok(())
 }

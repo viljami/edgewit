@@ -23,7 +23,7 @@ use tokio::sync::Semaphore;
 
 use super::{
     comments,
-    kept::{self, Lines, OF_DETECTORS, OF_MONITORS, Shelf},
+    kept::{self, Lines, OF_DETECTORS, OF_MONITORS, Shelf, histories::Tidier},
     store::{self, Stored, StoredRule},
     workflows::run::{Part, Place},
 };
@@ -116,6 +116,7 @@ async fn job(source: Source, api: Arc<Router>) {
     let mut due: HashMap<String, Due> = HashMap::new();
     // The change of the monitors and the time when the alerts were last tidied.
     let mut tidied: Option<(u64, i64)> = None;
+    let mut histories = Tidier::default();
     loop {
         every.tick().await;
         if !source.active() {
@@ -137,6 +138,7 @@ async fn job(source: Source, api: Arc<Router>) {
                 Err(failed) => tracing::warn!("alerting: cannot tidy up: {}", failed.reason),
             }
         }
+        histories.tidy(&api, &source.engine, now).await;
         let rules = stored.rules;
         let mut jobs = stored.monitors;
         jobs.extend(stored.workflows);
