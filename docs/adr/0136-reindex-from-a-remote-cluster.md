@@ -35,7 +35,8 @@ log; Edgewit replaces these fields with `__SENSITIVE__`.
 
 **No new HTTP client.** The connection is the workspace's `hyper` and `rustls`, HTTP/1.1, with the TLS configuration
 that forwarding and the audit sinks use. A request that was sent is never sent again on a new connection, because a
-scroll that is asked twice skips a batch. A 429 is asked again up to 10 times, after OpenSearch's pauses.
+scroll that is asked twice skips a batch. A 429 is asked again up to 10 times, after OpenSearch's pauses. (ADR 0467
+asks again after more failures, and checks that no batch was skipped.)
 
 **A lost shard is a failure.** The remote's `_shards.successful` is compared with `total`. OpenSearch asks for the same
 with `allow_partial_search_results=false`, a parameter Edgewit's `_search` does not have, and an Edgewit can be the

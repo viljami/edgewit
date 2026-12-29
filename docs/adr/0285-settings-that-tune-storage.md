@@ -8,7 +8,7 @@ OpenSearch 3.10.1 has 210 settings for one index (`include_defaults=true`), and 
 
 ## Decision
 
-- **62 settings are checked, kept and shown, and change nothing**: those under `merge.`, `translog.` (but for the two of ADR 0104), `store.`, `merge_on_flush.`, `soft_deletes.`, `optimize_doc_id_lookup.`, `search.concurrent` and `search.idle.`, the caches (`queries.cache.enabled`, `requests.cache.enable`, `fielddata.cache`) and single ones such as `gc_deletes`, `shard.check_on_startup` and `compound_format`. The rule of ADR 0104 stays: none of them can change what a request answers.
+- (Since ADR 0466 `requests.cache.enable` has its effect.) **62 settings are checked, kept and shown, and change nothing**: those under `merge.`, `translog.` (but for the two of ADR 0104), `store.`, `merge_on_flush.`, `soft_deletes.`, `optimize_doc_id_lookup.`, `search.concurrent` and `search.idle.`, the caches (`queries.cache.enabled`, `requests.cache.enable`, `fielddata.cache`) and single ones such as `gc_deletes`, `shard.check_on_startup` and `compound_format`. The rule of ADR 0104 stays: none of them can change what a request answers.
 - **One table** (`settings/storage.rs`) has each with its kind of value, its bounds and its default. Values are read as OpenSearch reads them, with its errors and their causes.
 - **They change when they do there**: 14 only while the index is closed, `format` and `soft_deletes.enabled` never.
 - **Sizes have one reader**, `units::byte_size`: `5g`, `5 MB` and `-1` are sizes, `1.5gb` is refused as in OpenSearch.
