@@ -44,7 +44,10 @@ async fn old_names_are_described_with_their_defaults() {
     let names = [
         "alerting.action_throttle_max_value",
         "alerting.alert_history_enabled",
+        "alerting.alert_history_max_age",
+        "alerting.alert_history_max_docs",
         "alerting.alert_history_retention_period",
+        "alerting.alert_history_rollover_period",
         "alerting.filter_by_backend_roles",
         "alerting.input_timeout",
         "alerting.monitor.max_monitors",

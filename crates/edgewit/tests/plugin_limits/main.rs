@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::sync::MutexGuard;
 
+mod alert_histories;
 mod alerts;
 mod history;
 mod messages;

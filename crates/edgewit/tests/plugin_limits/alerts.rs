@@ -1,13 +1,13 @@
 //! `plugins.alerting.*`.
 
-use edgewit_alerting::limits::{HISTORY, MESSAGES, MONITORS, PATIENCE, THROTTLE, TRIGGERS};
+use edgewit_alerting::limits::{MESSAGES, MONITORS, PATIENCE, THROTTLE, TRIGGERS};
 use serde_json::{Value, json};
 
 use crate::{App, alone, slow};
 
 const PATH: &str = "/_plugins/_alerting/monitors";
 
-fn trigger(name: &str) -> Value {
+pub fn trigger(name: &str) -> Value {
     json!({"query_level_trigger": {
         "name": name, "severity": "1",
         "condition": {"script": {"source": "ctx.results[0].hits.total.value > 0", "lang": "painless"}},
@@ -16,7 +16,7 @@ fn trigger(name: &str) -> Value {
 }
 
 /// A monitor of `logs` with `triggers`; it is off, so only `_execute` runs it.
-fn monitor(triggers: &[Value]) -> Value {
+pub fn monitor(triggers: &[Value]) -> Value {
     json!({
         "name": "m", "monitor_type": "query_level_monitor", "enabled": false,
         "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
@@ -26,7 +26,7 @@ fn monitor(triggers: &[Value]) -> Value {
 }
 
 /// Four documents, each with a host of its own.
-async fn logs(app: &App) {
+pub async fn logs(app: &App) {
     for id in 0..4 {
         let document = json!({"host": format!("h{id}")});
         app.ok(&format!("PUT /logs/_doc/{id}?refresh=true"), Some(document))
@@ -34,7 +34,7 @@ async fn logs(app: &App) {
     }
 }
 
-async fn create(app: &App, monitor: Value) -> String {
+pub async fn create(app: &App, monitor: Value) -> String {
     let made = app.ok(&format!("POST {PATH}"), Some(monitor)).await;
     made["_id"].as_str().expect("an id").to_owned()
 }
@@ -139,7 +139,7 @@ async fn a_run_waits_for_its_search_for_as_long_as_the_setting_says() {
 /// OpenSearch 3.10.1 keeps an acknowledged alert among the open ones until it is over, too.
 #[tokio::test]
 async fn without_a_history_an_alert_that_is_over_is_gone() {
-    let app = alone(json!({HISTORY: false})).await;
+    let app = alone(json!({"plugins.alerting.alert_history_enabled": false})).await;
     logs(&app).await;
     let id = create(&app, monitor(&[trigger("a")])).await;
     let run = format!("POST {PATH}/{id}/_execute");

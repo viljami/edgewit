@@ -19,8 +19,32 @@ expression: described
         "type": "boolean"
       }
     },
+    "opendistro.alerting.alert_history_max_age": {
+      "default": "30d",
+      "dynamic": true,
+      "validation": {
+        "min": "0ms",
+        "type": "time"
+      }
+    },
+    "opendistro.alerting.alert_history_max_docs": {
+      "default": "1000",
+      "dynamic": true,
+      "validation": {
+        "min": "0",
+        "type": "long"
+      }
+    },
     "opendistro.alerting.alert_history_retention_period": {
       "default": "60d",
+      "dynamic": true,
+      "validation": {
+        "min": "0ms",
+        "type": "time"
+      }
+    },
+    "opendistro.alerting.alert_history_rollover_period": {
+      "default": "12h",
       "dynamic": true,
       "validation": {
         "min": "0ms",

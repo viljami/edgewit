@@ -3,6 +3,8 @@ use serde_json::json;
 
 use super::*;
 
+mod histories;
+
 /// The limits when the setting `name` is `value` and the others are what OpenSearch has.
 fn with(name: &str, value: &str) -> Limits {
     Limits::of(|asked| {
@@ -12,8 +14,11 @@ fn with(name: &str, value: &str) -> Limits {
             THROTTLE => "24h",
             MESSAGES => "50",
             PATIENCE | PPL_PATIENCE => "30s",
-            HISTORY => "true",
-            ALERTS_KEPT | FINDINGS_KEPT | COMMENTS_KEPT => "60d",
+            _ if asked.ends_with("_enabled") => "true",
+            _ if asked.ends_with("_max_docs") => "1000",
+            _ if asked.ends_with("_max_age") => "30d",
+            _ if asked.ends_with("_rollover_period") => "12h",
+            _ if asked.ends_with("_retention_period") => "60d",
             PPL_QUERY => "2000",
             PPL_ROWS => "10000",
             PPL_SHOWN | PPL_MESSAGE => "3000",
@@ -36,10 +41,6 @@ fn the_defaults_are_those_of_opensearch() {
 #[case::messages(MESSAGES, "3", Limits { messages: 3, ..DEFAULT })]
 #[case::any_number_of_messages(MESSAGES, "-1", Limits { messages: usize::MAX, ..DEFAULT })]
 #[case::patience(PATIENCE, "5s", Limits { patience: Duration::from_secs(5), ..DEFAULT })]
-#[case::no_history(HISTORY, "false", Limits { keeps_history: false, ..DEFAULT })]
-#[case::alerts(ALERTS_KEPT, "1d", Limits { alerts_kept: DAY, ..DEFAULT })]
-#[case::findings(FINDINGS_KEPT, "1d", Limits { findings_kept: DAY, ..DEFAULT })]
-#[case::comments(COMMENTS_KEPT, "0s", Limits { comments_kept: Duration::ZERO, ..DEFAULT })]
 #[case::ppl_triggers(PPL_TRIGGERS, "0", Limits { ppl_triggers: 0, ..DEFAULT })]
 #[case::ppl_patience(PPL_PATIENCE, "5s", Limits { ppl_patience: Duration::from_secs(5), ..DEFAULT })]
 #[case::ppl_query(PPL_QUERY, "7", Limits { ppl_query: 7, ..DEFAULT })]
