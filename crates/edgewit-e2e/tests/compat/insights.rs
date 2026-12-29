@@ -15,12 +15,14 @@ use crate::{
 const TOP: &str = "/_insights/top_queries";
 const LIVE: &str = "/_insights/live_queries";
 
-/// The records with `query` as soon as there are any: OpenSearch takes a few seconds.
+/// The records with `query` as soon as there are any: OpenSearch takes a few seconds. So it may still list a search that
+/// ran while [`similar_searches_count_together`] had them grouped, which has a group, and is left out.
 async fn records(query: &str) -> Vec<Value> {
     for _ in 0..60 {
         let mut shown = ok("GET", &format!("{TOP}?{query}"), None).await;
-        let records: Vec<Value> =
+        let mut records: Vec<Value> =
             serde_json::from_value(shown["top_queries"].take()).expect("a list");
+        records.retain(|record| record.get("query_group_hashcode").is_none());
         if !records.is_empty() {
             return records;
         }
