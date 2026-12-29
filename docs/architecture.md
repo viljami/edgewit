@@ -14,6 +14,7 @@ What we build is in `docs/spec.md`.
 | `edgewit-metrics` | Metrics as clients send them, and the document of each data point (ADRs 0175, 0190): `wire` reads protobuf where it is, `otlp` OpenTelemetry's requests in protobuf and JSON, `remote_write` Prometheus's, `document` has the fields. No HTTP. |
 | `edgewit-crypto` | The one rustls crypto provider (ring, ADR 0025): assembled from parts rustls does not deprecate and passed to every `builder_with_provider`. |
 | `edgewit-ml` | Connectors and models as OpenSearch's ML Commons plugin has them (ADR 0340): their configuration, the requests a model server gets, and what its answers mean. No HTTP. |
+| `edgewit-learn` | Algorithms that learn from rows of numbers, as ML Commons trains them (ADR 0484): tables, requests, k-means, the two regressions, forests, summaries, the groups behind a change, and what they learned. No HTTP. |
 | `edgewit-encoder` | Runs small models (BERT and its relatives) on the processor (ADR 0342, ADR 0343): reads archives with ONNX or TorchScript weights, cuts texts, computes vectors, scores for pairs of texts, and the words that stand for a text (ADR 0344). |
 | `edgewit-wordpiece` | Cuts words into the pieces of a vocabulary as BERT does, and has BERT's vocabulary with the weight of each piece (ADR 0344). For the analyzers of `edgewit-core` and the tokenizers of `edgewit-encoder`. |
 | `edgewit-find` | Searches over a list of documents in memory, for the plugins' `_search` (ADR 0340). |
@@ -502,7 +503,8 @@ one allows of another), `connector`, `template` (filling in `${parameters.…}` 
 call) and `Plan::read` (its answers as `tensor::Output`s, through `pre`, `post` and `jsonpath`). `crates/edgewit::ml` serves it:
 `store` keeps the `Registry` in `_ml/ml.json` (one of `cluster::sync::FILES`), `settings` checks URLs against the trusted ones,
 `send` calls the servers through `notifications::connect::Connector` and `outbound::exchange`, which notifications use too, and
-`predict::ask` is what other parts of the node call. `crates/edgewit-find` searches documents in memory for `_ml` and
+`predict::ask` is what other parts of the node call. `ml::train` lets the algorithms of `crates/edgewit-learn` learn from rows, which it
+finds with a search of the caller, and `registry::trained` keeps the models. `crates/edgewit-find` searches documents in memory for `_ml` and
 `_alerting`.
 
 **How often a model is called (ADR 0373):** `edgewit_ml::limit` reads limits and counts requests, `controller` has those of the users, and
