@@ -31,6 +31,12 @@ pub enum Fault {
     Redirect,
     /// Answers the first two searches with 429.
     Busy,
+    /// Answers the first two searches with 503.
+    Down,
+    /// Answers every search with 400.
+    Refusing,
+    /// Loses the second batch: its first answer to the scroll is 504, and it goes on after it.
+    Skipping,
     /// Never answers a search.
     Silent,
     /// A web page.
@@ -141,6 +147,20 @@ async fn answer(State(data): State<Arc<Mutex<Data>>>, request: Request) -> Respo
         ("/", Fault::Old) => json(json!({"version": {"number": "6.8.23"}})),
         ("/", Fault::Elasticsearch7) => json(json!({"version": {"number": "7.0.0"}})),
         ("/", _) => json(json!({"version": {"number": "3.10.1", "distribution": "opensearch"}})),
+        (_, Fault::Down) if data.asked.len() < 4 => respond(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "application/json",
+            r#"{"error":"down","status":503}"#.into(),
+        ),
+        ("/_search/scroll", Fault::Skipping) if data.asked.len() == 3 => {
+            data.page(&query);
+            respond(StatusCode::GATEWAY_TIMEOUT, "text/plain", "too late".into())
+        }
+        (_, Fault::Refusing) => respond(
+            StatusCode::BAD_REQUEST,
+            "application/json",
+            r#"{"error":"no","status":400}"#.into(),
+        ),
         (_, Fault::Busy) if data.asked.len() < 4 => respond(
             StatusCode::TOO_MANY_REQUESTS,
             "application/json",

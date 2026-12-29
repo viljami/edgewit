@@ -70,6 +70,7 @@ mod refresh_failures;
 mod remote;
 mod remote_store;
 mod replicas;
+mod request_cache;
 mod reroute;
 mod resize;
 mod restricted_requests;

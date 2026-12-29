@@ -25,6 +25,7 @@ mod history;
 mod messages;
 mod policies;
 mod ppl_monitors;
+mod request_cache;
 mod rollups;
 #[path = "../common/slow.rs"]
 mod slow;

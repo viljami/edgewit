@@ -1,4 +1,4 @@
-//! The settings of alerting, index policies, rollups and notifications (ADR 0448), as far as they can be tried on a server
+//! The settings of alerting, index policies, rollups, notifications and copies from a remote (ADR 0448), as far as they can be tried on a server
 //! that other tests use at the same time: `edgewit/tests/plugin_limits` has the others.
 
 use rstest::rstest;
@@ -18,6 +18,27 @@ const NO_UNIT: &str = "failed to parse setting [{name}] with value [{value}] as 
                        unrecognized";
 
 #[rstest]
+#[case::no_retry(
+    "reindex.remote.retry.max_count",
+    "0",
+    "Failed to parse value [0] for setting [{name}] must be >= 1"
+)]
+#[case::many_retries(
+    "reindex.remote.retry.max_count",
+    "101",
+    "Failed to parse value [101] for setting [{name}] must be <= 100"
+)]
+#[case::a_short_pause(
+    "reindex.remote.retry.initial_backoff",
+    "1ms",
+    "failed to parse value [1ms] for setting [{name}], must be >= [50ms]"
+)]
+#[case::a_long_pause(
+    "reindex.remote.retry.initial_backoff",
+    "6s",
+    "failed to parse value [6s] for setting [{name}], must be <= [5000ms]"
+)]
+#[case::a_pause_without_unit("reindex.remote.retry.initial_backoff", "x", NO_UNIT)]
 #[case::monitors("plugins.alerting.monitor.max_monitors", "x", NOT_A_NUMBER)]
 #[case::triggers(
     "plugins.alerting.monitor.max_triggers",

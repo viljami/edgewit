@@ -11,6 +11,8 @@ use super::is_pattern;
 #[case::dots("a..b", true)]
 #[case::of_a_cluster("west:logs", true)]
 #[case::of_clusters("w*:logs", true)]
+#[case::of_a_cluster_with_a_digit("1west:logs", true)]
+#[case::of_every_cluster("*:logs", true)]
 #[case::of_a_cluster_with_a_colon("a:b:c", true)]
 #[case::empty("", false)]
 #[case::upper_case("Logs", false)]
