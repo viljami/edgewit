@@ -14,6 +14,7 @@ use tantivy::{
 use super::{
     bm25::f32_of,
     compile::{Compiled, Context, compile},
+    explain::boosted,
     gathered::Gathered,
     minimum,
     nested::candidates,
@@ -443,7 +444,9 @@ impl Weight for SumBoolWeight {
                 "document {doc} does not match"
             )));
         }
-        Ok(self.explanation(reader, doc, scorer.score()))
+        let score = scorer.score();
+        let explanation = self.explanation(reader, doc, score);
+        Ok(boosted::explained(explanation, self.boost))
     }
 }
 
@@ -461,7 +464,7 @@ impl SumBoolWeight {
         let mut scoring = explain(&self.must);
         scoring.extend(explain(&self.should));
         let clauses = self.must.len() + self.should.len() + self.filter.len() + self.must_not.len();
-        if clauses == 1 && scoring.len() == 1 && self.boost.to_bits() == 1.0_f32.to_bits() {
+        if clauses == 1 && scoring.len() == 1 {
             return scoring.remove(0);
         }
         if scoring.is_empty() && clauses == 1 {
