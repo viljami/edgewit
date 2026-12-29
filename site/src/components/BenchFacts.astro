@@ -1,0 +1,73 @@
+---
+// The latest benchmark in four numbers, each beside OpenSearch's, for the home page and the top of the benchmarks page.
+import { fmt, int, summary } from './bench';
+
+const facts = [
+	{
+		label: 'Memory after the searches',
+		value: `${int(summary.edgewitRss)} MiB`,
+		other: `OpenSearch ${int(summary.opensearchRss)}\u00a0MiB`,
+	},
+	{
+		label: 'Data on disk',
+		value: `${int(summary.edgewitDisk)} MiB`,
+		other: `OpenSearch ${int(summary.opensearchDisk)}\u00a0MiB`,
+	},
+	{
+		label: 'Log lines loaded a second',
+		value: int(summary.edgewitDocsPerS),
+		other: `OpenSearch ${int(summary.opensearchDocsPerS)}`,
+	},
+	{
+		label: `Searches a second, ${summary.maxClients} clients`,
+		value: fmt(summary.edgewitRps, 0),
+		other: `OpenSearch ${fmt(summary.opensearchRps, 0)}`,
+	},
+];
+---
+
+<dl class="bench-facts not-content">
+	{
+		facts.map(({ label, value, other }) => (
+			<div>
+				<dt>{label}</dt>
+				<dd class="value">{value}</dd>
+				<dd>{other}</dd>
+			</div>
+		))
+	}
+</dl>
+
+<style>
+	.bench-facts {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+		gap: 0.75rem;
+		margin-block: 1.5rem;
+	}
+	.bench-facts > div {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		padding: 0.75rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+	}
+	dt,
+	dd {
+		margin: 0;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-2);
+	}
+	dt {
+		flex: 1;
+	}
+	.value {
+		white-space: nowrap;
+		font-size: var(--sl-text-h3);
+		font-weight: 700;
+		line-height: 1.2;
+		color: var(--sl-color-text-accent);
+		font-variant-numeric: tabular-nums;
+	}
+</style>
