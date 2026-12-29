@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "33.0.0"
+    "version": "34.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7027,6 +7027,44 @@
         ]
       }
     },
+    "/_plugins/_ml/_execute/{algorithm}": {
+      "post": {
+        "description": "# Errors\n\n400 for a body that cannot be used, and what a search answers when it fails.",
+        "operationId": "execute",
+        "parameters": [
+          {
+            "description": "The algorithm: `anomaly_localization` or `local_sample_calculator`.",
+            "in": "path",
+            "name": "algorithm",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Taken and not followed, as in OpenSearch.",
+            "in": "query",
+            "name": "async",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such index."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/_execute/{algorithm}`: runs an algorithm, and answers its result."
+      }
+    },
     "/_plugins/_ml/_predict/{algorithm}/{id}": {
       "post": {
         "description": "# Errors\n\n400 for a call that cannot be made, 404 without the model, and the status of a model server that refuses.",
@@ -7066,6 +7104,88 @@
           }
         },
         "summary": "Handles `POST /_plugins/_ml/_predict/{algorithm}/{id}`: calls a model with the input of `algorithm`, such as `text_embedding`."
+      }
+    },
+    "/_plugins/_ml/_train/{algorithm}": {
+      "post": {
+        "description": "# Errors\n\n400 for rows or parameters that cannot be used, and what the search for the rows answers when it fails.",
+        "operationId": "train",
+        "parameters": [
+          {
+            "description": "The algorithm: `kmeans`, `linear_regression`, `logistic_regression`, `batch_rcf`, `fit_rcf` or `rcf_summarize`.",
+            "in": "path",
+            "name": "algorithm",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to answer at once, with a task.",
+            "in": "query",
+            "name": "async",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The `model_id`, or the `task_id`."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such index."
+          },
+          "500": {
+            "description": "A value is no number."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/_train/{algorithm}`: lets an algorithm learn from rows, and keeps what it learned as a model.\nWith `async=true` it goes on after the answer, which has the `task_id` of the task that will name the model."
+      }
+    },
+    "/_plugins/_ml/_train_predict/{algorithm}": {
+      "post": {
+        "description": "# Errors\n\n400 for rows or parameters that cannot be used, and what the search for the rows answers when it fails.",
+        "operationId": "train_predict",
+        "parameters": [
+          {
+            "description": "The algorithm: `kmeans`, `batch_rcf`, `fit_rcf` or `rcf_summarize`.",
+            "in": "path",
+            "name": "algorithm",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Taken and not followed, as in OpenSearch.",
+            "in": "query",
+            "name": "async",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was learned about each row."
+          },
+          "400": {
+            "description": "It cannot be used."
+          },
+          "404": {
+            "description": "No such index."
+          },
+          "500": {
+            "description": "A value is no number."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_ml/_train_predict/{algorithm}`: lets an algorithm learn from rows, and answers what that says\nabout the same rows. No model is kept."
       }
     },
     "/_plugins/_ml/agents/_register": {

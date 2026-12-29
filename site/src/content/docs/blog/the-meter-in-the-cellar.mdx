@@ -1,0 +1,94 @@
+---
+title: 'The meter in the cellar'
+description: 'Edgewit has the algorithms of OpenSearch that learn from rows: k-means, regressions and random cut forests, in the API and in PPL. One of them finds out who left the heating on.'
+date: 2026-12-30T07:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The building used 100 kWh more than on other days. Nobody knows since when, or which floor.'
+---
+
+There is one meter in the cellar and it says that the building used 100 kWh more than on other days. Nobody knows since when, or
+which floor.
+
+Every device reports each hour to an index called `power`: a time, a floor, the device and its kilowatt-hours. In two weeks that makes 3,024 rows.
+
+## Ask the building
+
+`ad` looks at rows in time and learns their rhythm:
+
+```text
+source=power
+  | stats sum(kwh) as kwh by span(time, 1h) as t
+  | ad time_field='t'
+  | where anomaly_grade > 0
+  | fields t, kwh, anomaly_grade
+```
+
+| `t` | `kwh` | `anomaly_grade` |
+|---|---|---|
+| 2026-12-14 07:00:00 | 23.83 | 0.625 |
+| 2026-12-14 20:00:00 | 14.81 | 1.0 |
+
+Monday, December 14, seven in the morning. The lights went on, the heating went up, and only then was the sum higher than it had ever been.
+
+That is when the building noticed. It isn't when it began.
+
+## Ask each floor
+
+One more argument gives every floor a forest of its own:
+
+```text
+source=power
+  | stats sum(kwh) as kwh by span(time, 1h) as t, floor
+  | ad time_field='t' category_field='floor'
+  | where anomaly_grade > 0
+  | fields t, floor, kwh, anomaly_grade
+```
+
+| `t` | `floor` | `kwh` | `anomaly_grade` |
+|---|---|---|---|
+| 2026-12-12 03:00:00 | 2 | 9.75 | 1.0 |
+| 2026-12-14 07:00:00 | 2 | 12.0 | 0.1875 |
+
+Saturday, three in the morning, second floor. The other floors slept, and their sums hid it for two days.
+
+## Ask which device
+
+`_execute/anomaly_localization` takes a sum that changed and names the groups behind it. We compare Sunday the 13th with the first day of the
+month, by floor and device:
+
+```json
+{"key": ["2", "heating"], "base_value": 64.43, "new_value": 225.0, "contribution_value": 160.57}
+```
+
+The heating of the second floor used 225 kWh in a day instead of 64. Somebody should go up and turn the knob.
+
+## Which days are alike?
+
+Nobody told the index about weekends. `kmeans` finds them in the lights of the first eleven days:
+
+```text
+source=power
+  | where time < '2026-12-12 00:00:00' and device='lights'
+  | stats sum(kwh) as kwh by span(time, 1d) as day
+  | fields kwh
+  | kmeans centroids=2
+  | stats count() as days, min(kwh), max(kwh) by ClusterID
+```
+
+| `days` | `min(kwh)` | `max(kwh)` | `ClusterID` |
+|---|---|---|---|
+| 9 | 83.19 | 83.55 | 0 |
+| 2 | 19.85 | 19.86 | 1 |
+
+Nine days at work and two at home.
+
+## In numbers
+
+- Six algorithms learn from rows: `kmeans`, `linear_regression`, `logistic_regression`, `batch_rcf`, `fit_rcf` and `rcf_summarize`.
+- They answer in PPL (`kmeans`, `ad`, `ml`) and in ML Commons' API (`_train`, `_predict`, `_train_predict`, `_execute`).
+- We compared more than 300 answers with OpenSearch 3.10.1. The regressions agree to nine digits with 160 models that OpenSearch's library learned.
+- The same rows give the same groups and scores each time. In OpenSearch they change a little from one request to the next.
+
+The meter readings above are made up, by a script that turned one heating up at 3:00 on a Saturday. The answers are Edgewit's. The
+[guide](../../guides/learn-from-rows/) has the rest. It is in Edgewit vNEXT.
