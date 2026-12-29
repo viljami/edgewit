@@ -63,6 +63,21 @@ const PREFIX: &str = "cluster.routing.allocation";
     "x",
     "Failed to parse value [x] as only [true] or [false] are allowed."
 )]
+#[case::copies(
+    "node_concurrent_recoveries",
+    "-1",
+    "Failed to parse value [-1] for setting [{}] must be >= 0"
+)]
+#[case::copies_taken(
+    "node_concurrent_incoming_recoveries",
+    "-1",
+    "Failed to parse value [-1] for setting [{}] must be >= 0"
+)]
+#[case::copies_sent(
+    "node_concurrent_outgoing_recoveries",
+    "-1",
+    "Failed to parse value [-1] for setting [{}] must be >= 0"
+)]
 #[case::one_host(
     "same_shard.host",
     "x",
@@ -141,4 +156,53 @@ async fn the_defaults_are_those_of_opensearch() {
     ] {
         assert_eq!(defaults[format!("{PREFIX}.{name}")], expected, "{name}");
     }
+}
+
+#[rstest]
+#[case::no_unit(
+    "5",
+    "failed to parse setting [{}] with value [5] as a size in bytes: unit is missing or unrecognized"
+)]
+#[case::below_zero(
+    "-2mb",
+    "failed to parse setting [{}] with value [-2mb] as a size in bytes"
+)]
+#[case::a_part(
+    "1.5mb",
+    "Failed to parse bytes value [1.5mb]. Fractional bytes values have been deprecated since Legacy 6.2. Use \
+     non-fractional bytes values instead: found for setting [{}]"
+)]
+#[tokio::test]
+async fn a_speed_is_a_size(#[case] value: &str, #[case] reason: &str) {
+    const RATE: &str = "indices.recovery.max_bytes_per_sec";
+    let body = json!({"persistent": {RATE: value}}).to_string();
+    let (status, kind, said) = refused("PUT", "/_cluster/settings", Some(&body)).await;
+    assert_eq!(
+        (status, kind.as_str(), said),
+        (
+            400,
+            "illegal_argument_exception",
+            reason.replace("{}", RATE)
+        )
+    );
+}
+
+/// One setting is the default of two.
+#[tokio::test]
+async fn how_many_copies_are_made_at_once() {
+    let _turn = lock().await;
+    let name = |which: &str| format!("{PREFIX}.node_concurrent_{which}recoveries");
+    set(&name(""), &json!(3)).await;
+    set(&name("incoming_"), &json!(5)).await;
+    let shown = ok(
+        "GET",
+        "/_cluster/settings?include_defaults&flat_settings",
+        None,
+    )
+    .await;
+    assert_eq!(shown["persistent"][name("")], "3");
+    assert_eq!(shown["persistent"][name("incoming_")], "5");
+    assert_eq!(shown["defaults"][name("outgoing_")], "3");
+    set(&name(""), &Value::Null).await;
+    set(&name("incoming_"), &Value::Null).await;
 }

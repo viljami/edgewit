@@ -286,6 +286,7 @@ POST /_reindex/node:1/_rethrottle cluster:admin/reindex/rethrottle
 GET /_remote/info cluster:monitor/remote/info
 POST /_remotestore/_restore cluster:admin/remotestore/restore
 GET /_remotestore/stats/logs cluster:monitor/_remotestore/stats
+GET /_remotestore/metadata/logs cluster:admin/remote_store/metadata
 POST /_render/template indices:data/read/search/template/render
 GET /_render/template/s indices:data/read/search/template/render
 GET /_script_context cluster:admin/script_context/get

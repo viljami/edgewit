@@ -66,8 +66,63 @@ pub async fn round_trip(remote: Remote, repository: &Value, stored: impl Fn() ->
     let restored = &shard["translog"]["download"]["total_downloads"]["succeeded"];
     assert_eq!(restored, 1, "{stats}");
 
+    shows_what_is_kept(&server).await;
+
     server.delete("/logs").await.assert_status_ok();
     until(|| stored().is_empty(), "the index leaves the store").await;
+}
+
+/// `logs` has three documents, all of them in the repository.
+async fn shows_what_is_kept(server: &TestServer) {
+    server
+        .put("/logs/_doc/4")
+        .json(&json!({"n": 4}))
+        .await
+        .assert_status_success();
+    let answer: Value = server.get("/_remotestore/metadata/logs").await.json();
+    assert_eq!(
+        answer["_shards"],
+        json!({"total": 1, "successful": 1, "failed": 0})
+    );
+    let shard = &answer["indices"]["logs"]["shards"]["0"][0];
+    assert_eq!(
+        (&shard["index"], &shard["shard"]),
+        (&json!("logs"), &json!(0))
+    );
+
+    let newest = shard["latest_segment_metadata_filename"].as_str().unwrap();
+    let commit = &shard["available_segment_metadata_files"][newest];
+    let point = &commit["replication_checkpoint"];
+    let (term, next) = newest.split_once('-').unwrap();
+    assert_eq!(point["primary_term"].to_string(), term);
+    assert_eq!(point["next_seq_no"].to_string(), next);
+    let files = commit["files"].as_object().unwrap();
+    assert!(!files.is_empty());
+    for (name, file) in files {
+        let original = file["original_name"].as_str().unwrap();
+        assert!(name.ends_with(&format!("-{original}")), "{name}: {file}");
+    }
+    let sum: u64 = files.values().filter_map(|f| f["length"].as_u64()).sum();
+    assert_eq!(point["length"], sum);
+
+    let newest = shard["latest_translog_metadata_filename"].as_str().unwrap();
+    let parts = &shard["available_translog_metadata_files"];
+    let part = &parts[newest];
+    // The document written last, which no commit holds yet.
+    assert_eq!(
+        (&part["min_seq_no"], &part["max_seq_no"]),
+        (&json!(3), &json!(3))
+    );
+    assert_eq!(newest, format!("{}/3-3", part["primary_term"]));
+
+    let none: Value = server.get("/_remotestore/metadata/logs/7").await.json();
+    assert_eq!(
+        none["indices"]["logs"]["shards"]["7"],
+        json!([{
+            "index": "logs", "shard": 7,
+            "available_segment_metadata_files": {}, "available_translog_metadata_files": {},
+        }])
+    );
 }
 
 async fn until(done: impl Fn() -> bool, what: &str) {

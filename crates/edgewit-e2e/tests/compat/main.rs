@@ -273,6 +273,7 @@ mod refused_values;
 mod regexp;
 mod reindex;
 mod remote_store;
+mod repository_settings;
 mod request_cache;
 mod request_formats;
 mod request_names;

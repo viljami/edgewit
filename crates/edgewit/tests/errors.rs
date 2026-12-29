@@ -20,6 +20,8 @@ use serde_json::Value;
 
 const AT: Pos = Pos { line: 1, col: 10 };
 
+const BAD_ALIAS: &str = ": must not start with '_', '-', or '+'";
+
 fn index_error(kind: ErrorKind) -> IndexError {
     match kind {
         ErrorKind::IllegalArgumentException => IndexError::illegal_argument("bad value"),
@@ -62,9 +64,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::QueryShardException
         | ErrorKind::InputCoercionException
         | ErrorKind::DateTimeParseException => IndexError::of(kind, "failed to create query: x"),
-        ErrorKind::InvalidAliasNameException => {
-            IndexError::invalid_alias("_a", ": must not start with '_', '-', or '+'")
-        }
+        ErrorKind::InvalidAliasNameException => IndexError::invalid_alias("_a", BAD_ALIAS),
         ErrorKind::AliasesNotFoundException => IndexError::aliases_not_found("a"),
         ErrorKind::UnsupportedWeightedRoutingStateException
         | ErrorKind::PreferenceBasedSearchNotAllowedException
@@ -97,6 +97,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::FailProcessorException
         | ErrorKind::DocumentSourceMissingException
         | ErrorKind::Exception
+        | ErrorKind::NoSuchFileException
         | ErrorKind::RefusedException
         | ErrorKind::TooComplexToDeterminizeException
         | ErrorKind::PatternParse
@@ -153,6 +154,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
     StatusCode::INTERNAL_SERVER_ERROR
 )]
 #[case::io(ErrorKind::IoException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::no_file(ErrorKind::NoSuchFileException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::strict(ErrorKind::StrictDynamicMappingException, StatusCode::BAD_REQUEST)]
 #[case::conflict(ErrorKind::VersionConflictEngineException, StatusCode::CONFLICT)]
 #[case::missing_doc(ErrorKind::DocumentMissingException, StatusCode::NOT_FOUND)]
