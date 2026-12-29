@@ -27,9 +27,16 @@ async fn same(method: &str, path: &str, body: Option<&str>) {
     let asked = call(method, &format!("{bare}{mark}index={index}"), body).await;
 
     delete_index_quietly(&index).await;
+    // The time taken, and what the whole cluster has waiting: other tests change it between the two requests.
     let without_times = |(status, mut answer): (StatusCode, Value)| {
         if let Some(answer) = answer.as_object_mut() {
-            answer.remove("took");
+            for changing in [
+                "took",
+                "number_of_pending_tasks",
+                "task_max_waiting_in_queue_millis",
+            ] {
+                answer.remove(changing);
+            }
         }
         (status, answer)
     };
