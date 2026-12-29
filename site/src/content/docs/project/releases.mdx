@@ -11,7 +11,7 @@ first change is ready, so there are many of them.
 
 | Major version | Released | What changed for existing users | Upgrade |
 |---|---|---|---|
-| **34** | 29 December 2026 | `_delete_by_query`, `_update_by_query` and `_reindex` obey their whole search body, or refuse it as OpenSearch does; `max_docs` holds for the whole cluster | [Upgrading to 34.0](../upgrading-to-34/) |
+| **34** | 29 December 2026 | `_delete_by_query`, `_update_by_query` and `_reindex` obey their whole search body, or refuse it as OpenSearch does; `max_docs` holds for the whole cluster; a rollup of a rollup needs buckets that fit | [Upgrading to 34.0](../upgrading-to-34/) |
 | **33** | 29 December 2026 | A statement of SQL or PPL ends after five minutes; a cluster refuses new indices while every disk is nearly full, and releases that block, also yours, once one has room | [Upgrading to 33.0](../upgrading-to-33/) |
 | **32** | 29 December 2026 | A `readonly` snapshot repository is only read; wrong settings of a repository are refused; snapshots are written at 40 MB a second by default | [Upgrading to 32.0](../upgrading-to-32/) |
 | **31** | 29 December 2026 | A cluster metrics monitor needs a `path`, or a `url` on `localhost:9200`; `_stats` refuses unknown metrics | [Upgrading to 31.0](../upgrading-to-31/) |
@@ -51,7 +51,7 @@ Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit
 
 {/* One file for each change, in src/content/releases/: see site/README.md. A new major version moves `latest` to its own section. */}
 
-**[Upgrading to 34.0](../upgrading-to-34/):** look for jobs with `max_docs`.
+**[Upgrading to 34.0](../upgrading-to-34/):** look for jobs with `max_docs`, and for rollup jobs that read a rollup index.
 
 <ReleaseTable major={34} latest />
 

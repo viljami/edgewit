@@ -25,3 +25,11 @@ These are refused, as in OpenSearch:
 - `from`, `stored_fields`, `rescore`, `collapse`, `search_after`, `pit` and a `track_total_hits` other than `true`;
 - `size: 0`, and `_source: false` in `_reindex`;
 - a `slice` in the body beside `slices` in the URL, and a `max_docs` below `slices`.
+
+## Rollup jobs that read another job's summaries
+
+The buckets of such a job must be filled by those it reads: `1d` out of `1h` works, `90m` out of `1h` and `1h` out of `1h` do not. Before, an uneven job gave wrong sums. Since 34.0 its next run ends as `failed`, with the reason in `_explain`; what it wrote stays. Look at your jobs on rollup indices, and [choose wider buckets](../../guides/rollups/#the-job).
+
+## Settings
+
+`cluster.info.update.interval` must be at least `10s`. A shorter one that is already set stays.

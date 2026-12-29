@@ -406,7 +406,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `plugins.asynchronous_search.*` | see the guide | The limits of [searches that go on without their client](../long-searches/#limits) (22.3.0) |
 | `cluster.routing.allocation.disk.watermark.low`, `high`, `flood_stage` | `85%`, `90%`, `95%` | When a disk gets no new copies, gives copies away, and turns its indices read-only |
 | `cluster.routing.allocation.disk.threshold_enabled` | `true` | Whether the watermarks apply |
-| `cluster.info.update.interval` | `30s` | How often disks are measured |
+| `cluster.info.update.interval` | `30s` | How often disks are measured, at least `10s` |
 | `cluster.routing.allocation.require.*`, `include.*`, `exclude.*` | none | Which nodes may hold copies; `exclude` drains a node |
 | `cluster.routing.allocation.awareness.*` | none | Spreads copies over zones |
 | `cluster.routing.allocation.total_shards_per_node` | `-1` | The most shard copies one node of a cluster holds; `-1` is no limit (7.9.0) |
