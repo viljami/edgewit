@@ -135,6 +135,8 @@ async fn each_change_is_sent_once() {
     let central = Central::start().await;
     let cluster = start(&central).await;
     let at = cluster.node("c1");
+    let manager = "/_cat/cluster_manager?format=json";
+    let before = cluster.get(at, manager).await;
     let rule = json!({"index": "logs", "target": "central"});
     cluster.must(at, Method::PUT, RULE, Some(&rule)).await;
     for n in 0..5 {
@@ -143,10 +145,13 @@ async fn each_change_is_sent_once() {
         cluster.must(at, Method::PUT, &path, Some(&document)).await;
         cluster.arrived(at, "logs", &central, "logs").await;
     }
-    cluster
+    let status = cluster
         .wait(at, RULE, |rule| rule["indices"][0]["sent"] == 5)
         .await;
-    assert_eq!(central.operations(), 5);
+    // A new manager, or a slow answer, may have a batch sent again: a failure shows which (issue 730).
+    let after = cluster.get(at, manager).await;
+    let sent = central.operations();
+    assert_eq!(sent, 5, "{status}, managers {before} then {after}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

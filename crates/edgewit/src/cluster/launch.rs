@@ -9,7 +9,9 @@ use rustls::ClientConfig;
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 
-use super::{Cluster, discovery, jobs, replication, route, search_copies, sync, transport};
+use super::{
+    Cluster, discovery, jobs, replication, route, search_copies, segments, sync, transport,
+};
 use crate::{config::Config, node::Node};
 
 /// A started cluster node.
@@ -132,6 +134,10 @@ fn follow(cluster: &Arc<Cluster>, engine: Arc<Engine>, node: Arc<Node>) {
     }));
     tokio::spawn(replication::run(Arc::clone(cluster), Arc::clone(&engine)));
     tokio::spawn(search_copies::run(Arc::clone(cluster), Arc::clone(&engine)));
+    tokio::spawn(segments::look::run(
+        Arc::clone(cluster),
+        Arc::clone(&engine),
+    ));
     tokio::spawn(sync::run(Arc::clone(cluster), engine, node));
 }
 

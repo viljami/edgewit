@@ -1,12 +1,13 @@
 //! Segment replication between nodes (ADR 0100). After each commit of a primary of an index with
 //! `index.replication.type: SEGMENT`, its replicas are told ([`published`]); each asks the primary for its commit, copies
 //! the segment files it lacks a part at a time, and makes the commit its own ([`fetch`]). A forced refresh of the
-//! primary waits for its replicas to do so, so a search on any copy sees the write.
+//! primary waits for its replicas to do so, so a search on any copy sees the write. A replica that missed one looks for
+//! it by itself ([`look`]).
 
 use std::{
     collections::HashMap,
     io,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, TryLockError},
     time::{Duration, Instant},
 };
 
@@ -27,6 +28,7 @@ use super::{
 };
 
 pub mod lag;
+pub mod look;
 
 /// The transport path a replica asks its primary's last commit on.
 pub const COMMIT: &str = "/_cluster_internal/segments/commit";
@@ -108,7 +110,7 @@ pub fn follow(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Res
 ///
 /// # Errors
 ///
-/// The primary is not reachable, or the commit changed while it was copied (the next commit copies it).
+/// The primary is not reachable, or the commit changed while it was copied (the next commit, or the next [`look`], copies it).
 fn fetch(cluster: &Cluster, engine: &Engine, uuid: &str, shard: u32) -> Result<(), String> {
     let serial = serial(&cluster.local.id, uuid, shard);
     let _one_at_a_time = serial
@@ -229,6 +231,12 @@ fn serial(node: &str, uuid: &str, shard: u32) -> Arc<Mutex<()>> {
             .entry((node.to_owned(), uuid.to_owned(), shard))
             .or_default(),
     )
+}
+
+/// Whether a copy to this node's replica of shard `shard` of index `uuid` is under way.
+fn is_copying(cluster: &Cluster, uuid: &str, shard: u32) -> bool {
+    let serial = serial(&cluster.local.id, uuid, shard);
+    matches!(serial.try_lock(), Err(TryLockError::WouldBlock))
 }
 
 /// The transport endpoint of a primary's last commit, as its files.
