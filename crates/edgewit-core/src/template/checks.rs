@@ -134,6 +134,7 @@ fn of_settings(settings: &Value) -> Result<Vec<String>, IndexError> {
     let unknown = read.wrong.iter().filter(|(_, error)| by_name(error));
     faults.extend(unknown.map(|(key, _)| format!("expected [{key}] to be private but it was not")));
     faults.extend(read.private.iter().map(|key| private::refusal(key)));
+    faults.extend(cluster_wide::copies::faults_of(&read.settings));
     Ok(faults)
 }
 

@@ -1,5 +1,6 @@
 //! Settings that go together: what OpenSearch refuses of their values beside each other (ADR 0444).
 
+use edgewit_cluster::state::balancing;
 use edgewit_core::{error::IndexError, units};
 
 use super::lookup::MAX_SHARDS;
@@ -17,7 +18,7 @@ pub(super) const SHORTEST_REFRESH: &str = "cluster.minimum.index.refresh_interva
 /// OpenSearch's `illegal_argument_exception`.
 pub(super) fn check(value: impl Fn(&str) -> String) -> Result<(), OpenSearchError> {
     contexts::limits::check_order(&value)?;
-    let faults = [refreshes(&value)?, shards(&value)];
+    let faults = [refreshes(&value)?, shards(&value), weights(&value)];
     faults.into_iter().flatten().next().map_or(Ok(()), |why| {
         // Each of the two settings refuses the other.
         let error = IndexError::illegal_argument(why);
@@ -47,6 +48,19 @@ fn shards(value: impl Fn(&str) -> String) -> Option<String> {
     (together != -1 && together < each).then(|| {
         format!(
             "MaxShardPerCluster {together} should be greater than or equal to MaxShardPerNode {each}"
+        )
+    })
+}
+
+/// The weights of a copy may not both be 0: every node would weigh the same.
+fn weights(value: impl Fn(&str) -> String) -> Option<String> {
+    let read = |name| value(name).parse::<f64>().ok();
+    let sum = read(balancing::SHARD)? + read(balancing::INDEX)?;
+    (sum <= 0.0).then(|| {
+        format!(
+            "Balance factors [{}] and [{}] must sum to a value greater than zero but was [{sum:?}]",
+            balancing::INDEX,
+            balancing::SHARD
         )
     })
 }

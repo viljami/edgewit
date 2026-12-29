@@ -1,7 +1,6 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
 use edgewit_alerting::limits as alerting;
-use edgewit_cluster::state::{enable, limit};
 use edgewit_core::{ingest, ism::rules};
 
 use super::{
@@ -35,6 +34,7 @@ use crate::{
     workload::{busy::settings as busy, pressure::settings as pressure, settings as workload},
 };
 
+mod allocation;
 mod check;
 
 pub(super) use check::check;
@@ -97,6 +97,8 @@ pub(super) enum Kind {
     Share,
     /// The part of a group's limit, from zero to this, at which something happens.
     Threshold(f64),
+    /// When copies may move to even out what the nodes hold (ADR 0458).
+    Allow,
     /// A share of the node's memory (`60%`) or a byte size (ADR 0103).
     Memory,
 }
@@ -132,7 +134,11 @@ pub const FAIL_OPEN: &str = "cluster.routing.weighted.fail_open";
 pub const STRICT_WEIGHTS: &str = "cluster.routing.weighted.strict";
 
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
-pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
+pub(super) fn all() -> impl Iterator<Item = &'static (&'static str, Kind, &'static str)> {
+    KNOWN.iter().chain(allocation::KNOWN)
+}
+
+const KNOWN: &[(&str, Kind, &str)] = &[
     (auto_create::SETTING, Kind::AutoCreate, "true"),
     (ql::settings::SQL_ENABLED, Kind::Bool, "true"),
     (ql::settings::PPL_ENABLED, Kind::Bool, "true"),
@@ -180,37 +186,6 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (DEFAULT_WEIGHT, Kind::Double(1.0), "1.0"),
     (FAIL_OPEN, Kind::Bool, "true"),
     (STRICT_WEIGHTS, Kind::Bool, "true"),
-    (
-        "cluster.routing.allocation.disk.threshold_enabled",
-        Kind::Bool,
-        "true",
-    ),
-    (
-        "cluster.routing.allocation.disk.watermark.flood_stage",
-        Kind::Watermark,
-        "95%",
-    ),
-    (
-        "cluster.routing.allocation.disk.watermark.high",
-        Kind::Watermark,
-        "90%",
-    ),
-    (
-        "cluster.routing.allocation.disk.watermark.low",
-        Kind::Watermark,
-        "85%",
-    ),
-    (
-        enable::ALLOCATION,
-        Kind::OneOf(&["all", "primaries", "new_primaries", "none"]),
-        "all",
-    ),
-    (
-        enable::REBALANCE,
-        Kind::OneOf(&["all", "primaries", "replicas", "none"]),
-        "all",
-    ),
-    (limit::CLUSTER, Kind::Int(-1), "-1"),
     (breakers::REQUEST.limit, Kind::Memory, "60%"),
     (breakers::REQUEST.overhead, Kind::Double(0.0), "1.0"),
     (breakers::FIELDDATA.limit, Kind::Memory, "40%"),
@@ -445,8 +420,7 @@ pub(super) const RECOVERY_RATE: &str = "indices.recovery.max_bytes_per_sec";
 
 /// The default of a known setting.
 pub(super) fn default_of(name: &str) -> &'static str {
-    KNOWN
-        .iter()
+    all()
         .find(|(known, ..)| *known == name)
         .map_or("", |(.., default)| default)
 }

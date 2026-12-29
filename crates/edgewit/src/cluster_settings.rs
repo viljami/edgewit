@@ -38,7 +38,7 @@ use serde_json::{Map, Value, json};
 pub use self::known::{
     ADAPTIVE, DEFAULT_WEIGHT, FAIL_OPEN, IGNORE_WEIGHTS, STRICT_SEARCH, STRICT_WEIGHTS,
 };
-use self::known::{ALLOW_EXPENSIVE, KNOWN, Kind, MAX_CLAUSES, RECOVERY_RATE, check, default_of};
+use self::known::{ALLOW_EXPENSIVE, Kind, MAX_CLAUSES, RECOVERY_RATE, check, default_of};
 use crate::{
     error::OpenSearchError,
     insights::settings as insights,
@@ -233,8 +233,7 @@ pub async fn get(
         "transient": shape(&values.transient, flat),
     });
     if defaults {
-        let mut all: Map<String, Value> = KNOWN
-            .iter()
+        let mut all: Map<String, Value> = known::all()
             .filter(|(name, ..)| {
                 !values.persistent.contains_key(*name) && !values.transient.contains_key(*name)
             })
@@ -390,8 +389,7 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
                     format!("{section} setting [{name}], not supported: {NOT_THROTTLED}"),
                 )));
             }
-            let kind = KNOWN
-                .iter()
+            let kind = known::all()
                 .find(|(known, ..)| *known == name)
                 .map(|(_, kind, _)| *kind)
                 .or_else(|| is_allocation(&name).then_some(Kind::Text));

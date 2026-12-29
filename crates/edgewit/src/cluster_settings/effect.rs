@@ -1,6 +1,9 @@
 //! Puts the settings that whole parts of the node keep to in effect, on every node of a cluster.
 
+use std::time::Duration;
+
 use edgewit_alerting::limits as alerting;
+use edgewit_cluster::state::awareness::{Awareness, PREFIX};
 use edgewit_core::{
     ingest,
     ism::rules::{self as ism_rules, Rules},
@@ -25,6 +28,11 @@ use crate::{
     search_templates,
 };
 
+/// Whether each value of a forced awareness attribute must get as many copies of a shard (ADR 0458).
+pub(super) const EVEN_COPIES: &str = "cluster.routing.allocation.awareness.balance";
+/// How long the replicas of a node that left wait for it, unless their index says it.
+pub(super) const DELAYED: &str = "cluster.routing.allocation.unassigned.node_left.delayed_timeout";
+
 /// Sets the limits of searches, tables and pipelines and the defaults of indices (ADR 0444), each setting read with
 /// `value`.
 pub(super) fn of_limits(value: impl Fn(&str) -> String) {
@@ -36,6 +44,12 @@ pub(super) fn of_limits(value: impl Fn(&str) -> String) {
             .then(|| params::duration(&refresh))
             .flatten(),
         shortest_refresh: params::duration(&value(SHORTEST_REFRESH)).unwrap_or_default(),
+        attributes: if is_on(EVEN_COPIES) {
+            forced_values(&value)
+        } else {
+            1
+        },
+        delayed: params::duration(&value(DELAYED)).unwrap_or(Duration::from_secs(60)),
     });
     size::set(size::Limits {
         length: value(QUERY_LENGTH).parse().unwrap_or(size::DEFAULT.length),
@@ -66,6 +80,20 @@ pub(super) fn of_limits(value: impl Fn(&str) -> String) {
     for table in cat::limits::TABLES {
         table.set_limit(&value(table.setting()));
     }
+}
+
+/// The most values a forced awareness attribute has.
+fn forced_values(value: impl Fn(&str) -> String) -> u32 {
+    let name = format!("{PREFIX}attributes");
+    let attributes = value(&name);
+    let attributes = Awareness::from_settings([(name.as_str(), attributes.as_str())]).attributes;
+    let counts = attributes.iter().map(|attribute| {
+        let name = format!("{PREFIX}force.{attribute}.values");
+        let values = value(&name);
+        let forced = Awareness::from_settings([(name.as_str(), values.as_str())]).force;
+        forced.values().map(Vec::len).max().unwrap_or(1)
+    });
+    u32::try_from(counts.max().unwrap_or(1)).unwrap_or(u32::MAX)
 }
 
 /// The words of the setting that is kept as `text`.

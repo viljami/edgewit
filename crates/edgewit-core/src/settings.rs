@@ -27,7 +27,6 @@ const DEFAULT_PIPELINE: &str = "index.default_pipeline";
 const FINAL_PIPELINE: &str = "index.final_pipeline";
 /// How long a cluster waits for a node that left before it copies the node's replicas elsewhere (ADR 0051).
 const DELAYED_TIMEOUT: &str = "index.unassigned.node_left.delayed_timeout";
-const DEFAULT_DELAYED_TIMEOUT: Duration = Duration::from_secs(60);
 /// The block the disk monitor sets on an index with a copy on a disk past the flood stage watermark (ADR 0056):
 /// documents may be deleted, not written.
 pub const READ_ONLY_ALLOW_DELETE: &str = "index.blocks.read_only_allow_delete";
@@ -223,13 +222,13 @@ impl IndexSettings {
     }
 
     /// How long a cluster waits for a node that left before it gives the node's replicas to other nodes:
-    /// `delayed_timeout`, one minute when unset (ADR 0051).
+    /// `delayed_timeout`, the cluster's when unset (ADR 0051, ADR 0458).
     #[must_use]
     pub fn delayed_timeout(&self) -> Duration {
         self.delayed_timeout
             .as_deref()
             .and_then(time_value)
-            .unwrap_or(DEFAULT_DELAYED_TIMEOUT)
+            .unwrap_or_else(|| cluster_wide::get().delayed)
     }
 
     /// The analyzers an index with these settings has.

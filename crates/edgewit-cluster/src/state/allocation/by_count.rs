@@ -11,7 +11,7 @@ use crate::state::{
 /// Starts one move from a node with the most copies to the one with the fewest, when they differ by two or more
 /// and no shard is moving or missing a copy: a replica when such a node holds one, else a primary.
 pub(super) fn rebalance(state: &mut ClusterState, load: &Load, rules: &Rules, enable: Enable) {
-    if !state.is_settled() {
+    if !state.may_balance() {
         return;
     }
     let load: BTreeMap<&String, usize> =

@@ -165,7 +165,7 @@ pub(super) fn allocate(
             nodes.sort_by_key(|node| !search.started.contains(node));
             nodes.truncate(wanted);
             while nodes.len() < wanted {
-                let target = load.target(uuid, &Copies::default(), |node| {
+                let target = load.target(uuid, (&Copies::default(), true), |node| {
                     state.may_search(node, index)
                         && !nodes.contains(node)
                         && rules.below(node, Level::Low)
