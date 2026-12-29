@@ -38,7 +38,8 @@ instructions for a rolling restart. `indices.recovery.max_bytes_per_sec` limits 
   and would miss them after its own upgrade.
 - **`indices.recovery.max_bytes_per_sec` gets a 400.** A primary's writes wait while the last changes are copied to a
   replica, so a throttle would hold up the writes it is meant to protect. `null` is accepted, and a value kept by an
-  older release, or by one of its snapshots, is ignored with a warning in the log.
+  older release, or by one of its snapshots, is ignored with a warning in the log. (ADR 0468 changed that: writes go on while
+  a shard is copied, and the setting works.)
 
 ## Consequences
 

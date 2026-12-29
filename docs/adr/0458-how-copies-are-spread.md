@@ -31,7 +31,7 @@ Two nodes on one machine could hold both copies of a shard.
 ## Left out
 
 - The limits of recoveries (`node_concurrent_recoveries`, `node_initial_primaries_recoveries` and the others). `indices.recovery.max_bytes_per_sec` is refused for the same reason
-  (ADR 0133): Edgewit does not queue recoveries.
+  (ADR 0133): Edgewit does not queue recoveries. (ADR 0468 added them.)
 - `total_primary_shards_per_node`, which OpenSearch allows only with remote storage.
 - `load_awareness.*`, `disk.include_relocations`, `disk.reroute_interval`, the timeouts and priorities of the allocator, and the settings of warm nodes.
 
