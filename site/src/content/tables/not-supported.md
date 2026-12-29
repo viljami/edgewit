@@ -35,7 +35,7 @@
 
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
-| Alerting | PPL monitors, destinations, script `params`; the other [monitors](../../guides/alerting/) work |
+| Alerting | Destinations, script `params`; the other [monitors](../../guides/alerting/) work |
 | Neural search | the processor `text_image_embedding`, `sparse_vector` and `semantic` fields, the analyzer `mbert-uncased`; [search by meaning](../../guides/semantic-search/) and [`neural_sparse`](../../guides/sparse-search/) work |
 
 | ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), `_batch_predict`, `_train`, `_train_predict` and `_execute` of algorithms such as k-means; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |

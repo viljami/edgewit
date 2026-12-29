@@ -333,8 +333,9 @@ and let `hot` lead to it with `"state_name": "warm"` and `"min_rollover_age": "1
 | `{"close": {}}`, `{"open": {}}` | Closes the index, which keeps its files and frees its memory, or opens it |
 
 - Each action is one step or more, and an index takes one step every `ism.job_interval_secs` (5 minutes by default).
-- A failed action is tried 3 more times. `"retry": {"count": 5}` beside it changes that, and `"timeout": "2h"` ends an
-  action that takes longer. `explain` shows the reason in `info.cause`.
+- A failed action is tried 3 more times, after 1, 2 and 4 minutes at the earliest (the wait since vNEXT).
+  `"retry": {"count": 5, "backoff": "constant", "delay": "10m"}` beside it makes that 5 times, 10 minutes apart; `linear` waits 10, 20, 30 minutes.
+  `"timeout": "2h"` ends an action that takes longer, its waits included. `explain` shows the reason in `info.cause`.
 - A closed index has no document count and no size, so leave a state that closes it by age.
 - In a cluster, every node must run 7.11.0 or later before a policy may name them.
 
@@ -472,6 +473,30 @@ A state can also end by three more conditions:
 | `{"min_state_age": "2d"}` | when the index has been in it for two days |
 | `{"no_alias": true}` | when no alias points to the index. `false` waits for one |
 | `{"cron": {"cron": {"expression": "0 3 * * SUN", "timezone": "Europe/Helsinki"}}}` | at the next Sunday, 03:00, after its actions are done |
+
+### See what a policy did
+
+`explain` shows where an index is now. How it got there, and what happened to an index that is gone, is in the history (vNEXT): one document for each step.
+
+```sh
+curl 'localhost:9200/.opendistro-ism-managed-index-history-*/_search?filter_path=hits.hits._source' \
+  -H 'Content-Type: application/json' -d '{
+  "query": {"term": {"managed_index_meta_data.index.raw": "logs-2026.11"}},
+  "sort": "managed_index_meta_data.history_timestamp",
+  "_source": ["*.info.message", "*.history_timestamp"]}'
+# Successfully initialized policy: logs
+# Transitioning to gone [index=logs-2026.11]
+# Failed to create snapshot [index=logs-2026.11]
+# Successfully started snapshot [index=logs-2026.11]
+# Successfully created snapshot [index=logs-2026.11]
+# Successfully deleted index [index=logs-2026.11]
+```
+
+Search for `managed_index_meta_data.step.step_status: failed` to find every step that failed in the last 30 days. Waiting for a condition is no step, so
+an index that stays hot for a week adds nothing in that week.
+
+The history needs no upkeep: it goes on in a new index when it is a day old, and an index is deleted after 30 days.
+[Seven settings](../configuration/) change that, and `plugins.index_state_management.history.enabled: false` turns it off.
 
 ### Keep a disk from filling up
 
