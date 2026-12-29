@@ -89,6 +89,14 @@ impl Engine {
             .is_ok_and(|(_, shard)| shard.follows())
     }
 
+    /// The replicas of this node that take their primary's segments, by index uuid and shard number.
+    #[must_use]
+    pub fn followers(&self) -> Vec<(String, u32)> {
+        let shards = self.read_shards();
+        let followers = shards.iter().filter(|(_, shard)| shard.follows());
+        followers.map(|(key, _)| key.clone()).collect()
+    }
+
     /// Makes each open copy of an index with segment replication follow its primary when it is a replica here, and
     /// index on its own when it is the primary.
     pub(super) fn follow_primaries(&self) {
