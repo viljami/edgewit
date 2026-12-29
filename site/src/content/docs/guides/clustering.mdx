@@ -173,7 +173,7 @@ the new segments (only those they lack) and search them; `?refresh=true` and `_r
 spares each replica the CPU of indexing, at the cost of sending new and merged segments over the network. The setting
 is fixed at creation, as in OpenSearch.
 
-A replica that missed a refresh, for example because the network was away, looks for it by itself every 10 seconds (vNEXT).
+A replica that missed a refresh, for example because the network was away, looks for it by itself every 10 seconds (33.1.0).
 
 `_cat/segment_replication` (7.8.0) shows how far each replica is behind its primary:
 
@@ -299,7 +299,7 @@ A node that joins, or comes back after a long time, gets whole shards. Three thi
 
 - **Writes go on while a shard is copied.** What they change meanwhile follows in rounds, and writes to that shard wait only for the last part, of at most 8 MB. If five
   rounds do not catch up with the writes, they wait for the rest.
-- **A copy takes little memory.** The node that sends a shard reads each part of 8 MB when it sends it (vNEXT).
+- **A copy takes little memory.** The node that sends a shard reads each part of 8 MB when it sends it (33.1.0).
 - **A node sends two large shards at a time and takes two.** Others wait for their turn, and `_cat/shards` shows them as `INITIALIZING`. A shard of up to 8 MB does not wait.
 - **A node sends at most 40 MB a second** of them, so 10 GB take a little over four minutes.
 
@@ -400,7 +400,7 @@ The cluster manager also releases a `cluster.blocks.create_index` that you set y
 
 ### A disk that fails
 
-A worn-out SD card turns read-only, or hangs. So each node writes a small file in its `data_dir` every minute and removes it (vNEXT). While
+A worn-out SD card turns read-only, or hangs. So each node writes a small file in its `data_dir` every minute and removes it (33.1.0). While
 that fails, or takes longer than a minute, the node is left out of the cluster: the other copies of its shards take over, and a cluster
 manager hands its role to another node. The node comes back by itself once its disk takes writes again. Its log says what is wrong:
 
@@ -562,7 +562,7 @@ so an Edgewit node only ever talks to other Edgewit nodes.
 ### Name the nodes
 
 An authority often signs for more than the nodes of one cluster, and each of its certificates opens the transport, which
-can read and write everything. Name the certificates that are your nodes' (vNEXT):
+can read and write everything. Name the certificates that are your nodes' (33.1.0):
 
 ```yaml
       EDGEWIT_SECURITY__NODES_DN: "CN=edgewit-*; CN=reports,O=Example"
