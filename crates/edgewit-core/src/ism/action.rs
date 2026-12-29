@@ -5,7 +5,10 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{aliases::AliasChange, notification::Notification, rollover::Rollover, shrink::Shrink};
+use super::{
+    aliases::AliasChange, notification::Notification, rollover::Rollover, run::millis,
+    shrink::Shrink,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Action {
@@ -20,6 +23,27 @@ pub struct Retry {
     pub count: u64,
     pub backoff: String,
     pub delay: String,
+}
+
+impl Retry {
+    /// Whether an action that failed `tries` times, the last time at `last`, still waits at `now` for its next try.
+    pub(super) fn waits(&self, tries: u64, last: Option<i64>, now: i64) -> bool {
+        let Some(last) = last.filter(|_| tries > 0) else {
+            return false;
+        };
+        let delay = millis(&self.delay);
+        let tries = i64::try_from(tries).unwrap_or(i64::MAX);
+        let rest = match self.backoff.as_str() {
+            "constant" => delay,
+            "linear" => delay.saturating_mul(tries),
+            _ => {
+                let doubled = u32::try_from(tries - 1).ok();
+                let times = doubled.and_then(|doubled| 2_i64.checked_pow(doubled));
+                delay.saturating_mul(times.unwrap_or(i64::MAX))
+            }
+        };
+        now.saturating_sub(last) < rest
+    }
 }
 
 impl Default for Retry {

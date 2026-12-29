@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Run, TRANSITION_STEP, change, count_failure, facts::Facts, message};
+use super::{Run, TRANSITION_STEP, change, count_failure, facts::Facts, message, rests};
 use crate::{
     catalog::IndexMeta,
     error::IndexError,
@@ -41,6 +41,10 @@ pub(super) fn run(
         .is_none_or(|step| step.name != TRANSITION_STEP)
     {
         managed.consumed_retries = 0;
+        managed.last_retry_time = None;
+    }
+    if rests(managed, &Retry::default(), now_ms) {
+        return Ok(());
     }
     managed.action = Some(change::transition(managed, now_ms));
     if meta.closed && state.transitions.iter().any(Transition::counts) {

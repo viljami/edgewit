@@ -17,6 +17,7 @@ use edgewit_core::{
         budget::{Disks, Storage},
         calls::{Calls, Channels, Refused},
         force_merge::{Merge, Merges},
+        history::History,
         notification::Target,
         rules,
     },
@@ -30,6 +31,7 @@ use serde_json::Value;
 
 use crate::{
     internal::{self, Failed, as_user, send_with},
+    ism::history,
     node::Node,
     notifications::{address, store},
 };
@@ -65,6 +67,8 @@ impl ForceMerges {
 
 /// What ISM needs from this node.
 struct IsmApi<'a> {
+    engine: &'a Engine,
+    now: i64,
     node: &'a Node,
     api: Api<'a>,
     merges: &'a Arc<ForceMerges>,
@@ -102,6 +106,14 @@ impl Calls for IsmApi<'_> {
         tokio::runtime::Handle::current()
             .block_on(sent)
             .map_err(refused)
+    }
+}
+
+impl History for IsmApi<'_> {
+    fn keep(&self, steps: &[Value]) -> Result<(), String> {
+        let kept = history::keep(self.api.router, self.engine, steps, self.now);
+        let kept = tokio::runtime::Handle::current().block_on(kept);
+        kept.map_err(|failed| failed.reason)
     }
 }
 
@@ -294,6 +306,8 @@ pub fn ism_tick(
         engine,
         now,
         &IsmApi {
+            engine,
+            now,
             node,
             api,
             merges,

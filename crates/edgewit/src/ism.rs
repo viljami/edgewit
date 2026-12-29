@@ -25,6 +25,7 @@ use edgewit_core::{
 use edgewit_transform::definition::Definition;
 use serde_json::{Map, Value, json};
 
+pub mod history;
 pub mod nameless;
 pub mod teams;
 

@@ -20,7 +20,8 @@ use crate::{
     alert::{Alert, Origin, State},
     buckets::Selector,
     limits,
-    monitor::{Kind, Monitor},
+    monitor::{Input, Kind, Monitor},
+    ppl::{Answers, Condition},
     template::{LONGEST, Template},
     time,
     trigger::{Trigger, When},
@@ -45,6 +46,8 @@ pub struct Found<'a> {
     pub end: i64,
     /// The answer of the search or API, or why there is none.
     pub result: Result<Value, String>,
+    /// What the queries of a monitor found that asks with PPL.
+    pub ppl: Answers,
     pub now: i64,
 }
 
@@ -149,6 +152,22 @@ impl Found<'_> {
                     When::Buckets(selector) => {
                         Some(self.by_bucket(trigger, selector, &open, (make_id, &room)))
                     }
+                    When::Ppl(condition) => {
+                        let current = open.first().copied();
+                        let (holds, rows) = self.ppl.judge(&trigger.id, condition);
+                        let model = json!({"ctx": self.ctx(trigger, json!({
+                            "alert": current.map(Alert::model),
+                            "results": [],
+                            "ppl_query_results": rows,
+                            "error": holds.as_ref().err(),
+                        }))});
+                        let picked = Picked::Rows(match condition {
+                            Condition::Custom(_) => rows.to_vec(),
+                            Condition::Count { .. } => Vec::new(),
+                        });
+                        let outcome = self.whole(trigger, &model, holds, current, (make_id, &room));
+                        Some(self.about_rows(Outcome { picked, ..outcome }, rows))
+                    }
                     When::Documents { .. } | When::Monitors { .. } => None,
                 }
             })
@@ -229,6 +248,20 @@ impl Found<'_> {
             messages: messages.collect(),
             alerts,
         }
+    }
+
+    /// Notes in the alert of `outcome` which `rows` of the monitor's query it is about, unless somebody takes care of it.
+    fn about_rows(&self, mut outcome: Outcome, rows: &[Value]) -> Outcome {
+        let query = match &self.monitor.input {
+            Some(Input::Ppl { query }) => Some(query.clone()),
+            _ => None,
+        };
+        let is_open = |alert: &&mut Alert| matches!(alert.state, State::Active | State::Error);
+        for alert in outcome.alerts.iter_mut().filter(is_open) {
+            alert.query.clone_from(&query);
+            alert.query_results = rows.to_vec();
+        }
+        outcome
     }
 
     /// A trigger over buckets. One that cannot tell leaves its alerts as they are, and says so once.
@@ -336,7 +369,10 @@ impl Found<'_> {
     /// The answer of `_execute` to a run with these `outcomes`.
     #[must_use]
     pub fn answer(&self, outcomes: &[Outcome]) -> Value {
-        let mut results: Vec<Value> = self.result.iter().cloned().collect();
+        let is_ppl = self.monitor.kind == Kind::Ppl;
+        let results = self.result.iter().filter(|_| !is_ppl);
+        let mut results: Vec<Value> = results.cloned().collect();
+        let rows = self.ppl.all.as_ref();
         let mut triggers = Map::new();
         let mut room = ROOM;
         for outcome in outcomes {
@@ -356,8 +392,8 @@ impl Found<'_> {
             "error": self.result.as_ref().err().filter(|_| self.monitor.kind == Kind::Document),
             "input_results": {
                 "results": results,
-                "ppl_query_results": [],
-                "ppl_num_results": null,
+                "ppl_query_results": rows.map_or(&[][..], |all| &all.rows),
+                "ppl_num_results": rows.map(|all| all.count),
                 "error": self.result.as_ref().err(),
             },
             "trigger_results": triggers,

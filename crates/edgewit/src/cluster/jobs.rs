@@ -22,7 +22,7 @@ use edgewit_core::{
 use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
-use crate::{data_streams, search::rolled_up, sm_jobs::ism_pause};
+use crate::{data_streams, ism::history::Tidier, search::rolled_up, sm_jobs::ism_pause};
 
 use super::{
     replication::block_on,
@@ -265,6 +265,7 @@ pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) 
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut last_ism = Instant::now();
     let merges = Arc::default();
+    let mut history = Tidier::default();
     loop {
         tick.tick().await;
         if !context.cluster.is_leader() {
@@ -275,6 +276,7 @@ pub async fn run(context: Arc<Context>, api: axum::Router, ism_every: Duration) 
         }
         let engine = Arc::clone(&context.engine);
         let now_ms = edgewit_core::search::now();
+        history.tidy(&api, &engine, now_ms).await;
         // Without the metadata lock: a rollup writes to other nodes, which may wait until this one has followed the
         // cluster state.
         if context.node.settings.is_on(rolled_up::JOBS) {

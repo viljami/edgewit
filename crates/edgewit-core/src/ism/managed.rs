@@ -45,6 +45,8 @@ pub struct Managed {
     pub change: Option<Change>,
     pub failed: bool,
     pub consumed_retries: u64,
+    /// When the current action was last found to need another try.
+    pub last_retry_time: Option<i64>,
     pub policy_completed: bool,
     pub info: Map<String, Value>,
 }
@@ -102,66 +104,72 @@ impl Managed {
                 }
             }
             put("index_creation_date", json!(self.creation_date));
-            if let Some(next) = &self.transition_to {
-                put("transition_to", json!(next));
-            } else if let Some(state) = &self.state {
-                put(
-                    "state",
-                    json!({"name": state.name, "start_time": state.start_time}),
-                );
-            }
-            if let (None, Some(action)) = (&self.transition_to, &self.action) {
-                let index = if action.name == TRANSITION {
-                    json!(-1)
-                } else {
-                    json!(action.index)
-                };
-                let mut shown = json!({
-                    "name": action.name,
-                    "start_time": action.start_time,
-                    "index": index,
-                    "failed": action.failed,
-                    "consumed_retries": self.consumed_retries,
-                    "last_retry_time": 0,
-                });
-                if let Some(snapshot) = &self.snapshot_name {
-                    shown["action_properties"] = json!({"snapshot_name": snapshot});
-                }
-                if let Some(segments) = self.max_num_segments {
-                    shown["action_properties"] = json!({"max_num_segments": segments});
-                }
-                if let Some(kind) = &self.job_kind {
-                    let id = self.job_id.as_deref();
-                    shown["action_properties"] =
-                        jobs::properties(kind, id, self.failed_job.is_some());
-                }
-                if let Some(copy) = &self.copy {
-                    shown["action_properties"] = shrink::properties(copy);
-                }
-                put("action", shown);
-            }
-            if let (None, Some(step)) = (&self.transition_to, &self.step) {
-                put(
-                    "step",
-                    json!({"name": step.name, "start_time": step.start_time, "step_status": step.status}),
-                );
-            }
             if self.policy_completed {
                 put("policy_completed", json!(true));
+            } else {
+                self.explain_step(&mut put);
             }
-            // The plugin counts here what went wrong with the policy itself, not with an action.
-            let of_action = self.action.as_ref().is_some_and(|action| action.failed);
-            put(
-                "retry_info",
-                json!({"failed": self.failed && !of_action, "consumed_retries": 0}),
-            );
-            put("info", Value::Object(self.info.clone()));
         }
-        put("enabled", json!(true));
+        // The plugin runs no job for it any more.
+        put("enabled", json!(!self.failed && !self.policy_completed));
         if show_policy && let Some(policy) = &self.policy {
             put("policy", policy.render(SCHEMA_VERSION));
         }
         Value::Object(out)
+    }
+
+    /// Where the index is in the policy, each part given to `put` with its name.
+    fn explain_step(&self, put: &mut impl FnMut(&str, Value)) {
+        if let Some(next) = &self.transition_to {
+            put("transition_to", json!(next));
+        } else if let Some(state) = &self.state {
+            put(
+                "state",
+                json!({"name": state.name, "start_time": state.start_time}),
+            );
+        }
+        if let (None, Some(action)) = (&self.transition_to, &self.action) {
+            let index = if action.name == TRANSITION {
+                json!(-1)
+            } else {
+                json!(action.index)
+            };
+            let mut shown = json!({
+                "name": action.name,
+                "start_time": action.start_time,
+                "index": index,
+                "failed": action.failed,
+                "consumed_retries": self.consumed_retries,
+                "last_retry_time": self.last_retry_time.unwrap_or(0),
+            });
+            if let Some(snapshot) = &self.snapshot_name {
+                shown["action_properties"] = json!({"snapshot_name": snapshot});
+            }
+            if let Some(segments) = self.max_num_segments {
+                shown["action_properties"] = json!({"max_num_segments": segments});
+            }
+            if let Some(kind) = &self.job_kind {
+                let id = self.job_id.as_deref();
+                shown["action_properties"] = jobs::properties(kind, id, self.failed_job.is_some());
+            }
+            if let Some(copy) = &self.copy {
+                shown["action_properties"] = shrink::properties(copy);
+            }
+            put("action", shown);
+        }
+        if let (None, Some(step)) = (&self.transition_to, &self.step) {
+            put(
+                "step",
+                json!({"name": step.name, "start_time": step.start_time, "step_status": step.status}),
+            );
+        }
+        // The plugin counts here what went wrong with the policy itself, not with an action.
+        let of_action = self.action.as_ref().is_some_and(|action| action.failed);
+        put(
+            "retry_info",
+            json!({"failed": self.failed && !of_action, "consumed_retries": 0}),
+        );
+        put("info", Value::Object(self.info.clone()));
     }
 }
 

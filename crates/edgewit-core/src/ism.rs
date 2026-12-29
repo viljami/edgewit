@@ -13,6 +13,7 @@ pub mod change;
 pub mod condition;
 pub mod filter;
 pub mod force_merge;
+pub mod history;
 pub mod indices;
 mod jobs;
 pub mod managed;

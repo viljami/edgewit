@@ -26,6 +26,8 @@ pub struct Outcome {
 pub(super) enum Picked {
     /// Nothing: it looks at the whole result.
     Whole,
+    /// Rows, of those with a condition of its own.
+    Rows(Vec<Value>),
     /// Nothing: it looks at which monitors found something.
     Monitors,
     /// Buckets of the aggregation that is named.
@@ -64,7 +66,7 @@ impl Outcome {
 
     pub(super) fn render(&self, room: &mut usize) -> Value {
         match &self.picked {
-            Picked::Whole | Picked::Monitors => {
+            Picked::Whole | Picked::Rows(_) | Picked::Monitors => {
                 let messages = self.messages.iter();
                 let actions: Map<String, Value> = messages
                     .map(|message| (message.action.clone(), message.render(room)))
@@ -75,8 +77,10 @@ impl Outcome {
                     "action_results": actions,
                     "error": self.error,
                 });
-                if self.picked == Picked::Whole {
-                    shown["ppl_query_results"] = json!([]);
+                match &self.picked {
+                    Picked::Rows(rows) => shown["ppl_query_results"] = json!(rows),
+                    Picked::Whole => shown["ppl_query_results"] = json!([]),
+                    _ => {}
                 }
                 shown
             }

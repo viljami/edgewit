@@ -6,7 +6,10 @@ use edgewit_alerting::limits as alerting;
 use edgewit_cluster::state::awareness::{Awareness, PREFIX};
 use edgewit_core::{
     ingest,
-    ism::rules::{self as ism_rules, Rules},
+    ism::{
+        history,
+        rules::{self as ism_rules, Rules},
+    },
     java_regex::JavaRegex,
     search::query_string::size,
     settings::cluster_wide::{self, Defaults},
@@ -62,6 +65,7 @@ pub(super) fn of_limits(value: impl Fn(&str) -> String) {
         repositories: words(&value(ism_rules::REPOSITORIES)),
         restricted: JavaRegex::whole(&value(ism_rules::RESTRICTED)).ok(),
     });
+    history::set(history::Rules::of(&value));
     rolled_up::set(is_on);
     notifications::set(&value, |name| words(&value(name)));
     contexts::limits::set(&value);

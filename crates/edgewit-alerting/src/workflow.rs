@@ -182,6 +182,14 @@ impl Workflow {
             )));
         }
         for delegate in sequence {
+            let kind = monitors[&delegate.monitor].kind;
+            if kind == Kind::Ppl {
+                // OpenSearch keeps it, and each of its runs fails with these words.
+                return Err(Refusal::bad(format!(
+                    "Unsupported monitor type {}",
+                    kind.name()
+                )));
+            }
             for source in delegate.sources() {
                 let (of, source) = (&monitors[&delegate.monitor], &monitors[source]);
                 if source.kind == Kind::Query {
