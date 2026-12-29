@@ -111,7 +111,7 @@ p99 latency and errors per server.
 
 ## A cluster, and more data
 
-`compare` also measures clusters, on a corpus of any size (vNEXT). This is the first step towards a published comparison
+`compare` also measures clusters, on a corpus of any size (33.2.0). This is the first step towards a published comparison
 at 10 TB. No result at that size exists yet.
 
 - **`--grow-to N`** loads `N` documents made from the `--data` file. It repeats the file's requests, statuses and sizes

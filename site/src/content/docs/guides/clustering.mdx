@@ -449,7 +449,7 @@ can take searches again at once.
 
 `GET /_cluster/health?level=awareness_attributes` shows the shards, nodes and weight of each zone.
 
-A load balancer can ask each node whether it takes searches (vNEXT):
+A load balancer can ask each node whether it takes searches (33.2.0):
 
 ```sh
 curl 'localhost:9200/_cluster/health?local=true&ensure_node_weighed_in=true'
