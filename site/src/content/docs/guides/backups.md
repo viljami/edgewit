@@ -105,6 +105,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST \
   shards that are there (10.0.0).
 - **Restored documents** start again at `_version` 1.
 - **Deleting a snapshot** removes only the data no other snapshot needs.
+- **Memory:** a snapshot and a restore hold a few chunks of at most 8 MB in memory, however large the shard is (vNEXT).
 - **In a cluster** each data node writes its own primaries, so the slowest node sets the pace.
 
 ## Search a snapshot without restoring it
