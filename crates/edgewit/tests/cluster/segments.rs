@@ -157,3 +157,37 @@ async fn a_segment_replica_that_takes_over_holds_every_acknowledged_write() {
     let late = cluster.get(coordinator, "/logs/_doc/14").await;
     assert_eq!(late["_source"]["n"], 14, "{late}");
 }
+
+/// Its files are away while the primary tells it of a commit, so that copy fails. Nothing else is written or refreshed
+/// later: it looks for the commit by itself (ADR 0476).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_segment_replica_that_missed_a_commit_looks_for_it() {
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.logs(SEGMENTS).await;
+    let shards = cluster
+        .get(coordinator, "/_cat/shards/logs?format=json")
+        .await;
+    let rows = shards.as_array().expect("shards");
+    let replica = rows.iter().find(|row| row["prirep"] == "r");
+    let replica = cluster.node(replica.expect("a replica")["node"].as_str().unwrap());
+    let settings = cluster.get(coordinator, "/logs/_settings").await;
+    let uuid = settings["logs"]["settings"]["index"]["uuid"].as_str();
+    let indices = cluster.nodes[replica].data_dir.join("indices");
+    let shard = indices.join(uuid.expect("a uuid"));
+    let (files, away) = (shard.join("tantivy"), shard.join("away"));
+
+    std::fs::rename(&files, &away).expect("the files go away");
+    write(&cluster, coordinator, (10, 15), "").await;
+    let (status, refreshed) = cluster
+        .call(coordinator, Method::POST, "/logs/_refresh", None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{refreshed}");
+    let local = "/logs/_count?preference=_only_local";
+    let missed = cluster.get(replica, local).await;
+    assert_eq!(missed["count"], 10, "{missed}");
+
+    std::fs::rename(&away, &files).expect("the files come back");
+    cluster
+        .wait(replica, local, |counted| counted["count"] == 15)
+        .await;
+}
