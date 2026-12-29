@@ -16,6 +16,7 @@ OpenSearch 3.10.1 has four circuit breakers: `request`, `fielddata`, `in_flight_
 - **`network.breaker.inflight_requests.limit` (100%) with `….overhead` (2.0) counts the bodies of all requests** that a node works on, each twice, because a body
   is kept as sent and as read. It counts from the `Content-Length`, before a byte is read, or as chunks arrive. Past the limit the answer is OpenSearch's 429
   `circuit_breaking_exception`, `data for [<http_request>]`.
+- **What is refused is never counted** (added in vNEXT). It was, until its refusal was written, and a small request in that moment was refused with it.
 - **Some requests are never refused,** as in OpenSearch: health, state, statistics, tasks and their cancellation, clearing caches, and `_cluster/settings`. So a limit that
   is too low can be undone.
 - **`indices.breaker.fielddata.limit` (40%) with `….overhead` (1.03) counts what is kept of segments** for the searches after: the words of `fielddata` and the

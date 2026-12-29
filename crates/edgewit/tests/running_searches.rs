@@ -4,7 +4,7 @@ mod common;
 #[path = "common/slow.rs"]
 mod slow;
 
-use std::time::Duration;
+use std::{cmp::Reverse, time::Duration};
 
 use axum::http::{Method, StatusCode};
 use common::{AppServer, server};
@@ -246,7 +246,11 @@ async fn live_queries_show_what_runs_and_what_ended() {
 
     let ended = get(&server, &format!("{LIVE}?use_finished_cache=true")).await;
     let ended = ended["finished_queries"].as_array().expect("a list");
-    assert_eq!(ended[0]["id"], id);
+    // The slowest first, which on a busy machine need not be the one that was stopped.
+    let took = |one: &Value| one["measurements"]["latency"]["number"].as_u64();
+    assert!(ended.is_sorted_by_key(|one| Reverse(took(one).expect("a number"))));
+    let stopped = ended.iter().find(|one| one["id"] == id);
+    assert_eq!(stopped.expect("one")["status"], "cancelled");
     let mut states: Vec<(&str, Value)> = ended
         .iter()
         .map(|one| {

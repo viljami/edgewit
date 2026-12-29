@@ -54,3 +54,19 @@ fn without_a_limit_everything_has_room() {
     let stats = BREAKER.stats();
     assert_eq!((stats.limit, stats.used), (None, held.bytes + more.bytes));
 }
+
+#[test]
+fn what_is_refused_takes_no_room_from_others() {
+    static BREAKER: Breaker = Breaker::new("bodies", 1.0);
+    BREAKER.set(Some(1000), 1.0);
+    std::thread::scope(|scope| {
+        let refused = scope.spawn(|| (0..20_000).all(|_| BREAKER.hold(1001, "too large").is_err()));
+        let small = scope.spawn(|| (0..200_000).all(|_| BREAKER.hold(10, "small").is_ok()));
+        assert!(
+            small.join().expect("no panic"),
+            "refused with the large one"
+        );
+        assert!(refused.join().expect("no panic"));
+    });
+    assert_eq!(BREAKER.stats().used, 0);
+}

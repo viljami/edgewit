@@ -114,17 +114,25 @@ impl Breaker {
 
     /// Whether `used` bytes here are over the limit, or take all breakers over theirs.
     pub(super) fn is_over(&self, used: u64) -> bool {
-        self.weighed(used) > self.limit.load(Ordering::Relaxed) || {
-            let more = self.weighed(used).saturating_sub(self.weighed(self.used()));
-            together().saturating_add(more) > TOTAL.load(Ordering::Relaxed)
-        }
+        self.weighed(used) > self.limit.load(Ordering::Relaxed)
+            || sum(self.usages(used)) > TOTAL.load(Ordering::Relaxed)
+    }
+
+    /// What each breaker counts, with `used` bytes here.
+    fn usages(&self, used: u64) -> [(&'static str, u64); 3] {
+        ALL.map(|breaker| {
+            let is_this = std::ptr::eq(breaker, self);
+            let used = if is_this { used } else { breaker.used() };
+            (breaker.name, breaker.weighed(used))
+        })
     }
 
     /// The refusal of `what`, with `used` bytes here.
     pub(super) fn refuse(&self, used: u64, what: &str) -> IndexError {
+        let usages = self.usages(used);
         let (used, limit) = (self.weighed(used), self.limit.load(Ordering::Relaxed));
-        if used <= limit && together() > TOTAL.load(Ordering::Relaxed) {
-            return refuse_together(what);
+        if used <= limit && sum(usages) > TOTAL.load(Ordering::Relaxed) {
+            return refuse_together(what, usages);
         }
         self.refused.fetch_add(1, Ordering::Relaxed);
         too_large(self.name, what, (used, limit), self.is_permanent(), "")
@@ -172,11 +180,21 @@ impl Held {
     ///
     /// OpenSearch's `circuit_breaking_exception` past a limit. They are not counted then.
     pub fn grow(&mut self, bytes: u64, what: &str) -> Result<(), IndexError> {
-        let used = self.by.add(bytes);
-        if self.by.limit.load(Ordering::Relaxed) == 0 || self.by.is_over(used) {
-            let refused = self.by.refuse(used, what);
-            self.by.give_back(bytes);
-            return Err(refused);
+        let by = self.by;
+        let mut before = by.used();
+        // What is refused is never counted, not even for a moment: others would be refused with it.
+        loop {
+            let after = before.saturating_add(bytes);
+            if by.limit.load(Ordering::Relaxed) == 0 || by.is_over(after) {
+                return Err(by.refuse(after, what));
+            }
+            let counted =
+                by.used
+                    .compare_exchange_weak(before, after, Ordering::Relaxed, Ordering::Relaxed);
+            match counted {
+                Ok(_) => break,
+                Err(now) => before = now,
+            }
         }
         self.bytes += bytes;
         Ok(())
@@ -214,25 +232,24 @@ fn given(limit: &AtomicU64) -> Option<u64> {
 
 /// What all breakers count.
 fn together() -> u64 {
-    let counted = ALL.iter().map(|breaker| breaker.weighed(breaker.used()));
-    counted.fold(0, u64::saturating_add)
+    sum(ALL.map(|breaker| (breaker.name, breaker.weighed(breaker.used()))))
 }
 
-fn refuse_together(what: &str) -> IndexError {
+fn sum(usages: [(&str, u64); 3]) -> u64 {
+    usages
+        .into_iter()
+        .fold(0, |sum, (_, used)| sum.saturating_add(used))
+}
+
+fn refuse_together(what: &str, by: [(&str, u64); 3]) -> IndexError {
     TOTAL_REFUSED.fetch_add(1, Ordering::Relaxed);
     let mut usages = ", usages [".to_owned();
-    for (place, breaker) in ALL.iter().enumerate() {
-        let used = breaker.weighed(breaker.used());
+    for (place, (name, used)) in by.into_iter().enumerate() {
         let comma = if place == 0 { "" } else { ", " };
-        let _ = write!(
-            usages,
-            "{comma}{}={used}/{}",
-            breaker.name,
-            bytes_text(used)
-        );
+        let _ = write!(usages, "{comma}{name}={used}/{}", bytes_text(used));
     }
     usages.push(']');
-    let used = together();
+    let used = sum(by);
     let is_permanent = FIELDDATA.weighed(FIELDDATA.used()) > used / 2;
     let limit = TOTAL.load(Ordering::Relaxed);
     too_large("parent", what, (used, limit), is_permanent, &usages)
