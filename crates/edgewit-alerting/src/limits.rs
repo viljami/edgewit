@@ -1,12 +1,14 @@
 //! What the cluster settings of alerting allow (ADR 0448).
 //! <https://docs.opensearch.org/3.10/observing-your-data/alerting/settings/>
 
+pub mod histories;
+
 use std::{
     sync::{PoisonError, RwLock},
     time::Duration,
 };
 
-use edgewit_core::units;
+use edgewit_core::{rolling::Rolling, units};
 
 use crate::{Refusal, trigger::Trigger};
 
@@ -20,14 +22,6 @@ pub const THROTTLE: &str = "plugins.alerting.action_throttle_max_value";
 pub const MESSAGES: &str = "plugins.alerting.max_actionable_alert_count";
 /// How long a run waits for its search.
 pub const PATIENCE: &str = "plugins.alerting.input_timeout";
-/// Whether alerts are kept when they are over.
-pub const HISTORY: &str = "plugins.alerting.alert_history_enabled";
-/// How long alerts are kept after they are over.
-pub const ALERTS_KEPT: &str = "plugins.alerting.alert_history_retention_period";
-/// How long findings are kept.
-pub const FINDINGS_KEPT: &str = "plugins.alerting.finding_history_retention_period";
-/// How long comments are kept.
-pub const COMMENTS_KEPT: &str = "plugins.alerting.comments_history_retention_period";
 
 /// How many triggers a monitor may have that asks with PPL.
 pub const PPL_TRIGGERS: &str = "plugins.alerting.monitor.max_ppl_triggers";
@@ -53,10 +47,11 @@ pub struct Limits {
     pub throttle: Duration,
     pub messages: usize,
     pub patience: Duration,
-    pub keeps_history: bool,
-    pub alerts_kept: Duration,
-    pub findings_kept: Duration,
-    pub comments_kept: Duration,
+    /// What becomes of the alerts that are over. They are not kept unless it is enabled.
+    pub alerts: Rolling,
+    /// Findings are kept in any case.
+    pub findings: Rolling,
+    pub comments: Rolling,
     pub ppl_triggers: usize,
     pub ppl_patience: Duration,
     pub ppl_query: usize,
@@ -73,10 +68,9 @@ pub const DEFAULT: Limits = Limits {
     throttle: DAY,
     messages: 50,
     patience: Duration::from_secs(30),
-    keeps_history: true,
-    alerts_kept: DAY.saturating_mul(60),
-    findings_kept: DAY.saturating_mul(60),
-    comments_kept: DAY.saturating_mul(60),
+    alerts: histories::DEFAULT,
+    findings: histories::DEFAULT,
+    comments: histories::DEFAULT,
     ppl_triggers: 10,
     ppl_patience: Duration::from_secs(30),
     ppl_query: 2000,
@@ -118,10 +112,9 @@ impl Limits {
                 Err(_) => DEFAULT.messages,
             },
             patience: time(PATIENCE, DEFAULT.patience),
-            keeps_history: value(HISTORY) != "false",
-            alerts_kept: time(ALERTS_KEPT, DEFAULT.alerts_kept),
-            findings_kept: time(FINDINGS_KEPT, DEFAULT.findings_kept),
-            comments_kept: time(COMMENTS_KEPT, DEFAULT.comments_kept),
+            alerts: Rolling::of(&histories::ALERTS, &DEFAULT.alerts, &value),
+            findings: Rolling::of(&histories::FINDINGS, &DEFAULT.findings, &value),
+            comments: Rolling::of(&histories::COMMENTS, &DEFAULT.comments, &value),
             ppl_triggers: number(PPL_TRIGGERS, DEFAULT.ppl_triggers),
             ppl_patience: time(PPL_PATIENCE, DEFAULT.ppl_patience),
             ppl_query: number(PPL_QUERY, DEFAULT.ppl_query),

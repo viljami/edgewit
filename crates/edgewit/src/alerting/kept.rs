@@ -1,16 +1,15 @@
-//! The alerts in their indices: those that are open in one, those that are over in one for each month.
+//! The alerts in their indices: those that are open in one, those that are over in a history.
 
+pub mod histories;
 mod lines;
 
 use axum::{Router, http::Method};
 use edgewit_alerting::{
     alert::{Alert, HISTORY, OPEN, State},
-    comment,
     documents::{
         finding,
         position::{self, Positions},
     },
-    limits::{self, Limits},
     run::MAX_ALERTS,
     trigger::Trigger,
 };
@@ -31,23 +30,30 @@ use crate::{
 pub struct Shelf {
     /// The alerts that are open.
     open: &'static str,
-    /// The start of the names of those with the alerts that are over, one for each month.
+    /// The start of the names of those with the alerts that are over.
     history: &'static str,
-    /// The start of the names of those with the findings of each month.
+    /// The start of the names of those with the findings.
     findings: &'static str,
+    /// The aliases of both to write to. Without them there is an index for each month.
+    written: Option<(&'static str, &'static str)>,
 }
 
 pub static OF_MONITORS: Shelf = Shelf {
     open: OPEN,
     history: HISTORY,
     findings: finding::HISTORY,
+    written: Some((histories::ALERTS, histories::FINDINGS)),
 };
 
 pub static OF_DETECTORS: Shelf = Shelf {
     open: ".opensearch-sap-alerts",
     history: ".opensearch-sap-alerts-history-",
     findings: ".opensearch-sap-findings-",
+    written: None,
 };
+
+/// How long the detectors keep what they found.
+const KEPT: i64 = 60 * 24 * 60 * 60 * 1000;
 
 /// Finds alerts with the search `body`, in all their indices. Without the indices there are none.
 pub async fn find(api: &Router, shelf: &Shelf, body: &Value) -> Result<Value, Failed> {
@@ -182,8 +188,22 @@ pub async fn save(
     lines.write(api, engine).await
 }
 
+impl Shelf {
+    /// Where the alerts go that are over at `now`.
+    fn history_at(&self, now: i64) -> String {
+        let written = self.written.map(|(alerts, _)| alerts.to_owned());
+        written.unwrap_or_else(|| history_at(self.history, now))
+    }
+
+    /// Where the findings go that are found at `now`.
+    fn findings_at(&self, now: i64) -> String {
+        let written = self.written.map(|(_, findings)| findings.to_owned());
+        written.unwrap_or_else(|| history_at(self.findings, now))
+    }
+}
+
 /// The index for what is over at `now`, or was found then, below the name `start`: one for each month, by its first day.
-pub fn history_at(start: &str, now: i64) -> String {
+fn history_at(start: &str, now: i64) -> String {
     format!("{start}{}.01-1", date_render::render("yyyy.MM", now))
 }
 
@@ -197,7 +217,8 @@ pub fn without_trigger(open: &[Alert], triggers: &[Trigger], now: i64) -> Vec<Al
     gone
 }
 
-/// Ends the alerts whose monitor is gone, and deletes the months whose alerts, findings, pairs and comments are older than the settings say.
+/// Ends the alerts whose monitor is gone, and deletes the months whose
+/// alerts, findings and pairs of detectors are older than they are kept.
 pub async fn tidy(api: &Router, engine: &Engine, known: &Monitors, now: i64) -> Result<(), Failed> {
     for (shelf, before) in [
         (&OF_MONITORS, left_behind(api, known).await?),
@@ -210,10 +231,7 @@ pub async fn tidy(api: &Router, engine: &Engine, known: &Monitors, now: i64) -> 
         save(api, engine, shelf, (&before, &after), now).await?;
     }
     let indices = engine.catalog().list();
-    for index in indices
-        .iter()
-        .filter(|index| is_old(&index.name, limits::get(), now))
-    {
+    for index in indices.iter().filter(|index| is_old(&index.name, now)) {
         send(
             api.clone(),
             Method::DELETE,
@@ -225,24 +243,18 @@ pub async fn tidy(api: &Router, engine: &Engine, known: &Monitors, now: i64) -> 
     Ok(())
 }
 
-/// Whether the index `name` has the alerts, findings, pairs or comments of a month that ended longer before `now` than
+/// Whether the index `name` has the alerts, findings or pairs of detectors of a month that ended longer before `now` than
 /// they are kept.
-fn is_old(name: &str, limits: Limits, now: i64) -> bool {
-    // The settings of alerting are not those of the detectors.
-    let of_detectors = limits::DEFAULT;
+fn is_old(name: &str, now: i64) -> bool {
     [
-        (OF_MONITORS.history, limits.alerts_kept),
-        (OF_MONITORS.findings, limits.findings_kept),
-        (comment::HISTORY, limits.comments_kept),
-        (OF_DETECTORS.history, of_detectors.alerts_kept),
-        (OF_DETECTORS.findings, of_detectors.findings_kept),
-        (correlation::HISTORY, of_detectors.findings_kept),
+        OF_DETECTORS.history,
+        OF_DETECTORS.findings,
+        correlation::HISTORY,
     ]
     .into_iter()
-    .any(|(start, kept)| {
+    .any(|start| {
         // A month later than the oldest that is kept sorts after it.
-        let kept = i64::try_from(kept.as_millis()).unwrap_or(i64::MAX);
-        let oldest = history_at(start, now.saturating_sub(kept));
+        let oldest = history_at(start, now.saturating_sub(KEPT));
         name.starts_with(start) && name.len() == oldest.len() && *name < *oldest
     })
 }

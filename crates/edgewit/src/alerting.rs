@@ -16,6 +16,8 @@ pub mod store;
 pub(crate) mod teams;
 pub mod workflows;
 
+pub use kept::histories::Tidier;
+
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex, OnceLock, PoisonError, Weak},

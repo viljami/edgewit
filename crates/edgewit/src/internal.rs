@@ -1,5 +1,7 @@
 //! Requests of the node to an API of its own, so that its jobs do what a client's requests would.
 
+pub(crate) mod rolled;
+
 use std::sync::{Arc, OnceLock, Weak};
 
 use axum::{
