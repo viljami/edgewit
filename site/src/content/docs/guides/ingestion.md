@@ -566,7 +566,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/_update_by_query/AaKf7
 
 ### Only some of the matches
 
-A `sort` with `max_docs` takes the first documents of an order (vNEXT). This deletes the 1,000 oldest lines:
+A `sort` with `max_docs` takes the first documents of an order (34.0.0). This deletes the 1,000 oldest lines:
 
 ```sh
 curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_delete_by_query?max_docs=1000&sort=@timestamp:asc' \
