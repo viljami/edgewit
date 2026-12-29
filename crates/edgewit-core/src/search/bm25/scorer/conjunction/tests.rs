@@ -1,3 +1,4 @@
+use rstest::rstest;
 use tantivy::{
     DocSet, Index, IndexWriter, SegmentReader, TantivyDocument, Term,
     query::Scorer,
@@ -146,4 +147,29 @@ fn without_a_threshold_every_match_is_passed_in_order() {
         },
     );
     assert_eq!(passed, every(reader, field, &cache));
+}
+
+#[rstest]
+#[case::common("a", 40_000, Some(26_666))]
+#[case::rare("c", 40_000, None)]
+#[case::the_lead_is_rarer("a", 832, None)]
+#[case::the_lead_is_just_common_enough("a", 833, Some(26_666))]
+fn a_common_word_is_read_whole(
+    #[case] word: &str,
+    #[case] lead: u32,
+    #[case] expected: Option<usize>,
+) {
+    let (index, field) = segment();
+    let searcher = index.reader().unwrap().searcher();
+    let reader = searcher.segment_reader(0);
+    let inverted = reader.inverted_index(field).unwrap();
+    let term = Term::from_field_text(field, word);
+    let info = inverted.get_term_info(&term).unwrap().unwrap();
+    let found = Docs::common(&inverted, &info, reader.max_doc(), lead).unwrap();
+    let count = found.map(|docs| {
+        (0..reader.max_doc())
+            .filter(|&doc| docs.contains(doc))
+            .count()
+    });
+    assert_eq!(count, expected);
 }
