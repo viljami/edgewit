@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 752,
+	"served": 755,
 	"areas": [
 		{
 			"area": "core",
@@ -127,12 +127,8 @@
 		{
 			"area": "ml",
 			"total": 89,
-			"served": 86,
-			"missing": [
-				"POST /_plugins/_ml/_execute/{algorithm_name}",
-				"POST /_plugins/_ml/_train/{algorithm_name}",
-				"POST /_plugins/_ml/_train_predict/{algorithm_name}"
-			]
+			"served": 89,
+			"missing": []
 		},
 		{
 			"area": "neural",

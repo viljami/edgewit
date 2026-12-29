@@ -235,6 +235,8 @@
 | `/_plugins/_ml/mcp`, `/_plugins/_ml/mcp/tools/…` | [The MCP server](../../guides/mcp-server/), and the tools that it lends to other programs (23.5.0) |
 | `/_plugins/_ml/memory/…` | [Conversations](../../guides/answers-from-documents/#a-conversation) and their messages: begin, list, change, search, remove (23.5.0) |
 | `/_plugins/_search_relevance/…`, `/_plugins/ubi/initialize` | [Search experiments](../../guides/search-experiments/): query sets, search configurations, judgments by hand, from clicks and by a language model, experiments that compare or measure searches, their schedules, and `stats` (23.3.0) |
+| `POST /_plugins/_ml/_train/{algorithm}`, `…/_train_predict/{algorithm}` | [Learn from rows of numbers](../../guides/learn-from-rows/) with k-means, linear and logistic regression and random cut forests (vNEXT) |
+| `POST /_plugins/_ml/_execute/{algorithm}` | [Find the groups behind a change](../../guides/learn-from-rows/#find-the-groups-behind-a-change) of a metric with `anomaly_localization`, or add numbers with `local_sample_calculator` (vNEXT) |
 | `GET`, `POST`, `PUT`, `DELETE /_plugins/_ml/controllers/{id}` | [Limits](../../guides/models/#limit-the-calls) on how often each user calls a model (25.12.0) |
 | `POST /_plugins/_flow_framework/workflow`, `GET`, `PUT`, `DELETE …/workflow/{id}`, `POST …/{id}/_provision`, `…/_deprovision` | [Templates that set things up](../../guides/set-up-in-one-go/): connectors, models, agents, pipelines and indices in one go (25.12.0) |
 | `GET …/workflow/{id}/_status`, `…/workflow/_steps`, `GET`, `POST …/workflow/_search`, `…/workflow/state/_search` | How far a workflow is and what it made, and what the steps need (25.12.0) |

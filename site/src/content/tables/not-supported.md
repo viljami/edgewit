@@ -29,7 +29,7 @@
 
 | ISM | the actions `search_only`, `stop_replication` and `convert_index_to_remote` |
 
-| SQL and PPL | Window frames (`ROWS BETWEEN`), `NTILE`, `LAG` and `LEAD`, which OpenSearch's SQL does not have either; search terms after PPL's `source=`; [PPL's commands that train models](../../guides/ppl/#what-does-not-work-yet), `ml`, `kmeans` and `ad`; an explanation of a `JOIN`, a subquery, a window function, a PPL query with a second search, `SHOW` or `DESCRIBE`; making data sources; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than [these](../../guides/sql/#limits-and-defaults) |
+| SQL and PPL | Window frames (`ROWS BETWEEN`), `NTILE`, `LAG` and `LEAD`, which OpenSearch's SQL does not have either; search terms after PPL's `source=`; an explanation of a `JOIN`, a subquery, a window function, a PPL query with a second search, `SHOW` or `DESCRIBE`; making data sources; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than [these](../../guides/sql/#limits-and-defaults) |
 
 | Security | Revocation lists of client certificates; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403) |
 
@@ -38,7 +38,7 @@
 | Alerting | Destinations, script `params`; the other [monitors](../../guides/alerting/) work |
 | Neural search | the processor `text_image_embedding`, `sparse_vector` and `semantic` fields, the analyzer `mbert-uncased`; [search by meaning](../../guides/semantic-search/) and [`neural_sparse`](../../guides/sparse-search/) work |
 
-| ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), `_batch_predict`, `_train`, `_train_predict` and `_execute` of algorithms such as k-means; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
+| ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), `_batch_predict`; `_execute/metrics_correlation`, which needs PyTorch; [algorithms that learn from rows](../../guides/learn-from-rows/) work; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
 | [Anomaly detection](../../guides/anomaly-detection/) | `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index`, the settings `plugins.anomaly_detection.*`; forecasting |
 | [Learning to rank](../../guides/learning-to-rank/) | `script_feature` |
 | [Flow Framework](../../guides/set-up-in-one-go/) | the `use_case` templates `multimodal_search`, `multimodal_search_with_bedrock_titan`, `agentic_search_with_flow_agent`, `agentic_search_with_conversational_agent` and `conversational-search-with-bedrock-rag-tool`; `filter_by_backend_roles` |

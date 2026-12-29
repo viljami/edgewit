@@ -57,6 +57,7 @@ The examples below read five requests:
 | `makeresults count=3` | Starts a query with rows of its own, also from CSV or JSON in `data` (26.1.0) |
 | `describe access` | Starts a query with the fields of an index and their types (26.1.0) |
 | `patterns line` | [What log lines have in common](#find-what-log-lines-have-in-common) (26.1.0) |
+| `ad time_field='t'`, `kmeans centroids=3`, `ml action='train' …` | [Unusual rows, groups of rows, and models](../learn-from-rows/#learn-inside-a-query) (vNEXT) |
 | `graphlookup staff start=boss edge=boss-->name as chain` | [Documents that lead on to others](#follow-documents-that-name-one-another) (26.1.0) |
 | `join`, `lookup` | [Rows of another index beside these](#join-two-indices) (25.11.0) |
 | `where host in [source=hosts]` | [Another search in a condition or a value](#ask-another-index-in-a-condition) (28.1.0) |
@@ -430,7 +431,7 @@ A user needs the right to read every index that the query names. The answer ends
 
 ## What does not work yet
 
-`ml`, `kmeans` and `ad`, which train models. Search terms after `source=`.
+Search terms after `source=`.
 
 Where answers differ from OpenSearch's is in the decision records on [rows](https://github.com/viljami/edgewit/blob/main/docs/adr/0408-ppl-commands-on-rows.md),
 [charts and lists](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md),
