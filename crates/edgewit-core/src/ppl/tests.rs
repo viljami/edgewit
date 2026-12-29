@@ -1,9 +1,10 @@
-use std::collections::BTreeMap;
-
 use serde_json::json;
 
 use super::{field_not_found, jdbc, syntax, type_name};
-use crate::{mapping::FieldType, sql::rows::Column};
+use crate::{
+    mapping::{FieldType, Properties},
+    sql::rows::Column,
+};
 
 #[test]
 fn errors_read_as_the_plugin_writes_them() {
@@ -24,7 +25,7 @@ fn jdbc_names_ppl_types_and_has_no_status() {
         Column::plain("k", FieldType::Keyword),
         Column::plain("n", FieldType::Long),
         Column::plain("i", FieldType::Integer),
-        Column::plain("o", FieldType::Object(BTreeMap::default())),
+        Column::plain("o", FieldType::Object(Properties::default())),
     ];
 
     assert_eq!(

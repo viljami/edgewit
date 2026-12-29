@@ -11,10 +11,10 @@ use crate::search::bm25::{Clause, places::Place, scorer::TextScorer, tests::norm
 /// Hits as (score, document), best first.
 type Hits = Vec<(f32, DocId)>;
 
-/// The phrase `x y`'s best `keep` hits, best first, from every match scored and from [`run`], and how many
-/// documents [`run`] passed on. Document `d` holds the phrase up to 7 times, sometimes the words apart or the
+/// The best `keep` hits of the phrase `words`, best first, from every match scored and from [`run`], and how many
+/// documents [`run`] passed on. It knows the documents of the words `common` beforehand. Document `d` holds the phrase up to 7 times, sometimes the words apart or the
 /// other way round, and sometimes one more `y` on its own.
-fn both_ways(keep: usize) -> (Hits, Hits, usize) {
+fn both_ways(words: &[&str], common: &[&str], keep: usize) -> (Hits, Hits, usize) {
     let mut schema = Schema::builder();
     let field = schema.add_text_field("t", TEXT);
     let index = Index::create_in_ram(schema.build());
@@ -37,10 +37,11 @@ fn both_ways(keep: usize) -> (Hits, Hits, usize) {
     let reader = searcher.segment_reader(0);
     let inverted = reader.inverted_index(field).unwrap();
     let docs = || {
-        let terms: Vec<(Term, u32)> = vec![
-            (Term::from_field_text(field, "x"), 0),
-            (Term::from_field_text(field, "y"), 1),
-        ];
+        let terms: Vec<(Term, u32)> = words
+            .iter()
+            .zip(0..)
+            .map(|(word, place)| (Term::from_field_text(field, word), place))
+            .collect();
         let postings = terms
             .iter()
             .map(|(term, _)| {
@@ -65,10 +66,17 @@ fn both_ways(keep: usize) -> (Hits, Hits, usize) {
         every.push((scorer.score(), scorer.doc()));
         scorer.advance();
     }
+    let common = common.iter().map(|word| {
+        let term = Term::from_field_text(field, word);
+        let info = inverted.get_term_info(&term).unwrap().unwrap();
+        Docs::common(&inverted, &info, reader.max_doc(), reader.max_doc()).unwrap()
+    });
+    let common: Vec<Docs> = common.map(Option::unwrap).collect();
     let mut hits = Vec::new();
     let mut called = 0;
     run(
         docs(),
+        &common,
         None,
         &cache,
         f32::NEG_INFINITY,
@@ -93,17 +101,29 @@ fn best(mut hits: Hits, keep: usize) -> Hits {
 }
 
 #[rstest]
-#[case::few(10)]
-#[case::many(900)]
-fn passing_over_documents_keeps_the_same_best_hits(#[case] keep: usize) {
-    let (expected, hits, called) = both_ways(keep);
+fn passing_over_documents_keeps_the_same_best_hits(
+    #[values(10, 900)] keep: usize,
+    #[values(&[], &["y"])] common: &[&str],
+) {
+    let (expected, hits, called) = both_ways(&["x", "y"], common, keep);
     assert_eq!(hits, expected);
     assert!(called < keep * 3, "{called}");
 }
 
-#[test]
-fn without_a_threshold_every_match_is_passed() {
-    let (expected, hits, called) = both_ways(5_000);
+#[rstest]
+#[case::no_word_is_common(&[])]
+#[case::one_is(&["y"])]
+#[case::the_other_is(&["z"])]
+#[case::both_are(&["y", "z"])]
+fn a_longer_phrase_has_the_same_best_hits(#[case] common: &[&str]) {
+    let (expected, hits, _) = both_ways(&["x", "y", "z"], common, 10);
+    assert_eq!(hits, expected);
+    assert!(!hits.is_empty());
+}
+
+#[rstest]
+fn without_a_threshold_every_match_is_passed(#[values(&[], &["y"])] common: &[&str]) {
+    let (expected, hits, called) = both_ways(&["x", "y"], common, 5_000);
     assert_eq!(hits, expected);
     assert_eq!(called, expected.len());
 }
