@@ -378,7 +378,7 @@ encoded; reduce with `edgewit_core::search::partial`). Health and the `_cat`, `_
 Replicas and the rest (ADR 0023): `edgewit_cluster::state::allocation` places primaries and replicas and fails over
 to an in-sync replica. In `edgewit-core`, `shard::replica` gives a `Shard` a `Replicator` that receives each batch's
 WAL records under the shard's order lock, applies records on a replica (`apply_replicated`), and takes or restores a
-whole-shard snapshot; `engine::shards` opens primaries and replica copies, and `engine::peers::Peers` lets jobs reach
+whole-shard snapshot, whose documents `shard::Operations` reads one by one (ADR 0475); `engine::shards` opens primaries and replica copies, and `engine::peers::Peers` lets jobs reach
 the cluster (index sizes, a rollup's aggregations and writes, publishing). In `crates/edgewit::cluster`,
 `replication` implements `Replicator` over the transport and runs the recovery loop that copies shards to replicas
 not in sync; `mget` splits `_mget` by node; `stats` fans `_nodes/stats` out; `jobs` runs ISM and rollups on the
