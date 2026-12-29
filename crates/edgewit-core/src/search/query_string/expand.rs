@@ -20,7 +20,6 @@ use crate::{
         cross_fields,
         full_text::{Match, Operator as MatchOperator},
         fuzzy::{Fuzziness, Fuzzy, Letters},
-        lucene_regex,
         multi_match::{self, MultiMatch, Type},
         phrase_prefix::MAX_EXPANSIONS,
         query::{Bool, Query, Range},
@@ -202,7 +201,7 @@ impl Expander<'_> {
                 boost,
             } => self.terms(
                 field.as_deref().or(inherited),
-                PatternKind::Regexp(lucene_regex::ALL),
+                PatternKind::Regexp(self.query.regexes),
                 pattern,
                 boost.unwrap_or(1.0),
             ),

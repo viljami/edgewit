@@ -27,6 +27,11 @@ pub const MAIL: &str = "opensearch.notifications.core.email.size_limit";
 /// What the headers of a mail count, however long they are.
 pub const HEADERS: &str = "opensearch.notifications.core.email.minimum_header_length";
 
+/// The longest title and text of a message that a request brings, and whether it may bring more than text.
+pub const TITLE: &str = "opensearch.notifications.send_api.max_title_length";
+pub const TEXT: &str = "opensearch.notifications.send_api.max_text_length";
+pub const HTML: &str = "opensearch.notifications.send_api.allow_html_and_attachments";
+
 /// The values of the settings.
 #[derive(Debug)]
 pub struct Limits {
@@ -37,6 +42,8 @@ pub struct Limits {
     pub answer: Duration,
     pub mail: i64,
     pub headers: i64,
+    pub title: usize,
+    pub text: usize,
 }
 
 impl Default for Limits {
@@ -49,6 +56,8 @@ impl Default for Limits {
             answer: Duration::from_secs(50),
             mail: 10_000_000,
             headers: 160,
+            title: 99,
+            text: 16_384,
         }
     }
 }
@@ -95,6 +104,8 @@ impl Limits {
             answer: millis(ANSWER, default.answer),
             mail: value(MAIL).parse().unwrap_or(default.mail),
             headers: value(HEADERS).parse().unwrap_or(default.headers),
+            title: value(TITLE).parse().unwrap_or(default.title),
+            text: value(TEXT).parse().unwrap_or(default.text),
         }
     }
 

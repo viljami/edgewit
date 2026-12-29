@@ -20,12 +20,6 @@ pub const ALL: u32 = 0xff;
 /// `~`, which Lucene 10 keeps only when asked for.
 pub const COMPLEMENT: u32 = 0x1_0000;
 
-/// The largest automaton a user regular expression may imply before it is refused as too complex, matching
-/// OpenSearch's `index.max_determinized_states` default. A large bounded repetition such as `a{2000000}` would
-/// otherwise make matching a single term cost millions of steps, so an expression past this is refused with
-/// OpenSearch's `too_complex_to_determinize_exception`.
-pub const MAX_DETERMINIZED_STATES: usize = 10_000;
-
 /// Parses OpenSearch's `flags`: names joined with `|`, in any case; empty is `ALL`.
 ///
 /// # Errors
@@ -118,8 +112,7 @@ impl Regex {
         })
     }
 
-    /// A measure of how large an automaton the expression implies ([`MAX_DETERMINIZED_STATES`]). A pattern whose
-    /// measure is past that limit is refused rather than matched, because matching it would be too slow.
+    /// A measure of how large an automaton the expression implies ([`Rules`]).
     #[must_use]
     pub fn states(&self) -> usize {
         self.exp.states()
@@ -238,7 +231,12 @@ impl Regex {
     ) -> Vec<bool> {
         let mut current = from.to_vec();
         for _ in 0..min {
-            current = self.ends(inner, text, &current);
+            let next = self.ends(inner, text, &current);
+            // Where it ends no longer changes with more of them, as when it ends nowhere.
+            if next == current {
+                break;
+            }
+            current = next;
         }
         let mut reached = current.clone();
         let mut frontier = current;
@@ -337,8 +335,10 @@ struct Parser {
 
 mod find;
 mod parse;
+mod rules;
 
 pub use find::Finder;
+pub use rules::Rules;
 
 #[cfg(test)]
 mod tests;

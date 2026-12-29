@@ -281,7 +281,7 @@ impl Parser {
             index,
             id,
             payload,
-            pipeline: pipeline.filter(|_| matches!(action, Action::Index | Action::Create)),
+            pipeline: pipeline.filter(|_| action != Action::Delete),
             routing: routing
                 .filter(|routing| !routing.is_empty())
                 .or_else(|| self.default_routing.clone()),

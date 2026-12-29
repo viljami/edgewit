@@ -26,7 +26,7 @@ use edgewit_core::{
         run::{Listed, Snapshots, step},
     },
 };
-use edgewit_notifications::message::Message;
+use edgewit_notifications::{event::Source, message::Message};
 use serde_json::Value;
 
 use crate::{
@@ -136,7 +136,7 @@ impl Channels for IsmApi<'_> {
         let sent = self.node.notifier.deliver(&channels, id, &message);
         let delivery = tokio::runtime::Handle::current().block_on(sent);
         delivery
-            .answer(title)
+            .answer(&Source::new(title.to_owned(), id.to_owned()))
             .map(|_| ())
             .map_err(|refusal| refusal.reason)
     }

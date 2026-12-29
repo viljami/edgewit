@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::{Refusal, channels::Entry};
+use crate::{Refusal, channels::Entry, event::Source};
 
 /// How a message, or a mail to one address, went: like an HTTP status.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,18 +94,18 @@ impl Delivery {
         })
     }
 
-    /// The answer to a request that sent this message, `title`.
+    /// The answer to a request that sent this message, which `source` tells of.
     ///
     /// # Errors
     ///
     /// The message did not arrive.
-    pub fn answer(&self, title: &str) -> Result<Value, Refusal> {
+    pub fn answer(&self, source: &Source) -> Result<Value, Refusal> {
         if !self.status.is_success() {
             let reason = json!({"event_status_list": [self.render()]}).to_string();
             return Err(Refusal::status(self.status.code, reason));
         }
         Ok(json!({
-            "event_source": {"title": title, "reference_id": self.channel, "severity": "info", "tags": []},
+            "event_source": source.render(),
             "status_list": [self.render()],
         }))
     }

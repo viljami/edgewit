@@ -3,6 +3,7 @@
 //! Writes run them through [`apply`].
 //! <https://docs.opensearch.org/3.10/api-reference/ingest-apis/index/>
 
+pub(crate) mod again;
 pub mod apply;
 pub mod batch;
 pub(crate) mod models;

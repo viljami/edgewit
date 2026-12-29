@@ -26,6 +26,7 @@ use crate::{
     ql::{
         Runner,
         counts::SQL,
+        patience,
         select::For,
         settings::{SQL_ENABLED, check},
     },
@@ -109,41 +110,9 @@ async fn run(
         owner,
         cluster_name: &state.node.cluster_name,
     };
-    let answered = match request {
-        Request::Cursor(text) => cursor::next(&runner, &text).await.map(Answer::Page),
-        Request::Query { text, fetch } => match parser::parse(&text) {
-            Err(error) => Err(error),
-            // Pages need a scroll, which reads from the first hit: with an `OFFSET`, all rows come at once.
-            Ok(Statement::Select(select))
-                if fetch > 0
-                    && format == Format::Jdbc
-                    && !select.is_grouped()
-                    && !select.index.is_empty()
-                    && select.subqueries().is_empty()
-                    && select.offset == 0 =>
-            {
-                cursor::first(&runner, &select, (&text, fetch))
-                    .await
-                    .map(Answer::Page)
-            }
-            Ok(mut statement) => {
-                // `csv` and `raw` answer only the first page. A join or a subquery has none: its rows come at
-                // once.
-                if let Statement::Select(select) = &mut statement
-                    && fetch > 0
-                    && !select.is_grouped()
-                    && (format != Format::Jdbc
-                        || select.tables.is_empty() && select.subqueries().is_empty())
-                {
-                    select.limit = Some(select.limit.map_or(fetch, |limit| limit.min(fetch)));
-                }
-                execute(&runner, &statement)
-                    .await
-                    .map(|(columns, rows)| Answer::Table(columns, rows))
-            }
-        },
-    }
-    .map_err(|error| refused(&error))?;
+    let answered = Box::pin(answer(&runner, request, format));
+    let answered = patience::within(&state.node, answered).await;
+    let answered = answered.map_err(|error| refused(&error))?;
     // What the answer keeps until it is written counts as the hits of a search do.
     let _held = match &answered {
         Answer::Page(_) => None,
@@ -160,6 +129,44 @@ async fn run(
         (Answer::Table(columns, rows), Format::Csv) => text(format::csv(&columns, &rows, sanitize)),
         (Answer::Table(columns, rows), Format::Raw) => text(format::raw(&columns, &rows)),
     })
+}
+
+/// What `request` is answered with. `csv` and `raw` have no pages.
+async fn answer(runner: &Runner<'_>, request: Request, format: Format) -> Result<Answer, SqlError> {
+    match request {
+        Request::Cursor(text) => cursor::next(runner, &text).await.map(Answer::Page),
+        Request::Query { text, fetch } => match parser::parse(&text) {
+            Err(error) => Err(error),
+            // Pages need a scroll, which reads from the first hit: with an `OFFSET`, all rows come at once.
+            Ok(Statement::Select(select))
+                if fetch > 0
+                    && format == Format::Jdbc
+                    && !select.is_grouped()
+                    && !select.index.is_empty()
+                    && select.subqueries().is_empty()
+                    && select.offset == 0 =>
+            {
+                cursor::first(runner, &select, (&text, fetch))
+                    .await
+                    .map(Answer::Page)
+            }
+            Ok(mut statement) => {
+                // `csv` and `raw` answer only the first page. A join or a subquery has none: its rows come at
+                // once.
+                if let Statement::Select(select) = &mut statement
+                    && fetch > 0
+                    && !select.is_grouped()
+                    && (format != Format::Jdbc
+                        || select.tables.is_empty() && select.subqueries().is_empty())
+                {
+                    select.limit = Some(select.limit.map_or(fetch, |limit| limit.min(fetch)));
+                }
+                execute(runner, &statement)
+                    .await
+                    .map(|(columns, rows)| Answer::Table(columns, rows))
+            }
+        },
+    }
 }
 
 /// A statement's columns and rows, or a page of a cursor, answered as it is.

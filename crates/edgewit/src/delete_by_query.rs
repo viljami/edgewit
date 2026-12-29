@@ -5,7 +5,6 @@
 use std::time::Instant;
 
 use axum::{
-    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::{HeaderMap, Method, StatusCode, Uri},
@@ -24,6 +23,7 @@ use crate::{
     error::OpenSearchError,
     index_options::{self, Closed, available_or_none},
     indices::reject_path,
+    ingest::{Ingest, again::ByQuery},
     params,
     preference::Preference,
     render,
@@ -54,6 +54,9 @@ const PARAMS: &[&str] = &[
     "size",
 ];
 
+/// The pipeline that the documents of an update go through instead of the index's own.
+const PIPELINE: &str = "pipeline";
+
 /// The parameters of a search that OpenSearch takes here too, where they change nothing: what they shape is not in the
 /// answer. `from`, and `request_cache` when it is on, are known and refused.
 const OF_A_SEARCH: &[&str] = &[
@@ -81,15 +84,16 @@ const OF_A_SEARCH: &[&str] = &[
 )]
 pub async fn post(
     State(state): State<AppState>,
-    caller: Option<Extension<Caller>>,
+    ingest: Ingest,
     Path(index): Path<String>,
     uri: Uri,
     headers: HeaderMap,
     Query(query): Query<Vec<(String, String)>>,
     body: Bytes,
 ) -> Result<Response, Response> {
+    let reader = reader(&ingest);
     by_query(
-        (state, Reader::new(caller.as_deref())),
+        (state, reader, ingest),
         index,
         (&uri, &headers),
         &query,
@@ -99,9 +103,19 @@ pub async fn post(
     .await
 }
 
+/// What the user of a request with `ingest` may read.
+pub(crate) fn reader(ingest: &Ingest) -> Reader {
+    Reader::new(ingest.caller.clone().map(Caller).as_ref())
+}
+
 /// Refuses the parameters that a request by query does not take, and the flags that are none.
-fn check(uri: &Uri, query: &[(String, String)]) -> Result<(), OpenSearchError> {
+fn check(uri: &Uri, query: &[(String, String)], rewrite: Rewrite) -> Result<(), OpenSearchError> {
     let known = [
+        if rewrite == Rewrite::Update {
+            &[PIPELINE]
+        } else {
+            &[][..]
+        },
         PARAMS,
         OF_A_SEARCH,
         index_options::OPTIONS,
@@ -132,7 +146,7 @@ fn check(uri: &Uri, query: &[(String, String)]) -> Result<(), OpenSearchError> {
 /// Runs a delete or update by query on this node's primaries, as a task (ADR 0041), of the documents `reader` may see
 /// (ADR 0243).
 pub(crate) async fn by_query(
-    (state, reader): (AppState, Reader),
+    (state, reader, ingest): (AppState, Reader, Ingest),
     index: String,
     (uri, headers): (&Uri, &HeaderMap),
     query: &[(String, String)],
@@ -140,7 +154,8 @@ pub(crate) async fn by_query(
     rewrite: Rewrite,
 ) -> Result<Response, Response> {
     reject_path(&Method::POST, uri.path(), &index)?;
-    check(uri, query)?;
+    check(uri, query, rewrite)?;
+    let pipeline = params::last(query, PIPELINE).map(str::to_owned);
     let pretty = render::is_pretty(query)?;
     let refresh = params::boolean(query, "refresh")?.unwrap_or(false);
     let wait = tasks::api::waits(query)?;
@@ -169,7 +184,12 @@ pub(crate) async fn by_query(
         busy::refuse_search()?;
         let targets = only.searched(&engine, &index, targets)?;
         let targets = (&targets[..], &filters);
-        let done = delete_by_query::run(targets, &request, refresh, progress)?;
+        let pipelines = ByQuery {
+            ingest: &ingest,
+            engine: &engine,
+            requested: pipeline.as_deref(),
+        };
+        let done = delete_by_query::run(targets, &request, &pipelines, refresh, progress)?;
         Ok(respond(&done, rewrite, (progress, started)))
     });
     tasks::api::run(&state.tasks, (wait, headers), task, pretty, work).await
@@ -185,10 +205,10 @@ fn respond(
         Rewrite::Delete => vec![("deleted", done.deleted)],
         Rewrite::Update => vec![("updated", done.updated), ("deleted", 0)],
     };
-    let failures = done.conflicts.iter().map(|(id, error)| {
-        let index = &error.index;
-        let cause = OpenSearchError::from(error.clone()).cause();
-        json!({"index": index, "id": id, "cause": cause, "status": 409})
+    let failures = done.failures.iter().map(|failure| {
+        let error = OpenSearchError::from(failure.error.clone());
+        let status = error.status().as_u16();
+        json!({"index": failure.index, "id": failure.id, "cause": error.cause(), "status": status})
     });
     let counters = [("total", done.total)].into_iter().chain(changed).chain([
         ("batches", done.batches),

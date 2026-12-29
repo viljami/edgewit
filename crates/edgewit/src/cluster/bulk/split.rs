@@ -4,7 +4,7 @@ use std::{collections::BTreeSet, time::Duration};
 
 use axum::body::Bytes;
 use edgewit_core::{
-    bulk::{self, Action, Parser},
+    bulk::{self, Action, Parser, Payload},
     error::IndexError,
 };
 use serde_json::{Map, Value};
@@ -75,6 +75,13 @@ impl Run<'_> {
             let place = |part, source| place(self.context, part, line, source);
             let placed = match ran {
                 Ran::Write(operation, changed) => {
+                    vec![place(*operation, changed.map_or(source, Bytes::from))?]
+                }
+                Ran::Updated(operation) => {
+                    let changed = match &operation.payload {
+                        Payload::Update(request) => request.rewritten(&source),
+                        _ => None,
+                    };
                     vec![place(*operation, changed.map_or(source, Bytes::from))?]
                 }
                 Ran::Ended(item) => vec![Operation::ended(item)],

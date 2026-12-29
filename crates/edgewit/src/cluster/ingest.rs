@@ -208,6 +208,8 @@ pub(super) struct Spent {
 pub(super) enum Ran {
     /// The operation to write, with its source when a pipeline ran.
     Write(Box<Operation>, Option<String>),
+    /// The update to write, with the documents that pipelines left.
+    Updated(Box<Operation>),
     /// Its document was split: the operation and source of each part, or its item when it ends here.
     Split(Vec<Result<(Operation, String), Value>>),
     /// The item of one that ends here: it failed, or was dropped.
@@ -270,6 +272,9 @@ impl Pipelines {
             return Ran::Ended(done.render());
         }
         match batch.write.pop() {
+            Some((_, operation)) if has_run && matches!(operation.payload, Payload::Update(_)) => {
+                Ran::Updated(Box::new(operation))
+            }
             Some((_, mut operation)) => {
                 let source = has_run.then(|| taken(&mut operation));
                 Ran::Write(

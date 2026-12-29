@@ -52,6 +52,7 @@ pub(crate) mod counts;
 pub mod datasources;
 pub mod explain;
 pub(crate) mod limits;
+pub(crate) mod patience;
 mod pipeline;
 mod scan;
 pub(crate) mod select;

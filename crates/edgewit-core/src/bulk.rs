@@ -80,7 +80,7 @@ pub struct Operation {
     /// `None` for an `index` or `create` that asks for a generated id.
     pub id: Option<String>,
     pub payload: Payload,
-    /// The ingest pipeline the action line names for an `index` or `create` (ADR 0042).
+    /// The ingest pipeline the action line names (ADR 0042), for an `update` that of its `upsert`.
     pub pipeline: Option<String>,
     /// The custom `routing` of the action line, else of the request (ADR 0097).
     pub routing: Option<String>,

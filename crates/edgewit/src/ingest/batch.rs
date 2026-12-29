@@ -32,9 +32,22 @@ pub struct Batch {
 
 impl Batch {
     /// Adds what the pipelines made of the `operation` at `position`.
-    pub(crate) fn add(&mut self, position: usize, operation: Operation, prepared: Prepared) {
+    pub(crate) fn add(&mut self, position: usize, mut operation: Operation, prepared: Prepared) {
         let place = (position, 0);
         match prepared {
+            Prepared::Write(document) if operation.action == Action::Update => {
+                match update(&mut operation, &document.source) {
+                    Ok(()) => self.write.push((place, operation)),
+                    Err(error) => {
+                        self.done.push((place, Done::in_pipeline(operation, error)));
+                    }
+                }
+            }
+            Prepared::Split(_) if operation.action == Action::Update => {
+                let why = "an ingest pipeline cannot split a document that is updated";
+                let failed = Done::in_pipeline(operation, IndexError::illegal_argument(why));
+                self.done.push((place, failed));
+            }
             Prepared::Write(document) => self.write.push((place, with(operation, document))),
             Prepared::Split(documents) => {
                 if let Err(error) = unconditional(operation.if_match) {
@@ -50,9 +63,9 @@ impl Batch {
             Prepared::Dropped { index, id } => self.done.push((
                 place,
                 Done::Dropped {
-                    action: operation.action,
+                    action: ended(operation.action),
                     index,
-                    id: id.unwrap_or_default(),
+                    id: id.unwrap_or_else(|| "auto-generated".to_owned()),
                 },
             )),
         }
@@ -158,6 +171,27 @@ pub(crate) fn unconditional(condition: IfMatch) -> Result<(), IndexError> {
     Ok(())
 }
 
+/// The action that the item of an operation names which its pipelines end. OpenSearch runs them on what an `update` would
+/// `index`, and answers that.
+fn ended(action: Action) -> Action {
+    if action == Action::Update {
+        Action::Index
+    } else {
+        action
+    }
+}
+
+/// Gives the update `operation` the `source` that its pipelines left of the document that it gave them.
+fn update(operation: &mut Operation, source: &str) -> Result<(), IndexError> {
+    let document = edgewit_core::document::parse(source.as_bytes())?;
+    if let Payload::Update(request) = &mut operation.payload
+        && let Some(inserted) = request.inserted()
+    {
+        *inserted = document;
+    }
+    Ok(())
+}
+
 /// `operation` with `document` to write.
 fn with(operation: Operation, document: Ingested) -> Operation {
     Operation {
@@ -239,6 +273,13 @@ impl Done {
             result: Err(error),
             seen: None,
         })
+    }
+
+    /// An operation whose pipelines failed with `error`.
+    pub(super) fn in_pipeline(mut operation: Operation, error: IndexError) -> Self {
+        operation.id = operation.id.filter(|_| operation.action != Action::Update);
+        operation.action = ended(operation.action);
+        Self::failed(operation, error)
     }
 
     /// Its entry in the `items` of a `_bulk` answer.

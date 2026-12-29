@@ -8,6 +8,8 @@ use edgewit_core::{
     ingest::models::Models,
 };
 
+use serde_json::Value;
+
 use super::{
     Ingest,
     apply::{ROOM, ROUNDS, Write, too_many_rounds},
@@ -48,16 +50,9 @@ impl Ingest {
         };
         let started = Instant::now();
         for (position, mut operation) in operations.into_iter().enumerate() {
-            let source = match &mut operation.payload {
-                Payload::Source(source)
-                    if matches!(operation.action, Action::Index | Action::Create) =>
-                {
-                    std::mem::take(source)
-                }
-                _ => {
-                    batch.write.push(((position, 0), operation));
-                    continue;
-                }
+            let Some(source) = source(&mut operation) else {
+                batch.write.push(((position, 0), operation));
+                continue;
             };
             let waiting = Waiting {
                 position,
@@ -74,6 +69,20 @@ impl Ingest {
         batch.took = run.has_run.then(|| started.elapsed());
         batch.sort();
         batch
+    }
+}
+
+/// The document that `operation` gives its pipelines, taken out of it; `None` when it gives none.
+fn source(operation: &mut Operation) -> Option<String> {
+    match &mut operation.payload {
+        Payload::Source(source) if matches!(operation.action, Action::Index | Action::Create) => {
+            Some(std::mem::take(source))
+        }
+        Payload::Update(request) => {
+            let document = std::mem::take(request.inserted()?);
+            Some(Value::Object(document).to_string())
+        }
+        _ => None,
     }
 }
 
@@ -105,12 +114,18 @@ impl Together<'_> {
     /// Adds to `batch` what the pipelines of `waiting` make of it, unless it has to wait for a model.
     fn attempt(&mut self, mut waiting: Waiting, batch: &mut Batch) {
         let operation = &waiting.operation;
+        let named = operation.pipeline.as_deref().or(self.requested);
+        // As in OpenSearch, an update hides its id from them, and names a pipeline only for its `upsert`.
+        let (id, pipeline) = match &operation.payload {
+            Payload::Update(request) => (None, named.filter(|_| request.upsert.is_some())),
+            _ => (operation.id.as_deref(), named),
+        };
         let write = Write {
             index: &operation.index,
-            id: operation.id.as_deref(),
+            id,
             routing: operation.routing.as_deref(),
             source: &waiting.source,
-            pipeline: operation.pipeline.as_deref().or(self.requested),
+            pipeline,
         };
         let kept = (&mut self.models, &mut waiting.at);
         let ran = self.ingest.attempt(&self.named, write, self.room, kept);
@@ -123,7 +138,7 @@ impl Together<'_> {
             }
             Some(Err(error)) => {
                 self.has_run = true;
-                let failed = Done::failed(waiting.operation, error);
+                let failed = Done::in_pipeline(waiting.operation, error);
                 batch.done.push((place, failed));
             }
         }
@@ -142,7 +157,7 @@ impl Together<'_> {
             }
         }
         for waiting in std::mem::take(&mut self.waiting) {
-            let failed = Done::failed(waiting.operation, too_many_rounds());
+            let failed = Done::in_pipeline(waiting.operation, too_many_rounds());
             batch.done.push(((waiting.position, 0), failed));
         }
         self.models = Models::default();
