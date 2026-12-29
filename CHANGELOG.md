@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [33.1.0](https://github.com/viljami/edgewit/compare/v33.0.1...v33.1.0) - 2026-12-29
+
+### Added
+
+- a node whose disk fails leaves the cluster
+- name the nodes that may join
+
+### Changed
+
+- a smaller heap, and a refused request takes no other with it ([#921](https://github.com/viljami/edgewit/pull/921))
+- read copies of a shard as they are sent
+
+### Fixed
+
+- a replica that missed a commit looks for it
+
 ## [33.0.1](https://github.com/viljami/edgewit/compare/v33.0.0...v33.0.1) - 2026-12-29
 
 ### Changed
