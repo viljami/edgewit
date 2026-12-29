@@ -14,7 +14,7 @@ use std::{
     collections::{BTreeSet, HashMap},
     fs, io,
     ops::Bound,
-    path::Path,
+    path::{Path, PathBuf},
     sync::Arc,
 };
 
@@ -23,6 +23,7 @@ use tantivy::{
     Index, IndexReader, IndexSettings, IndexWriter, ReloadPolicy, TantivyDocument, Term,
     collector::{Count, DocSetCollector},
     directory::Directory,
+    indexer::LogMergePolicy,
     query::{BooleanQuery, Occur, Query},
     schema::Field,
     store::{Compressor, ZstdCompressor},
@@ -47,6 +48,7 @@ use queue::{Queue, Queued};
 pub use segments::CommitPoint;
 pub use text::{NORMS, OBJECTS, SHARED, SIDES, TEXT};
 pub use view::View;
+use work::{Watched, Work};
 
 /// The schema's fields that searches read.
 #[derive(Debug, Clone, Copy)]
@@ -110,6 +112,8 @@ pub struct Store {
     files: Option<Files>,
     /// The files of the last commit that a copy brought anew, until [`Store::install`] puts them in place.
     staged: BTreeSet<String>,
+    /// Its commits and merges.
+    work: Arc<Work>,
 }
 
 impl Store {
@@ -233,6 +237,7 @@ impl Store {
             committed: next_seq_no,
             lost: false,
             files: None,
+            work: Arc::default(),
             staged: BTreeSet::new(),
         };
         Ok((store, next_seq_no))
@@ -329,12 +334,13 @@ impl Store {
             return Ok(());
         };
         self.lost = true;
+        let _running = self.work.commits.begin();
         self.ahead.send(&writer)?;
         let payload = serde_json::to_string(&Payload { next_seq_no }).map_err(io::Error::other)?;
         let mut prepared = writer.prepare_commit().map_err(io::Error::other)?;
         prepared.set_payload(&payload);
         prepared.commit().map_err(io::Error::other)?;
-        writer.wait_merging_threads().map_err(io::Error::other)?;
+        self.work.wait(writer)?;
         self.committed = next_seq_no;
         self.lost = false;
         self.reader.reload().map_err(io::Error::other)
@@ -350,6 +356,18 @@ impl Store {
     pub(crate) fn commit_anyway(&mut self, next_seq_no: u64) -> io::Result<()> {
         self.writer()?;
         self.commit(next_seq_no)
+    }
+
+    /// Its commits and merges since it was opened.
+    #[must_use]
+    pub fn work(&self) -> &Arc<Work> {
+        &self.work
+    }
+
+    /// The directory of its files; an empty path when they are in none.
+    fn dir(&self) -> PathBuf {
+        let files = self.files.as_ref();
+        files.map_or_else(PathBuf::new, |files| files.dir().to_owned())
     }
 
     /// Whether a writer is open, that is whether there are writes since the last commit.
@@ -371,6 +389,11 @@ impl Store {
                 .garbage_collect_files()
                 .wait()
                 .map_err(io::Error::other)?;
+            writer.set_merge_policy(Box::new(Watched {
+                work: Arc::clone(&self.work),
+                dir: self.dir(),
+                by: LogMergePolicy::default(),
+            }));
             self.writer = Some(writer);
         }
         self.writer
@@ -429,3 +452,4 @@ mod tests;
 mod text;
 pub mod vectors;
 mod view;
+pub mod work;

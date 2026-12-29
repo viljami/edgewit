@@ -422,6 +422,7 @@ async fn run(
     let on = On {
         node: &state.node,
         engine: &state.engine,
+        cluster: state.cluster.as_deref(),
         api: &api,
         user,
         is_dry: params::boolean(query, "dryrun")?.unwrap_or(false),

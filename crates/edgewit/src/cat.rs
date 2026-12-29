@@ -7,9 +7,11 @@ pub mod attributes;
 pub mod cluster;
 mod columns;
 pub mod count;
+mod counted;
 pub(crate) mod limits;
 pub mod list;
 pub mod node_info;
+pub mod nodes;
 pub mod paged;
 pub mod pit_segments;
 pub mod plugins;
@@ -23,7 +25,7 @@ pub mod templates;
 pub mod workload;
 
 use edgewit_core::settings::Level;
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use axum::{
     extract::{Path, Query, State},
@@ -33,7 +35,7 @@ use axum::{
 use edgewit_core::{catalog::IndexMeta, date_render, engine::Engine};
 
 use self::limits::Table;
-use self::{columns::INDICES, table::Cell};
+use self::{columns::INDICES, counted::Sums, table::Cell};
 use crate::{
     cluster::{Cluster, shards::Figures},
     error::OpenSearchError,
@@ -93,11 +95,13 @@ struct Row {
     primaries: Figures,
     bytes: u64,
     health: Option<&'static str>,
+    /// Its counters, when a column shows them.
+    sums: Option<Sums>,
 }
 
 /// What a list of indices takes beside the index options. Every segment is loaded, so `include_unloaded_segments`
 /// changes nothing.
-const LISTED: &[&str] = &["health", "include_unloaded_segments"];
+const LISTED: &[&str] = &["health", "include_unloaded_segments", "system"];
 
 /// The health that `name` names, in any case.
 fn health(name: &str) -> Result<&'static str, OpenSearchError> {
@@ -124,22 +128,42 @@ async fn indices(
     let health = params::last(query, "health").map(health).transpose()?;
     let expr = index_options::available_or_none(engine.catalog(), query, &expr, Closed::Kept)?;
     Table::Indices.check(&engine, &expr)?;
-    let mut indices = rows_of(engine, cluster, expr).await?;
+    let is_of_system = params::boolean(query, "system")?;
+    let mut indices = if is_of_system == Some(true) {
+        Vec::new()
+    } else {
+        rows_of(engine, cluster, expr, INDICES.counts(query)).await?
+    };
     if let Some(health) = health {
         indices.retain(|row| shown_health(row) == health);
     }
-    INDICES.answer(query, &indices, cell)
+    let mut query = query.to_vec();
+    if is_of_system.is_some() && params::last(&query, "h").is_none() {
+        let columns = format!("{},system,system.description", INDICES.usual());
+        query.push(("h".to_owned(), columns));
+    }
+    INDICES.answer(&query, &indices, cell)
 }
 
 async fn rows_of(
     engine: Arc<Engine>,
     cluster: Option<Arc<Cluster>>,
     expr: String,
+    counts: bool,
 ) -> Result<Vec<Row>, Response> {
-    match cluster {
-        Some(cluster) => cluster_rows(&cluster, engine, &expr).await,
-        None => Ok(blocking(move || rows(&engine, &expr)).await?),
+    let mut sums = if counts {
+        counted::sums(cluster.as_deref(), Arc::clone(&engine)).await?
+    } else {
+        HashMap::new()
+    };
+    let mut rows = match cluster {
+        Some(cluster) => cluster_rows(&cluster, engine, &expr).await?,
+        None => blocking(move || rows(&engine, &expr)).await?,
+    };
+    for row in &mut rows {
+        row.sums = sums.remove(&row.meta.uuid);
     }
+    Ok(rows)
 }
 
 /// A count as a figure.
@@ -205,6 +229,7 @@ async fn cluster_rows(
             let (primaries, bytes) = (copies(false), copies(true).bytes);
             let health = Health::of_cluster_indices(&state, |uuid| uuid == meta.uuid);
             Row {
+                sums: None,
                 health: Some(health.status.as_str()),
                 primaries,
                 bytes,
@@ -255,6 +280,7 @@ fn row(
         primaries: figures,
         bytes: figures.bytes,
         health: None,
+        sums: None,
     }))
 }
 
@@ -283,11 +309,15 @@ fn cell(row: &Row, column: &str) -> Option<Cell> {
             let created = i64::try_from(meta.creation_date).unwrap_or(i64::MAX);
             date_render::render("strict_date_time", created).into()
         }
+        // No index is one of the system's: Edgewit keeps what those have in files of its own.
+        "search.throttled" | "system" => "false".into(),
+        "system.description" => return None,
         _ if closed => return None,
         "docs.count" => Cell::Number(primaries.docs),
         "docs.deleted" => Cell::Number(primaries.deleted),
         "store.size" => Cell::Bytes(row.bytes),
-        _ => Cell::Bytes(primaries.bytes),
+        "pri.store.size" => Cell::Bytes(primaries.bytes),
+        _ => return row.sums.as_ref()?.cell(column),
     })
 }
 

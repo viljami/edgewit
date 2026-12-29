@@ -12,7 +12,7 @@ use edgewit_cluster::{
     Member,
     state::{Kind, ShardState},
 };
-use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError};
+use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError, index_stats};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -25,6 +25,9 @@ pub const PATH: &str = "/_cluster_internal/report";
 /// How long a node may take to answer.
 const TIMEOUT: Duration = Duration::from_secs(10);
 
+/// The parts of `_nodes/stats` in a report.
+const STATS: &[&str] = &["indices", "os", "process", "fs", "breaker"];
+
 /// What a node says of itself.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Report {
@@ -33,9 +36,16 @@ pub struct Report {
     /// The operating system, such as `Debian GNU/Linux 12 (bookworm)`.
     pub system: Option<String>,
     pub processors: u64,
-    /// Its `os`, `process` and `fs` of `_nodes/stats`.
+    /// Its `indices`, `os`, `process`, `fs` and `breakers` of `_nodes/stats`.
     pub stats: Value,
     pub copies: Vec<Copy>,
+    /// Its process, the build of Edgewit, and when it started, in milliseconds since the epoch.
+    #[serde(default)]
+    pub pid: Option<u32>,
+    #[serde(default)]
+    pub build: Option<String>,
+    #[serde(default)]
+    pub started: Option<u64>,
 }
 
 /// A shard copy.
@@ -71,7 +81,10 @@ pub fn local(engine: &Engine, node: &Node) -> Result<Report, IndexError> {
         system: nodes_stats::system::release(),
         processors: std::thread::available_parallelism().map_or(1, |n| n.get() as u64),
         copies: copies.collect(),
-        stats: nodes_stats::stats(node, engine, &["os", "process", "fs"], (&[], ""))?,
+        stats: nodes_stats::stats(node, engine, STATS, (index_stats::SUPPORTED, ""))?,
+        pid: Some(std::process::id()),
+        build: Some(info::BUILD_HASH.to_owned()),
+        started: Some(node.started),
     })
 }
 

@@ -124,7 +124,7 @@ pub async fn update(
             .if_match
             .guard(&meta, &id, shard.primary_term(), Box::new(change));
         let write = Write::new(id.clone(), guarded).routed(routing.clone());
-        let written = shard.write_one(write.keeping_routing())?;
+        let written = shard.write_one(write.updating())?;
         if written.outcome != Outcome::Noop {
             refresh.apply(&shard)?;
         }

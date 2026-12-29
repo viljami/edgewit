@@ -87,6 +87,7 @@ impl Run<'_> {
             Err(_) => Err(late(limits::get().patience)),
         };
         let found = Found {
+            cluster: None,
             ppl: Answers::default(),
             monitor: self.monitor,
             id,

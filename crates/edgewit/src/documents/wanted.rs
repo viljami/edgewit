@@ -2,7 +2,7 @@
 //! of `_mget`.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/get-documents/>
 
-use std::io;
+use std::{io, time::Instant};
 
 use edgewit_core::{
     error::IndexError, if_version::IfVersion, search::source::SourceFilter, shard::Shard,
@@ -100,11 +100,14 @@ impl Found {
     /// Document `id` in `shard`, with its `_ignored`.
     pub fn read(self, shard: &Shard, id: &str) -> io::Result<Option<(StoredDoc, Vec<String>)>> {
         self.refresh(shard)?;
-        if self.realtime {
+        let since = Instant::now();
+        let read = if self.realtime {
             shard.get_shown(id)
         } else {
             shard.get_refreshed(id)
-        }
+        }?;
+        shard.counters.got(read.is_some(), since.elapsed());
+        Ok(read)
     }
 }
 

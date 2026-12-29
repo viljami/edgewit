@@ -48,7 +48,9 @@ index policies, rollups and notifications. Done in 28.5.0 (ADR 0451, 0452): moni
 30.2.0 (ADR 0459): monitors that ask with PPL, and their seven settings; eighteen settings under their old
 names `opendistro.*` (ADR 0460); a history of what index policies did (ADR 0461), and
 their wait before they try again (ADR 0462). Done in
-30.3.0 (ADR 0463): the histories of alerting roll over, with ten settings and three more old names. Still missing:
+30.3.0 (ADR 0463): the histories of alerting roll over, with ten settings and three more old names. Done in
+vNEXT (ADR 0464): monitors that watch ten APIs of a cluster, and of other clusters; the counters of `_stats`, with all columns of
+`_cat/indices`, `_cat/shards` and `_cat/nodes` (ADR 0465). Still missing:
 
 | Missing | Note |
 |---|---|

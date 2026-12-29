@@ -252,6 +252,7 @@ fn alerting(method: &str, rest: &[&str]) -> Access {
             "cluster:admin/opensearch/alerting/workflow/write"
         }
         ("DELETE", ["workflows", _]) => "cluster:admin/opensearch/alerting/workflow/delete",
+        ("GET", ["remote", "indexes"]) => "cluster:admin/opensearch/alerting/remote/indexes/get",
         ("GET", ["findings", "_search"]) => "cluster:admin/opensearch/alerting/findings/get",
         ("GET", ["stats"]) => "cluster:admin/opendistro/_scheduled_jobs/stats",
         _ => UNCLASSIFIED,

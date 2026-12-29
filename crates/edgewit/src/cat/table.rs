@@ -47,6 +47,8 @@ pub(super) struct Column {
     about: &'static str,
     right: bool,
     hidden: bool,
+    /// Where the statistics of a shard, an index or a node have it, its parts separated by dots.
+    place: &'static str,
 }
 
 impl Column {
@@ -58,6 +60,7 @@ impl Column {
             about,
             right: false,
             hidden: false,
+            place: "",
         }
     }
 
@@ -79,6 +82,11 @@ impl Column {
             hidden: true,
             ..self
         }
+    }
+
+    /// The column, whose cell is at `place` in the statistics.
+    pub(super) const fn at(self, place: &'static str) -> Self {
+        Self { place, ..self }
     }
 
     fn has_short(&self, name: &str) -> bool {
@@ -198,6 +206,10 @@ fn helped(uri: &Uri, query: &[(String, String)]) -> Result<(), OpenSearchError> 
 }
 
 impl Table {
+    pub(super) const fn of(api: &'static str, columns: &'static [Column]) -> Self {
+        Self { api, columns }
+    }
+
     /// Refuses any parameter that is neither one of every `_cat` API nor in `allowed`. Answers a request for `help`.
     pub(super) fn check(
         &self,
@@ -476,6 +488,8 @@ fn text(columns: &[Shown<'_>], rows: Vec<Vec<Option<String>>>, header: bool) -> 
 pub(super) fn plain(body: String) -> Response {
     ([(CONTENT_TYPE, "text/plain; charset=UTF-8")], body).into_response()
 }
+
+mod counted;
 
 #[cfg(test)]
 mod tests;

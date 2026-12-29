@@ -60,9 +60,11 @@ pub(super) struct Parser<'a> {
     pub(super) text: &'a str,
     lang: Lang,
     pub(super) parts: usize,
-    depth: usize,
+    pub(super) depth: usize,
     /// How many paths end without a `return`.
-    open: usize,
+    pub(super) open: usize,
+    /// How many loops the text is in.
+    pub(super) loops: usize,
     /// The variables of a condition, each with how many parts it has; `None` in the scripts of aggregations, which have
     /// neither variables nor texts nor `ctx`.
     pub(super) variables: Option<HashMap<String, (Expr, usize)>>,
@@ -78,6 +80,7 @@ impl<'a> Parser<'a> {
             parts: 0,
             depth: 0,
             open: 0,
+            loops: 0,
             variables: None,
             root: "ctx",
         }
@@ -95,7 +98,7 @@ impl<'a> Parser<'a> {
 
     /// `if (condition) …`, with what follows as its `else`, or `return expression;`. Without a `return` on some path the
     /// script gives `null`, as in Painless.
-    fn statements(&mut self) -> Option<Expr> {
+    pub(super) fn statements(&mut self) -> Option<Expr> {
         while self.variables.is_some() && self.declares() {
             self.declaration()?;
         }
@@ -103,6 +106,9 @@ impl<'a> Parser<'a> {
         if self.text.is_empty() || self.text.starts_with('}') {
             self.open += 1;
             return Some(Expr::Literal(Val::Null));
+        }
+        if self.variables.is_some() && self.root == "ctx" && self.word("for") {
+            return self.each();
         }
         if self.word("if") {
             self.enter()?;
@@ -320,7 +326,7 @@ impl<'a> Parser<'a> {
         self.add(1)
     }
 
-    fn enter(&mut self) -> Option<()> {
+    pub(super) fn enter(&mut self) -> Option<()> {
         self.depth += 1;
         (self.depth <= DEEPEST).then_some(())
     }

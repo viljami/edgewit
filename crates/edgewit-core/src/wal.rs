@@ -14,6 +14,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use serde::{Deserialize, Serialize};
@@ -22,6 +23,7 @@ use crate::{
     atomic_file::{self, create_dir_all, sync_dir},
     vault::{self, Vault},
 };
+use depth::Depth;
 use sealed::Log;
 
 const SUFFIX: &str = ".wal";
@@ -66,9 +68,16 @@ pub struct Wal {
     total: u64,
     /// What the current segment is encrypted with, if it is.
     log: Option<Log>,
+    depth: Arc<Depth>,
 }
 
 impl Wal {
+    /// What it holds, for those who cannot wait until a write is done.
+    #[must_use]
+    pub fn depth(&self) -> &Arc<Depth> {
+        &self.depth
+    }
+
     /// Opens the WAL in `dir` (created if missing): reads every segment in order, truncating a torn tail, and starts
     /// a new segment after them. Returns the records found, oldest first.
     ///
@@ -96,7 +105,9 @@ impl Wal {
             torn: false,
             total,
             log: vault.as_deref().map(Log::new).transpose()?,
+            depth: Arc::default(),
         };
+        wal.depth.is_now(&records, total);
         Ok((wal, records))
     }
 
@@ -127,6 +138,7 @@ impl Wal {
         }
         self.len += bytes.len() as u64;
         self.total += bytes.len() as u64;
+        self.depth.grows(records, self.total);
         Ok(())
     }
 
@@ -192,6 +204,7 @@ impl Wal {
             }
         }
         self.total = self.len;
+        self.depth.is_now(records, self.total);
         sync_dir(&self.dir)
     }
 }
@@ -340,6 +353,8 @@ fn create_segment(dir: &Path, generation: u64) -> io::Result<File> {
     Ok(file)
 }
 
+pub mod depth;
 pub(crate) mod sealed;
+
 #[cfg(test)]
 mod tests;

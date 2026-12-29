@@ -279,11 +279,14 @@ async fn of_document(
 /// Document `id` of `shard`. A write that no refresh has shown yet is refreshed, as in OpenSearch, so that the counts of
 /// the index have it too.
 fn find(shard: &Shard, id: &str, is_realtime: bool) -> Result<Option<StoredDoc>, IndexError> {
+    let since = Instant::now();
     let refreshed = shard.get_refreshed(id)?.map(|(document, _)| document);
     if !is_realtime {
+        shard.counters.got(refreshed.is_some(), since.elapsed());
         return Ok(refreshed);
     }
     let document = shard.get_shown(id)?.map(|(document, _)| document);
+    shard.counters.got(document.is_some(), since.elapsed());
     let seq_no = |document: &Option<StoredDoc>| document.as_ref().map(|document| document.seq_no);
     if seq_no(&document) != seq_no(&refreshed) {
         shard.refresh_asked()?;

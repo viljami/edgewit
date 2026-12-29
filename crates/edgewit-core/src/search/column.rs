@@ -19,7 +19,7 @@ pub mod among;
 mod cover;
 mod dates;
 pub mod each;
-mod kept;
+pub(crate) mod kept;
 mod keywords;
 mod num;
 pub mod objects;

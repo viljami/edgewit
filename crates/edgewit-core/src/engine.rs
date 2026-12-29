@@ -60,6 +60,12 @@ pub struct Engine {
 }
 
 impl Engine {
+    /// Where the node keeps its data.
+    #[must_use]
+    pub fn data_dir(&self) -> &Path {
+        self.indices_dir.parent().unwrap_or(&self.indices_dir)
+    }
+
     /// An engine over `catalog`, keeping documents under `data_dir`, with a tantivy writer of `writer_memory` bytes
     /// per index. Opens nothing yet: call [`Engine::recover`].
     #[must_use]
@@ -442,7 +448,7 @@ mod segments;
 mod shards;
 mod sizes;
 mod templated;
-pub(crate) use cluster::dir_size;
+pub(crate) use cluster::{dir_size, file_sizes};
 pub use sizes::{Held, IndexStats};
 mod dynamic;
 mod gates;

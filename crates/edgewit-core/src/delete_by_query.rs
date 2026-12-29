@@ -103,7 +103,9 @@ pub fn run(
             break;
         }
         meta.settings.followed(&meta.name)?;
-        let mut matches = Matches::of(target, &request.query, filters, left)?;
+        let mut matches = shard
+            .counters
+            .pass(|| Matches::of(target, &request.query, filters, left))?;
         if request.rewrite == Rewrite::Update {
             matches = matches.with_source(meta)?;
         }

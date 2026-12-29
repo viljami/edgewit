@@ -1,6 +1,10 @@
 //! One batch of writes to a shard, before and while it reaches the WAL.
 
-use std::{borrow::Cow, collections::HashMap};
+use std::{
+    borrow::Cow,
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 
 use super::{Outcome, Written, watch};
 use crate::{
@@ -35,6 +39,8 @@ pub struct Write<'a> {
     pub routing: Option<String>,
     /// Whether the document keeps the routing it has when `routing` is `None`.
     pub keeps_routing: bool,
+    /// Whether it changes a part of the document, which counts as a read too.
+    pub reads: bool,
 }
 
 impl<'a> Write<'a> {
@@ -47,6 +53,7 @@ impl<'a> Write<'a> {
             generated: false,
             routing: None,
             keeps_routing: false,
+            reads: false,
         }
     }
 
@@ -62,6 +69,13 @@ impl<'a> Write<'a> {
     pub fn keeping_routing(mut self) -> Self {
         self.keeps_routing = true;
         self
+    }
+
+    /// The write, as that of an `_update`: it reads the document, which keeps its routing.
+    #[must_use]
+    pub fn updating(mut self) -> Self {
+        self.reads = true;
+        self.keeping_routing()
     }
 }
 
@@ -79,6 +93,8 @@ pub(super) struct Batch {
     pub deleted: HashMap<String, u64>,
     /// The writes the watcher wants, when it wants this batch's.
     pub seen: Option<Vec<super::watch::Seen>>,
+    /// The documents that updates read: whether each was there, and how long it took.
+    pub read: Vec<(bool, Duration)>,
 }
 
 impl super::Inner {
@@ -102,12 +118,17 @@ impl super::Inner {
             generated,
             routing,
             keeps_routing,
+            reads,
         } = op;
+        let since = reads.then(Instant::now);
         let current = match batch.docs.get(&id) {
             Some(doc) => doc.clone(),
             None if generated => None,
             None => self.current(&id)?,
         };
+        if let Some(since) = since {
+            batch.read.push((current.is_some(), since.elapsed()));
+        }
         let routing = match (routing, &current) {
             (None, Some(current)) if keeps_routing => current.routing.clone(),
             (given, _) => given,

@@ -1,46 +1,39 @@
 //! The columns of each `_cat` API, in OpenSearch's order, with the short names and descriptions its `help` lists.
 
+use std::sync::LazyLock;
+
 use super::table::{Column, Table};
 
-pub(super) const INDICES: Table = Table {
-    api: "indices",
-    columns: &[
-        Column::left("health", "h", "current health status"),
-        Column::left("status", "s", "open/close status"),
-        Column::left("index", "i,idx", "index name"),
-        Column::left("uuid", "id,uuid", "index uuid"),
-        Column::right(
-            "pri",
-            "p,shards.primary,shardsPrimary",
-            "number of primary shards",
-        ),
-        Column::right(
-            "rep",
-            "r,shards.replica,shardsReplica",
-            "number of replica shards",
-        ),
-        Column::right("docs.count", "dc,docsCount", "available docs"),
-        Column::right("docs.deleted", "dd,docsDeleted", "deleted docs"),
-        Column::left(
-            "creation.date",
-            "cd",
-            "index creation date (millisecond value)",
-        )
-        .hidden(),
-        Column::left(
-            "creation.date.string",
-            "cds",
-            "index creation date (as string)",
-        )
-        .hidden(),
-        Column::right(
-            "store.size",
-            "ss,storeSize",
-            "store size of primaries & replicas",
-        ),
-        Column::right("pri.store.size", "", "store size of primaries"),
-    ],
-};
+/// The tables with a column for each counter of `_stats`.
+pub(super) static INDICES: LazyLock<Table> =
+    LazyLock::new(|| read("indices", include_str!("columns/indices.txt")));
+pub(super) static NODES: LazyLock<Table> =
+    LazyLock::new(|| read("nodes", include_str!("columns/nodes.txt")));
+pub(super) static SHARDS: LazyLock<Table> =
+    LazyLock::new(|| read("shards", include_str!("columns/shards.txt")));
+
+/// The table of `api` whose columns `text` lists: each a line of its name, its side, its short names, what it shows,
+/// and where `_stats` has it.
+fn read(api: &'static str, text: &'static str) -> Table {
+    let lines = text.lines().filter(|line| !line.starts_with('#'));
+    let columns = lines.map(|line| {
+        let mut parts = line.split('|').map(str::trim);
+        let mut part = || parts.next().unwrap_or_default();
+        let (name, side, short, about, place) = (part(), part(), part(), part(), part());
+        let column = if side.starts_with('>') {
+            Column::right(name, short, about)
+        } else {
+            Column::left(name, short, about)
+        };
+        let column = if side.ends_with('-') {
+            column.hidden()
+        } else {
+            column
+        };
+        column.at(place)
+    });
+    Table::of(api, columns.collect::<Vec<_>>().leak())
+}
 
 pub(super) const HEALTH: Table = Table {
     api: "health",
@@ -100,51 +93,6 @@ pub(super) const HEALTH: Table = Table {
             "asp,activeShardsPercent",
             "active number of shards in percent",
         ),
-    ],
-};
-
-pub(super) const NODES: Table = Table {
-    api: "nodes",
-    columns: &[
-        Column::left("id", "id,nodeId", "unique node id").hidden(),
-        Column::left("ip", "i", "ip address"),
-        Column::right("heap.percent", "hp,heapPercent", "used heap ratio"),
-        Column::right("ram.percent", "rp,ramPercent", "used machine memory ratio"),
-        Column::right("cpu", "cpu", "recent cpu usage"),
-        Column::right("load_1m", "l", "1m load avg"),
-        Column::right("load_5m", "l", "5m load avg"),
-        Column::right("load_15m", "l", "15m load avg"),
-        Column::left(
-            "node.role",
-            "r,role,nodeRole",
-            "m:master eligible node, d:data node, i:ingest node, -:coordinating node only",
-        ),
-        Column::left("node.roles", "rs,all roles", "-:coordinating node only"),
-        Column::left(
-            "cluster_manager",
-            "cm,m,master",
-            "*:current cluster manager",
-        ),
-        Column::left("name", "n", "node name"),
-    ],
-};
-
-pub(super) const SHARDS: Table = Table {
-    api: "shards",
-    columns: &[
-        Column::left("index", "i,idx", "index name"),
-        Column::left("shard", "s,sh", "shard name"),
-        Column::left("prirep", "p,pr,primaryOrReplica", "primary or replica"),
-        Column::left("state", "st", "shard state"),
-        Column::right("docs", "d,dc", "number of docs in shard"),
-        Column::right(
-            "store",
-            "sto",
-            "store size of shard (how much disk it uses)",
-        ),
-        Column::left("ip", "", "ip of node where it lives"),
-        Column::left("id", "", "unique id of node where it lives").hidden(),
-        Column::left("node", "n", "name of node where it lives"),
     ],
 };
 

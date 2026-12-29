@@ -13,7 +13,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::GET], routes!(cat::all)))
         .routes(documented(&[Method::GET], routes!(cat::some)))
         .routes(documented(&[Method::GET], routes!(cat::cluster::health)))
-        .routes(documented(&[Method::GET], routes!(cat::cluster::nodes)))
+        .routes(documented(&[Method::GET], routes!(cat::nodes::nodes)))
         .routes(documented(
             &[Method::GET],
             routes!(cat::cluster::shards_all),

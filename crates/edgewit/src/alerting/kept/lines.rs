@@ -155,11 +155,14 @@ pub async fn create(
     }
     let name = written.as_deref().unwrap_or(name);
     if let Some(index) = engine.catalog().get(name) {
-        // One from before there were workflows, or monitors that ask with PPL.
+        // One from before there were workflows, monitors that ask with PPL, or alerts about other clusters.
         let ours = &definition["mappings"]["properties"];
         let theirs = &index.mappings.render()["properties"];
         let lacks = |field: &str| ours.get(field).is_some() && theirs.get(field).is_none();
-        if lacks("workflow_id") || lacks("query_results") {
+        if ["workflow_id", "query_results", "clusters"]
+            .into_iter()
+            .any(lacks)
+        {
             let path = format!("/{name}/_mapping");
             let added = json!({"properties": ours});
             send(api.clone(), Method::PUT, &path, Some(&added)).await?;

@@ -94,6 +94,21 @@ impl Engine {
     }
 }
 
+/// The bytes of the files in `dir`, by their ending.
+pub(crate) fn file_sizes(dir: &Path) -> BTreeMap<String, u64> {
+    let mut sizes = BTreeMap::new();
+    let files = fs::read_dir(dir).into_iter().flatten().flatten();
+    for file in files {
+        let path = file.path();
+        if let (Some(ending), Ok(meta)) = (path.extension(), file.metadata()) {
+            *sizes
+                .entry(ending.to_string_lossy().into_owned())
+                .or_default() += meta.len();
+        }
+    }
+    sizes
+}
+
 /// The bytes of every file under `dir`; what cannot be read counts as nothing.
 pub(crate) fn dir_size(dir: &Path) -> u64 {
     fs::read_dir(dir).map_or(0, |entries| {

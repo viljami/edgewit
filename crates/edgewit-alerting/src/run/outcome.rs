@@ -26,6 +26,8 @@ pub struct Outcome {
 pub(super) enum Picked {
     /// Nothing: it looks at the whole result.
     Whole,
+    /// Clusters, where it looks at the state of some.
+    Clusters(Vec<String>),
     /// Rows, of those with a condition of its own.
     Rows(Vec<Value>),
     /// Nothing: it looks at which monitors found something.
@@ -66,7 +68,7 @@ impl Outcome {
 
     pub(super) fn render(&self, room: &mut usize) -> Value {
         match &self.picked {
-            Picked::Whole | Picked::Rows(_) | Picked::Monitors => {
+            Picked::Whole | Picked::Clusters(_) | Picked::Rows(_) | Picked::Monitors => {
                 let messages = self.messages.iter();
                 let actions: Map<String, Value> = messages
                     .map(|message| (message.action.clone(), message.render(room)))
@@ -79,6 +81,10 @@ impl Outcome {
                 });
                 match &self.picked {
                     Picked::Rows(rows) => shown["ppl_query_results"] = json!(rows),
+                    Picked::Clusters(names) => {
+                        let fired = names.iter().map(|name| json!({name: {"triggered": true}}));
+                        shown["cluster_results"] = fired.collect();
+                    }
                     Picked::Whole => shown["ppl_query_results"] = json!([]),
                     _ => {}
                 }

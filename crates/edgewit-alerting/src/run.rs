@@ -8,6 +8,7 @@ mod outcome;
 
 use std::cell::Cell;
 
+use edgewit_core::aggs::script::{Condition as Script, Failure};
 use serde_json::{Map, Value, json};
 
 pub use chained::{Chain, Ran};
@@ -48,6 +49,8 @@ pub struct Found<'a> {
     pub result: Result<Value, String>,
     /// What the queries of a monitor found that asks with PPL.
     pub ppl: Answers,
+    /// The name of this cluster, for a cluster metrics monitor that may look at others.
+    pub cluster: Option<&'a str>,
     pub now: i64,
 }
 
@@ -144,10 +147,19 @@ impl Found<'_> {
                         let current = open.first().copied();
                         let alert = json!({"alert": current.map(Alert::model)});
                         let model = json!({"ctx": self.ctx(trigger, alert)});
-                        let holds = condition
-                            .holds(&model["ctx"])
-                            .map_err(|failure| format!("{source}\n{}", failure.cause().1));
-                        Some(self.whole(trigger, &model, holds, current, (make_id, &room)))
+                        let (holds, clusters) = self.holds(condition, &model["ctx"]);
+                        let holds =
+                            holds.map_err(|failure| format!("{source}\n{}", failure.cause().1));
+                        let mut outcome =
+                            self.whole(trigger, &model, holds, current, (make_id, &room));
+                        if let Some(clusters) = clusters {
+                            for alert in outcome.alerts.iter_mut().filter(|alert| !alert.is_over())
+                            {
+                                alert.clusters.clone_from(&clusters);
+                            }
+                            outcome.picked = Picked::Clusters(clusters);
+                        }
+                        Some(outcome)
                     }
                     When::Buckets(selector) => {
                         Some(self.by_bucket(trigger, selector, &open, (make_id, &room)))
@@ -188,6 +200,35 @@ impl Found<'_> {
             ctx.extend(more);
         }
         ctx
+    }
+
+    /// Whether `condition` holds for `ctx`, and in which clusters. One about several is asked about each alone.
+    fn holds(
+        &self,
+        condition: &Script,
+        ctx: &Value,
+    ) -> (Result<bool, Failure>, Option<Vec<String>>) {
+        let input = self.monitor.input.as_ref();
+        let (Some(Input::Api(metrics)), Some(local)) = (input, self.cluster) else {
+            return (condition.holds(ctx), None);
+        };
+        if !metrics.asks_others(local) {
+            let holds = condition.holds(ctx);
+            let fired = (holds == Ok(true)).then(|| local.to_owned());
+            return (holds, Some(fired.into_iter().collect()));
+        }
+        let answers = self.result.as_ref().ok().and_then(Value::as_object);
+        let mut fired = Vec::new();
+        for (cluster, answer) in answers.into_iter().flatten() {
+            let mut ctx = ctx.clone();
+            ctx["results"] = json!([{cluster: answer}]);
+            match condition.holds(&ctx) {
+                Ok(true) => fired.push(cluster.clone()),
+                Ok(false) => {}
+                Err(failure) => return (Err(failure), Some(Vec::new())),
+            }
+        }
+        (Ok(!fired.is_empty()), Some(fired))
     }
 
     fn origin<'a>(&'a self, trigger: &'a Trigger) -> Origin<'a> {

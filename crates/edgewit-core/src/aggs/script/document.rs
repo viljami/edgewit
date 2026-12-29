@@ -69,6 +69,8 @@ impl DocScript {
             values: &[],
             lang: self.script.lang,
             ctx: doc,
+            entry: None,
+            budget: &super::each::Budget::default(),
         }
         .eval(&self.script.expr)
     }
@@ -113,7 +115,8 @@ impl Expr {
                     arg.each(visit);
                 }
             }
-            Self::Literal(_) | Self::Param(_) | Self::Ctx(_) | Self::Values => {}
+            // Only conditions have loops.
+            Self::Each(_) | Self::Literal(_) | Self::Param(_) | Self::Ctx(_) | Self::Values => {}
         }
     }
 }

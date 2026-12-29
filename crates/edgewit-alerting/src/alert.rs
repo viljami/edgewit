@@ -67,6 +67,9 @@ pub struct Alert {
     pub query: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub query_results: Vec<Value>,
+    /// The clusters that a cluster metrics monitor found something in.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clusters: Vec<String>,
     /// Its newest comments, which are kept elsewhere: only there while a message may show them.
     #[serde(skip)]
     pub comments: Vec<Comment>,
@@ -128,6 +131,7 @@ impl Alert {
             agg_alert_content: None,
             query: None,
             query_results: Vec::new(),
+            clusters: Vec::new(),
             comments: Vec::new(),
         }
     }
@@ -323,6 +327,7 @@ pub fn index() -> Value {
             }},
             "query": {"type": "text"},
             // Every monitor has its own columns: with a mapping they would clash.
+            "clusters": {"type": "keyword"},
             "query_results": {"type": "object", "enabled": false},
         }},
     })

@@ -14,7 +14,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::Member;
-use edgewit_core::{engine::Engine, error::IndexError};
+use edgewit_core::{engine::Engine, error::IndexError, index_stats};
 use futures_util::future::{join, join_all};
 use serde_json::Value;
 use tower::ServiceExt;
@@ -345,6 +345,7 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     let mut merged: Value = serde_json::from_slice(&here_body).unwrap_or(Value::Null);
+    let is_stats = parts.uri.path().split('/').any(|part| part == "_stats");
     for answer in answers {
         if !answer.status().is_success() {
             return answer;
@@ -352,8 +353,10 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
         let Ok(bytes) = to_bytes(answer.into_body(), usize::MAX).await else {
             continue;
         };
-        if let Ok(other) = serde_json::from_slice::<Value>(&bytes) {
-            sum_into(&mut merged, other);
+        match serde_json::from_slice::<Value>(&bytes) {
+            Ok(other) if is_stats => index_stats::add(&mut merged, &other),
+            Ok(other) => sum_into(&mut merged, other),
+            Err(_) => {}
         }
     }
     if let Some(rate) = limit {

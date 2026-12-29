@@ -4,7 +4,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
-    sync::{Mutex, MutexGuard, OnceLock, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -17,8 +17,10 @@ use edgewit_core::{
 use serde_json::Value;
 
 use crate::{cluster::search::FailedShard, error::OpenSearchError};
+use counted::Counted;
 use limits::Kind;
 
+pub mod counted;
 pub mod limits;
 
 const SCROLL_PREFIX: &str = "edgewit-scroll:";
@@ -73,6 +75,8 @@ pub struct Context {
     pub part: bool,
     /// The indices that the request for a scroll named, on the node that was asked.
     pub asked: String,
+    /// Counts it at its shards until the last copy of it is gone.
+    counted: Option<Arc<Counted>>,
 }
 
 impl Context {
@@ -103,6 +107,7 @@ impl Context {
             held: None,
             part: false,
             asked: String::new(),
+            counted: None,
         }
     }
 
@@ -171,13 +176,14 @@ impl Contexts {
     /// # Errors
     ///
     /// OpenSearch's 429 when as many are open as the node keeps ([`limits`]).
-    pub fn insert(&self, context: Context) -> Result<String, IndexError> {
+    pub fn insert(&self, mut context: Context) -> Result<String, IndexError> {
         let scroll = context.scroll.is_some();
         let mut open = self.lock();
         let kind = if scroll { Kind::Scroll } else { Kind::Pit };
         limits::get().check_open(kind, open.count(scroll))?;
         open.next += 1;
         let id = open.next;
+        context.counted = Some(Arc::new(Counted::over(&context.targets, scroll)));
         open.by_id.insert(id, context);
         Ok(self.encode(if scroll { SCROLL_PREFIX } else { PIT_PREFIX }, id))
     }

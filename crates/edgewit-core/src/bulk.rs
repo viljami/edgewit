@@ -191,6 +191,7 @@ pub fn execute(
                             generated: operation.id.is_none(),
                             routing: operation.routing.clone(),
                             keeps_routing: operation.action == Action::Update,
+                            reads: operation.action == Action::Update,
                         },
                     ));
                 // Filled in once the batch has run.

@@ -10,6 +10,7 @@ use std::{
 use axum::{Router, http::Method};
 use edgewit_alerting::{
     alert::Alert,
+    limits,
     monitor::{Input, Kind, Monitor, body},
     run::{Fate, Found, Outcome},
     workflow::Workflow,
@@ -28,6 +29,7 @@ use super::{
     workflows::run::{Part, Place},
 };
 use crate::{
+    cluster::Cluster,
     forward::run::Source,
     indices::blocking,
     internal::{Failed, as_user, send_with},
@@ -158,9 +160,11 @@ async fn job(source: Source, api: Arc<Router>) {
                 let Ok(_busy) = busy.try_lock() else {
                     return;
                 };
+                let cluster = source.cluster.as_ref().map(|context| &context.cluster);
                 let on = On {
                     node: &source.node,
                     engine: &source.engine,
+                    cluster: cluster.map(AsRef::as_ref),
                     api: &api,
                     user: stored.user.as_ref(),
                     is_dry: false,
@@ -216,6 +220,7 @@ fn is_due(
 pub(crate) struct On<'a> {
     pub node: &'a Node,
     pub engine: &'a Engine,
+    pub cluster: Option<&'a Cluster>,
     pub api: &'a Router,
     /// Who it searches as when security is on.
     pub user: Option<&'a User>,
@@ -304,6 +309,9 @@ impl Run<'_> {
             end,
             result,
             ppl,
+            cluster: limits::get()
+                .clusters
+                .then_some(self.on.node.cluster_name.as_str()),
             now: now_millis(),
         };
         let mut without_id = None;
@@ -355,7 +363,7 @@ impl Run<'_> {
         match &self.monitor.input {
             // Not here: [`Self::over_documents`] and [`Self::results`].
             None | Some(Input::Documents(_) | Input::Ppl { .. }) => Ok(Value::Null),
-            Some(Input::Api { path, .. }) => self.ask(Method::GET, &format!("/{path}"), None).await,
+            Some(Input::Api(metrics)) => self.look_at(metrics).await,
             Some(Input::Search {
                 indices, template, ..
             }) => {

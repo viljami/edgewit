@@ -12,6 +12,7 @@ pub mod documents;
 pub mod fields;
 pub mod find;
 pub mod limits;
+pub mod metrics;
 pub mod monitor;
 pub mod ppl;
 pub mod run;

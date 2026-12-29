@@ -1,6 +1,6 @@
 //! `_forcemerge`: merging a shard's segments down to a number; and ending every merge of a copy that is replaced.
 
-use std::io;
+use std::{io, sync::Arc};
 
 use tantivy::index::SegmentMeta;
 
@@ -37,14 +37,22 @@ impl Store {
             return Ok(segments.len());
         }
         let ids: Vec<_> = segments.iter().map(SegmentMeta::id).collect();
+        let per_group = ids.len().div_ceil(max_segments);
+        let work = Arc::clone(&self.work);
+        for group in segments
+            .chunks(per_group)
+            .filter(|group| group.len() > 1 || rewrite)
+        {
+            work.reads(group.iter(), &self.dir());
+        }
         // Their files are kept for as long as these are.
         drop(segments);
-        let per_group = ids.len().div_ceil(max_segments);
         let writer = self.writer()?;
         for group in ids
             .chunks(per_group)
             .filter(|group| group.len() > 1 || rewrite)
         {
+            let _running = work.merges.begin();
             writer.merge(group).wait().map_err(io::Error::other)?;
         }
         self.commit_anyway(next_seq_no)?;

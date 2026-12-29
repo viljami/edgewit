@@ -213,7 +213,7 @@ async fn indices_on(
     let rows = if names.is_empty() {
         Vec::new()
     } else {
-        rows_of(engine, cluster, names.join(",")).await?
+        rows_of(engine, cluster, names.join(","), INDICES.counts(query)).await?
     };
     let places = names.into_iter().enumerate();
     let places = places.map(|(place, name)| (name, place)).collect();
@@ -269,7 +269,8 @@ async fn shards_on(
         }
     }
     if !open.is_empty() {
-        copies.extend(copies_of(engine, node, cluster, open.join(",")).await?);
+        copies
+            .extend(copies_of(engine, node, cluster, open.join(","), SHARDS.counts(query)).await?);
     }
     let places = listed.into_iter().enumerate();
     let places = places
