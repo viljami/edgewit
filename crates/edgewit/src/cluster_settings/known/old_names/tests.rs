@@ -17,8 +17,11 @@ fn each_old_name_is_that_of_a_setting_with_the_same_values() {
         let today = name.replace(BEFORE, TODAY);
         format!("{today} {kind:?} {default}")
     };
-    let today: Vec<String> = super::super::KNOWN.iter().map(shown).collect();
-    for old in KNOWN.iter().map(shown) {
+    let of_today = super::super::all().filter(|(name, ..)| !name.starts_with(BEFORE));
+    let today: Vec<String> = of_today.map(shown).collect();
+    // OpenSearch lets only the name of today be negative.
+    let differs = "plugins.alerting.alert_history_max_docs AtLeast(0) 1000";
+    for old in KNOWN.iter().map(shown).filter(|old| old != differs) {
         assert!(today.contains(&old), "{old}");
     }
 }

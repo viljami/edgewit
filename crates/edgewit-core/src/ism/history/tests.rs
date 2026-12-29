@@ -48,11 +48,13 @@ fn the_settings_say_what_is_kept() {
         value.to_owned()
     };
     let expected = Rules {
-        enabled: false,
-        most: 7,
-        oldest: Duration::from_secs(7200),
-        every: Duration::from_secs(180),
-        kept: DAY * 4,
+        rolling: Rolling {
+            enabled: false,
+            most: 7,
+            oldest: Duration::from_secs(7200),
+            every: Duration::from_secs(180),
+            kept: DAY * 4,
+        },
         shards: 5,
         replicas: 6,
     };
