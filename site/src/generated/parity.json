@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 744,
+	"served": 746,
 	"areas": [
 		{
 			"area": "core",
@@ -176,11 +176,8 @@
 		{
 			"area": "remote_store",
 			"total": 5,
-			"served": 3,
-			"missing": [
-				"GET /_remotestore/metadata/{index}",
-				"GET /_remotestore/metadata/{index}/{shard_id}"
-			]
+			"served": 5,
+			"missing": []
 		},
 		{
 			"area": "replication",

@@ -50,7 +50,8 @@ A read-only cluster still answers searches, takes snapshots, writes its audit lo
 
 `indices.recovery.max_bytes_per_sec` slows down the copying of shards. In Edgewit a shard's writes wait while its last
 changes are copied, so the setting would delay the writes it is meant to protect. A 400 that says so is more useful than
-an `acknowledged` that means nothing.
+an `acknowledged` that means nothing. (Since then writes go on while a shard is copied, and
+[the setting works](../the-node-that-came-back/).)
 
 ## Upgrade
 

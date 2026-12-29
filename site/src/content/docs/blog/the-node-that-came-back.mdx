@@ -1,0 +1,41 @@
+---
+title: The node that came back
+description: A node returns to the cluster and needs its shards again. Writes no longer wait for them, two shards are copied at a time, and the speed has a limit.
+date: 2026-12-29T10:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: A node returns and needs its shards again. Writes no longer wait for that.
+---
+
+A node was off for a week. It comes back with old shards, and the others have written too much since to send only what is missing. So it gets whole copies.
+
+Until now, the cluster felt that. A copy counts as in sync only when it lacks no write, and Edgewit made sure of it in the simplest way: writes to a shard waited until its
+copy was sent. Sending 10 GB over a gigabit network takes more than 80 seconds. All shards were sent at once, too, each read into memory first.
+
+## In rounds
+
+Since vNEXT a copy is sent in rounds, and writes go on:
+
+1. The first round sends the shard as it is now.
+2. The next one sends what was written or deleted during the first. That is less, so it takes less time, and less is written meanwhile.
+3. When what is left fits in 8 MB, writes wait for that one part. Then the copy is in sync.
+
+A copy refuses any write that would leave a gap, so a write that arrives between two rounds cannot make it look complete. If the writes are faster than the
+copy, they wait after the fifth round.
+
+A test does this with a real cluster of four nodes: it copies a shard at 3 MB a second while it changes, adds and deletes documents, then compares both copies.
+
+## A few at a time
+
+The limits are OpenSearch's, with its names and defaults:
+
+| Setting | Default | |
+|---|---|---|
+| `cluster.routing.allocation.node_concurrent_recoveries` | `2` | Shards a node sends, and takes, at once |
+| `indices.recovery.max_bytes_per_sec` | `40mb` | What it sends in a second |
+
+Shards of up to 8 MB do not wait, since each is a single request.
+
+We refused the second setting [in version 6](../settings-that-hold/): while writes waited for a copy, a slower copy meant a longer wait. Now a slower copy costs only time.
+
+[Copies that spare the cluster](../../guides/clustering/#copies-that-spare-the-cluster) shows how to raise the limits.

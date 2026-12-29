@@ -259,6 +259,7 @@ while it downloads. It then holds every acknowledged write, and `GET /_recovery`
 |---|---|
 | How a write gets slower | It waits for one upload. Writes that arrive meanwhile share the next one, so send large `_bulk` requests from several clients |
 | How far uploads are behind | `GET /_remotestore/stats/orders`: `segment` counts what is not uploaded yet, `translog` the uploads of writes |
+| What a restore would bring back | `GET /_remotestore/metadata/orders` (vNEXT): the newest commit of each shard holds every write before `next_seq_no`, the parts of the log those after it. It answers also when the node is lost |
 | What happens when the repository is down | Writes fail with an error, searches go on. Segments are uploaded once it is back |
 | How to go back to the uploaded state | Close the index, then `POST /_remotestore/_restore?restore_all_shards=true`: it replaces every shard and opens the index |
 | What a deleted index leaves | Nothing: its objects are removed in the background |
@@ -289,6 +290,25 @@ curl -X PUT 'localhost:9200/logs/_settings' -H 'content-type: application/json' 
 
 Shards that fit on no node stay unassigned, so leave room for a node that fails.
 `cluster.routing.allocation.total_shards_per_node` does the same for all indices together.
+
+### Copies that spare the cluster
+
+A node that joins, or comes back after a long time, gets whole shards. Three things keep that from slowing down the rest (vNEXT):
+
+- **Writes go on while a shard is copied.** What they change meanwhile follows in rounds, and writes to that shard wait only for the last part, of at most 8 MB. If five
+  rounds do not catch up with the writes, they wait for the rest.
+- **A node sends two large shards at a time and takes two.** Others wait for their turn, and `_cat/shards` shows them as `INITIALIZING`. A shard of up to 8 MB does not wait.
+- **A node sends at most 40 MB a second** of them, so 10 GB take a little over four minutes.
+
+On a fast network with fast disks, raise the limits, for example before you replace a node:
+
+```sh
+curl -X PUT 'localhost:9200/_cluster/settings' -H 'content-type: application/json' \
+  -d '{"persistent": {"indices.recovery.max_bytes_per_sec": "200mb",
+                      "cluster.routing.allocation.node_concurrent_recoveries": 4}}'
+```
+
+`GET /_recovery` shows how much of each shard has come. The primary reads a shard into memory to send it, so with little memory keep the number low.
 
 ### Spread the primaries
 
