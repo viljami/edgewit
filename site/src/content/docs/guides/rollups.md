@@ -109,8 +109,8 @@ A job that reads the target of another needs wider buckets that the narrower one
 | `1h` | `2h`, `1d`, `1w` | Works |
 | `1h`, `1d` | `1M`, `1q`, `1y` | Works. OpenSearch refuses it, because it counts a month as 30.44 days |
 | `1M` | `1q`, `1y` | Works |
-| `1h` | `90m` | Refused: half an hour would have to come out of the hour (vNEXT) |
-| `1d` | `1d`, `24h`, `1h` | Refused: not wider (vNEXT) |
+| `1h` | `90m` | Refused: half an hour would have to come out of the hour (34.0.0) |
+| `1d` | `1d`, `24h`, `1h` | Refused: not wider (34.0.0) |
 
 The state of a refused job is `failed`:
 

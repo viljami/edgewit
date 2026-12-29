@@ -314,7 +314,7 @@ curl -X PUT 'localhost:9200/_cluster/settings' -H 'content-type: application/jso
 `GET /_recovery` shows how much of each shard has come.
 
 The same two limits hold when copies must leave a node: its disk is full, a filter excludes it, or it is drained. They leave
-together, so each of the other nodes takes two at a time (vNEXT; before, one copy moved in the whole cluster). Two more settings:
+together, so each of the other nodes takes two at a time (34.0.0; before, one copy moved in the whole cluster). Two more settings:
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -505,7 +505,7 @@ curl -XPOST localhost:9200/_cluster/deployment/v2/drain -H 'content-type: applic
 curl 'localhost:9200/_cat/shards?v&h=index,shard,prirep,state,node'
 ```
 
-- The primaries move two at a time to each node (vNEXT), while the shards are searched and written to. `RELOCATING` marks the one that is on its way.
+- The primaries move two at a time to each node (34.0.0), while the shards are searched and written to. `RELOCATING` marks the one that is on its way.
 - New indices get their primaries on the other nodes. Replicas stay on the drained ones and may still come.
 - A primary needs a node that has no copy of its shard yet. With two nodes and one replica there is none, and it stays. A primary that
   does not move is explained by `_cluster/allocation/explain`.

@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.0.0](https://github.com/viljami/edgewit/compare/v33.2.0...v34.0.0) - 2026-12-29
+
+### Added
+
+- a node is emptied by several copies at once ([#929](https://github.com/viljami/edgewit/pull/929))
+
+### Fixed
+
+- [**breaking**] by-query and reindex jobs take the documents their search means ([#924](https://github.com/viljami/edgewit/pull/924))
+
 ## [33.2.0](https://github.com/viljami/edgewit/compare/v33.1.0...v33.2.0) - 2026-12-29
 
 ### Added
