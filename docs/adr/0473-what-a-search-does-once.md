@@ -22,6 +22,11 @@ million log lines did.
   those seeks.
 - **An aggregation asks for the time once for each block of documents,** not twice.
 
+- **A node at rest holds neither the API reference nor the names of months in other languages.** Each start built the first (7 MB) to
+  register the routes, and loaded the second (2 MB) for the first date it wrote. Now a server's routes come without their
+  documentation, and the names are read for the first date format that has a locale. The image was at its limit of 32 MB
+  at rest (ADR 0174); its heap takes 20 MB now instead of 32. The limits are compared in whole megabytes, so exactly 32 MB passes.
+
 ## Left out
 
 - Bounds of whole blocks for phrases, as single terms have them. On the logs nearly every block had a short text that could win, so nothing was skipped.
