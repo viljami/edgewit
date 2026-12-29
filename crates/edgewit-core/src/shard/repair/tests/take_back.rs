@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::{Copy, is_other_repair, lacks, operations, parts, record, shard_with};
+use super::{Copy, is_other_repair, lacks, operations, parts, read, record, shard_with};
 use crate::{shard::history::MAX_DELETES, wal::Op};
 
 /// Three copies of `a`, `b` and `c`. The old primary changes the documents `lost` names, deleting those without a
@@ -42,7 +42,10 @@ fn a_write_the_new_primary_never_got_is_taken_back(#[case] writes: u64) {
         }
         let (source, held) = lacks(&new, &copy).unwrap();
         assert_eq!((source.back, held.next_seq_no), (Some(3), 4));
-        assert_eq!(operations(&source)[0], (0, Op::Delete, "lost"));
+        assert_eq!(
+            operations(&read(&source.records))[0],
+            (0, Op::Delete, "lost")
+        );
         assert_eq!(source.records.len() as u64, 1 + writes);
 
         copy.take_all(&source, Some(&held), "r");
@@ -72,7 +75,7 @@ fn the_documents_it_changed_come_back_as_the_primary_holds_them() {
     let (source, held) = lacks(&new, &other).unwrap();
     // `c` and `e` come with the primary's own writes, the others as they were before the copies parted.
     assert_eq!(
-        operations(&source),
+        operations(&read(&source.records)),
         [
             (0, Op::Index, "a"),
             (0, Op::Delete, "d"),
@@ -107,7 +110,7 @@ fn a_copy_that_only_holds_the_records_of_its_lost_writes_loses_them_too() {
 
     let (source, held) = lacks(&new, &other).unwrap();
     assert_eq!(
-        operations(&source),
+        operations(&read(&source.records)),
         [
             (0, Op::Index, "a"),
             (0, Op::Delete, "lost"),
@@ -141,11 +144,11 @@ fn a_copy_that_was_taken_back_repairs_others_in_turn() {
 
     other.lead(3);
     let (source, held) = lacks(&other, &new).unwrap();
-    assert_eq!(operations(&source), []);
+    assert_eq!(operations(&read(&source.records)), []);
     new.take_all(&source, Some(&held), "s");
     let (source, held) = lacks(&other, &old).unwrap();
     assert_eq!(
-        operations(&source),
+        operations(&read(&source.records)),
         [
             (0, Op::Delete, "lost"),
             (1, Op::Index, "b"),
@@ -169,7 +172,7 @@ fn a_take_back_that_is_interrupted_leaves_a_copy_of_no_term() {
     }
     let other = other.restarted();
     assert_eq!(other.shard.checkpoint().term, 0);
-    assert_eq!(lacks(&new, &other), None);
+    assert!(lacks(&new, &other).is_none());
     is_other_repair(&other.take(&source, Some(&held), 2, "r"));
 }
 
@@ -190,7 +193,7 @@ fn a_copy_that_wrote_more_since_it_was_asked_is_not_taken_back() {
 fn a_copy_that_cannot_tell_what_it_wrote_is_copied_whole() {
     let (_, new, other) = parted(&[("lost", Some("{}"))]);
     let held = other.shard.checkpoint();
-    assert_eq!(new.shard.lacks(&held, |_| None).unwrap(), None);
+    assert!(new.shard.lacks(&held, |_| None).unwrap().is_none());
 
     // So many writes are as cheap to copy whole.
     let many: Vec<_> = (4..)
@@ -210,7 +213,7 @@ fn a_copy_that_cannot_tell_what_it_wrote_is_copied_whole() {
         .apply_replicated(&many[MAX_DELETES - 1..], 1)
         .unwrap();
     assert_eq!(other.shard.written_since(3).unwrap(), None);
-    assert_eq!(lacks(&new, &other), None);
+    assert!(lacks(&new, &other).is_none());
 }
 
 /// The new primary took over before it got any write.
@@ -222,5 +225,5 @@ fn copies_with_nothing_in_common_start_over() {
     new.lead(2);
     new.write("b", Some("{}"));
     assert_eq!(first.len(), 1);
-    assert_eq!(lacks(&new, &old), None);
+    assert!(lacks(&new, &old).is_none());
 }

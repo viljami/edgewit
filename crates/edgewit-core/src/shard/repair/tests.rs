@@ -13,7 +13,7 @@ use super::{
         Change, PrimaryTerms, Shard, Start, Terms,
         replica::{Replication, Replicator},
     },
-    Checkpoint, Repair, Source,
+    Checkpoint, Operations, Repair, Source,
 };
 use crate::{
     error::IndexError,
@@ -131,7 +131,7 @@ impl Copy {
     /// Every document as `(id, source, version, _seq_no)`, sorted by id.
     fn docs(&self) -> Vec<(String, Option<String>, u64, u64)> {
         let (records, _) = self.shard.snapshot().unwrap();
-        let mut docs: Vec<_> = records
+        let mut docs: Vec<_> = read(&records)
             .into_iter()
             .map(|record| (record.id, record.source, record.version, record.seq_no))
             .collect();
@@ -148,7 +148,8 @@ impl Copy {
         at: usize,
         id: &str,
     ) -> std::io::Result<()> {
-        let part = source.records.chunks(2).nth(at).unwrap_or_default();
+        let records = read(&source.records);
+        let part = records.chunks(2).nth(at).unwrap_or_default();
         let last = at + 1 == parts(source);
         let repair = Some(Repair {
             id: id.to_owned(),
@@ -172,6 +173,11 @@ impl Copy {
             self.take(source, held, at, id).unwrap();
         }
     }
+}
+
+/// `operations`, all read.
+fn read(operations: &Operations) -> Vec<Record> {
+    operations.iter().collect::<std::io::Result<_>>().unwrap()
 }
 
 /// How many parts of two records `source` makes: one when there is nothing to send.
@@ -200,9 +206,8 @@ fn lacks(primary: &Copy, replica: &Copy) -> Option<(Source, Checkpoint)> {
     Some((primary.shard.lacks(&held, written).unwrap()?, held))
 }
 
-fn operations(source: &Source) -> Vec<(u64, Op, &str)> {
-    source
-        .records
+fn operations(records: &[Record]) -> Vec<(u64, Op, &str)> {
+    records
         .iter()
         .map(|record| (record.seq_no, record.op, record.id.as_str()))
         .collect()
@@ -232,7 +237,7 @@ fn a_replica_of_the_same_term_gets_only_what_it_missed() {
 
     let (source, held) = lacks(&primary, &replicas[0]).unwrap();
     assert_eq!(
-        operations(&source),
+        operations(&read(&source.records)),
         [
             (3, Op::Index, "b"),
             (4, Op::Delete, "c"),
@@ -268,7 +273,7 @@ fn after_a_failover_the_other_copies_get_only_the_new_primarys_writes() {
         let (source, held) = lacks(&new, &copy).unwrap();
         assert_eq!(held.term, 1);
         assert_eq!(
-            operations(&source),
+            operations(&read(&source.records)),
             [(3, Op::Delete, "a"), (4, Op::Index, "d")]
         );
         copy.take_all(&source, Some(&held), "r");
@@ -291,14 +296,14 @@ fn a_new_primary_keeps_where_it_took_over_across_a_restart() {
     let (new, other) = (replicas.remove(0), replicas.remove(0));
     new.lead(2);
     let (source, _) = lacks(&new, &other).unwrap();
-    assert_eq!(operations(&source), []);
+    assert_eq!(operations(&read(&source.records)), []);
 
     // Killed right after its first write, without a refresh.
     new.write("d", Some("{}"));
     let new = new.restarted();
     new.lead(2);
     let (source, held) = lacks(&new, &other).unwrap();
-    assert_eq!(operations(&source), [(3, Op::Index, "d")]);
+    assert_eq!(operations(&read(&source.records)), [(3, Op::Index, "d")]);
     other.take_all(&source, Some(&held), "r");
     assert_eq!(other.docs(), new.docs());
 }
@@ -314,7 +319,7 @@ fn a_replica_of_a_term_the_primary_never_saw_is_not_caught_up() {
     third.write("e", Some("{}"));
     third.write("f", Some("{}"));
 
-    assert_eq!(lacks(&third, &second), None);
+    assert!(lacks(&third, &second).is_none());
 }
 
 /// A release before ADR 0128 does not keep its term up to date while it is the primary.
@@ -372,7 +377,7 @@ fn a_repair_that_is_interrupted_leaves_a_copy_of_no_term(#[case] catch_up: bool)
         replica.take(&source, held.as_ref(), at, "r").unwrap();
         let next = replica.shard.checkpoint().next_seq_no;
         assert_eq!(replica.shard.checkpoint().term, 0);
-        assert_eq!(lacks(&primary, &replica), None);
+        assert!(lacks(&primary, &replica).is_none());
         assert!(
             replica
                 .shard
@@ -382,7 +387,7 @@ fn a_repair_that_is_interrupted_leaves_a_copy_of_no_term(#[case] catch_up: bool)
     }
     let replica = replica.restarted();
     assert_eq!(replica.shard.checkpoint().term, 0);
-    assert_eq!(lacks(&primary, &replica), None);
+    assert!(lacks(&primary, &replica).is_none());
     // Nor does it take the rest: it no longer knows which repair it was in.
     is_other_repair(&replica.take(&source, held.as_ref(), last, "r"));
 
@@ -405,7 +410,7 @@ fn a_part_of_another_repair_is_refused() {
     // Neither does a second catch-up start on what the first one left.
     is_other_repair(&replica.take(&source, Some(&held), 0, "other"));
     // Nor a part of a primary of an older release, which names none.
-    let part = &source.records[2..];
+    let part = &read(&source.records)[2..];
     is_other_repair(&replica.shard.restore(part, 7, 1, None));
     is_other_repair(&replica.shard.catch_up(part, Some(7), 1, None));
     replica.take(&source, Some(&held), 1, "first").unwrap();
@@ -428,7 +433,7 @@ fn a_primary_of_an_older_release_still_repairs_a_copy() {
     let (primary, _) = shard_with(0);
     let (records, next) = primary.shard.snapshot().unwrap();
     let copy = Copy::new();
-    for part in records.chunks(2) {
+    for part in read(&records).chunks(2) {
         copy.shard.restore(part, next, 1, None).unwrap();
     }
     assert_eq!(copy.docs(), primary.docs());
@@ -470,6 +475,6 @@ fn a_primary_that_no_longer_keeps_the_deletes_does_not_catch_up() {
         next_seq_no,
         known: true,
     };
-    assert_eq!(copy.shard.lacks(&at(2), |_| None).unwrap(), None);
+    assert!(copy.shard.lacks(&at(2), |_| None).unwrap().is_none());
     assert!(copy.shard.lacks(&at(3), |_| None).unwrap().is_some());
 }

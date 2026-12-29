@@ -64,7 +64,7 @@ fn repository(taker: Option<Taker>, shards: u32) -> (Repositories, FsStore, Temp
     let store = FsStore::new(&dir.path().join("b"));
     layout::write_info(&store, &running(taker)).unwrap();
     for number in 0..shards {
-        layout::write_shard(&store, "nightly", "logs", number, &[]).unwrap();
+        layout::write_shard(&store, "nightly", "logs", number, []).unwrap();
     }
     (repositories, store, dir)
 }

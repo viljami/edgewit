@@ -326,6 +326,7 @@ fn a_routed_document_keeps_its_routing_through_a_refresh_and_a_crash() {
     assert_eq!(routing(&shard, "a").as_deref(), Some("user-7"));
     assert_eq!(routing(&shard, "c"), None);
     let (records, _) = shard.snapshot().unwrap();
+    let records: Vec<_> = records.iter().map(Result::unwrap).collect();
     let routed: Vec<(&str, Option<&str>)> = records
         .iter()
         .map(|record| (record.id.as_str(), record.routing.as_deref()))

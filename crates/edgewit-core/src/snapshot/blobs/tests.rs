@@ -33,7 +33,7 @@ fn chunks_read_back_as_the_records_written() {
     let written = records(0..5000);
     let list = write(
         &crate::snapshot::store::FsStore::new(location.path()),
-        &written,
+        written.iter().cloned().map(Ok),
     )
     .unwrap();
     let ids = list.blobs();
@@ -60,7 +60,7 @@ fn a_second_snapshot_after_a_small_change_writes_only_the_changed_chunks() {
     let location = tempfile::tempdir().unwrap();
     let first = write(
         &crate::snapshot::store::FsStore::new(location.path()),
-        &records(0..20_000),
+        records(0..20_000).into_iter().map(Ok),
     )
     .unwrap();
     let first = first.blobs();
@@ -71,7 +71,7 @@ fn a_second_snapshot_after_a_small_change_writes_only_the_changed_chunks() {
     changed.push(record(20_000));
     let second = write(
         &crate::snapshot::store::FsStore::new(location.path()),
-        &changed,
+        changed.iter().cloned().map(Ok),
     )
     .unwrap();
     let List::Described { incremental, .. } = &second else {
@@ -106,7 +106,7 @@ fn deleting_a_snapshot_removes_only_chunks_no_other_lists() {
         "one",
         "logs",
         0,
-        &records(0..3000),
+        records(0..3000).into_iter().map(Ok),
     )
     .unwrap();
     layout::write_shard(
@@ -114,7 +114,7 @@ fn deleting_a_snapshot_removes_only_chunks_no_other_lists() {
         "two",
         "logs",
         0,
-        &records(0..4000),
+        records(0..4000).into_iter().map(Ok),
     )
     .unwrap();
     let both = blob_count(path);
@@ -205,7 +205,7 @@ fn a_chunk_id_that_is_not_a_hash_is_refused() {
 fn a_damaged_chunk_is_an_error_and_not_fewer_documents(#[case] damage: fn(&str) -> String) {
     let location = tempfile::tempdir().unwrap();
     let store = crate::snapshot::store::FsStore::new(location.path());
-    let list = write(&store, &records(0..5000)).unwrap();
+    let list = write(&store, records(0..5000).into_iter().map(Ok)).unwrap();
     let id = &list.blobs()[0];
     let file = location.path().join(DIR).join(format!("{id}.json"));
     let text = std::fs::read_to_string(&file).unwrap();
@@ -224,14 +224,14 @@ fn a_new_snapshot_writes_a_cut_chunk_again_instead_of_sharing_it() {
     let location = tempfile::tempdir().unwrap();
     let store = crate::snapshot::store::FsStore::new(location.path());
     let written = records(0..5000);
-    let list = write(&store, &written).unwrap();
+    let list = write(&store, written.iter().cloned().map(Ok)).unwrap();
     let file = location
         .path()
         .join(DIR)
         .join(format!("{}.json", list.blobs()[0]));
     std::fs::write(&file, "").unwrap();
 
-    let again = write(&store, &written).unwrap();
+    let again = write(&store, written.iter().cloned().map(Ok)).unwrap();
 
     assert_eq!(read(&store, again.blobs()).unwrap(), written);
 }

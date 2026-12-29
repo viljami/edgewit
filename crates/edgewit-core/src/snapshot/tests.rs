@@ -80,7 +80,7 @@ fn a_snapshot_keeps_its_shards_and_description() {
         "s1",
         "logs",
         0,
-        &records,
+        records.iter().cloned().map(Ok),
     )
     .unwrap();
     let info = layout::Info {
@@ -152,7 +152,7 @@ fn a_snapshot_keeps_its_shards_and_description() {
         "s1",
         "logs",
         0,
-        &records,
+        records.iter().cloned().map(Ok),
     )
     .unwrap();
     layout::discard(&crate::snapshot::store::FsStore::new(location.path()), "s1").unwrap();
@@ -211,7 +211,7 @@ fn a_name_that_leaves_the_repository_reaches_nothing() {
             "{name}"
         );
         assert!(
-            layout::write_shard(&location, "s2", name, 0, &[]).is_err(),
+            layout::write_shard(&location, "s2", name, 0, []).is_err(),
             "{name}"
         );
     }

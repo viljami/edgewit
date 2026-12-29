@@ -25,7 +25,7 @@ fn node(dir: &Path) -> Engine {
     }
     let records = shard.whole().unwrap().records;
     let (_, store) = engine.repositories().get("r").unwrap();
-    layout::write_shard(&store, "s", "logs", 0, &records).unwrap();
+    layout::write_shard(&store, "s", "logs", 0, records.iter()).unwrap();
     engine
 }
 

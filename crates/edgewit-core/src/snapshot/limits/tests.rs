@@ -175,7 +175,7 @@ fn chunks_are_as_small_as_asked() {
         let body = json!({"type": "fs", "settings": {"location": name, "chunk_size": chunk}});
         repositories.put(name, &body).unwrap();
         let store = repositories.for_snapshots(name).unwrap();
-        let list = blobs::write(&store, &records).unwrap();
+        let list = blobs::write(&store, records.iter().cloned().map(Ok)).unwrap();
         assert!((least..=most).contains(&list.blobs().len()), "{name}");
         assert_eq!(blobs::read(&store, list.blobs()).unwrap(), records);
         for file in std::fs::read_dir(repo.path().join(name).join(DIR)).unwrap() {
@@ -193,7 +193,10 @@ fn documents_that_fit_are_in_one_chunk() {
         let body = json!({"type": "fs", "settings": settings});
         repositories.put("r", &body).unwrap();
         let store = repositories.for_snapshots("r").unwrap();
-        blobs::write(&store, records).unwrap().blobs().len()
+        blobs::write(&store, records.iter().cloned().map(Ok))
+            .unwrap()
+            .blobs()
+            .len()
     };
     let small: Vec<Record> = (0..8).map(|n| record(n, "x")).collect();
     let line = serde_json::to_vec(&small[0]).unwrap().len() + 1;
