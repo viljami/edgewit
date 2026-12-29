@@ -1,5 +1,5 @@
-//! URL parameters of `_search` and `_msearch` that OpenSearch's caches and batches read. Edgewit has none of
-//! these, so a value that is right changes nothing; `typed_keys` and `search_pipeline` ([`super::piped`]) do.
+//! URL parameters of `_search` and `_msearch` that OpenSearch's cache and batches read. Edgewit has no such batches, so
+//! a value that is right changes nothing; `request_cache`, `typed_keys` and `search_pipeline` ([`super::piped`]) do.
 
 use edgewit_core::error::IndexError;
 

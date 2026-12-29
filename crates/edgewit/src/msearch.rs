@@ -170,6 +170,7 @@ async fn item(
     };
     parsed.names = params::boolean(query, "typed_keys")?.into();
     parsed.dfs = dfs;
+    parsed.kept = header.kept;
     if let Err(refused) = search::hybrid::check(&parsed) {
         return Ok(Err(OpenSearchError::from(refused).body()));
     }

@@ -1,6 +1,6 @@
 //! The scroll that reads a remote index: OpenSearch's own requests, one batch at a time.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::http::Method;
 use edgewit_core::{
@@ -10,14 +10,32 @@ use edgewit_core::{
 use serde::Deserialize;
 use serde_json::{Value, json, value::RawValue};
 
-use super::{Request, connection::Connection};
-use crate::sm_jobs::encode;
+use super::{FIRST_PAUSE, RETRIES, Request, connection::Connection};
+use crate::{cluster_settings::Store, params, sm_jobs::encode};
 
 /// What a request without a query copies.
 pub(super) const ALL: &str = r#"{"match_all":{}}"#;
 
-/// How often a remote that answers 429 is asked again, as in OpenSearch.
-const RETRIES: u32 = 10;
+/// How long a pause lasts before it is looked whether the copy was cancelled.
+const GLANCE: Duration = Duration::from_secs(1);
+
+/// How often a remote that is busy or away is asked again for the same batch, and the shortest pause before it.
+#[derive(Debug, Clone, Copy)]
+pub struct Patience {
+    pub retries: u32,
+    pub first: Duration,
+}
+
+impl Patience {
+    /// What the cluster settings say.
+    pub fn of(settings: &Store) -> Self {
+        Self {
+            retries: settings.value(RETRIES).parse().unwrap_or(15),
+            first: params::duration(&settings.value(FIRST_PAUSE))
+                .unwrap_or(Duration::from_millis(500)),
+        }
+    }
+}
 
 const NOT_OPENSEARCH: &str =
     "Error parsing the response, remote is likely not an OpenSearch instance";
@@ -83,19 +101,29 @@ pub(super) struct Scroll<'a> {
     connection: Connection<'a>,
     request: &'a Request,
     pub progress: &'a Progress,
+    patience: Patience,
     id: Option<String>,
-    /// How often the remote was too busy and was asked again.
+    /// How often the remote was busy or away and was asked again.
     pub retries: u64,
+    /// How many documents it has given out.
+    read: u64,
 }
 
 impl<'a> Scroll<'a> {
-    pub fn new(connection: Connection<'a>, request: &'a Request, progress: &'a Progress) -> Self {
+    pub fn new(
+        connection: Connection<'a>,
+        request: &'a Request,
+        progress: &'a Progress,
+        patience: Patience,
+    ) -> Self {
         Self {
             connection,
             request,
             progress,
+            patience,
             id: None,
             retries: 0,
+            read: 0,
         }
     }
 
@@ -163,28 +191,70 @@ impl<'a> Scroll<'a> {
         if answer.scroll_id.is_some() {
             self.id = answer.scroll_id;
         }
+        self.read += answer.hits.hits.len() as u64;
+        let mut failures = failures(&answer.shards);
+        if answer.hits.hits.is_empty() {
+            failures.extend(self.skipped(answer.hits.total.value));
+        }
         Ok(Page {
             timed_out: answer.timed_out,
-            failures: failures(&answer.shards),
+            failures,
             total: answer.hits.total.value,
             hits: answer.hits.hits,
         })
     }
 
-    /// Sends a search again while the remote is too busy, waiting longer each time as OpenSearch does: from half a
-    /// second to 14 seconds.
+    /// The failure of a scroll that ended before it gave out `total` documents: a remote that failed after it had read a
+    /// batch goes on with the next one when it is asked again. OpenSearch does not notice.
+    fn skipped(&self, total: u64) -> Option<Value> {
+        (self.retries > 0 && self.read < total).then(|| {
+            let read = self.read;
+            json!({
+                "status": 500,
+                "reason": {
+                    "type": "runtime_exception",
+                    "reason": format!("the remote failed on the way and gave out {read} of {total} documents"),
+                },
+            })
+        })
+    }
+
+    /// Sends a search again while the remote is busy, fails or cannot be reached, waiting longer each time as OpenSearch
+    /// does: with its settings from half a second to 12 minutes. The first question, what the remote is, is asked once, so
+    /// a wrong address is told right away.
     async fn patiently(&mut self, path: &str, body: String) -> Result<Vec<u8>, IndexError> {
-        for tried in 0..RETRIES {
+        let mut tried = 0;
+        loop {
             let answer = self.connection.ask(&Method::POST, path, body.clone()).await;
-            let busy =
-                matches!(&answer, Err(err) if err.kind == ErrorKind::RemoteStatusException(429));
-            if !busy || self.progress.is_cancelled() {
+            let is_last = tried == self.patience.retries || !answer.as_ref().is_err_and(may_pass);
+            if is_last || !self.waits(pause(self.patience.first, tried)).await {
                 return answer;
             }
-            tokio::time::sleep(pause(tried)).await;
+            tried += 1;
             self.retries += 1;
         }
-        self.connection.ask(&Method::POST, path, body).await
+    }
+
+    /// Lets `pause` pass, and answers whether the copy still goes on.
+    async fn waits(&self, pause: Duration) -> bool {
+        let until = Instant::now() + pause;
+        while !self.progress.is_cancelled() {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return true;
+            }
+            tokio::time::sleep(left.min(GLANCE)).await;
+        }
+        false
+    }
+}
+
+/// Whether the same request may do better later.
+fn may_pass(error: &IndexError) -> bool {
+    match error.kind {
+        ErrorKind::RemoteStatusException(status) => status == 429 || status >= 500,
+        ErrorKind::HttpHostConnectException => true,
+        _ => false,
     }
 }
 
@@ -192,10 +262,10 @@ fn not_opensearch() -> IndexError {
     IndexError::of(ErrorKind::Exception, NOT_OPENSEARCH)
 }
 
-/// OpenSearch's exponential backoff from 500 ms, before the retry after `tried` others.
-fn pause(tried: u32) -> Duration {
+/// OpenSearch's exponential backoff from `first`, before the retry after `tried` others.
+fn pause(first: Duration, tried: u32) -> Duration {
     let more = (0.8 * f64::from(tried)).exp().floor() - 1.0;
-    Duration::from_millis(500) + Duration::from_millis(10).mul_f64(more)
+    first + Duration::from_millis(10).mul_f64(more)
 }
 
 /// Refuses a remote older than Elasticsearch 7, whose answers nobody tested. OpenSearch names its `distribution`.

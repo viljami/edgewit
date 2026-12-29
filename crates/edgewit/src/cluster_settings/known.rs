@@ -31,6 +31,7 @@ use crate::{
     opaque_id,
     open_close::CLOSING,
     ql,
+    reindex::remote,
     relevance::settings as relevance,
     search::{cancel, phases, pool, rolled_up, shard_count, timeout, whole},
     search_templates, shard_limit, snapshot_status,
@@ -68,6 +69,8 @@ pub(super) enum Kind {
     Time,
     /// A time value that is not negative.
     Length,
+    /// A time value between these milliseconds.
+    Within(u64, u64),
     /// `true`, `false` or a list of index patterns (ADR 0124).
     AutoCreate,
     /// Only `false`: Edgewit does not have what `true` turns on.
@@ -147,7 +150,15 @@ pub(super) fn all() -> impl Iterator<Item = &'static (&'static str, Kind, &'stat
         .chain(old_names::KNOWN)
 }
 
+/// Whether answers are kept for the requests like theirs, and with how many hits at most (ADR 0466).
+pub(super) const REQUESTS_KEPT: &str = "indices.requests.cache.enabled";
+pub(super) const HITS_KEPT: &str = "indices.requests.cache.maximum_cacheable_size";
+
 const KNOWN: &[(&str, Kind, &str)] = &[
+    (REQUESTS_KEPT, Kind::Bool, "true"),
+    (HITS_KEPT, Kind::Between(0, 10_000), "0"),
+    (remote::RETRIES, Kind::Between(1, 100), "15"),
+    (remote::FIRST_PAUSE, Kind::Within(50, 5000), "500ms"),
     (auto_create::SETTING, Kind::AutoCreate, "true"),
     (ql::settings::SQL_ENABLED, Kind::Bool, "true"),
     (ql::settings::PPL_ENABLED, Kind::Bool, "true"),

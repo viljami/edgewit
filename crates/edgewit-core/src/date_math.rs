@@ -1,6 +1,8 @@
 //! OpenSearch date math in range bounds: `now-7d/d`, `2026-01-01||+1M`, with rounding up for `gt` and `lte`.
 //! <https://docs.opensearch.org/3.10/field-types/supported-field-types/date/#date-math>
 
+use std::cell::Cell;
+
 use crate::{
     aggs::zone::Zone,
     date_format::{self, Fill, civil_from_days, days_from_civil, month_length},
@@ -8,6 +10,25 @@ use crate::{
     java_time::Parsed,
     moment::Moment,
 };
+
+thread_local! {
+    /// Whether this thread read a `now` since [`watching`] began.
+    static READ_NOW: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `work`, and answers whether what it made depends on the time.
+pub fn watching<T>(work: impl FnOnce() -> T) -> (T, bool) {
+    let before = READ_NOW.replace(false);
+    let made = work();
+    let has_read = READ_NOW.get();
+    READ_NOW.set(before || has_read);
+    (made, has_read)
+}
+
+/// Says that what this thread works on depends on the time.
+pub fn reads_now() {
+    READ_NOW.set(true);
+}
 
 const DAY: i64 = 86_400_000;
 
@@ -56,6 +77,7 @@ pub fn moment(
             .ok_or_else(|| unparsable(text, format))
     };
     let (anchor, math) = if let Some(math) = expr.strip_prefix("now") {
+        reads_now();
         (Moment::at(now), math)
     } else if let Some((date, math)) = expr.split_once("||") {
         (instant(date, Fill::Start)?, math)

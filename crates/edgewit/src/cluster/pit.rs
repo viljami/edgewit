@@ -47,6 +47,7 @@ pub async fn create(
             dfs: false,
             count: false,
             shards: Vec::new(),
+            kept: None,
         },
         identity: None,
         owner: None,
@@ -104,6 +105,7 @@ pub async fn search(
         dfs: parsed.dfs,
         count: false,
         shards: Vec::new(),
+        kept: None,
     };
     let left = Left::to_find(parsed.timeout);
     let part = (number, &held);

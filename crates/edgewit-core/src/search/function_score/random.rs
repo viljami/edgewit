@@ -13,6 +13,7 @@ use tantivy::{
 use super::leaf::Values;
 use crate::{
     aggs::render::java_double,
+    date_math,
     error::IndexError,
     fields::{self, ID, SEQ_NO},
     java_hash,
@@ -140,7 +141,10 @@ impl Random {
                 Err(error) => return Err(failed(&error.reason)),
             },
         };
-        let seed = self.seed.unwrap_or_else(|| long_hash(ctx.now));
+        let seed = self.seed.unwrap_or_else(|| {
+            date_math::reads_now();
+            long_hash(ctx.now)
+        });
         let shard = i32::try_from(ctx.shard).unwrap_or(0);
         let salt = java_hash::hash(ctx.index).wrapping_shl(10) | shard;
         Ok(OnShard {

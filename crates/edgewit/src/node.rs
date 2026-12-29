@@ -206,6 +206,7 @@ impl Node {
         );
         let async_searches =
             crate::async_search::AsyncSearches::load(&config.data_dir, &ids.node_id)?;
+        config.indices.requests.cache.apply();
         Ok(Self {
             async_searches: Arc::new(async_searches),
             cluster_name: config.cluster.name.clone(),

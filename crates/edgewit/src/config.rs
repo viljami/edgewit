@@ -11,6 +11,7 @@ pub mod plugins;
 pub mod pressure;
 pub mod reindex;
 pub mod remote_store;
+pub mod request_cache;
 pub mod security;
 #[cfg(test)]
 mod tests;
@@ -39,6 +40,7 @@ const KEYS: &[&str] = &[
     "limits.max_concurrent_streams",
     "limits.max_connections",
     "indexing_pressure.memory.limit",
+    request_cache::SETTING,
     "thread_pool.search.size",
     "thread_pool.search.queue_size",
     "log.level",
@@ -136,6 +138,8 @@ pub struct Config {
     pub encryption: crate::encryption::Encryption,
     #[serde(default)]
     pub indexing_pressure: pressure::IndexingPressure,
+    #[serde(default)]
+    pub indices: request_cache::Indices,
     #[serde(default)]
     pub thread_pool: thread_pool::ThreadPool,
     #[serde(default)]
@@ -369,6 +373,7 @@ pub fn load(
         })
         .or_else(|| audit::check(&config.security.audit))
         .or_else(|| config.indexing_pressure.check())
+        .or_else(|| config.indices.requests.cache.check())
         .or_else(|| config.thread_pool.check())
         .or_else(|| config.encryption.check())
     {

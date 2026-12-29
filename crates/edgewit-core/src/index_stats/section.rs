@@ -9,7 +9,7 @@ use crate::{
     catalog::{IndexMeta, glob_matches},
     fields,
     mapping::FieldType,
-    search::column::kept,
+    search::{column::kept, repeated::shelf::Counts},
     shard::{
         Shard,
         counters::{Snapshot, groups::Group, timed::Times},
@@ -26,6 +26,8 @@ pub(super) struct Figures {
     bytes: u64,
     counters: Snapshot,
     groups: BTreeMap<String, Group>,
+    /// The request cache.
+    answers: Counts,
     /// The bytes that are kept of each field for sorting and aggregations.
     fielddata: BTreeMap<String, u64>,
     /// The fields of the type `completion`.
@@ -52,6 +54,7 @@ impl Figures {
                 0
             },
             counters: shard.counters.snapshot(),
+            answers: shard.answers.counts(),
             groups: shard.counters.groups.named(asked.groups),
             fielddata: if has("fielddata") {
                 kept::sizes(&searcher)
@@ -112,10 +115,10 @@ impl Figures {
                 "evictions": 0,
             }),
             "request_cache" => json!({
-                "memory_size_in_bytes": 0,
-                "evictions": 0,
-                "hit_count": 0,
-                "miss_count": 0,
+                "memory_size_in_bytes": self.answers.bytes,
+                "evictions": self.answers.evictions,
+                "hit_count": self.answers.hits,
+                "miss_count": self.answers.misses,
             }),
             "fielddata" => self.fielddata(asked.fielddata_fields),
             "completion" => self.completion(asked.completion_fields),

@@ -85,6 +85,7 @@ fn search(index: &str, raw: &[u8], size: u64, dfs: bool) -> ShardSearch {
         dfs,
         count: false,
         shards: Vec::new(),
+        kept: None,
     }
 }
 

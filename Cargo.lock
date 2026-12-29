@@ -1047,6 +1047,7 @@ dependencies = [
  "maxminddb",
  "md-5",
  "num-traits",
+ "postcard",
  "regex-automata",
  "ring",
  "roxmltree",

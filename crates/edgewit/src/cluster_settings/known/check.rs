@@ -70,6 +70,19 @@ pub(in crate::cluster_settings) fn check(
         Kind::Length if units::time_value(name, text)?.is_none() => refused(format!(
             "failed to parse value [{text}] for setting [{name}], must be >= [0ms]"
         )),
+        Kind::Within(least, most) => {
+            let millis = units::time_value(name, text)?.map_or(0, |time| time.as_millis());
+            let limit = if millis < u128::from(least) {
+                format!(">= [{least}ms]")
+            } else if millis > u128::from(most) {
+                format!("<= [{most}ms]")
+            } else {
+                return Ok(());
+            };
+            refused(format!(
+                "failed to parse value [{text}] for setting [{name}], must be {limit}"
+            ))
+        }
         Kind::Window => insights::check_window(name, text),
         Kind::Choice(choice) => insights::check_choice(choice, text),
         Kind::Idle => insights::check_idle(name, text),

@@ -81,6 +81,8 @@ pub struct SearchRequest {
     pub profile: Profile,
     /// `stats`: the groups that `_stats` counts the search in.
     pub stats: Arc<[String]>,
+    /// `request_cache`: whether to keep what is found for the next request like it; not part of the body.
+    pub kept: Option<bool>,
     /// `highlight`.
     pub highlight: Option<super::highlight::Highlight>,
     /// `slice`, for a scroll or point in time (ADR 0096).
@@ -148,6 +150,7 @@ impl Default for SearchRequest {
             suggest: None,
             profile: Profile::No,
             stats: Arc::default(),
+            kept: None,
             highlight: None,
             slice: None,
             timeout: None,

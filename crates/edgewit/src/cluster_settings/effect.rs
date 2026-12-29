@@ -11,12 +11,12 @@ use edgewit_core::{
         rules::{self as ism_rules, Rules},
     },
     java_regex::JavaRegex,
-    search::query_string::size,
+    search::{query_string::size, repeated},
     settings::cluster_wide::{self, Defaults},
 };
 
 use super::{
-    known::{LONG_QUERY_LOGGED, QUERY_DEPTH, QUERY_LENGTH, REPLICAS},
+    known::{HITS_KEPT, LONG_QUERY_LOGGED, QUERY_DEPTH, QUERY_LENGTH, REPLICAS, REQUESTS_KEPT},
     order::{DEFAULT_REFRESH, SHORTEST_REFRESH},
 };
 use crate::{
@@ -80,6 +80,7 @@ pub(super) fn of_limits(value: impl Fn(&str) -> String) {
         words(&value(requests::EXCLUDE)),
     );
     breakers::set(&value);
+    repeated::set(is_on(REQUESTS_KEPT), value(HITS_KEPT).parse().unwrap_or(0));
     search_templates::set_most(value(search_templates::MOST).parse().ok());
     for table in cat::limits::TABLES {
         table.set_limit(&value(table.setting()));

@@ -58,6 +58,12 @@ impl Shard {
         self.view.schema_fields()
     }
 
+    /// The mappings that the last request brought.
+    #[must_use]
+    pub fn mappings(&self) -> Arc<Mappings> {
+        Arc::clone(&self.current_mappings())
+    }
+
     pub(super) fn current_mappings(&self) -> MutexGuard<'_, Arc<Mappings>> {
         self.mappings
             .lock()

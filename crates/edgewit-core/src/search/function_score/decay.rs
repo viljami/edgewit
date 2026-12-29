@@ -317,13 +317,13 @@ fn since(
     field: &FieldType,
     params: &Params<'_>,
 ) -> Result<(Origin, f64, f64), IndexError> {
-    let origin = match params.origin {
-        Some(origin) => {
-            let format = fields::date_format(field);
-            date_math::resolve(&text(origin), format, ctx.now, false, &Zone::UTC)
-                .map_err(|error| uncreated::by(ctx, error))?
-        }
-        None => ctx.now,
+    let origin = if let Some(origin) = params.origin {
+        let format = fields::date_format(field);
+        date_math::resolve(&text(origin), format, ctx.now, false, &Zone::UTC)
+            .map_err(|error| uncreated::by(ctx, error))?
+    } else {
+        date_math::reads_now();
+        ctx.now
     };
     let millis = |name: &str, value: &Value| {
         let name = format!("DecayFunctionParser.{name}");

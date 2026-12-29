@@ -27,10 +27,15 @@ use crate::{
     params,
     security::audit::sink::tls::{self, Verify},
 };
+pub use scroll::Patience;
 use scroll::{Page, Scroll};
 
 /// OpenSearch's default for both timeouts.
 const TIMEOUT: Duration = Duration::from_secs(30);
+
+/// How often a remote that is busy or away is asked again, and how long the first pause lasts (ADR 0467).
+pub const RETRIES: &str = "reindex.remote.retry.max_count";
+pub const FIRST_PAUSE: &str = "reindex.remote.retry.initial_backoff";
 
 /// Headers that say where a request goes and where it ends, which are not the user's to set.
 const OURS: &[HeaderName] = &[
@@ -181,12 +186,12 @@ impl Remotes {
     pub fn copy(
         &self,
         runtime: &Handle,
-        request: &Request,
+        (request, patience): (&Request, Patience),
         progress: &Progress,
         write: &mut dyn FnMut(Vec<Operation>) -> Result<Vec<Applied>, IndexError>,
     ) -> Result<Copied, IndexError> {
         let connection = runtime.block_on(self.connect(&request.remote))?;
-        let mut scroll = Scroll::new(connection, request, progress);
+        let mut scroll = Scroll::new(connection, request, progress, patience);
         let mut copied = Copied::default();
         let result = runtime
             .block_on(scroll.first())

@@ -105,6 +105,7 @@ impl Prepared {
             preference.routing = piped.routing();
         }
         parsed.dfs = dfs;
+        parsed.kept = params::boolean(&request.query, "request_cache")?;
         hybrid::check(&parsed).map_err(OpenSearchError::from)?;
         parsed.names = params::boolean(&request.query, "typed_keys")?.into();
         parsed.whole = whole::asked(&request.query)?;

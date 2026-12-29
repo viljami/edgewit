@@ -76,6 +76,7 @@ pub(crate) mod unmapped;
 mod unreadable;
 
 mod render_hit;
+pub mod repeated;
 pub mod request;
 pub mod rescore;
 pub mod rewrite;
@@ -117,7 +118,7 @@ use self::{
     highlight::Markers,
     hybrid::fused::{Found, fuse, higher},
     nested::inner_hits,
-    one_shard::{Plan, collect_target},
+    one_shard::Plan,
     query::Query,
     render_hit::render_hit,
     request::{SearchRequest, SortSpec},
@@ -270,7 +271,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         };
         let before = charge.held();
         let ((collected, shard_aggs), took) = suggest::counted(request, shard, || {
-            collect_target(meta, shard, request, engine_aggs.as_deref(), &plan)
+            repeated::collect((meta, shard), request, engine_aggs.as_deref(), &plan)
         })
         .map_err(|err| err.on_shard(&meta.name))?;
         times.searched(took, collected.total);
