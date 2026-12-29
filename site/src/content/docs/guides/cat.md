@@ -38,22 +38,22 @@ curl 'localhost:9200/_cat/shards?help'
 ```
 
 ```
-index  | i,idx                 | index name
-shard  | s,sh                  | shard name
-prirep | p,pr,primaryOrReplica | primary or replica
-state  | st                    | shard state
-docs   | d,dc                  | number of docs in shard
-store  | sto                   | store size of shard (how much disk it uses)
-ip     |                       | ip of node where it lives
-id     |                       | unique id of node where it lives
-node   | n                     | name of node where it lives
+index                       | i,idx                   | index name
+shard                       | s,sh                    | shard name
+prirep                      | p,pr,primaryOrReplica   | primary or replica
+state                       | st                      | shard state
+docs                        | d,dc                    | number of docs in shard
+store                       | sto                     | store size of shard (how much disk it uses)
+…
+get.total                   | gto,getTotal            | number of get ops
+indexing.index_total        | iito,indexingIndexTotal | number of indexing ops
+search.query_total          | sqto,searchQueryTotal   | total query phase ops
 ```
 
-Some columns are shown only when `h` names them: `creation.date` and `creation.date.string` of `_cat/indices`, and `id` of
-`_cat/nodes` and `_cat/shards`.
+`help` lists more columns than the table shows: 175 for indices, 111 for shards and 93 for nodes (vNEXT). The others appear when `h` names
+them. They are [OpenSearch's](#what-each-shard-did), in its order.
 
-OpenSearch has more columns, such as those about its caches and its JVM. A column that does not exist is left out of the table, as in
-OpenSearch (27.0.0; a 400 before). A script that takes a table apart by position should ask for `format=json`, where each value has its
+A column that does not exist is left out of the table, as in OpenSearch (27.0.0; a 400 before). A script that takes a table apart by position should ask for `format=json`, where each value has its
 name.
 
 ## Answers in YAML
@@ -114,6 +114,37 @@ newest. An index made or deleted between two pages moves none of the others.
 They take the parameters above. `s` sorts the rows of a page, and `format=json` puts them beside `next_token`, under `indices` or
 `shards`.
 
+## What each shard did
+
+Every copy of a shard counts its work from the start of its node (vNEXT). Which index is written to, and which one is read?
+
+```sh
+curl 'localhost:9200/_cat/indices?v&h=index,indexing.index_total,search.query_total,search.query_time,get.total&s=search.query_total:desc'
+```
+
+```
+index indexing.index_total search.query_total search.query_time get.total
+shop                  1204              88210             41.7s       912
+logs               9310022                 37               1.2s         0
+```
+
+A column with `pri.` in front, such as `pri.indexing.index_total`, counts the primaries alone. `_stats` has the same figures as JSON, and
+`level=shards` shows them for each copy:
+
+```sh
+curl 'localhost:9200/shop/_stats/search,merge?level=shards'
+```
+
+| You see | It means |
+|---|---|
+| `search.query_time` divided by `search.query_total` | what a search takes on one shard |
+| `search.scroll_current`, `search.point_in_time_current` | contexts that are open now, and hold segments on disk |
+| `indexing.index_failed` | version conflicts |
+| `merges.total_time` | what writing costs after the write |
+| `translog.operations` in `_stats` | writes that a restart would replay |
+
+The caches that Edgewit does not have, `query_cache` and `request_cache`, are always zero.
+
 ## Questions they answer
 
 | Question | |
@@ -121,6 +152,7 @@ They take the parameters above. `s` sorts the rows of a page, and `format=json` 
 | Which index takes the most space? | `_cat/indices?v&s=store.size:desc` |
 | Which index is the newest? | `_cat/indices?v&h=index,cds&s=cd:desc` |
 | Which shards are not started, and where are the others? | `_cat/shards?v&s=state:desc,index` |
+| Which node works hardest? | `_cat/nodes?v&h=name,cpu,load_1m,heap.percent,disk.used_percent&s=cpu:desc` |
 | How full is each disk? | `_cat/allocation?v&s=disk.percent:desc` |
 | Which snapshots are there? | `_cat/snapshots/my-backups?v&s=end_epoch:desc` |
 

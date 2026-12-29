@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "28.5.0"
+    "version": "30.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -630,7 +630,7 @@
     },
     "/_cat/nodes": {
       "get": {
-        "description": "# Errors\n\nAs [`health`].",
+        "description": "# Errors\n\nA 400 for an unrecognized parameter, a bad `format`, `v`, `h` or `?pretty`.",
         "operationId": "nodes",
         "responses": {
           "200": {
@@ -4804,6 +4804,44 @@
           }
         },
         "summary": "Handles `POST /_plugins/_alerting/monitors/{id}/_execute`: runs a monitor now, with the permissions of this user."
+      }
+    },
+    "/_plugins/_alerting/remote/indexes": {
+      "get": {
+        "description": "# Errors\n\n400 for a name that no index can have, 403 while monitors may not look at other clusters.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "description": "Names and patterns of indices, those of other clusters as `cluster:index`.",
+            "in": "query",
+            "name": "indexes",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to show the mappings too.",
+            "in": "query",
+            "name": "include_mappings",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each cluster with an index that fits: its health, how long it took to answer, and its `indexes`."
+          },
+          "400": {
+            "description": "A name that no index can have."
+          },
+          "403": {
+            "description": "`plugins.alerting.cross_cluster_monitoring_enabled` is off."
+          }
+        },
+        "summary": "Handles `GET /_plugins/_alerting/remote/indexes`."
       }
     },
     "/_plugins/_alerting/stats": {
@@ -14184,7 +14222,7 @@
         "operationId": "all",
         "responses": {
           "200": {
-            "description": "`_all` and each index's `docs`, `store`, `indexing`, `search`, `refresh`."
+            "description": "`_all` and each index's `docs`, `store`, `indexing`, `search` and the other metrics."
           }
         },
         "summary": "Handles `GET /_stats`: every index."

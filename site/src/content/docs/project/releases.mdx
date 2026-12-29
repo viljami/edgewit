@@ -11,6 +11,7 @@ first change is ready, so there are many of them.
 
 | Major version | Released | What changed for existing users | Upgrade |
 |---|---|---|---|
+| **31** | 29 December 2026 | A cluster metrics monitor needs a `path`, or a `url` on `localhost:9200`; `_stats` refuses unknown metrics | [Upgrading to 31.0](../upgrading-to-31/) |
 | **30** | 29 December 2026 | Two different values of `X-Opaque-Id` or `X-Request-Id`, an `X-Request-Id` of more than 128 characters, and more than 1,024 templates in one request are a 400 | [Upgrading to 30.0](../upgrading-to-30/) |
 | **29** | 28 December 2026 | Two permissions have OpenSearch's names: `…/notifications/test_notification`, and `indices:admin/aliases/get` for `HEAD /{index}/_alias` | [Upgrading to 29.0](../upgrading-to-29/) |
 | **28** | 28 December 2026 | 39 more cluster settings; a `query_string` of more than 32,000 characters, or with brackets more than 200 deep, is a 400 until the limit is raised; groups of SQL and PPL end at 10,000; `FROM a, b` in SQL reads both indices | [Upgrading to 28.0](../upgrading-to-28/) |
@@ -43,11 +44,15 @@ first change is ready, so there are many of them.
 
 Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md).
 
-## 30.x
+## 31.x
 
 {/* One file for each change, in src/content/releases/: see site/README.md. A new major version moves `latest` to its own section. */}
 
-<ReleaseTable major={30} latest />
+<ReleaseTable major={31} latest />
+
+## 30.x
+
+<ReleaseTable major={30} />
 
 ## 29.x
 
