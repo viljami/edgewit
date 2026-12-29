@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [31.0.0](https://github.com/viljami/edgewit/compare/v30.3.0...v31.0.0) - 2026-12-29
+
+### Added
+
+- [**breaking**] monitors that watch other clusters, and the counters of every shard
+
 ## [30.3.0](https://github.com/viljami/edgewit/compare/v30.2.1...v30.3.0) - 2026-12-29
 
 ### Added

@@ -226,7 +226,7 @@
 
 | `_cluster/stats` | JVM, network and cache sections | left out, as Edgewit has neither a JVM nor those caches; `packaging_types` is `edgewit` (7.7.0) |
 
-| `_stats`, and the columns of `_cat/indices`, `_cat/shards` and `_cat/nodes` | what its caches and its Java heap hold | zero for the caches Edgewit has not; the heap is what the `parent` circuit breaker counts, `jdk` is empty (vNEXT). A refresh adds to `flush.total`, and a request by query counts one search for each shard |
+| `_stats`, and the columns of `_cat/indices`, `_cat/shards` and `_cat/nodes` | what its caches and its Java heap hold | zero for the caches Edgewit has not; the heap is what the `parent` circuit breaker counts, `jdk` is empty (31.0.0). A refresh adds to `flush.total`, and a request by query counts one search for each shard |
 
 | `_nodes/hot_threads` | Java threads with their stack traces, by time on the processor, waiting or blocked | the threads of the operating system by time on the processor, without stack traces; `type` `wait` or `block` is a 400 (25.4.0) |
 

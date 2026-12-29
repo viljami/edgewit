@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 31.0.0
 ---
 
 [What each shard did](../../guides/cat/#what-each-shard-did): `_stats` has all sixteen metrics of OpenSearch, and `_cat/indices`,
