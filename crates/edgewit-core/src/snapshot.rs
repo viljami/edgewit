@@ -24,10 +24,12 @@ use crate::{
 
 pub mod blobs;
 pub mod layout;
+mod limits;
 pub mod store;
 pub mod system;
 pub mod taker;
 
+use limits::{Limits, Paces};
 use store::{FsStore, Store, sealed::SealedStore};
 
 /// The registry's file in the data directory.
@@ -70,6 +72,7 @@ pub struct Repositories {
     /// The parts of snapshots that this node searches (ADR 0143).
     pub cache: Place,
     takers: OnceLock<Arc<dyn taker::Takers>>,
+    paces: Paces,
 }
 
 impl Repositories {
@@ -84,6 +87,7 @@ impl Repositories {
             deleted: Deleted::default(),
             cache: Place::new(data_dir),
             takers: OnceLock::new(),
+            paces: Paces::default(),
         }
     }
 
@@ -146,6 +150,15 @@ impl Repositories {
     /// A body that is not an `fs` repository with a `location`, a location outside `path.repo`, or the registry or
     /// the directory cannot be written.
     pub fn put(&self, name: &str, body: &Value) -> Result<(), IndexError> {
+        self.register(name, body, true)
+    }
+
+    /// [`put`](Self::put), where a read-only repository may have no directory yet unless `verify`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`put`](Self::put).
+    pub fn register(&self, name: &str, body: &Value, verify: bool) -> Result<(), IndexError> {
         let kind = body["type"].as_str().unwrap_or_default();
         if kind.is_empty() {
             return Err(IndexError::validation("type is missing"));
@@ -169,8 +182,14 @@ impl Repositories {
         if self.is_unchanged(name, &repository)? {
             return Ok(());
         }
+        let read_only = Limits::of(name, &repository)?.read_only;
         if kind == "fs" {
-            std::fs::create_dir_all(self.location(name, &repository)?)?;
+            let location = self.location(name, &repository)?;
+            if !read_only {
+                std::fs::create_dir_all(location)?;
+            } else if verify && !location.is_dir() {
+                return Err(unverified(name, &location));
+            }
         } else {
             self.open(name, &repository)?;
         }
@@ -316,8 +335,8 @@ pub fn create_body(meta: &IndexMeta) -> Value {
     body
 }
 
-/// Writes every shard of `indices` whose primary is on this node into `snapshot` at `location`, each while no write
-/// reaches it. Returns how many shards it wrote.
+/// Writes every shard of `indices` whose primary is on this node into `snapshot` at `location`, each as it is at one
+/// moment; writes wait only until its documents are read, not until they are written. Returns how many shards it wrote.
 ///
 /// # Errors
 ///
@@ -333,19 +352,24 @@ pub fn write_primaries(
         for number in
             (0..meta.settings.number_of_shards).filter(|n| engine.is_local(&meta.uuid, *n))
         {
-            engine.with_snapshot(&meta.uuid, number, |source| {
-                Ok(layout::write_shard(
-                    location,
-                    snapshot,
-                    &meta.name,
-                    number,
-                    &source.records,
-                )?)
-            })?;
+            let source = engine.with_snapshot(&meta.uuid, number, Ok)?;
+            layout::write_shard(location, snapshot, &meta.name, number, &source.records)?;
             written += 1;
         }
     }
     Ok(written)
+}
+
+/// The refusal of a read-only repository `name` whose directory is not there.
+fn unverified(name: &str, location: &Path) -> IndexError {
+    IndexError::of(
+        ErrorKind::RepositoryVerificationException,
+        format!("[{name}] path  is not accessible on cluster-manager node"),
+    )
+    .with_caused_by(IndexError::of(
+        ErrorKind::NoSuchFileException,
+        location.display().to_string(),
+    ))
 }
 
 /// `repository_exception` for `name`.

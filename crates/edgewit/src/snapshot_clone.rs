@@ -66,7 +66,7 @@ pub async fn clone(
         .into());
     }
     blocking(move || {
-        let (_, location) = engine.repositories().get(&repository)?;
+        let location = engine.repositories().for_snapshots(&repository)?;
         crate::snapshots::validate_name(&repository, &target)?;
         let info = engine.repositories().snapshot(&location, &repository, &source)?;
         // A running snapshot is not in the repository yet, so OpenSearch does not find it.

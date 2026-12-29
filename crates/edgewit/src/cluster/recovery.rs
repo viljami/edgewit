@@ -38,6 +38,14 @@ const RECOVER_TIMEOUT: Duration = Duration::from_secs(600);
 /// The most bytes of documents one part carries, unless a single document is larger.
 pub const PART_BYTES: usize = 8 * 1024 * 1024;
 
+/// How many times a replica is sent what changed since the last time, before the writes wait for it.
+const ROUNDS: u32 = 5;
+
+/// Whether `source` fits in one part.
+fn is_one_part(source: &Source) -> bool {
+    source.records.iter().map(record_bytes).sum::<usize>() <= PART_BYTES
+}
+
 /// What one record adds to a part: its document, id and a margin for the JSON around them.
 pub(super) fn record_bytes(record: &Record) -> usize {
     record.source.as_ref().map_or(0, String::len) + record.id.len() + 64
@@ -62,7 +70,11 @@ pub fn parts(records: &[Record], limit: usize) -> Vec<&[Record]> {
 }
 
 pub mod catch_up;
+pub mod limits;
 pub mod log;
+pub mod queue;
+
+use catch_up::Done;
 
 /// The replica on `node` that this node's primary of shard `shard` of `uuid` brings up to date.
 struct Replica<'a> {
@@ -70,6 +82,10 @@ struct Replica<'a> {
     uuid: &'a str,
     shard: u32,
     node: &'a str,
+    /// Whether its node may let it wait for a place.
+    waits: bool,
+    /// Whether this is a later round of the same recovery.
+    is_again: bool,
 }
 
 impl Replica<'_> {
@@ -87,6 +103,8 @@ impl Replica<'_> {
             uuid,
             shard,
             node,
+            waits,
+            is_again,
         } = *self;
         let state = cluster.state();
         let copies = state
@@ -110,19 +128,25 @@ impl Replica<'_> {
             records: Vec::new(),
             next_seq_no: None,
             repair: None,
+            waits: waits && !is_again,
+            again: is_again,
         };
         Ok((member.transport.clone(), message))
     }
 
     /// Sends `source` in parts. `part` completes each one, told whether it is the first, and answers the path to send it
-    /// on. Every part names its repair, and the last one carries the starts of the primary's terms (ADR 0128).
+    /// on. Between parts that need not be sent in a hurry, `is_paced`, it keeps to the node's rate. Every part names its repair, and the last one carries the starts of the primary's terms (ADR 0128).
     fn send(
         &self,
         source: &Source,
+        is_paced: bool,
         part: impl Fn(&mut Records, &mut Repair, bool) -> &'static str,
     ) -> Result<(), IndexError> {
         let id = random_suffix()?;
-        let parts = parts(&source.records, PART_BYTES);
+        let parts = parts(
+            &source.records,
+            limits::part_bytes(&self.cluster.settings, PART_BYTES),
+        );
         let count = parts.len();
         for (number, records) in parts.into_iter().enumerate() {
             let (transport, mut message) = self.message()?;
@@ -144,6 +168,11 @@ impl Replica<'_> {
             message.records = records.to_vec();
             let path = part(&mut message, &mut repair, number == 0);
             message.repair = Some(repair);
+            if is_paced {
+                let bytes = records.iter().map(record_bytes).sum();
+                let pace = &self.cluster.recoveries.pace;
+                limits::wait_to_send(pace, &self.cluster.settings, bytes);
+            }
             block_on(self.cluster.client.post_json::<_, serde::de::IgnoredAny>(
                 &transport,
                 path,
@@ -153,6 +182,36 @@ impl Replica<'_> {
             .map_err(|err| self.failed(err.message))?;
         }
         Ok(())
+    }
+
+    /// Sends every document. Only a copy of one part, or one that `ends_it`, is made while no write reaches the shard, and
+    /// is then reported in sync.
+    fn send_whole(&self, engine: &Engine, ends_it: bool) -> Result<Done, IndexError> {
+        let send = |source: &Source, is_paced| {
+            let next_seq_no = source.next_seq_no;
+            self.send(source, is_paced, |message, _, first| {
+                message.next_seq_no = Some(next_seq_no);
+                if first { RECOVER } else { RECOVER_MORE }
+            })
+        };
+        let left = engine.with_snapshot(self.uuid, self.shard, |source| {
+            if !ends_it && !is_one_part(&source) {
+                return Ok(Err(source));
+            }
+            send(&source, false)?;
+            Ok(Ok(self.claim(source.term)))
+        })?;
+        match left {
+            Ok(claimed) => Ok(Done::All(claimed)),
+            Err(source) => self.unhurried(|| send(&source, true)),
+        }
+    }
+
+    /// Runs `send`, which sends what a replica lacked when it began, while writes go on.
+    fn unhurried(&self, send: impl FnOnce() -> Result<(), IndexError>) -> Result<Done, IndexError> {
+        let key = (self.uuid.to_owned(), self.shard, self.node.to_owned());
+        self.cluster.recoveries.sending.during(&key, send)?;
+        Ok(Done::Some)
     }
 
     /// Reports the replica in sync in `term` and waits until this node holds that state, so no later write skips it.
@@ -173,40 +232,67 @@ impl Replica<'_> {
     }
 }
 
-/// Brings the replica on `node` of this node's primary of shard `shard` of `uuid` up to date and reports it in sync,
-/// while no write reaches the shard: with the operations it missed when it is certain what those are, else with a
-/// whole copy.
+/// Whether a copy of this node's shard `shard` of `uuid` may take more than one part, so it waits for its turn.
+pub(super) fn is_large(engine: &Engine, uuid: &str, shard: u32) -> bool {
+    engine.size_of(uuid, shard) > PART_BYTES as u64
+}
+
+/// Brings the replica on `node` of this node's primary of shard `shard` of `uuid` up to date and reports it in sync:
+/// with the operations it missed when it is certain what those are, else with a whole copy.
+///
+/// Writes go on while more than a part is sent (ADR 0468). What they changed meanwhile follows in the next round, and the
+/// last round, which reports the replica in sync, lets no write reach the shard. A replica refuses writes that would
+/// leave a gap, so it never seems to hold more than it does.
 pub(super) fn copy_to(
     cluster: &Arc<Cluster>,
     engine: &Engine,
     uuid: &str,
     shard: u32,
     node: &str,
+    waits: bool,
 ) -> Result<(), IndexError> {
-    let replica = Replica {
+    let mut replica = Replica {
         cluster,
         uuid,
         shard,
         node,
+        waits,
+        is_again: false,
     };
     // Its segments are in a repository, which every copy reads.
     if engine.is_searchable(uuid) {
         return replica.claim(replica.message()?.1.term);
     }
-    match catch_up::send(&replica, engine) {
-        // The replica holds everything: when it could not be reported so, the next try finds nothing to send.
-        Ok(Some(claimed)) => return claimed,
-        Ok(None) => {}
-        Err(err) => tracing::info!("catching up [{uuid}][{shard}] on [{node}]: {}", err.reason),
+    let mut was_whole = false;
+    for round in 1..=ROUNDS {
+        let is_last = round == ROUNDS;
+        let done = match catch_up::send(&replica, engine, is_last) {
+            Ok(done) => done,
+            Err(err) if err.reason.contains(limits::BUSY) => return Err(err),
+            Err(err) => {
+                tracing::info!("catching up [{uuid}][{shard}] on [{node}]: {}", err.reason);
+                Done::Unknown
+            }
+        };
+        match done {
+            // The replica holds everything: when it could not be reported so, the next try finds nothing to send.
+            Done::All(claimed) => return claimed,
+            Done::Some => {}
+            // A second whole copy would be no closer to the end than the first.
+            Done::Unknown if is_last || was_whole => break,
+            Done::Unknown => {
+                if let Done::All(claimed) = replica.send_whole(engine, false)? {
+                    return claimed;
+                }
+                was_whole = true;
+            }
+        }
+        replica.is_again = true;
     }
-    engine.with_snapshot(uuid, shard, |source| {
-        let (term, next_seq_no) = (source.term, source.next_seq_no);
-        replica.send(&source, |message, _, first| {
-            message.next_seq_no = Some(next_seq_no);
-            if first { RECOVER } else { RECOVER_MORE }
-        })?;
-        replica.claim(term)
-    })
+    match replica.send_whole(engine, true)? {
+        Done::All(claimed) => claimed,
+        Done::Some | Done::Unknown => Err(replica.failed("the copy did not end".to_owned())),
+    }
 }
 
 /// The transport endpoint of the first part of a whole copy: replaces this node's replica with it.
@@ -241,12 +327,29 @@ fn refuse_in_sync(cluster: &Cluster, message: &Records) -> Result<(), IndexError
     Ok(())
 }
 
+/// Takes a place for the copy that `message` is a part of, or refuses it while this node takes as many as it may.
+fn make_room(cluster: &Cluster, message: &Records) -> Result<(), Response> {
+    let (uuid, shard) = (&message.uuid, message.shard);
+    let taking = &cluster.recoveries.taking;
+    let most = limits::copies(&cluster.settings, limits::TAKEN);
+    if message.waits && !taking.has_room(uuid, shard, most) {
+        return Err((StatusCode::TOO_MANY_REQUESTS, limits::BUSY).into_response());
+    }
+    if let Some(repair) = &message.repair {
+        taking.took(uuid, shard, repair.last);
+    }
+    Ok(())
+}
+
 async fn take_part(context: &Context, message: Records, first: bool) -> Response {
     if let Err(response) = check(&context.cluster, &message).await {
         return response;
     }
     let recoveries = &context.cluster.recoveries;
-    if first {
+    if let Err(response) = make_room(&context.cluster, &message) {
+        return response;
+    }
+    if first && !message.again {
         let local = &context.cluster.local.id;
         recoveries.start(&message.uuid, message.shard, &message.primary, local, false);
     }

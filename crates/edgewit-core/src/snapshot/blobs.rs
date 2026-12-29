@@ -27,7 +27,7 @@ pub const LIST: &str = "blobs.json";
 /// A chunk ends after a line whose hash has these low bits clear: about 1,024 documents a chunk.
 const BOUNDARY: u64 = (1 << 10) - 1;
 
-/// A chunk ends before it grows past this many bytes, however its lines hash.
+/// A chunk ends once it has this many bytes, however its lines hash.
 const MAX_CHUNK: usize = 8 << 20;
 
 /// How long a chunk is kept after it was last written or reused, though no snapshot lists it: a snapshot being taken
@@ -88,6 +88,7 @@ pub fn write(location: &dyn Store, records: &[Record]) -> io::Result<List> {
     let started = std::time::Instant::now();
     let (mut blobs, mut incremental, mut total) = (Vec::new(), Files::default(), Files::default());
     let mut chunk = Vec::new();
+    let most = location.chunk_bytes().min(MAX_CHUNK);
     let mut flush = |chunk: &mut Vec<u8>| -> io::Result<()> {
         let (id, new) = store(location, chunk)?;
         total.add(chunk.len());
@@ -99,10 +100,14 @@ pub fn write(location: &dyn Store, records: &[Record]) -> io::Result<List> {
         Ok(())
     };
     for record in records {
-        let start = chunk.len();
-        serde_json::to_writer(&mut chunk, record)?;
-        chunk.push(b'\n');
-        if fnv(&chunk[start..]) & BOUNDARY == 0 || chunk.len() >= MAX_CHUNK {
+        let mut line = serde_json::to_vec(record)?;
+        line.push(b'\n');
+        // Only a smaller `chunk_size` is a limit that a chunk stays below; the chunks cut without one stay the same.
+        if most < MAX_CHUNK && !chunk.is_empty() && chunk.len() + line.len() > most {
+            flush(&mut chunk)?;
+        }
+        chunk.extend_from_slice(&line);
+        if fnv(&line) & BOUNDARY == 0 || chunk.len() >= MAX_CHUNK {
             flush(&mut chunk)?;
         }
     }

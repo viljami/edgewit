@@ -98,6 +98,9 @@ impl Repositories {
         let Some(this) = self.taker() else {
             return Ok(());
         };
+        if self.is_read_only(repository)? {
+            return Ok(());
+        }
         let (_, location) = self.get(repository)?;
         for info in layout::list(&location, repository)? {
             let own = info

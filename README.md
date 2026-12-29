@@ -31,7 +31,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   and replication across clusters.
 - **Shards in object storage:** a write is acknowledged once S3, Azure, Google Cloud or a shared directory holds it, and
   the shards of a lost node come back from there (7.13.0).
-- **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule. Old ones can be searched
+- **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule, at a speed you set. Old ones can be searched
   where they are, without restoring them (7.13.0).
 - **Security, on by default:** HTTPS, users, roles, sign-in with OpenID Connect, SAML, JSON Web Tokens, LDAP or Active Directory, Kerberos, a client certificate, a proxy, anonymous access where you allow it, document- and field-level security,
   field masking, API keys, ten-minute tokens for services that act for a user, new certificates and sign-in settings without a restart, a list of the only requests that are answered, audit logs and Dashboards tenants, with the REST API of OpenSearch's security plugin.

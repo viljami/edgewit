@@ -382,7 +382,9 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     let router = security_analytics::routes(vector_models::routes(nodes::routes::routes(router)));
     cat::routes::routes(ml::routes(flow::routes(transforms::routes(
         alerting::routes(notifications::routes(observability::routes(
-            geojson::routes(ip2geo::routes(forward::routes(ccr::routes(router)))),
+            geojson::routes(ip2geo::routes(forward::routes(ccr::routes(
+                remote_store::routes(router),
+            )))),
         ))),
     ))))
     .routes(documented(
@@ -390,18 +392,6 @@ fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         routes!(explain::explain, explain::explain_post),
     ))
     .routes(documented(&[Method::POST], routes!(reroute::reroute)))
-    .routes(documented(
-        &[Method::POST],
-        routes!(remote_store::restore::restore),
-    ))
-    .routes(documented(
-        &[Method::GET],
-        routes!(remote_store::stats::index),
-    ))
-    .routes(documented(
-        &[Method::GET],
-        routes!(remote_store::stats::shard),
-    ))
     .routes(documented(&[Method::GET], routes!(prometheus::metrics)))
     .routes(documented(
         &[Method::GET],

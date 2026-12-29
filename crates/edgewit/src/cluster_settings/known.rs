@@ -38,7 +38,7 @@ use crate::{
     workload::{busy::settings as busy, pressure::settings as pressure, settings as workload},
 };
 
-mod allocation;
+pub(super) mod allocation;
 mod check;
 mod histories;
 pub(super) mod old_names;
@@ -71,6 +71,8 @@ pub(super) enum Kind {
     Length,
     /// A time value between these milliseconds.
     Within(u64, u64),
+    /// A byte size, `0` or `-1`.
+    Size,
     /// `true`, `false` or a list of index patterns (ADR 0124).
     AutoCreate,
     /// Only `false`: Edgewit does not have what `true` turns on.
@@ -445,9 +447,6 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     (pressure::PART.variance, Kind::Double(0.0), "2.0"),
     (pressure::PART.window, Kind::Int(1), "100"),
 ];
-
-/// How fast OpenSearch copies a shard to another node. Edgewit refuses it (ADR 0133).
-pub(super) const RECOVERY_RATE: &str = "indices.recovery.max_bytes_per_sec";
 
 /// The default of a known setting.
 pub(super) fn default_of(name: &str) -> &'static str {

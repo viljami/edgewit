@@ -50,12 +50,12 @@ names `opendistro.*` (ADR 0460); a history of what index policies did (ADR 0461)
 their wait before they try again (ADR 0462). Done in
 30.3.0 (ADR 0463): the histories of alerting roll over, with ten settings and three more old names. Done in
 31.0.0 (ADR 0464): monitors that watch ten APIs of a cluster, and of other clusters; the counters of `_stats`, with all columns of
-`_cat/indices`, `_cat/shards` and `_cat/nodes` (ADR 0465). Still missing:
+`_cat/indices`, `_cat/shards` and `_cat/nodes` (ADR 0465). Done in vNEXT: a limit of the number and speed of shard copies, while writes go on (ADR 0468), and read-only snapshot repositories with a limit of their speed (ADR 0469). Still missing:
 
 | Missing | Note |
 |---|---|
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
-| `_tier`, `_remotestore/metadata` | Occasional |
+| `_tier` | Occasional |
 | The index setting `index.codec.compression_level` | Refused with a 400, `unknown setting`, as OpenSearch does with every codec it has without plugins. `index.percolator.map_unmapped_fields_as_text` is done (20.3.0, ADR 0291), and so are `index.routing.allocation.enable` and `index.routing.rebalance.enable` (23.4.0, ADR 0308) |
 | ISM's other actions, conditions and requests | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152), `alias`, `allocation`, `notification`, `rollup` (jobs like OpenSearch's in 25.0.0, ADR 0393), `transform` and `shrink` in 23.1.0 (ADR 0305, 0306), the `cron`, `no_alias` and `min_state_age` conditions, `error_notification`, `change_policy`, `retry` and `simulate` in 23.4.0 (ADR 0307), `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` in 24.1.0 (ADR 0392) |
 

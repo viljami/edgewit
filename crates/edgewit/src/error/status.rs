@@ -22,6 +22,7 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
             StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
         }
         ErrorKind::IoException
+        | ErrorKind::NoSuchFileException
         | ErrorKind::ResponseException
         | ErrorKind::HttpHostConnectException
         | ErrorKind::UnknownHostException

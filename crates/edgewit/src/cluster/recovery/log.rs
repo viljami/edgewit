@@ -13,9 +13,14 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::ClusterState;
+use edgewit_core::pace::Pace;
 use serde::{Deserialize, Serialize};
 
-use super::super::{Cluster, route::Context};
+use super::{
+    super::{Cluster, route::Context},
+    limits::Taking,
+    queue::Sending,
+};
 
 /// The transport path a node answers with the recoveries it took.
 pub const PATH: &str = "/_cluster_internal/recoveries";
@@ -55,11 +60,18 @@ impl PeerRecovery {
 
 /// The recoveries this node took, by index uuid and shard number.
 #[derive(Debug, Default)]
-pub struct Recoveries(Mutex<HashMap<(String, u32), PeerRecovery>>);
+pub struct Recoveries {
+    took: Mutex<HashMap<(String, u32), PeerRecovery>>,
+    /// Those under way that take a place (ADR 0468).
+    pub taking: Taking,
+    pub pace: Pace,
+    /// The copies on other nodes that are sent parts while writes go on.
+    pub sending: Sending,
+}
 
 impl Recoveries {
     fn lock(&self) -> MutexGuard<'_, HashMap<(String, u32), PeerRecovery>> {
-        self.0
+        self.took
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }

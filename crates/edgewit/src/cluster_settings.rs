@@ -38,9 +38,7 @@ use serde_json::{Map, Value, json};
 pub use self::known::{
     ADAPTIVE, DEFAULT_WEIGHT, FAIL_OPEN, IGNORE_WEIGHTS, STRICT_SEARCH, STRICT_WEIGHTS,
 };
-use self::known::{
-    ALLOW_EXPENSIVE, Kind, MAX_CLAUSES, RECOVERY_RATE, check, default_of, old_names,
-};
+use self::known::{ALLOW_EXPENSIVE, Kind, MAX_CLAUSES, allocation, check, default_of, old_names};
 use crate::{
     error::OpenSearchError,
     insights::settings as insights,
@@ -68,10 +66,6 @@ const PUT_PARAMS: &[&str] = &[
 
 /// The file under `data_dir` that keeps the persistent settings.
 const FILE: &str = "cluster_settings.json";
-
-/// Why [`RECOVERY_RATE`] is refused.
-const NOT_THROTTLED: &str = "a shard's writes wait while its last changes are copied to another node, so a slower \
-                             copy would make them wait longer";
 
 /// The persistent and transient settings, each a flat map from a setting's name to its value as text.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -105,7 +99,7 @@ impl Values {
             let transient = self.transient.get(name);
             transient.or_else(|| self.persistent.get(name))
         };
-        named(name).or_else(|| named(old_names::of(name)?))
+        named(name).or_else(|| named(old_names::of(name).or_else(|| allocation::wider(name))?))
     }
 
     /// The value of a whole-number setting, when it is set.
@@ -146,16 +140,11 @@ pub struct Store {
 
 /// The persistent settings kept in `dir`, none when the file does not exist yet.
 fn read(dir: &Path) -> io::Result<Map<String, Value>> {
-    let mut persistent: Map<String, Value> = match edgewit_core::atomic_file::read(&dir.join(FILE))
-    {
+    let persistent: Map<String, Value> = match edgewit_core::atomic_file::read(&dir.join(FILE)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(io::Error::other)?,
         Err(err) if err.kind() == io::ErrorKind::NotFound => Map::new(),
         Err(err) => return Err(err),
     };
-    // Releases before 6.0 kept it, though it changed nothing.
-    if persistent.remove(RECOVERY_RATE).is_some() {
-        tracing::warn!("ignoring the cluster setting [{RECOVERY_RATE}]: {NOT_THROTTLED}");
-    }
     Ok(persistent)
 }
 
@@ -384,15 +373,6 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
                 return Err(OpenSearchError::from(IndexError::of(
                     ErrorKind::SettingsException,
                     format!("{section} setting [{name}], not dynamically updateable"),
-                )));
-            }
-            if name == RECOVERY_RATE {
-                if value.is_null() {
-                    return Ok((name, Value::Null));
-                }
-                return Err(OpenSearchError::from(IndexError::of(
-                    ErrorKind::SettingsException,
-                    format!("{section} setting [{name}], not supported: {NOT_THROTTLED}"),
                 )));
             }
             let kind = known::all()

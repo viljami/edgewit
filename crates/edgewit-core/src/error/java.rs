@@ -91,6 +91,7 @@ const fn package(kind: ErrorKind) -> Option<&'static str> {
         | ErrorKind::RuntimeException
         | ErrorKind::UnsupportedOperationException => "java.lang.",
         ErrorKind::IoException => "java.io.",
+        ErrorKind::NoSuchFileException => "java.nio.file.",
         ErrorKind::SyntaxException => "org.apache.lucene.queryparser.classic.",
         ErrorKind::DateTimeException => "java.time.",
         ErrorKind::DateTimeParseException => "java.time.format.",

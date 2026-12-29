@@ -2,17 +2,31 @@
 
 use std::{sync::Arc, time::Duration};
 
+use axum::http::Method;
 use edgewit_core::engine::Engine;
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
+    AppState,
     cluster::{Cluster, search_copies},
     config::{Config, remote_store},
-    encryption,
+    documented, encryption,
 };
 
 pub mod members;
+pub mod metadata;
 pub mod restore;
 pub mod stats;
+
+/// Adds the `_remotestore` endpoints to `router`.
+pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(&[Method::POST], routes!(restore::restore)))
+        .routes(documented(&[Method::GET], routes!(stats::index)))
+        .routes(documented(&[Method::GET], routes!(stats::shard)))
+        .routes(documented(&[Method::GET], routes!(metadata::index)))
+        .routes(documented(&[Method::GET], routes!(metadata::shard)))
+}
 
 /// How often the node looks for primaries to bring back, and for deleted indices to remove.
 const SECOND: Duration = Duration::from_secs(1);

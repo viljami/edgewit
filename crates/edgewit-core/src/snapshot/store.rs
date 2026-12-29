@@ -13,6 +13,7 @@ use std::{
 use super::blobs;
 use crate::name::is_plain_dir;
 
+pub mod paced;
 pub mod sealed;
 
 /// An object of a store.
@@ -83,6 +84,11 @@ pub trait Store: Send + Sync + Debug {
         Ok(blobs::hash(chunk) == id)
     }
 
+    /// The most bytes a new chunk may have.
+    fn chunk_bytes(&self) -> usize {
+        usize::MAX
+    }
+
     /// Every object whose key starts with `prefix/`.
     ///
     /// # Errors
@@ -144,6 +150,10 @@ impl<T: Store + ?Sized> Store for std::sync::Arc<T> {
 
     fn is_chunk(&self, id: &str, chunk: &[u8]) -> io::Result<bool> {
         (**self).is_chunk(id, chunk)
+    }
+
+    fn chunk_bytes(&self) -> usize {
+        (**self).chunk_bytes()
     }
 
     fn list(&self, prefix: &str) -> io::Result<Vec<Object>> {

@@ -81,7 +81,7 @@ pub async fn post(
     let rename = rename(&body)?;
     let searched = searchable::asked(&body).map_err(OpenSearchError::from)?;
     let (restored, (shards, failed)) = blocking(move || {
-        let (_, location) = engine.repositories().get(&repository)?;
+        let location = engine.repositories().for_restores(&repository)?;
         let info = engine.repositories().snapshot(&location, &repository, &name)?;
         if info.in_progress {
             return Err(whole::refused(&repository, &info, "unsupported snapshot state [IN_PROGRESS]"));
