@@ -274,7 +274,7 @@ curl -X POST localhost:9200/_plugins/_alerting/monitors -H 'Content-Type: applic
   and `!=`.
 - The query says which time it looks at; the schedule does not add one.
 - A monitor whose index or field is not there is refused when you save it.
-- The alert keeps the `query` and its rows as `query_results`. Past 3000 signs of rows, alerts and messages say that they were too large: let the query
+- The alert keeps the `query` and its rows as `query_results`. Past 3000 characters of rows, alerts and messages say that they were too large: let the query
   count or `fields` leave out what nobody reads.
 - A workflow cannot run such a monitor, and every node of a cluster has to run 30.2.0 or later.
 
@@ -397,10 +397,10 @@ These are about [monitors that ask with PPL](#ask-with-ppl) (30.2.0):
 |---|---|---|
 | `plugins.alerting.monitor.max_ppl_triggers` | `10` | How many triggers one may have, at most 10 |
 | `plugins.alerting.ppl_query_max_execution_duration` | `30s` | How long a run waits for each query |
-| `plugins.alerting.ppl_monitor_max_query_length` | `2000` | How many signs the query may have |
+| `plugins.alerting.ppl_monitor_max_query_length` | `2000` | How many characters the query may have |
 | `plugins.alerting.ppl_query_results_max_datarows` | `10000` | How many rows a run looks at |
-| `plugins.alerting.ppl_query_results_max_size` | `3000` | How many signs of rows alerts and messages show |
-| `plugins.alerting.notification_subject_source_max_length` | `1000` | How many signs the template of a subject may have, from 100 |
+| `plugins.alerting.ppl_query_results_max_size` | `3000` | How many characters of rows alerts and messages show |
+| `plugins.alerting.notification_subject_source_max_length` | `1000` | How many characters the template of a subject may have, from 100 |
 | `plugins.alerting.notification_message_source_max_length` | `3000` | The same for a message, from 1000 |
 
 These are about messages:
