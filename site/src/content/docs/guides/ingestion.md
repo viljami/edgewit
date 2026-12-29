@@ -618,6 +618,24 @@ A pipeline may set `_index`, `_id` and `_routing`, which `date_index_name` does 
 write to runs the pipelines and then sends the document to its shard, so spread your writes over the nodes. This needs
 7.13.0 on every node: with an older one in the cluster, a pipeline that sets `_index` or `_id` is a 400.
 
+### Pipelines and updates
+
+Since vNEXT updated documents go through the pipelines of their index too:
+
+| Request | What its pipelines get |
+|---|---|
+| `_update` | the whole document that the update leaves, unless the update changes nothing |
+| `update` in a `_bulk` | the `upsert`, or the `doc` with `doc_as_upsert`; a `doc` alone runs none |
+| `_update_by_query` | each document that matches |
+
+So `_update_by_query` runs a new pipeline on the documents that are there already:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_update_by_query?pipeline=clean'
+```
+
+A pipeline that appends to a list appends again with each update. An updated document stays where it is: a pipeline that changes its `_index` or `_id`, or splits it, is refused with a 400.
+
 ### Features of a map
 
 Map tools write places as GeoJSON features, with what is known of a place under `properties`. `geojson-feature` (22.8.0) makes

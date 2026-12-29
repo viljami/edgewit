@@ -149,7 +149,7 @@
 
 | `terms` with values from the hits of a query | as many hits as `index.max_terms_count` and `index.max_result_window` of their index allow | `index.max_result_window`, and 65,536 at most (17.1.0) |
 
-| Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` 7.13.0) |
+| Regular expressions | at most 1000 characters (`index.max_regex_length`) in a `regexp` query, a `query_string` and the `include` and `exclude` of a `terms` aggregation | the same limit, setting and error (3.51.0; `terms` 7.13.0). `max_determinized_states` allows larger ones (vNEXT), and refuses none below its default of 10,000 |
 
 | `boost` below 0 | a 400 that writes the whole query | a 400 that names the query (10.0.0) |
 
@@ -288,6 +288,7 @@
 | Uploads of maps | a pipeline is stored for each upload and deleted afterwards; `data` without a feature leaves an empty index; `metrics` of the statistics lists every upload | no pipeline is stored; an upload that is refused makes no index; `metrics` lists the latest 1000 of each node (25.7.0) |
 | Datasources of `ip2geo` | also read from `file:` addresses; an address that cannot be read is a 500; `_settings` with a manifest without `valid_for_in_days` is a 500 | only from `http` and `https`, and never from link-local addresses; an address that cannot be read is a 400; `_settings` takes such a manifest; `processor.cache_size` changes nothing (25.7.0) |
 | One document into many | a pipeline gives one document for each it gets | the [`split_document`](../../guides/ingestion/#one-document-into-many) processor (9.0.0). OpenSearch refuses a pipeline that has it |
+| Updates through ingest pipelines | a pipeline that moves the document of an `_update` is a 409, and one that drops it a 500 | a pipeline that moves or splits it is a 400, and one that drops it a `noop` (vNEXT) |
 | Ingest pipelines | every processor, `script` and `if` | 44 processors without scripts, `grok`, `dissect`, `user_agent` (with the built-in `regex_file` only) and `geoip` (with [databases you bring](../../guides/ingestion/#places-of-ip-addresses)) included; `script`, `if` and `text_image_embedding` are a 400; grok runs on `fancy-regex`, so rare Oniguruma syntax may match differently |
 
 | `time_zone` in a query | `europe/helsinki` and `EST` are a 400 in `range`, and an unknown zone is a 500 in `query_string` | both names are read; an unknown zone is a 400 (7.3.0) |
@@ -323,6 +324,7 @@
 
 | PPL: a pattern that does not compile, a trend of a text | a 500 | a 400 with the reason (25.11.0) |
 
+| SQL and PPL: a statement that takes longer than `plugins.ppl.query.timeout` | mostly a 500, with one of several errors | always a 504, `Query execution timed out after 5m` (vNEXT) |
 | SQL and PPL: an expression on a field with several values | a 400 or a 500 | takes the first value (26.0.0) |
 
 | SQL and PPL: a date whose format has no time | the type `date`, `2024-01-01` | the type `timestamp`, `2024-01-01 00:00:00` |

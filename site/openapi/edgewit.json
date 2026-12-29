@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "31.0.0"
+    "version": "32.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9837,6 +9837,38 @@
         "summary": "Handles `PUT /_plugins/_notifications/configs/{id}`: replaces a configuration by one of the same type."
       }
     },
+    "/_plugins/_notifications/feature/send/{id}": {
+      "post": {
+        "description": "# Errors\n\nThe message cannot be sent, or did not arrive; the reason says how each address did.",
+        "operationId": "post",
+        "parameters": [
+          {
+            "description": "The channel.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It arrived: `event_source` and `status_list`."
+          },
+          "400": {
+            "description": "A message that is not whole, or too long."
+          },
+          "404": {
+            "description": "No such channel."
+          },
+          "423": {
+            "description": "The channel is turned off."
+          }
+        },
+        "summary": "Handles `POST /_plugins/_notifications/feature/send/{id}`: sends the message of the body to a channel."
+      }
+    },
     "/_plugins/_notifications/feature/test/{id}": {
       "get": {
         "description": "# Errors\n\nThose of `POST`.",
@@ -17804,7 +17836,7 @@
             "description": "`total`, `updated`, `batches` and the other counters."
           }
         },
-        "summary": "Handles `POST /{index}/_update_by_query`, with the parameters of `_delete_by_query`."
+        "summary": "Handles `POST /{index}/_update_by_query`, with the parameters of `_delete_by_query` and `pipeline`."
       }
     },
     "/{index}/_upgrade": {
