@@ -42,6 +42,7 @@ use batch::Batch;
 use crate::{
     error::IndexError,
     mapping::Mappings,
+    search::repeated::shelf::Shelf,
     slow_log::{Line, writes::SlowWrites},
     store::{Store, StoredDoc, View},
     wal::{Record, Wal},
@@ -65,6 +66,8 @@ pub struct Shard {
     mappings: Mutex<Arc<Mappings>>,
     /// What `_stats` reports (T-154).
     pub counters: counters::Counters,
+    /// What it found for requests that may come again (ADR 0466).
+    pub answers: Shelf,
     /// The shard's number in its index, from 0 (ADR 0019).
     number: u32,
     dir: PathBuf,
@@ -182,6 +185,7 @@ impl Shard {
             view,
             mappings: Mutex::new(mappings),
             counters,
+            answers: Shelf::default(),
             number: 0,
             dir: dir.to_path_buf(),
             replication: None,

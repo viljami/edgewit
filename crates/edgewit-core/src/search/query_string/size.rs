@@ -34,14 +34,19 @@ pub fn set(limits: Limits) {
     *NODE.write().unwrap_or_else(PoisonError::into_inner) = limits;
 }
 
+/// This node's.
+#[must_use]
+pub fn node() -> Limits {
+    *NODE.read().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Refuses `text` when it is longer or deeper than this node reads.
 ///
 /// # Errors
 ///
 /// OpenSearch's reason.
 pub(super) fn check(text: &str) -> Result<(), String> {
-    let limits = *NODE.read().unwrap_or_else(PoisonError::into_inner);
-    limits.check(text)
+    node().check(text)
 }
 
 impl Limits {

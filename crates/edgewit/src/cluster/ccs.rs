@@ -150,6 +150,7 @@ pub fn ask(index: &str, body: &[u8], dfs: bool) -> ShardSearch {
         dfs,
         count: false,
         shards: Vec::new(),
+        kept: None,
     }
 }
 

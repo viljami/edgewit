@@ -23,6 +23,7 @@ serde = { version = "1.0.230", features = ["derive", "rc"] }
 # `float_roundtrip`: a number of a document or a request is read to its last digit.
 serde_json = { version = "1.0.157", features = ["float_roundtrip", "raw_value"] }
 crc32fast = "1.5.6"
+postcard = { version = "1.1", default-features = false, features = ["alloc"] }
 flate2 = "1.1"
 fancy-regex = "0.20.2"
 regex-automata = "0.4.19"

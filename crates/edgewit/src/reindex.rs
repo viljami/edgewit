@@ -106,11 +106,13 @@ pub async fn post(
         request::Copy::Remote(request) => {
             let task = (ACTION, request.to_string());
             let remotes = Arc::clone(&state.node.remotes);
+            let patience = remote::Patience::of(&state.node.settings);
             let runtime = tokio::runtime::Handle::current();
             let work: tasks::api::Work = Box::new(move |progress| {
                 progress.pace().set(rate);
                 let peers = engine.peers();
-                let done = remotes.copy(&runtime, &request, progress, &mut |operations| {
+                let copy = (&*request, patience);
+                let done = remotes.copy(&runtime, copy, progress, &mut |operations| {
                     write(
                         &engine,
                         peers.as_deref(),

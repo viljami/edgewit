@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use axum::{
     body::Bytes,
     extract::State,
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use edgewit_core::{catalog::IndexMeta, restrict};
@@ -120,14 +120,19 @@ pub(super) fn reader(context: &Context, identity: Identity) -> Result<Reader, St
 }
 
 /// The transport endpoint: the query phase of a restricted user's shards on this node, as that user may read them.
-pub async fn endpoint(State(context): State<Arc<Context>>, body: Bytes) -> Response {
-    let Ok(asked) = postcard::from_bytes::<ShardSearchAs>(&body) else {
+pub async fn endpoint(
+    State(context): State<Arc<Context>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let Ok(mut asked) = postcard::from_bytes::<ShardSearchAs>(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let reader = match reader(&context, asked.identity) {
         Ok(reader) => reader,
         Err(refused) => return refused.into_response(),
     };
+    asked.search.kept = super::kept::read(&headers);
     let engine = Arc::clone(&context.engine);
     let indices = asked.search.index.clone();
     let search = move || run_shards(&engine, &asked.search, &Phase::Alone, &reader);

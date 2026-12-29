@@ -16,7 +16,6 @@ use tantivy::DocAddress;
 use super::{
     Plan, SearchResult, Target, annotate,
     collect::{Hit, best},
-    collect_target,
     highlight::Markers,
     hybrid::{
         fused::{Found, fuse, higher},
@@ -25,7 +24,7 @@ use super::{
     nested::inner_hits,
     now,
     profile::{self, Profile},
-    render_hit,
+    render_hit, repeated,
     request::SearchRequest,
     sort::{Key, SortField, score_value},
     sort_specs,
@@ -235,7 +234,7 @@ fn placed(
             clocks: None,
         };
         let ((collected, shard_aggs), took) = suggest::counted(request, shard, || {
-            collect_target(meta, shard, request, engine_aggs.as_deref(), &plan)
+            repeated::collect((meta, shard), request, engine_aggs.as_deref(), &plan)
         })
         .map_err(|err| err.on_shard(&meta.name))?;
         times.searched(took, collected.total);

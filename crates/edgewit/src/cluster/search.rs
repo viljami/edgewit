@@ -13,7 +13,7 @@ use std::{
 use axum::{
     body::Bytes,
     extract::State,
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use edgewit_cluster::Member;
@@ -49,6 +49,7 @@ use crate::{
 
 pub mod dfs;
 pub(super) mod failed;
+mod kept;
 pub(super) mod late;
 pub(crate) mod plan;
 pub mod secured;
@@ -72,6 +73,9 @@ pub struct ShardSearch {
     pub count: bool,
     /// The shards to search, by index uuid and shard number.
     pub shards: Vec<(String, u32)>,
+    /// `request_cache` ([`kept`]).
+    #[serde(skip)]
+    pub kept: Option<bool>,
 }
 
 /// A node's answer, in `postcard`: aggregation states hold floats JSON cannot carry (infinities).
@@ -169,6 +173,7 @@ pub async fn answer(
         dfs: parsed.dfs,
         count: false,
         shards: Vec::new(),
+        kept: parsed.kept,
     };
     // The cluster state may name this node for a shard a moment before it holds it.
     let all_here = plan.is_held_by(engine, &cluster.local.id);
@@ -277,6 +282,7 @@ pub async fn count(
         dfs: false,
         count: true,
         shards: Vec::new(),
+        kept: None,
     };
     let shards = plan.shards();
     let mut total = 0;
@@ -342,9 +348,10 @@ async fn ask_node(
         asking.answered(Some(load));
         answer
     } else {
+        let mut headers = admission::headers();
+        kept::write(request.kept, &mut headers);
         let (path, body) = secured::encode(request, identity, phase);
         let body = body.map_err(|err| failed(500, err.to_string()))?;
-        let headers = admission::headers();
         let reply = cluster.client.send(
             &member.transport,
             axum::http::Method::POST,
@@ -376,10 +383,15 @@ async fn ask_node(
 }
 
 /// The transport endpoint: the query phase of the shards a coordinating node asks for, on this node.
-pub async fn shard_phase(State(context): State<Arc<Context>>, body: Bytes) -> Response {
-    let Ok(request) = postcard::from_bytes::<ShardSearch>(&body) else {
+pub async fn shard_phase(
+    State(context): State<Arc<Context>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let Ok(mut request) = postcard::from_bytes::<ShardSearch>(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    request.kept = kept::read(&headers);
     let engine = Arc::clone(&context.engine);
     let indices = request.index.clone();
     let search = move || run_shards(&engine, &request, &Phase::Alone, &Reader::default());
@@ -445,6 +457,7 @@ fn run_shards(
         let mut parsed = search::request::search(body.as_ref(), request.from, request.size)?;
         parsed.asked = crate::search::asked(&targets, &request.body);
         parsed.dfs = request.dfs;
+        parsed.kept = request.kept;
         parsed.filters = filters;
         parsed.narrow.resolve(engine.catalog())?;
         match phase {

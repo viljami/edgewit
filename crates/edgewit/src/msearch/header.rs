@@ -46,6 +46,8 @@ pub struct Header {
     pub limit: Option<cancel::Limit>,
     /// Whether its answer says how long each phase took.
     pub phases: bool,
+    /// `request_cache`.
+    pub kept: Option<bool>,
 }
 
 /// Reads the header `line` of a search in a request on the indices `default`.
@@ -106,6 +108,7 @@ pub fn read(line: &str, default: &str) -> Result<Header, IndexError> {
     Ok(Header {
         names_indices: named.as_ref().is_some_and(|index| !index.is_empty()),
         index: indices(header, named, default)?,
+        kept: text(header, "request_cache").map(|text| text == "true"),
         routing: text(header, "routing"),
         search_type: text(header, "search_type"),
         options,

@@ -4,8 +4,8 @@
 //! <https://docs.opensearch.org/3.10/api-reference/index-apis/clear-index-cache/>
 //!
 //! A refresh already commits tantivy and deletes the WAL it covers (D5), which is what OpenSearch's flush does, so a
-//! flush is a refresh. OpenSearch kept `_flush/synced` as a flush with a shorter answer. Edgewit keeps no query, request or fielddata cache to clear: `_cache/clear` checks the indices
-//! and answers.
+//! flush is a refresh. OpenSearch kept `_flush/synced` as a flush with a shorter answer. `_cache/clear` clears the
+//! request cache (ADR 0466); Edgewit keeps no other.
 
 use edgewit_core::settings::Level;
 use std::sync::Arc;
@@ -19,12 +19,13 @@ use edgewit_core::engine::Engine;
 
 use crate::{
     copies::{self, Style},
+    error::OpenSearchError,
     index_options::{self, Closed},
     indices::{blocking, reject_path},
     params, render,
 };
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Operation {
     Flush,
     SyncedFlush,
@@ -47,6 +48,14 @@ impl Operation {
             Self::ClearCache => &["query", "fielddata", "request", "fields", "file"],
         }
     }
+}
+
+/// Whether `_cache/clear` with `query` clears the request cache: when it names that one, or none.
+fn clears_requests(query: &[(String, String)]) -> Result<bool, OpenSearchError> {
+    let asks = |name| Ok::<_, OpenSearchError>(params::boolean(query, name)?.unwrap_or(false));
+    let others = asks("query")? || asks("fielddata")?;
+    let fields = params::last(query, "fields").is_some_and(|fields| !fields.is_empty());
+    Ok(asks("request")? || !(others || fields))
 }
 
 async fn run(
@@ -76,12 +85,18 @@ async fn run(
         })?,
         None => 1,
     };
+    let clears = operation == Operation::ClearCache && clears_requests(query)?;
     let done = blocking(move || match operation {
         Operation::Flush | Operation::SyncedFlush => engine.refresh(&index),
         Operation::ForceMerge => engine.force_merge(&index, max_segments),
         Operation::ClearCache => {
             engine.catalog().resolve_for(&index, Level::MetadataRead)?;
-            engine.on_copies(&index, |_| Ok(()))
+            engine.on_copies(&index, |shard| {
+                if clears {
+                    shard.answers.clear();
+                }
+                Ok(())
+            })
         }
     })
     .await?;
