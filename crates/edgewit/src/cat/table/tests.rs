@@ -239,3 +239,24 @@ async fn ts_leaves_the_time_of_the_answer_out(#[case] query: &str, #[case] expec
     let (_, text) = body(answer.unwrap_or_else(|refused| refused)).await;
     assert_eq!(text, expected);
 }
+
+/// A figure is written by its unit, which its place in the statistics tells.
+#[rstest]
+#[case::bytes("merges.total_size", Some(Cell::Bytes(2048)))]
+#[case::bytes_of_the_warmer("merges.warmer.total_bytes_sent", Some(Cell::Bytes(2048)))]
+#[case::time("flush.total_time", Some(Cell::Millis(2048)))]
+#[case::number("flush.total", Some(Cell::Number(2048)))]
+#[case::below_zero("seq_no.max", Some("-1".into()))]
+#[case::not_there("refresh.total", None)]
+#[case::no_column("nope", None)]
+fn a_counter_has_its_unit(#[case] name: &str, #[case] expected: Option<Cell>) {
+    let stats = json!({
+        "merges": {"total_size_in_bytes": 2048, "warmer": {"total_bytes_sent": 2048}},
+        "flush": {"total": 2048, "total_time_in_millis": 2048},
+        "seq_no": {"max_seq_no": -1},
+    });
+    assert_eq!(
+        super::super::columns::SHARDS.counted(name, &stats),
+        expected
+    );
+}

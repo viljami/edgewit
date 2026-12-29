@@ -15,7 +15,11 @@ use rstest::rstest;
 use serde_json::{Value, json};
 use source::{Fault, PASSWORD, Source};
 use tempfile::TempDir;
-use tokio::process::{Child, Command};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+    process::{Child, Command},
+};
 
 /// How long the node may take to start, and to answer.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -180,17 +184,103 @@ async fn max_docs_ends_the_copy_early() {
     assert_eq!(node.get("/copy/_count").await["count"], 3);
 }
 
+impl Node {
+    /// Sets how often, and after which first pause, a remote is asked again.
+    async fn set_patience(&self, retries: u32, first: &str) {
+        let settings = json!({"persistent": {
+            "reindex.remote.retry.max_count": retries,
+            "reindex.remote.retry.initial_backoff": first,
+        }});
+        let settings = settings.to_string();
+        let answer = self.send(Method::PUT, "/_cluster/settings", &settings);
+        let (status, body) = answer.await.expect("an answer");
+        assert_eq!(status, StatusCode::OK, "{body}");
+    }
+}
+
+/// How often `source` was asked to search.
+fn searches(source: &Source) -> usize {
+    let asked = source.asked();
+    let searches = asked.iter().filter(|asked| *asked == "POST /logs/_search");
+    searches.count()
+}
+
+#[rstest]
+#[case::once_is_not_enough(Fault::Down, 1, 503, 2)]
+#[case::twice_is(Fault::Down, 2, 200, 3)]
+#[case::a_refusal_is_final(Fault::Refusing, 2, 400, 1)]
+#[tokio::test]
+async fn a_remote_is_asked_again_as_often_as_the_setting_says(
+    #[case] fault: Fault,
+    #[case] retries: u32,
+    #[case] expected: u16,
+    #[case] asked: usize,
+) {
+    let source = Source::new(1, fault);
+    let host = format!("http://{}", source.serve().await);
+    let node = Node::start(&[]).await;
+    node.set_patience(retries, "50ms").await;
+    let (status, body) = node.reindex("", &copy_from(&host)).await;
+    assert_eq!(status.as_u16(), expected, "{body}");
+    assert_eq!(searches(&source), asked);
+}
+
+#[tokio::test]
+async fn a_batch_that_the_remote_skips_is_a_failure() {
+    let source = Source::new(5, Fault::Skipping);
+    let host = format!("http://{}", source.serve().await);
+    let node = Node::start(&[]).await;
+    node.set_patience(1, "50ms").await;
+    let (status, body) = node.reindex("", &copy_from(&host)).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{body}");
+    assert_eq!((&body["created"], &body["total"]), (&json!(3), &json!(5)));
+    let reason = &body["failures"][0]["reason"]["reason"];
+    let expected = "the remote failed on the way and gave out 3 of 5 documents";
+    assert_eq!(reason, expected, "{body}");
+}
+
+/// The remote says what it is, stops, and is back a moment later.
+#[tokio::test]
+async fn a_remote_that_restarts_is_waited_for() {
+    let node = Node::start(&[]).await;
+    node.set_patience(20, "100ms").await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let address = listener.local_addr().expect("an address");
+    let source = Source::new(3, Fault::None);
+    let app = source.app();
+    let remote = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.expect("a connection");
+        let mut request = [0; 4096];
+        let read = stream.read(&mut request).await.expect("a request");
+        assert!(request[..read].starts_with(b"GET / "));
+        drop(listener);
+        let body = r#"{"version":{"number":"3.10.1","distribution":"opensearch"}}"#;
+        let answer = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        let sent = stream.write_all(answer.as_bytes()).await;
+        sent.expect("an answer sent");
+        drop(stream);
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        let listener = TcpListener::bind(address).await.expect("bind again");
+        axum::serve(listener, app).await
+    });
+    let host = format!("http://{address}");
+    let (status, body) = node.reindex("", &copy_from(&host)).await;
+    remote.abort();
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["created"], 3);
+    assert!(body["retries"]["search"].as_u64() > Some(0), "{body}");
+}
+
 #[tokio::test]
 async fn a_busy_remote_is_asked_again() {
     let (_node, source, (status, body)) = copied(1, Fault::Busy).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["created"], 1);
     assert_eq!(body["retries"]["search"], 2);
-    let searches = source.asked();
-    let searches = searches
-        .iter()
-        .filter(|asked| *asked == "POST /logs/_search");
-    assert_eq!(searches.count(), 3);
+    assert_eq!(searches(&source), 3);
 }
 
 #[rstest]

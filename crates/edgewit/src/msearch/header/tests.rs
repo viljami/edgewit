@@ -13,6 +13,7 @@ fn header(index: &str) -> Header {
         options: Vec::new(),
         limit: None,
         phases: false,
+        kept: None,
     }
 }
 
@@ -60,6 +61,14 @@ fn routing_and_the_search_type_are_read_as_text() {
     assert_eq!(read.search_type.as_deref(), Some("dfs_query_then_fetch"));
 }
 
+#[rstest]
+#[case::kept(json!({"request_cache": true}), Some(true))]
+#[case::as_a_text(json!({"request_cache": "false"}), Some(false))]
+#[case::not_said(json!({}), None)]
+fn a_header_says_whether_the_answer_is_kept(#[case] sent: Value, #[case] kept: Option<bool>) {
+    assert_eq!(read(&sent.to_string(), "logs").unwrap().kept, kept);
+}
+
 #[test]
 fn index_options_are_kept_unless_they_are_empty() {
     let sent =
@@ -77,7 +86,6 @@ fn index_options_are_kept_unless_they_are_empty() {
 #[test]
 fn options_without_an_effect_are_taken() {
     let sent = json!({
-        "request_cache": true,
         "allow_partial_search_results": "false",
         "ccs_minimize_roundtrips": false,
         "preference": "_local",
