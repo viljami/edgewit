@@ -156,6 +156,10 @@ pub enum ErrorKind {
     ChangesExpiredException,
     /// What the security plugin refuses a user (403), such as a search on a masked field (ADR 0040).
     SecurityException,
+    /// A document that is no JSON object, under a [`ErrorKind::MapperParsingException`].
+    NotXContentException,
+    /// A document that ends too soon, under a [`ErrorKind::MapperParsingException`].
+    UnexpectedEndOfInputException,
     /// What OpenSearch's JSON parser says of a value of another type, under a [`ErrorKind::MapperParsingException`].
     InputCoercionException,
     /// A date in none of a field's formats, under an [`ErrorKind::IllegalArgumentException`].
@@ -206,6 +210,8 @@ impl ErrorKind {
             Self::XContentParseException => "x_content_parse_exception",
             Self::NamedObjectNotFoundException => "named_object_not_found_exception",
             Self::JsonParseException => "json_parse_exception",
+            Self::NotXContentException => "not_x_content_exception",
+            Self::UnexpectedEndOfInputException => "unexpected_end_of_input_exception",
             Self::ClusterBlockException => "cluster_block_exception",
             Self::IoException => "i_o_exception",
             Self::NoSuchFileException => "no_such_file_exception",

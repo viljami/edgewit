@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::{
     full_text::{flag, text},
+    given,
     query::{Query, boost, object},
     refused::{Refused, Why},
     shape_query::Validation,
@@ -47,9 +48,9 @@ impl Common {
     }
 
     /// The query on `field` for `shape`, which has its corners or its centre at `degrees`.
-    fn query(self, name: &str, field: &Field, shape: Shape, degrees: &[Degree]) -> Query {
+    fn query(self, name: &str, field: &str, shape: Shape, degrees: &[Degree]) -> Query {
         let mut outside = degrees.iter().filter(|degree| !degree.is_on_map());
-        let field = field.name.clone();
+        let field = field.to_owned();
         let Some(first) = outside.clone().min_by_key(|degree| degree.turn()) else {
             return Query::Geo {
                 field,
@@ -208,7 +209,7 @@ pub fn bounding_box(body: &Node) -> Result<Query, IndexError> {
         Degree::latitude("bottom", bounds.bottom),
         Degree::longitude("right", bounds.right),
     ];
-    Ok(common.query(NAME, field, Shape::Box(bounds), &degrees))
+    Ok(common.query(NAME, &field.name, Shape::Box(bounds), &degrees))
 }
 
 /// Checks the `type` of a box, how it is to be run, which changes nothing.
@@ -250,6 +251,7 @@ pub fn distance(body: &Node) -> Result<Query, IndexError> {
     const NAME: &str = "geo_distance";
     let (mut field, mut common) = (None, Common::default());
     let (mut metres, mut unit) = (None, 1.0);
+    let mut halves = Halves::default();
     for param in object(NAME, body)? {
         match param.name.as_str() {
             "distance" => {
@@ -271,17 +273,19 @@ pub fn distance(body: &Node) -> Result<Query, IndexError> {
                 })?;
             }
             "distance_type" => measured(&param.value)?,
-            _ if common.read(NAME, param)? => {}
-            _ if field.is_none() => field = Some(param),
+            _ if common.read(NAME, param)? || halves.read(param)? => {}
+            _ if field.is_none() && halves.field.is_none() => field = Some(param),
             _ => return Err(unexpected(NAME, param)),
         }
     }
-    let field = field.ok_or_else(|| {
-        IndexError::parsing(
-            format!("failed to parse [{NAME}] query. field name expected"),
-            body.pos,
-        )
-    })?;
+    let (field, middle) = match (field, halves.field) {
+        (Some(field), _) => (field.name.as_str(), centre(field)),
+        (None, Some(name)) => (name, Ok(halves.point)),
+        (None, None) => {
+            let why = format!("failed to parse [{NAME}] query. field name expected");
+            return Err(IndexError::parsing(why, body.pos));
+        }
+    };
     let metres = metres.ok_or_else(|| {
         IndexError::parsing("geo_distance requires 'distance' to be specified", body.end)
     })?;
@@ -292,13 +296,13 @@ pub fn distance(body: &Node) -> Result<Query, IndexError> {
     }
     if metres.is_nan() {
         return Ok(Query::Refused(Refused {
-            field: Some(field.name.clone()),
+            field: Some(field.to_owned()),
             why: Why::Argument("radiusMeters: 'NaN' is invalid".to_owned()),
         }));
     }
     let centre = match common.validation {
-        Validation::Coerce => centre(field)?.wrapped(),
-        _ => centre(field)?,
+        Validation::Coerce => middle?.wrapped(),
+        _ => middle?,
     };
     let degrees = [
         Degree::latitude("center point", centre.lat),
@@ -306,6 +310,43 @@ pub fn distance(body: &Node) -> Result<Query, IndexError> {
     ];
     let circle = Shape::Circle { centre, metres };
     Ok(common.query(NAME, field, circle, &degrees))
+}
+
+/// A centre given as `field.lat` and `field.lon`. A half that is not given is no place on the map.
+struct Halves<'a> {
+    field: Option<&'a str>,
+    point: Point,
+}
+
+impl Default for Halves<'_> {
+    fn default() -> Self {
+        let (lat, lon) = (f64::NAN, f64::NAN);
+        Self {
+            field: None,
+            point: Point { lat, lon },
+        }
+    }
+}
+
+impl<'a> Halves<'a> {
+    /// Takes `param` when it is one of the two.
+    fn read(&mut self, param: &'a Field) -> Result<bool, IndexError> {
+        if matches!(param.value.kind, Kind::Object(_) | Kind::Array(_)) {
+            return Ok(false);
+        }
+        let (field, half) = if let Some(field) = param.name.strip_suffix(".lat") {
+            (field, &mut self.point.lat)
+        } else if let Some(field) = param.name.strip_suffix(".lon") {
+            (field, &mut self.point.lon)
+        } else {
+            return Ok(false);
+        };
+        if param.value.kind != Kind::Null {
+            *half = given::double(&param.value)?;
+        }
+        self.field = Some(field);
+        Ok(true)
+    }
 }
 
 /// Checks the `distance_type` of a circle, which changes nothing: Lucene measures along an arc.
@@ -375,7 +416,10 @@ fn cell(value: &Value) -> Option<Shape> {
 
 /// The centre of a `geo_distance`, whose errors OpenSearch does not wrap.
 fn centre(field: &Field) -> Result<Point, IndexError> {
-    let value = field.value.to_value();
+    let value = match &field.value.kind {
+        Kind::Number(geohash) => Value::String(geohash.to_string()),
+        _ => field.value.to_value(),
+    };
     if value.as_array().is_some_and(|items| items.len() < 2) {
         let why = "[geo_point] field type should have at least two dimensions";
         return Err(IndexError::parse(why));

@@ -11,15 +11,18 @@ use axum::{
     response::Response,
 };
 use edgewit_core::{
-    delete_by_query::{self, BATCH_SIZE, Request, Rewrite},
+    delete_by_query::{self, BATCH_SIZE, Deleted, Request, Rewrite},
+    engine::Engine,
     error::IndexError,
     json_tree::{Kind, Node},
+    matches::pick::Pick,
     progress::Progress,
-    search,
+    search::{self, request::SearchRequest},
 };
 use serde_json::{Value, json};
 
 use crate::{
+    cluster::take::{self, Take},
     error::OpenSearchError,
     index_options::{self, Closed, available_or_none},
     indices::reject_path,
@@ -27,7 +30,11 @@ use crate::{
     params,
     preference::Preference,
     render,
-    search::{search_type, url_query},
+    search::{
+        pit::on_index_path,
+        scrolled::{self, Scrolled},
+        search_type, url_query,
+    },
     security::{
         Caller,
         restrictions::{self, Reader},
@@ -58,12 +65,11 @@ const PARAMS: &[&str] = &[
 const PIPELINE: &str = "pipeline";
 
 /// The parameters of a search that OpenSearch takes here too, where they change nothing: what they shape is not in the
-/// answer. `from`, and `request_cache` when it is on, are known and refused.
+/// answer. `request_cache` is refused when it is on.
 const OF_A_SEARCH: &[&str] = &[
     "_source",
     "_source_excludes",
     "_source_includes",
-    "from",
     "request_cache",
     "search_type",
     "stats",
@@ -108,7 +114,7 @@ pub(crate) fn reader(ingest: &Ingest) -> Reader {
     Reader::new(ingest.caller.clone().map(Caller).as_ref())
 }
 
-/// Refuses the parameters that a request by query does not take, and the flags that are none.
+/// Refuses the parameters that a request by query does not take, and the values that are none.
 fn check(uri: &Uri, query: &[(String, String)], rewrite: Rewrite) -> Result<(), OpenSearchError> {
     let known = [
         if rewrite == Rewrite::Update {
@@ -118,6 +124,7 @@ fn check(uri: &Uri, query: &[(String, String)], rewrite: Rewrite) -> Result<(), 
         },
         PARAMS,
         OF_A_SEARCH,
+        scrolled::PARAMS,
         index_options::OPTIONS,
         url_query::PARAMS,
     ]
@@ -125,22 +132,7 @@ fn check(uri: &Uri, query: &[(String, String)], rewrite: Rewrite) -> Result<(), 
     params::check(uri, query, &url_query::known(query, &known, false))?;
     params::boolean(query, "version")?;
     search_type(params::last(query, "search_type"))?;
-    let from = params::int(query, "from")?;
-    let mut failures = Vec::new();
-    if from.is_some_and(|from| from > 0) {
-        failures.push("using [from] is not allowed in a scroll context".to_owned());
-    }
-    if params::boolean(query, "request_cache")? == Some(true) {
-        failures.push("[request_cache] cannot be used in a scroll context".to_owned());
-    }
-    if from.is_some() {
-        failures.push("from is not supported in this context".to_owned());
-    }
-    if failures.is_empty() {
-        Ok(())
-    } else {
-        Err(IndexError::validations(&failures).into())
-    }
+    Ok(())
 }
 
 /// Runs a delete or update by query on this node's primaries, as a task (ADR 0041), of the documents `reader` may see
@@ -164,8 +156,8 @@ pub(crate) async fn by_query(
         .only();
     let rate = rethrottle::check(query)?;
     let started = Instant::now();
-    let body = url_query::apply(query, body)?;
-    let request = parse(query, &body, rewrite)?;
+    let body = scrolled::from_url(query, url_query::apply(query, body)?)?;
+    let mut request = parse(query, &body, rewrite)?;
     let index = available_or_none(state.engine.catalog(), query, &index, Closed::LeftOut)?;
     let task = match rewrite {
         Rewrite::Delete => (
@@ -177,12 +169,37 @@ pub(crate) async fn by_query(
             format!("update-by-query [{index}]"),
         ),
     };
+    let take = Take::of(state.cluster.is_some(), headers);
     let engine = state.engine;
+    let targets = move |engine: &Engine, search: &SearchRequest| {
+        scrolled::check_on_shards(search, &index)?;
+        let (targets, filters) = restrictions::targets(engine, &reader, &index)?;
+        busy::refuse_search()?;
+        Ok::<_, IndexError>((only.searched(engine, &index, targets)?, filters))
+    };
+    if take == Take::Ask {
+        return take::answer(request.max_docs, move |limit| {
+            let (targets, filters) = targets(&engine, &request.search)?;
+            let pick = Pick {
+                targets: &targets,
+                request: &request.search,
+                filters: &filters,
+            };
+            pick.first(limit)
+        })
+        .await;
+    }
+    request.max_docs = take.limit(request.max_docs);
     let work: tasks::api::Work = Box::new(move |progress| {
         progress.pace().set(rate);
-        let (targets, filters) = restrictions::targets(&engine, &reader, &index)?;
-        busy::refuse_search()?;
-        let targets = only.searched(&engine, &index, targets)?;
+        let (targets, filters) = targets(&engine, &request.search)?;
+        if take == Take::Late {
+            let late = Deleted {
+                timed_out: true,
+                ..Deleted::default()
+            };
+            return Ok(respond(&late, rewrite, (progress, started)));
+        }
         let targets = (&targets[..], &filters);
         let pipelines = ByQuery {
             ingest: &ingest,
@@ -196,11 +213,7 @@ pub(crate) async fn by_query(
 }
 
 /// The status and body of a finished delete or update by query.
-fn respond(
-    done: &delete_by_query::Deleted,
-    rewrite: Rewrite,
-    timing: (&Progress, Instant),
-) -> (StatusCode, Value) {
+fn respond(done: &Deleted, rewrite: Rewrite, timing: (&Progress, Instant)) -> (StatusCode, Value) {
     let changed = match rewrite {
         Rewrite::Delete => vec![("deleted", done.deleted)],
         Rewrite::Update => vec![("updated", done.updated), ("deleted", 0)],
@@ -219,7 +232,16 @@ fn respond(
     if done.cancelled {
         body["canceled"] = CANCELED.into();
     }
+    if done.timed_out {
+        return late(body);
+    }
     (status, body)
+}
+
+/// The status and `body` of a request whose search took longer than its `timeout`.
+pub(crate) fn late(mut body: Value) -> (StatusCode, Value) {
+    body["timed_out"] = true.into();
+    (StatusCode::REQUEST_TIMEOUT, body)
 }
 
 /// What a by query or reindex answer says when a cancel stopped it, as OpenSearch says it.
@@ -259,6 +281,8 @@ fn parse(
                 ));
             };
             max_docs = number.as_i64().or(max_docs);
+        } else if field.name == "pit" {
+            return Err(on_index_path());
         } else if field.name == "script" {
             return Err(OpenSearchError::illegal_argument(
                 "[script] is not supported by Edgewit: there is no scripting language",
@@ -267,24 +291,31 @@ fn parse(
             search_fields.push(field.clone());
         }
     }
-    if rewrite == Rewrite::Delete && !search_fields.iter().any(|field| field.name == "query") {
-        return Err(IndexError::validation("query is missing").into());
-    }
-    if max_docs.is_some_and(|max| max < 1) {
-        return Err(OpenSearchError::illegal_argument(
-            "[max_docs] should be >= [slices]",
-        ));
-    }
+    let has_query = search_fields.iter().any(|field| field.name == "query");
+    check_max_docs(query, max_docs)?;
     let search_body = Node {
         kind: Kind::Object(search_fields),
         ..node
     };
-    let parsed = search::request::search(Some(&search_body), None, None)?;
+    let is_cached = params::boolean(query, "request_cache")? == Some(true);
+    let mut scrolled = Scrolled::parse(&search_body, is_cached)?;
+    scrolled.check_slices(query);
+    if rewrite == Rewrite::Delete && !has_query {
+        scrolled.mistakes.push("query is missing".to_owned());
+    }
+    let size = scroll_size(query, scrolled.size)?;
+    if size == Some(0) && scrolled.size != Some(0) {
+        let first = "[size] cannot be [0] in a scroll context".to_owned();
+        scrolled.mistakes.insert(0, first);
+    }
+    if !scrolled.mistakes.is_empty() {
+        return Err(IndexError::validations(&scrolled.mistakes).into());
+    }
     Ok(Request {
         rewrite,
-        query: search::hybrid::scrolled(parsed)?,
+        search: scrolled.search,
         max_docs: max_docs.and_then(|max| u64::try_from(max).ok()),
-        batch: batch(query)?,
+        batch: size.unwrap_or(BATCH_SIZE),
         proceed,
     })
 }
@@ -300,14 +331,27 @@ fn max_docs(query: &[(String, String)]) -> Result<Option<i64>, OpenSearchError> 
     }
 }
 
-/// `scroll_size`: how many documents a batch has at most.
-fn batch(query: &[(String, String)]) -> Result<usize, OpenSearchError> {
+/// Refuses a `max_docs` that leaves nothing for one of the request's `slices`.
+pub(crate) fn check_max_docs(
+    query: &[(String, String)],
+    max_docs: Option<i64>,
+) -> Result<(), OpenSearchError> {
+    let least = scrolled::slices(query).unwrap_or(1);
+    if max_docs.is_some_and(|max| max < least) {
+        let why = "[max_docs] should be >= [slices]";
+        return Err(OpenSearchError::illegal_argument(why));
+    }
+    Ok(())
+}
+
+/// How many documents a batch has at most: `scroll_size`, else the `size` of the body.
+fn scroll_size(
+    query: &[(String, String)],
+    size: Option<usize>,
+) -> Result<Option<usize>, OpenSearchError> {
     match params::int(query, "scroll_size")?.map(usize::try_from) {
-        None => Ok(BATCH_SIZE),
-        Some(Ok(0)) => {
-            Err(IndexError::validation("[size] cannot be [0] in a scroll context").into())
-        }
-        Some(Ok(size)) => Ok(size),
+        None => Ok(size),
+        Some(Ok(size)) => Ok(Some(size)),
         Some(Err(_)) => {
             let given = params::last(query, "scroll_size").unwrap_or_default();
             Err(OpenSearchError::illegal_argument(format!(

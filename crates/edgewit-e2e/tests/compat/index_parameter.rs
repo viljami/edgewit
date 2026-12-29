@@ -11,6 +11,14 @@ use crate::{
     response::get,
 };
 
+/// What two equal requests may answer differently: the time taken, and the work of the cluster beside them.
+const CHANGING: [&str; 4] = [
+    "took",
+    "number_of_pending_tasks",
+    "number_of_in_flight_fetch",
+    "task_max_waiting_in_queue_millis",
+];
+
 /// Asserts that `path` answers with the parameter `index` what it answers with the index in its place, `{}`.
 async fn same(method: &str, path: &str, body: Option<&str>) {
     let index = index_with_documents("index-parameter").await;
@@ -27,14 +35,9 @@ async fn same(method: &str, path: &str, body: Option<&str>) {
     let asked = call(method, &format!("{bare}{mark}index={index}"), body).await;
 
     delete_index_quietly(&index).await;
-    // The time taken, and what the whole cluster has waiting: other tests change it between the two requests.
     let without_times = |(status, mut answer): (StatusCode, Value)| {
         if let Some(answer) = answer.as_object_mut() {
-            for changing in [
-                "took",
-                "number_of_pending_tasks",
-                "task_max_waiting_in_queue_millis",
-            ] {
+            for changing in CHANGING {
                 answer.remove(changing);
             }
         }

@@ -69,6 +69,53 @@ impl Key {
     }
 }
 
+/// How a sort entry orders its keys: all that a node needs to know to merge those of others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Order {
+    pub descending: bool,
+    /// Whether a document without a text goes before the others.
+    pub missing_first: bool,
+}
+
+impl Order {
+    /// Orders two keys of a sort entry, in the order hits come out.
+    #[must_use]
+    pub fn compare(self, a: &Key, b: &Key) -> Ordering {
+        let natural = match (a, b) {
+            (Key::Long(a), Key::Long(b)) => a.cmp(b),
+            (Key::Double(a), Key::Double(b)) => a.total_cmp(b),
+            (Key::Score(a), Key::Score(b)) => a.total_cmp(b),
+            (Key::Doc(a), Key::Doc(b)) => a.cmp(b),
+            (Key::Index(a), Key::Index(b)) => a.cmp(b),
+            (Key::Text(a), Key::Text(b)) => {
+                return match (a, b) {
+                    (Some(a), Some(b)) => self.directed(a.as_bytes().cmp(b.as_bytes())),
+                    (None, None) => Ordering::Equal,
+                    (None, Some(_)) if self.missing_first => Ordering::Less,
+                    (None, Some(_)) => Ordering::Greater,
+                    (Some(_), None) if self.missing_first => Ordering::Greater,
+                    (Some(_), None) => Ordering::Less,
+                };
+            }
+            // An index may hold the field as one type of number and another as another, or one as text or not at all:
+            // nothing, numbers, then text.
+            (a, b) => match (a.number(), b.number()) {
+                (Some(a), Some(b)) => a.compare(b),
+                _ => a.place().cmp(&b.place()),
+            },
+        };
+        self.directed(natural)
+    }
+
+    fn directed(self, ordering: Ordering) -> Ordering {
+        if self.descending {
+            ordering.reverse()
+        } else {
+            ordering
+        }
+    }
+}
+
 /// How one sort entry reads and orders values on a shard.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SortField {
@@ -251,37 +298,15 @@ impl SortField {
     /// Orders two keys of this entry, in the order hits come out.
     #[must_use]
     pub fn compare(&self, a: &Key, b: &Key) -> Ordering {
-        let natural = match (a, b) {
-            (Key::Long(a), Key::Long(b)) => a.cmp(b),
-            (Key::Double(a), Key::Double(b)) => a.total_cmp(b),
-            (Key::Score(a), Key::Score(b)) => a.total_cmp(b),
-            (Key::Doc(a), Key::Doc(b)) => a.cmp(b),
-            (Key::Index(a), Key::Index(b)) => a.cmp(b),
-            (Key::Text(a), Key::Text(b)) => {
-                return match (a, b) {
-                    (Some(a), Some(b)) => self.directed(a.as_bytes().cmp(b.as_bytes())),
-                    (None, None) => Ordering::Equal,
-                    (None, Some(_)) if self.spec.missing == Missing::First => Ordering::Less,
-                    (None, Some(_)) => Ordering::Greater,
-                    (Some(_), None) if self.spec.missing == Missing::First => Ordering::Greater,
-                    (Some(_), None) => Ordering::Less,
-                };
-            }
-            // An index may hold the field as one type of number and another as another, or one as text or not at all:
-            // nothing, numbers, then text.
-            (a, b) => match (a.number(), b.number()) {
-                (Some(a), Some(b)) => a.compare(b),
-                _ => a.place().cmp(&b.place()),
-            },
-        };
-        self.directed(natural)
+        self.order().compare(a, b)
     }
 
-    fn directed(&self, ordering: Ordering) -> Ordering {
-        if self.spec.descending {
-            ordering.reverse()
-        } else {
-            ordering
+    /// How this entry orders its keys.
+    #[must_use]
+    pub fn order(&self) -> Order {
+        Order {
+            descending: self.spec.descending,
+            missing_first: self.spec.missing == Missing::First,
         }
     }
 

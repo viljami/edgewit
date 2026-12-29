@@ -3,6 +3,7 @@
 //! derived from the bucket's keys, so running a window again replaces its documents instead of adding more.
 
 mod failure;
+mod intervals;
 mod page;
 mod source;
 mod target;

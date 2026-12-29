@@ -304,6 +304,7 @@ pub mod pool;
 pub(crate) mod prepared;
 pub mod rolled_up;
 pub mod scroll;
+pub(crate) mod scrolled;
 pub(crate) mod shard_count;
 mod suggest_url;
 pub(crate) mod timeout;

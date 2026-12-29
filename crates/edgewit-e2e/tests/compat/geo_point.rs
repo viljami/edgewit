@@ -56,6 +56,8 @@ fn ids(answer: &Value) -> Vec<&str> {
 #[case::a_text_in_a_unit(json!({"geo_distance": {"unit": "km", "distance": "200", "loc": "60.17,24.94"}}), &["hel", "tku"])]
 #[case::a_unit_given_last(json!({"geo_distance": {"loc": "60.17,24.94", "distance": 200, "unit": "km"}}), &["hel", "tku"])]
 #[case::its_own_unit(json!({"geo_distance": {"distance": "200000m", "unit": "km", "loc": "60.17,24.94"}}), &["hel", "tku"])]
+#[case::its_halves(json!({"geo_distance": {"distance": "200km", "loc.lat": 60.17, "loc.lon": "24.94"}}), &["hel", "tku"])]
+#[case::a_number_is_a_geohash(json!({"geo_distance": {"distance": "10km", "loc": 3}}), &[])]
 #[case::wide_filter(
     json!({"bool": {"filter": {"geo_distance": {"distance": "1000km", "loc": [24.94, 60.17]}}}}),
     &["gh", "hel", "osl", "sto", "tku"]
@@ -123,6 +125,10 @@ async fn points_show_as_geojson_count_and_have_caps() {
     r#"{"size":0,"aggs":{"a":{"terms":{"field":"loc"}}}}"#,
     "Field [loc] of type [geo_point] is not supported for aggregation [terms]"
 )]
+#[case::half_a_centre(
+    r#"{"query":{"geo_distance":{"distance":"1km","loc.lat":60}}}"#,
+    "couldn't validate latitude/ longitude values"
+)]
 #[tokio::test]
 async fn a_search_refuses_what_opensearch_refuses(#[case] body: &str, #[case] cause: &str) {
     let name = cities().await;
@@ -161,6 +167,21 @@ async fn a_box_without_an_inside_is_refused(#[case] sides: Value, #[case] reason
         reason.to_owned(),
     );
     assert_eq!(answer, expected);
+}
+
+#[rstest]
+#[case::no_number(json!({"distance": "1km", "loc.lat": "x"}), "number_format_exception", "For input string: \"x\"")]
+#[case::two_centres(json!({"distance": "1km", "a.lon": 1, "b": "1,2"}), "parsing_exception",
+    "failed to parse [geo_distance] query. unexpected field [b]")]
+#[tokio::test]
+async fn a_centre_that_cannot_be_read_is_refused(
+    #[case] circle: Value,
+    #[case] kind: &str,
+    #[case] reason: &str,
+) {
+    let query = json!({"query": {"geo_distance": circle}}).to_string();
+    let answer = refused("POST", "/_search", Some(&query)).await;
+    assert_eq!(answer, (400, kind.to_owned(), reason.to_owned()));
 }
 
 #[tokio::test]

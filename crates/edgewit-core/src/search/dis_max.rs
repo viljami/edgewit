@@ -11,6 +11,7 @@ use super::{
     boolean::align,
     compile::{Compiled, Context},
     describe::java_float,
+    explain::boosted,
     query::{self, Query as Parsed, float, object, unsupported},
     uncreated,
 };
@@ -297,7 +298,7 @@ impl Weight for DisMaxWeight {
                 best.add_detail(explained);
             }
         }
-        Ok(best)
+        Ok(boosted::explained(best, self.boost))
     }
 }
 

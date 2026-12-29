@@ -20,13 +20,18 @@ use crate::{
 #[case::functions("functions", scored(json!({"functions": functions(), "score_mode": "sum", "boost_mode": "avg"})))]
 #[case::field_value("field_value", scored(json!({"field_value_factor": {"field": "n", "factor": 2, "modifier": "log1p", "missing": 1}})))]
 #[case::decay("decay", scored(json!({"gauss": {"n": {"origin": 3, "scale": 2, "offset": 1}}})))]
+#[case::boosted_bool("boosted_bool", json!({"bool": {"should": [fox(), dog()], "boost": 3}}))]
+#[case::boosted_twice("boosted_twice", json!({"bool": {"boost": 2, "should": [
+    {"match": {"t": {"query": "fox", "boost": 1.5}}}, {"bool": {"must": [dog(), fox()], "boost": 4}}
+]}}))]
+#[case::boosted_dis_max("boosted_dis_max", json!({"dis_max": {"queries": [fox(), dog()], "boost": 2}}))]
 #[tokio::test]
 async fn explanations_show_the_functions(#[case] name: &str, #[case] query: Value) {
     let index = index().await;
     let body = json!({"query": query}).to_string();
     let (_, mut explained) = call("POST", &format!("/{index}/_explain/2"), Some(&body)).await;
     delete_index_quietly(&index).await;
-    if name == "dis_max" {
+    if name.ends_with("dis_max") {
         // Lucene keeps the queries of a `dis_max` by their hashes, which change from one run to the next.
         let queries = explained["explanation"]["details"].as_array_mut();
         queries

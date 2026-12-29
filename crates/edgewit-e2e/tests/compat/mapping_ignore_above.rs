@@ -5,7 +5,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
-    call::{call, ok},
+    call::{call, ok, refused},
     index::{delete_index_quietly, put_index, unique_name},
 };
 
@@ -216,4 +216,37 @@ async fn a_string_mapped_dynamically_keeps_256_characters_as_a_keyword() {
     delete_index_quietly(&name).await;
     assert_eq!(keyword, ["256"]);
     assert_eq!(text, ["256", "257"]);
+}
+
+#[rstest]
+#[case::text(json!({"type": "text"}))]
+#[case::number(json!({"type": "long"}))]
+#[case::scaled(json!({"type": "scaled_float", "scaling_factor": 10}))]
+#[case::date(json!({"type": "date_nanos"}))]
+#[case::ip(json!({"type": "ip"}))]
+#[case::flag(json!({"type": "boolean"}))]
+#[tokio::test]
+async fn only_a_keyword_has_it(#[case] mut field: Value) {
+    let kind = field["type"].as_str().unwrap().to_owned();
+    field["ignore_above"] = json!(5);
+    let body = json!({"mappings": {"properties": {"x": field}}}).to_string();
+    let path = format!("/{}", unique_name("ignore-above-of"));
+    let answer = refused("PUT", &path, Some(&body)).await;
+    let reason = format!(
+        "Failed to parse mapping [_doc]: unknown parameter [ignore_above] on mapper [x] of type [{kind}]"
+    );
+    assert_eq!(answer, (400, "mapper_parsing_exception".to_owned(), reason));
+}
+
+#[rstest]
+#[tokio::test]
+async fn a_place_has_it_not(#[values("geo_point", "geo_shape")] kind: &str) {
+    let field = json!({"type": kind, "ignore_above": 5});
+    let body = json!({"mappings": {"properties": {"x": field}}}).to_string();
+    let path = format!("/{}", unique_name("ignore-above-of"));
+    let answer = refused("PUT", &path, Some(&body)).await;
+    let reason = "Failed to parse mapping [_doc]: Mapping definition for [x] has unsupported parameters:  \
+                  [ignore_above : 5]";
+    let kind = "mapper_parsing_exception".to_owned();
+    assert_eq!(answer, (400, kind, reason.to_owned()));
 }

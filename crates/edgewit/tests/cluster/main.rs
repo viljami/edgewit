@@ -15,6 +15,7 @@ mod buckets;
 mod bulk_refusals;
 mod busy;
 mod by_query;
+mod by_query_limit;
 mod ccr;
 mod central;
 mod cluster_metrics;

@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 
 use super::{
     route::{Context, forward, forward_for, run_here, sum_into},
+    take::{self, Take},
     throttled::{Told, shared, sharers, whole},
 };
 use crate::tasks::{Outcome, PARENT, Tasks, api::kept};
@@ -32,6 +33,12 @@ const CANCEL_CHECK: Duration = Duration::from_millis(250);
 #[must_use]
 pub fn asked(uri: &Uri) -> bool {
     action(uri.path()).is_some() && last(uri, "wait_for_completion").as_deref() == Some("false")
+}
+
+/// Whether `uri` is that of a by-query or `_reindex`.
+#[must_use]
+pub fn is_job(uri: &Uri) -> bool {
+    action(uri.path()).is_some()
 }
 
 /// The task action of a by-query or `_reindex` path.
@@ -73,13 +80,11 @@ pub fn replaced(uri: &Uri, name: &str, value: &str) -> Option<Uri> {
 }
 
 /// Starts the request as a parent task here and its parts on every data node, and answers the parent's id.
-pub(super) async fn run(context: &Arc<Context>, mut parts: Parts, body: Bytes) -> Response {
+pub(super) async fn run(context: &Arc<Context>, parts: Parts, body: Bytes) -> Response {
     let Some(action) = action(parts.uri.path()) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let tasks = Arc::clone(&context.cluster.running);
-    let parent = tasks.start(action, String::new(), true);
-    let parent_id = format!("{}:{}", tasks.node(), parent.id);
     let others: Vec<Member> = context
         .cluster
         .state()
@@ -87,14 +92,23 @@ pub(super) async fn run(context: &Arc<Context>, mut parts: Parts, body: Bytes) -
         .filter(|member| member.is_data() && member.id != context.cluster.local.id)
         .cloned()
         .collect();
-    let mut told = Told::new(&parts.uri, &parent_id);
-    parts.uri = shared(&parts.uri, sharers(context, &others));
-    let part = Part {
+    let mut part = Part {
         parts,
         body,
-        parent: parent_id.clone(),
+        parent: String::new(),
+        takes: None,
     };
-    let here = run_here(context, part.request(false)).await;
+    let ask = || part.request(0, true);
+    match take::agree(context, &others, ask, PART_TIMEOUT).await {
+        Ok(takes) => part.takes = takes,
+        Err(refused) => return refused,
+    }
+    let parent = tasks.start(action, String::new(), true);
+    let parent_id = format!("{}:{}", tasks.node(), parent.id);
+    let mut told = Told::new(&part.parts.uri, &parent_id);
+    part.parts.uri = shared(&part.parts.uri, sharers(context, &others));
+    part.parent.clone_from(&parent_id);
+    let here = run_here(context, part.request(0, false)).await;
     let child = if here.status().is_success() {
         child_of(here).await
     } else {
@@ -118,8 +132,8 @@ pub(super) async fn run(context: &Arc<Context>, mut parts: Parts, body: Bytes) -
         let parts = async {
             let mine = outcome_of(&context.cluster.running, child).await;
             let theirs =
-                futures_util::future::join_all(others.iter().map(|member| {
-                    let request = part.request(true);
+                futures_util::future::join_all((1..).zip(&others).map(|(at, member)| {
+                    let request = part.request(at, true);
                     let context = &context;
                     async move {
                         remote(forward_for(context, member, request, PART_TIMEOUT).await).await
@@ -159,10 +173,13 @@ struct Part {
     parts: Parts,
     body: Bytes,
     parent: String,
+    /// What this node and then the others take, when they agreed on it.
+    takes: Option<Vec<Take>>,
 }
 
 impl Part {
-    fn request(&self, wait: bool) -> Request {
+    /// That of this node for 0, else of the others in their order.
+    fn request(&self, at: usize, wait: bool) -> Request {
         let mut request = Request::new(Body::from(self.body.clone()));
         *request.method_mut() = self.parts.method.clone();
         *request.uri_mut() = replaced(&self.parts.uri, "wait_for_completion", &wait.to_string())
@@ -172,7 +189,7 @@ impl Part {
         if let Ok(value) = HeaderValue::from_str(&self.parent) {
             request.headers_mut().insert(PARENT, value);
         }
-        request
+        take::told(request, self.takes.as_deref(), at)
     }
 }
 
