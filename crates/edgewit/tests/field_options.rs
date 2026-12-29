@@ -146,3 +146,39 @@ async fn an_old_index_finds_the_keywords_without_an_index_that_it_kept_as_terms(
         assert_eq!(found, (StatusCode::OK, json!(1)), "{query}");
     }
 }
+
+/// Until 34.0 every type took `ignore_above`, which changed nothing on most.
+#[tokio::test]
+async fn an_old_index_keeps_a_limit_that_a_new_one_may_not_have() {
+    let data = tempfile::tempdir().unwrap();
+    let server = open(data.path());
+    let mapping = json!({"mappings": {"properties": {"n": {"type": "long", "index": true}}}});
+    server.put("/old").json(&mapping).await.assert_status_ok();
+    drop(server);
+    let path = data.path().join("catalog.json");
+    let mut catalog: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    catalog["indices"][0]["mappings"]["options"]["n"]["ignore_above"] = json!(5);
+    fs::write(&path, catalog.to_string()).unwrap();
+
+    let server = open(data.path());
+    server
+        .put("/old/_doc/1?refresh=true")
+        .json(&json!({"n": 1_234_567}))
+        .await
+        .assert_status(StatusCode::CREATED);
+    let number = json!({"term": {"n": 1_234_567}});
+    assert_eq!(
+        total(&server, "old", number).await,
+        (StatusCode::OK, json!(1))
+    );
+    let shown = server.get("/old/_mapping").await.json::<Value>()["old"].clone();
+    assert_eq!(
+        shown["mappings"]["properties"]["n"]["ignore_above"],
+        json!(5)
+    );
+    server
+        .put("/new")
+        .json(&shown)
+        .await
+        .assert_status(StatusCode::BAD_REQUEST);
+}

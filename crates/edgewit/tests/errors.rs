@@ -21,6 +21,7 @@ use serde_json::Value;
 const AT: Pos = Pos { line: 1, col: 10 };
 
 const BAD_NAME: &str = "must not start with '_'";
+const UNKNOWN: &str = "unknown query [nope]";
 const BAD_ALIAS: &str = ": must not start with '_', '-', or '+'";
 
 fn index_error(kind: ErrorKind) -> IndexError {
@@ -37,9 +38,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::StrictDynamicMappingException => {
             IndexError::strict_dynamic_mapping("strict", "x", "_doc")
         }
-        ErrorKind::VersionConflictEngineException => {
-            IndexError::document_exists("1", 1, "logs", "uuid")
-        }
+        ErrorKind::VersionConflictEngineException => IndexError::document_exists("1", 1, "a", "b"),
         ErrorKind::DocumentMissingException => IndexError::document_missing("1", "logs", "uuid"),
         ErrorKind::RoutingMissingException => IndexError::routing_missing("logs", "1"),
         ErrorKind::ActionRequestValidationException => IndexError::validation("no script"),
@@ -50,7 +49,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::RefusedStatusException
         | ErrorKind::MustacheException
         | ErrorKind::IndexOutOfBoundsException => IndexError::of(kind, "Rollup not found"),
-        ErrorKind::ParsingException => IndexError::parsing("unknown query [nope]", AT),
+        ErrorKind::ParsingException => IndexError::parsing(UNKNOWN, AT),
         ErrorKind::NumberFormatException => IndexError::number_format("abc"),
         ErrorKind::AggregationExecutionException
         | ErrorKind::AggregationInitializationException
@@ -77,7 +76,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::IndexManagementException
         | ErrorKind::IndexManagementForbidden => IndexError::of(kind, "a problem with [t]"),
         ErrorKind::SearchPhaseExecutionException => {
-            IndexError::parsing("unknown query [nope]", AT).on_shard("logs")
+            IndexError::parsing(UNKNOWN, AT).on_shard("logs")
         }
         ErrorKind::RepositoryException
         | ErrorKind::RepositoryVerificationException
@@ -120,6 +119,8 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::DateTimeException
         | ErrorKind::ZoneRulesException
         | ErrorKind::XContentParseException
+        | ErrorKind::NotXContentException
+        | ErrorKind::UnexpectedEndOfInputException
         | ErrorKind::JsonParseException => IndexError::of(kind, "a reason"),
         ErrorKind::ChangesExpiredException => IndexError::changes_expired("logs", 0, 12),
         ErrorKind::SecurityException => IndexError::security("a sort on masked field [ssn]"),
@@ -169,6 +170,8 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::shard_limit(ErrorKind::ValidationException, StatusCode::BAD_REQUEST)]
 #[case::x_content(ErrorKind::XContentParseException, StatusCode::BAD_REQUEST)]
 #[case::json(ErrorKind::JsonParseException, StatusCode::BAD_REQUEST)]
+#[case::no_json(ErrorKind::NotXContentException, StatusCode::BAD_REQUEST)]
+#[case::cut_json(ErrorKind::UnexpectedEndOfInputException, StatusCode::BAD_REQUEST)]
 #[case::recovering(ErrorKind::ClusterBlockException, StatusCode::SERVICE_UNAVAILABLE)]
 #[case::unavailable_shard(ErrorKind::UnavailableShardsException, StatusCode::SERVICE_UNAVAILABLE)]
 #[case::parsing(ErrorKind::ParsingException, StatusCode::BAD_REQUEST)]
