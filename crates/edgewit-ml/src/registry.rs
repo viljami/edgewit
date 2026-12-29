@@ -5,6 +5,7 @@ pub mod controllers;
 pub mod local;
 mod served;
 mod tasks;
+mod trained;
 mod uploads;
 
 use edgewit_find::table::{MAX, Table};
@@ -318,7 +319,7 @@ impl Registry {
                 format!("Failed to find connector:{id}"),
             )),
             Source::Connector(connector) => trust(connector),
-            Source::ConnectorId(_) | Source::Content(_) => Ok(()),
+            Source::ConnectorId(_) | Source::Content(_) | Source::Trained(_) => Ok(()),
         }
     }
 
@@ -382,6 +383,7 @@ impl Registry {
             Source::ConnectorId(id) => self.connector(id).map(Called::Connector),
             Source::Connector(connector) => Ok(Called::Connector(connector)),
             Source::Content(_) => Ok(Called::Model(model)),
+            Source::Trained(_) => Err(trained::rows_only(id)),
         }
     }
 
@@ -424,6 +426,7 @@ impl Registry {
     /// It is not there.
     pub fn deploy(&mut self, id: &str, at: At) -> Result<Value, Refusal> {
         let mut model = self.model(id)?.clone();
+        trained::check_deploy(id, &model)?;
         model.deploy(at.node, at.now);
         self.models.put(id, model);
         let task = self.note(tasks::DEPLOY, id, at)?;

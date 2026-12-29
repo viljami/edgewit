@@ -15,6 +15,7 @@ use crate::{
 fn function(source: &Source) -> &'static str {
     match source {
         Source::Content(content) => content.function.name(),
+        Source::Trained(trained) => trained.algorithm().name(),
         _ => "REMOTE",
     }
 }

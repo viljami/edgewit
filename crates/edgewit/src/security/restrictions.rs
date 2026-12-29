@@ -86,6 +86,12 @@ impl Reader {
         self.0.as_deref()
     }
 
+    /// The same, to be shared with a request that is made for them.
+    #[must_use]
+    pub fn shared(&self) -> Option<&Arc<Subject>> {
+        self.0.as_ref()
+    }
+
     /// Whether the user's roles restrict documents or fields of any index.
     #[must_use]
     pub fn restricts(&self) -> bool {

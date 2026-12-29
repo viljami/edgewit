@@ -47,6 +47,7 @@ pub use finest::finest_unit;
 pub use instant::Instant;
 pub(crate) use json::doc;
 pub use key::Key;
+pub(crate) use moment::millis;
 pub(super) use moment::stamp;
 pub(crate) use numbers::strftime;
 pub use parse::{aggregate, parse};

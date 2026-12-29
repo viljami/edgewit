@@ -48,7 +48,7 @@ impl Ask {
             let reason = format!("k must be between 1 and {MOST}");
             return Err(Refusal::bad(reason));
         }
-        let weight = |name| Ok(fraction(fields, name)?.unwrap_or(HALF));
+        let weight = |name| Ok::<_, Refusal>(fraction(fields, name)?.unwrap_or(HALF));
         let (words, meaning) = (weight("bm25_weight")?, weight("neural_weight")?);
         if ![words, meaning]
             .iter()

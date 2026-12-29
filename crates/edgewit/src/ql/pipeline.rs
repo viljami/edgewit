@@ -159,6 +159,10 @@ impl Runner<'_> {
                 table = Table::of_groups(catalog::field_columns(), rows);
                 continue;
             }
+            if let Command::Learn(learn) = command {
+                table = self.learned(table, learn).await?;
+                continue;
+            }
             if let Command::AppendPipe(inner) = command {
                 kept.grew(table.size(), WHAT, Dialect::Ppl)?;
                 found.push(Box::pin(self.after(table.clone(), inner, None, kept)).await?);

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     blame::Blame,
     deviation::Deviation,
-    forest::{Forest, TREES},
+    forest::Forest,
     judge::usual::Usual,
     numbers::{count, is_same, narrow},
     threshold::Threshold,
@@ -407,5 +407,5 @@ fn is_known(point: &[f32], forest: &Forest, within: impl Fn(&[f32]) -> bool) -> 
         .iter()
         .filter(|near| near.distance < 1.1 * mean && within(&near.point));
     let trees: f64 = close.map(|near| f64::from(near.trees)).sum();
-    trees >= KNOWN * count(TREES)
+    trees >= KNOWN * forest.size()
 }

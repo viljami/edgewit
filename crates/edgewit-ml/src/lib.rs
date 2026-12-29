@@ -1,7 +1,7 @@
 //! Models as OpenSearch's ML Commons plugin has them (ADR 0340, 0342), without a network and without running them: what
 //! connectors, models, their groups and their tasks are ([`connector`], [`model`], [`group`], [`task`]), how they are
 //! kept ([`registry`]), what a model server is asked ([`predict`], [`template`], [`pre`]) and what its answer means
-//! ([`post`], [`tensor`]), also bit by bit ([`stream`]). A model can also run inside Edgewit ([`local`]), and is then asked for vectors ([`embedding`]),
+//! ([`post`], [`tensor`]), also bit by bit ([`stream`]). An algorithm can also learn a model from rows of numbers ([`edgewit_learn`]). A model can also run inside Edgewit ([`local`]), and is then asked for vectors ([`embedding`]),
 //! for words ([`words`]), or how well texts answer a question ([`similarity`]). A model can be called so often ([`limit`]),
 //! also by each user ([`controller`]). A node counts what it does with them ([`stats`]), and shows how they are doing
 //! ([`profile`]).
@@ -43,6 +43,16 @@ pub struct Refusal {
     pub reason: String,
     /// The type and reason of what caused it.
     pub cause: Option<(&'static str, String)>,
+}
+
+impl From<edgewit_learn::Fault> for Refusal {
+    fn from(fault: edgewit_learn::Fault) -> Self {
+        let cause = fault.cause.map(|cause| (fault.kind, cause.to_owned()));
+        Self {
+            cause,
+            ..Self::new(fault.status, fault.kind, fault.reason)
+        }
+    }
 }
 
 impl Refusal {

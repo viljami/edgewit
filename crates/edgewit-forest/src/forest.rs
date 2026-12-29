@@ -12,11 +12,25 @@ use crate::{
     visit,
 };
 
-/// How many trees there are.
-pub const TREES: usize = 50;
-
-/// How many points each keeps.
-pub const SAMPLE: usize = 256;
+/// How a forest grows.
+#[derive(Debug, Clone)]
+pub struct Plan {
+    /// How many values a point has.
+    pub size: usize,
+    /// How many of them the stream has at a time.
+    pub step: usize,
+    pub trees: usize,
+    /// How many points each tree keeps. Together, they may keep 65,535.
+    pub sample: usize,
+    /// How much less a point counts with each one after it.
+    pub decay: f64,
+    /// The share of `sample` that is filled with the first points there are.
+    pub first: f64,
+    /// How many times the stream has values before the forest says something.
+    pub ready_after: u64,
+    /// Where the trees start from: with the same seed, the same points have the same scores.
+    pub seed: i64,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Forest {
@@ -40,37 +54,36 @@ pub struct Near {
 }
 
 impl Forest {
-    /// For points of the last `size` values of a stream that has `step` at a time.
-    pub fn new(
-        (size, step): (usize, usize),
-        decay: f64,
-        first: f64,
-        ready_after: u64,
-        seed: i64,
-    ) -> Self {
-        let mut random = Random::new(seed);
-        let trees = (0..TREES).map(|_| {
+    #[must_use]
+    pub fn new(plan: &Plan) -> Self {
+        let Plan { size, step, .. } = *plan;
+        let mut random = Random::new(plan.seed);
+        let trees = (0..plan.trees).map(|_| {
             let tree = Tree::new(random.long());
-            (Sampler::new(SAMPLE, decay, first, random.long()), tree)
+            let sampler = Sampler::new(plan.sample, plan.decay, plan.first, random.long());
+            (sampler, tree)
         });
         Self {
             trees: trees.collect(),
-            points: Points::new(size, step, 2 * SAMPLE),
+            points: Points::new(size, step, 2 * plan.sample),
             recent: vec![0.0; size],
             step,
             seen: 0,
-            ready_after,
+            ready_after: plan.ready_after,
         }
     }
 
+    #[must_use]
     pub const fn seen(&self) -> u64 {
         self.seen
     }
 
+    #[must_use]
     pub const fn ready_after(&self) -> u64 {
         self.ready_after
     }
 
+    #[must_use]
     pub fn is_ready(&self) -> bool {
         self.seen >= self.ready_after && self.trees.iter().all(|(_, tree)| tree.size() > 0)
     }
@@ -115,11 +128,18 @@ impl Forest {
         }
     }
 
+    /// How many trees there are.
+    #[must_use]
+    pub fn size(&self) -> f64 {
+        count(self.trees.len())
+    }
+
     fn trees(&self) -> impl Iterator<Item = &Tree> {
         self.trees.iter().map(|(_, tree)| tree)
     }
 
     /// How unusual `point` is: about 1 for a usual one, and more for others.
+    #[must_use]
     pub fn score(&self, point: &[f32]) -> f64 {
         if !self.is_ready() {
             return 0.0;
@@ -127,17 +147,18 @@ impl Forest {
         let scores = self
             .trees()
             .map(|tree| visit::score::score(tree, &self.points, point));
-        scores.sum::<f64>() / count(TREES)
+        scores.sum::<f64>() / self.size()
     }
 
     /// What makes `point` unusual.
+    #[must_use]
     pub fn blame(&self, point: &[f32]) -> Blame {
         let mut blame = Blame::none(point.len());
         if self.is_ready() {
             for tree in self.trees() {
                 blame.add(&visit::blame::blame(tree, &self.points, point));
             }
-            blame.scale(1.0 / count(TREES));
+            blame.scale(1.0 / self.size());
         }
         blame
     }
@@ -162,6 +183,7 @@ impl Forest {
     }
 
     /// The points that the trees have where `point` would be.
+    #[must_use]
     pub fn near(&self, point: &[f32]) -> Vec<Near> {
         let mut all: Vec<Near> = Vec::new();
         for tree in self.trees() {

@@ -262,6 +262,7 @@ impl Definition {
             fill: fill.map_or(Fill::Previous, |fill| fill.fill(&features)),
             ignored: rule::ignored(&self.rules, &features),
             seed,
+            ..Settings::new(features.len(), self.shingles)
         }
     }
 

@@ -15,6 +15,7 @@ pub(super) const MAX_TASKS: usize = 200;
 
 pub(super) const REGISTER: &str = "REGISTER_MODEL";
 pub(super) const DEPLOY: &str = "DEPLOY_MODEL";
+pub(super) const TRAINING: &str = "TRAINING";
 pub(super) const AGENT: &str = "AGENT_EXECUTION";
 
 /// The function of models over the network.
@@ -31,6 +32,7 @@ impl Registry {
                 state: State::Completed,
                 error: None,
                 response: None,
+                input_type: None,
                 worker_node: vec![at.node.to_owned()],
                 create_time: at.now,
                 last_update_time: None,
@@ -56,6 +58,7 @@ impl Registry {
                 state: State::Created,
                 error: None,
                 response: None,
+                input_type: None,
                 worker_node: vec![at.node.to_owned()],
                 create_time: at.now,
                 last_update_time: None,

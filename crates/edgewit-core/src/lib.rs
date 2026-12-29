@@ -42,6 +42,7 @@ pub mod java_regex;
 pub mod java_time;
 pub mod json_tree;
 pub mod kept_order;
+pub mod learning;
 pub mod mapping;
 pub mod matches;
 pub mod meter;

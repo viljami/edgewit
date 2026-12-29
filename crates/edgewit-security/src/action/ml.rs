@@ -64,6 +64,8 @@ pub(super) fn action(method: &str, rest: &[&str]) -> Access {
         (_, ["models", _, "_predict"] | ["_predict", _, _]) => {
             "cluster:admin/opensearch/ml/predict"
         }
+        (_, ["_train", _]) => "cluster:admin/opensearch/ml/train",
+        (_, ["_train_predict", _]) => "cluster:admin/opensearch/ml/trainAndPredict",
         (_, ["models", "_register_meta" | "meta"]) => {
             "cluster:admin/opensearch/ml/register_model_meta"
         }
@@ -91,7 +93,7 @@ pub(super) fn action(method: &str, rest: &[&str]) -> Access {
         ("GET" | "HEAD", ["agents", _]) => "cluster:admin/opensearch/ml/agents/get",
         ("PUT", ["agents", _]) => "cluster:admin/opensearch/ml/agents/update",
         ("DELETE", ["agents", _]) => "cluster:admin/opensearch/ml/agents/delete",
-        (_, ["agents", _, "_execute"] | ["tools", "_execute", _]) => {
+        (_, ["agents", _, "_execute"] | ["tools", "_execute", _] | ["_execute", _]) => {
             "cluster:admin/opensearch/ml/execute"
         }
         (_, ["memory_containers", rest @ ..]) => containers(method, rest),

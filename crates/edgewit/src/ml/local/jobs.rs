@@ -115,7 +115,11 @@ pub(in crate::ml) async fn begin_later<T: Send + 'static>(
 }
 
 /// Notes that `task` is over; when it failed, also why.
-async fn ended<T>(state: &AppState, task: &str, done: Result<T, OpenSearchError>) -> Option<T> {
+pub(in crate::ml) async fn ended<T>(
+    state: &AppState,
+    task: &str,
+    done: Result<T, OpenSearchError>,
+) -> Option<T> {
     let done = match done {
         Ok(done) => Some(done),
         Err(err) => {

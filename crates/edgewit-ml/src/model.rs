@@ -1,5 +1,8 @@
 //! Models: a name and a version for what a connector reaches, or for content that Edgewit runs itself.
 
+mod trained;
+
+use edgewit_learn::algorithm::Trained;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -31,6 +34,8 @@ pub enum State {
     Deployed,
     Undeployed,
     DeployFailed,
+    /// It learned from rows, and answers without being deployed.
+    Trained,
 }
 
 /// A model as it is kept.
@@ -78,6 +83,8 @@ pub enum Source {
     Connector(Box<Connector>),
     /// The model itself, which runs inside Edgewit.
     Content(Box<Content>),
+    /// What an algorithm of ML Commons learned from rows.
+    Trained(Box<Trained>),
 }
 
 impl Source {
@@ -86,6 +93,7 @@ impl Source {
     pub const fn algorithm(&self) -> &'static str {
         match self {
             Self::Content(content) => content.function.name(),
+            Self::Trained(trained) => trained.algorithm().name(),
             Self::ConnectorId(_) | Self::Connector(_) => "REMOTE",
         }
     }
@@ -321,6 +329,7 @@ impl Model {
     pub fn update(&mut self, body: &Value, now: i64) -> Result<(), Refusal> {
         let fields = object(body, "model")?;
         unsupported(fields, UNSUPPORTED)?;
+        self.check_update()?;
         let connector = fields.get("connector").filter(|value| !value.is_null());
         match (&mut self.source, text(fields, "connector_id")?, connector) {
             (_, None, None) => {}
@@ -339,7 +348,7 @@ impl Model {
                     "This remote does not have a connector_id field, maybe it uses an internal connector.",
                 ));
             }
-            (Source::Content(_), ..) => {
+            (Source::Content(_) | Source::Trained(_), ..) => {
                 return Err(Refusal::status(
                     400,
                     "This model has no connector: it runs inside Edgewit",
@@ -399,6 +408,9 @@ impl Model {
         if self.is_enabled == Some(false) {
             return Err(Refusal::status(403, "Model is disabled."));
         }
+        if matches!(self.source, Source::Trained(_)) {
+            return Ok(());
+        }
         let is_deployed = self.model_state == State::Deployed;
         if matches!(self.source, Source::Content(_)) && !is_deployed {
             return Err(Refusal::bad(
@@ -422,6 +434,9 @@ impl Model {
     /// The model as the API shows it.
     #[must_use]
     pub fn show(&self) -> Value {
+        if let Source::Trained(_) = &self.source {
+            return self.show_trained();
+        }
         let mut shown = json!(self);
         shown["algorithm"] = json!(self.algorithm());
         shown["model_version"] = json!(self.model_version.to_string());

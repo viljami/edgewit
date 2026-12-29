@@ -4,14 +4,11 @@ use num_traits::AsPrimitive;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    forest::{Forest, SAMPLE},
+    forest::{Forest, Plan},
     judge::{Asked, Cause, Ignored, Judge, Verdict},
     numbers::count,
     stream::{Fill, Row, Stream},
 };
-
-/// How many rows it takes at least before anything is said.
-const FEWEST: usize = 32;
 
 /// What a detector is made with.
 #[derive(Debug, Clone)]
@@ -28,10 +25,33 @@ pub struct Settings {
     pub ignored: Ignored,
     /// Where the trees start from: with the same seed, the same rows have the same anomalies.
     pub seed: i64,
+    pub trees: usize,
+    /// How many points each tree keeps.
+    pub sample: usize,
+    /// How many rows it takes at least before anything is said.
+    pub fewest: usize,
+    /// How often a row may be an anomaly.
+    pub rate: f64,
 }
 
-/// How often a row may be an anomaly.
-const RATE: f64 = 0.005;
+impl Settings {
+    /// What OpenSearch's detectors have for a stream of `width` numbers whose last `rows` are looked at together.
+    #[must_use]
+    pub fn new(width: usize, rows: usize) -> Self {
+        Self {
+            width,
+            rows,
+            decay: 0.0001,
+            fill: Fill::Previous,
+            ignored: Ignored::none(width),
+            seed: 0,
+            trees: 50,
+            sample: 256,
+            fewest: 32,
+            rate: 0.005,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Detector {
@@ -82,18 +102,31 @@ impl Detector {
             fill,
             ignored,
             seed,
+            trees,
+            sample,
+            fewest,
+            rate,
         } = settings;
         let ready_after = if rows > 1 {
-            rows.max(FEWEST) + 1 - rows
+            rows.max(fewest) + 1 - rows
         } else {
-            FEWEST
+            fewest
         };
         let ready_after = u64::try_from(ready_after).unwrap_or(u64::MAX);
-        let first = count(FEWEST) / count(SAMPLE);
+        let forest = Forest::new(&Plan {
+            size: width * rows,
+            step: width,
+            trees,
+            sample,
+            decay,
+            first: count(fewest) / count(sample),
+            ready_after,
+            seed,
+        });
         Self {
             stream: Stream::new(width, rows, decay, fill),
-            forest: Forest::new((width * rows, width), decay, first, ready_after, seed),
-            judge: Judge::new(width, decay, RATE, ignored),
+            forest,
+            judge: Judge::new(width, decay, rate, ignored),
             width,
             decay,
         }

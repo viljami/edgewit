@@ -61,9 +61,10 @@ impl Ml {
                 ModelState::Deployed => true,
                 // A call deploys it, which only its server has to know.
                 ModelState::Registered => !self.counts.times(id).is_empty(),
-                ModelState::Registering | ModelState::Undeployed | ModelState::DeployFailed => {
-                    false
-                }
+                ModelState::Registering
+                | ModelState::Undeployed
+                | ModelState::DeployFailed
+                | ModelState::Trained => false,
             };
             is_here.then_some((id.as_str(), model, bytes))
         });

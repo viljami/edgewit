@@ -103,6 +103,12 @@ pub fn stamp(text: &str) -> Result<DateTime, Bad> {
         })
 }
 
+/// The milliseconds since 1970 at the date and time that `text` writes, in UTC.
+pub fn millis(text: &str) -> Option<i64> {
+    let stamp = TimeZone::UTC.to_timestamp(stamp(text).ok()?).ok()?;
+    Some(stamp.as_millisecond())
+}
+
 /// `yyyy-MM-dd[ HH:mm[:ss[.f]]]`.
 fn plain(text: &str) -> Option<DateTime> {
     let (date, time) = match text.split_once(' ') {
