@@ -7,6 +7,7 @@ use edgewit_alerting::{
     documents::{self, position},
     limits,
     monitor::{Input, Monitor},
+    ppl::allowed,
 };
 use edgewit_core::{catalog::parts, engine::Engine, error::IndexError, id};
 use edgewit_security::user::User;
@@ -14,7 +15,7 @@ use serde_json::json;
 
 use super::refused;
 use crate::{
-    alerting::{kept::Lines, parse},
+    alerting::{kept::Lines, parse, ppl},
     error::OpenSearchError,
     internal::{Failed, as_user, send_with},
     security::{Caller, audit::now_millis, on_behalf},
@@ -53,6 +54,9 @@ pub(super) fn requested(
 /// Refuses what the settings do not allow a monitor. OpenSearch asks this only of one that is kept.
 pub(crate) fn check_limits(monitor: &Monitor) -> Result<(), OpenSearchError> {
     let limits = limits::get();
+    if let Some(Input::Ppl { query }) = &monitor.input {
+        allowed(query, &monitor.triggers, &limits).map_err(refused)?;
+    }
     let checked = limits.check_throttles(&monitor.triggers);
     checked
         .and_then(|()| limits.check_count(&monitor.triggers))
@@ -105,14 +109,14 @@ fn not_there(reason: String) -> OpenSearchError {
     })
 }
 
-/// Refuses a document-level monitor with a query that cannot be asked. OpenSearch keeps it, and the query finds nothing.
+/// Refuses a monitor whose queries cannot be asked. OpenSearch keeps a document-level one, and the query finds nothing.
 pub(super) async fn queries(
     state: &AppState,
     monitor: &Monitor,
     user: Option<&User>,
 ) -> Result<(), OpenSearchError> {
     let Some(Input::Documents(input)) = &monitor.input else {
-        return Ok(());
+        return ppl::check(state, monitor, user).await;
     };
     if input.queries.is_empty() {
         return Ok(());

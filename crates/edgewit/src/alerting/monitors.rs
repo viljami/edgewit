@@ -469,7 +469,7 @@ fn missing(id: &str) -> Refusal {
     Refusal::status(404, format!("Monitor with {id} is not found"))
 }
 
-fn refused(refusal: Refusal) -> OpenSearchError {
+pub(super) fn refused(refusal: Refusal) -> OpenSearchError {
     refusal.into()
 }
 

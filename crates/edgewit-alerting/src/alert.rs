@@ -62,6 +62,11 @@ pub struct Alert {
     /// The bucket of a bucket-level alert.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agg_alert_content: Option<Value>,
+    /// The PPL query that its monitor asks, and the rows that it is about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub query: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub query_results: Vec<Value>,
     /// Its newest comments, which are kept elsewhere: only there while a message may show them.
     #[serde(skip)]
     pub comments: Vec<Comment>,
@@ -121,6 +126,8 @@ impl Alert {
             end_time: None,
             acknowledged_time: None,
             agg_alert_content: None,
+            query: None,
+            query_results: Vec::new(),
             comments: Vec::new(),
         }
     }
@@ -314,6 +321,9 @@ pub fn index() -> Value {
                 "parent_bucket_path": keyword,
                 "bucket_keys": keyword,
             }},
+            "query": {"type": "text"},
+            // Every monitor has its own columns: with a mapping they would clash.
+            "query_results": {"type": "object", "enabled": false},
         }},
     })
 }

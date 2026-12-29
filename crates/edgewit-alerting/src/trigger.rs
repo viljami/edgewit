@@ -1,14 +1,15 @@
 //! What a monitor looks for in its results, how bad that is, and what to do about it.
 
 use edgewit_core::aggs::script::Condition;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::{
     Refusal,
     action::Action,
     buckets::Selector,
     condition,
-    fields::{list, needed, object, script, text},
+    fields::{Fields, list, needed, object, script, text},
+    ppl,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -39,15 +40,18 @@ pub enum When {
         source: String,
         condition: condition::Condition,
     },
+    /// What a PPL query has to find: one alert.
+    Ppl(ppl::Condition),
 }
 
-/// The names of triggers in a request, of which Edgewit has the first three.
+/// The names of triggers in a request.
 const QUERY: &str = "query_level_trigger";
 const BUCKET: &str = "bucket_level_trigger";
 const DOCUMENT: &str = "document_level_trigger";
 /// That of a workflow.
 const CHAINED: &str = "chained_alert_trigger";
-const OTHERS: &[&str] = &["ppl_trigger", "remote_monitor_trigger"];
+/// One that Edgewit does not have.
+const REMOTE: &str = "remote_monitor_trigger";
 
 impl Trigger {
     /// The trigger `value`: `{"query_level_trigger": {…}}`, `{"bucket_level_trigger": {…}}`, or the fields of the first
@@ -58,10 +62,14 @@ impl Trigger {
     /// A field is missing, or cannot be used.
     pub fn parse(value: &Value, make_id: &mut dyn FnMut() -> String) -> Result<Self, Refusal> {
         let named = object(value, "trigger")?;
-        if let Some(name) = OTHERS.iter().find(|name| named.contains_key(**name)) {
+        if named.contains_key(REMOTE) {
             return Err(Refusal::bad(format!(
-                "[{name}] is not supported by Edgewit: use {QUERY}, {BUCKET} or {DOCUMENT}"
+                "[{REMOTE}] is not supported by Edgewit: use {QUERY}, {BUCKET}, {DOCUMENT} or {}",
+                ppl::TRIGGER
             )));
+        }
+        if let Some(fields) = named.get(ppl::TRIGGER) {
+            return Self::ppl(object(fields, ppl::TRIGGER)?, make_id);
         }
         let written = [BUCKET, DOCUMENT, CHAINED, QUERY].into_iter();
         let written = written.filter_map(|kind| Some((kind, named.get(kind)?)));
@@ -102,12 +110,36 @@ impl Trigger {
                 When::Results { source, condition }
             }
         };
+        let severity = text(fields, "severity")?.unwrap_or_else(|| "1".to_owned());
+        Self::with(fields, (name, severity), when, make_id)
+    }
+
+    /// The trigger with `fields` of a monitor that asks with PPL.
+    fn ppl(fields: &Fields, make_id: &mut dyn FnMut() -> String) -> Result<Self, Refusal> {
+        let needed = |name: &str| {
+            let missing = || Refusal::bad(format!("Trigger {name} must be included"));
+            text(fields, name)?.ok_or_else(missing)
+        };
+        let named = (needed("name")?, needed("severity")?);
+        let when = When::Ppl(ppl::Condition::parse(fields)?);
+        let trigger = Self::with(fields, named, when, make_id)?;
+        ppl::check(fields, &trigger)?;
+        Ok(trigger)
+    }
+
+    /// The trigger with the id and actions in `fields`.
+    fn with(
+        fields: &Fields,
+        (name, severity): (String, String),
+        when: When,
+        make_id: &mut dyn FnMut() -> String,
+    ) -> Result<Self, Refusal> {
         let id = text(fields, "id")?.filter(|id| !id.is_empty());
         let actions = list(fields, "actions")?.iter();
         Ok(Self {
             id: id.unwrap_or_else(&mut *make_id),
             name,
-            severity: text(fields, "severity")?.unwrap_or_else(|| "1".to_owned()),
+            severity,
             when,
             actions: actions
                 .map(|action| Action::parse(action, make_id))
@@ -117,21 +149,26 @@ impl Trigger {
 
     #[must_use]
     pub fn render(&self) -> Value {
+        let actions: Vec<Value> = self.actions.iter().map(Action::render).collect();
+        let mut fields = Map::from_iter([
+            ("id".to_owned(), json!(self.id)),
+            ("name".to_owned(), json!(self.name)),
+            ("severity".to_owned(), json!(self.severity)),
+            ("actions".to_owned(), json!(actions)),
+        ]);
         let script = |source| json!({"script": {"source": source, "lang": "painless"}});
         let (kind, condition) = match &self.when {
+            When::Ppl(condition) => {
+                condition.render(&mut fields);
+                return json!({ppl::TRIGGER: fields});
+            }
             When::Results { source, .. } => (QUERY, script(source)),
             When::Documents { source, .. } => (DOCUMENT, script(source)),
             When::Monitors { source, .. } => (CHAINED, script(source)),
             When::Buckets(selector) => (BUCKET, selector.render()),
         };
-        let actions: Vec<Value> = self.actions.iter().map(Action::render).collect();
-        json!({kind: {
-            "id": self.id,
-            "name": self.name,
-            "severity": self.severity,
-            "condition": condition,
-            "actions": actions,
-        }})
+        fields.insert("condition".to_owned(), condition);
+        json!({kind: fields})
     }
 
     /// What messages can say about the trigger: `ctx.trigger`.

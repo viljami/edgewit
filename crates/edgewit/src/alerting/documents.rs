@@ -14,6 +14,7 @@ use edgewit_alerting::{
         position::{BEGINNING, Index, Positions, Start},
     },
     limits,
+    ppl::Answers,
     run::{Found, Seen, by_query, most_documents},
 };
 use edgewit_core::{engine::Engine, error::IndexError};
@@ -86,6 +87,7 @@ impl Run<'_> {
             Err(_) => Err(late(limits::get().patience)),
         };
         let found = Found {
+            ppl: Answers::default(),
             monitor: self.monitor,
             id,
             version,

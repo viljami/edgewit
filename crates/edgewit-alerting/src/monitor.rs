@@ -6,6 +6,7 @@ use crate::{
     Refusal,
     documents::Documents,
     fields::{Fields, flag, list, object, text},
+    ppl,
     schedule::Schedule,
     template::{LONGEST, Template},
     trigger::{Trigger, When},
@@ -32,6 +33,7 @@ pub enum Kind {
     Bucket,
     Cluster,
     Document,
+    Ppl,
 }
 
 const KINDS: &[(&str, Kind)] = &[
@@ -39,6 +41,7 @@ const KINDS: &[(&str, Kind)] = &[
     ("bucket_level_monitor", Kind::Bucket),
     ("cluster_metrics_monitor", Kind::Cluster),
     ("doc_level_monitor", Kind::Document),
+    ("ppl_monitor", Kind::Ppl),
 ];
 
 /// The APIs that a cluster metrics monitor can look at.
@@ -62,6 +65,10 @@ pub enum Input {
         path: &'static str,
     },
     Documents(Documents),
+    /// A query, whose rows are looked at.
+    Ppl {
+        query: String,
+    },
 }
 
 impl Kind {
@@ -97,6 +104,7 @@ impl Monitor {
             When::Buckets(_) => kind == Kind::Bucket,
             When::Documents { .. } => kind == Kind::Document,
             When::Monitors { .. } => false,
+            When::Ppl(_) => kind == Kind::Ppl,
         };
         if let Some(trigger) = triggers.iter().find(|trigger| !fits(trigger)) {
             return Err(Refusal::bad(format!(
@@ -107,8 +115,14 @@ impl Monitor {
         }
         let mut ids: Vec<&str> = triggers.iter().map(|trigger| trigger.id.as_str()).collect();
         ids.sort_unstable();
-        if ids.windows(2).any(|pair| pair[0] == pair[1]) {
-            return Err(Refusal::bad("Duplicate trigger ids are not allowed"));
+        let mut pairs = ids.iter().zip(ids.iter().skip(1));
+        if let Some((id, _)) = pairs.find(|(id, next)| id == next) {
+            return Err(Refusal::bad(format!(
+                "Duplicate trigger id: {id}. Trigger ids must be unique."
+            )));
+        }
+        if kind == Kind::Ppl && triggers.is_empty() {
+            return Err(Refusal::bad("PPL Monitor must include at least 1 trigger."));
         }
         Ok(Self {
             name,
@@ -181,7 +195,10 @@ impl Monitor {
             .iter()
             .filter_map(|trigger| match &trigger.when {
                 When::Buckets(selector) => Some(selector.parent.as_str()),
-                When::Results { .. } | When::Documents { .. } | When::Monitors { .. } => None,
+                When::Results { .. }
+                | When::Documents { .. }
+                | When::Monitors { .. }
+                | When::Ppl(_) => None,
             })
             .collect();
         parents.sort_unstable();
@@ -234,6 +251,9 @@ fn input(
     let inputs = list(fields, "inputs")?;
     if inputs.len() > 1 {
         return Err(Refusal::bad("Monitors can only have 1 search input."));
+    }
+    if kind == Kind::Ppl {
+        return ppl::input(fields).map(Some);
     }
     if kind == Kind::Document {
         let input = inputs
@@ -324,7 +344,7 @@ impl Input {
         match self {
             Self::Search { indices, .. } => indices,
             Self::Documents(input) => &input.indices,
-            Self::Api { .. } => &[],
+            Self::Api { .. } | Self::Ppl { .. } => &[],
         }
     }
 
@@ -341,6 +361,9 @@ impl Input {
                 "clusters": [],
             }}),
             Self::Documents(input) => input.render(),
+            Self::Ppl { query } => {
+                json!({ppl::INPUT: {"query": query, "query_language": "ppl"}})
+            }
         }
     }
 }

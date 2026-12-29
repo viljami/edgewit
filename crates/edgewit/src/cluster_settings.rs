@@ -38,7 +38,9 @@ use serde_json::{Map, Value, json};
 pub use self::known::{
     ADAPTIVE, DEFAULT_WEIGHT, FAIL_OPEN, IGNORE_WEIGHTS, STRICT_SEARCH, STRICT_WEIGHTS,
 };
-use self::known::{ALLOW_EXPENSIVE, Kind, MAX_CLAUSES, RECOVERY_RATE, check, default_of};
+use self::known::{
+    ALLOW_EXPENSIVE, Kind, MAX_CLAUSES, RECOVERY_RATE, check, default_of, old_names,
+};
 use crate::{
     error::OpenSearchError,
     insights::settings as insights,
@@ -97,11 +99,13 @@ impl Values {
             .map_or_else(|| default_of(name).to_owned(), lookup::text)
     }
 
-    /// A setting's value: the transient one over the persistent one.
+    /// A setting's value: the transient one over the persistent one, and those over that of its old name.
     fn get(&self, name: &str) -> Option<&Value> {
-        self.transient
-            .get(name)
-            .or_else(|| self.persistent.get(name))
+        let named = |name| {
+            let transient = self.transient.get(name);
+            transient.or_else(|| self.persistent.get(name))
+        };
+        named(name).or_else(|| named(old_names::of(name)?))
     }
 
     /// The value of a whole-number setting, when it is set.
@@ -244,7 +248,9 @@ pub async fn get(
                 )
                 .then(|| serde_json::from_str(default).ok())
                 .flatten();
-                ((*name).to_owned(), list.unwrap_or_else(|| json!(default)))
+                // One with a value here has it from its old name.
+                let value = values.get(name).cloned().or(list);
+                ((*name).to_owned(), value.unwrap_or_else(|| json!(default)))
             })
             .collect();
         all.insert(

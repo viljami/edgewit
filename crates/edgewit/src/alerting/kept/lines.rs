@@ -140,11 +140,11 @@ pub async fn create(
     definition: &Value,
 ) -> Result<(), Failed> {
     if let Some(index) = engine.catalog().get(name) {
-        // One from before there were workflows.
+        // One from before there were workflows, or monitors that ask with PPL.
         let ours = &definition["mappings"]["properties"];
         let theirs = &index.mappings.render()["properties"];
         let lacks = |field: &str| ours.get(field).is_some() && theirs.get(field).is_none();
-        if lacks("workflow_id") {
+        if lacks("workflow_id") || lacks("query_results") {
             let path = format!("/{name}/_mapping");
             let added = json!({"properties": ours});
             send(api.clone(), Method::PUT, &path, Some(&added)).await?;

@@ -29,6 +29,20 @@ pub const FINDINGS_KEPT: &str = "plugins.alerting.finding_history_retention_peri
 /// How long comments are kept.
 pub const COMMENTS_KEPT: &str = "plugins.alerting.comments_history_retention_period";
 
+/// How many triggers a monitor may have that asks with PPL.
+pub const PPL_TRIGGERS: &str = "plugins.alerting.monitor.max_ppl_triggers";
+/// How long a run waits for each of its PPL queries.
+pub const PPL_PATIENCE: &str = "plugins.alerting.ppl_query_max_execution_duration";
+/// How long the PPL query of a monitor may be.
+pub const PPL_QUERY: &str = "plugins.alerting.ppl_monitor_max_query_length";
+/// How many rows of it are looked at.
+pub const PPL_ROWS: &str = "plugins.alerting.ppl_query_results_max_datarows";
+/// How long the answer with its rows may be for messages and alerts to show them.
+pub const PPL_SHOWN: &str = "plugins.alerting.ppl_query_results_max_size";
+/// How long the templates of its messages may be.
+pub const PPL_SUBJECT: &str = "plugins.alerting.notification_subject_source_max_length";
+pub const PPL_MESSAGE: &str = "plugins.alerting.notification_message_source_max_length";
+
 const DAY: Duration = Duration::from_secs(86_400);
 
 /// The values of the settings.
@@ -43,6 +57,13 @@ pub struct Limits {
     pub alerts_kept: Duration,
     pub findings_kept: Duration,
     pub comments_kept: Duration,
+    pub ppl_triggers: usize,
+    pub ppl_patience: Duration,
+    pub ppl_query: usize,
+    pub ppl_rows: usize,
+    pub ppl_shown: usize,
+    pub ppl_subject: usize,
+    pub ppl_message: usize,
 }
 
 /// OpenSearch's defaults.
@@ -56,6 +77,13 @@ pub const DEFAULT: Limits = Limits {
     alerts_kept: DAY.saturating_mul(60),
     findings_kept: DAY.saturating_mul(60),
     comments_kept: DAY.saturating_mul(60),
+    ppl_triggers: 10,
+    ppl_patience: Duration::from_secs(30),
+    ppl_query: 2000,
+    ppl_rows: 10_000,
+    ppl_shown: 3000,
+    ppl_subject: 1000,
+    ppl_message: 3000,
 };
 
 /// Those of this node, as `PUT _cluster/settings` last set them.
@@ -78,11 +106,12 @@ impl Limits {
             let read = units::time_value(name, &value(name)).ok().flatten();
             read.unwrap_or(default)
         };
+        let number = |name, default| value(name).parse().unwrap_or(default);
         // Below zero there is no monitor that fits.
         let monitors = value(MONITORS).parse::<i64>();
         Self {
             monitors: monitors.map_or(DEFAULT.monitors, |most| usize::try_from(most).unwrap_or(0)),
-            triggers: value(TRIGGERS).parse().unwrap_or(DEFAULT.triggers),
+            triggers: number(TRIGGERS, DEFAULT.triggers),
             throttle: time(THROTTLE, DEFAULT.throttle),
             messages: match value(MESSAGES).parse::<i64>() {
                 Ok(most) => usize::try_from(most).unwrap_or(usize::MAX),
@@ -93,6 +122,13 @@ impl Limits {
             alerts_kept: time(ALERTS_KEPT, DEFAULT.alerts_kept),
             findings_kept: time(FINDINGS_KEPT, DEFAULT.findings_kept),
             comments_kept: time(COMMENTS_KEPT, DEFAULT.comments_kept),
+            ppl_triggers: number(PPL_TRIGGERS, DEFAULT.ppl_triggers),
+            ppl_patience: time(PPL_PATIENCE, DEFAULT.ppl_patience),
+            ppl_query: number(PPL_QUERY, DEFAULT.ppl_query),
+            ppl_rows: number(PPL_ROWS, DEFAULT.ppl_rows),
+            ppl_shown: number(PPL_SHOWN, DEFAULT.ppl_shown),
+            ppl_subject: number(PPL_SUBJECT, DEFAULT.ppl_subject),
+            ppl_message: number(PPL_MESSAGE, DEFAULT.ppl_message),
         }
     }
 

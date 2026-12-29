@@ -2,7 +2,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use edgewit::search::rolled_up;
+use edgewit::{ism::history::Tidier, search::rolled_up};
 use edgewit_core::{engine::Engine, ism::rules};
 
 /// Starts recovery and the schedulers. In a cluster the manager runs rollups and ISM
@@ -101,8 +101,13 @@ pub async fn ism_scheduler(
     every: Duration,
 ) {
     let merges = Arc::default();
+    let mut history = Tidier::default();
     let mut last = tokio::time::Instant::now();
     loop {
+        if !node.settings.guards().blocked() {
+            let now = edgewit_core::search::now();
+            history.tidy(&api, &engine, now).await;
+        }
         // The setting may change while this waits.
         let rest = edgewit::sm_jobs::ism_pause(&node, every).saturating_sub(last.elapsed());
         if !rest.is_zero() {

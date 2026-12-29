@@ -10,7 +10,6 @@ use std::{
 use axum::{Router, http::Method};
 use edgewit_alerting::{
     alert::Alert,
-    limits,
     monitor::{Input, Kind, Monitor, body},
     run::{Fate, Found, Outcome},
     workflow::Workflow,
@@ -20,7 +19,7 @@ use edgewit_notifications::message::Message;
 use edgewit_security::user::User;
 use edgewit_sigma::rule::Rule;
 use serde_json::{Value, json};
-use tokio::{sync::Semaphore, time::timeout};
+use tokio::sync::Semaphore;
 
 use super::{
     comments,
@@ -293,10 +292,7 @@ impl Run<'_> {
         let start = self.monitor.schedule.start_of(end);
         let (id, version) = self.id.unwrap_or_default();
         let execution = self.execution(end)?;
-        let result = match timeout(limits::get().patience, self.look(start, end)).await {
-            Ok(found) => found.map_err(|failed| failed.reason),
-            Err(_) => Err(late(limits::get().patience)),
-        };
+        let (result, ppl) = self.results(start, end).await;
         let found = Found {
             monitor: self.monitor,
             id,
@@ -305,6 +301,7 @@ impl Run<'_> {
             start,
             end,
             result,
+            ppl,
             now: now_millis(),
         };
         let mut without_id = None;
@@ -352,10 +349,10 @@ impl Run<'_> {
     }
 
     /// What the monitor looks at, for the time from `start` to `end`.
-    async fn look(&self, start: i64, end: i64) -> Result<Value, Failed> {
+    pub(super) async fn look(&self, start: i64, end: i64) -> Result<Value, Failed> {
         match &self.monitor.input {
-            // Documents are looked at one by one: [`Self::over_documents`].
-            None | Some(Input::Documents(_)) => Ok(Value::Null),
+            // Not here: [`Self::over_documents`] and [`Self::results`].
+            None | Some(Input::Documents(_) | Input::Ppl { .. }) => Ok(Value::Null),
             Some(Input::Api { path, .. }) => self.ask(Method::GET, &format!("/{path}"), None).await,
             Some(Input::Search {
                 indices, template, ..

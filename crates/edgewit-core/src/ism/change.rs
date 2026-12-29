@@ -165,6 +165,7 @@ pub(super) fn retry(
     }
     managed.failed = false;
     managed.consumed_retries = 0;
+    managed.last_retry_time = None;
     managed.transition_to = state.map(str::to_owned);
     managed.step = None;
     if let Some(action) = &mut managed.action {

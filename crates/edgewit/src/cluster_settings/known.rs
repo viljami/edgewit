@@ -1,7 +1,10 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
 use edgewit_alerting::limits as alerting;
-use edgewit_core::{ingest, ism::rules};
+use edgewit_core::{
+    ingest,
+    ism::{history, rules},
+};
 
 use super::{
     lookup::MAX_SHARDS,
@@ -36,6 +39,7 @@ use crate::{
 
 mod allocation;
 mod check;
+pub(super) mod old_names;
 
 pub(super) use check::check;
 
@@ -135,7 +139,10 @@ pub const STRICT_WEIGHTS: &str = "cluster.routing.weighted.strict";
 
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
 pub(super) fn all() -> impl Iterator<Item = &'static (&'static str, Kind, &'static str)> {
-    KNOWN.iter().chain(allocation::KNOWN)
+    KNOWN
+        .iter()
+        .chain(allocation::KNOWN)
+        .chain(old_names::KNOWN)
 }
 
 const KNOWN: &[(&str, Kind, &str)] = &[
@@ -289,6 +296,13 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     (snapshot_status::MOST, Kind::Int(1), "200000"),
     (rules::ENABLED, Kind::Bool, "true"),
     (rules::EVERY, Kind::Int(1), "5"),
+    (history::ENABLED, Kind::Bool, "true"),
+    (history::MOST, Kind::AtLeast(0), "2500000"),
+    (history::OLDEST, Kind::Length, "24h"),
+    (history::EVERY, Kind::Length, "8h"),
+    (history::KEPT, Kind::Length, "30d"),
+    (history::SHARDS, Kind::Int(i32::MIN), "1"),
+    (history::REPLICAS, Kind::Int(i32::MIN), "1"),
     (rules::ACTIONS, Kind::Words, rules::DEFAULT_ACTIONS),
     (rules::REPOSITORIES, Kind::Words, "[]"),
     (
@@ -319,6 +333,13 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     (alerting::ALERTS_KEPT, Kind::Length, "60d"),
     (alerting::FINDINGS_KEPT, Kind::Length, "60d"),
     (alerting::COMMENTS_KEPT, Kind::Length, "60d"),
+    (alerting::PPL_TRIGGERS, Kind::Between(0, 10), "10"),
+    (alerting::PPL_PATIENCE, Kind::Length, "30s"),
+    (alerting::PPL_QUERY, Kind::Int(0), "2000"),
+    (alerting::PPL_ROWS, Kind::Int(1), "10000"),
+    (alerting::PPL_SHOWN, Kind::Int(0), "3000"),
+    (alerting::PPL_SUBJECT, Kind::Int(100), "1000"),
+    (alerting::PPL_MESSAGE, Kind::Int(1000), "3000"),
     (teams::FILTER, Kind::Bool, "false"),
     (teams::STRATEGY, Kind::Sharing, "intersect"),
     (index_teams::FILTER, Kind::Bool, "false"),

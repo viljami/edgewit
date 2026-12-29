@@ -1,5 +1,5 @@
 //! Alerting as OpenSearch's plugin does it (ADR 0195): what a monitor is ([`monitor`]), when it runs ([`schedule`]),
-//! when its triggers fire ([`trigger`], [`run`]), how it finds new documents ([`documents`]), what they say ([`template`]) what becomes of an alert
+//! when its triggers fire ([`trigger`], [`run`]), how it finds new documents ([`documents`]), what one asks with PPL ([`ppl`]), what they say ([`template`]) what becomes of an alert
 //! ([`alert`]), and what people write about it ([`comment`]). It does not search, send or keep anything, and it is told the time.
 //! <https://docs.opensearch.org/3.10/observing-your-data/alerting/index/>
 
@@ -13,6 +13,7 @@ pub mod fields;
 pub mod find;
 pub mod limits;
 pub mod monitor;
+pub mod ppl;
 pub mod run;
 pub mod schedule;
 pub mod template;

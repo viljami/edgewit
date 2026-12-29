@@ -76,11 +76,16 @@ pub(crate) fn with_neural(node: &Node, router: Router) -> Router {
     }
 }
 
-/// How many replicas a new index of the node's own has: one when there is a node for it.
-pub(crate) async fn replicas(api: Router) -> u64 {
+/// How many nodes can hold a copy of an index; 0 when nobody knows.
+pub(crate) async fn data_nodes(api: Router) -> u64 {
     let health = send(api, Method::GET, "/_cluster/health", None).await;
     let nodes = health.map(|health| health["number_of_data_nodes"].as_u64());
-    u64::from(nodes.ok().flatten().unwrap_or_default() > 1)
+    nodes.ok().flatten().unwrap_or_default()
+}
+
+/// How many replicas a new index of the node's own has: one when there is a node for it.
+pub(crate) async fn replicas(api: Router) -> u64 {
+    u64::from(data_nodes(api).await > 1)
 }
 
 /// Makes the index `name` of the node's own, with one shard besides the other `settings`, unless somebody else was faster.
@@ -182,6 +187,12 @@ fn reason_of(answer: &Value) -> Option<&str> {
     let first = error["root_cause"][0]["reason"].as_str();
     first
         .filter(|_| reason == "all shards failed")
+        // One of SQL or PPL that cannot be read says why beside it.
+        .or_else(|| {
+            error["details"]
+                .as_str()
+                .filter(|_| reason == "Invalid Query")
+        })
         .or(Some(reason))
 }
 

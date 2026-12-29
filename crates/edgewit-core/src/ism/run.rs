@@ -12,10 +12,11 @@ use std::{cell::OnceCell, collections::BTreeMap};
 use serde_json::{Map, Value, json};
 
 use super::{
-    Action, ActionKind, actions,
+    Action, ActionKind, Retry, actions,
     budget::{Disks, Usage},
     calls::{AsUser, Calls, Channels},
     force_merge::{self, Merges},
+    history::{self, History},
     jobs,
     managed::{ActionMeta, Managed, Phase, Step},
     notification, rules, shrink, snapshot,
@@ -32,14 +33,14 @@ use crate::{
 enum Outcome {
     /// Keep the updated entry.
     Keep(Box<Managed>),
-    /// The index was deleted.
-    Deleted,
+    /// The index was deleted: by its policy, whose last step this is, or by somebody else.
+    Deleted(Option<Box<Managed>>),
 }
 
 /// What the actions that go on between runs need from the node.
-pub trait Api: Snapshots + Merges + Disks + Calls + Channels {}
+pub trait Api: Snapshots + Merges + Disks + Calls + Channels + History {}
 
-impl<T: Snapshots + Merges + Disks + Calls + Channels> Api for T {}
+impl<T: Snapshots + Merges + Disks + Calls + Channels + History> Api for T {}
 
 /// One run over the managed indices.
 struct Run<'a> {
@@ -98,15 +99,16 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
     }
     let mut failures = Vec::new();
     let mut failed = Vec::new();
+    let mut steps = Vec::new();
     let changed = peers::change(engine.peers().as_deref(), &mut || {
         let Ok(managed) = store.all_managed() else {
             failures = unread();
             return Ok(());
         };
         for (name, entry) in managed {
-            let (uuid, has_failed) = (entry.uuid.clone(), entry.failed);
+            let last = entry.clone();
             let next = match index_of(&name, &entry) {
-                None => Ok(Outcome::Deleted),
+                None => Ok(Outcome::Deleted(None)),
                 Some(_) if goes_out(&entry) => match asked.remove(&name) {
                     Some((before, next)) if before == entry => next,
                     // Its next run does it.
@@ -116,12 +118,19 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
             };
             let result = match next {
                 Ok(Outcome::Keep(next)) => {
-                    if next.failed && !has_failed {
+                    if next.failed && !last.failed {
                         failed.push((name.clone(), (*next).clone()));
                     }
-                    store.record(&name, &uuid, Some(*next))
+                    if *next != last {
+                        steps.extend(history::document(&name, &next, now_ms));
+                    }
+                    store.record(&name, &last.uuid, Some(*next))
                 }
-                Ok(Outcome::Deleted) => store.record(&name, &uuid, None),
+                Ok(Outcome::Deleted(next)) => {
+                    let next = next.as_deref();
+                    steps.extend(next.and_then(|next| history::document(&name, next, now_ms)));
+                    store.record(&name, &last.uuid, None)
+                }
                 Err(err) => Err(err),
             };
             if let Err(err) = result {
@@ -137,6 +146,12 @@ pub fn run_all(engine: &Engine, now_ms: i64, api: &dyn Api) -> Vec<String> {
         .iter()
         .map(|(name, managed)| notification::tell(name, managed, api));
     failures.extend(sent.filter_map(Result::err));
+    if history::get().enabled
+        && !steps.is_empty()
+        && let Err(reason) = api.keep(&steps)
+    {
+        failures.push(format!("the history cannot be written: {reason}"));
+    }
     failures
 }
 
@@ -187,8 +202,13 @@ pub(super) fn message(text: &str) -> Map<String, Value> {
 
 /// Runs the next step of `managed`. A step that goes on or is tried again keeps the time when it started.
 fn step(run: &Run<'_>, meta: &IndexMeta, managed: Managed) -> Result<Outcome, IndexError> {
-    let before = managed.step.clone();
+    let (before, retries) = (managed.step.clone(), managed.consumed_retries);
     let mut outcome = advance(run, meta, managed)?;
+    if let Outcome::Keep(managed) = &mut outcome
+        && managed.consumed_retries > retries
+    {
+        managed.last_retry_time = Some(run.now_ms);
+    }
     if let Outcome::Keep(managed) = &mut outcome
         && let (Some(before), Some(now)) = (before, &mut managed.step)
         && before.name == now.name
@@ -208,6 +228,7 @@ fn begin(managed: &mut Managed, action: &Action, index: usize, now_ms: i64) {
         failed: false,
     });
     managed.consumed_retries = 0;
+    managed.last_retry_time = None;
     managed.snapshot_name = None;
     managed.max_num_segments = None;
     managed.job_kind = None;
@@ -303,10 +324,18 @@ fn advance(run: &Run<'_>, meta: &IndexMeta, mut managed: Managed) -> Result<Outc
         if timed_out(&mut managed, action, now_ms) {
             return Ok(Outcome::Keep(Box::new(managed)));
         }
+        if rests(&managed, &action.retry, now_ms) {
+            return Ok(Outcome::Keep(Box::new(managed)));
+        }
         return act(engine, meta, managed, action, now_ms, api);
     }
     transition::run(run, meta, &policy, &mut managed)?;
     Ok(Outcome::Keep(Box::new(managed)))
+}
+
+/// Whether the action of `managed`, which failed, waits for its next try.
+fn rests(managed: &Managed, retry: &Retry, now_ms: i64) -> bool {
+    retry.waits(managed.consumed_retries, managed.last_retry_time, now_ms)
 }
 
 /// Fails the index's policy when `action` has gone on for longer than its `timeout`. Answers whether it has.
@@ -350,7 +379,15 @@ fn act(
     let user = policy.as_ref().and_then(|policy| policy.user.as_ref());
     match &action.kind {
         ActionKind::Delete => match engine.delete_indices(name) {
-            Ok(_) => return Ok(Outcome::Deleted),
+            Ok(_) => {
+                managed.step = Some(Step {
+                    name: "attempt_delete".to_owned(),
+                    start_time: now_ms,
+                    status: "completed".to_owned(),
+                });
+                managed.info = message(&format!("Successfully deleted index [index={name}]"));
+                return Ok(Outcome::Deleted(Some(Box::new(managed))));
+            }
             // A data stream's newest backing index stays.
             Err(err) if err.kind == ErrorKind::IllegalArgumentException => {
                 managed.step = Some(Step {
@@ -430,12 +467,13 @@ pub(super) const TRANSITION_STEP: &str = "attempt_transition_step";
 
 /// Counts a failed attempt; past the action's `retries` the index's policy fails.
 pub(super) fn count_failure(managed: &mut Managed, retries: u64) {
-    managed.consumed_retries += 1;
-    if managed.consumed_retries > retries {
-        managed.failed = true;
-        if let Some(action) = &mut managed.action {
-            action.failed = true;
-        }
+    if managed.consumed_retries < retries {
+        managed.consumed_retries += 1;
+        return;
+    }
+    managed.failed = true;
+    if let Some(action) = &mut managed.action {
+        action.failed = true;
     }
 }
 
