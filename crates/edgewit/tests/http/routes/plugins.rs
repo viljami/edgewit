@@ -21,6 +21,7 @@ pub const ROUTES: &[(&str, &[&str])] = &[
         &["post"],
     ),
     ("/_plugins/_alerting/monitors/{id}/_execute", &["post"]),
+    ("/_plugins/_alerting/remote/indexes", &["get"]),
     ("/_plugins/_alerting/stats", &["get"]),
     ("/_plugins/_alerting/workflows", &["post"]),
     ("/_plugins/_alerting/workflows/alerts", &["get"]),

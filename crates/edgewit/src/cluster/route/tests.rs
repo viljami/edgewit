@@ -252,6 +252,7 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::monitor_get(Method::GET, "/_plugins/_alerting/monitors/m", Kind::Local)]
 #[case::monitor_run(Method::POST, "/_plugins/_alerting/monitors/m/_execute", Kind::Manager)]
 #[case::monitor_try(Method::POST, "/_plugins/_alerting/monitors/_execute", Kind::Manager)]
+#[case::monitor_indexes(Method::GET, "/_plugins/_alerting/remote/indexes", Kind::Local)]
 #[case::monitor_stats(Method::GET, "/_plugins/_alerting/stats", Kind::Manager)]
 #[case::monitor_acknowledge(
     Method::POST,

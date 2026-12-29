@@ -20,6 +20,7 @@ use tokio::sync::MutexGuard;
 
 mod alert_histories;
 mod alerts;
+mod clusters;
 mod history;
 mod messages;
 mod policies;

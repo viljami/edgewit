@@ -162,13 +162,8 @@ fn a_monitor_stays_on_since_when_it_was_turned_on(
     "A bucket_level_monitor needs a [search] input"
 )]
 #[case::other_api(
-    json!({"inputs": [{"uri": {"path": "_cat/indices"}}]}),
-    "A monitor cannot look at [_cat/indices] in Edgewit: use _cluster/health, _cluster/stats, _cluster/settings, \
-     _nodes/stats"
-)]
-#[case::api_with_params(
-    json!({"inputs": [{"uri": {"path": "_cluster/health", "path_params": "logs"}}]}),
-    "[path_params] of a uri input is not supported by Edgewit"
+    json!({"inputs": [{"uri": {"path": "_cat/nodes"}}]}),
+    "The API could not be determined from the provided URI."
 )]
 #[case::document_monitor_with_a_search(
     json!({"monitor_type": "doc_level_monitor", "triggers": []}),
@@ -192,15 +187,6 @@ fn a_monitor_stays_on_since_when_it_was_turned_on(
 )]
 fn a_monitor_that_cannot_be_used_is_refused(#[case] more: Value, #[case] reason: &str) {
     assert_eq!(parse(&monitor(&more)), Err(Refusal::bad(reason)));
-}
-
-#[rstest]
-#[case::path(json!({"path": "/_nodes/stats/"}), "_nodes/stats")]
-#[case::url(json!({"url": "http://localhost:9200/_cluster/stats"}), "_cluster/stats")]
-#[case::type_alone(json!({"api_type": "CLUSTER_SETTINGS"}), "_cluster/settings")]
-fn an_api_is_found_by(#[case] uri: Value, #[case] expected: &str) {
-    let monitor = parse(&monitor(&json!({"inputs": [{"uri": uri}]}))).unwrap();
-    assert!(matches!(monitor.input, Some(Input::Api { path, .. }) if path == expected));
 }
 
 #[test]

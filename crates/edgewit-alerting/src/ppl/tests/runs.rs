@@ -55,6 +55,7 @@ fn judge_after(
     open: &[Alert],
 ) -> (Vec<Outcome>, Value) {
     let found = Found {
+        cluster: None,
         monitor,
         id: "m1",
         version: 1,

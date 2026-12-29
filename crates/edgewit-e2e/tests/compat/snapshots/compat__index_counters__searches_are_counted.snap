@@ -1,0 +1,80 @@
+---
+source: crates/edgewit-e2e/tests/compat/index_counters.rs
+expression: added
+---
+[
+  {
+    "a search": {
+      "search.fetch_total": 1,
+      "search.query_total": 1
+    }
+  },
+  {
+    "without hits": {
+      "search.fetch_total": 1,
+      "search.query_total": 1
+    }
+  },
+  {
+    "nothing found": {
+      "search.fetch_total": 1,
+      "search.query_total": 1
+    }
+  },
+  {
+    "a count": {
+      "search.fetch_total": 1,
+      "search.query_total": 1
+    }
+  },
+  {
+    "a suggestion": {
+      "search.fetch_total": 1,
+      "search.query_total": 1
+    }
+  },
+  {
+    "a suggestion alone": {
+      "search.fetch_total": 1,
+      "search.suggest_total": 1
+    }
+  },
+  {
+    "two at once": {
+      "search.fetch_total": 2,
+      "search.query_total": 2
+    }
+  },
+  {
+    "a scroll": {
+      "search.fetch_total": 1,
+      "search.open_contexts": 1,
+      "search.query_total": 1,
+      "search.scroll_current": 1
+    },
+    "its end": {
+      "search.open_contexts": -1,
+      "search.scroll_current": -1,
+      "search.scroll_total": 1
+    },
+    "its next page": {
+      "search.fetch_total": 1,
+      "search.query_total": 1
+    }
+  },
+  {
+    "a point in time": {
+      "search.open_contexts": 1,
+      "search.point_in_time_current": 1
+    },
+    "a search in it": {
+      "search.fetch_total": 1,
+      "search.query_total": 1
+    },
+    "its end": {
+      "search.open_contexts": -1,
+      "search.point_in_time_current": -1,
+      "search.point_in_time_total": 1
+    }
+  }
+]

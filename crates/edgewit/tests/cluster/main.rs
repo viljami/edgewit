@@ -17,6 +17,7 @@ mod busy;
 mod by_query;
 mod ccr;
 mod central;
+mod cluster_metrics;
 mod collapsed;
 mod conditions;
 mod containers;
@@ -45,6 +46,7 @@ mod hybrid;
 mod import;
 mod inactive;
 mod index_blocks;
+mod index_counters;
 mod ip2geo;
 mod ism_actions;
 mod joined;
@@ -181,7 +183,7 @@ impl Cluster {
         let name = dir
             .path()
             .file_name()
-            .map(|name| name.to_string_lossy().replace('.', "-"))
+            .map(|name| name.to_string_lossy().replace('.', ""))
             .expect("a temp dir name");
         let mut nodes: Vec<Node> = ["n1", "n2", "n3", "c1"]
             .into_iter()
