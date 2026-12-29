@@ -45,7 +45,7 @@ curl 'localhost:9200/_plugins/_ppl' -H 'Content-Type: application/json' -d '{
 }'
 ```
 
-[31 commands](../ppl/) filter, order, group and change the rows, read fields out of log lines (25.11.0), add totals (25.11.0) and join indices (25.11.0).
+[Its commands](../ppl/) filter, order, group and change the rows, read fields out of log lines (25.11.0), add totals (25.11.0) and join indices (25.11.0).
 
 ## Functions
 

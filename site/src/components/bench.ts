@@ -66,6 +66,15 @@ export const GROUPS: { name: string; searches: string[] }[] = [
 /** How many times faster Edgewit is than OpenSearch at p50: above 1 Edgewit wins, below 1 OpenSearch does. */
 export const speedup = (s: Search) => s.opensearch_p50 / s.edgewit_p50;
 
+/** How many times faster Edgewit is than Quickwit at p50; null for a search Quickwit has no time for. */
+const speedupOverQuickwit = (s: Search) => (s.quickwit_p50 === null ? null : s.quickwit_p50 / s.edgewit_p50);
+
+/** Searches whose OpenSearch time changed more than threefold between the rounds, with its fastest and slowest one. */
+export const unsteady = latest.searches
+	.filter((s) => s.opensearch_rounds.length > 1)
+	.map((s) => ({ search: s.search, min: Math.min(...s.opensearch_rounds), max: Math.max(...s.opensearch_rounds) }))
+	.filter(({ min, max }) => max > 3 * min);
+
 const geomean = (values: number[]) => Math.exp(values.reduce((sum, v) => sum + Math.log(v), 0) / values.length);
 
 /** "3.1× faster" / "1.8× slower" / "about even", from the Edgewit side. */
@@ -86,6 +95,13 @@ export function groupRows(group: (typeof GROUPS)[number]) {
 		.map((s) => ({ ...s, ratio: speedup(s) }));
 }
 
+/** How many ratios count as faster, about even (within 10%) and slower. */
+function tally(values: number[]) {
+	const faster = values.filter((r) => r >= 1.1).length;
+	const slower = values.filter((r) => r <= 1 / 1.1).length;
+	return { faster, slower, even: values.length - faster - slower };
+}
+
 const ratios = latest.searches.map(speedup);
 const load = (clients: number, server: string) =>
 	latest.load.find((row) => row.clients === clients && row.server === server);
@@ -96,12 +112,17 @@ const memoryRow = (server: string) => memory.rows.find((row) => row.server === s
 /** The aggregate numbers the release post quotes. */
 export const summary = {
 	searches: latest.searches.length,
-	edgewitFaster: ratios.filter((r) => r >= 1.1).length,
-	aboutEven: ratios.filter((r) => r < 1.1 && r > 1 / 1.1).length,
-	opensearchFaster: ratios.filter((r) => r <= 1 / 1.1).length,
+	edgewitFaster: tally(ratios).faster,
+	aboutEven: tally(ratios).even,
+	opensearchFaster: tally(ratios).slower,
 	/** Geometric mean of the per-search ratios: the fair average of "times faster". */
 	geomeanVsOpenSearch: geomean(ratios),
-	allTotalsAgree: latest.searches.every((s) => s.totals_agree !== false),
+	/** Faster, about even and slower than Quickwit. */
+	quickwit: tally(latest.searches.map(speedupOverQuickwit).filter((r) => r !== null)),
+	openSearchTotalsAgree: latest.searches.every((s) => s.opensearch_total_agrees !== false),
+	/** Searches for which only Quickwit's total differs. */
+	quickwitTotalsDiffer: latest.searches.filter((s) => s.totals_agree === false && s.opensearch_total_agrees).length,
+	errors: latest.load.reduce((sum, row) => sum + (row.errors ?? 0), 0),
 	maxClients,
 	edgewitRps: load(maxClients, 'edgewit')?.requests_per_s ?? null,
 	opensearchRps: load(maxClients, 'opensearch')?.requests_per_s ?? null,
@@ -130,3 +151,9 @@ export const times = (ratio: number) => (ratio >= 1 ? `${ratio.toFixed(1)}× fas
 
 export const fmt = (value: number | null, digits = 1) => (value === null ? 'n/a' : value.toFixed(digits));
 export const int = (value: number | null) => (value === null ? 'n/a' : Math.round(value).toLocaleString('en-US'));
+
+/** "29 December 2026" for "2026-12-29". */
+export const longDate = (iso: string | null) =>
+	iso === null
+		? 'n/a'
+		: new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

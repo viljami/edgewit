@@ -1,47 +1,47 @@
 ---
-// The mixed-load table of the latest run: every search round-robin, at each client count.
-import { latest } from './bench';
+// The mixed load of the latest run, every search round-robin, at each client count: one table for the searches a
+// second and one for the time they take, so that both fit beside the sidebar.
+import { latest, ms, summary } from './bench';
 
-const clients = [...new Set(latest.load.map((row) => row.clients))];
-const row = (n: number, server: string) => latest.load.find((r) => r.clients === n && r.server === server);
+const SERVERS = [
+	{ name: 'Edgewit', key: 'edgewit' },
+	{ name: 'OpenSearch', key: 'opensearch' },
+	{ name: 'Quickwit', key: 'quickwit' },
+];
+type Row = (typeof latest.load)[number];
+const tables: { title: string; cell: (row: Row) => string }[] = [
+	{ title: 'Searches answered each second', cell: (row) => `${row.requests_per_s}` },
+	{ title: 'Time for one search, p50 / p99 in ms', cell: (row) => `${ms(row.p50_ms)} / ${ms(row.p99_ms)}` },
+];
+const find = (clients: number, server: string) =>
+	latest.load.find((row) => row.clients === clients && row.server === server);
 ---
 
-<table class="bench-table">
-	<thead>
-		<tr>
-			<th class="num">clients</th>
-			<th class="num">Edgewit requests/s</th>
-			<th class="num">OpenSearch requests/s</th>
-			<th class="num">Quickwit requests/s</th>
-			<th class="num">Edgewit p50 / p99 ms</th>
-			<th class="num">OpenSearch p50 / p99 ms</th>
-			<th class="num">Quickwit p50 / p99 ms</th>
-			<th class="num">errors</th>
-		</tr>
-	</thead>
-	<tbody>
-		{
-			clients.map((n) => {
-				const e = row(n, 'edgewit');
-				const o = row(n, 'opensearch');
-				const q = row(n, 'quickwit');
-				return (
+{
+	tables.map(({ title, cell }) => (
+		<div class="bench-scroll">
+			<table class="bench-table">
+				<caption>{title}</caption>
+				<thead>
 					<tr>
-						<td class="num">{n}</td>
-						<td class="num">{e?.requests_per_s}</td>
-						<td class="num">{o?.requests_per_s}</td>
-						<td class="num">{q?.requests_per_s ?? 'n/a'}</td>
-						<td class="num">
-							{e?.p50_ms} / {e?.p99_ms}
-						</td>
-						<td class="num">
-							{o?.p50_ms} / {o?.p99_ms}
-						</td>
-						<td class="num">{q ? `${q.p50_ms} / ${q.p99_ms}` : 'n/a'}</td>
-						<td class="num">{(e?.errors ?? 0) + (o?.errors ?? 0) + (q?.errors ?? 0)}</td>
+						<th class="num">Clients</th>
+						{SERVERS.map(({ name }) => (
+							<th class="num">{name}</th>
+						))}
 					</tr>
-				);
-			})
-		}
-	</tbody>
-</table>
+				</thead>
+				<tbody>
+					{summary.loadClients.map((clients) => (
+						<tr>
+							<td class="num">{clients}</td>
+							{SERVERS.map(({ key }) => {
+								const row = find(clients, key);
+								return <td class="num">{row ? cell(row) : 'n/a'}</td>;
+							})}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	))
+}

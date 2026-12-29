@@ -14,7 +14,13 @@
 				"opensearch_p90": 4.21,
 				"quickwit_p50": 11.24,
 				"quickwit_p90": 12.15,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					3.49,
+					2.98,
+					2.87
+				]
 			},
 			{
 				"search": "term",
@@ -24,7 +30,13 @@
 				"opensearch_p90": 5.14,
 				"quickwit_p50": 12.75,
 				"quickwit_p90": 14.71,
-				"totals_agree": false
+				"totals_agree": false,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					3.35,
+					2.78,
+					3.16
+				]
 			},
 			{
 				"search": "multi-term-filter",
@@ -34,7 +46,13 @@
 				"opensearch_p90": 5.45,
 				"quickwit_p50": 13.24,
 				"quickwit_p90": 15.5,
-				"totals_agree": false
+				"totals_agree": false,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					5.33,
+					3.74,
+					4
+				]
 			},
 			{
 				"search": "range",
@@ -44,7 +62,13 @@
 				"opensearch_p90": 3.85,
 				"quickwit_p50": 24.53,
 				"quickwit_p90": 30.07,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					4.53,
+					3.09,
+					3.38
+				]
 			},
 			{
 				"search": "200s-in-range",
@@ -54,7 +78,13 @@
 				"opensearch_p90": 6.04,
 				"quickwit_p50": 35.98,
 				"quickwit_p90": 45.13,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					5.19,
+					3.75,
+					4.28
+				]
 			},
 			{
 				"search": "400s-in-range",
@@ -64,7 +94,13 @@
 				"opensearch_p90": 5.54,
 				"quickwit_p50": 12.08,
 				"quickwit_p90": 13.79,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					3.47,
+					2.86,
+					3.07
+				]
 			},
 			{
 				"search": "hourly-agg",
@@ -74,7 +110,13 @@
 				"opensearch_p90": 10.59,
 				"quickwit_p50": 32.97,
 				"quickwit_p90": 46.07,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					8.12,
+					4.16,
+					4.97
+				]
 			},
 			{
 				"search": "hourly-agg-with-filter-and-metrics",
@@ -84,7 +126,13 @@
 				"opensearch_p90": 151.41,
 				"quickwit_p50": 83.98,
 				"quickwit_p90": 119.2,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					121.11,
+					121.71,
+					109.51
+				]
 			},
 			{
 				"search": "status-terms-agg",
@@ -94,7 +142,13 @@
 				"opensearch_p90": 49.1,
 				"quickwit_p50": 21.25,
 				"quickwit_p90": 31.47,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					51.96,
+					43.69,
+					46.51
+				]
 			},
 			{
 				"search": "desc-sort-size",
@@ -104,7 +158,13 @@
 				"opensearch_p90": 4.6,
 				"quickwit_p50": 23.94,
 				"quickwit_p90": 29.03,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					4.19,
+					3.63,
+					3.16
+				]
 			},
 			{
 				"search": "asc-sort-size",
@@ -114,7 +174,13 @@
 				"opensearch_p90": 2.51,
 				"quickwit_p50": 29.35,
 				"quickwit_p90": 36.27,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					2.68,
+					2.19,
+					2.25
+				]
 			},
 			{
 				"search": "range-size",
@@ -124,7 +190,13 @@
 				"opensearch_p90": 2.96,
 				"quickwit_p50": 12.19,
 				"quickwit_p90": 13.93,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					2.84,
+					2.52,
+					2.46
+				]
 			},
 			{
 				"search": "desc-sort-timestamp",
@@ -134,7 +206,13 @@
 				"opensearch_p90": 36.95,
 				"quickwit_p50": 20.92,
 				"quickwit_p90": 24.73,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					27.33,
+					40.36,
+					5.43
+				]
 			},
 			{
 				"search": "asc-sort-timestamp",
@@ -144,7 +222,13 @@
 				"opensearch_p90": 14.79,
 				"quickwit_p50": 22.68,
 				"quickwit_p90": 26.05,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					15.2,
+					14.07,
+					8.07
+				]
 			},
 			{
 				"search": "match-request",
@@ -154,7 +238,13 @@
 				"opensearch_p90": 2.7,
 				"quickwit_p50": 15.2,
 				"quickwit_p90": 16.78,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					2.87,
+					2.38,
+					2.34
+				]
 			},
 			{
 				"search": "match-request-and",
@@ -164,7 +254,13 @@
 				"opensearch_p90": 16.42,
 				"quickwit_p50": 17.88,
 				"quickwit_p90": 29.49,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					17.39,
+					13.49,
+					12.85
+				]
 			},
 			{
 				"search": "match-phrase-request",
@@ -174,7 +270,13 @@
 				"opensearch_p90": 42.09,
 				"quickwit_p50": 20.79,
 				"quickwit_p90": 25.72,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					46.71,
+					39.22,
+					37.04
+				]
 			},
 			{
 				"search": "multi-match-request",
@@ -184,7 +286,13 @@
 				"opensearch_p90": 3.58,
 				"quickwit_p50": 16.06,
 				"quickwit_p90": 18.62,
-				"totals_agree": false
+				"totals_agree": false,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					3.22,
+					3.07,
+					2.72
+				]
 			},
 			{
 				"search": "prefix-request",
@@ -194,7 +302,13 @@
 				"opensearch_p90": 3.16,
 				"quickwit_p50": 18.34,
 				"quickwit_p90": 22.14,
-				"totals_agree": false
+				"totals_agree": false,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					2.81,
+					2.59,
+					2.53
+				]
 			},
 			{
 				"search": "wildcard-request-raw",
@@ -204,7 +318,13 @@
 				"opensearch_p90": 12.28,
 				"quickwit_p50": 35.12,
 				"quickwit_p90": 40.78,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					13.26,
+					9.21,
+					9.78
+				]
 			},
 			{
 				"search": "match-with-sort",
@@ -214,7 +334,13 @@
 				"opensearch_p90": 33.1,
 				"quickwit_p50": 26.84,
 				"quickwit_p90": 37.12,
-				"totals_agree": true
+				"totals_agree": true,
+				"opensearch_total_agrees": true,
+				"opensearch_rounds": [
+					24.03,
+					36.91,
+					2.58
+				]
 			}
 		],
 		"load": [
@@ -335,7 +461,9 @@
 				"opensearch_p90": 1.88,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "term",
@@ -345,7 +473,9 @@
 				"opensearch_p90": 2.06,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "multi-term-filter",
@@ -355,7 +485,9 @@
 				"opensearch_p90": 2.69,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "range",
@@ -365,7 +497,9 @@
 				"opensearch_p90": 2.21,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "200s-in-range",
@@ -375,7 +509,9 @@
 				"opensearch_p90": 3.53,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "400s-in-range",
@@ -385,7 +521,9 @@
 				"opensearch_p90": 2.43,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "hourly-agg",
@@ -395,7 +533,9 @@
 				"opensearch_p90": 3.55,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "hourly-agg-with-filter-and-metrics",
@@ -405,7 +545,9 @@
 				"opensearch_p90": 107.07,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "status-terms-agg",
@@ -415,7 +557,9 @@
 				"opensearch_p90": 45.19,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "desc-sort-size",
@@ -425,7 +569,9 @@
 				"opensearch_p90": 2.61,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "asc-sort-size",
@@ -435,7 +581,9 @@
 				"opensearch_p90": 2.26,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "range-size",
@@ -445,7 +593,9 @@
 				"opensearch_p90": 2.6,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "desc-sort-timestamp",
@@ -455,7 +605,9 @@
 				"opensearch_p90": 19.18,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "asc-sort-timestamp",
@@ -465,7 +617,9 @@
 				"opensearch_p90": 11.65,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "match-request",
@@ -475,7 +629,9 @@
 				"opensearch_p90": 2.75,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "match-request-and",
@@ -485,7 +641,9 @@
 				"opensearch_p90": 13.22,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "match-phrase-request",
@@ -495,7 +653,9 @@
 				"opensearch_p90": 35.22,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "multi-match-request",
@@ -505,7 +665,9 @@
 				"opensearch_p90": 2.6,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "prefix-request",
@@ -515,7 +677,9 @@
 				"opensearch_p90": 2.26,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "wildcard-request-raw",
@@ -525,7 +689,9 @@
 				"opensearch_p90": 8.34,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			},
 			{
 				"search": "match-with-sort",
@@ -535,7 +701,9 @@
 				"opensearch_p90": 17.34,
 				"quickwit_p50": null,
 				"quickwit_p90": null,
-				"totals_agree": null
+				"totals_agree": null,
+				"opensearch_total_agrees": null,
+				"opensearch_rounds": []
 			}
 		],
 		"load": [],

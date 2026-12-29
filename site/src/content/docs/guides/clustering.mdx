@@ -311,7 +311,7 @@ curl -X PUT 'localhost:9200/_cluster/settings' -H 'content-type: application/jso
                       "cluster.routing.allocation.node_concurrent_recoveries": 4}}'
 ```
 
-`GET /_recovery` shows how much of each shard has come. The primary reads a shard into memory to send it, so with little memory keep the number low.
+`GET /_recovery` shows how much of each shard has come.
 
 ### Spread the primaries
 

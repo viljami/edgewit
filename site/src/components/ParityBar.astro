@@ -10,8 +10,9 @@ import { opensearch, overall, served, specUrl, total } from './parity';
 		<div class="parity-bar" aria-hidden="true"><span style={`width: ${overall}%`}></span></div>
 		<p>
 			Edgewit answers {served} of the {total} requests in OpenSearch {opensearch}'s{' '}
-			<a href={specUrl}>official specification</a>. The number is measured again for every change to the
-			server. <a href="reference/compatibility/#api-parity">See each area</a>.
+			<a href={specUrl}>official specification</a>. It is measured again for every change to the server. Not every
+			option of each is there: see <a href="reference/compatibility/#api-parity">each area</a> and{' '}
+			<a href="reference/compatibility/#not-supported-yet">what is missing</a>.
 		</p>
 	</div>
 </section>

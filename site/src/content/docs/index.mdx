@@ -11,12 +11,6 @@ hero:
     - text: Quick start
       link: getting-started/quick-start/
       variant: minimal
-    - text: OpenSearch Dashboards
-      link: blog/opensearch-dashboards-on-edgewit/
-      variant: minimal
-    - text: Grafana
-      link: blog/grafana-on-edgewit/
-      variant: minimal
     - text: GitHub
       link: https://github.com/viljami/edgewit
       icon: external
@@ -24,56 +18,59 @@ hero:
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import BenchFacts from '../../components/BenchFacts.astro';
 import ParityBar from '../../components/ParityBar.astro';
-import { summary, fmt, int } from '../../components/bench';
+import { summary, int } from '../../components/bench';
 
 <ParityBar />
 
-<CardGrid stagger>
+<CardGrid>
 	<Card title="Works with your tools" icon="puzzle">
-		Edgewit speaks OpenSearch's REST API, so dashboards, log shippers and client libraries made for OpenSearch
-		connect to it unchanged. CI runs the Python and JavaScript clients and Fluent Bit against every build.
-	</Card>
-	<Card title="OpenSearch Dashboards" icon="magnifier">
-		Explore data, build charts and save dashboards; Dashboards keeps its saved objects in Edgewit too. See the
-		[Dashboards guide](guides/clients/#opensearch-dashboards).
-	</Card>
-	<Card title="Grafana" icon="analytics">
-		Point Grafana's OpenSearch data source at Edgewit for dashboards, Explore and alert rules. See the
-		[Grafana guide](guides/clients/#grafana).
-	</Card>
-	<Card title="Small" icon="laptop">
-		One program for PCs and ARM boards. With {int(summary.docs)} log lines loaded it used
-		{int(summary.edgewitRss)} MiB of memory; OpenSearch used {int(summary.opensearchRss)} MiB.
-	</Card>
-	<Card title="Exact counts" icon="list-format">
-		A count per host or per status covers every document, on any number of shards. OpenSearch adds up each shard's
-		top terms and can miss some.
+		[OpenSearch Dashboards](guides/clients/#opensearch-dashboards), [Grafana](guides/clients/#grafana), log shippers
+		and client libraries made for OpenSearch connect to Edgewit. CI tests both dashboards, Fluent Bit and the Python and
+		JavaScript clients.
 	</Card>
 	<Card title="Keeps your data safe" icon="approve-check">
-		A write is on disk before Edgewit confirms it. CI kills a loaded server 20 times in a row and checks that every
-		confirmed document is still there.
+		A write is [on disk](reference/durability/) before Edgewit confirms it. CI kills a loaded server 20 times in a row
+		and checks that every confirmed document is still there.
 	</Card>
-	<Card title="Users and roles" icon="padlock">
-		Security is on from the first start. Give each person and service its own login and permissions. See
-		[Users and roles](guides/users-and-roles/).
+	<Card title="Finds and counts" icon="magnifier">
+		Full text with OpenSearch's 35 language analyzers, [SQL and PPL](guides/sql/), and [search by meaning](guides/semantic-search/). A count per
+		host or per status is [exact](reference/compatibility/#exact-counts), on any number of shards.
 	</Card>
-	<Card title="Fast" icon="rocket">
-		Faster than OpenSearch on {summary.edgewitFaster} of {summary.searches} benchmark searches. See the
-		[benchmarks](reference/benchmarks/).
+	<Card title="Warns you in time" icon="warning">
+		[Monitors](guides/alerting/) search on a schedule and send a message to Slack, Teams, email or a webhook.
+		[Detectors](guides/anomaly-detection/) learn what is usual and say what is not.
+	</Card>
+	<Card title="Secure from the first start" icon="padlock">
+		Every request signs in. Give each person and service [its own login and permissions](guides/users-and-roles/), and
+		[encrypt the disk](guides/encryption/) of a device that could be stolen.
+	</Card>
+	<Card title="Grows past one machine" icon="random">
+		Several nodes form a [cluster](guides/clustering/) that goes on when one of them fails.
+		[Backups](guides/backups/) go to a folder, Amazon S3, Azure or Google Cloud.
 	</Card>
 </CardGrid>
+
+## Small and fast
+
+Edgewit and OpenSearch, each on one node with 2 CPUs and 2 GiB of memory, with the same {int(summary.docs)} log lines:
+
+<BenchFacts />
+
+Of {summary.searches} searches, Edgewit answered {summary.edgewitFaster} faster than OpenSearch, {summary.aboutEven} about
+as fast and {summary.opensearchFaster} slower. The [benchmarks page](reference/benchmarks/) has every search, the method,
+Quickwit's numbers, and what this does not show.
 
 ## Start here
 
 <CardGrid>
-	<LinkCard title="Why Edgewit" description="What Edgewit is for, and where it fits." href="getting-started/introduction/" />
 	<LinkCard title="Quick start" description="Run Edgewit, create an index, load documents and search, in six steps." href="getting-started/quick-start/" />
-	<LinkCard title="OpenSearch Dashboards" description="Run OpenSearch Dashboards on Edgewit: Discover, visualizations and dashboards." href="guides/clients/#opensearch-dashboards" />
-	<LinkCard title="Grafana" description="Point Grafana's OpenSearch data source at Edgewit and build dashboards." href="guides/clients/#grafana" />
+	<LinkCard title="Can you adopt Edgewit?" description="Already on OpenSearch? What Edgewit can take over today, and what it cannot." href="getting-started/adopting/" />
+	<LinkCard title="OpenSearch compatibility" description="What Edgewit answers, where it differs on purpose, and what is missing." href="reference/compatibility/" />
+	<LinkCard title="Streaming data in" description="Send logs and readings so that each one arrives once." href="guides/ingestion/" />
 	<LinkCard title="Configuration" description="Settings, environment variables and defaults." href="guides/configuration/" />
 	<LinkCard title="API reference" description="Generated from the server's own routes." href="api/" />
-	<LinkCard title="Developer deep dive" description="How Edgewit works under the hood: APIs, storage, compatibility and limits." href="reference/deep-dive/" />
 	<LinkCard title="Releases" description="What each version brought, from 2.0 to today." href="project/releases/" />
 	<LinkCard title="Roadmap" description="What comes next, and where we want your input." href="project/roadmap/" />
 </CardGrid>

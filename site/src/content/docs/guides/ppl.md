@@ -1,6 +1,6 @@
 ---
 title: PPL commands
-description: The 39 commands of OpenSearch's Piped Processing Language that Edgewit runs, with what each does to the rows. Read fields out of log lines, chart them over time, add totals, take lists apart, join two indices.
+description: The commands of OpenSearch's Piped Processing Language that Edgewit runs, with what each does to the rows. Read fields out of log lines, chart them over time, add totals, take lists apart, join two indices.
 ---
 
 A PPL query starts with `source=` and an index. Each `|` hands the rows to the next command:

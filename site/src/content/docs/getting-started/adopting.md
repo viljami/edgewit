@@ -17,7 +17,7 @@ Edgewit beside OpenSearch, not instead of it.
 | Alerts from logs | Yes | [Monitors](../../guides/alerting/) with OpenSearch's API over searches, buckets (10.0.0) and single documents, alone or together (23.5.0), and PPL queries (30.2.0) |
 | Security analytics | With rules you bring | [Detectors](../../guides/security-analytics/) hold new documents against Sigma rules (25.10.0). Correlation rules say which findings belong together. No rules come with it, and no threat intelligence |
 | Vector or semantic search | For thousands to some hundred thousand vectors on a shard | [Vector search](../../guides/vector-search/) is exact and needs no memory of its own (12.1.0). The vectors come from a [model](../../guides/semantic-search/), also [inside Edgewit](../../guides/models-inside-edgewit/) (22.7.0), or you bring them. For millions, use OpenSearch |
-| Hundreds of nodes, or petabytes | No | Use OpenSearch |
+| Many terabytes in one cluster, or hundreds of nodes | Not tested | We [have not measured](../../reference/benchmarks/#how-much-data) Edgewit at that size. OpenSearch [runs there today](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/petabyte-scale.html) |
 
 The [compatibility page](../../reference/compatibility/#not-supported-yet) lists the missing features, and its [table of
 the API](../../reference/compatibility/#api-parity) every request that Edgewit does not answer.

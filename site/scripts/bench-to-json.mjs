@@ -55,6 +55,19 @@ function number(value) {
 	return digits === '' ? null : Number(digits);
 }
 
+/** Whether Edgewit and OpenSearch gave the same total: the cell is "yes", or names each server's own. */
+function agrees(cell) {
+	if (cell === undefined) return null;
+	const total = (server) => cell.match(new RegExp(`${server}: ([^,]+)`))?.[1];
+	return cell === 'yes' || (total('edgewit') !== undefined && total('edgewit') === total('opensearch'));
+}
+
+/** OpenSearch's p50 of each search in each round, from the "Each round" section, when the run had several. */
+function roundsOf(markdown) {
+	const rows = tablesUnder(markdown, 'Each round').find((table) => table[0]?.search !== undefined) ?? [];
+	return Object.fromEntries(rows.map((row) => [row.search, row.opensearch.split('/').map(number)]));
+}
+
 function parse(path) {
 	const markdown = readFileSync(join(repoDir, path), 'utf8');
 	const title = markdown.match(/^# (.+)$/m)?.[1] ?? path;
@@ -62,6 +75,7 @@ function parse(path) {
 	// Edgewit's version, when the file names it ("Edgewit 2.0.0-alpha.34", "Edgewit at c6c57fa (2.0.0-alpha.37)").
 	const version =
 		markdown.match(/Edgewit (?:at \w+ \()?(\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?)/)?.[1] ?? null;
+	const rounds = roundsOf(markdown);
 	const searches = (tablesUnder(markdown, 'Search latency')[0] ?? []).map((row) => ({
 		search: row.search,
 		edgewit_p50: number(row['edgewit p50']),
@@ -71,6 +85,8 @@ function parse(path) {
 		quickwit_p50: number(row['quickwit p50']),
 		quickwit_p90: number(row['quickwit p90']),
 		totals_agree: row['hits.total agree'] === undefined ? null : row['hits.total agree'] === 'yes',
+		opensearch_total_agrees: agrees(row['hits.total agree']),
+		opensearch_rounds: rounds[row.search] ?? [],
 	}));
 	const load = (tablesUnder(markdown, 'Mixed load')[0] ?? []).map((row) => ({
 		clients: number(row.clients),
