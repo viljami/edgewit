@@ -66,6 +66,7 @@ mod pending;
 mod pipelines;
 mod pressure;
 mod reads;
+mod recovery_limits;
 mod refresh_failures;
 mod remote;
 mod remote_store;

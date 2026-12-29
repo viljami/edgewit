@@ -277,3 +277,51 @@ async fn a_snapshot_ends_when_the_node_that_takes_it_leaves() {
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_node_changes_a_read_only_repository() {
+    let cluster = Cluster::start_with(|dir| {
+        vec![(
+            "EDGEWIT_PATH__REPO".to_owned(),
+            dir.join("repo").to_string_lossy().into_owned(),
+        )]
+    })
+    .await;
+    cluster.logs(REPLICATED).await;
+    let register = |read_only: bool| {
+        format!(r#"{{"type":"fs","settings":{{"location":"b","readonly":{read_only}}}}}"#)
+    };
+    let (writable, read_only) = (register(false), register(true));
+    let path = "/_snapshot/backups";
+    ok(&cluster, 1, Method::PUT, path, Some(&writable)).await;
+    let first = "/_snapshot/backups/first?wait_for_completion=true";
+    ok(&cluster, 1, Method::PUT, first, None).await;
+    ok(&cluster, 2, Method::PUT, path, Some(&read_only)).await;
+    for at in 0..4 {
+        cluster
+            .wait(at, path, |shown| {
+                shown["backups"]["settings"]["readonly"] == "true"
+            })
+            .await;
+        let second = "/_snapshot/backups/second?wait_for_completion=true";
+        let refused = [
+            (
+                Method::PUT,
+                second,
+                "cannot create snapshot in a readonly repository",
+            ),
+            (
+                Method::DELETE,
+                "/_snapshot/backups/first",
+                "cannot delete snapshot from a readonly repository",
+            ),
+        ];
+        for (method, path, why) in refused {
+            let (status, answer) = cluster.call(at, method, path, None).await;
+            assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+            assert_eq!(answer["error"]["reason"], format!("[backups] {why}"));
+        }
+    }
+    let listed = ok(&cluster, 3, Method::GET, "/_snapshot/backups/_all", None).await;
+    assert_eq!(listed["snapshots"].as_array().map(Vec::len), Some(1));
+}

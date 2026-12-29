@@ -199,6 +199,16 @@ fn a_node_that_keeps_nothing_forgets_what_it_had() {
     assert_eq!(items.counts(), (1, 2));
 }
 
+#[test]
+fn a_node_without_room_keeps_nothing() {
+    let items = Items::new(None);
+    shelf::set_limit(10);
+    let body = json!({"size": 0});
+    items.search(&body, None);
+    items.search(&body, None);
+    assert_eq!(items.counts(), (0, 2));
+}
+
 /// A query that the cluster's settings refuse now has no answer, though it had one before.
 #[test]
 fn a_limit_of_the_node_is_a_part_of_the_question() {

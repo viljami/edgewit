@@ -190,6 +190,8 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_reindex/{task_id}/_rethrottle", &["post"]),
     ("/_remote/info", &["get"]),
     ("/_remotestore/_restore", &["post"]),
+    ("/_remotestore/metadata/{index}", &["get"]),
+    ("/_remotestore/metadata/{index}/{shard}", &["get"]),
     ("/_remotestore/stats/{index}", &["get"]),
     ("/_remotestore/stats/{index}/{shard}", &["get"]),
     ("/_render/template", &["get", "post"]),

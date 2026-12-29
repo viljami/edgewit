@@ -239,23 +239,3 @@ async fn a_node_takes_a_thousand_shard_copies_unless_told_otherwise(server: AppS
         )
     );
 }
-
-#[rstest]
-#[tokio::test]
-async fn the_recovery_rate_is_refused_but_can_be_removed(server: AppServer) {
-    let rate = |value: Value| json!({"persistent": {"indices.recovery.max_bytes_per_sec": value}});
-    let (status, kind, reason) =
-        send(&server, "PUT", "/_cluster/settings", &rate(json!("100mb"))).await;
-    assert_eq!((status, kind.as_str()), (400, "settings_exception"));
-    assert_eq!(
-        reason,
-        "persistent setting [indices.recovery.max_bytes_per_sec], not supported: a shard's writes wait while its last \
-         changes are copied to another node, so a slower copy would make them wait longer"
-    );
-    assert_eq!(
-        send(&server, "PUT", "/_cluster/settings", &rate(Value::Null))
-            .await
-            .0,
-        200
-    );
-}

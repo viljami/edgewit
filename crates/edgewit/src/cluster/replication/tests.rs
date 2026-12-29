@@ -30,6 +30,8 @@ fn a_replica_takes_writes_only_from_the_current_primary(
         records: Vec::new(),
         next_seq_no: None,
         repair: None,
+        waits: false,
+        again: false,
     };
 
     assert_eq!(is_current(&copies, &message, local), taken);
