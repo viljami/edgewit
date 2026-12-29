@@ -1,9 +1,8 @@
 //! `POST /{index}/_update_by_query`: writes every document a query matches again with its current source, so it is
-//! indexed with the index's mappings as they are now. Scripts are refused: Edgewit has no scripting language.
+//! indexed with the index's mappings as they are now, after its ingest pipelines. Scripts are refused: Edgewit has no scripting language.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-by-query/>
 
 use axum::{
-    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
@@ -12,11 +11,12 @@ use axum::{
 use edgewit_core::delete_by_query::Rewrite;
 
 use crate::{
-    security::{Caller, restrictions::Reader},
+    delete_by_query::{by_query, reader},
+    ingest::Ingest,
     state::AppState,
 };
 
-/// Handles `POST /{index}/_update_by_query`, with the parameters of `_delete_by_query`.
+/// Handles `POST /{index}/_update_by_query`, with the parameters of `_delete_by_query` and `pipeline`.
 ///
 /// # Errors
 ///
@@ -30,7 +30,7 @@ use crate::{
 )]
 pub async fn post(
     State(state): State<AppState>,
-    caller: Option<Extension<Caller>>,
+    ingest: Ingest,
     Path(index): Path<String>,
     uri: Uri,
     headers: axum::http::HeaderMap,
@@ -38,6 +38,6 @@ pub async fn post(
     body: Bytes,
 ) -> Result<Response, Response> {
     let request = (&uri, &headers);
-    let state = (state, Reader::new(caller.as_deref()));
-    crate::delete_by_query::by_query(state, index, request, &query, body, Rewrite::Update).await
+    let state = (state, reader(&ingest), ingest);
+    by_query(state, index, request, &query, body, Rewrite::Update).await
 }

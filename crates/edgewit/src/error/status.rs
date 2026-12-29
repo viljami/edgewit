@@ -89,6 +89,7 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::DocumentSourceMissingException => StatusCode::BAD_REQUEST,
         ErrorKind::VersionConflictEngineException
         | ErrorKind::SnapshotInUseDeletionException
+        | ErrorKind::ConcurrentSnapshotExecutionException
         | ErrorKind::UnsupportedWeightedRoutingStateException => StatusCode::CONFLICT,
         ErrorKind::RejectedExecutionException | ErrorKind::CircuitBreakingException => {
             StatusCode::TOO_MANY_REQUESTS
@@ -98,16 +99,21 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::IndexManagementForbidden
         | ErrorKind::PreferenceBasedSearchNotAllowedException => StatusCode::FORBIDDEN,
         ErrorKind::SearchPhaseExecutionException => of_search(error),
-        // A block's status is the first part of its description, as OpenSearch reports it.
-        ErrorKind::ClusterBlockException if error.reason.contains("[FORBIDDEN/") => {
-            StatusCode::FORBIDDEN
+        ErrorKind::ClusterBlockException => of_block(&error.reason),
+        ErrorKind::UnavailableShardsException | ErrorKind::TooManyBucketsException => {
+            StatusCode::SERVICE_UNAVAILABLE
         }
-        ErrorKind::ClusterBlockException if error.reason.contains("[TOO_MANY_REQUESTS/") => {
-            StatusCode::TOO_MANY_REQUESTS
-        }
-        ErrorKind::ClusterBlockException
-        | ErrorKind::UnavailableShardsException
-        | ErrorKind::TooManyBucketsException => StatusCode::SERVICE_UNAVAILABLE,
+    }
+}
+
+/// The status of a block, the first part of its description, as OpenSearch reports it.
+fn of_block(reason: &str) -> StatusCode {
+    if reason.contains("[FORBIDDEN/") {
+        StatusCode::FORBIDDEN
+    } else if reason.contains("[TOO_MANY_REQUESTS/") {
+        StatusCode::TOO_MANY_REQUESTS
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
     }
 }
 

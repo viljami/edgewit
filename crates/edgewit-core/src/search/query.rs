@@ -206,7 +206,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "wildcard" => super::term_pattern::parse(super::term_pattern::Kind::Wildcard, body),
         "fuzzy" => super::fuzzy::parse(body),
         "regexp" => super::term_pattern::parse(
-            super::term_pattern::Kind::Regexp(super::lucene_regex::ALL),
+            super::term_pattern::Kind::Regexp(super::lucene_regex::Rules::default()),
             body,
         ),
         "query_string" => super::query_string::parse(body),

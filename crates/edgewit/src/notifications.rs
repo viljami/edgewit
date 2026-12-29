@@ -5,6 +5,7 @@ pub mod address;
 pub mod connect;
 pub mod limits;
 pub mod send;
+pub mod sent;
 pub mod store;
 pub mod teams;
 
@@ -23,6 +24,7 @@ use edgewit_core::{error::IndexError, id};
 use edgewit_notifications::{
     Refusal,
     channels::{Channels, list::PARAMS, requested, requested_id},
+    event::Source,
     message::Message,
 };
 use serde_json::{Value, json};
@@ -104,6 +106,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             &[Method::GET, Method::POST],
             routes!(test, test_post),
         ))
+        .routes(documented(&[Method::POST], routes!(sent::post)))
 }
 
 /// Handles `POST /_plugins/_notifications/configs`: makes a channel, a mail server or a group of addresses.
@@ -414,7 +417,7 @@ pub async fn test(
         Some(refused) => refused,
         None => state.node.notifier.deliver(&channels, &id, &message).await,
     };
-    let answer = delivery.answer(&message.title);
+    let answer = delivery.answer(&Source::new(message.title, id));
     Ok(render::json(
         &answer.map_err(OpenSearchError::from)?,
         pretty,
@@ -422,7 +425,7 @@ pub async fn test(
 }
 
 /// The JSON of a request's body.
-fn parse(body: &[u8]) -> Result<Value, OpenSearchError> {
+pub(crate) fn parse(body: &[u8]) -> Result<Value, OpenSearchError> {
     if body.is_empty() {
         return Err(IndexError::parse("request body is required").into());
     }
@@ -464,7 +467,7 @@ async fn change(
     ))
 }
 
-async fn load(state: &AppState) -> Result<Channels, OpenSearchError> {
+pub(crate) async fn load(state: &AppState) -> Result<Channels, OpenSearchError> {
     let node = Arc::clone(&state.node);
     blocking(move || Ok(store::load(&node.data_dir)?)).await
 }

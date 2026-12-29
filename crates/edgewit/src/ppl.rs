@@ -25,6 +25,7 @@ use crate::{
     ql::{
         Runner,
         counts::PPL,
+        patience,
         settings::{PPL_ENABLED, check},
     },
     search::scroll::Holders,
@@ -80,7 +81,7 @@ async fn run(
         cluster_name: &state.node.cluster_name,
     };
     let most = limits::node().rows;
-    let table = runner.table(parsed, Some(most));
+    let table = patience::within(&state.node, runner.table(parsed, Some(most)));
     let mut table = table.await.map_err(|error| refused(&error))?;
     table.cut(most);
     let table = table.finished();

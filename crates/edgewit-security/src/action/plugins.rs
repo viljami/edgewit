@@ -50,10 +50,9 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
             ("PUT", [_, "_settings"]) => "cluster:admin/geospatial/datasource/update",
             _ => UNCLASSIFIED,
         }]),
-        ["_sql"] | ["_sql", "_explain"] => {
-            body(&["cluster:admin/opensearch/ql/sql/query"], Body::Sql)
-        }
-        ["_sql", "close"] => cluster(&["cluster:admin/opensearch/ql/sql/query"]),
+        // OpenSearch runs SQL without an action of its own: only the indices of a statement are checked, and a cursor
+        // belongs to the user who opened it.
+        ["_sql"] | ["_sql", "_explain"] => body(&[], Body::Sql),
         ["_ppl"] | ["_ppl", "_explain"] => body(&["cluster:admin/opensearch/ppl"], Body::Ppl),
         ["_query", rest @ ..] => cluster(&[match (method, rest) {
             ("PUT", ["settings"]) => "cluster:admin/settings/update",
@@ -93,7 +92,9 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
             index("indices:admin/refresh_search_analyzers", target)
         }
         // Nobody needs a permission for the counts of a node, and the last is refused for want of an index.
-        ["_sql" | "_ppl", "stats"] | ["_refresh_search_analyzers"] => cluster(&[]),
+        ["_sql", "close"] | ["_sql" | "_ppl", "stats"] | ["_refresh_search_analyzers"] => {
+            cluster(&[])
+        }
         _ => cluster(&[UNCLASSIFIED]),
     }
 }
@@ -267,6 +268,7 @@ fn notifications(method: &str, rest: &[&str]) -> Access {
         ("DELETE", ["configs", ..]) => "cluster:admin/opensearch/notifications/configs/delete",
         (_, ["features"]) => "cluster:admin/opensearch/notifications/features",
         (_, ["channels"]) => "cluster:admin/opensearch/notifications/channels/get",
+        ("POST", ["feature", "send", _]) => "cluster:admin/opensearch/notifications/channel/send",
         (_, ["feature", "test", _]) => "cluster:admin/opensearch/notifications/test_notification",
         _ => UNCLASSIFIED,
     }])

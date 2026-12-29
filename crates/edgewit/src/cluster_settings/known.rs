@@ -42,6 +42,7 @@ pub(super) mod allocation;
 mod check;
 mod histories;
 pub(super) mod old_names;
+mod operations;
 
 pub(super) use check::check;
 
@@ -149,6 +150,7 @@ pub(super) fn all() -> impl Iterator<Item = &'static (&'static str, Kind, &'stat
         .iter()
         .chain(allocation::KNOWN)
         .chain(histories::KNOWN)
+        .chain(operations::KNOWN)
         .chain(old_names::KNOWN)
 }
 

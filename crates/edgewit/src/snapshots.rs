@@ -23,7 +23,9 @@ use edgewit_core::{
 };
 use serde_json::{Map, Value, json};
 
-use crate::{error::OpenSearchError, indices::blocking, info, params, render};
+use crate::{
+    error::OpenSearchError, indices::blocking, info, node::Node, params, render, snapshot_limit,
+};
 
 const REPOSITORY_PARAMS: &[&str] = &[
     "cluster_manager_timeout",
@@ -229,6 +231,7 @@ pub async fn get_snapshots(
 )]
 pub async fn delete_snapshot(
     State(engine): State<Arc<Engine>>,
+    State(node): State<Arc<Node>>,
     Path((repository, names)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -244,6 +247,12 @@ pub async fn delete_snapshot(
                 .check_writable(&repository, "delete snapshot from a")?;
         }
         engine.check_unused(&repository, &names)?;
+        if let Some(name) = names
+            .split(',')
+            .find(|name| layout::exists(&location, name))
+        {
+            snapshot_limit::check(&engine, &node, &repository, name)?;
+        }
         for name in names.split(',') {
             layout::delete(&location, &repository, name)?;
         }

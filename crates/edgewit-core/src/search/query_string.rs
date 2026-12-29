@@ -8,6 +8,7 @@ use super::{
     compile::{Context, compile, shard_error},
     full_text::{LongSynonyms, flag, no_null, text},
     fuzzy, given, limits,
+    lucene_regex::Rules,
     multi_match::{self, Type},
     outside,
     query::{Query, boost, object, unsupported},
@@ -66,6 +67,8 @@ pub struct QueryString {
     pub simple: Option<Flags>,
     /// Of its dates without an offset.
     pub zone: Option<Zone>,
+    /// How large the regular expressions may be.
+    pub regexes: Rules,
     /// How the fields of a text are searched and combined.
     pub kind: Type,
 }
@@ -103,6 +106,7 @@ impl QueryString {
             boost: 1.0,
             simple: None,
             zone: None,
+            regexes: Rules::default(),
             kind: Type::BestFields,
         }
     }
@@ -164,7 +168,9 @@ pub fn parse(body: &JsonNode) -> Result<Query, IndexError> {
                 parsed.fuzzy.set("query_string", name, value)?;
             }
             "analyze_wildcard" | "enable_position_increments" => drop(flag(value)?),
-            "max_determinized_states" => most_states(value)?,
+            "max_determinized_states" => {
+                parsed.regexes.allow("query_string", given::int(value)?)?;
+            }
             "quote_field_suffix" => {
                 parsed.quoted.field_suffix = Some(only_text("query_string", param)?);
             }
@@ -374,17 +380,6 @@ pub fn outline(mappings: &Mappings, query: &QueryString) -> Option<Query> {
     let mut outline = expander.group(&clauses, None, 1.0).ok()?;
     aliased::rename(&mut outline, mappings, None);
     Some(outline)
-}
-
-/// Checks `max_determinized_states`, which Edgewit needs no limit for.
-fn most_states(node: &JsonNode) -> Result<(), IndexError> {
-    let most = given::int(node)?;
-    if most < 0 {
-        return Err(IndexError::illegal_argument(format!(
-            "[query_string] max_determinized_states cannot be negative but was [{most}]"
-        )));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

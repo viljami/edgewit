@@ -124,6 +124,7 @@ pub mod sm;
 pub mod sm_jobs;
 pub mod snapshot_clone;
 pub mod snapshot_create;
+mod snapshot_limit;
 pub mod snapshot_patterns;
 pub mod snapshot_status;
 pub mod snapshot_takers;

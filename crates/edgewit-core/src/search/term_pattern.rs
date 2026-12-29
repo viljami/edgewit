@@ -23,7 +23,9 @@ use super::{
     column::{self, Columns, Ords, Test},
     compile::{Compiled, Context, shard_error},
     full_text::{flag, one_field},
-    given, limits, lucene_regex, normalized, params,
+    given, limits,
+    lucene_regex::{self, Rules},
+    normalized, params,
     query::{Query, Range, boost, unsupported},
     refused::Refused,
     rewrite::{self, Method},
@@ -37,14 +39,14 @@ use crate::{
     mapping::FieldType,
 };
 
-/// Which query; a regular expression has its syntax flags ([`lucene_regex`]).
+/// Which query; a regular expression has its syntax flags and its limit ([`Rules`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
     /// A `term` with `case_insensitive`.
     Term,
     Prefix,
     Wildcard,
-    Regexp(u32),
+    Regexp(Rules),
 }
 
 impl TermPattern {
@@ -95,7 +97,7 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
         rewrite: None,
         boost: 1.0,
     };
-    let (mut value, mut bad_rewrite) = (None, None);
+    let (mut value, mut bad_rewrite, mut rules) = (None, None, Rules::default());
     match field.value.fields() {
         Some(params) => {
             for param in params {
@@ -114,21 +116,15 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
                         Err(reason) => bad_rewrite = Some(reason),
                     },
                     ("flags", Kind::Regexp(_)) => {
-                        let flags = lucene_regex::parse_flags(&params::text(node)?)
+                        rules.flags = lucene_regex::parse_flags(&params::text(node)?)
                             .map_err(|why| IndexError::illegal_argument(why).read_at(node.pos))?;
-                        parsed.kind = Kind::Regexp(flags);
                     }
                     ("flags_value", Kind::Regexp(_)) => {
                         let flags: i32 = params::number(node)?;
-                        parsed.kind = Kind::Regexp(flags.cast_unsigned());
+                        rules.flags = flags.cast_unsigned();
                     }
                     ("max_determinized_states", Kind::Regexp(_)) => {
-                        let states = given::int(node)?;
-                        if states < 0 {
-                            return Err(IndexError::illegal_argument(format!(
-                                "[{name}] max_determinized_states cannot be negative but was [{states}]"
-                            )));
-                        }
+                        rules.allow(name, given::int(node)?)?;
                     }
                     ("_name", _) => {}
                     _ => return Err(unsupported(name, param)),
@@ -136,6 +132,9 @@ pub fn parse(kind: Kind, body: &Node) -> Result<Query, IndexError> {
             }
         }
         None => value = pattern(kind, &field.value)?,
+    }
+    if let Kind::Regexp(given) = &mut parsed.kind {
+        *given = rules;
     }
     parsed.value = value.ok_or_else(|| IndexError::illegal_argument("value cannot be null"))?;
     Ok(match bad_rewrite {

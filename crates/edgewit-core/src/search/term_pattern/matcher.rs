@@ -3,10 +3,7 @@
 use std::ops::{Bound, RangeBounds};
 
 use super::{
-    super::{
-        column::Keywords,
-        lucene_regex::{self, Regex},
-    },
+    super::{column::Keywords, lucene_regex::Regex},
     Kind, TermPattern,
 };
 use crate::stop::Pace;
@@ -68,16 +65,11 @@ impl Matcher {
         };
         let mut pieces = Vec::new();
         match query.kind {
-            Kind::Regexp(flags) => {
-                let regex = Regex::new(&query.value, flags, query.case_insensitive)?;
+            Kind::Regexp(rules) => {
+                let regex = Regex::new(&query.value, rules.flags, query.case_insensitive)?;
                 // Defence in depth for paths that build a matcher without `compile`'s complexity check, such as
                 // an `intervals` `regexp`: refuse an expression too large to match quickly.
-                if regex.states() > lucene_regex::MAX_DETERMINIZED_STATES {
-                    return Err(format!(
-                        "Determinizing automaton would require more than {} states.",
-                        lucene_regex::MAX_DETERMINIZED_STATES
-                    ));
-                }
+                rules.check(&regex)?;
                 return Ok(Self::anywhere(Test::Regex(regex)));
             }
             Kind::Term if query.case_insensitive => {

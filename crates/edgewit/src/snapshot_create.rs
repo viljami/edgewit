@@ -26,7 +26,7 @@ use crate::{
     error::OpenSearchError,
     indices::blocking,
     node::Node,
-    params, render,
+    params, render, snapshot_limit,
     snapshots::{describe, now, validate_name},
 };
 
@@ -154,6 +154,7 @@ fn start(
         ));
     }
     let indices = selected(engine, body)?;
+    snapshot_limit::check(engine, node, repository, name)?;
     let include_global_state = flag(body, "include_global_state", true)?;
     // Edgewit takes every shard of a snapshot, so a partial snapshot is a whole one; the flag is only checked.
     flag(body, "partial", false)?;

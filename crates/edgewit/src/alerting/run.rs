@@ -16,7 +16,7 @@ use edgewit_alerting::{
     workflow::Workflow,
 };
 use edgewit_core::{engine::Engine, id, units};
-use edgewit_notifications::message::Message;
+use edgewit_notifications::{event, message::Message};
 use edgewit_security::user::User;
 use edgewit_sigma::rule::Rule;
 use serde_json::{Value, json};
@@ -479,7 +479,7 @@ impl On<'_> {
                 };
                 let notifier = &self.node.notifier;
                 let delivery = notifier.deliver(&channels, &message.channel, &sent).await;
-                match delivery.answer(&sent.title) {
+                match delivery.answer(&event::Source::new(sent.title, message.channel.clone())) {
                     Ok(answer) => Fate::Sent(at, Some(answer.to_string())),
                     Err(refusal) => Fate::Failed(at, refusal.reason),
                 }

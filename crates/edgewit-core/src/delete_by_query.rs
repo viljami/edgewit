@@ -5,13 +5,14 @@
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-by-query/>
 
 use crate::{
+    catalog::IndexMeta,
     error::{ErrorKind, IndexError},
     if_match::IfMatch,
     matches::Matches,
     progress::{Progress, Status},
     search::{Filters, Target, limits, query::Query},
     settings::Level,
-    shard::{Change, Decide},
+    shard::{Change, Decide, Shard},
 };
 
 /// OpenSearch's default `scroll_size`: one batch deletes at most this many documents.
@@ -28,10 +29,19 @@ pub struct Deleted {
     pub batches: u64,
     /// Matched documents that were changed or gone when their write came.
     pub version_conflicts: u64,
-    /// With `conflicts=abort`, the conflicts of the batch that stopped the request: each document's id and its error.
-    pub conflicts: Vec<(String, IndexError)>,
+    /// What stopped the request, in its last batch. A conflict does with
+    /// `conflicts=abort`, and what a pipeline fails on always.
+    pub failures: Vec<Failure>,
     /// Stopped by a cancel through the tasks API.
     pub cancelled: bool,
+}
+
+/// A document that could not be written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    pub index: String,
+    pub id: String,
+    pub error: IndexError,
 }
 
 impl Deleted {
@@ -65,6 +75,55 @@ impl Rewrite {
     }
 }
 
+/// A document that is written again, as the query found it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Found {
+    pub id: String,
+    pub routing: Option<String>,
+    pub source: String,
+    seq_no: u64,
+}
+
+impl Found {
+    /// The write of the document: what its pipelines `left` when any ran, else what it is.
+    fn write<'a>(
+        &self,
+        (meta, shard): (&IndexMeta, &Shard),
+        rewrite: Rewrite,
+        left: Option<Left>,
+    ) -> (String, Decide<'a>) {
+        let decide: Decide<'a> = Box::new(move |current| {
+            Ok(match (current, rewrite) {
+                (None, _) => Change::Noop,
+                (Some(_), Rewrite::Delete) => Change::Delete,
+                (Some(doc), Rewrite::Update) => match left {
+                    None => Change::Index(doc.source.clone()),
+                    Some(left) => left?.map_or(Change::Noop, Change::Index),
+                },
+            })
+        });
+        // Only the document the query saw: one written since may not match it.
+        let term = shard.primary_term();
+        let unchanged = IfMatch::of(self.seq_no, term);
+        let id = self.id.clone();
+        let write = unchanged.guard(meta, &id, term, decide);
+        (id, write)
+    }
+}
+
+/// What `pipelines` leave of a document; `None` when they drop it.
+pub type Left = Result<Option<String>, IndexError>;
+
+/// Runs the ingest pipelines of the documents that an update by query writes again.
+pub trait Pipelines {
+    /// Whether any runs for the documents of the index `meta`.
+    fn run_for(&self, meta: &IndexMeta) -> bool;
+
+    /// What they leave of each of `found`. The fields that this adds are mapped in the index of `target`, which is then
+    /// as it is after that.
+    fn run(&self, target: &mut Target, found: &[Found]) -> Vec<Left>;
+}
+
 /// The parts of a delete or update by query request.
 #[derive(Debug, Clone)]
 pub struct Request {
@@ -79,7 +138,7 @@ pub struct Request {
 }
 
 /// Deletes, or writes again, the documents `request.query` matches in `targets`, this node's primaries of the
-/// indices the request names, through the `filters` of their aliases. Refreshes each index afterwards when `refresh` is
+/// indices the request names, through the `filters` of their aliases. What is written again goes through `pipelines` first. Refreshes each index afterwards when `refresh` is
 /// set. Keeps its counters in `progress` after each batch, waits as its pace asks, and stops before the next one once
 /// `progress` is cancelled.
 ///
@@ -89,6 +148,7 @@ pub struct Request {
 pub fn run(
     (targets, filters): (&[Target], &Filters),
     request: &Request,
+    pipelines: &dyn Pipelines,
     refresh: bool,
     progress: &Progress,
 ) -> Result<Deleted, IndexError> {
@@ -98,10 +158,13 @@ pub fn run(
     let mut done = 0;
     fits(targets, request.batch)?;
     for target in targets {
-        let (meta, shard) = target;
         if left == 0 {
             break;
         }
+        // As its pipelines leave it.
+        let mut now = target.clone();
+        let (meta, shard) = target;
+        let runs = request.rewrite == Rewrite::Update && pipelines.run_for(meta);
         meta.settings.followed(&meta.name)?;
         let mut matches = shard
             .counters
@@ -116,42 +179,50 @@ pub fn run(
         left -= found;
         outcome.total += found;
         progress.set(outcome.status(batches));
-        for batch in matches.batches(request.batch, |(id, doc)| (id, doc.seq_no)) {
+        for batch in matches.batches(request.batch, |(id, doc)| Found {
+            id,
+            routing: doc.routing.filter(|_| runs),
+            source: if runs { doc.source } else { String::new() },
+            seq_no: doc.seq_no,
+        }) {
             if progress.is_cancelled() {
                 outcome.cancelled = true;
                 break;
             }
             batches += 1;
             let batch = batch?;
-            let term = shard.primary_term();
-            let ops = batch.iter().map(|(id, seq_no)| {
-                let rewrite = request.rewrite;
-                let decide: Decide<'_> = Box::new(move |current| {
-                    Ok(match (current, rewrite) {
-                        (None, _) => Change::Noop,
-                        (Some(_), Rewrite::Delete) => Change::Delete,
-                        (Some(doc), Rewrite::Update) => Change::Index(doc.source.clone()),
-                    })
-                });
-                // Only the document the query saw: one written since may not match it.
-                let unchanged = IfMatch::of(*seq_no, term);
-                (id.clone(), unchanged.guard(meta, id, term, decide))
-            });
-            for ((id, _), result) in batch.iter().zip(shard.write_batch(ops.collect())) {
+            let left: Vec<Option<Left>> = if runs {
+                let left = pipelines.run(&mut now, &batch).into_iter();
+                left.map(Some).collect()
+            } else {
+                vec![None; batch.len()]
+            };
+            let (meta, shard) = &now;
+            let ops = batch.iter().zip(left);
+            let ops = ops.map(|(found, left)| found.write((meta, shard), request.rewrite, left));
+            let failure = |id: &str, error| Failure {
+                index: meta.name.clone(),
+                id: id.to_owned(),
+                error,
+            };
+            for (Found { id, .. }, result) in batch.iter().zip(shard.write_batch(ops.collect())) {
                 match result {
                     Ok(_) if request.rewrite == Rewrite::Delete => outcome.deleted += 1,
                     Ok(_) => outcome.updated += 1,
                     Err(err) if err.kind == ErrorKind::VersionConflictEngineException => {
                         outcome.version_conflicts += 1;
                         if !request.proceed {
-                            outcome.conflicts.push((id.clone(), err));
+                            outcome.failures.push(failure(id, err));
                         }
+                    }
+                    Err(err) if runs && err.kind != ErrorKind::IoException => {
+                        outcome.failures.push(failure(id, err));
                     }
                     Err(err) => return Err(err),
                 }
             }
             progress.set(outcome.status(batches));
-            if !outcome.conflicts.is_empty() {
+            if !outcome.failures.is_empty() {
                 break;
             }
             done += batch.len() as u64;
@@ -160,9 +231,9 @@ pub fn run(
             }
         }
         if refresh {
-            shard.refresh_copies()?;
+            now.1.refresh_copies()?;
         }
-        if !outcome.conflicts.is_empty() || outcome.cancelled {
+        if !outcome.failures.is_empty() || outcome.cancelled {
             break;
         }
     }

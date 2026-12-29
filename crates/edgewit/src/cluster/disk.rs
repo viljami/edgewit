@@ -76,6 +76,9 @@ pub async fn run(context: Arc<Context>) {
         if runs_since(&cluster.state(), flood::SINCE) {
             flood::enforce(&context).await;
         }
+        if runs_since(&cluster.state(), full::SINCE) {
+            full::enforce(&context).await;
+        }
     }
 }
 
@@ -157,6 +160,7 @@ pub fn runs_since(state: &ClusterState, version: (u64, u64)) -> bool {
 }
 
 pub mod flood;
+pub mod full;
 
 #[cfg(test)]
 mod tests;

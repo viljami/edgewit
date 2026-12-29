@@ -216,6 +216,30 @@ impl UpdateRequest {
         index: &str,
         index_uuid: &str,
     ) -> Result<Change, IndexError> {
+        let as_it_is = |document| Ok(Some(document));
+        self.change_through(rules, (id, current), (index, index_uuid), as_it_is)
+    }
+
+    /// [`UpdateRequest::change`] with what `pipelines` leave of the document that would be stored; nothing is written
+    /// when they leave none. Only what they leave is checked, and an update that changes nothing asks no pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`UpdateRequest::change`], and of `pipelines`.
+    pub fn change_through(
+        &self,
+        rules: &Rules<'_>,
+        (id, current): (&str, Option<&StoredDoc>),
+        (index, index_uuid): (&str, &str),
+        pipelines: impl FnOnce(Map<String, Value>) -> Result<Option<Map<String, Value>>, IndexError>,
+    ) -> Result<Change, IndexError> {
+        let left = |rules: &Rules<'_>, document| {
+            let Some(document) = pipelines(document)? else {
+                return Ok(Change::Noop);
+            };
+            document::check(rules, id, &document)?;
+            Ok(Change::Index(Value::Object(document).to_string()))
+        };
         let doc = self.doc.clone().unwrap_or_default();
         let Some(current) = current else {
             let inserted = match (&self.upsert, self.doc_as_upsert) {
@@ -226,8 +250,7 @@ impl UpdateRequest {
             if let Some(backing) = rules.data_stream {
                 data_stream::check_backing(&backing.stream, Op::Create)?;
             }
-            document::check(rules, id, &inserted)?;
-            return Ok(Change::Index(Value::Object(inserted).to_string()));
+            return left(rules, inserted);
         };
         if !rules.mappings.source.enabled {
             return Err(IndexError::source_missing(id, index, index_uuid));
@@ -239,11 +262,31 @@ impl UpdateRequest {
             (Routed::By(_), Some(routing)) => rules.routed_by(Some(routing)),
             _ => *rules,
         };
-        document::check(&rules, id, &merged)?;
         if self.detect_noop && merged == original {
             return Ok(Change::Noop);
         }
-        Ok(Change::Index(Value::Object(merged).to_string()))
+        left(&rules, merged)
+    }
+
+    /// The document that an update in a `_bulk` gives to pipelines, as in OpenSearch: what it inserts when there is none
+    /// yet, whether there is one or not. A `doc` alone gives none.
+    pub fn inserted(&mut self) -> Option<&mut Map<String, Value>> {
+        match &mut self.upsert {
+            Some(upsert) => Some(upsert),
+            None => self.doc.as_mut().filter(|_| self.doc_as_upsert),
+        }
+    }
+
+    /// `body`, the one of this request, with the documents that the request has now.
+    #[must_use]
+    pub fn rewritten(&self, body: &[u8]) -> Option<String> {
+        let mut body: Map<String, Value> = serde_json::from_slice(body).ok()?;
+        for (name, document) in [("doc", &self.doc), ("upsert", &self.upsert)] {
+            if let Some(document) = document {
+                body.insert(name.to_owned(), Value::Object(document.clone()));
+            }
+        }
+        Some(Value::Object(body).to_string())
     }
 }
 

@@ -324,7 +324,10 @@ fn regexp(body: &Node) -> Result<Rule, IndexError> {
     };
     Ok(Rule::Like {
         like: Like::Pattern {
-            kind: Pattern::Regexp(flags),
+            kind: Pattern::Regexp(lucene_regex::Rules {
+                flags,
+                ..Default::default()
+            }),
             case_insensitive,
             max_expansions: most,
         },

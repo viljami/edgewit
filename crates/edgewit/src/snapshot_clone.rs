@@ -20,7 +20,8 @@ use edgewit_core::{
 use serde_json::{Value, json};
 
 use crate::{
-    error::OpenSearchError, indices::blocking, params, render, snapshot_patterns::Patterns,
+    error::OpenSearchError, indices::blocking, node::Node, params, render, snapshot_limit,
+    snapshot_patterns::Patterns,
 };
 
 /// Handles `PUT /_snapshot/{repository}/{snapshot}/_clone/{target}`.
@@ -41,6 +42,7 @@ use crate::{
 )]
 pub async fn clone(
     State(engine): State<Arc<Engine>>,
+    State(node): State<Arc<Node>>,
     Path((repository, source, target)): Path<(String, String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -79,6 +81,7 @@ pub async fn clone(
                 format!("[{repository}:{target}] Invalid snapshot name [{target}], snapshot with the same name already exists"),
             ));
         }
+        snapshot_limit::check(&engine, &node, &repository, &target)?;
         let mut clone = info.clone();
         clone.snapshot.clone_from(&target);
         clone.taker = None;

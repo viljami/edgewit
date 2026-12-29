@@ -7,9 +7,10 @@ use std::sync::Arc;
 use crate::{
     active_shards::ActiveShards,
     auto_create::AutoCreate,
-    documents::{Refresh, WRITE_PARAMS, if_match, wanted, written_response},
+    documents::{Refresh, WRITE_PARAMS, dropped, if_match, wanted, written_response},
     error::OpenSearchError,
     indices::{blocking, reject_path},
+    ingest::{Ingest, again::runs_for},
     params, render,
     workload::busy,
 };
@@ -21,16 +22,22 @@ use axum::{
 };
 use edgewit_core::{
     alias::routing::of_document,
+    catalog::IndexMeta,
     data_stream::{Op, check_write},
     document::{Routed, Rules},
     engine::Engine,
     error::{ErrorKind, IndexError},
     id,
     if_version::NOT_INTERNAL,
-    shard::{Outcome, Write},
+    shard::{Outcome, Shard, Write, Written},
     store::StoredDoc,
     update::{Given, Seen, UpdateRequest},
 };
+use serde_json::Value;
+
+mod pipelines;
+
+use pipelines::Update;
 
 /// Handles `POST /{index}/_update/{id}`. Reads the current document, merges `doc` into it (or inserts the upsert)
 /// and writes the result as one operation; an update that changes nothing is a `noop` and takes no `_seq_no`.
@@ -52,6 +59,7 @@ use edgewit_core::{
 pub async fn update(
     State(engine): State<Arc<Engine>>,
     State(auto_create): State<AutoCreate>,
+    ingest: Ingest,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -77,7 +85,7 @@ pub async fn update(
     let refresh = Refresh::parse(&query)?;
     let active = ActiveShards::parse(&query)?;
     let routing = crate::documents::read::routing(&query);
-    let (meta, written) = blocking(move || {
+    let updated = blocking(move || {
         id::check(&id)?;
         let body = std::str::from_utf8(&body).map_err(|err| {
             IndexError::of(
@@ -101,6 +109,23 @@ pub async fn update(
         meta.settings.allow(&meta.name, Level::Write)?;
         meta.settings.followed(&meta.name)?;
         busy::refuse_write()?;
+        if runs_for(&engine, &index, None) {
+            active.wait(&meta, &shard)?;
+            let routing = of_document(&meta, &index, routing.as_deref())?;
+            let update = Update {
+                engine: &engine,
+                ingest: &ingest,
+                request: &request,
+                index: &index,
+                id: &id,
+                routing: routing.as_deref(),
+                seen: seen.as_ref(),
+            };
+            let Some(written) = update.write(meta.clone(), Arc::clone(&shard))? else {
+                return Ok(Updated::Dropped(dropped(&index, &id)));
+            };
+            return done(meta, &shard, ((id, routing), written, seen), refresh);
+        }
         let mut mapped = false;
         for document in request.doc.iter().chain(&request.upsert) {
             mapped |= engine
@@ -125,16 +150,41 @@ pub async fn update(
             .guard(&meta, &id, shard.primary_term(), Box::new(change));
         let write = Write::new(id.clone(), guarded).routed(routing.clone());
         let written = shard.write_one(write.updating())?;
-        if written.outcome != Outcome::Noop {
-            refresh.apply(&shard)?;
-        }
-        let get = seen.as_ref().map(|seen| seen.get(&written));
-        Ok((meta, ((id, routing), written, get)))
+        done(meta, &shard, ((id, routing), written, seen), refresh)
     })
     .await?;
-    let ((id, routing), written, get) = written;
-    let document = (id.as_str(), routing.as_deref());
-    Ok(written_response(
-        &meta, document, written, refresh, pretty, get,
-    ))
+    Ok(match updated {
+        Updated::Dropped(answer) => render::json(&answer, pretty),
+        Updated::Written(meta, (id, routing), written, get) => {
+            let document = (id.as_str(), routing.as_deref());
+            written_response(&meta, document, written, refresh, pretty, get)
+        }
+    })
+}
+
+/// What became of an update.
+enum Updated {
+    /// Its document has this id and custom routing, and is shown so when asked for.
+    Written(
+        Box<IndexMeta>,
+        (String, Option<String>),
+        Written,
+        Option<Value>,
+    ),
+    /// An ingest pipeline dropped its document: the answer.
+    Dropped(Value),
+}
+
+/// A `written` update of a document, which searches find at once when `refresh` says so.
+fn done(
+    meta: IndexMeta,
+    shard: &Shard,
+    (document, written, seen): ((String, Option<String>), Written, Option<Seen>),
+    refresh: Refresh,
+) -> Result<Updated, IndexError> {
+    if written.outcome != Outcome::Noop {
+        refresh.apply(shard)?;
+    }
+    let get = seen.as_ref().map(|seen| seen.get(&written));
+    Ok(Updated::Written(Box::new(meta), document, written, get))
 }

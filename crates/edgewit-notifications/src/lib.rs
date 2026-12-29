@@ -1,11 +1,12 @@
 //! Notification channels as OpenSearch's notifications plugin models them (ADR 0194), without a network: which
-//! configurations there are ([`config`], [`channels`]), what a channel gets for a message ([`message`]), what became of it ([`delivery`]), and how a mail
+//! configurations there are ([`config`], [`channels`]), what a channel gets for a message ([`message`]), what a request may send ([`event`]), what became of it ([`delivery`]), and how a mail
 //! is handed to a mail server over a connection the caller opened ([`smtp`]).
 //! <https://docs.opensearch.org/3.10/observing-your-data/notifications/api/>
 
 pub mod channels;
 pub mod config;
 pub mod delivery;
+pub mod event;
 pub mod message;
 pub mod smtp;
 
