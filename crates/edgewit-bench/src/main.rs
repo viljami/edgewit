@@ -19,7 +19,9 @@ mod cgroup;
 mod chart;
 mod compare;
 mod container;
+mod corpus;
 mod dataset;
+mod ingest;
 mod layout;
 mod load;
 mod quickwit;
@@ -83,8 +85,8 @@ fn main() -> ExitCode {
                 Ok(())
             }),
         _ => Err("usage: edgewit-bench run [--image IMAGE] [--docs N] [--step N] [--csv PATH] | chart PATH | \
-                  compare --data PATH [--docs N] [--bulk N] [--clients N] [--warmup N] [--iterations N] \
-                  [--edgewit URL|none] [--opensearch URL|none] [--quickwit URL|none] [--edgewit-container NAME] \
+                  compare --data PATH [--docs N] [--grow-to N] [--shards N] [--replicas N] [--bulk N] [--clients N] [--warmup N] [--iterations N] \
+                  [--edgewit URL,URL|none] [--opensearch URL,URL|none] [--quickwit URL|none] [--edgewit-container NAME] \
                   [--opensearch-container NAME] [--quickwit-container NAME] [--skip-ingest true] [--load 1,4,16] \
                   [--load-seconds N] [--out PATH] | layout [--url URL] [--sensors N] [--days N] \
                   [--interval-secs N] [--bulk N] [--warmup N] [--iterations N] [--skip-ingest true] [--out PATH]"

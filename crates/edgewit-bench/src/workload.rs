@@ -7,11 +7,27 @@ use serde_json::{Value, json};
 /// The index both servers load.
 pub const INDEX: &str = "logs";
 
+/// How the index is spread over the nodes of a cluster.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Layout {
+    pub shards: u32,
+    pub replicas: u32,
+}
+
+impl Default for Layout {
+    fn default() -> Self {
+        Self {
+            shards: 1,
+            replicas: 0,
+        }
+    }
+}
+
 /// The `PUT /logs` body: `http_logs`' own mapping of the fields the corpus holds, `clientip` as `ip` and
 /// `request.raw` with `ignore_above`.
-pub fn index_body() -> String {
+pub fn index_body(layout: Layout) -> String {
     json!({
-        "settings": {"number_of_shards": 1, "number_of_replicas": 0},
+        "settings": {"number_of_shards": layout.shards, "number_of_replicas": layout.replicas},
         "mappings": {
             "dynamic": "strict",
             "properties": {
