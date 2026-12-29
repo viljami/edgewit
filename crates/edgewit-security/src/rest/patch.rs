@@ -86,7 +86,7 @@ fn pointer(path: &str) -> Result<Vec<String>, String> {
 ///
 /// # Errors
 ///
-/// A path that does not exist (`remove`, `replace`, or the parent of `add`), or an array index out of range.
+/// A path that does not exist (for `replace`, or the parent of any), or an array index out of range.
 pub fn apply(document: &mut Value, operations: &[Operation]) -> Result<(), String> {
     for operation in operations {
         apply_one(document, operation)
@@ -121,7 +121,8 @@ fn apply_one(document: &mut Value, operation: &Operation) -> Result<(), String> 
                 *slot = value.unwrap_or(Value::Null);
             }
             Op::Remove => {
-                map.remove(last).ok_or("no such path")?;
+                // As in OpenSearch, what is not there counts as removed.
+                map.remove(last);
             }
         },
         Value::Array(items) => {

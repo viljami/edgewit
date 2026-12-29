@@ -162,6 +162,7 @@ pub fn private_key(file: &Path, setting: &str) -> Result<PrivateKeyDer<'static>,
         .map_err(|err| format!("cannot read {setting} {}: {err}", file.display()))
 }
 
+pub mod nodes;
 pub mod renew;
 pub mod session;
 pub mod transport;

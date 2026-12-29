@@ -10,6 +10,7 @@ pub mod account;
 pub mod allowlist;
 pub mod audit;
 pub mod content;
+pub mod nodes_dn;
 pub mod patch;
 pub mod securityconfig;
 pub mod service;

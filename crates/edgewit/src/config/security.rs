@@ -27,6 +27,11 @@ pub struct Security {
     pub password_strength: Strength,
     /// `plugins.security.restapi.roles_enabled`: the roles that may use the security REST API.
     pub restapi_roles_enabled: Vec<String>,
+    /// `plugins.security.nodes_dn`: the names in the certificates of the nodes that may join (ADR 0474); those of every
+    /// certificate of the authority when empty.
+    pub nodes_dn: Vec<String>,
+    /// `plugins.security.nodes_dn_dynamic_config_enabled`: whether `api/nodesdn` may add others.
+    pub nodes_dn_dynamic_config_enabled: bool,
     /// `security.audit.*`: where audit events go (ADR 0076).
     pub audit: Audit,
     /// `security.compliance.*`.
@@ -155,6 +160,8 @@ impl Default for Security {
                 "all_access".to_owned(),
                 "security_rest_api_access".to_owned(),
             ],
+            nodes_dn: Vec::new(),
+            nodes_dn_dynamic_config_enabled: false,
             audit: Audit::default(),
             compliance: Compliance::default(),
             masked_fields: MaskedFields::default(),
@@ -210,7 +217,8 @@ pub fn check(
     transport_tls: bool,
 ) -> Option<(&'static str, String)> {
     if !security.enabled {
-        return None;
+        let has_names = !security.nodes_dn.is_empty() || security.nodes_dn_dynamic_config_enabled;
+        return has_names.then(|| ("security.nodes_dn", "needs security.enabled".to_owned()));
     }
     if let Err(reason) = security.masking() {
         let key = if reason.contains("salt") {

@@ -81,6 +81,8 @@ const KEYS: &[&str] = &[
     "security.password_min_length",
     "security.password_strength",
     "security.restapi_roles_enabled",
+    "security.nodes_dn",
+    "security.nodes_dn_dynamic_config_enabled",
     "security.audit.type",
     "security.audit.index",
     "security.audit.http_endpoints",

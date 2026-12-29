@@ -16,7 +16,10 @@ use edgewit_core::{engine::Engine, ingest::store::Pipelines};
 
 use crate::{
     config::{Config, cluster},
-    tls::renew::{Certificates, Identity},
+    tls::{
+        nodes::Nodes,
+        renew::{Certificates, Identity},
+    },
 };
 
 /// The file under `data_dir` that keeps the generated ids across restarts.
@@ -41,6 +44,8 @@ pub struct Node {
     pub async_searches: Arc<crate::async_search::AsyncSearches>,
     /// The certificates it shows, where `security.enabled` lets administrators see and renew them (ADR 0399).
     pub certificates: Option<Arc<Certificates>>,
+    /// The nodes that it answers in a cluster (ADR 0474).
+    pub nodes: Arc<Nodes>,
     /// The tasks of this node, once its API is built: a shutdown stops them (ADR 0396).
     pub tasks: OnceLock<Arc<crate::tasks::Tasks>>,
     /// What this node knows about the nodes it asked to search (ADR 0210).
@@ -156,6 +161,7 @@ impl Default for Node {
             pipelines: Arc::default(),
             data_dir: PathBuf::from("."),
             certificates: None,
+            nodes: Arc::default(),
             tasks: OnceLock::new(),
             started: now_millis(),
         }
@@ -198,6 +204,8 @@ impl Node {
     /// `node.json` cannot be read, parsed or written.
     pub fn load(config: &crate::config::Config) -> io::Result<Self> {
         let ids = ids(&config.data_dir)?;
+        let nodes_dn = crate::security::store::load_nodes_dn(&config.security, &config.data_dir)
+            .map_err(io::Error::other)?;
         let searches = &config.thread_pool.search;
         crate::search::pool::node().configure(
             &config.node.name,
@@ -222,6 +230,7 @@ impl Node {
             )),
             adaptive: Arc::default(),
             certificates: config.security.enabled.then(Arc::default),
+            nodes: Arc::new(Nodes::new(&config.security, nodes_dn)),
             tasks: OnceLock::new(),
             weighted: Arc::new(crate::weighted::Store::load(&config.data_dir)?),
             decommission: Arc::new(crate::decommission::Store::load(&config.data_dir)?),

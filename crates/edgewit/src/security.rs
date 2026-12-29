@@ -21,11 +21,12 @@ pub mod dashboards_api;
 pub mod directory;
 pub mod fetch;
 pub mod identity;
-mod in_force;
+pub(crate) mod in_force;
 pub mod indices;
 mod issue;
 pub mod methods;
 mod negotiate;
+mod nodes_dn_api;
 pub(crate) mod on_behalf;
 pub mod permitted;
 pub mod provider;
@@ -66,7 +67,12 @@ use self::{
     methods::{Methods, Place},
     sign_in::SignedIn,
 };
-use crate::{config, error::OpenSearchError, node::Node, tls::renew::Certificates};
+use crate::{
+    config,
+    error::OpenSearchError,
+    node::Node,
+    tls::{nodes::Nodes, renew::Certificates},
+};
 
 /// The action of a search.
 pub(crate) const SEARCH: &str = "indices:data/read/search";
@@ -135,6 +141,8 @@ pub struct Layer {
     pub auditor: Arc<audit::Auditor>,
     /// API keys (ADR 0089).
     pub tokens: tokens::Tokens,
+    /// The nodes that may join (ADR 0474).
+    nodes: Arc<Nodes>,
     /// The requests that are answered, when only some are (ADR 0420).
     allowlist: InForce<Allowlist>,
     /// Dashboards multitenancy (ADR 0091), as the REST API changed it (ADR 0421).
@@ -166,6 +174,7 @@ impl Layer {
             plugins: Vec::new(),
             auditor: Arc::new(audit::Auditor::off()),
             tokens: tokens::Tokens::off(),
+            nodes: Arc::default(),
             allowlist: InForce::default(),
             dashboards: dashboards_api::Settings::new(settings.dashboards.settings()),
             cluster: std::sync::OnceLock::new(),
@@ -185,6 +194,7 @@ impl Layer {
     pub fn on_node(mut self, node: &Node) -> Self {
         node.cluster_name.clone_into(&mut self.cluster_name);
         self.certificates.clone_from(&node.certificates);
+        self.nodes = Arc::clone(&node.nodes);
         self
     }
 

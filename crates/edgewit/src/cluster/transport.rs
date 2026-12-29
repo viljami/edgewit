@@ -9,12 +9,13 @@ use axum::{
     body::Bytes,
     extract::{Path, Request, State},
     http::StatusCode,
+    middleware,
     response::{IntoResponse, Response},
     routing::{any, post},
 };
 
 use super::{Cluster, discovery::Join, route::Context};
-use crate::{insights::between as insights, workload::between};
+use crate::{insights::between as insights, tls, workload::between};
 
 /// What the nodes ask each other about the searches that run, and about those that cost most.
 fn of_searches() -> Router<Arc<Context>> {
@@ -26,6 +27,7 @@ fn of_searches() -> Router<Arc<Context>> {
 
 /// The transport's routes over `context`, with request bodies limited to `max_body_bytes`.
 pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
+    let nodes = Arc::clone(&context.node.nodes);
     let routes = followed()
         .route("/_raft/{kind}", post(raft))
         .route("/_cluster_internal/hello", post(hello))
@@ -114,6 +116,7 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
         .with_state(context);
     crate::limits::limit_body(routes, transport_body_limit(max_body_bytes))
         .merge(crate::limits::limit_body(forwarded, max_body_bytes))
+        .layer(middleware::from_fn_with_state(nodes, tls::nodes::check))
         // `limits::limit_body` replaces axum's 2 MB default.
         .layer(axum::extract::DefaultBodyLimit::disable())
 }

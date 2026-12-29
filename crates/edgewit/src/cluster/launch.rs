@@ -5,7 +5,9 @@ use std::{io, net::SocketAddr, sync::Arc};
 
 use axum::Router;
 use edgewit_core::engine::Engine;
+use rustls::ClientConfig;
 use tokio::net::TcpListener;
+use tokio_rustls::TlsAcceptor;
 
 use super::{Cluster, discovery, jobs, replication, route, search_copies, sync, transport};
 use crate::{config::Config, node::Node};
@@ -50,15 +52,7 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
             )
         })?;
     let transport_addr = listener.local_addr()?;
-    let tls =
-        crate::tls::transport::from_config(&config.transport.tls).map_err(io::Error::other)?;
-    let (acceptor, client_tls) = match tls {
-        Some(tls) => {
-            node.shows(|certificates| &certificates.transport, tls.identity);
-            (Some(tls.acceptor), Some(tls.client))
-        }
-        None => (None, None),
-    };
+    let (acceptor, client_tls) = tls(config, &node)?;
     if let Some(warning) =
         crate::security::warnings::transport_warning(transport_addr, acceptor.is_some())
     {
@@ -139,4 +133,17 @@ fn follow(cluster: &Arc<Cluster>, engine: Arc<Engine>, node: Arc<Node>) {
     tokio::spawn(replication::run(Arc::clone(cluster), Arc::clone(&engine)));
     tokio::spawn(search_copies::run(Arc::clone(cluster), Arc::clone(&engine)));
     tokio::spawn(sync::run(Arc::clone(cluster), engine, node));
+}
+
+/// Transport TLS, when it is on: for the nodes that call and for calling them. `node` shows its certificate.
+fn tls(config: &Config, node: &Node) -> io::Result<(Option<TlsAcceptor>, Option<ClientConfig>)> {
+    let tls = crate::tls::transport::from_config(&config.transport.tls);
+    let Some(tls) = tls.map_err(io::Error::other)? else {
+        return Ok((None, None));
+    };
+    node.nodes
+        .check_own(&tls.identity)
+        .map_err(io::Error::other)?;
+    node.shows(|certificates| &certificates.transport, tls.identity);
+    Ok((Some(tls.acceptor), Some(tls.client)))
 }

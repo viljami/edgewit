@@ -178,6 +178,10 @@ async fn manage(
             super::config_api::handle(layer, subject, parts.len() == 3, request).await
         }
         (["api", "allowlist"], _) => super::allowlist_api::handle(layer, subject, request).await,
+        (["api", "nodesdn"], _) => super::nodes_dn_api::handle(layer, subject, None, request).await,
+        (["api", "nodesdn", name], _) => {
+            super::nodes_dn_api::handle(layer, subject, Some(name), request).await
+        }
         (["api", "cache"], &Method::DELETE) => super::cache_api::flush(layer, subject, None).await,
         (["api", "cache", "user", name], &Method::DELETE) => {
             super::cache_api::flush(layer, subject, Some(name)).await

@@ -24,6 +24,7 @@ use edgewit_security::{
     audit::{AuditConfig, config as audit_config},
     files,
     model::{InternalUser, RoleMapping},
+    nodes_dn::{self, NodesDn},
     password, statics,
     tenancy::changes::{self, Changes},
     validate,
@@ -43,12 +44,13 @@ pub const DIR: &str = "_security";
 const FILE: &str = "config.json";
 
 /// The stored security files under `data_dir`, which a cluster keeps the same on every node (ADR 0099): the
-/// configuration, the audit configuration, the API keys, the allowlist, the changed Dashboards and sign-in settings and when sign-ins were last forgotten.
+/// configuration, the audit configuration, the API keys, the allowlist, the nodes that may join, the changed Dashboards and sign-in settings and when sign-ins were last forgotten.
 pub const SHARED: &[&str] = &[
     "_security/config.json",
     "_security/audit.json",
     "_security/api_tokens.json",
     "_security/allowlist.json",
+    "_security/nodes_dn.json",
     "_security/tenancy.json",
     "_security/sign_in.json",
     "_security/forgotten.json",
@@ -138,6 +140,15 @@ impl Store {
         self.stored_as(ALLOWLIST_FILE, allowlist::from_value)
     }
 
+    /// The nodes that may join, as [`Store::stored`] reads the configuration.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, or holds something else.
+    pub fn stored_nodes_dn(&self) -> Result<Option<NodesDn>, String> {
+        self.stored_as(NODES_DN_FILE, nodes_dn::from_value)
+    }
+
     /// The changes to the Dashboards settings, as [`Store::stored`] reads the configuration.
     ///
     /// # Errors
@@ -213,6 +224,9 @@ const AUDIT_FILE: &str = "audit.json";
 /// The stored allowlist (ADR 0420).
 pub(super) const ALLOWLIST_FILE: &str = "allowlist.json";
 
+/// The stored nodes that may join (ADR 0474).
+pub(super) const NODES_DN_FILE: &str = "nodes_dn.json";
+
 /// The stored changes to the Dashboards settings (ADR 0421).
 pub(super) const TENANCY_FILE: &str = "tenancy.json";
 
@@ -241,6 +255,25 @@ pub fn load_allowlist(security: &Security, store: &Store) -> Result<Allowlist, S
     let parse = |text: &str| allowlist::parse(text).map_err(|err| err.to_string());
     let read = allowlist::from_value;
     start_with(security, store, yml, parse, (ALLOWLIST_FILE, read))
+}
+
+/// The nodes that may join, as the REST API holds them: `nodes_dn.yml` at first ([`start_with`]). None unless
+/// `security.nodes_dn_dynamic_config_enabled`.
+///
+/// # Errors
+///
+/// A file that cannot be read or is invalid.
+pub fn load_nodes_dn(security: &Security, data_dir: &Path) -> Result<NodesDn, String> {
+    if !(security.enabled && security.nodes_dn_dynamic_config_enabled) {
+        return Ok(NodesDn::new());
+    }
+    let store = Store {
+        dir: (security.source == Source::Api).then(|| data_dir.join(DIR)),
+    };
+    let yml = (nodes_dn::FILE, NodesDn::new as fn() -> _);
+    let parse = |text: &str| nodes_dn::parse(text).map_err(|err| err.to_string());
+    let read = nodes_dn::from_value;
+    start_with(security, &store, yml, parse, (NODES_DN_FILE, read))
 }
 
 /// How a stored file is read.
