@@ -108,13 +108,13 @@ fn shard_key(snapshot: &str, index: &str, number: u32, extension: &str) -> io::R
 ///
 /// # Errors
 ///
-/// A file cannot be written.
+/// A document cannot be read, or a file not written.
 pub fn write_shard(
     location: &dyn Store,
     snapshot: &str,
     index: &str,
     number: u32,
-    records: &[Record],
+    records: impl IntoIterator<Item = io::Result<Record>>,
 ) -> io::Result<()> {
     let key = shard_key(snapshot, index, number, blobs::LIST)?;
     let list = blobs::write(location, records)?;
@@ -176,12 +176,12 @@ pub fn read_shard(
 /// # Errors
 ///
 /// Those of [`read_shard`], and of `take`.
-pub fn read_in_parts(
+pub fn read_in_parts<E: From<io::Error>>(
     location: &dyn Store,
     (snapshot, index, number): (&str, &str, u32),
     chunks: usize,
-    mut take: impl FnMut(Vec<Record>) -> io::Result<()>,
-) -> io::Result<()> {
+    mut take: impl FnMut(Vec<Record>) -> Result<(), E>,
+) -> Result<(), E> {
     let Some(list) = shard_list(location, snapshot, index, number)? else {
         return take(read_shard(location, snapshot, index, number)?);
     };
