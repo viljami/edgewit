@@ -449,6 +449,18 @@ can take searches again at once.
 
 `GET /_cluster/health?level=awareness_attributes` shows the shards, nodes and weight of each zone.
 
+A load balancer can ask each node whether it takes searches (vNEXT):
+
+```sh
+curl 'localhost:9200/_cluster/health?local=true&ensure_node_weighed_in=true'
+```
+
+| Status | The node |
+|---|---|
+| 200 | takes searches |
+| 421 | is in a zone of weight 0 |
+| 424 | was taken out of the cluster with its zone |
+
 ## Take a zone out of service
 
 Before you shut a zone down, let its nodes leave in order (11.0.0). The zones are listed in
