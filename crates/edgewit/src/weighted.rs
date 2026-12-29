@@ -73,6 +73,14 @@ impl Weights {
         }
     }
 
+    /// Whether a node with `attributes` takes no searches: its weight is 0, without what follows the point.
+    #[must_use]
+    pub fn is_away(&self, attributes: &BTreeMap<String, String>) -> bool {
+        let value = attributes.get(&self.attribute);
+        let weight = value.and_then(|value| self.values.get(value));
+        weight.is_some_and(|weight| weight.abs() < 1.0)
+    }
+
     /// `metadata.weighted_shard_routing` of `_cluster/state`; none before weights were ever set.
     #[must_use]
     pub fn shown(&self) -> Option<Value> {
