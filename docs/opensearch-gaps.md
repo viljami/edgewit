@@ -43,8 +43,8 @@ does. `_cluster/health` waits for nodes and copies. Done in 28.0.0 (ADR 0444): 2
 indices their defaults, and 12 of SQL and PPL (ADR 0446). Done in 28.2.0 (ADR 0448): 24 of alerting,
 index policies, rollups and notifications. Done in 28.5.0 (ADR 0451, 0452): monitors, policies, jobs and channels that belong to a team. Done in
 30.0.0 (ADR 0455, 0456): `X-Request-Id`, `logger.*`, `http.tracer.*`, and limits of template searches and of the status of snapshots. Done in
-vNEXT (ADR 0457): the circuit breakers `in_flight_requests`, `fielddata` and `parent`. Done in
-vNEXT (ADR 0458): 14 settings of how shards are spread over nodes (`cluster.routing.allocation.*`). Still missing:
+30.1.0 (ADR 0457): the circuit breakers `in_flight_requests`, `fielddata` and `parent`. Done in
+30.1.0 (ADR 0458): 14 settings of how shards are spread over nodes (`cluster.routing.allocation.*`). Still missing:
 
 | Missing | Note |
 |---|---|
