@@ -33,7 +33,7 @@ pub const PRIMARY_FIRST: &str = "cluster.routing.allocation.move.primary_first";
 pub const BY_HOST: &str = "cluster.routing.allocation.same_shard.host";
 
 /// The first version that applies them. Until every member does, the nodes allocate as before.
-pub const SINCE: (u64, u64) = (30, 2);
+pub const SINCE: (u64, u64) = (30, 1);
 
 /// One, in millionths.
 pub const ONE: u64 = 1_000_000;
