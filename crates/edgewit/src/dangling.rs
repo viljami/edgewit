@@ -86,7 +86,12 @@ pub async fn delete(
 }
 
 fn none(uuid: &str, uri: &Uri, query: &[(String, String)]) -> OpenSearchError {
-    let allowed = ["accept_data_loss", "timeout", "cluster_manager_timeout"];
+    let allowed = [
+        "accept_data_loss",
+        "timeout",
+        "cluster_manager_timeout",
+        "master_timeout",
+    ];
     let wrong = params::check(uri, query, &allowed)
         .and_then(|()| params::boolean(query, "accept_data_loss").map(drop))
         .and_then(|()| params::time_value(query, "timeout"));

@@ -11,7 +11,11 @@ use axum::{
     http::{StatusCode, Uri},
     response::{IntoResponse, Response},
 };
-use edgewit_core::{catalog::IndexMeta, engine::Engine, error::IndexError};
+use edgewit_core::{
+    catalog::IndexMeta,
+    engine::Engine,
+    error::{ErrorKind, IndexError},
+};
 use serde_json::{Value, json};
 
 use self::waits::Waits;
@@ -36,12 +40,16 @@ const ALLOWED: &[&str] = &[
     "ignore_unavailable",
     "allow_no_indices",
     "expand_wildcards",
+    "ensure_node_weighed_in",
 ];
 
 pub use self::counts::{Health, Status};
 
 /// How long `wait_for_status` waits by default: OpenSearch's `timeout` default.
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Asks for an error when this node takes no searches of its own.
+const ENSURE: &str = "ensure_node_weighed_in";
 
 /// How often a waiting request looks again.
 const POLL: Duration = Duration::from_millis(100);
@@ -126,6 +134,9 @@ async fn answer(
         let (health, indices) = measure(&engine, cluster.as_ref(), expr.as_deref(), level).await?;
         // A named index that does not exist yet is waited for, as OpenSearch does.
         let reached = indices.is_some() && waits.met(&health);
+        if reached && params::boolean(query, ENSURE)? == Some(true) {
+            check_weighed_in(node)?;
+        }
         if reached || tokio::time::Instant::now() >= deadline {
             let mut body = body(node, &health, !reached);
             if let Some(Some(indices)) = indices {
@@ -295,7 +306,11 @@ enum Level {
 fn validate(query: &[(String, String)]) -> Result<Level, OpenSearchError> {
     params::time_value(query, "timeout")?;
     params::time_value(query, "cluster_manager_timeout")?;
-    params::boolean(query, "local")?;
+    let is_local = params::boolean(query, "local")? == Some(true);
+    if params::boolean(query, ENSURE)? == Some(true) && !is_local {
+        let why = "not a local request to ensure local node commissioned or weighed in";
+        return Err(IndexError::validation(why).into());
+    }
     // OpenSearch reads any other level as `cluster`.
     let level = match params::last(query, "level") {
         Some("indices") => Level::Indices,
@@ -304,6 +319,22 @@ fn validate(query: &[(String, String)]) -> Result<Level, OpenSearchError> {
         _ => Level::Cluster,
     };
     Ok(level)
+}
+
+/// Refuses the request on a node that was taken out of the cluster, and on a data node whose weight is 0 (ADR 0211), so
+/// that a load balancer that asks for the health of each node sends it nothing.
+fn check_weighed_in(node: &Node) -> Result<(), OpenSearchError> {
+    let is_out = node.decommission.get();
+    if is_out.is_some_and(|going| going.cuts(&node.attributes)) {
+        let kind = ErrorKind::NodeDecommissionedException;
+        return Err(IndexError::of(kind, "local node is decommissioned").into());
+    }
+    if node.roles.iter().any(|role| role == "data") && node.weighted.get().is_away(&node.attributes)
+    {
+        let kind = ErrorKind::NodeWeighedAwayException;
+        return Err(IndexError::of(kind, "local node is weighed away").into());
+    }
+    Ok(())
 }
 
 /// Refuses an awareness attribute without its level, and both for the health of indices.
