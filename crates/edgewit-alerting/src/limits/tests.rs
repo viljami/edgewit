@@ -7,13 +7,17 @@ use super::*;
 fn with(name: &str, value: &str) -> Limits {
     Limits::of(|asked| {
         let default = match asked {
-            MONITORS => "1000",
-            TRIGGERS => "10",
+            MONITORS | PPL_SUBJECT => "1000",
+            TRIGGERS | PPL_TRIGGERS => "10",
             THROTTLE => "24h",
             MESSAGES => "50",
-            PATIENCE => "30s",
+            PATIENCE | PPL_PATIENCE => "30s",
             HISTORY => "true",
-            _ => "60d",
+            ALERTS_KEPT | FINDINGS_KEPT | COMMENTS_KEPT => "60d",
+            PPL_QUERY => "2000",
+            PPL_ROWS => "10000",
+            PPL_SHOWN | PPL_MESSAGE => "3000",
+            _ => panic!("{asked} has no default"),
         };
         if asked == name { value } else { default }.to_owned()
     })
@@ -36,6 +40,13 @@ fn the_defaults_are_those_of_opensearch() {
 #[case::alerts(ALERTS_KEPT, "1d", Limits { alerts_kept: DAY, ..DEFAULT })]
 #[case::findings(FINDINGS_KEPT, "1d", Limits { findings_kept: DAY, ..DEFAULT })]
 #[case::comments(COMMENTS_KEPT, "0s", Limits { comments_kept: Duration::ZERO, ..DEFAULT })]
+#[case::ppl_triggers(PPL_TRIGGERS, "0", Limits { ppl_triggers: 0, ..DEFAULT })]
+#[case::ppl_patience(PPL_PATIENCE, "5s", Limits { ppl_patience: Duration::from_secs(5), ..DEFAULT })]
+#[case::ppl_query(PPL_QUERY, "7", Limits { ppl_query: 7, ..DEFAULT })]
+#[case::ppl_rows(PPL_ROWS, "7", Limits { ppl_rows: 7, ..DEFAULT })]
+#[case::ppl_shown(PPL_SHOWN, "7", Limits { ppl_shown: 7, ..DEFAULT })]
+#[case::ppl_subject(PPL_SUBJECT, "100", Limits { ppl_subject: 100, ..DEFAULT })]
+#[case::ppl_message(PPL_MESSAGE, "1000", Limits { ppl_message: 1000, ..DEFAULT })]
 fn a_setting_changes_its_limit(#[case] name: &str, #[case] value: &str, #[case] expected: Limits) {
     assert_eq!(with(name, value), expected);
 }

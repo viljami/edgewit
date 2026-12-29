@@ -4,6 +4,7 @@
 
 mod actions;
 mod budget;
+mod history;
 mod ism;
 mod ism_change;
 mod jobs;

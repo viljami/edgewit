@@ -58,6 +58,7 @@ fn found(monitor: &Monitor, result: Result<Value, String>) -> Found<'_> {
         start: NOW - 60_000,
         end: NOW,
         result,
+        ppl: Answers::default(),
         now: NOW,
     }
 }

@@ -9,6 +9,8 @@ use super::{
     fixture::{Fixture, file, fixture_with},
 };
 
+mod ppl;
+
 const USERS: &str = "
 admin: {hash: HASH, backend_roles: [admin]}
 ann: {hash: HASH, backend_roles: [a]}

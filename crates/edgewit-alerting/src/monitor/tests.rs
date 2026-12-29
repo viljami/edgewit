@@ -135,9 +135,9 @@ fn a_monitor_stays_on_since_when_it_was_turned_on(
     "Failed to parse value [x] as only [true] or [false] are allowed."
 )]
 #[case::kind(
-    json!({"monitor_type": "ppl_monitor"}),
-    "Monitor type [ppl_monitor] is not supported by Edgewit: use query_level_monitor, bucket_level_monitor, \
-     cluster_metrics_monitor, doc_level_monitor"
+    json!({"monitor_type": "remote_monitor"}),
+    "Monitor type [remote_monitor] is not supported by Edgewit: use query_level_monitor, bucket_level_monitor, \
+     cluster_metrics_monitor, doc_level_monitor, ppl_monitor"
 )]
 #[case::two_inputs(json!({"inputs": [{}, {}]}), "Monitors can only have 1 search input.")]
 #[case::other_input(
@@ -188,7 +188,7 @@ fn a_monitor_stays_on_since_when_it_was_turned_on(
 )]
 #[case::the_same_trigger_twice(
     json!({"triggers": [trigger("a"), trigger("b"), trigger("a")]}),
-    "Duplicate trigger ids are not allowed"
+    "Duplicate trigger id: a. Trigger ids must be unique."
 )]
 fn a_monitor_that_cannot_be_used_is_refused(#[case] more: Value, #[case] reason: &str) {
     assert_eq!(parse(&monitor(&more)), Err(Refusal::bad(reason)));

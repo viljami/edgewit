@@ -79,3 +79,45 @@ async fn a_policy_merges_changes_and_closes_an_index_on_every_node() {
             .await;
     }
 }
+
+/// The history of the policies (ADR 0461), written by the manager, is an index with a replica that every node reads.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_node_reads_what_a_policy_did() {
+    let cluster = Cluster::start_with(|_| {
+        vec![("EDGEWIT_ISM__JOB_INTERVAL_SECS".to_owned(), "1".to_owned())]
+    })
+    .await;
+    cluster.logs(REPLICATED).await;
+    manage(
+        &cluster,
+        "first",
+        json!([{"index_priority": {"priority": 3}}]),
+    )
+    .await;
+
+    let history = ".opendistro-ism-managed-index-history";
+    let found = format!("/{history}-write/_search?sort=managed_index_meta_data.history_timestamp");
+    let settings = format!("/{history}-*/_settings?flat_settings=true&expand_wildcards=all");
+    for node in 0..cluster.nodes.len() {
+        cluster
+            .wait(node, &found, |found| {
+                let hits = found["hits"]["hits"].as_array().into_iter().flatten();
+                let steps: Vec<&Value> = hits
+                    .map(|hit| &hit["_source"]["managed_index_meta_data"])
+                    .collect();
+                steps.len() == 3
+                    && steps[0]["info"]["message"] == "Successfully initialized policy: first"
+                    && steps[1]["step"]["name"] == "attempt_set_index_priority"
+                    && steps[2]["policy_completed"] == true
+            })
+            .await;
+        cluster
+            .wait(node, &settings, |indices| {
+                let mut indices = indices.as_object().into_iter().flatten();
+                indices
+                    .next()
+                    .is_some_and(|(_, index)| index["settings"]["index.number_of_replicas"] == "1")
+            })
+            .await;
+    }
+}

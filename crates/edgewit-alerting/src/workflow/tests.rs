@@ -250,6 +250,25 @@ fn findings_of_another_monitor_are_refused(#[case] source: Monitor, #[case] reas
 }
 
 #[test]
+fn a_monitor_that_asks_with_ppl_cannot_be_a_part() {
+    let ppl = json!({
+        "name": "m",
+        "monitor_type": "ppl_monitor",
+        "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
+        "inputs": [{"ppl_input": {"query": "source=logs"}}],
+        "triggers": [{"ppl_trigger": {
+            "name": "t", "severity": "1", "type": "custom", "custom_condition": "where n > 1",
+        }}],
+    });
+    let ppl = Monitor::parse(&ppl, NOW, &mut String::new).unwrap();
+    let other = monitor("doc_level_monitor", &["logs"]);
+    let monitors = BTreeMap::from([("a".to_owned(), other), ("b".to_owned(), ppl)]);
+    let checked = parse(&body(&json!({}))).unwrap().check(&monitors);
+    let reason = "Unsupported monitor type ppl_monitor";
+    assert_eq!(checked, Err(Refusal::bad(reason)));
+}
+
+#[test]
 fn messages_can_name_the_workflow() {
     let workflow = parse(&body(&json!({"enabled": false}))).unwrap();
     let expected = json!({"_id": "w", "_version": 3, "name": "both", "enabled": false});

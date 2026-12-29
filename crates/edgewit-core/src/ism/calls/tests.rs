@@ -23,6 +23,12 @@ macro_rules! asks_nothing {
                 unreachable!("the policies send no message")
             }
         }
+
+        impl $crate::ism::history::History for $node {
+            fn keep(&self, _: &[Value]) -> Result<(), String> {
+                Ok(())
+            }
+        }
     };
 }
 

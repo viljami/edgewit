@@ -1,0 +1,139 @@
+---
+source: crates/edgewit-e2e/tests/compat/old_setting_names.rs
+expression: described
+---
+{
+  "settings": {
+    "opendistro.alerting.action_throttle_max_value": {
+      "default": "24h",
+      "dynamic": true,
+      "validation": {
+        "min": "0ms",
+        "type": "time"
+      }
+    },
+    "opendistro.alerting.alert_history_enabled": {
+      "default": "true",
+      "dynamic": true,
+      "validation": {
+        "type": "boolean"
+      }
+    },
+    "opendistro.alerting.alert_history_retention_period": {
+      "default": "60d",
+      "dynamic": true,
+      "validation": {
+        "min": "0ms",
+        "type": "time"
+      }
+    },
+    "opendistro.alerting.filter_by_backend_roles": {
+      "default": "false",
+      "dynamic": true,
+      "validation": {
+        "type": "boolean"
+      }
+    },
+    "opendistro.alerting.input_timeout": {
+      "default": "30s",
+      "dynamic": true,
+      "validation": {
+        "min": "0ms",
+        "type": "time"
+      }
+    },
+    "opendistro.alerting.monitor.max_monitors": {
+      "default": "1000",
+      "dynamic": true,
+      "validation": {
+        "type": "integer"
+      }
+    },
+    "opendistro.index_state_management.enabled": {
+      "default": "true",
+      "dynamic": true,
+      "validation": {
+        "type": "boolean"
+      }
+    },
+    "opendistro.index_state_management.history.enabled": {
+      "default": "true",
+      "dynamic": true,
+      "validation": {
+        "type": "boolean"
+      }
+    },
+    "opendistro.index_state_management.history.max_age": {
+      "default": "24h",
+      "dynamic": true,
+      "validation": {
+        "min": "0ms",
+        "type": "time"
+      }
+    },
+    "opendistro.index_state_management.history.max_docs": {
+      "default": "2500000",
+      "dynamic": true,
+      "validation": {
+        "min": "0",
+        "type": "long"
+      }
+    },
+    "opendistro.index_state_management.history.number_of_replicas": {
+      "default": "1",
+      "dynamic": true,
+      "validation": {
+        "type": "integer"
+      }
+    },
+    "opendistro.index_state_management.history.number_of_shards": {
+      "default": "1",
+      "dynamic": true,
+      "validation": {
+        "type": "integer"
+      }
+    },
+    "opendistro.index_state_management.history.rollover_check_period": {
+      "default": "8h",
+      "dynamic": true,
+      "validation": {
+        "min": "0ms",
+        "type": "time"
+      }
+    },
+    "opendistro.index_state_management.history.rollover_retention_period": {
+      "default": "30d",
+      "dynamic": true,
+      "validation": {
+        "min": "0ms",
+        "type": "time"
+      }
+    },
+    "opendistro.index_state_management.job_interval": {
+      "default": "5",
+      "dynamic": true,
+      "validation": {
+        "min": "1",
+        "type": "integer"
+      }
+    },
+    "opendistro.index_state_management.restricted_index_pattern": {
+      "default": "\\.opendistro_security|\\.kibana.*|\\.opendistro-ism-config",
+      "dynamic": true
+    },
+    "opendistro.rollup.enabled": {
+      "default": "true",
+      "dynamic": true,
+      "validation": {
+        "type": "boolean"
+      }
+    },
+    "opendistro.rollup.search.enabled": {
+      "default": "true",
+      "dynamic": true,
+      "validation": {
+        "type": "boolean"
+      }
+    }
+  }
+}

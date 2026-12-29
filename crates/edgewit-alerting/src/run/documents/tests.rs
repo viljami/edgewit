@@ -57,6 +57,7 @@ fn three() -> Vec<Seen> {
 
 fn found<'a>(monitor: &'a Monitor, seen: &[Seen]) -> Found<'a> {
     Found {
+        ppl: crate::ppl::Answers::default(),
         monitor,
         id: "m1",
         version: 4,

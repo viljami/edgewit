@@ -19,8 +19,10 @@ use tempfile::TempDir;
 use tokio::sync::MutexGuard;
 
 mod alerts;
+mod history;
 mod messages;
 mod policies;
+mod ppl_monitors;
 mod rollups;
 #[path = "../common/slow.rs"]
 mod slow;

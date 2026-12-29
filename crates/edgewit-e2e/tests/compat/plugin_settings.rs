@@ -68,6 +68,37 @@ const NO_UNIT: &str = "failed to parse setting [{name}] with value [{value}] as 
     "0",
     "Failed to parse value [0] for setting [{name}] must be >= 1"
 )]
+#[case::history("plugins.index_state_management.history.enabled", "x", NOT_A_BOOLEAN)]
+#[case::its_documents(
+    "plugins.index_state_management.history.max_docs",
+    "-1",
+    "Failed to parse value [-1] for setting [{name}] must be >= 0"
+)]
+#[case::its_age(
+    "plugins.index_state_management.history.max_age",
+    "-1",
+    "failed to parse value [-1] for setting [{name}], must be >= [0ms]"
+)]
+#[case::how_often_it_is_looked_at(
+    "plugins.index_state_management.history.rollover_check_period",
+    "x",
+    "failed to parse setting [{name}] with value [x] as a time value: unit is missing or unrecognized"
+)]
+#[case::how_long_it_is_kept(
+    "plugins.index_state_management.history.rollover_retention_period",
+    "-1",
+    "failed to parse value [-1] for setting [{name}], must be >= [0ms]"
+)]
+#[case::its_shards(
+    "plugins.index_state_management.history.number_of_shards",
+    "x",
+    "Failed to parse value [x] for setting [{name}]"
+)]
+#[case::its_replicas(
+    "plugins.index_state_management.history.number_of_replicas",
+    "x",
+    "Failed to parse value [x] for setting [{name}]"
+)]
 #[case::rollups("plugins.rollup.enabled", "x", NOT_A_BOOLEAN)]
 #[case::rollup_searches("plugins.rollup.search.enabled", "x", NOT_A_BOOLEAN)]
 #[case::all_jobs("plugins.rollup.search.search_all_jobs", "x", NOT_A_BOOLEAN)]
