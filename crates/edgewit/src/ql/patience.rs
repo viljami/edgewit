@@ -25,6 +25,10 @@ pub(crate) async fn within<T>(
     let Ok(Some(limit)) = limit else {
         return statement.await;
     };
+    // The timer starts to count after the first look at the statement, which may be quicker than that.
+    if limit.is_zero() {
+        return Err(expired(limit));
+    }
     let answered = tokio::time::timeout(limit, statement).await;
     answered.unwrap_or_else(|_| Err(expired(limit)))
 }
