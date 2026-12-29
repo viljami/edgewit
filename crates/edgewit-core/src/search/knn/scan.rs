@@ -13,7 +13,7 @@ use crate::{
     breaker::{self, Charge},
     error::IndexError,
     mapping::KnnField,
-    search::compile::Compiled,
+    search::{column::opened, compile::Compiled},
     stop::Pace,
     store::{NORMS, vectors},
     vector::{
@@ -256,11 +256,9 @@ enum Vectors {
 
 impl Vectors {
     fn open(reader: &SegmentReader, path: &str) -> tantivy::Result<Option<Self>> {
-        let handles = reader
-            .fast_fields()
-            .dynamic_column_handles(&format!("{NORMS}.{path}"))?;
-        for handle in handles {
-            match handle.open()? {
+        let columns = opened::columns(reader, &format!("{NORMS}.{path}"))?;
+        for column in columns.iter().cloned() {
+            match column {
                 DynamicColumn::U64(column) => return Ok(Some(Self::Wide(column))),
                 DynamicColumn::I64(column) => return Ok(Some(Self::Narrow(column, Vec::new()))),
                 _ => {}

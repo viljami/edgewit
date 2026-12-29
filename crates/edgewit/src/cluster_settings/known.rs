@@ -1,5 +1,7 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
+use std::{collections::HashMap, sync::LazyLock};
+
 use edgewit_alerting::limits as alerting;
 use edgewit_core::{
     ingest,
@@ -452,7 +454,8 @@ const KNOWN: &[(&str, Kind, &str)] = &[
 
 /// The default of a known setting.
 pub(super) fn default_of(name: &str) -> &'static str {
-    all()
-        .find(|(known, ..)| *known == name)
-        .map_or("", |(.., default)| default)
+    // Each search reads some.
+    static DEFAULTS: LazyLock<HashMap<&str, &str>> =
+        LazyLock::new(|| all().map(|(name, _, default)| (*name, *default)).collect());
+    DEFAULTS.get(name).copied().unwrap_or_default()
 }

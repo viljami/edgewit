@@ -4,8 +4,6 @@
 //! given; `dynamic` and `enabled` decide which document fields are checked and indexed, and [`super::access`] what
 //! `index`, `doc_values` and `ignore_above` mean. What has `store`, `stored_fields` shows (ADR 0367).
 
-use std::collections::BTreeMap;
-
 use serde_json::{Map, Value};
 
 use super::{
@@ -17,10 +15,11 @@ use crate::{
     date_format::{self, FormatError},
     document::preview,
     error::IndexError,
+    shared::SharedMap,
 };
 
 /// The parameters of each field that has some, by its dotted path.
-pub type Options = BTreeMap<String, Map<String, Value>>;
+pub type Options = SharedMap<String, Map<String, Value>>;
 
 /// Reads `param` of the object at `path` into `options`; `false` for a parameter objects do not have.
 pub(super) fn object_param(

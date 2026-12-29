@@ -2,16 +2,18 @@
 
 use std::{
     collections::BTreeMap,
+    fmt::Debug,
     sync::{Mutex, PoisonError},
 };
 
 use tantivy::{
     DocId, Searcher, SegmentReader,
-    columnar::{Column, DynamicColumn},
+    columnar::{Column, ColumnIndex, DynamicColumn},
     index::SegmentId,
 };
 
 use crate::{
+    search::column::opened,
     similarity::Length,
     store::{NORMS, OBJECTS, SHARED},
 };
@@ -103,12 +105,23 @@ impl Numbers {
     #[inline]
     fn first(&self, doc: DocId) -> i64 {
         match self {
-            Self::I64(column) => column.first(doc).unwrap_or(0),
-            Self::U64(column) => column
-                .first(doc)
+            Self::I64(column) => first(column, doc).unwrap_or(0),
+            Self::U64(column) => first(column, doc)
                 .and_then(|length| i64::try_from(length).ok())
                 .unwrap_or(0),
         }
+    }
+}
+
+/// The first value of `doc`, at once where every document has one, as the texts of most logs do.
+#[inline]
+fn first<T: PartialOrd + Copy + Debug + Send + Sync + 'static>(
+    column: &Column<T>,
+    doc: DocId,
+) -> Option<T> {
+    match column.index {
+        ColumnIndex::Full => Some(column.values.get_val(doc)),
+        _ => column.first(doc),
     }
 }
 
@@ -175,14 +188,10 @@ impl Lengths {
 }
 
 fn numbers(reader: &SegmentReader, path: &str) -> Option<Numbers> {
-    reader
-        .fast_fields()
-        .dynamic_column_handles(&format!("{NORMS}.{path}"))
-        .ok()?
-        .into_iter()
-        .find_map(|handle| match handle.open().ok()? {
-            DynamicColumn::I64(column) => Some(Numbers::I64(column)),
-            DynamicColumn::U64(column) => Some(Numbers::U64(column)),
-            _ => None,
-        })
+    let columns = opened::columns(reader, &format!("{NORMS}.{path}")).ok()?;
+    columns.iter().find_map(|column| match column {
+        DynamicColumn::I64(column) => Some(Numbers::I64(column.clone())),
+        DynamicColumn::U64(column) => Some(Numbers::U64(column.clone())),
+        _ => None,
+    })
 }

@@ -171,7 +171,7 @@ impl Store {
             .directory()
             .atomic_write(Path::new(META), point.meta.as_bytes())
             .map_err(io::Error::other)?;
-        self.reader.reload().map_err(io::Error::other)?;
+        self.reload()?;
         self.committed = committed;
         let living = self.segment_files()?;
         let collected = self.index.directory_mut().garbage_collect(|| {

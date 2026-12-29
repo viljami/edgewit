@@ -37,7 +37,7 @@ pub use scored::Scored;
 use matching::Matching;
 use norms::{Lengths, Norms, norms};
 use places::Place;
-use scorer::{Bounded, ClauseDocs, TextScorer};
+use scorer::{Bounded, ClauseDocs, TextScorer, conjunction::Docs};
 
 /// Collection statistics of one `text` path: documents with at least one token, and all their tokens.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -229,7 +229,8 @@ impl Weight for TextQuery {
             let norms = self.norms(reader);
             let cache = self.stats.norm_cache();
             for docs in self.clause_docs(reader, 1.0)? {
-                scorer::phrase(docs, norms.as_ref(), &cache, threshold, callback);
+                let common = self.common(reader, clause, docs.size_hint())?;
+                scorer::phrase(docs, &common, norms.as_ref(), &cache, threshold, callback);
             }
             return Ok(());
         }
@@ -273,6 +274,26 @@ impl Weight for TextQuery {
 }
 
 impl TextQuery {
+    /// The documents of the terms of the phrase `clause` after its first that are common in the segment `reader`, where the
+    /// first is in `lead` documents.
+    fn common(
+        &self,
+        reader: &SegmentReader,
+        clause: &Clause,
+        lead: u32,
+    ) -> tantivy::Result<Vec<Docs>> {
+        let index = reader.inverted_index(self.field)?;
+        let mut common = Vec::new();
+        for (at, (term, _)) in clause.terms.iter().enumerate().skip(1) {
+            if clause.terms_at(at).count() == 1
+                && let Some(info) = index.get_term_info(term)?
+            {
+                common.extend(Docs::common(&index, &info, reader.max_doc(), lead)?);
+            }
+        }
+        Ok(common)
+    }
+
     fn norms(&self, reader: &SegmentReader) -> Option<Norms> {
         norms(reader, &self.path, self.stats.weighing.length)
     }

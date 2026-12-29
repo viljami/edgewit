@@ -23,6 +23,7 @@ pub(crate) mod kept;
 mod keywords;
 mod num;
 pub mod objects;
+pub mod opened;
 pub mod points;
 mod scan;
 pub mod spans;
@@ -240,8 +241,8 @@ impl Columns {
         } else {
             format!("{root}.{path}")
         };
-        for handle in reader.fast_fields().dynamic_column_handles(&name)? {
-            match handle.open()? {
+        for column in opened::columns(reader, &name)?.iter().cloned() {
+            match column {
                 DynamicColumn::I64(column) => columns.numbers.push(NumColumn::I64(column)),
                 DynamicColumn::U64(column) => columns.numbers.push(NumColumn::U64(column)),
                 DynamicColumn::F64(column) => columns.numbers.push(NumColumn::F64(column)),

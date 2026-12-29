@@ -2,6 +2,8 @@
 //! `{field}.{name}`. [`super::TextField`] keeps its own.
 //! <https://docs.opensearch.org/3.10/mappings/mapping-parameters/fields/>
 
+use std::sync::LazyLock;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -10,7 +12,7 @@ use crate::{analysis::params, error::IndexError, java_hash};
 
 pub(super) const PARAM: &str = "fields";
 
-static NONE: Properties = Properties::new();
+static NONE: LazyLock<Properties> = LazyLock::new(Properties::new);
 
 /// A field and its multi-fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
