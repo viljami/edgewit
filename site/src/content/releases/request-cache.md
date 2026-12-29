@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 32.0.0
 ---
 
 [The same question again](../../guides/aggregations/#the-same-question-again): each shard keeps what it found for a count or an aggregation, and answers the

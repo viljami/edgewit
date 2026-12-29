@@ -14,7 +14,7 @@ copy was sent. Sending 10 GB over a gigabit network takes more than 80 seconds. 
 
 ## In rounds
 
-Since vNEXT a copy is sent in rounds, and writes go on:
+Since 32.0.0 a copy is sent in rounds, and writes go on:
 
 1. The first round sends the shard as it is now.
 2. The next one sends what was written or deleted during the first. That is less, so it takes less time, and less is written meanwhile.

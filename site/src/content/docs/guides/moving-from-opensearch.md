@@ -141,7 +141,7 @@ it once more, and compare `_count` on both sides.
 | 500 with `failures` | A shard of the old index could not be searched, and the copy stopped there; or the old cluster failed on the way and skipped documents, and the reason says how many came |
 
 If the old cluster restarts, answers 429 or any 5xx during a copy, Edgewit asks for the same batch again, up to 15 times with longer and longer pauses,
-about 22 minutes in all (vNEXT). `retries.search` in the answer counts them. To give up sooner:
+about 22 minutes in all (32.0.0). `retries.search` in the answer counts them. To give up sooner:
 
 ```http
 PUT /_cluster/settings

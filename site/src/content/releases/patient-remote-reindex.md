@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 32.0.0
 ---
 
 [A copy from another cluster](../../guides/moving-from-opensearch/) outlives a restart of that cluster: `_reindex` with `source.remote` asks again for a batch
