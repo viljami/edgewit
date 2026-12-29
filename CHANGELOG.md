@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [30.1.0](https://github.com/viljami/edgewit/compare/v30.0.1...v30.1.0) - 2026-12-29
+
+### Added
+
+- a limit for all that a node has in memory, and settings for how shards are spread ([#898](https://github.com/viljami/edgewit/pull/898))
+
 ## [30.0.1](https://github.com/viljami/edgewit/compare/v30.0.0...v30.0.1) - 2026-12-28
 
 ### Fixed
