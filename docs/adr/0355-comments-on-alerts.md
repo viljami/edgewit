@@ -27,7 +27,7 @@ go over it by one.
 
 ## Differences from OpenSearch
 
-- The settings `comments_history_*` are unknown: Edgewit has one index for each month, which nothing has to roll over.
+- Until [ADR 0463](0463-histories-of-alerting-that-roll-over.md), the settings `comments_history_*` were unknown: Edgewit had one index for each month.
 - `content` that is a number is a 400. OpenSearch answers a 500 with a `class_cast_exception`.
 - Whoever may search comments finds those on all alerts, unless `filter_by_backend_roles` is on ([ADR 0451](0451-monitors-of-a-team.md)).
 - A search with a `_source` filter answers what the filter leaves.
