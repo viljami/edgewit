@@ -287,6 +287,30 @@ curl localhost:9200/_plugins/_alerting/comments/_search \
 | `plugins.alerting.max_comments_per_alert` | `500` |
 | `plugins.alerting.max_comments_per_notification` | `3` |
 
+## How long alerts are kept
+
+Alerts that are over, findings and comments each go to a hidden index behind an alias. When it is full or old, a new one takes its place (vNEXT), and it is
+deleted 60 days later:
+
+| | Alerts that are over | Findings | Comments |
+|---|---|---|---|
+| The alias, `…-write` | `.opendistro-alerting-alert-history` | `.opensearch-alerting-finding-history` | `.opensearch-alerting-comments-history` |
+| Full at 1,000 documents | `alert_history_max_docs` | `alert_finding_max_docs` | `comments_history_max_docs` |
+| Old at 30 days | `alert_history_max_age` | `finding_history_max_age` | `comments_history_max_age` |
+| Looked at every 12 hours | `alert_history_rollover_period` | `alert_finding_rollover_period` | `comments_history_rollover_period` |
+| Kept for 60 days more | `alert_history_retention_period` | `finding_history_retention_period` | `comments_history_retention_period` |
+
+All names start with `plugins.alerting.`. This starts a new index of findings at 100,000 documents, for a monitor that finds thousands a day:
+
+```sh
+curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json' -d '{
+  "persistent": {"plugins.alerting.alert_finding_max_docs": 100000}
+}'
+```
+
+There is at most one new index a day. `plugins.alerting.alert_history_enabled: false` deletes an alert when it is over;
+`plugins.alerting.alert_finding_enabled: false` keeps findings in one index.
+
 ## Limits
 
 `PUT /_cluster/settings` changes these while Edgewit runs (28.2.0). This lets an action wait for a week between two messages, and keeps alerts for ten days:
@@ -307,10 +331,6 @@ curl -X PUT localhost:9200/_cluster/settings -H 'Content-Type: application/json'
 | `plugins.alerting.action_throttle_max_value` | `24h` | The longest `throttle` of a monitor's action |
 | `plugins.alerting.max_actionable_alert_count` | `50` | Past so many alerts a trigger sends one message about all; `-1` is no limit |
 | `plugins.alerting.input_timeout` | `30s` | How long a run waits for its search |
-| `plugins.alerting.alert_history_enabled` | `true` | `false` deletes an alert when it is over |
-| `plugins.alerting.alert_history_retention_period` | `60d` | How long alerts that are over are kept, in whole months |
-| `plugins.alerting.finding_history_retention_period` | `60d` | The same for findings |
-| `plugins.alerting.comments_history_retention_period` | `60d` | The same for comments |
 
 These are about [monitors that ask with PPL](#ask-with-ppl) (30.2.0):
 
