@@ -50,7 +50,7 @@ indexing.index_total        | iito,indexingIndexTotal | number of indexing ops
 search.query_total          | sqto,searchQueryTotal   | total query phase ops
 ```
 
-`help` lists more columns than the table shows: 175 for indices, 111 for shards and 93 for nodes (vNEXT). The others appear when `h` names
+`help` lists more columns than the table shows: 175 for indices, 111 for shards and 93 for nodes (31.0.0). The others appear when `h` names
 them. They are [OpenSearch's](#what-each-shard-did), in its order.
 
 A column that does not exist is left out of the table, as in OpenSearch (27.0.0; a 400 before). A script that takes a table apart by position should ask for `format=json`, where each value has its
@@ -116,7 +116,7 @@ They take the parameters above. `s` sorts the rows of a page, and `format=json` 
 
 ## What each shard did
 
-Every copy of a shard counts its work from the start of its node (vNEXT). Which index is written to, and which one is read?
+Every copy of a shard counts its work from the start of its node (31.0.0). Which index is written to, and which one is read?
 
 ```sh
 curl 'localhost:9200/_cat/indices?v&h=index,indexing.index_total,search.query_total,search.query_time,get.total&s=search.query_total:desc'

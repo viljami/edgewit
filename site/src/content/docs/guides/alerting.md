@@ -94,12 +94,12 @@ A `cluster_metrics_monitor` asks an API about the cluster instead of searching. 
 | `_cluster/stats` | nodes | `indices`, `nodes`, … |
 | `_cluster/settings` | | `persistent`, `transient` |
 | `_nodes/stats` | | `nodes`, by id |
-| `_cat/indices` (vNEXT) | indices | `indices`: rows |
-| `_cat/shards` (vNEXT) | indices | `shards`: rows, with `primaryOrReplica` |
-| `_cat/recovery` (vNEXT) | indices | each index, with its `shards` |
-| `_cat/snapshots` (vNEXT) | a repository, needed | `snapshots` |
-| `_cat/tasks` (vNEXT) | | `tasks` |
-| `_cat/pending_tasks` (vNEXT) | | `tasks` |
+| `_cat/indices` (31.0.0) | indices | `indices`: rows |
+| `_cat/shards` (31.0.0) | indices | `shards`: rows, with `primaryOrReplica` |
+| `_cat/recovery` (31.0.0) | indices | each index, with its `shards` |
+| `_cat/snapshots` (31.0.0) | a repository, needed | `snapshots` |
+| `_cat/tasks` (31.0.0) | | `tasks` |
+| `_cat/pending_tasks` (31.0.0) | | `tasks` |
 
 `"path": "_cluster/health", "path_params": "logs"` asks about one index. The same as a `url` is `http://localhost:9200/_cluster/health/logs`, on
 whatever port Edgewit listens: OpenSearch takes no other.
@@ -282,7 +282,7 @@ curl -X POST localhost:9200/_plugins/_alerting/monitors -H 'Content-Type: applic
 
 A condition is a short script over `ctx`. Edgewit runs comparisons, arithmetic, `&&`, `||`, `!`, `? :`, `if`, variables,
 `Math`, `size()`, `length`, `contains`, checks for `null`, and loops over lists, `keySet()` and `values()`: `for (row in list) { … }`
-(vNEXT). A script that needs more is refused when you save the
+(31.0.0). A script that needs more is refused when you save the
 monitor, not when it should have warned you.
 
 | In `ctx` | What it is |
