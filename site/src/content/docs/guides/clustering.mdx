@@ -398,6 +398,18 @@ The watermarks take shares (`85%`) or free bytes (`50gb`). With one data node th
 The cluster manager also releases a `cluster.blocks.create_index` that you set yourself, as OpenSearch does. To keep yours, set
 `cluster.blocks.create_index.auto_release` to `false`.
 
+### A disk that fails
+
+A worn-out SD card turns read-only, or hangs. So each node writes a small file in its `data_dir` every minute and removes it (vNEXT). While
+that fails, or takes longer than a minute, the node is left out of the cluster: the other copies of its shards take over, and a cluster
+manager hands its role to another node. The node comes back by itself once its disk takes writes again. Its log says what is wrong:
+
+```text
+health check of [/data] failed: Read-only file system (os error 30)
+```
+
+An index without replicas cannot be searched while its node is out. To keep such a node in, set `monitor.fs.health.enabled` to `false`.
+
 ## Steering copies
 
 Allocation filters and awareness work as in OpenSearch. To empty a node before taking it out, exclude it and wait

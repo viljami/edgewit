@@ -92,6 +92,7 @@ edgewit --config edgewit.toml
 | `limits.max_connections` | `EDGEWIT_LIMITS__MAX_CONNECTIONS` | `1024` | Connections open at once, on the API and on the cluster transport each. Further clients wait until one closes. An idle HTTP/1 keep-alive connection is closed after 30 s |
 | `indexing_pressure.memory.limit` | `EDGEWIT_INDEXING_PRESSURE__MEMORY__LIMIT` or `indexing_pressure.memory.limit` | `10%` | The body bytes of document writes in flight, as a share of the node's memory or a size; further writes get a 429 |
 | `indices.requests.cache.size` | `EDGEWIT_INDICES__REQUESTS__CACHE__SIZE` or `indices.requests.cache.size` | `1%` | What the [request cache](../aggregations/#the-same-question-again) may hold, as a share of the node's memory or a size (32.0.0) |
+| `monitor.fs.health.refresh_interval` | `EDGEWIT_MONITOR__FS__HEALTH__REFRESH_INTERVAL` or `monitor.fs.health.refresh_interval` | `60s` | How often the node checks that its disk [takes writes](../clustering/#a-disk-that-fails) (vNEXT) |
 | `thread_pool.search.size` | `EDGEWIT_THREAD_POOL__SEARCH__SIZE` or `thread_pool.search.size` | one and a half per core, plus one | Searches that run at once |
 | `thread_pool.search.queue_size` | `EDGEWIT_THREAD_POOL__SEARCH__QUEUE_SIZE` or `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn; further ones get a 429. A negative number is no limit |
 | `log.level` | `EDGEWIT_LOG__LEVEL` | `info` | `error`, `warn`, `info`, `debug` or `trace` |
@@ -139,7 +140,7 @@ edgewit --config edgewit.toml
 - **OpenSearch's variables work too,** so the `environment:` block of an OpenSearch compose file carries over:
   `cluster.name`, `node.name`, `node.roles`, `node.attr.<name>`, `discovery.type`, `discovery.seed_hosts`,
   `cluster.initial_cluster_manager_nodes` (and its old name `cluster.initial_master_nodes`), `transport.port`,
-  `transport.host`, `transport.publish_host`, `path.repo`, `path.analysis`, `ingest.geoip.database_path`, `indexing_pressure.memory.limit`, `indices.requests.cache.size`, `thread_pool.search.*` and
+  `transport.host`, `transport.publish_host`, `path.repo`, `path.analysis`, `ingest.geoip.database_path`, `indexing_pressure.memory.limit`, `indices.requests.cache.size`, `monitor.fs.health.refresh_interval`, `thread_pool.search.*` and
   the [`plugins.security.*` settings](../users-and-roles/#settings) of audit logs and field masking. An `EDGEWIT_*`
   variable for the same key wins. The `encryption.*` keys can be written with dots as well (since 10.0.0; before, such a variable
   did nothing, and the files stayed readable).
@@ -423,6 +424,9 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.blocks.read_only` | `false` | [Refuses every change](#protect-a-node-from-its-clients) |
 | `cluster.blocks.read_only_allow_delete` | `false` | Refuses every change but deleting an index |
 | `cluster.blocks.create_index` | `false` | Refuses `PUT /{index}` with a 403; a write, a rollover or a data stream still makes the index it needs (28.0.0). A cluster [sets it by itself](../clustering/#disk-space) while every disk is nearly full (33.0.0) |
+| `monitor.fs.health.enabled` | `true` | Each node checks that its disk [takes writes](../clustering/#a-disk-that-fails), and leaves the cluster while it does not (vNEXT) |
+| `monitor.fs.health.healthy_timeout_threshold` | `60s` | A check that takes longer has failed (vNEXT) |
+| `monitor.fs.health.slow_path_logging_threshold` | `5s` | A check that takes longer is a warning in the log (vNEXT) |
 | `cluster.blocks.create_index.auto_release` | `true` | A cluster releases that block once a disk has room, also one that you set. `false` leaves it until you do (33.0.0) |
 | `cluster.indices.close.enable` | `true` | Whether indices can be closed (28.0.0) |
 | `action.destructive_requires_name` | `false` | Refuses to delete, close or open indices by wildcard or `_all` |
