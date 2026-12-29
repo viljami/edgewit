@@ -49,6 +49,23 @@ async fn fail_opens(cluster: &Cluster, at: usize) -> Value {
     node.expect("this node")["weighted_routing"]["stats"]["fail_open_count"].clone()
 }
 
+/// Asserts what a load balancer that asks each node for its own health gets: only `n3` is away.
+async fn only_n3_is_away(cluster: &Cluster) {
+    for node in &cluster.nodes {
+        let at = cluster.node(&node.name);
+        let path = "/_cluster/health?local=true&ensure_node_weighed_in=true";
+        let (status, answer) = cluster.call(at, Method::GET, path, None).await;
+        if node.name == "n3" {
+            assert_eq!(status, StatusCode::MISDIRECTED_REQUEST, "{answer}");
+            let error = &answer["error"];
+            assert_eq!(error["type"], "node_weighed_away_exception");
+            assert_eq!(error["reason"], "local node is weighed away");
+        } else {
+            assert_eq!(status, StatusCode::OK, "{}: {answer}", node.name);
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_place_of_weight_0_gets_no_searches() {
     let cluster = places().await;
@@ -93,6 +110,7 @@ async fn a_place_of_weight_0_gets_no_searches() {
         }
         assert_eq!(asked(&cluster, node).await, ["n1", "n2"], "from {node}");
     }
+    only_n3_is_away(&cluster).await;
 
     let health = cluster
         .get(at, "/_cluster/health?level=awareness_attributes")

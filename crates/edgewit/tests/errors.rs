@@ -20,15 +20,14 @@ use serde_json::Value;
 
 const AT: Pos = Pos { line: 1, col: 10 };
 
+const BAD_NAME: &str = "must not start with '_'";
 const BAD_ALIAS: &str = ": must not start with '_', '-', or '+'";
 
 fn index_error(kind: ErrorKind) -> IndexError {
     match kind {
         ErrorKind::IllegalArgumentException => IndexError::illegal_argument("bad value"),
         ErrorKind::IndexNotFoundException => IndexError::not_found("logs"),
-        ErrorKind::InvalidIndexNameException => {
-            IndexError::invalid_name("_logs", "must not start with '_'")
-        }
+        ErrorKind::InvalidIndexNameException => IndexError::invalid_name("_logs", BAD_NAME),
         ErrorKind::ParseException => IndexError::parse("unknown key [foo] for create index"),
         ErrorKind::SettingsException => IndexError::settings("unknown setting [index.foo]"),
         ErrorKind::ResourceAlreadyExistsException => IndexError::already_exists("logs"),
@@ -114,6 +113,8 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::SslException
         | ErrorKind::RejectedExecutionException
         | ErrorKind::SearchException
+        | ErrorKind::NodeWeighedAwayException
+        | ErrorKind::NodeDecommissionedException
         | ErrorKind::NamedObjectNotFoundException
         | ErrorKind::ClassNotFoundException
         | ErrorKind::DateTimeException
@@ -203,6 +204,8 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::cancelled(ErrorKind::TaskCancelledException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::context_missing(ErrorKind::SearchContextMissingException, StatusCode::NOT_FOUND)]
 #[case::search(ErrorKind::SearchException, StatusCode::INTERNAL_SERVER_ERROR)]
+#[case::weighed_away(ErrorKind::NodeWeighedAwayException, StatusCode::MISDIRECTED_REQUEST)]
+#[case::decommissioned(ErrorKind::NodeDecommissionedException, StatusCode::FAILED_DEPENDENCY)]
 #[case::closed(ErrorKind::IndexClosedException, StatusCode::BAD_REQUEST)]
 #[case::fail_processor(ErrorKind::FailProcessorException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::too_complex(
