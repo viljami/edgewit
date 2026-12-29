@@ -22,7 +22,7 @@ fn record(seq_no: u64) -> Record {
 /// The repository, a snapshot's index with `records` in shard 0, and where to build.
 fn snapshot(dir: &TempDir, records: &[Record]) -> (Arc<dyn Store>, Searchable, PathBuf) {
     let store: Arc<dyn Store> = Arc::new(FsStore::new(&dir.path().join("repo")));
-    layout::write_shard(&store, "monday", "logs", 0, records).unwrap();
+    layout::write_shard(&store, "monday", "logs", 0, records.iter().cloned().map(Ok)).unwrap();
     let of = Searchable {
         repository: "nightly".to_owned(),
         snapshot: "monday".to_owned(),

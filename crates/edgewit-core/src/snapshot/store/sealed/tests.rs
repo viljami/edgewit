@@ -93,16 +93,18 @@ fn a_repository_that_was_never_encrypted_stays_as_it_is() {
 fn chunks_have_other_names_once_the_repository_is_encrypted() {
     let dir = tempfile::tempdir().unwrap();
     let records = [record(r#"{"a":1}"#)];
-    let before = blobs::write(&store(&dir, None), &records).unwrap();
+    let before = blobs::write(&store(&dir, None), records.iter().cloned().map(Ok)).unwrap();
 
     let store = store(&dir, Some(vault(7)));
-    let after = blobs::write(&store, &records).unwrap();
+    let after = blobs::write(&store, records.iter().cloned().map(Ok)).unwrap();
 
     assert_ne!(before.blobs(), after.blobs());
     for list in [&before, &after] {
         assert_eq!(blobs::read(&store, list.blobs()).unwrap(), records);
     }
-    let List::Described { incremental, .. } = blobs::write(&store, &records).unwrap() else {
+    let List::Described { incremental, .. } =
+        blobs::write(&store, records.iter().cloned().map(Ok)).unwrap()
+    else {
         panic!("no description");
     };
     assert_eq!(incremental.file_count, 0, "the chunk is there already");
@@ -138,18 +140,27 @@ fn everything_else_is_the_repositorys_own() {
 fn a_changed_key_reads_the_old_snapshots_and_writes_new_ones() {
     let dir = tempfile::tempdir().unwrap();
     let records = [record(r#"{"a":1}"#)];
-    let old = blobs::write(&store(&dir, Some(vault(7))), &records).unwrap();
+    let old = blobs::write(
+        &store(&dir, Some(vault(7))),
+        records.iter().cloned().map(Ok),
+    )
+    .unwrap();
     let keys = |byte: u8| Keys::shared(&format!("{byte:02x}").repeat(32)).unwrap();
     let both = store(&dir, Some(Arc::new(Vault::new(keys(8).after(keys(7))))));
     assert_eq!(blobs::read(&both, old.blobs()).unwrap(), records);
 
-    let new = blobs::write(&both, &records).unwrap();
+    let new = blobs::write(&both, records.iter().cloned().map(Ok)).unwrap();
 
     assert_ne!(old.blobs(), new.blobs());
     let alone = store(&dir, Some(vault(8)));
     assert_eq!(blobs::read(&alone, new.blobs()).unwrap(), records);
     blobs::read(&alone, old.blobs()).unwrap_err();
-    assert_eq!(blobs::write(&alone, &records).unwrap().blobs(), new.blobs());
+    assert_eq!(
+        blobs::write(&alone, records.iter().cloned().map(Ok))
+            .unwrap()
+            .blobs(),
+        new.blobs()
+    );
 }
 
 /// Every node and every start checks it, and an object store charges for each write.
