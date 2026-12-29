@@ -271,7 +271,7 @@ give all of them the attributes, and start them again.
 ## Adding a node
 
 Start a new data node with the same `cluster.name` and seed hosts, and it joins. Once every copy is in sync, Edgewit
-moves copies onto it one at a time (a replica before a primary) until every node holds its share of the cluster's copies and of
+moves copies onto it two at a time (a replica before a primary) until every node holds its share of the cluster's copies and of
 each index's, and the cluster stays `green` throughout: `_cat/shards` shows the moving copy as `RELOCATING`, and
 
 ```sh
@@ -289,6 +289,35 @@ curl -X PUT 'localhost:9200/logs/_settings' -H 'content-type: application/json' 
 
 Shards that fit on no node stay unassigned, so leave room for a node that fails.
 `cluster.routing.allocation.total_shards_per_node` does the same for all indices together.
+
+### Spread the primaries
+
+A node that restarts gets its replicas back, not its primaries, and primaries do the most indexing work. Let the cluster spread
+the primaries of each index evenly (vNEXT):
+
+```sh
+curl -X PUT 'localhost:9200/_cluster/settings' -H 'content-type: application/json' \
+  -d '{"persistent": {"cluster.routing.allocation.balance.prefer_primary": true}}'
+```
+
+A primary moves when its node has at least two more than another. It cannot move to a node that holds its replica, so with two nodes
+and one replica nothing moves.
+
+These settings, all under `cluster.routing.allocation`, change how copies are spread (vNEXT):
+
+| Setting | Default | What it does |
+|---|---|---|
+| `cluster_concurrent_rebalance` | `2` | How many copies move at a time; `0` for none, `-1` for no limit |
+| `allow_rebalance` | `indices_all_active` | When copies move: once every copy is in place, with `indices_primaries_active` once every primary is, or `always` |
+| `balance.shard`, `balance.index` | `0.45`, `0.55` | What each copy on a node weighs, and what one of the same index adds |
+| `balance.threshold` | `1.0` | How much heavier than another a node must be before a copy moves; less than 1 counts as 1 |
+| `balance.prefer_primary` | `false` | Spreads the primaries of each index |
+| `rebalance.primary.enable` | `false` | Spreads all primaries together, once a node has its share of them and `rebalance.primary.buffer` (`0.1`, a tenth) more |
+| `primary_constraint.threshold` | `10` | With `prefer_primary`, what a node with its share of all primaries weighs more for a new copy |
+| `shard_movement_strategy` | `no_preference` | Which copy leaves first when a node may not keep its copies: `primary_first` or `replica_first`. Without a preference it is a replica |
+| `same_shard.host` | `false` | Keeps the copies of a shard on different machines when several nodes run on one |
+
+`GET /_cluster/allocation/explain` says which of them keeps a copy where it is.
 
 To keep the shards of one index where they are, for example while you compare the nodes under load, let the cluster even out
 everything but that index (23.4.0):
@@ -314,6 +343,8 @@ maintenance:
 curl -s -XPUT 'localhost:9200/_all/_settings' -H 'content-type: application/json' \
   -d '{"index.unassigned.node_left.delayed_timeout": "10m"}'
 ```
+
+`cluster.routing.allocation.unassigned.node_left.delayed_timeout` is the default of all indices that do not say it, new ones included (vNEXT).
 
 Or allow no new replicas while you work on the nodes, as OpenSearch's instructions for a rolling restart do (6.0.0). The
 replicas then wait for their node however long it is away:
@@ -352,7 +383,8 @@ curl -s -XPUT localhost:9200/_cluster/settings -H 'content-type: application/jso
 Filters match `_name`, `_id`, `_host`, `_ip` or any `node.attr.*` attribute, for the whole cluster or one index
 (`index.routing.allocation.require.*`, `include.*`, `exclude.*`). With `node.attr.zone` on each node and
 `cluster.routing.allocation.awareness.attributes: zone`, a shard's copies are spread over the zones, and
-`awareness.force.zone.values` keeps a lost zone's replicas unassigned instead of crowding the zones that are left.
+`awareness.force.zone.values` keeps a lost zone's replicas unassigned instead of crowding the zones that are left. With
+`awareness.balance: true` an index must have as many copies in each of these zones: three zones refuse one replica and take two (vNEXT).
 
 `GET /_cluster/allocation/explain` says why a copy is unassigned or stays where it is, and `POST /_cluster/reroute`
 moves, cancels or allocates copies by hand, with `dry_run` to check first.
@@ -587,7 +619,7 @@ curl -X POST 'localhost:9200/_tasks/<node id>:12/_cancel'
 
 ## What it does not do yet
 
-- **Limits on primaries.** `total_shards_per_node` counts every copy; there is no `total_primary_shards_per_node`.
+- **Limits on primaries.** `total_shards_per_node` counts every copy; there is no `total_primary_shards_per_node`, which OpenSearch allows only with remote storage.
 - **Point in time** searches do not take `top_hits` or `collapse` with `inner_hits`.
 - **Index definition files** are refused in a cluster; create indices through the API.
 - **Templates, ISM policies, rollup jobs and transforms** of a single node that joins are not moved with its indices; create them

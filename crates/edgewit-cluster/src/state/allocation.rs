@@ -12,8 +12,9 @@
 //!   those of the same index (ADR 0141). A new replica is not in sync
 //!   until its primary has copied every document to it.
 //! - Once every shard has all its copies in sync, a node that weighs more than another by the threshold moves a copy
-//!   to it (ADR 0024, ADR 0141), a replica before a primary, one move in the whole cluster at a time, as OpenSearch's balanced
-//!   allocator evens out a node that joins later. The new copy is copied like a replica; once in sync it takes the
+//!   to it (ADR 0024, ADR 0141), a replica before a primary, two moves in the whole cluster at a time, as OpenSearch's
+//!   balanced allocator evens out a node that joins later. Settings say what a copy weighs, how many move and when, and
+//!   whether primaries are spread apart (ADR 0458). The new copy is copied like a replica; once in sync it takes the
 //!   old one's place. A moved primary hands over with a new primary term, and its other replicas are copied again
 //!   from the new primary, so none keeps a write the new primary never had.
 //! - A node whose disk is above the low watermark gets no new replica and no copy moved to it; above the high
@@ -69,6 +70,8 @@ pub(super) struct Rules {
     searchable: BTreeSet<String>,
     /// The nodes that may have no primary, by id.
     drained: BTreeSet<String>,
+    /// The host of each member by its id, when two nodes of one may not both hold a copy of a shard.
+    hosts: BTreeMap<String, String>,
 }
 
 impl Rules {
@@ -85,6 +88,7 @@ impl Rules {
                 .map(|(uuid, _)| uuid.clone())
                 .collect(),
             drained: state.drained(),
+            hosts: state.hosts(),
         }
     }
 
@@ -112,9 +116,33 @@ impl Rules {
             Placing::New | Placing::Stays => copies.primary.is_none(),
         };
         !(is_primary && self.drained.contains(node))
+            && neighbour(&self.hosts, copies, node).is_none()
             && self.has_room(uuid, node, most)
             && fits(&self.fits, uuid, node)
             && self.spread.allows(uuid, copies, node, placing)
+    }
+}
+
+/// The node on the host of `node` that holds one of `copies`, when `hosts` are told apart.
+pub(super) fn neighbour<'a>(
+    hosts: &BTreeMap<String, String>,
+    copies: &'a Copies,
+    node: &String,
+) -> Option<&'a String> {
+    let host = hosts.get(node)?;
+    copies
+        .holders()
+        .find(|holder| hosts.get(*holder) == Some(host))
+}
+
+impl ClusterState {
+    /// The host of each member by its id, when `cluster.routing.allocation.same_shard.host` is on (ADR 0458).
+    pub(super) fn hosts(&self) -> BTreeMap<String, String> {
+        let by_host = self.balancing().by_host;
+        let members = self.members.values().filter(|_| by_host);
+        members
+            .map(|member| (member.id.clone(), member.host().to_owned()))
+            .collect()
     }
 }
 
@@ -151,7 +179,17 @@ fn allowed(state: &ClusterState, load: &Load) -> Fits {
 }
 
 impl ClusterState {
-    /// Whether every shard has all its copies in sync and none is moving.
+    /// Whether a copy may start to move only to even out what the nodes hold.
+    fn may_balance(&self) -> bool {
+        if self.has_balancing() {
+            self.waits().is_none()
+        } else {
+            self.is_settled()
+        }
+    }
+
+    /// Whether every shard has all its copies in sync and none is moving: what the nodes ask before every member
+    /// applies the settings (ADR 0458).
     fn is_settled(&self) -> bool {
         self.allocation.iter().all(|(uuid, shards)| {
             let index = self.metadata.indices.get(uuid);
@@ -224,7 +262,7 @@ pub fn allocate(state: &mut ClusterState) {
             continue;
         };
         let target = |load: &Load, copies: &Copies, most: Level| {
-            load.target(uuid, copies, |node| {
+            load.target(uuid, (copies, true), |node| {
                 rules.allow(uuid, copies, node, (most, Placing::New))
                     && state.over_limit(load, uuid, node, true).is_none()
             })
@@ -235,23 +273,14 @@ pub fn allocate(state: &mut ClusterState) {
                 && let Some(node) = target(&load, copies, Level::High)
             {
                 load.add(uuid, &node);
+                load.add_primary(uuid, &node);
                 copies.primary = Some(node);
                 copies.term += 1;
             }
             if copies.primary.is_none() {
                 continue;
             }
-            let wanted_here = wanted + usize::from(copies.moving.is_some());
-            while copies.replicas.len() > wanted_here {
-                // The newest replica goes first; one not yet in sync before one that is.
-                let position = copies
-                    .replicas
-                    .iter()
-                    .rposition(|node| !copies.in_sync.contains(node))
-                    .unwrap_or(copies.replicas.len() - 1);
-                let node = copies.replicas.remove(position);
-                copies.in_sync.remove(&node);
-            }
+            remove_surplus(copies, wanted + usize::from(copies.moving.is_some()));
             while copies.replicas.len() < wanted && enable.allocates(Copy::Replica) {
                 let Some(node) = target(&load, copies, Level::Low) else {
                     break;
@@ -271,6 +300,20 @@ pub fn allocate(state: &mut ClusterState) {
         balance::balance(state, &load, &rules);
     } else {
         by_count::rebalance(state, &load, &rules, state.enable());
+    }
+}
+
+/// Leaves `copies` with at most `wanted` replicas.
+fn remove_surplus(copies: &mut Copies, wanted: usize) {
+    while copies.replicas.len() > wanted {
+        // The newest replica goes first; one not yet in sync before one that is.
+        let position = copies
+            .replicas
+            .iter()
+            .rposition(|node| !copies.in_sync.contains(node))
+            .unwrap_or(copies.replicas.len() - 1);
+        let node = copies.replicas.remove(position);
+        copies.in_sync.remove(&node);
     }
 }
 

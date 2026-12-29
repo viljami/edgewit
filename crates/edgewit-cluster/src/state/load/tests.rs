@@ -1,15 +1,13 @@
-use std::collections::BTreeMap;
-
 use rstest::rstest;
 
-use super::Load;
+use super::{By, Load};
 
 /// Nodes `a` and `b` with these copies: of index `u1`, and of others.
 fn load(by_index: bool, a: (usize, usize), b: (usize, usize)) -> Load {
     let mut load = Load {
         nodes: ["a", "b"].map(|node| (node.to_owned(), 0)).into(),
-        indices: BTreeMap::new(),
-        by_index,
+        by: if by_index { By::Index } else { By::Count },
+        ..Load::default()
     };
     for (node, (own, others)) in [("a", a), ("b", b)] {
         (0..own).for_each(|_| load.add("u1", node));
@@ -35,13 +33,19 @@ fn a_move_improves_when_the_node_is_more_than_the_threshold_heavier(
     assert_eq!(load(by_index, a, b).improves("u1", "a", "b"), expected);
 }
 
-/// `balance.shard` 0.45 and `balance.index` 0.55, in twentieths.
+/// `balance.shard` 0.45 and `balance.index` 0.55, in millionths of millionths.
 #[test]
 fn a_copy_of_the_index_weighs_more_than_one_of_another() {
     let (a, b) = ("a".to_owned(), "b".to_owned());
     let weighed = load(true, (0, 3), (1, 0));
-    assert_eq!(weighed.lightest("u1"), [(20, &b), (27, &a)]);
-    assert_eq!(weighed.lightest("u2"), [(9, &b), (60, &a)]);
+    assert_eq!(
+        weighed.lightest("u1"),
+        [(1_000_000_000_000, &b), (1_350_000_000_000, &a)]
+    );
+    assert_eq!(
+        weighed.lightest("u2"),
+        [(450_000_000_000, &b), (3_000_000_000_000, &a)]
+    );
     let counted = load(false, (0, 3), (1, 0));
     assert_eq!(counted.lightest("u1"), [(1, &b), (3, &a)]);
 }

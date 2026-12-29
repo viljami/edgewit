@@ -21,6 +21,9 @@ use http_body_util::{BodyExt, LengthLimitError, Limited};
 
 use crate::bulk::stream::is_stream;
 
+pub mod breakers;
+pub mod in_flight;
+
 /// `router` with request bodies limited to `max_body_bytes`. A `Content-Length` over the limit is refused before the
 /// body is read; a body without one (chunked) is refused once it passes the limit.
 pub fn limit_body(router: Router, max_body_bytes: u64) -> Router {
@@ -50,9 +53,9 @@ async fn limit(State(max): State<u64>, request: Request, next: Next) -> Response
         }))
     });
     let response = next.run(limited).await;
-    // Buffering extractors answer an over-long body with their own 413 and a text body. Another 413, such as that of a
-    // mail that is too long, says why.
-    if response.status() == StatusCode::PAYLOAD_TOO_LARGE && has_passed.load(Ordering::Relaxed) {
+    // Whatever the layers below made of the body that broke off. A 413 of a body that fits, such as that of a mail that
+    // is too long, says why.
+    if has_passed.load(Ordering::Relaxed) {
         too_large()
     } else {
         response

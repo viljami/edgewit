@@ -267,6 +267,7 @@ fn with_requests_read(
     let app = edgewit::source_param::layer(app);
     // Outside users and roles, whose checks of a `_bulk`'s items read its body.
     let app = edgewit::pressure::layer(app, Arc::clone(&node.pressure));
+    let app = edgewit::limits::in_flight::layer(app);
     let app = edgewit::limits::limit_body(app, config.limits.max_body_bytes);
     edgewit::logging::requests::layer(app)
 }

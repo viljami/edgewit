@@ -369,7 +369,9 @@ impl Engine {
         if self.catalog.remote().is_some() {
             check_replication(&merged)?;
         }
-        index_from(name, &merged)?.with_own_store()
+        let meta = index_from(name, &merged)?;
+        cluster_wide::copies::check(name, &meta.settings)?;
+        meta.with_own_store()
     }
 
     /// The ISM policies and managed indices (T-151).

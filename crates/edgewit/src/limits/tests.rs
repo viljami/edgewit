@@ -11,7 +11,7 @@ use http_body_util::BodyExt;
 use rstest::rstest;
 use tower::ServiceExt;
 
-use super::{is_too_large, limit_body};
+use super::{in_flight, is_too_large, limit_body};
 
 const MAX: u64 = 1024;
 
@@ -29,6 +29,7 @@ async fn streamed(body: Body) -> axum::response::Response {
     length.to_string().into_response()
 }
 
+/// With the bodies counted, as the server does.
 fn app() -> Router {
     let router = Router::new()
         .route(
@@ -41,7 +42,7 @@ fn app() -> Router {
             post(|_: Bytes| async { (StatusCode::PAYLOAD_TOO_LARGE, "the mail is too long") }),
         )
         .layer(axum::extract::DefaultBodyLimit::disable());
-    limit_body(router, MAX)
+    limit_body(in_flight::layer(router), MAX)
 }
 
 /// Sends `size` bytes to `path`, with a `Content-Length` when `declared`, else without one, like a chunked body.

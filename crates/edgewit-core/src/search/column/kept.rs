@@ -7,12 +7,12 @@ use std::{
 
 use tantivy::{SegmentReader, index::SegmentId};
 
-use crate::breaker::{self, Held};
+use crate::breaker::{Held, kinds::FIELDDATA};
 
 /// Something for each path of each segment.
 pub struct Kept<T> {
     all: Mutex<All<T>>,
-    /// The part of the memory for searches (`indices.breaker.request.limit`) that it may take: one in so many.
+    /// The part of `indices.breaker.fielddata.limit` that it may take: one in so many.
     part: u64,
 }
 
@@ -22,7 +22,7 @@ struct All<T> {
 }
 
 impl<T: Clone> Kept<T> {
-    /// Keeps nothing yet, and at most one in `part` of the memory for searches.
+    /// Keeps nothing yet, and at most one in `part` of `indices.breaker.fielddata.limit`.
     #[must_use]
     pub const fn new(part: u64) -> Self {
         let all = All {
@@ -47,7 +47,7 @@ impl<T: Clone> Kept<T> {
     pub fn keep(&self, reader: &SegmentReader, path: &str, found: T, bytes: usize) {
         let mut all = self.all.lock().unwrap_or_else(PoisonError::into_inner);
         let key = (reader.segment_id(), path.to_owned());
-        all.keep(key, found, bytes, breaker::stats().0 / self.part);
+        all.keep(key, found, bytes, FIELDDATA.room() / self.part);
     }
 }
 
@@ -63,7 +63,7 @@ impl<T> All<T> {
             self.found.clear();
             self.bytes = 0;
         }
-        if let Ok(held) = breaker::hold(bytes, "fielddata")
+        if let Ok(held) = FIELDDATA.hold(size, "fielddata")
             && self.found.insert(key, (found, held)).is_none()
         {
             self.bytes += size;

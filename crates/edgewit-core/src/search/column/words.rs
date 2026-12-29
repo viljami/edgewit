@@ -21,7 +21,7 @@ const PLACE: usize = 2 * size_of::<(DocId, usize)>();
 ///
 /// When the segment's postings cannot be read.
 pub fn column(reader: &SegmentReader, path: &str) -> tantivy::Result<Option<StrColumn>> {
-    static KEPT: Kept<StrColumn> = Kept::new(4);
+    static KEPT: Kept<StrColumn> = Kept::new(3);
     if let Some(found) = KEPT.get(reader, path) {
         return Ok(Some(found));
     }

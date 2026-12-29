@@ -59,6 +59,13 @@ impl Member {
         self.has("warm")
     }
 
+    /// The host other nodes reach it at.
+    #[must_use]
+    pub fn host(&self) -> &str {
+        let host = self.transport.rsplit_once(':');
+        host.map_or(self.transport.as_str(), |(host, _)| host)
+    }
+
     /// Whether it may be elected cluster manager, and so votes.
     #[must_use]
     pub fn is_manager(&self) -> bool {
@@ -119,6 +126,9 @@ pub struct Metadata {
     /// `cluster.routing.allocation.total_shards_per_node` (ADR 0141).
     #[serde(default, skip_serializing_if = "limit::PerNode::is_default")]
     pub per_node: limit::PerNode,
+    /// How the copies are spread over the nodes (ADR 0458).
+    #[serde(default, skip_serializing_if = "balancing::Balancing::is_default")]
+    pub balancing: balancing::Balancing,
     /// The nodes that deployments drain (ADR 0405).
     #[serde(default, skip_serializing_if = "drain::Drains::is_empty")]
     pub drains: drain::Drains,
@@ -465,6 +475,7 @@ impl ClusterState {
 
 pub mod allocation;
 pub mod awareness;
+pub mod balancing;
 mod copies;
 pub mod diff;
 pub mod disk;

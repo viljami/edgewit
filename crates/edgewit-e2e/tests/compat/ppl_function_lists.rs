@@ -349,7 +349,7 @@ pub const FORMS: &[&str] = &[
     "strftime(32536771199, '%F')",
     "strftime(32536771200, '%F')",
     "strftime(date('2024-02-03'), '%F %T')",
-    "strftime(time('10:11:12'), '%F %T')",
+    "strftime(time('10:11:12'), '%T')",
     "strftime(n, '%F')",
     "strftime(ts, k)",
     "strftime('2024-01-02 03:04:05', '%F')",

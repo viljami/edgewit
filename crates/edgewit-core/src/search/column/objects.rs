@@ -35,7 +35,7 @@ impl Objects {
     ///
     /// Any tantivy failure.
     pub fn of(reader: &SegmentReader, path: &str) -> tantivy::Result<Option<Arc<Self>>> {
-        static KEPT: Kept<Arc<Objects>> = Kept::new(8);
+        static KEPT: Kept<Arc<Objects>> = Kept::new(5);
         if let Some(found) = KEPT.get(reader, path) {
             return Ok(Some(found));
         }
@@ -73,7 +73,7 @@ impl Objects {
     ///
     /// Any tantivy failure.
     pub fn between(reader: &SegmentReader, levels: &[&str]) -> tantivy::Result<Option<Arc<Self>>> {
-        static KEPT: Kept<Arc<Objects>> = Kept::new(8);
+        static KEPT: Kept<Arc<Objects>> = Kept::new(5);
         let key = levels.join("\u{1E}");
         if let Some(found) = KEPT.get(reader, &key) {
             return Ok(Some(found));
@@ -186,7 +186,7 @@ impl Objects {
         path: &str,
         mut columns: Columns,
     ) -> tantivy::Result<Option<Columns>> {
-        static KEPT: Kept<ColumnIndex> = Kept::new(8);
+        static KEPT: Kept<ColumnIndex> = Kept::new(5);
         if columns.is_empty() {
             return Ok(Some(columns));
         }

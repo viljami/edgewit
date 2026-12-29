@@ -388,8 +388,8 @@ administrators through to `nodes::certificates`, which each node answers for its
 `security::connection_api` describes the connection of a request, and `security::issue` gives tokens on behalf of its user
 (ADR 0399).
 
-Balance and replica reads (ADR 0024): `allocation` also settles and starts moves (`Copies::moving`), one at a time,
-from the heaviest node to the lightest (`state::load`, ADR 0141). `preference` parses a search's `preference` and picks
+Balance and replica reads (ADR 0024): `allocation` also settles and starts moves (`Copies::moving`), two at a time
+by default, from the heaviest node to the lightest (`state::load`, ADR 0141), as the cluster settings in `state::balancing` say (ADR 0458). `preference` parses a search's `preference` and picks
 a copy of each shard among a `Candidate` list; `cluster::search` plans with it and nodes search their replicas through
 `Engine::copy_targets`. `Replicator::refresh` and `Shard::refresh_copies` carry a forced refresh to the replicas
 (`cluster::replication::REFRESH`), and `active_shards` implements `wait_for_active_shards` with

@@ -131,6 +131,7 @@ impl IndexSettings {
             let reason = format!("final {name} setting [{key}], not updateable");
             return Err(IndexError::settings(reason));
         }
+        cluster_wide::copies::check_changes(name, &update.settings)?;
         if let Some(refused) = joined(self.set_all(&update.settings)) {
             return Err(refused);
         }
