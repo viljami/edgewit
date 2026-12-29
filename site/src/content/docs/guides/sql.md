@@ -331,6 +331,7 @@ These [cluster settings](../configuration/#cluster-settings) hold for every node
 | `plugins.query.size_limit` | `10000` | The most rows of an answer, groups included. Totals and subqueries read all |
 | `plugins.query.field_type_tolerance` | `true` | `false` shows the first of several values, not the list. `nested` fields stay lists |
 | `plugins.sql.cursor.keep_alive` | `1m` | How long a cursor waits for the next page |
+| `plugins.ppl.query.timeout` | `300s` | How long a statement may take, in SQL too. A longer one ends with a 504, `Query execution timed out after 5m` (vNEXT) |
 | `plugins.ppl.join.subsearch_maxout` | `0` | How many rows a PPL join reads of its second search. `0` is all; OpenSearch stops at 50,000 |
 | `plugins.ppl.subsearch.maxout` | `0` | Among how many rows of its search PPL's `in [source=…]` looks. `0` is all; OpenSearch stops at 10,000 (28.1.0) |
 | `plugins.ppl.values.max.limit` | `0` | The most values of `values()`. `0` is all |
@@ -356,8 +357,8 @@ curl -X PUT 'localhost:9200/_plugins/_query/settings' -H 'Content-Type: applicat
 - Statements without `fetch_size` return up to [`plugins.query.size_limit`](#limits-and-defaults) rows. A statement whose condition or order is computed, and one with a join, a subquery or a window function, ignores `fetch_size` and returns
   its rows at once.
 
-With security on, a user needs `cluster:admin/opensearch/ql/sql/query` for SQL, `cluster:admin/opensearch/ppl` for PPL, and the right to
-search every index that the statement names. Hidden documents and fields stay hidden. Five decision records list where answers differ from OpenSearch's: for
+With security on, a user needs the right to search every index that the statement names, and for PPL also `cluster:admin/opensearch/ppl`. Before vNEXT, SQL
+needed `cluster:admin/opensearch/ql/sql/query` too. Hidden documents and fields stay hidden. Five decision records list where answers differ from OpenSearch's: for
 [functions](https://github.com/viljami/edgewit/blob/main/docs/adr/0236-expressions-in-sql-and-ppl.md),
 [conditions and orders](https://github.com/viljami/edgewit/blob/main/docs/adr/0238-expressions-in-conditions-and-orders.md),
 [groups](https://github.com/viljami/edgewit/blob/main/docs/adr/0239-expressions-in-groups-and-aggregates.md),

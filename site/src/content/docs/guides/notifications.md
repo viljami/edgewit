@@ -33,6 +33,20 @@ The second request sends a test message. If it does not arrive, the answer says 
 
 Set `"is_enabled": false` to silence a channel without losing it.
 
+## Send a message of your own
+
+A script or a deployment can use the same channels (vNEXT):
+
+```sh
+curl -X POST localhost:9200/_plugins/_notifications/feature/send/ops-slack -H 'Content-Type: application/json' -d '{
+  "event_source": {"title": "Deploy finished", "reference_id": "deploy-42", "severity": "info", "tags": ["shop"]},
+  "channel_message": {"text_description": "Version 7 of the shop is live."}
+}'
+```
+
+`title`, `reference_id` and `text_description` are required. The channel gets the title and the text; a webhook only the text. A title has one line of at
+most 99 characters, a text at most 16,384: [two settings](../alerting/#limits) change that. HTML and files are refused.
+
 ## Send email
 
 Make the mail server first, then a channel that uses it:
@@ -99,6 +113,7 @@ is trusted besides the system's authorities.
 |---|---|
 | `cluster:admin/opensearch/notifications/configs/*` | Read and change channels, their secret addresses included |
 | `cluster:admin/opensearch/notifications/channels/get` | See the channels' names |
+| `cluster:admin/opensearch/notifications/channel/send` | Send a message of their own (vNEXT) |
 | `cluster:admin/opensearch/notifications/test_notification` | Send a test message (`…/test_message` before 29.0.0) |
 | `cluster:admin/opensearch/notifications/features` | See which types there are |
 

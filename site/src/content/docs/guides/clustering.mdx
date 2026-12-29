@@ -386,9 +386,14 @@ follows OpenSearch's watermarks, set through `_cluster/settings`:
 - past `cluster.routing.allocation.disk.watermark.low` (85%), a node gets no new replica and no moved copy;
 - past `watermark.high` (90%), not even a new primary, and its copies move to nodes below the low watermark;
 - past `watermark.flood_stage` (95%), every index with a copy on it gets `index.blocks.read_only_allow_delete`, which
-  is lifted once the node is below the high watermark again.
+  is lifted once the node is below the high watermark again;
+- with every data node past `watermark.high`, `PUT /{index}` is a 403: the cluster manager sets `cluster.blocks.create_index`, and
+  releases it once one node has room (vNEXT).
 
 The watermarks take shares (`85%`) or free bytes (`50gb`). With one data node they do not apply.
+
+The cluster manager also releases a `cluster.blocks.create_index` that you set yourself, as OpenSearch does. To keep yours, set
+`cluster.blocks.create_index.auto_release` to `false`.
 
 ## Steering copies
 
