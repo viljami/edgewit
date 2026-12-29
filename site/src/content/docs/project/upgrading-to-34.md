@@ -30,6 +30,10 @@ These are refused, as in OpenSearch:
 
 The buckets of such a job must be filled by those it reads: `1d` out of `1h` works, `90m` out of `1h` and `1h` out of `1h` do not. Before, an uneven job gave wrong sums. Since 34.0 its next run ends as `failed`, with the reason in `_explain`; what it wrote stays. Look at your jobs on rollup indices, and [choose wider buckets](../../guides/rollups/#the-job).
 
+## `ignore_above` on other types
+
+A new index or a template may have `ignore_above` on `keyword` and `wildcard` fields only, as in OpenSearch. On a `text`, a number, a date, `ip`, `boolean` or `geo_point` it had been taken and had changed nothing. Remove it from your index templates before you upgrade: a stored template that has it would refuse the next index. Existing indices work on.
+
 ## Settings
 
 `cluster.info.update.interval` must be at least `10s`. A shorter one that is already set stays.
