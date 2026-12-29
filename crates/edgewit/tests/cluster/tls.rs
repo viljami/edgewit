@@ -5,40 +5,52 @@ use std::path::Path;
 
 use edgewit_cluster::client::Client;
 use http::{HeaderMap, Method};
-use rcgen::{BasicConstraints, CertificateParams, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair};
+use rcgen::{
+    BasicConstraints, CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, IsCa,
+    Issuer, KeyPair,
+};
 
 use super::{Cluster, LOGS};
 
 /// A test authority and one certificate for every node (all on 127.0.0.1), as `transport.tls.*` variables.
 pub(super) fn certificates(dir: &Path) -> Vec<(String, String)> {
+    named(dir, &["node"]).remove(0)
+}
+
+/// [`certificates`] of one authority for each of `names`: `CN=<name>,O=Ship`.
+pub(super) fn named(dir: &Path, names: &[&str]) -> Vec<Vec<(String, String)>> {
     let ca_key = KeyPair::generate().unwrap();
     let mut ca = CertificateParams::new(Vec::new()).unwrap();
     ca.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     let ca_cert = ca.self_signed(&ca_key).unwrap();
     let issuer = Issuer::new(ca, ca_key);
-    let node_key = KeyPair::generate().unwrap();
-    let mut node = CertificateParams::new(vec!["127.0.0.1".to_owned()]).unwrap();
-    node.extended_key_usages = vec![
-        ExtendedKeyUsagePurpose::ServerAuth,
-        ExtendedKeyUsagePurpose::ClientAuth,
-    ];
-    let node_cert = node.signed_by(&node_key, &issuer).unwrap();
-    let files = [
-        ("CERT_FILE", "node.pem", node_cert.pem()),
-        ("KEY_FILE", "node-key.pem", node_key.serialize_pem()),
-        ("CA_FILE", "ca.pem", ca_cert.pem()),
-    ];
-    files
+    let files = |name: &&str| {
+        let key = KeyPair::generate().unwrap();
+        let mut node = CertificateParams::new(vec!["127.0.0.1".to_owned()]).unwrap();
+        node.distinguished_name = DistinguishedName::new();
+        let subject = &mut node.distinguished_name;
+        subject.push(DnType::OrganizationName, "Ship");
+        subject.push(DnType::CommonName, *name);
+        node.extended_key_usages = vec![
+            ExtendedKeyUsagePurpose::ServerAuth,
+            ExtendedKeyUsagePurpose::ClientAuth,
+        ];
+        let cert = node.signed_by(&key, &issuer).unwrap();
+        [
+            ("CERT_FILE", format!("{name}.pem"), cert.pem()),
+            ("KEY_FILE", format!("{name}-key.pem"), key.serialize_pem()),
+            ("CA_FILE", "ca.pem".to_owned(), ca_cert.pem()),
+        ]
         .into_iter()
         .map(|(setting, file, pem)| {
             let path = dir.join(file);
             std::fs::write(&path, pem).unwrap();
-            (
-                format!("EDGEWIT_TRANSPORT__TLS__{setting}"),
-                path.display().to_string(),
-            )
+            let name = format!("EDGEWIT_TRANSPORT__TLS__{setting}");
+            (name, path.display().to_string())
         })
         .collect()
+    };
+    names.iter().map(files).collect()
 }
 
 #[tokio::test(flavor = "multi_thread")]

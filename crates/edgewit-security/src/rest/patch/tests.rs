@@ -18,6 +18,7 @@ fn patched(document: Value, patch: &Value) -> Result<Value, String> {
 #[case::append(json!([{"op": "add", "path": "/backend_roles/-", "value": "b"}]), json!({"backend_roles": ["a", "b"], "description": "d"}))]
 #[case::insert(json!([{"op": "add", "path": "/backend_roles/0", "value": "z"}]), json!({"backend_roles": ["z", "a"], "description": "d"}))]
 #[case::remove_item(json!([{"op": "remove", "path": "/backend_roles/0"}]), json!({"backend_roles": [], "description": "d"}))]
+#[case::remove_what_is_not_there(json!([{"op": "remove", "path": "/nope"}]), json!({"backend_roles": ["a"], "description": "d"}))]
 #[case::in_order(json!([{"op": "add", "path": "/x", "value": 1}, {"op": "remove", "path": "/x"}]), json!({"backend_roles": ["a"], "description": "d"}))]
 fn operations_change_the_document(#[case] patch: Value, #[case] expected: Value) {
     let document = json!({"backend_roles": ["a"], "description": "d"});

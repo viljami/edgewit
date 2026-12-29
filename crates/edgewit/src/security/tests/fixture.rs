@@ -27,7 +27,7 @@ use crate::{
         protect, store,
         tokens::Tokens,
     },
-    tls::{renew::Certificates, session::Session},
+    tls::{nodes::Nodes, renew::Certificates, session::Session},
 };
 
 /// A bcrypt hash of the test users' password with 4 rounds, so tests stay fast.
@@ -136,6 +136,9 @@ pub fn fixture_with_tokens(
             acceptor_principal: vec![edgewit_testkit_kerberos::SERVICE.to_owned()],
             acceptor_keytab_filepath: Some(keytab),
         },
+        // A file with nodes is only read where the REST API may change them.
+        nodes_dn: vec!["CN=node".to_owned()],
+        nodes_dn_dynamic_config_enabled: extra.iter().any(|(name, _)| *name == "nodes_dn.yml"),
         ..Settings::default()
     };
     let (config, store) = store::load(&settings, data_dir.path(), None).expect("load");
@@ -153,7 +156,9 @@ pub fn fixture_with_tokens(
     };
     let methods = Methods::load(&store, &place).expect("ways to sign in");
     let certificates = Arc::<Certificates>::default();
+    let nodes = store::load_nodes_dn(&settings, data_dir.path()).expect("nodes");
     let node = Node {
+        nodes: Arc::new(Nodes::new(&settings, nodes)),
         cluster_name: "ship".to_owned(),
         certificates: Some(Arc::clone(&certificates)),
         data_dir: data_dir.path().to_owned(),

@@ -17,14 +17,14 @@ use super::{Cluster, SETTLE, tls::certificates};
 /// The bcrypt hash of `test-password`, at the lowest cost, for speed.
 const HASH: &str = "$2b$04$kvQPRrRp1LwUqzrRiFrPM.sKVcgLzfN4eU9FDAxiVI6CkPnOvOefS";
 
-fn login(user: &str, password: &str) -> HeaderValue {
+pub(super) fn login(user: &str, password: &str) -> HeaderValue {
     let encoded = STANDARD.encode(format!("{user}:{password}"));
     HeaderValue::from_str(&format!("Basic {encoded}")).expect("header")
 }
 
 /// Mutual TLS between the nodes, security on and changed through the REST API, seeded from the same files on every
 /// node, with API keys on.
-fn through_the_api(dir: &Path) -> Vec<(String, String)> {
+pub(super) fn through_the_api(dir: &Path) -> Vec<(String, String)> {
     let config = dir.join("security");
     std::fs::create_dir_all(&config).expect("security dir");
     let files = [
@@ -36,7 +36,7 @@ fn through_the_api(dir: &Path) -> Vec<(String, String)> {
         (
             "roles.yml",
             "roles",
-            "keeper:\n  cluster_permissions: [\"restapi:admin/allowlist\", \"restapi:admin/config/update\"]\n"
+            "keeper:\n  cluster_permissions: [\"restapi:admin/allowlist\", \"restapi:admin/nodesdn\", \"restapi:admin/config/update\"]\n"
                 .to_owned(),
         ),
         (

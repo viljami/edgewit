@@ -140,3 +140,32 @@ fn the_service_in_kerberos_comes_from_the_environment(#[case] vars: &[(&str, &st
     let file = kerberos.acceptor_keytab_filepath;
     assert_eq!(file, Some(PathBuf::from("/http.keytab")));
 }
+
+#[rstest]
+#[case::edgewit(&[
+    ("EDGEWIT_SECURITY__NODES_DN", "CN=a,O=X; CN=*.b"),
+    ("EDGEWIT_SECURITY__NODES_DN_DYNAMIC_CONFIG_ENABLED", "true"),
+])]
+#[case::opensearch(&[
+    ("plugins.security.nodes_dn", "CN=a,O=X; CN=*.b"),
+    ("plugins.security.nodes_dn_dynamic_config_enabled", "true"),
+])]
+fn the_nodes_that_may_join_come_from_the_environment(#[case] vars: &[(&str, &str)]) {
+    let vars = [&[("EDGEWIT_DATA_DIR", "/d")], vars].concat();
+    let security = load_env(&vars).expect("settings").security;
+    assert_eq!(security.nodes_dn, ["CN=a,O=X", "CN=*.b"]);
+    assert!(security.nodes_dn_dynamic_config_enabled);
+}
+
+#[rstest]
+#[case("EDGEWIT_SECURITY__NODES_DN", "CN=a")]
+#[case("EDGEWIT_SECURITY__NODES_DN_DYNAMIC_CONFIG_ENABLED", "true")]
+fn names_of_nodes_without_security_are_refused(#[case] name: &str, #[case] value: &str) {
+    let vars = [
+        ("EDGEWIT_DATA_DIR", "/d"),
+        ("EDGEWIT_SECURITY__ENABLED", "false"),
+        (name, value),
+    ];
+    let refused = load_env(&vars).unwrap_err().to_string();
+    assert!(refused.contains("needs security.enabled"), "{refused}");
+}
