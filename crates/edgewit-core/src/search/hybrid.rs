@@ -131,16 +131,11 @@ pub fn check(request: &SearchRequest) -> Result<(), IndexError> {
     Ok(())
 }
 
-/// The query of `request`, whose every match is read page by page, as `_delete_by_query` does.
-///
-/// # Errors
-///
-/// OpenSearch's `illegal_argument_exception` for a `hybrid`, which has no more than its best hits.
-pub fn scrolled(request: SearchRequest) -> Result<Query, IndexError> {
-    match request.hybrid {
-        Some(_) => Err(IndexError::illegal_argument(NO_SCROLL)),
-        None => Ok(request.query),
-    }
+/// OpenSearch's `illegal_argument_exception` for a `hybrid` whose every match is read page by page, as
+/// `_delete_by_query` does: it has no more than its best hits.
+#[must_use]
+pub fn no_scroll() -> IndexError {
+    IndexError::illegal_argument(NO_SCROLL)
 }
 
 /// A `hybrid` in another query, where only its union could count: every shard refuses it.

@@ -8,9 +8,9 @@ use crate::{
     catalog::IndexMeta,
     error::{ErrorKind, IndexError},
     if_match::IfMatch,
-    matches::Matches,
+    matches::pick::{Pick, Reads},
     progress::{Progress, Status},
-    search::{Filters, Target, limits, query::Query},
+    search::{Filters, Target, limits, request::SearchRequest},
     settings::Level,
     shard::{Change, Decide, Shard},
 };
@@ -34,6 +34,8 @@ pub struct Deleted {
     pub failures: Vec<Failure>,
     /// Stopped by a cancel through the tasks API.
     pub cancelled: bool,
+    /// The search took longer than its `timeout`: nothing was done.
+    pub timed_out: bool,
 }
 
 /// A document that could not be written.
@@ -128,7 +130,8 @@ pub trait Pipelines {
 #[derive(Debug, Clone)]
 pub struct Request {
     pub rewrite: Rewrite,
-    pub query: Query,
+    /// What it searches for: a query, and which of the matches it takes.
+    pub search: SearchRequest,
     /// Stop after this many matches.
     pub max_docs: Option<u64>,
     /// `scroll_size`: how many documents a batch has at most.
@@ -137,7 +140,7 @@ pub struct Request {
     pub proceed: bool,
 }
 
-/// Deletes, or writes again, the documents `request.query` matches in `targets`, this node's primaries of the
+/// Deletes, or writes again, the documents `request.search` finds in `targets`, this node's primaries of the
 /// indices the request names, through the `filters` of their aliases. What is written again goes through `pipelines` first. Refreshes each index afterwards when `refresh` is
 /// set. Keeps its counters in `progress` after each batch, waits as its pace asks, and stops before the next one once
 /// `progress` is cancelled.
@@ -153,22 +156,27 @@ pub fn run(
     progress: &Progress,
 ) -> Result<Deleted, IndexError> {
     let mut outcome = Deleted::default();
-    let mut left = request.max_docs.unwrap_or(u64::MAX);
     let mut batches = 0;
     let mut done = 0;
     fits(targets, request.batch)?;
+    let pick = Pick {
+        targets,
+        request: &request.search,
+        filters,
+    };
+    let Some(mut reads) = Reads::new(pick, request.max_docs.unwrap_or(u64::MAX))? else {
+        outcome.timed_out = true;
+        return Ok(outcome);
+    };
     for target in targets {
-        if left == 0 {
-            break;
-        }
         // As its pipelines leave it.
         let mut now = target.clone();
-        let (meta, shard) = target;
+        let (meta, _) = target;
         let runs = request.rewrite == Rewrite::Update && pipelines.run_for(meta);
         meta.settings.followed(&meta.name)?;
-        let mut matches = shard
-            .counters
-            .pass(|| Matches::of(target, &request.query, filters, left))?;
+        let Some(mut matches) = reads.next().transpose()? else {
+            break;
+        };
         if request.rewrite == Rewrite::Update {
             matches = matches.with_source(meta)?;
         }
@@ -176,7 +184,6 @@ pub fn run(
         if found > 0 {
             meta.settings.allow(&meta.name, request.rewrite.level())?;
         }
-        left -= found;
         outcome.total += found;
         progress.set(outcome.status(batches));
         for batch in matches.batches(request.batch, |(id, doc)| Found {

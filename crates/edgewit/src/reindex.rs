@@ -23,17 +23,20 @@ use edgewit_core::{
     progress::Progress,
     reindex::{self, Applied, Failure, Reindexed},
     restrict::restrict_meta,
+    search::{Filters, Target},
 };
 use serde_json::{Value, json};
 
 use crate::{
-    delete_by_query::{CANCELED, answer, failure},
+    cluster::take::{self, Take},
+    delete_by_query::{CANCELED, answer, failure, late},
     documents::Refresh,
     ingest::{
         Ingest, Stage,
         batch::{Batch, Place, in_order},
     },
     params, render,
+    search::scrolled,
     security::{
         Caller,
         restrictions::{self, Reader},
@@ -97,7 +100,7 @@ pub async fn post(
         None => ingest,
     };
     let engine = state.engine;
-    let request = match request {
+    let mut request = match request {
         request::Copy::Local(mut request) => {
             // A node of a cluster takes the header from other nodes only.
             request.whole = state.cluster.is_some() && headers.contains_key(WHOLE);
@@ -126,6 +129,15 @@ pub async fn post(
             return tasks::api::run(&state.tasks, (wait, &headers), task, pretty, work).await;
         }
     };
+    let take = Take::of(state.cluster.is_some(), &headers);
+    if take == Take::Ask {
+        return take::answer(request.max_docs, move |limit| {
+            let source = targets(&engine, &reader, &request)?;
+            reindex::first(&engine, source, &request, limit)
+        })
+        .await;
+    }
+    request.max_docs = take.limit(request.max_docs);
     let description = format!("reindex from [{}] to [{}]", request.source, request.dest);
     let work: tasks::api::Work = Box::new(move |progress| {
         progress.pace().set(rate);
@@ -135,10 +147,13 @@ pub async fn post(
         {
             engine.create_index(&engine.new_for_write(&dest, &create)?)?;
         }
-        let source = restrictions::targets(&engine, &reader, &request.source)?;
-        // A resize of the cluster goes on.
-        if !request.whole {
-            busy::refuse_search()?;
+        let source = targets(&engine, &reader, &request)?;
+        if take == Take::Late {
+            let late = Reindexed {
+                timed_out: true,
+                ..Reindexed::default()
+            };
+            return Ok(respond(&late, progress, started));
         }
         let done = reindex::run(&engine, source, &request, progress, &mut |operations| {
             write(
@@ -153,6 +168,21 @@ pub async fn post(
     });
     let task = (ACTION, description);
     tasks::api::run(&state.tasks, (wait, &headers), task, pretty, work).await
+}
+
+/// The shards of this node that `request` reads as `reader`.
+fn targets(
+    engine: &Engine,
+    reader: &Reader,
+    request: &reindex::Request,
+) -> Result<(Vec<Target>, Filters), IndexError> {
+    scrolled::check_on_shards(&request.search, &request.source)?;
+    let targets = restrictions::targets(engine, reader, &request.source)?;
+    // A resize of the cluster goes on.
+    if !request.whole {
+        busy::refuse_search()?;
+    }
+    Ok(targets)
 }
 
 /// Writes `operations` through the cluster's `_bulk` when `peers` is set, else through this node's, running their
@@ -314,6 +344,9 @@ fn respond(done: &Reindexed, progress: &Progress, started: Instant) -> (StatusCo
     let (status, mut body) = answer(counters, &failures, (progress, started));
     if done.cancelled {
         body["canceled"] = CANCELED.into();
+    }
+    if done.timed_out {
+        return late(body);
     }
     (status, body)
 }

@@ -13,10 +13,10 @@ use crate::{
     error::IndexError,
     if_match::IfMatch,
     if_version::IfVersion,
-    matches::Matches,
+    matches::pick::{First, Pick, Reads},
     progress::{Progress, Status},
     restrict,
-    search::{Filters, Target, query::Query},
+    search::{Filters, Target, request::SearchRequest},
     store::StoredDoc,
 };
 
@@ -25,7 +25,8 @@ use crate::{
 pub struct Request {
     /// The source index expression.
     pub source: String,
-    pub query: Query,
+    /// What it searches for: a query, and which of the matches it takes.
+    pub search: SearchRequest,
     /// Documents per batch: `source.size`, 1000 by default.
     pub size: usize,
     pub max_docs: Option<u64>,
@@ -100,6 +101,8 @@ pub struct Reindexed {
     pub failures: Vec<Failure>,
     /// Stopped by a cancel through the tasks API.
     pub cancelled: bool,
+    /// The search took longer than its `timeout`: nothing was copied.
+    pub timed_out: bool,
 }
 
 impl Reindexed {
@@ -130,7 +133,7 @@ impl Reindexed {
 
 const CONFLICT: &str = "version_conflict_engine_exception";
 
-/// Copies what `request.query` matches on `targets`, this node's primaries of `request.source`, through `filters` into `request.dest`, one batch
+/// Copies what `request.search` finds on `targets`, this node's primaries of `request.source`, through `filters` into `request.dest`, one batch
 /// at a time through `write`, which answers one [`Applied`] per operation. Keeps its counters in `progress` after
 /// each batch, waits as its pace asks, and stops before the next one once `progress` is cancelled.
 ///
@@ -144,24 +147,26 @@ pub fn run(
     progress: &Progress,
     write: &mut dyn FnMut(Vec<Operation>) -> Result<Vec<Applied>, IndexError>,
 ) -> Result<Reindexed, IndexError> {
-    let routes = engine.catalog().routes(&request.source, None);
-    targets.retain(|(meta, shard)| routes.reach(meta, shard.number()));
+    reach(engine, &mut targets, request);
     let mut done = Reindexed::default();
     let mut copied = 0;
-    let mut left = request.max_docs.unwrap_or(u64::MAX);
+    let pick = Pick {
+        targets: &targets,
+        request: &request.search,
+        filters: &filters,
+    };
+    let Some(mut reads) = Reads::new(pick, request.max_docs.unwrap_or(u64::MAX))? else {
+        done.timed_out = true;
+        return Ok(done);
+    };
     let size = request.size.clamp(1, BATCH_SIZE * 10);
     for target in &targets {
-        if left == 0 || !done.failures.is_empty() {
+        let Some(mut matches) = reads.next().transpose()? else {
             break;
-        }
-        let mut matches = target
-            .1
-            .counters
-            .pass(|| Matches::of(target, &request.query, &filters, left))?;
+        };
         if !request.whole {
             matches = matches.with_source(&target.0)?;
         }
-        left -= matches.total();
         done.total += matches.total();
         progress.set(done.status());
         let copy = |(id, doc): (String, StoredDoc)| Operation {
@@ -197,6 +202,32 @@ pub fn run(
         }
     }
     Ok(done)
+}
+
+/// Leaves of `targets` those that the routing of the aliases in `request.source` reaches.
+fn reach(engine: &Engine, targets: &mut Vec<Target>, request: &Request) {
+    let routes = engine.catalog().routes(&request.source, None);
+    targets.retain(|(meta, shard)| routes.reach(meta, shard.number()));
+}
+
+/// What [`run`] would copy with a `max_docs` of `limit`.
+///
+/// # Errors
+///
+/// Those of the search.
+pub fn first(
+    engine: &Engine,
+    (mut targets, filters): (Vec<Target>, Filters),
+    request: &Request,
+    limit: u64,
+) -> Result<First, IndexError> {
+    reach(engine, &mut targets, request);
+    let pick = Pick {
+        targets: &targets,
+        request: &request.search,
+        filters: &filters,
+    };
+    pick.first(limit)
 }
 
 /// `source`, a document's of `meta`, as the user may read it, or all of it that their roles show for a `whole` copy.
