@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [30.2.0](https://github.com/viljami/edgewit/compare/v30.1.0...v30.2.0) - 2026-12-29
+
+### Added
+
+- monitors that ask with PPL, and a history of what index policies did
+
 ## [30.1.0](https://github.com/viljami/edgewit/compare/v30.0.1...v30.1.0) - 2026-12-29
 
 ### Added
