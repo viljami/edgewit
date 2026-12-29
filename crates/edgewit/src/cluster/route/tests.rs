@@ -29,6 +29,13 @@ fn document(index: &str, id: &str) -> Kind {
     "/_plugins/_ml/memory_containers/c/memories/sessions",
     Kind::Local
 )]
+#[case::train_a_model(Method::POST, "/_plugins/_ml/_train/kmeans", Kind::Manager)]
+#[case::run_an_algorithm(
+    Method::POST,
+    "/_plugins/_ml/_execute/anomaly_localization",
+    Kind::Local
+)]
+#[case::learn_from_rows(Method::POST, "/_plugins/_ml/_train_predict/kmeans", Kind::Local)]
 #[case::call_a_model(Method::POST, "/_plugins/_ml/models/m/_predict", Kind::Local)]
 #[case::hear_a_model(Method::POST, "/_plugins/_ml/models/m/_predict/stream", Kind::Local)]
 #[case::hear_an_agent(Method::POST, "/_plugins/_ml/agents/a/_execute/stream", Kind::Local)]

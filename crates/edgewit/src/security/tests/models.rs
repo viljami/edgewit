@@ -4,6 +4,8 @@ use axum::http::StatusCode;
 use rstest::rstest;
 use serde_json::{Value, json};
 
+mod trained;
+
 use super::{as_user, fixture, indices};
 
 const FORBIDDEN: &str =

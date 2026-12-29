@@ -18,6 +18,7 @@ use crate::config::security::Kerberos;
 use crate::nodes::neural_stats::Counter;
 use crate::{
     alerting::run,
+    detectors::job,
     forward::{Forwarder, run::Source},
     node::Node,
     security::{
@@ -77,9 +78,10 @@ pub struct Fixture {
 }
 
 impl Fixture {
-    /// This server, with the job that runs monitors.
+    /// This server, with the jobs that run monitors and detectors, which give the node an API of its own.
     pub fn with_monitors(self) -> Self {
         run::start(self.source.clone(), self.open.clone());
+        job::start(self.source.clone(), self.open.clone());
         self
     }
 }

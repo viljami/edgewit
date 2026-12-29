@@ -5,6 +5,9 @@ use rstest::rstest;
 use super::{super::cluster, *};
 
 #[rstest]
+#[case::train("POST", "/_plugins/_ml/_train/kmeans", cluster(&["cluster:admin/opensearch/ml/train"]))]
+#[case::execute("POST", "/_plugins/_ml/_execute/anomaly_localization", cluster(&["cluster:admin/opensearch/ml/execute"]))]
+#[case::train_predict("POST", "/_plugins/_ml/_train_predict/kmeans", cluster(&["cluster:admin/opensearch/ml/trainAndPredict"]))]
 #[case::connector_create("POST", "/_plugins/_ml/connectors/_create", cluster(&["cluster:admin/opensearch/ml/create_connector"]))]
 #[case::connector_search("GET", "/_plugins/_ml/connectors/_search", cluster(&["cluster:admin/opensearch/ml/connectors/search"]))]
 #[case::connector_get("GET", "/_plugins/_ml/connectors/a", cluster(&["cluster:admin/opensearch/ml/connectors/get"]))]

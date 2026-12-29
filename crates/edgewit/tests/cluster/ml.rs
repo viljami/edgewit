@@ -247,3 +247,54 @@ async fn a_model_inside_edgewit_runs_on_every_node() {
     assert_eq!(vectors[0].as_array().map(Vec::len), Some(8));
     assert!(vectors.iter().all(|vector| *vector == vectors[0]));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_model_trained_through_one_node_answers_on_all() {
+    let cluster = Cluster::start().await;
+    let follower = cluster.follower().await;
+    let documents =
+        "{\"index\":{}}\n{\"a\":1.5}\n{\"index\":{}}\n{\"a\":1.6}\n{\"index\":{}}\n{\"a\":90.5}\n";
+    let bulk = "/rows/_bulk?refresh=true";
+    let (status, answer) = cluster
+        .call(follower, Method::POST, bulk, Some(documents))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let body = json!({"parameters": {"centroids": 2}, "input_index": ["rows"],
+        "input_query": {"_source": ["a"], "sort": ["a"]}})
+    .to_string();
+    let train = "/_plugins/_ml/_train/kmeans";
+    let (status, trained) = cluster
+        .call(follower, Method::POST, train, Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{trained}");
+    let id = trained["model_id"].as_str().expect("an id");
+    let one = format!("/_plugins/_ml/models/{id}");
+    let mut answers = Vec::new();
+    for at in 0..cluster.nodes.len() {
+        cluster
+            .wait(at, &one, |found| found["model_state"] == "TRAINED")
+            .await;
+        let predict = format!("{one}/_predict");
+        let (status, said) = cluster.call(at, Method::POST, &predict, Some(&body)).await;
+        assert_eq!(status, StatusCode::OK, "{said}");
+        let group = |row: &Value| row["values"][0]["value"].clone();
+        let rows = said["prediction_result"]["rows"].as_array().expect("rows");
+        answers.push(rows.iter().map(group).collect::<Vec<_>>());
+    }
+    assert_eq!(
+        answers,
+        vec![vec![json!(0), json!(0), json!(1)]; cluster.nodes.len()]
+    );
+    let later = format!("{train}?async=true");
+    let (status, begun) = cluster
+        .call(follower, Method::POST, &later, Some(&body))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{begun}");
+    let task = format!(
+        "/_plugins/_ml/tasks/{}",
+        begun["task_id"].as_str().expect("an id")
+    );
+    let done = |task: &Value| task["state"] == "COMPLETED";
+    let task = cluster.wait(follower, &task, done).await;
+    assert!(task["model_id"].is_string(), "{task}");
+}
