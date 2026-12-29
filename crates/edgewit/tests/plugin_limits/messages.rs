@@ -1,4 +1,4 @@
-//! `opensearch.notifications.core.*`.
+//! `opensearch.notifications.*`, and the messages of callers (ADR 0471).
 
 use axum::http::StatusCode;
 use rstest::rstest;
@@ -109,4 +109,52 @@ async fn nothing_goes_to_a_denied_name(#[case] denied: &str, #[case] arrives: bo
     assert_eq!(app.heard(), usize::from(arrives));
     let why = format!("localhost is denied: see {DENIED}");
     assert_eq!(told.contains(&why), !arrives, "{told}");
+}
+
+/// A message to send, about an order.
+fn message(title: &str, text: &str) -> Value {
+    json!({
+        "event_source": {"title": title, "reference_id": "order-7", "severity": "high", "tags": ["shop"]},
+        "channel_message": {"text_description": text},
+    })
+}
+
+#[tokio::test]
+async fn a_message_of_the_caller_arrives() {
+    let app = alone(json!({})).await;
+    app.channel("hook").await;
+    let send = "POST /_plugins/_notifications/feature/send/hook";
+    let body = message("Order 7", "It is late.");
+    let answer = app.ok(send, Some(body.clone())).await;
+    assert_eq!(answer["event_source"], body["event_source"]);
+    let status = &answer["status_list"][0];
+    assert_eq!(status["config_id"], "hook");
+    assert_eq!(status["delivery_status"]["status_code"], "200");
+    assert_eq!(*app.heard.lock().unwrap(), ["It is late."]);
+}
+
+#[rstest]
+#[case::whole("12345", "1234567", None)]
+#[case::title("123456", "1", Some("event_source.title must be at most 5 characters"))]
+#[case::text(
+    "1",
+    "12345678",
+    Some("channel_message.text_description must be at most 7 characters")
+)]
+#[tokio::test]
+async fn a_message_is_as_long_as_the_settings_say(
+    #[case] title: &str,
+    #[case] text: &str,
+    #[case] refused: Option<&str>,
+) {
+    let app = alone(json!({
+        "opensearch.notifications.send_api.max_title_length": 5,
+        "opensearch.notifications.send_api.max_text_length": 7,
+    }))
+    .await;
+    app.channel("hook").await;
+    let send = "POST /_plugins/_notifications/feature/send/hook";
+    let (_, answer) = app.call(send, Some(message(title, text))).await;
+    assert_eq!(answer["error"]["reason"].as_str(), refused, "{answer}");
+    assert_eq!(app.heard(), usize::from(refused.is_none()));
 }

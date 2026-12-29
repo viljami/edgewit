@@ -14,7 +14,6 @@ fn own_documents() -> Value {
     json!({
         "cluster_permissions": [
             "cluster_composite_ops",
-            "cluster:admin/opensearch/ql/sql/query",
             "cluster:admin/opensearch/ppl"
         ],
         "index_permissions": [{

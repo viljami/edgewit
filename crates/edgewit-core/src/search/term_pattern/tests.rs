@@ -27,8 +27,11 @@ fn reads_the_value(#[case] kind: Kind, #[case] body: Value, #[case] value: &str)
 #[case::value(json!({"k": {"value": "f.*", "flags_value": 1, "max_determinized_states": 100}}), lucene_regex::INTERSECTION)]
 fn reads_regexp_flags(#[case] body: Value, #[case] flags: u32) {
     assert_eq!(
-        parsed(Kind::Regexp(lucene_regex::ALL), &body).unwrap().kind,
-        Kind::Regexp(flags)
+        parsed(Kind::Regexp(Rules::default()), &body).unwrap().kind,
+        Kind::Regexp(Rules {
+            flags,
+            ..Rules::default()
+        })
     );
 }
 
@@ -47,7 +50,7 @@ fn reads_boost_and_case() {
 #[case::no_value(Kind::Prefix, json!({"k": {"boost": 1}}), ErrorKind::IllegalArgumentException, "value cannot be null")]
 #[case::unknown(Kind::Wildcard, json!({"k": {"value": "x", "bogus": 1}}), ErrorKind::ParsingException, "[wildcard] query does not support [bogus]")]
 #[case::wildcard_key_on_prefix(Kind::Prefix, json!({"k": {"wildcard": "x"}}), ErrorKind::ParsingException, "[prefix] query does not support [wildcard]")]
-#[case::unknown_flag(Kind::Regexp(lucene_regex::ALL), json!({"k": {"value": "x", "flags": "BOGUS"}}), ErrorKind::IllegalArgumentException, "Unknown regexp flag [BOGUS]")]
+#[case::unknown_flag(Kind::Regexp(Rules::default()), json!({"k": {"value": "x", "flags": "BOGUS"}}), ErrorKind::IllegalArgumentException, "Unknown regexp flag [BOGUS]")]
 #[case::flags_on_wildcard(Kind::Wildcard, json!({"k": {"value": "x", "flags": "ALL"}}), ErrorKind::ParsingException, "[wildcard] query does not support [flags]")]
 #[case::two_fields(Kind::Prefix, json!({"k": "x", "l": "y"}), ErrorKind::ParsingException, "[prefix] query doesn't support multiple fields, found [k] and [l]")]
 fn refused(

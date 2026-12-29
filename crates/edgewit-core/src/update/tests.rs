@@ -261,3 +261,55 @@ fn the_first_document_is_kept() {
         json!({"n": 1})
     );
 }
+
+/// The change of `body` to `{"n":1}` with pipelines that leave `left`, and what they got.
+fn piped(body: &str, left: Option<Value>) -> (Result<Change, IndexError>, Option<Value>) {
+    let mut got = None;
+    let change = UpdateRequest::parse(body).unwrap().change_through(
+        &Rules::of(&index()),
+        ("a", Some(&stored(r#"{"n":1}"#))),
+        ("i", "uuid"),
+        |document| {
+            got = Some(Value::Object(document));
+            Ok(left.and_then(object))
+        },
+    );
+    (change, got)
+}
+
+#[test]
+fn only_what_pipelines_leave_is_checked_and_written() {
+    let update = r#"{"doc": {"n": "none"}}"#;
+    let (change, got) = piped(update, Some(json!({"title": "t"})));
+    assert_eq!(change, Ok(indexed(&json!({"title": "t"}))));
+    assert_eq!(got, Some(json!({"n": "none"})));
+
+    let (refused, _) = piped(update, Some(json!({"n": "none"})));
+    assert_eq!(refused.unwrap_err().kind, ErrorKind::MapperParsingException);
+}
+
+#[rstest]
+#[case::dropped(r#"{"doc": {"n": 2}}"#, Some(json!({"n": 2})))]
+#[case::nothing_new(r#"{"doc": {"n": 1}}"#, None)]
+fn nothing_is_written_without_a_document(#[case] body: &str, #[case] asked: Option<Value>) {
+    assert_eq!(piped(body, None), (Ok(Change::Noop), asked));
+}
+
+#[rstest]
+#[case::doc(json!({"doc": {"n": 1}}), None)]
+#[case::doc_as_upsert(json!({"doc": {"n": 1}, "doc_as_upsert": true}), Some(json!({"doc": {"title": "t"}, "doc_as_upsert": true})))]
+#[case::upsert(
+    json!({"doc": {"n": 1}, "upsert": {"n": 2}, "doc_as_upsert": true, "_source": true}),
+    Some(json!({"doc": {"n": 1}, "upsert": {"title": "t"}, "doc_as_upsert": true, "_source": true}))
+)]
+fn what_an_update_inserts_can_be_replaced(#[case] body: Value, #[case] rewritten: Option<Value>) {
+    let body = body.to_string();
+    let mut request = UpdateRequest::parse(&body).unwrap();
+    let Some(inserted) = request.inserted() else {
+        assert_eq!(rewritten, None);
+        return;
+    };
+    *inserted = object(json!({"title": "t"})).unwrap();
+    let now = request.rewritten(body.as_bytes()).unwrap();
+    assert_eq!(serde_json::from_str(&now).ok(), rewritten);
+}

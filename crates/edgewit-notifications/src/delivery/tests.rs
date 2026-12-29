@@ -11,6 +11,11 @@ fn channels() -> Channels {
     serde_json::from_value(channels).expect("channels")
 }
 
+/// A message `title` to the channel `mail`.
+fn about(title: &str) -> Source {
+    Source::new(title.to_owned(), "mail".to_owned())
+}
+
 fn mail(statuses: &[u16]) -> Delivery {
     let channels = channels();
     let mails = statuses.iter().zip(["a@b.c", "d@b.c"]);
@@ -31,14 +36,16 @@ fn the_mails_say_how_a_message_went(
 ) {
     let delivery = mail(statuses);
     assert_eq!(delivery.status, Status::new(code, text));
-    assert_eq!(delivery.answer("t").is_ok(), code == 200);
+    assert_eq!(delivery.answer(&about("t")).is_ok(), code == 200);
 }
 
 /// The answers of OpenSearch 3.10.1.
 #[test]
 fn an_answer_names_the_channel_and_each_address() {
     let status = |code: &str, text: &str| json!({"status_code": code, "status_text": text});
-    let answer = mail(&[200, 200]).answer("Test").expect("it arrived");
+    let answer = mail(&[200, 200])
+        .answer(&about("Test"))
+        .expect("it arrived");
     let sent = json!([{"recipient": "a@b.c", "delivery_status": status("200", "200")},
         {"recipient": "d@b.c", "delivery_status": status("200", "200")}]);
     let expected = json!({
@@ -48,7 +55,7 @@ fn an_answer_names_the_channel_and_each_address() {
     assert_eq!(answer, expected);
 
     let gone = Delivery::new("x", None, Status::new(404, "Channel x not found"));
-    let refusal = gone.answer("Test").expect_err("it did not arrive");
+    let refusal = gone.answer(&about("Test")).expect_err("it did not arrive");
     assert_eq!((refusal.status, refusal.kind), (404, "status_exception"));
     let reason: Value = serde_json::from_str(&refusal.reason).expect("JSON");
     let expected = json!({"event_status_list": [{"config_id": "x", "config_type": "none", "config_name": "invalid-config",

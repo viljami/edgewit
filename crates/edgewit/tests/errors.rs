@@ -86,6 +86,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::SnapshotMissingException
         | ErrorKind::InvalidSnapshotNameException
         | ErrorKind::SnapshotRestoreException
+        | ErrorKind::ConcurrentSnapshotExecutionException
         | ErrorKind::SnapshotInUseDeletionException => IndexError::of(kind, "[repo:snap] problem"),
         ErrorKind::TooManyBucketsException => IndexError::too_many_buckets(65_535, 65_536),
         ErrorKind::TooManyClauses => IndexError::too_many_clauses(1024),
@@ -192,6 +193,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
 #[case::missing_repository(ErrorKind::RepositoryMissingException, StatusCode::NOT_FOUND)]
 #[case::missing_snapshot(ErrorKind::SnapshotMissingException, StatusCode::NOT_FOUND)]
 #[case::invalid_snapshot_name(ErrorKind::InvalidSnapshotNameException, StatusCode::BAD_REQUEST)]
+#[case::concurrent_snapshot(ErrorKind::ConcurrentSnapshotExecutionException, StatusCode::CONFLICT)]
 #[case::snapshot_restore(ErrorKind::SnapshotRestoreException, StatusCode::INTERNAL_SERVER_ERROR)]
 #[case::snapshot_in_use(ErrorKind::SnapshotInUseDeletionException, StatusCode::CONFLICT)]
 #[case::too_many_buckets(ErrorKind::TooManyBucketsException, StatusCode::SERVICE_UNAVAILABLE)]

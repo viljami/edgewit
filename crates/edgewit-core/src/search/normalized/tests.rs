@@ -2,7 +2,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Kind, Mappings, Range, TermPattern, pattern, range};
-use crate::{create_body::CreateBody, search::lucene_regex};
+use crate::{create_body::CreateBody, search::lucene_regex::Rules};
 
 /// `n` spells out `&` and lowercases; `k` is plain.
 fn mappings() -> Mappings {
@@ -28,7 +28,7 @@ fn mappings() -> Mappings {
 #[case::text_is_normalized_apart("n", Kind::Wildcard, "a*b ab", "a*b x")]
 #[case::escape_at_the_end("n", Kind::Wildcard, "A*B\\", "a*b\\")]
 #[case::prefix("n", Kind::Prefix, "A&*", "aandstar")]
-#[case::regexp("n", Kind::Regexp(lucene_regex::ALL), "\\W[A&]", "\\w[aand]")]
+#[case::regexp("n", Kind::Regexp(Rules::default()), "\\W[A&]", "\\w[aand]")]
 #[case::plain_field("k", Kind::Wildcard, "A&*", "A&*")]
 fn a_pattern_is_normalized(
     #[case] field: &str,

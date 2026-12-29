@@ -295,9 +295,10 @@ fn resize() -> Access {
 #[case::notifications_delete_many("DELETE", "/_plugins/_notifications/configs", cluster(&["cluster:admin/opensearch/notifications/configs/delete"]))]
 #[case::notifications_features("GET", "/_plugins/_notifications/features", cluster(&["cluster:admin/opensearch/notifications/features"]))]
 #[case::notifications_channels("GET", "/_plugins/_notifications/channels", cluster(&["cluster:admin/opensearch/notifications/channels/get"]))]
+#[case::notifications_send("POST", "/_plugins/_notifications/feature/send/a", cluster(&["cluster:admin/opensearch/notifications/channel/send"]))]
 #[case::notifications_test("POST", "/_plugins/_notifications/feature/test/a", cluster(&["cluster:admin/opensearch/notifications/test_notification"]))]
 #[case::rollup_start("POST", "/_plugins/_rollup/jobs/r/_start", cluster(&["cluster:admin/opendistro/rollup/start"]))]
-#[case::sql_close("POST", "/_plugins/_sql/close", cluster(&["cluster:admin/opensearch/ql/sql/query"]))]
+#[case::sql_close("POST", "/_plugins/_sql/close", cluster(&[]))]
 #[case::scroll("POST", "/_search/scroll", cluster(&["indices:data/read/scroll"]))]
 #[case::clear_scroll("DELETE", "/_search/scroll/_all", cluster(&["indices:data/read/scroll/clear"]))]
 #[case::create_pit(
@@ -415,9 +416,9 @@ fn endpoints_need_opensearchs_permissions(
 #[case::msearch("POST", "/_msearch", &["indices:data/read/msearch"], Body::Msearch { default_index: None })]
 #[case::reindex("POST", "/_reindex", &["indices:data/write/reindex"], Body::Reindex)]
 #[case::aliases("POST", "/_aliases", &[], Body::Aliases)]
-#[case::sql("POST", "/_plugins/_sql", &["cluster:admin/opensearch/ql/sql/query"], Body::Sql)]
+#[case::sql("POST", "/_plugins/_sql", &[], Body::Sql)]
 #[case::ppl("POST", "/_plugins/_ppl", &["cluster:admin/opensearch/ppl"], Body::Ppl)]
-#[case::explained_sql("POST", "/_plugins/_sql/_explain", &["cluster:admin/opensearch/ql/sql/query"], Body::Sql)]
+#[case::explained_sql("POST", "/_plugins/_sql/_explain", &[], Body::Sql)]
 #[case::explained_ppl("POST", "/_plugins/_ppl/_explain", &["cluster:admin/opensearch/ppl"], Body::Ppl)]
 fn requests_that_name_indices_in_their_body_are_checked_item_by_item(
     #[case] method: &str,

@@ -1,4 +1,4 @@
-//! The settings of alerting, index policies, rollups, notifications and copies from a remote (ADR 0448), as far as they can be tried on a server
+//! The settings of alerting, index policies, rollups, notifications, snapshots and copies from a remote (ADR 0448), as far as they can be tried on a server
 //! that other tests use at the same time: `edgewit/tests/plugin_limits` has the others.
 
 use rstest::rstest;
@@ -157,6 +157,23 @@ const NO_UNIT: &str = "failed to parse setting [{name}] with value [{value}] as 
     "opensearch.notifications.core.email.size_limit",
     "9999",
     "Failed to parse value [9999] for setting [{name}] must be >= 10000"
+)]
+#[case::snapshots(
+    "snapshot.max_concurrent_operations",
+    "0",
+    "Failed to parse value [0] for setting [{name}] must be >= 1"
+)]
+#[case::released("cluster.blocks.create_index.auto_release", "x", NOT_A_BOOLEAN)]
+#[case::sent_title(
+    "opensearch.notifications.send_api.max_title_length",
+    "0",
+    "Failed to parse value [0] for setting [{name}] must be >= 1"
+)]
+#[case::sent_text("opensearch.notifications.send_api.max_text_length", "x", NOT_A_NUMBER)]
+#[case::sent_files(
+    "opensearch.notifications.send_api.allow_html_and_attachments",
+    "x",
+    NOT_A_BOOLEAN
 )]
 #[case::headers(
     "opensearch.notifications.core.email.minimum_header_length",

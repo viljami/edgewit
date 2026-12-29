@@ -62,9 +62,12 @@ fn what_plugins_keep_is_sealed_too() {
     let names = [
         "_alerting/monitors.json",
         "_anomaly_detection/detectors.json",
+        "_flow/flow.json",
         "_ml/ml.json",
         "_notifications/channels.json",
+        "_search_relevance/schedules.json",
         "_security/users.json",
+        "_transform/transforms.json",
         "async_searches/a",
     ];
     for name in names {
@@ -72,7 +75,7 @@ fn what_plugins_keep_is_sealed_too() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, "test-token").unwrap();
     }
-    assert_eq!(seal_all(dir.path(), &[], &vault).unwrap(), 6);
+    assert_eq!(seal_all(dir.path(), &[], &vault).unwrap(), 9);
     assert_eq!(foreign(dir.path(), &[]).unwrap(), [""; 0]);
 }
 

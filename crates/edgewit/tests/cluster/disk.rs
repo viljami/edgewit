@@ -1,5 +1,6 @@
 //! Disk-aware allocation in a cluster (ADR 0054): the manager measures each data node's disk, and a replica goes
-//! only to a node below the low watermark; an index with a copy on a disk past the flood stage is blocked (ADR 0056).
+//! only to a node below the low watermark; an index with a copy on a disk past the flood stage is blocked (ADR 0056), and new
+//! indices are while every disk is past the high watermark (ADR 0471).
 
 use std::time::Duration;
 
@@ -111,4 +112,40 @@ async fn a_flooded_disk_blocks_writes_until_it_has_room_again() {
         .call(coordinator, Method::PUT, "/logs/_doc/100", Some(&body))
         .await;
     assert_eq!(status, StatusCode::CREATED, "{answer}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_index_is_made_while_every_disk_is_past_the_high_watermark() {
+    const BLOCK: &str = "cluster.blocks.create_index";
+    let cluster = Cluster::start().await;
+    let coordinator = cluster.logs(LOGS).await;
+    let settings = |at: &str, releases: bool| {
+        json!({
+            "cluster.info.update.interval": "1s",
+            "cluster.blocks.create_index.auto_release": releases,
+            "cluster.routing.allocation.disk.watermark.low": at,
+            "cluster.routing.allocation.disk.watermark.high": at,
+            "cluster.routing.allocation.disk.watermark.flood_stage": "100%",
+        })
+    };
+    let path = "/_cluster/settings?flat_settings=true";
+    let is_blocked = |answer: &Value| answer["persistent"][BLOCK] == "true";
+    set(&cluster, coordinator, &settings("0%", false)).await;
+    cluster.wait(coordinator, path, is_blocked).await;
+    let (status, answer) = cluster.call(coordinator, Method::PUT, "/new", None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{answer}");
+    assert_eq!(answer["error"]["type"], "index_create_block_exception");
+
+    // The disks have room again, but the block stays until somebody releases it.
+    set(&cluster, coordinator, &settings("100%", false)).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let kept = cluster.get(coordinator, path).await;
+    assert!(is_blocked(&kept), "{kept}");
+
+    set(&cluster, coordinator, &settings("100%", true)).await;
+    cluster
+        .wait(coordinator, path, |answer| !is_blocked(answer))
+        .await;
+    let (status, answer) = cluster.call(coordinator, Method::PUT, "/new", None).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
 }

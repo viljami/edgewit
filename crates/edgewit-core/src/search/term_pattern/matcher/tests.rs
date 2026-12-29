@@ -1,7 +1,7 @@
 use rstest::rstest;
 
 use super::*;
-use crate::search::lucene_regex;
+use crate::search::lucene_regex::Rules;
 
 fn pattern(kind: Kind, value: &str, case_insensitive: bool) -> Matcher {
     Matcher::new(&TermPattern {
@@ -38,9 +38,9 @@ fn pattern(kind: Kind, value: &str, case_insensitive: bool) -> Matcher {
 #[case::whole_value(Kind::Wildcard, "o", false, "dog", false)]
 #[case::unicode(Kind::Wildcard, "caf?", true, "CAFÉ", true)]
 #[case::any_case_is_ascii(Kind::Prefix, "É", true, "é", false)]
-#[case::regexp(Kind::Regexp(lucene_regex::ALL), "f[aeiou]x", false, "fox", true)]
-#[case::regexp_whole_term(Kind::Regexp(lucene_regex::ALL), "f[aeiou]", false, "fox", false)]
-#[case::regexp_any_case(Kind::Regexp(lucene_regex::ALL), "FOX", true, "fox", true)]
+#[case::regexp(Kind::Regexp(Rules::default()), "f[aeiou]x", false, "fox", true)]
+#[case::regexp_whole_term(Kind::Regexp(Rules::default()), "f[aeiou]", false, "fox", false)]
+#[case::regexp_any_case(Kind::Regexp(Rules::default()), "FOX", true, "fox", true)]
 fn patterns_match_terms(
     #[case] kind: Kind,
     #[case] value: &str,
@@ -59,7 +59,7 @@ fn patterns_match_terms(
 #[case::wildcard(Kind::Wildcard, "fo?x*", false, "fo")]
 #[case::escaped(Kind::Wildcard, "f\\*x*", false, "f*x")]
 #[case::any_case(Kind::Wildcard, "fox", true, "")]
-#[case::regexp(Kind::Regexp(lucene_regex::ALL), "fox.*", false, "")]
+#[case::regexp(Kind::Regexp(Rules::default()), "fox.*", false, "")]
 fn scans_start_at_the_literal_prefix(
     #[case] kind: Kind,
     #[case] value: &str,
