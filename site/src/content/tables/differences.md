@@ -114,7 +114,7 @@
 
 | Closed indices | `_recovery` shows them; `_validate/query` checks nothing when it names one | `_recovery` leaves them out; `_validate/query` checks the open ones |
 
-| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_script_fields`, `index.max_refresh_listeners` and 62 more, such as `index.gc_deletes` and all of `index.merge.*` and `index.store.*`, tune storage, caches, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the 62 since 20.1.0) |
+| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_script_fields`, `index.max_refresh_listeners` and 61 more, such as `index.gc_deletes` and all of `index.merge.*` and `index.store.*`, tune storage, caches, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the 61 since 20.1.0) |
 
 | Index settings that change answers | `index.write.wait_for_active_shards` also makes the creation of an index wait up to 30 seconds and answer `shards_acknowledged: false` | writes wait for the copies (20.2.0), the creation answers `true` at once |
 | Slow logs | searches and writes above `index.search.slowlog.threshold.*` and `index.indexing.slowlog.threshold.*` go to files of their own, as text and JSON | the same lines (20.1.0) in the server's log on stderr, whatever `log.level` is; `source` is the body as sent; `_count` is not logged. `cluster.search.request.slowlog.*` (28.0.0) logs whole requests, `_count` too, with all the time as that of `query` |
@@ -225,6 +225,8 @@
 | `GET /_prometheus/metrics` | the exporter plugin's every gauge, the whole cluster's index statistics | the gauges Edgewit has figures for (no JVM, thread pool or cache gauges); index statistics of the shards on the scraped node; the plugin's settings are not read |
 
 | `_cluster/stats` | JVM, network and cache sections | left out, as Edgewit has neither a JVM nor those caches; `packaging_types` is `edgewit` (7.7.0) |
+
+| Request cache | a second request like one that is running waits for it; a disk tier; `indices.requests.cache.expire` | both search; memory only (vNEXT) |
 
 | `_stats`, and the columns of `_cat/indices`, `_cat/shards` and `_cat/nodes` | what its caches and its Java heap hold | zero for the caches Edgewit has not; the heap is what the `parent` circuit breaker counts, `jdk` is empty (31.0.0). A refresh adds to `flush.total`, and a request by query counts one search for each shard |
 

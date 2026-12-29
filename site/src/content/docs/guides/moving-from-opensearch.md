@@ -138,7 +138,15 @@ it once more, and compare `_count` on both sides.
 | 500 `http_host_connect_exception`, `unknown_host_exception` | Nothing answers at that address, or the name has none |
 | 500 `s_s_l_exception` | The certificate is not signed by a known authority, or names another host |
 | 500 `socket_timeout_exception` | An answer took longer than `socket_timeout` |
-| 500 with `failures` | A shard of the old index could not be searched. The copy stopped there |
+| 500 with `failures` | A shard of the old index could not be searched, and the copy stopped there; or the old cluster failed on the way and skipped documents, and the reason says how many came |
+
+If the old cluster restarts, answers 429 or any 5xx during a copy, Edgewit asks for the same batch again, up to 15 times with longer and longer pauses,
+about 22 minutes in all (vNEXT). `retries.search` in the answer counts them. To give up sooner:
+
+```http
+PUT /_cluster/settings
+{ "persistent": { "reindex.remote.retry.max_count": 5 } }
+```
 
 The remote can be OpenSearch, Elasticsearch 7 or later, or another Edgewit. The tests use OpenSearch 3.10.1.
 

@@ -1,0 +1,45 @@
+---
+title: 'Six questions, four screens'
+description: 'Edgewit now keeps what each shard found for an aggregation or a count, and answers the same request from memory until there is something new to say.'
+date: 2026-12-29T08:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Four screens in the depot show the same dashboard of yesterday. Each asks its six questions twice a minute. Yesterday has not changed since midnight.'
+---
+
+Four screens hang in the depot. All show the same dashboard: yesterday's parcels, by hour, by district, by reason they came back. It has six panels and refreshes every
+30 seconds.
+
+Six panels, twice a minute, on four screens: 2,880 searches an hour. Each counts the same 90,000 parcels, and each finds what the last one found. Yesterday has not
+changed since midnight.
+
+## Ask once
+
+Each shard now keeps what it found for a request that shows no hits: a `_count`, or a search with `"size": 0`. The next request with the same words gets the same answer from
+memory. Of the 2,880 searches, 6 read the parcels.
+
+```bash
+curl 'localhost:9200/_cat/indices/parcels-*?v&h=index,request_cache.hit_count,request_cache.miss_count'
+```
+
+```text
+index               request_cache.hit_count request_cache.miss_count
+parcels-2026-12-28                     2874                        6
+```
+
+## Until something changes
+
+An answer belongs to the documents it was found in. A parcel that comes in late ends it with the next refresh, and the six questions are asked again, once. Today's index changes
+every second, so it gains little. A dashboard over 30 days asks 30 indices, of which 29 are at rest: 29 parts of the answer come from memory, and one is searched.
+
+Some answers are right only once, and are not kept: those that read `now`, those with a random score, those that ran out of time. A dashboard of "the last 24 hours" can send the
+minute as a date, `"gte": "2026-12-28T14:05:00Z"`. Then the four screens ask the same question.
+
+What a user sees whose roles hide documents or fields is never kept, and never answered from what others asked.
+
+## What it costs
+
+1% of the node's memory, 5 MB on a machine with 512. When it is full, the answer that nobody asked for the longest goes. `indices.requests.cache.size` gives it more, or
+less. The names of the settings, the counters in `_stats` and `_cache/clear` are those of OpenSearch, so a dashboard that watches the cache of one shows the other.
+
+The guide has the rules in a table: [The same question again](../../guides/aggregations/#the-same-question-again).

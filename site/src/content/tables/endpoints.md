@@ -80,7 +80,7 @@
 | `PUT /{index}/_block/{block}` | Turn on a [block](../../guides/configuration/#block-an-index): `write`, `read`, `read_only` or `metadata` (7.9.0) |
 | `POST`, `PUT /{index}/_clone/{target}`, `/_split/{target}`, `/_shrink/{target}` | [A new index of a finished one](../../guides/configuration/#change-the-number-of-shards), with as many, more or fewer shards (7.9.0) |
 
-| `POST [/{index}]/_flush`, `/_flush/synced` (25.2.0), `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear cache (Edgewit keeps none) |
+| `POST [/{index}]/_flush`, `/_flush/synced` (25.2.0), `/_forcemerge`, `/_cache/clear` | Flush (a commit), force merge to `max_num_segments`, clear the [request cache](../../guides/aggregations/#the-same-question-again) (vNEXT; until then there was none) |
 
 | `GET`, `POST [/{index}]/_upgrade` | What an older version wrote: nothing, because Edgewit reads its segments as they are. `POST` commits, and names the version of each index (25.11.0) |
 
@@ -158,7 +158,7 @@
 
 | `POST /{index}/_update_by_query` | Update by query, without a script: each match is indexed again with its current source and routing; `routing` and `preference` choose the shards (7.6.0), and `q` can stand for the body (27.0.0) |
 
-| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline`, `routing` (7.6.0) and `version_type` (23.0.0), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0) |
+| `POST /_reindex` | Reindex without a script: `source` with `query` and `size`, `dest` with `op_type`, `pipeline`, `routing` (7.6.0) and `version_type` (23.0.0), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0), which waits for a cluster that is away for a while (vNEXT) |
 
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs` (under `path.repo`), `s3` (Amazon S3 or a store that speaks its API, such as MinIO), `azure` and `gcs`; credentials come from environment variables, never from repository settings |
 
