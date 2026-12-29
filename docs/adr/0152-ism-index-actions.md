@@ -35,5 +35,5 @@ and close it. Edgewit ran `rollover`, `delete` and `snapshot` and refused polici
   when the policy is stored.
 - **Divergences:** the plugin decides that a merge has ended by counting segments and gives up after 12 hours; Edgewit
   asks the merge itself, and a merge that fails says why. A parse error of an action has no `line` and `col`. A failed step
-  is tried again on the next run, without the policy's backoff.
+  is tried again on the next run, without the policy's backoff (until ADR 0462).
 - `explain` shows a failed action under `action`, and `retry_info` stays at zero, as OpenSearch shows it.
