@@ -3,6 +3,7 @@
 //! pipeline on the rows, answered as OpenSearch's SQL plugin answers PPL.
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/ppl/index/>
 
+use edgewit_learn::Fault;
 use serde_json::{Value, json};
 
 use crate::{
@@ -54,6 +55,25 @@ pub fn refused(kind: &str, message: impl Into<String>) -> SqlError {
 #[must_use]
 pub fn illegal(message: impl Into<String>) -> SqlError {
     refused("IllegalArgumentException", message)
+}
+
+/// Why an algorithm cannot learn from the rows (ADR 0484).
+#[must_use]
+pub fn failed(fault: Fault) -> SqlError {
+    let reason = if fault.status < 500 {
+        "Invalid Query"
+    } else {
+        "There was internal problem at backend"
+    };
+    SqlError {
+        status: fault.status,
+        kind: java_name(fault.kind),
+        reason: reason.to_owned(),
+        details: match fault.cause {
+            Some(cause) => format!("{}: {cause}", fault.reason),
+            None => fault.reason,
+        },
+    }
 }
 
 /// What Edgewit's PPL does not do yet (400, "not supported by Edgewit").

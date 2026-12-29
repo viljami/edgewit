@@ -28,6 +28,7 @@ edgewit-encoder = { path = "../edgewit-encoder" }
 edgewit-find = { path = "../edgewit-find" }
 edgewit-flow = { path = "../edgewit-flow" }
 # Connectors and models: what they are, and the requests and answers of a model server (ADR 0340).
+edgewit-learn = { path = "../edgewit-learn" }
 edgewit-ml = { path = "../edgewit-ml" }
 edgewit-detector = { path = "../edgewit-detector" }
 edgewit-agent-memory = { path = "../edgewit-agent-memory" }

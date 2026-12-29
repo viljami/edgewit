@@ -8,6 +8,7 @@ const MASK: i64 = (1 << 48) - 1;
 pub struct Random(i64);
 
 impl Random {
+    #[must_use]
     pub fn new(seed: i64) -> Self {
         Self((seed ^ MULTIPLIER) & MASK)
     }

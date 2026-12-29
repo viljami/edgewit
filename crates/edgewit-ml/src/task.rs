@@ -1,4 +1,4 @@
-//! What became of registering or deploying a model, or of running an agent.
+//! What became of registering, deploying or training a model, or of running an agent.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -29,6 +29,9 @@ pub struct Task {
     /// What an agent answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub response: Option<Map<String, Value>>,
+    /// Where the rows that a model learned from were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_type: Option<String>,
     pub worker_node: Vec<String>,
     pub create_time: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -6,7 +6,7 @@ use std::iter::Peekable;
 use serde_json::{Map, Value, json};
 
 use super::{
-    command::{Command, Fill},
+    command::{Action, Command, Fill, Learn},
     plan::Plan,
     table::Table,
 };
@@ -153,6 +153,7 @@ fn of_rows(command: &Command) -> Option<Step> {
         Command::Expand { field, name, .. } => {
             Step::new("ExpandOperator", json!({"field": field, "alias": name}))
         }
+        Command::Learn(learn) => of_learning(learn),
         Command::Combine(field) => Step::new("CombineOperator", json!({ "field": field })),
         Command::Lines(field) => Step::new("LinesOperator", json!({ "field": field })),
         Command::Regex {
@@ -216,6 +217,19 @@ fn of_rows(command: &Command) -> Option<Step> {
         ),
         _ => return None,
     })
+}
+
+fn of_learning(learn: &Learn) -> Step {
+    let action = match &learn.action {
+        Action::Both => "trainandpredict",
+        Action::Train { .. } => "train",
+        Action::Predict(_) => "predict",
+    };
+    Step::new(
+        "LearnOperator",
+        json!({"action": action, "algorithm": learn.algorithm.name(), "arguments": learn.given,
+               "categoryField": learn.category}),
+    )
 }
 
 #[cfg(test)]

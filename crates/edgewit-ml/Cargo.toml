@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 edgewit-find = { path = "../edgewit-find" }
+edgewit-learn = { path = "../edgewit-learn" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 

@@ -52,6 +52,8 @@ edgewit-hunspell = { path = "../edgewit-hunspell" }
 edgewit-wordpiece = { path = "../edgewit-wordpiece" }
 # Paths and templates of what models are asked, for the `ml_inference` processors (ADR 0345).
 edgewit-ml = { path = "../edgewit-ml" }
+# What `kmeans`, `ad` and `ml` of PPL learn with (ADR 0484).
+edgewit-learn = { path = "../edgewit-learn" }
 # Features and models of learning to rank (ADR 0347).
 edgewit-ltr = { path = "../edgewit-ltr" }
 # What processors are counted as (ADR 0372).

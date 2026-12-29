@@ -906,6 +906,7 @@ dependencies = [
  "edgewit-encoder",
  "edgewit-find",
  "edgewit-flow",
+ "edgewit-learn",
  "edgewit-ltr",
  "edgewit-metrics",
  "edgewit-ml",
@@ -1030,6 +1031,7 @@ dependencies = [
  "crc32fast",
  "earcut",
  "edgewit-hunspell",
+ "edgewit-learn",
  "edgewit-ltr",
  "edgewit-ml",
  "edgewit-neural-stats",
@@ -1162,6 +1164,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-learn"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "edgewit-forest",
+ "num-traits",
+ "postcard",
+ "rstest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "edgewit-ltr"
 version = "34.0.0"
 dependencies = [
@@ -1187,6 +1202,7 @@ name = "edgewit-ml"
 version = "34.0.0"
 dependencies = [
  "edgewit-find",
+ "edgewit-learn",
  "rstest",
  "serde",
  "serde_json",

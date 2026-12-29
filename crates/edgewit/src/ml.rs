@@ -2,13 +2,14 @@
 //! and what a model server is asked is `edgewit-ml`; here are the API ([`connectors`], [`models`], [`groups`], [`controllers`],
 //! [`tasks`], [`predict`]), the conversations ([`memory`]), the agents ([`agents`]) and
 //! their memory ([`containers`]), the questions of pipelines ([`asked`]), the file ([`store`]), the cluster settings ([`settings`]), the calls ([`send`]), the
-//! models that run inside Edgewit ([`local`]), and how all of them are doing ([`stats`], [`profile`]).
+//! models that run inside Edgewit ([`local`]), and how all of them are doing ([`stats`], [`profile`]). Algorithms learn from rows in [`train`].
 
 pub mod agents;
 pub(crate) mod asked;
 pub mod connectors;
 pub mod containers;
 pub mod controllers;
+pub mod execute;
 pub mod groups;
 mod limits;
 pub mod local;
@@ -23,6 +24,7 @@ pub mod stats;
 pub mod store;
 pub mod stream;
 pub mod tasks;
+pub mod train;
 
 use std::sync::{Arc, Mutex};
 
@@ -107,6 +109,9 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&[Method::POST], routes!(predict::model)))
         .routes(documented(&[Method::POST], routes!(stream::model)))
         .routes(documented(&[Method::POST], routes!(predict::algorithm)))
+        .routes(documented(&[Method::POST], routes!(train::train)))
+        .routes(documented(&[Method::POST], routes!(train::train_predict)))
+        .routes(documented(&[Method::POST], routes!(execute::execute)))
         .routes(documented(&[Method::POST], routes!(groups::register)))
         .routes(documented(
             &SEARCHED,

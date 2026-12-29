@@ -23,5 +23,7 @@ mod tree;
 mod visit;
 
 pub use detector::{Anomaly, Detector, Said, Settings};
+pub use forest::{Forest, Plan};
 pub use judge::Ignored;
+pub use random::Random;
 pub use stream::Fill;

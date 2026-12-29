@@ -52,6 +52,7 @@ mod each;
 mod extract;
 mod graph;
 mod join;
+mod learn;
 mod lists;
 mod lookup;
 mod meet;
@@ -67,6 +68,7 @@ mod together;
 pub mod within;
 mod wrap;
 
+pub use learn::Group;
 use lists::Expansion;
 
 fn column(name: String, kind: impl Into<Kind>) -> Column {
@@ -291,6 +293,7 @@ impl Table {
             Command::Eval(assignments) => return self.eval(assignments),
             Command::Convert(convert) => return self.converted(convert),
             Command::Patterns(patterns) => return self.patterns(patterns),
+            Command::Learn(learn) => return self.learned(learn),
             Command::Spath { input, output } => return self.spath(input, output),
             Command::Foreach(foreach) => return self.foreach(foreach),
             Command::Series(series) => return self.series(series),

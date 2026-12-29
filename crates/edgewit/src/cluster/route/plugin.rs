@@ -20,6 +20,8 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         | ["_security_analytics", "detectors", _, "_acknowledge", "alerts"]
         // It keeps the tasks of the agents that nobody waits for.
         | ["_ml", "agents", _, "_execute"]
+        // It keeps the models that learn from rows, and the tasks that train them.
+        | ["_ml", "_train", _]
         // It carries the workflows out, each step as a request of its own.
         | ["_flow_framework", ..] => Kind::Manager,
         // Its job reads the databases, and a new datasource wakes it.
@@ -34,7 +36,7 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         | ["_ml", .., "_predict" | "_search"]
         | ["_ml", _, _, "_predict" | "_execute", "stream"]
         // Conversations and what agents remember are documents, which find their node themselves.
-        | ["_ml", "_predict" | "memory" | "memory_containers" | "tools", ..]
+        | ["_ml", "_predict" | "_train_predict" | "_execute" | "memory" | "memory_containers" | "tools", ..]
         | ["_ml", "mcp"]
         | ["_knn", "models", _] => Kind::Local,
         ["_anomaly_detection", rest @ ..] => detection(rest, write),

@@ -113,6 +113,7 @@ impl Command {
                     names.push(field);
                 }
             }
+            Self::Learn(learn) => names.extend(&mut learn.category),
             Self::Foreach(foreach) => names.extend(each(foreach, known)),
             Self::Series(series) => {
                 names.extend([&mut series.row, &mut series.column]);

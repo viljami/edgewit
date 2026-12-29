@@ -11,6 +11,7 @@ use axum::{
 };
 use edgewit_ml::{
     embedding,
+    model::Model,
     pre::Input,
     predict::{self, input},
     registry::Called,
@@ -25,7 +26,7 @@ use super::{
     Params, checked,
     limits::Asking,
     local::{self, Work},
-    parse, settings, store,
+    parse, settings, store, train,
 };
 use crate::{error::OpenSearchError, node::Node, render, security::Caller, state::AppState};
 
@@ -132,6 +133,11 @@ async fn answered(
 ) -> Result<Response, Response> {
     let pretty = checked(uri, query, &[])?;
     let registry = store::read(state).await?;
+    if let Some(learned) = registry.model(id).ok().and_then(Model::learned) {
+        let caller = caller.map(|caller| caller.0.0);
+        let answer = train::predicted(state, caller, (id, learned), body).await?;
+        return Ok(render::json(&answer, pretty));
+    }
     let question = Question::Body { algorithm, body };
     let call = Asking {
         registry: &registry,

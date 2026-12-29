@@ -67,6 +67,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   order, as OpenSearch's Flow Framework does, and takes them away again. 16 ready ones are there (25.12.0).
 - **[MCP server](https://viljami.github.io/edgewit/guides/mcp-server/):** Claude, an editor or any other assistant that speaks the Model Context
   Protocol uses your searches as tools (23.5.0).
+- **[Learn from your numbers](https://viljami.github.io/edgewit/guides/learn-from-rows/):** k-means, regressions and random cut forests learn from the
+  documents that a search finds, also inside a PPL query, and name the groups behind a change (vNEXT).
 - **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small models for embeddings, rankings and words run on the machine itself, without a
   network or a GPU (22.7.0).
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
@@ -133,6 +135,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-detector`, `crates/edgewit-forest` | Anomaly detection |
 | `crates/edgewit-transform` | Index transforms |
 | `crates/edgewit-ml`, `crates/edgewit-encoder` | Connectors to models, and models that run inside Edgewit |
+| `crates/edgewit-learn` | Algorithms that learn from rows of numbers |
 | `crates/edgewit-agents`, `crates/edgewit-agent-memory` | Agents, and what they remember |
 | `crates/edgewit-flow` | Templates that set up models, pipelines and indices |
 | `crates/edgewit-neural-stats` | What neural search counts, and how it is shown |

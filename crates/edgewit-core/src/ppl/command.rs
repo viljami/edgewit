@@ -12,10 +12,12 @@ use crate::sql::{
 
 mod asked;
 mod found;
+mod learn;
 pub mod named;
 
 pub use asked::AROUND;
 pub use found::{Graph, Patterns, Start};
+pub use learn::{Action, Learn};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -62,6 +64,8 @@ pub enum Command {
     Convert(Convert),
     Patterns(Box<Patterns>),
     Graph(Box<Graph>),
+    /// `kmeans`, `ad` and `ml`.
+    Learn(Box<Learn>),
     /// `spath input=j [output=o]`: each value in a JSON text by its path, as an object.
     Spath {
         input: String,

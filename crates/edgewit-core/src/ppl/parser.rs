@@ -12,6 +12,7 @@ use crate::sql::{
 mod charts;
 mod each;
 mod graph;
+mod learn;
 mod lists;
 mod made;
 mod names;
@@ -36,7 +37,7 @@ pub struct Query {
 }
 
 /// The commands PPL has that Edgewit does not run yet.
-const LATER: &[&str] = &["explain", "ml", "kmeans", "ad"];
+const LATER: &[&str] = &["explain"];
 
 /// Parses a query.
 ///
@@ -251,6 +252,9 @@ impl Parser {
                     return command;
                 }
                 if let Some(command) = self.on_searches(&word) {
+                    return command;
+                }
+                if let Some(command) = self.on_learning(&word) {
                     return command;
                 }
                 self.at -= 1;
