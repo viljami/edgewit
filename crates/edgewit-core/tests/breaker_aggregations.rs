@@ -9,7 +9,7 @@ use edgewit_core::{
     engine::Engine,
     json_tree,
     mapping::Mappings,
-    search::{self, request},
+    search::{self, repeated, request},
     shard::{Change, Decide},
 };
 use serde_json::{Value, json};
@@ -75,6 +75,8 @@ fn least(engine: &Engine, aggs: &Value, holds: impl Fn(&str) -> bool) -> u64 {
 
 #[test]
 fn every_aggregation_counts_what_it_keeps() {
+    // The same search is asked again and again, and a kept answer takes no memory to find.
+    repeated::set(false, 0);
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
     let each = |inner: Value| json!({"a": {"terms": {"field": "k", "size": DOCUMENTS}, "aggs": {"b": inner}}});
