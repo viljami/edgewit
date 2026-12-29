@@ -5,7 +5,10 @@
 //!
 //! Scores are summed exactly as [`TextScorer`](super::TextScorer) sums them, so the hits are the same.
 
-use tantivy::{DocId, SegmentReader, TERMINATED, schema::IndexRecordOption};
+use tantivy::{
+    DocId, InvertedIndexReader, SegmentReader, TERMINATED, postings::TermInfo,
+    schema::IndexRecordOption,
+};
 
 use super::super::{Norms, TextQuery, f32_of, int_to_byte4};
 use super::ClauseDocs;
@@ -14,12 +17,41 @@ use crate::stop::Pace;
 /// A term is common when it is in more than one in this many documents.
 const COMMON: u32 = 8;
 
+/// How many postings are read in the time of one seek, at least.
+const SEEK: u32 = 32;
+
 /// A set of documents, one bit each.
 pub struct Docs(Vec<u64>);
 
 impl Docs {
     fn with_max(max_doc: DocId) -> Self {
         Self(vec![0; usize::try_from(max_doc / 64 + 1).unwrap_or(0)])
+    }
+
+    /// Those of the term that `info` tells of, when it is common among the `max_doc` documents of its segment, and reading
+    /// them all takes less than to seek each of the `lead` documents of another term.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure reading its postings.
+    pub fn common(
+        index: &InvertedIndexReader,
+        info: &TermInfo,
+        max_doc: DocId,
+        lead: u32,
+    ) -> tantivy::Result<Option<Self>> {
+        if info.doc_freq <= max_doc / COMMON || info.doc_freq / SEEK > lead {
+            return Ok(None);
+        }
+        let mut docs = Self::with_max(max_doc);
+        let mut block = index.read_block_postings_from_terminfo(info, IndexRecordOption::Basic)?;
+        while !block.docs().is_empty() {
+            for &doc in block.docs() {
+                docs.insert(doc);
+            }
+            block.advance();
+        }
+        Ok(Some(docs))
     }
 
     fn insert(&mut self, doc: DocId) {
@@ -31,7 +63,7 @@ impl Docs {
         }
     }
 
-    fn contains(&self, doc: DocId) -> bool {
+    pub fn contains(&self, doc: DocId) -> bool {
         self.0
             .get(usize::try_from(doc / 64).unwrap_or(usize::MAX))
             .is_some_and(|word| word & (1 << (doc % 64)) != 0)
@@ -122,19 +154,10 @@ pub fn prune(
         .unwrap_or(0);
     let mut common = Vec::with_capacity(infos.len());
     for (number, info) in infos.iter().enumerate() {
-        common.push(if number != lead && info.doc_freq > max_doc / COMMON {
-            let mut docs = Docs::with_max(max_doc);
-            let mut block =
-                index.read_block_postings_from_terminfo(info, IndexRecordOption::Basic)?;
-            while !block.docs().is_empty() {
-                for &doc in block.docs() {
-                    docs.insert(doc);
-                }
-                block.advance();
-            }
-            Some(docs)
-        } else {
+        common.push(if number == lead {
             None
+        } else {
+            Docs::common(&index, info, max_doc, infos[lead].doc_freq)?
         });
     }
     if common.iter().all(Option::is_none) {

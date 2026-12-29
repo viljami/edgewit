@@ -104,7 +104,9 @@ impl Charge {
     /// `task_cancelled_exception` when nobody waits for the search any more.
     pub fn check(&self, what: &str) -> Result<(), IndexError> {
         let grown = GROWN.replace(0);
-        meter::note(grown);
+        if grown > 0 {
+            meter::note(grown);
+        }
         self.held.fetch_add(grown, Ordering::Relaxed);
         let used = REQUEST.add(grown);
         stop::check()?;

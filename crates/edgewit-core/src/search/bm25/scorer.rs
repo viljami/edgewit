@@ -175,6 +175,14 @@ impl ClauseDocs {
         (self.seek(doc) == doc).then_some(self.freq)
     }
 
+    /// The most that the phrase can score in the document that its first `terms` terms are on: it occurs there at most as
+    /// often as the least frequent of them.
+    fn bound(&mut self, terms: usize, norm_inverse: f32) -> f32 {
+        let most = self.postings[..terms].iter().map(Postings::term_freq).min();
+        self.freq = u32_f32(most.unwrap_or(0));
+        f32_of(f64::from(self.score(norm_inverse)))
+    }
+
     fn advance_lead(&mut self) -> DocId {
         self.postings
             .first_mut()
@@ -212,7 +220,8 @@ impl ClauseDocs {
         }
     }
 
-    fn size_hint(&self) -> u32 {
+    /// About how many documents hold every place.
+    pub fn size_hint(&self) -> u32 {
         self.postings
             .iter()
             .map(DocSet::size_hint)

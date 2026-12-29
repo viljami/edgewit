@@ -24,7 +24,8 @@ pub fn json(value: &Value, pretty: bool) -> Response {
     let body = if pretty {
         format!("{value:#}\n")
     } else {
-        value.to_string()
+        // Writing a `Value` as text goes through a formatter, piece by piece.
+        serde_json::to_string(value).unwrap_or_default()
     };
     ([(CONTENT_TYPE, "application/json; charset=UTF-8")], body).into_response()
 }

@@ -34,7 +34,7 @@ use crate::{
     kept_order,
     mapping::Mappings,
     search::{
-        column::{ColumnQuery, Num, Test},
+        column::{ColumnQuery, Num, Test, opened::Live},
         sort::SortField,
     },
 };
@@ -92,6 +92,8 @@ pub struct Store {
     /// The writer's memory budget in bytes.
     memory: usize,
     reader: IndexReader,
+    /// The segments that `reader` reads.
+    live: Live,
     id: Field,
     source: Field,
     version: Field,
@@ -217,6 +219,8 @@ impl Store {
             }
             None => 0,
         };
+        let mut live = Live::default();
+        live.follow(&reader.searcher());
         let store = Self {
             index,
             writer: None,
@@ -224,6 +228,7 @@ impl Store {
             ahead: Ahead::default(),
             memory,
             reader,
+            live,
             id,
             source,
             version,
@@ -334,7 +339,8 @@ impl Store {
             return Ok(());
         };
         self.lost = true;
-        let _running = self.work.commits.begin();
+        let work = Arc::clone(&self.work);
+        let _running = work.commits.begin();
         self.ahead.send(&writer)?;
         let payload = serde_json::to_string(&Payload { next_seq_no }).map_err(io::Error::other)?;
         let mut prepared = writer.prepare_commit().map_err(io::Error::other)?;
@@ -343,7 +349,14 @@ impl Store {
         self.work.wait(writer)?;
         self.committed = next_seq_no;
         self.lost = false;
-        self.reader.reload().map_err(io::Error::other)
+        self.reload()
+    }
+
+    /// Reads the last commit from now on.
+    fn reload(&mut self) -> io::Result<()> {
+        self.reader.reload().map_err(io::Error::other)?;
+        self.live.follow(&self.reader.searcher());
+        Ok(())
     }
 
     /// The next `_seq_no` the last commit recorded.

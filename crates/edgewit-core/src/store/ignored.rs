@@ -4,7 +4,7 @@ use std::io;
 
 use tantivy::{DocAddress, Searcher};
 
-use crate::{fields, java_hash, search::column::Columns};
+use crate::{fields::IGNORED, java_hash, search::column::Columns, store::FIELDS};
 
 /// The names in the `_ignored` of the document at `address`, in OpenSearch's order.
 ///
@@ -13,7 +13,7 @@ use crate::{fields, java_hash, search::column::Columns};
 /// Any tantivy failure.
 pub fn of(searcher: &Searcher, address: DocAddress) -> io::Result<Vec<String>> {
     let reader = searcher.segment_reader(address.segment_ord);
-    let columns = Columns::open(reader, fields::IGNORED).map_err(io::Error::other)?;
+    let columns = Columns::open_in(reader, FIELDS, IGNORED).map_err(io::Error::other)?;
     Ok(in_order(columns.texts(address.doc_id)))
 }
 

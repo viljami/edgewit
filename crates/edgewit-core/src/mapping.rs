@@ -12,6 +12,7 @@ use crate::{
     error::IndexError,
     java_hash,
     kept_order::Order,
+    shared::SharedMap,
     similarity::Similarities,
 };
 
@@ -41,7 +42,7 @@ pub(crate) use values::{exact, uncoerced};
 pub const DEFAULT_DATE_FORMAT: &str = "strict_date_optional_time||epoch_millis";
 
 /// Fields by name. Sorted, as OpenSearch shows them.
-pub type Properties = BTreeMap<String, FieldType>;
+pub type Properties = SharedMap<String, FieldType>;
 
 /// An index's mappings: `dynamic` and the fields, at the root only (ADR 0005).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

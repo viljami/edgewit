@@ -8,7 +8,7 @@ use tantivy::{
     columnar::{Cardinality, DynamicColumn, TermOrdHit},
 };
 
-use super::{Columns, Keywords, Test};
+use super::{Columns, Keywords, Test, opened};
 use crate::store::NORMS;
 
 /// A set of keyword ordinals of one segment's column.
@@ -54,13 +54,11 @@ pub(super) fn without_terms(
     reader: &SegmentReader,
     path: &str,
 ) -> tantivy::Result<Option<Keywords>> {
-    let columns = reader.fast_fields();
-    for handle in columns.dynamic_column_handles(&format!("{NORMS}.{path}"))? {
-        if let DynamicColumn::Str(column) = handle.open()? {
-            return Ok(Some(column.into()));
-        }
-    }
-    Ok(None)
+    let columns = opened::columns(reader, &format!("{NORMS}.{path}"))?;
+    Ok(columns.iter().find_map(|column| match column {
+        DynamicColumn::Str(column) => Some(column.clone().into()),
+        _ => None,
+    }))
 }
 
 /// The ordinals of the texts within the bounds.

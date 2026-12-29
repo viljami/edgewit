@@ -74,6 +74,7 @@ pub mod semver;
 pub mod setting;
 pub mod settings;
 pub mod shard;
+pub mod shared;
 pub mod similarity;
 pub mod sketch;
 pub mod slow_log;
