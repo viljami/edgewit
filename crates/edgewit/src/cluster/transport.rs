@@ -61,6 +61,7 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             post(super::recovery::catch_up::written),
         )
         .route(super::disk::PATH, post(super::disk::endpoint))
+        .route(super::unwell::PATH, post(super::unwell::endpoint))
         .route(super::ccs::PATH, post(super::ccs::endpoint))
         .route(super::feed::PATH, post(super::feed::endpoint))
         .route(super::feed::PATH_AS, post(super::feed::endpoint_as))

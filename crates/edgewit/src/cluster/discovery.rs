@@ -340,7 +340,7 @@ pub(super) fn now_ms() -> u64 {
 }
 
 /// The members this manager heard from within [`LIVENESS`], itself included, by node id. Those of a zone that is out of
-/// service are left out (ADR 0212).
+/// service (ADR 0212) and those whose disk fails (ADR 0478) are left out.
 fn live(cluster: &Cluster) -> BTreeSet<String> {
     use openraft::Instant as _;
     let heard: BTreeSet<u64> = cluster
@@ -363,6 +363,7 @@ fn live(cluster: &Cluster) -> BTreeSet<String> {
         .values()
         .filter(|member| out.as_ref().is_none_or(|out| !out.cuts(&member.attributes)))
         .filter(|member| member.id == cluster.local.id || heard.contains(&member.raft_id))
+        .filter(|member| !cluster.unwell.names(&member.id))
         .map(|member| member.id.clone())
         .collect()
 }

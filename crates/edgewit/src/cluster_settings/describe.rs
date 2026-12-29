@@ -130,6 +130,7 @@ fn validation(kind: Kind) -> Option<Value> {
         }
         Kind::Double(min) => json!({"type": "double", "min": format!("{min:?}")}),
         Kind::Share => json!({"type": "double", "min": "0.0", "max": "1.0"}),
+        Kind::Within(least, u64::MAX) => json!({"type": "time", "min": format!("{least}ms")}),
         Kind::Within(least, most) => {
             json!({"type": "time", "min": format!("{least}ms"), "max": format!("{most}ms")})
         }

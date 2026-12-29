@@ -16,6 +16,8 @@ pub fn spawn(
     let clustered = cluster.is_some();
     tokio::spawn(recover(Arc::clone(engine)));
     tokio::spawn(edgewit::workload::busy::watch(node.data_dir.clone()));
+    let disk_checks = edgewit::disk_health::run(Arc::clone(node), cluster.clone());
+    tokio::spawn(disk_checks);
     tokio::spawn(edgewit::snapshot_takers::end_own(Arc::clone(engine)));
     tokio::spawn(refresh_scheduler(Arc::clone(engine)));
     let insights = edgewit::insights::history::run(Arc::clone(node), cluster.clone());

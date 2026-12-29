@@ -26,6 +26,7 @@ mod definition_routes;
 pub mod delete_by_query;
 pub mod deployments;
 pub mod detectors;
+pub mod disk_health;
 mod documented;
 pub mod documents;
 pub mod encryption;

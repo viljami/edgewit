@@ -40,6 +40,7 @@ pub use self::known::{
 };
 use self::known::{ALLOW_EXPENSIVE, Kind, MAX_CLAUSES, allocation, check, default_of, old_names};
 use crate::{
+    config::monitor,
     error::OpenSearchError,
     insights::settings as insights,
     logging::loggers,
@@ -246,6 +247,8 @@ pub async fn get(
             pressure::SETTING.to_owned(),
             node.pressure.configured().into(),
         );
+        let interval = node.disk_checks.refresh_interval.clone();
+        all.insert(monitor::SETTING.to_owned(), interval.into());
         let (size, queue_size) = pool::node().configured();
         all.insert(pool::SIZE.to_owned(), size.to_string().into());
         if let Some(default) = all.get_mut(pool::QUEUE_SIZE) {
@@ -369,7 +372,7 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
                 return Ok((name, kept));
             }
             // Read from the configuration when the node starts.
-            if [pressure::SETTING, pool::SIZE].contains(&name.as_str()) {
+            if [pressure::SETTING, pool::SIZE, monitor::SETTING].contains(&name.as_str()) {
                 return Err(OpenSearchError::from(IndexError::of(
                     ErrorKind::SettingsException,
                     format!("{section} setting [{name}], not dynamically updateable"),
