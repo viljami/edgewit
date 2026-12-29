@@ -47,7 +47,7 @@ fn source(engine: &Engine) -> (Vec<Target>, Filters) {
 fn request(create: bool, max_docs: Option<u64>) -> Request {
     Request {
         source: "src".into(),
-        query: Query::MatchAll { boost: 1.0 },
+        search: SearchRequest::default(),
         size: 2,
         max_docs,
         proceed: false,

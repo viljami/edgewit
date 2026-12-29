@@ -53,6 +53,7 @@ mod bucket_aggs;
 mod bucket_refusals;
 mod bulk;
 mod by_query_conflicts;
+mod by_query_search;
 mod cardinality;
 mod cat;
 mod cat_cluster;
