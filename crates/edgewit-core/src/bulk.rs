@@ -66,6 +66,9 @@ pub enum Payload {
     /// The source line of `index` or `create`, as sent.
     Source(String),
     Update(UpdateRequest),
+    /// The source line of `index` or `create` was not valid UTF-8; the byte is its first invalid one. OpenSearch refuses
+    /// such a source per item, so the operation fails to parse on its own without failing the whole `_bulk` request.
+    NotUtf8(u8),
     None,
 }
 
@@ -289,7 +292,7 @@ fn map_dynamic(
             routed = Routed::Part;
             request.doc.iter().chain(&request.upsert).cloned().collect()
         }
-        Payload::None => Vec::new(),
+        Payload::NotUtf8(_) | Payload::None => Vec::new(),
     };
     for document in &documents {
         if let Some(mapped) = engine.map_dynamic(&target.meta, id, routed, document)? {
@@ -397,6 +400,12 @@ fn decider(
                 }
                 Ok(change)
             }
+            (Action::Index | Action::Create, Payload::NotUtf8(byte)) => Err(
+                IndexError::mapper_parsing("failed to parse").with_caused_by(IndexError::of(
+                    ErrorKind::JsonParseException,
+                    format!("Invalid UTF-8 start byte 0x{byte:02x}"),
+                )),
+            ),
             (Action::Index | Action::Create, Payload::Source(source)) => {
                 if source.trim().is_empty() {
                     return Err(IndexError::mapper_parsing(

@@ -4,9 +4,16 @@
 //! Every transcript redacts `took` (time) and generated ids. Writes to a missing index are Edgewit-only: the oracle
 //! creates indices automatically.
 
+use edgewit_e2e::{base_url, client};
 use insta::assert_json_snapshot;
+use reqwest::{StatusCode, header::CONTENT_TYPE};
+use serde_json::Value;
 
-use crate::{documents::strict_index, transcript::Transcript};
+use crate::{
+    documents::strict_index,
+    index::{delete_index_quietly, put_index, unique_name},
+    transcript::Transcript,
+};
 
 /// NDJSON lines joined, with the final newline the format requires.
 fn ndjson(lines: &[&str]) -> String {
@@ -184,4 +191,29 @@ async fn bulk_accepts_a_timeout() {
     }
     t.send("GET", "/{index}/_doc/2", None).await;
     assert_json_snapshot!(t.finish().await, { "[].body.took" => "[took]" });
+}
+
+/// A `_bulk` document source that is not valid UTF-8 is refused per item, not silently accepted with the bad byte
+/// replaced: OpenSearch's JSON parser fails the item with a `mapper_parsing_exception` ("failed to parse"), while the
+/// request as a whole still succeeds (HTTP 200) because the action line is valid and other items would still apply.
+#[tokio::test]
+async fn a_bulk_source_that_is_not_valid_utf8_fails_that_item() {
+    let name = unique_name("bulk-utf8");
+    put_index(&name, None).await;
+    let response = client()
+        .post(format!("{}/{name}/_bulk", base_url()))
+        .header(CONTENT_TYPE, "application/x-ndjson")
+        .body(b"{\"index\":{\"_id\":\"1\"}}\n{\"msg\":\"ab\xffcd\"}\n".to_vec())
+        .send()
+        .await
+        .unwrap();
+    let status = response.status();
+    let body: Value = response.json().await.unwrap();
+    delete_index_quietly(&name).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["errors"], true, "{body}");
+    let item = &body["items"][0]["index"];
+    assert_eq!(item["status"], 400, "{body}");
+    assert_eq!(item["error"]["type"], "mapper_parsing_exception", "{body}");
+    assert_eq!(item["error"]["reason"], "failed to parse", "{body}");
 }

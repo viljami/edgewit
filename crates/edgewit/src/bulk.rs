@@ -318,7 +318,11 @@ impl Lines {
         let mut start = 0;
         while let Some(end) = self.partial[start..].iter().position(|&byte| byte == b'\n') {
             let line = &self.partial[start..start + end];
-            if let Some(operation) = self.parser.line(&String::from_utf8_lossy(line))? {
+            let operation = match std::str::from_utf8(line) {
+                Ok(text) => self.parser.line(text)?,
+                Err(err) => self.parser.invalid_utf8_line(line[err.valid_up_to()])?,
+            };
+            if let Some(operation) = operation {
                 self.operations.push(operation);
                 self.bytes += line.len();
             }
