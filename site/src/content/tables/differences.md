@@ -173,7 +173,7 @@
 | [Learning to rank](../../guides/learning-to-rank/) | features in Painless; a RankLib model with too many features fails when it ranks; `term_stat` counts words by segment; anyone may read and delete in a feature store | no Painless; such a model is refused when it is stored; `term_stat` counts by shard; reads and deletes take a permission (23.2.0) |
 | [Search experiments](../../guides/search-experiments/) | a wrong value is a 500; a judgment or an experiment that cannot be done may stay `PROCESSING`; the words of a query go into the search as they are; a kept search without `object_id_field` has internal numbers of its hits | a 400; the status `ERROR`; the words are escaped; the `_id`s of its hits (23.3.0) |
 | [Ratings by a language model](../../guides/search-experiments/#ratings-by-a-language-model) | a prompt's tokens are counted with the vocabulary of one family of models; `stats` adds up all nodes | tokens are estimated; `stats` counts on the node you ask (23.3.0) |
-| [Rollups](../../guides/rollups/) | metrics are `float`, so 29.8 comes back as 29.799999237060547; a document with two dates in one hour counts twice; an average of a day of hourly summaries is a 500 in 3.10.1 | metrics are `double`; such a document counts once; averages work in every bucket (25.0.0). A search over a rollup index and an ordinary one together is refused |
+| [Rollups](../../guides/rollups/) | metrics are `float`, so 29.8 comes back as 29.799999237060547; a document with two dates in one hour counts twice; an average of a day of hourly summaries is a 500 in 3.10.1 | metrics are `double`; such a document counts once; averages work in every bucket (25.0.0); months can be made of days, which 3.10.1 refuses (vNEXT). A search over a rollup index and an ordinary one together is refused |
 
 | [Transforms](../../guides/transforms/) | `_doc_count` in a target document counts as that many documents; an empty metric is `"NaN"`; `_stop` lets a run end; an unknown time zone is a 500, and an unknown interval gets no answer | `_doc_count` is a field, sum `transform._doc_count`; an empty metric is `null`; `_stop` ends the run; both are a 400 (22.5.0). The rights to the source and the target are checked when the transform is written too |
 
@@ -274,7 +274,7 @@
 
 | `<` and `>` in the URL | taken as they are, as in `wait_for_nodes=>=3` | a 400 unless written as `%3C` and `%3E`; `ge(3)` works |
 
-| Parameters of the URL that Edgewit refuses | `sort`, `terminate_after` and `search_timeout` of `_delete_by_query` and `_update_by_query`; `detailed` in `_cat/segment_replication`; `wait_for_completion=false` in `_open` | a 400 that names the parameter, because they would change what happens |
+| Parameters of the URL that Edgewit refuses | `detailed` in `_cat/segment_replication`; `wait_for_completion=false` in `_open` | a 400 that names the parameter, because they would change what happens |
 
 | `source` in the URL | YAML, CBOR and Smile too; empty is a 400 | JSON only; empty is no body (19.1.0) |
 

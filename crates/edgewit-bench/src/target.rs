@@ -1,6 +1,9 @@
 //! One server `compare` measures, and the URLs and request bodies its API takes.
 
-use crate::{quickwit, workload};
+use crate::{
+    quickwit,
+    workload::{self, Layout},
+};
 
 /// Which API a server speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,7 +18,8 @@ pub enum Api {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
     pub name: String,
-    pub url: String,
+    /// Its base URL, or one for each node of a cluster to spread requests over.
+    pub nodes: Vec<String>,
     pub api: Api,
     /// The Docker container it runs in, for memory and disk; `None` skips those.
     pub container: Option<String>,
@@ -33,7 +37,7 @@ impl Target {
         vec![
             Self {
                 name: "edgewit".to_owned(),
-                url: "http://localhost:9200".to_owned(),
+                nodes: vec!["http://localhost:9200".to_owned()],
                 api: Api::OpenSearch,
                 container: None,
                 data_dir: "/data".to_owned(),
@@ -41,7 +45,7 @@ impl Target {
             },
             Self {
                 name: "opensearch".to_owned(),
-                url: "http://localhost:9201".to_owned(),
+                nodes: vec!["http://localhost:9201".to_owned()],
                 api: Api::OpenSearch,
                 container: None,
                 data_dir: "/usr/share/opensearch/data".to_owned(),
@@ -49,7 +53,7 @@ impl Target {
             },
             Self {
                 name: "quickwit".to_owned(),
-                url: "http://localhost:9202".to_owned(),
+                nodes: vec!["http://localhost:9202".to_owned()],
                 api: Api::Quickwit,
                 container: None,
                 data_dir: "/quickwit/qwdata".to_owned(),
@@ -58,29 +62,38 @@ impl Target {
         ]
     }
 
-    /// The workload index under the OpenSearch-style API.
+    /// The first node, for requests that go to one.
     #[must_use]
-    pub fn index_url(&self) -> String {
+    pub fn url(&self) -> &str {
+        self.nodes.first().map_or("", String::as_str)
+    }
+
+    /// The workload index under the OpenSearch-style API of `node`.
+    #[must_use]
+    pub fn index_url(&self, node: &str) -> String {
         match self.api {
-            Api::OpenSearch => format!("{}/{}", self.url, workload::INDEX),
-            Api::Quickwit => format!("{}{}/{}", self.url, quickwit::ELASTIC, workload::INDEX),
+            Api::OpenSearch => format!("{node}/{}", workload::INDEX),
+            Api::Quickwit => format!("{node}{}/{}", quickwit::ELASTIC, workload::INDEX),
         }
     }
 
-    /// The `_search` URL with the target's search parameters.
+    /// The `_search` URL of `node` with the target's search parameters.
     #[must_use]
-    pub fn search_url(&self) -> String {
-        format!("{}/_search{}", self.index_url(), self.search_params)
+    pub fn search_url(&self, node: &str) -> String {
+        format!("{}/_search{}", self.index_url(node), self.search_params)
     }
 
     /// Where to delete the index, and where and what to send to create it again.
     #[must_use]
-    pub fn create_index(&self) -> (String, String, String) {
+    pub fn create_index(&self, layout: Layout) -> (String, String, String) {
         match self.api {
-            Api::OpenSearch => (self.index_url(), self.index_url(), workload::index_body()),
+            Api::OpenSearch => {
+                let url = self.index_url(self.url());
+                (url.clone(), url, workload::index_body(layout))
+            }
             Api::Quickwit => (
-                format!("{}/api/v1/indexes/{}", self.url, workload::INDEX),
-                format!("{}/api/v1/indexes", self.url),
+                format!("{}/api/v1/indexes/{}", self.url(), workload::INDEX),
+                format!("{}/api/v1/indexes", self.url()),
                 quickwit::index_body(),
             ),
         }

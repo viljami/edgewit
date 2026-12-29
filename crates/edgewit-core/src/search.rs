@@ -55,7 +55,7 @@ pub mod nested;
 pub mod neural;
 pub mod neural_sparse;
 mod normalized;
-mod one_shard;
+pub(crate) mod one_shard;
 pub mod outside;
 mod pairs;
 pub(crate) mod params;

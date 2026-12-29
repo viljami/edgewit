@@ -54,7 +54,7 @@ fn everything(engine: &Engine, rewrite: Rewrite, proceed: bool) -> Deleted {
     let (targets, filters) = engine.search_targets("docs").unwrap();
     let request = Request {
         rewrite,
-        query: Query::MatchAll { boost: 1.0 },
+        search: SearchRequest::default(),
         max_docs: None,
         batch: BATCH_SIZE,
         proceed,
@@ -127,7 +127,7 @@ fn documents_without_a_source_are_deleted_and_not_updated() {
         let (targets, filters) = engine.search_targets("docs").unwrap();
         let request = Request {
             rewrite,
-            query: Query::MatchAll { boost: 1.0 },
+            search: SearchRequest::default(),
             max_docs: None,
             batch: BATCH_SIZE,
             proceed: false,
@@ -164,7 +164,7 @@ fn a_batch_is_followed_by_a_wait(
     let (targets, filters) = engine.search_targets("docs").unwrap();
     let request = Request {
         rewrite: Rewrite::Update,
-        query: Query::MatchAll { boost: 1.0 },
+        search: SearchRequest::default(),
         max_docs,
         batch,
         proceed: false,
@@ -194,7 +194,7 @@ fn a_batch_is_no_larger_than_a_search_may_find() {
     let ask = |batch| {
         let request = Request {
             rewrite: Rewrite::Delete,
-            query: Query::MatchAll { boost: 1.0 },
+            search: SearchRequest::default(),
             max_docs: None,
             batch,
             proceed: false,

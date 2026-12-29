@@ -102,6 +102,22 @@ Months, days and hours of such a job begin when they do in Helsinki, also when t
 Choose the buckets with care: a job cannot answer for less than one of them. Asked for half hours, an hourly job puts
 everything in the first half.
 
+A job that reads the target of another needs wider buckets that the narrower ones fill:
+
+| From | To | |
+|---|---|---|
+| `1h` | `2h`, `1d`, `1w` | Works |
+| `1h`, `1d` | `1M`, `1q`, `1y` | Works. OpenSearch refuses it, because it counts a month as 30.44 days |
+| `1M` | `1q`, `1y` | Works |
+| `1h` | `90m` | Refused: half an hour would have to come out of the hour (vNEXT) |
+| `1d` | `1d`, `24h`, `1h` | Refused: not wider (vNEXT) |
+
+The state of a refused job is `failed`:
+
+```text
+Target interval [90m] must be an exact multiple of source interval [1h]
+```
+
 ## Search a rollup index
 
 `size` must be 0, because the readings are not there.

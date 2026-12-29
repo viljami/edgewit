@@ -147,7 +147,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-sidecar` | Example: NATS JetStream and Apache Iggy into `_bulk` |
 | `crates/edgewit-e2e` | Compatibility and end-to-end tests, run against OpenSearch and Edgewit |
 | `crates/edgewit-testkit-*` | Helpers for tests, never shipped |
-| `crates/edgewit-bench` | Memory and comparison benchmarks ([`docs/benchmarks.md`](docs/benchmarks.md)) |
+| `crates/edgewit-bench`, `bench/cluster` | Memory and comparison benchmarks, also on a cluster ([`docs/benchmarks.md`](docs/benchmarks.md)) |
 | `docs/spec.md` | What Edgewit builds |
 | `docs/architecture.md`, `docs/adr/` | How the code is laid out, and why |
 | `docs/workflow.md` | How it is built: an agent workflow with role boundaries and CI gates |

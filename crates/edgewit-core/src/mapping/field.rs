@@ -147,6 +147,17 @@ fn set_param(
 ) -> Result<bool, IndexError> {
     Ok(match (param, &mut *field) {
         ("type", _) => true,
+        ("ignore_above", field)
+            if !matches!(
+                field,
+                FieldType::Keyword
+                    | FieldType::Object(_)
+                    | FieldType::GeoShape(_)
+                    | FieldType::XyShape(_)
+            ) =>
+        {
+            false
+        }
         _ if token_count::is_marked(options, path) => {
             token_count::set(options, path, name, param, value)?
         }
@@ -184,7 +195,6 @@ fn set_param(
             true
         }
         ("locale", FieldType::Range(_)) => date::locale(options, path, value)?,
-        ("ignore_above", FieldType::Range(_)) => false,
         ("format", FieldType::Date(format) | FieldType::DateNanos(format)) => {
             let named = format!("Error parsing [format] on field [{name}]: ");
             *format = date::format(name, &named, value)?;

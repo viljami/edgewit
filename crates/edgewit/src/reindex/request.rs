@@ -2,6 +2,7 @@
 
 use edgewit_core::{
     bulk,
+    delete_by_query::BATCH_SIZE,
     error::{ErrorKind, IndexError},
     if_version::IfVersion,
     json_tree::{self, Node},
@@ -11,7 +12,9 @@ use edgewit_core::{
 use serde_json::{Map, Value};
 
 use super::remote::{self, Remote};
-use crate::{error::OpenSearchError, params};
+use crate::{
+    delete_by_query::check_max_docs, error::OpenSearchError, params, search::scrolled::Scrolled,
+};
 
 /// Where the documents come from.
 pub(super) enum Copy {
@@ -43,52 +46,37 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
             other => return Err(unknown_part(text, other)),
         }
     }
-    let mut errors = Vec::new();
     let source = source.cloned().unwrap_or_default();
     let dest = dest.cloned().unwrap_or_default();
     let remote = source.get("remote").map(remote).transpose()?;
-    let indices = match &source.get("index") {
-        Some(Value::String(index)) => vec![index.clone()],
-        Some(Value::Array(list)) => list
-            .iter()
-            .filter_map(Value::as_str)
-            .map(str::to_owned)
-            .collect(),
-        _ => Vec::new(),
+    let (search, size) = if remote.is_some() {
+        (None, BATCH_SIZE)
+    } else {
+        searched(text, query)?
     };
-    if indices.is_empty() {
-        errors.push("use _all if you really want to copy from all existing indexes".to_owned());
+    let mut errors = Vec::new();
+    if let Some(search) = &search {
+        errors.extend_from_slice(&search.mistakes);
     }
-    let dest_index = dest
-        .get("index")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-    if dest_index.is_empty() {
-        errors.push("index must be specified".to_owned());
-    } else if remote.is_none() && indices.contains(&dest_index) {
-        errors.push(format!(
-            "reindex cannot write into an index its reading from [{dest_index}]"
-        ));
-    }
+    let (indices, dest_index) = places(&source, &dest, &mut errors);
     if remote.is_some() {
         errors.extend(more_slices(query)?);
-    }
-    if source.get("size").and_then(Value::as_u64) == Some(0) && remote.is_some() {
-        errors.push("[size] cannot be [0] in a scroll context".to_owned());
+        if source.get("size").and_then(Value::as_u64) == Some(0) {
+            errors.push("[size] cannot be [0] in a scroll context".to_owned());
+        }
     }
     if !errors.is_empty() {
         return Err(validation(&errors));
     }
-    let (search_body, size) = source_parts(&source, remote.is_some())?;
     let Dest {
         create,
         pipeline,
         routing,
         versions,
     } = dest_parts(&dest)?;
-    let max_docs = at_least_one(max_docs)?;
+    let max_docs = at_least_one(query, max_docs)?;
     if let Some(remote) = remote {
+        let (search_body, size) = source_parts(&source)?;
         params::time_value(query, "scroll")?;
         return Ok(Copy::Remote(Box::new(remote::Request {
             remote,
@@ -107,12 +95,9 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
             versions,
         })));
     }
-    let node = search::request::body(Value::Object(search_body).to_string().as_bytes())
-        .map_err(OpenSearchError::from)?;
-    let parsed = search::request::search(node.as_ref(), None, None)?;
     Ok(Copy::Local(Box::new(Request {
         source: indices.join(","),
-        query: search::hybrid::scrolled(parsed)?,
+        search: search.map(|search| search.search).unwrap_or_default(),
         size,
         max_docs,
         proceed,
@@ -125,17 +110,77 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
     })))
 }
 
-/// `max_docs`, a number from 1 on.
-fn at_least_one(max_docs: Option<Value>) -> Result<Option<u64>, OpenSearchError> {
-    let Some(max) = max_docs.map(|value| number(&value)).transpose()? else {
-        return Ok(None);
+/// The index expressions of `source` and the index of `dest`; what is wrong with them goes to `errors`.
+fn places(
+    source: &Map<String, Value>,
+    dest: &Map<String, Value>,
+    errors: &mut Vec<String>,
+) -> (Vec<String>, String) {
+    let indices = match source.get("index") {
+        Some(Value::String(index)) => vec![index.clone()],
+        Some(Value::Array(list)) => {
+            let names = list.iter().filter_map(Value::as_str);
+            names.map(str::to_owned).collect()
+        }
+        _ => Vec::new(),
     };
-    match u64::try_from(max) {
-        Ok(max) if max > 0 => Ok(Some(max)),
-        _ => Err(OpenSearchError::illegal_argument(
-            "[max_docs] should be >= [slices]",
-        )),
+    if indices.is_empty() {
+        errors.push("use _all if you really want to copy from all existing indexes".to_owned());
     }
+    let is_local = !source.contains_key("remote");
+    if is_local && source.get("_source") == Some(&Value::Bool(false)) {
+        errors.push("_source:false is not supported in this context".to_owned());
+    }
+    let index = dest.get("index").and_then(Value::as_str);
+    let index = index.unwrap_or_default().to_owned();
+    if index.is_empty() {
+        errors.push("index must be specified".to_owned());
+    } else if is_local && indices.contains(&index) {
+        errors.push(format!(
+            "reindex cannot write into an index its reading from [{index}]"
+        ));
+    }
+    (indices, index)
+}
+
+/// `max_docs`, a number from 1 on.
+fn at_least_one(
+    query: &[(String, String)],
+    max_docs: Option<Value>,
+) -> Result<Option<u64>, OpenSearchError> {
+    let max = max_docs.map(|value| number(&value)).transpose()?;
+    check_max_docs(query, max)?;
+    Ok(max.and_then(|max| u64::try_from(max).ok()))
+}
+
+/// The search of the `source` of the request `body`, and how many documents a batch has. As in OpenSearch its mistakes
+/// are placed in a body of its own, without `index`, and the last character of `source` stands for the whole.
+fn searched(
+    body: &[u8],
+    query: &[(String, String)],
+) -> Result<(Option<Scrolled>, usize), OpenSearchError> {
+    let tree = search::request::body(body).map_err(OpenSearchError::from)?;
+    let fields = tree.as_ref().and_then(Node::fields).unwrap_or_default();
+    let source = fields.iter().rev().find(|field| field.name == "source");
+    let Some(source) = source.map(|field| &field.value) else {
+        return Ok((None, BATCH_SIZE));
+    };
+    let mut parts = source.to_value();
+    if let Some(parts) = parts.as_object_mut() {
+        parts.remove("index");
+    }
+    let alone = search::request::body(parts.to_string().as_bytes())?;
+    let parsed = alone.map(|alone| Scrolled::parse(&alone, false));
+    let parsed = parsed.transpose().map_err(|cause| {
+        let what = "failed to parse field [source]";
+        IndexError::x_content(source.end, "reindex", what, Some(cause))
+    })?;
+    let Some(mut parsed) = parsed else {
+        return Ok((None, BATCH_SIZE));
+    };
+    parsed.check_slices(query);
+    let size = parsed.size.unwrap_or(BATCH_SIZE);
+    Ok((Some(parsed), size))
 }
 
 /// `source.remote`, whose errors OpenSearch reports as those of `source`.
@@ -252,20 +297,16 @@ fn dest_routing(text: &str) -> Result<Routing, OpenSearchError> {
     })
 }
 
-/// The search body (`query`, and `_source` for a remote) and the batch size of `source`.
+/// The search body (`query`, `_source` and `sort`) and the batch size of the `source` that is another cluster.
 fn source_parts(
     source: &Map<String, Value>,
-    remote: bool,
 ) -> Result<(Map<String, Value>, usize), OpenSearchError> {
     let mut search_body = Map::new();
-    let mut size = edgewit_core::delete_by_query::BATCH_SIZE;
+    let mut size = BATCH_SIZE;
     for (name, value) in source {
         match name.as_str() {
             "index" | "remote" => {}
-            "query" => {
-                search_body.insert(name.clone(), value.clone());
-            }
-            "_source" if remote => {
+            "query" | "_source" | "sort" => {
                 search_body.insert(name.clone(), value.clone());
             }
             "size" => {

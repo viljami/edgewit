@@ -38,7 +38,7 @@ use crate::{
 
 /// How one shard's hits are collected.
 #[derive(Clone, Copy)]
-pub(super) struct Plan<'a> {
+pub(crate) struct Plan<'a> {
     pub fields: &'a [SortField],
     pub keep: usize,
     pub scoring: bool,
@@ -56,10 +56,10 @@ pub(super) struct Plan<'a> {
 }
 
 /// One shard's aggregation plans and states.
-pub(super) type ShardAggs = (Vec<aggs::plan::Plan>, Vec<State>);
+pub(crate) type ShardAggs = (Vec<aggs::plan::Plan>, Vec<State>);
 
 /// One shard's matches: its count, best score and best hits, and its aggregations when the request has any.
-pub(super) fn collect_target(
+pub(crate) fn collect_target(
     meta: &IndexMeta,
     shard: &Shard,
     request: &SearchRequest,

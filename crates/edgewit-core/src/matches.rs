@@ -14,6 +14,8 @@ use crate::{
     store::{SchemaFields, StoredDoc, ignored},
 };
 
+pub mod pick;
+
 /// The documents found, held on their searcher.
 pub struct Matches {
     searcher: Searcher,

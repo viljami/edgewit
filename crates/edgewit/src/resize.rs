@@ -19,7 +19,7 @@ use edgewit_core::{
     progress::Progress,
     reindex::{self, Applied},
     resize::{Action, Request},
-    search::query::Query as Search,
+    search::request::SearchRequest,
 };
 use serde_json::{Value, json};
 
@@ -227,7 +227,7 @@ fn copy(
     engine.refresh(source)?;
     let every = reindex::Request {
         source: source.to_owned(),
-        query: Search::MatchAll { boost: 1.0 },
+        search: SearchRequest::default(),
         size: 1000,
         max_docs: None,
         proceed: true,

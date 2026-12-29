@@ -74,6 +74,8 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::XContentParseException
         | ErrorKind::NamedObjectNotFoundException
         | ErrorKind::JsonParseException
+        | ErrorKind::NotXContentException
+        | ErrorKind::UnexpectedEndOfInputException
         | ErrorKind::ParsingException
         | ErrorKind::NumberFormatException
         | ErrorKind::DateTimeException

@@ -207,7 +207,7 @@ pub fn router(context: Arc<Context>) -> Router {
 }
 
 /// The headers with which a node says more of a request than a client may.
-const BETWEEN_NODES: [&str; 7] = [
+const BETWEEN_NODES: [&str; 8] = [
     // Which part of a snapshot a node does.
     crate::snapshot_create::PART,
     // The cluster manager's replay, which alone writes to a follower index (ADR 0087).
@@ -222,6 +222,8 @@ const BETWEEN_NODES: [&str; 7] = [
     crate::scale::STEP,
     // The copy of a resize, of whole documents (ADR 0365).
     crate::reindex::WHOLE,
+    // Which matches of a request by query a node takes (ADR 0479).
+    super::take::TAKE,
 ];
 
 /// Handles a client's request.
@@ -316,17 +318,26 @@ pub(super) async fn broadcast(context: &Arc<Context>, request: Request) -> Respo
         *request.extensions_mut() = parts.extensions.clone();
         request
     };
+    let takes = if super::background::is_job(&parts.uri) {
+        match super::take::agree(context, &others, rebuild, FORWARD_TIMEOUT).await {
+            Ok(takes) => takes,
+            Err(refused) => return refused,
+        }
+    } else {
+        None
+    };
+    let rebuild = |at| super::take::told(rebuild(), takes.as_deref(), at);
     let ask_others = |timeout| {
-        let others = others.iter();
-        join_all(others.map(|member| forward_for(context, member, rebuild(), timeout)))
+        let others = (1..).zip(&others);
+        join_all(others.map(|(at, member)| forward_for(context, member, rebuild(at), timeout)))
     };
     let (mut here, early) = if limit.is_some() {
         // The parts share a rate, so they have to run at the same time.
         let others = ask_others(super::background::PART_TIMEOUT);
-        let (here, others) = join(run_here(context, rebuild()), others).await;
+        let (here, others) = join(run_here(context, rebuild(0)), others).await;
         (here, Some(others))
     } else {
-        (run_here(context, rebuild()).await, None)
+        (run_here(context, rebuild(0)).await, None)
     };
     let copies = here.extensions_mut().remove::<Indices>();
     if copies.is_none() && !here.status().is_success() {

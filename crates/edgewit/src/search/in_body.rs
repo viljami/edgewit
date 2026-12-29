@@ -71,8 +71,13 @@ pub(super) fn apply(query: &[(String, String)], body: Bytes) -> Result<Bytes, Op
         body = with(&body, "stats", &Value::Array(groups)).into();
     }
     let body = with_more(body, "docvalue_fields", names("docvalue_fields").collect());
+    Ok(sorted(query, body))
+}
+
+/// `body` with the `sort` of the URL after its own.
+pub(super) fn sorted(query: &[(String, String)], body: Bytes) -> Bytes {
     let sorts = sorts(params::last(query, "sort").unwrap_or_default());
-    Ok(with_more(body, "sort", sorts))
+    with_more(body, "sort", sorts)
 }
 
 /// `body` with `more` after what its list `name` holds.

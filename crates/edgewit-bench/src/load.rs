@@ -10,9 +10,10 @@ use tokio::task::JoinSet;
 
 use crate::report::Load;
 
-/// What each client sends: one `_search` URL and the request bodies it cycles through.
+/// What each client sends: the `_search` URL of a node (client `n` takes node `n`) and the request bodies it cycles
+/// through.
 pub struct Workload {
-    pub url: String,
+    pub urls: Vec<String>,
     pub bodies: Vec<String>,
 }
 
@@ -56,6 +57,9 @@ async fn one_client(
     deadline: Instant,
 ) -> (Vec<Duration>, u64) {
     let (mut latencies, mut errors) = (Vec::new(), 0);
+    let Some(url) = workload.urls.get(offset % workload.urls.len().max(1)) else {
+        return (latencies, errors);
+    };
     let count = workload.bodies.len().max(1);
     let mut next = offset;
     while Instant::now() < deadline {
@@ -65,7 +69,7 @@ async fn one_client(
         next += 1;
         let started = Instant::now();
         let ok = match client
-            .post(&workload.url)
+            .post(url)
             .header("content-type", "application/json")
             .body(body.clone())
             .send()

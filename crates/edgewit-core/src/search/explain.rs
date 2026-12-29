@@ -329,7 +329,7 @@ fn node(mut fields: Map<String, Value>) -> Value {
     } else if let Some(number) = value.as_f64() {
         value = score_value(number.as_());
     }
-    let details: Vec<Value> = match fields.remove("details") {
+    let mut details: Vec<Value> = match fields.remove("details") {
         Some(Value::Array(details)) => details
             .into_iter()
             .map(|detail| match detail {
@@ -339,8 +339,15 @@ fn node(mut fields: Map<String, Value>) -> Value {
             .collect(),
         _ => Vec::new(),
     };
+    let boost = description.as_str().and_then(boosted::of);
+    if let (Some(boost), [clause]) = (boost, details.as_mut_slice()) {
+        let mut boosted = boosted::hand_down(clause.take(), boost);
+        boosted["value"] = value;
+        return boosted;
+    }
     json!({"value": value, "description": description, "details": details})
 }
 
+pub(super) mod boosted;
 #[cfg(test)]
 mod tests;

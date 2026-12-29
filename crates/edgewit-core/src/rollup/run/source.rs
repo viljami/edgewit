@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use super::{failure, page::Reads, target::owners};
+use super::{failure, intervals, page::Reads, target::owners};
 use crate::{
     catalog::IndexMeta,
     engine::{
@@ -94,6 +94,9 @@ impl<'a> Source<'a> {
             }
         }
         if reads.rolled_up {
+            for index in &self.indices {
+                intervals::check(index, job)?;
+            }
             self.check_thresholds(job)?;
         }
         Ok(reads)

@@ -5,9 +5,11 @@
 use edgewit_e2e::{base_url, client};
 use insta::assert_json_snapshot;
 use reqwest::{StatusCode, header::CONTENT_TYPE};
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
+    call::{call, ok},
     documents::strict_index,
     index::{delete_index_quietly, put_index, unique_name},
     transcript::Transcript,
@@ -113,6 +115,53 @@ async fn a_document_must_be_a_json_object() {
     t.send("PUT", "/{index}/_doc/1", None).await;
     t.send("POST", "/{index}/_doc", Some("[1]")).await;
     assert_json_snapshot!(t.finish().await);
+}
+
+/// The texts of a parser about the inside of a document differ; its kinds do not.
+#[rstest]
+#[case::no_object(
+    "[1]",
+    "not_x_content_exception",
+    "Compressor detection can only be called on some xcontent bytes or compressed xcontent bytes"
+)]
+#[case::two(
+    r#"{"a":1}{"b":2}"#,
+    "illegal_argument_exception",
+    "Malformed content, found extra data after parsing: START_OBJECT"
+)]
+#[case::a_number_after(
+    r#"{"a":1} 5"#,
+    "illegal_argument_exception",
+    "Malformed content, found extra data after parsing: VALUE_NUMBER"
+)]
+#[case::cut(r#"{"a":"#, "unexpected_end_of_input_exception", "")]
+#[case::cut_in_a_list(r#"{"a":[1,2"#, "unexpected_end_of_input_exception", "")]
+#[case::one_comma_more(r#"{"a":1,}"#, "json_parse_exception", "")]
+#[case::no_quotes("{a:1}", "json_parse_exception", "")]
+#[case::a_bare_word(r#"{"a":tru}"#, "json_parse_exception", "")]
+#[tokio::test]
+async fn the_cause_says_why_a_document_is_not_read(
+    #[case] document: &str,
+    #[case] kind: &str,
+    #[case] reason: &str,
+) {
+    let name = unique_name("docs-cause");
+    put_index(&name, None).await;
+    let (status, alone) = call("PUT", &format!("/{name}/_doc/1"), Some(document)).await;
+    let bulk = format!("{{\"index\":{{}}}}\n{document}\n");
+    let bulk = ok("POST", &format!("/{name}/_bulk"), Some(&bulk)).await;
+    delete_index_quietly(&name).await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{alone}");
+    for error in [&alone["error"], &bulk["items"][0]["index"]["error"]] {
+        assert_eq!(error["reason"], "failed to parse", "{error}");
+        let cause = &error["caused_by"];
+        assert_eq!(cause["type"], kind, "{error}");
+        assert!(
+            cause["reason"].as_str().unwrap().starts_with(reason),
+            "{error}"
+        );
+    }
 }
 
 #[tokio::test]

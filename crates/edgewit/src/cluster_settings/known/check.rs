@@ -74,7 +74,7 @@ pub(in crate::cluster_settings) fn check(
         Kind::Within(least, most) => {
             let millis = units::time_value(name, text)?.map_or(0, |time| time.as_millis());
             let limit = if millis < u128::from(least) {
-                format!(">= [{least}ms]")
+                format!(">= [{}]", shown(least))
             } else if millis > u128::from(most) {
                 format!("<= [{most}ms]")
             } else {
@@ -97,6 +97,11 @@ pub(in crate::cluster_settings) fn check(
 }
 
 /// The number that `text` is.
+/// The least time of a setting as OpenSearch writes it: `10s`, `50ms`.
+pub fn shown(millis: u64) -> String {
+    units::time_text(i64::try_from(millis).unwrap_or(i64::MAX))
+}
+
 fn double(name: &str, text: &str) -> Result<f64, OpenSearchError> {
     java_number::parse_double(text).ok_or_else(|| setting::unreadable(name, text).into())
 }

@@ -13,34 +13,13 @@ use crate::{
     analysis::params,
     completion,
     data_stream::check_timestamp,
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     fields::{self, Conflicts},
     mapping::{
         Dynamic, FieldType, Mappings, Properties, TextField, alias, flat, misfit, typing, uncoerced,
     },
 };
-use object::Strict;
-
-/// The body of an index request as a JSON object.
-///
-/// # Errors
-///
-/// OpenSearch's 400s: `parse_exception` for an empty body, `mapper_parsing_exception` ("failed to parse") for
-/// anything that is not one JSON object, or in which an object has a name twice.
-pub fn parse(body: &[u8]) -> Result<Map<String, Value>, IndexError> {
-    if body.is_empty() {
-        return Err(IndexError::parse("request body is required"));
-    }
-    let failed = IndexError::mapper_parsing("failed to parse");
-    match serde_json::from_slice(body) {
-        Ok(Strict(Value::Object(object))) => Ok(object),
-        Err(why) if why.is_data() => Err(failed.with_caused_by(IndexError::of(
-            ErrorKind::JsonParseException,
-            why.to_string(),
-        ))),
-        _ => Err(failed),
-    }
-}
+pub use body::parse;
 
 /// The document whose `_source` is `source`, which was checked when it came, by the rules of its time.
 ///
@@ -470,6 +449,7 @@ fn is_empty(value: &Value) -> bool {
         .is_some_and(|items| items.iter().all(is_empty))
 }
 
+mod body;
 pub(crate) mod cause;
 mod features;
 mod fits;

@@ -9,6 +9,9 @@ use serde_json::{Value, json};
 
 use super::{Cluster, LOGS};
 
+/// After this the manager has measured the disks once more: it does so every 10 seconds at most.
+const MEASURED: Duration = Duration::from_secs(13);
+
 /// Sets `settings` as persistent cluster settings through node `at`.
 async fn set(cluster: &Cluster, at: usize, settings: &Value) {
     let body = json!({ "persistent": settings }).to_string();
@@ -27,15 +30,14 @@ async fn replicas_wait_while_every_disk_is_past_the_low_watermark() {
         &cluster,
         coordinator,
         &json!({
-            "cluster.info.update.interval": "1s",
+            "cluster.info.update.interval": "10s",
             "cluster.routing.allocation.disk.watermark.low": "0%",
             "cluster.routing.allocation.disk.watermark.high": "100%",
             "cluster.routing.allocation.disk.watermark.flood_stage": "100%",
         }),
     )
     .await;
-    // The manager measures every second; give it a few.
-    tokio::time::sleep(Duration::from_secs(4)).await;
+    tokio::time::sleep(MEASURED).await;
     let body = json!({"index": {"number_of_replicas": 1}}).to_string();
     let (status, answer) = cluster
         .call(coordinator, Method::PUT, "/logs/_settings", Some(&body))
@@ -76,7 +78,7 @@ async fn a_flooded_disk_blocks_writes_until_it_has_room_again() {
     let coordinator = cluster.logs(LOGS).await;
     let watermarks = |at: &str| {
         json!({
-            "cluster.info.update.interval": "1s",
+            "cluster.info.update.interval": "10s",
             "cluster.routing.allocation.disk.watermark.low": at,
             "cluster.routing.allocation.disk.watermark.high": at,
             "cluster.routing.allocation.disk.watermark.flood_stage": at,
@@ -121,7 +123,7 @@ async fn no_index_is_made_while_every_disk_is_past_the_high_watermark() {
     let coordinator = cluster.logs(LOGS).await;
     let settings = |at: &str, releases: bool| {
         json!({
-            "cluster.info.update.interval": "1s",
+            "cluster.info.update.interval": "10s",
             "cluster.blocks.create_index.auto_release": releases,
             "cluster.routing.allocation.disk.watermark.low": at,
             "cluster.routing.allocation.disk.watermark.high": at,
@@ -138,7 +140,7 @@ async fn no_index_is_made_while_every_disk_is_past_the_high_watermark() {
 
     // The disks have room again, but the block stays until somebody releases it.
     set(&cluster, coordinator, &settings("100%", false)).await;
-    tokio::time::sleep(Duration::from_secs(3)).await;
+    tokio::time::sleep(MEASURED).await;
     let kept = cluster.get(coordinator, path).await;
     assert!(is_blocked(&kept), "{kept}");
 

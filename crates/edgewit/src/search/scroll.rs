@@ -14,7 +14,7 @@ use axum::{
 };
 use edgewit_core::{
     engine::Engine,
-    error::{ErrorKind, IndexError},
+    error::IndexError,
     search::{
         self, pinned,
         request::{Paging, SearchRequest, SortSpec, is_default},
@@ -33,6 +33,7 @@ use crate::{
     params,
     preference::{Only, Preference},
     render,
+    search::scrolled,
     security::{
         Caller,
         restrictions::{self, Reader},
@@ -83,35 +84,6 @@ pub(super) fn keep_alive(
     Ok(duration)
 }
 
-/// What of `parsed` OpenSearch does not allow in a scroll, in its order.
-fn mistakes(parsed: &SearchRequest) -> Vec<String> {
-    let shard_doc = super::pit::shard_doc(parsed, false);
-    let mistakes = [
-        (
-            parsed.track_total_hits != Some(u64::MAX),
-            "disabling [track_total_hits] is not allowed in a scroll context",
-        ),
-        (
-            parsed.from > 0,
-            "using [from] is not allowed in a scroll context",
-        ),
-        (parsed.size == 0, "[size] cannot be [0] in a scroll context"),
-        (
-            !parsed.rescore.is_empty(),
-            "using [rescore] is not allowed in a scroll context",
-        ),
-        (
-            !shard_doc.is_empty(),
-            "_shard_doc cannot be used with scroll. Use PIT + search_after instead.",
-        ),
-    ];
-    let mistakes = mistakes.into_iter().filter(|(wrong, _)| *wrong);
-    mistakes
-        .map(|(_, mistake)| mistake.to_owned())
-        .chain(shard_doc)
-        .collect()
-}
-
 /// Opens a scroll for `parsed` over `index`, owned by `owner` when security is on and restricted as `reader` may
 /// read, and answers its first page with `_scroll_id`. Later pages search the same restricted shards. SQL's cursors (ADR
 /// 0049) read from one too.
@@ -131,23 +103,13 @@ pub(crate) async fn start(
     mut parsed: SearchRequest,
     (keep, preference): (&str, Preference),
 ) -> Result<Value, Response> {
-    let mistakes = mistakes(&parsed);
-    let refused = if !mistakes.is_empty() {
-        Some(IndexError::validations(&mistakes))
-    } else if parsed.search_after.is_some() {
-        Some(
-            IndexError::of(
-                ErrorKind::SearchException,
-                "`search_after` cannot be used in a scroll context.",
-            )
-            .on_shard(&index),
-        )
+    let mistakes = scrolled::mistakes(&parsed, (false, false));
+    let checked = if mistakes.is_empty() {
+        scrolled::check_on_shards(&parsed, &index)
     } else {
-        None
+        Err(IndexError::validations(&mistakes))
     };
-    if let Some(refused) = refused {
-        return Err(OpenSearchError::from(refused).into());
-    }
+    checked.map_err(OpenSearchError::from)?;
     let keep_alive = keep_alive(keep, "scroll", Kind::Scroll, |error| error.on_shard(&index))?;
     // As in OpenSearch, a scroll has no `timeout`: a page cut short would lose the hits after it.
     parsed.timeout = None;

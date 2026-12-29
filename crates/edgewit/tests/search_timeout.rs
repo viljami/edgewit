@@ -156,6 +156,28 @@ impl Node {
         assert_eq!(answer["responses"][2]["timed_out"], true);
     }
 
+    /// Asserts that a delete, an update and a copy whose search runs out of time write nothing (ADR 0479).
+    async fn writes_nothing_late(&self) {
+        let search = json!({"query": {"match_all": {}}, "sort": "n", "timeout": "1ms"});
+        let mut source = search.clone();
+        source["index"] = "slow".into();
+        let copy = json!({"source": source, "dest": {"index": "late"}});
+        for (path, body) in [
+            ("/slow/_delete_by_query", &search),
+            ("/slow/_update_by_query", &search),
+            ("/_reindex", &copy),
+        ] {
+            let answer = self.try_post(path, &body.to_string()).await;
+            let (status, answer) = answer.expect("an answer");
+            assert_eq!(status, StatusCode::REQUEST_TIMEOUT, "{path}: {answer}");
+            assert_eq!(answer["timed_out"], true, "{path}: {answer}");
+            assert_eq!(answer["total"], 0, "{path}: {answer}");
+        }
+        self.post("/slow/_refresh", "").await;
+        let left = self.post("/slow/_count", "").await;
+        assert_eq!(left["count"], slow::DOCS);
+    }
+
     /// Sends `body` to `path` and leaves after half a second, then asserts that the node soon stops working on it.
     async fn leave(&self, path: &str, body: &str) {
         let left = tokio::time::timeout(Duration::from_millis(500), self.try_post(path, body));
@@ -186,6 +208,7 @@ async fn a_search_stops_at_its_timeout_and_when_its_client_leaves() {
     assert!(took < Duration::from_secs(2), "took {took:?}");
 
     node.cancels(&slow::search(&json!({}))).await;
+    node.writes_nothing_late().await;
 
     // The setting stands in for a request's `timeout`, and a request's own wins over it.
     let setting = json!({"transient": {"search.default_search_timeout": "200ms"}}).to_string();

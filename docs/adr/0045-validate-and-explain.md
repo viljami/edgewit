@@ -42,5 +42,6 @@ Milestone 2 of the debugging APIs (3.6.0) delivers both:
   causes and Java stack text; queries whose Lucene form Edgewit does not reproduce (a `query_string` inside other
   queries, geo) are shown by their OpenSearch name (ADR 0261 has the others); inside a `bool`, clauses other than text show Edgewit's own short descriptions; and
   `in <doc>` is the document's number in Edgewit's segment, which may differ from Lucene's.
+- A boost of a `bool` or a `dis_max` is explained in each clause, as in OpenSearch (ADR 0483). Until then the parts did not add up.
 - **Not supported:** `_explain`'s `routing`,
   `stored_fields` and `_source` parameters. (Both were refused in a cluster until ADR 0091.)

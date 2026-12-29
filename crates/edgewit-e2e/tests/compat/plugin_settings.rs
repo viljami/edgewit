@@ -38,6 +38,11 @@ const NO_UNIT: &str = "failed to parse setting [{name}] with value [{value}] as 
     "6s",
     "failed to parse value [6s] for setting [{name}], must be <= [5000ms]"
 )]
+#[case::disks_measured_too_often(
+    "cluster.info.update.interval",
+    "5s",
+    "failed to parse value [5s] for setting [{name}], must be >= [10s]"
+)]
 #[case::a_pause_without_unit("reindex.remote.retry.initial_backoff", "x", NO_UNIT)]
 #[case::monitors("plugins.alerting.monitor.max_monitors", "x", NOT_A_NUMBER)]
 #[case::triggers(

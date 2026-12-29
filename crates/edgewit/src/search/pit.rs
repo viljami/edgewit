@@ -352,6 +352,6 @@ async fn free(held: &Holders, context: &Context) {
 
 /// Answers `[indices] cannot be used with point in time` for a `pit` search on an index path.
 #[must_use]
-pub(super) fn on_index_path() -> OpenSearchError {
+pub(crate) fn on_index_path() -> OpenSearchError {
     IndexError::validation("[indices] cannot be used with point in time").into()
 }
