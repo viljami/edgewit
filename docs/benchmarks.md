@@ -109,6 +109,42 @@ flight (4), `--bulk N` the documents per request (5000), `--warmup N` and `--ite
 clients send every search round-robin for `--load-seconds N` (20), and the table gives requests per second, p50 and
 p99 latency and errors per server.
 
+## A cluster, and more data
+
+`compare` also measures clusters, on a corpus of any size (vNEXT). This is the first step towards a published comparison
+at 10 TB. No result at that size exists yet.
+
+- **`--grow-to N`** loads `N` documents made from the `--data` file. It repeats the file's requests, statuses and sizes
+  in their order, spreads the timestamps evenly over the 88 days of `http_logs`, and gives each pass over the file other
+  client addresses, up to 256 times as many. Document `n` is always the same, so two servers get the same corpus. At
+  about 134 bytes a document, 7.5 million are 1 GB and 75 billion are 10 TB. The number of different requests stays that
+  of the file, so take a larger file (`fetch.sh documents-211998`) for a larger vocabulary. The index comes out a little larger than
+  that of the real file: 161 MB against 146 MB for 2.7 million documents, each merged into one segment.
+- **`--edgewit URL,URL,URL`** names the nodes of a cluster, and `--opensearch` too. `_bulk` requests go to them in turn,
+  client `n` of the load runs asks node `n`, and the searches of one client go to the first.
+- **`--shards N`** and **`--replicas N`** lay the index out. With replicas, the ingest starts and ends when every copy is
+  in sync. The time of the last wait counts.
+- **Disk** is what `_stats` counts for all copies when no container is named. Memory is then left out: read it on each
+  node, for example with `docker stats`.
+
+[`bench/cluster`](../bench/cluster) has the machines on AWS: `main.tf` makes the data nodes, with local NVMe disks, and
+one machine to send the load, in one placement group. `start.sh` starts a fresh cluster of either engine on them and
+deletes the one that ran before. Security is off, so only your own address reaches SSH and nothing else is open. The
+machines cost money until `terraform destroy`.
+
+```sh
+cd bench/cluster
+terraform init
+terraform apply -var key_name=my-key -var operator_cidr=203.0.113.7/32   # -var nodes=6 -var node_type=i8g.4xlarge
+export HOSTS=$(terraform output -raw hosts) NODES=$(terraform output -raw nodes)
+./start.sh edgewit                       # later: ./start.sh opensearch
+# On the loader, in a clone of this repository, with the NODES of above:
+servers=$(echo "$NODES" | sed 's/[^,]*/http:\/\/&:9200/g')
+cargo run --release -p edgewit-bench -- compare --data "$(bench/compare/fetch.sh)" --grow-to 750000000 \
+  --shards 12 --replicas 1 --clients 32 --load 1,16,64 --edgewit "$servers" --opensearch none --quickwit none
+terraform destroy -var key_name=my-key -var operator_cidr=203.0.113.7/32
+```
+
 ## Nested buckets
 
 `cargo bench -p edgewit-core --bench buckets` times bucket aggregations inside each other on one million documents with
