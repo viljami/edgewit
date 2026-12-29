@@ -46,7 +46,7 @@ mod histories;
 pub(super) mod old_names;
 mod operations;
 
-pub(super) use check::check;
+pub(super) use check::{check, shown};
 
 /// How a setting's value is checked.
 #[derive(Debug, Clone, Copy)]
@@ -204,7 +204,11 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     (Table::Indices.setting(), Kind::Int(i32::MIN), "-1"),
     (Table::Segments.setting(), Kind::Int(i32::MIN), "-1"),
     (Table::Shards.setting(), Kind::Int(i32::MIN), "-1"),
-    ("cluster.info.update.interval", Kind::Time, "30s"),
+    (
+        "cluster.info.update.interval",
+        Kind::Within(10_000, u64::MAX),
+        "30s",
+    ),
     (MAX_SHARDS, Kind::Int(1), "1000"),
     (STRICT_SEARCH, Kind::Bool, "true"),
     (ADAPTIVE, Kind::Bool, "true"),
