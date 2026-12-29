@@ -289,7 +289,7 @@ curl localhost:9200/_plugins/_alerting/comments/_search \
 
 ## How long alerts are kept
 
-Alerts that are over, findings and comments each go to a hidden index behind an alias. When it is full or old, a new one takes its place (vNEXT), and it is
+Alerts that are over, findings and comments each go to a hidden index behind an alias. When it is full or old, a new one takes its place (30.3.0), and it is
 deleted 60 days later:
 
 | | Alerts that are over | Findings | Comments |
