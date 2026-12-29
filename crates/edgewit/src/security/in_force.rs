@@ -3,7 +3,7 @@
 use std::sync::{Arc, PoisonError, RwLock};
 
 /// The one in force. A request keeps the one it got.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct InForce<T>(RwLock<Arc<T>>);
 
 impl<T> InForce<T> {

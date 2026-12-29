@@ -26,6 +26,7 @@ pub mod kerberos;
 pub mod lockout;
 pub mod mask;
 pub mod model;
+pub mod nodes_dn;
 pub mod onbehalf;
 pub mod password;
 pub mod pattern;

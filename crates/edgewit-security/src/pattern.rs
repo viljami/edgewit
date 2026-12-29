@@ -29,6 +29,17 @@ impl Pattern {
         }
     }
 
+    /// Compiles `text` for names in lower case: like [`Pattern::new`], but case makes no difference.
+    #[must_use]
+    pub fn without_case(text: &str) -> Self {
+        match Self::new(text) {
+            // Lower case would change `\S` in a regular expression.
+            Self::Regex(regex) => Regex::new(&format!("(?i){regex}"))
+                .map_or_else(|_| Self::Exact(text.to_owned()), Self::Regex),
+            Self::Exact(_) | Self::Wildcard(_) => Self::new(&text.to_lowercase()),
+        }
+    }
+
     /// Whether `name` matches.
     #[must_use]
     pub fn matches(&self, name: &str) -> bool {

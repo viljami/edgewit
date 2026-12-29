@@ -33,6 +33,9 @@ const LIST_KEYS: &[&str] = &[
     "plugins.sidecars",
 ];
 
+/// The key whose value is a list with `;` between its items, because the names in certificates have commas.
+const NAMES_KEY: &str = "security.nodes_dn";
+
 /// The OpenSearch Docker image's variables Edgewit reads, by the key each sets. `cluster.initial_master_nodes` is the
 /// deprecated name of `cluster.initial_cluster_manager_nodes`.
 const OPENSEARCH_VARS: &[(&str, &str)] = &[
@@ -124,6 +127,11 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
         "plugins.security.audit.config.username",
         "security.audit.username",
     ),
+    ("plugins.security.nodes_dn", NAMES_KEY),
+    (
+        "plugins.security.nodes_dn_dynamic_config_enabled",
+        "security.nodes_dn_dynamic_config_enabled",
+    ),
     (
         "plugins.security.kerberos.acceptor_principal",
         "security.kerberos.acceptor_principal",
@@ -173,6 +181,7 @@ const NODE_ATTR: &str = "node.attr.";
 
 /// The numeric and boolean keys; every other key in `KEYS` is a string or a path.
 const TOML_TYPED_KEYS: &[&str] = &[
+    "security.nodes_dn_dynamic_config_enabled",
     "ml.model_memory_mb",
     "writer_memory_mb",
     "limits.max_body_bytes",
@@ -284,9 +293,10 @@ fn security_switch(name: &str, raw: &str) -> Option<Value> {
 /// (`EDGEWIT_NODE__NAME=123` is the node "123"); only numeric and boolean keys parse it as TOML, so a wrong
 /// type still fails deserialization with the key's error.
 fn parse(key: &str, raw: &str) -> Value {
-    if LIST_KEYS.contains(&key) {
+    if LIST_KEYS.contains(&key) || key == NAMES_KEY {
+        let between = if key == NAMES_KEY { ';' } else { ',' };
         return Value::Array(
-            raw.split(',')
+            raw.split(between)
                 .map(str::trim)
                 .filter(|item| !item.is_empty())
                 .map(|item| Value::String(item.to_owned()))

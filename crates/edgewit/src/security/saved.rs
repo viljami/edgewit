@@ -63,6 +63,13 @@ impl Layer {
             Ok(None) => {}
             Err(err) => tracing::error!("cannot reload the allowlist: {err}"),
         }
+        if self.nodes.is_changeable {
+            match self.store.stored_nodes_dn() {
+                Ok(Some(entries)) => self.nodes.replace(entries),
+                Ok(None) => {}
+                Err(err) => tracing::error!("cannot reload the nodes that may join: {err}"),
+            }
+        }
         match self.store.stored_tenancy() {
             Ok(Some(changes)) => self.dashboards.replace(changes),
             Ok(None) => {}

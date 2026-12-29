@@ -65,7 +65,21 @@ pub fn parse<T: DeserializeOwned + Default>(
     kind: Kind,
     text: &str,
 ) -> Result<BTreeMap<String, T>, LoadError> {
-    let file = kind.file_name();
+    entries(
+        kind.file_name(),
+        kind.meta_type(),
+        kind.resource_name(),
+        text,
+    )
+}
+
+/// [`parse`] for the file `file` of `meta_type`, whose entries messages call `resource`.
+pub(crate) fn entries<T: DeserializeOwned + Default>(
+    file: &str,
+    meta_type: &str,
+    resource: &str,
+    text: &str,
+) -> Result<BTreeMap<String, T>, LoadError> {
     if is_blank(text) {
         return Ok(BTreeMap::new());
     }
@@ -73,16 +87,15 @@ pub fn parse<T: DeserializeOwned + Default>(
         serde_saphyr::from_str::<Option<BTreeMap<String, Value>>>(text)
             .map_err(|err| LoadError(format!("{file} is not valid YAML: {err}")))?
             .unwrap_or_default();
-    check_meta(file, kind.meta_type(), entries.remove("_meta"))?;
+    check_meta(file, meta_type, entries.remove("_meta"))?;
     entries
         .into_iter()
         .map(|(name, value)| {
             let entry = if value.is_null() {
                 T::default()
             } else {
-                serde_json::from_value(value).map_err(|err| {
-                    LoadError(format!("{file}: {} [{name}]: {err}", kind.resource_name()))
-                })?
+                serde_json::from_value(value)
+                    .map_err(|err| LoadError(format!("{file}: {resource} [{name}]: {err}")))?
             };
             Ok((name, entry))
         })
