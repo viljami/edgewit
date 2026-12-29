@@ -139,6 +139,11 @@ name = "edgewit-hunspell"
 version_group = "edgewit"
 
 [[package]]
+name = "edgewit-learn"
+release = false
+git_only = false
+
+[[package]]
 name = "edgewit-ltr"
 version_group = "edgewit"
 
