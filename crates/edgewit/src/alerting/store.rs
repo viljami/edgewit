@@ -160,7 +160,7 @@ where
         write(&node.data_dir, &bytes)?;
         Ok(Ok(answer))
     });
-    changing_state(state, PATH, async { changed.await? }).await
+    Box::pin(changing_state(state, PATH, async { changed.await? })).await
 }
 
 #[cfg(test)]

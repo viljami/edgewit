@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use edgewit_core::{
-    breaker::{set_limit, stats},
+    breaker::{kinds::FIELDDATA, set_limit, stats},
     catalog::{Catalog, IndexMeta},
     engine::Engine,
     json_tree,
@@ -95,7 +95,7 @@ fn every_aggregation_counts_what_it_keeps() {
 
     // Where each document's objects start is kept for later searches: 4 bytes a document.
     assert_eq!(refused(&engine, &each(nested.clone()), 1 << 30), None);
-    assert_eq!(stats().1, 4 * (documents + 1));
+    assert_eq!(FIELDDATA.stats().used, 4 * (documents + 1));
 
     let least_of_all = collected(small.clone());
 

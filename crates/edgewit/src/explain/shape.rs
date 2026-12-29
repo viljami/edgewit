@@ -7,6 +7,7 @@ use edgewit_cluster::{
     ClusterState, Member,
     state::{
         Copies, Kind,
+        balancing::Waits,
         explain::{Ask, Decider, Deciders},
         load::Load,
     },
@@ -307,22 +308,20 @@ impl Explainer<'_> {
         let balanced = self.target.kind != Kind::Search;
         let improves = |other: &String| balanced && load.improves(&self.target.uuid, node, other);
         let (nodes, any) = self.nodes(ask, Some(node), &improves);
-        let unsettled = unsettled(self.state);
-        let settled = unsettled.is_none();
+        let waits = self.state.waits();
+        let settled = waits.is_none();
+        let can = |waits: &Waits| if waits.throttled { "throttled" } else { "no" };
         body.insert(
             "can_rebalance_cluster".to_owned(),
-            json!(if settled { "yes" } else { "no" }),
+            json!(waits.as_ref().map_or("yes", can)),
         );
-        if let Some(which) = unsettled {
+        if let Some(waits) = &waits {
             body.insert(
                 "can_rebalance_cluster_decisions".to_owned(),
                 json!([{
-                    "decider": "cluster_rebalance",
-                    "decision": "NO",
-                    "explanation": format!(
-                        "the cluster has {which} shards and cluster setting \
-                         [cluster.routing.allocation.allow_rebalance] is set to [indices_all_active]"
-                    ),
+                    "decider": waits.decider,
+                    "decision": if waits.throttled { "THROTTLE" } else { "NO" },
+                    "explanation": waits.why,
                 }]),
             );
         }
@@ -334,6 +333,9 @@ impl Explainer<'_> {
                  cluster balance"
                     .to_owned(),
             ),
+            (false, _) if waits.is_some_and(|waits| waits.throttled) => {
+                ("throttled", "rebalancing is throttled".to_owned())
+            }
             (false, _) => {
                 let even = nodes
                     .as_array()
@@ -350,35 +352,6 @@ impl Explainer<'_> {
         body.insert("rebalance_explanation".to_owned(), json!(explanation));
         body.insert("node_allocation_decisions".to_owned(), nodes);
     }
-}
-
-/// Why count balancing waits (ADR 0024), as OpenSearch's `cluster_rebalance` decider says it: a shard misses a
-/// copy (`unassigned`), or a copy is moving or being copied (`inactive`); none when every copy is in sync.
-fn unsettled(state: &ClusterState) -> Option<&'static str> {
-    let mut inactive = false;
-    for (uuid, shards) in &state.allocation {
-        let index = state.metadata.indices.get(uuid);
-        if index.is_some_and(|index| index.search.only) {
-            continue;
-        }
-        let wanted = index.map_or(0, |index| {
-            usize::try_from(index.replicas).unwrap_or(usize::MAX)
-        });
-        for copies in shards {
-            let live = |node: &String| state.live.contains(node);
-            if !copies.primary.as_ref().is_some_and(live)
-                || copies.replicas.iter().filter(|node| live(node)).count() < wanted
-            {
-                return Some("unassigned");
-            }
-            inactive |= copies.moving.is_some()
-                || copies
-                    .replicas
-                    .iter()
-                    .any(|node| !copies.in_sync.contains(node));
-        }
-    }
-    inactive.then_some("inactive")
 }
 
 /// Milliseconds since the Unix epoch as OpenSearch writes `unassigned_info.at`.

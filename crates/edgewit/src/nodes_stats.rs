@@ -1,6 +1,6 @@
 //! `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]`: OpenSearch's nodes stats API for this one node. Edgewit
 //! reports `indices` (its index counters, summed as `_stats` sums them), `os`, `process`, `fs` (the file system of
-//! `data_dir`), `breaker` (the memory of running searches) and `indexing_pressure` (the document writes in flight) and
+//! `data_dir`), `breaker` (the memory of searches and requests) and `indexing_pressure` (the document writes in flight) and
 //! `thread_pool` (only `search`: the searches that run and wait) and `adaptive_selection` (the nodes this one asked to
 //! search, ADR 0210) and `weighted_routing`; the other metrics describe a JVM and a transport layer Edgewit does not have and are accepted and
 //! left out, as `_nodes` leaves them out. Metric errors are OpenSearch's.
@@ -13,7 +13,7 @@ use axum::{
     http::Uri,
     response::Response,
 };
-use edgewit_core::{breaker, engine::Engine, error::IndexError, index_stats, units::bytes_text};
+use edgewit_core::{engine::Engine, error::IndexError, index_stats};
 use serde_json::{Map, Value, json};
 
 use crate::{node::Node, nodes, rollups::answer, search::pool, workload::busy};
@@ -329,7 +329,7 @@ pub(crate) fn stats(
         out["fs"] = section;
     }
     if metrics.contains(&"breaker") {
-        out["breakers"] = json!({"request": request_breaker()});
+        out["breakers"] = crate::limits::breakers::shown();
     }
     if metrics.contains(&"indexing_pressure") {
         out["indexing_pressure"] = node.pressure.stats();
@@ -356,19 +356,6 @@ pub(crate) fn stats(
         out["weighted_routing"] = node.weighted.stats();
     }
     Ok(out)
-}
-
-/// The memory running searches keep (ADR 0103), as OpenSearch shows its request circuit breaker.
-fn request_breaker() -> Value {
-    let (limit, used, refused) = breaker::stats();
-    json!({
-        "limit_size_in_bytes": limit,
-        "limit_size": bytes_text(limit),
-        "estimated_size_in_bytes": used,
-        "estimated_size": bytes_text(used),
-        "overhead": 1.0,
-        "tripped": refused,
-    })
 }
 
 /// `[a], [b]`: names as OpenSearch lists them in an error, sorted.

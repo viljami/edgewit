@@ -70,7 +70,9 @@ impl Log {
 
     /// Brings every copy in sync until nothing moves any more; how many moves that took.
     fn settle(&mut self) -> usize {
-        for moves in 0..100 {
+        let mut moves = 0;
+        for _ in 0..100 {
+            moves += self.state.moving();
             let behind = self.state.allocation.iter().flat_map(|(uuid, shards)| {
                 shards.iter().zip(0..).flat_map(move |(copies, shard)| {
                     let replicas = copies.replicas.iter();
@@ -92,6 +94,32 @@ impl Log {
             }
         }
         panic!("copies keep moving: {:?}", self.state.allocation);
+    }
+
+    /// Brings the new replicas of index `uuid` in sync, once.
+    fn settle_replicas_of(&mut self, uuid: &str) {
+        let shards = self.state.allocation[uuid].iter().zip(0..);
+        let behind = shards.flat_map(|(copies, shard)| {
+            copies.replicas.iter().map(move |node| CopyOf {
+                uuid: uuid.to_owned(),
+                shard,
+                node: node.clone(),
+                term: copies.term,
+            })
+        });
+        for copy in behind.collect::<Vec<_>>() {
+            self.apply(&Command::InSync(copy));
+        }
+    }
+
+    /// Keeps every index off node `id`.
+    fn exclude(&mut self, id: &str) {
+        let mut metadata = self.state.metadata.clone();
+        let prefix = "cluster.routing.allocation.";
+        let name = format!("{prefix}exclude._name");
+        let node = format!("node-{id}");
+        metadata.filters = Filters::from_settings(prefix, [(name.as_str(), node.as_str())]);
+        self.apply(&Command::Metadata(metadata));
     }
 
     /// How many copies of index `uuid` each node holds.
@@ -193,6 +221,7 @@ fn the_most_uneven_index_moves_first() {
             .iter()
             .any(|c| c.moving.is_some())
     };
+    // After its first move, `mm` still is the most uneven.
     assert_eq!(["aa", "mm", "zz"].map(moving), [false, true, false]);
 }
 
@@ -203,7 +232,24 @@ fn a_copy_never_moves_to_a_node_that_holds_the_same_shard() {
     log.index("new", 1, 1, -1);
 
     // `a` is far heavier, and `b` holds the other copy.
-    assert_eq!(log.settle(), 1, "the replica starts, and nothing moves");
+    assert_eq!(log.settle(), 0, "the replica starts, and nothing moves");
     assert_eq!(log.held("new"), BTreeMap::from([("a", 1), ("b", 1)]));
     assert!(log.state.allocation["new"][0].moving.is_none());
 }
+
+#[test]
+fn a_replica_not_yet_copied_goes_before_a_complete_one() {
+    let mut log = Log::new(&["a", "b", "c"]);
+    log.index("one", 1, 2, -1);
+    let copies = &mut log.state.allocation.get_mut("one").expect("the index")[0];
+    let older = copies.replicas[0].clone();
+    let newer = copies.replicas[1].clone();
+    copies.in_sync = std::iter::once(newer.clone()).collect();
+
+    log.index("one", 1, 1, -1);
+
+    let copies = &log.state.allocation["one"][0];
+    assert_eq!(copies.replicas, [newer], "without {older}");
+}
+
+mod settings;

@@ -347,7 +347,10 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | Setting | Default | What it does |
 |---|---|---|
 | `action.auto_create_index` | `true` | Which missing indices a write may create: `true`, `false`, or patterns such as `+logs-*,-*` |
-| `indices.breaker.request.limit` | `60%` | The memory the running searches may keep together |
+| `indices.breaker.request.limit` | `60%` | The memory the running searches may keep together; `….overhead` (`1.0`) is how often each byte counts (vNEXT) |
+| `network.breaker.inflight_requests.limit` | `100%` | The [bodies of all requests](#limits-that-protect-a-node) in work; each counts `….overhead` times, `2.0` (vNEXT) |
+| `indices.breaker.fielddata.limit` | `40%` | What is kept of indices in memory for later searches; `….overhead` is `1.03` (vNEXT) |
+| `indices.breaker.total.limit` | `70%` | All of these together (vNEXT) |
 | `indices.query.bool.max_clause_count` | `1024` | The most clauses in one query |
 | `search.allow_expensive_queries` | `true` | Whether [queries that read many words](#refuse-slow-queries) run (19.6.0) |
 | `search.max_buckets` | `65535` | The most buckets in one answer |
@@ -394,6 +397,9 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.routing.allocation.require.*`, `include.*`, `exclude.*` | none | Which nodes may hold copies; `exclude` drains a node |
 | `cluster.routing.allocation.awareness.*` | none | Spreads copies over zones |
 | `cluster.routing.allocation.total_shards_per_node` | `-1` | The most shard copies one node of a cluster holds; `-1` is no limit (7.9.0) |
+| `cluster.routing.allocation.balance.*`, `rebalance.primary.*`, `allow_rebalance`, `cluster_concurrent_rebalance`, `shard_movement_strategy`, `same_shard.host` | see the guide | [How copies and primaries are spread](../clustering/#spread-the-primaries) (vNEXT) |
+| `cluster.routing.allocation.awareness.balance` | `false` | Refuses an index whose copies are no multiple of the zones in `awareness.force.*` (vNEXT) |
+| `cluster.routing.allocation.unassigned.node_left.delayed_timeout` | `1m` | How long the replicas of a node that left wait for it, unless their index says it (vNEXT) |
 | `cluster.routing.allocation.enable` | `all` | Which copies may be put on a node: `all`, `primaries`, `new_primaries` or `none`. See [Restarting a node](../clustering/#restarting-a-node) |
 | `cluster.routing.search_replica.strict` | `true` | Whether searches of an index with search replicas read only those (10.0.0) |
 | `cluster.routing.use_adaptive_replica_selection` | `true` | Whether searches read the [copy likely to answer first](../clustering/#searches-on-every-copy); `false` takes the copies in turn (11.0.0) |
@@ -513,6 +519,8 @@ goes on:
 | What is limited | Default | Past it | Change it with |
 |---|---|---|---|
 | Memory of the running searches, of the answers that `_msearch` and `_mget` put together, and of the [groups of SQL and PPL](../sql/#groups) | 60% of the node's memory | 429 `circuit_breaking_exception` | `indices.breaker.request.limit` (cluster) |
+| Bodies of all requests in work, each counted twice | 100% of the node's memory | 429 `circuit_breaking_exception` | `network.breaker.inflight_requests.limit` (cluster, vNEXT) |
+| Searches, bodies and caches together | 70% of the node's memory | 429 `circuit_breaking_exception` | `indices.breaker.total.limit` (cluster, vNEXT) |
 | Bodies of the document writes in flight | 10% of the node's memory | 429 `rejected_execution_exception` | `indexing_pressure.memory.limit` (config, at start) |
 | Searches running, and waiting | 1.5 per core plus 1, and 1000 | 429 `search_phase_execution_exception` | `thread_pool.search.size` (config), `thread_pool.search.queue_size` (cluster) |
 | Clauses in one query, all its `bool`s together | 1024 | 400 `too_many_clauses` or `too_many_nested_clauses` | `indices.query.bool.max_clause_count` (cluster) |
@@ -532,6 +540,8 @@ goes on:
 - **Every aggregation inside every other** is tested on nodes with 512 MB and 1 GB, over 100,000 different values and with
   four clients (9.0.0): each search gets its result or a refusal, and the node stays up.
 - **A 429 is safe to send again** after a pause.
+- **You can always look and undo.** Health, statistics, tasks, clearing caches and `_cluster/settings` are answered when the bodies of others fill the node
+  (vNEXT).
 - **`timed_out: true`** means the total and the aggregations cover only the documents seen so far. Scrolls and `_count`
   ignore `search.default_search_timeout`.
 - **All or nothing:** `cancel_after_time_interval=5s` in the URL fails a search that takes longer, with a 500, instead of

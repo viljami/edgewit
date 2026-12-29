@@ -58,9 +58,11 @@ const CALLS: &[(&str, &str)] = &[
         "strftime(date('2024-02-03'), '%F %T')",
         r#"string "2024-02-03 00:00:00""#,
     ),
+    ("strftime(time('10:11:12'), '%T')", r#"string "10:11:12""#),
+    // A time without a date is today's.
     (
-        "strftime(time('10:11:12'), '%F %T')",
-        r#"string "2026-12-28 10:11:12""#,
+        "if(strftime(time('10:11:12'), '%F') = strftime(now(), '%F'), 'today', 'another day')",
+        r#"string "today""#,
     ),
     (
         "strftime(n, '%F')",

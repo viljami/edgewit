@@ -27,7 +27,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Metrics straight from devices:** `/_otlp/v1/metrics` takes what an OpenTelemetry SDK or Collector sends, and
   `/_prometheus/api/v1/write` what a Prometheus does (10.0.0), with nothing in between.
 - **Index management:** aliases, also of data streams (8.1.0), indices that [move into a data stream](https://viljami.github.io/edgewit/guides/ingestion/#move-an-index-into-a-stream) (25.5.0), templates and [what they would give an index](https://viljami.github.io/edgewit/guides/index-templates/#try-it-first) (19.1.0), data streams (6.1.0), rollover, Index State Management with a disk budget and actions that shrink, roll up, swap aliases and tell a channel (23.1.0), also when a policy fails (23.4.0), [rollups](https://viljami.github.io/edgewit/guides/rollups/) that keep old measurements in less space, by month and in your time zone (25.0.0), with [distinct counts](https://viljami.github.io/edgewit/guides/rollups/#count-each-visitor-once) (25.1.0), [transforms](https://viljami.github.io/edgewit/guides/transforms/) that keep a summary for each group of documents, and data retention.
-- **Clusters:** an elected manager (Raft), replicas with failover, nodes that only search, disk watermarks, zones, rolling upgrades, nodes that [give their primaries away](https://viljami.github.io/edgewit/guides/clustering/#replace-nodes) before you stop them (25.11.0), and search
+- **Clusters:** an elected manager (Raft), replicas with failover, nodes that only search, disk watermarks, zones, rolling upgrades, nodes that [give their primaries away](https://viljami.github.io/edgewit/guides/clustering/#replace-nodes) before you stop them (25.11.0), [primaries spread evenly](https://viljami.github.io/edgewit/guides/clustering/#spread-the-primaries) (vNEXT), and search
   and replication across clusters.
 - **Shards in object storage:** a write is acknowledged once S3, Azure, Google Cloud or a shared directory holds it, and
   the shards of a lost node come back from there (7.13.0).
@@ -71,7 +71,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   network or a GPU (22.7.0).
 - **Encryption on disk:** with a key file, everything in the data directory is encrypted, so a stolen device shows nothing
   (7.14.0). A second key encrypts snapshots, which come back on any device that has it (8.2.0).
-- **Limits that protect the node:** searches and writes that would take too much memory get OpenSearch's 429, from
+- **Limits that protect the node:** searches, writes and request bodies that would take too much memory together get OpenSearch's 429, from
   the node a client asks and from the nodes that hold the shards, and a search stops at its `timeout`.
   [Running searches](https://viljami.github.io/edgewit/guides/slow-searches/#stop-a-search) are listed with what they used, and you can stop them (25.13.0).
   A node whose processors or disk are busy can [refuse new searches and writes](https://viljami.github.io/edgewit/guides/sharing-a-node/#refuse-new-work-when-the-node-is-busy) (28.4.0).

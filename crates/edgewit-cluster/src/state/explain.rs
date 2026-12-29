@@ -1,11 +1,16 @@
 //! Why a shard copy may or may not be on a node (ADR 0059): the allocation deciders allocation applies, each with
 //! OpenSearch's decider name and its reason, for `_cluster/allocation/explain`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    net::IpAddr,
+};
 
 use super::{
     ClusterState, Copies,
+    allocation::neighbour,
     awareness::{Placing, Spread},
+    balancing::BY_HOST,
     disk::{Level, Watermark},
     drain::REFUSAL,
     enable::Copy,
@@ -63,6 +68,7 @@ pub struct Deciders<'a> {
     spread: Spread,
     load: Load,
     drained: BTreeSet<String>,
+    hosts: BTreeMap<String, String>,
     manual: bool,
 }
 
@@ -91,6 +97,7 @@ impl<'a> Deciders<'a> {
             spread,
             load: Load::new(state),
             drained: state.drained(),
+            hosts: state.hosts(),
             manual: false,
         }
     }
@@ -199,9 +206,8 @@ impl<'a> Deciders<'a> {
         } else {
             None
         };
-        Decider::new(
-            "same_shard",
-            held.map(|kind| {
+        let refusal = held
+            .map(|kind| {
                 let state = if self.state.live.contains(node)
                     && (kind == "P"
                         || copies.in_sync.contains(node)
@@ -215,9 +221,29 @@ impl<'a> Deciders<'a> {
                     "a copy of this shard is already allocated to this node [[{name}][{shard}], node[{node}], [{kind}], \
                      s[{state}]]"
                 )
-            }),
-            "this node does not hold a copy of this shard",
-        )
+            })
+            .or_else(|| self.neighbour(copies, node));
+        let yes = if self.hosts.is_empty() {
+            "this node does not hold a copy of this shard"
+        } else {
+            "none of the nodes on this host hold a copy of this shard"
+        };
+        Decider::new("same_shard", refusal, yes)
+    }
+
+    /// The refusal of a node on the host of another that holds one of `copies` (ADR 0458).
+    fn neighbour(&self, copies: &Copies, node: &String) -> Option<String> {
+        let other = neighbour(&self.hosts, copies, node)?;
+        let host = self.hosts.get(node)?;
+        let kind = if host.parse::<IpAddr>().is_ok() {
+            "address"
+        } else {
+            "name"
+        };
+        Some(format!(
+            "a copy of this shard is already allocated to host {kind} [{host}], on node [{other}], and \
+             [{BY_HOST}] is [true] which forbids more than one node on this host from holding a copy of this shard"
+        ))
     }
 
     /// The refusal of a node without the role for the copy, one that only searches or another of the index.

@@ -13,17 +13,12 @@ use std::{
 
 use serde_json::{Map, Value};
 
-use crate::{
-    error::{ErrorKind, IndexError},
-    meter, stop, units,
-};
+use crate::{error::IndexError, meter, stop};
 
-/// The most bytes every running search may keep together; no limit until the node sets one.
-static LIMIT: AtomicU64 = AtomicU64::new(u64::MAX);
-/// The bytes the running searches keep.
-static USED: AtomicU64 = AtomicU64::new(0);
-/// How many searches were refused since the node started.
-static REFUSED: AtomicU64 = AtomicU64::new(0);
+pub mod kinds;
+
+pub use kinds::Held;
+use kinds::REQUEST;
 
 /// How much a thread's search may grow between two looks at the limit.
 const STEP: u64 = 1 << 20;
@@ -39,17 +34,14 @@ thread_local! {
 
 /// Sets this node's `indices.breaker.request.limit`, in bytes.
 pub fn set_limit(bytes: u64) {
-    LIMIT.store(bytes, Ordering::Relaxed);
+    REQUEST.set_limit(bytes);
 }
 
-/// The limit, the bytes the running searches keep, and how many searches were refused, as `_nodes/stats` shows them.
+/// The limit, the bytes the running searches keep, and how many searches were refused.
 #[must_use]
 pub fn stats() -> (u64, u64, u64) {
-    (
-        LIMIT.load(Ordering::Relaxed),
-        USED.load(Ordering::Relaxed),
-        REFUSED.load(Ordering::Relaxed),
-    )
+    let stats = REQUEST.stats();
+    (stats.limit.unwrap_or(u64::MAX), stats.used, stats.refused)
 }
 
 /// Counts `bytes` this thread's search now keeps. Outside a search nothing is counted.
@@ -60,7 +52,7 @@ pub fn grew(bytes: usize) {
     let before = GROWN.get();
     let after = before.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX));
     GROWN.set(after);
-    if after / STEP != before / STEP && over(USED.load(Ordering::Relaxed).saturating_add(after)) {
+    if after / STEP != before / STEP && REQUEST.is_over(REQUEST.used().saturating_add(after)) {
         TRIPPED.set(true);
     }
 }
@@ -74,17 +66,13 @@ pub fn tripped() -> bool {
 /// Whether `bytes` more would take this thread's search past the limit: it then fails as if it had them.
 pub fn refuses(bytes: usize) -> bool {
     let more = u64::try_from(bytes).unwrap_or(u64::MAX);
-    let used = USED.load(Ordering::Relaxed).saturating_add(GROWN.get());
-    let is_over = OPEN.get() > 0 && over(used.saturating_add(more));
+    let used = REQUEST.used().saturating_add(GROWN.get());
+    let is_over = OPEN.get() > 0 && REQUEST.is_over(used.saturating_add(more));
     if is_over {
         GROWN.set(GROWN.get().saturating_add(more));
         TRIPPED.set(true);
     }
     is_over
-}
-
-fn over(bytes: u64) -> bool {
-    bytes > LIMIT.load(Ordering::Relaxed)
 }
 
 /// The bytes one search keeps, given back when it is dropped. One opened inside another, on the same thread, counts
@@ -101,7 +89,7 @@ impl Charge {
     pub fn new() -> Self {
         OPEN.set(OPEN.get() + 1);
         let outer = GROWN.replace(0);
-        USED.fetch_add(outer, Ordering::Relaxed);
+        REQUEST.add(outer);
         Self {
             held: AtomicU64::new(outer),
             outer,
@@ -118,13 +106,10 @@ impl Charge {
         let grown = GROWN.replace(0);
         meter::note(grown);
         self.held.fetch_add(grown, Ordering::Relaxed);
-        let used = USED
-            .fetch_add(grown, Ordering::Relaxed)
-            .saturating_add(grown);
+        let used = REQUEST.add(grown);
         stop::check()?;
-        if TRIPPED.replace(false) || over(used) {
-            REFUSED.fetch_add(1, Ordering::Relaxed);
-            return Err(too_large(what, used, LIMIT.load(Ordering::Relaxed)));
+        if TRIPPED.replace(false) || REQUEST.is_over(used) {
+            return Err(REQUEST.refuse(used, what));
         }
         Ok(())
     }
@@ -139,7 +124,7 @@ impl Charge {
     pub fn release(&self, bytes: u64) {
         let bytes = bytes.min(self.held());
         self.held.fetch_sub(bytes, Ordering::Relaxed);
-        USED.fetch_sub(bytes, Ordering::Relaxed);
+        REQUEST.give_back(bytes);
     }
 
     /// Ends the counting and keeps what was counted so far held, for as long as the answer lives. The search around this
@@ -147,8 +132,7 @@ impl Charge {
     #[must_use]
     pub fn keep(self) -> Held {
         let own = self.held().saturating_sub(self.outer);
-        USED.fetch_add(own, Ordering::Relaxed);
-        Held(own)
+        REQUEST.count(own)
     }
 }
 
@@ -158,24 +142,7 @@ impl Charge {
 ///
 /// OpenSearch's `circuit_breaking_exception` when the node's total would pass the limit. Nothing is counted then.
 pub fn hold(bytes: usize, what: &str) -> Result<Held, IndexError> {
-    let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
-    let used = USED.fetch_add(bytes, Ordering::Relaxed);
-    let (held, used) = (Held(bytes), used.saturating_add(bytes));
-    if over(used) {
-        REFUSED.fetch_add(1, Ordering::Relaxed);
-        return Err(too_large(what, used, LIMIT.load(Ordering::Relaxed)));
-    }
-    Ok(held)
-}
-
-/// Bytes that count against the limit until this is dropped, on whatever thread.
-#[derive(Debug)]
-pub struct Held(u64);
-
-impl Drop for Held {
-    fn drop(&mut self) {
-        USED.fetch_sub(self.0, Ordering::Relaxed);
-    }
+    REQUEST.hold(u64::try_from(bytes).unwrap_or(u64::MAX), what)
 }
 
 impl Default for Charge {
@@ -187,25 +154,10 @@ impl Default for Charge {
 impl Drop for Charge {
     fn drop(&mut self) {
         OPEN.set(OPEN.get().saturating_sub(1));
-        USED.fetch_sub(self.held(), Ordering::Relaxed);
+        REQUEST.give_back(self.held());
         GROWN.set(self.outer);
         TRIPPED.set(false);
     }
-}
-
-fn too_large(what: &str, used: u64, limit: u64) -> IndexError {
-    IndexError::of(
-        ErrorKind::CircuitBreakingException,
-        format!(
-            "[request] Data too large, data for [{what}] would be [{used}/{}], which is larger than the limit of \
-             [{limit}/{}]",
-            units::bytes_text(used),
-            units::bytes_text(limit)
-        ),
-    )
-    .with_metadata("bytes_wanted", used.to_string())
-    .with_metadata("bytes_limit", limit.to_string())
-    .with_metadata("durability", "TRANSIENT")
 }
 
 /// About how many bytes `value` keeps.

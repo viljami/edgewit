@@ -1,7 +1,6 @@
 //! The cluster settings Edgewit accepts, their defaults and the values they take.
 
 use edgewit_alerting::limits as alerting;
-use edgewit_cluster::state::{enable, limit};
 use edgewit_core::{ingest, ism::rules};
 
 use super::{
@@ -20,6 +19,7 @@ use crate::{
     insights::{settings as insights, slow},
     ip2geo::settings as ip2geo,
     ism::teams as index_teams,
+    limits::breakers,
     logging::requests,
     ml::settings as ml,
     nodes::neural_stats,
@@ -34,6 +34,7 @@ use crate::{
     workload::{busy::settings as busy, pressure::settings as pressure, settings as workload},
 };
 
+mod allocation;
 mod check;
 
 pub(super) use check::check;
@@ -96,6 +97,8 @@ pub(super) enum Kind {
     Share,
     /// The part of a group's limit, from zero to this, at which something happens.
     Threshold(f64),
+    /// When copies may move to even out what the nodes hold (ADR 0458).
+    Allow,
     /// A share of the node's memory (`60%`) or a byte size (ADR 0103).
     Memory,
 }
@@ -111,9 +114,6 @@ pub(super) const REPLICAS: &str = "cluster.default_number_of_replicas";
 pub(super) const QUERY_LENGTH: &str = "search.query.max_query_string_length";
 pub(super) const LONG_QUERY_LOGGED: &str = "search.query.max_query_string_length_monitor_only";
 pub(super) const QUERY_DEPTH: &str = "search.query.max_query_nesting_depth";
-
-/// The most memory the running searches may keep together.
-pub(super) const REQUEST_LIMIT: &str = "indices.breaker.request.limit";
 
 /// Whether a search without a preference reads only the copies that only search, of an index that has them (ADR 0144).
 pub const STRICT_SEARCH: &str = "cluster.routing.search_replica.strict";
@@ -134,7 +134,11 @@ pub const FAIL_OPEN: &str = "cluster.routing.weighted.fail_open";
 pub const STRICT_WEIGHTS: &str = "cluster.routing.weighted.strict";
 
 /// The settings Edgewit accepts, with OpenSearch 3.10.1's defaults.
-pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
+pub(super) fn all() -> impl Iterator<Item = &'static (&'static str, Kind, &'static str)> {
+    KNOWN.iter().chain(allocation::KNOWN)
+}
+
+const KNOWN: &[(&str, Kind, &str)] = &[
     (auto_create::SETTING, Kind::AutoCreate, "true"),
     (ql::settings::SQL_ENABLED, Kind::Bool, "true"),
     (ql::settings::PPL_ENABLED, Kind::Bool, "true"),
@@ -182,38 +186,13 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (DEFAULT_WEIGHT, Kind::Double(1.0), "1.0"),
     (FAIL_OPEN, Kind::Bool, "true"),
     (STRICT_WEIGHTS, Kind::Bool, "true"),
-    (
-        "cluster.routing.allocation.disk.threshold_enabled",
-        Kind::Bool,
-        "true",
-    ),
-    (
-        "cluster.routing.allocation.disk.watermark.flood_stage",
-        Kind::Watermark,
-        "95%",
-    ),
-    (
-        "cluster.routing.allocation.disk.watermark.high",
-        Kind::Watermark,
-        "90%",
-    ),
-    (
-        "cluster.routing.allocation.disk.watermark.low",
-        Kind::Watermark,
-        "85%",
-    ),
-    (
-        enable::ALLOCATION,
-        Kind::OneOf(&["all", "primaries", "new_primaries", "none"]),
-        "all",
-    ),
-    (
-        enable::REBALANCE,
-        Kind::OneOf(&["all", "primaries", "replicas", "none"]),
-        "all",
-    ),
-    (limit::CLUSTER, Kind::Int(-1), "-1"),
-    (REQUEST_LIMIT, Kind::Memory, "60%"),
+    (breakers::REQUEST.limit, Kind::Memory, "60%"),
+    (breakers::REQUEST.overhead, Kind::Double(0.0), "1.0"),
+    (breakers::FIELDDATA.limit, Kind::Memory, "40%"),
+    (breakers::FIELDDATA.overhead, Kind::Double(0.0), "1.03"),
+    (breakers::IN_FLIGHT.limit, Kind::Memory, "100%"),
+    (breakers::IN_FLIGHT.overhead, Kind::Double(0.0), "2.0"),
+    (breakers::TOTAL, Kind::Memory, "70%"),
     (MAX_CLAUSES, Kind::Int(1), "1024"),
     (ALLOW_EXPENSIVE, Kind::Bool, "true"),
     (QUERY_LENGTH, Kind::Int(1), "32000"),
@@ -441,8 +420,7 @@ pub(super) const RECOVERY_RATE: &str = "indices.recovery.max_bytes_per_sec";
 
 /// The default of a known setting.
 pub(super) fn default_of(name: &str) -> &'static str {
-    KNOWN
-        .iter()
+    all()
         .find(|(known, ..)| *known == name)
         .map_or("", |(.., default)| default)
 }

@@ -1,7 +1,9 @@
 //! What the cluster settings say of every index (ADR 0444): how many replicas an index gets that does not say it
 //! (`cluster.default_number_of_replicas`), how often one refreshes that does not say it
 //! (`cluster.default.index.refresh_interval`), and the shortest time between refreshes that a request may ask for
-//! (`cluster.minimum.index.refresh_interval`).
+//! (`cluster.minimum.index.refresh_interval`). Also the copies an index must have a multiple of
+//! (`cluster.routing.allocation.awareness.balance`) and how long the replicas of a node that left wait for it
+//! (`cluster.routing.allocation.unassigned.node_left.delayed_timeout`, ADR 0458).
 //! <https://docs.opensearch.org/3.10/install-and-configure/configuring-opensearch/index-settings/>
 
 use std::{
@@ -15,6 +17,8 @@ use serde_json::{Map, Value, json};
 use super::{AUTO_EXPAND_REPLICAS, REFRESH_INTERVAL, REPLICAS, flat, time::refresh_interval};
 use crate::{error::IndexError, units};
 
+pub(crate) mod copies;
+
 /// The cluster settings for all indices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Defaults {
@@ -24,6 +28,10 @@ pub struct Defaults {
     pub refresh_every: Option<Duration>,
     /// The shortest time between refreshes a request may ask for.
     pub shortest_refresh: Duration,
+    /// How many copies an index must have a multiple of ([`copies`]); 1 for any number.
+    pub attributes: u32,
+    /// How long the replicas of a node that left wait for it, unless their index says it.
+    pub delayed: Duration,
 }
 
 impl Default for Defaults {
@@ -37,6 +45,8 @@ const OPENSEARCH: Defaults = Defaults {
     replicas: 1,
     refresh_every: Some(Duration::from_secs(1)),
     shortest_refresh: Duration::ZERO,
+    attributes: 1,
+    delayed: Duration::from_secs(60),
 };
 
 /// Those of this node, as `PUT _cluster/settings` last set them.

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use edgewit_core::{
-    breaker::{set_limit, stats},
+    breaker::{kinds::FIELDDATA, set_limit},
     catalog::{Catalog, IndexMeta},
     engine::Engine,
     error::ErrorKind,
@@ -53,14 +53,14 @@ fn the_words_of_a_text_count_until_they_are_kept() {
     let cause = error.detail.and_then(|detail| detail.cause).unwrap();
     assert_eq!(cause.kind, ErrorKind::CircuitBreakingException);
     assert_eq!(
-        stats().1,
+        FIELDDATA.stats().used,
         0,
         "nothing is kept of a column that was not finished"
     );
 
     set_limit(8 << 20);
     assert!(search().is_ok(), "it fits");
-    let kept = stats().1;
+    let kept = FIELDDATA.stats().used;
     assert!(
         (50_000..500_000).contains(&kept),
         "the column is kept: {kept}"

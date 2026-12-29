@@ -32,6 +32,14 @@ fn without_size(answer: &Value) -> String {
     without_number(&answer.to_string(), "coordinating_operation_bytes=", 10)
 }
 
+/// `error` says that the node has too much to do: too many writes at once, or too many bytes in the bodies of all
+/// requests together (ADR 0457).
+fn assert_refused(error: &Value) {
+    let kind = error["type"].as_str().unwrap_or_default();
+    let kinds = ["rejected_execution_exception", "circuit_breaking_exception"];
+    assert!(kinds.contains(&kind), "{error}");
+}
+
 /// The same requests to both servers, each with a limit of 2 KB, get the same answers.
 #[tokio::test]
 async fn a_write_past_the_limit_is_refused_as_opensearch_refuses_it() {
@@ -114,7 +122,7 @@ async fn parallel_bulks_get_an_answer_and_the_node_keeps_what_it_acknowledged(
     let mut acknowledged = 0;
     for (status, answer) in &answers {
         if *status == StatusCode::TOO_MANY_REQUESTS {
-            assert_eq!(answer["error"]["type"], "rejected_execution_exception");
+            assert_refused(&answer["error"]);
             continue;
         }
         assert_eq!(*status, StatusCode::OK, "{answer}");
@@ -154,14 +162,14 @@ async fn parallel_bulks_to_a_cluster_leave_every_node_up_and_lose_nothing(
             Err(err) => panic!("no answer: {err}\n{}", cluster.logs().await),
         };
         if status == StatusCode::TOO_MANY_REQUESTS {
-            assert_eq!(answer["error"]["type"], "rejected_execution_exception");
+            assert_refused(&answer["error"]);
             continue;
         }
         assert_eq!(status, StatusCode::OK, "{answer}");
         for item in answer["items"].as_array().expect("items") {
             let item = &item["index"];
             if item["status"] == 429 {
-                assert_eq!(item["error"]["type"], "rejected_execution_exception");
+                assert_refused(&item["error"]);
             } else {
                 assert_eq!(item["status"], 201, "{item}");
                 acknowledged += 1;

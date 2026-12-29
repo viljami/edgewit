@@ -11,7 +11,7 @@ use axum::{
 use edgewit_core::error::IndexError;
 use serde_json::{Map, Value, json};
 
-use super::known::{KNOWN, Kind};
+use super::known::{self, Kind};
 use crate::{error::OpenSearchError, node::Node, params, pressure, render, search::pool};
 
 /// The list of attributes that copies of a shard are spread over (ADR 0058).
@@ -87,8 +87,7 @@ fn is_prefix(name: &str) -> bool {
 
 fn all(node: &Node) -> Map<String, Value> {
     let (size, queue_size) = pool::node().configured();
-    let mut all: Map<String, Value> = KNOWN
-        .iter()
+    let mut all: Map<String, Value> = known::all()
         .map(|(name, kind, default)| {
             let default = if *name == pool::QUEUE_SIZE {
                 queue_size.to_string()
@@ -147,6 +146,7 @@ fn validation(kind: Kind) -> Option<Value> {
         | Kind::Choice(_)
         | Kind::Text
         | Kind::Threshold(_)
+        | Kind::Allow
         | Kind::Watermark
         | Kind::Window
         | Kind::Idle

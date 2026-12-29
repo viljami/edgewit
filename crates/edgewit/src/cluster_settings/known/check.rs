@@ -1,6 +1,6 @@
 //! Whether a setting takes a value.
 
-use edgewit_cluster::state::disk::Watermark;
+use edgewit_cluster::state::{balancing::Allow, disk::Watermark};
 use edgewit_core::{
     aggs::render::java_double, java_number, java_regex::JavaRegex, setting, settings::slow_logs,
     units,
@@ -12,7 +12,7 @@ use crate::{
     auto_create,
     error::OpenSearchError,
     insights::settings as insights,
-    memory,
+    limits::breakers,
     workload::{pressure::settings as pressure, settings as workload},
 };
 
@@ -50,9 +50,18 @@ pub(in crate::cluster_settings) fn check(
             "Failed to parse value [{text}] for setting [{name}], must be one of [{}]",
             words.join(", ")
         )),
-        Kind::Memory if memory::share(text, 0).is_none() => refused(format!(
-            "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
-        )),
+        // OpenSearch shows the setting as it describes itself.
+        Kind::Allow if Allow::read(text).is_none() => {
+            let setting = [
+                "{".to_owned(),
+                format!("  \"key\" : \"{name}\","),
+                "  \"properties\" : [\n    \"Dynamic\",\n    \"NodeScope\"\n  ],".to_owned(),
+                "  \"is_group_setting\" : false,".to_owned(),
+                format!("  \"default\" : \"{}\"\n}}", Allow::default().name()),
+            ];
+            refused(format!("Illegal value for {}: {text}", setting.join("\n")))
+        }
+        Kind::Memory => breakers::check(name, text).or_else(refused),
         Kind::Watermark if Watermark::parse(text).is_none() => refused(format!(
             "failed to parse setting [{name}] with value [{text}] as a size in bytes: unit is missing or unrecognized"
         )),
