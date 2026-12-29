@@ -40,6 +40,16 @@ pub const ALL_JOINS: &str = "plugins.calcite.all_join_types.allowed";
     json!("5"),
     "failed to parse setting [{}] with value [5] as a time value: unit is missing or unrecognized"
 )]
+#[case::time(
+    "plugins.ppl.query.timeout",
+    json!("5"),
+    "failed to parse setting [{}] with value [5] as a time value: unit is missing or unrecognized"
+)]
+#[case::negative_time(
+    "plugins.ppl.query.timeout",
+    json!("-5s"),
+    "failed to parse setting [{}] with value [-5s] as a time value: negative durations are not supported"
+)]
 #[tokio::test]
 async fn values_that_no_statement_can_use_are_refused(
     #[case] name: &str,

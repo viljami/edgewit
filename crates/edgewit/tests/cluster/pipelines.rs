@@ -365,3 +365,35 @@ async fn a_pipeline_moves_a_document_only_where_its_user_may_write() {
     cluster.auth = Some(login("admin"));
     missing(&cluster, "secret").await;
 }
+
+/// The node with the shard runs the pipelines of an `_update` and of an `_update_by_query`, the one that the client asks
+/// those of a `_bulk`: each once.
+#[tokio::test(flavor = "multi_thread")]
+async fn updates_go_through_the_pipelines_once() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("c1");
+    let runs = Some(r#"{"processors":[{"append":{"field":"runs","value":"x"}}]}"#);
+    ok(&cluster, at, "PUT /_ingest/pipeline/count", runs).await;
+    let index = r#"{"settings":{"number_of_shards":3,"index.default_pipeline":"count"}}"#;
+    ok(&cluster, at, "PUT /docs", Some(index)).await;
+    let first = Some(r#"{"n":1}"#);
+    ok(&cluster, at, "PUT /docs/_doc/a?pipeline=_none", first).await;
+
+    let update = Some(r#"{"doc":{"m":2}}"#);
+    ok(&cluster, at, "POST /docs/_update/a?refresh=true", update).await;
+    let once = json!({"n": 1, "m": 2, "runs": ["x"]});
+    found(&cluster, "/docs/_doc/a", &once).await;
+
+    let bulk = "{\"update\":{\"_id\":\"b\"}}\n{\"doc\":{\"n\":1},\"upsert\":{\"u\":1}}\n\
+                {\"update\":{\"_id\":\"c\"}}\n{\"doc\":{\"n\":1},\"doc_as_upsert\":true}\n";
+    let answer = ok(&cluster, at, "POST /docs/_bulk?refresh=true", Some(bulk)).await;
+    assert_eq!(answer["errors"], false, "{answer}");
+    found(&cluster, "/docs/_doc/b", &json!({"u": 1, "runs": ["x"]})).await;
+    found(&cluster, "/docs/_doc/c", &json!({"n": 1, "runs": ["x"]})).await;
+
+    let all = "POST /docs/_update_by_query?refresh=true";
+    let answer = ok(&cluster, at, all, None).await;
+    assert_eq!(answer["updated"], 3, "{answer}");
+    let twice = json!({"n": 1, "runs": ["x", "x"]});
+    found(&cluster, "/docs/_doc/c", &twice).await;
+}

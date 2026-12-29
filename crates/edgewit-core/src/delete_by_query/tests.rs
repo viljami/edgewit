@@ -26,6 +26,18 @@ fn engine(dir: &Path, count: u64) -> Engine {
     engine
 }
 
+struct NoPipelines;
+
+impl Pipelines for NoPipelines {
+    fn run_for(&self, _: &IndexMeta) -> bool {
+        false
+    }
+
+    fn run(&self, _: &mut Target, _: &[Found]) -> Vec<Left> {
+        unreachable!("none runs")
+    }
+}
+
 fn write(engine: &Engine, id: u64, change: Change) {
     let (targets, _) = engine.search_targets("docs").unwrap();
     let decide: Decide<'_> = Box::new(move |_| Ok(change));
@@ -47,7 +59,14 @@ fn everything(engine: &Engine, rewrite: Rewrite, proceed: bool) -> Deleted {
         batch: BATCH_SIZE,
         proceed,
     };
-    run((&targets, &filters), &request, false, &Progress::default()).unwrap()
+    run(
+        (&targets, &filters),
+        &request,
+        &NoPipelines,
+        false,
+        &Progress::default(),
+    )
+    .unwrap()
 }
 
 #[rstest]
@@ -70,9 +89,9 @@ fn a_document_written_since_the_search_conflicts_and_stays(
     assert_eq!(source(&engine, "1").as_deref(), Some(r#"{"n":10}"#));
     assert_eq!(source(&engine, "2"), None);
     let reasons: Vec<&str> = done
-        .conflicts
+        .failures
         .iter()
-        .map(|(_, error)| error.reason.as_str())
+        .map(|failure| failure.error.reason.as_str())
         .collect();
     let changed = "[1]: version conflict, required seqNo [0], primary term [1]. current document has seqNo [3] and primary term [1]";
     let gone =
@@ -113,7 +132,13 @@ fn documents_without_a_source_are_deleted_and_not_updated() {
             batch: BATCH_SIZE,
             proceed: false,
         };
-        run((&targets, &filters), &request, false, &Progress::default())
+        run(
+            (&targets, &filters),
+            &request,
+            &NoPipelines,
+            false,
+            &Progress::default(),
+        )
     };
 
     let refused = ask(Rewrite::Update).unwrap_err();
@@ -147,7 +172,14 @@ fn a_batch_is_followed_by_a_wait(
     let progress = Progress::default();
     progress.pace().set(Rate::new(10.0).unwrap());
 
-    let done = run((&targets, &filters), &request, false, &progress).unwrap();
+    let done = run(
+        (&targets, &filters),
+        &request,
+        &NoPipelines,
+        false,
+        &progress,
+    )
+    .unwrap();
 
     assert_eq!(done.batches, batches);
     let throttle = progress.pace().throttle();
@@ -167,7 +199,13 @@ fn a_batch_is_no_larger_than_a_search_may_find() {
             batch,
             proceed: false,
         };
-        run((&targets, &filters), &request, false, &Progress::default())
+        run(
+            (&targets, &filters),
+            &request,
+            &NoPipelines,
+            false,
+            &Progress::default(),
+        )
     };
 
     let refused = ask(10_001).unwrap_err();

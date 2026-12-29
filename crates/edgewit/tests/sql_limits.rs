@@ -472,3 +472,23 @@ async fn values_that_no_statement_can_use_are_refused(
     assert_eq!(answer.status_code(), 400);
     assert_eq!(answer.json::<Value>()["error"]["reason"], why);
 }
+
+/// OpenSearch interrupts its thread wherever it is, so its answers to this differ from one time to the next.
+#[rstest]
+#[case::sql("sql", "SELECT id FROM jl")]
+#[case::ppl("ppl", "source=jl | fields id")]
+#[tokio::test]
+async fn a_statement_ends_when_its_time_is_over(#[case] language: &str, #[case] statement: &str) {
+    let (_turn, server) = alone(json!({"plugins.ppl.query.timeout": "0ms"})).await;
+    let body = json!({ "query": statement });
+    let answer = server
+        .post(&format!("/_plugins/_{language}"))
+        .json(&body)
+        .await;
+    assert_eq!(answer.status_code(), 504);
+    let reason = "Query execution timed out after 0s";
+    let error = json!({
+        "reason": reason, "details": reason, "type": "OpenSearchTimeoutException",
+    });
+    assert_eq!(answer.json::<Value>()["error"], error);
+}

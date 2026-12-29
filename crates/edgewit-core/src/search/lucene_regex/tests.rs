@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{ALL, ANYSTRING, COMPLEMENT, INTERVAL, MAX_DETERMINIZED_STATES, Regex, parse_flags};
+use super::{ALL, ANYSTRING, COMPLEMENT, INTERVAL, Regex, parse_flags};
 
 fn matches(pattern: &str, text: &str) -> bool {
     Regex::new(pattern, ALL, false).unwrap().is_match(text)
@@ -106,12 +106,19 @@ fn states_measures_how_large_the_automaton_would_be(#[case] pattern: &str, #[cas
     assert_eq!(Regex::new(pattern, ALL, false).unwrap().states(), states);
 }
 
-#[test]
-fn a_huge_bounded_repetition_is_past_the_determinize_limit() {
-    // The cost of matching grows with the repetition count, so this must be refused rather than matched.
-    assert!(Regex::new("a{2000000}", ALL, false).unwrap().states() > MAX_DETERMINIZED_STATES);
-    // An ordinary pattern stays well under the limit.
-    assert!(Regex::new("fo.*x", ALL, false).unwrap().states() <= MAX_DETERMINIZED_STATES);
+/// Each step is one more look at the text, so a text of three characters ends this after three.
+#[rstest]
+#[case::too_short("a{2000000}", "aaa", false)]
+#[case::of_nothing("(a?){2000000}", "aaa", true)]
+#[case::of_nothing_but_another("(a?){2000000}", "aab", false)]
+#[case::nested("((a?){1000000}){1000000}", "aaa", true)]
+fn a_huge_repetition_costs_no_more_than_the_text(
+    #[case] pattern: &str,
+    #[case] text: &str,
+    #[case] is_match: bool,
+) {
+    let regex = Regex::new(pattern, ALL, false).unwrap();
+    assert_eq!(regex.is_match(text), is_match);
 }
 
 #[test]

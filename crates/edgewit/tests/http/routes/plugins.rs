@@ -267,6 +267,7 @@ pub const ROUTES: &[(&str, &[&str])] = &[
         "/_plugins/_notifications/configs/{id}",
         &["delete", "get", "put"],
     ),
+    ("/_plugins/_notifications/feature/send/{id}", &["post"]),
     (
         "/_plugins/_notifications/feature/test/{id}",
         &["get", "post"],
