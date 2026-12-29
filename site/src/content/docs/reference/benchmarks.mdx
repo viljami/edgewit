@@ -167,3 +167,10 @@ docker compose -f bench/compare/docker-compose.yaml down -v
 Every run we publish is in the repository, with what changed since the one before: the newest in
 [`docs/benchmarks`](https://github.com/viljami/edgewit/tree/main/docs/benchmarks), those before 28 December 2026 in
 [`bench/compare/results`](https://github.com/viljami/edgewit/tree/main/bench/compare/results).
+
+### On a cluster, with more data
+
+The largest run published here is one machine with 2.7 million documents. The benchmark can also load a cluster with a
+corpus grown to any size (vNEXT), and scripts set up such a cluster on AWS. Nothing has been measured at terabytes yet.
+[How to run it](https://github.com/viljami/edgewit/blob/main/docs/benchmarks.md#a-cluster-and-more-data) is in the
+repository.
