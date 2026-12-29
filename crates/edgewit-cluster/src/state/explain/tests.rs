@@ -79,6 +79,26 @@ fn a_node_holding_the_primary_refuses_its_replica() {
     assert!(refusals(&state, &primary_on_a(), "b").is_empty());
 }
 
+#[rstest]
+#[case::by_address("10.0.0.1", "address")]
+#[case::by_name("rack-7", "name")]
+fn another_node_of_the_host_refuses_when_told(#[case] host: &str, #[case] kind: &str) {
+    let mut state = state(|metadata| metadata.balancing.by_host = true);
+    for (port, member) in (9300..).zip(state.members.values_mut()) {
+        member.version = "99.0.0".to_owned();
+        member.transport = format!("{host}:{port}");
+    }
+    let why = format!(
+        "a copy of this shard is already allocated to host {kind} [{host}], on node [a], and \
+         [cluster.routing.allocation.same_shard.host] is [true] which forbids more than one node on this host from \
+         holding a copy of this shard"
+    );
+    assert_eq!(
+        refusals(&state, &primary_on_a(), "b"),
+        [("same_shard", why)]
+    );
+}
+
 #[test]
 fn a_replica_waits_for_its_primary() {
     let state = state(|_| {});

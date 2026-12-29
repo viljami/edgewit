@@ -27,6 +27,7 @@ mod alerting_teams;
 mod alias_actions;
 mod alias_put;
 mod aliases;
+mod allocation_settings;
 mod analysis_char_filters;
 mod analysis_compounds;
 mod analysis_errors;
