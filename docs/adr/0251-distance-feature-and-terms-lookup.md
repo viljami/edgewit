@@ -23,7 +23,7 @@ every hit of a query, such as the users that somebody follows.
 - `store: true` reads the `_source`, as Edgewit keeps no other copy of a field. OpenSearch reads the stored field, and answers 500 when the document has none.
 - The limit of a lookup by query passes over `index.max_terms_count` of the index with the values; that of the index searched holds.
 - A query in a lookup that its own index refuses is an `illegal_argument_exception` with OpenSearch's reason; OpenSearch wraps it in a `search_phase_execution_exception`. Both are 400.
-- `value_type: bitmap` is refused with a 400.
+- `value_type: bitmap` is refused with a 400 (done in ADR 0501).
 - Lookups work in `_search`, `_msearch`, `_count`, `_explain`, `_validate/query`, `_delete_by_query` and `_update_by_query`, and are a 400 in a query that is saved or run elsewhere, such as `_reindex`.
 - `_explain` has numbers of 24 bits, so a date in the explanation of `distance_feature` may be off by minutes. The score is not.
 - `distance_feature` scores every document with a value, where OpenSearch skips those that cannot reach the first page.
