@@ -1,4 +1,4 @@
-//! A page of `_list`: which indices or shards it has, and the token that asks for the next one. The order is that of
+//! A page of `_list`, or of the states of streams: which indices or shards it has, and the token that asks for the next one. The order is that of
 //! creation, so an index that comes or goes between two pages moves none of the others.
 
 use base64::{
@@ -13,9 +13,11 @@ use crate::{error::OpenSearchError, params};
 
 /// What a page is of, with OpenSearch's sizes for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Of {
+pub(crate) enum Of {
     Indices,
     Shards,
+    /// Of the states of the shards of streams (ADR 0490).
+    Streams,
 }
 
 /// Where the page before ended.
@@ -28,7 +30,7 @@ struct Last {
 }
 
 #[derive(Debug)]
-pub(super) struct Page {
+pub(crate) struct Page {
     size: usize,
     descending: bool,
     after: Option<Last>,
@@ -45,10 +47,11 @@ impl Page {
     /// # Errors
     ///
     /// OpenSearch's 400 for a value out of range and for a token that no page gave.
-    pub(super) fn read(of: Of, query: &[(String, String)]) -> Result<Self, OpenSearchError> {
+    pub(crate) fn read(of: Of, query: &[(String, String)]) -> Result<Self, OpenSearchError> {
         let (default, most) = match of {
             Of::Indices => (500, 5000),
             Of::Shards => (2000, 20_000),
+            Of::Streams => (1000, i32::MAX),
         };
         let size = params::int(query, "size")?.unwrap_or(default);
         let refused = |why: String| Err(OpenSearchError::illegal_argument(why));
@@ -77,7 +80,7 @@ impl Page {
     }
 
     /// The indices of `metas` on this page, in its order.
-    pub(super) fn indices(&self, metas: Vec<IndexMeta>) -> (Vec<IndexMeta>, Next) {
+    pub(crate) fn indices(&self, metas: Vec<IndexMeta>) -> (Vec<IndexMeta>, Next) {
         let mut left = self.ordered(metas);
         let is_last = left.len() <= self.size;
         left.truncate(self.size);
@@ -86,14 +89,15 @@ impl Page {
         (left, Next(next))
     }
 
-    /// The shards of `metas` on this page, in its order. A shard is there with all its copies or not at all.
+    /// The shards of `metas` that are `asked` for on this page, in its order. A shard is there with all its copies or not at all.
     ///
     /// # Errors
     ///
     /// OpenSearch's 400 when a shard has more copies than fit in a page.
-    pub(super) fn shards(
+    pub(crate) fn shards(
         &self,
         metas: Vec<IndexMeta>,
+        asked: impl Fn(u32) -> bool,
     ) -> Result<(Vec<(IndexMeta, u32)>, Next), OpenSearchError> {
         let mut shards: Vec<(IndexMeta, u32)> = Vec::new();
         let mut count = 0;
@@ -105,7 +109,8 @@ impl Page {
                      replicas of a shard show up in single page",
                 ));
             }
-            for shard in self.first_shard(&meta)..meta.settings.number_of_shards {
+            let shards_left = self.first_shard(&meta)..meta.settings.number_of_shards;
+            for shard in shards_left.filter(|shard| asked(*shard)) {
                 count += copies;
                 if count > self.size {
                     let last = shards.last();
@@ -179,7 +184,9 @@ impl Last {
         let parts: Vec<&str> = text.trim_end_matches('|').split('|').collect();
         let (shard, created, name) = match (of, parts.as_slice()) {
             (Of::Indices, [created, name]) => (None, *created, *name),
-            (Of::Shards, [shard, created, name]) => (Some(shard.parse().ok()?), *created, *name),
+            (Of::Shards | Of::Streams, [shard, created, name]) => {
+                (Some(shard.parse().ok()?), *created, *name)
+            }
             _ => return None,
         };
         let created = created.parse().ok().filter(|created| *created > 0)?;

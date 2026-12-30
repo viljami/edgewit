@@ -76,6 +76,7 @@ pub fn index(meta: &IndexMeta) -> Value {
     if !meta.settings.similarity.is_empty() {
         settings["similarity"] = meta.settings.similarity.render();
     }
+    meta.settings.ingestion.render(&mut settings);
     meta.settings.limits.render(&mut settings);
     meta.settings.lenient.render(&mut settings);
     if let Some(interval) = &meta.settings.refresh_interval {

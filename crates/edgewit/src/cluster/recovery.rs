@@ -22,7 +22,7 @@ use edgewit_core::{
 };
 
 use super::{
-    Cluster,
+    Cluster, ingestion,
     replication::{Records, block_on, check, not_primary},
     route::Context,
 };
@@ -99,6 +99,7 @@ use catch_up::Done;
 /// The replica on `node` that this node's primary of shard `shard` of `uuid` brings up to date.
 struct Replica<'a> {
     cluster: &'a Arc<Cluster>,
+    engine: &'a Engine,
     uuid: &'a str,
     shard: u32,
     node: &'a str,
@@ -125,6 +126,7 @@ impl Replica<'_> {
             node,
             waits,
             is_again,
+            ..
         } = *self;
         let state = cluster.state();
         let copies = state
@@ -236,6 +238,14 @@ impl Replica<'_> {
 
     /// Reports the replica in sync in `term` and waits until this node holds that state, so no later write skips it.
     fn claim(&self, term: u64) -> Result<(), IndexError> {
+        let shard = (self.uuid, self.shard);
+        block_on(ingestion::hand_over(
+            self.cluster,
+            self.engine,
+            shard,
+            self.node,
+        ))
+        .map_err(|reason| self.failed(reason))?;
         let command = Command::InSync(CopyOf {
             uuid: self.uuid.to_owned(),
             shard: self.shard,
@@ -273,6 +283,7 @@ pub(super) fn copy_to(
 ) -> Result<(), IndexError> {
     let mut replica = Replica {
         cluster,
+        engine,
         uuid,
         shard,
         node,

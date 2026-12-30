@@ -84,6 +84,8 @@ pub struct Node {
     pub observability: Arc<crate::observability::counts::Counts>,
     /// The uploads of maps (ADR 0440).
     pub uploads: Arc<crate::geojson::counts::Counts>,
+    /// What reads the streams of indices (ADR 0490).
+    pub ingestion: Arc<crate::ingestion::readers::Readers>,
     /// Wakes the job that reads the databases of datasources (ADR 0441).
     pub datasources: Arc<tokio::sync::Notify>,
     /// What trains models of vectors (ADR 0442).
@@ -156,6 +158,7 @@ impl Default for Node {
             relevance: Arc::default(),
             observability: Arc::default(),
             uploads: Arc::default(),
+            ingestion: Arc::default(),
             datasources: Arc::default(),
             trainer: Arc::default(),
             api: Arc::default(),
@@ -259,6 +262,7 @@ impl Node {
             relevance: Arc::default(),
             observability: Arc::default(),
             uploads: Arc::default(),
+            ingestion: Arc::default(),
             datasources: Arc::default(),
             trainer: Arc::default(),
             api: Arc::default(),

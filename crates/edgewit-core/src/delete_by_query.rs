@@ -165,8 +165,7 @@ pub fn run(
     progress: &Progress,
 ) -> Result<Deleted, IndexError> {
     let mut outcome = Deleted::default();
-    let mut batches = 0;
-    let mut done = 0;
+    let (mut batches, mut done) = (0, 0);
     fits(targets, request.batch)?;
     let pick = Pick {
         targets,
@@ -192,7 +191,8 @@ pub fn run(
         }
         let found = matches.total();
         if found > 0 {
-            meta.settings.allow(&meta.name, request.rewrite.level())?;
+            meta.settings
+                .allow_client(&meta.name, request.rewrite.level())?;
         }
         outcome.total += found;
         progress.set(outcome.status(batches));

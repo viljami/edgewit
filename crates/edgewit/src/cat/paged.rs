@@ -2,7 +2,7 @@
 //! counts the documents of the indices on its page only.
 //! <https://docs.opensearch.org/3.10/api-reference/list/index/>
 
-mod page;
+pub(crate) mod page;
 
 use std::{collections::HashMap, sync::Arc};
 
@@ -256,7 +256,7 @@ async fn shards_on(
         Table::Shards.check(&engine, expr)?;
     }
     let listed = known.map_or_else(|| Ok(Vec::new()), |expr| metas(&engine, &expr))?;
-    let (listed, next) = page.shards(listed)?;
+    let (listed, next) = page.shards(listed, |_| true)?;
     let mut copies: Vec<ShardCopy> = Vec::new();
     let mut open: Vec<&str> = Vec::new();
     for (meta, _) in &listed {

@@ -34,6 +34,7 @@ pub mod if_version;
 pub mod index_stats;
 mod inference;
 pub mod ingest;
+pub mod ingestion;
 pub mod ip;
 pub mod ism;
 mod java_hash;

@@ -1,5 +1,5 @@
 //! The HTTP client the object stores share (ADR 0069): HTTP/1.1, HTTPS with rustls on ring, trusting the system's
-//! authorities. Stores are used from blocking threads, so a request waits on the current Tokio runtime there.
+//! authorities. Stores are used from blocking threads, where [`send`] waits on the current Tokio runtime.
 
 use std::{io, sync::OnceLock, time::Duration};
 
@@ -63,8 +63,23 @@ fn client() -> &'static Http {
 ///
 /// # Errors
 ///
-/// There is no runtime, the store cannot be reached, or it does not answer in time.
+/// There is no runtime, or those of [`ask`].
 pub fn send(
+    method: Method,
+    url: &str,
+    headers: &[(String, String)],
+    body: Vec<u8>,
+) -> io::Result<Reply> {
+    let runtime = tokio::runtime::Handle::try_current().map_err(io::Error::other)?;
+    runtime.block_on(ask(method, url, headers, body))
+}
+
+/// The answer to `method url` with `headers` and `body`.
+///
+/// # Errors
+///
+/// The server cannot be reached, or it does not answer in time.
+pub async fn ask(
     method: Method,
     url: &str,
     headers: &[(String, String)],
@@ -81,28 +96,25 @@ pub fn send(
         let value = hyper::header::HeaderValue::from_str(value).map_err(io::Error::other)?;
         request.headers_mut().append(name, value);
     }
-    let runtime = tokio::runtime::Handle::try_current().map_err(io::Error::other)?;
-    runtime.block_on(async {
-        let exchange = async {
-            let response = client()
-                .request(request)
-                .await
-                .map_err(|err| io::Error::other(format!("{url}: {err}")))?;
-            let (parts, body) = response.into_parts();
-            let body = body.collect().await.map_err(io::Error::other)?.to_bytes();
-            Ok(Reply {
-                status: parts.status,
-                headers: parts.headers,
-                body,
-            })
-        };
-        tokio::time::timeout(TIMEOUT, exchange).await.map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!("{url}: no answer within {TIMEOUT:?}"),
-            )
-        })?
-    })
+    let exchange = async {
+        let response = client()
+            .request(request)
+            .await
+            .map_err(|err| io::Error::other(format!("{url}: {err}")))?;
+        let (parts, body) = response.into_parts();
+        let body = body.collect().await.map_err(io::Error::other)?.to_bytes();
+        Ok(Reply {
+            status: parts.status,
+            headers: parts.headers,
+            body,
+        })
+    };
+    tokio::time::timeout(TIMEOUT, exchange).await.map_err(|_| {
+        io::Error::new(
+            io::ErrorKind::TimedOut,
+            format!("{url}: no answer within {TIMEOUT:?}"),
+        )
+    })?
 }
 
 /// `reply` when it is a success, else an error with its status and the start of its body.

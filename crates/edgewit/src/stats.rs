@@ -93,7 +93,7 @@ impl Shown {
         engine: &Engine,
         index: &str,
         metrics: &[&str],
-        node: &str,
+        node: &Node,
     ) -> Result<Value, IndexError> {
         let asked = Asked {
             metrics,
@@ -101,7 +101,7 @@ impl Shown {
             completion_fields: self.completion_fields.as_deref(),
             fielddata_fields: self.fielddata_fields.as_deref(),
             file_sizes: self.file_sizes,
-            shards_of: (self.level == Level::Shards).then_some(node),
+            shards_of: (self.level == Level::Shards).then_some(node.id.as_str()),
         };
         let mut answer = index_stats::stats(engine, index, &asked)?;
         if self.level == Level::Cluster
@@ -109,7 +109,28 @@ impl Shown {
         {
             answer.remove("indices");
         }
+        if self.level == Level::Shards {
+            add_ingestion(&mut answer, node);
+        }
         Ok(answer)
+    }
+}
+
+/// Adds what the readers of streams on `node` count (ADR 0490) to their shards in `answer`.
+fn add_ingestion(answer: &mut Value, node: &Node) {
+    let indices = answer["indices"].as_object_mut().into_iter().flatten();
+    for (_, index) in indices {
+        let uuid = index["uuid"].as_str().unwrap_or_default().to_owned();
+        let shards = index["shards"].as_object_mut().into_iter().flatten();
+        for (number, copies) in shards {
+            let stats = number
+                .parse()
+                .ok()
+                .and_then(|number| node.ingestion.stats(&uuid, number));
+            if let Some(stats) = stats {
+                copies[0]["polling_ingest_stats"] = stats;
+            }
+        }
     }
 }
 
@@ -132,7 +153,7 @@ async fn run(
     let shown = Shown::parse(&query)?;
     let index = available_or_none(engine.catalog(), &query, &index, Closed::LeftOut)?;
     answer(&uri, &query, PARAMS, move || {
-        shown.of(&engine, &index, &metrics, &node.id)
+        shown.of(&engine, &index, &metrics, &node)
     })
     .await
 }

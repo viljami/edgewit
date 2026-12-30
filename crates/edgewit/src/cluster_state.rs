@@ -60,6 +60,7 @@ fn index_metadata(meta: &IndexMeta) -> Value {
         "primary_terms": shards.clone().map(|shard| (shard.to_string(), json!(1))).collect::<Map<_, _>>(),
         "in_sync_allocations": shards.map(|shard| (shard.to_string(), json!([]))).collect::<Map<_, _>>(),
         "rollover_info": {},
+        "ingestion_status": {"is_paused": meta.ingestion_paused},
         "system": false,
     })
 }

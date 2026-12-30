@@ -55,6 +55,7 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         ErrorKind::InvalidIndexNameException
         | ErrorKind::ResourceAlreadyExistsException
         | ErrorKind::IndexClosedException
+        | ErrorKind::IngestionEngineException
         | ErrorKind::IllegalArgumentException
         | ErrorKind::ScriptException
         | ErrorKind::RoutingMissingException

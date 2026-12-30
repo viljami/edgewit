@@ -140,7 +140,9 @@ pub fn execute(
             }
         };
         if let Ok(Target { meta, .. }) = target
-            && let Err(error) = meta.settings.allow(&meta.name, operation.action.level())
+            && let Err(error) = meta
+                .settings
+                .allow_client(&meta.name, operation.action.level())
         {
             items.push(item(&operation, id, 0, Err(error)));
             continue;
@@ -452,6 +454,7 @@ pub fn source_line(source: &str) -> String {
 mod line;
 mod parser;
 mod scripted;
+pub mod stream;
 mod target;
 
 use scripted::Step;
