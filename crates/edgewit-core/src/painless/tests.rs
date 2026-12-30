@@ -19,6 +19,15 @@ fn result(source: &str, params: &Json) -> Result<Json, IndexError> {
     left(&run(&script, source, given)?)
 }
 
+/// [`result`] with the stack of a thread of the server: tests have an eighth of it.
+fn deep_result(source: &str) -> Result<Json, IndexError> {
+    let run = || result(source, &json!({}));
+    std::thread::scope(|scope| {
+        let thread = std::thread::Builder::new().stack_size(16 << 20);
+        thread.spawn_scoped(scope, run).unwrap().join().unwrap()
+    })
+}
+
 fn caused_by(error: &IndexError) -> Option<IndexError> {
     error.detail.as_ref()?.caused_by.clone()
 }
@@ -55,7 +64,7 @@ fn values_go_in_and_out(#[case] source: &str, #[case] params: Json, #[case] expe
     "a script may not leave more than [500] objects in each other"
 )]
 fn what_no_document_can_have_is_refused(#[case] source: &str, #[case] reason: &str) {
-    let error = result(source, &json!({})).unwrap_err();
+    let error = deep_result(source).unwrap_err();
     assert_eq!(error.reason, reason);
 }
 
@@ -82,7 +91,7 @@ fn a_script_is_read_once() {
 
 #[test]
 fn a_script_ends_with_its_request() {
-    let source = "int f(int n) { n < 2 ? n : f(n - 1) + f(n - 2) } f(60)";
+    let source = "int f(int n) { n < 2 ? n : f(n - 1) + f(n - 2) } while (true) { f(12) }";
     let work = || result(source, &json!({}));
     let (done, _) = stop::within(Some(Duration::from_millis(50)), work);
     let error = done.unwrap_err();
