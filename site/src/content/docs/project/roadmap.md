@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0, find, score and sort them in searches since 36.1.0, and compute over them in aggregations since 36.2.0. They also weigh and choose the words of a text, change searches in search pipelines, compute the documents of transforms, and score features for learning to rank since vNEXT.
+[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0, find, score and sort them in searches since 36.1.0, and compute over them in aggregations since 36.2.0. They also weigh and choose the words of a text, change searches in search pipelines, compute the documents of transforms, and score features for learning to rank since 36.3.0.
 In this order they come to:
 
 1. The rest of the scripts: all of Painless in the conditions of monitors, and the language `expression` in searches.
