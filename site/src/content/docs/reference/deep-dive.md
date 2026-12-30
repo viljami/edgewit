@@ -74,7 +74,7 @@ as Grafana's data source choose their query format from it. CI, on every change:
 
 ## Limits
 
-- **Painless in updates, copies and ingest pipelines only** (vNEXT). Pipeline aggregations take arithmetic, comparisons and `if`; queries take no scripts.
+- **Painless in updates, copies and ingest pipelines only** (35.1.0). Pipeline aggregations take arithmetic, comparisons and `if`; queries take no scripts.
 - **Private networks.** Edgewit serves HTTPS, limits connections and request sizes, and blocks an address after 10 failed
   logins, but it is not tested against the open internet.
 

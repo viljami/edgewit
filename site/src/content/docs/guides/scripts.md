@@ -4,7 +4,7 @@ description: Change a document where it is with a few lines of Painless, in upda
 ---
 
 A script changes a document on the server. The client sends `ctx._source.count++` instead of reading the document, adding one, and writing it
-back before somebody else does. Scripts are in Painless, the language of OpenSearch (vNEXT). It looks like Java, with `def` for a value of any type.
+back before somebody else does. Scripts are in Painless, the language of OpenSearch (35.1.0). It looks like Java, with `def` for a value of any type.
 
 ## Change one document
 

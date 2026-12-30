@@ -4,7 +4,7 @@ description: An index that reads its documents from an Amazon Kinesis data strea
 ---
 
 An index can read an [Amazon Kinesis](https://docs.aws.amazon.com/streams/latest/dev/introduction.html) data stream by itself
-(vNEXT), as it can [read a Kafka topic](../reading-from-kafka/). The settings are those of OpenSearch's
+(35.1.0), as it can [read a Kafka topic](../reading-from-kafka/). The settings are those of OpenSearch's
 [pull-based ingestion](https://docs.opensearch.org/latest/api-reference/document-apis/pull-based-ingestion/).
 
 This page has what is different with Kinesis. The rest is the same for both, and is on the page about Kafka:

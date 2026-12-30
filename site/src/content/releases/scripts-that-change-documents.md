@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 35.1.0
 ---
 
 [Scripts](../../guides/scripts/) change documents where they are: `ctx._source.count++`, in Painless, in `_update`, `_bulk`, `_update_by_query` and

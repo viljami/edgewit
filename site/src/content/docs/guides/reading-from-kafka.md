@@ -3,7 +3,7 @@ title: Reading from Kafka
 description: An index that reads its documents from a Kafka topic by itself, with the settings and requests of OpenSearch's pull-based ingestion.
 ---
 
-An index can read a [Kafka](https://kafka.apache.org/) topic by itself (vNEXT). Nothing runs between the two, and a busy
+An index can read a [Kafka](https://kafka.apache.org/) topic by itself (35.1.0). Nothing runs between the two, and a busy
 Edgewit falls behind for a while instead of refusing documents. The settings, requests and answers are those of OpenSearch's
 [pull-based ingestion](https://docs.opensearch.org/latest/api-reference/document-apis/pull-based-ingestion/).
 
@@ -139,7 +139,7 @@ read. When that node is lost, the replica that takes over reads on from there: n
 `_state` names the `node` that reads each shard, and any node takes every request on this page.
 
 - Give the index a replica. Without one, a lost node takes the documents of its shards with it.
-- While you upgrade a cluster from a version before vNEXT, such an index cannot be made. It can once every node has the new version.
+- While you upgrade a cluster from a version before 35.1.0, such an index cannot be made. It can once every node has the new version.
 
 ## When something fails
 
