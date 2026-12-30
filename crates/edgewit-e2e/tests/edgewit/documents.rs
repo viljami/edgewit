@@ -1,4 +1,4 @@
-//! Edgewit-only document behavior: `_update` has no scripts, and documents survive restarts, a clean one replaying nothing (spec §3 D2, D7).
+//! Edgewit-only document behavior: an update by a script is stored, and documents survive restarts, a clean one replaying nothing (spec §3 D2, D7).
 
 use reqwest::{Method, StatusCode};
 use rstest::rstest;
@@ -23,7 +23,7 @@ async fn send(method: Method, path: &str, body: Option<&str>) -> (StatusCode, Va
 }
 
 #[tokio::test]
-async fn update_refuses_scripts() {
+async fn a_script_updates_a_document() {
     let name = unique_name("docs-script");
     let body = json!({"settings": {"number_of_replicas": 0}, "mappings": {"properties": {"n": {"type": "long"}}}});
     assert_eq!(put_index(&name, Some(&body)).await.status(), StatusCode::OK);
@@ -31,10 +31,10 @@ async fn update_refuses_scripts() {
 
     let script = r#"{"script":{"source":"ctx._source.n += 1"}}"#;
     let (status, answer) = send(Method::POST, &format!("/{name}/_update/1"), Some(script)).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
-    assert_eq!(answer["error"]["type"], "illegal_argument_exception");
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["result"], "updated");
     let (_, doc) = send(Method::GET, &format!("/{name}/_doc/1"), None).await;
-    assert_eq!(doc["_source"], json!({"n": 1}));
+    assert_eq!(doc["_source"], json!({"n": 2}));
     delete_index_quietly(&name).await;
 }
 
