@@ -10,6 +10,11 @@ use crate::analysis::{
     registry::Analyzers,
 };
 
+/// How many filters one may have in it, and how deep in each other. Each name of a filter that has others brings all of them,
+/// so that a few definitions can stand for more filters than fit in memory.
+const MOST: usize = 1000;
+const DEEPEST: usize = 20;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Defined {
     Ready(Filter),
@@ -67,17 +72,18 @@ impl Defined {
     }
 
     /// The filter after those of `chain`, which has it as `name`. It may read synonyms with an analyzer that `analyzers`
-    /// define when it is `direct`, not in a multiplexer.
+    /// define when it is not in a multiplexer: `around` are the names of those that it is in.
     ///
     /// # Errors
     ///
-    /// OpenSearch's `illegal_argument_exception` for synonyms that `chain` cannot read, and for filters that do not exist.
+    /// OpenSearch's `illegal_argument_exception` for synonyms that `chain` cannot read, and for filters that do not exist;
+    /// Edgewit's for one that is in itself, and for too many in each other, which end the process of an OpenSearch node.
     pub fn finish(
         self,
         name: &str,
         chain: &Chain,
         analyzers: &Analyzers,
-        direct: bool,
+        around: &[&str],
     ) -> Result<Filter, Refusal> {
         match self {
             Self::Ready(filter) => Ok(filter),
@@ -85,7 +91,7 @@ impl Defined {
                 let reader = unread
                     .analyzer
                     .as_deref()
-                    .and_then(|name| analyzers.reader(name, direct));
+                    .and_then(|name| analyzers.reader(name, around.is_empty()));
                 let synonyms = match reader {
                     Some(reader) => unread.read(reader.chain())?,
                     None => unread.read(&chain.for_synonyms()?)?,
@@ -93,6 +99,19 @@ impl Defined {
                 Ok(Filter::Synonyms(Box::new(synonyms)))
             }
             Self::Multiplexer { filters, original } => {
+                let within = [around, &[name]].concat();
+                if around.contains(&name) {
+                    let path = within.join("] -> [");
+                    return Err(Refusal::on_use(format!(
+                        "Token filter [{name}] refers to itself: [{path}]"
+                    )));
+                }
+                if within.len() > DEEPEST {
+                    return Err(Refusal::on_use(format!(
+                        "Token filter [{name}] is in more than [{DEEPEST}] others"
+                    )));
+                }
+                let mut count = 0;
                 let mut chains: Vec<Vec<Filter>> = Vec::new();
                 if original {
                     chains.push(Vec::new());
@@ -109,7 +128,13 @@ impl Defined {
                                     "Multiplexing filter [{name}] refers to undefined tokenfilter [{wanted}]"
                                 ))
                             })?
-                            .finish(wanted, &before, analyzers, false)?;
+                            .finish(wanted, &before, analyzers, &within)?;
+                        count += filter.count();
+                        if count > MOST {
+                            return Err(Refusal::on_use(format!(
+                                "Token filter [{name}] has more than [{MOST}] filters in it"
+                            )));
+                        }
                         before.filters.push(Component::new(wanted, filter));
                     }
                     let own = before.filters.split_off(chain.filters.len());

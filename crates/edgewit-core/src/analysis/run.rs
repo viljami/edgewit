@@ -348,7 +348,7 @@ impl Parts<'_> {
             )?;
             let part = filter
                 .part
-                .finish(&filter.name, &chain, self.analyzers, true)
+                .finish(&filter.name, &chain, self.analyzers, &[])
                 .map_err(Refusal::into_error)?;
             let filter = Component::new(filter.name, part);
             if normalizer && !filter.part.normalizes() {
