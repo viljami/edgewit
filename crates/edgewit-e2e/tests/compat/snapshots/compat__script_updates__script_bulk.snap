@@ -1,0 +1,17 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_updates.rs
+expression: lines
+---
+200 {"_id":"1","_index":"index","_version":2,"forced_refresh":true,"result":"updated","status":200}
+200 {"_id":"1","_index":"index","_version":3,"forced_refresh":true,"result":"updated","status":200}
+200 {"_id":"2","_index":"index","_version":2,"forced_refresh":true,"result":"deleted","status":200}
+200 {"_id":"2","_index":"index","error":{"index":"index","reason":"[2]: document missing","shard":"0","type":"document_missing_exception"},"status":404}
+200 {"_id":"4","_index":"index","_version":1,"forced_refresh":true,"result":"created","status":201}
+200 {"_id":"4","_index":"index","_version":1,"forced_refresh":true,"result":"noop","status":200}
+200 {"_id":"5","_index":"index","_version":-1,"forced_refresh":true,"get":{"found":false},"result":"noop","status":200}
+200 {"_id":"1","_index":"index","error":{"caused_by":{"caused_by":{"reason":"Cannot invoke \"Object.getClass()\" because \"callArgs[0]\" is null","type":"null_pointer_exception"},"lang":"painless","position":{"end":20,"offset":14,"start":0},"reason":"runtime error","script":"ctx._source.zz.y = 1","script_stack":["ctx._source.zz.y = 1","              ^---- HERE"],"type":"script_exception"},"reason":"failed to execute script","type":"illegal_argument_exception"},"status":400}
+200 {"_id":"1","_index":"index","error":{"caused_by":{"reason":"unable to find script [no-such-script] in cluster state","type":"resource_not_found_exception"},"reason":"failed to execute script","type":"illegal_argument_exception"},"status":400}
+200 {"_id":"1","_index":"index","_version":3,"forced_refresh":true,"get":{"_source":{"fresh":10,"n":9,"t":["a"]},"found":true},"result":"noop","status":200}
+"3" {"n":3,"t":["a"]}
+"4" {"n":4,"other":"a b"}
+"1" {"fresh":10,"n":9,"t":["a"]}

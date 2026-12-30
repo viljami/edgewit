@@ -93,7 +93,7 @@ fn item(result: Result<Written, IndexError>) -> Item {
 
 #[rstest]
 #[case::created(Outcome::Created, Refresh::Yes, 201, true)]
-#[case::noop(Outcome::Noop, Refresh::Yes, 200, false)]
+#[case::noop(Outcome::Noop, Refresh::Yes, 200, true)]
 #[case::not_found(Outcome::NotFound, Refresh::WaitFor, 404, false)]
 fn items_show_the_outcome_and_its_status(
     #[case] outcome: Outcome,

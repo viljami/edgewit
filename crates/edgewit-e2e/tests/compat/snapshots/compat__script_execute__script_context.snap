@@ -1,0 +1,5 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_execute.rs
+expression: line(unknown)
+---
+400 {"error":{"reason":"script context [zz] not found","type":"illegal_argument_exception"},"status":400}

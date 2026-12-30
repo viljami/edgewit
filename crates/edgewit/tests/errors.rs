@@ -25,6 +25,7 @@ const UNKNOWN: &str = "unknown query [nope]";
 const BAD_ALIAS: &str = ": must not start with '_', '-', or '+'";
 
 fn index_error(kind: ErrorKind) -> IndexError {
+    let on_shard = IndexError::parsing(UNKNOWN, AT).on_shard("logs");
     match kind {
         ErrorKind::IllegalArgumentException => IndexError::illegal_argument("bad value"),
         ErrorKind::IndexNotFoundException => IndexError::not_found("logs"),
@@ -75,9 +76,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::QueryValidationException
         | ErrorKind::IndexManagementException
         | ErrorKind::IndexManagementForbidden => IndexError::of(kind, "a problem with [t]"),
-        ErrorKind::SearchPhaseExecutionException => {
-            IndexError::parsing(UNKNOWN, AT).on_shard("logs")
-        }
+        ErrorKind::SearchPhaseExecutionException => on_shard,
         ErrorKind::RepositoryException
         | ErrorKind::RepositoryVerificationException
         | ErrorKind::RepositoryMissingException
@@ -98,6 +97,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::Exception
         | ErrorKind::NoSuchFileException
         | ErrorKind::RefusedException
+        | ErrorKind::Thrown(_)
         | ErrorKind::TooComplexToDeterminizeException
         | ErrorKind::PatternParse
         | ErrorKind::KeyParse

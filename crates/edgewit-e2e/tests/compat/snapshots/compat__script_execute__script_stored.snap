@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_execute.rs
+expression: answers
+---
+400 {"error":{"reason":"source cannot be empty","type":"illegal_argument_exception"},"status":400}
+400 {"error":{"caused_by":{"reason":"unexpected end of script.","type":"illegal_argument_exception"},"lang":"painless","position":{"end":15,"offset":15,"start":0},"reason":"compile error","script":"ctx._source.n +","script_stack":["ctx._source.n +","               ^---- HERE"],"type":"script_exception"},"status":400}
+400 {"error":{"caused_by":{"reason":"Unknown context [zz]","type":"illegal_argument_exception"},"reason":"failed to parse/compile stored script [adds]","type":"illegal_argument_exception"},"status":400}
+200 {"acknowledged":true}
+200 {"_id":"adds","found":true,"script":{"lang":"painless","source":"ctx._source.n += params.by /* added to what is there already, by adds */"}}
+200 {"_id":"1","_index":"index","_version":2,"result":"updated"}
+400 {"error":{"caused_by":{"caused_by":{"reason":"Cannot apply [+] operation to types [java.lang.Integer] and [java.util.ArrayList].","type":"class_cast_exception"},"lang":"painless","position":{"end":100,"offset":23,"start":0},"reason":"runtime error","script":"adds","script_stack":["ctx._source.n += params.by /* added to what is there already, by adds */","                       ^---- HERE"],"type":"script_exception"},"reason":"failed to execute script","type":"illegal_argument_exception"},"status":400}
+{"n":6,"t":["a"]}

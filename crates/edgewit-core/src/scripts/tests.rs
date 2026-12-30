@@ -64,11 +64,28 @@ fn a_template_that_parses_is_one_for_searches() {
 
 #[test]
 fn a_script_that_edgewit_does_not_run_is_refused() {
-    let error = parsed(&json!({"lang": "painless", "source": "1"})).unwrap_err();
+    let error = parsed(&json!({"lang": "expression", "source": "1"})).unwrap_err();
     assert_eq!(
         error.reason,
-        "unable to put stored script with unsupported lang [painless]"
+        "unable to put stored script with unsupported lang [expression]"
     );
+}
+
+#[rstest]
+#[case::without_a_context("ctx.", None, None)]
+#[case::for_updates("ctx.a = 1", Some("update"), None)]
+#[case::for_another("ctx.a = 1", Some("painless_test"), Some("compile error"))]
+#[case::not_run_here("1", Some("score"), Some("failed to parse/compile stored script [s]"))]
+fn a_painless_script_is_read_for_its_context(
+    #[case] source: &str,
+    #[case] context: Option<&str>,
+    #[case] reason: Option<&str>,
+) {
+    let script = parsed(&json!({"lang": "painless", "source": source})).unwrap();
+    let error = context.and_then(|context| script.check("s", context).err());
+    assert_eq!(error.map(|error| error.reason).as_deref(), reason);
+    let template = script.template().unwrap_err();
+    assert!(template.reason.contains("painless"), "{}", template.reason);
 }
 
 #[test]

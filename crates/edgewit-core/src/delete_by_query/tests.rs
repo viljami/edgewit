@@ -7,6 +7,7 @@ use crate::{
     catalog::{Catalog, IndexMeta},
     engine::Engine,
     mapping::Mappings,
+    painless,
     progress::Rate,
 };
 
@@ -54,6 +55,7 @@ fn everything(engine: &Engine, rewrite: Rewrite, proceed: bool) -> Deleted {
     let (targets, filters) = engine.search_targets("docs").unwrap();
     let request = Request {
         rewrite,
+        script: None,
         search: SearchRequest::default(),
         max_docs: None,
         batch: BATCH_SIZE,
@@ -127,6 +129,7 @@ fn documents_without_a_source_are_deleted_and_not_updated() {
         let (targets, filters) = engine.search_targets("docs").unwrap();
         let request = Request {
             rewrite,
+            script: None,
             search: SearchRequest::default(),
             max_docs: None,
             batch: BATCH_SIZE,
@@ -164,6 +167,7 @@ fn a_batch_is_followed_by_a_wait(
     let (targets, filters) = engine.search_targets("docs").unwrap();
     let request = Request {
         rewrite: Rewrite::Update,
+        script: None,
         search: SearchRequest::default(),
         max_docs,
         batch,
@@ -194,6 +198,7 @@ fn a_batch_is_no_larger_than_a_search_may_find() {
     let ask = |batch| {
         let request = Request {
             rewrite: Rewrite::Delete,
+            script: None,
             search: SearchRequest::default(),
             max_docs: None,
             batch,
@@ -216,4 +221,76 @@ fn a_batch_is_no_larger_than_a_search_may_find() {
          as much memory as result windows so they are controlled by the [index.max_result_window] index level setting."
     );
     assert_eq!(ask(10_000).unwrap().deleted, 1);
+}
+
+/// Runs the script `source` on every document, two at a time.
+fn scripted(engine: &Engine, source: &str) -> Result<Deleted, IndexError> {
+    let script = painless::node(&serde_json::json!(source).to_string())?;
+    let (targets, filters) = engine.search_targets("docs")?;
+    let request = Request {
+        rewrite: Rewrite::Update,
+        script: painless::read_loosely(&script)?,
+        search: SearchRequest::default(),
+        max_docs: None,
+        batch: 2,
+        proceed: false,
+    };
+    let progress = Progress::default();
+    run((&targets, &filters), &request, &Same, false, &progress)
+}
+
+/// Pipelines that leave every document as it is.
+struct Same;
+
+impl Pipelines for Same {
+    fn run_for(&self, _: &IndexMeta) -> bool {
+        false
+    }
+
+    fn run(&self, _: &mut Target, found: &[Found]) -> Vec<Left> {
+        let same = |found: &Found| Ok(Some(found.source.clone()));
+        found.iter().map(same).collect()
+    }
+}
+
+#[test]
+fn a_script_updates_deletes_and_leaves_documents() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), 5);
+    let source = "def n = ctx._source.n; if (n == 1) { ctx.op = 'delete' } \
+        else if (n > 3) { ctx.op = 'noop' } else { ctx._source.n = n * 10 }";
+
+    let done = scripted(&engine, source).unwrap();
+
+    assert_eq!((done.total, done.batches), (5, 3));
+    assert_eq!((done.updated, done.deleted, done.noops), (2, 1, 2));
+    let left: Vec<Option<String>> = (1..=5)
+        .map(|id| super::tests::source(&engine, &id.to_string()))
+        .collect();
+    let left: Vec<Option<&str>> = left.iter().map(Option::as_deref).collect();
+    let expected = [
+        None,
+        Some(r#"{"n":20}"#),
+        Some(r#"{"n":30}"#),
+        Some(r#"{"n":4}"#),
+        Some(r#"{"n":5}"#),
+    ];
+    assert_eq!(left, expected);
+}
+
+/// The batches before the one with the failure stay written, none of its own documents is.
+#[test]
+fn a_script_that_fails_ends_the_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path(), 5);
+    let failing = "if (ctx._source.n == 4) { ctx.a.b = 1 } ctx._source.n = 0";
+
+    let error = scripted(&engine, failing).unwrap_err();
+
+    assert_eq!(error.reason, "runtime error");
+    let zeros = (1..=5).filter(|id| {
+        let source = super::tests::source(&engine, &id.to_string());
+        source.as_deref() == Some(r#"{"n":0}"#)
+    });
+    assert_eq!(zeros.collect::<Vec<u64>>(), [1, 2]);
 }

@@ -1,0 +1,956 @@
+return "abc".substring(1)
+=> bc
+return "abc".substring(5)
+=> runtime error at 12 in 0..25, string_index_out_of_bounds_exception: Range [5, 3) out of bounds for length 3
+return "abc".charAt(7)
+=> runtime error at 12 in 0..22, string_index_out_of_bounds_exception: Index 7 out of bounds for length 3
+return "aXbXc".splitOnToken("X").length
+=> 3
+return Arrays.asList("aXbXc".splitOnToken("X", 2))
+=> [a, bXc]
+return "Hello".toUpperCase() + "Hello".toLowerCase()
+=> HELLOhello
+return "hello".indexOf("l") + "hello".lastIndexOf("l")
+=> 5
+return "hello".indexOf("l", 3)
+=> 3
+return "a,b".replace(",", ";").concat("!")
+=> a;b!
+return " x ".trim() + "|"
+=> x|
+return "abc".compareTo("abd") + "abc".compareTo("abcde")
+=> -3
+return "abc".hashCode()
+=> 96354
+return String.format("%05d %s %.3f %x %e", new def[]{42, "x", 2.0005, 255, 12345.678})
+=> 00042 x 2.001 ff 1.234568e+04
+return String.format("%-5s|%5s|%b|%c", new def[]{"a", "b", true, (char)65})
+=> a    |    b|true|A
+return String.format("%d", new def[]{2.5})
+=> runtime error at 37 in 0..42, illegal_format_conversion_exception: d != java.lang.Double
+return String.format("%s %s", new def[]{1})
+=> runtime error at 40 in 0..43, missing_format_argument_exception: Format specifier '%s'
+return String.format("%,d %+d (%(d)", new def[]{1234567, 5, -7})
+=> 1,234,567 +5 ((7))
+return String.format("%g %.0f %08.2f", new def[]{0.00012345, 2.5, -3.14159})
+=> 0.000123450 3 -0003.14
+return String.join("-", ["a", "b"])
+=> a-b
+return String.valueOf(5) + String.valueOf(null)
+=> 5null
+return "abc".encodeBase64() + "YWJj".decodeBase64()
+=> YWJjabc
+return "abc".contains("b") && "abc".startsWith("a") && "abc".endsWith("c")
+=> true
+return "abc".equals("abc") + "" + "ABC".equalsIgnoreCase("abc")
+=> truetrue
+return "abcabc".replaceAll(/b/, m -> m.group().toUpperCase())
+=> aBcaBc
+return "abcabc".replaceFirst(/b/, m -> "$1")
+=> a$1cabc
+StringBuilder b = new StringBuilder("x"); b.append(1).append(2.5).append(true).append("q").append(null); return b.toString()
+=> x12.5trueqnull
+StringBuilder b = new StringBuilder("abcdef"); b.insert(2, "--").deleteCharAt(0).delete(1, 3).replace(0, 1, "ZZ").reverse(); return b
+=> fedcZZ
+StringBuilder b = new StringBuilder("abc"); b.setCharAt(1, (char)'x'); b.setLength(2); return b.toString() + b.length()
+=> ax2
+StringBuilder b = new StringBuilder("abc"); b.insert(9, "x"); return b
+=> runtime error at 56 in 44..62, string_index_out_of_bounds_exception: Range [9, 3) out of bounds for length 3
+return Integer.parseInt("12") + Integer.parseInt("ff", 16)
+=> 267
+return Integer.parseInt("x")
+=> runtime error at 14 in 0..28, number_format_exception: For input string: "x"
+return Integer.parseInt("99999999999")
+=> runtime error at 14 in 0..38, number_format_exception: For input string: "99999999999"
+return Integer.toString(255, 16) + Integer.toHexString(-1) + Integer.toBinaryString(5)
+=> ffffffffff101
+return Integer.MAX_VALUE + 1
+=> -2147483648
+return Long.MAX_VALUE
+=> 9223372036854775807
+return Long.parseLong("5") + Long.MIN_VALUE
+=> -9223372036854775803
+return Double.parseDouble("1e3") + Double.parseDouble(" 2.5 ")
+=> 1002.5
+return Double.parseDouble("x")
+=> runtime error at 13 in 0..30, number_format_exception: For input string: "x"
+return Double.MAX_VALUE
+=> 1.7976931348623157E308
+return Double.MIN_VALUE
+=> 4.9E-324
+return Float.MAX_VALUE
+=> 3.4028235E38
+return Double.NaN
+=> NaN
+return Double.compare(1.0, 2.0)
+=> -1
+return Double.isNaN(0.0/0.0)
+=> true
+return Integer.compare(3, 2)
+=> 1
+return Integer.bitCount(255)
+=> 8
+return Integer.valueOf(5)
+=> 5
+return Integer.valueOf("5")
+=> compile error at 23 in 0..27, class_cast_exception: Cannot cast from [java.lang.String] to [int].
+return Character.isDigit((char)'5') + "" + Character.isLetter((char)'x')
+=> truetrue
+return Character.toUpperCase((char)'x')
+=> X
+return Character.getNumericValue((char)'7')
+=> 7
+return Boolean.parseBoolean("TRUE")
+=> true
+return Math.max(1, 2)
+=> 2.0
+return Math.pow(2, 10)
+=> 1024.0
+return Math.round(2.5) + Math.round(-2.5)
+=> 1
+return Math.sqrt(2) + " " + Math.abs(-3) + " " + Math.floor(2.7)
+=> 1.4142135623730951 3.0 2.0
+return Math.log10(1000)
+=> 3.0
+return Math.PI
+=> 3.141592653589793
+return Math.cbrt(27) + Math.hypot(3, 4)
+=> 8.0
+return Math.rint(2.5) + Math.signum(-3.0)
+=> 1.0
+return Objects.hash(new Object[]{1, 2}) + " " + Objects.equals(null, null)
+=> 994 true
+List x = new ArrayList(); x.add(3); x.add(1); x.add(2); Collections.sort(x); return x
+=> [1, 2, 3]
+List x = [3, 1, 2]; x.sort((a, b) -> b - a); return x
+=> [3, 2, 1]
+List x = [3, 1, 2]; x.sort(Comparator.reverseOrder()); return x
+=> [3, 2, 1]
+List x = [3, 1, 2]; x.sort(null); return x
+=> [1, 2, 3]
+List x = [3, 1, 2]; x.remove(0); x.add(0, 9); x.set(1, 8); return x
+=> [9, 8, 2]
+List x = [3, 1, 2]; return x.indexOf(1) + x.size() + (x.contains(2) ? 100 : 0)
+=> 104
+List x = [3, 1, 2]; return x.get(7)
+=> runtime error at 28 in 20..35, index_out_of_bounds_exception: Index 7 out of bounds for length 3
+List x = [3, 1, 2]; return x.subList(1, 3)
+=> [1, 2]
+List x = [3, 1, 2]; x.removeIf(v -> v > 1); return x
+=> [1]
+List x = [3, 1, 2]; return x.stream().filter(v -> v > 1).map(v -> v * 2).collect(Collectors.toList())
+=> [6, 4]
+return params.list.stream().mapToInt(v -> v).sum()
+=> 6
+return params.list.stream().mapToInt(Integer::intValue).average()
+=> OptionalDouble[2.0]
+return params.list.stream().map(v -> v.toString()).collect(Collectors.joining(",", "<", ">"))
+=> <1,2,3>
+return IntStream.range(0, 5).boxed().collect(Collectors.toList())
+=> [0, 1, 2, 3, 4]
+return params.list.stream().collect(Collectors.groupingBy(v -> v % 2))
+=> {0=[2], 1=[1, 3]}
+return params.list.stream().collect(Collectors.partitioningBy(v -> v > 1))
+=> {false=[1], true=[2, 3]}
+return params.list.stream().collect(Collectors.toMap(v -> v, v -> v * v))
+=> {1=1, 2=4, 3=9}
+return params.list.stream().max(Comparator.naturalOrder())
+=> Optional[3]
+return params.list.stream().reduce(0, (a, b) -> a + b)
+=> 6
+return params.list.stream().reduce((a, b) -> a + b)
+=> Optional[6]
+return params.list.stream().anyMatch(v -> v == 2)
+=> true
+return params.list.stream().collect(Collectors.counting())
+=> 3
+return params.list.stream().collect(Collectors.averagingInt(v -> v))
+=> 2.0
+return params.list.stream().collect(Collectors.summingDouble(v -> v))
+=> 6.0
+return ["b", "a"].stream().sorted().findFirst().get()
+=> a
+Optional o = Optional.empty(); return o.get()
+=> runtime error at 39 in 31..45, no_such_element_exception: No value present
+return Optional.ofNullable(null).orElse(5)
+=> 5
+Map m = new HashMap(); m.put("b", 1); m.put("a", 2); return m
+=> {a=2, b=1}
+Map m = ["a": 1]; m.merge("a", 5, (x, y) -> x + y); m.computeIfAbsent("c", k -> k + "!"); return m
+=> {a=6, c=c!}
+Map m = ["a": 1]; m.computeIfPresent("a", (k, v) -> null); return m.size()
+=> 0
+Map m = ["a": 1, "b": 2]; int s = 0; for (e in m.entrySet()) { s += e.getValue() } return s
+=> 3
+Map m = ["a": 1, "b": 2]; String s = ""; for (k in m.keySet()) { s += k } return s + m.values()
+=> ab[1, 2]
+Map m = ["a": 1, "b": 2]; m.entrySet().removeIf(e -> e.value > 1); return m
+=> {a=1}
+Map m = ["a": 1, "b": 2]; m.replaceAll((k, v) -> v * 10); return m
+=> {a=10, b=20}
+Map m = ["a": 1]; return m.getOrDefault("z", 7) + "" + m.containsKey("a") + m.containsValue(3)
+=> 7truefalse
+Map m = new TreeMap(); m.put("c", 1); m.put("a", 2); m.put("b", 3); return m.toString() + m.firstKey() + m.headMap("b") + m.floorKey("bb")
+=> compile error at 91 in 66..116, illegal_argument_exception: member method [java.util.Map, firstKey/0] not found
+Map m = new LinkedHashMap(); m.put("z", 1); m.put("a", 2); m.remove("z"); m.put("z", 3); return m
+=> {a=2, z=3}
+Set s = new HashSet(); s.add("x"); s.add("x"); s.add("b"); return s
+=> [b, x]
+Set s = new TreeSet(); s.add(5); s.add(1); return s.first() + "" + s.last() + s
+=> compile error at 51 in 26..76, illegal_argument_exception: member method [java.util.Set, first/0] not found
+Set s = new HashSet([1, 2, 3]); s.retainAll([2, 3, 4]); return s
+=> [2, 3]
+Deque d = new ArrayDeque(); d.push(1); d.addLast(2); d.offerFirst(0); return d.pollLast() + "" + d.peekFirst() + d
+=> 20[0, 1]
+Deque d = new ArrayDeque(); return d.pop()
+=> runtime error at 36 in 28..42, no_such_element_exception
+Iterator i = [1, 2, 3].iterator(); int s = 0; while (i.hasNext()) { s += i.next() } return s
+=> 6
+List l = [1, 2, 3]; Iterator i = l.iterator(); i.next(); i.remove(); return l
+=> [2, 3]
+List l = [1, 2, 3]; for (x in l) { l.add(5) } return l
+=> runtime error at 9 in 5..20, concurrent_modification_exception
+return ["a": ["b": [1, 2]]].getByPath("a.b.1")
+=> 2
+return ["a": ["b": [1, 2]]].getByPath("a.c.1")
+=> runtime error at 27 in 0..46, illegal_argument_exception: Container does not have [c], for non-terminal index [1] in path [a.c.1]
+return ["a": 1].getByPath("x")
+=> runtime error at 15 in 0..30, illegal_argument_exception: Could not find value at path [x]
+return ["a": 1].getByPath("x", 5)
+=> 5
+return ["a": 1].getByPath("a.b")
+=> runtime error at 15 in 0..32, illegal_argument_exception: Non-container [java.lang.Integer] at [b], index [1] in path [a.b]
+return [1, 2, 3].sum() + [1, 2].sum(v -> v * 2)
+=> 12.0
+return [1, 2, 3].join("-")
+=> 1-2-3
+return [1, 2, 3].any(v -> v > 2) && [1, 2].every(v -> v > 0)
+=> true
+return [1, 2, 3].groupBy(v -> v % 2 == 0 ? "even" : "odd")
+=> {odd=[1, 3], even=[2]}
+return [1, 2, 3].collect(v -> v + 1)
+=> [2, 3, 4]
+return [1, 2, 3].find(v -> v > 1)
+=> 2
+return [1, 2, 3].findAll(v -> v > 1)
+=> [2, 3]
+return [1, 2, 3].split(v -> v > 1)
+=> [[2, 3], [1]]
+return ["a": 1, "b": 2].findAll((k, v) -> v > 1)
+=> {b=2}
+return ["a": 1, "b": 2].collect((k, v) -> k + v)
+=> [a1, b2]
+return ["a": 1, "b": 2].groupBy((k, v) -> v % 2)
+=> {1={a=1}, 0={b=2}}
+return ["a": 1, "b": 2].count((k, v) -> v > 0)
+=> 2
+Matcher m = /(a)(b)?/.matcher("xaby"); m.find(); return m.group(1) + m.start() + m.end() + m.groupCount()
+=> a132
+Matcher m = /a/.matcher("xaby"); return m.group()
+=> runtime error at 41 in 33..49, illegal_state_exception: No match found
+return /[aeiou]/.matcher("hello world").replaceAll("*")
+=> h*ll* w*rld
+return /(l+)/.matcher("hello").replaceAll("<$1>")
+=> he<ll>o
+return "foobar" ==~ /foo.*/
+=> true
+return "foobar" =~ /oba/
+=> true
+return Arrays.asList(/,/.split("a,b,,c,,"))
+=> [a, b, , c]
+def x = "a"; return x.foo
+=> runtime error at 21 in 13..25, illegal_argument_exception: dynamic getter [java.lang.String, foo] not found
+def x = 5; return x.intValue() + x.doubleValue()
+=> 10.0
+int[] a = new int[3]; a[1] = 5; return a[1] + a.length
+=> 8
+int[] a = new int[]{1, 2, 3}; int s = 0; for (int v : a) s += v; return s
+=> 6
+int[] a = new int[2]; return a[2]
+=> runtime error at 30 in 22..33, array_index_out_of_bounds_exception: Index 2 out of bounds for length 2
+int[][] a = new int[2][3]; a[1][2] = 7; return a[1][2] + a.length
+=> 9
+int f(int x) { return x * 2 } return f(5)
+=> 10
+int fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2) } return fib(15)
+=> 610
+def f(def x) { x = x + 1; return x } return f("a") + f(1)
+=> a12
+int i = 0; while (true) { i++; if (i > 10) break } return i
+=> compile error at 49 in 24..59, illegal_argument_exception: unexpected token ['}'] was expecting one of [{<EOF>, ';'}].
+int i = 0; do { i += 2 } while (i < 7); return i
+=> 8
+while (true) {}
+=> compile error at 0 in 0..15, illegal_argument_exception: no paths escape from while loop
+for (int i = 0; i < 10; ++i) { if (i == 5) return i }
+=> compile error at 52 in 27..53, illegal_argument_exception: unexpected token ['}'] was expecting one of [{<EOF>, ';'}].
+try { return 1 / params.map.x - params.n } catch (Exception e) { return e.getMessage() }
+=> Cannot invoke "Object.getClass()" because "right" is null
+try { throw new IllegalArgumentException("no") } catch (IllegalArgumentException e) { return e.getMessage() }
+=> no
+try { Integer.parseInt("q") } catch (NumberFormatException e) { return e.toString() }
+=> java.lang.NumberFormatException: For input string: "q"
+throw new Exception("bad")
+=> runtime error at 6 in 0..26, exception: bad
+throw new IllegalStateException()
+=> runtime error at 6 in 0..33, illegal_state_exception
+int x = 5; x += 2.7; return x
+=> 7
+byte b = (byte)200; return b
+=> -56
+short s = (short)70000; return s
+=> 4464
+char c = (char)65; return c
+=> A
+char c = (char)65; c++; return c
+=> B
+return (char)65 + 1
+=> 66
+long l = 5; l <<= 3; return l
+=> 40
+return 7 / 2 + 7 % 3
+=> 4
+return 7 / 2.0
+=> 3.5
+return 1 / 0
+=> compile error at 7 in 0..12, arithmetic_exception: / by zero
+return params.a / 0
+=> runtime error at 13 in 0..19, arithmetic_exception: / by zero
+return 5 & 3 | 8 ^ 2
+=> 11
+return -8 >> 1
+=> -4
+return -8 >>> 28
+=> 15
+return 1L << 40
+=> 1099511627776
+return 5 == 5.0
+=> true
+return "a" == "a"
+=> true
+return params.s == "text" && params.a === 3
+=> true
+return params.a instanceof Integer
+=> true
+return params.a instanceof Number && params.list instanceof List
+=> true
+return params.n == null
+=> true
+return params.n?.foo
+=> null
+return params.n ?: "x"
+=> x
+return params.map?.y
+=> z
+return params.map.y + params["map"]["x"]
+=> z1
+return params.zzz
+=> null
+return params.list[1] + params.list.length
+=> 5
+return params.list.0
+=> 1
+def l = [1, 2]; l[0] += 5; l[-1] = 9; return l
+=> [6, 9]
+def m = [:]; m.a = 5; m.a++; m["b"] = m.a; return m
+=> {a=6, b=6}
+return []
+=> []
+return [:]
+=> {}
+return ["a", 1, 2.5, null, true, 5L, 1.5f]
+=> [a, 1, 2.5, null, true, 5, 1.5]
+return 1.0f
+=> 1.0
+return 1e10
+=> 1.0E10
+return 1.0E-5
+=> 1.0E-5
+return 100.0
+=> 100.0
+return 123456789.0
+=> 1.23456789E8
+return 0.1 + 0.2
+=> 0.30000000000000004
+return 0.1f + 0.2f
+=> 0.3
+return 1_000
+=> compile error at 8 in 0..12, illegal_argument_exception: unexpected token ['_000'] was expecting one of [{<EOF>, ';'}].
+return 'it\'s'
+=> it's
+return "a\\b"
+=> a\b
+return "\q"
+=> compile error at 7 in 0..11, illegal_argument_exception: unexpected character ["\q]. The only valid escape sequences in strings starting with ["] are [\\] and [\"].
+return $x
+=> compile error at 7 in 0..9, illegal_argument_exception: unexpected character [$].
+return x
+=> compile error at 7 in 0..8, illegal_argument_exception: cannot resolve symbol [x]
+int x = 1; int x = 2
+=> compile error at 15 in 0..20, illegal_argument_exception: variable [x] is already defined
+return
+=> compile error at 0 in 0..6, class_cast_exception: cannot cast from [def] to [void]
+int x
+=> null
+foo()
+=> compile error at 0 in 0..5, illegal_argument_exception: Unknown call [foo] with [[]] arguments.
+return "abc".foo()
+=> compile error at 12 in 0..18, illegal_argument_exception: member method [java.lang.String, foo/0] not found
+return Math.foo(1)
+=> compile error at 11 in 0..18, illegal_argument_exception: static method [java.lang.Math, foo/1] not found
+return new Foo()
+=> compile error at 7 in 0..16, illegal_argument_exception: Not a type [Foo].
+x = 5
+=> compile error at 0 in 0..5, illegal_argument_exception: cannot resolve symbol [x]
+int x; return x
+=> 0
+5
+=> 5
+"a"
+=> a
+params.a
+=> 3
+params.a; return 1
+=> compile error at 6 in 0..18, illegal_argument_exception: not a statement: result of dot operator [.] not used
+return 1; return 2
+=> compile error at 0 in 0..18, illegal_argument_exception: invalid block: unreachable statement
+if (true) { return 1 } else { return 2 }
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous if block
+if (params.a > 2) return "big"; return "small"
+=> big
+if (params.a) return 1
+=> runtime error at 10 in 0..14, class_cast_exception: cannot cast def [int] to boolean
+return !params.t
+=> false
+return -params.b
+=> -2.5
+return +params.a
+=> 3
+return ~params.a
+=> -4
+return ~2.5
+=> compile error at 7 in 0..11, class_cast_exception: cannot apply the bitwise not operator [~] to the type [double]
+return !5
+=> compile error at 8 in 0..9, class_cast_exception: Cannot cast from [int] to [boolean].
+return "a" + 1 + 2
+=> a12
+return 1 + 2 + "a"
+=> 3a
+return "a" * 2
+=> compile error at 7 in 0..14, class_cast_exception: Cannot cast from [java.lang.String] to [int].
+return true + 1
+=> compile error at 7 in 0..15, class_cast_exception: Cannot cast from [boolean] to [int].
+return null + "a"
+=> nulla
+return params.t ? 1 : "b"
+=> 1
+return params.a > 2 ? 1 : 2.5
+=> 1
+boolean b = params.a; return b
+=> runtime error at 18 in 8..22, class_cast_exception: cannot cast def [int] to boolean
+List x = params.s; return x
+=> runtime error at 15 in 5..19, class_cast_exception: class java.lang.String cannot be cast to class java.util.List (java.lang.String and java.util.List are in module java.base of loader 'bootstrap')
+String x = params.a; return x
+=> runtime error at 17 in 7..21, class_cast_exception: cannot implicitly cast def [int] to java.lang.String
+String x = (String)params.a; return x
+=> runtime error at 25 in 7..29, class_cast_exception: cannot explicitly cast def [int] to java.lang.String
+int x = (int)params.b; return x
+=> 2
+int x = 2.5
+=> compile error at 8 in 0..11, class_cast_exception: Cannot cast from [double] to [int].
+long x = 5; int y = x
+=> compile error at 20 in 0..21, class_cast_exception: Cannot cast from [long] to [int].
+Object o = 5; return o
+=> compile error at 11 in 0..22, class_cast_exception: Cannot cast from [int] to [java.lang.Object].
+Object o = 5; int x = o
+=> compile error at 11 in 0..23, class_cast_exception: Cannot cast from [int] to [java.lang.Object].
+def d = 5; long x = d; return x
+=> 5
+Function f = x -> x + 1; return f.apply(5)
+=> compile error at 15 in 0..40, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+Supplier s = () -> 5; return s.get()
+=> compile error at 14 in 0..36, illegal_argument_exception: invalid sequence of tokens near [')'].
+Function f = Integer::toString; return f.apply(5)
+=> compile error at 20 in 0..45, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+Function f = String::length; return f.apply("abc")
+=> compile error at 19 in 0..44, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+Function f = Math::sqrt; return f.apply(9.0)
+=> compile error at 17 in 0..42, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+Supplier s = ArrayList::new; return s.get()
+=> compile error at 22 in 0..43, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+int k = 5; Function f = x -> x + k; return f.apply(1)
+=> compile error at 26 in 1..51, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+int k = 5; k = 6; Function f = x -> x + k; return f.apply(1)
+=> compile error at 33 in 8..58, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+Predicate p = x -> x > 3; return p.test(5) && p.negate().test(1)
+=> compile error at 16 in 0..41, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+BiFunction f = (a, b) -> a * b; return f.apply(3, 4)
+=> compile error at 17 in 0..42, illegal_argument_exception: invalid sequence of tokens near [','].
+def f = x -> x; return f
+=> compile error at 10 in 0..24, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+[1, 2].forEach(x -> x.foo()); return 1
+=> runtime error at 21 in 15..30, illegal_argument_exception: dynamic method [java.lang.Integer, foo/0] not found
+return ["b", "a"].stream().sorted(Comparator.comparing(x -> x)).collect(Collectors.toList())
+=> [a, b]
+return ["bb", "a"].stream().sorted(Comparator.comparingInt(String::length)).collect(Collectors.toList())
+=> [a, bb]
+return Collections.max([1, 5, 2]) + Collections.min([4, 3])
+=> 8
+return Collections.unmodifiableList([1]).add(2)
+=> runtime error at 45 in 0..47, unsupported_operation_exception
+return Collections.emptyList()
+=> []
+return params.put("x", 1)
+=> runtime error at 23 in 0..25, unsupported_operation_exception
+params.x = 1; return 1
+=> runtime error at 6 in 0..14, unsupported_operation_exception
+params.list.add(4); return params.list
+=> [1, 2, 3, 4]
+return Collections.nCopies(3, "a")
+=> [a, a, a]
+List l = [1, 2, 3, 4]; Collections.reverse(l); Collections.swap(l, 0, 1); Collections.rotate(l, 1); return l
+=> [1, 3, 4, 2]
+return Arrays.asList(new Object[]{1, 2}).toString()
+=> [1, 2]
+return new Object().equals(null)
+=> compile error at 7 in 0..32, illegal_argument_exception: constructor [java.lang.Object, <init>/0] not found
+return [1, 2] == [1, 2]
+=> true
+return [1, 2].equals([1, 2]) && ["a": 1].equals(["a": 1])
+=> true
+return [1, 2].hashCode() + ["a": 1].hashCode()
+=> 1090
+return 2.5.hashCode()
+=> 1074003968
+return (2.5).hashCode()
+=> 1074003968
+return true.hashCode()
+=> 1231
+return 5L.hashCode()
+=> 5
+return 017
+=> 15
+return 1 + 017
+=> 16
+return 010 + 1
+=> 9
+return -017
+=> -15
+return 1 / (1 - 1)
+=> compile error at 7 in 0..18, arithmetic_exception: / by zero
+return 5 % 0
+=> compile error at 7 in 0..12, arithmetic_exception: / by zero
+return 5L / 0
+=> compile error at 7 in 0..13, arithmetic_exception: / by zero
+return 5.0 / 0
+=> Infinity
+return -(1/0)
+=> compile error at 9 in 0..13, arithmetic_exception: / by zero
+if (true) return 1; else return 2
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous if block
+if (true) {return 1} return 2
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous if block
+return 1}
+=> compile error at 8 in 0..9, illegal_argument_exception: unexpected token ['}'] was expecting one of [{<EOF>, ';'}].
+int x = params.t; return x
+=> runtime error at 14 in 4..18, class_cast_exception: cannot implicitly cast def [boolean] to int
+int x = params.s.length(); return x
+=> 4
+boolean b = params.list.get(0); return b
+=> runtime error at 23 in 8..32, class_cast_exception: Cannot cast java.lang.Integer to java.lang.Boolean
+def l = params.list; List x = l.get(0); return x
+=> runtime error at 31 in 26..40, class_cast_exception: Cannot cast java.lang.Integer to java.util.List
+def l = params.list; boolean x = l.get(0); return x
+=> runtime error at 34 in 29..43, class_cast_exception: Cannot cast java.lang.Integer to java.lang.Boolean
+def l = params.list; String x = l.get(0); return x
+=> runtime error at 33 in 28..42, class_cast_exception: Cannot cast java.lang.Integer to java.lang.String
+def l = params; int x = l.b; return x
+=> runtime error at 25 in 20..29, class_cast_exception: Cannot cast java.lang.Double to java.lang.Integer
+def[] a = new String[]{"a"}; return a
+=> compile error at 10 in 0..35, class_cast_exception: Cannot cast from [java.lang.String[]] to [def[]].
+Object[] a = new String[]{"a"}; return a.length
+=> 1
+Object[] a = new def[]{"a"}; return a.length
+=> 1
+def x = 1; return x / 0
+=> runtime error at 18 in 11..23, arithmetic_exception: / by zero
+return Collections.sort([1, "a"])
+=> compile error at 18 in 0..33, class_cast_exception: Cannot cast from [void] to [def].
+return Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[]{-1, -2, -3, -4})
+=> __79_A
+return Base64.getUrlEncoder().encodeToString(new byte[]{-1, -2, -3, -4})
+=> __79_A==
+return Base64.getUrlDecoder().decode("__79_A==").length
+=> 4
+return Base64.getDecoder().decode("*")
+=> runtime error at 26 in 0..38, illegal_argument_exception: Input byte[] should at least have 2 bytes for base64 bytes
+return Base64.getEncoder().withoutPadding().encodeToString(new byte[]{1})
+=> AQ
+Number n = Integer.valueOf(300); return n.byteValue() + " " + n.shortValue() + " " + n.longValue() + " " + n.floatValue()
+=> 44 300 300 300.0
+Number n = Double.valueOf(-3.99); return n.byteValue() + " " + n.shortValue() + " " + n.longValue() + " " + n.intValue() + " " + n.floatValue()
+=> -3 -3 -3 -3 -3.99
+return Byte.parseByte("12") + Byte.parseByte("7f", 16) + " " + Byte.toUnsignedInt((byte)-1) + " " + Byte.toUnsignedLong((byte)-2)
+=> 139 255 254
+return Byte.parseByte("200")
+=> runtime error at 11 in 0..28, number_format_exception: Value out of range. Value:"200" Radix:10
+return Byte.parseByte("x")
+=> runtime error at 11 in 0..26, number_format_exception: For input string: "x"
+return Short.parseShort("-12") + Short.parseShort("7f", 16) + " " + Short.toUnsignedInt((short)-1) + " " + Short.toUnsignedLong((short)-2)
+=> 115 65535 65534
+return Short.parseShort("40000")
+=> runtime error at 12 in 0..32, number_format_exception: Value out of range. Value:"40000" Radix:10
+return Float.floatToIntBits(1.5f) + " " + Float.floatToRawIntBits(-0.0f) + " " + Float.intBitsToFloat(1078530011)
+=> 1069547520 -2147483648 3.1415927
+return Float.isFinite(1f) + " " + Float.isInfinite(1f/0f) + " " + Float.parseFloat("1.25e3")
+=> true true 1250.0
+def f = 1f/0f; return f.isInfinite() + " " + f.isNaN()
+=> true false
+return Double.doubleToLongBits(1.5) + " " + Double.doubleToRawLongBits(-0.0) + " " + Double.longBitsToDouble(4614253070214989087L)
+=> 4609434218613702656 -9223372036854775808 3.14
+return Double.isFinite(1.0) + " " + Double.isInfinite(-1.0/0.0) + " " + Double.isFinite(0.0/0.0)
+=> true true false
+def d = 1.0/0; return d.isInfinite() + " " + d.isNaN()
+=> true false
+Character c = Character.valueOf((char)65); return c.charValue()
+=> A
+return Character.charCount(65) + Character.charCount(128512) + " " + Character.digit(102, 16) + " " + Character.digit(120, 10) + " " + Character.forDigit(11, 16)
+=> 3 15 -1 b
+return [48, 65, 97, 32, 9, 10, 160, 233, 8232, 1632, 8544, 95].stream().map(c -> Character.isAlphabetic(c)).collect(Collectors.toList())
+=> [false, true, true, false, false, false, false, true, false, false, true, false]
+return [48, 65, 97, 32, 9, 10, 160, 233, 8232, 1632, 8544, 95, 888].stream().map(c -> Character.isDefined(c)).collect(Collectors.toList())
+=> [true, true, true, true, true, true, true, true, true, true, true, true, false]
+return [48, 65, 97, 32, 9, 10, 160, 233, 8232, 1632, 8544, 95, 127].stream().map(c -> Character.isISOControl(c)).collect(Collectors.toList())
+=> [false, false, false, false, true, true, false, false, false, false, false, false, true]
+return [48, 65, 97, 32, 9, 10, 160, 233, 8232, 1632, 8544, 95].stream().map(c -> Character.isLetterOrDigit(c)).collect(Collectors.toList())
+=> [true, true, true, false, false, false, false, true, false, true, false, false]
+return [48, 65, 97, 32, 9, 10, 160, 233, 8232, 1632, 8544, 95, 170].stream().map(c -> Character.isLowerCase(c)).collect(Collectors.toList())
+=> [false, false, true, false, false, false, false, true, false, false, false, false, true]
+return [48, 65, 97, 32, 9, 10, 160, 233, 8232, 1632, 8544, 95, 201].stream().map(c -> Character.isUpperCase(c)).collect(Collectors.toList())
+=> [false, true, false, false, false, false, false, false, false, false, true, false, true]
+return [48, 65, 97, 32, 9, 10, 160, 233, 8232, 1632, 8544, 95, 12288].stream().map(c -> Character.isSpaceChar(c)).collect(Collectors.toList())
+=> [false, false, false, true, false, false, true, false, true, false, false, false, true]
+return [48, 65, 97, 32, 9, 10, 160, 233, 8232, 1632, 8544, 95, 12288, 28].stream().map(c -> Character.isWhitespace(c)).collect(Collectors.toList())
+=> [false, false, false, true, true, true, false, false, true, false, false, false, true, true]
+return [48, 65, 97, 32, 1632, 8544, 178].stream().map(c -> Character.isDigit(c)).collect(Collectors.toList())
+=> [true, false, false, false, true, false, false]
+return [48, 65, 97, 32, 1632, 8544, 170, 20013].stream().map(c -> Character.isLetter(c)).collect(Collectors.toList())
+=> [false, true, true, false, false, false, true, true]
+return Character.toChars(128512).length + " " + Character.toChars(65)[0]
+=> 2 A
+return Boolean.logicalAnd(true, false) + " " + Boolean.logicalOr(true, false) + " " + Boolean.logicalXor(true, true)
+=> false true false
+Boolean b = Boolean.valueOf("TRUE"); return b.booleanValue()
+=> compile error at 28 in 3..53, class_cast_exception: Cannot cast from [java.lang.String] to [boolean].
+return [1, 2, 4].stream().collect(Collectors.averagingDouble(x -> x * 1.5)) + " " + [1, 2, 4].stream().collect(Collectors.averagingLong(x -> (long)x)) + " " + [1, 2].stream().collect(Collectors.averagingInt(x -> x))
+=> 3.5 2.3333333333333335 1.5
+return [3, 1, 2].stream().collect(Collectors.minBy(Comparator.naturalOrder())) + " " + [3, 1, 2].stream().collect(Collectors.maxBy(Comparator.naturalOrder()))
+=> Optional[1] Optional[3]
+return [3, 1, 2].stream().collect(Collectors.summingInt(x -> x)) + " " + [3, 1, 2].stream().collect(Collectors.summingLong(x -> 5000000000L)) + " " + [3, 1].stream().collect(Collectors.summingDouble(x -> 0.1))
+=> 6 15000000000 0.2
+return [3, 1, 2].stream().collect(Collectors.reducing(0, (a, b) -> a + b)) + " " + [3, 1, 2].stream().collect(Collectors.reducing((a, b) -> a * b)) + " " + [3, 1, 2].stream().collect(Collectors.reducing(1, x -> x * 2, (a, b) -> a + b))
+=> 6 Optional[6] 13
+try { throw new IllegalArgumentException("no") } catch (Exception e) { return e.getLocalizedMessage() + e }
+=> nojava.lang.IllegalArgumentException: no
+throw new ArithmeticException()
+=> runtime error at 6 in 0..31, arithmetic_exception
+throw new ArithmeticException("sum")
+=> runtime error at 6 in 0..36, arithmetic_exception: sum
+throw new IllegalArgumentException()
+=> runtime error at 6 in 0..36, illegal_argument_exception
+throw new IllegalArgumentException("a")
+=> runtime error at 6 in 0..39, illegal_argument_exception: a
+throw new IllegalStateException("a")
+=> runtime error at 6 in 0..36, illegal_state_exception: a
+throw new IndexOutOfBoundsException("a")
+=> runtime error at 6 in 0..40, index_out_of_bounds_exception: a
+throw new NullPointerException("a")
+=> runtime error at 6 in 0..35, null_pointer_exception: a
+throw new NumberFormatException("a")
+=> runtime error at 6 in 0..36, number_format_exception: a
+throw new RuntimeException("a")
+=> runtime error at 6 in 0..31, runtime_exception: a
+throw new RuntimeException()
+=> runtime error at 6 in 0..28, runtime_exception
+throw new UnsupportedOperationException("a")
+=> runtime error at 6 in 0..44, unsupported_operation_exception: a
+throw new ClassCastException("a")
+=> runtime error at 6 in 0..33, class_cast_exception: a
+throw new ConcurrentModificationException("a")
+=> runtime error at 6 in 0..46, concurrent_modification_exception: a
+throw new EmptyStackException()
+=> runtime error at 6 in 0..31, empty_stack_exception
+throw new NoSuchElementException("a")
+=> runtime error at 6 in 0..37, no_such_element_exception: a
+throw new InputMismatchException("a")
+=> runtime error at 6 in 0..37, input_mismatch_exception: a
+throw new StringIndexOutOfBoundsException("a")
+=> runtime error at 6 in 0..46, string_index_out_of_bounds_exception: a
+throw new StringIndexOutOfBoundsException(3)
+=> compile error at 42 in 17..44, class_cast_exception: Cannot cast from [int] to [java.lang.String].
+throw new ArrayIndexOutOfBoundsException("a")
+=> runtime error at 6 in 0..45, array_index_out_of_bounds_exception: a
+throw new NegativeArraySizeException("a")
+=> runtime error at 6 in 0..41, negative_array_size_exception: a
+throw new ArrayStoreException("a")
+=> runtime error at 6 in 0..34, array_store_exception: a
+throw new SecurityException("a")
+=> runtime error at 6 in 0..32, security_exception: a
+throw new Error("a")
+=> compile error at 6 in 0..20, illegal_argument_exception: Not a type [Error].
+UnaryOperator f = UnaryOperator.identity(); return f.apply(5)
+=> 5
+return BinaryOperator.minBy(Comparator.naturalOrder()).apply(3, 2) + " " + BinaryOperator.maxBy(Comparator.naturalOrder()).apply(3, 2)
+=> 2 3
+return Function.identity().andThen(x -> x + 1).compose(x -> x * 10).apply(3)
+=> 31
+return Predicate.isEqual(3).and(x -> x > 2).or(x -> x == 0).test(3) + " " + Predicate.isEqual(3).negate().test(3)
+=> true false
+def l = [3, 1, 2]; l.sort(Comparator.comparingDouble(x -> -x)); return l
+=> [3, 2, 1]
+def l = [3, 1, 2]; l.sort(Comparator.comparingLong(x -> (long)x)); return l
+=> [1, 2, 3]
+def l = [3, 1, 2]; l.sort(Comparator.comparingInt(x -> x)); return l
+=> [1, 2, 3]
+def l = [3, null, 2]; l.sort(Comparator.nullsFirst(Comparator.naturalOrder())); return l
+=> [null, 2, 3]
+def l = [3, null, 2]; l.sort(Comparator.nullsLast(Comparator.reverseOrder())); return l
+=> [3, 2, null]
+def l = ["bb", "a", "cc", "d"]; l.sort(Comparator.comparing(x -> x.length()).thenComparing(Comparator.reverseOrder())); return l
+=> [d, a, cc, bb]
+def l = ["bb", "a", "cc", "d"]; l.sort(Comparator.comparingInt(String::length).reversed().thenComparingInt(x -> x.hashCode())); return l
+=> [bb, cc, a, d]
+def l = ["bb", "a", "cc", "d"]; l.sort(Comparator.comparingInt(String::length).thenComparingDouble(x -> -x.hashCode())); return l
+=> [d, a, cc, bb]
+def l = ["bb", "a", "cc", "d"]; l.sort(Comparator.comparingInt(String::length).thenComparingLong(x -> -x.hashCode())); return l
+=> [d, a, cc, bb]
+return Integer.compareUnsigned(-1, 1) + " " + Integer.divideUnsigned(-1, 2) + " " + Integer.remainderUnsigned(-1, 7)
+=> 1 2147483647 3
+return Integer.highestOneBit(100) + " " + Integer.lowestOneBit(100) + " " + Integer.numberOfLeadingZeros(100) + " " + Integer.numberOfTrailingZeros(100) + " " + Integer.highestOneBit(0) + " " + Integer.numberOfTrailingZeros(0)
+=> 64 4 25 2 0 32
+return Integer.parseUnsignedInt("4294967295") + " " + Integer.parseUnsignedInt("ff", 16)
+=> -1 255
+return Integer.parseUnsignedInt("4294967296")
+=> runtime error at 14 in 0..45, number_format_exception: String value 4294967296 exceeds range of unsigned int.
+return Integer.parseUnsignedInt("-1")
+=> runtime error at 14 in 0..37, number_format_exception: Illegal leading minus sign on unsigned string -1.
+return Integer.reverseBytes(1) + " " + Integer.rotateLeft(1, 33) + " " + Integer.rotateRight(1, 1) + " " + Integer.reverse(1) + " " + Integer.bitCount(255) + " " + Integer.signum(-5)
+=> 16777216 2 -2147483648 -2147483648 8 -1
+return Integer.toOctalString(-8) + " " + Integer.toUnsignedLong(-1) + " " + Integer.toUnsignedString(-1) + " " + Integer.toUnsignedString(-1, 36)
+=> 37777777770 4294967295 4294967295 1z141z3
+return Long.compareUnsigned(-1L, 1L) + " " + Long.divideUnsigned(-1L, 2L) + " " + Long.remainderUnsigned(-1L, 7L)
+=> 1 9223372036854775807 1
+return Long.highestOneBit(100L) + " " + Long.lowestOneBit(100L) + " " + Long.numberOfLeadingZeros(100L) + " " + Long.numberOfTrailingZeros(100L)
+=> 64 4 57 2
+return Long.parseUnsignedLong("18446744073709551615") + " " + Long.parseUnsignedLong("ff", 16)
+=> -1 255
+return Long.parseUnsignedLong("18446744073709551616")
+=> runtime error at 11 in 0..53, number_format_exception: String value 18446744073709551616 exceeds range of unsigned long.
+return Long.reverseBytes(1L) + " " + Long.rotateLeft(1L, 65) + " " + Long.rotateRight(1L, 1) + " " + Long.reverse(1L) + " " + Long.bitCount(255L) + " " + Long.signum(-5L)
+=> 72057594037927936 2 -9223372036854775808 -9223372036854775808 8 -1
+return Long.toOctalString(-8L) + " " + Long.toUnsignedString(-1L) + " " + Long.toUnsignedString(-1L, 36)
+=> 1777777777777777777770 18446744073709551615 3w5e11264sgsf
+def s = []; [1, 2, 3].iterator().forEachRemaining(x -> s.add(x * 2)); return s
+=> [2, 4, 6]
+def s = [:]; [5, 6].eachWithIndex((x, i) -> s[x] = i); return s
+=> {5=0, 6=1}
+return [1, 2, 3].asCollection() + "" + [1, 2, 3].findResults(x -> x > 1 ? x * 2 : null) + [1, 2].findResult(x -> x > 1 ? "f" : null) + [1, 2].findResult("none", x -> null)
+=> [1, 2, 3][4, 6]fnone
+def l = [1, 2, 3]; l.clear(); return l
+=> []
+return [1, 2, 3].containsAll([1, 3]) + " " + [1, 2].containsAll([4])
+=> true false
+def l = [1, 2, 3, 2]; def r = l.removeAll([2]); return r + " " + l + l.removeAll([9])
+=> true [1, 3]false
+def l = [1, 2, 3, 2]; def r = l.retainAll([2]); return r + " " + l + l.retainAll([2])
+=> true [2, 2]false
+return [1, 2].toArray().length + " " + [1, 2].toArray(new def[0]).length + " " + Arrays.toString([1, 2].toArray(new def[4]))
+=> compile error at 87 in 62..112, illegal_argument_exception: static method [java.util.Arrays, toString/1] not found
+def s = []; [1, 2].forEach(x -> s.add(x)); return s
+=> [1, 2]
+ArrayList l = new ArrayList([1, 2]); l.trimToSize(); return l.clone()
+=> [1, 2]
+Queue q = new LinkedList(); q.offer(1); q.offer(2); return q.element() + " " + q.peek() + " " + q.poll() + " " + q.poll() + " " + q.poll() + q.peek()
+=> 1 1 1 2 nullnull
+Queue q = new LinkedList(); return q.element()
+=> runtime error at 36 in 28..46, no_such_element_exception
+LinkedList q = new LinkedList([1, 2, 3, 2]); return q.getFirst() + " " + q.getLast() + " " + q.removeFirst() + q.removeLast() + q.peekLast() + q.pollFirst() + q
+=> 1 2 1232[3]
+LinkedList q = new LinkedList([1, 2, 3, 2, 1]); return q.removeFirstOccurrence(2) + " " + q + q.removeLastOccurrence(1) + q + q.removeLastOccurrence(9)
+=> true [1, 3, 2]true[1, 3, 2]false
+LinkedList q = new LinkedList(); return q.getLast()
+=> runtime error at 41 in 33..51, no_such_element_exception
+LinkedList q = new LinkedList(); return q.removeLast()
+=> runtime error at 41 in 33..54, no_such_element_exception
+LinkedList q = new LinkedList([1, 2]); q.addFirst(0); q.offerLast(9); Iterator i = q.descendingIterator(); return "" + i.next() + i.next() + q + q.clone()
+=> 92[0, 1, 2, 9][0, 1, 2, 9]
+Vector v = new Vector([1, 2]); v.addElement(3); return v.elementAt(1) + " " + v.firstElement() + v.lastElement() + v
+=> 2 13[1, 2, 3]
+Vector v = new Vector(); v.addElement(3); v.removeAllElements(); return v
+=> []
+Vector v = new Vector(); return v.firstElement()
+=> runtime error at 33 in 25..48, no_such_element_exception
+Vector v = new Vector([1]); return v.elementAt(4)
+=> runtime error at 36 in 28..49, array_index_out_of_bounds_exception: 4 >= 1
+Stack s = new Stack(); s.push(1); s.push(2); s.push(1); return s.peek() + " " + s.search(1) + " " + s.search(2) + " " + s.search(7) + s.pop() + s + s.empty()
+=> 1 1 2 -11[1, 2]false
+Stack s = new Stack(); return s.peek()
+=> runtime error at 31 in 23..38, empty_stack_exception
+ArrayDeque q = new ArrayDeque(); q.addFirst(1); q.addLast(2); q.offerFirst(0); return q.getFirst() + " " + q.getLast() + q.pollLast() + q.peekFirst() + q
+=> 0 220[0, 1]
+ArrayDeque q = new ArrayDeque(); q.add(null)
+=> runtime error at 34 in 33..44, null_pointer_exception
+return [1, 2].getLength()
+=> 2
+HashMap m = new HashMap(["a": 1]); def n = m.clone(); n.b = 2; return m + "" + n
+=> {a=1}{a=1, b=2}
+def e = new AbstractMap.SimpleEntry("k", 1); def o = e.setValue(5); return o + " " + e + e.getKey() + new AbstractMap.SimpleEntry(e)
+=> 1 k=5kk=5
+def e = new AbstractMap.SimpleImmutableEntry("k", 1); return e.setValue(5)
+=> runtime error at 62 in 54..74, unsupported_operation_exception
+def m = ["a": 1]; m.clear(); return m
+=> {}
+def m = ["a": 1]; def r = m.compute("a", (k, v) -> v + 1); def s = m.compute("b", (k, v) -> v == null ? 9 : 0); m.compute("a", (k, v) -> null); return r + " " + s + m
+=> 2 9{b=9}
+def m = ["a": 1, "b": 2]; def l = []; m.forEach((k, v) -> l.add(k + v)); return l
+=> [a1, b2]
+def m = ["a": 1]; m.putAll(["b": 2, "a": 3]); return m
+=> {a=3, b=2}
+def m = ["a": 1]; return m.putIfAbsent("a", 2) + " " + m.putIfAbsent("b", 3) + m
+=> 1 null{a=1, b=3}
+return ["a": 1, "b": 2].findResult((k, v) -> v > 1 ? k : null) + ["a": 1].findResult("d", (k, v) -> null) + ["a": 1, "b": 2].findResults((k, v) -> v > 1 ? k : null)
+=> bd[b]
+return StrictMath.acos(0.5) + " " + StrictMath.asin(0.5) + " " + StrictMath.atan(0.5) + " " + StrictMath.atan2(1, 2)
+=> 1.0471975511965979 0.5235987755982989 0.4636476090008061 0.4636476090008061
+return Math.acos(0.5) + " " + Math.asin(0.5) + " " + Math.atan(0.5) + " " + Math.atan2(1, 2)
+=> 1.0471975511965979 0.5235987755982989 0.4636476090008061 0.4636476090008061
+return Math.ceil(-0.5) + " " + Math.copySign(2.0, -0.0) + " " + Math.cos(1) + " " + Math.cosh(0) + " " + Math.exp(1) + " " + Math.expm1(0.001)
+=> -0.0 -2.0 0.5403023058681398 1.0 2.718281828459045 0.0010005001667083417
+return Math.IEEEremainder(5, 3) + " " + Math.IEEEremainder(-7.5, 2) + " " + Math.log(10) + " " + Math.log1p(0.001)
+=> -1.0 0.5 2.302585092994046 9.995003330835331E-4
+return Math.nextAfter(1.0, 2.0) + " " + Math.nextAfter(1.0, 1.0) + " " + Math.nextDown(1.0) + " " + Math.nextUp(1.0) + " " + Math.nextUp(0.0) + " " + Math.scalb(1.5, 4) + " " + Math.ulp(1.0) + " " + Math.ulp(-1000.0)
+=> 1.0000000000000002 1.0 0.9999999999999999 1.0000000000000002 4.9E-324 24.0 2.220446049250313E-16 1.1368683772161603E-13
+return Math.sin(1) + " " + Math.sinh(1) + " " + Math.tan(1) + " " + Math.tanh(1) + " " + Math.toDegrees(1) + " " + Math.toRadians(180)
+=> 0.8414709848078965 1.1752011936438014 1.5574077246549023 0.7615941559557649 57.29577951308232 3.141592653589793
+return Math.signum(-2.5) + " " + Math.rint(2.5) + " " + Math.rint(3.5) + " " + Math.cbrt(27) + " " + Math.hypot(3, 4) + " " + Math.log10(1000)
+=> -1.0 2.0 4.0 3.0 5.0 3.0
+return Objects.deepEquals(new int[]{1, 2}, new int[]{1, 2}) + " " + Objects.isNull(null) + " " + Objects.nonNull(null)
+=> true true false
+def a = new int[]{1, 2, 3, 4}; System.arraycopy(a, 0, a, 1, 3); return Arrays.toString(a)
+=> compile error at 77 in 52..89, illegal_argument_exception: static method [java.util.Arrays, toString/1] not found
+def a = new int[]{1, 2}; System.arraycopy(a, 0, a, 1, 3); return Arrays.toString(a)
+=> compile error at 71 in 46..83, illegal_argument_exception: static method [java.util.Arrays, toString/1] not found
+return System.nanoTime() > 0 && System.currentTimeMillis() > 1600000000000L
+=> true
+return Optional.of(3).flatMap(x -> Optional.of(x + 1)) + " " + Optional.empty().orElseGet(() -> 5)
+=> Optional[4] 5
+def l = []; Optional.of(3).ifPresent(x -> l.add(x)); Optional.empty().ifPresent(x -> l.add(x)); return l
+=> [3]
+return Optional.empty().orElseThrow(() -> new IllegalStateException("gone"))
+=> runtime error at 42 in 36..76, illegal_state_exception: gone
+return Optional.of(1).orElseThrow(() -> new IllegalStateException("gone"))
+=> 1
+return Pattern.quote("a.b") + " " + Matcher.quoteReplacement("$1\\")
+=> \Qa.b\E \$1\\
+return /,/.splitAsStream("a,b,,c,").collect(Collectors.toList())
+=> [a, b, , c]
+return ["ab", "cd"].stream().filter(/b/.asPredicate()).collect(Collectors.toList())
+=> [ab]
+Matcher m = /a+/.matcher("aab aa"); def r = m.lookingAt() + m.group(); m.find(); def s = m.start(); m.reset(); m.find(); return r + s + m.start()
+=> trueaa40
+def s = new LinkedHashSet([3, 1, 3]); s.add(2); return s + "" + s.clone() + new LinkedHashSet()
+=> [3, 1, 2][3, 1, 2][]
+def s = new HashSet([3, 1, 3]); return s.clone()
+=> [1, 3]
+TreeMap m = new TreeMap(["c": 3, "a": 1, "b": 2, "d": 4]); return "" + m.comparator() + m.lastKey() + m.subMap("b", "d") + m.tailMap("c") + m.headMap("b") + m.clone()
+=> compile error at 24 in 0..49, class_cast_exception: Cannot cast from [java.util.HashMap] to [java.util.Comparator].
+TreeMap m = new TreeMap(["c": 3, "a": 1, "e": 5]); return "" + m.ceilingEntry("b") + m.ceilingKey("c") + m.firstEntry() + m.floorEntry("d") + m.floorKey("b") + m.higherEntry("c") + m.higherKey("c") + m.lastEntry() + m.lowerEntry("c") + m.lowerKey("a")
+=> compile error at 24 in 0..49, class_cast_exception: Cannot cast from [java.util.HashMap] to [java.util.Comparator].
+TreeMap m = new TreeMap(["c": 3, "a": 1, "e": 5]); return "" + m.navigableKeySet() + m.descendingKeySet() + m.descendingMap() + m.subMap("a", false, "c", true) + m.tailMap("c", false) + m.headMap("c", true) + m.pollFirstEntry() + m.pollLastEntry() + m
+=> compile error at 24 in 0..49, class_cast_exception: Cannot cast from [java.util.HashMap] to [java.util.Comparator].
+TreeMap m = new TreeMap(); return m.lastKey()
+=> runtime error at 35 in 27..45, no_such_element_exception
+TreeMap m = new TreeMap(Comparator.reverseOrder()); m.putAll(["a": 1, "b": 2]); return m + "" + m.firstKey()
+=> {b=2, a=1}b
+TreeSet s = new TreeSet([5, 1, 3]); return "" + s.comparator() + s.headSet(3) + s.subSet(1, 5) + s.tailSet(3) + s.clone()
+=> compile error at 24 in 0..49, class_cast_exception: Cannot cast from [java.util.ArrayList] to [java.util.Comparator].
+TreeSet s = new TreeSet([5, 1, 3]); return "" + s.ceiling(2) + s.floor(2) + s.higher(3) + s.lower(3) + s.lower(1) + s.descendingSet() + s.headSet(3, true) + s.subSet(1, false, 5, true) + s.tailSet(3, false)
+=> compile error at 24 in 0..49, class_cast_exception: Cannot cast from [java.util.ArrayList] to [java.util.Comparator].
+TreeSet s = new TreeSet([5, 1, 3]); Iterator i = s.descendingIterator(); return "" + i.next() + i.next() + s.pollFirst() + s.pollLast() + s
+=> compile error at 24 in 0..49, class_cast_exception: Cannot cast from [java.util.ArrayList] to [java.util.Comparator].
+TreeSet s = new TreeSet([5, 1, "a"])
+=> compile error at 24 in 0..36, class_cast_exception: Cannot cast from [java.util.ArrayList] to [java.util.Comparator].
+def s = [1, 2].stream(); s.close(); return s.isParallel()
+=> false
+return [1, 2].stream().mapToLong(x -> x).sum() + " " + IntStream.of(3).asDoubleStream().sum() + " " + IntStream.of(3).asLongStream().sum() + " " + IntStream.of(3).mapToLong(x -> 5L).sum() + " " + LongStream.of(3).asDoubleStream().sum() + " " + DoubleStream.of(3.7).mapToLong(x -> (long)x).sum()
+=> compile error at 68 in 43..93, class_cast_exception: Cannot cast from [int] to [int[]].
+return ["a", "b"].stream().toArray(String[]::new).length
+=> 2
+return IntStream.range(0, 3).mapToObj(x -> "a" + x).collect(Collectors.toList())
+=> [a0, a1, a2]
+return LongStream.range(0, 3).mapToObj(x -> "a" + x).collect(Collectors.toList())
+=> [a0, a1, a2]
+return DoubleStream.of(1.5).mapToObj(x -> "a" + x).collect(Collectors.toList())
+=> compile error at 23 in 0..48, class_cast_exception: Cannot cast from [double] to [double[]].
+return "aé😀".codePoints().boxed().collect(Collectors.toList()) + "" + "ab".chars().sum()
+=> [97, 233, 128512]195
+return "abcdef".subSequence(1, 3) + "abc".codePointAt(1) + " " + "ABC".compareToIgnoreCase("abd") + "abc".contentEquals("abc") + String.copyValueOf(new char[]{(char)65, (char)66})
+=> compile error at 15 in 0..40, class_cast_exception: Cannot cast from [java.lang.CharSequence] to [int].
+StringBuilder b = new StringBuilder("ab"); b.appendCodePoint(128512).append(1).append(2.5).append(true).append(null); return b.length() + " " + b.codePointAt(2) + b
+=> 16 128512ab😀12.5truenull
+StringBuffer b = new StringBuffer("ab"); b.append("c"); return b.reverse()
+=> cba
+return new StringBuilder("ab").capacity()
+=> 18
+return Arrays.deepEquals(new def[]{[1]}, new def[]{[1]}) + " " + Arrays.deepHashCode(new def[]{1, 2}) + " " + Arrays.deepToString(new def[]{1, new int[]{2}})
+=> true 994 [1, [2]]
+return Collections.binarySearch([1, 3, 5], 3) + " " + Collections.binarySearch([1, 3, 5], 4) + " " + Collections.binarySearch([5, 3, 1], 1, Comparator.reverseOrder())
+=> 1 -3 2
+def a = [0, 0, 0]; Collections.copy(a, [1, 2]); return a
+=> [1, 2, 0]
+def a = [0]; Collections.copy(a, [1, 2]); return a
+=> runtime error at 33 in 13..42, index_out_of_bounds_exception: Source does not fit in dest
+return Collections.disjoint([1, 2], [3]) + " " + Collections.disjoint([1, 2], [2]) + Collections.emptyIterator().hasNext() + Collections.emptySet() + Collections.emptyList() + Collections.emptyMap()
+=> true falsefalse[][]{}
+def a = [1, 2]; Collections.fill(a, 7); return a
+=> [7, 7]
+return Collections.indexOfSubList([1, 2, 1, 2], [1, 2]) + " " + Collections.lastIndexOfSubList([1, 2, 1, 2], [1, 2]) + " " + Collections.indexOfSubList([1], [3])
+=> 0 2 -1
+def a = [1, 2, 3]; Collections.shuffle(a); Collections.sort(a); return a
+=> [1, 2, 3]
+return Collections.singleton(1) + "" + Collections.singletonMap("a", 1) + Collections.singletonList(2)
+=> [1]{a=1}[2]
+return Collections.unmodifiableMap(["a": 1]).put("b", 2)
+=> runtime error at 54 in 0..56, unsupported_operation_exception
+return Collections.unmodifiableSet(new HashSet([1])).add(2)
+=> runtime error at 57 in 0..59, unsupported_operation_exception
+return Collections.unmodifiableCollection([1]).add(2)
+=> runtime error at 51 in 0..53, unsupported_operation_exception
+return Collections.unmodifiableCollection([1]).size()
+=> 1
+return Collections.nCopies(3, "a") + "" + Collections.frequency([1, 2, 1], 1) + Collections.max([1, 5, 2]) + Collections.min([4, 2])
+=> [a, a, a]252
+def a = [1, 2, 3, 4]; Collections.rotate(a, 1); Collections.swap(a, 0, 3); Collections.reverse(a); return a + "" + Collections.replaceAll(a, 1, 9) + a
+=> [4, 2, 9, 3]true[4, 2, 9, 3]
+Collections.addAll([1], new def[]{2})
+=> true
+return ["b": 1, "a": 2].entrySet().stream().sorted(Map.Entry.comparingByKey()).collect(Collectors.toList()) + "" + ["b": 1, "a": 2].entrySet().stream().sorted(Map.Entry.comparingByValue(Comparator.reverseOrder())).collect(Collectors.toList())
+=> [a=2, b=1][a=2, b=1]
+def l = [1, 2, 3]; l.removeIf(x -> x == 2); l.replaceAll(x -> x * 2); return l + "" + l.subList(0, 1) + l.indexOf(6) + l.lastIndexOf(9)
+=> [2, 6][2]1-1
+def l = [1, 2, 3]; return l.each(x -> 1) + "" + l.every(x -> x > 0) + l.any(x -> x > 5) + l.collect(x -> x + 1) + l.find(x -> x > 1) + l.findAll(x -> x > 1) + l.count(x -> x > 1) + l.groupBy(x -> x % 2) + l.split(x -> x > 1) + l.sum() + l.join("-")
+=> runtime error at 167 in 167..191, illegal_argument_exception: dynamic method [java.util.ArrayList, count/1] not found
+def m = ["a": 1, "b": 2]; return "" + m.each((k, v) -> 1) + m.every((k, v) -> v > 0) + m.any((k, v) -> v > 5) + m.collect((k, v) -> k + v) + m.find((k, v) -> v > 1) + m.findAll((k, v) -> v > 1) + m.count((k, v) -> v > 1) + m.groupBy((k, v) -> v % 2)
+=> runtime error at 93 in 93..122, illegal_argument_exception: dynamic method [java.util.HashMap, any/1] not found
+StringBuilder b = new StringBuilder("abc"); b.setLength(1); b.setCharAt(0, (char)90); b.insert(0, 5).deleteCharAt(0).append("xyz").replace(1, 2, "QQ").delete(0, 1); return b.toString() + b.indexOf("z") + b.lastIndexOf("Q") + b.charAt(1) + b.substring(1) + b.substring(1, 2)
+=> QQyz31QQyzQ
+return IntStream.rangeClosed(1, 4).average() + " " + IntStream.of(1, 2).max() + " " + LongStream.rangeClosed(1, 3).min() + " " + DoubleStream.empty().average() + " " + IntStream.range(0, 5).skip(1).limit(2).boxed().collect(Collectors.toList())
+=> compile error at 62 in 37..87, illegal_argument_exception: static method [java.util.stream.IntStream, of/2] not found
+return [3, 1, 2, 3].stream().distinct().sorted().peek(x -> 1).map(x -> x).reduce(0, (a, b) -> a + b) + " " + [1, 2].stream().anyMatch(x -> x > 1) + [1, 2].stream().allMatch(x -> x > 1) + [1, 2].stream().noneMatch(x -> x > 1) + [1].stream().findFirst() + [1].stream().findAny() + [1, 2].stream().count()
+=> 6 truefalsefalseOptional[1]Optional[1]2
+return Stream.of(1, 2).collect(Collectors.toList())
+=> compile error at 13 in 0..38, illegal_argument_exception: static method [java.util.stream.Stream, of/2] not found
+return Stream.concat([1].stream(), [2].stream()).collect(Collectors.toList()) + "" + Stream.empty().count()
+=> [1, 2]0
+return ["a", "bb", "cc"].stream().collect(Collectors.groupingBy(x -> x.length(), Collectors.counting())) + "" + ["a", "bb"].stream().collect(Collectors.partitioningBy(x -> x.length() > 1)) + ["a", "bb"].stream().collect(Collectors.joining(",", "<", ">")) + ["a", "bb"].stream().collect(Collectors.mapping(x -> x.length(), Collectors.toSet())) + ["a"].stream().collect(Collectors.collectingAndThen(Collectors.toList(), x -> x.size()))
+=> {1=1, 2=2}{false=[a], true=[bb]}<a,bb>[1, 2]1
