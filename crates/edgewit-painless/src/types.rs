@@ -1,6 +1,6 @@
 //! The types of values, and what operators make of them, as OpenSearch 3.10.1's `AnalyzerCaster` decides it.
 
-use crate::classes::{self, ClassId};
+use crate::classes::{self, ClassId, Library};
 
 /// The primitive types that hold a number, from narrow to wide. A `char` is a number too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -59,6 +59,16 @@ impl Num {
 }
 
 impl Type {
+    /// Whether scripts with `library` have this type.
+    #[must_use]
+    pub fn is_in(&self, library: Library) -> bool {
+        match self {
+            Self::Class(class) => classes::is_in(class.get().within, library),
+            Self::Array(item) => item.is_in(library),
+            _ => true,
+        }
+    }
+
     pub const INT: Self = Self::Num(Num::Int);
 
     /// The type that a script calls `name`, such as `int`, `String` or `java.util.List[]`.

@@ -208,6 +208,7 @@ fn class_of_object(of: &Object) -> String {
             ListKind::Deque => "java.util.ArrayDeque",
             ListKind::Stack => "java.util.Stack",
             ListKind::Fixed => "java.util.Collections.UnmodifiableRandomAccessList",
+            ListKind::Shown => "org.opensearch.ingest.ConditionalProcessor.UnmodifiableIngestList",
             ListKind::Sized => "java.util.Arrays.ArrayList",
         },
         Object::Map(kind, _) => match kind {
@@ -215,12 +216,13 @@ fn class_of_object(of: &Object) -> String {
             MapKind::Linked => "java.util.LinkedHashMap",
             MapKind::Tree => "java.util.TreeMap",
             MapKind::Fixed => "java.util.Collections.UnmodifiableMap",
+            MapKind::Shown => "org.opensearch.ingest.ConditionalProcessor.UnmodifiableIngestData",
         },
         Object::Set(kind, _) => match kind {
             MapKind::Hash => "java.util.HashSet",
             MapKind::Linked => "java.util.LinkedHashSet",
             MapKind::Tree => "java.util.TreeSet",
-            MapKind::Fixed => "java.util.Collections.UnmodifiableSet",
+            MapKind::Fixed | MapKind::Shown => "java.util.Collections.UnmodifiableSet",
         },
         Object::Array(of, _) => return format!("{}[]", of.name()),
         Object::Entry(..) => "java.util.Map.Entry",

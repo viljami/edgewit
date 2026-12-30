@@ -46,7 +46,7 @@ Quickwit on the same data.
 - **Search:** structured, full-text, fuzzy, regular expression, query string and geo queries, [vectors](../../guides/vector-search/), 35 language analyzers, [custom
   analyzers](../../guides/custom-analyzers/), 28 bucket, 16 metric and 15 pipeline aggregations, scroll and point in time.
 - **[SQL and PPL](../../guides/sql/)**, with joins and subqueries in SQL.
-- **Ingest pipelines** with 44 processors, `grok` and `dissect` among them.
+- **Ingest pipelines** with 45 processors, `script`, `grok` and `dissect` among them.
 - **Lifecycle:** Index State Management, index rollups, [transforms](../../guides/transforms/), data retention, and scheduled
   [snapshots](../../guides/backups/) to a directory, S3, Azure or Google Cloud.
 - **[Models](../../guides/models/),** in Edgewit or over the network: search by meaning, ranking, answers, agents and their memory.
@@ -74,7 +74,7 @@ as Grafana's data source choose their query format from it. CI, on every change:
 
 ## Limits
 
-- **Painless in updates and copies only** (vNEXT). Pipeline aggregations take arithmetic, comparisons and `if`; ingest pipelines and queries take no scripts.
+- **Painless in updates, copies and ingest pipelines only** (vNEXT). Pipeline aggregations take arithmetic, comparisons and `if`; queries take no scripts.
 - **Private networks.** Edgewit serves HTTPS, limits connections and request sizes, and blocks an address after 10 failed
   logins, but it is not tested against the open internet.
 

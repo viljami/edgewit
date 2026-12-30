@@ -10,7 +10,7 @@ use edgewit_core::{
     error::{ErrorKind, IndexError},
     ingest::{
         Pipeline,
-        document::Document,
+        document::{Document, VERSIONS},
         models::Models,
         processor::{Env, Flow},
         timestamp,
@@ -200,6 +200,11 @@ impl Ingest {
         let index = doc
             .take_metadata("_index")
             .unwrap_or_else(|| write.index.to_owned());
+        if let Some(name) = VERSIONS.iter().find(|name| doc.ctx().contains_key(**name)) {
+            return Err(IndexError::illegal_argument(format!(
+                "an ingest pipeline of Edgewit cannot set [{name}]"
+            )));
+        }
         let id = doc.take_metadata("_id");
         if id.as_deref() == Some("") {
             return Err(IndexError::illegal_argument(

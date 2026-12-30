@@ -2,7 +2,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Pipeline, within};
-use crate::ingest::geo::Databases;
+use crate::ingest::Stores;
 
 fn set() -> Value {
     json!({"set": {"field": "a", "value": 1}})
@@ -23,7 +23,7 @@ fn the_processors_of_a_pipeline_are_counted_as_opensearch_counts_them(
     #[case] body: Value,
     #[case] expected: usize,
 ) {
-    let pipeline = Pipeline::parse("p", &body, &Databases::default()).unwrap();
+    let pipeline = Pipeline::parse("p", &body, &Stores::default()).unwrap();
     assert_eq!(pipeline.processors(), expected);
 }
 

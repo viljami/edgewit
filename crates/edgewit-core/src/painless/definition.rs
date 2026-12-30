@@ -1,14 +1,18 @@
 //! How a request defines a script: its text, or the id of a stored one, with its language and its values.
 
+use std::sync::Arc;
+
+use edgewit_painless::{Script, value::Value};
+
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind, Node},
     object_shape::{Read, Shape, at},
     scripts::{CONTENT_TYPE, Scripts},
-    search_template::Script,
+    search_template::Script as Template,
 };
 
-use super::PAINLESS;
+use super::{For, PAINLESS, compile, fixed, run};
 
 const SCRIPT: Shape = Shape {
     name: "script",
@@ -201,10 +205,10 @@ impl Definition {
     }
 
     /// The script as one for a template.
-    pub(crate) fn template(&self) -> Script {
+    pub(crate) fn template(&self) -> Template {
         match &self.text {
-            Text::Inline(source) => Script::Inline(source.clone()),
-            Text::Stored(id) | Text::Found(id, _) => Script::Stored(id.clone()),
+            Text::Inline(source) => Template::Inline(source.clone()),
+            Text::Stored(id) | Text::Found(id, _) => Template::Stored(id.clone()),
         }
     }
 
@@ -259,5 +263,32 @@ impl Definition {
             (lang, _) => format!("script_lang not supported [{lang}]"),
         };
         Err(IndexError::illegal_argument(why))
+    }
+
+    /// What errors call the script: its text, or the id of a stored one.
+    #[must_use]
+    pub fn named(&self) -> &str {
+        match &self.text {
+            Text::Inline(source) => source,
+            Text::Found(id, _) | Text::Stored(id) => id,
+        }
+    }
+
+    /// The script, ready to run for `context`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::source`] and [`compile`].
+    pub fn ready(&self, context: For) -> Result<Arc<Script>, IndexError> {
+        compile(context, self.source(context.name())?.0)
+    }
+
+    /// Runs `ready`, which is this script, on `ctx`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`run`](super::run).
+    pub fn run(&self, ready: &Script, ctx: Value) -> Result<Value, IndexError> {
+        run(ready, self.named(), vec![fixed(self.params())?, ctx])
     }
 }

@@ -1,0 +1,66 @@
+---
+title: 'Only if'
+description: 'Edgewit runs Painless, the script language of OpenSearch: in updates, in copies and in ingest pipelines. How a small server runs code that a stranger wrote.'
+date: 2026-12-30T11:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Two clients read 41. Two clients wrote 42. Somewhere a visitor was lost.'
+---
+
+Two people open the same page. Two clients read `41`, add one, and write `42`. One visitor is lost, and nothing in the log says so.
+
+Edgewit had an answer for this: write with `if_seq_no`, and when somebody was faster, read again. It is correct. It is also a loop in every client, for what is one line in OpenSearch:
+
+```sh
+curl -X POST 'localhost:9200/pages/_update/home' -H 'Content-Type: application/json' -d '{
+  "script": "ctx._source.views++"
+}'
+```
+
+This line now works in Edgewit vNEXT.
+
+## Why it took so long
+
+The language is called Painless. It looks like Java and has loops, functions and lambdas. Until now our specification had one line about it: not a goal. A search engine that runs code from a request must be able to stop that code, and a small server cannot shrug when a list grows without an end.
+
+So the language came with a fence around it:
+
+- A script sees its values. It has no files, no network, no threads.
+- It ends after 10 seconds, or with 64 MB of values, or after 1,000,000 rounds of a loop.
+- What it did until then is thrown away. The document stays as it was.
+
+There is no compiler inside and nothing that makes machine code: Edgewit reads the script, checks its types, and walks through it. We compared 1,150 scripts and 5,400 calculations with OpenSearch, down to the arrow that points at a mistake:
+
+```text
+ctx._source.author.name = 'Ann'
+                  ^---- HERE
+```
+
+## The two clients
+
+In OpenSearch an update reads the document, runs the script, and writes. If another write came between, it is a conflict, and `retry_on_conflict` says how often to try again.
+
+Edgewit runs the script while the shard waits. Nobody comes between. Ten clients that add one make ten.
+
+## The word everybody was missing
+
+Pipelines had 44 processors, and one word was missing. Health checks fill a log, and nobody reads them:
+
+```json
+{ "drop": { "if": "ctx.path == '/health'" } }
+```
+
+Every processor takes an `if` now. And when no processor does what you need, `script` does:
+
+```json
+{ "script": { "source": "ctx.seconds = ctx.remove('millis') / 1000.0" } }
+```
+
+`_simulate?verbose=true` shows each `if` and whether it held, before a single document is written.
+
+## What is not there yet
+
+Searches, sorts and aggregations still refuse scripts, and so do dates: `java.time` comes with the searches. The [roadmap](../../project/roadmap/) has the order.
+
+- [Scripts](../../guides/scripts/): updates, copies, stored scripts and the limits.
+- [Scripts and conditions in pipelines](../../guides/ingestion/#scripts-and-conditions).

@@ -7,8 +7,7 @@ use super::{super::tests::document, wrong_name};
 use crate::{
     error::{ErrorKind, IndexError},
     ingest::{
-        Pipeline,
-        geo::Databases,
+        Pipeline, Stores,
         models::{Models, Wish},
         processor::Env,
     },
@@ -36,7 +35,7 @@ fn run(
         processor[name] = value.clone();
     }
     let pipeline = json!({"processors": [{"ip2geo": processor}]});
-    let pipeline = Pipeline::parse("p", &pipeline, &Databases::default()).unwrap();
+    let pipeline = Pipeline::parse("p", &pipeline, &Stores::default()).unwrap();
     let lookup = |_: &str| None;
     let mut models = Models::default();
     loop {
@@ -154,6 +153,6 @@ fn a_name_has_a_longest_length() {
 #[case::name(json!({"field": "ip", "datasource": "a:"}), "[datasource] datasource name must not contain ':'")]
 fn a_wrong_option_is_refused(#[case] options: Value, #[case] why: &str) {
     let pipeline = json!({"processors": [{"ip2geo": options}]});
-    let refused = Pipeline::parse("p", &pipeline, &Databases::default()).unwrap_err();
+    let refused = Pipeline::parse("p", &pipeline, &Stores::default()).unwrap_err();
     assert_eq!(refused.reason, why);
 }

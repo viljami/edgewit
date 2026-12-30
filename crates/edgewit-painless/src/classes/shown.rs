@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{CLASSES, Class, Method};
+use super::{CLASSES, Class, Library, Method, is_in};
 use crate::types::{Num, Type};
 
 /// A class with everything that a script can call on it.
@@ -25,9 +25,9 @@ pub struct Member {
     pub takes: Vec<String>,
 }
 
-/// Every class, by its name, the types without one first.
+/// Every class that scripts with `library` have, by its name, the types without one first.
 #[must_use]
-pub fn shown() -> Vec<Shown> {
+pub fn shown(library: Library) -> Vec<Shown> {
     let nums = [
         Num::Byte,
         Num::Short,
@@ -46,12 +46,14 @@ pub fn shown() -> Vec<Shown> {
         members: Vec::new(),
         constants: Vec::new(),
     });
-    let mut classes: Vec<Shown> = plain.chain(CLASSES.iter().map(class)).collect();
+    let own = CLASSES.iter().filter(|class| is_in(class.within, library));
+    let own = own.map(|of| class(of, library));
+    let mut classes: Vec<Shown> = plain.chain(own).collect();
     classes.sort_by(|one, other| one.name.cmp(&other.name));
     classes
 }
 
-fn class(class: &'static Class) -> Shown {
+fn class(class: &'static Class, library: Library) -> Shown {
     let own = |method| member(class, method);
     let mut statics: Vec<Member> = class.statics.values().flatten().map(own).collect();
     sort(&mut statics);
@@ -60,7 +62,8 @@ fn class(class: &'static Class) -> Shown {
     // The nearest class counts for a method that several have.
     let mut members = BTreeMap::new();
     for of in class.is.iter().map(|class| class.get()) {
-        for method in of.members.values().flatten() {
+        let all = of.members.values().flatten();
+        for method in all.filter(|method| is_in(method.within, library)) {
             let key = (method.name, method.takes.len());
             members.entry(key).or_insert_with(|| member(of, method));
         }

@@ -397,3 +397,37 @@ async fn updates_go_through_the_pipelines_once() {
     let twice = json!({"n": 1, "runs": ["x", "x"]});
     found(&cluster, "/docs/_doc/c", &twice).await;
 }
+
+/// Scripts of a pipeline run on the node that is asked (ADR 0487), stored ones too.
+#[tokio::test(flavor = "multi_thread")]
+async fn scripts_of_a_pipeline_run_where_a_document_comes_in() {
+    let cluster = Cluster::start().await;
+    let script = r#"{"script":{"lang":"painless","source":"ctx._id = params.start + ctx.n"}}"#;
+    let at = cluster.follower().await;
+    ok(&cluster, at, "PUT /_scripts/named", Some(script)).await;
+    let pipeline = r#"{"processors":[
+        {"drop":{"if":"ctx.n > 2"}},
+        {"script":{"source":"ctx._index = 'out-' + ctx.n % 2","if":"ctx.n < 5"}},
+        {"script":{"id":"named","params":{"start":"x"}}}
+    ]}"#;
+    ok(
+        &cluster,
+        at,
+        "PUT /_ingest/pipeline/scripted",
+        Some(pipeline),
+    )
+    .await;
+
+    for (n, name) in [(1, "n1"), (2, "n2")] {
+        let source = json!({"n": n});
+        let request = "POST /inbox/_doc?pipeline=scripted";
+        let node = cluster.node(name);
+        let answer = ok(&cluster, node, request, Some(&source.to_string())).await;
+        assert_eq!(answer["_id"], format!("x{n}"), "{answer}");
+        found(&cluster, &format!("/out-{}/_doc/x{n}", n % 2), &source).await;
+    }
+    let request = "PUT /inbox/_doc/3?pipeline=scripted";
+    let answer = ok(&cluster, at, request, Some(r#"{"n":3}"#)).await;
+    assert_eq!(answer["result"], "noop", "{answer}");
+    missing(&cluster, "inbox").await;
+}

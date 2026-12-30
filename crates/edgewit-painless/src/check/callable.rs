@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::{Checker, cannot_cast, scope::Scope, steps::Around};
 use crate::{
     ast::{Expr, Lambda},
-    classes::Method,
+    classes::{Library, Method},
     code::{Code, Does, Referred},
     fault::{Fault, compile},
     types::{Type, cast},
@@ -54,7 +54,8 @@ impl Checker<'_> {
         let mut takes = Vec::new();
         for (place, (class, _)) in lambda.takes.iter().enumerate() {
             takes.push(match (class, method) {
-                (Some(class), _) => Type::named(class)
+                (Some(class), _) => self
+                    .named(class)
                     .ok_or_else(|| compile(at, format!("cannot resolve type [{class}]")))?,
                 (None, Some(method)) => method.takes[place].clone(),
                 (None, None) => Type::Def,
@@ -96,7 +97,7 @@ impl Checker<'_> {
     ) -> Result<(Does, Type), Fault> {
         let stands_for = to.filter(|to| **to != Type::Def);
         let gives = stands_for.cloned().unwrap_or(Type::Def);
-        let class = Type::named(of);
+        let class = self.named(of);
         if class.is_none() && of != "this" {
             if of.ends_with(']') {
                 return Err(compile(at, format!("Not a type [{of}].")));
@@ -107,7 +108,7 @@ impl Checker<'_> {
             };
             if let (Some(to), true) = (stands_for, variable.of != Type::Def) {
                 let method = functional_reference(to, of, name, at)?;
-                referred(&variable.of, name, method, to, at, true)?;
+                referred(&variable.of, name, method, to, at, (true, self.library))?;
             }
             let value = Code {
                 at,
@@ -120,7 +121,7 @@ impl Checker<'_> {
             (class, Some(to)) => {
                 let method = functional_reference(to, of, name, at)?;
                 match class {
-                    Some(class) => referred(&class, name, method, to, at, false)?,
+                    Some(class) => referred(&class, name, method, to, at, (false, self.library))?,
                     None => self.own_reference(name, method, to, at)?,
                 }
             }
@@ -166,7 +167,7 @@ fn referred(
     method: &Method,
     to: &Type,
     at: usize,
-    is_bound: bool,
+    (is_bound, library): (bool, Library),
 ) -> Result<Referred, Fault> {
     let count = method.takes.len();
     let Type::Class(class) = of else {
@@ -182,7 +183,7 @@ fn referred(
         return Ok(Referred::Static(known));
     }
     let own = count.checked_sub(usize::from(!is_bound));
-    let member = own.and_then(|count| class.member(name, count));
+    let member = own.and_then(|count| class.member(name, count, library));
     let member = member.ok_or_else(|| not_referred(of, name, method, to, at))?;
     let mut takes = member.takes.clone();
     if !is_bound {

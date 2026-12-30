@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     error::IndexError,
-    ingest::{Pipeline, document::Document, geo::Databases, processor::Env},
+    ingest::{Pipeline, Stores, document::Document, processor::Env},
     routing::Placement,
     search_pipeline::{self, State},
 };
@@ -39,7 +39,7 @@ fn expected(answer: &Value) -> Option<Value> {
 /// The source and the `_routing` of `doc` after `processor`.
 fn ingested(processor: &Value, doc: &Value) -> Result<Value, IndexError> {
     let body = json!({"processors": [processor]});
-    let pipeline = Pipeline::parse("p", &body, &Databases::default())?;
+    let pipeline = Pipeline::parse("p", &body, &Stores::default())?;
     let text = |name| doc[name].as_str().map(str::to_owned);
     let metadata = ["_index", "_id", "_routing"].map(|name| (name, text(name)));
     let source = doc["_source"].as_object().unwrap().clone();

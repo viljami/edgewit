@@ -3,14 +3,13 @@
 use serde_json::{Value, json};
 
 use super::{
-    Pipeline,
-    geo::Databases,
+    Pipeline, Stores,
     processor::tests::document,
     processor::{Env, Flow},
 };
 
 fn refusal(body: &Value) -> String {
-    Pipeline::parse("p", body, &Databases::default())
+    Pipeline::parse("p", body, &Stores::default())
         .map_or_else(|error| error.reason, |_| String::new())
 }
 
@@ -40,7 +39,7 @@ fn the_pipeline_on_failure_handles_what_its_processors_did_not() {
         "p",
         &json!({"processors": [{"remove": {"field": "q", "tag": "t"}}],
                 "on_failure": [{"set": {"field": "e", "value": "{{_ingest.on_failure_processor_tag}} {{_ingest.on_failure_message}}"}}]}),
-        &Databases::default(),
+        &Stores::default(),
     )
     .unwrap();
     let lookup = |_: &str| None;
@@ -53,4 +52,13 @@ fn the_pipeline_on_failure_handles_what_its_processors_did_not() {
     assert_eq!(doc.ctx()["e"], json!("t field [q] doesn't exist"));
     // The running pipeline's id is gone once it ends.
     assert!(doc.ingest().get("pipeline").is_none());
+}
+
+#[rstest::rstest]
+#[case::a_script(json!({"processors": [{"script": "1"}]}), true)]
+#[case::a_condition(json!({"processors": [], "on_failure": [{"drop": {"if": "true"}}]}), true)]
+#[case::deeper(json!({"processors": [{"foreach": {"field": "a", "processor": {"drop": {"if": "true"}}}}]}), true)]
+#[case::none(json!({"processors": [{"set": {"field": "script", "value": "if"}}]}), false)]
+fn a_pipeline_is_known_to_have_scripts(#[case] body: Value, #[case] has: bool) {
+    assert_eq!(super::has_scripts(&body), has);
 }

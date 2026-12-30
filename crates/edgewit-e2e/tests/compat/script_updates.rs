@@ -52,7 +52,9 @@ fn steady(value: &mut Value) {
                 !LEFT_OUT.contains(&name.as_str()) && !is_nameless
             });
             if let Some(Value::Array(stack)) = fields.get_mut("script_stack") {
-                stack.retain(|line| !line.as_str().is_some_and(|line| line.starts_with("java.")));
+                let is_of_java =
+                    |line: &str| line.starts_with("java.") || line.starts_with("org.opensearch.");
+                stack.retain(|line| !line.as_str().is_some_and(is_of_java));
             }
             fields.values_mut().for_each(steady);
         }

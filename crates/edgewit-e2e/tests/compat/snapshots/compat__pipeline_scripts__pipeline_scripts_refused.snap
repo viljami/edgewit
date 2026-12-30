@@ -1,0 +1,36 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_scripts.rs
+expression: "answers.join(\"\\n\")"
+---
+{"script":{"source":"ctx.q = "}}
+  400 {"error":{"caused_by":{"reason":"unexpected end of script.","type":"illegal_argument_exception"},"lang":"painless","position":{"end":8,"offset":8,"start":0},"processor_type":"script","reason":"compile error","script":"ctx.q = ","script_stack":["ctx.q = ","        ^---- HERE"],"type":"script_exception"},"status":400}
+{"script":{"source":"ctx.q = ","tag":"abc"}}
+  400 {"error":{"caused_by":{"reason":"unexpected end of script.","type":"illegal_argument_exception"},"lang":"painless","position":{"end":8,"offset":8,"start":0},"processor_tag":"abc","processor_type":"script","reason":"compile error","script":"ctx.q = ","script_stack":["ctx.q = ","        ^---- HERE"],"type":"script_exception"},"status":400}
+{"script":{"source":"return 5"}}
+  400 {"error":{"caused_by":{"reason":"Cannot cast from [int] to [void].","type":"class_cast_exception"},"lang":"painless","position":{"end":8,"offset":7,"start":0},"processor_type":"script","reason":"compile error","script":"return 5","script_stack":["return 5","       ^---- HERE"],"type":"script_exception"},"status":400}
+{"script":{"source":"ctx.n"}}
+  400 {"error":{"caused_by":{"reason":"not a statement: result of dot operator [.] not used","type":"illegal_argument_exception"},"lang":"painless","position":{"end":5,"offset":3,"start":0},"processor_type":"script","reason":"compile error","script":"ctx.n","script_stack":["ctx.n","   ^---- HERE"],"type":"script_exception"},"status":400}
+{"script":{"source":"new CIDR('10.0.0.0/8')"}}
+  400 {"error":{"caused_by":{"reason":"Not a type [CIDR].","type":"illegal_argument_exception"},"lang":"painless","position":{"end":22,"offset":0,"start":0},"processor_type":"script","reason":"compile error","script":"new CIDR('10.0.0.0/8')","script_stack":["new CIDR('10.0.0.0/8')","^---- HERE"],"type":"script_exception"},"status":400}
+{"script":{"id":"no-such-script"}}
+  404 {"error":{"processor_type":"script","reason":"unable to find script [no-such-script] in cluster state","type":"resource_not_found_exception"},"status":404}
+{"script":{"lang":"zz","source":"1"}}
+  500 {"error":{"caused_by":{"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"processor_type":"script","reason":"java.lang.IllegalArgumentException: script_lang not supported [zz]","type":"exception"},"status":500}
+{"script":{"lang":"mustache","source":"1"}}
+  400 {"error":{"reason":"mustache engine does not know how to handle context [ingest]","type":"illegal_argument_exception"},"status":400}
+{"script":{}}
+  500 {"error":{"caused_by":{"reason":"must specify either [source] for an inline script or [id] for a stored script","type":"illegal_argument_exception"},"processor_type":"script","reason":"java.lang.IllegalArgumentException: must specify either [source] for an inline script or [id] for a stored script","type":"exception"},"status":500}
+{"set":{"field":"y","if":"ctx.n ==","tag":"q1","value":1}}
+  400 {"error":{"caused_by":{"reason":"unexpected end of script.","type":"illegal_argument_exception"},"lang":"painless","position":{"end":8,"offset":8,"start":0},"processor_tag":"q1","processor_type":"set","reason":"compile error","script":"ctx.n ==","script_stack":["ctx.n ==","        ^---- HERE"],"type":"script_exception"},"status":400}
+{"set":{"field":"y","if":"5","value":1}}
+  400 {"error":{"caused_by":{"reason":"Cannot cast from [int] to [boolean].","type":"class_cast_exception"},"lang":"painless","position":{"end":1,"offset":0,"start":0},"processor_type":"set","reason":"compile error","script":"5","script_stack":["5","^---- HERE"],"type":"script_exception"},"status":400}
+{"set":{"field":"y","if":"'true'","value":1}}
+  400 {"error":{"caused_by":{"reason":"Cannot cast from [java.lang.String] to [boolean].","type":"class_cast_exception"},"lang":"painless","position":{"end":6,"offset":0,"start":0},"processor_type":"set","reason":"compile error","script":"'true'","script_stack":["'true'","^---- HERE"],"type":"script_exception"},"status":400}
+{"set":{"field":"y","if":"","value":1}}
+  400 {"error":{"caused_by":{"reason":"invalid function definition: found no statements for function [execute] with [1] parameters","type":"illegal_argument_exception"},"lang":"painless","position":{"end":0,"offset":0,"start":0},"processor_type":"set","reason":"compile error","script":"","script_stack":["","^---- HERE"],"type":"script_exception"},"status":400}
+{"set":{"field":"y","if":5,"value":1}}
+  400 {"error":{"processor_type":"conditional","property_name":"script","reason":"[script] property isn't a map or string, but of type [java.lang.Integer]","type":"parse_exception"},"status":400}
+{"set":{"field":"y","if":"Processors.bytes('1b') == 1","value":1}}
+  400 {"error":{"caused_by":{"reason":"cannot resolve symbol [Processors]","type":"illegal_argument_exception"},"lang":"painless","position":{"end":27,"offset":10,"start":0},"processor_type":"set","reason":"compile error","script":"Processors.bytes('1b') == 1","script_stack":["Processors.bytes('1b') == 1","          ^---- HERE"],"type":"script_exception"},"status":400}
+{"set":{"field":"y","if":{"id":"no-such-script"},"value":1}}
+  404 {"error":{"processor_type":"set","reason":"unable to find script [no-such-script] in cluster state","type":"resource_not_found_exception"},"status":404}

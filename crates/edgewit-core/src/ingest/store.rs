@@ -11,7 +11,7 @@ use std::{
 use serde_json::Value;
 
 use super::{
-    Pipeline,
+    Pipeline, Stores,
     geo::{self, Databases},
     limit,
 };
@@ -19,6 +19,7 @@ use crate::{
     atomic_file,
     catalog::glob_matches,
     error::{ErrorKind, IndexError},
+    scripts::Scripts,
 };
 
 /// Where the pipelines are kept, under `data_dir`.
@@ -37,7 +38,7 @@ pub struct Pipelines {
     /// `None` keeps them in memory only, for tests.
     dir: Option<PathBuf>,
     map: Mutex<Option<BTreeMap<String, Stored>>>,
-    databases: Databases,
+    stores: Stores,
 }
 
 impl Pipelines {
@@ -47,7 +48,10 @@ impl Pipelines {
         Self {
             dir: Some(data_dir.to_owned()),
             map: Mutex::new(None),
-            databases: Databases::new(&data_dir.join(geo::DIR)),
+            stores: Stores {
+                databases: Databases::new(&data_dir.join(geo::DIR)),
+                ..Stores::default()
+            },
         }
     }
 
@@ -55,9 +59,17 @@ impl Pipelines {
     #[must_use]
     pub fn with_databases(self, dir: &Path) -> Self {
         Self {
-            databases: Databases::new(dir),
+            stores: Stores {
+                databases: Databases::new(dir),
+                ..self.stores
+            },
             ..self
         }
+    }
+
+    /// Lets the processors run the stored `scripts`.
+    pub fn use_scripts(&self, scripts: &Arc<Scripts>) {
+        self.stores.scripts.get_or_init(|| Arc::clone(scripts));
     }
 
     /// Parses `body` as the pipeline `id`, without storing it.
@@ -66,7 +78,7 @@ impl Pipelines {
     ///
     /// Those of [`Pipeline::parse`].
     pub fn parse(&self, id: &str, body: &Value) -> Result<Pipeline, IndexError> {
-        Pipeline::parse(id, body, &self.databases)
+        Pipeline::parse(id, body, &self.stores)
     }
 
     /// Stores `body` as the pipeline `id`, replacing one of that id.

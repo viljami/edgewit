@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value, json};
 
 use super::{Env, Flow, Status, parse_list, run_all};
-use crate::ingest::{Pipeline, document::Document, geo::Databases};
+use crate::ingest::{Pipeline, Stores, document::Document};
 
 /// A document of index `logs` with id `1` and `source`.
 pub fn document(source: &Value) -> Document {
@@ -35,14 +35,14 @@ pub fn run_split(
     source: &Value,
     stored: &[(&str, Value)],
 ) -> Result<Vec<Value>, String> {
-    let processors = parse_list(processors, "processors", &Databases::default())
-        .map_err(|error| error.reason)?;
+    let processors =
+        parse_list(processors, "processors", &Stores::default()).map_err(|error| error.reason)?;
     let pipelines: Vec<(String, Arc<Pipeline>)> = stored
         .iter()
         .map(|(id, body)| {
             (
                 id.to_string(),
-                Arc::new(Pipeline::parse(id, body, &Databases::default()).unwrap()),
+                Arc::new(Pipeline::parse(id, body, &Stores::default()).unwrap()),
             )
         })
         .collect();
@@ -77,7 +77,7 @@ pub fn run(processor: &Value, source: &Value) -> Result<Value, String> {
 
 /// The reason a processor `{"<kind>": options}` is refused.
 pub fn refusal(processor: &Value) -> String {
-    parse_list(&json!([processor]), "processors", &Databases::default())
+    parse_list(&json!([processor]), "processors", &Stores::default())
         .map_or_else(|error| error.reason, |_| String::new())
 }
 
@@ -119,14 +119,14 @@ fn the_trace_shows_each_processor_and_a_pipeline_processor_first() {
         &json!([{"set": {"field": "a", "value": 1, "description": "d"}}, {"pipeline": {"name": "inner"}},
                 {"fail": {"message": "x", "ignore_failure": true}}]),
         "processors",
-        &Databases::default(),
+        &Stores::default(),
     )
     .unwrap();
     let inner = Arc::new(
         Pipeline::parse(
             "inner",
             &json!({"processors": [{"set": {"field": "b", "value": 2, "tag": "it"}}]}),
-            &Databases::default(),
+            &Stores::default(),
         )
         .unwrap(),
     );
@@ -163,7 +163,7 @@ fn the_trace_shows_each_processor_and_a_pipeline_processor_first() {
 }
 
 #[test]
-fn unknown_unsupported_and_scripted_processors_are_refused() {
+fn unknown_and_unsupported_processors_are_refused() {
     assert_eq!(
         refusal(&json!({"nope": {}})),
         "No processor type exists with name [nope]"
@@ -171,11 +171,6 @@ fn unknown_unsupported_and_scripted_processors_are_refused() {
     assert_eq!(
         refusal(&json!({"text_image_embedding": {}})),
         "the [text_image_embedding] processor is not supported by Edgewit"
-    );
-    assert!(refusal(&json!({"script": {"source": "ctx.a = 1"}})).contains("Painless"));
-    assert!(
-        refusal(&json!({"set": {"field": "a", "value": 1, "if": "ctx.a == null"}}))
-            .contains("Painless")
     );
     assert_eq!(
         refusal(&json!({"set": {"field": "a", "value": 1, "on_failure": []}})),

@@ -614,7 +614,7 @@ curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/logs/_doc?pipeline=log
 Try a pipeline on sample documents first with `POST /_ingest/pipeline/logs/_simulate` (add `?verbose=true` to see
 each processor's output). `index.final_pipeline` runs after the others and may not move a document to another index.
 
-Edgewit runs 44 processors:
+Edgewit runs 45 processors:
 
 | For | Processors |
 |---|---|
@@ -623,7 +623,7 @@ Edgewit runs 44 processors:
 | Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `ip2geo` (25.7.0), `geojson-feature` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name`, `hierarchical_routing`, `acl_routing`, `temporal_routing` |
 | Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (22.7.0); `sparse_encoding`: [words that a model finds](../sparse-search/) (22.9.0); `ml_inference`: [ask a model anything](../ask-a-model/) (22.10.0) |
-| Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail` |
+| Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail`, and `script`: [a script in a pipeline](#scripts-and-conditions) (vNEXT) |
 
 `date` reads every [format of a date field](../mappings/#date-formats). The names of months are `Jan` to `Dec`, for `MMMM` too, unless `locale` names
 a language. A date without a year, as syslog sends them, is of this year (13.0.0):
@@ -632,11 +632,8 @@ a language. A date without a year, as syslog sends them, is of this year (13.0.0
 { "date": { "field": "when", "formats": ["d MMMM yyyy", "MMM d HH:mm:ss"], "locale": "en", "timezone": "Europe/Helsinki" } }
 ```
 
-Each takes `ignore_failure` and `on_failure`, most take `ignore_missing`, and values may be Mustache templates. These are
-refused when the pipeline is stored:
-
-- `script` processors and `if` conditions: [scripts](../scripts/) run in updates and copies only;
-- processors that are not in the table, such as `text_image_embedding`.
+Each takes `if`, `ignore_failure` and `on_failure`, most take `ignore_missing`, and values may be Mustache templates. A processor that is not in
+the table, such as `text_image_embedding`, is refused when the pipeline is stored.
 
 A `gsub` whose replacement would grow a value past 64 MiB fails that document with a 400, so a short pattern with a
 long replacement cannot exhaust a node's memory (28.4.0).
@@ -646,6 +643,38 @@ With security on, a pipeline moves a document only to an index its user may writ
 A pipeline may set `_index`, `_id` and `_routing`, which `date_index_name` does for daily indices. In a cluster the node you
 write to runs the pipelines and then sends the document to its shard, so spread your writes over the nodes. This needs
 7.13.0 on every node: with an older one in the cluster, a pipeline that sets `_index` or `_id` is a 400.
+
+### Scripts and conditions
+
+`if` says when a processor runs, and `script` does what no processor does (vNEXT):
+
+```sh
+curl -X PUT 'localhost:9200/_ingest/pipeline/requests' -H 'Content-Type: application/json' -d '{
+  "processors": [
+    { "drop": { "if": "ctx.path == \"/health\"" } },
+    { "set": { "field": "level", "value": "error", "if": "ctx.status != null && ctx.status >= 500" } },
+    { "script": {
+        "source": "ctx.seconds = ctx.remove(\"millis\") / params.per; ctx._index = \"requests-\" + ctx.team",
+        "params": { "per": 1000.0 }
+    } }
+  ]
+}'
+
+curl -X POST 'localhost:9200/_ingest/pipeline/requests/_simulate?verbose=true' -H 'Content-Type: application/json' -d '{
+  "docs": [{ "_source": { "path": "/cart", "status": 200, "millis": 1500, "team": "shop" } }]
+}'
+```
+
+`_simulate` shows `skipped` for the first two, with their `if`, and the document `{"path": "/cart", "status": 200, "seconds": 1.5, "team": "shop"}`
+on its way to `requests-shop`.
+
+- `ctx` holds the fields themselves (`ctx.status`, not `ctx._source.status`), and `ctx._index`, `ctx._id` and `ctx._routing`.
+- A field that is missing is `null`. `ctx.user?.name` reads `name` only if there is a `user`; `ctx.user.name` fails.
+- An `if` cannot change `ctx`. When it fails, the pipeline's `on_failure` handles it, not that of its processor.
+- A `script` also has `Processors.json`, `bytes`, `urlDecode`, `lowercase` and `uppercase`, and texts have `sha1()` and `sha256()`.
+- A script that fails leaves the document as it was.
+
+[Scripts](../scripts/) has the language, stored scripts and the limits.
 
 ### Pipelines and updates
 

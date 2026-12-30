@@ -189,6 +189,8 @@ const STRING: &[(&str, Native)] = &[
             units.into_iter().map(Value::Char).collect(),
         ))
     }),
+    ("ingest: String sha1()", |run, of| run.help("sha1", of)),
+    ("ingest: String sha256()", |run, of| run.help("sha256", of)),
     ("String toLowerCase()", lower),
     ("String toLowerCase(Locale)", lower),
     ("String toUpperCase()", upper),

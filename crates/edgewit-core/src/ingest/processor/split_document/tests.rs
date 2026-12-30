@@ -10,7 +10,7 @@ use super::{
     },
     *,
 };
-use crate::ingest::{Pipeline, geo::Databases};
+use crate::ingest::{Pipeline, Stores};
 
 fn split(options: &Value, source: &Value) -> Result<Vec<Value>, String> {
     run_split(&json!([{"split_document": options}]), source, &[])
@@ -158,7 +158,7 @@ fn a_foreach_cannot_split() {
 /// Splits a list of `count` nulls beside a text of `length`, with `room`. Answers the room left.
 fn fill(count: usize, length: usize, room: Room) -> Result<Room, IndexError> {
     let body = json!({"processors": [{"split_document": {"field": "m"}}]});
-    let pipeline = Pipeline::parse("p", &body, &Databases::default()).unwrap();
+    let pipeline = Pipeline::parse("p", &body, &Stores::default()).unwrap();
     let mut doc = document(&json!({"m": vec![Value::Null; count], "t": "x".repeat(length)}));
     let mut env = Env {
         room,
