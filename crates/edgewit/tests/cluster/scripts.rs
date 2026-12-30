@@ -144,3 +144,28 @@ async fn every_node_aggregates_with_a_stored_script() {
         assert_eq!([&rare["key"], &rare["score"]], [3.0, 1.0], "{at}: {answer}");
     }
 }
+
+/// A bucket that is foretold has the key after the last one, also when the pipelines wait for `top_hits`.
+#[rstest::rstest]
+#[case::reduced(json!({}))]
+#[case::waiting_for_hits(json!({"newest": {"top_hits": {"size": 1}}}))]
+#[tokio::test(flavor = "multi_thread")]
+async fn every_node_foretells_buckets(#[case] mut subs: serde_json::Value) {
+    let cluster = Cluster::start().await;
+    cluster.logs(REPLICATED).await;
+    subs["next"] = json!({"moving_avg": {"buckets_path": "_count", "predict": 1}});
+    let histogram = json!({"field": "n", "interval": 5, "keyed": true});
+    let search = json!({"size": 0, "aggs": {"each": {"histogram": histogram, "aggs": subs}}});
+
+    for at in 0..cluster.nodes.len() {
+        let (_, answer) = cluster
+            .call(at, Method::POST, "/logs/_search", Some(&search.to_string()))
+            .await;
+        let foretold = &answer["aggregations"]["each"]["buckets"]["10.0"];
+        assert_eq!(
+            foretold,
+            &json!({"key": 10.0, "doc_count": 0, "next": {"value": 5.0}}),
+            "{at}: {answer}"
+        );
+    }
+}
