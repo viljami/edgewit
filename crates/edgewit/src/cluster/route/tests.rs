@@ -113,6 +113,8 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::get_legacy_template(Method::GET, "/_template/t", Kind::Local)]
 #[case::script(Method::PUT, "/_scripts/s", Kind::Metadata)]
 #[case::script_for_searches(Method::POST, "/_scripts/s/template", Kind::Metadata)]
+#[case::try_script(Method::POST, "/_scripts/painless/_execute", Kind::Local)]
+#[case::script_classes(Method::GET, "/_scripts/painless/_context", Kind::Local)]
 #[case::get_script(Method::GET, "/_scripts/s", Kind::Local)]
 #[case::search_pipeline(Method::PUT, "/_search/pipeline/p", Kind::Metadata)]
 #[case::delete_search_pipeline(Method::DELETE, "/_search/pipeline/p", Kind::Metadata)]

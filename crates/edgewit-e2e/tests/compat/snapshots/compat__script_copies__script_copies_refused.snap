@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_copies.rs
+expression: "answers.join(\"\\n\").replace(&index, \"index\")"
+---
+"1"
+  400 {"error":{"reason":"[1:11] [reindex] script doesn't support values of type: VALUE_STRING","type":"x_content_parse_exception"},"status":400}
+5
+  400 {"error":{"reason":"[1:11] [reindex] script doesn't support values of type: VALUE_NUMBER","type":"x_content_parse_exception"},"status":400}
+null
+  400 {"error":{"reason":"[1:11] [reindex] script doesn't support values of type: VALUE_NULL","type":"x_content_parse_exception"},"status":400}
+{}
+  400 {"error":{"caused_by":{"reason":"must specify either [source] for an inline script or [id] for a stored script","type":"illegal_argument_exception"},"reason":"[1:12] [reindex] failed to parse field [script]","type":"x_content_parse_exception"},"status":400}
+{"source":"1","lang":"zz"}
+  404 {"error":{"index":"index","reason":"no such index [index]","resource.id":"index","resource.type":"index_or_alias","type":"index_not_found_exception"},"status":404}

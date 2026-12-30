@@ -13,3 +13,6 @@ workspace = true
 [dependencies]
 fancy-regex = "0.20.2"
 num-traits = "0.2.19"
+
+[dev-dependencies]
+rstest = "0.26"

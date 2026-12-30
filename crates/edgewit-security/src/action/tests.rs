@@ -79,6 +79,8 @@ fn resize() -> Access {
 #[case::script_contexts("GET", "/_script_context", cluster(&["cluster:admin/script_context/get"]))]
 #[case::get_script("GET", "/_scripts/s", cluster(&["cluster:admin/script/get"]))]
 #[case::put_script("PUT", "/_scripts/s", cluster(&["cluster:admin/script/put"]))]
+#[case::try_script("POST", "/_scripts/painless/_execute", cluster(&["cluster:admin/scripts/painless/execute"]))]
+#[case::script_classes("GET", "/_scripts/painless/_context", cluster(&["cluster:admin/scripts/painless/context"]))]
 #[case::post_script("POST", "/_scripts/s/template", cluster(&["cluster:admin/script/put"]))]
 #[case::delete_script("DELETE", "/_scripts/s", cluster(&["cluster:admin/script/delete"]))]
 #[case::count(

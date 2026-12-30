@@ -1,0 +1,48 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_execute.rs
+expression: "answers.join(\"\\n\")"
+---
+{"script":{"params":{"a":6,"b":4.0},"source":"params.a / params.b"}}
+  200 {"result":"1.5"}
+{"context":"painless_test","script":{"source":"[1, 'a', null, ['k': true]]"}}
+  200 {"result":"[1, a, null, {k=true}]"}
+{"script":{"source":"int f(int n) { n < 2 ? n : f(n - 1) + f(n - 2) } f(20)"}}
+  200 {"result":"6765"}
+{"script":{"source":"def s = 0; for (int i = 0; i < 5; ++i) { s += i } s"}}
+  200 {"result":"10"}
+{"script":{"source":"Math. PI"}}
+  400 {"error":{"caused_by":{"reason":"unexpected character [ ].","type":"illegal_argument_exception"},"lang":"painless","position":{"end":8,"offset":5,"start":0},"reason":"compile error","script":"Math. PI","script_stack":["Math. PI","     ^---- HERE"],"type":"script_exception"},"status":400}
+{"script":{"source":"params.x.y"}}
+  400 {"error":{"caused_by":{"reason":"Cannot invoke \"Object.getClass()\" because \"callArgs[0]\" is null","type":"null_pointer_exception"},"lang":"painless","position":{"end":10,"offset":8,"start":0},"reason":"runtime error","script":"params.x.y","script_stack":["params.x.y","        ^---- HERE"],"type":"script_exception"},"status":400}
+{"script":{"source":"int x = 'a'"}}
+  400 {"error":{"caused_by":{"reason":"Cannot cast from [java.lang.String] to [int].","type":"class_cast_exception"},"lang":"painless","position":{"end":11,"offset":8,"start":0},"reason":"compile error","script":"int x = 'a'","script_stack":["int x = 'a'","        ^---- HERE"],"type":"script_exception"},"status":400}
+{"script":{"source":""}}
+  400 {"error":{"caused_by":{"reason":"invalid function definition: found no statements for function [execute] with [0] parameters","type":"illegal_argument_exception"},"lang":"painless","position":{"end":0,"offset":0,"start":0},"reason":"compile error","script":"","script_stack":["","^---- HERE"],"type":"script_exception"},"status":400}
+{"script":{"source":"1 / 0"}}
+  400 {"error":{"caused_by":{"reason":"/ by zero","type":"arithmetic_exception"},"lang":"painless","position":{"end":5,"offset":0,"start":0},"reason":"compile error","script":"1 / 0","script_stack":["1 / 0","^---- HERE"],"type":"script_exception"},"status":400}
+{"script":{"source":"while (true) {}"}}
+  400 {"error":{"caused_by":{"reason":"no paths escape from while loop","type":"illegal_argument_exception"},"lang":"painless","position":{"end":15,"offset":0,"start":0},"reason":"compile error","script":"while (true) {}","script_stack":["while (true) {}","^---- HERE"],"type":"script_exception"},"status":400}
+{"script":"1"}
+  400 {"error":{"reason":"[1:11] [painless_execute_request] script doesn't support values of type: VALUE_STRING","type":"x_content_parse_exception"},"status":400}
+{"script":{}}
+  400 {"error":{"caused_by":{"reason":"must specify either [source] for an inline script or [id] for a stored script","type":"illegal_argument_exception"},"reason":"[1:12] [painless_execute_request] failed to parse field [script]","type":"x_content_parse_exception"},"status":400}
+{"script":{"id":"no-such-script"}}
+  400 {"error":{"reason":"Validation Failed: 1: only inline scripts are supported;","type":"action_request_validation_exception"},"status":400}
+{"script":{"lang":"zz","source":"1"}}
+  400 {"error":{"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"status":400}
+{"script":{"lang":"mustache","source":"1"}}
+  400 {"error":{"reason":"mustache engine does not know how to handle context [painless_test]","type":"illegal_argument_exception"},"status":400}
+{"context":"zz","script":{"source":"1"}}
+  400 {"error":{"caused_by":{"reason":"unsupported script context name [zz]","type":"unsupported_operation_exception"},"reason":"Failed to build [painless_execute_request] after last required field arrived","type":"x_content_parse_exception"},"status":400}
+{"context":5,"script":{"source":"1"}}
+  400 {"error":{"reason":"[1:12] [painless_execute_request] context doesn't support values of type: VALUE_NUMBER","type":"x_content_parse_exception"},"status":400}
+{"context_setup":{"zz":1},"script":{"source":"1"}}
+  400 {"error":{"caused_by":{"reason":"[1:19] [execute_script_context] unknown field [zz]","type":"x_content_parse_exception"},"reason":"[1:24] [painless_execute_request] failed to parse field [context_setup]","type":"x_content_parse_exception"},"status":400}
+{"script":{"source":"1"},"zz":1}
+  400 {"error":{"reason":"[1:26] [painless_execute_request] unknown field [zz]","type":"x_content_parse_exception"},"status":400}
+{}
+  400 {"error":{"reason":"Required [script]","type":"illegal_argument_exception"},"status":400}
+[1]
+  400 {"error":{"reason":"[1:1] [painless_execute_request] Expected START_OBJECT but was: START_ARRAY","type":"x_content_parse_exception"},"status":400}
+GET 200 {"result":"2"}
+nothing 400 {"error":{"reason":"request body or source parameter is required","type":"parse_exception"},"status":400}

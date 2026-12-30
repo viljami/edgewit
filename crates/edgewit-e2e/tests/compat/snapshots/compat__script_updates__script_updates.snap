@@ -1,0 +1,109 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_updates.rs
+expression: answers
+---
+{"script":{"lang":"painless","params":{"by":4},"source":"ctx._source.n += params.by"}}
+  200 {"_id":"1","_index":"index","_version":2,"result":"updated"}
+  {"n":5,"t":["a"]}
+{"script":"ctx._source.t.add('b'); ctx._source.o = ['k': [1, null, 2]]"}
+  200 {"_id":"1","_index":"index","_version":3,"result":"updated"}
+  {"n":5,"o":{"k":[1,null,2]},"t":["a","b"]}
+{"script":"ctx._source.remove('o')"}
+  200 {"_id":"1","_index":"index","_version":4,"result":"updated"}
+  {"n":5,"t":["a","b"]}
+{"script":"ctx._source.t = ctx._source.t"}
+  200 {"_id":"1","_index":"index","_version":5,"result":"updated"}
+  {"n":5,"t":["a","b"]}
+{"script":"ctx._source.all = ctx.keySet().stream().sorted().collect(Collectors.toList()); ctx._source.seen = ['' + ctx._version, ctx.op, ctx._id, ctx._routing, '' + (ctx._now > 1600000000000L)]"}
+  200 {"_id":"1","_index":"index","_version":6,"result":"updated"}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":5,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx._id = '7'; ctx._version = 99; ctx._routing = 'q'; ctx.other = 1; ctx._source.n = 7"}
+  200 {"_id":"1","_index":"index","_version":7,"result":"updated"}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx.op = 'none'"}
+  200 {"_id":"1","_index":"index","_version":7,"result":"noop"}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx.op = 'zz'"}
+  200 {"_id":"1","_index":"index","_version":7,"result":"noop"}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx.op = null"}
+  500 {"error":{"reason":"Cannot invoke \"String.hashCode()\" because \"<local3>\" is null","type":"null_pointer_exception"},"status":500}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx.op = 5"}
+  500 {"error":{"reason":"class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')","type":"class_cast_exception"},"status":500}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx._source = null"}
+  400 {"error":{"caused_by":{"reason":"Compressor detection can only be called on some xcontent bytes or compressed xcontent bytes","type":"not_x_content_exception"},"reason":"failed to parse","type":"mapper_parsing_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx._source = 'a'"}
+  500 {"error":{"reason":"class java.lang.String cannot be cast to class java.util.Map (java.lang.String and java.util.Map are in module java.base of loader 'bootstrap')","type":"class_cast_exception"},"status":500}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx._source.n = 'abc'"}
+  400 {"error":{"caused_by":{"reason":"For input string: \"abc\"","type":"illegal_argument_exception"},"reason":"failed to parse field [n] of type [long] in document with id '1'. Preview of field's value: 'abc'","type":"mapper_parsing_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx._source.zz.y = 1"}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"Cannot invoke \"Object.getClass()\" because \"callArgs[0]\" is null","type":"null_pointer_exception"},"lang":"painless","position":{"end":20,"offset":14,"start":0},"reason":"runtime error","script":"ctx._source.zz.y = 1","script_stack":["ctx._source.zz.y = 1","              ^---- HERE"],"type":"script_exception"},"reason":"failed to execute script","type":"illegal_argument_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx._source.zz +"}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"unexpected end of script.","type":"illegal_argument_exception"},"lang":"painless","position":{"end":16,"offset":16,"start":0},"reason":"compile error","script":"ctx._source.zz +","script_stack":["ctx._source.zz +","                ^---- HERE"],"type":"script_exception"},"reason":"failed to execute script","type":"illegal_argument_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"params.a = 1"}
+  400 {"error":{"caused_by":{"lang":"painless","position":{"end":12,"offset":6,"start":0},"reason":"runtime error","script":"params.a = 1","script_stack":["params.a = 1","      ^---- HERE"],"type":"script_exception"},"reason":"failed to execute script","type":"illegal_argument_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"throw new IllegalArgumentException('no')"}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"no","type":"illegal_argument_exception"},"lang":"painless","position":{"end":40,"offset":6,"start":0},"reason":"runtime error","script":"throw new IllegalArgumentException('no')","script_stack":["throw new IllegalArgumentException('no')","      ^---- HERE"],"type":"script_exception"},"reason":"failed to execute script","type":"illegal_argument_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx._source.v = Optional.of(1)"}
+  400 {"error":{"reason":"cannot write xcontent for unknown value of type class java.util.Optional","type":"illegal_argument_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":"ctx._source.v = ctx._source"}
+  400 {"error":{"reason":"Iterable object is self-referencing itself","type":"illegal_argument_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":""}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"invalid function definition: found no statements for function [execute] with [0] parameters","type":"illegal_argument_exception"},"lang":"painless","position":{"end":0,"offset":0,"start":0},"reason":"compile error","script":"","script_stack":["","^---- HERE"],"type":"script_exception"},"reason":"failed to execute script","type":"illegal_argument_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":5}
+  400 {"error":{"reason":"[1:11] [UpdateRequest] script doesn't support values of type: VALUE_NUMBER","type":"x_content_parse_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":{}}
+  400 {"error":{"caused_by":{"reason":"must specify either [source] for an inline script or [id] for a stored script","type":"illegal_argument_exception"},"reason":"[1:12] [UpdateRequest] failed to parse field [script]","type":"x_content_parse_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":{"lang":"zz","source":"1"}}
+  400 {"error":{"caused_by":{"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"reason":"failed to execute script","type":"illegal_argument_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":{"id":"no-such-script"}}
+  400 {"error":{"caused_by":{"reason":"unable to find script [no-such-script] in cluster state","type":"resource_not_found_exception"},"reason":"failed to execute script","type":"illegal_argument_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":{"id":"no-such-script","lang":"painless"}}
+  400 {"error":{"caused_by":{"reason":"illegally specified <lang> for a stored script","type":"illegal_argument_exception"},"reason":"[1:51] [UpdateRequest] failed to parse field [script]","type":"x_content_parse_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":{"id":"a","source":"1"}}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"must only use one of [source, id] when specifying a script","type":"illegal_argument_exception"},"reason":"[1:30] [script] failed to parse field [source]","type":"x_content_parse_exception"},"reason":"[1:30] [UpdateRequest] failed to parse field [script]","type":"x_content_parse_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":{"other":1,"source":"1"}}
+  400 {"error":{"caused_by":{"reason":"[1:12] [script] unknown field [other]","type":"x_content_parse_exception"},"reason":"[1:20] [UpdateRequest] failed to parse field [script]","type":"x_content_parse_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":{"params":5,"source":"1"}}
+  400 {"error":{"caused_by":{"reason":"[1:21] [script] params doesn't support values of type: VALUE_NUMBER","type":"x_content_parse_exception"},"reason":"[1:21] [UpdateRequest] failed to parse field [script]","type":"x_content_parse_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"script":{"options":{"a":"b"},"source":"1"}}
+  400 {"error":{"caused_by":{"reason":"illegal compiler options [{a=b}] specified","type":"illegal_argument_exception"},"reason":"[1:44] [UpdateRequest] failed to parse field [script]","type":"x_content_parse_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"doc":{"n":2},"script":"1"}
+  400 {"error":{"reason":"Validation Failed: 1: can't provide both script and doc;","type":"action_request_validation_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"doc_as_upsert":true,"script":"1"}
+  400 {"error":{"reason":"Validation Failed: 1: doc must be specified if doc_as_upsert is enabled;","type":"action_request_validation_exception"},"status":400}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":7,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"_source":["n"],"script":"ctx._source.n = 3"}
+  200 {"_id":"1","_index":"index","_version":8,"get":{"_source":{"n":3},"found":true},"result":"updated"}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":3,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"_source":true,"script":"ctx.op = 'none'"}
+  200 {"_id":"1","_index":"index","_version":8,"get":{"_source":{"all":["_id","_index","_now","_routing","_source","_version","op"],"n":3,"seen":["5","index","1",null,"true"],"t":["a","b"]},"found":true},"result":"noop"}
+  {"all":["_id","_index","_now","_routing","_source","_version","op"],"n":3,"seen":["5","index","1",null,"true"],"t":["a","b"]}
+{"_source":true,"script":"ctx.op = 'delete'"}
+  200 {"_id":"1","_index":"index","_version":9,"get":{"found":true},"result":"deleted"}
+  null
+{"script":"ctx.op = 'none'"}
+  404 {"error":{"index":"index","reason":"[1]: document missing","shard":"0","type":"document_missing_exception"},"status":404}
+  null

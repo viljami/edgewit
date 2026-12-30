@@ -201,6 +201,8 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_rules/{feature_type}/{id}", &["delete", "get", "put"]),
     ("/_script_context", &["get"]),
     ("/_script_language", &["get"]),
+    ("/_scripts/painless/_context", &["get"]),
+    ("/_scripts/painless/_execute", &["get", "post"]),
     ("/_scripts/{id}", &["delete", "get", "post", "put"]),
     ("/_scripts/{id}/{context}", &["post", "put"]),
     ("/_search", &["get", "post"]),

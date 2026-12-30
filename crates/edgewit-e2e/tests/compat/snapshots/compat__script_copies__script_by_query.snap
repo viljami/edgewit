@@ -1,0 +1,70 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_copies.rs
+expression: answers
+---
+"ctx._source.n += 10"
+  200 {"batches":1,"deleted":0,"failures":[],"noops":0,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"total":3,"updated":3,"version_conflicts":0}
+  1: {"n":11,"t":["a"]} {"n":12,"t":["a"]} {"n":13,"t":["a"]}
+{"params":{"t":["x"]},"source":"ctx._source.t = params.t"}
+  200 {"batches":1,"deleted":0,"failures":[],"noops":0,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"total":3,"updated":3,"version_conflicts":0}
+  1: {"n":1,"t":["x"]} {"n":2,"t":["x"]} {"n":3,"t":["x"]}
+"if (ctx._source.n == 2) { ctx.op = 'NOOP' }"
+  200 {"batches":1,"deleted":0,"failures":[],"noops":1,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"total":3,"updated":2,"version_conflicts":0}
+  1: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+"if (ctx._source.n == 2) { ctx.op = 'delete' } else { ctx._source.v = ctx._version }"
+  200 {"batches":1,"deleted":1,"failures":[],"noops":0,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"total":3,"updated":2,"version_conflicts":0}
+  1: {"n":1,"t":["a"],"v":-1} {"n":3,"t":["a"],"v":-1}
+"if (ctx._source.n == 2) { ctx._source.n = 'abc' }"
+  400 {"batches":1,"deleted":0,"failures":[{"cause":{"caused_by":{"reason":"For input string: \"abc\"","type":"illegal_argument_exception"},"reason":"failed to parse field [n] of type [long] in document with id '2'. Preview of field's value: 'abc'","type":"mapper_parsing_exception"},"id":"2","index":"index","status":400}],"noops":0,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"total":3,"updated":2,"version_conflicts":0}
+  1: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+"ctx._source.k = ctx.keySet().stream().sorted().collect(Collectors.toList())"
+  200 {"batches":1,"deleted":0,"failures":[],"noops":0,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"total":3,"updated":3,"version_conflicts":0}
+  1: {"k":["_id","_index","_routing","_source","_version","op"],"n":1,"t":["a"]} {"k":["_id","_index","_routing","_source","_version","op"],"n":2,"t":["a"]} {"k":["_id","_index","_routing","_source","_version","op"],"n":3,"t":["a"]}
+"ctx.op = 'none'"
+  400 {"error":{"reason":"Operation type [none] not allowed, only [noop, index, delete] are allowed","type":"illegal_argument_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+"ctx.op = null"
+  400 {"error":{"reason":"Script cleared operation type","type":"illegal_argument_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+"if (ctx._source.n == 2) { ctx._source.zz.y = 1 }"
+  400 {"error":{"caused_by":{"reason":"Cannot invoke \"Object.getClass()\" because \"callArgs[0]\" is null","type":"null_pointer_exception"},"lang":"painless","position":{"end":48,"offset":40,"start":26},"reason":"runtime error","script":"if (ctx._source.n == 2) { ctx._source.zz.y = 1 }","script_stack":["ctx._source.zz.y = 1 }","              ^---- HERE"],"type":"script_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+"ctx._index = 'a'"
+  400 {"error":{"reason":"Modifying [_index] not allowed","type":"illegal_argument_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+"ctx._id = 'a'"
+  400 {"error":{"reason":"Modifying [_id] not allowed","type":"illegal_argument_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+"ctx._version = 5"
+  400 {"error":{"reason":"Modifying [_version] not allowed","type":"illegal_argument_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+"ctx._routing = 'a'"
+  400 {"error":{"reason":"Modifying [_routing] not allowed","type":"illegal_argument_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+"ctx.other = 1"
+  400 {"error":{"reason":"Invalid fields added to context [other]","type":"illegal_argument_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+5
+  400 {"error":{"reason":"Script value should be a String or a Map","type":"illegal_argument_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+{}
+  400 {"error":{"reason":"Expected one of [source] or [id] fields, but found none","type":"parse_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+{"lang":"zz","source":"1"}
+  400 {"error":{"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+{"source":5}
+  400 {"error":{"reason":"Value must be of type String: [source]","type":"parse_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+{"params":5,"source":"1"}
+  400 {"error":{"reason":"Value must be of type Map: [params]","type":"parse_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+{"id":"no-such-script"}
+  404 {"error":{"reason":"unable to find script [no-such-script] in cluster state","type":"resource_not_found_exception"},"status":404}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+{"id":"a","lang":"painless"}
+  400 {"error":{"reason":"[lang] cannot be specified for stored scripts","type":"illegal_argument_exception"},"status":400}
+  0: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}
+null
+  200 {"batches":1,"deleted":0,"failures":[],"noops":0,"requests_per_second":-1.0,"retries":{"bulk":0,"search":0},"throttled_millis":0,"throttled_until_millis":0,"timed_out":false,"total":3,"updated":3,"version_conflicts":0}
+  1: {"n":1,"t":["a"]} {"n":2,"t":["a"]} {"n":3,"t":["a"]}

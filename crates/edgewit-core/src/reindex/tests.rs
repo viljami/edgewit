@@ -7,6 +7,7 @@ use crate::{
     bulk::{self, Item},
     catalog::{Catalog, IndexMeta},
     mapping::{MappingUpdate, Mappings},
+    painless,
     progress::Rate,
     shard::Outcome,
 };
@@ -53,6 +54,7 @@ fn request(create: bool, max_docs: Option<u64>) -> Request {
         proceed: false,
         dest: "dst".into(),
         create,
+        script: None,
         pipeline: None,
         routing: Routing::default(),
         whole: false,
@@ -68,6 +70,9 @@ fn applied(engine: &Engine, operations: Vec<Operation>) -> Result<Vec<Applied>, 
         .map(|item: Item| match item.result {
             Ok(written) if written.outcome == Outcome::Created => Applied::Created,
             Ok(written) if written.outcome == Outcome::Noop => Applied::Noop,
+            Ok(written) if matches!(written.outcome, Outcome::Deleted | Outcome::NotFound) => {
+                Applied::Deleted
+            }
             Ok(_) => Applied::Updated,
             Err(error) => Applied::Failed(Failure {
                 index: item.index,
@@ -239,4 +244,36 @@ fn a_batch_is_followed_by_a_wait(#[case] max_docs: Option<u64>, #[case] waited: 
 
     let throttle = progress.pace().throttle();
     assert_eq!(throttle.waited, Duration::from_millis(waited));
+}
+
+#[test]
+fn a_script_changes_what_is_copied() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let source_text = "if (ctx._source.n == 1) { ctx.op = 'noop' } \
+        else if (ctx._source.n == 2) { ctx.op = 'delete' } \
+        else { ctx._id = 'x' + ctx._id; ctx._source.n += 10 }";
+    let script = painless::node(&serde_json::json!(source_text).to_string()).unwrap();
+    let request = Request {
+        script: painless::read_loosely(&script).unwrap(),
+        ..request(false, None)
+    };
+
+    let done = run(
+        &engine,
+        source(&engine),
+        &request,
+        &Progress::default(),
+        &mut |ops| applied(&engine, ops),
+    )
+    .unwrap();
+
+    assert_eq!((done.total, done.created), (5, 3));
+    assert_eq!((done.noops, done.deleted, done.updated), (1, 1, 0));
+    let (dst, _) = engine.search_targets("dst").unwrap();
+    let copy = dst[0].1.get("x4").unwrap().unwrap();
+    assert_eq!(copy.source, r#"{"n":14}"#);
+    // It is deleted from the index that the copies go to, where it may not be yet.
+    let (src, _) = engine.search_targets("src").unwrap();
+    assert!(src[0].1.get("2").unwrap().is_some());
 }

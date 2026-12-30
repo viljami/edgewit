@@ -146,10 +146,10 @@ fn the_stored_document_is_checked_against_the_mapping() {
     ErrorKind::XContentParseException,
     "[3:3] [UpdateRequest] unknown field [nope]"
 )]
-#[case::script(
-    r#"{"script":"ctx._source.n++"}"#,
-    ErrorKind::IllegalArgumentException,
-    "Edgewit does not support scripts: update with [doc] instead of [script]"
+#[case::script_and_doc(
+    r#"{"script":"ctx._source.n++","doc":{"n":1}}"#,
+    ErrorKind::ActionRequestValidationException,
+    "Validation Failed: 1: can't provide both script and doc;"
 )]
 #[case::script_then_unknown_field(
     r#"{"script":"ctx._source.n = 1","unknown":1}"#,
@@ -312,4 +312,24 @@ fn what_an_update_inserts_can_be_replaced(#[case] body: Value, #[case] rewritten
     *inserted = object(json!({"title": "t"})).unwrap();
     let now = request.rewritten(body.as_bytes()).unwrap();
     assert_eq!(serde_json::from_str(&now).ok(), rewritten);
+}
+
+/// An update is decided again once the mappings have the fields that a script added.
+#[test]
+fn a_script_runs_once_for_a_version_of_a_document() {
+    let body = r#"{"script":"ctx._source.n = (long)(Math.random() * 1000000000000L)"}"#;
+    let request = UpdateRequest::parse(body).unwrap();
+    let index = index();
+    let decide = |current: &StoredDoc| {
+        let change = request.change(&Rules::of(&index), "1", Some(current), "i", "uuid");
+        change.unwrap()
+    };
+    let current = stored(r#"{"n":1}"#);
+    let first = decide(&current);
+    assert_eq!(decide(&current), first);
+    let later = StoredDoc {
+        seq_no: 1,
+        ..current
+    };
+    assert_ne!(decide(&later), first);
 }

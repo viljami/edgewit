@@ -35,6 +35,7 @@ fn request(remote: &Value, search: Value) -> Request {
         pipeline: None,
         routing: Routing::default(),
         versions: IfVersion::default(),
+        script: None,
     }
 }
 

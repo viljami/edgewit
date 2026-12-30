@@ -1,0 +1,28 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_updates.rs
+expression: answers
+---
+{"script":"ctx._source.n = 9","upsert":{"n":5}}
+  201 {"_id":"new-0","_index":"index","_version":1,"result":"created"}
+  {"n":5}
+{"script":"ctx._source.n = 9","scripted_upsert":true,"upsert":{"n":5}}
+  201 {"_id":"new-1","_index":"index","_version":1,"result":"created"}
+  {"n":9}
+{"script":"ctx._source.n = 9","scripted_upsert":true,"upsert":{}}
+  201 {"_id":"new-2","_index":"index","_version":1,"result":"created"}
+  {"n":9}
+{"script":"ctx.op = 'none'","scripted_upsert":true,"upsert":{"n":5}}
+  200 {"_id":"new-3","_index":"index","_version":-1,"get":{"found":false},"result":"noop"}
+  null
+{"script":"ctx.op = 'delete'","scripted_upsert":true,"upsert":{"n":5}}
+  200 {"_id":"new-4","_index":"index","_version":-1,"get":{"found":false},"result":"noop"}
+  null
+{"script":"ctx._source.op = ctx.op; ctx._source.k = ctx.size()","scripted_upsert":true,"upsert":{}}
+  201 {"_id":"new-5","_index":"index","_version":1,"result":"created"}
+  {"k":3,"op":"create"}
+{"script":"ctx._source.n = 9","scripted_upsert":true}
+  404 {"error":{"index":"index","reason":"[new-6]: document missing","shard":"0","type":"document_missing_exception"},"status":404}
+  null
+{"script":"ctx._source.n = 9"}
+  404 {"error":{"index":"index","reason":"[new-7]: document missing","shard":"0","type":"document_missing_exception"},"status":404}
+  null

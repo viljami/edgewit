@@ -1,0 +1,634 @@
+[true == (def)true, (def)(byte)3 == (def)(byte)3, (def)(short)3 == (def)(short)4, (def)(char)65 == (def)(char)65, (def)3L == (def)4L, (def)1.5f == (def)1.5f, (def)2.5 == (def)2.6]
+=> [true, true, false, true, false, true, false]
+def a = [true, (byte)3, (short)3, (char)65, 3L, 1.5f, 2.5]; def b = [true, (byte)3, (short)3, (char)65, 3L, 1.5f, 2.5]; return a.equals(b)
+=> true
+def l = [true, (byte)3, (short)3, (char)65, 3L, 1.5f, 2.5]; return [l.indexOf(false), l.indexOf(true), l.indexOf((byte)3), l.indexOf((byte)4), l.indexOf((short)3), l.indexOf((char)65), l.indexOf((char)66), l.indexOf(3L), l.indexOf(4L), l.indexOf(1.5f), l.indexOf(1.25f), l.indexOf(2.5), l.indexOf(2.25), l.indexOf(3)]
+=> [-1, 0, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6, -1, -1]
+def l = [Float.NaN, Double.NaN, 0.0f, 0.0]; return [l.indexOf(Float.NaN), l.indexOf(Double.NaN), l.indexOf(-0.0f), l.indexOf(-0.0), l.indexOf(0.0f), l.indexOf(0.0)]
+=> [0, 1, -1, -1, 2, 3]
+[true.hashCode(), false.hashCode(), ((byte)-3).hashCode(), ((short)300).hashCode(), ((char)65).hashCode(), 5000000000L.hashCode(), (-1L).hashCode(), 1.5f.hashCode(), 2.5.hashCode(), (-0.0).hashCode(), Float.NaN.hashCode(), Double.NaN.hashCode()]
+=> [1231, 1237, -3, 300, 65, 705032705, 0, 1069547520, 1074003968, -2147483648, 2143289344, 2146959360]
+Set a = new HashSet(); a.add(1); a.add('x'); Set b = new TreeSet(); Set c = new LinkedHashSet(); c.add('x'); c.add(1); return [a.equals(c), a.equals(b), c.equals(a), a.hashCode(), c.hashCode(), b.hashCode(), a.equals([1, 'x']), [1, 'x'].equals(a)]
+=> [true, false, true, 121, 121, 0, false, false]
+Map m = ['a': 1, 'b': 2]; Set k = new HashSet(); k.add('a'); k.add('b'); return [m.keySet().equals(k), k.equals(m.keySet()), m.keySet().hashCode(), k.hashCode(), m.entrySet().hashCode(), m.hashCode()]
+=> [true, true, 195, 195, 192, 192]
+Map m = ['a': 1, 'b': 2]; Map n = ['b': 2, 'a': 1]; Map o = ['a': 1, 'b': 3]; Map p = ['a': 1]; Map q = ['a': 1, 'c': 2]; return [m.equals(n), m.equals(o), m.equals(p), p.equals(m), m.equals(q), m.entrySet().equals(n.entrySet()), m.entrySet().equals(o.entrySet()), m.keySet().equals(o.keySet()), m.keySet().equals(q.keySet())]
+=> [true, false, false, false, false, true, false, true, false]
+def a = new AbstractMap.SimpleEntry('k', 3); def b = new AbstractMap.SimpleEntry('k', 3); def c = new AbstractMap.SimpleEntry('k', 4); def d = new AbstractMap.SimpleEntry('j', 3); return [a.equals(b), a.equals(c), a.equals(d), a.hashCode(), c.hashCode(), a.equals('k=3')]
+=> [true, false, false, 104, 111, false]
+[Optional.of(3).equals(Optional.of(3)), Optional.of(3).equals(Optional.of(4)), Optional.empty().equals(Optional.empty()), Optional.of(3).equals(Optional.empty()), Optional.of('abc').hashCode(), Optional.empty().hashCode(), Optional.of(3).equals(3)]
+=> [true, false, true, false, 96354, 0, false]
+[[1, [2, 3]].equals([1, [2, 3]]), [1, [2, 3]].equals([1, [2, 4]]), [1, 2].equals([1]), [1].equals([1, 2]), [].equals([]), [1, null].equals([1, null]), [1, null].equals([1, 2]), [1, 'a', null].hashCode()]
+=> [true, false, false, false, true, true, false, 33759]
+int[] a = new int[] {1, 2}; int[] b = new int[] {1, 2}; return [a == b, a == a, a === b]
+=> [false, true, false]
+'|' + String.format('%5d|%-5d|%05d|%+d|%,d|%(d|% d', new def[] {42, 42, 42, 42, 1234567, -42, 42})
+=> |   42|42   |00042|+42|1,234,567|(42)| 42
+String.format('%d|%d|%d|%d|%d', new def[] {(byte)5, (short)6, 7, 8L, -9L})
+=> 5|6|7|8|-9
+String.format('%x|%x|%x|%x|%X|%o|%o', new def[] {(byte)-5, (short)-6, -7, -8L, 255, 8, -1})
+=> fb|fffa|fffffff9|fffffffffffffff8|FF|10|37777777777
+'|' + String.format('%5.2f|%-8.1f|%08.3f|%+.1f|%,.2f|%(.1f|%.0f|%f', new def[] {3.14159, 2.25, -1.5, 2.0, 1234567.891, -2.5, 2.5, 1.0f})
+=> | 3.14|2.3     |-001.500|+2.0|1,234,567.89|(2.5)|3|1.000000
+String.format('%e|%.2E|%10.1e|%-10.1e|%g|%g|%g|%.3g', new def[] {12345.678, 0.00012, 5.0, 5.0, 123.456, 0.00001, 1234567890.0, 0.0001})
+=> 1.234568e+04|1.20E-04|   5.0e+00|5.0e+00   |123.456|1.00000e-05|1.23457e+09|0.000100
+String.format('%f|%5.1f|%e|%05.1f|% .1f', new def[] {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN, Double.POSITIVE_INFINITY})
+=> NaN|Infinity|-Infinity|  NaN| Infinity
+String.format('%s|%10s|%-10s|%.2s|%5.1s|%S', new def[] {'abc', 'abc', 'abc', 'abc', 'abc', 'abc'})
+=> abc|       abc|abc       |ab|    a|ABC
+String.format('%b|%b|%b|%B|%5b|%-6b|%.1b', new def[] {true, null, 'x', false, true, true, true})
+=> true|false|true|FALSE| true|true  |t
+String.format('%c|%c|%c|%C|%4c|%-4c|%c', new def[] {(char)97, 98, (byte)99, (char)100, (char)101, (char)102, (short)103})
+=> a|b|c|D|   e|f   |g
+String.format('%h|%h|%H', new def[] {'abc', null, 255})
+=> 17862|null|FF
+String.format('%2$s %1$s %<s %s %%|%n|', new def[] {'a', 'b'})
+=> b a a a %|\n|
+String.format('%s %s', new def[] {null, [1, 2]})
+=> null [1, 2]
+String.format('%d', new def[] {1.5})
+=> runtime error at 31 in 0..36, illegal_format_conversion_exception: d != java.lang.Double
+String.format('%f', new def[] {1})
+=> runtime error at 31 in 0..34, illegal_format_conversion_exception: f != java.lang.Integer
+String.format('%c', new def[] {'abc'})
+=> runtime error at 31 in 0..38, illegal_format_conversion_exception: c != java.lang.String
+String.format('%q', new def[] {1})
+=> runtime error at 31 in 0..34, unknown_format_conversion_exception: Conversion = 'q'
+String.format('%s %s', new def[] {1})
+=> runtime error at 34 in 0..37, missing_format_argument_exception: Format specifier '%s'
+String.format('%-d', new def[] {1})
+=> runtime error at 32 in 0..35, missing_format_width_exception: %-d
+String.format('%.2d', new def[] {1})
+=> runtime error at 33 in 0..36, illegal_format_precision_exception: 2
+String.format('%#x|%#o', new def[] {255, 8})
+=> 0xff|010
+String.format('%-05d', new def[] {1})
+=> runtime error at 34 in 0..37, illegal_format_flags_exception: Flags = '-0'
+String.format('%+ d', new def[] {1})
+=> runtime error at 33 in 0..36, illegal_format_flags_exception: Flags = '+ '
+String.format('%,x', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = x, Flags = ,
+'|' + String.format('%5%|%-5%|', new def[] {})
+=> |    %|%    |
+String.format('abc%', new def[] {})
+=> runtime error at 22 in 0..35, unknown_format_conversion_exception: Conversion = '%'
+String.format('%3$s', new def[] {1, 2})
+=> runtime error at 36 in 0..39, missing_format_argument_exception: Format specifier '%3$s'
+String.format('%,d|%,d|%,d|%,d', new def[] {999, 1000, -1000, 1000000})
+=> 999|1,000|-1,000|1,000,000
+String.format('%,.0f|%,.1f|%,.3f', new def[] {999.5, 1000.25, 0.5})
+=> 1,000|1,000.3|0.500
+String.format('%.1f|%.1f|%.1f|%.2f|%.3f|%.10f', new def[] {0.05, 0.15, 0.25, 1.005, 2.0005, 0.1})
+=> 0.1|0.2|0.3|1.01|2.001|0.1000000000
+String.format('%.3g|%.3g|%.3g|%.3g|%g|%.1g', new def[] {999.5, 9995.0, 0.00099999, 100000.0, 0.0, 15.0})
+=> 1.00e+03|1.00e+04|0.00100|1.00e+05|0.00000|2e+01
+String.format('%.0e|%.1e|%.3e|%e', new def[] {15.0, 9.96, 0.0, -1.0e-10})
+=> 2e+01|1.0e+01|0.000e+00|-1.000000e-10
+String.format('%010.2f|%+010.2f|%(010.2f|% 010.2f', new def[] {-3.14159, 3.14159, -3.14159, 3.14159})
+=> -000003.14|+000003.14|(00003.14)| 000003.14
+String.format('%+,d|% ,d|%(,d|%0,10d|%-,10d|', new def[] {1234, 1234, -1234, 1234, 1234})
+=> +1,234| 1,234|(1,234)|000001,234|1,234     |
+[1.0e7.toString(), 1.0e-3.toString(), 9999999.0.toString(), 0.00099.toString(), 1.0e21.toString(), 123456789012.0.toString(), 1.0e7f.toString(), 0.001f.toString(), 16777216f.toString(), 3.4e38f.toString()]
+=> [1.0E7, 0.001, 9999999.0, 9.9E-4, 1.0E21, 1.23456789012E11, 1.0E7, 0.001, 1.6777216E7, 3.4E38]
+[1.0E10 + '', -1.0E-5 + '', 100.0 + '', 12345678.9 + '', Double.MIN_VALUE + '', Double.MAX_VALUE + '', Float.MIN_VALUE + '', Float.MAX_VALUE + '']
+=> [1.0E10, -1.0E-5, 100.0, 1.23456789E7, 4.9E-324, 1.7976931348623157E308, 1.4E-45, 3.4028235E38]
+Arrays.asList(/,/.split(''))
+=> []
+Arrays.asList(/,/.split(',a,,b,,'))
+=> [, a, , b]
+Arrays.asList(/,/.split(',a,,b,,', 3))
+=> [, a, ,b,,]
+Arrays.asList(/,/.split(',a,,b,,', -1))
+=> [, a, , b, , ]
+Arrays.asList(/,/.split(',a,,b,,', 1))
+=> [,a,,b,,]
+Arrays.asList(/,/.split(',,'))
+=> []
+Arrays.asList(/x*/.split('axxbéc'))
+=> [a, , b, é, c]
+Arrays.asList(/x*/.split('axxbéc', 2))
+=> [a, béc]
+Arrays.asList(/x*/.split('axxbéc', -1))
+=> [a, , b, é, c, ]
+Arrays.asList(/b/.split('aaa'))
+=> [aaa]
+Arrays.asList(/é/.split('aébéc'))
+=> [a, b, c]
+Arrays.asList(/(?=b)/.split('abab'))
+=> [a, ba, b]
+/,/.splitAsStream('a,b,,').collect(Collectors.toList())
+=> [a, b]
+['a', 'b1', '2'].stream().filter(/[0-9]/.asPredicate()).collect(Collectors.toList())
+=> [b1, 2]
+/(a)(b)?/.matcher('xaab').replaceAll('[$1$2]')
+=> x[a][ab]
+/(?<one>a)(b)/.matcher('xaab').replaceAll('<${one}>')
+=> xa<a>
+/(a)(b)/.matcher('xab').replaceAll('$3')
+=> runtime error at 23 in 0..40, index_out_of_bounds_exception: No group 3
+/(a)(b)/.matcher('xab').replaceAll('$12')
+=> xa2
+/(a)(b)/.matcher('xab').replaceAll('$10x')
+=> xa0x
+/a/.matcher('xab').replaceAll('$')
+=> runtime error at 18 in 0..34, illegal_argument_exception: Illegal group reference: group index is missing
+/a/.matcher('xab').replaceAll('b\\')
+=> runtime error at 18 in 0..36, illegal_argument_exception: character to be escaped is missing
+/a/.matcher('xab').replaceAll('\\$1')
+=> x$1b
+/a/.matcher('xab').replaceAll('$x')
+=> runtime error at 18 in 0..35, illegal_argument_exception: Illegal group reference
+/a/.matcher('xab').replaceAll('${no}')
+=> runtime error at 18 in 0..38, illegal_argument_exception: No group with name {no}
+/(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)/.matcher('abcdefghijk').replaceAll('$11$1a$110$12')
+=> kaak0a2
+/a/.matcher('aXa').replaceFirst('b')
+=> bXa
+Matcher m = /(a)(b)?/.matcher('xaab'); List l = []; while (m.find()) { l.add([m.start(), m.end(), m.group(), m.group(1), m.group(2), m.start(2), m.end(2), m.groupCount()]) } return l
+=> [[1, 2, a, a, null, -1, -1, 2], [2, 4, ab, a, b, 3, 4, 2]]
+Matcher m = /(a)/.matcher('b'); m.find(); return m.group()
+=> runtime error at 50 in 42..58, illegal_state_exception: No match found
+Matcher m = /(a)/.matcher('a'); m.find(); return m.group(3)
+=> runtime error at 50 in 42..59, index_out_of_bounds_exception: No group 3
+Matcher m = /(a)/.matcher('a'); m.find(); return m.namedGroup('no')
+=> runtime error at 50 in 42..67, illegal_argument_exception: No group with name <no>
+Matcher m = /x*/.matcher('aéb'); List l = []; while (m.find()) { l.add(m.start()) } return l
+=> [0, 1, 2, 3]
+Matcher m = /a+/.matcher('aab'); return [m.lookingAt(), m.end(), m.matches(), m.reset().find()]
+=> [true, 2, false, true]
+'a1é_b $'.replaceAll(/\w/, m -> 'x')
+=> xxéxx $
+/\d\D\w\W\s\S/.matcher('1aé b').find()
+=> false
+/\d\D\w\W\s\S/.matcher('1ab- c').find()
+=> true
+/[\d\D]+/.matcher('1é').matches()
+=> true
+/[\W]/.matcher('é').matches()
+=> true
+/[^\w]/.matcher('é').matches()
+=> true
+/[^\s]/.matcher(' ').matches()
+=> false
+/\Qa.b\E+/.matcher('a.bb').matches()
+=> true
+/\Qa.b/.matcher('a.b').matches()
+=> true
+/\Qa.b/.matcher('axb').matches()
+=> false
+/a\hb/.matcher('a b').matches()
+=> true
+/a\h/.matcher('a\n').matches()
+=> false
+/a\Rb/.matcher('a\nb').matches()
+=> true
+/a\e/.matcher('a').matches()
+=> false
+/a$/.matcher('a\n').find()
+=> true
+/a$/.matcher('a\nb').find()
+=> false
+/a$/m.matcher('a\nb').find()
+=> true
+/(?m)a$/.matcher('a\nb').find()
+=> true
+/[$]/.matcher('$').matches()
+=> true
+/[a$]b$/.matcher('$b').matches()
+=> true
+/É/i.matcher('é').matches()
+=> false
+/É/iu.matcher('é').matches()
+=> true
+/a/i.matcher('A').matches()
+=> true
+/[É]/i.matcher('é').matches()
+=> false
+/[a-c[x-z]]+/.matcher('axz').matches()
+=> true
+/[a-c[x-z]]é/i.matcher('zÉ').matches()
+=> false
+/[a-z&&[^b]]+/.matcher('acz').matches()
+=> true
+/[a-z&&[^b]]+/.matcher('abz').matches()
+=> false
+/\w/U.matcher('é').matches()
+=> true
+/\d/U.matcher('٣').matches()
+=> true
+/\d/.matcher('٣').matches()
+=> false
+/(?U)\w/.matcher('é').matches()
+=> true
+/\bé\b/.matcher('é').find()
+=> false
+/\bé/.matcher('aé').find()
+=> true
+/a\b/.matcher('aé').find()
+=> true
+/\Bb/.matcher('ab').find()
+=> true
+/\Bb/.matcher('éb').find()
+=> false
+/\p{Upper}\p{Lower}\p{Digit}\p{Alnum}\p{Punct}\p{Space}/.matcher('Aa1b! ').matches()
+=> true
+/\p{L}\p{Lu}\P{L}/.matcher('éÉ1').matches()
+=> true
+/\p{IsAlphabetic}\P{Alpha}/.matcher('é1').matches()
+=> true
+/a.c/.matcher('a\nc').matches()
+=> false
+/a.c/s.matcher('a\nc').matches()
+=> true
+/a b # c/x.matcher('ab').matches()
+=> true
+/a|b/l.matcher('a|b').matches()
+=> true
+/(a)\1/.matcher('aa').matches()
+=> true
+/(?<n>a)\k<n>/.matcher('aa').matches()
+=> true
+/a++b/.matcher('aab').matches()
+=> true
+/(?>a+)ab/.matcher('aaab').matches()
+=> false
+/(?<=a)b/.matcher('ab').find()
+=> true
+/(?<!a)b/.matcher('ab').find()
+=> false
+TreeMap m = new TreeMap(); m.putAll(['b': 2, 'd': 4, 'f': 6]); return [m.firstKey(), m.lastKey(), m.floorKey('c'), m.floorKey('d'), m.floorKey('a'), m.ceilingKey('c'), m.ceilingKey('d'), m.ceilingKey('g'), m.higherKey('d'), m.higherKey('f')]
+=> [b, f, b, d, null, d, d, null, f, null]
+TreeMap m = new TreeMap(); m.putAll(['b': 2, 'd': 4, 'f': 6]); return [m.floorEntry('e'), m.lowerEntry('b'), m.ceilingEntry('e'), m.higherEntry('f'), m.firstEntry(), m.lastEntry()]
+=> [d=4, null, f=6, null, b=2, f=6]
+TreeMap m = new TreeMap(); m.putAll(['b': 2, 'd': 4, 'f': 6]); return [m.headMap('d').toString(), m.headMap('d', true).toString(), m.headMap('e').toString(), m.tailMap('d').toString(), m.tailMap('d', false).toString(), m.tailMap('c').toString(), m.subMap('b', 'f').toString(), m.subMap('b', false, 'f', true).toString(), m.subMap('a', true, 'z', true).toString()]
+=> [{b=2}, {b=2, d=4}, {b=2, d=4}, {d=4, f=6}, {f=6}, {d=4, f=6}, {b=2, d=4}, {d=4, f=6}, {b=2, d=4, f=6}]
+TreeMap m = new TreeMap(); m.putAll(['b': 2, 'd': 4]); return [m.pollFirstEntry(), m.pollLastEntry(), m.pollFirstEntry(), m.isEmpty(), m.firstEntry(), m.floorKey('a'), m.headMap('c').toString()]
+=> [b=2, d=4, null, true, null, null, {}]
+new TreeMap().firstKey()
+=> runtime error at 13 in 0..24, no_such_element_exception
+new TreeSet().first()
+=> runtime error at 13 in 0..21, no_such_element_exception
+TreeSet s = new TreeSet(); s.addAll([5, 1, 3]); return [s.first(), s.last(), s.floor(4), s.floor(3), s.floor(0), s.lower(3), s.lower(1), s.ceiling(4), s.ceiling(3), s.ceiling(6), s.higher(3), s.higher(5)]
+=> [1, 5, 3, 3, null, 1, null, 5, 3, null, 5, null]
+TreeSet s = new TreeSet(); s.addAll([5, 1, 3]); return [s.headSet(3).toString(), s.headSet(3, true).toString(), s.tailSet(3).toString(), s.tailSet(3, false).toString(), s.subSet(1, 5).toString(), s.subSet(1, false, 5, true).toString(), s.descendingSet().toString(), s.pollFirst(), s.pollLast(), s]
+=> [[1], [1, 3], [3, 5], [5], [1, 3], [3, 5], [5, 3, 1], 1, 5, [3]]
+TreeMap m = new TreeMap(Comparator.reverseOrder()); m.put(1, 'a'); m.put(3, 'c'); m.put(2, 'b'); return [m, m.firstKey(), m.floorKey(2), m.headMap(2).toString(), m.tailMap(2).toString(), m.descendingMap()]
+=> [{3=c, 2=b, 1=a}, 3, 2, {3=c}, {2=b, 1=a}, {1=a, 2=b, 3=c}]
+TreeMap m = new TreeMap(); m.put(1, 'a'); m.put('b', 'c'); return m
+=> runtime error at 53 in 42..59, class_cast_exception: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
+TreeMap m = new TreeMap(); m.put(null, 'a'); return m
+=> runtime error at 39 in 27..45, null_pointer_exception: Cannot invoke "java.lang.Comparable.compareTo(Object)" because "k1" is null
+String.format('%d%-d', new def[] {1, 2})
+=> runtime error at 37 in 0..40, missing_format_width_exception: %-d
+String.format('%0d', new def[] {1})
+=> runtime error at 32 in 0..35, missing_format_width_exception: %0d
+String.format('%-s', new def[] {1})
+=> runtime error at 32 in 0..35, missing_format_width_exception: %-s
+String.format('%0s', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = s, Flags = 0
+String.format('%5s|%#s', new def[] {1, 2})
+=> runtime error at 39 in 0..42, format_flags_conversion_mismatch_exception: Conversion = s, Flags = #
+String.format('%+s', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = s, Flags = +
+String.format('%,s', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = s, Flags = ,
+String.format('%-c', new def[] {'a'})
+=> runtime error at 32 in 0..37, missing_format_width_exception: %-c
+String.format('%.2c', new def[] {(char)97})
+=> runtime error at 39 in 0..43, illegal_format_precision_exception: 2
+String.format('%+c', new def[] {(char)97})
+=> runtime error at 38 in 0..42, format_flags_conversion_mismatch_exception: Conversion = c, Flags = +
+String.format('%#d', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = d, Flags = #
+String.format('%+x', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = x, Flags = +
+String.format('%(o', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = o, Flags = (
+String.format('% o', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = o, Flags =  
+String.format('%.1x', new def[] {1})
+=> runtime error at 33 in 0..36, illegal_format_precision_exception: 1
+String.format('%#f', new def[] {1.0})
+=> 1.000000
+String.format('%,e', new def[] {1.0})
+=> runtime error at 32 in 0..37, format_flags_conversion_mismatch_exception: Conversion = e, Flags = ,
+String.format('%#g', new def[] {1.0})
+=> runtime error at 32 in 0..37, format_flags_conversion_mismatch_exception: Conversion = g, Flags = #
+String.format('%(,g', new def[] {-12345.0})
+=> (12,345.0)
+String.format('%0f', new def[] {1.0})
+=> runtime error at 32 in 0..37, missing_format_width_exception: %0f
+String.format('%-e', new def[] {1.0})
+=> runtime error at 32 in 0..37, missing_format_width_exception: %-e
+String.format('%-08.1f', new def[] {1.0})
+=> runtime error at 36 in 0..41, illegal_format_flags_exception: Flags = '-0'
+String.format('%+ f', new def[] {1.0})
+=> runtime error at 33 in 0..38, illegal_format_flags_exception: Flags = '+ '
+String.format('%+b', new def[] {true})
+=> runtime error at 32 in 0..38, format_flags_conversion_mismatch_exception: Conversion = b, Flags = +
+String.format('%#b', new def[] {true})
+=> runtime error at 32 in 0..38, format_flags_conversion_mismatch_exception: Conversion = b, Flags = #
+String.format('%#h', new def[] {'a'})
+=> runtime error at 32 in 0..37, format_flags_conversion_mismatch_exception: Conversion = h, Flags = #
+String.format('%,h', new def[] {'a'})
+=> runtime error at 32 in 0..37, format_flags_conversion_mismatch_exception: Conversion = h, Flags = ,
+String.format('%-n', new def[] {})
+=> runtime error at 21 in 0..34, illegal_format_flags_exception: Flags = '-'
+String.format('%5n', new def[] {})
+=> runtime error at 21 in 0..34, illegal_format_width_exception: 5
+String.format('%-%', new def[] {})
+=> runtime error at 21 in 0..34, missing_format_width_exception: %-%
+String.format('%.2%', new def[] {})
+=> runtime error at 22 in 0..35, illegal_format_precision_exception: 2
+String.format('%.2n', new def[] {})
+=> runtime error at 22 in 0..35, illegal_format_precision_exception: 2
+String.format('%+%', new def[] {})
+=> runtime error at 21 in 0..34, illegal_format_flags_exception: Flags = '+'
+String.format('%++d', new def[] {1})
+=> runtime error at 33 in 0..36, duplicate_format_flags_exception: Flags = '+'
+String.format('%.d', new def[] {1})
+=> runtime error at 32 in 0..35, unknown_format_conversion_exception: Conversion = '.'
+String.format('%.f', new def[] {1.0})
+=> runtime error at 32 in 0..37, unknown_format_conversion_exception: Conversion = '.'
+String.format('%5', new def[] {1})
+=> runtime error at 31 in 0..34, unknown_format_conversion_exception: Conversion = '5'
+String.format('%5.', new def[] {1})
+=> runtime error at 32 in 0..35, unknown_format_conversion_exception: Conversion = '5'
+'|' + String.format('% d|%(x', new def[] {1, null})
+=> | 1|null
+String.format('%-x', new def[] {null})
+=> runtime error at 21 in 0..38, missing_format_width_exception: %-x
+String.format('%0$s', new def[] {1})
+=> runtime error at 33 in 0..36, illegal_format_argument_index_exception: Illegal format argument index = 0
+String.format('%<s', new def[] {1})
+=> runtime error at 32 in 0..35, missing_format_argument_exception: Format specifier '%<s'
+String.format('%D', new def[] {1})
+=> runtime error at 31 in 0..34, unknown_format_conversion_exception: Conversion = 'D'
+String.format('%F', new def[] {1.0})
+=> runtime error at 31 in 0..36, unknown_format_conversion_exception: Conversion = 'F'
+String.format('%i', new def[] {1})
+=> runtime error at 31 in 0..34, unknown_format_conversion_exception: Conversion = 'i'
+/a b\ c # d/x.matcher('ab c').matches()
+=> true
+/a b [ c] # d (/x.matcher('abc').matches()
+=> true
+/a # one\nb/x.matcher('ab').matches()
+=> compile error at 0 in 0..25, illegal_argument_exception: unexpected character [/a # one\n].
+/(?x)a b # c/.matcher('ab').matches()
+=> true
+/(?i)é/.matcher('É').matches()
+=> false
+/(?iu)é/.matcher('É').matches()
+=> true
+/[^É]/i.matcher('é').matches()
+=> true
+/[Éa]/i.matcher('A').matches()
+=> true
+/[À-Ý]/i.matcher('é').matches()
+=> false
+/[a-zÉ]+/i.matcher('ABÉ').matches()
+=> true
+/[k]/i.matcher('K').matches()
+=> true
+/k/i.matcher('K').matches()
+=> true
+/s/i.matcher('ſ').matches()
+=> false
+/[a-z]/i.matcher('ſ').matches()
+=> false
+/ſ/i.matcher('s').matches()
+=> false
+/[^k]/i.matcher('K').matches()
+=> false
+/a/.matcher('xab').replaceAll('$1')
+=> runtime error at 18 in 0..35, index_out_of_bounds_exception: No group 1
+/a/.matcher('xab').replaceAll('${')
+=> runtime error at 18 in 0..35, illegal_argument_exception: named capturing group has 0 length name
+/a/.matcher('xab').replaceAll('${}')
+=> runtime error at 18 in 0..36, illegal_argument_exception: named capturing group has 0 length name
+/a/.matcher('xab').replaceAll('${1}')
+=> runtime error at 18 in 0..37, illegal_argument_exception: capturing group name {1} starts with digit character
+Arrays.asList(/x*/.split('abc'))
+=> [a, b, c]
+Arrays.asList(/x*/.split('abc', -1))
+=> [a, b, c, ]
+Arrays.asList(/x*/.split('abc', 3))
+=> [a, b, c]
+Arrays.asList(/x*/.split('abcx', -1))
+=> [a, b, c, , ]
+Arrays.asList(/$/.split('ab', -1))
+=> [ab, ]
+Arrays.asList(/\b/.split('ab cd', -1))
+=> [ab,  , cd, ]
+TreeMap m = new TreeMap(); m.put('a', 1); m.put(null, 2); return m
+=> runtime error at 54 in 42..58, null_pointer_exception
+TreeMap m = new TreeMap(); m.put('a', 1); return m.get(null)
+=> runtime error at 50 in 42..60, null_pointer_exception
+TreeMap m = new TreeMap(); return m.get(null)
+=> runtime error at 35 in 27..45, null_pointer_exception
+TreeMap m = new TreeMap(); m.put('a', 1); return m.containsKey(null)
+=> runtime error at 50 in 42..68, null_pointer_exception
+TreeSet m = new TreeSet(); m.add(null); return m
+=> runtime error at 28 in 27..40, null_pointer_exception: Cannot invoke "java.lang.Comparable.compareTo(Object)" because "k1" is null
+String.format('%1$-d', new def[] {1})
+=> runtime error at 34 in 0..37, missing_format_width_exception: %-1$d
+String.format('%,X', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = x, Flags = ,
+String.format('%-X', new def[] {1})
+=> runtime error at 32 in 0..35, missing_format_width_exception: %-X
+String.format('%0,+d', new def[] {1})
+=> runtime error at 34 in 0..37, missing_format_width_exception: %+0,d
+String.format('%- 0+,(5.2d', new def[] {1})
+=> runtime error at 40 in 0..43, illegal_format_flags_exception: Flags = '-+ 0,('
+String.format('%5.d', new def[] {1})
+=> runtime error at 33 in 0..36, unknown_format_conversion_exception: Conversion = '5'
+String.format('%-5', new def[] {1})
+=> runtime error at 32 in 0..35, unknown_format_conversion_exception: Conversion = '-'
+String.format('%5.2', new def[] {1})
+=> runtime error at 33 in 0..36, unknown_format_conversion_exception: Conversion = '5'
+String.format('%1$', new def[] {1})
+=> runtime error at 32 in 0..35, unknown_format_conversion_exception: Conversion = '1'
+String.format('%s %-d', new def[] {})
+=> runtime error at 24 in 0..37, missing_format_width_exception: %-d
+String.format('%#s', new def[] {null})
+=> runtime error at 21 in 0..38, format_flags_conversion_mismatch_exception: Conversion = s, Flags = #
+String.format('%#S', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = s, Flags = #
+String.format('%+X', new def[] {1})
+=> runtime error at 32 in 0..35, format_flags_conversion_mismatch_exception: Conversion = x, Flags = +
+String.format('%C', new def[] {1.5})
+=> runtime error at 31 in 0..36, illegal_format_conversion_exception: c != java.lang.Double
+String.format('%1$<s', new def[] {1})
+=> runtime error at 34 in 0..37, missing_format_argument_exception: Format specifier '%<s'
+String.format('%-.1s', new def[] {'a'})
+=> runtime error at 34 in 0..39, missing_format_width_exception: %-.1s
+String.format('%5é', new def[] {'a'})
+=> runtime error at 32 in 0..37, unknown_format_conversion_exception: Conversion = '5'
+String.format('%.99999999999s', new def[] {'a'})
+=> runtime error at 43 in 0..48, illegal_format_precision_exception: -2147483648
+String.format('%99999999999s', new def[] {'a'})
+=> runtime error at 42 in 0..47, illegal_format_width_exception: -2147483648
+char b = (char)97; String.format('%.2c', new def[] {b})
+=> runtime error at 52 in 19..55, illegal_format_precision_exception: 2
+int b = 97; String.format('%.2c', new def[] {(char)b})
+=> runtime error at 51 in 12..54, illegal_format_precision_exception: 2
+int b = 97; String.format('%.2c', new def[] {(char)(b)})
+=> runtime error at 52 in 12..56, illegal_format_precision_exception: 2
+int b = 97; String.format('%.2c', new def[] {(char)(b+1)})
+=> runtime error at 52 in 12..58, illegal_format_precision_exception: 2
+String.format('%.2c', new def[] {(def)97})
+=> runtime error at 38 in 0..42, illegal_format_precision_exception: 2
+String.format('%.2c', new def[] {(Integer)97})
+=> compile error at 42 in 17..46, class_cast_exception: Cannot cast from [int] to [java.lang.Integer].
+String.format('%.2c', new def[] {(int)97})
+=> runtime error at 38 in 0..42, illegal_format_precision_exception: 2
+String.format('%.2c', new def[] {(long)(int)97})
+=> runtime error at 44 in 0..48, illegal_format_precision_exception: 2
+String.format('%.2c', new def[] {-97})
+=> runtime error at 34 in 0..38, illegal_format_precision_exception: 2
+String.format('%.2c', new def[] {97+1})
+=> runtime error at 33 in 0..39, illegal_format_precision_exception: 2
+String.format('%.2c', new def[] {(int)-97})
+=> runtime error at 39 in 0..43, illegal_format_precision_exception: 2
+String.format('%.2c', new def[] {(97)})
+=> runtime error at 34 in 0..39, illegal_format_precision_exception: 2
+String.format('%.2c', new def[] {(byte)(97+1)})
+=> runtime error at 40 in 0..47, illegal_format_precision_exception: 2
+/a
+=> compile error at 0 in 0..2, illegal_argument_exception: unexpected character [/a].
+/ab\nc/.matcher('x').find()
+=> compile error at 0 in 0..25, illegal_argument_exception: unexpected character [/ab\n].
+x = /= 3
+=> compile error at 4 in 0..8, illegal_argument_exception: invalid sequence of tokens near ['/='].
+return //
+=> compile error at 0 in 0..9, class_cast_exception: cannot cast from [def] to [void]
+[1 / (0)]
+=> compile error at 1 in 0..9, arithmetic_exception: / by zero
+def a = 1; return a /0
+=> runtime error at 18 in 11..22, arithmetic_exception: / by zero
+/a\\
+=> compile error at 0 in 0..4, illegal_argument_exception: unexpected character [/a\\].
+int a = -2147483648; return -a
+=> -2147483648
+byte b = -128; return b
+=> -128
+int[] a = new int[] {-1}; return a[-1]
+=> -1
+[1, 2].get((int)5L)
+=> runtime error at 6 in 0..19, index_out_of_bounds_exception: Index 5 out of bounds for length 2
+return -1 / 0
+=> compile error at 7 in 0..13, arithmetic_exception: / by zero
+return (-1) / (int)0
+=> compile error at 7 in 0..20, arithmetic_exception: / by zero
+1 << -1
+=> -2147483648
+'ab'.substring(-1)
+=> runtime error at 4 in 0..18, string_index_out_of_bounds_exception: Range [-1, 2) out of bounds for length 2
+'ab'.substring((int)5L)
+=> runtime error at 4 in 0..23, string_index_out_of_bounds_exception: Range [5, 2) out of bounds for length 2
+/[a-c-]+[-x]/i.matcher('AB-X').matches()
+=> true
+/\x41\u0042\p{L}/i.matcher('aBz').matches()
+=> true
+/(?<name>a)\k<name>/i.matcher('AA').matches()
+=> true
+/(?:a|B)(?=c)C/i.matcher('bC').matches()
+=> true
+/a{2}[^b-d]/i.matcher('AAC').matches()
+=> false
+/a{2}[^b-d]/i.matcher('AAe').matches()
+=> true
+/(?i:a)b/.matcher('Ab').matches()
+=> true
+/(?i:a)b/.matcher('AB').matches()
+=> false
+/(?i)a(?-i)b/.matcher('AB').matches()
+=> false
+/(?im)^a$/.matcher('b\nA').find()
+=> true
+/[\]a]+/i.matcher('A]').matches()
+=> true
+/[Z-b]+/i.matcher('zA_B').matches()
+=> true
+/[X-c]/i.matcher('y').matches()
+=> true
+/[y]/i.matcher('d').matches()
+=> false
+/\Qa b\E#/x.matcher('a b').matches()
+=> true
+/\QAb\E/i.matcher('aB').matches()
+=> true
+/a\/b/.matcher('a/b').matches()
+=> true
+/\bA\B/i.matcher('ab').find()
+=> true
+/(?iU)É/.matcher('é').matches()
+=> true
+def a = 1; return (a) / 0
+=> runtime error at 18 in 11..25, arithmetic_exception: / by zero
+def a = 1; def b = null; return (b) + a
+=> runtime error at 32 in 25..39, null_pointer_exception: Cannot invoke "Object.getClass()" because "left" is null
+def a = 1; return 2 + (a) / 0
+=> runtime error at 22 in 11..29, arithmetic_exception: / by zero
+(1 > 2) ? 1 : (int)'x'
+=> compile error at 19 in 0..22, class_cast_exception: Cannot cast from [java.lang.String] to [int].
+return ((-1) / 0)
+=> compile error at 8 in 0..17, arithmetic_exception: / by zero
+TreeMap m = new TreeMap(); m.put('a', 1); m.remove(null); return m
+=> runtime error at 43 in 42..58, null_pointer_exception
+TreeMap m = new TreeMap(); return m.floorKey(null)
+=> null
+TreeMap m = new TreeMap(); m.put('a', 1); return m.floorKey(null)
+=> runtime error at 50 in 42..65, null_pointer_exception: Cannot invoke "java.lang.Comparable.compareTo(Object)" because "k1" is null
+TreeMap m = new TreeMap(); m['a'] = 1; return m[null]
+=> runtime error at 47 in 39..53, null_pointer_exception
+TreeSet s = new TreeSet(); s.add(1); return s.contains(null)
+=> runtime error at 45 in 37..60, null_pointer_exception
+/[(?-i)a]+/i.matcher('(A').matches()
+=> true
+/[a]$/.matcher('a\n').find()
+=> true
+/a-b/i.matcher('A-B').matches()
+=> true
+/a-z/i.matcher('A-Z').matches()
+=> true
+/(?s-m:a)B/i.matcher('Ab').matches()
+=> true
+/(?m-i:a)B/i.matcher('Ab').matches()
+=> false
+/\u0041b/i.matcher('aB').matches()
+=> true
+/\u0041b/i.matcher('AB').matches()
+=> true
+/\pLa/i.matcher('zA').matches()
+=> true
+/\x{41}b/i.matcher('aB').matches()
+=> true
+/\p{Lu}b/i.matcher('XB').matches()
+=> true
+/(?<ab>a)B\k<ab>/i.matcher('Aba').matches()
+=> true
+/(?<ab>a)B/i.matcher('Ab').replaceAll('${ab}')
+=> A
+/[a-a]/i.matcher('A').matches()
+=> true
+/[a[x]y]+/i.matcher('AXY').matches()
+=> true
+/[a[x]y]b/i.matcher('YB').matches()
+=> true
+/a[b]c/i.matcher('ABC').matches()
+=> true
+/[é-í]a/i.matcher('êA').matches()
+=> true
+/a\//i.matcher('A/').matches()
+=> true
+String.format('%.100s', new def[] {'abc'})
+=> abc
+/[\x41-\x43]+/i.matcher('aBc').matches()
+=> true
+/[A-\x43]+/i.matcher('abB').matches()
+=> true
+/\x5Ba\x5D/i.matcher('[A]').matches()
+=> true
+/(a)B\1/i.matcher('AbA').matches()
+=> true

@@ -291,6 +291,9 @@ POST /_render/template indices:data/read/search/template/render
 GET /_render/template/s indices:data/read/search/template/render
 GET /_script_context cluster:admin/script_context/get
 GET /_script_language cluster:admin/script_language/get
+GET /_scripts/painless/_context cluster:admin/scripts/painless/context
+GET /_scripts/painless/_execute cluster:admin/scripts/painless/execute
+POST /_scripts/painless/_execute cluster:admin/scripts/painless/execute
 DELETE /_scripts/s cluster:admin/script/delete
 GET /_scripts/s cluster:admin/script/get
 PUT /_scripts/s cluster:admin/script/put
