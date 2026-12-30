@@ -28,9 +28,9 @@ A sidecar needs nothing compiled into Edgewit but a small forwarding layer. WebA
 **Sidecars now; WebAssembly later, for what sidecars cannot do well.**
 
 - **`plugins.sidecars`** (spec §6) lists `<name>=http://<host>:<port>`, such as
-  `_alerting=http://alerting:9300`; `EDGEWIT_PLUGINS__SIDECARS` takes them comma-separated. A name is `_` and then
+  `_reporting=http://reports:9300`; `EDGEWIT_PLUGINS__SIDECARS` takes them comma-separated. A name is `_` and then
   lowercase letters, digits, `_` or `-`, as OpenSearch names its plugin paths. The names Edgewit serves itself
-  (`_security`, `_sql`, `_ppl`, `_ism`, `_rollup`) are refused, as are a name listed twice, HTTPS, credentials in the
+  (such as `_security`, `_sql` and, since vNEXT, `_alerting`; see "Names Edgewit serves itself") are refused, as are a name listed twice, HTTPS, credentials in the
   URL, and a URL with a path or query. A refused entry stops startup with an error that names its position or name,
   never its URL, which could hold a secret put there by mistake.
 - **Routing.** Every request to `/_plugins/<name>` or under it, for a listed name, goes to that sidecar: same method,
@@ -40,7 +40,7 @@ A sidecar needs nothing compiled into Edgewit but a small forwarding layer. WebA
 - **Security.** The security layer runs first: the caller signs in as for any request (401 otherwise), and needs the
   cluster permission `cluster:admin/edgewit/plugins/<name>/read` for GET and HEAD, `…/write` for anything else
   (403 `security_exception` otherwise). `all_access` and `cluster_all` grant them; a role can grant one plugin, or
-  only reading it, with those names or a pattern such as `cluster:admin/edgewit/plugins/_alerting/*`.
+  only reading it, with those names or a pattern such as `cluster:admin/edgewit/plugins/_reporting/*`.
 - **What the sidecar sees.** The caller's `Authorization` and `Cookie` headers are dropped, as are hop-by-hop
   headers, so a sidecar never holds a user's password. `X-Edgewit-User` carries the user's name and `X-Edgewit-Roles`
   its roles, comma-separated; both are removed from the caller's request first, so a caller cannot forge them. With
@@ -54,6 +54,18 @@ A sidecar needs nothing compiled into Edgewit but a small forwarding layer. WebA
 - **Not yet:** HTTPS to a sidecar, sidecars in `_cat/plugins` and `_nodes`, `filter_path` on a sidecar's answer, and
   a sidecar shared over a cluster (each node forwards to the sidecars in its own configuration). Each is its own
   milestone when a sidecar needs it.
+
+### Names Edgewit serves itself
+
+A sidecar's paths are looked up before Edgewit's own routes, and are checked with the sidecar's permission. So a sidecar
+with the name of a built-in API would hide that API without a word, and would replace its permissions
+(`cluster:admin/opendistro/alerting/…`) with `cluster:admin/edgewit/plugins/_alerting/…`. Edgewit therefore refuses to
+start with such a name.
+
+The list was written for the first few APIs and not kept up: until vNEXT a sidecar could take 13 of them, `_alerting`,
+`_knn` and `_notifications` among them. Since vNEXT every name under `/_plugins/` in Edgewit's API document is refused,
+and a unit test compares the list with that document, so a new API cannot be forgotten. The other side of this is that
+an Edgewit version with a new built-in API takes its name away from sidecars, which is a breaking change.
 
 ### Sidecars and WebAssembly: distinct roles, small overlap
 

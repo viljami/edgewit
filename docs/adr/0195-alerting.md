@@ -70,7 +70,7 @@ sends one message about all, which is OpenSearch's default for `plugins.alerting
 ## Alternatives
 
 - **A sidecar** (ADR 0051). It would keep the server smaller, but be one more thing to install on every site, with its own
-  user and its own state. A sidecar named `_alerting` still takes the place of the built-in one.
+  user and its own state. Since vNEXT a sidecar cannot be named `_alerting`.
 - **Grafana's alerting.** It works against Edgewit and stays the better choice for who runs Grafana. A small site often
   does not.
 - **All of Painless.** A language runtime is a non-goal of the project; the conditions people write fit in the subset.
