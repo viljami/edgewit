@@ -322,6 +322,7 @@ pub fn whole(mut query: Query, by: f32, minimum_should_match: Option<&str>) -> Q
         | Query::Terms { boost, .. }
         | Query::Places(Places { boost, .. })
         | Query::Spans(Spans { boost, .. }) => *boost = by,
+        Query::InBitmap(query) => query.boost = by,
         // Those that find nothing, and those of several fields, which have boosts of their own.
         _ => {}
     }

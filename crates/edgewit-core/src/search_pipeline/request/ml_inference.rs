@@ -82,6 +82,11 @@ impl Step for Infers {
                 said.push((output, self.inference.value(answer, output)?));
             }
         }
+        if self.template.is_none() {
+            for (output, value) in &said {
+                state.keep(&output.target, value)?;
+            }
+        }
         *body = match &self.template {
             Some(template) => filled(template, said)?,
             None => changed(search, said),

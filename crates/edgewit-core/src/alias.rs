@@ -22,7 +22,10 @@ use crate::{
     data_stream,
     error::{ErrorKind, IndexError},
     json_tree, mapping,
-    search::query::{self, Bool, Query},
+    search::{
+        query::{self, Bool, Query},
+        template_query,
+    },
 };
 
 /// An alias as one index has it.
@@ -203,6 +206,9 @@ pub(crate) fn check_filter(name: &str, filter: &Value) -> Result<Value, IndexErr
 }
 
 fn parse_query(filter: &Value) -> Result<Query, IndexError> {
+    if template_query::is_part_of(filter) {
+        return Err(template_query::too_late());
+    }
     let node = json_tree::parse(&filter.to_string()).map_err(IndexError::parse)?;
     query::parse(&node)
 }

@@ -14,7 +14,7 @@ use crate::{
         compile::{self, Place},
         query::{self, Query},
         related::Side,
-        uncreated, unmapped,
+        template_query, uncreated, unmapped,
     },
     store::{SchemaFields, memory},
 };
@@ -29,6 +29,9 @@ static NOTHING: LazyLock<Option<(Searcher, SchemaFields)>> = LazyLock::new(memor
 ///
 /// OpenSearch's for anything else, and for a query on parents or children.
 pub fn check(on: &Place<'_>, mappings: &Mappings, value: &Value) -> Result<(), IndexError> {
+    if template_query::is_part_of(value) {
+        return Err(template_query::too_late());
+    }
     let node = json_tree::parse(&value.to_string()).map_err(IndexError::mapper_parsing)?;
     let query = query::parse(&node)?;
     if let Some(name) = joined(&query) {

@@ -256,7 +256,7 @@ async fn pipeline(
         index: (!request.indexless).then_some(request.index.as_str()),
         routing: params::last(&request.query, "routing").map(str::to_owned),
     };
-    let mut parsed = piped::parse(&body)?;
+    let mut parsed = piped::first(&body)?;
     let (noted, body) = ubi::take(&mut parsed, body);
     let by = (&*held.node, request.reader.subject());
     let (piped, parsed, body) =

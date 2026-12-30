@@ -23,6 +23,7 @@ pub fn tests<'a>(ctx: &Context<'_>, query: &'a Query) -> Option<(&'a str, Vec<Te
         Query::Term { field, value, .. } => (field, slice::from_ref(value)),
         Query::Terms { field, values, .. } => (field, &values[..]),
         Query::Range(Range { field, .. }) | Query::Exists { field, .. } => (field, &[][..]),
+        Query::InBitmap(query) => (&query.field, &[][..]),
         _ => return None,
     };
     let field = searched(ctx, path).ok()??;
@@ -51,6 +52,7 @@ pub fn tests<'a>(ctx: &Context<'_>, query: &'a Query) -> Option<(&'a str, Vec<Te
     }
     let tests = match query {
         Query::Exists { .. } => vec![Test::Exists],
+        Query::InBitmap(query) => vec![Test::In(query.numbers(ctx, field).ok()??)],
         Query::Range(range) if range.is_unbounded() || matches!(field, FieldType::Boolean) => {
             return None;
         }

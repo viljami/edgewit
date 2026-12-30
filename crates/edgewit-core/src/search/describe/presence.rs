@@ -8,7 +8,7 @@ use crate::{
 };
 
 /// What a query that finds nothing is shown as.
-pub(super) fn nothing() -> String {
+pub(in crate::search) fn nothing() -> String {
     format!("MatchNoDocsQuery(\"{REASON}\")")
 }
 

@@ -148,6 +148,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             &mut query.field
         }
         Query::Range(query) => &mut query.field,
+        Query::InBitmap(query) => &mut query.field,
         Query::Shape(query) => &mut query.field,
         Query::RankFeature(query) => &mut query.field,
         Query::NeuralSparse(query) => &mut query.field,

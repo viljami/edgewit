@@ -454,6 +454,7 @@ impl Counter<'_> {
             | Query::Geo { boost, .. }
             | Query::ConstantScore { boost, .. } => *boost = 1.0,
             Query::Range(range) => range.boost = 1.0,
+            Query::InBitmap(query) => query.boost = 1.0,
             Query::Shape(query) => query.boost = 1.0,
             Query::RankFeature(query) => query.boost = 1.0,
             Query::NeuralSparse(query) => query.boost = 1.0,

@@ -31,6 +31,8 @@ pub enum Query {
         values: Vec<Value>,
         boost: f32,
     },
+    /// `terms` with a bitmap for its values.
+    InBitmap(super::in_bitmap::InBitmap),
     TermsSet(super::covering::TermsSet),
     Range(Range),
     Exists {
@@ -149,15 +151,6 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         ))
         .read_at(node.end));
     };
-    if let Some(second) = fields.get(1) {
-        return Err(IndexError::parsing(
-            format!(
-                "[{}] malformed query, expected [END_OBJECT] but found [FIELD_NAME]",
-                first.name
-            ),
-            second.pos,
-        ));
-    }
     // Most of OpenSearch's queries check what they were given once they are read, and `neural_sparse` one token later.
     let end = match first.name.as_str() {
         super::neural_sparse::NAME => node.end,
@@ -167,6 +160,11 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         .map_or_else(|| clause(first), Err)
         .and_then(|query| unnamed::refused(first).map_or(Ok(query), Err))
         .map_err(|error| error.read_until(end))?;
+    if let Some(second) = fields.get(1) {
+        let name = &first.name;
+        let why = format!("[{name}] malformed query, expected [END_OBJECT] but found [FIELD_NAME]");
+        return Err(IndexError::parsing(why, second.pos));
+    }
     super::named::note(first, &query);
     Ok(query)
 }
@@ -233,6 +231,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         | "field_masking_span") => super::span_query::parse(name, body),
         "constant_score" => super::constant_score::parse(body),
         "wrapper" => super::wrapper::parse(body),
+        super::template_query::NAME => super::template_query::parse(body),
         "_geo_bucket" => super::geo_query::bucket(body),
         "geo_bounding_box" => super::geo_query::bounding_box(body),
         "geo_distance" => super::geo_query::distance(body),

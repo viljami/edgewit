@@ -235,9 +235,11 @@ impl OpenSearchError {
         {
             let mut caused_by = caused_by.cause();
             // Java's exceptions may come without a message.
-            if ["script_exception", "parse_exception"].contains(&self.kind)
-                && caused_by["reason"] == ""
-            {
+            let is_without = match caused_by["type"].as_str() {
+                Some("buffer_underflow_exception" | "e_o_f_exception") => true,
+                _ => ["script_exception", "parse_exception"].contains(&self.kind),
+            };
+            if is_without && caused_by["reason"] == "" {
                 caused_by.insert("reason".into(), Value::Null);
             }
             cause.insert("caused_by".into(), caused_by.into());

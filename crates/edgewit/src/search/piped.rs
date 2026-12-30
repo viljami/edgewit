@@ -13,6 +13,7 @@ use edgewit_core::{
         hybrid,
         ltr::logging,
         request::{self, SearchRequest},
+        template_query,
     },
     search_pipeline::{AD_HOC, Context, NONE, Pipeline, State},
 };
@@ -93,6 +94,9 @@ impl Piped {
         counter.add(&hybrid);
         let pipeline = asked.pipeline(engine)?;
         let Some(pipeline) = pipeline else {
+            if has_template(&body) {
+                parsed = parse(&body)?;
+            }
             hybrid::give(&mut parsed, None)?;
             return Ok((None, parsed, body));
         };
@@ -184,6 +188,24 @@ fn hybrid_usage(body: &[u8]) -> Vec<Usage> {
     }
     let search = serde_json::from_slice::<Search>(body);
     search.map_or_else(|_| Vec::new(), |search| usage::hybrid(&search.query))
+}
+
+/// Whether `body` may have a `template` query.
+fn has_template(body: &[u8]) -> bool {
+    const KEY: &[u8] = b"\"template\"";
+    body.windows(KEY.len()).any(|part| part == KEY)
+}
+
+/// Parses `body`, that of a `_search` that a pipeline may still change.
+///
+/// # Errors
+///
+/// Those of [`parse`], but for what is in a `template`.
+pub(crate) fn first(body: &Bytes) -> Result<SearchRequest, IndexError> {
+    if has_template(body) {
+        return template_query::unread(|| parse(body));
+    }
+    parse(body)
 }
 
 /// Parses `body`, that of a `_search`.

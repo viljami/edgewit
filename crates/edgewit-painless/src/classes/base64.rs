@@ -41,37 +41,73 @@ pub(super) fn encode(of: &[u8], is_url: bool, is_padded: bool) -> String {
 }
 
 pub(super) fn decode(of: &str, is_url: bool) -> Result<Vec<u8>, Fault> {
-    let illegal = |why: String| thrown("IllegalArgumentException", why);
-    let bare = of.trim_end_matches('=');
-    if bare.len() % 4 == 1 {
-        let why = "Input byte[] should at least have 2 bytes for base64 bytes";
-        return Err(illegal(why.to_owned()));
+    decoded(of, is_url).map_err(|why| thrown("IllegalArgumentException", why))
+}
+
+/// The bytes that `of` is in Base64, as `java.util.Base64` decodes it.
+///
+/// # Errors
+///
+/// What Java says of a text that is none.
+pub fn decoded(of: &str, is_url: bool) -> Result<Vec<u8>, String> {
+    // Java reads the text as Latin-1.
+    let of: Vec<u8> = of
+        .chars()
+        .map(|letter| u8::try_from(letter).unwrap_or(b'?'))
+        .collect();
+    if of.len() == 1 {
+        return Err("Input byte[] should at least have 2 bytes for base64 bytes".to_owned());
     }
-    if of.len() != bare.len() && !of.len().is_multiple_of(4) {
-        return Err(illegal(
-            "Input byte array has wrong 4-byte ending unit".to_owned(),
-        ));
-    }
-    let mut to = Vec::with_capacity(bare.len() / 4 * 3 + 2);
-    let (mut bits, mut count) = (0_u32, 0);
-    for byte in bare.bytes() {
-        let plain = match byte {
-            b'-' if is_url => b'+',
-            b'_' if is_url => b'/',
-            b'+' | b'/' if is_url => b' ',
-            byte => byte,
-        };
-        let digit = LETTERS.iter().position(|letter| *letter == plain);
-        let digit = digit.and_then(|digit| u32::try_from(digit).ok());
-        let digit = digit.ok_or_else(|| illegal(format!("Illegal base64 character {byte:x}")))?;
+    let mut to = Vec::with_capacity(of.len() / 4 * 3 + 2);
+    let (mut bits, mut count, mut at) = (0_u32, 0, 0);
+    while let Some(&byte) = of.get(at) {
+        at += 1;
+        if byte == b'=' {
+            let is_second_there = of.get(at) == Some(&b'=');
+            if count == 2 {
+                at += 1;
+            }
+            if count == 0 || count == 2 && !is_second_there {
+                return Err("Input byte array has wrong 4-byte ending unit".to_owned());
+            }
+            break;
+        }
+        let digit = digit(byte, is_url).ok_or_else(|| {
+            let shown = i32::from(i8::from_ne_bytes([byte]));
+            let sign = if shown < 0 { "-" } else { "" };
+            format!("Illegal base64 character {sign}{:x}", shown.unsigned_abs())
+        })?;
         bits = bits << 6 | digit;
-        count += 6;
-        if count >= 8 {
-            count -= 8;
-            to.push(u8::try_from(bits >> count & 0xff).unwrap_or(0));
+        count += 1;
+        if count == 4 {
+            to.extend(&bits.to_be_bytes()[1..]);
+            (bits, count) = (0, 0);
         }
     }
+    match count {
+        1 => return Err("Last unit does not have enough valid bits".to_owned()),
+        2 => to.extend(&(bits << 12).to_be_bytes()[1..2]),
+        3 => to.extend(&(bits << 6).to_be_bytes()[1..3]),
+        _ => {}
+    }
+    if at < of.len() {
+        return Err(format!(
+            "Input byte array has incorrect ending byte at {at}"
+        ));
+    }
     Ok(to)
+}
+
+/// The six bits that the letter `byte` stands for.
+fn digit(byte: u8, is_url: bool) -> Option<u32> {
+    let plain = match byte {
+        b'-' if is_url => b'+',
+        b'_' if is_url => b'/',
+        b'+' | b'/' if is_url => return None,
+        byte => byte,
+    };
+    let digit = LETTERS.iter().position(|letter| *letter == plain);
+    digit.and_then(|digit| u32::try_from(digit).ok())
 }
 
 pub(super) fn decoded_text(of: &str) -> Done {

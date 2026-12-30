@@ -1014,6 +1014,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-bitmap"
+version = "0.0.0"
+dependencies = [
+ "rstest",
+]
+
+[[package]]
 name = "edgewit-cluster"
 version = "37.0.0"
 dependencies = [
@@ -1042,6 +1049,7 @@ dependencies = [
  "base64 0.22.1",
  "crc32fast",
  "earcut",
+ "edgewit-bitmap",
  "edgewit-expression",
  "edgewit-hunspell",
  "edgewit-learn",

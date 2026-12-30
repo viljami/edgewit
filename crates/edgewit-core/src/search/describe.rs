@@ -33,7 +33,7 @@ mod full_text;
 mod multi;
 pub mod places;
 pub(super) mod points;
-mod presence;
+pub(super) mod presence;
 mod range;
 mod ranges;
 mod version;
@@ -70,6 +70,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             values,
             boost,
         } => boosted(terms(mappings, field, values), *boost),
+        Query::InBitmap(query) => boosted(query.described(mappings), query.boost),
         Query::TermsSet(query) => covering(mappings, query),
         Query::Range(asked) if presence::is_unmapped(mappings, &asked.field) => presence::nothing(),
         Query::Range(asked) => {

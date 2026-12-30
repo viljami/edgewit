@@ -261,6 +261,7 @@ impl Collector<'_> {
                 self.word(&range.field, Word::Pattern(matcher));
             }
             Query::MatchAll { .. }
+            | Query::InBitmap(_)
             | Query::AllFields(_)
             | Query::MatchNone
             | Query::Exists { .. }

@@ -54,7 +54,7 @@ impl Listed {
 }
 
 mod averages;
-mod base64;
+pub mod base64;
 mod big;
 mod boxed;
 mod characters;

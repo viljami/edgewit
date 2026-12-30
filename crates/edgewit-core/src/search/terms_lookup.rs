@@ -2,9 +2,11 @@
 //! puts the values into the request, as [`super::shape_query::indexed`] says.
 //! <https://docs.opensearch.org/3.10/query-dsl/term/terms/#terms-lookup>
 
+use edgewit_painless::classes::base64;
 use serde_json::Value;
 
 use super::{
+    in_bitmap::{Bytes, InBitmap},
     query::{self, Query, boost, object, unsupported},
     shape_query::indexed::{FOUND, REFUSED, refusal, unread},
 };
@@ -27,7 +29,8 @@ const PARAMS: [&str; 6] = ["index", "id", "path", "routing", "store", "query"];
 /// error that reading the documents gave.
 pub fn terms(body: &Node) -> Result<Query, IndexError> {
     let mut weight = 1.0;
-    let mut found: Option<(String, Option<Vec<Value>>)> = None;
+    let mut is_bitmap = false;
+    let mut found: Option<(String, Given)> = None;
     for field in object("terms", body)? {
         match (field.name.as_str(), &field.value.kind) {
             (name, Kind::Null) => {
@@ -36,7 +39,10 @@ pub fn terms(body: &Node) -> Result<Query, IndexError> {
             }
             ("boost", _) => weight = boost("terms", &field.value)?,
             ("_name", _) => {}
-            ("value_type", _) => value_type(&field.value)?,
+            // A list or an object of this name is a field.
+            ("value_type", kind) if !matches!(kind, Kind::Array(_) | Kind::Object(_)) => {
+                is_bitmap = value_type(&field.value)?;
+            }
             (_, Kind::Array(items)) => {
                 if found.is_some() {
                     return Err(IndexError::parsing(
@@ -46,7 +52,7 @@ pub fn terms(body: &Node) -> Result<Query, IndexError> {
                 }
                 listed(&field.name, &field.value, items)?;
                 let values = items.iter().map(Node::to_value).collect();
-                found = Some((field.name.clone(), Some(values)));
+                found = Some((field.name.clone(), Given::Here(values)));
             }
             (name, Kind::Object(params)) => {
                 if let Some((first, _)) = found {
@@ -55,24 +61,77 @@ pub fn terms(body: &Node) -> Result<Query, IndexError> {
                     );
                     return Err(IndexError::parsing(why, field.pos));
                 }
-                Lookup::parse(params)?;
-                found = Some((name.to_owned(), looked_up(params)?));
+                let given = Given::LookedUp {
+                    is_stored: Lookup::parse(params)?.is_stored,
+                    values: looked_up(params)?,
+                };
+                found = Some((name.to_owned(), given));
             }
             _ => return Err(unsupported("terms", field)),
         }
     }
-    let (field, values) = found.ok_or_else(|| {
+    let (field, given) = found.ok_or_else(|| {
         IndexError::parsing(
             "[terms] query requires a field name, followed by array of terms or a document lookup specification",
             body.end,
         )
     })?;
+    if is_bitmap && let Some(bytes) = given.bitmap()? {
+        let bytes = Bytes(bytes.into());
+        return Ok(Query::InBitmap(InBitmap {
+            field,
+            bytes,
+            boost: weight,
+        }));
+    }
     // A lookup that finds nothing matches nothing, whatever the field is.
-    Ok(values.map_or(Query::MatchNone, |values| Query::Terms {
-        field,
-        values,
-        boost: weight,
-    }))
+    Ok(match given {
+        Given::Here(values)
+        | Given::LookedUp {
+            values: Some(values),
+            ..
+        } => Query::Terms {
+            field,
+            values,
+            boost: weight,
+        },
+        Given::LookedUp { values: None, .. } => Query::MatchNone,
+    })
+}
+
+/// The values of a `terms` query.
+enum Given {
+    Here(Vec<Value>),
+    /// `None` when the documents have none.
+    LookedUp {
+        is_stored: bool,
+        values: Option<Vec<Value>>,
+    },
+}
+
+impl Given {
+    /// The bitmap that is the only value; `None` for the values of a lookup in the `_source`, which OpenSearch takes for texts.
+    fn bitmap(&self) -> Result<Option<Vec<u8>>, IndexError> {
+        let (values, why) = match self {
+            Self::Here(values) => (
+                values,
+                "Invalid value for bitmap type: Expected a single-element array with a base64 encoded serialized bitmap.",
+            ),
+            Self::LookedUp {
+                is_stored: true,
+                values: Some(values),
+            } => (
+                values,
+                "Invalid value for bitmap type: Expected a single base64 encoded serialized bitmap.",
+            ),
+            Self::LookedUp { .. } => return Ok(None),
+        };
+        let [Value::String(text)] = &values[..] else {
+            return Err(IndexError::illegal_argument(why));
+        };
+        let bytes = base64::decoded(text, false).map_err(IndexError::illegal_argument)?;
+        Ok(Some(bytes))
+    }
 }
 
 /// Refuses `items`, the terms of `field` in `list`, when one is a `null` or a list. OpenSearch takes the end of a list among
@@ -104,19 +163,17 @@ fn listed(field: &str, list: &Node, items: &[Node]) -> Result<(), IndexError> {
     Ok(())
 }
 
-/// Refuses a `value_type` but `default`.
-fn value_type(node: &Node) -> Result<(), IndexError> {
-    match node.as_str() {
-        Some("default") => Ok(()),
-        Some("bitmap") => Err(IndexError::illegal_argument(
-            "[terms] with the value_type [bitmap] is not supported by Edgewit",
-        )),
-        _ => {
-            let shown = super::compile::text(&node.to_value());
-            let why = format!("{shown} is not valid value_type");
-            Err(IndexError::illegal_argument(why))
-        }
+/// Whether the `value_type` in `node` says that the value is a bitmap.
+fn value_type(node: &Node) -> Result<bool, IndexError> {
+    let shown = super::compile::text(&node.to_value());
+    if shown.eq_ignore_ascii_case("bitmap") {
+        return Ok(true);
     }
+    if shown.eq_ignore_ascii_case("default") {
+        return Ok(false);
+    }
+    let why = format!("{shown} is not valid value_type");
+    Err(IndexError::illegal_argument(why))
 }
 
 /// The values that the server put into the lookup `params`; `None` for none.
@@ -137,6 +194,8 @@ pub struct Lookup {
     pub index: String,
     pub path: String,
     pub routing: Option<String>,
+    /// Whether the values are asked for as stored fields.
+    pub is_stored: bool,
     pub of: Of,
 }
 
@@ -158,6 +217,7 @@ impl Lookup {
     pub fn parse(params: &[Field]) -> Result<Self, IndexError> {
         let (mut index, mut path, mut routing) = (None, None, None);
         let (mut id, mut by_query) = (None, None);
+        let mut is_stored = false;
         for param in params {
             match param.name.as_str() {
                 "index" => index = Some(text(param)?),
@@ -165,7 +225,7 @@ impl Lookup {
                 "id" => id = Some(text(param)?),
                 "routing" => routing = Some(text(param)?),
                 // Edgewit keeps stored fields in the `_source` alone, where the values are read either way.
-                "store" => check_flag(param)?,
+                "store" => is_stored = flag(param)?,
                 "query" => {
                     if param.value.fields().is_none() {
                         return Err(wrong_type(param));
@@ -217,6 +277,7 @@ impl Lookup {
             index,
             path,
             routing,
+            is_stored,
             of,
         })
     }
@@ -239,9 +300,11 @@ fn text(param: &Field) -> Result<String, IndexError> {
     text.ok_or_else(|| wrong_type(param))
 }
 
-fn check_flag(param: &Field) -> Result<(), IndexError> {
+fn flag(param: &Field) -> Result<bool, IndexError> {
     match (&param.value.kind, param.value.as_str()) {
-        (Kind::Bool(_), _) | (_, Some("true" | "false")) => Ok(()),
+        (Kind::Bool(flag), _) => Ok(*flag),
+        (_, Some("true")) => Ok(true),
+        (_, Some("false")) => Ok(false),
         (_, Some(text)) => {
             let why =
                 format!("Failed to parse value [{text}] as only [true] or [false] are allowed.");

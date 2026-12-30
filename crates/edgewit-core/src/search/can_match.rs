@@ -45,6 +45,7 @@ impl Index<'_> {
                 self.has_one_of(query, field, std::slice::from_ref(value))
             }
             Query::Terms { field, values, .. } => self.has_one_of(query, field, values),
+            Query::InBitmap(query) => self.has(&query.field),
             Query::TermPattern(pattern) => self.has_match(query, pattern),
             Query::Fuzzy(fuzzy) => fuzzy.fields.iter().any(|(field, _)| self.has(field)),
             Query::Refused(Refused {
