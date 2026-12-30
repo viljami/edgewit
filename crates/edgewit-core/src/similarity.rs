@@ -1,7 +1,7 @@
 //! `index.similarity.*`: how the words of an index are weighed (ADR 0272), and OpenSearch's formulas for it.
 //! <https://docs.opensearch.org/3.10/im-plugin/similarity/>
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use crate::error::IndexError;
 
@@ -9,15 +9,17 @@ mod define;
 mod definitions;
 mod explain;
 pub mod formulas;
+mod scripted;
 mod statistics;
 
 pub use definitions::{Definitions, PREFIX};
 pub use explain::{counted, whole};
 use formulas::{Dfr, Ib, Independence};
+pub use scripted::Scripted;
 pub use statistics::{Held, Terms};
 
 /// How the score of a word follows from how often it is in a text, how long the text is, and how rare the word is.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Formula {
     /// `BM25`: `k1` says how much a word that is there again adds, and `b` how much the length of a text counts.
     Bm25 { k1: f32, b: f32 },
@@ -35,6 +37,8 @@ pub enum Formula {
     Dirichlet { mu: f32 },
     /// `LMJelinekMercer`: a language model smoothed with `lambda`.
     JelinekMercer { lambda: f32 },
+    /// `scripted`: scripts of the index.
+    Scripted(Arc<Scripted>),
 }
 
 impl Default for Formula {
@@ -47,17 +51,22 @@ impl Default for Formula {
 impl Formula {
     /// The `k1` and `b` of a BM25 formula.
     #[must_use]
-    pub fn bm25(self) -> Option<(f32, f32)> {
+    pub fn bm25(&self) -> Option<(f32, f32)> {
         match self {
-            Self::Bm25 { k1, b } | Self::LegacyBm25 { k1, b } => Some((k1, b)),
+            Self::Bm25 { k1, b } | Self::LegacyBm25 { k1, b } => Some((*k1, *b)),
             _ => None,
         }
     }
 
+    #[must_use]
+    pub fn is_scripted(&self) -> bool {
+        matches!(self, Self::Scripted(_))
+    }
+
     /// Whether it counts how often a word is in all texts together: each but BM25 and `boolean`.
     #[must_use]
-    pub fn counts_occurrences(self) -> bool {
-        self.bm25().is_none() && self != Self::Boost
+    pub fn counts_occurrences(&self) -> bool {
+        self.bm25().is_none() && *self != Self::Boost
     }
 }
 
@@ -74,7 +83,7 @@ pub enum Length {
 }
 
 /// What the score of a word depends on.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Weighing {
     pub formula: Formula,
     pub length: Length,
@@ -84,13 +93,13 @@ impl Weighing {
     /// Whether a word scores at least as much the more often it is there and the shorter the text is, to the bounds that
     /// [`impacts`](crate::search) keeps for a block of documents.
     #[must_use]
-    pub fn is_bounded(self) -> bool {
+    pub fn is_bounded(&self) -> bool {
         !self.formula.counts_occurrences() && self.length != Length::Words
     }
 }
 
 /// How the fields that name a similarity are weighed.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Similarity {
     pub formula: Formula,
     /// Whether a word at the place of another adds to the length of a text: `discount_overlaps: false`.
@@ -133,8 +142,13 @@ impl Similarities {
                 formula: Formula::Boost,
                 counts_overlaps: false,
             }),
-            Some(name) => self.0.get(name).copied(),
+            Some(name) => self.0.get(name).cloned(),
         }
+    }
+
+    #[must_use]
+    pub fn any_scripted(&self) -> bool {
+        self.0.values().any(|one| one.formula.is_scripted())
     }
 
     /// Checks that the field `field` can have the similarity `name`.

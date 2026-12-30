@@ -101,6 +101,26 @@ fn units(text: &str) -> usize {
     text.chars().map(char::len_utf16).sum()
 }
 
+/// Counts the UTF-16 units before places of a text that are near each other.
+#[derive(Debug, Default)]
+pub(super) struct Counter {
+    byte: usize,
+    units: usize,
+}
+
+impl Counter {
+    /// The unit that starts at the byte `at` of `text`.
+    pub(super) fn unit(&mut self, text: &str, at: usize) -> usize {
+        if at >= self.byte {
+            self.units += units(&text[self.byte..at]);
+        } else {
+            self.units -= units(&text[at..self.byte]);
+        }
+        self.byte = at;
+        self.units
+    }
+}
+
 /// For each byte of `text`, and its end, the UTF-16 unit it belongs to.
 pub(super) fn unit_of_byte(text: &str) -> Vec<usize> {
     let mut units = Vec::with_capacity(text.len() + 1);

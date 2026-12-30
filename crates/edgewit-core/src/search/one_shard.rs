@@ -8,7 +8,7 @@ use super::{
     aliased, boolean, clauses,
     collapse::groups::Groups,
     collect::{
-        Collected, TopHits,
+        Collected, Scores, TopHits,
         gate::{Gate, is_counted},
     },
     compile::{Compiled, Context},
@@ -57,6 +57,17 @@ pub(crate) struct Plan<'a> {
 
 /// One shard's aggregation plans and states.
 pub(crate) type ShardAggs = (Vec<aggs::plan::Plan>, Vec<State>);
+
+/// What is known of the scores that `query` gives.
+fn scores(query: &dyn tantivy::query::Query, ctx: &Context<'_>) -> Scores {
+    if boolean::constant_score(query) {
+        Scores::Same
+    } else if ctx.mappings.similarities.any_scripted() {
+        Scores::Unordered
+    } else {
+        Scores::Ordered
+    }
+}
 
 /// One shard's matches: its count, best score and best hits, and its aggregations when the request has any.
 pub(crate) fn collect_target(
@@ -116,7 +127,7 @@ pub(crate) fn collect_target(
         target: plan.target,
         place: plan.place,
         bases: Arc::clone(&bases),
-        constant: boolean::constant_score(&*query),
+        scores: scores(&*query, &ctx),
         sorted: schema::order_of(searcher.schema()).is_some() && is_kept_order(meta, &fields)?,
         // Past `track_total_hits` (plus the matches the count leaves out) the total shows only a lower bound.
         count: request

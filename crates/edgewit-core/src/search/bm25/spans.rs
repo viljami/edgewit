@@ -48,7 +48,7 @@ impl Weight for SpansQuery {
         let mut scorer = SpansScorer {
             part: self.places(reader, &self.part)?,
             norms: self.norms(reader),
-            weigher: Weigher::of(self.stats, &self.held, (boost * self.boost, self.idf)),
+            weigher: Weigher::of(&self.stats, &self.held, (boost * self.boost, self.idf)),
             doc: 0,
             freq: 0.0,
         };

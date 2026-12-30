@@ -119,6 +119,7 @@ pub fn open(
         Source::MaxGaps(most, source) => {
             open(source)?.map(|part| Box::new(MaxGaps::new(part, *most)) as Boxed)
         }
+        Source::Chosen(choice, source) => open(source)?.map(|part| choice.among(part, reader)),
         Source::Extended(source, before, after) => {
             open(source)?.map(|part| Box::new(Extended::new(part, *before, *after)) as Boxed)
         }

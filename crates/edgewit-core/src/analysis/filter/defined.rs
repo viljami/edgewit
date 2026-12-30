@@ -1,13 +1,16 @@
 //! A token filter as an index or a request defines it: most are filters by themselves, but `synonym`, `synonym_graph` and
 //! `multiplexer` depend on what is before them in an analyzer (OpenSearch's `getChainAwareTokenFilterFactory`).
 
-use super::{Filter, synonyms::Unread};
-use crate::analysis::{
-    chain::{Chain, Component},
-    differences::Differences,
-    params::Params,
-    refusal::Refusal,
-    registry::Analyzers,
+use super::{Filter, condition::Condition, predicate::Predicate, synonyms::Unread};
+use crate::{
+    analysis::{
+        chain::{Chain, Component},
+        differences::Differences,
+        params::Params,
+        refusal::Refusal,
+        registry::Analyzers,
+    },
+    error::IndexError,
 };
 
 /// How many filters one may have in it, and how deep in each other. Each name of a filter that has others brings all of them,
@@ -24,6 +27,11 @@ pub enum Defined {
         filters: Vec<String>,
         /// Whether the words stay too.
         original: bool,
+    },
+    Condition {
+        predicate: Predicate,
+        /// Names of filters.
+        filters: Vec<String>,
     },
 }
 
@@ -67,6 +75,17 @@ impl Defined {
                 filters: params.list("filters").unwrap_or_default(),
                 original: params.flag("preserve_original", true)?,
             },
+            "condition" => {
+                let predicate = Predicate::define(name, params)?;
+                let filters = params.list("filter").unwrap_or_default();
+                if filters.is_empty() {
+                    return Err(IndexError::illegal_argument(format!(
+                        "Empty list of filters provided to tokenfilter [{name}]"
+                    ))
+                    .into());
+                }
+                Self::Condition { predicate, filters }
+            }
             _ => return Ok(Filter::define(name, kind, params, differences)?.map(Self::Ready)),
         }))
     }
@@ -99,55 +118,121 @@ impl Defined {
                 Ok(Filter::Synonyms(Box::new(synonyms)))
             }
             Self::Multiplexer { filters, original } => {
-                let within = [around, &[name]].concat();
-                if around.contains(&name) {
-                    let path = within.join("] -> [");
-                    return Err(Refusal::on_use(format!(
-                        "Token filter [{name}] refers to itself: [{path}]"
-                    )));
-                }
-                if within.len() > DEEPEST {
-                    return Err(Refusal::on_use(format!(
-                        "Token filter [{name}] is in more than [{DEEPEST}] others"
-                    )));
-                }
-                let mut count = 0;
+                let refers =
+                    format!("Multiplexing filter [{name}] refers to undefined tokenfilter");
+                let mut within = Within::new(name, &refers, (chain, analyzers), around)?;
                 let mut chains: Vec<Vec<Filter>> = Vec::new();
                 if original {
                     chains.push(Vec::new());
                 }
                 for names in &filters {
-                    let mut before = chain.clone();
                     let names = names.split(',').map(str::trim);
-                    for wanted in names.filter(|name| !name.is_empty()) {
-                        let filter = analyzers
-                            .filter(wanted)
-                            .map_err(Refusal::Use)?
-                            .ok_or_else(|| {
-                                Refusal::on_use(format!(
-                                    "Multiplexing filter [{name}] refers to undefined tokenfilter [{wanted}]"
-                                ))
-                            })?
-                            .finish(wanted, &before, analyzers, &within)?;
-                        count += filter.count();
-                        if count > MOST {
-                            return Err(Refusal::on_use(format!(
-                                "Token filter [{name}] has more than [{MOST}] filters in it"
-                            )));
-                        }
-                        before.filters.push(Component::new(wanted, filter));
-                    }
-                    let own = before.filters.split_off(chain.filters.len());
-                    chains.push(own.into_iter().map(|filter| filter.part).collect());
+                    chains.push(within.filters(names.filter(|name| !name.is_empty()))?);
                 }
-                let joins = |filter: &Filter| matches!(filter, Filter::Concatenate(_));
-                if chains.iter().flatten().any(joins) {
-                    return Err(Refusal::on_use(format!(
-                        "Multiplexing filter [{name}] cannot have a [concatenate_graph] filter"
-                    )));
-                }
+                check_whole(
+                    &format!("Multiplexing filter [{name}]"),
+                    chains.iter().flatten(),
+                )?;
                 Ok(Filter::Several(chains))
             }
+            Self::Condition { predicate, filters } => {
+                let refers = format!(
+                    "ScriptedConditionTokenFilter [{name}] refers to undefined token filter"
+                );
+                let mut within = Within::new(name, &refers, (chain, analyzers), around)?;
+                let filters = within.filters(filters.iter().map(String::as_str))?;
+                let what = format!("ScriptedConditionTokenFilter [{name}]");
+                check_whole(&what, filters.iter())?;
+                Ok(Filter::Condition(Box::new(Condition {
+                    predicate,
+                    filters,
+                })))
+            }
         }
+    }
+}
+
+/// Refuses a filter among `filters`, those in `what`, that needs a whole text. OpenSearch takes it, and makes words at no place.
+fn check_whole<'a>(
+    what: &str,
+    mut filters: impl Iterator<Item = &'a Filter>,
+) -> Result<(), Refusal> {
+    if filters.any(|filter| matches!(filter, Filter::Concatenate(_))) {
+        return Err(Refusal::on_use(format!(
+            "{what} cannot have a [concatenate_graph] filter"
+        )));
+    }
+    Ok(())
+}
+
+/// Makes the filters in the one called `name`.
+struct Within<'a> {
+    name: &'a str,
+    /// What an error for a name of no filter says before it.
+    refers: &'a str,
+    /// What is before it in the analyzer.
+    chain: &'a Chain,
+    analyzers: &'a Analyzers,
+    /// The names of those that the filters are in, with its own at the end.
+    around: Vec<&'a str>,
+    count: usize,
+}
+
+impl<'a> Within<'a> {
+    fn new(
+        name: &'a str,
+        refers: &'a str,
+        (chain, analyzers): (&'a Chain, &'a Analyzers),
+        around: &[&'a str],
+    ) -> Result<Self, Refusal> {
+        let within = [around, &[name]].concat();
+        if around.contains(&name) {
+            let path = within.join("] -> [");
+            return Err(Refusal::on_use(format!(
+                "Token filter [{name}] refers to itself: [{path}]"
+            )));
+        }
+        if within.len() > DEEPEST {
+            return Err(Refusal::on_use(format!(
+                "Token filter [{name}] is in more than [{DEEPEST}] others"
+            )));
+        }
+        Ok(Self {
+            name,
+            refers,
+            chain,
+            analyzers,
+            around: within,
+            count: 0,
+        })
+    }
+
+    /// The filters with these names, each after the ones before it.
+    fn filters<'n>(
+        &mut self,
+        names: impl Iterator<Item = &'n str>,
+    ) -> Result<Vec<Filter>, Refusal> {
+        let Self { name, refers, .. } = *self;
+        let mut before = self.chain.clone();
+        for wanted in names {
+            let filter = self
+                .analyzers
+                .filter(wanted)
+                .map_err(Refusal::Use)?
+                .ok_or_else(|| Refusal::Missing {
+                    name: wanted.to_owned(),
+                    why: format!("{refers} [{wanted}]"),
+                })?
+                .finish(wanted, &before, self.analyzers, &self.around)?;
+            self.count += filter.count();
+            if self.count > MOST {
+                return Err(Refusal::on_use(format!(
+                    "Token filter [{name}] has more than [{MOST}] filters in it"
+                )));
+            }
+            before.filters.push(Component::new(wanted, filter));
+        }
+        let own = before.filters.split_off(self.chain.filters.len());
+        Ok(own.into_iter().map(|filter| filter.part).collect())
     }
 }

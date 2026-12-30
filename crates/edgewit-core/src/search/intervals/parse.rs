@@ -4,6 +4,8 @@ use super::{Filter, Intervals, Like, Mode, Rule, Together};
 use crate::{
     error::IndexError,
     json_tree::{Field, Kind, Node},
+    object_shape::Stopped,
+    painless::{self, Definition},
     search::{
         fuzzy::Fuzziness,
         lucene_regex,
@@ -77,7 +79,7 @@ fn only(node: &Node) -> Result<&Field, IndexError> {
     let fields = node.fields().unwrap_or_default();
     fields
         .first()
-        .ok_or_else(|| expected("FIELD_NAME", "END_OBJECT", node))
+        .ok_or_else(|| IndexError::parsing("Expected [FIELD_NAME] but got [END_OBJECT]", node.end))
 }
 
 /// The one rule of an object.
@@ -218,7 +220,7 @@ fn all(name: &str, param: &Field) -> Result<Vec<Rule>, IndexError> {
         }
         _ => return Err(refused(name, param)),
     };
-    rules.map_err(|why| failed(name, param, why))
+    rules.map_err(|why| failed_within(name, param, why))
 }
 
 /// `{"before": {"match": …}}`: how the places lie to those of a rule.
@@ -228,23 +230,36 @@ fn filtered(name: &str, param: &Field) -> Result<Box<Filter>, IndexError> {
     };
     let read = || {
         let first = only(&param.value)?;
-        if first.name == "script" {
-            return Err(IndexError::parsing(
-                "[intervals] a [script] filter is not supported by Edgewit",
-                first.pos,
-            ));
+        let filter = if first.name == "script" {
+            Filter::Script(script(&first.value)?)
+        } else {
+            start(&first.value)?;
+            Filter::Lies {
+                relation: first.name.to_lowercase(),
+                rule: one_rule(&first.value)?,
+            }
+        };
+        match fields.get(1) {
+            Some(second) => Err(not_the_end(second)),
+            None => Ok(Box::new(filter)),
         }
-        start(&first.value)?;
-        let rule = one_rule(&first.value)?;
-        if let Some(second) = fields.get(1) {
-            return Err(not_the_end(second));
-        }
-        Ok(Box::new(Filter {
-            relation: first.name.to_lowercase(),
-            rule,
-        }))
     };
-    read().map_err(|why| failed(name, param, why))
+    read().map_err(|why| failed_within(name, param, why))
+}
+
+/// The error for `param` of the rule `name`, where the reader stood when `why` stopped it.
+fn failed_within(name: &str, param: &Field, why: IndexError) -> IndexError {
+    let at = why.place().unwrap_or(param.value.pos);
+    let what = format!("failed to parse field [{}]", param.name);
+    IndexError::x_content(at, name, &what, Some(why))
+}
+
+fn script(node: &Node) -> Result<Definition, IndexError> {
+    if node.fields().is_none() {
+        let why = format!("Expected START_OBJECT but was: {}", node.token());
+        return Err(IndexError::x_content(node.pos, "script", &why, None));
+    }
+    painless::read(node).map_err(|Stopped { at, error }| error.read_at(at))
 }
 
 fn prefix(body: &Node) -> Result<Rule, IndexError> {
@@ -372,5 +387,5 @@ fn fuzzy(body: &Node) -> Result<Rule, IndexError> {
 
 /// The error for a parameter that `rule` does not have.
 fn unknown(rule: &str, param: &Field) -> IndexError {
-    suggest::unknown_among(rule, param, &suggest::known::rule(rule))
+    suggest::unknown_among(rule, param, &suggest::known::rule(rule)).read_at(param.value.pos)
 }

@@ -107,7 +107,7 @@ impl CombinedQuery {
         let mut scorer = CombinedScorer {
             found,
             lengths,
-            weigher: Weigher::of(self.stats, &[self.held], (boost, self.idf)),
+            weigher: Weigher::of(&self.stats, &[self.held], (boost, self.idf)),
             doc: 0,
         };
         scorer.settle();

@@ -9,6 +9,8 @@ pub enum Refusal {
     Definition(IndexError),
     /// An analyzer with the component cannot be built.
     Use(IndexError),
+    /// It has a filter of this name in it, and there is none; `why` says so for an index.
+    Missing { name: String, why: String },
 }
 
 impl Refusal {
@@ -21,6 +23,7 @@ impl Refusal {
     pub fn into_error(self) -> IndexError {
         match self {
             Self::Definition(error) | Self::Use(error) => error,
+            Self::Missing { why, .. } => IndexError::illegal_argument(why),
         }
     }
 }

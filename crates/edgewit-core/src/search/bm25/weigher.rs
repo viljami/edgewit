@@ -12,7 +12,7 @@ pub(super) struct Weigher {
 
 impl Weigher {
     /// Weighs the terms that `held` counts among the texts of `stats`, whose idf together is `idf`.
-    pub(super) fn of(stats: Stats, held: &[Held], (boost, idf): (f32, f32)) -> Self {
+    pub(super) fn of(stats: &Stats, held: &[Held], (boost, idf): (f32, f32)) -> Self {
         Self {
             cache: stats.norm_cache(),
             weight: stats.boost(boost) * idf,

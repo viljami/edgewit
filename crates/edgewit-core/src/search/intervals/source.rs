@@ -3,11 +3,11 @@
 
 use std::{
     collections::{BTreeSet, HashMap},
-    fmt,
+    hash::{BuildHasher, RandomState},
     sync::Arc,
 };
 
-use super::{Mode, Together, is_over, too_many};
+use super::{Mode, Together, choice::Choice, is_over, too_many};
 use crate::{
     error::IndexError,
     search::{fuzzy::Rule, limits::max_clauses, term_pattern::Kind},
@@ -44,6 +44,8 @@ pub enum Source {
     Related(Relation, Box<Source>, Box<Source>),
     /// In another field.
     Fixed(String, Box<Source>),
+    /// Those that a script takes.
+    Chosen(Choice, Box<Source>),
 }
 
 /// What a word is like.
@@ -95,7 +97,8 @@ impl Source {
             Self::Repeat { source, .. }
             | Self::MaxGaps(_, source)
             | Self::Extended(source, ..)
-            | Self::Beside(source, _) => source.each_word(field, with),
+            | Self::Beside(source, _)
+            | Self::Chosen(_, source) => source.each_word(field, with),
             Self::Fixed(field, source) => source.each_word(field, with),
             Self::Related(relation, of, to) => {
                 of.each_word(field, with);
@@ -118,7 +121,8 @@ impl Source {
             | Self::MaxGaps(_, source)
             | Self::Extended(source, ..)
             | Self::Beside(source, _)
-            | Self::Fixed(_, source) => source.leaves(),
+            | Self::Fixed(_, source)
+            | Self::Chosen(_, source) => source.leaves(),
             Self::Related(_, of, to) => of.leaves() + to.leaves(),
         }
     }
@@ -132,9 +136,10 @@ impl Source {
                 all.iter().map(Self::min_extent).fold(0, i32::wrapping_add)
             }
             Self::Any(all) => all.iter().map(Self::min_extent).min().unwrap_or(i32::MAX),
-            Self::Repeat { source, .. } | Self::MaxGaps(_, source) | Self::Fixed(_, source) => {
-                source.min_extent()
-            }
+            Self::Repeat { source, .. }
+            | Self::MaxGaps(_, source)
+            | Self::Fixed(_, source)
+            | Self::Chosen(_, source) => source.min_extent(),
             Self::Extended(source, before, after) => {
                 let extent = before
                     .wrapping_add(source.min_extent())
@@ -316,15 +321,17 @@ fn ordered(sources: Vec<Source>) -> Source {
 }
 
 fn unordered(sources: Vec<Source>) -> Source {
-    let mut places = HashMap::new();
+    // By their hashes, since a source is no key: a script in it holds what it has compiled.
+    let hasher = RandomState::new();
+    let mut places: HashMap<u64, Vec<usize>> = HashMap::new();
     let mut counts: Vec<(Source, usize)> = Vec::new();
     for source in sources {
-        let next = counts.len();
-        let place = *places.entry(source.clone()).or_insert(next);
-        if place == next {
-            counts.push((source, 1));
-        } else {
+        let alike = places.entry(hasher.hash_one(&source)).or_default();
+        if let Some(&place) = alike.iter().find(|&&place| counts[place].0 == source) {
             counts[place].1 += 1;
+        } else {
+            alike.push(counts.len());
+            counts.push((source, 1));
         }
     }
     let parts = counts
@@ -418,56 +425,6 @@ pub fn beside(side: Side, of: &Source, to: Source) -> Built {
     )
 }
 
-impl fmt::Display for Source {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let list = |all: &[Self]| -> Vec<String> { all.iter().map(Self::to_string).collect() };
-        match self {
-            Self::Nothing => f.write_str("no_match"),
-            Self::Word(word) => f.write_str(word),
-            Self::Words { like, .. } => write!(f, "MultiTerm({like})"),
-            Self::Block(all) => write!(f, "BLOCK({})", list(all).join(",")),
-            Self::Ordered(all) => write!(f, "ORDERED({})", list(all).join(",")),
-            Self::Unordered(all) => write!(f, "UNORDERED({})", list(all).join(",")),
-            Self::Any(all) => {
-                let mut all = list(all);
-                all.sort_unstable();
-                write!(f, "or({})", all.join(","))
-            }
-            Self::Repeat {
-                source,
-                times,
-                name,
-            } => {
-                let all = vec![source.to_string(); *times].join(",");
-                match name {
-                    Some(name) => write!(f, "{name}({all})"),
-                    None => f.write_str(&all),
-                }
-            }
-            Self::MaxGaps(most, source) => write!(f, "MAXGAPS/{most}({source})"),
-            Self::Extended(source, before, after) => write!(f, "EXTEND({source},{before},{after})"),
-            Self::Beside(source, Side::Before) => write!(f, "PRECEDING({source})"),
-            Self::Beside(source, Side::After) => write!(f, "FOLLOWING({source})"),
-            Self::Related(relation, of, to) => write!(f, "{}({of},{to})", relation.shown()),
-            Self::Fixed(field, source) => write!(f, "FIELD({field},{source})"),
-        }
-    }
-}
-
-impl fmt::Display for Alike {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Pattern {
-                kind: Kind::Prefix,
-                value,
-                ..
-            } => write!(f, "{value}*"),
-            Self::Pattern { value, .. } => f.write_str(value),
-            Self::Near { given, .. } => f.write_str(given),
-        }
-    }
-}
-
 impl Relation {
     /// Whether the places are those that do not lie so.
     pub fn is_negative(self) -> bool {
@@ -477,7 +434,7 @@ impl Relation {
         )
     }
 
-    fn shown(self) -> &'static str {
+    pub(super) fn shown(self) -> &'static str {
         match self {
             Self::Containing => "CONTAINING",
             Self::ContainedBy => "CONTAINED_BY",

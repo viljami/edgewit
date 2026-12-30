@@ -9,7 +9,7 @@ use super::{
     },
     statistics::{Counts, single},
 };
-use crate::search::describe::java_float;
+use crate::{search::describe::java_float, stop};
 
 /// Between a whole number and what it is, in the description of an explanation that shows it as one.
 const COUNT: char = '\u{1}';
@@ -33,7 +33,7 @@ pub fn counted(description: &str) -> Option<(u64, &str)> {
 }
 
 /// A number and what it is computed from.
-fn of(
+pub(super) fn of(
     what: impl Into<String>,
     value: f32,
     details: impl IntoIterator<Item = Explanation>,
@@ -69,6 +69,13 @@ impl Terms {
     #[must_use]
     pub fn explain(&self, freq: &Explanation, length: u8) -> Explanation {
         let (formula, counts, boost) = self.parts();
+        if let Formula::Scripted(script) = formula {
+            let seen = self.seen(freq.value(), length);
+            return script.explain_together(&seen).unwrap_or_else(|error| {
+                stop::fail(error);
+                Explanation::new("", 0.0)
+            });
+        }
         let mut each = counts.iter().map(|&counts| {
             let seen = Seen {
                 counts,
@@ -89,20 +96,20 @@ impl Terms {
 }
 
 impl Seen<'_> {
-    fn explain(&self, formula: Formula, score: f32) -> Explanation {
+    fn explain(&self, formula: &Formula, score: f32) -> Explanation {
         let (name, computed, details) = match formula {
             Formula::Dfr(dfr) => (
                 "DFRSimilarity",
                 "boost * basicModel.score(stats, tfn) * afterEffect.score(stats, tfn)",
-                self.dfr(dfr),
+                self.dfr(*dfr),
             ),
             Formula::Ib(ib) => (
                 "IBSimilarity",
                 "boost * distribution.score(stats, normalization.tfn(stats, freq, docLen), lambda.lambda(stats))",
-                self.ib(ib),
+                self.ib(*ib),
             ),
             Formula::Dfi(measure) => {
-                let Some(details) = self.dfi(measure) else {
+                let Some(details) = self.dfi(*measure) else {
                     let shown = java_float(self.freq.value());
                     return of(
                         format!("score(DFISimilarity, freq={shown}), equals to 0"),
@@ -115,17 +122,18 @@ impl Seen<'_> {
             Formula::Dirichlet { mu } => (
                 "LMDirichletSimilarity",
                 "boost * (term weight + document norm)",
-                self.dirichlet(mu),
+                self.dirichlet(*mu),
             ),
             Formula::JelinekMercer { lambda } => (
                 "LMJelinekMercerSimilarity",
                 "boost * log(1 + ((1 - lambda) * freq / dl) /(lambda * P))",
-                self.jelinek_mercer(lambda),
+                self.jelinek_mercer(*lambda),
             ),
             // They have explanations of their own.
-            Formula::Bm25 { .. } | Formula::LegacyBm25 { .. } | Formula::Boost => {
-                ("", "", Vec::new())
-            }
+            Formula::Bm25 { .. }
+            | Formula::LegacyBm25 { .. }
+            | Formula::Boost
+            | Formula::Scripted(_) => ("", "", Vec::new()),
         };
         let freq = java_float(self.freq.value());
         let what = format!("score({name}, freq={freq}), computed as {computed} from:");
@@ -206,7 +214,7 @@ impl Seen<'_> {
     fn model(&self, model: Model, frequency: f64, score: f64) -> Explanation {
         let counts = self.counts;
         let frequency = double(FREQUENCY, frequency);
-        let documents = || whole(DOCUMENTS, counts.all.doc_count);
+        let documents = || whole(DOCUMENTS, counts.all.documents);
         let (what, details) = match model {
             Model::Geometric => (
                 "BasicModelG, computed as log2(lambda + 1) + tfn * log2((1 + lambda) / lambda) from:",
@@ -293,7 +301,7 @@ impl Seen<'_> {
         let frequency = ib.normalization.frequency(counts, self.times, self.length);
         let normalized = self.normalized(ib.normalization, frequency);
         let lambda = ib.lambda.of(counts);
-        let documents = whole(DOCUMENTS, counts.all.doc_count);
+        let documents = whole(DOCUMENTS, counts.all.documents);
         let shown = match ib.lambda {
             Lambda::Documents => of(
                 "LambdaDF, computed as (n + 1) / (N + 1) from:",
@@ -341,10 +349,7 @@ impl Seen<'_> {
                     counts.word.occurrences,
                 ),
                 double("dl, length of field", self.length),
-                whole(
-                    "T, total number of tokens in the field",
-                    counts.all.sum_total_term_freq,
-                ),
+                whole("T, total number of tokens in the field", counts.all.words),
             ],
         );
         Some(vec![

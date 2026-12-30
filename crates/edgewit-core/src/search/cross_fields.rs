@@ -315,7 +315,7 @@ pub fn compile(ctx: &Context<'_>, query: &Blended) -> Result<Compiled, IndexErro
         }
         // Looked up for a word this shard lacks too: other nodes add these counts to theirs.
         let stats = stats_of(ctx, field);
-        let held = held_by(ctx, field, stats.weighing, &text_term(ctx, field, word));
+        let held = held_by(ctx, field, &stats.weighing, &text_term(ctx, field, word));
         if held.documents > 0 {
             found.push(Found {
                 field,
@@ -348,7 +348,7 @@ pub fn compile(ctx: &Context<'_>, query: &Blended) -> Result<Compiled, IndexErro
     let mut queries: Vec<Compiled> = found
         .iter()
         .map(|found| {
-            let weighed = (found.held, found.stats);
+            let weighed = (found.held, found.stats.clone());
             term_among(ctx, found.field, found.word, weighed, found.boost)
         })
         .collect();

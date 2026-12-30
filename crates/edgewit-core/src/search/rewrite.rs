@@ -140,7 +140,7 @@ pub fn scored(
     }
     let held = |term: &Term| {
         if is_text {
-            held_by(ctx, path, stats.weighing, term)
+            held_by(ctx, path, &stats.weighing, term)
         } else {
             Held::once(doc_freq(ctx, term))
         }
@@ -200,6 +200,7 @@ fn once_stats(ctx: &Context<'_>, field: Field, path: &str) -> tantivy::Result<St
         weighing: ctx.mappings.weighing(path),
         doc_count,
         sum_total_term_freq,
+        sum_doc_freq: sum_total_term_freq,
     })
 }
 

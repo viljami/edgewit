@@ -12,7 +12,7 @@ use std::{
 use edgewit_painless::{
     Script,
     check::Context,
-    classes::{Done, scores::EXPLANATION},
+    classes::{Done, facts, scores::EXPLANATION},
     fault::{Fault, thrown},
     run::Limits,
     types::{Num, Type},
@@ -25,16 +25,19 @@ use crate::{error::IndexError, scripts::check_size, stop};
 
 mod by_query;
 mod carried;
+mod compiled;
 mod ctx;
 mod definition;
 mod execute;
 mod failed;
 mod help;
 mod json;
+mod settings;
 mod times;
 
 pub use by_query::{Changed, Hit, Moved, change};
 pub use carried::Carried;
+pub(crate) use compiled::Compiled;
 pub use ctx::{Ctx, nothing};
 pub(crate) use definition::read_as;
 pub use definition::{Definition, read, read_loosely};
@@ -43,6 +46,7 @@ pub(crate) use failed::wrong_class;
 pub(crate) use help::fault as fault_of;
 pub use json::{given, left, node, object_of};
 pub(crate) use json::{object, value_of};
+pub(crate) use settings::of_settings;
 
 /// The language, as requests name it.
 pub const PAINLESS: &str = "painless";
@@ -92,27 +96,38 @@ pub enum For {
     BucketSelector,
     MovingFunction,
     Heuristic,
+    /// How much a word of a text weighs, and the part of it that is the same for all texts.
+    Similarity,
+    SimilarityWeight,
+    /// Whether a token filter takes a word.
+    Token,
+    /// Whether an `intervals` query takes a place.
+    Interval,
 }
 
 impl For {
     /// Every context that scripts run in.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 23] = [
         Self::BucketSelector,
         Self::Values,
         Self::Combine,
         Self::Init,
         Self::Map,
         Self::Reduce,
+        Self::Token,
         Self::BucketScript,
         Self::Field,
         Self::Filter,
         Self::Ingest,
+        Self::Interval,
         Self::MovingFunction,
         Self::NumberSort,
         Self::Test,
         Self::Condition,
         Self::Score,
         Self::Heuristic,
+        Self::Similarity,
+        Self::SimilarityWeight,
         Self::StringSort,
         Self::TermsSet,
         Self::Update,
@@ -146,6 +161,10 @@ impl For {
             Self::BucketSelector => "aggregation_selector",
             Self::MovingFunction => "moving-function",
             Self::Heuristic => "script_heuristic",
+            Self::Similarity => "similarity",
+            Self::SimilarityWeight => "similarity_weight",
+            Self::Token => "analysis",
+            Self::Interval => "interval",
         }
     }
 
@@ -161,18 +180,32 @@ impl For {
     /// Whose classes and methods its scripts have besides those of every script.
     #[must_use]
     pub fn library(self) -> Library {
-        matches!(self, Self::Ingest | Self::Score | Self::MovingFunction).then(|| self.name())
+        let has_own = matches!(
+            self,
+            Self::Ingest | Self::Score | Self::MovingFunction | Self::Token
+        );
+        has_own.then(|| self.name())
     }
 
     fn context(self) -> Context {
         let double = || Type::Num(Num::Double);
         let map = |name| (name, Type::class("Map"));
+        let shown = |name, class| (name, Type::class(class));
         let mut variables = vec![map("params")];
         let gives = match self {
             Self::Test | Self::Field | Self::Values | Self::Combine | Self::Reduce => Type::Def,
             Self::Update | Self::Ingest | Self::Init | Self::Map => Type::Void,
-            Self::Condition | Self::Filter | Self::BucketSelector => Type::Bool,
-            Self::Score | Self::NumberSort | Self::MovingFunction | Self::Heuristic => double(),
+            Self::Condition
+            | Self::Filter
+            | Self::BucketSelector
+            | Self::Token
+            | Self::Interval => Type::Bool,
+            Self::Score
+            | Self::NumberSort
+            | Self::MovingFunction
+            | Self::Heuristic
+            | Self::Similarity
+            | Self::SimilarityWeight => double(),
             Self::StringSort => Type::class("String"),
             Self::TermsSet | Self::BucketScript => Type::class("Number"),
         };
@@ -183,6 +216,19 @@ impl For {
             Self::Init => variables.push(("state", Type::Def)),
             Self::Combine => variables.push(map("state")),
             Self::Reduce => variables.push(("states", Type::class("List"))),
+            Self::Token => variables = vec![shown("token", facts::TOKEN)],
+            Self::Interval => variables = vec![shown("interval", facts::INTERVAL)],
+            Self::Similarity | Self::SimilarityWeight => {
+                variables = vec![
+                    shown("query", facts::QUERY),
+                    shown("field", facts::FIELD),
+                    shown("term", facts::TERM),
+                ];
+                if self == Self::Similarity {
+                    variables.insert(0, ("weight", double()));
+                    variables.push(shown("doc", facts::DOC));
+                }
+            }
             _ => variables.push(map("doc")),
         }
         match self {
@@ -270,14 +316,21 @@ pub(crate) fn run_counted(
     given: Vec<Value>,
     help: &dyn Fn(&str, &[Value]) -> Done,
 ) -> Result<(Value, usize), IndexError> {
-    let started = Instant::now();
+    run_from(script, name, given, help, Instant::now())
+}
+
+/// [`run_counted`] with the time that it may take counted from `started`.
+fn run_from(
+    script: &Script,
+    name: &str,
+    given: Vec<Value>,
+    help: &dyn Fn(&str, &[Value]) -> Done,
+    started: Instant,
+) -> Result<(Value, usize), IndexError> {
     let taken = Cell::default();
     let stop = || {
         if started.elapsed() > LONGEST {
-            let seconds = LONGEST.as_secs();
-            return Err(cancelled(format!(
-                "the script ran for more than {seconds}s"
-            )));
+            return Err(cancelled(compiled::too_long()));
         }
         stop::check().map_err(|error| cancelled(error.reason))
     };

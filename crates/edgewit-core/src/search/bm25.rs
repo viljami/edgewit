@@ -40,9 +40,11 @@ use places::Place;
 use scorer::{Bounded, ClauseDocs, TextScorer, conjunction::Docs};
 
 /// Collection statistics of one `text` path: documents with at least one token, and all their tokens.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Stats {
     pub doc_count: u64,
+    /// How many different words the documents have, added up: counted for a `scripted` similarity alone.
+    pub sum_doc_freq: u64,
     pub sum_total_term_freq: u64,
     pub weighing: Weighing,
 }
@@ -61,13 +63,13 @@ impl Stats {
         stats
     }
 
-    fn avgdl(self) -> f32 {
+    fn avgdl(&self) -> f32 {
         f32_of(u64_f64(self.sum_total_term_freq) / u64_f64(self.doc_count))
     }
 
     /// `BM25Similarity.scorer`'s cache: `1 / (k1 * ((1 - b) + b * length / avgdl))` for every encoded length. Without
     /// norms every length is 1.
-    fn norm_cache(self) -> [f32; 256] {
+    fn norm_cache(&self) -> [f32; 256] {
         if self.weighing.length == Length::One {
             return [self.norm_inverse(1); 256];
         }
@@ -79,7 +81,7 @@ impl Stats {
     }
 
     /// That of one length. Where the boost alone counts it is infinite, with which any frequency gives the whole weight.
-    fn norm_inverse(self, length: u32) -> f32 {
+    fn norm_inverse(&self, length: u32) -> f32 {
         match self.weighing.formula.bm25() {
             Some((k1, b)) => 1.0 / (k1 * ((1.0 - b) + b * u32_f32(length) / self.avgdl())),
             None => f32::INFINITY,
@@ -87,7 +89,7 @@ impl Stats {
     }
 
     /// What multiplies the idf for a query's `boost`.
-    fn boost(self, boost: f32) -> f32 {
+    fn boost(&self, boost: f32) -> f32 {
         match self.weighing.formula {
             Formula::LegacyBm25 { k1, .. } => boost * (1.0 + k1),
             _ => boost,
@@ -96,7 +98,7 @@ impl Stats {
 
     /// The score of a term that a text without lengths has once.
     #[must_use]
-    pub fn once(self, held: Held, boost: f32) -> f32 {
+    pub fn once(&self, held: Held, boost: f32) -> f32 {
         if let Some(terms) = Terms::of(self, &[held], boost) {
             return terms.score(1.0, int_to_byte4(1));
         }
@@ -107,7 +109,7 @@ impl Stats {
     /// Lucene's `idf`: `(float) Math.log(1 + (docCount - docFreq + 0.5) / (docFreq + 0.5))`; 1 where another formula than
     /// BM25 counts.
     #[must_use]
-    pub fn idf(self, doc_freq: u64) -> f32 {
+    pub fn idf(&self, doc_freq: u64) -> f32 {
         if self.weighing.formula.bm25().is_none() {
             return 1.0;
         }
@@ -116,7 +118,7 @@ impl Stats {
 
     /// The idf of a phrase: each term's `f32` idf, summed in `f64`, as Lucene's `idfExplain` for several terms.
     #[must_use]
-    pub fn phrase_idf(self, held: &[Held]) -> f32 {
+    pub fn phrase_idf(&self, held: &[Held]) -> f32 {
         if self.weighing.formula.bm25().is_none() {
             return 1.0;
         }
@@ -369,7 +371,7 @@ impl TextQuery {
             // Lucene's `BM25Scorer.weight`: the boosts, then the idf, in `f32`.
             let boost = boost * self.boost * clause.boost;
             let weight = self.stats.boost(boost) * clause.idf;
-            let terms = Terms::of(self.stats, &clause.held, boost);
+            let terms = Terms::of(&self.stats, &clause.held, boost);
             clauses.push(ClauseDocs::new(postings, clause.clone(), weight, terms));
         }
         Ok(clauses)

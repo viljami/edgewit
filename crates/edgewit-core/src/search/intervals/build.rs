@@ -7,6 +7,7 @@ use tantivy::{Searcher, Term, schema::Field};
 
 use super::{
     Filter, Like, Mode, Rule, Together,
+    choice::Choice,
     source::{Alike, Relation, Side, Source, any, beside, combine, relate},
 };
 use crate::{
@@ -17,6 +18,7 @@ use crate::{
         FieldType, Mappings, TextField,
         words::{Lengths, STARTS},
     },
+    painless::Definition,
     search::{
         fuzzy::terms::{From, Rule as Near, expand},
         limits::max_clauses,
@@ -35,6 +37,8 @@ pub struct Builder<'a> {
     pub mappings: &'a Mappings,
     /// Where the words are that a pattern stands for; without it, a pattern stands for none.
     pub index: Option<(&'a Searcher, Field)>,
+    /// Makes a script ready.
+    pub script: &'a dyn Fn(&Definition) -> Result<Choice, IndexError>,
 }
 
 impl Builder<'_> {
@@ -115,8 +119,15 @@ impl Builder<'_> {
         let Some(filter) = filter else {
             return Ok(source);
         };
-        let to = self.rule_in(&filter.rule, path, inside)?;
-        let relation = match filter.relation.as_str() {
+        let (relation, rule) = match filter {
+            Filter::Lies { relation, rule } => (relation, rule),
+            Filter::Script(definition) => {
+                let choice = (self.script)(definition)?;
+                return Ok(Source::Chosen(choice, Box::new(source)));
+            }
+        };
+        let to = self.rule_in(rule, path, inside)?;
+        let relation = match relation.as_str() {
             "containing" => Relation::Containing,
             "contained_by" => Relation::ContainedBy,
             "not_containing" => Relation::NotContaining,
