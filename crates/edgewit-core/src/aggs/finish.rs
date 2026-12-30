@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::{
-    Agg, empty_terms, joined, late, leaves, plan::Plan, sample, significant::background,
+    Agg, empty_terms, joined, late, leaves, plan::Plan, sample, scripted, significant::background,
     state::State,
 };
 use crate::{
@@ -43,5 +43,6 @@ pub fn finish(
     leaves::settle(aggs, plans, vec![&mut *states], shard)?;
     empty_terms::fill(aggs, plans, states, shard.ctx, shard.visible)?;
     background::settle(aggs, plans, states, shard.ctx, shard.visible)?;
-    sample::settle(aggs, plans, states, shard)
+    sample::settle(aggs, plans, states, shard)?;
+    scripted::settle(aggs, plans, states)
 }

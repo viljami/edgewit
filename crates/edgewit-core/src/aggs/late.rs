@@ -7,6 +7,7 @@ use tantivy::{DocId, Searcher, SegmentOrdinal};
 use super::{
     Agg,
     collect::Aggregating,
+    computed,
     finish::Shard,
     leaves::{
         NONE, cut,
@@ -84,6 +85,7 @@ fn waits(agg: &Agg, plan: &Plan, searcher: &Searcher) -> tantivy::Result<bool> {
         || *min_doc_count == 0
         || plan.missing.is_some()
         || sample::is_in(&agg.subs)
+        || computed::needs_score(&plan.subs)
         || agg.subs.iter().any(weights::is_hidden)
     {
         return Ok(false);

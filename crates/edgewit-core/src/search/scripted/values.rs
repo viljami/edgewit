@@ -220,14 +220,19 @@ impl Field {
 impl Segment {
     /// The columns of the field at `path`: without values for the documents that have it only in their `nested` objects.
     fn columns(&self, path: &str) -> Result<Columns, IndexError> {
-        if self.objects.is_none() && !self.of.0.mappings.holds(&self.of.0.scope, path) {
+        let mappings = &self.of.0.mappings;
+        let is_there = match &self.objects {
+            None => mappings.holds(&self.of.0.scope, path),
+            Some((objects, _)) => mappings.nested_scope(path) == Some(objects.as_str()),
+        };
+        if !is_there {
             return Ok(Columns::default());
         }
         let read = || {
             let columns = Columns::open(&self.reader, path)?;
             match &self.objects {
                 None => Ok(columns),
-                Some(objects) => {
+                Some((_, objects)) => {
                     let columns = objects.columns(&self.reader, path, columns)?;
                     Ok(columns.unwrap_or_default())
                 }

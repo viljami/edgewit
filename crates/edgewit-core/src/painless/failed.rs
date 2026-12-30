@@ -40,6 +40,6 @@ pub(super) fn thrown(fault: Fault) -> IndexError {
 }
 
 /// The error for a value that must be of the Java class `to`.
-pub(super) fn wrong_class(value: &Value, to: &str) -> IndexError {
+pub(crate) fn wrong_class(value: &Value, to: &str) -> IndexError {
     thrown(cast(&class_of(value), to))
 }

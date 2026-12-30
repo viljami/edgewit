@@ -21,7 +21,7 @@ use super::{
     reader::Reader,
     request::{Agg, AggKind, Sketch},
     sample::Sample,
-    significant,
+    scripted, significant,
     tdigest::Digest,
     values::{Key, Typed, Val, to_f64},
     varied::Clusters,
@@ -78,6 +78,8 @@ pub enum State {
     Hdr(Box<Hdr>),
     /// `matrix_stats`.
     Matrix(Box<matrix::Seen>),
+    /// `scripted_metric`.
+    Scripted(Box<scripted::Found>),
     /// A sampler while the search runs. What a shard sends is its bucket, as [`State::Ranges`].
     #[serde(skip)]
     Sample(Box<Sample>),
@@ -139,6 +141,7 @@ impl State {
             }),
             AggKind::WeightedAvg(_) => Self::Weighted(Weighted::default()),
             AggKind::Matrix(_) => Self::Matrix(Box::default()),
+            AggKind::Scripted(_) => Self::Scripted(Box::default()),
             AggKind::GeoBounds { .. } | AggKind::GeoCentroid => {
                 breaker::grew(size_of::<Points>());
                 Self::Points(Box::default())
@@ -185,42 +188,6 @@ impl State {
         Self::Ranges(buckets.collect())
     }
 
-    /// Whether `states`, a shard's, hold one for each of `aggs`. A node of an older release leaves out those it knows
-    /// no state for.
-    #[must_use]
-    pub fn fit(states: &[Self], aggs: &[Agg]) -> bool {
-        states.len() == aggs.len()
-            && states.iter().zip(aggs).all(|(state, agg)| {
-                let mut buckets = state.buckets();
-                buckets.all(|bucket| Self::fit(&bucket.subs, &agg.subs))
-            })
-    }
-
-    /// Its buckets, if it has any.
-    #[must_use]
-    pub fn buckets(&self) -> Box<dyn Iterator<Item = &Bucket> + '_> {
-        match self {
-            Self::Buckets(buckets) => Box::new(buckets.iter().map(|(_, bucket)| bucket)),
-            Self::Ranges(buckets) => Box::new(buckets.iter()),
-            Self::Auto(found) => Box::new(found.buckets.iter().map(|(_, bucket)| bucket)),
-            Self::Varied(found) => Box::new(found.all.iter().map(|one| &one.bucket)),
-            Self::Significant(found) => Box::new(found.buckets.iter().map(|(_, bucket)| bucket)),
-            _ => Box::new(std::iter::empty()),
-        }
-    }
-
-    /// The same to change.
-    pub fn buckets_mut(&mut self) -> Box<dyn Iterator<Item = &mut Bucket> + '_> {
-        match self {
-            Self::Buckets(buckets) => Box::new(buckets.iter_mut()),
-            Self::Ranges(buckets) => Box::new(buckets.iter_mut()),
-            Self::Auto(found) => Box::new(found.buckets.iter_mut()),
-            Self::Varied(found) => Box::new(found.all.iter_mut().map(|one| &mut one.bucket)),
-            Self::Significant(found) => Box::new(found.buckets.iter_mut()),
-            _ => Box::new(std::iter::empty()),
-        }
-    }
-
     /// Adds `other`, a shard's state of the same aggregation, as OpenSearch's reduce does.
     pub fn merge(&mut self, other: Self, agg: &Agg) {
         match (self, other) {
@@ -256,6 +223,7 @@ impl State {
             (Self::Cardinality(distinct), Self::Cardinality(more)) => distinct.merge(more),
             (Self::Weighted(weighted), Self::Weighted(more)) => weighted.merge(&more),
             (Self::Matrix(seen), Self::Matrix(more)) => seen.merge(*more),
+            (Self::Scripted(found), Self::Scripted(more)) => found.merge(*more),
             (Self::Points(points), Self::Points(more)) => points.merge(&more),
             (Self::Auto(found), Self::Auto(more)) => found.merge(*more, agg),
             (Self::Varied(found), Self::Varied(more)) => found.merge(*more, agg),
@@ -419,6 +387,7 @@ fn collect_one(
         | State::Varied(_)
         | State::Significant(_)
         | State::Sample(_)
+        | State::Scripted(_)
         | State::Joined(_)
         | State::Legs(_) => {}
         State::Weighted(weighted) => {
@@ -489,6 +458,8 @@ pub fn bucket_key(agg: &Agg, hard: Span, value: &Val) -> Option<Key> {
 pub fn empty(aggs: &[Agg]) -> Bucket {
     Bucket::new(aggs, false)
 }
+
+mod walk;
 
 #[cfg(test)]
 mod tests;

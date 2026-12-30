@@ -95,7 +95,7 @@ pub enum Leaf {
     FieldValue(FieldValue, Numbers),
     Random(random::OnShard, random::OnSegment),
     Decay(decay::OnShard, decay::OnSegment),
-    Script(OnSegment, String),
+    Script(Box<OnSegment>, String),
 }
 
 /// Whose values the functions read in a segment.
@@ -164,7 +164,8 @@ impl Source {
                 .map(|segment| Leaf::Decay(decay.clone(), segment)),
             Self::Script(script, shown) => match values {
                 Values::Documents(reader) => {
-                    Some(Leaf::Script(script.on_documents(reader), shown.clone()))
+                    let script = Box::new(script.on_documents(reader));
+                    Some(Leaf::Script(script, shown.clone()))
                 }
                 Values::Objects(..) => None,
             },

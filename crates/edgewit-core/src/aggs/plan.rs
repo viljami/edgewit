@@ -2,31 +2,34 @@
 //! and OpenSearch's shard-time errors (a field type an aggregation cannot use, a bad order path, a missing
 //! interval or range list).
 
-use std::{borrow::Cow, sync::Arc};
+use std::sync::Arc;
 
 use serde_json::Value;
 use tantivy::{DocId, SegmentReader};
 
+use bounds::{accepted, asked_ranges, bound, check_interval, is_missing, missing, no_ranges};
 use place::Place;
 
 use super::{
+    computed::{self, Computed},
     decimal::Decimal,
     histogram::limits::{self, Span},
     include::Accept,
     ip_range::IpRanges,
     joined::Way,
     request::{Agg, AggKind},
+    scripted::{Metric, Reduce},
     significant::text,
     values::{Key, Typed, Val},
 };
 use crate::{
     analysis::Analyzer,
-    date_format::{self, Fill},
     error::IndexError,
     fields,
     mapping::{FieldType, Mappings},
     moment::Unit,
     restrict::Masked,
+    scripts::Shelf,
     search::column::Columns,
     store::NORMS,
 };
@@ -51,7 +54,7 @@ pub struct Plan {
     /// The `missing` value, as the field reads it.
     pub missing: Option<Val>,
     /// `range` bounds as numbers: `(from, to)`.
-    pub ranges: Vec<(Option<f64>, Option<f64>)>,
+    pub ranges: Vec<bounds::Ends>,
     /// The `extended_bounds` and the `hard_bounds` of a histogram.
     pub extended: Span,
     pub hard: Span,
@@ -66,6 +69,13 @@ pub struct Plan {
     pub accept: Option<Arc<Accept>>,
     /// What splits text into words, for a `significant_text`.
     pub analyzer: Option<Analyzer>,
+    /// What a script makes of the values, or gives instead of them.
+    pub computed: Option<Computed>,
+    /// The scripts of a `scripted_metric` that a shard runs, and the one that joins what they give.
+    pub metric: Option<Arc<Metric>>,
+    pub reduce: Option<Arc<Reduce>>,
+    /// The stored scripts, which one of the aggregation may be.
+    pub scripts: Shelf,
     /// What masks the user's view of the values.
     masks: Option<Masked>,
     pub subs: Vec<Plan>,
@@ -96,6 +106,19 @@ impl Plan {
     ///
     /// Any tantivy failure.
     pub fn columns(&self, segment: &SegmentReader) -> tantivy::Result<Columns> {
+        if self.computed.is_some() {
+            // They are what the script reads ([`super::computed::On`]), not what is aggregated.
+            return Ok(Columns::default());
+        }
+        self.stored(segment)
+    }
+
+    /// The same, whether a script reads them or the aggregation itself.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn stored(&self, segment: &SegmentReader) -> tantivy::Result<Columns> {
         if self.is_mapped && self.is_held && self.typed == Typed::Pieces {
             Columns::open_in(segment, NORMS, &self.path)
         } else if self.is_mapped && self.is_held {
@@ -124,7 +147,8 @@ impl Plan {
             let digits = match key {
                 Key::Long(n) => n.to_string(),
                 Key::Big(n) => n.to_string(),
-                _ => return None,
+                // What a script made of one.
+                _ => return key.number().and_then(|n| self.text(n.as_f64())),
             };
             return (always || self.decimal.is_some()).then_some(digits);
         }
@@ -229,7 +253,14 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         (field, typed, None)
     };
     check_searchable(agg, mappings, &path)?;
-    let decimal = kinds::decimal(agg, &path, kind(mappings, &path, field), &typed)?;
+    let decimal = if agg.source.field.is_none() && typed == Typed::Keyword {
+        // OpenSearch does not look at the format of the texts of a script.
+        None
+    } else {
+        kinds::decimal(agg, &path, kind(mappings, &path, field), &typed)?
+    };
+    let computed = Computed::of(agg, field, &typed);
+    let typed = computed::made(agg, typed)?;
     let date_format = field
         .filter(|field| matches!(field, FieldType::Date(_) | FieldType::DateNanos(_)))
         .map(|field| fields::date_format(field).to_owned());
@@ -245,33 +276,8 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
             dates,
             ..
         } => {
-            if specs.is_empty() {
-                return Err(no_ranges(agg));
-            }
-            let format = match (&date_format, &typed) {
-                (Some(own), _) => {
-                    let given = agg.source.format.as_deref();
-                    Some(date_format::for_field(given, own))
-                }
-                (None, Typed::Date(format)) if dates.is_some() => Some(Cow::from(format)),
-                (None, _) => agg.source.format.as_deref().map(Cow::from),
-            };
-            let at = |value: &Value| match (dates, &format) {
-                (Some(zone), Some(format)) => date_bound(value, format, zone),
-                _ => match (number(value), value) {
-                    (None, Value::String(text)) => Err(match &date_format {
-                        Some(format) => crate::date_math::unparsable(text, format),
-                        None => IndexError::number_format(text),
-                    }),
-                    (number, _) => Ok(number),
-                },
-            };
-            for spec in specs {
-                ranges.push((
-                    spec.from.as_ref().map(at).transpose()?.flatten(),
-                    spec.to.as_ref().map(at).transpose()?.flatten(),
-                ));
-            }
+            let own = (date_format.as_deref(), &typed);
+            ranges = asked_ranges(agg, (specs, dates.as_ref()), own, number)?;
         }
         AggKind::IpRange(IpRanges { ranges, .. }) if ranges.is_empty() => {
             return Err(no_ranges(agg));
@@ -317,6 +323,10 @@ fn plan(agg: &Agg, mappings: &Mappings, scope: &str) -> Result<Plan, IndexError>
         way: way(agg, mappings),
         accept: accept.map(Arc::new),
         analyzer,
+        computed,
+        metric: None,
+        reduce: None,
+        scripts: Shelf::default(),
         masks: None,
         subs: resolve_in(&agg.subs, mappings, inside)?,
     })
@@ -354,6 +364,9 @@ fn field_of<'a>(
         let (path, field) = weight;
         kinds::check_weight(&Typed::of(field, None), path, kind(mappings, path, field))
     };
+    if let (None, Some(_)) = (&agg.source.field, &agg.source.script) {
+        return Ok((None, computed::alone(agg)?));
+    }
     // OpenSearch refuses a weight that is no number before it looks at the value, but a point after.
     if !matches!(weight.1, Some(FieldType::GeoPoint)) {
         check_weight()?;
@@ -368,7 +381,8 @@ fn field_of<'a>(
         None => typed,
     };
     let typed = match (
-        kinds::check(agg, path, kind(mappings, path, field), typed)?,
+        kinds::check(agg, path, kind(mappings, path, field), typed)
+            .map_err(|refused| computed::refusal(agg, refused))?,
         field,
     ) {
         // A histogram of dates shows its keys as such.
@@ -400,96 +414,7 @@ fn check_searchable(agg: &Agg, mappings: &Mappings, path: &str) -> Result<(), In
     Ok(())
 }
 
-/// Refuses a histogram without a usable interval.
-fn check_interval(agg: &Agg) -> Result<(), IndexError> {
-    match &agg.kind {
-        AggKind::Histogram { interval, .. } if *interval <= 0.0 => {
-            Err(IndexError::illegal_argument(format!(
-                "interval must be positive, got: {}",
-                super::render::java_double(*interval)
-            )))
-        }
-        AggKind::DateHistogram { interval: None, .. } => Err(IndexError::illegal_argument(
-            "Invalid interval specified, must be non-null and non-empty",
-        )),
-        _ => Ok(()),
-    }
-}
-
-/// Which values `include` and `exclude` of `agg` let through.
-fn accepted(agg: &Agg, typed: &Typed) -> Result<Option<Accept>, IndexError> {
-    let (picks, is_rare) = match &agg.kind {
-        AggKind::RareTerms(rare) => (&rare.picks, true),
-        AggKind::Terms { options, .. } => (&options.picks, false),
-        AggKind::Significant(asked) => (&asked.picks, true),
-        _ => return Ok(None),
-    };
-    let picked = picks.as_ref().map(|picks| picks.on(&agg.name, typed));
-    picked.transpose().map_err(|err| {
-        if is_rare {
-            // OpenSearch has the same words for it as for `terms`, but another type.
-            IndexError::illegal_argument(err.reason)
-        } else {
-            err
-        }
-    })
-}
-
-/// Whether no document has a value for `agg`.
-fn is_missing(agg: &Agg, typed: &Typed) -> bool {
-    *typed == Typed::Unmapped && agg.source.missing.is_none()
-}
-
-fn no_ranges(agg: &Agg) -> IndexError {
-    let name = &agg.name;
-    IndexError::illegal_argument(format!(
-        "No [ranges] specified for the [{name}] aggregation"
-    ))
-}
-
-/// The aggregation's `missing` value as `typed` reads it.
-fn missing(agg: &Agg, typed: &Typed) -> Result<Option<Val>, IndexError> {
-    let Some(value) = &agg.source.missing else {
-        return Ok(agg.source.has_missing.then_some(Val::Nothing));
-    };
-    match (typed.read(value), typed.unreadable(value)) {
-        (None, Some(refused)) => Err(refused),
-        (read, _) => Ok(read),
-    }
-}
-
-/// A `date_range` bound: epoch milliseconds as a number, or a date in `format` with date math (`now-1d/d`,
-/// `2026-01-01||+1M`), read as local time in `zone`.
-fn date_bound(
-    value: &Value,
-    format: &str,
-    zone: &super::zone::Zone,
-) -> Result<Option<f64>, IndexError> {
-    let Value::String(text) = value else {
-        return Ok(value.as_f64());
-    };
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| {
-            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
-        });
-    let millis = crate::date_math::resolve(text, format, now, false, zone)?;
-    Ok(Some(super::values::to_f64(millis)))
-}
-
-/// A bound as a number: a date in the field's format (or date math), or a number.
-fn bound(value: &Value, date_format: Option<&str>) -> Option<f64> {
-    if let (Some(format), Value::String(text)) = (date_format, value) {
-        let millis = date_format::parse(format, text, Fill::Start)?;
-        return super::values::to_f64(millis).into();
-    }
-    match value {
-        Value::Number(number) => number.as_f64(),
-        Value::String(text) => text.parse().ok(),
-        _ => None,
-    }
-}
-
-mod kinds;
+mod bounds;
+pub(super) mod kinds;
 mod order;
 mod place;

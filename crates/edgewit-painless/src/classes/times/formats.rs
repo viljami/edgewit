@@ -184,7 +184,7 @@ fn rfc_1123(of: &Time) -> Result<String, Fault> {
 
 /// `ZonedDateTime.parse(text)`
 pub(super) fn zoned(run: &mut Run<'_>, text: &str) -> Done {
-    let (local, offset, name) = Reader::new(text).whole_offset(false, true)?;
+    let (local, offset, name) = Reader::new(text).whole_offset(true)?;
     let Some(name) = name else {
         return Ok(kept(Time::Zoned(local, offset, Zone::Fixed(offset))));
     };
@@ -254,7 +254,7 @@ fn named(run: &mut Run<'_>, text: &str, name: &str) -> Result<Time, Fault> {
         "ISO_LOCAL_TIME" | "ISO_TIME" => Reader::new(text).whole_clock().map(Time::Clock),
         "ISO_LOCAL_DATE_TIME" => Reader::new(text).whole_local().map(Time::Local),
         "ISO_OFFSET_DATE_TIME" => {
-            let (local, offset, _) = Reader::new(text).whole_offset(false, false)?;
+            let (local, offset, _) = Reader::new(text).whole_offset(false)?;
             Ok(Time::Offset(local, offset))
         }
         "ISO_ZONED_DATE_TIME" => zoned(run),
@@ -262,10 +262,7 @@ fn named(run: &mut Run<'_>, text: &str, name: &str) -> Result<Time, Fault> {
             Ok(local) => Ok(Time::Local(local)),
             Err(_) => zoned(run),
         },
-        "ISO_INSTANT" => {
-            let (local, offset, _) = Reader::new(text).whole_offset(true, false)?;
-            Ok(Time::Instant(local.instant(offset)))
-        }
+        "ISO_INSTANT" => Reader::new(text).whole_instant().map(Time::Instant),
         _ => {
             let why = format!("Edgewit does not read dates with [DateTimeFormatter.{name}]");
             Err(thrown("UnsupportedOperationException", why))

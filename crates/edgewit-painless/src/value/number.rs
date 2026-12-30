@@ -23,6 +23,17 @@ impl Value {
         .unwrap_or_else(|| self.clone())
     }
 
+    /// The count that OpenSearch hands to a script in a class of its own.
+    pub(crate) fn count(&self) -> Option<i64> {
+        match self {
+            Self::Object(object) => match &**object {
+                Object::Count(count) => Some(*count),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     fn big(&self) -> Option<&BigInt> {
         match self {
             Self::Object(object) => match &**object {
@@ -52,7 +63,7 @@ impl Value {
             Self::Long(of) => *of,
             Self::Float(of) => of.as_(),
             Self::Double(of) => of.as_(),
-            _ => low(self.big()?),
+            _ => self.count().or_else(|| self.big().map(low))?,
         })
     }
 
@@ -61,7 +72,7 @@ impl Value {
         Some(match self {
             Self::Float(of) => *of,
             Self::Double(of) => of.as_(),
-            Self::Object(_) => self.big()?.to_f32()?,
+            Self::Object(_) if self.count().is_none() => self.big()?.to_f32()?,
             _ => self.as_long()?.as_(),
         })
     }
@@ -71,7 +82,7 @@ impl Value {
         Some(match self {
             Self::Float(of) => f64::from(*of),
             Self::Double(of) => *of,
-            Self::Object(_) => self.big()?.to_f64()?,
+            Self::Object(_) if self.count().is_none() => self.big()?.to_f64()?,
             _ => self.as_long()?.as_(),
         })
     }

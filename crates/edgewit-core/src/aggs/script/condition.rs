@@ -50,7 +50,6 @@ impl Condition {
     pub fn holds(&self, ctx: &Value) -> Result<bool, Failure> {
         let scope = Scope {
             params: &HashMap::new(),
-            values: &[],
             lang: Lang::Painless,
             ctx,
             entry: None,

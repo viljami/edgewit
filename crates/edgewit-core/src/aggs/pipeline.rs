@@ -12,9 +12,8 @@ use super::{
     composite,
     decimal::Decimal,
     request::{Agg, AggKind},
-    script::Script,
 };
-use crate::error::IndexError;
+use crate::{error::IndexError, painless::Definition, scripts::Shelf};
 use buckets::Row;
 
 /// One pipeline aggregation: what it computes and the `buckets_path` it reads, by variable name (`_value` for a
@@ -44,12 +43,12 @@ pub enum Kind {
         window: usize,
     },
     MovingFn {
-        script: Script,
+        script: Definition,
         window: usize,
         shift: i64,
     },
-    BucketScript(Script),
-    BucketSelector(Script),
+    BucketScript(Definition),
+    BucketSelector(Definition),
     /// The paths of the pipeline are what it sorts by, each with whether it does from the largest.
     BucketSort {
         descending: Vec<bool>,
@@ -116,17 +115,22 @@ fn has(aggs: &[Agg]) -> bool {
     aggs.iter().any(|agg| of(agg).is_some() || has(&agg.subs))
 }
 
-/// Runs the pipelines of `aggs` on their results in `rendered`, the finished `aggregations` object.
+/// Runs the pipelines of `aggs` on their results in `rendered`, the finished `aggregations` object. `scripts` are the stored
+/// ones, which a pipeline may name.
 ///
 /// # Errors
 ///
 /// OpenSearch's `search_phase_execution_exception` for a path that leads to no number, a script that fails, and a
 /// pipeline of buckets inside an aggregation with a single one.
-pub fn run(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), IndexError> {
+pub fn run(
+    aggs: &[Agg],
+    rendered: &mut Map<String, Value>,
+    scripts: &Shelf,
+) -> Result<(), IndexError> {
     if !has(aggs) {
         return Ok(());
     }
-    level(aggs, rendered)
+    level(aggs, rendered, scripts)
         .and_then(|()| {
             aggs.iter().try_for_each(|agg| match of(agg) {
                 Some(pipeline) => beside(agg, pipeline, aggs, rendered),
@@ -137,7 +141,11 @@ pub fn run(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), IndexE
 }
 
 /// Runs the pipelines inside each aggregation of `aggs`, but not those among `aggs`.
-fn level(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), IndexError> {
+fn level(
+    aggs: &[Agg],
+    rendered: &mut Map<String, Value>,
+    scripts: &Shelf,
+) -> Result<(), IndexError> {
     for agg in aggs.iter().filter(|agg| !composite::is_chain(agg)) {
         let subs = composite::subs_of(aggs, agg);
         if !has(subs) {
@@ -147,7 +155,7 @@ fn level(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), IndexErr
             continue;
         };
         if agg.kind.is_single() {
-            level(subs, shown)?;
+            level(subs, shown, scripts)?;
             for sub in subs {
                 if let Some(pipeline) = of(sub) {
                     beside(sub, pipeline, subs, shown)?;
@@ -161,7 +169,7 @@ fn level(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), IndexErr
         let is_keyed = buckets.is_object();
         let mut rows = Row::all(buckets.take());
         for row in &mut rows {
-            level(subs, &mut row.bucket)?;
+            level(subs, &mut row.bucket, scripts)?;
         }
         for sub in subs {
             match of(sub) {
@@ -170,7 +178,7 @@ fn level(aggs: &[Agg], rendered: &mut Map<String, Value>) -> Result<(), IndexErr
                         beside(sub, pipeline, subs, &mut row.bucket)?;
                     }
                 }
-                Some(pipeline) => parent::run(sub, pipeline, (agg, subs), &mut rows)?,
+                Some(pipeline) => parent::run((sub, pipeline), scripts, (agg, subs), &mut rows)?,
                 None => {}
             }
         }

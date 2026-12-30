@@ -148,8 +148,8 @@ impl<'a> Reader<'a> {
         Ok(parts)
     }
 
-    /// `Z`, `+02:00` or `+02:00:30`.
-    fn offset(&mut self) -> Result<i32, Fault> {
+    /// `Z`, `+02:00` or `+02:00:30`, and if it `may_be_short` also `+02`.
+    fn offset(&mut self, may_be_short: bool) -> Result<i32, Fault> {
         if self.takes(b'Z') {
             return Ok(0);
         }
@@ -162,17 +162,28 @@ impl<'a> Reader<'a> {
         self.at += 1;
         let mut read = || {
             let hours = self.number(2, 2)?;
-            self.must(b':')?;
-            let minutes = self.number(2, 2)?;
-            let seconds = if self.takes(b':') {
-                self.number(2, 2)?
-            } else {
-                0
+            let Some(minutes) = self.next_part() else {
+                return if may_be_short {
+                    Ok(hours * 3600)
+                } else {
+                    Err(self.wrong())
+                };
             };
+            let seconds = self.next_part().unwrap_or(0);
             Ok::<_, Fault>(hours * 3600 + minutes * 60 + seconds)
         };
         let whole = read().map_err(|_| wrong_at(self.text, start))?;
         i32::try_from(sign * whole).map_err(|_| wrong_at(self.text, start))
+    }
+
+    /// Two digits after a colon, if both are there.
+    fn next_part(&mut self) -> Option<i64> {
+        let start = self.at;
+        let part = self.takes(b':').then(|| self.number(2, 2).ok()).flatten();
+        if part.is_none() {
+            self.at = start;
+        }
+        part
     }
 
     pub(crate) fn whole_date(&mut self) -> Result<i64, Fault> {
@@ -199,14 +210,30 @@ impl<'a> Reader<'a> {
         Ok((date, self.clock(needs_seconds)?))
     }
 
+    /// A moment, which alone may be at `24:00:00` or in a leap second.
+    pub(crate) fn whole_instant(&mut self) -> Result<Seconds, Fault> {
+        let (date, mut clock) = self.local(true)?;
+        let offset = self.offset(false)?;
+        self.end()?;
+        let mut days = 0;
+        if clock == [24, 0, 0, 0] {
+            clock[0] = 0;
+            days = 1;
+        } else if clock[..3] == [23, 59, 60] {
+            clock[2] = 59;
+        }
+        let mut local = self.fits(checked_local((date, clock)))?;
+        local.day += days;
+        Ok(local.instant(offset))
+    }
+
     /// With an offset, and with `takes_zone` maybe a zone after it.
     pub(crate) fn whole_offset(
         &mut self,
-        needs_seconds: bool,
         takes_zone: bool,
     ) -> Result<(Local, i32, Option<&'a str>), Fault> {
-        let parts = self.local(needs_seconds)?;
-        let offset = self.offset()?;
+        let parts = self.local(false)?;
+        let offset = self.offset(true)?;
         let mut zone = None;
         if takes_zone && self.peek() == Some(b'[') {
             let rest = &self.text[self.at + 1..];

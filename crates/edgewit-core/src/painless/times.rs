@@ -19,6 +19,17 @@ use crate::{
 const DAY: i64 = 86_400_000;
 const SECOND: i64 = 1000;
 
+/// The names of the time zone database that Java leaves out.
+const NO_ZONES: [&str; 7] = [
+    "EST",
+    "HST",
+    "MST",
+    "ROC",
+    "Factory",
+    "localtime",
+    "posixrules",
+];
+
 /// How many patterns are kept for the next document.
 const KEPT: usize = 8;
 
@@ -43,6 +54,11 @@ pub(super) fn done(name: &str, of: &[Value]) -> Done {
                 ErrorKind::ZoneRulesException => thrown("ZoneRulesException", error.reason),
                 _ => thrown("DateTimeException", error.reason),
             })?;
+            // Java takes the names as they are written.
+            if zone.fixed().is_none() && (zone.id() != id || NO_ZONES.contains(&id.as_str())) {
+                let why = format!("Unknown time-zone ID: {id}");
+                return Err(thrown("ZoneRulesException", why));
+            }
             Ok(Value::text(named(&id, &zone)))
         }
         ("fixed", [zone]) => {

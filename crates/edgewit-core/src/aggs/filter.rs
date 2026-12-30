@@ -241,6 +241,14 @@ pub fn collect(
         AggKind::Global => vec![docs.to_vec()],
         // Every document has an `_id`, which no column holds.
         AggKind::Missing if plan.missing.is_some() || plan.path == "_id" => vec![Vec::new()],
+        AggKind::Missing if plan.computed.is_some() => {
+            let mut without = docs.to_vec();
+            without.retain(|doc| {
+                reader.read_values(plan, *doc);
+                reader.values.is_empty()
+            });
+            vec![without]
+        }
         AggKind::Missing => vec![of(&|doc| !reader.columns.any(doc, &Test::Exists))],
         AggKind::Filter(_) | AggKind::Filters(_) => {
             marks::share(agg, plan, reader, buckets, docs);

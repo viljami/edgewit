@@ -48,6 +48,7 @@ impl Object {
             | Self::Point(..)
             | Self::Bytes(_)
             | Self::Big(_)
+            | Self::Count(_)
             | Self::Exception(..)
             | Self::Pattern(_)
             | Self::Matcher(_)
@@ -58,6 +59,24 @@ impl Object {
 
     /// Copies of the objects that this one holds.
     fn held(&self) -> Vec<Value> {
+        let mut held = self.all();
+        held.retain(|value| matches!(value, Value::Object(_)));
+        held
+    }
+
+    /// How many bytes of its own it holds, which are no values.
+    pub(super) fn own(&self) -> usize {
+        match self {
+            Self::Builder(text) => text.borrow().len(),
+            Self::Bytes(bytes) => bytes.len(),
+            Self::Big(number) => usize::try_from(number.bits() / 8).unwrap_or(usize::MAX),
+            Self::Exception(_, Some(why), _) => why.len(),
+            _ => 0,
+        }
+    }
+
+    /// Copies of the values that this one holds.
+    pub(super) fn all(&self) -> Vec<Value> {
         let all = |items: &RefCell<Vec<Value>>| items.borrow().clone();
         let map = |map: &RefCell<Map>| {
             let map = map.borrow();
@@ -65,7 +84,7 @@ impl Object {
             let both = entries.flat_map(|entry| [entry.key.clone(), entry.value.clone()]);
             both.chain(map.by.clone()).collect()
         };
-        let mut held: Vec<Value> = match self {
+        match self {
             Self::List(_, items) | Self::Array(_, items) | Self::Stream(_, items) => all(items),
             Self::Map(_, of) | Self::Set(_, of) => map(of),
             Self::Entry(key, value, map) => {
@@ -77,9 +96,7 @@ impl Object {
             Self::Optional(_, value) => value.iter().cloned().collect(),
             Self::Function(function) => function.held(),
             _ => Vec::new(),
-        };
-        held.retain(|value| matches!(value, Value::Object(_)));
-        held
+        }
     }
 }
 

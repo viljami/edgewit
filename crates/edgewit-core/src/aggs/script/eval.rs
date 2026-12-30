@@ -10,7 +10,7 @@ use super::{
     path,
 };
 use crate::{
-    aggs::{moving, render::java_double},
+    aggs::render::java_double,
     error::ErrorKind,
     json_tree::{Kind, Node},
 };
@@ -115,7 +115,6 @@ impl Val {
 /// What a script sees.
 pub(super) struct Scope<'a> {
     pub params: &'a HashMap<String, Val>,
-    pub values: &'a [f64],
     pub lang: Lang,
     pub ctx: &'a serde_json::Value,
     /// Where the loops around it are.
@@ -133,7 +132,6 @@ impl Scope<'_> {
                 Val::Null if self.lang == Lang::Expression => Val::Num(0.0),
                 value => value,
             },
-            Expr::Values => return Err(Failure::Type),
             Expr::Not(inner) => self.flag(!self.decides(inner)?),
             Expr::Neg(inner) => match self.eval(inner)? {
                 Val::Int(n) => Val::Int(n.wrapping_neg()),
@@ -164,13 +162,6 @@ impl Scope<'_> {
                     .map(|arg| self.eval(arg))
                     .collect::<Result<Vec<_>, _>>()?;
                 math(name, &args)?
-            }
-            Expr::Moving(name, args) => {
-                let arg = match args.first() {
-                    Some(arg) => self.eval(arg)?.number()?,
-                    None => f64::NAN,
-                };
-                Val::Num(moving::call(name, self.values, arg))
             }
         })
     }

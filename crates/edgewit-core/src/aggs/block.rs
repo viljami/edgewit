@@ -132,6 +132,7 @@ pub(super) fn own_buckets(
                 super::sample::collect(asked, plan, reader, sample, docs);
             }
         }
+        State::Scripted(found) => super::scripted::collect(plan, reader, found, docs),
         State::Joined(found) => super::joined::collect(reader, found, docs),
         State::Significant(found) => super::significant::collect(agg, plan, reader, found, docs),
         _ => return false,
@@ -356,7 +357,7 @@ fn stats_block<'a>(
     docs: &[DocId],
     shared: &mut Option<(&'a str, Option<Summary>)>,
 ) -> bool {
-    if !matches!(plan.typed, Typed::Integer | Typed::Date(_)) {
+    if plan.computed.is_some() || !matches!(plan.typed, Typed::Integer | Typed::Date(_)) {
         return false;
     }
     let State::Stats {

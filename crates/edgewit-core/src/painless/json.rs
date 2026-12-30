@@ -27,13 +27,26 @@ const LARGEST: usize = 200_000_000;
 
 /// What was written so far.
 #[derive(Default)]
-struct Written {
-    values: usize,
-    bytes: usize,
+pub(super) struct Written {
+    pub(super) values: usize,
+    pub(super) bytes: usize,
 }
 
 impl Written {
-    fn text(&mut self, text: &str) -> Result<String, IndexError> {
+    /// Counts one more value, which is in `depth` others.
+    pub(super) fn value(&mut self, depth: usize) -> Result<(), IndexError> {
+        self.values += 1;
+        let why = if depth > DEEPEST {
+            format!("a script may not leave more than [{DEEPEST}] objects in each other")
+        } else if self.values > MOST {
+            format!("a script may not leave more than [{MOST}] values")
+        } else {
+            return Ok(());
+        };
+        Err(IndexError::illegal_argument(why))
+    }
+
+    pub(super) fn text(&mut self, text: &str) -> Result<String, IndexError> {
         self.bytes = self.bytes.saturating_add(text.len());
         if self.bytes > LARGEST {
             let why = format!("a script may not leave more than [{LARGEST}] bytes");
@@ -147,15 +160,7 @@ fn write(
     depth: usize,
     so_far: &mut Written,
 ) -> Result<serde_json::Value, IndexError> {
-    so_far.values += 1;
-    if depth > DEEPEST || so_far.values > MOST {
-        let why = if depth > DEEPEST {
-            format!("a script may not leave more than [{DEEPEST}] objects in each other")
-        } else {
-            format!("a script may not leave more than [{MOST}] values")
-        };
-        return Err(IndexError::illegal_argument(why));
-    }
+    so_far.value(depth)?;
     Ok(match value {
         Value::Null => serde_json::Value::Null,
         Value::Bool(flag) => (*flag).into(),

@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::Engine;
 use crate::{
     error::IndexError,
-    scripts::Scripts,
+    scripts::{Scripts, Shelf},
     search_pipeline::store::Pipelines,
     template::{
         self, IndexTemplate,
@@ -27,6 +27,12 @@ impl Engine {
     #[must_use]
     pub const fn scripts(&self) -> &Arc<Scripts> {
         &self.scripts
+    }
+
+    /// The stored scripts for an index's searches.
+    #[must_use]
+    pub fn shelf(&self) -> Shelf {
+        Shelf(Some(Arc::clone(&self.scripts)))
     }
 
     /// The stored search pipelines (ADR 0228).

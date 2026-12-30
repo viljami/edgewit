@@ -11,6 +11,7 @@ pub mod code;
 pub mod fault;
 pub mod lexer;
 pub mod map;
+pub mod moving;
 pub mod parser;
 pub mod pattern;
 pub mod run;

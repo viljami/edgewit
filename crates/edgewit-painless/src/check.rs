@@ -104,7 +104,7 @@ pub fn check(script: &ast::Script, context: &Context) -> Result<Checked, Fault> 
     }
     let mut scope = Scope::new(context.gives.clone(), false);
     for (name, of) in &context.variables {
-        scope.define(name, of.clone(), true);
+        scope.define(name, of.clone(), false);
     }
     if script.body.statements.is_empty() {
         return Err(empty(0, "execute", context.arguments));

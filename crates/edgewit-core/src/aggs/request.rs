@@ -8,6 +8,7 @@ use super::{body, calendar::Rounding, histogram::Frame, matrix::Matrix, value_ty
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind},
+    painless::Definition,
     search::query::Query,
 };
 
@@ -74,6 +75,8 @@ pub enum AggKind {
     },
     /// Where the weights are read, by the aggregation [`super::weighted::weight`] inside it.
     WeightedAvg(Box<Source>),
+    /// `scripted_metric`.
+    Scripted(Box<super::scripted::Asked>),
     /// `matrix_stats`, whose fields are read by the aggregations [`super::matrix::readers`] inside it.
     Matrix(Box<Matrix>),
     GeoBounds {
@@ -160,6 +163,7 @@ impl AggKind {
             Self::Percentiles { .. } => "percentiles",
             Self::MedianAbsoluteDeviation { .. } => "median_absolute_deviation",
             Self::WeightedAvg(_) => "weighted_avg",
+            Self::Scripted(_) => super::scripted::NAME,
             Self::Matrix(_) => "matrix_stats",
             Self::GeoBounds { .. } => "geo_bounds",
             Self::GeoCentroid => "geo_centroid",
@@ -276,10 +280,26 @@ pub enum Measures {
     None,
 }
 
+/// The score that a script sees which gives the values of an aggregation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Scoring {
+    /// That of the document.
+    #[default]
+    Real,
+    /// 0, as in a `multi_terms` and a `weighted_avg`.
+    Zero,
+    /// None: a `composite` refuses to give it.
+    Refused,
+}
+
 /// Where an aggregation reads its values: a field, a value for documents without one, and a date `format`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Source {
     pub field: Option<String>,
+    /// What gives the values, or makes others of those of the field.
+    pub script: Option<Definition>,
+    /// Which score the script sees.
+    pub scoring: Scoring,
     pub missing: Option<Value>,
     pub format: Option<String>,
     /// What the values are taken for.
@@ -415,6 +435,10 @@ fn entry_agg(entry: &Field) -> Result<Agg, IndexError> {
             "Aggregation [{}] cannot define sub-aggregations",
             entry.name
         )));
+    }
+    if matches!(kind, AggKind::Scripted(_)) {
+        // OpenSearch takes them, and shows nothing of them.
+        subs.clear();
     }
     if !kind.has_buckets() && !subs.is_empty() {
         return Err(IndexError::of(

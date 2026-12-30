@@ -26,10 +26,11 @@ pub(super) fn shown(
         counts,
         ..
     } = found;
+    let by = asked.heuristic.scorer(&plan.scripts)?;
     let mut scored = Vec::new();
     for (key, bucket) in buckets.into_sorted() {
         let with = counts.get(&key).copied().unwrap_or_default();
-        let score = asked.heuristic.score(&Counts {
+        let score = by.score(&Counts {
             with: bucket.count,
             documents,
             background_with: with,

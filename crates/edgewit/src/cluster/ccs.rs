@@ -224,6 +224,9 @@ pub async fn search(
             Err(response) => return Err(response),
         }
     }
+    for meta in all.metas.values_mut() {
+        meta.scripts = engine.shelf();
+    }
     let total = successful + skipped;
     let mut body = reduce(all, parsed).await?;
     body["_clusters"] = json!({"total": total, "successful": successful, "skipped": skipped});

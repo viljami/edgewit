@@ -1,8 +1,6 @@
-//! The scripts of `bucket_script`, `bucket_selector` and `moving_fn` (M11, ADR 0148). Edgewit has no Painless: it runs
-//! the expressions that dashboards send over `params`, with `if` and `return`, and refuses anything else when the
-//! request is parsed.
-//! A monitor's [`Condition`] (ADR 0195) is such a script over `ctx`, with texts and variables too.
-//! <https://docs.opensearch.org/3.10/aggregations/pipeline/bucket-script/>
+//! Small scripts without Painless (M11, ADR 0148): the `expression`s of `bucket_script` and `bucket_selector`, a `terms_set`'s, and
+//! the conditions of monitors. They have expressions over `params`, with `if` and `return`; anything else is refused when it is
+//! read. A monitor's [`Condition`] (ADR 0195) is one over `ctx`, with texts and variables too.
 
 use std::collections::HashMap;
 
@@ -16,6 +14,7 @@ use path::Step;
 use crate::{
     error::IndexError,
     json_tree::{Kind, Node},
+    painless::{self, Definition},
 };
 
 /// A script: its text, what it does, and the `params` the request gives it.
@@ -50,8 +49,6 @@ pub enum Expr {
     Param(String),
     /// A place in `ctx`, or in `doc`.
     Ctx(Vec<Step>),
-    /// `values`: the window of a `moving_fn`.
-    Values,
     Not(Box<Expr>),
     Neg(Box<Expr>),
     Binary(Op, Box<Expr>, Box<Expr>),
@@ -61,8 +58,6 @@ pub enum Expr {
     Each(Box<Loop>),
     /// A `Math` function.
     Math(&'static str, Vec<Expr>),
-    /// `MovingFunctions.name(values, args)`.
-    Moving(String, Vec<Expr>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,17 +77,13 @@ pub enum Op {
     Or,
 }
 
-/// The script of a `script` value: its text, or an object with `source` (or `inline`), `lang` and `params`.
+/// The script of a `script` value: its text, or an object with `source` (or `inline`), `lang` and `params`, whose source
+/// `understood` reads.
 ///
 /// # Errors
 ///
 /// `illegal_argument_exception` for another language, a param that is no number, boolean or null, and a script outside
 /// the subset.
-pub fn parse(agg: &str, node: &Node) -> Result<Script, IndexError> {
-    read(agg, node, |source, lang| Parser::new(source, lang).script())
-}
-
-/// [`parse`], where `understood` reads the source.
 fn read(
     agg: &str,
     node: &Node,
@@ -137,7 +128,7 @@ fn read(
 fn refused(agg: &str, what: &str) -> IndexError {
     IndexError::illegal_argument(format!(
         "{what} of [{agg}] is not supported by Edgewit: scripts may use params, numbers, arithmetic, comparisons, \
-         && || ! ?:, if, return, Math functions, and MovingFunctions on values"
+         && || ! ?:, if, return, and Math functions"
     ))
 }
 
@@ -172,17 +163,41 @@ impl Script {
         })
     }
 
-    /// The script's value with `vars` added to its params, and the `moving_fn` window `values`.
+    /// The script of `definition`, which is an `expression`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Definition::text`]; `illegal_argument_exception` for a param that is no number, boolean or null, and for a
+    /// script outside the subset.
+    pub fn expression(definition: &Definition) -> Result<Self, IndexError> {
+        let lang = Lang::Expression;
+        let (source, name) = definition.text()?;
+        let params = painless::node(definition.params())?;
+        let params = params.fields().unwrap_or_default().iter();
+        let params = params.map(|param| Some((param.name.clone(), Val::read(&param.value)?)));
+        let params: Option<_> = params.collect();
+        Ok(Self {
+            source: name.to_owned(),
+            lang,
+            params: params.ok_or_else(|| {
+                refused(lang.name(), "a param that is no number, boolean or null")
+            })?,
+            expr: Parser::new(source, lang)
+                .script()
+                .ok_or_else(|| refused(lang.name(), &format!("the script [{source}]")))?,
+        })
+    }
+
+    /// The script's value with `vars` added to its params.
     ///
     /// # Errors
     ///
     /// Why the script stopped, such as arithmetic on a param without a value.
-    pub fn run(&self, vars: Vec<(String, Val)>, values: &[f64]) -> Result<Val, Failure> {
+    pub fn run(&self, vars: Vec<(String, Val)>) -> Result<Val, Failure> {
         let mut params = self.params.clone();
         params.extend(vars);
         eval::Scope {
             params: &params,
-            values,
             lang: self.lang,
             ctx: &serde_json::Value::Null,
             entry: None,

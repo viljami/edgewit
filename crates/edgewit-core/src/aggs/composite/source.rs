@@ -8,7 +8,7 @@ use super::value_order;
 use crate::{
     aggs::{
         body,
-        request::{AggKind, Order, Source},
+        request::{AggKind, Order, Scoring, Source},
     },
     error::IndexError,
     json_tree::{Field, Kind, Node},
@@ -155,20 +155,7 @@ pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
         return Err(invalid());
     };
     let kind_name = typed.name.as_str();
-    if !matches!(
-        kind_name,
-        "terms" | "histogram" | "date_histogram" | "geotile_grid"
-    ) {
-        return Err(IndexError::x_content(
-            typed.value.pos,
-            "composite",
-            "failed to parse field [sources]",
-            Some(IndexError::parsing(
-                format!("invalid source type: {kind_name}"),
-                typed.value.pos,
-            )),
-        ));
-    }
+    check_kind(typed)?;
     // `order` and those of `missing` belong to the source, not to its aggregation.
     let mut descending = false;
     let mut has_missing = false;
@@ -192,6 +179,14 @@ pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
                 let fields = suggest::known::source(kind_name);
                 let cause = suggest::unknown_among(kind_name, field, &fields);
                 return Err(body::invalid_in("composite", sources, field, cause));
+            }
+            ("script", _) => {
+                let script = body::script(kind_name, field);
+                script.map_err(|cause| body::invalid_in("composite", sources, field, cause))?;
+                // OpenSearch forgets the one beside a point.
+                if kind_name != "geotile_grid" {
+                    kept.push(field.clone());
+                }
             }
             _ => kept.push(field.clone()),
         }
@@ -236,6 +231,7 @@ pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
         _ => {}
     }
     source.has_missing = has_missing;
+    source.scoring = Scoring::Refused;
     Ok(SourceSpec {
         name: entry.name.clone(),
         kind,
@@ -246,10 +242,24 @@ pub fn parse(sources: &Field, item: &Node) -> Result<SourceSpec, IndexError> {
     })
 }
 
+/// Refuses `source` if its name is that of no type of a source.
+fn check_kind(source: &Field) -> Result<(), IndexError> {
+    let (kind, pos) = (source.name.as_str(), source.value.pos);
+    if matches!(
+        kind,
+        "terms" | "histogram" | "date_histogram" | "geotile_grid"
+    ) {
+        return Ok(());
+    }
+    let cause = IndexError::parsing(format!("invalid source type: {kind}"), pos);
+    let what = "failed to parse field [sources]";
+    Err(IndexError::x_content(pos, "composite", what, Some(cause)))
+}
+
 /// Whether a source of the type `kind` has the parameter `name`, besides those above.
 fn takes(kind: &str, name: &str) -> bool {
     match name {
-        "field" | "order" | "missing_bucket" | "missing_order" | "value_type" => true,
+        "field" | "script" | "order" | "missing_bucket" | "missing_order" | "value_type" => true,
         "interval" => matches!(kind, "histogram" | "date_histogram"),
         "precision" | "bounds" => kind == "geotile_grid",
         "format" | "calendar_interval" | "fixed_interval" | "offset" | "time_zone" => {

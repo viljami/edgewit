@@ -10,6 +10,7 @@ use super::{
 use crate::{
     fault::{Fault, null, plain, thrown},
     map::{Kept, Map},
+    moving::Sum,
     run::Run,
     types::{Num, Type},
     value::{Object, StreamKind, Value},
@@ -137,11 +138,11 @@ pub(super) fn reduced(
 
 pub(super) fn sum(items: &[Value], kind: StreamKind) -> Result<Value, Fault> {
     if kind == StreamKind::Double {
-        let mut sum = 0.0;
+        let mut sum = Sum::default();
         for item in items {
-            sum += item.as_double().ok_or_else(null)?;
+            sum.add(item.as_double().ok_or_else(null)?);
         }
-        return Ok(Value::Double(sum));
+        return Ok(Value::Double(sum.total()));
     }
     let mut sum = 0_i64;
     for item in items {

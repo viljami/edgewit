@@ -114,6 +114,19 @@ pub const STYLES: [&str; 6] = [
 impl Time {
     pub const UTC: Self = Self::Zone(Zone::Fixed(0));
 
+    /// The milliseconds since 1970-01-01 of a point in time.
+    #[must_use]
+    pub fn millis(&self) -> Option<i64> {
+        match self {
+            Self::Zoned(local, offset, _) | Self::Offset(local, offset) => {
+                local.instant(*offset).millis().ok()
+            }
+            Self::Instant(at) => at.millis().ok(),
+            Self::Old(millis) => Some(millis.get()),
+            _ => None,
+        }
+    }
+
     /// The date and time in UTC, `count` nanoseconds after the second `seconds`.
     #[must_use]
     pub fn utc(seconds: i64, nanos: i64) -> Self {

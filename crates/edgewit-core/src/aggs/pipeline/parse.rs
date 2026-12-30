@@ -4,10 +4,9 @@
 use super::{Kind, Model, Pipeline, Sibling};
 use crate::{
     aggs::{
-        body::{invalid, text, unit_millis, unknown, whole},
+        body::{invalid, script, text, unit_millis, unknown, whole},
         decimal::Decimal,
         request::AggKind,
-        script,
     },
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind as Json, Node},
@@ -405,7 +404,7 @@ fn moving_fn(body: &Body<'_>) -> Result<Pipeline, IndexError> {
         }
     }
     body.required("buckets_path")?;
-    let script = script::parse(body.kind, &body.required("script")?.value)?;
+    let script = script(body.kind, body.required("script")?)?;
     let window = whole(body.kind, body.required("window")?, 0)?;
     if window == 0 {
         return Err(IndexError::illegal_argument(
@@ -429,17 +428,17 @@ fn bucket_script(body: &Body<'_>) -> Result<Pipeline, IndexError> {
         }
     }
     body.required("buckets_path")?;
-    let script = script::parse(body.kind, &body.required("script")?.value)?;
+    let script = script(body.kind, body.required("script")?)?;
     Ok(common.pipeline(Kind::BucketScript(script)))
 }
 
 fn bucket_selector(body: &Body<'_>) -> Result<Pipeline, IndexError> {
     let mut common = Common::default();
-    let mut script = None;
+    let mut definition = None;
     let mut has_paths = false;
     for field in body.fields {
         match (field.name.as_str(), &field.value.kind) {
-            ("script", Json::String(_) | Json::Object(_)) => script = Some(&field.value),
+            ("script", Json::String(_) | Json::Object(_)) => definition = Some(field),
             ("buckets_path", Json::String(_) | Json::Array(_) | Json::Object(_)) => {
                 has_paths = true;
                 body.script_paths(&mut common, field)?;
@@ -451,9 +450,8 @@ fn bucket_selector(body: &Body<'_>) -> Result<Pipeline, IndexError> {
     if !has_paths {
         return Err(body.missing("buckets_path", "bucket_selector "));
     }
-    let script = script.ok_or_else(|| body.missing("script", "bucket_selector "))?;
-    let script = script::parse(body.kind, script)?;
-    Ok(common.pipeline(Kind::BucketSelector(script)))
+    let definition = definition.ok_or_else(|| body.missing("script", "bucket_selector "))?;
+    Ok(common.pipeline(Kind::BucketSelector(script(body.kind, definition)?)))
 }
 
 mod sort;
