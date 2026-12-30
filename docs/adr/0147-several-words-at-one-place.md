@@ -46,6 +46,9 @@ at one place, with OpenSearch 3.10.1. Before the merge, thousands of random sear
   - A wrong `type_table` rule and a gap that passes the largest integer are a 400; OpenSearch answers a 500.
   - The chains of a `multiplexer` do not see each other's state. In OpenSearch, a `word_delimiter` in one that drops
     a word can fail the request with `Increment must be zero or greater: -1`.
+  - A `multiplexer` that names itself, directly or through others, is a 400 (vNEXT). OpenSearch follows the names until its
+    stack ends, and its process with it. So is one in more than 20 others, or with more than 1000 filters in it: a few
+    definitions that name each other twice would fill the memory.
   - `synonym_analyzer` works in an `_analyze` request; OpenSearch answers a 500.
   - Synonyms on a `keyword` field, which only a query's `analyzer` can give, score 1.
   - `highlight` can mark a longer word where indexed tokens overlap, and marks each word of a synonym
