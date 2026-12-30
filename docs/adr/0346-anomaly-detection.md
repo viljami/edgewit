@@ -38,5 +38,5 @@ OpenSearch 3.10.1 was asked about 200 questions on the same data, and its plugin
 ## Consequences
 
 - The image grows by about 0.5 MB, compressed.
-- A sidecar plugin (ADR 0051) named `_anomaly_detection` still takes the place of the built-in one.
+- A sidecar plugin (ADR 0051) could be named `_anomaly_detection` and take the place of the built-in one until vNEXT, which refuses the name.
 - Forecasting, which OpenSearch builds on the same forest, can use `edgewit-forest`.
