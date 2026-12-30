@@ -1,7 +1,10 @@
 use rstest::rstest;
 
 use super::*;
-use crate::{ingest::models::Models, search_pipeline::State};
+use crate::{
+    ingest::models::Models,
+    search_pipeline::{State, Watch},
+};
 
 /// Changes `answer` by `step`, for a search without a body.
 fn run(step: &dyn Step, answer: &mut Value) -> Result<(), IndexError> {
@@ -10,6 +13,7 @@ fn run(step: &dyn Step, answer: &mut Value) -> Result<(), IndexError> {
         search: &Map::new(),
         models: &mut Models::default(),
         used: &mut Vec::new(),
+        watch: &mut Watch::default(),
     };
     step.run(answer, &mut context)
 }

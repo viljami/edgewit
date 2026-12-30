@@ -1,0 +1,117 @@
+---
+source: crates/edgewit-e2e/tests/compat/verbose_pipelines.rs
+expression: shown
+---
+{
+  "names": [
+    "pipelines",
+    "system_generated_factories",
+    "system_generated_processors",
+    "total_request",
+    "total_response"
+  ],
+  "pipelines": [
+    {
+      "request": {
+        "count": 2,
+        "current": 0,
+        "failed": 0
+      },
+      "request_processors": [
+        {
+          "filter_query:above": {
+            "stats": {
+              "count": 2,
+              "current": 0,
+              "failed": 0
+            },
+            "type": "filter_query"
+          }
+        },
+        {
+          "script": {
+            "stats": {
+              "count": 2,
+              "current": 0,
+              "failed": 0
+            },
+            "type": "script"
+          }
+        }
+      ],
+      "response": {
+        "count": 2,
+        "current": 0,
+        "failed": 0
+      },
+      "response_processors": [
+        {
+          "rename_field": {
+            "stats": {
+              "count": 2,
+              "current": 0,
+              "failed": 0
+            },
+            "type": "rename_field"
+          }
+        },
+        {
+          "split:list": {
+            "stats": {
+              "count": 2,
+              "current": 0,
+              "failed": 0
+            },
+            "type": "split"
+          }
+        },
+        {
+          "truncate_hits": {
+            "stats": {
+              "count": 2,
+              "current": 0,
+              "failed": 0
+            },
+            "type": "truncate_hits"
+          }
+        }
+      ]
+    },
+    {
+      "request": {
+        "count": 1,
+        "current": 0,
+        "failed": 1
+      },
+      "request_processors": [
+        {
+          "script:no": {
+            "stats": {
+              "count": 1,
+              "current": 0,
+              "failed": 1
+            },
+            "type": "script"
+          }
+        }
+      ],
+      "response": {
+        "count": 0,
+        "current": 0,
+        "failed": 0
+      },
+      "response_processors": [
+        {
+          "rename_field": {
+            "stats": {
+              "count": 0,
+              "current": 0,
+              "failed": 0
+            },
+            "type": "rename_field"
+          }
+        }
+      ]
+    }
+  ]
+}

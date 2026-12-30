@@ -5,7 +5,7 @@ use serde_json::{Value as Json, json};
 
 use crate::{
     error::IndexError,
-    search_pipeline::{Context, Pipeline, State},
+    search_pipeline::{Context, Pipeline, State, Watch},
 };
 
 /// `search` after the request processors `before` and then `script`, and what they keep.
@@ -94,6 +94,7 @@ fn cut(script: &str) -> Result<usize, (String, String)> {
         search: search.as_object().unwrap(),
         models: &mut crate::ingest::models::Models::default(),
         used: &mut Vec::new(),
+        watch: &mut Watch::default(),
     };
     let ran = truncate.after(&mut answer, &mut context, 0);
     ran.map_err(|error| (error.kind.as_str().to_owned(), error.reason.clone()))?;

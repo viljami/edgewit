@@ -137,6 +137,7 @@ async fn a_connection_past_max_connections_waits_until_one_closes() {
     let connections = super::Connections {
         max_concurrent_streams: 100,
         max_connections: 1,
+        counted: true,
     };
     tokio::spawn(super::serve_limited(
         listener,

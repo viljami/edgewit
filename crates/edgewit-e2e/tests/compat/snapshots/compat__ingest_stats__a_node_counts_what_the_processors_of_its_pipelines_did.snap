@@ -1,0 +1,176 @@
+---
+source: crates/edgewit-e2e/tests/compat/ingest_stats.rs
+expression: steps
+---
+[
+  [
+    "stored",
+    {
+      "a": [
+        "0/0",
+        "set:t (set) 0/0, set (conditional) 0/0, rename (rename) 0/0, rename (rename) 0/0, pipeline:P-b:p (pipeline) 0/0"
+      ],
+      "b": [
+        "0/0",
+        "drop (conditional) 0/0, fail (conditional) 0/0, set (set) 0/0"
+      ],
+      "c": [
+        "0/0",
+        "fail (fail) 0/0, set (set) 0/0"
+      ]
+    }
+  ],
+  [
+    "a 1: 201 Created",
+    {
+      "a": [
+        "1/0",
+        "set:t (set) 1/0, set (conditional) 0/0, rename (rename) 1/1, rename (rename) 1/1, pipeline:P-b:p (pipeline) 1/0"
+      ],
+      "b": [
+        "1/0",
+        "drop (conditional) 0/0, fail (conditional) 0/0, set (set) 1/0"
+      ],
+      "c": [
+        "0/0",
+        "fail (fail) 0/0, set (set) 0/0"
+      ]
+    }
+  ],
+  [
+    "a 2: 201 Created",
+    {
+      "a": [
+        "2/0",
+        "set:t (set) 2/0, set (conditional) 1/0, rename (rename) 2/2, rename (rename) 2/2, pipeline:P-b:p (pipeline) 2/0"
+      ],
+      "b": [
+        "2/0",
+        "drop (conditional) 0/0, fail (conditional) 0/0, set (set) 2/0"
+      ],
+      "c": [
+        "0/0",
+        "fail (fail) 0/0, set (set) 0/0"
+      ]
+    }
+  ],
+  [
+    "a 3: 200 OK",
+    {
+      "a": [
+        "3/0",
+        "set:t (set) 3/0, set (conditional) 2/0, rename (rename) 3/3, rename (rename) 3/3, pipeline:P-b:p (pipeline) 3/0"
+      ],
+      "b": [
+        "3/0",
+        "drop (conditional) 1/0, fail (conditional) 0/0, set (set) 2/0"
+      ],
+      "c": [
+        "0/0",
+        "fail (fail) 0/0, set (set) 0/0"
+      ]
+    }
+  ],
+  [
+    "a 4: 500 Internal Server Error",
+    {
+      "a": [
+        "4/1",
+        "set:t (set) 4/0, set (conditional) 3/0, rename (rename) 4/4, rename (rename) 4/4, pipeline:P-b:p (pipeline) 4/1"
+      ],
+      "b": [
+        "4/1",
+        "drop (conditional) 1/0, fail (conditional) 1/1, set (set) 2/0"
+      ],
+      "c": [
+        "0/0",
+        "fail (fail) 0/0, set (set) 0/0"
+      ]
+    }
+  ],
+  [
+    "c 1: 201 Created",
+    {
+      "a": [
+        "4/1",
+        "set:t (set) 4/0, set (conditional) 3/0, rename (rename) 4/4, rename (rename) 4/4, pipeline:P-b:p (pipeline) 4/1"
+      ],
+      "b": [
+        "4/1",
+        "drop (conditional) 1/0, fail (conditional) 1/1, set (set) 2/0"
+      ],
+      "c": [
+        "1/0",
+        "fail (fail) 1/1, set (set) 0/0"
+      ]
+    }
+  ],
+  [
+    "bulk",
+    {
+      "a": [
+        "8/2",
+        "set:t (set) 8/0, set (conditional) 6/0, rename (rename) 8/8, rename (rename) 8/8, pipeline:P-b:p (pipeline) 8/2"
+      ],
+      "b": [
+        "8/2",
+        "drop (conditional) 2/0, fail (conditional) 2/2, set (set) 4/0"
+      ],
+      "c": [
+        "1/0",
+        "fail (fail) 1/1, set (set) 0/0"
+      ]
+    }
+  ],
+  [
+    "/_ingest/pipeline/P-a/_simulate",
+    {
+      "a": [
+        "9/2",
+        "set:t (set) 9/0, set (conditional) 7/0, rename (rename) 9/9, rename (rename) 9/9, pipeline:P-b:p (pipeline) 9/2"
+      ],
+      "b": [
+        "9/2",
+        "drop (conditional) 2/0, fail (conditional) 2/2, set (set) 5/0"
+      ],
+      "c": [
+        "1/0",
+        "fail (fail) 1/1, set (set) 0/0"
+      ]
+    }
+  ],
+  [
+    "/_ingest/pipeline/P-a/_simulate?verbose=true",
+    {
+      "a": [
+        "9/2",
+        "set:t (set) 9/0, set (conditional) 7/0, rename (rename) 9/9, rename (rename) 9/9, pipeline:P-b:p (pipeline) 9/2"
+      ],
+      "b": [
+        "10/2",
+        "drop (conditional) 2/0, fail (conditional) 2/2, set (set) 6/0"
+      ],
+      "c": [
+        "1/0",
+        "fail (fail) 1/1, set (set) 0/0"
+      ]
+    }
+  ],
+  [
+    "/_ingest/pipeline/_simulate",
+    {
+      "a": [
+        "9/2",
+        "set:t (set) 9/0, set (conditional) 7/0, rename (rename) 9/9, rename (rename) 9/9, pipeline:P-b:p (pipeline) 9/2"
+      ],
+      "b": [
+        "11/2",
+        "drop (conditional) 2/0, fail (conditional) 2/2, set (set) 7/0"
+      ],
+      "c": [
+        "1/0",
+        "fail (fail) 1/1, set (set) 0/0"
+      ]
+    }
+  ]
+]

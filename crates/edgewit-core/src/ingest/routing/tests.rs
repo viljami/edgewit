@@ -10,7 +10,7 @@ use crate::{
     error::IndexError,
     ingest::{Pipeline, Stores, document::Document, processor::Env},
     routing::Placement,
-    search_pipeline::{self, State},
+    search_pipeline::{self, State, Watch},
 };
 
 const LIST: &str = include_str!("routings.json");
@@ -76,7 +76,7 @@ fn searched(
     if !query.is_null() {
         search.insert("query".to_owned(), query.clone());
     }
-    let mut state = State::routed(routing.map(str::to_owned));
+    let mut state = State::routed(routing.map(str::to_owned), Watch::default());
     pipeline.before(&mut search, &mut state, 0)?;
     Ok(state.routing)
 }

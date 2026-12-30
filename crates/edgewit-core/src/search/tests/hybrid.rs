@@ -12,6 +12,8 @@ use crate::{
 /// Documents, and searches of them on one shard or three, each with its answer or its error.
 const HYBRID: &str = include_str!("hybrid.json");
 const SPARSE: &str = include_str!("sparse.json");
+/// With `explain`.
+const EXPLAINED: &str = include_str!("explained.json");
 
 fn index(list: &Value, shards: &Value) -> Items {
     let dir = tempfile::tempdir().unwrap();
@@ -48,11 +50,35 @@ fn parsed(body: &Value) -> Result<SearchRequest, IndexError> {
     Ok(request)
 }
 
+/// `explanation` as the list has it: the score, what it is called and what it is made of, as deep as `depth`. Where a
+/// document lies in its shard differs between the two servers.
+fn cut(explanation: &Value, depth: usize) -> Value {
+    let name = explanation["description"].as_str().unwrap();
+    let name = name.split(" in ").next().unwrap();
+    let mut shown = vec![
+        explanation["value"].clone(),
+        name.split(" id ").next().into(),
+    ];
+    if depth > 1 {
+        let details = explanation["details"].as_array().unwrap();
+        shown.extend(details.iter().map(|detail| cut(detail, depth - 1)));
+    }
+    shown.into()
+}
+
 /// `result` as the list has it: hits that are equally good by their ids.
 fn shown(result: &SearchResult, is_sorted: bool) -> Value {
     let hits = result.hits.iter().map(|hit| {
         let mut shown = vec![hit["_id"].clone(), hit["_score"].clone()];
         shown.extend(hit.get("sort").cloned());
+        shown.extend(hit.get("_explanation").map(|explanation| {
+            let mut told = cut(explanation, 3);
+            if told[1].as_str().unwrap().contains("combination of") {
+                let score = Some(&hit["_score"]).filter(|score| !score.is_null());
+                assert_eq!(told[0].take(), *score.unwrap_or(&json!(0.0)));
+            }
+            told
+        }));
         shown
     });
     let mut hits: Vec<Vec<Value>> = hits.collect();
@@ -88,7 +114,7 @@ fn answered(items: &Items, body: &Value, parts: bool) -> Result<SearchResult, In
 
 #[rstest]
 fn the_answers_of_opensearch(
-    #[values(HYBRID, SPARSE)] list: &str,
+    #[values(HYBRID, SPARSE, EXPLAINED)] list: &str,
     #[values(false, true)] parts: bool,
 ) {
     let list: Value = serde_json::from_str(list).unwrap();

@@ -5,7 +5,7 @@ use rstest::rstest;
 use super::*;
 use crate::{
     ingest::models::{Models, Request},
-    search_pipeline::{Pipeline, State},
+    search_pipeline::{Pipeline, State, Watch},
 };
 
 /// What was asked, and the answer of the search.
@@ -31,6 +31,7 @@ fn run(options: &Value, asked: &Value, said: &Value) -> Ran {
             search: search.as_object().unwrap(),
             models: &mut models,
             used: &mut Vec::new(),
+            watch: &mut Watch::default(),
         };
         at = match pipeline.after(&mut found, &mut context, from) {
             Ok(at) => at,

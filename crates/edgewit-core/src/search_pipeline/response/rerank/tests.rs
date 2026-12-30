@@ -7,7 +7,7 @@ use serde_json::json;
 use super::*;
 use crate::{
     ingest::models::{Models, Request, Wish},
-    search_pipeline::State,
+    search_pipeline::{State, Watch},
 };
 
 fn parsed(options: &Value) -> Result<Rerank, IndexError> {
@@ -27,6 +27,7 @@ fn after(options: &Value, answer: &mut Value, models: &mut Models) -> Result<(),
         search: search.as_object().unwrap(),
         models,
         used: &mut Vec::new(),
+        watch: &mut Watch::default(),
     };
     let ran = parsed(options).unwrap().run(answer, &mut context);
     ran.map_err(|error| error.reason)
