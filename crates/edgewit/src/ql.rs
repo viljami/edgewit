@@ -55,6 +55,7 @@ mod learn;
 pub(crate) mod limits;
 pub(crate) mod patience;
 mod pipeline;
+mod rest;
 mod scan;
 pub(crate) mod select;
 pub mod settings;

@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-learn"
 description = "Algorithms that learn from rows of numbers, as OpenSearch's ML Commons plugin trains them: tables of rows and the models made from them (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

@@ -25,7 +25,7 @@ use crate::{
     ql::{
         Runner,
         counts::PPL,
-        patience,
+        explain, patience,
         settings::{PPL_ENABLED, check},
     },
     search::scroll::Holders,
@@ -70,6 +70,9 @@ async fn run(
         .map_err(|error| OpenSearchError::illegal_argument(error.details).into_response())?;
     let (text_query, fetch) = statement(body).ok_or_else(payload)?;
     check(&state.node, PPL_ENABLED).map_err(|error| refused(&error))?;
+    if let Some((mode, explained)) = parser::explained(&text_query) {
+        return explain::of_query(state, &reader, &[mode], explained);
+    }
     let parsed = parser::parse(&text_query).map_err(|error| refused(&error))?;
     let runner = Runner {
         engine: &state.engine,

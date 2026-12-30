@@ -97,7 +97,7 @@ impl Runner<'_> {
     }
 
     /// `error` as the language answers it.
-    fn said(&self, error: OpenSearchError) -> SqlError {
+    pub(super) fn said(&self, error: OpenSearchError) -> SqlError {
         (self.wrap)(&Failure::of(error.status().as_u16(), &error.body()))
     }
 }

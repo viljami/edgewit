@@ -14,10 +14,12 @@ mod asked;
 mod found;
 mod learn;
 pub mod named;
+mod rest;
 
 pub use asked::AROUND;
 pub use found::{Graph, Patterns, Start};
 pub use learn::{Action, Learn};
+pub use rest::Rest;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -25,6 +27,8 @@ pub enum Command {
     Make(Box<Made>),
     /// `describe a`: the fields of an index.
     Describe(String),
+    /// `rest '/_cluster/health'`: the health of the cluster, as a text.
+    Rest(Rest),
     Where(Expr),
     /// `fields [+] a, b*` keeps the fields, `fields - a, b*` drops them; also `table`.
     Fields {

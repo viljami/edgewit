@@ -33,6 +33,7 @@ pub mod encryption;
 pub mod error;
 pub mod error_trace;
 pub mod explain;
+pub mod favicon;
 pub mod field_caps;
 pub mod filter_path;
 pub mod flow;
@@ -239,6 +240,7 @@ fn documented_routes() -> OpenApiRouter<AppState> {
         &[Method::GET, Method::HEAD],
         routes!(info::root),
     ))
+    .routes(documented(&[Method::GET], routes!(favicon::icon)))
     .routes(documented(&[Method::GET], routes!(health::health)))
     .routes(documented(&[Method::GET], routes!(health::health_of)))
     .routes(documented(&[Method::GET], routes!(recovery::all)))

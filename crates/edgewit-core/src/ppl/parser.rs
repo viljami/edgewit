@@ -1,8 +1,8 @@
-//! PPL queries (ADR 0048, ADR 0050, ADR 0408, ADR 0409, ADR 0414, ADR 0416): `[search] source=<index>[, <index>] [<condition>]`, then commands after `|`,
+//! PPL queries (ADR 0048, ADR 0050, ADR 0408, ADR 0409, ADR 0414, ADR 0416, ADR 0485): `[search] [<terms>] source=<index>[, <index>] [<terms>]`, then commands after `|`,
 //! each a [`Command`].
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/ppl/functions/>
 
-use super::{command::Command, syntax, unsupported};
+use super::{command::Command, syntax, terms::Term};
 use crate::sql::{
     SqlError,
     expression::Expr,
@@ -18,26 +18,47 @@ mod made;
 mod names;
 mod patterns;
 mod reduce;
+mod rest;
 mod rows;
 mod searches;
 mod stats;
 mod subsearches;
+mod terms;
 mod values;
 mod wrap;
 
-/// A query: the index expression, the search's condition, and the commands after it.
+/// A query: the index expression, what it searches for, and the commands after it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Query {
     /// Empty where the first command brings the rows.
     pub index: String,
     /// What the index is called in names: `source=a as b`.
     pub alias: Option<String>,
+    /// What is searched for beside the source, until the mappings are known and it is part of `filter`.
+    pub terms: Vec<Term>,
     pub filter: Option<Expr>,
     pub commands: Vec<Command>,
 }
 
-/// The commands PPL has that Edgewit does not run yet.
-const LATER: &[&str] = &["explain"];
+/// The forms in which `explain` can show a query.
+const MODES: &[&str] = &["simple", "standard", "cost", "extended"];
+
+/// What `explain [mode] <query>` asks for: the mode, `standard` without one, and the query.
+#[must_use]
+pub fn explained(query: &str) -> Option<(String, &str)> {
+    let (first, rest) = query.trim_start().split_once(char::is_whitespace)?;
+    if !first.eq_ignore_ascii_case("explain") {
+        return None;
+    }
+    let rest = rest.trim_start();
+    let mode = rest
+        .split_once(char::is_whitespace)
+        .and_then(|(word, rest)| {
+            let word = word.to_ascii_lowercase();
+            MODES.contains(&word.as_str()).then_some((word, rest))
+        });
+    Some(mode.unwrap_or_else(|| ("standard".to_owned(), rest)))
+}
 
 /// Parses a query.
 ///
@@ -78,6 +99,7 @@ impl Query {
         Self {
             index,
             alias: None,
+            terms: Vec::new(),
             filter: None,
             commands: Vec::new(),
         }
@@ -153,7 +175,12 @@ impl Parser {
             return Err(self.unexpected());
         }
         self.take_keyword("search");
-        self.keyword("source")?;
+        let mut terms = Vec::new();
+        self.terms(&mut terms, false)?;
+        if !self.is_at_source() {
+            return Err(self.unexpected());
+        }
+        self.at += 1;
         self.symbol("=")?;
         self.index = self.list(Self::name)?.join(",");
         let index = self.index.clone();
@@ -162,11 +189,7 @@ impl Parser {
         } else {
             None
         };
-        let filter = if self.is_done() {
-            None
-        } else {
-            Some(self.expression()?)
-        };
+        self.terms(&mut terms, true)?;
         let commands = if self.take_symbol("|") {
             self.pipeline()?
         } else {
@@ -175,7 +198,8 @@ impl Parser {
         Ok(Query {
             index,
             alias,
-            filter,
+            terms,
+            filter: None,
             commands,
         })
     }
@@ -207,9 +231,6 @@ impl Parser {
             return Err(self.unexpected());
         };
         let word = word.to_ascii_lowercase();
-        if LATER.contains(&word.as_str()) {
-            return Err(unsupported(&format!("The [{word}] command")));
-        }
         self.at += 1;
         match word.as_str() {
             "where" => {
