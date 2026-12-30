@@ -45,7 +45,7 @@
 
 | `_id`, `_index`, `_seq_no` | fields to query, sort and aggregate on; an empty `_index` is a 503 | the same (14.2.0), errors included; an empty `_index` is a 400; `_seq_no` has values in every index made from 9.0.0 on, in an older one after you reindex it |
 
-| `sort` | `missing`, `mode`, `unmapped_type`, `numeric_type`, `nested`; `_geo_distance` and `_script` | `missing`, `mode`, `unmapped_type` and `numeric_type` do the same (7.13.0), errors included, and so do `nested` and `_geo_distance` (14.7.0) and `_script` (vNEXT); a field that one of the indices lacks fails the search unless `unmapped_type` gives its type, where OpenSearch answers with the other indices' hits; the first hits by a number in `nested` objects are always the first, where OpenSearch 3.10.1 can leave them out unless `track_total_hits` is `true` |
+| `sort` | `missing`, `mode`, `unmapped_type`, `numeric_type`, `nested`; `_geo_distance` and `_script` | `missing`, `mode`, `unmapped_type` and `numeric_type` do the same (7.13.0), errors included, and so do `nested` and `_geo_distance` (14.7.0) and `_script` (36.1.0); a field that one of the indices lacks fails the search unless `unmapped_type` gives its type, where OpenSearch answers with the other indices' hits; the first hits by a number in `nested` objects are always the first, where OpenSearch 3.10.1 can leave them out unless `track_total_hits` is `true` |
 
 | Highlighting | `fvh` cuts fragments at `boundary_chars`; `plain` counts boosts and may carry a cut over to the next text | cuts the fragments of `unified` and `plain` at the same places (22.0.0), `fvh` as `unified`; `plain` counts each word once and begins each text afresh. `offsets: true`, which OpenSearch refuses, adds the place of each marked word (9.0.0, see [Highlighting](../../guides/highlighting/)) |
 
@@ -70,7 +70,7 @@
 
 | Search windows | `index.max_result_window` and five more settings limit how much one search may ask for | the same limits, settings and errors (7.13.0); a pattern in `docvalue_fields` counts as one field, and `_reindex` and the by-query APIs are not limited |
 
-| `script_fields` | Painless; one without a `script` is a 500 | the same (vNEXT); one without a `script` is a 400 |
+| `script_fields` | Painless; one without a `script` is a 500 | the same (36.1.0); one without a `script` is a 400 |
 
 | Encryption on disk | none; the file system or a cloud service encrypts | `encryption.key_file` encrypts everything in the data directory (7.14.0, see [Encryption on disk](../../guides/encryption/)). `encryption.repository_key_file` encrypts snapshot repositories of every type (8.2.0); `crypto_settings` of a repository is not read |
 
