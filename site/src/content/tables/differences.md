@@ -22,7 +22,7 @@
 | `index: false`, `doc_values: false`, `ignore_above` | a field with `index: false` is searched through its doc values, and not at all without those; `doc_values: false` refuses sorts and aggregations; `ignore_above` skips long values | the same, errors included (3.52.1), in every index created from 3.52.1 on; an older index keeps every value searchable until you reindex it (see [Mappings](../../guides/mappings/#fields-you-do-not-search)). |
 
 | `norms`, `similarity`, `boost`, `index_options`, `index_phrases`, `index_prefixes`, `fielddata` | how words are indexed and weighed | the same (12.0.0), scores and errors included (see [How words count](../../guides/mappings/#how-words-count)). `fielddata_frequency_filter` is refused when it leaves words out, `index_options: freqs` on a `keyword`; `term_vector` is kept and changes nothing |
-| `index.similarity` | your own formula for scores | the same (19.11.0), scores, explanations and errors included (see [Your own formula](../../guides/mappings/#your-own-formula)). `scripted` is refused. A change of `discount_overlaps` holds for the documents that are there too |
+| `index.similarity` | your own formula for scores | the same (19.11.0), scores, explanations and errors included (see [Your own formula](../../guides/mappings/#your-own-formula)). `scripted` runs Painless (vNEXT), but no stored script. A change of `discount_overlaps` holds for the documents that are there too |
 | `index.sort.*` | an index that keeps its documents in order | the same (19.12.0), errors included; `flat_object` is refused, and equal documents may change places in a merge (see [An index in order](../../guides/sorting/#an-index-in-order)). |
 
 | `version` | `exists` finds a version only when the field has both `index` and `doc_values` | `exists` finds every document with a version (24.1.0); the rest is the same (see [Version numbers](../../guides/mappings/#version-numbers)) |
@@ -127,7 +127,7 @@
 
 | [`rewrite`](../../guides/ranking-by-parts-of-words/) | `top_terms_0` fails with a 500 when a word matches | finds nothing (18.0.0) |
 
-| `intervals` | a `match` whose text has no words fails the shard inside `all_of`; an alias finds nothing; filters may be a `script` | such a `match` finds nothing; an alias finds what its field finds; a `script` is a 400 (15.4.0) |
+| `intervals` | a `match` whose text has no words fails the shard inside `all_of`; an alias finds nothing; filters may be a `script` | such a `match` finds nothing; an alias finds what its field finds (15.4.0); a [`script`](../../guides/scripts/#choose-words-and-places) runs too (vNEXT) |
 
 | `span_term` on a number, a date, an address, a flag or `_id` | an error that names a Java class, or a 500 about positions | a 400 that names the field and its type (16.1.0) |
 
@@ -234,7 +234,7 @@
 
 | `_nodes/usage` | counts the requests of plugins too | not those under `/_plugins`, nor Edgewit's own (25.4.0) |
 
-| [Scripts](../../guides/scripts/) | Painless and `expression`; an endless recursion ends the process; two updates of a document at once conflict; a `noop` with `_source` shows what the script had changed; a deletion with a filter in `_source` is a 500; an index past the values of a field names the length of an array | Painless in updates, copies and pipelines (35.1.0), searches (36.1.0) and aggregations (36.2.0); each run has 10 s, 64 MB and calls 500 deep; updates never conflict; a `noop` shows the stored document; such a deletion is a 200; such an index names the number of values; users with masked fields run no scripts in searches; no `BigDecimal` and `java.text` |
+| [Scripts](../../guides/scripts/) | Painless and `expression`; an endless recursion ends the process; two updates of a document at once conflict; a `noop` with `_source` shows what the script had changed; a deletion with a filter in `_source` is a 500; an index past the values of a field names the length of an array | Painless in updates, copies and pipelines (35.1.0), searches (36.1.0), aggregations (vNEXT), similarities, token filters and `intervals` (36.2.0); each run has 10 s, 64 MB and calls 500 deep; updates never conflict; a `noop` shows the stored document; such a deletion is a 200; such an index names the number of values; users with masked fields run no scripts in searches; no `BigDecimal` and `java.text` |
 
 | [Scripts in aggregations](../../guides/scripts/#compute-over-many-documents) | Painless and `expression`; a `composite` source counts a document once for each value | Painless (36.2.0); `expression` in `bucket_script` and `bucket_selector`; a `composite` source counts a document once for each bucket |
 

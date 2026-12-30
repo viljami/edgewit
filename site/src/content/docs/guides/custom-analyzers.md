@@ -71,13 +71,11 @@ curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/_analyze?pretty' -H 'content-t
 | Filters that drop or join tokens | `stop`, `keep`, `keep_types`, `length`, `limit`, `unique`, `fingerprint`, [`min_hash`](../similar-documents/#near-copies) (19.7.0), [`concatenate_graph`](#whole-names) (19.10.0), `cjk_bigram` (`ignored_scripts` and `output_unigrams` in 10.0.0) |
 | Filters that add tokens (7.10.0) | `synonym_graph`, `synonym`, `ngram`, `edge_ngram`, `shingle`, `word_delimiter_graph`, `word_delimiter`, `common_grams`, `keyword_repeat`, `multiplexer`, `pattern_capture`, [`dictionary_decompounder`](#compound-words) (10.0.0), [`hyphenation_decompounder`](#compound-words) (19.9.0), with `flatten_graph` and `remove_duplicates` to tidy up after them |
 | Filters that weigh or mark tokens | [`delimited_term_freq`](#words-with-a-weight), `delimited_payload`, `type_as_payload` (19.10.0) |
+| Filters with a [script](../scripts/#choose-words-and-places) (vNEXT) | `condition` for filters that only some tokens go through, `predicate_token_filter` to keep some |
 | Stemmers | `stemmer` with every language of OpenSearch (all since 10.0.0), `snowball`, `porter_stem`, `kstem` (10.0.0), `arabic_stem`, `brazilian_stem`, `czech_stem`, `persian_stem`, and `dutch_stem`, `french_stem`, `german_stem`, `russian_stem` (10.0.0), [`hunspell`](#dictionaries) (19.8.0), with `keyword_marker` and `stemmer_override` for the words they get wrong |
 | Built-in analyzers with settings | `standard`, `stop`, `pattern`, `fingerprint`, the 35 languages with `stopwords` and `stem_exclusion`, and `snowball` with `language` and `stopwords` (12.2.0) |
 
 `stopwords` takes your own words, and lists by name such as `_finnish_`. A long list can be in [a file](#words-from-files).
-
-Not there: `condition` and `predicate_token_filter`, which need scripts. Edgewit refuses both with a 400 when you create the
-index.
 
 ## Which stemmer
 

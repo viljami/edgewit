@@ -17,7 +17,7 @@
 
 | Mapping parameters | `recovery_source_enabled` and `recovery_source_excludes` in `_source`; a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword` |
 
-| Analysis and scores | the filters `condition` and `predicate_token_filter`, and `similarity` of `type: scripted`, which need scripts |
+| Analysis and scores | a stored script in a `similarity`; write the script itself there |
 
 | Index APIs | Tiers (`_tier`); an index that [reads a stream](../../guides/reading-from-kafka/) from a Kafka with Kerberos, OAuth or Java key stores |
 
