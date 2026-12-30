@@ -1,6 +1,6 @@
 ---
 title: Scripts
-description: Change a document where it is with a few lines of Painless, in updates, updates by query and copies. How to write, try out and store a script in Edgewit, and where its limits are.
+description: Change a document where it is with a few lines of Painless, in updates, copies and ingest pipelines. How to write, try out and store a script in Edgewit, and where its limits are.
 ---
 
 A script changes a document on the server. The client sends `ctx._source.count++` instead of reading the document, adding one, and writing it
@@ -78,6 +78,16 @@ curl -X POST 'localhost:9200/_reindex?refresh=true' -H 'Content-Type: applicatio
 The field `views` is called `seen` in the copies, and quiet pages go to an index of their own. The user needs the permission to write there too.
 `ctx._id = null` gives a copy a new id, and `ctx.op = 'noop'` leaves a document out.
 
+## Change what comes in
+
+In an ingest pipeline, a `script` processor changes each document before it is written, and `if` says when a processor runs:
+
+```json
+{ "set": { "field": "level", "value": "error", "if": "ctx.status >= 500" } }
+```
+
+[Scripts and conditions](../ingestion/#scripts-and-conditions) has an example to run.
+
 ## Try a script out
 
 `_execute` runs a script on `params` and shows what it gives:
@@ -139,7 +149,7 @@ One that goes further ends with an error, and its document stays as it was.
 
 ## What is different from OpenSearch
 
-- Scripts run in updates and copies. In [ingest pipelines](../ingestion/), queries, sorts and aggregations they are refused with a 400.
+- Scripts run in updates, copies and [ingest pipelines](../ingestion/#scripts-and-conditions). In queries, sorts and aggregations they are refused with a 400.
 - `java.time`, `BigDecimal`, `BigInteger` and `java.text` are not there. A script that names one is refused.
 - Two clients that update one document never conflict. OpenSearch answers a 409 to one of them unless `retry_on_conflict` is set.
 - There is no limit on how many scripts are read in 5 minutes.

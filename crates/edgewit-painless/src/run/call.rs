@@ -111,7 +111,7 @@ impl Run<'_> {
             return self.referred(&Referred::Static(method), given);
         }
         let member = match (class, count.checked_sub(1)) {
-            (Type::Class(class), Some(count)) => class.member(name, count),
+            (Type::Class(class), Some(count)) => class.member(name, count, self.script.library),
             _ => None,
         };
         let member = member.ok_or_else(|| {

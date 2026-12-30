@@ -12,6 +12,14 @@ use crate::error::IndexError;
 /// The metadata fields a pipeline may read and change, besides the source's own fields.
 pub const METADATA: &[&str] = &["_index", "_id", "_routing"];
 
+/// What OpenSearch lets a pipeline set besides [`METADATA`], and Edgewit does not (ADR 0487).
+pub const VERSIONS: [&str; 4] = [
+    "_version",
+    "_version_type",
+    "_if_seq_no",
+    "_if_primary_term",
+];
+
 /// One document going through a pipeline.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document {

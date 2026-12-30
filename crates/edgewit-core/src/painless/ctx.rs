@@ -6,7 +6,7 @@ use edgewit_painless::{
 };
 use serde_json::{Map as Fields, Value as Json};
 
-use super::{Definition, For, compile, failed, fixed, given, left, run};
+use super::{Definition, For, failed, given, left};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::Node,
@@ -37,9 +37,8 @@ impl Ctx {
     ///
     /// Those of [`Definition::source`], [`compile`] and [`run`].
     pub fn run(&self, script: &Definition) -> Result<(), IndexError> {
-        let (source, name) = script.source(For::Update.name())?;
-        let ready = compile(For::Update, source)?;
-        run(&ready, name, vec![fixed(script.params())?, self.0.clone()]).map(|_| ())
+        let ready = script.ready(For::Update)?;
+        script.run(&ready, self.0.clone()).map(|_| ())
     }
 
     /// What the script left under `name`; nothing if it took it away.

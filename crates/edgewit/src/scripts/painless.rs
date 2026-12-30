@@ -61,11 +61,14 @@ pub async fn context(uri: Uri, Query(query): Params) -> Result<Response, Respons
         let contexts = For::ALL.map(For::name);
         return Ok(render::json(&json!({"contexts": contexts}), pretty));
     };
-    if For::named(name).is_none() {
+    let Some(context) = For::named(name) else {
         let why = format!("script context [{name}] not found");
         return Err(OpenSearchError::from(IndexError::illegal_argument(why)).into());
-    }
-    let classes: Vec<Value> = painless::classes().iter().map(class).collect();
+    };
+    let classes: Vec<Value> = painless::classes(context.library())
+        .iter()
+        .map(class)
+        .collect();
     let shown = json!({
         "name": name,
         "classes": classes,

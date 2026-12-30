@@ -6,8 +6,7 @@ use serde_json::{Map, Value, json};
 
 use super::super::tests::{document, refusal};
 use crate::ingest::{
-    Pipeline,
-    geo::Databases,
+    Pipeline, Stores,
     models::{Models, Wish},
     processor::{Env, Target},
 };
@@ -18,7 +17,7 @@ fn encoded(options: &Value, source: &Value, target: Option<&dyn Target>) -> (Val
     options["model_id"] = json!("m");
     options["field_map"] = json!({"a": "w"});
     let pipeline = json!({"processors": [{"sparse_encoding": options}]});
-    let pipeline = Pipeline::parse("p", &pipeline, &Databases::default()).unwrap();
+    let pipeline = Pipeline::parse("p", &pipeline, &Stores::default()).unwrap();
     let lookup = |_: &str| None;
     let mut models = Models::default();
     let mut asked = 0;

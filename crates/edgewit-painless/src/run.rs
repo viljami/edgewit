@@ -2,6 +2,7 @@
 
 use crate::{
     check::Checked,
+    classes::Done,
     code::{Code, Do, Does, Step},
     fault::{Fault, null, plain, thrown},
     map::{Kept, Map},
@@ -14,6 +15,7 @@ mod calculate;
 mod call;
 mod convert;
 pub(crate) mod dynamic;
+mod help;
 mod random;
 
 pub(crate) use access::count;
@@ -33,6 +35,8 @@ pub struct Limits<'a> {
     pub bytes: usize,
     /// Says that the script has to stop, such as when its request is cancelled.
     pub stop: &'a dyn Fn() -> Result<(), Fault>,
+    /// Does what the methods of one context do, by their names.
+    pub help: fn(&str, &[Value]) -> Done,
 }
 
 /// A script that runs.

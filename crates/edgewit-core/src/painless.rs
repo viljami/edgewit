@@ -17,7 +17,7 @@ use edgewit_painless::{
     value::{MapKind, Value},
 };
 
-pub use edgewit_painless::classes::{Member, Shown, shown as classes};
+pub use edgewit_painless::classes::{Library, Member, Shown, shown as classes};
 
 use crate::{error::IndexError, scripts::check_size, stop};
 
@@ -26,6 +26,7 @@ mod ctx;
 mod definition;
 mod execute;
 mod failed;
+mod help;
 mod json;
 
 pub use by_query::{Changed, Hit, Moved, change};
@@ -33,7 +34,7 @@ pub use ctx::{Ctx, nothing};
 pub(crate) use definition::read_as;
 pub use definition::{Definition, read, read_loosely};
 pub use execute::execute;
-pub use json::{given, left, node};
+pub use json::{given, left, node, object_of};
 
 /// The language, as requests name it.
 pub const PAINLESS: &str = "painless";
@@ -54,11 +55,15 @@ pub enum For {
     Test,
     /// Changes `ctx`, a document with what is known of it.
     Update,
+    /// The `script` processor of an ingest pipeline, which changes `ctx`, the document.
+    Ingest,
+    /// The `if` of a processor.
+    Condition,
 }
 
 impl For {
     /// Every context that scripts run in.
-    pub const ALL: [Self; 2] = [Self::Test, Self::Update];
+    pub const ALL: [Self; 4] = [Self::Ingest, Self::Test, Self::Condition, Self::Update];
 
     /// The context `name`, if scripts run in it.
     #[must_use]
@@ -71,7 +76,15 @@ impl For {
         match self {
             Self::Test => "painless_test",
             Self::Update => "update",
+            Self::Ingest => "ingest",
+            Self::Condition => "processor_conditional",
         }
+    }
+
+    /// Whose classes and methods its scripts have besides those of every script.
+    #[must_use]
+    pub fn library(self) -> Library {
+        (self == Self::Ingest).then(|| self.name())
     }
 
     fn context(self) -> Context {
@@ -80,10 +93,20 @@ impl For {
             Self::Test => Context {
                 variables: vec![map("params")],
                 gives: Type::Def,
+                library: self.library(),
+                arguments: usize::from(self == Self::Condition),
             },
-            Self::Update => Context {
+            Self::Update | Self::Ingest => Context {
                 variables: vec![map("params"), map("ctx")],
                 gives: Type::Void,
+                library: self.library(),
+                arguments: usize::from(self == Self::Condition),
+            },
+            Self::Condition => Context {
+                variables: vec![map("params"), map("ctx")],
+                gives: Type::Bool,
+                library: self.library(),
+                arguments: usize::from(self == Self::Condition),
             },
         }
     }
@@ -142,6 +165,7 @@ pub fn run(script: &Script, name: &str, given: Vec<Value>) -> Result<Value, Inde
     let limits = Limits {
         bytes: BYTES,
         stop: &stop,
+        help: help::done,
     };
     let result = script.run(given, &limits);
     result.map_err(|report| failed::script(*report, name))

@@ -1,6 +1,7 @@
 //! Runs scripts with the parameters that OpenSearch had when its answers were recorded.
 
 mod answers;
+mod libraries;
 mod limits;
 mod matrix;
 mod memory;
@@ -41,6 +42,8 @@ fn params() -> Value {
 /// The context of `_scripts/painless/_execute`: a script gets `params` and gives anything.
 pub(super) fn context() -> Context {
     Context {
+        library: None,
+        arguments: 0,
         variables: vec![("params", Type::class("Map"))],
         gives: Type::Def,
     }
@@ -49,7 +52,11 @@ pub(super) fn context() -> Context {
 /// What `script` gives, as a text, with at most `bytes` of memory.
 pub(super) fn within(script: &str, bytes: usize) -> Result<String, Box<Report>> {
     let stop = || Ok(());
-    let limits = Limits { bytes, stop: &stop };
+    let limits = Limits {
+        bytes,
+        stop: &stop,
+        help: |name, _| Ok(Value::text(name)),
+    };
     let script = Script::new(script, &context())?;
     script
         .run(vec![params()], &limits)

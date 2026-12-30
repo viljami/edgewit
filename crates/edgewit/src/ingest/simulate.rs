@@ -150,8 +150,12 @@ fn simulate(
             };
             let outcome = pipeline.run(&id, &mut doc, &mut env);
             let trace = env.trace;
+            let aborted = env.aborted;
             if !models.take_wait() {
                 ingest.models.count(&used);
+                if let Some(error) = aborted {
+                    return Err(error);
+                }
                 break (doc, outcome, trace);
             }
             if rounds == ROUNDS {
@@ -212,8 +216,13 @@ fn render_doc(doc: &Document) -> Value {
     let mut out = Map::new();
     let mut source = Map::new();
     for (key, value) in doc.ctx() {
-        if ingest::document::METADATA.contains(&key.as_str()) {
-            out.insert(key.clone(), value.clone());
+        let known = ingest::document::METADATA.iter();
+        let mut known = known.chain(&ingest::document::VERSIONS);
+        if known.any(|name| name == key) {
+            // Metadata is text, and none is left out.
+            if !value.is_null() {
+                out.insert(key.clone(), java::to_string(value).into());
+            }
         } else {
             source.insert(key.clone(), value.clone());
         }
@@ -241,8 +250,13 @@ fn step(trace: &Trace) -> Value {
             "error_ignored"
         }
         Status::Dropped => "dropped",
+        Status::Skipped => "skipped",
     };
     out.insert("status".into(), status.into());
+    if let Some((condition, held)) = &trace.condition {
+        let shown = json!({"condition": condition, "result": held});
+        out.insert("if".into(), shown);
+    }
     if let Some(tag) = &trace.tag {
         out.insert("tag".into(), tag.clone().into());
     }

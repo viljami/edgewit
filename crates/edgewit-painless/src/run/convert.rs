@@ -13,10 +13,10 @@ pub(super) fn runtime_class(of: &Value) -> Option<ClassId> {
     let name = match of {
         Value::Null => return None,
         Value::Object(object) => match &**object {
-            Object::List(ListKind::Fixed | ListKind::Sized, _) => "List",
-            Object::Map(MapKind::Fixed, _) => "Map",
+            Object::List(ListKind::Fixed | ListKind::Shown | ListKind::Sized, _) => "List",
+            Object::Map(MapKind::Fixed | MapKind::Shown, _) => "Map",
             Object::View(View::Values, _) => "Collection",
-            Object::Set(MapKind::Fixed, _) | Object::View(..) => "Set",
+            Object::Set(MapKind::Fixed | MapKind::Shown, _) | Object::View(..) => "Set",
             Object::Array(..) => "Object",
             Object::Plain(class, _) => return Some(*class),
             Object::Exception(class, ..) => class,

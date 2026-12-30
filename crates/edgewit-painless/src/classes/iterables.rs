@@ -10,7 +10,7 @@ use crate::{
     map::{Kept, Map},
     run::{
         Run,
-        access::{changing, fixed, refuse_loop},
+        access::{changing, fixed, refuse_loop, replaceable},
     },
     value::{Iterator, ListKind, MapKind, Object, Removed, Value, equal, len},
 };
@@ -326,9 +326,12 @@ pub(super) fn list_of(of: &Value) -> Result<&std::cell::RefCell<Vec<Value>>, Fau
 /// The items of a list that is about to grow or shrink.
 pub(super) fn changing_list(of: &Value) -> Result<&std::cell::RefCell<Vec<Value>>, Fault> {
     if let Value::Object(object) = of
-        && let Object::List(ListKind::Fixed | ListKind::Sized, _) = &**object
+        && let Object::List(kind, _) = &**object
     {
-        return Err(fixed());
+        if *kind == ListKind::Sized {
+            return Err(fixed());
+        }
+        replaceable(*kind)?;
     }
     list_of(of)
 }

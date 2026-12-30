@@ -44,17 +44,7 @@ impl Step for Json {
         let value = doc.get(&self.field)?;
         let parsed = match value {
             Value::Null => Value::Null,
-            other => {
-                let text = java::to_string(other);
-                // OpenSearch reads the first JSON value and ignores what follows it.
-                serde_json::Deserializer::from_str(&text)
-                    .into_iter::<Value>()
-                    .next()
-                    .unwrap_or(Ok(Value::Null))
-                    .map_err(|error| {
-                        IndexError::illegal_argument(format!("JsonParseException: {error}"))
-                    })?
-            }
+            other => read(&java::to_string(other))?,
         };
         if self.add_to_root {
             let Value::Object(map) = parsed else {
@@ -68,6 +58,19 @@ impl Step for Json {
         }
         Ok(Flow::Continue)
     }
+}
+
+/// The first JSON value of `text`: OpenSearch ignores what follows it.
+///
+/// # Errors
+///
+/// 400 for a text that starts with no JSON.
+pub fn read(text: &str) -> Result<Value, IndexError> {
+    serde_json::Deserializer::from_str(text)
+        .into_iter::<Value>()
+        .next()
+        .unwrap_or(Ok(Value::Null))
+        .map_err(|error| IndexError::illegal_argument(format!("JsonParseException: {error}")))
 }
 
 #[cfg(test)]

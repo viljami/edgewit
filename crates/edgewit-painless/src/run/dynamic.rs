@@ -88,7 +88,7 @@ impl Run<'_> {
             return Err(nothing());
         }
         let class = runtime_class(of);
-        let method = class.and_then(|class| class.member(name, given.len()));
+        let method = class.and_then(|class| class.member(name, given.len(), self.script.library));
         let method = method.ok_or_else(|| {
             let (class, count) = (class_of(of), given.len());
             illegal(format!(
@@ -109,8 +109,9 @@ impl Run<'_> {
             return Err(nothing());
         };
         self.is_plain = false;
+        let library = self.script.library;
         let mut getters = getters(name).into_iter();
-        if let Some(getter) = getters.find_map(|getter| class.member(&getter, 0)) {
+        if let Some(getter) = getters.find_map(|getter| class.member(&getter, 0, library)) {
             self.is_plain = getter.gives.is_primitive();
             return self.does(getter, std::slice::from_ref(of));
         }

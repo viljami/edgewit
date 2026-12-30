@@ -3,8 +3,9 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::super::{Flow, parse, tests::document};
+use super::super::{Flow, reading::parse, tests::document};
 use crate::ingest::{
+    Stores,
     geo::{Databases, tests::write},
     processor::Env,
 };
@@ -17,8 +18,15 @@ fn run(options: &Value, a: &Value) -> Result<Value, String> {
     all.as_object_mut()
         .unwrap()
         .extend(options.as_object().unwrap().clone());
-    let processor =
-        parse("geoip", &all, &Databases::new(dir.path())).map_err(|error| error.reason)?;
+    let processor = parse(
+        "geoip",
+        &all,
+        &Stores {
+            databases: Databases::new(dir.path()),
+            ..Stores::default()
+        },
+    )
+    .map_err(|error| error.reason)?;
     let mut doc = document(&json!({"a": a}));
     let mut env = Env::new(&|_| None);
     let flow = processor
@@ -87,7 +95,7 @@ fn what_cannot_be_looked_up_is_refused(
 /// Without the option, the file is OpenSearch's.
 #[test]
 fn the_default_database_is_the_city_one() {
-    let refused = parse("geoip", &json!({"field": "a"}), &Databases::default()).unwrap_err();
+    let refused = parse("geoip", &json!({"field": "a"}), &Stores::default()).unwrap_err();
     assert_eq!(
         refused.reason,
         "[database_file] database file [GeoLite2-City.mmdb] doesn't exist"

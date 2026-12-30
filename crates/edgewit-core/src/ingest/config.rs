@@ -74,6 +74,19 @@ impl Config {
         self.wrap(error.with_caused_by(IndexError::illegal_argument(reason)))
     }
 
+    /// `error` as the cause of a refusal that OpenSearch did not expect.
+    #[must_use]
+    pub fn unexpected(&self, error: IndexError) -> IndexError {
+        let told = error.told().unwrap_or_else(|| error.reason.clone());
+        let outer = IndexError::of(ErrorKind::Exception, told);
+        self.wrap(outer.with_caused_by(error))
+    }
+
+    /// Takes every option that nobody took.
+    pub fn rest(&mut self) -> Map<String, Value> {
+        std::mem::take(&mut self.map)
+    }
+
     fn missing(&self, name: &str) -> IndexError {
         self.error(Some(name), format!("[{name}] required property is missing"))
     }

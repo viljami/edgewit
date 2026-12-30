@@ -5,7 +5,6 @@ use std::sync::Arc;
 use super::{Checker, Want, calculate, converted};
 use crate::{
     ast::{Expr, Kind, Op},
-    classes,
     code::{Code, Constant, Does},
     fault::{Fault, compile},
     pattern::Pattern,
@@ -79,7 +78,8 @@ impl Checker<'_> {
             Kind::Unary(op, of) => self.unary(*op, of, at, &want)?,
             Kind::Binary(op, left, right) => self.binary(*op, left, right, at, &want)?,
             Kind::InstanceOf(of, class) => {
-                let is = Type::named(class)
+                let is = self
+                    .named(class)
                     .ok_or_else(|| compile(at, format!("Not a type [{class}].")))?;
                 let (code, _) = self.value(of, Want::read())?;
                 (Does::InstanceOf(Box::new(code), is), Type::Bool)
@@ -87,7 +87,8 @@ impl Checker<'_> {
             Kind::Choice(when, then, other) => self.choose(when, then, other, at, &want)?,
             Kind::Elvis(left, right) => self.elvis(left, right, at, &want)?,
             Kind::Cast(class, of) => {
-                let to = Type::named(class)
+                let to = self
+                    .named(class)
                     .ok_or_else(|| compile(at, format!("cannot resolve type [{class}]")))?;
                 let want = Want {
                     is_explicit: true,
@@ -149,7 +150,7 @@ impl Checker<'_> {
         is_filled: bool,
         at: usize,
     ) -> Result<(Does, Type), Fault> {
-        let of = Type::named(class);
+        let of = self.named(class);
         let of = of.ok_or_else(|| compile(at, format!("Not a type [{class}].")))?;
         let item = match &of {
             Type::Array(item) => (**item).clone(),
@@ -164,7 +165,7 @@ impl Checker<'_> {
     }
 
     fn made(&mut self, class: &str, given: &[Expr], at: usize) -> Result<(Does, Type), Fault> {
-        let of = Type::named(class);
+        let of = self.named(class);
         let of = of.ok_or_else(|| compile(at, format!("Not a type [{class}].")))?;
         let count = given.len();
         let maker = match &of {
@@ -255,7 +256,7 @@ impl Checker<'_> {
     }
 
     fn symbol(&mut self, name: &str, at: usize, want: &Want) -> Result<Found, Fault> {
-        if let Some(class) = classes::named(name).map(Type::Class) {
+        if let Some(class @ Type::Class(_)) = self.named(name) {
             if !want.is_read {
                 let why = format!("not a statement: static type [{}] not used", class.name());
                 return Err(compile(at, why));

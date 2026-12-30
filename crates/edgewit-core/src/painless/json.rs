@@ -2,7 +2,7 @@
 
 use edgewit_painless::{
     map::{Kept, Map},
-    value::{MapKind, Object, Value, class_of, compare, entries, items, show_float},
+    value::{ListKind, MapKind, Object, Value, class_of, compare, entries, items, show_float},
 };
 
 use crate::{
@@ -57,10 +57,7 @@ pub fn given(node: &Node) -> Value {
         Kind::String(text) => Value::text(text.as_str()),
         Kind::Array(nodes) => Value::list(nodes.iter().map(given).collect()),
         Kind::Object(fields) => object(fields, MapKind::Linked),
-        Kind::Number(number) => match number.as_i64() {
-            Some(whole) => i32::try_from(whole).map_or(Value::Long(whole), Value::Int),
-            None => number.as_f64().map_or(Value::Null, Value::Double),
-        },
+        Kind::Number(whole) => number(whole),
     }
 }
 
@@ -80,6 +77,51 @@ pub(super) fn object(fields: &[Field], kind: MapKind) -> Value {
         );
     }
     Value::map(kind, map)
+}
+
+/// The value of `json`, whose lists and objects cannot be changed if they are [`MapKind::Shown`].
+pub(super) fn value_of(json: &serde_json::Value, kind: MapKind) -> Value {
+    use serde_json::Value as Json;
+
+    match json {
+        Json::Null => Value::Null,
+        Json::Bool(flag) => Value::Bool(*flag),
+        Json::String(text) => Value::text(text.as_str()),
+        Json::Array(items) => {
+            let items: Vec<Value> = items.iter().map(|item| value_of(item, kind)).collect();
+            let list = if kind == MapKind::Shown {
+                ListKind::Shown
+            } else {
+                ListKind::Array
+            };
+            Value::object(Object::List(list, items.into()))
+        }
+        Json::Object(fields) => object_of(fields, kind),
+        Json::Number(whole) => number(whole),
+    }
+}
+
+/// `fields` as a map of `kind`, whose lists and objects cannot be changed either if that one cannot.
+#[must_use]
+pub fn object_of(fields: &serde_json::Map<String, serde_json::Value>, kind: MapKind) -> Value {
+    let mut map = Map::for_items(Kept::Hashed, fields.len());
+    for (name, value) in fields {
+        // Texts can always be compared.
+        let _ = map.put(
+            Value::text(name.as_str()),
+            value_of(value, kind),
+            &mut compare,
+        );
+    }
+    Value::map(kind, map)
+}
+
+/// The least of Java's types that a number of a document has.
+fn number(of: &serde_json::Number) -> Value {
+    match of.as_i64() {
+        Some(whole) => i32::try_from(whole).map_or(Value::Long(whole), Value::Int),
+        None => of.as_f64().map_or(Value::Null, Value::Double),
+    }
 }
 
 /// What a script left, as JSON.

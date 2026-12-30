@@ -1,6 +1,6 @@
 //! Ingest pipelines (ADR 0042): stored lists of processors that change a document before it is indexed, run by the
 //! `pipeline` parameter of the write APIs and the `index.default_pipeline` and `index.final_pipeline` settings, and
-//! tried out with `_simulate`. Processors that run scripts are not supported (spec §1).
+//! tried out with `_simulate`.
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/index/>
 
 pub mod config;
@@ -18,6 +18,8 @@ pub mod routing;
 pub mod store;
 mod unflatten;
 
+use std::sync::{Arc, OnceLock};
+
 use serde_json::{Map, Value};
 
 use self::{
@@ -25,7 +27,35 @@ use self::{
     geo::Databases,
     processor::{Env, Flow, Processor, parse_list, run_all, set_back},
 };
-use crate::error::{ErrorKind, IndexError};
+use crate::{
+    error::{ErrorKind, IndexError},
+    scripts::Scripts,
+};
+
+/// The first release whose pipelines run scripts (ADR 0487).
+pub const SCRIPTS_SINCE: (u64, u64) = (35, 1);
+
+/// Whether a pipeline, or a part of one, has a `script` processor or an `if`.
+#[must_use]
+pub fn has_scripts(body: &Value) -> bool {
+    match body {
+        Value::Object(fields) => {
+            let is_script = |name: &str| matches!(name, "script" | "if");
+            { fields.iter() }.any(|(name, value)| is_script(name) || has_scripts(value))
+        }
+        Value::Array(items) => items.iter().any(has_scripts),
+        _ => false,
+    }
+}
+
+/// What processors use besides the document.
+#[derive(Debug, Default)]
+pub struct Stores {
+    /// Those of `geoip`.
+    pub databases: Databases,
+    /// The stored scripts, once the node has them.
+    pub scripts: OnceLock<Arc<Scripts>>,
+}
 
 /// Now, as `_ingest.timestamp` holds it: `2026-01-02T03:04:05.123456789Z`.
 #[must_use]
@@ -44,18 +74,18 @@ pub struct Pipeline {
 
 impl Pipeline {
     /// Parses the body of `PUT /_ingest/pipeline/{id}`: `processors`, and `description`, `version`, `on_failure`. Its
-    /// `geoip` processors read `databases`.
+    /// processors use `stores`.
     ///
     /// # Errors
     ///
     /// OpenSearch's `parse_exception` for a body it refuses, and a 400 for what Edgewit does not support.
-    pub fn parse(id: &str, body: &Value, databases: &Databases) -> Result<Self, IndexError> {
+    pub fn parse(id: &str, body: &Value, stores: &Stores) -> Result<Self, IndexError> {
         let Value::Object(map) = body else {
             return Err(IndexError::parse("request body is required"));
         };
         let mut map: Map<String, Value> = map.clone();
         let processors = match map.remove("processors") {
-            Some(value) => parse_list(&value, "processors", databases)?,
+            Some(value) => parse_list(&value, "processors", stores)?,
             None => {
                 return Err(
                     IndexError::parse("[processors] required property is missing")
@@ -64,7 +94,7 @@ impl Pipeline {
             }
         };
         let on_failure = match map.remove("on_failure") {
-            Some(value) => parse_list(&value, "on_failure", databases)?,
+            Some(value) => parse_list(&value, "on_failure", stores)?,
             None => Vec::new(),
         };
         map.remove("description");

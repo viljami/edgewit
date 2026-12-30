@@ -19,7 +19,11 @@ use axum::{
     http::{Uri, request::Parts},
     response::Response,
 };
-use edgewit_core::{error::IndexError, ingest::store::Pipelines};
+use edgewit_core::{
+    engine::Engine,
+    error::IndexError,
+    ingest::{SCRIPTS_SINCE, has_scripts, store::Pipelines},
+};
 use edgewit_security::Subject;
 use serde_json::{Map, Value, json};
 
@@ -131,6 +135,7 @@ impl FromRequestParts<AppState> for Ingest {
 )]
 pub async fn put(
     State(ingest): State<Ingest>,
+    State(engine): State<Arc<Engine>>,
     Path(id): Path<String>,
     uri: Uri,
     Query(query): Params,
@@ -139,7 +144,13 @@ pub async fn put(
     params::check(&uri, &query, PUT_PARAMS)?;
     let pretty = render::is_pretty(&query)?;
     let body: Value = crate::ingest::body(&body).map_err(OpenSearchError::from)?;
-    blocking(move || ingest.pipelines.put(&id, body)).await?;
+    blocking(move || {
+        if has_scripts(&body) {
+            engine.check_since("an ingest pipeline with scripts", SCRIPTS_SINCE)?;
+        }
+        ingest.pipelines.put(&id, body)
+    })
+    .await?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))
 }
 
