@@ -280,7 +280,7 @@ curl -X POST localhost:9200/_plugins/_alerting/monitors -H 'Content-Type: applic
 
 ## Conditions and messages
 
-A condition is a [Painless script](../scripts/) that returns `true` or `false`, with functions, loops, lists and `params` (vNEXT). This one warns
+A condition is a [Painless script](../scripts/) that returns `true` or `false`, with functions, loops, lists and `params` (37.0.0). This one warns
 when more than two hosts have errors above a limit that you can change without touching the script:
 
 ```json

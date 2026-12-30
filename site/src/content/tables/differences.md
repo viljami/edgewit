@@ -236,7 +236,7 @@
 
 | [Scripts](../../guides/scripts/) | Painless and `expression`; an endless recursion ends the process; two updates of a document at once conflict; a `noop` with `_source` shows what the script had changed; a deletion with a filter in `_source` is a 500; an index past the values of a field names the length of an array | Both; Painless in updates, copies and pipelines (35.1.0), searches (36.1.0), aggregations (36.2.0), similarities, token filters and `intervals` (36.3.0); each run has 10 s, 64 MB and calls 500 deep; updates never conflict; a `noop` shows the stored document; such a deletion is a 200; such an index names the number of values; users with masked fields run no scripts in searches; no `BigDecimal` and `java.text` |
 
-| [Scripts in aggregations](../../guides/scripts/#compute-over-many-documents) | Painless and `expression`; a `composite` source counts a document once for each value | Painless (36.2.0) and `expression` (vNEXT); a `composite` source counts a document once for each bucket |
+| [Scripts in aggregations](../../guides/scripts/#compute-over-many-documents) | Painless and `expression`; a `composite` source counts a document once for each value | Painless (36.2.0) and `expression` (37.0.0); a `composite` source counts a document once for each bucket |
 
 | `rare_terms`, `geohash_grid`, `geotile_grid` and `geohex_grid` | approximate: a filter may miss a rare value, and `shard_size` cells of each shard are added up | exact; `precision` of `rare_terms` and `shard_size` have no effect (13.0.0) |
 

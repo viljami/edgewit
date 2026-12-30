@@ -253,14 +253,14 @@ A script can also [weigh the words](../mappings/#a-formula-in-painless) of a fie
 
 ## Change a search before it runs
 
-In a [search pipeline](../search-pipelines/#let-a-script-decide), a script reads and sets options of a search, such as its `size` (vNEXT).
+In a [search pipeline](../search-pipelines/#let-a-script-decide), a script reads and sets options of a search, such as its `size` (37.0.0).
 
-For a model that [learned to rank](../learning-to-rank/#a-feature-that-is-a-script), a script can be one of the features (vNEXT).
+For a model that [learned to rank](../learning-to-rank/#a-feature-that-is-a-script), a script can be one of the features (37.0.0).
 
 ## Decide when a monitor warns
 
 The condition of a [monitor](../alerting/#conditions-and-messages) is a script too: it reads what the monitor found as `ctx.results`, and returns whether to
-warn. The context is `trigger`, and `aggregation_selector` for the monitors that look at buckets (vNEXT).
+warn. The context is `trigger`, and `aggregation_selector` for the monitors that look at buckets (37.0.0).
 
 ## Try a script out
 
@@ -312,7 +312,7 @@ curl -X POST 'localhost:9200/_scripts/painless/_execute' -H 'Content-Type: appli
 
 ## Formulas
 
-Where a script gives a number, it can also be a formula in the language `expression` (vNEXT):
+Where a script gives a number, it can also be a formula in the language `expression` (37.0.0):
 
 ```sh
 curl 'localhost:9200/shops/_search?filter_path=hits.hits._id,hits.hits.fields' -H 'Content-Type: application/json' -d '{

@@ -53,7 +53,7 @@ A search with `"size": 10` now reads 50 hits and shows at most 10, each of anoth
 
 ## Let a script decide
 
-`filter_query` does the same to every search. A [script](../scripts/) looks at the search first (vNEXT). This one never shows more than 50 hits, and counts no
+`filter_query` does the same to every search. A [script](../scripts/) looks at the search first (37.0.0). This one never shows more than 50 hits, and counts no
 further than 1,000:
 
 ```sh
@@ -146,7 +146,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | Before the search | |
 |---|---|
 | `filter_query` | Finds only what its `query` finds too. Scores stay |
-| `script` | Has [a script](#let-a-script-decide) read and set options of the search (vNEXT) |
+| `script` | Has [a script](#let-a-script-decide) read and set options of the search (37.0.0) |
 | `oversample` | Asks for `sample_factor` times as many hits, rounded up |
 | `hierarchical_routing_search`, `acl_routing_search`, `temporal_routing_search` | [Search only the shards](#ask-only-the-shards-that-know) of what the query asks for |
 | `neural_query_enricher` | Names the model for [`neural` queries](../semantic-search/#leave-the-model-out-of-the-query) and [`neural_sparse` queries](../sparse-search/) that do not: `default_model_id`, or for each field in `neural_field_default_id` (22.7.0) |
