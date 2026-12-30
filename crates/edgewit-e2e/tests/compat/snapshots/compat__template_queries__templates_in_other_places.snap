@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/template_queries.rs
+expression: shown
+---
+{"post_filter":{"template":{"term":{"k":"${x}"}}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"aggs":{"template":{"filter":{"template":{"term":{"k":"${x}"}}}}},"size":0}
+  200 {"aggregations":{"template":{"doc_count":1}},"hits":[],"max_score":null,"total":3}
+{"aggs":{"a":{"filters":{"filters":{"b":{"template":{"term":{"k":"${x}"}}}}}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":{"b":{"doc_count":1}}}},"hits":[],"max_score":null,"total":3}
+{"aggs":{"a":{"filters":{"filters":[{"template":{"term":{"k":"${x}"}}}]}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":1}]}},"hits":[],"max_score":null,"total":3}
+{"query":{"match_all":{}},"rescore":{"query":{"rescore_query":{"template":{"term":{"k":"${x}"}}}},"window_size":5}}
+  200 {"hits":[["1",{"_score":2.0}],["2",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":2.0,"total":3}
+{"highlight":{"fields":{"t":{"highlight_query":{"template":{"match":{"t":"wine"}}}}}},"query":{"match_all":{}}}
+  200 {"hits":[["1",{"_score":1.0}],["2",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":3}
+{"query":{"match_all":{}},"sort":[{"o.k":{"nested":{"filter":{"template":{"term":{"o.k":"${x}"}}},"path":"o"}}}]}
+  200 {"hits":[["1",{"sort":["a"]}],["2",{"sort":[null]}],["3",{"sort":[null]}]],"max_score":null,"total":3}
+POST _count
+  200 {"count":1}
+POST _validate/query?explain=true
+  200 {"explanations":[{"explanation":"ConstantScore(k:a)","index":"INDEX","valid":true}],"valid":true}
+POST _explain/1
+  200 {"_id":"1","_index":"INDEX","explanation":{"description":"ConstantScore(k:a)","details":[],"value":1.0},"matched":true}
+PUT _doc/p
+  400 {"error":{"caused_by":{"reason":"Template Query must be rewritten at the coordinator node. Rewriting at shard level is not supported.","type":"illegal_state_exception"},"reason":"failed to parse","type":"mapper_parsing_exception"},"status":400}
+PUT _alias/template-queries-alias
+  400 {"error":{"caused_by":{"reason":"Template Query must be rewritten at the coordinator node. Rewriting at shard level is not supported.","type":"illegal_state_exception"},"reason":"failed to parse filter for alias [template-queries-alias]","type":"illegal_argument_exception"},"status":400}
+POST _delete_by_query?filter_path=total,deleted
+  200 {"deleted":1,"total":1}

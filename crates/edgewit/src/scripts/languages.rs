@@ -140,7 +140,7 @@ fn execute(context: &str) -> Execute {
         ),
         "processor_conditional" => ("boolean", &[CTX]),
         "ingest" | "search" => ("void", &[CTX]),
-        "aggs_init" | "aggs_map" | "update" => ("void", &[]),
+        "aggs_init" | "aggs_map" | "derived_field" | "update" => ("void", &[]),
         "bucket_aggregation" | "terms_set" => (NUMBER, &[]),
         "number_sort" => ("double", &[]),
         "moving-function" => ("double", &[(MAP, "params"), ("double[]", "values")]),
@@ -195,6 +195,11 @@ fn getters(context: &str) -> &'static [Named] {
         ],
         "aggs_combine" => &[(MAP, "getParams"), (MAP, "getState")],
         "aggs_reduce" => &[(MAP, "getParams"), ("java.util.List", "getStates")],
+        "derived_field" => &[
+            (MAP, "getDoc"),
+            ("java.util.List", "getEmittedValues"),
+            (MAP, "getParams"),
+        ],
         "update" => &[(MAP, "getCtx"), (MAP, "getParams")],
         _ => &[(MAP, "getParams")],
     }

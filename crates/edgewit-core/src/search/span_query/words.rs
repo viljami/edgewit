@@ -9,7 +9,7 @@ use crate::{
     mapping::{FieldType, Mappings},
     search::{
         compile::{self, Context, access::searched, keyword_term, shard_error},
-        expensive, fuzzy,
+        derived, expensive, fuzzy,
         limits::max_clauses,
         normalized, places,
         rewrite::Method,
@@ -47,7 +47,15 @@ pub fn of(ctx: &Context<'_>, like: &Like) -> Result<Vec<String>, IndexError> {
     }
     let mapped = searched(ctx, path)?;
     let failed = |why: &str| uncreated::refused(ctx, why);
+    let refuse = |kind: &str| {
+        failed(&format!(
+            "Can only use span prefix queries on text fields - not on [{path}] which is of type [{kind}]"
+        ))
+    };
     let matcher = match (like, mapped) {
+        (_, None) if is_prefix && derived::is_one(ctx.mappings, path) => {
+            return Err(refuse("derived"));
+        }
         (_, None) => return Ok(Vec::new()),
         (Like::Refused(_), Some(_)) => {
             compile::compile(&like.query(), ctx)?;
@@ -55,10 +63,7 @@ pub fn of(ctx: &Context<'_>, like: &Like) -> Result<Vec<String>, IndexError> {
         }
         (Like::Pattern(query), Some(field)) if query.kind == Kind::Prefix => {
             if !matches!(field, FieldType::Text(_)) {
-                return Err(failed(&format!(
-                    "Can only use span prefix queries on text fields - not on [{path}] which is of type [{}]",
-                    ctx.mappings.type_name(path, field)
-                )));
+                return Err(refuse(ctx.mappings.type_name(path, field)));
             }
             // As in OpenSearch, which leaves out `case_insensitive` here.
             let mut query = query.clone();

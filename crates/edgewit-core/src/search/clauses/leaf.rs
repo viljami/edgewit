@@ -19,6 +19,7 @@ impl Counter<'_> {
             }
             Query::TermsSet(query) => query.values.len() * self.values(&query.field),
             Query::Range(range) => self.values(&range.field),
+            Query::InBitmap(query) => self.values(&query.field).min(1),
             Query::Shape(query) => self.values(&query.field),
             Query::Exists { field, .. } => self.values(field).min(1),
             Query::TermPattern(query) => self.values(&query.field).min(1),

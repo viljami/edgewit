@@ -41,6 +41,10 @@ impl Live {
                 *self.explained.borrow_mut() = text;
                 Ok(Value::Null)
             }
+            ("emit", of) => {
+                self.emitted.borrow_mut().add(of)?;
+                Ok(Value::Null)
+            }
             ("arcDistance" | "planeDistance", [from, lat, lon]) => {
                 let to = Point {
                     lat: number(lat)?,

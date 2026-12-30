@@ -14,8 +14,9 @@ use serde_json::{Map, Value};
 use tantivy::DocAddress;
 
 use super::{
-    Plan, SearchResult, Target, annotate,
+    Plan, SearchResult, Target, aliased, annotate,
     collect::{Hit, best},
+    derived,
     hybrid::{
         fused::{Found, fuse, higher},
         gathered::Legs,
@@ -102,7 +103,9 @@ pub fn shard_phase(
     request: &SearchRequest,
 ) -> Result<(Vec<ShardPartial>, bool), IndexError> {
     let places: Vec<usize> = (0..targets.len()).collect();
-    timed(targets, request, || placed(targets, &places, request))
+    timed(targets, request, |targets| {
+        placed(targets, &places, request)
+    })
 }
 
 /// The query phase of `request` on `targets`, each at its place in `places` among every shard the search reads,
@@ -117,18 +120,19 @@ pub fn placed_phase(
     places: &[usize],
     request: &SearchRequest,
 ) -> Result<(Vec<ShardPartial>, bool), IndexError> {
-    timed(targets, request, || placed(targets, places, request))
+    timed(targets, request, |targets| placed(targets, places, request))
 }
 
 /// Runs a query `phase` of `request` for at most its `timeout`, with one searcher for each shard of `targets`.
 fn timed(
     targets: &[Target],
     request: &SearchRequest,
-    phase: impl FnOnce() -> Result<Vec<ShardPartial>, IndexError>,
+    phase: impl FnOnce(&[Target]) -> Result<Vec<ShardPartial>, IndexError>,
 ) -> Result<(Vec<ShardPartial>, bool), IndexError> {
+    let targets = &*derived::given_to(targets, request)?;
     let (partials, late) = stop::within(request.timeout, || {
         super::pinned::holding(targets, || {
-            let mut partials = phase()?;
+            let mut partials = phase(targets)?;
             if let Some(suggest) = &request.suggest {
                 for (target, partial) in partials.iter_mut().enumerate().take(targets.len()) {
                     let (entries, completed) =
@@ -347,6 +351,19 @@ fn keep_best(hits: &mut Vec<Hit>, rendered: &HashMap<(usize, u64), String>, fiel
     });
 }
 
+/// What `aggs` of `request` read in the index of `meta`.
+fn plans_of(
+    aggs: &[aggs::Agg],
+    meta: &IndexMeta,
+    request: &SearchRequest,
+) -> Result<Vec<aggs::plan::Plan>, IndexError> {
+    let meta = &*derived::given_in(meta, request)?;
+    let aggs = &*aliased::aggs(aggs, meta);
+    let mut plans = aggs::plan::resolve(aggs, &meta.mappings, None)?;
+    aggs::scripted::join(aggs, &mut plans, meta);
+    Ok(plans)
+}
+
 fn reduced(
     mut partials: Vec<ShardPartial>,
     metas: &BTreeMap<String, IndexMeta>,
@@ -377,9 +394,7 @@ fn reduced(
         if let (Some(reduction), Some(states), Some(aggs)) =
             (&mut aggregated, partial.aggs.take(), engine_aggs.as_deref())
         {
-            let mut plans = aggs::plan::resolve(aggs, &meta.mappings, None)?;
-            aggs::scripted::join(aggs, &mut plans, meta);
-            reduction.add(plans, states, &charge)?;
+            reduction.add(plans_of(aggs, meta, request)?, states, &charge)?;
         }
         total += partial.total.count;
         stopped |= partial.total.stopped;

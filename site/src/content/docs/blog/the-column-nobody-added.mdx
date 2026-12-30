@@ -1,0 +1,76 @@
+---
+title: 'The column nobody added'
+description: 'Derived fields give an index a new field without a reindex: a Painless script computes it when a search asks. How to find slow requests in log lines that were stored as text.'
+date: 2026-12-30T23:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Three weeks of access logs, stored as one line of text each. Then somebody asks which paths are slow.'
+---
+
+A small shop keeps its access log in Edgewit, one line of text for each request. Nobody split the lines, because nobody had a question. Three weeks later the shop is slow, and there is one.
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/access -H 'content-type: application/json' -d '{
+  "mappings": {"properties": {"line": {"type": "text"}}}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/access/_bulk?refresh=true' -H 'content-type: application/x-ndjson' --data-binary '{"index":{}}
+{"line":"GET /cart 200 41"}
+{"index":{}}
+{"line":"GET /search 200 1870"}
+{"index":{}}
+{"line":"POST /order 500 30012"}
+{"index":{}}
+{"line":"GET /search 200 2140"}
+{"index":{}}
+{"line":"GET /cart 200 38"}
+'
+```
+
+The last number is the milliseconds that the request took. It is in every document, and no search can compare it.
+
+## Ask first, decide later
+
+A search can bring the field itself. The script reads the line and gives a number with `emit`:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/access/_search?filter_path=hits.hits.fields' -H 'content-type: application/json' -d '{
+  "derived": {
+    "ms": {"type": "long", "script": "emit(Long.parseLong(params._source.line.splitOnToken(\" \")[3]))"}
+  },
+  "query": {"range": {"ms": {"gte": 1000}}},
+  "fields": ["ms"]
+}'
+```
+
+Three requests took longer than a second: 1,870, 2,140 and 30,012 ms. The index has not changed.
+
+## Keep it
+
+A field that proves useful goes into the mapping. That takes one request, whether the index has 5 documents or 5 million:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/access/_mapping -H 'content-type: application/json' -d '{
+  "derived": {
+    "ms": {"type": "long", "script": "emit(Long.parseLong(params._source.line.splitOnToken(\" \")[3]))"},
+    "path": {"type": "keyword", "script": "emit(params._source.line.splitOnToken(\" \")[1])"}
+  }
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" 'localhost:9200/access/_search?size=0&filter_path=aggregations' -H 'content-type: application/json' -d '{
+  "aggs": {"paths": {
+    "terms": {"field": "path", "order": {"slowest": "desc"}},
+    "aggs": {"slowest": {"max": {"field": "ms"}}}
+  }}
+}'
+```
+
+`/order` comes first with 30,012 ms, then `/search` with 2,140 and `/cart` with 41. A dashboard reads `path` and `ms` as it reads any other field.
+
+## What it costs
+
+The disk holds nothing of a derived field, and each search pays instead: the script runs for every document that the rest of the query leaves. So give the query a clause that the index
+can answer, such as a range of dates. `prefilter_field` does that for a derived `text` field, with the words of the field that it is cut from.
+
+A field that every dashboard asks for is cheaper [cut out once on the way in](../../guides/ingestion/), by an ingest pipeline. The question of last Tuesday is what derived fields are for.
+
+They work as in OpenSearch 3.10.1, with the same types and the same settings to switch them off. With them, scripts run in every place where OpenSearch runs them.
+The [guide](../../guides/scripts/#fields-that-a-script-gives) has the details.

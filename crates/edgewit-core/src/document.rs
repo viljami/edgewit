@@ -13,10 +13,11 @@ use crate::{
     analysis::params,
     completion,
     data_stream::check_timestamp,
-    error::IndexError,
+    error::{ErrorKind, IndexError},
     fields::{self, Conflicts},
     mapping::{
-        Dynamic, FieldType, Mappings, Properties, TextField, alias, flat, misfit, typing, uncoerced,
+        Dynamic, FieldType, Mappings, Properties, TextField, alias, derived::DERIVED, flat, misfit,
+        typing, uncoerced,
     },
 };
 pub use body::parse;
@@ -124,6 +125,12 @@ impl Walk<'_> {
         if self.conflicts.cover(&full) {
             return Ok(());
         }
+        if path.is_empty() && self.mappings.derives(head) {
+            return match rest {
+                Some(rest) => Err(not_an_object(&full, rest, DERIVED)),
+                None => self.none_derived(head, value),
+            };
+        }
         let Some(field) = properties.get(head) else {
             // Under `true` and `*_allow_templates`, a field that could be mapped already was.
             return match self.mappings.dynamic_at(path) {
@@ -149,6 +156,20 @@ impl Walk<'_> {
             (FieldType::Alias(_), None) => Err(alias::not_writable(&full)),
             (leaf, None) => self.leaf(leaf, &full, at, value),
         }
+    }
+
+    /// Refuses a `value` for the derived field `name`, of which only a script gives values.
+    fn none_derived(&self, name: &str, value: &Value) -> Result<(), IndexError> {
+        if let Value::Array(items) = value {
+            return items
+                .iter()
+                .try_for_each(|item| self.none_derived(name, item));
+        }
+        let cause = IndexError::of(
+            ErrorKind::UnsupportedOperationException,
+            "should not be invoked",
+        );
+        Err(self.refusal(name, DERIVED, value).with_caused_by(cause))
     }
 
     fn object_value(

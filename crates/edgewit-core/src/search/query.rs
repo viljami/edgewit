@@ -31,6 +31,8 @@ pub enum Query {
         values: Vec<Value>,
         boost: f32,
     },
+    /// `terms` with a bitmap for its values.
+    InBitmap(super::in_bitmap::InBitmap),
     TermsSet(super::covering::TermsSet),
     Range(Range),
     Exists {
@@ -142,31 +144,27 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         return Err(malformed(one_further(node)));
     };
     let Some(first) = fields.first() else {
-        return Err(IndexError::illegal_argument(format!(
-            "query malformed, empty clause found at [{}:{}]",
-            node.pos.line,
-            node.pos.col + 1
-        ))
-        .read_at(node.end));
+        return Err(shape::empty(node));
     };
-    if let Some(second) = fields.get(1) {
-        return Err(IndexError::parsing(
-            format!(
-                "[{}] malformed query, expected [END_OBJECT] but found [FIELD_NAME]",
-                first.name
-            ),
-            second.pos,
-        ));
-    }
     // Most of OpenSearch's queries check what they were given once they are read, and `neural_sparse` one token later.
     let end = match first.name.as_str() {
         super::neural_sparse::NAME => node.end,
         _ => first.value.end,
     };
-    let query = shape::misplaced(first)
-        .map_or_else(|| clause(first), Err)
-        .and_then(|query| unnamed::refused(first).map_or(Ok(query), Err))
-        .map_err(|error| error.read_until(end))?;
+    if let Some(error) = shape::misplaced(first) {
+        return Err(error.read_until(end));
+    }
+    // Queries nest: each step here takes room on the stack for every one of them.
+    let query = match clause(first) {
+        Ok(query) => query,
+        Err(error) => return Err(error.read_until(end)),
+    };
+    if let Some(error) = unnamed::refused(first) {
+        return Err(error.read_until(end));
+    }
+    if let Some(second) = fields.get(1) {
+        return Err(shape::more(first, second));
+    }
     super::named::note(first, &query);
     Ok(query)
 }
@@ -233,6 +231,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         | "field_masking_span") => super::span_query::parse(name, body),
         "constant_score" => super::constant_score::parse(body),
         "wrapper" => super::wrapper::parse(body),
+        super::template_query::NAME => super::template_query::parse(body),
         "_geo_bucket" => super::geo_query::bucket(body),
         "geo_bounding_box" => super::geo_query::bounding_box(body),
         "geo_distance" => super::geo_query::distance(body),

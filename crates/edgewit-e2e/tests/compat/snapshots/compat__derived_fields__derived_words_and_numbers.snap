@@ -1,0 +1,48 @@
+---
+source: crates/edgewit-e2e/tests/compat/derived_fields.rs
+expression: found
+---
+{"query":{"term":{"ip":"10.0.0.0/24"}}}
+  200 {"hits":[["1",{"_score":1.0}],["2",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"term":{"method":"GET"}}}
+  200 {"hits":[["1",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"term":{"verb":"GET"}}}
+  200 {"hits":[["1",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"term":{"method":{"boost":3,"case_insensitive":true,"value":"get"}}}}
+  200 {"hits":[["1",{"_score":3.0}],["3",{"_score":3.0}]],"max_score":3.0,"total":2}
+{"query":{"terms":{"boost":2,"method":["GET","POST"]}}}
+  200 {"hits":[["1",{"_score":2.0}],["2",{"_score":2.0}],["3",{"_score":2.0}]],"max_score":2.0,"total":3}
+{"query":{"match":{"path":"b"}}}
+  200 {"hits":[["2",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"match":{"path":"a b"}}}
+  200 {"hits":[["3",{"_score":2.0}],["1",{"_score":1.0}],["2",{"_score":1.0}]],"max_score":2.0,"total":3}
+{"query":{"match":{"path":{"operator":"and","query":"a b"}}}}
+  200 {"hits":[["3",{"_score":2.0}]],"max_score":2.0,"total":1}
+{"query":{"match":{"filtered":"a"}}}
+  200 {"hits":[["1",{"_score":0.0}],["3",{"_score":0.0}]],"max_score":0.0,"total":2}
+{"query":{"match_phrase":{"path":"a b"}}}
+  200 {"hits":[["3",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"prefix":{"method":"P"}}}
+  200 {"hits":[["2",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"wildcard":{"method":"*S*"}}}
+  200 {"hits":[["2",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"regexp":{"method":"G.*"}}}
+  200 {"hits":[["1",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"range":{"size":{"gte":30}}}}
+  200 {"hits":[["1",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"range":{"half":{"gt":1}}}}
+  200 {"hits":[["3",{"_score":1.0}],["4",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"range":{"tenth":{"gte":0.3}}}}
+  200 {"hits":[["3",{"_score":1.0}],["4",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"term":{"half":0.5}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"term":{"times":20}}}
+  200 {"hits":[["2",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"term":{"big":true}}}
+  200 {"hits":[["3",{"_score":1.0}],["4",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"range":{"day":{"gte":"2024-02-01"}}}}
+  200 {"hits":[["2",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"range":{"month":{"gte":"2024-02-01"}}}}
+  200 {"hits":[["2",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"term":{"skipped":1}}}
+  200 {"hits":[],"max_score":null,"total":0}

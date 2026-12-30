@@ -1,0 +1,24 @@
+---
+source: crates/edgewit-e2e/tests/compat/derived_fields.rs
+expression: found
+---
+{"fields":["ip","method","verb","path","size","half","tenth","many","day","month","big","place","o2","o2.a","o2.b.c","n"],"query":{"ids":{"values":["1","4"]}}}
+  200 {"hits":[["1",{"_score":1.0},{"fields":{"big":[false],"day":["2024-01-01T00:00:00.000Z"],"half":[0.5],"ip":["10.0.0.1"],"many":["a","b","a"],"method":["GET"],"month":["2024/01"],"n":[1],"o2":["{\"a\":1,\"b\":{\"c\":\"x1\"},\"d\":[1,2]}"],"o2.a":[1],"o2.b.c":["x1"],"path":["/a"],"place":[{"lat":60.499999998137355,"lon":24.499999964609742}],"size":[120],"tenth":[0.1],"verb":["GET"]}}],["4",{"_score":1.0},{"fields":{"big":[true],"half":[2.0],"many":["a","b","a"],"n":[4],"tenth":[0.4]}}]],"max_score":1.0,"total":2}
+{"fields":["m*","o2.*"],"query":{"ids":{"values":["1","4"]}}}
+  200 {"hits":[["1",{"_score":1.0},{"fields":{"many":["a","b","a"],"method":["GET"],"month":["2024/01"]}}],["4",{"_score":1.0},{"fields":{"many":["a","b","a"]}}]],"max_score":1.0,"total":2}
+{"highlight":{"fields":{"method":{}}},"query":{"term":{"method":"GET"}}}
+  200 {"hits":[["1",{"_score":1.0},{"highlight":{"method":["<em>GET</em>"]}}],["3",{"_score":1.0},{"highlight":{"method":["<em>GET</em>"]}}]],"max_score":1.0,"total":2}
+{"highlight":{"fields":{"path":{}}},"query":{"match":{"path":"b"}}}
+  200 {"hits":[["2",{"_score":1.0},{"highlight":{"path":["/<em>b</em>/c"]}}],["3",{"_score":1.0},{"highlight":{"path":["/a/<em>b</em>"]}}]],"max_score":1.0,"total":2}
+{"highlight":{"fields":{"path":{"type":"plain"}}},"query":{"match":{"path":"b"}}}
+  200 {"hits":[["2",{"_score":1.0},{"highlight":{"path":["/<em>b</em>/c"]}}],["3",{"_score":1.0},{"highlight":{"path":["/a/<em>b</em>"]}}]],"max_score":1.0,"total":2}
+{"query":{"ids":{"values":["1","4"]}},"script_fields":{"has":{"script":"[doc.containsKey('day'), doc.containsKey('path'), doc.containsKey('zz')]"},"ip":{"script":"doc['ip'].value"},"method":{"script":"doc['method'].size()"},"size":{"script":"doc['size'].empty"},"verb":{"script":"doc['verb'].size()"}}}
+  200 {"hits":[["1",{"_score":1.0},{"fields":{"has":[true,true,false],"ip":[null],"method":[0],"size":[true],"verb":[0]}}],["4",{"_score":1.0},{"fields":{"has":[true,true,false],"ip":[null],"method":[0],"size":[true],"verb":[0]}}]],"max_score":1.0,"total":2}
+{"query":{"match_all":{}},"sort":["size",{"n":"desc"}]}
+  200 {"hits":[["4",{"sort":[9223372036854775807,4]}],["3",{"sort":[9223372036854775807,3]}],["2",{"sort":[9223372036854775807,2]}],["1",{"sort":[9223372036854775807,1]}]],"max_score":null,"total":4}
+{"post_filter":{"term":{"method":"GET"}},"query":{"match_all":{}}}
+  200 {"hits":[["1",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"match_all":{}},"rescore":{"query":{"rescore_query":{"term":{"method":"GET"}}},"window_size":5}}
+  200 {"hits":[["1",{"_score":2.0}],["3",{"_score":2.0}],["2",{"_score":1.0}],["4",{"_score":1.0}]],"max_score":2.0,"total":4}
+{"collapse":{"field":"n"},"query":{"term":{"method":"GET"}}}
+  200 {"hits":[["1",{"_score":1.0},{"fields":{"n":[1]}}],["3",{"_score":1.0},{"fields":{"n":[3]}}]],"max_score":1.0,"total":2}

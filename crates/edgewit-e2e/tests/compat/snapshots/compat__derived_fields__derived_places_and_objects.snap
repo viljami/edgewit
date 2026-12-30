@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/derived_fields.rs
+expression: found
+---
+{"query":{"geo_distance":{"distance":"10km","place":{"lat":60.5,"lon":24.5}}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"geo_bounding_box":{"place":{"bottom_right":"61,30","top_left":"70,0"}}}}
+  200 {"hits":[["2",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"geo_shape":{"place":{"shape":{"coordinates":[[0,70],[30,61]],"type":"envelope"}}}}}
+  200 {"hits":[["2",{"_score":0.0}]],"max_score":0.0,"total":1}
+{"query":{"term":{"o2.a":2}}}
+  200 {"hits":[["2",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"term":{"o2.b.c":"x1"}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"term":{"o2.d":2}}}
+  200 {"hits":[["1",{"_score":1.0}],["2",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":3}
+{"query":{"term":{"o2.zz":2}}}
+  200 {"hits":[],"max_score":null,"total":0}
+{"query":{"term":{"o2":"x"}}}
+  500 {"error":{"caused_by":{"reason":"Cannot create IndexableField to execute queries on object derived field","type":"exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"Cannot create IndexableField to execute queries on object derived field","type":"exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":500}

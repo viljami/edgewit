@@ -138,7 +138,7 @@ impl Matches<'_> {
                 .reader
                 .alive_bitset()
                 .is_none_or(|alive| alive.is_alive(doc));
-            if !alive || self.min_score.is_some_and(|least| score < least) {
+            if !alive || self.min_score.is_some_and(|least| !reaches(score, least)) {
                 continue;
             }
             let filter = self.filter.as_mut();
@@ -188,4 +188,8 @@ fn lone(bool: &Bool) -> Option<&Query> {
         ([], [], [one]) if bool.must.is_empty() && bool.filter.is_empty() => Some(one),
         _ => None,
     }
+}
+/// Whether `score` is at least `least`. One that is no number never is.
+fn reaches(score: f32, least: f32) -> bool {
+    score >= least
 }

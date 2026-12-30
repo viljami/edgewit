@@ -30,6 +30,7 @@ fn leave_out(query: &mut Query, mappings: &Mappings) -> bool {
     let finds_nothing = match query {
         Query::Term { field, .. } | Query::Terms { field, .. } => lacks(field),
         Query::Range(range) => lacks(&range.field),
+        Query::InBitmap(query) => lacks(&query.field),
         Query::TermPattern(pattern) => {
             !matches!(pattern.kind, Kind::Regexp(_)) && lacks(&pattern.field)
         }

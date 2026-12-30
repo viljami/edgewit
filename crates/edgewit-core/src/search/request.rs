@@ -26,7 +26,7 @@ const DEFAULT_TRACK_TOTAL_HITS: u64 = 10_000;
 mod own;
 mod sort;
 
-use own::{count_of, names, no_derived, no_stored_fields, not_negative, stats, timeout, tracked};
+use own::{count_of, derived, names, no_stored_fields, not_negative, stats, timeout, tracked};
 pub(super) use own::{flag, one_value};
 pub use sort::{
     Among, Away, Missing, NumericType, SortMode, SortScript, SortSpec, Validation, is_default,
@@ -37,6 +37,8 @@ pub struct SearchRequest {
     pub query: Query,
     /// The `hybrid` that `query` is the union of.
     pub hybrid: Option<Box<Hybrid>>,
+    /// The fields that it defines by scripts, as given.
+    pub derived: Option<Value>,
     pub from: u64,
     pub size: u64,
     pub sort: Vec<SortSpec>,
@@ -125,6 +127,7 @@ impl Default for SearchRequest {
         Self {
             query: Query::MatchAll { boost: 1.0 },
             hybrid: None,
+            derived: None,
             from: 0,
             size: 10,
             sort: Vec::new(),
@@ -306,7 +309,7 @@ pub fn search(
                 request.stored_fields.retain(is_field);
             }
             "script_fields" => request.script_fields = super::script_fields::parse(field)?,
-            "derived" => no_derived(field)?,
+            "derived" => request.derived = derived(field)?,
             "verbose_pipeline" => {
                 if flag(field)? {
                     return Err(unknown_key(field));

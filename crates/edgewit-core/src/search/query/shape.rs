@@ -4,7 +4,7 @@
 use super::wrapped;
 use crate::{
     error::IndexError,
-    json_tree::{Field, Kind, Pos},
+    json_tree::{Field, Kind, Node, Pos},
     search::params,
 };
 
@@ -18,6 +18,20 @@ pub(super) fn misplaced(clause: &Field) -> Option<IndexError> {
         "terms" => second_field(params),
         _ => params.iter().find_map(refused),
     }
+}
+
+/// OpenSearch's error for `node`, a query without a name.
+pub(super) fn empty(node: &Node) -> IndexError {
+    let (line, col) = (node.pos.line, node.pos.col + 1);
+    let why = format!("query malformed, empty clause found at [{line}:{col}]");
+    IndexError::illegal_argument(why).read_at(node.end)
+}
+
+/// OpenSearch's error for a `second` query behind the `first`.
+pub(super) fn more(first: &Field, second: &Field) -> IndexError {
+    let name = &first.name;
+    let why = format!("[{name}] malformed query, expected [END_OBJECT] but found [FIELD_NAME]");
+    IndexError::parsing(why, second.pos)
 }
 
 /// What the query `name` says of `param`, if it cannot take that kind of value there.

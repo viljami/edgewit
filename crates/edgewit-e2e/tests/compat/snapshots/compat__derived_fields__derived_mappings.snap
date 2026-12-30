@@ -1,0 +1,33 @@
+---
+source: crates/edgewit-e2e/tests/compat/derived_fields.rs
+expression: "shown.replace(&index, \"INDEX\")"
+---
+{"INDEX":{"mappings":{"derived":{"big":{"script":{"lang":"painless","source":"emit(doc['n'].value > 2)"},"type":"boolean"},"day":{"script":{"lang":"painless","source":"if (doc['when'].size() > 0) emit(doc['when'].value.toInstant().toEpochMilli())"},"type":"date"},"filtered":{"prefilter_field":"line","script":{"lang":"painless","source":"if (params._source.line != null) { String[] w = params._source.line.splitOnToken(' '); emit(w[2]); }"},"type":"text"},"half":{"script":{"lang":"painless","source":"emit(doc['n'].value * 0.5)"},"type":"double"},"ip":{"script":{"lang":"painless","source":"if (params._source.line != null) { String[] w = params._source.line.splitOnToken(' '); emit(w[0]); }"},"type":"ip"},"many":{"script":{"lang":"painless","source":"emit('a'); emit('b'); emit('a')"},"type":"keyword"},"method":{"script":{"lang":"painless","source":"if (params._source.line != null) { String[] w = params._source.line.splitOnToken(' '); emit(w[1]); }"},"type":"keyword"},"month":{"format":"yyyy/MM","script":{"lang":"painless","source":"if (doc['when'].size() > 0) emit(doc['when'].value.toInstant().toEpochMilli())"},"type":"date"},"o2":{"properties":{"a":"long","b.c":"keyword"},"script":{"lang":"painless","source":"if (params._source.o != null) emit('{\"a\":' + params._source.o + ',\"b\":{\"c\":\"x' + params._source.o + '\"},\"d\":[1,2]}')"},"type":"object"},"path":{"script":{"lang":"painless","source":"if (params._source.line != null) { String[] w = params._source.line.splitOnToken(' '); emit(w[2]); }"},"type":"text"},"place":{"script":{"lang":"painless","source":"if (doc['g'].size() > 0) emit(doc['g'].value.lat, doc['g'].value.lon)"},"type":"geo_point"},"size":{"script":{"lang":"painless","source":"if (params._source.line != null) { String[] w = params._source.line.splitOnToken(' '); emit(Long.parseLong(w[4])); }"},"type":"long"},"skipped":{"ignore_malformed":true,"script":{"lang":"painless","source":"emit(doc['zz'].value)"},"type":"long"},"tenth":{"script":{"lang":"painless","source":"emit((float) (doc['n'].value * 0.1))"},"type":"float"},"text_as_number":{"script":{"lang":"painless","source":"emit('x')"},"type":"long"},"times":{"script":{"lang":"painless","params":{"by":10},"source":"emit(doc['n'].value * params.by)"},"type":"long"}}}}}
+{"derived":{"a":{"type":"long"}}}
+  200 {"acknowledged":true}
+{"derived":{"a":{"copy_to":"x","format":"yyyy","script":"emit(1L)","type":"date"}}}
+  200 {"acknowledged":true}
+{"properties":{"n":{"type":"integer"},"to":{"copy_to":"a","type":"keyword"}}}
+  200 {"acknowledged":true}
+{"properties":{"a":{"type":"long"}}}
+  400 {"error":{"reason":"mapper [a] cannot be changed from type [derived] to [long]","type":"illegal_argument_exception"},"status":400}
+{"derived":{"n":{"type":"long"}}}
+  400 {"error":{"reason":"mapper [n] cannot be changed from type [integer] to [derived]","type":"illegal_argument_exception"},"status":400}
+{"properties":{"b":{"script":"emit(1)","type":"derived"}}}
+  400 {"error":{"reason":"Type [derived] isn't supported in Derived field context.","type":"illegal_argument_exception"},"status":400}
+{"derived":{"a":{"script":"emit(1)"}}}
+  400 {"error":{"reason":"Type [] isn't supported in Derived field context.","type":"illegal_argument_exception"},"status":400}
+{"derived":{"a":{"type":"zz"}}}
+  400 {"error":{"reason":"Type [zz] isn't supported in Derived field context.","type":"illegal_argument_exception"},"status":400}
+{"derived":{"a":{"type":"long","zz":1}}}
+  400 {"error":{"reason":"unknown parameter [zz] on mapper [a] of type [long]","type":"mapper_parsing_exception"},"status":400}
+{"derived":{"a":{"script":1,"type":"long"}}}
+  400 {"error":{"reason":"Script value should be a String or a Map","type":"illegal_argument_exception"},"status":400}
+{"derived":{"a":{"script":null,"type":"long"}}}
+  400 {"error":{"reason":"[script] on mapper [a] of type [long] must not have a [null] value","type":"mapper_parsing_exception"},"status":400}
+{"derived":{"a":{"properties":["b"],"type":"long"}}}
+  400 {"error":{"reason":"[properties] must be an object, got ArrayList[[b]] for field [a]","type":"mapper_parsing_exception"},"status":400}
+{"derived":[1]}
+  400 {"error":{"reason":"derived must be a map type","type":"parse_exception"},"status":400}
+{"derived":{"":{"type":"long"}}}
+  400 {"error":{"reason":"name cannot be empty string","type":"illegal_argument_exception"},"status":400}

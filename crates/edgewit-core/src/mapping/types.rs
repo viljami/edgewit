@@ -2,6 +2,7 @@
 
 use super::{
     CompletionField, FieldType, Properties, TextField,
+    derived::{DERIVED, no_type},
     flat::FLAT,
     hll::HLL,
     match_only::MATCH_ONLY,
@@ -121,6 +122,9 @@ impl FieldType {
 /// The error for a type Edgewit does not map: its own message for an OpenSearch type it does not support (spec §4),
 /// OpenSearch's for a type that does not exist.
 pub(super) fn unsupported(kind: &str, field: &str) -> IndexError {
+    if kind == DERIVED {
+        return no_type(kind);
+    }
     let reason = if UNSUPPORTED_OPENSEARCH_TYPES.contains(&kind) {
         format!("type [{kind}] on field [{field}] is not supported by Edgewit")
     } else {

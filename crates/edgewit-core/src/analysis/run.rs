@@ -23,6 +23,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     fields,
     mapping::{FieldType, Mappings},
+    search::derived,
 };
 
 /// OpenSearch's default for `index.analyze.max_token_count`.
@@ -265,6 +266,7 @@ fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, 
         ));
     };
     match fields::lookup(mappings, field) {
+        None if derived::is_one(mappings, field) => Err(not_tokenized(field)),
         None => Ok(of("default", &analyzers.default_analyzer(), true)),
         Some(FieldType::Text(text)) => {
             let name = text.analyzer.as_deref().unwrap_or("default");
@@ -279,10 +281,14 @@ fn analysis(request: &Request, mappings: Option<&Mappings>) -> Result<Analysis, 
             let keyword = analyzer(&Analyzers::builtin(), "keyword", true)?;
             Ok(of("keyword", &keyword, false))
         }
-        Some(_) => Err(IndexError::illegal_argument(format!(
-            "Can't process field [{field}], Analysis requests are only supported on tokenized fields"
-        ))),
+        Some(_) => Err(not_tokenized(field)),
     }
+}
+
+fn not_tokenized(field: &str) -> IndexError {
+    IndexError::illegal_argument(format!(
+        "Can't process field [{field}], Analysis requests are only supported on tokenized fields"
+    ))
 }
 
 /// `analyzer` under `name`; outside an index its texts have no gap between them.

@@ -54,13 +54,14 @@ impl Listed {
 }
 
 mod averages;
-mod base64;
+pub mod base64;
 mod big;
 mod boxed;
 mod characters;
 mod collectors;
 mod decimals;
 mod documents;
+mod emits;
 mod entries;
 mod exceptions;
 pub mod facts;
@@ -90,7 +91,7 @@ pub mod watched;
 pub use shown::{Function, Member, Shown, functions, shown};
 
 /// Every file's classes.
-static FILES: [&[Listed]; 35] = [
+static FILES: [&[Listed]; 36] = [
     objects::CLASSES,
     strings::CLASSES,
     characters::CLASSES,
@@ -115,6 +116,7 @@ static FILES: [&[Listed]; 35] = [
     big::CLASSES,
     documents::CLASSES,
     scores::CLASSES,
+    emits::CLASSES,
     facts::CLASSES,
     watched::CLASSES,
     times::FILES[0],
@@ -185,11 +187,17 @@ pub fn named(name: &str) -> Option<ClassId> {
 /// The function `name` with `count` arguments that scripts with `library` call without the name of a class.
 #[must_use]
 pub fn imported(name: &str, count: usize, library: Library) -> Option<&'static Method> {
-    let class = named(scores::FUNCTIONS)?;
-    is_in(class.get().within, library)
-        .then(|| class.of_class(name, count))
-        .flatten()
+    without_a_class(library)?.of_class(name, count)
 }
+
+/// The class of the functions that scripts with `library` call without its name.
+fn without_a_class(library: Library) -> Option<ClassId> {
+    let mut all = FUNCTIONS.into_iter().filter_map(named);
+    all.find(|class| is_in(class.get().within, library))
+}
+
+/// The classes of such functions.
+const FUNCTIONS: [&str; 2] = [scores::FUNCTIONS, emits::FUNCTIONS];
 
 /// Java's full name of `class`, which may be given by its short one.
 #[must_use]

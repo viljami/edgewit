@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use super::{
     compile::Context,
     covering::Needed,
+    derived,
     function_score::{FunctionScore, Rule},
     metadata::{self, Names},
     nested::candidates,
@@ -61,7 +62,8 @@ pub fn inside<'a>(
 
 /// `aggs` on the index of `meta`. Their queries keep their names, which compiling them replaces.
 pub fn aggs<'a>(aggs: &'a [Agg], meta: &IndexMeta) -> Cow<'a, [Agg]> {
-    if !meta.mappings.has_aliases() && !aggs.iter().any(reads_index) {
+    let is_plain = !meta.mappings.has_aliases() && meta.mappings.derived.is_empty();
+    if is_plain && !aggs.iter().any(reads_index) {
         return Cow::Borrowed(aggs);
     }
     let mut aggs = aggs.to_vec();
@@ -88,6 +90,7 @@ fn rename_agg(agg: &mut Agg, meta: &IndexMeta) {
 }
 
 fn rename_source(source: &mut Source, meta: &IndexMeta) {
+    derived::taken::settle(source, &meta.mappings);
     if let Some(field) = &mut source.field {
         rename_field(field, &meta.mappings);
         if field == INDEX {
@@ -148,6 +151,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             &mut query.field
         }
         Query::Range(query) => &mut query.field,
+        Query::InBitmap(query) => &mut query.field,
         Query::Shape(query) => &mut query.field,
         Query::RankFeature(query) => &mut query.field,
         Query::NeuralSparse(query) => &mut query.field,

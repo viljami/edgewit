@@ -147,7 +147,7 @@ async fn item(
         raw
     };
     let (own, raw) = piped::take(raw);
-    let mut parsed = match piped::parse(&raw) {
+    let mut parsed = match piped::first(&raw) {
         Err(error) if error.is_of_read() => {
             return Ok(Err(OpenSearchError::from(error).body()));
         }

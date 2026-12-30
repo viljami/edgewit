@@ -192,6 +192,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
     match query {
         Query::MatchAll { .. }
         | Query::Range(_)
+        | Query::InBitmap(_)
         | Query::Exists { .. }
         | Query::Ids { .. }
         | Query::Geo { .. }
@@ -280,6 +281,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         | Query::Geo { field, .. } => vec![field],
         Query::TermsSet(query) => query.fields(),
         Query::Range(range) => vec![&range.field],
+        Query::InBitmap(query) => vec![&query.field],
         Query::Shape(query) => vec![&query.field],
         Query::Percolate(query) => vec![&query.field],
         Query::RankFeature(query) => vec![&query.field],

@@ -38,7 +38,9 @@ use serde_json::{Map, Value, json};
 pub use self::known::{
     ADAPTIVE, DEFAULT_WEIGHT, FAIL_OPEN, IGNORE_WEIGHTS, STRICT_SEARCH, STRICT_WEIGHTS,
 };
-use self::known::{ALLOW_EXPENSIVE, Kind, MAX_CLAUSES, allocation, check, default_of, old_names};
+use self::known::{
+    ALLOW_EXPENSIVE, DERIVED_FIELDS, Kind, MAX_CLAUSES, allocation, check, default_of, old_names,
+};
 use crate::{
     config::monitor,
     error::OpenSearchError,
@@ -117,6 +119,8 @@ impl Values {
         limits::set_max_clauses(self.number(MAX_CLAUSES).unwrap_or(limits::MAX_CLAUSES));
         let allowed = self.get(ALLOW_EXPENSIVE).map(lookup::text);
         expensive::set_allowed(allowed.as_deref() != Some("false"));
+        let derived = self.get(DERIVED_FIELDS).map(lookup::text);
+        expensive::set_derived(derived.as_deref() != Some("false"));
         timeout::set_default(self.get(timeout::DEFAULT).map(lookup::text));
         cancel::set_default(self.get(cancel::DEFAULT).map(lookup::text));
         let phases = self.get(phases::DEFAULT).map(lookup::text);

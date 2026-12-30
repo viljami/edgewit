@@ -22,6 +22,7 @@ use crate::{
     search::{
         column::Columns,
         compile::Context,
+        derived::{self, OnDocuments, OnShard},
         scripted::{OnSegment, Scripted},
     },
     stop,
@@ -63,6 +64,8 @@ pub struct Computed {
     scoring: Scoring,
     /// The script on the shard; none where only the answer is put together.
     script: Option<Scripted>,
+    /// The derived field whose script it is.
+    derived: Option<OnShard>,
 }
 
 impl Computed {
@@ -70,14 +73,17 @@ impl Computed {
     /// field of points, shapes or ranges.
     #[must_use]
     pub fn of(agg: &Agg, field: Option<&FieldType>, typed: &Typed) -> Option<Self> {
-        agg.source.script.as_ref()?;
+        if agg.source.script.is_none() && agg.source.derived.is_none() {
+            return None;
+        }
         let is_each = agg.source.field.is_some();
+        let is_whole = agg.source.derived.is_none();
         let is_whole = match agg.kind {
             AggKind::DateHistogram { .. } | AggKind::AutoDates(_) => true,
             AggKind::Terms { .. }
             | AggKind::RareTerms(_)
             | AggKind::Cardinality { .. }
-            | AggKind::Sampler(_) => !is_each && *typed != Typed::Double,
+            | AggKind::Sampler(_) => is_whole && !is_each && *typed != Typed::Double,
             _ => false,
         };
         let reads = match typed {
@@ -96,6 +102,7 @@ impl Computed {
             is_shown: matches!(agg.kind, AggKind::Terms { .. } | AggKind::RareTerms(_)),
             scoring: agg.source.scoring,
             script: None,
+            derived: None,
         })
     }
 
@@ -126,7 +133,11 @@ impl Computed {
             Scoring::Real => reader.score(&on.script, doc),
             _ => 0.0,
         };
-        if self.is_each {
+        if let Some(derived) = &on.derived {
+            for value in derived.values(doc, false)? {
+                values.push(self.derived(plan, &value)?);
+            }
+        } else if self.is_each {
             plan.typed.values_into(&on.columns, doc, values);
             values.sort_by_key(Val::key);
             for value in &mut *values {
@@ -145,7 +156,8 @@ impl Computed {
                 _ => values.push(self.read_one(plan, &made)?),
             }
         }
-        if plan.typed == Typed::Ip && self.is_shown && !values.is_empty() {
+        let is_text = plan.typed == Typed::Ip && on.derived.is_none();
+        if is_text && self.is_shown && !values.is_empty() {
             // OpenSearch takes the text for the 16 bytes of an address.
             return Err(IndexError::illegal_argument(
                 "encoded bytes are of incorrect length",
@@ -220,6 +232,19 @@ impl Computed {
         })
     }
 
+    /// `value`, one of a derived field.
+    fn derived(&self, plan: &Plan, value: &Value) -> Result<Val, IndexError> {
+        if plan.typed != Typed::Ip {
+            return self.read_one(plan, value);
+        }
+        let shown = show(value);
+        let address = crate::ip::encode(&shown).ok_or_else(|| {
+            let why = format!("'{shown}' is not an IP string literal.");
+            IndexError::illegal_argument(why)
+        })?;
+        Ok(Val::Text(address.into()))
+    }
+
     /// `value` as the number that is counted; none for what is no number in Java.
     fn number(&self, plan: &Plan, value: &Value) -> Option<Val> {
         if matches!(value, Value::Char(_)) {
@@ -258,6 +283,9 @@ pub(super) fn on_read_objects() -> IndexError {
 /// OpenSearch's `illegal_argument_exception` for values that the aggregation cannot use, and `aggregation_execution_exception`
 /// for one of points.
 pub fn alone(agg: &Agg) -> Result<Typed, IndexError> {
+    if let Some(taken) = &agg.source.derived {
+        derived::taken::check(agg, taken)?;
+    }
     let typed = match (&agg.kind, agg.source.value_type) {
         (AggKind::GeoDistance(_) | AggKind::GeoCentroid, _) => {
             return Err(IndexError::of(
@@ -314,13 +342,13 @@ fn of_type(given: ValueType, agg: &Agg) -> Typed {
 /// The error of `agg` for values that it cannot use, which without a script is `refused`.
 #[must_use]
 pub fn refusal(agg: &Agg, refused: IndexError) -> IndexError {
-    if agg.source.script.is_none() || matches!(agg.kind, AggKind::WeightedAvg(_)) {
+    let is_made = agg.source.script.is_some() || agg.source.derived.is_some();
+    if !is_made || matches!(agg.kind, AggKind::WeightedAvg(_)) {
         return refused;
     }
-    let given = agg
-        .source
-        .value_type
-        .map_or("unknown type", ValueType::name);
+    let given = agg.source.value_type;
+    let given = given.filter(|_| agg.source.derived.is_none());
+    let given = given.map_or("unknown type", ValueType::name);
     let name = match (&agg.kind, agg.source.scoring) {
         (AggKind::Terms { .. }, Scoring::Zero) => "multi_terms",
         (kind, _) => kind.name(),
@@ -351,6 +379,7 @@ pub fn made(agg: &Agg, typed: Typed) -> Result<Typed, IndexError> {
 /// The script of an aggregation on a segment.
 pub struct On {
     script: OnSegment,
+    derived: Option<OnDocuments>,
     /// The field whose values it gets.
     columns: Columns,
 }
@@ -367,8 +396,12 @@ pub fn open(
     columns: &dyn Fn(&Plan) -> tantivy::Result<Columns>,
 ) -> tantivy::Result<()> {
     for (plan, reader) in plans.iter().zip(readers) {
-        if let Some(script) = plan.computed.as_ref().and_then(|of| of.script.as_ref()) {
+        if let Some(computed) = &plan.computed
+            && let Some(script) = &computed.script
+        {
+            let derived = computed.derived.as_ref();
             reader.computed = Some(On {
+                derived: derived.map(|field| field.by(on(script))),
                 script: on(script),
                 columns: columns(plan)?,
             });
@@ -388,6 +421,10 @@ pub fn open(
 /// Those of the scripts.
 pub fn attach(aggs: &[Agg], plans: &mut [Plan], ctx: &Context<'_>) -> Result<(), IndexError> {
     for (agg, plan) in aggs.iter().zip(plans) {
+        if let (Some(computed), Some(taken)) = (&mut plan.computed, &agg.source.derived) {
+            computed.derived = OnShard::of(ctx, &taken.path)?;
+            computed.script = computed.derived.as_ref().map(OnShard::script);
+        }
         if let (Some(computed), Some(script)) = (&mut plan.computed, &agg.source.script) {
             let script = Scripted::on(ctx, script, For::Values)?;
             if script.needs_score() && computed.scoring == Scoring::Refused {

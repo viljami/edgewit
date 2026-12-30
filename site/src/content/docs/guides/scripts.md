@@ -215,6 +215,46 @@ curl 'localhost:9200/shops/_search?size=0&filter_path=aggregations' -H 'Content-
 
 The bucket of 4 stars has 322 votes in 2 shops, so `each` is 161.
 
+## Fields that a script gives
+
+A `derived` field is computed when a search asks for it, so it needs no reindex. This one is the weekday on which a shop opened:
+
+```sh
+curl -X PUT 'localhost:9200/shops/_mapping' -H 'Content-Type: application/json' -d '{
+  "derived": {
+    "weekday": {
+      "type": "keyword",
+      "script": "if (doc[\"opened\"].size() > 0) emit(doc[\"opened\"].value.getDayOfWeekEnum().toString())"
+    }
+  }
+}'
+curl 'localhost:9200/shops/_search?filter_path=hits.hits._id,hits.hits.fields,aggregations' -H 'Content-Type: application/json' -d '{
+  "query": {"term": {"weekday": "MONDAY"}},
+  "fields": ["weekday"],
+  "aggs": {"days": {"terms": {"field": "weekday"}}}
+}'
+```
+
+It finds the shops 2 and 3, each with `"weekday":["MONDAY"]`. The script gives a value with `emit`, as often as it likes, and a document for which it gives none has
+no value. The type is one of `boolean`, `date`, `double`, `float`, `geo_point`, `ip`, `keyword`, `long`, `object` and `text`. A `geo_point` takes `emit(lat, lon)`.
+
+Queries, aggregations, `fields` and `highlight` read such fields. `sort`, `docvalue_fields` and other scripts do not.
+
+A search can bring its own, before you put one into the mapping:
+
+```sh
+curl 'localhost:9200/shops/_search?filter_path=hits.hits._id' -H 'Content-Type: application/json' -d '{
+  "derived": {"stars": {"type": "double", "script": "if (doc[\"votes\"].size() > 0) emit(doc[\"rating\"].value * doc[\"votes\"].value)"}},
+  "query": {"range": {"stars": {"gte": 1000}}}
+}'
+```
+
+An `object` emits JSON. A query then reads `client.name` from a field `client`, and `properties` says the types of what is inside.
+
+The script runs for each document that the other clauses of the query leave, so give the query a clause that reads the index. For a `text` field, `prefilter_field` names an
+indexed field with the same words: the script then runs only where that field matches. `search.derived_field.enabled` switches these fields off for all indices,
+`index.query.derived_field.enabled` for one.
+
 ## Choose words and places
 
 A script can decide on the words of a text (36.3.0). *US* and *us* are one word to an analyzer that has `lowercase`. This one leaves
@@ -365,7 +405,10 @@ scripts in searches and aggregations.
 - `BigDecimal`, `java.text` and a few classes of `java.time`, such as `YearMonth`, are not there. A script that names one is refused.
 - Two clients that update one document never conflict. OpenSearch answers a 409 to one of them unless `retry_on_conflict` is set.
 - There is no limit on how many scripts are read in 5 minutes.
+- A `derived` field cannot have a dot in its name. OpenSearch 3.10.1 hangs on one.
+- `fuzzy`, `exists` and `match_phrase_prefix` find the values of a `derived` field. OpenSearch finds nothing.
 
 [ADR 0486](https://github.com/viljami/edgewit/blob/main/docs/adr/0486-scripts-in-painless.md),
-[ADR 0488](https://github.com/viljami/edgewit/blob/main/docs/adr/0488-scripts-in-searches.md) and
-[ADR 0489](https://github.com/viljami/edgewit/blob/main/docs/adr/0489-scripts-in-aggregations.md) list the smaller differences.
+[ADR 0488](https://github.com/viljami/edgewit/blob/main/docs/adr/0488-scripts-in-searches.md),
+[ADR 0489](https://github.com/viljami/edgewit/blob/main/docs/adr/0489-scripts-in-aggregations.md) and
+[ADR 0503](https://github.com/viljami/edgewit/blob/main/docs/adr/0503-fields-that-scripts-give.md) list the smaller differences.

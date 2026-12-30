@@ -27,6 +27,20 @@ pub fn set_allowed(allowed: bool) {
     ALLOWED.store(allowed, Ordering::Relaxed);
 }
 
+/// The node's `search.derived_field.enabled`.
+static DERIVED: AtomicBool = AtomicBool::new(true);
+
+/// Sets this node's `search.derived_field.enabled`.
+pub fn set_derived(allowed: bool) {
+    DERIVED.store(allowed, Ordering::Relaxed);
+}
+
+/// Whether this node runs the scripts of derived fields.
+#[must_use]
+pub fn derived_are_allowed() -> bool {
+    DERIVED.load(Ordering::Relaxed)
+}
+
 /// Whether this node runs expensive queries.
 #[must_use]
 pub fn are_allowed() -> bool {

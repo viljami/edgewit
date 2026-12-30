@@ -110,11 +110,13 @@ pub enum For {
     Search,
     /// The condition of an alerting trigger.
     Trigger,
+    /// Gives the values of a `derived` field.
+    Derived,
 }
 
 impl For {
     /// Every context that scripts run in.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::BucketSelector,
         Self::Values,
         Self::Combine,
@@ -123,6 +125,7 @@ impl For {
         Self::Reduce,
         Self::Token,
         Self::BucketScript,
+        Self::Derived,
         Self::Field,
         Self::Filter,
         Self::Ingest,
@@ -176,6 +179,7 @@ impl For {
             Self::Interval => "interval",
             Self::Search => "search",
             Self::Trigger => "trigger",
+            Self::Derived => "derived_field",
         }
     }
 
@@ -193,7 +197,12 @@ impl For {
     pub fn library(self) -> Library {
         let has_own = matches!(
             self,
-            Self::Ingest | Self::Score | Self::MovingFunction | Self::Token | Self::Trigger
+            Self::Ingest
+                | Self::Score
+                | Self::MovingFunction
+                | Self::Token
+                | Self::Trigger
+                | Self::Derived
         );
         has_own.then(|| self.name())
     }
@@ -223,7 +232,9 @@ impl For {
         let mut variables = vec![map("params")];
         let gives = match self {
             Self::Test | Self::Field | Self::Values | Self::Combine | Self::Reduce => Type::Def,
-            Self::Update | Self::Ingest | Self::Init | Self::Map | Self::Search => Type::Void,
+            Self::Update | Self::Ingest | Self::Init | Self::Map | Self::Search | Self::Derived => {
+                Type::Void
+            }
             Self::Condition
             | Self::Filter
             | Self::BucketSelector

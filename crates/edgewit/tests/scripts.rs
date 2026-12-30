@@ -97,6 +97,7 @@ async fn the_contexts_and_what_a_script_may_use_are_listed() {
         "aggs_reduce",
         "analysis",
         "bucket_aggregation",
+        "derived_field",
         "field",
         "filter",
         "ingest",

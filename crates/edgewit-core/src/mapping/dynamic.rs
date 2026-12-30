@@ -67,6 +67,10 @@ impl Walk<'_> {
         object: &Object,
     ) {
         for (key, value) in object {
+            // The document is refused for what it has in a derived field.
+            if path.is_empty() && self.mappings.derives(key) {
+                continue;
+            }
             self.field(existing, path, dynamic, added, key, value);
         }
     }

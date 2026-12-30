@@ -11,14 +11,15 @@ pub mod store;
 use std::{collections::BTreeMap, sync::Arc};
 
 use edgewit_neural_stats::usage::{self, Usage};
+use edgewit_painless::value::MapKind;
 use serde_json::{Map, Value};
 
 use crate::{
     error::IndexError,
     ingest::{config::Config, java, models::Models},
-    painless::Carried,
+    painless::{self, Carried},
     scripts::Scripts,
-    search::hybrid::Fusion,
+    search::{hybrid::Fusion, template_query},
 };
 
 /// The id of a pipeline that a search has in its body.
@@ -49,6 +50,25 @@ impl State {
             routing,
             ..Self::default()
         }
+    }
+
+    /// What the processors kept, as JSON.
+    fn known(&self) -> Result<BTreeMap<String, Value>, IndexError> {
+        let kept = self.kept.iter();
+        kept.map(|(name, value)| {
+            let value = painless::left(&value.clone().into_value())?;
+            Ok((name.clone(), value))
+        })
+        .collect()
+    }
+
+    /// Keeps `value` under `name`.
+    fn keep(&mut self, name: &str, value: &Value) -> Result<(), IndexError> {
+        let value = painless::value_of(value, MapKind::Linked);
+        let refuse = |class: &str| format!("Edgewit cannot keep a [{class}] of a model");
+        let value = Carried::of(&value, &refuse)?;
+        self.kept.insert(name.to_owned(), value);
+        Ok(())
     }
 }
 
@@ -158,6 +178,9 @@ impl Pipeline {
             }
             state.used.extend(&processor.usage);
             ran.or_else(|failure| processor.failed(failure))?;
+        }
+        if template_query::is_in(body) {
+            template_query::fill(body, &state.known()?)?;
         }
         Ok(None)
     }

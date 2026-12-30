@@ -52,6 +52,43 @@ POST /posts/_search
 The query sees what is refreshed, and may have a lookup itself. It may find 10,000 documents, or 65,536 when `index.max_result_window` of their index allows as many. When it finds more, the search is
 refused with a 400, as a filter that lacks values would hide documents.
 
+## A hundred thousand numbers
+
+A [Roaring bitmap](https://roaringbitmap.org) is a set of whole numbers in a few bytes, and there are libraries for it in most languages. 100,000 numbers below a million take 689 KB as
+JSON and 169 KB as a bitmap in Base64. The products that Ann owns, 17, 23 and 4711, in Python with `pyroaring`:
+
+```python
+base64.b64encode(BitMap([17, 23, 4711]).serialize())  # OjAAAAEAAAAAAAIAEAAAABEAFwBnEg==
+```
+
+`"value_type": "bitmap"` says that this is the one value of the list (since vNEXT). `number` is an `integer` field:
+
+```json
+POST /products/_search
+{"query": {"terms": {"number": ["OjAAAAEAAAAAAAIAEAAAABEAFwBnEg=="], "value_type": "bitmap"}}}
+```
+
+A bitmap can wait in a document too, in a field of type `binary` with `"store": true`:
+
+```bash
+curl -X PUT 'localhost:9200/owned' -H 'content-type: application/json' -d '{
+  "mappings": {"properties": {"products": {"type": "binary", "store": true}}}
+}'
+curl -X PUT 'localhost:9200/owned/_doc/ann' -H 'content-type: application/json' -d '{
+  "products": "OjAAAAEAAAAAAAIAEAAAABEAFwBnEg=="
+}'
+```
+
+```json
+POST /products/_search
+{"query": {"bool": {"must_not": {"terms": {
+  "number": {"index": "owned", "id": "ann", "path": "products", "store": true}, "value_type": "bitmap"
+}}}}}
+```
+
+That finds what she does not own yet. An `integer` field takes a bitmap of 32-bit numbers, a `long` field one of 64-bit numbers (`BitMap64`, `Roaring64NavigableMap.serializePortable`); other
+types take none. One bitmap counts as one of the 65,536 values.
+
 ## Good to know
 
 - Documents are read with the rights of the user who searches.

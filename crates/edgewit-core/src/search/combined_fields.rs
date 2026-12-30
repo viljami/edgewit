@@ -4,6 +4,7 @@
 
 use super::{
     compile::{self, Compiled, Context},
+    derived,
     describe::{describe, java_float},
     full_text::{LongSynonyms, Operator},
     minimum,
@@ -17,7 +18,7 @@ use crate::{
     analysis::Analyzer,
     error::IndexError,
     fields, java_hash,
-    mapping::{FieldType, Mappings},
+    mapping::{FieldType, Mappings, derived::DERIVED},
 };
 
 mod parse;
@@ -114,7 +115,9 @@ fn mapped(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(String, f32)>
     let mut fields = expand(mappings, patterns);
     fields.retain(|(field, _)| {
         let found = fields::lookup(mappings, field);
-        fields::is_metadata(field) || !matches!(found, None | Some(FieldType::Object(_)))
+        derived::is_one(mappings, field)
+            || fields::is_metadata(field)
+            || !matches!(found, None | Some(FieldType::Object(_)))
     });
     fields
 }
@@ -126,6 +129,7 @@ fn analyzer(mappings: &Mappings, fields: &[(String, f32)]) -> Result<Option<Anal
         let found = fields::lookup(mappings, field);
         let kind = match found {
             Some(found) if !fields::is_metadata(field) => mappings.type_name(field, found),
+            None if derived::is_one(mappings, field) => DERIVED,
             _ => field.as_str(),
         };
         match found {

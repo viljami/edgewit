@@ -59,6 +59,9 @@ pub fn plan(
     if !is_text(agg) {
         return Ok(None);
     }
+    if let Some(taken) = &agg.source.derived {
+        return Err(no_analyzer(&taken.path));
+    }
     let analyzer = match fields::lookup(mappings, path) {
         _ if mappings.flat(path).is_some() => return Err(no_analyzer(path)),
         None | Some(FieldType::Object(_)) => return Ok(Some((Typed::Unmapped, None))),

@@ -73,6 +73,27 @@ curl 'localhost:9200/products/_search?search_pipeline=modest&size=500'
 `ctx.request_context` keeps values for the processors after the script. `oversample` puts the `size` of the search there, as `original_size`, and `truncate_hits` cuts the
 answer to it.
 
+## Let the pipeline finish the query
+
+A `template` query has places for what the pipeline keeps in `request_context` (since vNEXT). Here the pipeline knows which season the shop sells, and no application has to:
+
+```sh
+curl -X PUT 'localhost:9200/_search/pipeline/season' -H 'Content-Type: application/json' -d '{
+  "request_processors": [ { "script": {
+    "source": "ctx.request_context.put(\"season\", params.now)", "params": { "now": "winter" }
+  } } ]
+}'
+curl 'localhost:9200/products/_search?search_pipeline=season' -H 'Content-Type: application/json' -d '{
+  "query": { "bool": {
+    "must": { "match": { "name": "jacket" } },
+    "filter": { "template": { "term": { "season": "${season}" } } }
+  } }
+}'
+```
+
+`"${season}"` is a whole text in quotes, and what takes its place can be a number, a list or an object: `{"terms": {"season": "${seasons}"}}` takes a list. [`ml_inference`](../ask-a-model/)
+fills places too, under the names in its `output_map`. A place that nothing fills is a 400. Without a pipeline that keeps values, the text stays as it is.
+
 ## Join the scores of a `hybrid`
 
 A [`hybrid` query](../vector-search/#words-and-meaning-in-one-search) finds hits by words and by meaning. Their scores have

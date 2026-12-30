@@ -46,6 +46,18 @@ pub fn filled(definition: &Value, skips: Skips) -> Value {
     Value::Object(out)
 }
 
+/// The derived field `definition` with its defaults under what it sets.
+#[must_use]
+pub fn of_derived(definition: &Value) -> Value {
+    let mut out = json!({
+        "format": DEFAULT_DATE_FORMAT, "ignore_malformed": false, "prefilter_field": "", "properties": {},
+    });
+    for (name, value) in definition.as_object().into_iter().flatten() {
+        out[name] = value.clone();
+    }
+    out
+}
+
 /// The parameters of the type `kind` with their defaults.
 fn of_type(kind: &str, skips: Skips) -> Option<Map<String, Value>> {
     let boosted = json!({"boost": 1.0});

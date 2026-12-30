@@ -136,6 +136,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-transform` | Index transforms |
 | `crates/edgewit-ml`, `crates/edgewit-encoder` | Connectors to models, and models that run inside Edgewit |
 | `crates/edgewit-expression` | Formulas in scripts |
+| `crates/edgewit-bitmap` | Sets of numbers as Roaring bitmaps |
 | `crates/edgewit-painless` | The script language of OpenSearch |
 | `crates/edgewit-learn` | Algorithms that learn from rows of numbers |
 | `crates/edgewit-agents`, `crates/edgewit-agent-memory` | Agents, and what they remember |

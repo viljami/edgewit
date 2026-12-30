@@ -27,6 +27,7 @@ impl Default for Mappings {
             dynamic: Dynamic::default(),
             dynamic_set: false,
             properties: Properties::new(),
+            derived: super::DerivedFields::new(),
             meta: None,
             options: Options::new(),
             detection: Detection::default(),

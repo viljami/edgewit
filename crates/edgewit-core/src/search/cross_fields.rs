@@ -10,6 +10,7 @@ use tantivy::{Searcher, query::EmptyQuery};
 use super::{
     bm25::Stats,
     compile::{Compiled, Context, access::searched, text},
+    derived,
     dis_max::DisMax,
     full_text::{Match, Operator},
     multi_match::{self, MultiMatch},
@@ -106,6 +107,14 @@ fn groups<'m>(
     let mut groups: Vec<Group<'m>> = Vec::new();
     for (field, weight) in fields.iter().cloned() {
         let analyzer = match fields::lookup(mappings, &field) {
+            // Each is on its own: its words are in no index.
+            None if derived::is_one(mappings, &field) => {
+                groups.push(Group {
+                    analyzer: None,
+                    fields: vec![(field, weight)],
+                });
+                continue;
+            }
             None | Some(FieldType::Object(_)) => continue,
             Some(_) if named.is_some() => named.clone(),
             Some(FieldType::Text(text)) => {
@@ -118,7 +127,12 @@ fn groups<'m>(
         };
         let field = (field, weight);
         let name = analyzer.as_ref().map(|(_, name)| name.as_ref());
-        match groups.iter_mut().find(|group| group.name() == name) {
+        let is_alike = |group: &&mut Group<'_>| {
+            let derived = group.fields.first();
+            let is_derived = derived.is_some_and(|(path, _)| derived::is_one(mappings, path));
+            group.name() == name && !is_derived
+        };
+        match groups.iter_mut().find(is_alike) {
             Some(group) => group.fields.push(field),
             None => groups.push(Group {
                 analyzer,

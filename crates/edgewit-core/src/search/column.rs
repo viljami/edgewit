@@ -7,6 +7,7 @@ use std::{
     sync::Arc,
 };
 
+use edgewit_bitmap::Bitmap;
 use tantivy::{
     DocId, Score, SegmentReader,
     columnar::{Column, DynamicColumn},
@@ -42,6 +43,8 @@ pub enum Test {
     Between(Bound<Num>, Bound<Num>),
     /// A number equal to one of these.
     AnyOf(Vec<Num>),
+    /// A whole number in this set.
+    In(Arc<Bitmap>),
     Bool(bool),
     /// A keyword within the bounds, compared by bytes as OpenSearch compares terms.
     Text(Bound<String>, Bound<String>),
@@ -385,7 +388,9 @@ impl Columns {
     #[must_use]
     pub fn any(&self, doc: DocId, test: &Test) -> bool {
         match test {
-            Test::Between(..) | Test::AnyOf(_) => self.numbers(doc).any(|n| passes(n, test)),
+            Test::Between(..) | Test::AnyOf(_) | Test::In(_) => {
+                self.numbers(doc).any(|n| passes(n, test))
+            }
             Test::Bool(wanted) => self.bools(doc).any(|b| b == *wanted),
             Test::Text(lower, upper) => self.texts(doc).iter().any(|text| {
                 above(text.as_str(), lower.as_ref().map(String::as_str), Ord::cmp)
@@ -425,6 +430,7 @@ fn passes(n: Num, test: &Test) -> bool {
     match test {
         Test::Between(lower, upper) => within(n, lower, upper),
         Test::AnyOf(wanted) => wanted.iter().any(|w| n.compare(*w) == Ordering::Equal),
+        Test::In(wanted) => matches!(n, Num::Int(n) if wanted.contains(n)),
         _ => false,
     }
 }

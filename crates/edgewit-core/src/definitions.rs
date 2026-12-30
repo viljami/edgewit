@@ -140,6 +140,7 @@ fn apply_one(catalog: &Catalog, definition: &Definition) -> Result<Applied, Inde
     let update = MappingUpdate {
         dynamic: mappings.dynamic_set.then_some(mappings.dynamic),
         properties: mappings.properties.clone(),
+        derived: mappings.derived.clone(),
         meta: mappings.meta.clone(),
         options: mappings.options.clone(),
         detection: mappings.detection.clone(),

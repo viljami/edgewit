@@ -5,6 +5,7 @@
 use super::{
     aliased,
     compile::{Context, shard_error},
+    derived,
     nested::candidates,
     query::Query,
     query_string,
@@ -153,5 +154,6 @@ fn own(query: &Query, mappings: &Mappings) -> Option<String> {
 fn is_mapped(mappings: &Mappings, path: &str) -> bool {
     let is_object = |field: &FieldType| matches!(field, FieldType::Object(_));
     fields::is_metadata(path)
+        || derived::is_one(mappings, path)
         || fields::lookup(mappings, path).is_some_and(|field| !is_object(field))
 }

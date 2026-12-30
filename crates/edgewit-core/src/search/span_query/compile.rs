@@ -14,6 +14,7 @@ use crate::{
     search::{
         bm25::spans::Placed,
         compile::{self, Compiled, Context, access::searched, keyword_term, text},
+        derived,
         spans::{self, Part},
         text::{doc_freq, text_term},
         uncreated,
@@ -142,6 +143,9 @@ fn term(ctx: &Context<'_>, path: &str, value: &Value) -> Result<Part<Placed>, In
         return no_term(path);
     }
     match searched(ctx, path)? {
+        None if derived::is_one(ctx.mappings, path) => {
+            Err(derived::query::no_word(ctx, path, value)?)
+        }
         // Not even looked for: the field may be one that the user must not see.
         None | Some(FieldType::Object(_)) => Ok(Part::Any(Vec::new())),
         Some(FieldType::Text(_)) => {

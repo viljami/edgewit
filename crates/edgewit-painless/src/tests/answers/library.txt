@@ -954,3 +954,29 @@ return Stream.concat([1].stream(), [2].stream()).collect(Collectors.toList()) + 
 => [1, 2]0
 return ["a", "bb", "cc"].stream().collect(Collectors.groupingBy(x -> x.length(), Collectors.counting())) + "" + ["a", "bb"].stream().collect(Collectors.partitioningBy(x -> x.length() > 1)) + ["a", "bb"].stream().collect(Collectors.joining(",", "<", ">")) + ["a", "bb"].stream().collect(Collectors.mapping(x -> x.length(), Collectors.toSet())) + ["a"].stream().collect(Collectors.collectingAndThen(Collectors.toList(), x -> x.size()))
 => {1=1, 2=2}{false=[a], true=[bb]}<a,bb>[1, 2]1
+return Base64.getDecoder().decode("AAA=A")
+=> runtime error at 26 in 0..42, illegal_argument_exception: Input byte array has incorrect ending byte at 4
+return Base64.getDecoder().decode("AB=C").length
+=> runtime error at 26 in 0..48, illegal_argument_exception: Input byte array has wrong 4-byte ending unit
+return Base64.getDecoder().decode("AB==").length + " " + Base64.getDecoder().decode("AB").length + " " + Base64.getDecoder().decode("ABC").length + " " + Base64.getDecoder().decode("ABC=").length + " " + Base64.getDecoder().decode("").length
+=> 1 1 2 2 0
+return Base64.getDecoder().decode("AB=")
+=> runtime error at 26 in 0..40, illegal_argument_exception: Input byte array has wrong 4-byte ending unit
+return Base64.getDecoder().decode("ABCDE")
+=> runtime error at 26 in 0..42, illegal_argument_exception: Last unit does not have enough valid bits
+return Base64.getDecoder().decode("ABCDE=")
+=> runtime error at 26 in 0..43, illegal_argument_exception: Last unit does not have enough valid bits
+return Base64.getDecoder().decode("====")
+=> runtime error at 26 in 0..41, illegal_argument_exception: Input byte array has wrong 4-byte ending unit
+return Base64.getDecoder().decode("AB==AB==")
+=> runtime error at 26 in 0..45, illegal_argument_exception: Input byte array has incorrect ending byte at 4
+return Base64.getDecoder().decode("AB CD")
+=> runtime error at 26 in 0..42, illegal_argument_exception: Illegal base64 character 20
+return Base64.getDecoder().decode("ABéD")
+=> runtime error at 26 in 0..41, illegal_argument_exception: Illegal base64 character -17
+return Base64.getDecoder().decode("AB€D")
+=> runtime error at 26 in 0..41, illegal_argument_exception: Illegal base64 character 3f
+return Base64.getUrlDecoder().decode("AB+D")
+=> runtime error at 29 in 0..44, illegal_argument_exception: Illegal base64 character 2b
+return Base64.getDecoder().decode("AB-D")
+=> runtime error at 26 in 0..41, illegal_argument_exception: Illegal base64 character 2d

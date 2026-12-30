@@ -7,7 +7,7 @@ use super::{
     Target,
     collapse::groups::Groups,
     collect::Hit,
-    fetch_fields,
+    derived, fetch_fields,
     highlight::Markers,
     request::{SearchRequest, is_default},
     script_fields::OnHits,
@@ -75,6 +75,7 @@ fn shown_source(
 pub(super) struct Showing<'a> {
     markers: Markers<'a>,
     scripts: OnHits,
+    derived: derived::shown::OnHits,
 }
 
 impl<'a> Showing<'a> {
@@ -82,6 +83,7 @@ impl<'a> Showing<'a> {
         Self {
             markers: Markers::of(request),
             scripts: OnHits::default(),
+            derived: derived::shown::OnHits::default(),
         }
     }
 }
@@ -164,6 +166,9 @@ pub(super) fn render_hit<'a>(
         let metadata = fetch_fields::metadata(&request.docvalue_fields, &of_hit);
         shown.extend(metadata.map_err(on_shard)?);
     }
+    with.derived
+        .show(request, (hit.target, target), hit.address, &mut shown)
+        .map_err(on_shard)?;
     with.scripts
         .add(request, (hit.target, target), hit.address, &mut shown)
         .map_err(on_shard)?;
@@ -174,10 +179,12 @@ pub(super) fn render_hit<'a>(
     if let Some(marker) = with.markers.on(hit.target, meta) {
         let whole = restrict::source(meta, raw_source);
         let source = serde_json::from_slice(&whole).unwrap_or_default();
-        let source = meta.mappings.source.with_stored(source, &meta.mappings);
-        let source = Value::Object(source);
-        let marked = marker.mark((&source, hit.address.doc_id), &mut out);
-        marked.map_err(|err| err.on_shard(&meta.name))?;
+        let mut source = meta.mappings.source.with_stored(source, &meta.mappings);
+        with.derived
+            .mark(request, (hit.target, target), hit.address, &mut source)
+            .map_err(on_shard)?;
+        let marked = marker.mark((&Value::Object(source), hit.address.doc_id), &mut out);
+        marked.map_err(on_shard)?;
     }
     // OpenSearch leaves out the scores that a `collapse` sorts by, too.
     let is_collapsed_score =

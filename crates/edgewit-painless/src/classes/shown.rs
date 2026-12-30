@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{CLASSES, Class, Library, Method, is_in, named, scores};
+use super::{CLASSES, Class, FUNCTIONS, Library, Method, is_in, without_a_class};
 use crate::types::{Num, Type};
 
 /// A class with everything that a script can call on it.
@@ -56,7 +56,7 @@ pub fn shown(library: Library) -> Vec<Shown> {
     });
     let own = CLASSES
         .iter()
-        .filter(|class| is_in(class.within, library) && class.name != scores::FUNCTIONS);
+        .filter(|class| is_in(class.within, library) && !FUNCTIONS.contains(&class.name));
     let own = own.map(|of| class(of, library));
     let mut classes: Vec<Shown> = plain.chain(own).collect();
     classes.sort_by(|one, other| one.name.cmp(&other.name));
@@ -66,9 +66,7 @@ pub fn shown(library: Library) -> Vec<Shown> {
 /// The functions that scripts with `library` call without the name of a class.
 #[must_use]
 pub fn functions(library: Library) -> Vec<Function> {
-    let class = named(scores::FUNCTIONS).map(super::ClassId::get);
-    let class = class.filter(|class| is_in(class.within, library));
-    let Some(class) = class else {
+    let Some(class) = without_a_class(library).map(super::ClassId::get) else {
         return Vec::new();
     };
     let shown = class.statics.values().flatten().map(|method| {
@@ -86,6 +84,9 @@ pub fn functions(library: Library) -> Vec<Function> {
         .contains(&method.name)
         {
             let script = "org.opensearch.script.ScoreScript";
+            member.takes.insert(0, script.to_owned());
+        } else if method.name == "emit" {
+            let script = "org.opensearch.script.DerivedFieldScript";
             member.takes.insert(0, script.to_owned());
         }
         Function {
@@ -105,6 +106,8 @@ fn kept(method: &Method) -> Option<(String, usize)> {
     let upper = name[..1].to_uppercase() + &name[1..];
     Some(match name {
         "saturation" | "sigmoid" => return None,
+        "emit" if method.takes.len() == 1 => ("EmitSingle".to_owned(), 1),
+        "emit" => ("GeoPoint".to_owned(), 1),
         "randomScore" if method.takes.len() == 1 => (upper + "Doc", 2),
         "randomScore" => (upper + "Field", 3),
         _ if name.starts_with("decay") => (upper, 4),

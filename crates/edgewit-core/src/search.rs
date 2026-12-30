@@ -19,6 +19,7 @@ pub mod compile;
 pub mod constant_score;
 mod covering;
 pub mod cross_fields;
+pub mod derived;
 pub mod describe;
 pub mod dis_max;
 pub mod distance_feature;
@@ -39,6 +40,7 @@ pub mod heap;
 pub mod highlight;
 pub mod hit_count;
 pub mod hybrid;
+pub mod in_bitmap;
 pub mod intervals;
 pub mod knn;
 pub mod limits;
@@ -97,6 +99,7 @@ pub mod spans;
 pub mod stacked;
 pub mod statistics;
 pub mod suggest;
+pub mod template_query;
 pub mod term_pattern;
 pub mod terms_lookup;
 pub mod text;
@@ -195,6 +198,7 @@ pub fn now() -> i64 {
 /// OpenSearch's `search_phase_execution_exception` wrapping a shard's failure: a value a field cannot hold, an
 /// unmapped sort field, a result window over 10 000, or a `search_after` that does not fit the sort.
 pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
+    let targets = &*derived::given_to(targets, request)?;
     let (result, timed_out) = stop::within(request.timeout, || {
         pinned::holding(targets, || {
             let found = search_pinned(targets, request)?;

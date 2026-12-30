@@ -44,6 +44,9 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         return compile(&query, ctx);
     }
     super::expensive::check(ctx, query)?;
+    if let Some(query) = super::derived::query::compile(ctx, query)? {
+        return Ok(query);
+    }
     super::unmapped::check_query(ctx, query)?;
     super::unreadable::query(ctx, query)?;
     match ctx.profile {
@@ -70,6 +73,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
             values,
             boost,
         } => terms(ctx, field, values, *boost)?,
+        Query::InBitmap(query) => super::in_bitmap::compile(ctx, query)?,
         Query::TermsSet(query) => super::covering::compile(ctx, query)?,
         Query::Range(range) => self::range(ctx, range)?,
         Query::Exists { field, boost } => exists::query(ctx, field, *boost)?,
@@ -170,7 +174,7 @@ fn constant(query: Compiled, score: f32) -> Compiled {
     Box::new(ConstScoreQuery::new(query, score))
 }
 
-fn column(path: &str, test: Test, boost: f32) -> Compiled {
+pub(super) fn column(path: &str, test: Test, boost: f32) -> Compiled {
     constant(
         Box::new(ColumnQuery {
             root: FIELDS,
@@ -201,7 +205,12 @@ pub fn number_term<T: FastValue>(ctx: &Context<'_>, path: &str, n: T) -> Term {
 
 /// Documents with a number equal to one of `wanted`: through the postings of their terms when all are whole numbers,
 /// which a conjunction can lead with and skip through; otherwise by testing the column.
-fn numbers_equal(ctx: &Context<'_>, path: &str, wanted: Vec<Num>, boost: f32) -> Compiled {
+pub(super) fn numbers_equal(
+    ctx: &Context<'_>,
+    path: &str,
+    wanted: Vec<Num>,
+    boost: f32,
+) -> Compiled {
     let whole: Option<Vec<Term>> = wanted
         .iter()
         .map(|n| match n {
@@ -398,7 +407,7 @@ fn not_an_ip(ctx: &Context<'_>, value: &Value) -> IndexError {
     )
 }
 
-fn terms(
+pub(super) fn terms(
     ctx: &Context<'_>,
     path: &str,
     values: &[Value],

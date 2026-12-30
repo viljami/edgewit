@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::{
     catalog::{IndexMeta, glob_matches},
     fields,
-    mapping::{FieldType, Mappings},
+    mapping::{FieldType, Mappings, derived::DERIVED},
 };
 
 /// The metadata fields every OpenSearch index has, with whether each is searchable and aggregatable, and the type
@@ -166,6 +166,21 @@ fn index_caps(meta: &IndexMeta, patterns: &[&str]) -> Vec<(String, Caps)> {
             )
         })
         .collect();
+    let aliases = meta.mappings.aliases().into_iter();
+    let of_derived = aliases.filter(|(_, target)| meta.mappings.derived.contains_key(*target));
+    let derived = meta.mappings.derived.keys().cloned();
+    let derived = derived.chain(of_derived.map(|(name, _)| name));
+    for name in derived.filter(|name| matches(name)) {
+        out.insert(
+            name,
+            Caps {
+                family: DERIVED,
+                searchable: false,
+                aggregatable: true,
+                meta: Map::new(),
+            },
+        );
+    }
     // The paths inside a `flat_object` are in no mapping: only their names ask for them.
     let inside = patterns
         .iter()

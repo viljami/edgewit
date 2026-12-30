@@ -11,6 +11,7 @@ pub(super) fn always(query: &Query) -> bool {
         | Query::Exists { boost, .. }
         | Query::Ids { boost, .. }
         | Query::ConstantScore { boost, .. } => *boost > 0.0,
+        Query::InBitmap(query) => query.boost > 0.0,
         Query::Match(query) => query.boost > 0.0,
         Query::MatchPhrase(query) => query.boost > 0.0,
         Query::Bool(query) => {

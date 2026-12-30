@@ -282,6 +282,7 @@ pub(super) fn expand(mappings: &Mappings, patterns: &[(String, f32)]) -> Vec<(St
             leaves
                 .iter()
                 .chain(metadata.iter().filter(|_| pattern != "*"))
+                .chain(mappings.derived.keys())
                 .map(String::as_str)
                 .filter(|leaf| glob(pattern, leaf))
                 .collect()
