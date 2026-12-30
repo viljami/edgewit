@@ -1,0 +1,48 @@
+---
+source: crates/edgewit-e2e/tests/compat/alert_conditions.rs
+expression: "told.join(\"\\n\")"
+---
+{"buckets_path":{"v":"_count"},"parent_bucket_path":"hosts","script":{"source":"params.v > 1"}}
+  [0] null
+{"buckets_path":{"v":"load"},"parent_bucket_path":"hosts","script":{"source":"params.v > 5"}}
+  [0,2] null
+{"buckets_path":{"v":"all.max"},"parent_bucket_path":"hosts","script":{"source":"params.v > 4"}}
+  [0,2] null
+{"buckets_path":{"v":"free"},"parent_bucket_path":"hosts","script":{"source":"params.v == null"}}
+  [] null
+{"buckets_path":{"v":"free"},"parent_bucket_path":"hosts","script":{"source":"Double.isNaN(params.v)"}}
+  [1,2] null
+{"buckets_path":{"v":"free"},"gap_policy":"insert_zeros","parent_bucket_path":"hosts","script":{"source":"params.v == 0"}}
+  [1,2] null
+{"buckets_path":{"v":"zz"},"parent_bucket_path":"hosts","script":{"source":"params.v == null"}}
+  [0,1,2] null
+{"buckets_path":{"v":"_count"},"parent_bucket_path":"hosts","script":{"params":{"most":1,"v":0},"source":"params.v > params.most"}}
+  [0] null
+{"buckets_path":"_count","parent_bucket_path":"hosts","script":"params._value > 1"}
+  [0] null
+{"buckets_path":["_count","load"],"parent_bucket_path":"hosts","script":"params._value0 == 1 && params._value1 > 5"}
+  [2] null
+{"buckets_path":{},"parent_bucket_path":"hosts","script":"true"}
+  [0,1,2] null
+{"buckets_path":{"v":"_count"},"parent_bucket_path":"hosts","script":{"source":"def all = [1, 2]; return all.stream().anyMatch(x -> x == params.v)"}}
+  [0,1,2] null
+{"buckets_path":{"v":"_count"},"parent_bucket_path":"hosts","script":{"source":"params.v = 5; return true"}}
+  [0,1,2] null
+{"buckets_path":{"v":"_count"},"filter":{"include":["a"]},"parent_bucket_path":"hosts","script":{"source":"true"}}
+  [0] null
+{"buckets_path":{"v":"_count"},"filter":{"exclude":["a"]},"parent_bucket_path":"hosts","script":{"source":"true"}}
+  [1,2] null
+{"buckets_path":{"v":"_count"},"filter":{"exclude":"b","include":"[ab]"},"parent_bucket_path":"hosts","script":{"source":"true"}}
+  [0] null
+{"buckets_path":{"v":"_count"},"filter":{"include":{"num_partitions":2,"partition":0}},"parent_bucket_path":"hosts","script":{"source":"true"}}
+  [] null
+{"buckets_path":{"v":"_count"},"composite_agg_filter":{"h":{"include":["a"]}},"parent_bucket_path":"pairs","script":{"source":"true"}}
+  [] null
+{"buckets_path":{"v":"_count"},"composite_agg_filter":{"h":{"include":["a"]},"l":{"include":[1]}},"parent_bucket_path":"pairs","script":{"source":"true"}}
+  [0] null
+{"buckets_path":{"v":"_count"},"composite_agg_filter":{"h":{"include":["a"]},"l":{"exclude":[1]}},"parent_bucket_path":"pairs","script":{"source":"true"}}
+  [1] null
+{"buckets_path":{"v":"_count"},"composite_agg_filter":{"h":{"include":"a|b"},"l":{"exclude":"1"}},"parent_bucket_path":"pairs","script":{"source":"true"}}
+  [0,1,2] null
+{"buckets_path":{"v":"_count"},"composite_agg_filter":{},"parent_bucket_path":"pairs","script":{"source":"true"}}
+  [] null

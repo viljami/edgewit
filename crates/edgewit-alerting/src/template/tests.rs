@@ -79,3 +79,18 @@ fn sections_in_sections_come_to_an_end() {
             .is_err()
     );
 }
+
+#[test]
+fn a_template_names_its_params_but_not_over_ctx() {
+    let script = json!({
+        "source": "{{who}}: {{ctx.n}}",
+        "lang": MUSTACHE,
+        "params": {"who": "ops", "ctx": {"n": 1}},
+    });
+    let node = edgewit_core::painless::node(&script.to_string()).unwrap();
+    let definition = edgewit_core::painless::read(&node).ok().unwrap();
+    let template = Template::of(&definition).unwrap();
+    let text = template.render(&json!({"ctx": {"n": 12}}), LONGEST);
+    assert_eq!(text, Ok("ops: 12".to_owned()));
+    assert_eq!(template.script(), script);
+}

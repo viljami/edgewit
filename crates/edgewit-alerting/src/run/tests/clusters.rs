@@ -46,6 +46,7 @@ fn named(names: &[&str]) -> Vec<String> {
 fn each_cluster_is_asked_about_alone(#[case] condition: &str, #[case] fired: &[&str]) {
     let monitor = over_clusters(NAMES, condition);
     let found = Found {
+        scripts: Scripts::default(),
         cluster: Some(LOCAL),
         ..found(&monitor, Ok(answers()))
     };
@@ -66,6 +67,7 @@ fn each_cluster_is_asked_about_alone(#[case] condition: &str, #[case] fired: &[&
 fn no_cluster_no_alert() {
     let monitor = over_clusters(NAMES, "ctx.results[0].size() > 1");
     let found = Found {
+        scripts: Scripts::default(),
         cluster: Some(LOCAL),
         ..found(&monitor, Ok(answers()))
     };
@@ -85,6 +87,7 @@ fn the_own_cluster_has_its_name(
 ) {
     let monitor = over_clusters(clusters, "return true");
     let found = Found {
+        scripts: Scripts::default(),
         cluster: Some(LOCAL),
         ..found(&monitor, Ok(answer))
     };
@@ -110,6 +113,7 @@ fn while_others_are_off_nobody_names_a_cluster() {
 fn a_cluster_without_an_answer_makes_an_alert_but_no_message() {
     let monitor = over_clusters(NAMES, "return true");
     let found = Found {
+        scripts: Scripts::default(),
         cluster: Some(LOCAL),
         ..found(&monitor, Err("no such remote cluster: [west]".into()))
     };
@@ -125,14 +129,12 @@ fn a_cluster_without_an_answer_makes_an_alert_but_no_message() {
 fn a_condition_that_fails_in_one_cluster_fails_the_trigger() {
     let monitor = over_clusters(NAMES, "ctx.results[0].west.count > 1");
     let found = Found {
+        scripts: Scripts::default(),
         cluster: Some(LOCAL),
         ..found(&monitor, Ok(answers()))
     };
     let (shown, clusters, _) = judged(&found);
-    assert_eq!(
-        shown["error"],
-        json!("ctx.results[0].west.count > 1\na value in the script is null")
-    );
+    assert_eq!(shown["error"], json!("runtime error"));
     assert_eq!(shown["cluster_results"], json!([]));
     assert_eq!(clusters, Some(Vec::new()));
 }
@@ -141,6 +143,7 @@ fn a_condition_that_fails_in_one_cluster_fails_the_trigger() {
 fn an_alert_that_goes_on_has_the_clusters_of_now() {
     let monitor = over_clusters(NAMES, "ctx.results[0].containsKey('west')");
     let found = Found {
+        scripts: Scripts::default(),
         cluster: Some(LOCAL),
         ..found(&monitor, Ok(answers()))
     };
@@ -151,6 +154,7 @@ fn an_alert_that_goes_on_has_the_clusters_of_now() {
 
     let monitor = over_clusters(NAMES, "return false");
     let found = Found {
+        scripts: Scripts::default(),
         monitor: &monitor,
         ..found
     };

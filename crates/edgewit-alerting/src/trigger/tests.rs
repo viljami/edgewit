@@ -48,6 +48,19 @@ fn a_trigger_is_shown_as_it_was_given(#[case] value: Value) {
     assert_eq!(parse(&value).unwrap().render(), value);
 }
 
+#[rstest]
+#[case::params(json!({"source": "ctx.results.size() > params.most", "lang": "painless", "params": {"most": 1.5}}))]
+#[case::beyond_reading(json!({"source": "foo bar(", "lang": "painless"}))]
+#[case::object(
+    json!({"source": {"a": 1}, "lang": "painless", "options": {"content_type": "application/json; charset=UTF-8"}})
+)]
+fn the_script_of_a_condition_is_kept_as_it_is(#[case] script: Value) {
+    let mut value = over_results();
+    value["condition"]["script"] = script;
+    let value = json!({"query_level_trigger": value});
+    assert_eq!(parse(&value).unwrap().render(), value);
+}
+
 #[test]
 fn a_trigger_without_its_kind_looks_at_results() {
     let expected = json!({"query_level_trigger": over_results()});
@@ -80,14 +93,18 @@ fn a_trigger_gets_the_ids_and_severity_it_does_not_have() {
     json!({"name": "x", "condition": {"script": {"source": "1", "lang": "mustache"}}}),
     "Invalid script language. Allowed languages are [painless]"
 )]
-#[case::params(
-    json!({"name": "x", "condition": {"script": {"source": "true", "params": {"a": 1}}}}),
-    "[params] of a script is not supported by Edgewit"
+#[case::stored(
+    json!({"name": "x", "condition": {"script": {"id": "many"}}}),
+    "Invalid script language. Allowed languages are [painless]"
 )]
-#[case::beyond_the_subset(
-    json!({"name": "x", "condition": {"script": {"source": "foo bar("}}}),
-    "The condition [foo bar(] of the trigger [x] is not supported by Edgewit: it may use ctx.results and the rest of \
-     ctx, numbers, texts, variables, arithmetic, comparisons, && || ! ?:, if, return and Math functions"
+#[case::text(json!({"name": "x", "condition": {"script": "true"}}), "[script] must be an object")]
+#[case::field(
+    json!({"name": "x", "condition": {"script": {"source": "true", "zz": 1}}}),
+    "[1:18] [script] unknown field [zz]"
+)]
+#[case::options(
+    json!({"name": "x", "condition": {"script": {"source": "true", "options": {"a": "b"}}}}),
+    "illegal compiler options [{a=b}] specified"
 )]
 fn a_trigger_that_cannot_be_used_is_refused(#[case] value: Value, #[case] reason: &str) {
     assert_eq!(parse(&value), Err(Refusal::bad(reason)));

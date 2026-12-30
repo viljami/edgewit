@@ -1,0 +1,40 @@
+---
+source: crates/edgewit-e2e/tests/compat/alert_conditions.rs
+expression: "told.join(\"\\n\")"
+---
+{"lang":"painless","source":"return ctx.results[0].hits.total.value > 3"}
+  true no error
+{"lang":"painless","source":"ctx.results[0].hits.hits[0]._source.load == 2"}
+  false no error
+{"lang":"painless","source":"ctx.results.size() == 1 && ctx.results[0].hits.hits.length == 2"}
+  true no error
+{"lang":"painless","source":"ctx.results[0].aggregations.hosts.buckets[0].load.value > 5"}
+  true no error
+{"lang":"painless","source":"ctx.results[0].aggregations.hosts.buckets.stream().anyMatch(b -> b.load.value > 8)"}
+  true no error
+{"lang":"painless","source":"int n = 0; for (b in ctx.results[0].aggregations.hosts.buckets) { n += b.doc_count } n == 4"}
+  true no error
+{"lang":"painless","source":"boolean high(def b) { b.load.value > 8 } high(ctx.results[0].aggregations.hosts.buckets[2])"}
+  true no error
+{"lang":"painless","source":"ctx.results[0].put('a', 1) == null && ctx.results[0].a == 1"}
+  true no error
+{"lang":"painless","source":"ctx.monitor.name == 'conditions' && ctx.monitor.id == '' && ctx.monitor.version == 1"}
+  true no error
+{"lang":"painless","source":"ctx.monitor.enabled"}
+  false no error
+{"lang":"painless","source":"ctx.trigger.id == 't1' && ctx.trigger.getName() == 'many' && ctx.trigger.severity == '2'"}
+  true no error
+{"lang":"painless","source":"ctx.trigger.actions.isEmpty()"}
+  true no error
+{"lang":"painless","source":"ctx.alert == null && ctx.error == null"}
+  true no error
+{"lang":"painless","source":"ctx.periodEnd.toEpochMilli() - ctx.periodStart.toEpochMilli() == 60000"}
+  true no error
+{"lang":"painless","source":"ctx.periodStart.isBefore(ctx.periodEnd)"}
+  true no error
+{"lang":"painless","source":"ctx instanceof Map"}
+  false no error
+{"lang":"painless","source":"params.isEmpty() && params.zz == null"}
+  true no error
+{"lang":"painless","params":{"most":3.5},"source":"ctx.results[0].hits.total.value > params.most"}
+  true no error

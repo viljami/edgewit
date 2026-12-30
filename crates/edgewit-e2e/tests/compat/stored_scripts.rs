@@ -147,19 +147,42 @@ async fn a_script_has_a_longest_size() {
 }
 
 /// What Painless is for besides the aggregations over buckets.
-const SCRIPTED: [&str; 12] = [
+const SCRIPTED: [&str; 23] = [
+    "aggs",
+    "aggs_combine",
+    "aggs_init",
+    "aggs_map",
+    "aggs_reduce",
+    "analysis",
     "field",
     "filter",
     "ingest",
+    "interval",
     "moving-function",
     "number_sort",
     "painless_test",
     "processor_conditional",
     "score",
+    "script_heuristic",
+    "search",
+    "similarity",
+    "similarity_weight",
     "string_sort",
     "terms_set",
     "trigger",
     "update",
+];
+
+/// What scripts in the language `expression` are for.
+const FORMULAS: [&str; 8] = [
+    "aggregation_selector",
+    "aggs",
+    "bucket_aggregation",
+    "field",
+    "filter",
+    "number_sort",
+    "score",
+    "terms_set",
 ];
 
 /// Edgewit lists fewer languages and contexts than OpenSearch, but shows each as OpenSearch does.
@@ -177,7 +200,7 @@ async fn languages_and_contexts_are_shown_as_opensearch_shows_them() {
     assert_eq!(contexts_of("mustache"), [json!("template")]);
     let shared = ["aggregation_selector", "bucket_aggregation"];
     for (language, contexts) in [
-        ("expression", shared.as_slice()),
+        ("expression", FORMULAS.as_slice()),
         ("painless", &[&shared[..], &SCRIPTED].concat()),
     ] {
         let listed = contexts_of(language);
@@ -222,4 +245,22 @@ async fn languages_and_contexts_are_shown_as_opensearch_shows_them() {
             )
         );
     }
+}
+
+/// The error counts what OpenSearch's class for the context is called with.
+#[tokio::test]
+async fn a_script_without_statements_is_refused_in_every_context() {
+    let id = unique_name("empty-script");
+    let mut told = Vec::new();
+    for context in SCRIPTED {
+        let body = r#"{"script": {"lang": "painless", "source": " "}}"#;
+        let (status, answer) = call("PUT", &format!("/_scripts/{id}/{context}"), Some(body)).await;
+        assert_eq!(status, 400, "{context}: {answer}");
+        let mut cause = &answer["error"];
+        while cause["caused_by"].is_object() {
+            cause = &cause["caused_by"];
+        }
+        told.push(format!("{context}: {}", cause["reason"]));
+    }
+    insta::assert_snapshot!("scripts_without_statements", told.join("\n"));
 }

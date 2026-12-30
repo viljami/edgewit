@@ -112,6 +112,7 @@ async fn the_contexts_and_what_a_script_may_use_are_listed() {
         "similarity_weight",
         "string_sort",
         "terms_set",
+        "trigger",
         "update",
     ];
     assert_eq!(all, json!({ "contexts": contexts }));

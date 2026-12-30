@@ -3,6 +3,123 @@ source: crates/edgewit-e2e/tests/compat/stored_scripts.rs
 expression: scripted
 ---
 {
+  "aggs": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "java.lang.Object"
+    },
+    {
+      "name": "getDoc",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "get_score",
+      "params": [],
+      "return_type": "java.lang.Number"
+    },
+    {
+      "name": "get_value",
+      "params": [],
+      "return_type": "java.lang.Object"
+    }
+  ],
+  "aggs_combine": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "java.lang.Object"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getState",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "aggs_init": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "void"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getState",
+      "params": [],
+      "return_type": "java.lang.Object"
+    }
+  ],
+  "aggs_map": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "void"
+    },
+    {
+      "name": "getDoc",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getState",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "get_score",
+      "params": [],
+      "return_type": "double"
+    }
+  ],
+  "aggs_reduce": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "java.lang.Object"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getStates",
+      "params": [],
+      "return_type": "java.util.List"
+    }
+  ],
+  "analysis": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "token",
+          "type": "org.opensearch.analysis.common.AnalysisPredicateScript$Token"
+        }
+      ],
+      "return_type": "boolean"
+    }
+  ],
   "field": [
     {
       "name": "execute",
@@ -52,6 +169,18 @@ expression: scripted
       "name": "getParams",
       "params": [],
       "return_type": "java.util.Map"
+    }
+  ],
+  "interval": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "interval",
+          "type": "org.opensearch.index.query.IntervalFilterScript$Interval"
+        }
+      ],
+      "return_type": "boolean"
     }
   ],
   "moving-function": [
@@ -145,6 +274,83 @@ expression: scripted
     {
       "name": "get_score",
       "params": [],
+      "return_type": "double"
+    }
+  ],
+  "script_heuristic": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "params",
+          "type": "java.util.Map"
+        }
+      ],
+      "return_type": "double"
+    }
+  ],
+  "search": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "ctx",
+          "type": "java.util.Map"
+        }
+      ],
+      "return_type": "void"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "similarity": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "weight",
+          "type": "double"
+        },
+        {
+          "name": "query",
+          "type": "org.opensearch.index.similarity.ScriptedSimilarity$Query"
+        },
+        {
+          "name": "field",
+          "type": "org.opensearch.index.similarity.ScriptedSimilarity$Field"
+        },
+        {
+          "name": "term",
+          "type": "org.opensearch.index.similarity.ScriptedSimilarity$Term"
+        },
+        {
+          "name": "doc",
+          "type": "org.opensearch.index.similarity.ScriptedSimilarity$Doc"
+        }
+      ],
+      "return_type": "double"
+    }
+  ],
+  "similarity_weight": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "query",
+          "type": "org.opensearch.index.similarity.ScriptedSimilarity$Query"
+        },
+        {
+          "name": "field",
+          "type": "org.opensearch.index.similarity.ScriptedSimilarity$Field"
+        },
+        {
+          "name": "term",
+          "type": "org.opensearch.index.similarity.ScriptedSimilarity$Term"
+        }
+      ],
       "return_type": "double"
     }
   ],

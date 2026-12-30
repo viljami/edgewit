@@ -63,11 +63,28 @@ fn a_template_that_parses_is_one_for_searches() {
 }
 
 #[test]
+fn a_formula_is_read_for_the_uses_that_it_has() {
+    let formula = |source: &str| parsed(&json!({"lang": "expression", "source": source})).unwrap();
+    assert_eq!(formula("abs(a)").check("s", "score"), Ok(()));
+    let cause = |source: &str, context: &str| {
+        let error = formula(source).check("s", context).unwrap_err();
+        let detail = error.detail.as_ref().unwrap();
+        detail.caused_by.as_ref().map(|cause| cause.reason.clone())
+    };
+    assert_eq!(
+        cause("1 +", "score").as_deref(),
+        Some("unexpected end of expression")
+    );
+    let why = "expression engine does not know how to handle script context [update]";
+    assert_eq!(cause("1", "update").as_deref(), Some(why));
+}
+
+#[test]
 fn a_script_that_edgewit_does_not_run_is_refused() {
-    let error = parsed(&json!({"lang": "expression", "source": "1"})).unwrap_err();
+    let error = parsed(&json!({"lang": "knn", "source": "1"})).unwrap_err();
     assert_eq!(
         error.reason,
-        "unable to put stored script with unsupported lang [expression]"
+        "unable to put stored script with unsupported lang [knn]"
     );
 }
 

@@ -1,0 +1,14 @@
+---
+source: crates/edgewit-e2e/tests/compat/alert_conditions.rs
+expression: "told.join(\"\\n\")"
+---
+{"id":"nope"}
+  400 Bad Request {"caused_by":{"reason":"java.lang.IllegalArgumentException: Invalid script language. Allowed languages are [painless]","type":"exception"},"reason":"Invalid script language. Allowed languages are [painless]","root_cause":[{"reason":"Invalid script language. Allowed languages are [painless]","type":"alerting_exception"}],"type":"alerting_exception"}
+{"lang":"expression","source":"1 > 0"}
+  400 Bad Request {"caused_by":{"reason":"java.lang.IllegalArgumentException: Invalid script language. Allowed languages are [painless]","type":"exception"},"reason":"Invalid script language. Allowed languages are [painless]","root_cause":[{"reason":"Invalid script language. Allowed languages are [painless]","type":"alerting_exception"}],"type":"alerting_exception"}
+{"id":"nope","lang":"painless"}
+  400 Bad Request {"caused_by":{"reason":"java.lang.IllegalArgumentException: illegally specified <lang> for a stored script","type":"exception"},"reason":"illegally specified <lang> for a stored script","root_cause":[{"reason":"illegally specified <lang> for a stored script","type":"alerting_exception"}],"type":"alerting_exception"}
+{"lang":"painless"}
+  400 Bad Request {"caused_by":{"reason":"java.lang.IllegalArgumentException: must specify either [source] for an inline script or [id] for a stored script","type":"exception"},"reason":"must specify either [source] for an inline script or [id] for a stored script","root_cause":[{"reason":"must specify either [source] for an inline script or [id] for a stored script","type":"alerting_exception"}],"type":"alerting_exception"}
+{"options":{"a":"b"},"source":"1 > 0"}
+  400 Bad Request {"caused_by":{"reason":"java.lang.IllegalArgumentException: illegal compiler options [{a=b}] specified","type":"exception"},"reason":"illegal compiler options [{a=b}] specified","root_cause":[{"reason":"illegal compiler options [{a=b}] specified","type":"alerting_exception"}],"type":"alerting_exception"}

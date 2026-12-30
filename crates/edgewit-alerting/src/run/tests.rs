@@ -53,6 +53,7 @@ fn over_buckets(condition: &str, action: &Value) -> Monitor {
 
 fn found(monitor: &Monitor, result: Result<Value, String>) -> Found<'_> {
     Found {
+        scripts: Scripts::default(),
         monitor,
         id: "m1",
         version: 4,
@@ -137,6 +138,18 @@ fn an_alert_lives_as_long_as_its_condition_holds(
     );
 }
 
+#[rstest]
+#[case::nobody(State::Active, false)]
+#[case::somebody(State::Acknowledged, true)]
+fn a_condition_knows_whether_somebody_works_on_the_alert(
+    #[case] state: State,
+    #[case] known: bool,
+) {
+    let monitor = over_results("ctx.alert.alert.acknowledged", &action("", &json!({})));
+    let outcome = judge(&found(&monitor, Ok(hits(1))), &[open(state, None)]);
+    assert_eq!((outcome.fired, outcome.error), (known, None));
+}
+
 #[test]
 fn alerts_of_other_triggers_and_those_that_are_over_stay_out() {
     let monitor = over_results(MANY, &action("m", &json!({})));
@@ -187,7 +200,7 @@ fn a_message_without_a_subject_has_the_title_of_opensearch(#[case] more: Value) 
 #[case::condition_that_cannot_tell(
     "ctx.results[0].zz > 1",
     Ok(hits(2)),
-    "Failed evaluating trigger:\nctx.results[0].zz > 1\na value in the script is null",
+    "Failed evaluating trigger:\nruntime error",
     1
 )]
 #[case::no_results_and_nothing_fires(

@@ -10,6 +10,7 @@ use crate::{
     classes::{
         Library,
         facts::{LOGGING, SUPPLIER},
+        watched::{ACTION, ALERT, ALERT_CONTEXT, CTX, MONITOR, TRIGGER},
     },
     run::Limits,
     types::Type,
@@ -64,4 +65,72 @@ fn a_log_knows_whether_a_script_asked_for_it(#[case] script: &str, #[case] marks
 fn a_search_without_a_log_gives_none() {
     let log = facts(LOGGING, vec![Value::Null]);
     assert_eq!(told(None, LOGGING, log, "of.get()"), "null");
+}
+
+/// What the condition of a trigger gets: the monitor "m" and its trigger "t".
+fn watched() -> Value {
+    let texts = |all: &[&str]| {
+        all.iter()
+            .map(|text| Value::text(*text))
+            .collect::<Vec<_>>()
+    };
+    let monitor = [
+        texts(&["m-id"]),
+        vec![Value::Long(7)],
+        texts(&["m"]),
+        vec![Value::Bool(true)],
+    ];
+    let actions = Value::list(vec![facts(ACTION, Vec::new())]);
+    let trigger = [texts(&["t-id", "t", "1"]), vec![actions]];
+    let alert = vec![Value::text("a-id"), Value::Long(3), Value::Bool(false)];
+    let of = vec![
+        facts(MONITOR, monitor.concat()),
+        facts(TRIGGER, trigger.concat()),
+        Value::list(texts(&["found"])),
+        Value::text("start"),
+        Value::text("end"),
+        facts(ALERT_CONTEXT, vec![facts(ALERT, alert)]),
+        Value::text("wrong"),
+    ];
+    facts(CTX, of)
+}
+
+#[rstest]
+#[case::monitor(
+    "def m = of.monitor; [m.id, m.version, m.name, m.enabled]",
+    "[m-id, 7, m, true]"
+)]
+#[case::getters("of.getMonitor().getId() + of.getTrigger().getName()", "m-idt")]
+#[case::trigger(
+    "Trigger t = of.trigger; [t.id, t.name, t.severity, t.actions.size()]",
+    "[t-id, t, 1, 1]"
+)]
+#[case::results("of.results[0]", "found")]
+#[case::period("def c = of; c.periodStart + c.periodEnd", "startend")]
+#[case::alert(
+    "def a = of.alert.alert; [a.id, a.version, a.acknowledged]",
+    "[a-id, 3, false]"
+)]
+#[case::error("def c = of; c.error", "wrong")]
+#[case::unknown(
+    "of.foo",
+    "field [org.opensearch.alerting.script.QueryLevelTriggerExecutionContext, foo] not found"
+)]
+#[case::unchanged(
+    "of.monitor.name = 'x'",
+    "Illegal shortcut on field [name] for type [org.opensearch.commons.alerting.model.Monitor]."
+)]
+fn a_condition_reads_its_monitor(#[case] script: &str, #[case] expected: &str) {
+    assert_eq!(told(Some("trigger"), CTX, watched(), script), expected);
+}
+
+#[test]
+fn only_conditions_have_monitors() {
+    let script = "org.opensearch.commons.alerting.model.Monitor m = null; m";
+    let other = told(Some("ingest"), CTX, watched(), script);
+    assert_eq!(
+        other,
+        "invalid declaration: cannot resolve type [org.opensearch.commons.alerting.model.Monitor]"
+    );
+    assert_eq!(told(Some("trigger"), CTX, watched(), script), "null");
 }
