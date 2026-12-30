@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 34.1.0
 ---
 
 [Learn from rows of numbers](../../guides/learn-from-rows/): k-means puts documents in groups, regressions foretell a number or

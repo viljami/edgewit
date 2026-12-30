@@ -282,15 +282,15 @@
 
 | `_field_caps` with an `index_filter` | each shard's dates are compared with a `range` | the dates of the whole index are (22.11.0) |
 
-| Regressions whose weights grow beyond all numbers | the model answers `NaN` | a 400 that names `learning_rate` (vNEXT) |
+| Regressions whose weights grow beyond all numbers | the model answers `NaN` | a 400 that names `learning_rate` (34.1.0) |
 
-| [k-means](../../guides/learn-from-rows/) | begins anywhere: the numbers of the groups, and sometimes the groups, change from one request to the next | begins the same way each time and counts groups by their first row, so the same rows get the same answer (vNEXT) |
+| [k-means](../../guides/learn-from-rows/) | begins anywhere: the numbers of the groups, and sometimes the groups, change from one request to the next | begins the same way each time and counts groups by their first row, so the same rows get the same answer (34.1.0) |
 
-| [Forests on rows](../../guides/learn-from-rows/#what-differs-from-opensearch) | begin at random; `fit_rcf` counts the time between rows | give the same rows the same scores; `fit_rcf` counts the order of the rows only (vNEXT) |
+| [Forests on rows](../../guides/learn-from-rows/#what-differs-from-opensearch) | begin at random; `fit_rcf` counts the time between rows | give the same rows the same scores; `fit_rcf` counts the order of the rows only (34.1.0) |
 
-| [`anomaly_localization`](../../guides/learn-from-rows/#find-the-groups-behind-a-change) | estimates the groups of the first stretch of time; a 500, or no answer, without `aggregations`, `min_time_interval` or `num_outputs` | counts every group; a 400 that names what is missing (vNEXT) |
+| [`anomaly_localization`](../../guides/learn-from-rows/#find-the-groups-behind-a-change) | estimates the groups of the first stretch of time; a 500, or no answer, without `aggregations`, `min_time_interval` or `num_outputs` | counts every group; a 400 that names what is missing (34.1.0) |
 
-| PPL's [`ml`](../../guides/learn-from-rows/#learn-inside-a-query) | ignores the documented `centroids`, reads `centroid`, and ignores unknown arguments | takes both names and refuses unknown arguments (vNEXT) |
+| PPL's [`ml`](../../guides/learn-from-rows/#learn-inside-a-query) | ignores the documented `centroids`, reads `centroid`, and ignores unknown arguments | takes both names and refuses unknown arguments (34.1.0) |
 
 | Trained vector models | learn clusters and codes from vectors, in the background, one at a time; others are refused meanwhile | learn nothing, as every vector is compared: `model_blob` is empty, a model is `created` or `failed` when the answer to `_train` comes, and other trainings wait (25.9.0) |
 | `_cluster/allocation/explain`, `_cluster/reroute` | allocation ids, shard sizes, `retry_failed` | no `store` or `allocation_id` in explain, shard sizes count as 0, `retry_failed` does nothing |

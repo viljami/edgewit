@@ -3,7 +3,7 @@ title: Learn from rows of numbers
 description: Put documents in groups with k-means, foretell a number or a label with a regression, find unusual rows with a forest, and ask which groups are behind a change, with the API of OpenSearch's ML Commons plugin and in PPL.
 ---
 
-These algorithms learn from the numbers in your documents (vNEXT), with the API of OpenSearch's ML Commons plugin:
+These algorithms learn from the numbers in your documents (34.1.0), with the API of OpenSearch's ML Commons plugin:
 
 | Algorithm | Question | Example |
 |---|---|---|
