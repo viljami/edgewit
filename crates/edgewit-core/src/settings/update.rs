@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{
     IndexSettings, PARTITION_SIZE, REPLICATION_TYPE, SHARDS, TIMESTAMP_FIELD, analysis,
-    cluster_wide, flat, joined, lenient, queries, sorted, storage, without_effect,
+    cluster_wide, flat, ingestion, joined, lenient, queries, sorted, storage, without_effect,
 };
 use crate::{
     analysis::definitions, catalog::IndexMeta, error::IndexError, mapping::Mappings, render,
@@ -40,7 +40,10 @@ impl Update {
     #[must_use]
     pub fn beside(&self, index: &IndexMeta) -> Self {
         let known = flat(&render::index(index)["settings"]);
-        let is_new = |key: &str| known.iter().all(|(has, _)| has != key);
+        // It does not show its secrets.
+        let is_new = |key: &str| {
+            known.iter().all(|(has, _)| has != key) && !index.settings.ingestion.has(key)
+        };
         let new = self.settings.iter().filter(|(key, _)| is_new(key));
         let analysis = self.analysis.iter().filter(|(key, _)| is_new(key));
         Self {
@@ -113,6 +116,7 @@ impl IndexSettings {
                     || (!closed
                         && (lenient::has(key)
                             || storage::is_static(key)
+                            || ingestion::is_static(key)
                             || queries::is_static(key)
                             || key.starts_with(definitions::PREFIX)
                             || key.starts_with(similarity::PREFIX)
@@ -125,8 +129,9 @@ impl IndexSettings {
                 fixed.join(", ")
             )));
         }
-        let is_final =
-            |(key, _): &&(String, _)| key.starts_with(sorted::PREFIX) || storage::is_final(key);
+        let is_final = |(key, _): &&(String, _)| {
+            key.starts_with(sorted::PREFIX) || storage::is_final(key) || ingestion::is_final(key)
+        };
         if let Some((key, _)) = update.settings.iter().find(is_final) {
             let reason = format!("final {name} setting [{key}], not updateable");
             return Err(IndexError::settings(reason));

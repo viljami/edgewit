@@ -102,7 +102,7 @@ pub async fn update(
         auto_create.ensure_for_update(&engine, &index)?;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         check_write(&meta, &index, Op::Change)?;
-        meta.settings.allow(&meta.name, Level::Write)?;
+        meta.settings.allow_client(&meta.name, Level::Write)?;
         meta.settings.followed(&meta.name)?;
         busy::refuse_write()?;
         let has_pipelines = runs_for(&engine, &index, None);

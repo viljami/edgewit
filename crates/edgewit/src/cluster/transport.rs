@@ -47,6 +47,8 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
             super::replication::REPLICATE,
             post(super::replication::replicate),
         )
+        .route(super::ingestion::KEEP, post(super::ingestion::take))
+        .route(super::ingestion::SEEN, post(super::ingestion::seen))
         .route(super::recovery::RECOVER, post(super::recovery::recover))
         .route(
             super::recovery::RECOVER_MORE,

@@ -145,6 +145,9 @@ pub struct IndexSettings {
     /// How the index weighs words (ADR 0272).
     #[serde(default, skip_serializing_if = "similarity::Definitions::is_empty")]
     pub similarity: similarity::Definitions,
+    /// The stream that the index reads its documents from (ADR 0490).
+    #[serde(default, skip_serializing_if = "Ingestion::is_empty")]
+    pub ingestion: Ingestion,
 }
 
 impl Default for IndexSettings {
@@ -180,6 +183,7 @@ impl Default for IndexSettings {
             analysis: Definitions::default(),
             sorted: sorted::Sorted::default(),
             similarity: similarity::Definitions::default(),
+            ingestion: Ingestion::default(),
         }
     }
 }
@@ -339,7 +343,8 @@ impl IndexSettings {
                 if self.limits.set(key, value)?
                     || self.enabled.set(key, value)?
                     || self.blocks.set(key, value)?
-                    || self.lenient.set(key, value)? => {}
+                    || self.lenient.set(key, value)?
+                    || self.ingestion.set(key, value)? => {}
             // [`analysis`] has these as they were given.
             (key, _) if key.starts_with(definitions::PREFIX) => {}
             (key, value) => {
@@ -444,6 +449,7 @@ pub mod defaults;
 pub mod enabled;
 mod follower;
 pub(crate) mod given;
+pub mod ingestion;
 mod knn;
 mod lenient;
 mod limits;
@@ -464,6 +470,7 @@ mod without_effect;
 
 pub use blocks::{Blocks, Level};
 pub use enabled::Enabled;
+pub use ingestion::Ingestion;
 pub use lenient::Lenient;
 pub use limits::Limits;
 pub use queries::{ActiveCopies, QueryRules};

@@ -88,6 +88,8 @@ const OF_THE_CLUSTER: &[&str] = &[
 const OF_INDICES: &[&str] = &[
     "indices:admin/aliases",
     "indices:admin/close",
+    "indices:admin/ingestion/pause",
+    "indices:admin/ingestion/resume",
     "indices:admin/mapping/put",
     "indices:admin/open",
     "indices:admin/rollover",

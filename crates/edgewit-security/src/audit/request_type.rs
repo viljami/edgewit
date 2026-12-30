@@ -29,6 +29,8 @@ const TYPES: &[(&str, &str)] = &[
     ("indices:admin/flush", "FlushRequest"),
     ("indices:admin/forcemerge", "ForceMergeRequest"),
     ("indices:admin/get", "GetIndexRequest"),
+    ("indices:admin/ingestion/pause", "PauseIngestionRequest"),
+    ("indices:admin/ingestion/resume", "ResumeIngestionRequest"),
     ("indices:admin/mapping/put", "PutMappingRequest"),
     (
         "indices:admin/mappings/fields/get",
@@ -69,6 +71,10 @@ const TYPES: &[(&str, &str)] = &[
     ("indices:data/write/reindex", "ReindexRequest"),
     ("indices:data/write/update", "UpdateRequest"),
     ("indices:data/write/update/byquery", "UpdateByQueryRequest"),
+    (
+        "indices:monitor/ingestion/state",
+        "GetIngestionStateRequest",
+    ),
     ("indices:monitor/settings/get", "GetSettingsRequest"),
     ("indices:monitor/stats", "IndicesStatsRequest"),
 ];

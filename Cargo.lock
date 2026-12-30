@@ -599,6 +599,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "crc-fast"
+version = "1.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e75b2483e97a5a7da73ac68a05b629f9c53cff58d8ed1c77866079e18b00dba5"
+dependencies = [
+ "digest 0.10.7",
+ "spin",
+]
+
+[[package]]
 name = "crc32fast"
 version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -906,6 +916,7 @@ dependencies = [
  "edgewit-encoder",
  "edgewit-find",
  "edgewit-flow",
+ "edgewit-kafka",
  "edgewit-learn",
  "edgewit-ltr",
  "edgewit-metrics",
@@ -917,6 +928,7 @@ dependencies = [
  "edgewit-security",
  "edgewit-siem",
  "edgewit-sigma",
+ "edgewit-testkit-kafka",
  "edgewit-testkit-kerberos",
  "edgewit-testkit-ports",
  "edgewit-testkit-saml",
@@ -1165,6 +1177,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "edgewit-kafka"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "edgewit-crypto",
+ "edgewit-testkit-kafka",
+ "kafka-protocol",
+ "ring",
+ "rstest",
+ "rustls",
+ "rustls-native-certs",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
 name = "edgewit-learn"
 version = "35.0.0"
 dependencies = [
@@ -1316,6 +1345,19 @@ dependencies = [
  "rstest",
  "serde-saphyr",
  "serde_json",
+]
+
+[[package]]
+name = "edgewit-testkit-kafka"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "edgewit-crypto",
+ "kafka-protocol",
+ "rcgen",
+ "ring",
+ "rustls",
 ]
 
 [[package]]
@@ -2221,6 +2263,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "kafka-protocol"
+version = "0.19.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed844b4c0410899a27dc2c54601a23340417486344e00e59c5abe7fd37d0b96"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "crc-fast",
+ "flate2",
+ "indexmap",
+ "lz4",
+ "snap",
+ "uuid",
+ "zstd",
+]
+
+[[package]]
 name = "keccak"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2349,6 +2408,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ef9ac18847474e638e3702b76c65d4eb93428471a74778ef0f1be711717f89b5"
 dependencies = [
  "hashbrown",
+]
+
+[[package]]
+name = "lz4"
+version = "1.28.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a20b523e860d03443e98350ceaac5e71c6ba89aea7d960769ec3ce37f4de5af4"
+dependencies = [
+ "lz4-sys",
+]
+
+[[package]]
+name = "lz4-sys"
+version = "1.11.1+lz4-1.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6bd8c0d6c6ed0cd30b3652886bb8711dc4bb01d637a68105a3d5158039b418e6"
+dependencies = [
+ "cc",
+ "libc",
 ]
 
 [[package]]
@@ -3639,6 +3717,12 @@ dependencies = [
  "libc",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "spin"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "023a211cb3138dbc438680b32560ad89f699977624c9f8dbb95a47d5b4c07dd3"
 
 [[package]]
 name = "spki"

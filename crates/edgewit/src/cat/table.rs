@@ -182,7 +182,7 @@ pub(super) struct Table {
 
 /// The token of the page after a page; none after the last.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Next(pub Option<String>);
+pub(crate) struct Next(pub Option<String>);
 
 /// A column an answer shows, under the name `h` gives it.
 type Shown<'a> = (&'static Column, &'a str);

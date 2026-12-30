@@ -37,6 +37,8 @@ pub struct Engine {
     shards: RwLock<HashMap<(String, u32), Arc<Shard>>>,
     gates: gates::Gates,
     recovered: AtomicBool,
+    /// Whether a node of the cluster does not read streams (ADR 0491).
+    refuses_streams: AtomicBool,
     rollups: Jobs,
     sm: crate::sm::store::Policies,
     templates: crate::template::Templates,
@@ -77,6 +79,7 @@ impl Engine {
             shards: RwLock::new(HashMap::new()),
             gates: gates::Gates::default(),
             recovered: AtomicBool::new(false),
+            refuses_streams: AtomicBool::new(false),
             rollups: Jobs::new(data_dir),
             sm: crate::sm::store::Policies::new(data_dir),
             templates: crate::template::Templates::new(data_dir),
@@ -392,6 +395,7 @@ impl Engine {
     ///
     /// Those of [`Catalog::create`]; a failure to attach a policy is not one, the index exists by then.
     pub fn create_index(&self, meta: &IndexMeta) -> Result<(), IndexError> {
+        self.check_ingestion(meta)?;
         self.catalog.create(self.placed(meta)?)?;
         if let Err(err) = self.ism.on_created(meta) {
             tracing::warn!(
@@ -452,6 +456,7 @@ pub(crate) use cluster::{dir_size, file_sizes};
 pub use sizes::{Held, IndexStats};
 mod dynamic;
 mod gates;
+mod ingestion;
 mod jobs;
 mod maintenance;
 mod vectors;
@@ -474,6 +479,7 @@ pub fn index_from(name: &str, body: &[u8]) -> Result<IndexMeta, IndexError> {
         ..IndexMeta::new(name)?
     };
     crate::settings::placement::check(&meta)?;
+    meta.settings.check_ingestion()?;
     crate::kept_order::check(&meta.mappings.order, &meta.mappings, name)?;
     Ok(meta)
 }

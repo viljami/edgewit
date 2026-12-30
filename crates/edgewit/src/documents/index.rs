@@ -241,7 +241,7 @@ pub(super) async fn run(
         } = asked;
         let (mut meta, mut shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         check_write(&meta, &index, mode.op(&condition))?;
-        meta.settings.allow(&meta.name, Level::Write)?;
+        meta.settings.allow_client(&meta.name, Level::Write)?;
         meta.settings.followed(&meta.name)?;
         busy::refuse_write()?;
         let fields = document::parse(source.as_bytes())?;

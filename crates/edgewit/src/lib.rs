@@ -48,6 +48,7 @@ pub mod indexed_shapes;
 pub mod indices;
 pub mod info;
 pub mod ingest;
+pub mod ingestion;
 pub mod insights;
 pub mod internal;
 pub mod ip2geo;
@@ -234,7 +235,7 @@ pub fn app_in_cluster(
 fn documented_routes() -> OpenApiRouter<AppState> {
     let base = OpenApiRouter::with_openapi(openapi::ApiDoc::openapi());
     documents::routes::routes(copy_routes(cluster_routes(alias_and_plugin_routes(
-        routes(base),
+        ingestion::routes(routes(base)),
     ))))
     .routes(documented(
         &[Method::GET, Method::HEAD],

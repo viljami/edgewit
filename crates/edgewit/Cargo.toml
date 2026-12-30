@@ -27,6 +27,8 @@ edgewit-alerting = { path = "../edgewit-alerting" }
 edgewit-encoder = { path = "../edgewit-encoder" }
 edgewit-find = { path = "../edgewit-find" }
 edgewit-flow = { path = "../edgewit-flow" }
+# Reads the topics that indices take their documents from (ADR 0490).
+edgewit-kafka = { path = "../edgewit-kafka" }
 # Connectors and models: what they are, and the requests and answers of a model server (ADR 0340).
 edgewit-learn = { path = "../edgewit-learn" }
 edgewit-ml = { path = "../edgewit-ml" }

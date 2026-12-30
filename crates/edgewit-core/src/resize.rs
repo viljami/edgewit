@@ -14,7 +14,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{self, Field, Kind},
     routing::Placement,
-    settings::{FOLLOWER_OF, IndexSettings, Level},
+    settings::{FOLLOWER_OF, IndexSettings, Level, ingestion},
     snapshot, suggest,
     template::body::flatten,
     units,
@@ -241,6 +241,8 @@ impl Request {
         for own in [REPLICAS, ROUTING_SHARDS, FOLLOWER_OF] {
             settings.remove(own);
         }
+        // It would read the stream on its own, from another place than the source is at.
+        settings.retain(|key, _| !key.starts_with(ingestion::PREFIX));
         let copied = is_on(settings.get(READ_ONLY));
         if copied && !self.settings.contains_key(READ_ONLY) {
             return Err(IndexError::illegal_argument(format!(

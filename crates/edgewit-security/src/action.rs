@@ -157,6 +157,9 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
             ..Required::default()
         }),
         ("_open", []) => index("indices:admin/open", target),
+        ("ingestion", ["_pause"]) => index("indices:admin/ingestion/pause", target),
+        ("ingestion", ["_resume"]) => index("indices:admin/ingestion/resume", target),
+        ("ingestion", ["_state"]) => index("indices:monitor/ingestion/state", target),
         ("_forcemerge", []) => index("indices:admin/forcemerge", target),
         ("_cache", ["clear"]) => index("indices:admin/cache/clear", target),
         ("_stats", [] | [_]) => index("indices:monitor/stats", target),

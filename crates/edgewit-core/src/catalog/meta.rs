@@ -14,6 +14,7 @@ use crate::{
     analysis::{differences::Differences, registry::Analyzers},
     data_stream::Backing,
     error::IndexError,
+    ingestion::Resumed,
     mapping::Mappings,
     settings::{IndexSettings, Update},
 };
@@ -37,6 +38,12 @@ pub struct IndexMeta {
     /// Closed with `POST /{index}/_close`: its data stays, but it can be neither read nor written until opened.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
+    /// Told by `POST /{index}/ingestion/_pause` not to read its stream (ADR 0490).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ingestion_paused: bool,
+    /// What `POST /{index}/ingestion/_resume` told its readers (ADR 0491).
+    #[serde(default, skip_serializing_if = "Resumed::is_never")]
+    pub ingestion_resumed: Resumed,
     /// The data stream this is a backing index of (ADR 0130).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data_stream: Option<Backing>,
@@ -92,6 +99,7 @@ impl IndexMeta {
         self.mappings.knn = self.settings.knn();
         self.define()?;
         if self.closed {
+            self.settings.check_ingestion()?;
             self.mappings.bind(&self.settings.analyzers()?)
         } else {
             // As they are: their files are read again when the index is opened.
@@ -171,6 +179,8 @@ impl IndexMeta {
             mappings: Mappings::default(),
             aliases: BTreeMap::new(),
             closed: false,
+            ingestion_paused: false,
+            ingestion_resumed: Resumed::default(),
             data_stream: None,
             shown_fields: None,
             masked_fields: None,

@@ -315,6 +315,7 @@ pub fn apply(cluster: &Cluster, engine: &Engine, node: &Node, state: &ClusterSta
     engine.set_replica_shards(followed.chain(searched).collect());
     engine.close_replaced();
     engine.set_local_shards(Some(local));
+    engine.set_reads_streams(state.all_have(super::ingestion::SINCE));
     // A copy the cluster moved elsewhere (a returning node whose primary another node took over) is stale here.
     for meta in engine.catalog().list() {
         for number in 0..meta.settings.number_of_shards {

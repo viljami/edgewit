@@ -128,7 +128,7 @@ fn scaled(context: &Context, name: &str) -> Result<(), IndexError> {
     let index = catalog.write_index(name).ok();
     match index.and_then(|index| catalog.get(&index)) {
         Some(meta) if meta.settings.blocks.is_search_only() => {
-            meta.settings.allow(&meta.name, Level::Write)
+            meta.settings.allow_client(&meta.name, Level::Write)
         }
         _ => Ok(()),
     }

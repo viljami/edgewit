@@ -140,6 +140,8 @@ pub enum ErrorKind {
     NodeDecommissionedException,
     /// Too many open scrolls or points in time (429).
     RejectedExecutionException,
+    /// A write to an index that reads its documents from a stream (400).
+    IngestionEngineException,
     /// A read or write of a closed index (400).
     IndexClosedException,
     /// An ingest pipeline's `fail` processor (500).
@@ -171,6 +173,8 @@ pub enum ErrorKind {
     /// Any other Java exception that a script throws (500).
     Thrown(super::Thrown),
 }
+
+const WEIGHTED_ROUTING_STATE: &str = "unsupported_weighted_routing_state_exception";
 
 impl ErrorKind {
     /// Whether it is a plain Java exception to OpenSearch's parsers, which is no root cause of what wraps it.
@@ -248,9 +252,7 @@ impl ErrorKind {
             Self::AliasesNotFoundException => "aliases_not_found_exception",
             Self::IllegalStateException => "illegal_state_exception",
             Self::RuntimeException => "runtime_exception",
-            Self::UnsupportedWeightedRoutingStateException => {
-                "unsupported_weighted_routing_state_exception"
-            }
+            Self::UnsupportedWeightedRoutingStateException => WEIGHTED_ROUTING_STATE,
             Self::DecommissioningFailedException => "decommissioning_failed_exception",
             Self::PreferenceBasedSearchNotAllowedException => {
                 "preference_based_search_not_allowed_exception"
@@ -280,6 +282,7 @@ impl ErrorKind {
             Self::NodeWeighedAwayException => "node_weighed_away_exception",
             Self::NodeDecommissionedException => "node_decommissioned_exception",
             Self::RejectedExecutionException => "rejected_execution_exception",
+            Self::IngestionEngineException => "ingestion_engine_exception",
             Self::IndexClosedException => "index_closed_exception",
             Self::FailProcessorException => "fail_processor_exception",
             Self::Exception | Self::RefusedException => "exception",

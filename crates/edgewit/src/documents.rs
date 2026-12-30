@@ -282,7 +282,7 @@ pub async fn delete(
         let (meta, shard) = engine.index_routed(&index, &id, routing.as_deref())?;
         meta.settings.followed(&meta.name)?;
         check_write(&meta, &index, Op::Change)?;
-        meta.settings.allow(&meta.name, Level::Delete)?;
+        meta.settings.allow_client(&meta.name, Level::Delete)?;
         busy::refuse_write()?;
         active.wait(&meta, &shard)?;
         let delete = condition.guard(

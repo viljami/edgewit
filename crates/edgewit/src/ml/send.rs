@@ -7,7 +7,6 @@ use axum::{
     body::Bytes,
     http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header},
 };
-use edgewit_core::{aggs::zone::Zone, java_time::Pattern};
 use edgewit_ml::{
     Refusal,
     client::ClientConfig,
@@ -16,25 +15,20 @@ use edgewit_ml::{
     predict::{Plan, Request, plan},
     tensor::Output,
 };
-use edgewit_objectstore::s3::sign::{Credentials, Signed, authorization_for, encode, sha256_hex};
+use edgewit_objectstore::s3::Credentials;
 use http_body_util::{BodyExt, Limited};
 use hyper::{Response, body::Incoming};
 use tokio::time::timeout;
 
 use super::{Ml, settings};
 use crate::{
-    cluster::route::percent_decode,
     cluster_settings::Store,
     notifications::connect::{Failure, Stream},
-    outbound::{exchange, host},
-    security::audit::now_millis,
+    outbound::{aws::signature, exchange},
 };
 
 /// The most bytes that an answer may have.
 pub(super) const MAX_ANSWER: usize = 100 * 1024 * 1024;
-
-/// How signatures write the time.
-const DATE: &str = "yyyyMMdd'T'HHmmss'Z'";
 
 /// The header in which services of AWS name an error.
 const AWS_ERROR: &str = "x-amzn-errortype";
@@ -246,45 +240,20 @@ fn sign(
     url: &Uri,
     body: &[u8],
 ) -> Result<(), Refusal> {
-    let date = Pattern::new(DATE)
-        .map(|pattern| pattern.format(now_millis(), &Zone::UTC))
-        .unwrap_or_default();
-    let payload_hash = sha256_hex(body);
-    let mut signed = vec![
-        ("host".to_owned(), host(url).map_err(|why| failed(&why))?),
-        ("x-amz-content-sha256".to_owned(), payload_hash.clone()),
-        ("x-amz-date".to_owned(), date.clone()),
-    ];
-    if let Some(token) = &aws.session_token {
-        signed.push(("x-amz-security-token".to_owned(), token.clone()));
-    }
-    let pairs = url.query().unwrap_or_default().split('&');
-    let query: Vec<(String, String)> = pairs
-        .filter(|pair| !pair.is_empty())
-        .map(|pair| pair.split_once('=').unwrap_or((pair, "")))
-        .map(|(name, value)| (percent_decode(name), percent_decode(value)))
-        .collect();
     let credentials = Credentials {
         access_key: aws.access_key.clone(),
         secret_key: aws.secret_key.clone(),
         session_token: aws.session_token.clone(),
     };
-    let request = Signed {
-        method: method.as_str(),
-        path: &encode(url.path(), false),
-        query: &query,
-        headers: &signed,
-        payload_hash: &payload_hash,
-        amz_date: &date,
-        region: &aws.region,
-    };
-    let authorization = authorization_for(&aws.service, &credentials, &request);
-    signed.push(("authorization".to_owned(), authorization));
-    let signed: Vec<(String, String)> = signed
-        .into_iter()
-        .filter(|(name, _)| name != "host")
-        .collect();
-    let made = self::headers(&signed)?;
+    let signed = signature(
+        (&aws.service, &aws.region),
+        &credentials,
+        method,
+        url,
+        body,
+        &[],
+    );
+    let made = self::headers(&signed.map_err(|why| failed(&why))?)?;
     headers.extend(made.into_iter().filter(|(name, _)| {
         name.as_ref()
             .is_some_and(|name| *name != header::CONTENT_TYPE)

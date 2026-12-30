@@ -1,6 +1,8 @@
 //! A request to a server of somebody else, such as a webhook (ADR 0194) or a model server (ADR 0340), over a connection
 //! that is open. It follows no redirect.
 
+pub mod aws;
+
 use std::time::Duration;
 
 use axum::{

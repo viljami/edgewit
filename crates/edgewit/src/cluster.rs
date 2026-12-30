@@ -21,6 +21,7 @@ pub mod global;
 pub mod held;
 pub mod import;
 pub mod ingest;
+pub(crate) mod ingestion;
 pub mod jobs;
 pub mod launch;
 pub mod logins;

@@ -138,6 +138,11 @@ fn follow(cluster: &Arc<Cluster>, engine: Arc<Engine>, node: Arc<Node>) {
         Arc::clone(cluster),
         Arc::clone(&engine),
     ));
+    tokio::spawn(crate::ingestion::readers::run(
+        Arc::clone(&engine),
+        Arc::clone(&node),
+        Some(Arc::clone(cluster)),
+    ));
     tokio::spawn(sync::run(Arc::clone(cluster), engine, node));
 }
 
