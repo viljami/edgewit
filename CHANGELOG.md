@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [37.0.0](https://github.com/viljami/edgewit/compare/v36.3.0...v37.0.0) - 2026-12-30
+
+### Added
+
+- [**breaking**] scripts everywhere: search pipelines, transforms, learning to rank, monitors, and the language expression ([#953](https://github.com/viljami/edgewit/pull/953))
+
 ## [36.3.0](https://github.com/viljami/edgewit/compare/v36.2.2...v36.3.0) - 2026-12-30
 
 ### Added
