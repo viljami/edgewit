@@ -90,8 +90,10 @@ async fn a_painless_script_is_stored_and_run() {
     let id = unique_name("adds");
     let path = format!("/_scripts/{id}");
     // OpenSearch keeps scripts by their text, with the name under which it first saw each: the text is another one in each run.
+    // It is as long in each run too, since errors count its letters.
+    let run = format!("{id:_<60}");
     let source =
-        format!("ctx._source.n += params.by /* added to what is there already, by {id} */");
+        format!("ctx._source.n += params.by /* added to what is there already, by {run} */");
     let adds = json!({"script": {"lang": "painless", "source": source}});
     let broken = json!({"script": {"lang": "painless", "source": "ctx._source.n +"}});
     let nothing = json!({"script": {"lang": "painless", "source": ""}});
@@ -124,6 +126,7 @@ async fn a_painless_script_is_stored_and_run() {
     let answers = answers
         .join("\n")
         .replace(&index, "index")
+        .replace(&run, "adds")
         .replace(&id, "adds");
     insta::assert_snapshot!("script_stored", answers);
 }
