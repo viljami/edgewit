@@ -5,7 +5,7 @@
 //! snapshots.
 
 use insta::assert_json_snapshot;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::{call::call, index::unique_name, shapes::refusal};
 
@@ -146,6 +146,22 @@ async fn a_script_has_a_longest_size() {
     let _ = call("DELETE", &format!("/_scripts/{id}"), None).await;
 }
 
+/// What Painless is for besides the aggregations over buckets.
+const SCRIPTED: [&str; 12] = [
+    "field",
+    "filter",
+    "ingest",
+    "moving-function",
+    "number_sort",
+    "painless_test",
+    "processor_conditional",
+    "score",
+    "string_sort",
+    "terms_set",
+    "trigger",
+    "update",
+];
+
 /// Edgewit lists fewer languages and contexts than OpenSearch, but shows each as OpenSearch does.
 #[tokio::test]
 async fn languages_and_contexts_are_shown_as_opensearch_shows_them() {
@@ -162,10 +178,7 @@ async fn languages_and_contexts_are_shown_as_opensearch_shows_them() {
     let shared = ["aggregation_selector", "bucket_aggregation"];
     for (language, contexts) in [
         ("expression", shared.as_slice()),
-        (
-            "painless",
-            &[&shared[..], &["moving-function", "trigger"]].concat(),
-        ),
+        ("painless", &[&shared[..], &SCRIPTED].concat()),
     ] {
         let listed = contexts_of(language);
         assert!(
@@ -181,6 +194,11 @@ async fn languages_and_contexts_are_shown_as_opensearch_shows_them() {
         let all = shown["contexts"].as_array().unwrap();
         all.iter().find(|entry| entry["name"] == name).unwrap()["methods"].clone()
     };
+    let scripted: Map<String, Value> = SCRIPTED
+        .map(|name| (name.to_owned(), named(name)))
+        .into_iter()
+        .collect();
+    assert_json_snapshot!("script_contexts_of_painless", scripted);
     assert_json_snapshot!(
         "script_contexts",
         json!({

@@ -1,0 +1,224 @@
+---
+source: crates/edgewit-e2e/tests/compat/stored_scripts.rs
+expression: scripted
+---
+{
+  "field": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "java.lang.Object"
+    },
+    {
+      "name": "getDoc",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "filter": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "boolean"
+    },
+    {
+      "name": "getDoc",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "ingest": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "ctx",
+          "type": "java.util.Map"
+        }
+      ],
+      "return_type": "void"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "moving-function": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "params",
+          "type": "java.util.Map"
+        },
+        {
+          "name": "values",
+          "type": "double[]"
+        }
+      ],
+      "return_type": "double"
+    }
+  ],
+  "number_sort": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "double"
+    },
+    {
+      "name": "getDoc",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "get_score",
+      "params": [],
+      "return_type": "double"
+    }
+  ],
+  "painless_test": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "java.lang.Object"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "processor_conditional": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "ctx",
+          "type": "java.util.Map"
+        }
+      ],
+      "return_type": "boolean"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "score": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "explanation",
+          "type": "org.opensearch.script.ScoreScript$ExplanationHolder"
+        }
+      ],
+      "return_type": "double"
+    },
+    {
+      "name": "getDoc",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "get_score",
+      "params": [],
+      "return_type": "double"
+    }
+  ],
+  "string_sort": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "java.lang.String"
+    },
+    {
+      "name": "getDoc",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "get_score",
+      "params": [],
+      "return_type": "double"
+    }
+  ],
+  "terms_set": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "java.lang.Number"
+    },
+    {
+      "name": "getDoc",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "trigger": [
+    {
+      "name": "execute",
+      "params": [
+        {
+          "name": "ctx",
+          "type": "org.opensearch.alerting.script.QueryLevelTriggerExecutionContext"
+        }
+      ],
+      "return_type": "boolean"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ],
+  "update": [
+    {
+      "name": "execute",
+      "params": [],
+      "return_type": "void"
+    },
+    {
+      "name": "getCtx",
+      "params": [],
+      "return_type": "java.util.Map"
+    },
+    {
+      "name": "getParams",
+      "params": [],
+      "return_type": "java.util.Map"
+    }
+  ]
+}

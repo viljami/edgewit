@@ -36,6 +36,7 @@ fn described(report: &Report) -> String {
 #[rstest]
 #[case::library(include_str!("answers/library.txt"))]
 #[case::more_of_the_library(include_str!("answers/library2.txt"))]
+#[case::times(include_str!("answers/times.txt"))]
 #[case::language(include_str!("answers/language.txt"))]
 fn a_script_answers_as_in_opensearch(#[case] recorded: &'static str) {
     deep(move || {

@@ -9,7 +9,7 @@ use crate::{
     error::ErrorKind,
     json_tree,
     mapping::Mappings,
-    search::{self, request},
+    search::{self, nested::candidates, request},
     shard::Change,
 };
 
@@ -84,7 +84,7 @@ fn a_field_says_how_many_terms(#[case] field: &str, #[case] expected: &[&str]) {
 #[case::of_the_document("doc['n'].size() == 0 ? 2 : doc['n'].value", &["least", "two", "unsaid", "zero"])]
 #[case::zero_is_one("0", &["least", "three", "two", "unsaid", "zero"])]
 #[case::a_double("1.9", &["least", "three", "two", "unsaid", "zero"])]
-#[case::nothing("doc['n'].size() == 1 ? 1 : null", &["three", "two", "zero"])]
+#[case::nothing("doc['n'].size() == 1 ? (def)1 : null", &["three", "two", "zero"])]
 #[case::a_field_that_is_not_there("doc.containsKey('q') ? 1 : 2", &["three", "two", "unsaid"])]
 #[case::a_field_that_is("doc.containsKey('n') ? 2 : 1", &["three", "two", "unsaid"])]
 fn a_script_says_how_many_terms(#[case] source: &str, #[case] expected: &[&str]) {
@@ -157,23 +157,16 @@ fn a_second_field_is_refused() {
     );
 }
 
-/// Security and nested queries ask which fields a query reads.
-#[test]
-fn it_reads_the_fields_of_its_script_too() {
-    let read = |needed: Value| {
-        let body = json!({"k": {"terms": ["a"], "minimum_should_match_script": needed}});
-        let Query::TermsSet(query) = parse(&json_tree::parse(&body.to_string()).unwrap()).unwrap()
-        else {
-            panic!("another query");
-        };
-        query
-            .fields()
-            .into_iter()
-            .map(str::to_owned)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(
-        read(json!({"source": "doc.containsKey('q') ? doc['n'].value : 1"})),
-        ["k", "n", "q"]
-    );
+/// Nobody knows which fields a script reads before it runs.
+#[rstest]
+#[case::script("minimum_should_match_script", json!({"source": "doc['n'].value"}), None)]
+#[case::field("minimum_should_match_field", json!("n"), Some(vec!["k", "n"]))]
+fn it_tells_the_fields_that_it_reads(
+    #[case] name: &str,
+    #[case] needed: Value,
+    #[case] expected: Option<Vec<&str>>,
+) {
+    let body = json!({"k": {"terms": ["a"], name: needed}});
+    let query = parse(&json_tree::parse(&body.to_string()).unwrap()).unwrap();
+    assert_eq!(candidates::reads(&query), expected);
 }

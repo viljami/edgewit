@@ -110,12 +110,6 @@ async fn a_script_without_an_end_fails_its_document_only() {
 #[tokio::test]
 async fn a_context_shows_what_its_scripts_have() {
     let server = server();
-    let listed = server
-        .get("/_scripts/painless/_context")
-        .await
-        .json::<Value>();
-    let all = json!(["ingest", "painless_test", "processor_conditional", "update"]);
-    assert_eq!(listed["contexts"], all);
     let has = async |context: &str| {
         let path = format!("/_scripts/painless/_context?context={context}");
         let shown = server.get(&path).await.json::<Value>();

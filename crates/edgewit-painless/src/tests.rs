@@ -55,7 +55,7 @@ pub(super) fn within(script: &str, bytes: usize) -> Result<String, Box<Report>> 
     let limits = Limits {
         bytes,
         stop: &stop,
-        help: |name, _| Ok(Value::text(name)),
+        help: &|name, _| Ok(Value::text(name)),
     };
     let script = Script::new(script, &context())?;
     script

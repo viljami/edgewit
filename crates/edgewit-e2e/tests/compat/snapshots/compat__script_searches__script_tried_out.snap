@@ -1,0 +1,32 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_searches.rs
+expression: "answers.join(\"\\n\")"
+---
+filter doc['n'].value > 1 {"document":{"dt":"2024-01-02","k":"q","n":[4,2],"t":"quick a"},"index":"INDEX"}
+  200 {"result":true}
+score doc['n'].value * 2 {"document":{"dt":"2024-01-02","k":"q","n":[4,2],"t":"quick a"},"index":"INDEX"}
+  200 {"result":4.0}
+score _score > 0 ? 1 : 0 {"document":{"dt":"2024-01-02","k":"q","n":[4,2],"t":"quick a"},"index":"INDEX","query":{"match":{"t":"quick"}}}
+  200 {"result":1.0}
+score _score {"document":{"dt":"2024-01-02","k":"q","n":[4,2],"t":"quick a"},"index":"INDEX"}
+  200 {"result":0.0}
+score doc['dt'].value.getYear() {"document":{"dt":"2024-01-02","k":"q","n":[4,2],"t":"quick a"},"index":"INDEX"}
+  200 {"result":2024.0}
+filter doc['zz'].value == 1 {"document":{"dt":"2024-01-02","k":"q","n":[4,2],"t":"quick a"},"index":"INDEX"}
+  400 {"error":{"caused_by":{"reason":"No field found for [zz] in mapping","type":"illegal_argument_exception"},"lang":"painless","position":{"end":20,"offset":4,"start":0},"reason":"runtime error","script":"doc['zz'].value == 1","script_stack":["doc['zz'].value == 1","    ^---- HERE"],"type":"script_exception"},"status":400}
+filter doc.containsKey('new') {"document":{"new":"x"},"index":"INDEX"}
+  200 {"result":false}
+filter 1 {"document":{"dt":"2024-01-02","k":"q","n":[4,2],"t":"quick a"},"index":"INDEX"}
+  400 {"error":{"caused_by":{"reason":"Cannot cast from [int] to [boolean].","type":"class_cast_exception"},"lang":"painless","position":{"end":1,"offset":0,"start":0},"reason":"compile error","script":"1","script_stack":["1","^---- HERE"],"type":"script_exception"},"status":400}
+filter true {"document":{"n":"x"},"index":"INDEX"}
+  400 {"error":{"caused_by":{"reason":"For input string: \"x\"","type":"illegal_argument_exception"},"reason":"failed to parse field [n] of type [long] in document with id '_id'. Preview of field's value: 'x'","type":"mapper_parsing_exception"},"status":400}
+filter true {"index":"INDEX"}
+  400 {"error":{"reason":"Validation Failed: 1: document is a required parameter for current context;","type":"action_request_validation_exception"},"status":400}
+filter true {"document":{}}
+  400 {"error":{"reason":"Validation Failed: 1: index is a required parameter for current context;","type":"action_request_validation_exception"},"status":400}
+filter true {"document":{},"index":"script-no-such-index"}
+  404 {"error":{"index":"script-no-such-index","reason":"no such index [script-no-such-index]","resource.id":"script-no-such-index","resource.type":"index_expression","type":"index_not_found_exception"},"status":404}
+field 1 {"document":{}}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"unsupported script context name [field]","type":"unsupported_operation_exception"},"reason":"Failed to build [painless_execute_request] after last required field arrived","type":"x_content_parse_exception"},"reason":"[1:74] [painless_execute_request] failed to parse field [script]","type":"x_content_parse_exception"},"status":400}
+terms_set 1 {"document":{}}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"unsupported script context name [terms_set]","type":"unsupported_operation_exception"},"reason":"Failed to build [painless_execute_request] after last required field arrived","type":"x_content_parse_exception"},"reason":"[1:78] [painless_execute_request] failed to parse field [script]","type":"x_content_parse_exception"},"status":400}

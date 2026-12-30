@@ -33,6 +33,7 @@ pub mod recorded;
 mod refused;
 mod saved_as_text;
 mod score_sorts;
+mod scripts;
 mod shapes;
 mod sorting;
 mod stop_words;

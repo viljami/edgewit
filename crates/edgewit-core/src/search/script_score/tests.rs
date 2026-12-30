@@ -66,8 +66,8 @@ fn a_vector_without_a_direction_is_at_a_right_angle_to_all() {
 #[rstest]
 #[case::language(json!({"script": "_score * 2"}),
     "[1:61] [script_score] script doesn't support values of type: VALUE_STRING")]
-#[case::other_language(json!({"script": {"source": "_score * 2"}}),
-    "[script_score] with a script in [painless] is not supported by Edgewit, which runs [knn_score] of [knn]")]
+#[case::other_language(json!({"script": {"source": "_score * 2", "lang": "zz"}}),
+    "failed to create query: script_lang not supported [zz]")]
 #[case::other_bits(json!({"script": {"lang": "knn", "source": "knn_score", "params": {
         "field": "v", "query_value": [0], "space_type": "hammingbit",
     }}}),

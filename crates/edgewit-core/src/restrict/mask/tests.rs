@@ -256,3 +256,42 @@ fn every_field_of_a_list_is_looked_at() {
     let expected = "an aggregation on masked field [card.expiry]";
     assert_eq!(found.as_deref(), Some(expected));
 }
+
+#[test]
+fn a_script_may_read_anything() {
+    let cases = [
+        (
+            json!({"query": {"bool": {"filter": {"script": {"script": "true"}}}}}),
+            "a script",
+        ),
+        (
+            json!({"query": {"script_score": {"query": {}, "script": {"source": "1"}}}}),
+            "a script",
+        ),
+        (
+            json!({"query": {"function_score": {"script_score": {"script": {"source": "1", "lang": "painless"}}}}}),
+            "a script",
+        ),
+        (
+            json!({"query": {"terms_set": {"name": {"terms": ["a"], "minimum_should_match_script": {"source": "1"}}}}}),
+            "a script",
+        ),
+        (
+            json!({"aggs": {"a": {"filter": {"script": {"script": {"id": "s"}}}}}}),
+            "an aggregation on a script",
+        ),
+    ];
+    for (body, found) in cases {
+        let used = in_use(&Hashes, Some(&mappings()), &body);
+        assert_eq!(used.as_deref(), Some(found), "{body}");
+    }
+}
+
+/// The scripts of k-NN read a vector, which has no mask.
+#[test]
+fn a_score_by_vectors_is_no_script() {
+    let script = json!({"source": "knn_score", "lang": "knn", "params": {"field": "v"}});
+    let body = json!({"query": {"script_score": {"query": {}, "script": script}}});
+
+    assert_eq!(in_use(&Hashes, Some(&mappings()), &body), None);
+}

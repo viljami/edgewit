@@ -33,6 +33,7 @@ fn meta(name: &str, uuid: &str, creation_date: u32) -> IndexMeta {
         shown_documents: None,
         ingestion_paused: false,
         ingestion_resumed: edgewit_core::ingestion::Resumed::default(),
+        scripts: edgewit_core::scripts::Shelf::default(),
     }
 }
 

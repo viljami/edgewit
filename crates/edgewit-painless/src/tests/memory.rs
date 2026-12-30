@@ -67,6 +67,9 @@ const LARGE: &str = "String s = 'aaaa'; for (int i = 0; i < 20; i++) { s = s + s
     "def n = []; for (int i = 0; i < 10000; i++) { n.add(1) }
      def l = []; for (int i = 0; i < 10000; i++) { l.add(n) } return l.toString().length()"
 )]
+#[case::one_large_number(
+    "def n = BigInteger.ONE.shiftLeft(200000); def l = []; for (int i = 0; i < 100000; i++) { l.add(n) } return l.toString().length()"
+)]
 #[case::hashed_numbers(
     "def n = []; for (int i = 0; i < 10000; i++) { n.add(1) }
      def l = []; for (int i = 0; i < 10000; i++) { l.add(n) } return l.hashCode()"
@@ -113,7 +116,7 @@ fn with_text(script: &str, bytes: usize) -> Result<Option<i32>, Box<Report>> {
     let limits = Limits {
         bytes,
         stop: &|| Ok(()),
-        help: |_, _| Ok(Value::Null),
+        help: &|_, _| Ok(Value::Null),
     };
     let script = Script::new(script, &context()).unwrap();
     let params = super::map(vec![("s", Value::text("a".repeat(1000)))]);
@@ -180,7 +183,7 @@ fn a_format_stops_when_it_is_told_to() {
     let limits = Limits {
         bytes: BYTES,
         stop: &stop,
-        help: |_, _| Ok(Value::Null),
+        help: &|_, _| Ok(Value::Null),
     };
     let text = format!(
         "return String.format('{}', new def[] {{1}})",

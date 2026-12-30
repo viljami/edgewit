@@ -205,9 +205,10 @@ fn refused_texts(items: &Items, #[case] query: Value, #[case] reason: &str) {
 
 #[rstest]
 #[case::none(json!({}), true)]
-#[case::one(json!({"a": {"script": "1"}}), false)]
+#[case::one(json!({"a": {"script": "1"}}), true)]
+#[case::no_script(json!({"a": {}}), false)]
 #[case::no_object(json!([]), false)]
-fn scripts_are_refused(items: &Items, #[case] fields: Value, #[case] is_taken: bool) {
+fn fields_made_by_scripts_are_read(items: &Items, #[case] fields: Value, #[case] is_taken: bool) {
     let searched = items.search(&json!({ "script_fields": fields }));
     assert_eq!(searched.is_ok(), is_taken);
 }

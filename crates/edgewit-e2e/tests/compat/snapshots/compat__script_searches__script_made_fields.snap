@@ -1,0 +1,30 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_searches.rs
+expression: answers
+---
+{"query":{"ids":{"values":["1"]}},"script_fields":{}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"ids":{"values":["1"]}},"script_fields":{"a":{"script":"1"},"b":{"script":"2"}}}
+  200 {"hits":[["1",{"_score":1.0},{"fields":{"a":[1],"b":[2]}}]],"max_score":1.0,"total":1}
+{"query":{"ids":{"values":["1"]}},"script_fields":{"a":{"ignore_failure":true,"script":"1"}}}
+  200 {"hits":[["1",{"_score":1.0},{"fields":{"a":[1]}}]],"max_score":1.0,"total":1}
+{"query":{"ids":{"values":["1"]}},"script_fields":{"a":{"ignore_failure":true,"script":"doc['zz'].value"}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"ids":{"values":["1"]}},"script_fields":{"a":{"ignore_failure":true,"script":"zz"}}}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"cannot resolve symbol [zz]","type":"illegal_argument_exception"},"lang":"painless","position":{"end":2,"offset":0,"start":0},"reason":"compile error","script":"zz","script_stack":["zz","^---- HERE"],"type":"script_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"caused_by":{"reason":"cannot resolve symbol [zz]","type":"illegal_argument_exception"},"lang":"painless","position":{"end":2,"offset":0,"start":0},"reason":"compile error","script":"zz","script_stack":["zz","^---- HERE"],"type":"script_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"query":{"ids":{"values":["1"]}},"script_fields":{"a":{"script":"1","zz":1}}}
+  400 {"error":{"col":91,"line":1,"reason":"Unknown key for a VALUE_NUMBER in [zz].","type":"parsing_exception"},"status":400}
+{"query":{"ids":{"values":["1"]}},"script_fields":{"a":"x"}}
+  400 {"error":{"col":72,"line":1,"reason":"Expected [START_OBJECT] in [a] but found [VALUE_STRING]","type":"parsing_exception"},"status":400}
+{"query":{"ids":{"values":["1"]}},"script_fields":{"a":{"script":{"id":"no-such-script"}}}}
+  404 {"error":{"caused_by":{"reason":"unable to find script [no-such-script] in cluster state","type":"resource_not_found_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"unable to find script [no-such-script] in cluster state","type":"resource_not_found_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":404}
+{"query":{"ids":{"values":["1"]}},"script_fields":{"a":{"script":{"lang":"zz","source":"1"}}}}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"query":{"ids":{"values":["1"]}},"script_fields":"a"}
+  400 {"error":{"col":67,"line":1,"reason":"Unknown key for a VALUE_STRING in [script_fields].","type":"parsing_exception"},"status":400}
+{"_source":true,"query":{"ids":{"values":["3"]}},"script_fields":{"a":{"script":"1"}}}
+  200 {"hits":[["3",{"_score":1.0},{"fields":{"a":[1]}},{"_source":{"k":"c","t":"other"}}]],"max_score":1.0,"total":1}
+{"docvalue_fields":["n"],"query":{"ids":{"values":["1"]}},"script_fields":{"n":{"script":"77"}}}
+  200 {"hits":[["1",{"_score":1.0},{"fields":{"n":[3]}}]],"max_score":1.0,"total":1}
+{"script_fields":{"f00":{"script":"1"},"f01":{"script":"1"},"f02":{"script":"1"},"f03":{"script":"1"},"f04":{"script":"1"},"f05":{"script":"1"},"f06":{"script":"1"},"f07":{"script":"1"},"f08":{"script":"1"},"f09":{"script":"1"},"f10":{"script":"1"},"f11":{"script":"1"},"f12":{"script":"1"},"f13":{"script":"1"},"f14":{"script":"1"},"f15":{"script":"1"},"f16":{"script":"1"},"f17":{"script":"1"},"f18":{"script":"1"},"f19":{"script":"1"},"f20":{"script":"1"},"f21":{"script":"1"},"f22":{"script":"1"},"f23":{"script":"1"},"f24":{"script":"1"},"f25":{"script":"1"},"f26":{"script":"1"},"f27":{"script":"1"},"f28":{"script":"1"},"f29":{"script":"1"},"f30":{"script":"1"},"f31":{"script":"1"},"f32":{"script":"1"}}}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"Trying to retrieve too many script_fields. Must be less than or equal to: [32] but was [33]. This limit can be set by changing the [index.max_script_fields] index level setting.","type":"illegal_argument_exception"},"reason":"Trying to retrieve too many script_fields. Must be less than or equal to: [32] but was [33]. This limit can be set by changing the [index.max_script_fields] index level setting.","type":"illegal_argument_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"Trying to retrieve too many script_fields. Must be less than or equal to: [32] but was [33]. This limit can be set by changing the [index.max_script_fields] index level setting.","type":"illegal_argument_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
