@@ -4,7 +4,7 @@ description: Change every search of an index on the server. Add a filter, rename
 ---
 
 A search pipeline sits between an application and its indices. It changes a search before it runs, and the answer before it is
-sent. Edgewit has OpenSearch's pipelines with 18 of its processors.
+sent. Edgewit has OpenSearch's pipelines with 19 of its processors.
 
 ## Hide what is discontinued
 
@@ -126,6 +126,31 @@ When only the order of each query counts, take `score-ranker-processor`. It adds
 
 Without a pipeline, a `hybrid` is joined by `min_max` and `arithmetic_mean`, every query counting the same.
 
+### Why is this hit first?
+
+Add `hybrid_score_explanation`, and a search with `"explain": true` shows how each score came to be (since vNEXT):
+
+```json
+{
+  "phase_results_processors": [ { "normalization-processor": { "combination": {
+    "technique": "arithmetic_mean", "parameters": { "weights": [0.3, 0.7] }
+  } } } ],
+  "response_processors": [ { "hybrid_score_explanation": {} } ]
+}
+```
+
+Read `_explanation` from the outside in. This hit was the best of the first query and only fair in the second:
+
+```text
+0.65   arithmetic_mean, weights [0.3, 0.7] combination of:
+  1.0    min_max normalization of:
+    2.31   weight(name:jacket in 4) [PerFieldSimilarity], result of:
+  0.5    min_max normalization of:
+    0.62   …
+```
+
+A query that did not find the hit is left out. Without the processor, `_explanation` has the scores of the queries alone, as they were before they were joined.
+
 ## Ask only the shards that know
 
 An [ingest pipeline](../ingestion/#documents-that-belong-together-on-one-shard) can put all files of one customer on one shard. The
@@ -181,6 +206,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 
 | On the answer | |
 |---|---|
+| `hybrid_score_explanation` | Shows [how the score of a `hybrid`](#why-is-this-hit-first) came to be (vNEXT) |
 | `rename_field` | Shows `field` as `target_field`. A search whose hits lack the field fails, unless `ignore_missing` is `true` |
 | `truncate_hits` | Keeps the first `target_size` hits; without it, as many as were asked for before `oversample` |
 | `collapse` | Keeps the first hit for each value of `field` |
@@ -211,6 +237,31 @@ curl 'localhost:9200/products/_search' -H 'Content-Type: application/json' -d '{
 }'
 ```
 
+## See what each processor did
+
+`verbose_pipeline=true` in the URL or the body shows every step of one search (since vNEXT):
+
+```sh
+curl 'localhost:9200/products/_search?search_pipeline=brands&verbose_pipeline=true&size=2&filter_path=processor_results'
+```
+
+`processor_results` has one entry for each processor, in the order they ran:
+
+| Field | |
+|---|---|
+| `processor_name`, `tag` | Which one it was |
+| `status`, `error` | `success`, or `fail` and why |
+| `duration_millis` | How long it took |
+| `input_data`, `output_data` | The search before and after a request processor, the hits before and after a response processor |
+
+A processor that fails does not end such a search, so one request shows all that is wrong. Processors that join the scores of a `hybrid` are not listed. Without a pipeline to
+show, the search is a 400.
+
+Over all searches, `GET /_nodes/stats/search_pipeline` counts for each node how often every stored pipeline and each of its processors ran, how often they failed, and how long they took. The
+counts start at 0 when the server starts.
+
+## Pipelines elsewhere
+
 In a `_msearch`, each search has its own, in its body. In a [search template](../search-templates/), `search_pipeline` goes next to
 `id`. A scroll runs the pipeline on its first page.
 
@@ -221,5 +272,5 @@ the pipeline sees only what the caller may see.
 
 ## Limits
 
-- `script`, `hybrid_score_explanation`, `agentic_query_translator` and `agentic_context` are refused when the pipeline is stored.
+- `agentic_query_translator` and `agentic_context` are refused when the pipeline is stored.
 - **In a cluster,** upgrade every node before you store a pipeline.
