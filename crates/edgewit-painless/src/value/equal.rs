@@ -73,6 +73,12 @@ fn equal_in(one: &Object, two: &Object) -> bool {
                     .iter()
                     .all(|item| two.iter().any(|other| equal(item, other)))
         }
+        (Object::Point(one, other), Object::Point(two, another)) => {
+            double_bits(*one) == double_bits(*two) && double_bits(*other) == double_bits(*another)
+        }
+        (Object::Bytes(one), Object::Bytes(two)) => walk::written(one.len()) && one == two,
+        (Object::Big(one), Object::Big(two)) => one == two,
+        (Object::Time(one), Object::Time(two)) => one == two,
         (Object::Optional(_, one), Object::Optional(_, two)) => match (one, two) {
             (Some(one), Some(two)) => equal(one, two),
             (one, two) => one.is_none() && two.is_none(),
@@ -182,6 +188,20 @@ fn hash_in(of: &Rc<Object>) -> i32 {
         }
         Object::Entry(key, value, _) => hash(key) ^ hash(&value.borrow()),
         Object::Optional(_, of) => of.as_ref().map_or(0, hash),
+        Object::Point(lat, lon) => step(folded(double_bits(*lat)), folded(double_bits(*lon))),
+        Object::Big(of) => {
+            let (sign, digits) = of.to_u32_digits();
+            let hash = digits.iter().rev();
+            let hash = hash.fold(0, |hash, digit| step(hash, digit.cast_signed()));
+            if sign == num_bigint::Sign::Minus {
+                hash.wrapping_neg()
+            } else {
+                hash
+            }
+        }
+        Object::Time(of) => of
+            .hash()
+            .unwrap_or_else(|| hash(&Value::text(crate::time::text(of)))),
         Object::Plain(_, number) => number.get(),
         // Java numbers its objects by chance; where this one lies does as well.
         _ => folded(Rc::as_ptr(of).addr().as_()),

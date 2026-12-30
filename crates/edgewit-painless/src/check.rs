@@ -7,9 +7,9 @@ use std::sync::Arc;
 use crate::{
     ast,
     classes::Library,
-    code::{Body, Code},
+    code::{Body, Code, Constant, Does},
     fault::{Fault, compile},
-    types::{Type, cast},
+    types::{Cast, Type, cast},
 };
 
 mod access;
@@ -213,10 +213,19 @@ fn converted(
 ) -> Result<Code, Fault> {
     let at = code.at;
     let cast = cast(from, to, is_explicit, is_internal).map_err(|why| cannot_cast(at, why))?;
+    // Java makes another number of a constant before the script runs.
+    if let Some(Cast::Number(num)) = &cast
+        && let Does::Constant(of) = &code.does
+        && !matches!(of, Constant::Of(..))
+        && let Some(number) = of.value().number_as(*num).constant()
+    {
+        let does = Does::Constant(number);
+        return Ok(Code { at, does });
+    }
     Ok(match cast {
         Some(cast) => Code {
             at,
-            does: crate::code::Does::Cast(cast, Box::new(code)),
+            does: Does::Cast(cast, Box::new(code)),
         },
         None => code,
     })

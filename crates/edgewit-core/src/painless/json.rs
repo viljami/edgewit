@@ -2,8 +2,13 @@
 
 use edgewit_painless::{
     map::{Kept, Map},
+    types::{Num, Type},
     value::{ListKind, MapKind, Object, Value, class_of, compare, entries, items, show_float},
 };
+
+use base64::prelude::{BASE64_STANDARD, Engine as _};
+use num_bigint::BigInt;
+use num_traits::ToPrimitive;
 
 use crate::{
     error::{ErrorKind, IndexError},
@@ -62,7 +67,7 @@ pub fn given(node: &Node) -> Value {
 }
 
 /// A map of `fields`.
-pub(super) fn object(fields: &[Field], kind: MapKind) -> Value {
+pub(crate) fn object(fields: &[Field], kind: MapKind) -> Value {
     let kept = match kind {
         MapKind::Linked => Kept::Linked,
         _ => Kept::Hashed,
@@ -80,7 +85,7 @@ pub(super) fn object(fields: &[Field], kind: MapKind) -> Value {
 }
 
 /// The value of `json`, whose lists and objects cannot be changed if they are [`MapKind::Shown`].
-pub(super) fn value_of(json: &serde_json::Value, kind: MapKind) -> Value {
+pub(crate) fn value_of(json: &serde_json::Value, kind: MapKind) -> Value {
     use serde_json::Value as Json;
 
     match json {
@@ -120,7 +125,10 @@ pub fn object_of(fields: &serde_json::Map<String, serde_json::Value>, kind: MapK
 fn number(of: &serde_json::Number) -> Value {
     match of.as_i64() {
         Some(whole) => i32::try_from(whole).map_or(Value::Long(whole), Value::Int),
-        None => of.as_f64().map_or(Value::Null, Value::Double),
+        None => match of.as_u64() {
+            Some(whole) => Value::object(Object::Big(whole.into())),
+            None => of.as_f64().map_or(Value::Null, Value::Double),
+        },
     }
 }
 
@@ -161,12 +169,38 @@ fn write(
         Value::Text(text) => so_far.text(text)?.into(),
         Value::Char(_) => return Err(unknown(value)),
         Value::Object(object) => {
-            if let Object::Map(..) = &**object {
-                return map(value, depth, so_far);
+            match &**object {
+                Object::Map(..) => return map(value, depth, so_far),
+                Object::Point(lat, lon) => {
+                    return Ok(serde_json::json!({"lat": decimal(*lat), "lon": decimal(*lon)}));
+                }
+                Object::Bytes(bytes) => {
+                    return Ok(so_far.text(&BASE64_STANDARD.encode(bytes))?.into());
+                }
+                Object::Big(number) => return Ok(whole(number)),
+                Object::Time(time) => {
+                    let text = edgewit_painless::time::json(time);
+                    return text.map(Into::into).ok_or_else(|| unknown(value));
+                }
+                Object::Lookup(lookup) => {
+                    if let Some(whole) = lookup.whole() {
+                        return write(&whole.map_err(super::failed::thrown)?, depth, so_far);
+                    }
+                    return Err(IndexError::of(ErrorKind::UnsupportedOperationException, ""));
+                }
+                _ => {}
             }
             let Some(items) = items(value) else {
                 return Err(unknown(value));
             };
+            if matches!(&**object, Object::Array(Type::Num(Num::Byte), _)) {
+                let bytes = items.iter().filter_map(|item| match item {
+                    Value::Byte(byte) => Some(byte.cast_unsigned()),
+                    _ => None,
+                });
+                let text = BASE64_STANDARD.encode(bytes.collect::<Vec<u8>>());
+                return Ok(so_far.text(&text)?.into());
+            }
             let items = items.iter().map(|item| write(item, depth + 1, so_far));
             serde_json::Value::Array(items.collect::<Result<_, _>>()?)
         }
@@ -192,6 +226,15 @@ fn map(value: &Value, depth: usize, so_far: &mut Written) -> Result<serde_json::
         fields.insert(name, write(&held.borrow(), depth + 1, so_far)?);
     }
     Ok(fields.into())
+}
+
+/// A `BigInteger`: a number of its digits as long as JSON's have 64 bits here.
+fn whole(number: &BigInt) -> serde_json::Value {
+    number
+        .to_i64()
+        .map(Into::into)
+        .or_else(|| number.to_u64().map(Into::into))
+        .unwrap_or_else(|| decimal(number.to_f64().unwrap_or(f64::NAN)))
 }
 
 /// A number, or its name for one that JSON does not have.

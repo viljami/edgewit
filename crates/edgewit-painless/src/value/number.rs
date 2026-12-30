@@ -1,8 +1,9 @@
 //! Numbers from one type to another, as Java's casts do it.
 
-use num_traits::AsPrimitive;
+use num_bigint::{BigInt, Sign};
+use num_traits::{AsPrimitive, ToPrimitive};
 
-use super::Value;
+use super::{Object, Value};
 use crate::types::Num;
 
 impl Value {
@@ -20,6 +21,16 @@ impl Value {
             Num::Double => self.as_double().map(Self::Double),
         }
         .unwrap_or_else(|| self.clone())
+    }
+
+    fn big(&self) -> Option<&BigInt> {
+        match self {
+            Self::Object(object) => match &**object {
+                Object::Big(number) => Some(number),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     #[must_use]
@@ -41,7 +52,7 @@ impl Value {
             Self::Long(of) => *of,
             Self::Float(of) => of.as_(),
             Self::Double(of) => of.as_(),
-            _ => return None,
+            _ => low(self.big()?),
         })
     }
 
@@ -50,6 +61,7 @@ impl Value {
         Some(match self {
             Self::Float(of) => *of,
             Self::Double(of) => of.as_(),
+            Self::Object(_) => self.big()?.to_f32()?,
             _ => self.as_long()?.as_(),
         })
     }
@@ -59,8 +71,19 @@ impl Value {
         Some(match self {
             Self::Float(of) => f64::from(*of),
             Self::Double(of) => *of,
+            Self::Object(_) => self.big()?.to_f64()?,
             _ => self.as_long()?.as_(),
         })
+    }
+}
+
+/// The low 64 bits, as Java's `longValue` gives them.
+fn low(of: &BigInt) -> i64 {
+    let low = of.iter_u64_digits().next().unwrap_or(0).cast_signed();
+    if of.sign() == Sign::Minus {
+        low.wrapping_neg()
+    } else {
+        low
     }
 }
 

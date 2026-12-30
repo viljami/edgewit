@@ -82,6 +82,7 @@ pub(super) fn objects(
             },
             fields: Vec::new(),
             docvalue_fields: Vec::new(),
+            script_fields: Vec::new(),
             stored_fields: Vec::new(),
             // An object of a bucket has its `_id`, whatever `request` says.
             hit_meta: HitMeta {

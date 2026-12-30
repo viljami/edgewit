@@ -12,6 +12,7 @@ use super::Engine;
 use crate::{
     catalog::IndexMeta,
     error::{ErrorKind, IndexError},
+    scripts::Shelf,
     settings::Level,
     shard::{Shard, WAL_DIR},
 };
@@ -117,7 +118,8 @@ impl Engine {
         indices.retain(|meta| !meta.closed);
         self.open_together(&indices, |uuid, number| self.holds(uuid, number));
         let mut copies = Vec::new();
-        for meta in indices {
+        for mut meta in indices {
+            meta.scripts = Shelf(Some(Arc::clone(&self.scripts)));
             for number in 0..meta.settings.number_of_shards {
                 if self.holds(&meta.uuid, number) {
                     match self.open_copy(&meta, number) {

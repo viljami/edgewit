@@ -10,7 +10,8 @@ use super::{
     fetch_fields,
     highlight::Markers,
     request::{SearchRequest, is_default},
-    sort::{SortField, SortKind, score_value},
+    script_fields::OnHits,
+    sort::{SortField, SortKind, hit_score},
 };
 use crate::{
     catalog::IndexMeta,
@@ -70,15 +71,31 @@ fn shown_source(
     }))
 }
 
+/// What the hits of a search are shown with, made once.
+pub(super) struct Showing<'a> {
+    markers: Markers<'a>,
+    scripts: OnHits,
+}
+
+impl<'a> Showing<'a> {
+    pub(super) fn of(request: &'a SearchRequest) -> Self {
+        Self {
+            markers: Markers::of(request),
+            scripts: OnHits::default(),
+        }
+    }
+}
+
 pub(super) fn render_hit<'a>(
     targets: &'a [Target],
     request: &SearchRequest,
     fields: &[SortField],
     hit: &Hit,
     field_sorted: bool,
-    markers: &mut Markers<'a>,
+    with: &mut Showing<'a>,
 ) -> Result<Value, IndexError> {
-    let (meta, shard) = &targets[hit.target];
+    let target = &targets[hit.target];
+    let (meta, shard) = target;
     let searcher = shard.searcher();
     let schema = shard.schema_fields();
     let doc: TantivyDocument = searcher
@@ -109,7 +126,7 @@ pub(super) fn render_hit<'a>(
         out.insert("_primary_term".into(), shard.primary_term().into());
     }
     let scored = !field_sorted || request.track_scores;
-    let score = scored.then(|| score_value(hit.score));
+    let score = scored.then(|| hit_score(hit.score));
     out.insert("_score".into(), score.unwrap_or_default());
     if !request.hit_meta.no_stored_fields {
         let mut names = ignored::of(&searcher, hit.address)?;
@@ -147,11 +164,14 @@ pub(super) fn render_hit<'a>(
         let metadata = fetch_fields::metadata(&request.docvalue_fields, &of_hit);
         shown.extend(metadata.map_err(on_shard)?);
     }
+    with.scripts
+        .add(request, (hit.target, target), hit.address, &mut shown)
+        .map_err(on_shard)?;
     if !shown.is_empty() {
         out.insert("fields".into(), Value::Object(shown));
     }
     show_group(meta, request, hit, &mut out)?;
-    if let Some(marker) = markers.on(hit.target, meta) {
+    if let Some(marker) = with.markers.on(hit.target, meta) {
         let whole = restrict::source(meta, raw_source);
         let source = serde_json::from_slice(&whole).unwrap_or_default();
         let source = meta.mappings.source.with_stored(source, &meta.mappings);

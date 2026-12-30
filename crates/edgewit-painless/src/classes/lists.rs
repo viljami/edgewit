@@ -3,7 +3,7 @@
 use super::{
     Done, Listed, Native,
     given::{count, int, is, items, nothing, object, or_null, value},
-    iterables::{add, changing_list, list_of, over},
+    iterables::{add, changing_list, list_of, over, shrinking_list},
     math::whole,
 };
 use crate::{
@@ -228,7 +228,7 @@ const LIST: &[(&str, Native)] = &[
         Ok(found.map_or(Value::Int(-1), crate::run::count))
     }),
     ("def remove(int)", |_, of| {
-        let items = changing_list(&of[0])?;
+        let items = shrinking_list(&of[0])?;
         let at = at(of, 1)?;
         Ok(items.borrow_mut().remove(at))
     }),

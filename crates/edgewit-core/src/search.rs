@@ -81,7 +81,11 @@ pub mod request;
 pub mod rescore;
 pub mod rewrite;
 pub mod runs;
+pub(crate) mod sample;
+pub(crate) mod script_fields;
+pub mod script_query;
 pub mod script_score;
+pub mod scripted;
 pub mod shape_query;
 pub mod simple_query_string;
 pub mod slice;
@@ -115,12 +119,11 @@ pub use self::hit_count::{count, count_filtered};
 use self::{
     collect::{Hit, best},
     finish::finish,
-    highlight::Markers,
     hybrid::fused::{Found, fuse, higher},
     nested::inner_hits,
     one_shard::Plan,
     query::Query,
-    render_hit::render_hit,
+    render_hit::{Showing, render_hit},
     request::{SearchRequest, SortSpec},
     sort::{SortField, score_value},
     statistics::Peers,
@@ -301,12 +304,12 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         .skip(usize::try_from(request.from).unwrap_or(usize::MAX))
         .collect();
     let fetching = std::time::Instant::now();
-    let mut markers = Markers::of(request);
+    let mut showing = Showing::of(request);
     let mut rendered = page
         .iter()
         .map(|hit| {
             let fields = &sorts[hit.target];
-            let shown = render_hit(targets, request, fields, hit, field_sorted, &mut markers)?;
+            let shown = render_hit(targets, request, fields, hit, field_sorted, &mut showing)?;
             breaker::grew(breaker::size_sent(&shown));
             charge.check("hits")?;
             Ok(shown)

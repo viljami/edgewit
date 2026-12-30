@@ -8,6 +8,7 @@ use super::{
 use crate::{
     error::IndexError,
     json_tree::{Field, Kind, Node},
+    painless,
     search::{
         compile::text,
         query::{self, Query, float, object},
@@ -222,9 +223,17 @@ fn rule(param: &Field) -> Result<(Rule, Option<String>), IndexError> {
         field_value::NAME => Rule::FieldValue(field_value::parse(&param.value)?),
         random::NAME => Rule::Random(random::parse(params)?),
         "script_score" => {
-            return Err(IndexError::illegal_argument(format!(
-                "[{NAME}] [script_score] is not supported by Edgewit"
-            )));
+            let mut script = None;
+            for param in params {
+                if param.name != "script" {
+                    let why = format!("script_score query does not support [{}]", param.name);
+                    return Err(IndexError::parsing(why, param.value.pos));
+                }
+                script = Some(painless::read(&param.value).map_err(|why| *why.error)?);
+            }
+            Rule::Script(script.ok_or_else(|| {
+                IndexError::parsing("script_score requires 'script' field", param.value.end)
+            })?)
         }
         other => {
             let shape = decay::Shape::named(other).ok_or_else(|| {

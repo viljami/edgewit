@@ -2,7 +2,7 @@
 //! mustache and scripts in painless (ADR 0486), in `<data_dir>/scripts.json`, which goes to every node with the other metadata files (ADR 0022).
 //! <https://docs.opensearch.org/3.10/api-reference/script-apis/index/>
 
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -258,6 +258,18 @@ pub(crate) fn unsupported(parser: &str, field: &Field) -> IndexError {
 /// The stored scripts, by id.
 #[derive(Debug)]
 pub struct Scripts(Store<StoredScript>);
+
+/// The stored scripts as an index has them at hand for a search. They are no part of what the index is.
+#[derive(Debug, Clone, Default)]
+pub struct Shelf(pub Option<Arc<Scripts>>);
+
+impl PartialEq for Shelf {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for Shelf {}
 
 impl Scripts {
     /// The scripts in `data_dir`.

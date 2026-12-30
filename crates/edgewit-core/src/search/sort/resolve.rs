@@ -5,9 +5,10 @@
 use num_traits::AsPrimitive;
 use serde_json::{Number, Value};
 
-use super::{Dates, Key, SortField, SortKind, distance, nested};
+use super::{Dates, Key, SortField, SortKind, distance, nested, script};
 use crate::{
     aggs::render::java_double,
+    catalog::IndexMeta,
     error::{ErrorKind, IndexError},
     fields, ip, java_number,
     mapping::{FieldType, Mappings},
@@ -25,6 +26,8 @@ pub(super) struct On<'a> {
     pub mappings: &'a Mappings,
     pub index: &'a str,
     pub uuid: &'a str,
+    /// The index that has the scripts at hand.
+    pub meta: Option<&'a IndexMeta>,
     /// Whether it sorts documents, which have no values of the fields in their `nested` objects.
     pub documents: bool,
     /// Whether a field that the index lacks may be named.
@@ -42,6 +45,9 @@ impl On<'_> {
         if let Some(away) = &spec.away {
             return distance::field(self, spec, away);
         }
+        if let Some(script) = &spec.script {
+            return script::field(self, spec, script);
+        }
         let (kind, dates) = self.kind(spec)?;
         let is_mapped = fields::lookup(self.mappings, &spec.field).is_some();
         if is_mapped {
@@ -57,6 +63,7 @@ impl On<'_> {
             dates,
             is_mapped: is_mapped && self.has(spec, &spec.field),
             picked: None,
+            script: None,
             masks: self.masks.cloned(),
         })
     }
@@ -325,7 +332,7 @@ fn double(number: &Number) -> f64 {
 }
 
 /// `value` at the precision of a `float`.
-pub(super) fn single(value: f64) -> f64 {
+pub(in crate::search) fn single(value: f64) -> f64 {
     let single: f32 = value.as_();
     f64::from(single)
 }

@@ -17,12 +17,14 @@ mod fields;
 mod letters;
 mod locale;
 mod offset;
+mod parts;
 mod read;
 mod resolve;
 mod write;
 mod zone_name;
 
 pub use locale::{Locale, language_tag, tag};
+pub(crate) use parts::{Has, Lacks, Parts, Unread};
 pub(crate) use read::Read;
 pub(crate) use write::iso;
 

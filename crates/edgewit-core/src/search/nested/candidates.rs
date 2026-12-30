@@ -12,11 +12,12 @@ use crate::{
     mapping::{FieldType, Mappings},
     search::{
         compile::{self, Context},
-        covering::TermsSet,
+        covering::{Needed, TermsSet},
         more_like_this,
         query::{Bool, Query, Range},
         query_string,
         rewrite::Method,
+        script_score::Runs,
         term_pattern::TermPattern,
     },
     stop::Pace,
@@ -90,8 +91,8 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
         Query::ScriptScore(query) => relaxed(ctx, &query.query)?,
         Query::FunctionScore(query) => relaxed(ctx, &query.query)?,
         Query::ConstantScore { filter, .. } => relaxed(ctx, filter)?,
-        // Every document has a score.
-        Query::Ltr(_) => Query::MatchAll { boost: 1.0 },
+        // Every document has a score. A script may see something else in one object than in all of them.
+        Query::Ltr(_) | Query::Script(_) => Query::MatchAll { boost: 1.0 },
         Query::AllFields(query) => Query::AllFields(Box::new(relaxed(&ctx.all_fields(), query)?)),
         Query::Nested(nested) => relaxed(ctx, &nested.query)?,
         Query::QueryString(query) => relaxed(ctx, &query_string::expand_inside(ctx, query)?)?,
@@ -187,6 +188,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Geo { .. }
         | Query::Shape(_)
         | Query::Knn(_)
+        | Query::Script(_)
         | Query::ScriptScore(_)
         | Query::DistanceFeature(_)
         | Query::NeuralSparse(_)
@@ -237,19 +239,32 @@ fn is_weighed_field(mappings: &Mappings, field: &str) -> bool {
     )
 }
 
+/// Whether nobody knows which fields `query` itself reads before it runs.
+fn may_read_any(query: &Query) -> bool {
+    match query {
+        Query::Script(_) => true,
+        Query::TermsSet(query) => matches!(query.needed, Needed::Script(_)),
+        Query::Exists { field, .. } => field.contains('*'),
+        _ => false,
+    }
+}
+
 /// The fields `query` reads from the objects it runs on, each with those inside it, or `None` when it may read any. A
 /// `nested` query in it reads objects of its own.
 #[must_use]
 pub fn reads(query: &Query) -> Option<Vec<&str>> {
+    if may_read_any(query) {
+        return None;
+    }
     Some(match query {
         // No object has a relation.
         Query::MatchAll { .. }
         | Query::MatchNone
         | Query::Nested(_)
         | Query::Related(_)
-        | Query::ParentId(_) => Vec::new(),
+        | Query::ParentId(_)
+        | Query::Script(_) => Vec::new(),
         Query::Ids { .. } => vec![ID],
-        Query::Exists { field, .. } if field.contains('*') => return None,
         Query::Term { field, .. }
         | Query::Terms { field, .. }
         | Query::Exists { field, .. }
@@ -287,10 +302,16 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::Ltr(ltr) => ltr.reads()?,
         Query::ScriptScore(query) => {
             let mut fields = reads(&query.query)?;
-            fields.extend(query.script.param("field"));
+            let Runs::Knn(script) = &query.script else {
+                return None;
+            };
+            fields.extend(script.param("field"));
             fields
         }
         Query::FunctionScore(query) => {
+            if query.has_scripts() {
+                return None;
+            }
             let mut fields = read_by(query.queries())?;
             fields.extend(query.fields());
             fields

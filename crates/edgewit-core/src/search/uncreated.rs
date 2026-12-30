@@ -10,7 +10,14 @@ const PREFIX: &str = "failed to create query: ";
 /// The error for a query that `cause` keeps from being built.
 #[must_use]
 pub fn by(ctx: &Context<'_>, cause: IndexError) -> IndexError {
-    let error = shard_error(ctx, format!("{PREFIX}{}", cause.reason));
+    let why = format!("{PREFIX}{}", cause.reason);
+    because(ctx, &why, cause)
+}
+
+/// The error with the reason `why` for a query that `cause` keeps from being built.
+#[must_use]
+pub fn because(ctx: &Context<'_>, why: &str, cause: IndexError) -> IndexError {
+    let error = shard_error(ctx, why.to_owned());
     if is_of_opensearch(cause.kind) {
         return error.rooted_in(cause);
     }

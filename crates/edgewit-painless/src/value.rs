@@ -6,15 +6,19 @@ use std::{
     sync::Arc,
 };
 
+use num_bigint::BigInt;
+
 use crate::{
     classes::ClassId,
     code::{Body, Referred},
     map::Map,
     pattern::{Matcher, Pattern},
+    time::Time,
     types::{Num, Type},
 };
 
 mod equal;
+mod field;
 mod held;
 mod items;
 mod number;
@@ -23,6 +27,8 @@ mod show;
 pub(crate) mod walk;
 
 pub use equal::{equal, hash, same};
+pub use field::{FieldKind, Lookup};
+pub(crate) use field::{fixed_values, only_looked_up};
 pub use held::holds;
 pub use items::{Iterator, Removed, entries, items, len};
 pub use order::{compare, doubles, wrong_class};
@@ -69,6 +75,18 @@ pub enum Object {
     Pattern(Arc<Pattern>),
     /// A pattern in a text: where it looks next, what it found last, and what was written so far.
     Matcher(RefCell<Matcher>),
+    /// The fields of a document.
+    Lookup(Box<dyn Lookup>),
+    /// What `params._fields` has of a field: the list of what is stored.
+    Stored(Value),
+    /// A latitude and a longitude.
+    Point(f64, f64),
+    /// Bytes that no text has to be made of.
+    Bytes(Arc<[u8]>),
+    /// A `BigInteger`.
+    Big(BigInt),
+    /// A value of `java.time`.
+    Time(Time),
     /// `new Object()`, whose number tells it from the others.
     Plain(ClassId, Cell<i32>),
 }
@@ -83,6 +101,8 @@ pub enum ListKind {
     Fixed,
     /// Part of a document that is only shown.
     Shown,
+    /// The values of a field.
+    Field(FieldKind),
     /// Cannot grow, as `Arrays.asList` gives it.
     Sized,
 }

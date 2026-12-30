@@ -27,11 +27,13 @@ mod keys;
 mod mode;
 mod nested;
 mod resolve;
+mod script;
 mod values;
 pub mod written;
 
 pub use keys::SegmentKeys;
 pub use nested::{Documents, Picked, pick};
+pub(super) use resolve::single;
 pub(crate) use resolve::{java_text as text_of, unsigned_key};
 
 /// One sort value of a hit.
@@ -130,6 +132,8 @@ pub struct SortField {
     pub is_mapped: bool,
     /// The keys of a field that sorts by the values of some objects, made before the documents are collected.
     pub picked: Option<Arc<Picked>>,
+    /// For `_script`, what gives the keys.
+    pub script: Option<script::Scripting>,
     /// What masks the user's view of the values: the sort is by what the user sees.
     pub masks: Option<Masked>,
 }
@@ -216,6 +220,7 @@ impl SortField {
             mappings: &meta.mappings,
             index: &meta.name,
             uuid: &meta.uuid,
+            meta: Some(meta),
             documents: true,
             allows_unmapped: meta.settings.query_rules().allows_unmapped,
             masks: meta.masked_fields.as_ref(),
@@ -233,6 +238,7 @@ impl SortField {
             mappings: ctx.mappings,
             index: ctx.index,
             uuid: ctx.uuid,
+            meta: Some(ctx.names.meta),
             documents: false,
             allows_unmapped: ctx.rules.allows_unmapped,
             masks: None,
@@ -250,11 +256,19 @@ impl SortField {
             mappings,
             index: "",
             uuid: "",
+            meta: None,
             documents: true,
             allows_unmapped: true,
             masks: None,
         };
         specs.iter().map(|spec| on.field(spec)).collect()
+    }
+
+    /// Whether it looks at the scores of the documents.
+    #[must_use]
+    pub fn needs_score(&self) -> bool {
+        let script = self.script.as_ref();
+        self.kind == SortKind::Score || script.is_some_and(script::Scripting::needs_score)
     }
 
     /// Whether this entry orders documents as `other` does.
@@ -397,6 +411,15 @@ impl SortField {
             Key::Index(name) => Value::String(name.clone()),
         }
     }
+}
+
+/// The `_score` of a hit as JSON: Java writes one without an end as a text.
+#[must_use]
+pub fn hit_score(score: f32) -> Value {
+    if score.is_infinite() {
+        return "Infinity".into();
+    }
+    score_value(score)
 }
 
 /// An `f32` as JSON with its shortest decimal text (`1.3150668`, not the `f64` widening's digits), as Java writes it.

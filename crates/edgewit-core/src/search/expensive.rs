@@ -45,6 +45,7 @@ pub fn check(ctx: &Context<'_>, query: &Query) -> Result<(), IndexError> {
     let what = match query {
         Query::Nested(_) | Query::Related(_) | Query::ParentId(_) => "[joining] queries",
         Query::Percolate(_) => "[percolate] queries",
+        Query::Script(_) => "[script] queries",
         Query::ScriptScore(_) => "[script score] queries",
         Query::TermPattern(query) => match pattern(ctx, query)? {
             Some(what) => what,

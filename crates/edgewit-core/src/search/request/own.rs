@@ -10,24 +10,12 @@ use crate::{
     units,
 };
 
-/// Refuses `script_fields`, unless it names none.
-pub(super) fn no_scripts(field: &Field) -> Result<(), IndexError> {
-    match field.value.fields() {
-        Some([]) => Ok(()),
-        Some(_) => Err(IndexError::parsing(
-            "[script_fields] is not supported: Edgewit runs no scripts",
-            field.pos,
-        )),
-        None => Err(unknown_key(field)),
-    }
-}
-
 /// Refuses fields that `derived` defines by scripts.
 pub(super) fn no_derived(field: &Field) -> Result<(), IndexError> {
     match field.value.fields() {
         Some([]) => Ok(()),
         Some(_) => Err(IndexError::parsing(
-            "[derived] is not supported: Edgewit runs no scripts",
+            "[derived] is not supported by Edgewit",
             field.pos,
         )),
         None => Err(unknown_key(field)),

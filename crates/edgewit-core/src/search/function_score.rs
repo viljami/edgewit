@@ -3,12 +3,18 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/compound/function-score/>
 
 pub use parse::parse;
+pub(super) use random::{mix, share};
 
 use super::{
     compile::{self, Compiled, Context},
     query::Query,
+    scripted::Scripted,
+    uncreated,
 };
-use crate::error::IndexError;
+use crate::{
+    error::IndexError,
+    painless::{Definition, For},
+};
 use leaf::Source;
 use scorer::{Rescored, Weighted};
 
@@ -41,6 +47,8 @@ pub enum Rule {
     FieldValue(field_value::FieldValue),
     Random(random::Random),
     Decay(decay::Decay),
+    /// The number that a script gives (ADR 0488).
+    Script(Definition),
 }
 
 /// How the functions of a document make one factor.
@@ -66,6 +74,13 @@ pub enum BoostMode {
 }
 
 impl FunctionScore {
+    /// Whether scripts give any of the scores.
+    #[must_use]
+    pub fn has_scripts(&self) -> bool {
+        let mut functions = self.functions.iter();
+        functions.any(|function| matches!(function.rule, Rule::Script(_)))
+    }
+
     /// The queries in it: the one it scores and its filters.
     pub fn queries(&self) -> impl Iterator<Item = &Query> {
         let filters = self.functions.iter().filter_map(|f| f.filter.as_ref());
@@ -77,7 +92,7 @@ impl FunctionScore {
         self.functions
             .iter()
             .filter_map(|function| match &function.rule {
-                Rule::One => None,
+                Rule::One | Rule::Script(_) => None,
                 Rule::FieldValue(value) => Some(value.field.as_str()),
                 Rule::Random(random) => random.field.as_deref(),
                 Rule::Decay(decay) => Some(decay.field.as_str()),
@@ -130,6 +145,13 @@ impl Rule {
             Self::FieldValue(value) => Source::FieldValue(value.on(ctx)?),
             Self::Random(random) => Source::Random(random.on(ctx)?),
             Self::Decay(decay) => Source::Decay(decay.on(ctx)?),
+            Self::Script(script) => {
+                let ready = Scripted::on(ctx, script, For::Score);
+                let ready = ready.map_err(|why| {
+                    uncreated::because(ctx, "script_score: the script could not be loaded", why)
+                })?;
+                Source::Script(ready, script.shown())
+            }
         })
     }
 }

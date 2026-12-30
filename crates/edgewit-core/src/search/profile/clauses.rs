@@ -187,6 +187,7 @@ fn kind(query: &Query, description: &str) -> &'static str {
         Query::Percolate(_) => "PercolateQuery",
         Query::Related(_) => "LateParsingQuery",
         Query::Knn(_) => "KNNQuery",
+        Query::Script(_) => "ScriptQuery",
         Query::ScriptScore(_) => "ScriptScoreQuery",
         Query::Ltr(query) => query.class(),
         Query::Geo { .. } => "GeoQuery",

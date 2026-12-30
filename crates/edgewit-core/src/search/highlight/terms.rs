@@ -270,6 +270,7 @@ impl Collector<'_> {
             | Query::NeuralSparse(_)
             | Query::DistanceFeature(_)
             | Query::Refused(_)
+            | Query::Script(_)
             | Query::Percolate(_)
             | Query::Related(_)
             | Query::ParentId(_)

@@ -36,6 +36,8 @@ pub struct Reading<'a> {
     pub query: &'a Nested,
     /// Whether their scores matter.
     pub scored: bool,
+    /// Whether a script runs on them, which may read any field.
+    pub scripted: bool,
     /// How the objects are shown, if they are.
     pub shown: Option<&'a SearchRequest>,
 }
@@ -43,6 +45,12 @@ pub struct Reading<'a> {
 impl<'a> Reading<'a> {
     /// The fields the inner query and the order of the shown objects read, or `None` for every field.
     fn fields(&self, mappings: &'a Mappings) -> Option<Vec<Cow<'a, str>>> {
+        let runs_script = |shown: &SearchRequest| {
+            !shown.script_fields.is_empty() || shown.sort.iter().any(|spec| spec.script.is_some())
+        };
+        if self.scripted || self.shown.is_some_and(runs_script) {
+            return None;
+        }
         let mut fields = borrowed(candidates::reads(&self.query.query)?);
         let sort = self.shown.iter().flat_map(|shown| &shown.sort);
         fields.extend(sort.map(|spec| mappings.target(&spec.field)));

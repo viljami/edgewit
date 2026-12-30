@@ -12,7 +12,6 @@ use tantivy::{
 };
 
 use super::{
-    bm25::f32_of,
     compile::{Compiled, Context, compile},
     explain::boosted,
     gathered::Gathered,
@@ -21,9 +20,10 @@ use super::{
     query::{Bool, Query},
 };
 use crate::error::IndexError;
-use crate::stop::Pace;
 use inline::{lone_clause, pure_disjunction};
+use lazy::{Judge, Postponed, is_lazy};
 pub use rewrite::conjunction_terms;
+use scorer::SumBoolScorer;
 
 /// Compiles a `bool` query.
 ///
@@ -272,31 +272,6 @@ pub(super) fn align(scorer: &mut dyn Scorer, target: DocId) -> DocId {
     }
 }
 
-/// The first document at or after `target` that every scorer of `must` and `filter` matches.
-fn conjunction(
-    must: &mut [Box<dyn Scorer>],
-    filter: &mut [Box<dyn Scorer>],
-    mut target: DocId,
-) -> DocId {
-    let mut pace = Pace::default();
-    loop {
-        if pace.late() {
-            return TERMINATED;
-        }
-        let mut agreed = true;
-        for scorer in must.iter_mut().chain(filter.iter_mut()) {
-            let doc = align(scorer.as_mut(), target);
-            if doc > target {
-                target = doc;
-                agreed = false;
-            }
-        }
-        if agreed || target == TERMINATED {
-            return target;
-        }
-    }
-}
-
 impl SumBoolWeight {
     fn score_segment(
         &self,
@@ -311,6 +286,7 @@ impl SumBoolWeight {
                 .collect()
         };
         let mut scorer = SumBoolScorer {
+            has_lazy: false,
             must: open(&self.must)?,
             filter: open(&self.filter)?,
             must_not: open(&self.must_not)?,
@@ -319,132 +295,37 @@ impl SumBoolWeight {
             doc: 0,
             score: 0.0,
         };
-        scorer.next_from(0);
+        scorer.has_lazy = [
+            &scorer.must,
+            &scorer.filter,
+            &scorer.must_not,
+            &scorer.should,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|clause| is_lazy(clause.as_ref()));
         Ok(scorer)
-    }
-}
-
-/// A `bool` query's matches in one segment, found one at a time as the collector asks: a collector that stops early
-/// stops the clauses too.
-struct SumBoolScorer {
-    must: Vec<Box<dyn Scorer>>,
-    filter: Vec<Box<dyn Scorer>>,
-    must_not: Vec<Box<dyn Scorer>>,
-    should: Vec<Box<dyn Scorer>>,
-    minimum: usize,
-    doc: DocId,
-    score: Score,
-}
-
-impl SumBoolScorer {
-    /// Moves to the first match at or after `target`, with its score.
-    fn next_from(&mut self, mut target: DocId) -> DocId {
-        let required = !self.must.is_empty() || !self.filter.is_empty();
-        let mut pace = Pace::default();
-        loop {
-            // The next candidate: every required clause matches it, or else some `should` clause does.
-            let doc = if required {
-                conjunction(&mut self.must, &mut self.filter, target)
-            } else {
-                self.should
-                    .iter_mut()
-                    .map(|scorer| align(scorer.as_mut(), target))
-                    .min()
-                    .unwrap_or(TERMINATED)
-            };
-            if doc == TERMINATED || pace.late() {
-                self.doc = TERMINATED;
-                return TERMINATED;
-            }
-            target = doc + 1;
-            if self
-                .must_not
-                .iter_mut()
-                .any(|scorer| align(scorer.as_mut(), doc) == doc)
-            {
-                continue;
-            }
-            let (mut matched, mut optional) = (0, 0.0);
-            for scorer in &mut self.should {
-                if align(scorer.as_mut(), doc) == doc {
-                    matched += 1;
-                    optional += f64::from(scorer.score());
-                }
-            }
-            if matched < self.minimum {
-                continue;
-            }
-            let optional = (matched > 0).then(|| f32_of(optional));
-            self.score = if required {
-                let req = f32_of(
-                    self.must
-                        .iter_mut()
-                        .fold(0.0, |sum, scorer| sum + f64::from(scorer.score())),
-                );
-                optional.map_or(req, |opt| req + opt)
-            } else {
-                optional.unwrap_or(0.0)
-            };
-            self.doc = doc;
-            return doc;
-        }
-    }
-}
-
-impl DocSet for SumBoolScorer {
-    fn advance(&mut self) -> DocId {
-        if self.doc == TERMINATED {
-            return TERMINATED;
-        }
-        self.next_from(self.doc + 1)
-    }
-
-    fn seek(&mut self, target: DocId) -> DocId {
-        if self.doc >= target {
-            return self.doc;
-        }
-        self.next_from(target)
-    }
-
-    fn doc(&self) -> DocId {
-        self.doc
-    }
-
-    fn size_hint(&self) -> u32 {
-        let required = self
-            .must
-            .iter()
-            .chain(&self.filter)
-            .map(DocSet::size_hint)
-            .min();
-        required.unwrap_or_else(|| {
-            self.should
-                .iter()
-                .map(DocSet::size_hint)
-                .fold(0, u32::saturating_add)
-        })
-    }
-}
-
-impl Scorer for SumBoolScorer {
-    fn score(&mut self) -> Score {
-        self.score
     }
 }
 
 impl Weight for SumBoolWeight {
     fn scorer(&self, reader: &SegmentReader, boost: Score) -> tantivy::Result<Box<dyn Scorer>> {
-        Ok(Box::new(self.score_segment(reader, boost)?))
+        let mut scorer = self.score_segment(reader, boost)?;
+        if scorer.has_lazy {
+            return Ok(Box::new(Postponed::new(scorer)));
+        }
+        scorer.next_from(0);
+        Ok(Box::new(scorer))
     }
 
     fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
         let mut scorer = self.score_segment(reader, 1.0)?;
-        if scorer.seek(doc) != doc {
+        if !scorer.is_match(doc) {
             return Err(tantivy::TantivyError::InvalidArgument(format!(
                 "document {doc} does not match"
             )));
         }
-        let score = scorer.score();
+        let score = scorer.score;
         let explanation = self.explanation(reader, doc, score);
         Ok(boosted::explained(explanation, self.boost))
     }
@@ -488,6 +369,8 @@ impl SumBoolWeight {
 }
 
 mod inline;
+pub(super) mod lazy;
 pub(super) mod rewrite;
+mod scorer;
 #[cfg(test)]
 mod tests;

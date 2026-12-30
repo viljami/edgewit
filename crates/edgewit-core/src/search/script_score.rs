@@ -1,5 +1,5 @@
-//! `script_score` (ADR 0187): the documents of a query, scored by a script. Edgewit runs one, `knn_score` of the language
-//! `knn`, which scores a document by how near its vector is.
+//! `script_score`: the documents of a query, scored by a script. It is in painless (ADR 0488), or `knn_score` of the language
+//! `knn`, which scores a document by how near its vector is (ADR 0187).
 //! <https://docs.opensearch.org/3.10/vector-search/vector-search-techniques/knn-score-script/>
 
 use std::borrow::Cow;
@@ -20,9 +20,11 @@ use crate::{
     error::IndexError,
     fields,
     mapping::{FieldType, KnnField, has_direction},
+    painless::Definition,
     vector::{DataType, Space, read, space::Probe},
 };
 
+mod painless;
 mod parse;
 
 pub use parse::parse;
@@ -31,12 +33,40 @@ pub use parse::parse;
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScriptScore {
     pub query: Query,
-    pub script: Script,
+    pub script: Runs,
     /// The least score of a document that matches, before the boost.
     pub min_score: Option<f32>,
     pub boost: f32,
 }
 
+/// The script that runs.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Runs {
+    /// One of the language `knn`.
+    Knn(Script),
+    Painless(Definition),
+}
+
+impl Runs {
+    /// How the query is described after the one inside.
+    #[must_use]
+    pub fn shown(&self) -> String {
+        match self {
+            Self::Knn(script) => script.source.clone(),
+            Self::Painless(script) => format!("script: {{{}}}", script.shown()),
+        }
+    }
+}
+
+impl ScriptScore {
+    /// Whether it is in painless, not in the language `knn`.
+    #[must_use]
+    pub const fn is_painless(&self) -> bool {
+        matches!(self.script, Runs::Painless(_))
+    }
+}
+
+/// A script of the language `knn`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Script {
     pub lang: String,
@@ -59,19 +89,23 @@ impl Script {
 /// OpenSearch's `query_shard_exception` for a script that is not there and for parameters that do not fit it, and those of
 /// the query inside.
 pub fn compile(ctx: &Context<'_>, query: &ScriptScore) -> Result<Compiled, IndexError> {
-    let compiled = scored(ctx, query);
+    let script = match &query.script {
+        Runs::Painless(script) => return painless::compile(ctx, query, script),
+        Runs::Knn(script) => script,
+    };
+    let compiled = scored(ctx, query, script);
     knn::usage::NODE.script(compiled.is_err());
     compiled
 }
 
-fn scored(ctx: &Context<'_>, query: &ScriptScore) -> Result<Compiled, IndexError> {
-    if query.script.source != "knn_score" {
-        let why = format!("Unknown script name {}", query.script.source);
+fn scored(ctx: &Context<'_>, query: &ScriptScore, script: &Script) -> Result<Compiled, IndexError> {
+    if script.source != "knn_score" {
+        let why = format!("Unknown script name {}", script.source);
         return Err(IndexError::illegal_argument(why));
     }
     let refused = |err: IndexError| uncreated::by(ctx, err);
     let mut found = Gathering::new(ctx.searcher, "knn_score");
-    let (path, field, space, vector) = target(ctx, &query.script).map_err(refused)?;
+    let (path, field, space, vector) = target(ctx, script).map_err(refused)?;
     let probe = Probe::new(space, vector);
     let inner = compile::compile(&query.query, &ctx.unscored())?;
     // The vectors of a `nested` field are those of its objects alone.

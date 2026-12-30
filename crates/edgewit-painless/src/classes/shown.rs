@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{CLASSES, Class, Library, Method, is_in};
+use super::{CLASSES, Class, Library, Method, is_in, named, scores};
 use crate::types::{Num, Type};
 
 /// A class with everything that a script can call on it.
@@ -23,6 +23,14 @@ pub struct Member {
     pub name: &'static str,
     pub gives: String,
     pub takes: Vec<String>,
+}
+
+/// A function that is called without a class.
+#[derive(Debug)]
+pub struct Function {
+    pub member: Member,
+    /// How many of its arguments do not change, if OpenSearch keeps something between its calls.
+    pub kept: Option<usize>,
 }
 
 /// Every class that scripts with `library` have, by its name, the types without one first.
@@ -46,11 +54,62 @@ pub fn shown(library: Library) -> Vec<Shown> {
         members: Vec::new(),
         constants: Vec::new(),
     });
-    let own = CLASSES.iter().filter(|class| is_in(class.within, library));
+    let own = CLASSES
+        .iter()
+        .filter(|class| is_in(class.within, library) && class.name != scores::FUNCTIONS);
     let own = own.map(|of| class(of, library));
     let mut classes: Vec<Shown> = plain.chain(own).collect();
     classes.sort_by(|one, other| one.name.cmp(&other.name));
     classes
+}
+
+/// The functions that scripts with `library` call without the name of a class.
+#[must_use]
+pub fn functions(library: Library) -> Vec<Function> {
+    let class = named(scores::FUNCTIONS).map(super::ClassId::get);
+    let class = class.filter(|class| is_in(class.within, library));
+    let Some(class) = class else {
+        return Vec::new();
+    };
+    let shown = class.statics.values().flatten().map(|method| {
+        let mut member = member(class, method);
+        let kept = kept(method);
+        if let Some((name, _)) = &kept {
+            member.of = format!("{}${name}", member.of);
+        }
+        if [
+            "randomScore",
+            "termFreq",
+            "totalTermFreq",
+            "sumTotalTermFreq",
+        ]
+        .contains(&method.name)
+        {
+            let script = "org.opensearch.script.ScoreScript";
+            member.takes.insert(0, script.to_owned());
+        }
+        Function {
+            member,
+            kept: kept.map(|(_, count)| count),
+        }
+    });
+    let mut shown: Vec<Function> = shown.collect();
+    let key = |of: &Function| (of.member.of.clone(), of.member.name);
+    shown.sort_by_key(key);
+    shown
+}
+
+/// The class that OpenSearch keeps between the calls of `method`, and how many of its arguments it is made with.
+fn kept(method: &Method) -> Option<(String, usize)> {
+    let name = method.name;
+    let upper = name[..1].to_uppercase() + &name[1..];
+    Some(match name {
+        "saturation" | "sigmoid" => return None,
+        "randomScore" if method.takes.len() == 1 => (upper + "Doc", 2),
+        "randomScore" => (upper + "Field", 3),
+        _ if name.starts_with("decay") => (upper, 4),
+        _ => (upper, 1),
+    })
 }
 
 fn class(class: &'static Class, library: Library) -> Shown {

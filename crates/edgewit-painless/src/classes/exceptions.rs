@@ -124,4 +124,5 @@ pub(super) static CLASSES: &[Listed] = &[
         "UnsupportedTemporalTypeException",
         "DateTimeException"
     ),
+    exception!("java.time.zone", "ZoneRulesException", "DateTimeException"),
 ];

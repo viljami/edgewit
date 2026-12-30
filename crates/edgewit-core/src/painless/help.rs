@@ -59,9 +59,14 @@ fn missing(name: &str) -> Fault {
     thrown("NullPointerException", why)
 }
 
-fn fault(error: IndexError) -> Fault {
+/// `error` as a script throws it.
+pub(crate) fn fault(error: IndexError) -> Fault {
     let class = match error.kind {
         ErrorKind::ParseException => "ParseException",
+        ErrorKind::IllegalStateException => "IllegalStateException",
+        ErrorKind::UnsupportedOperationException => "UnsupportedOperationException",
+        ErrorKind::NumberFormatException => "NumberFormatException",
+        ErrorKind::IoException => "IOException",
         _ => "IllegalArgumentException",
     };
     thrown(class, error.reason)

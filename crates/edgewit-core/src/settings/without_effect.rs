@@ -33,7 +33,7 @@ const SEARCH_PIPELINE: &str = "index.search.default_pipeline";
 const HIGHLIGHTED: &str = "index.highlight.max_analyzed_offset";
 /// How many requests may wait for a refresh. They all may.
 const REFRESH_LISTENERS: &str = "index.max_refresh_listeners";
-/// How many `script_fields` a search may have. Edgewit has none.
+/// How many `script_fields` a search may have ([`IndexSettings::max_script_fields`]).
 const SCRIPT_FIELDS: &str = "index.max_script_fields";
 
 /// Whether wildcards skip the index ([`IndexSettings::hidden`]).
@@ -61,6 +61,13 @@ impl IndexSettings {
     pub(crate) fn hide(&mut self, hidden: bool) {
         self.without_effect
             .insert(HIDDEN.to_owned(), hidden.to_string());
+    }
+
+    /// `index.max_script_fields`: how many `script_fields` a search may have.
+    #[must_use]
+    pub fn max_script_fields(&self) -> usize {
+        let given = self.without_effect.get(SCRIPT_FIELDS);
+        given.and_then(|limit| limit.parse().ok()).unwrap_or(32)
     }
 
     /// `index.highlight.max_analyzed_offset`, if the index has it (ADR 0237).

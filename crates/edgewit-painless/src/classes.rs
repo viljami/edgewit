@@ -33,6 +33,8 @@ pub struct Listed {
     pub makes: &'static [(&'static str, Native)],
     /// `int length()`, `static int max(int,int)`, and `ingest: String sha1()` for scripts of one context.
     pub has: &'static [(&'static str, Native)],
+    /// What it has in common with other classes, in which `this` stands for each of them.
+    pub shares: &'static [&'static [(&'static str, Native)]],
     /// `int MAX_VALUE`.
     pub constants: &'static [(&'static str, Fixed)],
 }
@@ -46,15 +48,18 @@ impl Listed {
         lambda: None,
         makes: &[],
         has: &[],
+        shares: &[],
         constants: &[],
     };
 }
 
 mod base64;
+mod big;
 mod boxed;
 mod characters;
 mod collectors;
 mod decimals;
+mod documents;
 mod entries;
 mod exceptions;
 mod format;
@@ -69,18 +74,20 @@ mod objects;
 mod optionals;
 mod patterns;
 mod processors;
+pub mod scores;
 mod sets;
 mod shown;
 mod sorted;
 mod streams;
 mod strings;
 mod text;
+mod times;
 mod tools;
 
-pub use shown::{Member, Shown, shown};
+pub use shown::{Function, Member, Shown, functions, shown};
 
 /// Every file's classes.
-static FILES: &[&[Listed]] = &[
+static FILES: [&[Listed]; 32] = [
     objects::CLASSES,
     strings::CLASSES,
     characters::CLASSES,
@@ -101,6 +108,18 @@ static FILES: &[&[Listed]] = &[
     processors::CLASSES,
     base64::CLASSES,
     tools::CLASSES,
+    big::CLASSES,
+    documents::CLASSES,
+    scores::CLASSES,
+    times::FILES[0],
+    times::FILES[1],
+    times::FILES[2],
+    times::FILES[3],
+    times::FILES[4],
+    times::FILES[5],
+    times::FILES[6],
+    times::FILES[7],
+    times::FILES[8],
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -157,6 +176,15 @@ pub fn named(name: &str) -> Option<ClassId> {
     NAMES.get(name).copied()
 }
 
+/// The function `name` with `count` arguments that scripts with `library` call without the name of a class.
+#[must_use]
+pub fn imported(name: &str, count: usize, library: Library) -> Option<&'static Method> {
+    let class = named(scores::FUNCTIONS)?;
+    is_in(class.get().within, library)
+        .then(|| class.of_class(name, count))
+        .flatten()
+}
+
 /// Java's full name of `class`, which may be given by its short one.
 #[must_use]
 pub fn full_name(class: &'static str) -> &'static str {
@@ -179,9 +207,13 @@ fn class(listed: &'static Listed) -> Class {
     for (signature, does) in listed.makes {
         class.makes.push(method(signature, *does));
     }
-    for (signature, does) in listed.has {
+    let own = std::iter::once(&listed.has).chain(listed.shares);
+    for (signature, does) in own.copied().flatten() {
         let is_static = signature.starts_with("static ");
-        let method = method(signature.trim_start_matches("static "), *does);
+        let mut method = method(signature.trim_start_matches("static "), *does);
+        if signature.starts_with("this ") {
+            method.gives = type_named(listed.name);
+        }
         let kept = if is_static {
             &mut class.statics
         } else {

@@ -85,6 +85,31 @@ fn write_object(to: &mut String, of: &Value, object: &Object) {
             }
         }
         _ => {
+            let before = to.len();
+            write_one(to, of, object);
+            walk::written(to.len() - before);
+        }
+    }
+}
+
+/// Writes an object that holds no others.
+fn write_one(to: &mut String, of: &Value, object: &Object) {
+    match object {
+        Object::Point(lat, lon) => {
+            let _ = write!(to, "{}, {}", show_double(*lat), show_double(*lon));
+        }
+        Object::Bytes(bytes) => {
+            to.push('[');
+            for (at, byte) in bytes.iter().enumerate() {
+                let _ = write!(to, "{}{byte:x}", if at > 0 { " " } else { "" });
+            }
+            to.push(']');
+        }
+        Object::Time(time) => to.push_str(&crate::time::text(time)),
+        Object::Big(number) => {
+            let _ = write!(to, "{number}");
+        }
+        _ => {
             let name = class_of(of);
             let _ = write!(to, "{name}@{:x}", super::hash(of));
         }
@@ -216,6 +241,7 @@ fn class_of_object(of: &Object) -> String {
             ListKind::Stack => "java.util.Stack",
             ListKind::Fixed => "java.util.Collections.UnmodifiableRandomAccessList",
             ListKind::Shown => "org.opensearch.ingest.ConditionalProcessor.UnmodifiableIngestList",
+            ListKind::Field(kind) => kind.class(),
             ListKind::Sized => "java.util.Arrays.ArrayList",
         },
         Object::Map(kind, _) => match kind {
@@ -251,6 +277,12 @@ fn class_of_object(of: &Object) -> String {
             View::Values => "java.util.HashMap.Values",
             View::Entries => "java.util.HashMap.EntrySet",
         },
+        Object::Lookup(lookup) => lookup.class(),
+        Object::Stored(_) => "org.opensearch.search.lookup.FieldLookup",
+        Object::Point(..) => "org.opensearch.common.geo.GeoPoint",
+        Object::Bytes(_) => "org.apache.lucene.util.BytesRef",
+        Object::Big(_) => "java.math.BigInteger",
+        Object::Time(time) => time.class(),
         Object::Plain(class, _) => class.get().name,
         Object::Function(Function::Order(_)) => "java.util.Comparator",
         Object::Function(_) => "java.lang.Object",

@@ -28,8 +28,13 @@ use crate::{
     fields,
     mapping::{CompletionField, FieldType},
     search::{
-        Target, annotate, collect::Hit, compile::Context, highlight::Markers, lucene_regex::Regex,
-        render_hit::render_hit, request::SearchRequest, rescore::io,
+        Target, annotate,
+        collect::Hit,
+        compile::Context,
+        lucene_regex::Regex,
+        render_hit::{Showing, render_hit},
+        request::SearchRequest,
+        rescore::io,
     },
 };
 
@@ -307,10 +312,10 @@ fn show(
         sort: Vec::new(),
         ..request.clone()
     };
-    let mut markers = Markers::of(&request);
+    let mut showing = Showing::of(&request);
     let mut shown = hits
         .iter()
-        .map(|hit| render_hit(targets, &request, &[], hit, false, &mut markers))
+        .map(|hit| render_hit(targets, &request, &[], hit, false, &mut showing))
         .collect::<Result<Vec<Value>, _>>()?;
     annotate::add(targets, &request, &hits, 0, &mut shown)?;
     Ok(shown)

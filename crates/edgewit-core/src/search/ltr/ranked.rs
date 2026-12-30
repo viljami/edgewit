@@ -13,7 +13,7 @@ use tantivy::{
 use crate::{
     error::IndexError,
     search::{
-        boolean::align,
+        boolean::lazy::is_at,
         compile::{self, Compiled, Context},
         query::Query,
     },
@@ -239,7 +239,7 @@ impl Vectors {
                 Source::Inactive => continue,
                 Source::Derived(derived) => derived.score(&self.vector),
                 Source::Query(scorer) => {
-                    if align(scorer.as_mut(), doc) != doc {
+                    if !is_at(scorer.as_mut(), doc) {
                         continue;
                     }
                     scorer.score()

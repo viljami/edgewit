@@ -2,6 +2,7 @@
 //! <https://docs.opensearch.org/3.10/query-dsl/term/terms-set/>
 //! <https://github.com/apache/lucene/blob/releases/lucene/10.3.0/lucene/sandbox/src/java/org/apache/lucene/sandbox/search/CoveringQuery.java>
 
+use edgewit_painless::value::Value as Given;
 use serde_json::{Map, Value, json};
 use tantivy::{
     DocId, Score, SegmentReader, TantivyError,
@@ -18,6 +19,7 @@ use super::{
     function_score::leaf,
     limits,
     query::{self, Query, object, unsupported},
+    scripted::{OnSegment, Scripted},
     uncreated,
 };
 use crate::{
@@ -27,6 +29,7 @@ use crate::{
     json_tree::{Field, Kind, Node},
     mapping::FieldType,
     moment::Unit,
+    painless::{self, Definition, For},
 };
 
 const NAME: &str = "terms_set";
@@ -46,7 +49,10 @@ pub struct TermsSet {
 pub enum Needed {
     /// As many as the least number in this field.
     Field(String),
-    Script(Box<DocScript>),
+    /// As many as a script in painless gives.
+    Script(Box<Definition>),
+    /// As many as one in Lucene's expressions gives.
+    Expression(Box<DocScript>),
     /// The query does not say, which fails on a shard.
     Unsaid,
 }
@@ -67,11 +73,12 @@ impl TermsSet {
         let mut fields = vec![self.field.as_str()];
         match &self.needed {
             Needed::Field(field) => fields.push(field),
-            Needed::Script(script) => {
+            Needed::Expression(script) => {
                 let read = script.fields.iter().chain(&script.asked);
                 fields.extend(read.map(String::as_str));
             }
-            Needed::Unsaid => {}
+            // Nobody knows which fields the script reads.
+            Needed::Script(_) | Needed::Unsaid => {}
         }
         fields
     }
@@ -82,7 +89,7 @@ impl TermsSet {
 /// # Errors
 ///
 /// OpenSearch's `parsing_exception` for an unknown parameter or a value of the wrong kind, `illegal_argument_exception`
-/// for both a field and a script, and Edgewit's for a script it does not run.
+/// for both a field and a script, and Edgewit's for an expression it does not run.
 pub fn parse(body: &Node) -> Result<Query, IndexError> {
     let unknown =
         |token: &str, pos| IndexError::parsing(format!("[{NAME}] unknown token [{token}]"), pos);
@@ -120,7 +127,7 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
             ));
         }
         let terms = Val::Int(i64::try_from(values.len()).unwrap_or(i64::MAX));
-        needed = Needed::Script(Box::new(self::script(script, terms)?));
+        needed = self::script(script, terms)?;
     }
     Ok(Query::TermsSet(TermsSet {
         field: field.name.clone(),
@@ -145,25 +152,13 @@ fn values(param: &Field, items: &[Node]) -> Result<Vec<Value>, IndexError> {
     items.iter().map(value).collect()
 }
 
-fn script(param: &Field, terms: Val) -> Result<DocScript, IndexError> {
-    let fields = param.value.fields().unwrap_or_default();
-    let named = |name: &str| fields.iter().find(|field| field.name == name);
-    if let Some(id) = named("id") {
-        // Edgewit stores only templates of searches.
-        return Err(IndexError::of(
-            ErrorKind::ResourceNotFoundException,
-            format!(
-                "unable to find script [{}] in cluster state",
-                id.value.as_text()
-            ),
-        ));
+fn script(param: &Field, terms: Val) -> Result<Needed, IndexError> {
+    let script = painless::read(&param.value).map_err(|why| *why.error)?;
+    if script.lang == "expression" {
+        let script = DocScript::parse(NAME, &param.value, (NUM_TERMS, terms))?;
+        return Ok(Needed::Expression(Box::new(script)));
     }
-    if named("source").or_else(|| named("inline")).is_none() {
-        return Err(IndexError::illegal_argument(
-            "must specify either [source] for an inline script or [id] for a stored script",
-        ));
-    }
-    DocScript::parse(NAME, &param.value, (NUM_TERMS, terms))
+    Ok(Needed::Script(Box::new(script)))
 }
 
 /// `query` on a shard.
@@ -184,12 +179,12 @@ pub fn compile(ctx: &Context<'_>, query: &TermsSet) -> Result<Compiled, IndexErr
             .terms()
             .map(|term| describe(&term, ctx.mappings))
             .collect(),
-        minimum: minimum(ctx, &query.needed)?,
+        minimum: minimum(ctx, query)?,
     }))
 }
 
-fn minimum(ctx: &Context<'_>, needed: &Needed) -> Result<Minimum, IndexError> {
-    match needed {
+fn minimum(ctx: &Context<'_>, query: &TermsSet) -> Result<Minimum, IndexError> {
+    match &query.needed {
         Needed::Field(field) => {
             let read = on_shard(ctx, field, || {
                 shard_error(
@@ -200,6 +195,13 @@ fn minimum(ctx: &Context<'_>, needed: &Needed) -> Result<Minimum, IndexError> {
             Ok(Minimum::Field(read))
         }
         Needed::Script(script) => {
+            let script = script.with(NUM_TERMS, query.values.len());
+            let ready = Scripted::on(ctx, &script, For::TermsSet);
+            Ok(Minimum::Script(
+                ready.map_err(|why| uncreated::by(ctx, why))?,
+            ))
+        }
+        Needed::Expression(script) => {
             let asked = script.asked.iter().filter(|field| {
                 let kind = fields::lookup(ctx.mappings, field);
                 !matches!(kind, None | Some(FieldType::Object(_)))
@@ -211,7 +213,7 @@ fn minimum(ctx: &Context<'_>, needed: &Needed) -> Result<Minimum, IndexError> {
                     IndexError::script(&script.script, cause)
                 })
             });
-            Ok(Minimum::Script(
+            Ok(Minimum::Expression(
                 script.clone(),
                 fields.collect::<Result<_, _>>()?,
             ))
@@ -252,7 +254,8 @@ struct OnShard {
 #[derive(Debug, Clone)]
 enum Minimum {
     Field(OnShard),
-    Script(Box<DocScript>, Vec<OnShard>),
+    Script(Scripted),
+    Expression(Box<DocScript>, Vec<OnShard>),
 }
 
 struct Covering {
@@ -362,7 +365,8 @@ impl Weight for CoveringWeight {
 /// [`Minimum`] on a segment.
 enum Open<'a> {
     Field(Box<Columns>),
-    Script(&'a DocScript, Vec<(&'a str, Columns)>),
+    Script(Box<OnSegment>),
+    Expression(&'a DocScript, Vec<(&'a str, Columns)>),
 }
 
 impl Minimum {
@@ -370,11 +374,12 @@ impl Minimum {
         let open = |field: &OnShard| Columns::in_millis(reader, &field.path, field.dates);
         Ok(match self {
             Self::Field(field) => Open::Field(Box::new(open(field)?)),
-            Self::Script(script, fields) => {
+            Self::Script(script) => Open::Script(Box::new(script.on_documents(reader))),
+            Self::Expression(script, fields) => {
                 let fields = fields
                     .iter()
                     .map(|field| Ok((field.name.as_str(), open(field)?)));
-                Open::Script(script, fields.collect::<tantivy::Result<_>>()?)
+                Open::Expression(script, fields.collect::<tantivy::Result<_>>()?)
             }
         })
     }
@@ -385,7 +390,12 @@ impl Open<'_> {
     fn of(&self, doc: DocId) -> tantivy::Result<Option<i64>> {
         let needed = match self {
             Self::Field(columns) => numbers(columns, doc).first().copied().map(Num::as_i64),
-            Self::Script(script, fields) => {
+            Self::Script(script) => match script.run(doc, 0.0)? {
+                Given::Double(needed) => Some(Num::Float(needed).as_i64()),
+                Given::Float(needed) => Some(Num::Float(needed.into()).as_i64()),
+                needed => needed.as_long(),
+            },
+            Self::Expression(script, fields) => {
                 let fields = fields.iter().map(|(name, columns)| {
                     let values = numbers(columns, doc).into_iter().map(shown).collect();
                     ((*name).to_owned(), Value::Array(values))

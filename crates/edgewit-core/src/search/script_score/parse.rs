@@ -2,11 +2,12 @@
 
 use serde_json::{Map, Value};
 
-use super::{Script, ScriptScore};
+use super::{Runs, Script, ScriptScore};
 use crate::{
     error::{ErrorKind, IndexError},
     java_number,
     json_tree::{Field, Kind, Node, Pos},
+    painless,
     search::{
         compile::text,
         params,
@@ -53,12 +54,6 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
         (None, _) => return Err(missing("query")),
         (_, None) => return Err(missing("script")),
     };
-    if script.lang != "knn" {
-        return Err(IndexError::illegal_argument(format!(
-            "[{NAME}] with a script in [{}] is not supported by Edgewit, which runs [knn_score] of [knn]",
-            script.lang
-        )));
-    }
     let boost = not_negative(NAME, boost).map_err(|cause| {
         let what = format!("Failed to build [{NAME}] after last required field arrived");
         IndexError::of(ErrorKind::XContentParseException, what).with_caused_by(cause)
@@ -71,12 +66,22 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     })))
 }
 
-fn script(param: &Field) -> Result<Script, IndexError> {
+fn script(param: &Field) -> Result<Runs, IndexError> {
     let Some(fields) = param.value.fields() else {
         return Err(unfit(param));
     };
+    let is_knn = |field: &Field| field.name == "lang" && field.value.as_text() == "knn";
+    if fields.iter().any(is_knn) {
+        return knn(param, fields).map(Runs::Knn);
+    }
+    let read = painless::read(&param.value);
+    let script = read.map_err(|why| wrapped(param, why.at, *why.error))?;
+    Ok(Runs::Painless(script))
+}
+
+fn knn(param: &Field, fields: &[Field]) -> Result<Script, IndexError> {
     let mut script = Script {
-        lang: "painless".to_owned(),
+        lang: String::new(),
         source: String::new(),
         params: Map::new(),
     };

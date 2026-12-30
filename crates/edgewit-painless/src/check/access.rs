@@ -3,6 +3,7 @@
 use super::{
     Checker, Want,
     calculate::{adapted, cannot_assign},
+    converted,
     expression::Found,
 };
 use crate::{
@@ -15,6 +16,18 @@ use crate::{
 
 /// Something that can be written to, the type that it holds, and whether it takes any value.
 type Held = (Target, Type, bool);
+
+/// An item of a list, a map or an array.
+struct Place {
+    list: Code,
+    index: Code,
+    /// The type of the list.
+    from: Type,
+    /// The type of the item.
+    holds: Type,
+    /// Whether the index is known to be a text before the script runs.
+    is_text: bool,
+}
 
 impl Checker<'_> {
     /// `of.name`, which may be a field, a part of a name, or a type.
@@ -92,33 +105,45 @@ impl Checker<'_> {
         index: &Expr,
         at: usize,
         want: &Want,
-    ) -> Result<(Does, Type), Fault> {
+    ) -> Result<(Code, Type), Fault> {
         if !want.is_read {
             let why = "not a statement: result of brace operator not used";
             return Err(compile(at, why));
         }
-        let (list, index, from, holds) = self.place(of, index, at)?;
+        let Place {
+            list,
+            index,
+            from,
+            holds,
+            is_text,
+        } = self.place(of, index, at)?;
+        // Java names a text that is the key of a map as the place, for it was cast last.
+        let place = if from.is_class("java.util.Map") && is_text {
+            index.at
+        } else {
+            at
+        };
         let does = Does::Item(Box::new(list), Box::new(index));
-        Ok(if from == Type::Def {
+        let (does, of) = if from == Type::Def {
             adapted(at, does, holds, want)
         } else {
             (does, holds)
-        })
+        };
+        Ok((Code { at: place, does }, of))
     }
 
     /// The list, map or array `of` with an index in it, its type, and what it holds.
-    fn place(
-        &mut self,
-        of: &Expr,
-        index: &Expr,
-        at: usize,
-    ) -> Result<(Code, Code, Type, Type), Fault> {
+    fn place(&mut self, of: &Expr, index: &Expr, at: usize) -> Result<Place, Fault> {
         let (code, from) = self.value(of, Want::read())?;
+        let mut is_text = false;
         let (index, holds) = match &from {
             Type::Def => (self.value(index, Want::read())?.0, Type::Def),
             Type::Array(item) => (self.typed(index, &Type::INT, false)?, (**item).clone()),
             _ if Type::class("Map").takes(&from) => {
-                (self.typed(index, &Type::Def, false)?, Type::Def)
+                let (code, key) = self.value(index, Want::typed(&Type::Def))?;
+                is_text = key.is_class("java.lang.String");
+                let key = converted(code, &key, &Type::Def, false, false)?;
+                (key, Type::Def)
             }
             _ if Type::class("List").takes(&from) => {
                 let holds = found(&from, "get", 1, self.library)
@@ -130,7 +155,13 @@ impl Checker<'_> {
                 return Err(compile(at, why));
             }
         };
-        Ok((code, index, from, holds))
+        Ok(Place {
+            list: code,
+            index,
+            from,
+            holds,
+            is_text,
+        })
     }
 
     pub(super) fn call(&mut self, of: &Expr, want: &Want) -> Result<(Does, Type), Fault> {
@@ -215,9 +246,10 @@ impl Checker<'_> {
                 Ok((Target::Local(variable.slot), variable.of, false))
             }
             Kind::Item { of, index } => {
-                let (list, index, _, holds) = self.place(of, index, at)?;
-                let is_any = holds == Type::Def;
-                Ok((Target::Item(list, index), holds, is_any))
+                let place = self.place(of, index, at)?;
+                let is_any = place.holds == Type::Def;
+                let target = Target::Item(place.list, place.index);
+                Ok((target, place.holds, is_any))
             }
             Kind::Field { of, name, is_safe } => self.field_to(of, name, *is_safe, at),
             _ => Err(cannot_assign(to)),

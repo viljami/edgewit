@@ -9,6 +9,7 @@ use tantivy::{DocAddress, DocId};
 use super::{
     Key, SortField,
     resolve::On,
+    script::of_objects,
     values::{self, Chosen, One, Several},
 };
 use crate::{
@@ -116,8 +117,14 @@ pub fn pick(
 ) -> Result<Vec<SortField>, IndexError> {
     let mut fields = fields.to_vec();
     for field in &mut fields {
+        if let Some(script) = &mut field.script {
+            script.on(ctx)?;
+        }
         let steps = steps(field.spec.among.as_ref());
-        if field.is_mapped && !steps.is_empty() && !is_every(ctx, &field.spec.field, &steps) {
+        let is_script = field.script.is_some() && !steps.is_empty();
+        if is_script
+            || field.is_mapped && !steps.is_empty() && !is_every(ctx, &field.spec.field, &steps)
+        {
             let keys = Picking::new(ctx, field, &steps).keys(ctx, documents)?;
             field.picked = Some(keys.into());
         }
@@ -169,7 +176,9 @@ impl<'a> Picking<'a> {
                 }
             })
             .collect();
-        if let Some(last) = levels.last_mut() {
+        if field.script.is_none()
+            && let Some(last) = levels.last_mut()
+        {
             let with_value = Query::Exists {
                 field: field.spec.field.clone(),
                 boost: 1.0,
@@ -203,13 +212,16 @@ impl<'a> Picking<'a> {
             }
         };
         let path = &deeper.last().unwrap_or(first).path;
-        if let Some((found, unread)) = aligned::down::down(ctx, &self.levels, &parents)? {
+        if self.field.script.is_none()
+            && let Some((found, unread)) = aligned::down::down(ctx, &self.levels, &parents)?
+        {
             self.read_columns(ctx, path, &found, &mut made)?;
             parents = unread;
         }
         let read = Reading {
             query: first,
             scored: false,
+            scripted: self.field.script.is_some(),
             shown: None,
         };
         objects::each(ctx, &read, Some(&parents), &mut |ctx, objects| {
@@ -283,7 +295,10 @@ impl<'a> Picking<'a> {
             return self.read_objects(ctx, &found, of, made);
         };
         let parents: Vec<DocAddress> = found.iter().map(|&at| DocAddress::new(0, at)).collect();
-        let reads = candidates::reads(&next.query);
+        let reads = match self.field.script {
+            Some(_) => None,
+            None => candidates::reads(&next.query),
+        };
         let (searcher, objects): (_, Objects) = objects::of(ctx, &next.path, reads, &parents)?;
         let inside = objects.parents().map(|parent| of[parent as usize]);
         let inside: Vec<_> = inside.collect();
@@ -308,9 +323,21 @@ impl<'a> Picking<'a> {
         };
         let columns = values::open(self.field, segment).map_err(std::io::Error::other)?;
         let points = RefCell::<Points>::default();
+        let mut script = self.field.script.clone();
+        if let Some(script) = &mut script {
+            script.on(ctx)?;
+        }
+        let script = script.and_then(|script| script.open(segment));
         let parent = |object: DocId| of[object as usize];
         for docs in found.chunk_by(|a, b| parent(*a) == parent(*b)) {
             let most = self.most.unwrap_or(usize::MAX).min(docs.len());
+            if let Some(script) = &script {
+                made.add(
+                    parent(docs[0]),
+                    of_objects(self.field, script, &docs[..most]),
+                )?;
+                continue;
+            }
             let values = Several {
                 columns: &columns,
                 points: &points,

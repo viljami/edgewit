@@ -13,9 +13,11 @@ use nested::Given;
 
 mod distance;
 mod nested;
+mod script;
 
 pub use distance::{Away, Validation};
 pub use nested::Among;
+pub use script::SortScript;
 
 /// One `sort` entry as given: a field (or `_doc`, `_score`, `_index`), its order and how its values are read.
 #[derive(Debug, Clone, PartialEq)]
@@ -32,6 +34,8 @@ pub struct SortSpec {
     pub away: Option<Away>,
     /// The objects whose values count, for a field inside a `nested` one.
     pub among: Option<Among>,
+    /// For `_script`, what gives the values.
+    pub script: Option<Box<SortScript>>,
 }
 
 /// Where a document without a value goes.
@@ -75,6 +79,7 @@ impl SortSpec {
             numeric_type: None,
             away: None,
             among: None,
+            script: None,
         }
     }
 
@@ -138,7 +143,10 @@ fn entries(fields: &[Field], object: &Node, specs: &mut Vec<SortSpec>) -> Result
                 specs.push(distance::parse(field)?);
                 continue;
             }
-            ("_script", _) => return Err(unsupported(&field.name)),
+            ("_script", Kind::Object(_)) => {
+                specs.push(script::parse(field)?);
+                continue;
+            }
             _ => {}
         }
         let mut spec = SortSpec::named(&field.name);
@@ -255,12 +263,6 @@ fn parameter(spec: &mut SortSpec, given: &mut Given, param: &Field) -> Result<()
         _ => spec.unmapped_type = Some(text.to_owned()),
     }
     Ok(())
-}
-
-fn unsupported(what: &str) -> IndexError {
-    IndexError::illegal_argument(format!(
-        "[{what}] in [sort] is not supported by Edgewit yet"
-    ))
 }
 
 fn descending(order: &str) -> Result<bool, IndexError> {

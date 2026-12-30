@@ -111,7 +111,7 @@ pub(crate) fn collect_target(
         fields: Arc::clone(&fields),
         keep: rescore::needed(&request.rescore, plan.keep),
         after: after(request, plan.fields)?,
-        scoring: plan.scoring,
+        scoring: plan.scoring || fields.iter().any(SortField::needs_score),
         index: Arc::from(meta.name.as_str()),
         target: plan.target,
         place: plan.place,
