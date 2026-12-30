@@ -163,6 +163,58 @@ from the store, which costs more than `doc`.
 A date in `doc` is a `ZonedDateTime` in UTC. `java.time` is there: `plusDays(1)`, `ChronoUnit.DAYS.between(a, b)`,
 `withZoneSameInstant(ZoneId.of("Europe/Helsinki"))`, `DateTimeFormatter`. Send the present time in `params`: OpenSearch has no clock for scripts.
 
+## Compute over many documents
+
+An aggregation takes a `script` in place of a `field`. This counts the shops by the decade in which they opened:
+
+```sh
+curl 'localhost:9200/shops/_search?size=0&filter_path=aggregations' -H 'Content-Type: application/json' -d '{
+  "query": {"exists": {"field": "opened"}},
+  "aggs": {"decades": {"terms": {"script": "doc[\"opened\"].value.getYear() / 10 * 10 + \"s\""}}}
+}'
+```
+
+The buckets are `2010s` with 2 shops and `2020s` with 1. Beside a `field`, the script runs for each value, which it calls `_value`:
+`{"max": {"field": "rating", "script": "_value * 20"}}`. `value_type` says what a script gives when it is a `date`, an `ip` or a `boolean`.
+
+### A result of your own
+
+`scripted_metric` builds a result that no other aggregation has. This one weighs each rating by its votes, and names the shop with the most:
+
+```sh
+curl 'localhost:9200/shops/_search?size=0&filter_path=aggregations' -H 'Content-Type: application/json' -d '{
+  "query": {"exists": {"field": "votes"}},
+  "aggs": {"shops": {"scripted_metric": {
+    "init_script": "state.votes = 0L; state.stars = 0.0; state.most = 0L; state.name = null",
+    "map_script": "long votes = doc[\"votes\"].value; state.votes += votes; state.stars += votes * doc[\"rating\"].value; if (votes > state.most) { state.most = votes; state.name = params._source.name }",
+    "combine_script": "return state",
+    "reduce_script": "long votes = 0; double stars = 0; def best = null; for (s in states) { votes += s.votes; stars += s.stars; if (best == null || s.most > best.most) { best = s } } return [\"rating\": stars / votes, \"most_votes\": best.name]"
+  }}}
+}'
+```
+
+The value is `{"rating":4.117646967294416,"most_votes":"Books and coffee"}`. `init_script` starts a `state` on each shard, `map_script` adds one document, `combine_script`
+gives what travels to the node that answers, and `reduce_script` makes one result of those of all shards. Inside of `terms`, every bucket has a state of its own.
+
+### Compute over buckets
+
+`bucket_script` adds a number to each bucket, `bucket_selector` keeps some, and `moving_fn` looks at a window of them. They see the paths of
+`buckets_path` in `params`:
+
+```sh
+curl 'localhost:9200/shops/_search?size=0&filter_path=aggregations' -H 'Content-Type: application/json' -d '{
+  "aggs": {"stars": {
+    "histogram": {"field": "rating", "interval": 1},
+    "aggs": {
+      "votes": {"sum": {"field": "votes"}},
+      "each": {"bucket_script": {"buckets_path": {"votes": "votes", "shops": "_count"}, "script": "Math.round(params.votes / params.shops)"}}
+    }
+  }}
+}'
+```
+
+The bucket of 4 stars has 322 votes in 2 shops, so `each` is 161.
+
 ## Try a script out
 
 `_execute` runs a script on `params` and shows what it gives:
@@ -237,15 +289,16 @@ A script sees its values and nothing else: no files, no network, no other docume
 One that goes further ends with an error, and its document stays as it was.
 
 A search script never runs on a document that the user's role hides, and finds no field that it hides. A user whose role masks fields gets a 403 for
-scripts in searches.
+scripts in searches and aggregations.
 
 ## What is different from OpenSearch
 
-- Scripts run in updates, copies, [ingest pipelines](../ingestion/#scripts-and-conditions) and searches. In aggregations, but for
-  [pipeline aggregations](../aggregations/), they are refused with a 400.
+- Scripts run in updates, copies, [ingest pipelines](../ingestion/#scripts-and-conditions), searches and aggregations. Similarities, token filters and search pipelines
+  refuse them with a 400.
 - `BigDecimal`, `java.text` and a few classes of `java.time`, such as `YearMonth`, are not there. A script that names one is refused.
 - Two clients that update one document never conflict. OpenSearch answers a 409 to one of them unless `retry_on_conflict` is set.
 - There is no limit on how many scripts are read in 5 minutes.
 
-[ADR 0486](https://github.com/viljami/edgewit/blob/main/docs/adr/0486-scripts-in-painless.md) and
-[ADR 0488](https://github.com/viljami/edgewit/blob/main/docs/adr/0488-scripts-in-searches.md) list the smaller differences.
+[ADR 0486](https://github.com/viljami/edgewit/blob/main/docs/adr/0486-scripts-in-painless.md),
+[ADR 0488](https://github.com/viljami/edgewit/blob/main/docs/adr/0488-scripts-in-searches.md) and
+[ADR 0489](https://github.com/viljami/edgewit/blob/main/docs/adr/0489-scripts-in-aggregations.md) list the smaller differences.
