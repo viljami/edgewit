@@ -13,6 +13,8 @@ syntax error, and the same words meant different things in the two. Of its comma
 
 - **What stands beside `source=`, before or after it, is OpenSearch's query string**, with the same text, escapes included. `error` looks in every
   field, or in those of `index.query.default_field`. `field=value`, `!=`, `<`, `<=`, `>`, `>=` and `in (…)` ask one field.
+- **The last `source=` names the indices** when a search has several, as in OpenSearch. An earlier one is a condition on a field called
+  `source`: `source=nowhere source=logs` reads `logs`.
 - **`not` binds first, then `or`, then `and`**, as in OpenSearch: `a or b and c` is `(a or b) and c`. Words side by side are joined
   by `and`.
 - **`*` is a wildcard**, and `?` in quotes (`k="al?ha"`); both work in quotes only for `keyword` fields. Quotes make a phrase in a `text` field.

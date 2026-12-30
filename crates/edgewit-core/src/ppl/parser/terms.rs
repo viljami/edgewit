@@ -35,11 +35,41 @@ impl Parser {
         Ok(())
     }
 
-    /// Whether `source=` or `index=` is next.
+    /// Whether the source is next: the last `source=` or `index=` of the search. One before it compares a field.
     pub(super) fn is_at_source(&self) -> bool {
-        let is_word = matches!(self.tokens.get(self.at), Some((Token::Name(word), _))
+        self.names_source(self.at) && !self.has_later_source()
+    }
+
+    fn names_source(&self, at: usize) -> bool {
+        let is_word = matches!(self.tokens.get(at), Some((Token::Name(word), _))
             if ["source", "index"].iter().any(|source| word.eq_ignore_ascii_case(source)));
-        is_word && matches!(self.tokens.get(self.at + 1), Some((Token::Symbol("="), _)))
+        is_word && matches!(self.tokens.get(at + 1), Some((Token::Symbol("="), _)))
+    }
+
+    /// Whether another term names a source before the search ends. In brackets, after `or` or with a text it cannot, and a
+    /// comma goes on with the source before it.
+    fn has_later_source(&self) -> bool {
+        let mut depth = 0_usize;
+        for at in self.at + 1..self.tokens.len() {
+            match &self.tokens[at].0 {
+                Token::Symbol("|" | "]" | ",") if depth == 0 => return false,
+                Token::Symbol("(") => depth += 1,
+                Token::Symbol(")") => depth = depth.saturating_sub(1),
+                _ if depth == 0 && self.names_later_source(at) => return true,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    fn names_later_source(&self, at: usize) -> bool {
+        let is_joined = matches!(&self.tokens[at - 1].0, Token::Name(word)
+            if ["and", "or", "not"].iter().any(|joins| word.eq_ignore_ascii_case(joins)));
+        let is_name = matches!(
+            self.tokens.get(at + 2),
+            Some((Token::Name(_) | Token::Quoted(_), _))
+        );
+        self.names_source(at) && is_name && !is_joined
     }
 
     /// `a and b`, where each of them may be `c or d`.
