@@ -6,6 +6,8 @@ use std::{sync::Arc, time::Duration};
 use rstest::rstest;
 use serde_json::{Value as Json, json};
 
+mod zones;
+
 use super::*;
 use crate::{
     error::{ErrorKind, Thrown},
@@ -35,7 +37,7 @@ fn caused_by(error: &IndexError) -> Option<IndexError> {
 #[rstest]
 #[case::whole("params.a", json!({"a": 5}), json!(5))]
 #[case::long("params.a + 1", json!({"a": 5_000_000_000_i64}), json!(5_000_000_001_i64))]
-#[case::beyond_a_long("params.a", json!({"a": 18_446_744_073_709_551_615_u64}), json!(18_446_744_073_709_551_615_f64))]
+#[case::beyond_a_long("params.a", json!({"a": 18_446_744_073_709_551_615_u64}), json!(18_446_744_073_709_551_615_u64))]
 #[case::decimal("params.a * 2", json!({"a": 1.25}), json!(2.5))]
 #[case::float("0.1f", json!({}), json!(0.1))]
 #[case::nothing("params.a", json!({"a": null}), json!(null))]

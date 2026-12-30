@@ -20,7 +20,7 @@ fn run(script: &str, library: Library) -> Result<String, Box<Report>> {
     let limits = Limits {
         bytes: 10_000,
         stop: &|| Ok(()),
-        help: |name, of| {
+        help: &|name, of| {
             let given: Vec<String> = of.iter().map(show).collect();
             let given = given.join(",");
             match (name, given.as_str()) {

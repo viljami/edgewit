@@ -47,6 +47,7 @@ fn an_entry_takes_every_parameter() {
             numeric_type: Some(NumericType::Double),
             away: None,
             among: None,
+            script: None,
         }]
     );
 }
@@ -143,10 +144,7 @@ fn a_malformed_entry_is_refused(#[case] sort: &str, #[case] reason: &str) {
     r#"{"n": "up"}"#,
     "No enum constant org.opensearch.search.sort.SortOrder.UP"
 )]
-#[case::script(
-    r#"{"_script": {}}"#,
-    "[_script] in [sort] is not supported by Edgewit yet"
-)]
+#[case::script(r#"{"_script": {}}"#, "Required [script, type]")]
 fn what_cannot_be_sorted_by_is_refused(#[case] sort: &str, #[case] reason: &str) {
     let err = parsed(sort).unwrap_err();
     assert_eq!(

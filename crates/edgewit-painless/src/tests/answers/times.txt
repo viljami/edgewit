@@ -1,0 +1,482 @@
+return LocalDate.of(2024, 2, 29)
+=> 2024-02-29
+return LocalDate.of(2023, 2, 29)
+=> runtime error at 16 in 0..32, date_time_exception: Invalid date 'February 29' as '2023' is not a leap year
+return LocalDate.of(2023, 13, 1)
+=> runtime error at 16 in 0..32, date_time_exception: Invalid value for MonthOfYear (valid values 1 - 12): 13
+return LocalDate.of(2023, 4, 31)
+=> runtime error at 16 in 0..32, date_time_exception: Invalid date 'APRIL 31'
+return LocalDate.of(2024, 2, 29).plusYears(1).toString()
+=> 2025-02-28
+return LocalDate.of(2024, 1, 31).plusMonths(1).toString()
+=> 2024-02-29
+return LocalDate.of(2024, 1, 31).minusMonths(13).toString()
+=> 2022-12-31
+return LocalDate.of(2024, 1, 31).plusWeeks(3).plusDays(-1).toString()
+=> 2024-02-20
+LocalDate d = LocalDate.of(2024, 12, 30); return [d.getDayOfWeek(), d.getDayOfYear(), d.getMonth(), d.getMonthValue(), d.getYear(), d.dayOfMonth, d.isLeapYear(), d.lengthOfMonth(), d.lengthOfYear(), d.toEpochDay()]
+=> [MONDAY, 365, DECEMBER, 12, 2024, 30, true, 31, 366, 20087]
+LocalDate d = LocalDate.of(2024, 12, 30); return [d.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR), d.get(IsoFields.WEEK_BASED_YEAR), d.get(IsoFields.QUARTER_OF_YEAR), d.get(IsoFields.DAY_OF_QUARTER)]
+=> [1, 2025, 4, 91]
+return LocalDate.of(2024, 3, 1).get(ChronoField.EPOCH_DAY)
+=> runtime error at 47 in 0..58, unsupported_temporal_type_exception: Invalid field 'EpochDay' for get() method, use getLong() instead
+return LocalDate.of(2024, 3, 1).getLong(ChronoField.PROLEPTIC_MONTH)
+=> 24290
+return LocalDate.of(2024, 3, 1).get(ChronoField.HOUR_OF_DAY)
+=> runtime error at 47 in 0..60, unsupported_temporal_type_exception: Unsupported field: HourOfDay
+return LocalDate.of(2024, 3, 1).isSupported(ChronoField.HOUR_OF_DAY)
+=> false
+return LocalDate.of(2024, 3, 1).compareTo(LocalDate.of(2021, 5, 1))
+=> 3
+return LocalDate.of(2024, 3, 1).compareTo(LocalDate.of(2024, 5, 1))
+=> -2
+return LocalDate.of(2024, 3, 1).isBefore(LocalDate.of(2024, 5, 1))
+=> true
+return LocalDate.of(2024, 3, 1) == LocalDate.of(2024, 3, 1)
+=> true
+return LocalDate.of(2024, 3, 1).equals(LocalDate.parse("2024-03-01"))
+=> true
+return LocalDate.parse("2024-3-01")
+=> runtime error at 23 in 0..35, date_time_parse_exception: Text '2024-3-01' could not be parsed at index 5
+return LocalDate.parse("2024-02-30")
+=> runtime error at 23 in 0..36, date_time_parse_exception: Text '2024-02-30' could not be parsed: Invalid date 'FEBRUARY 30'
+return LocalDate.parse("2024-02-32")
+=> runtime error at 23 in 0..36, date_time_parse_exception: Text '2024-02-32' could not be parsed: Invalid value for DayOfMonth (valid values 1 - 28/31): 32
+return LocalDate.parse("hello")
+=> runtime error at 23 in 0..31, date_time_parse_exception: Text 'hello' could not be parsed at index 0
+return LocalDate.parse("2024-03-01T00:00")
+=> runtime error at 23 in 0..42, date_time_parse_exception: Text '2024-03-01T00:00' could not be parsed, unparsed text found at index 10
+return LocalDate.ofYearDay(2023, 366)
+=> runtime error at 16 in 0..37, date_time_exception: Invalid date 'DayOfYear 366' as '2023' is not a leap year
+return LocalDate.ofYearDay(2024, 366)
+=> 2024-12-31
+return LocalDate.ofEpochDay(19000)
+=> 2022-01-08
+return LocalDate.of(2024, 3, 1).withDayOfMonth(31).withMonth(2).withYear(2023).toString()
+=> 2023-02-28
+return LocalDate.of(2024, 3, 1).withDayOfYear(400)
+=> runtime error at 31 in 0..50, date_time_exception: Invalid value for DayOfYear (valid values 1 - 365/366): 400
+return LocalDate.of(2024, 3, 1).atStartOfDay()
+=> 2024-03-01T00:00
+return LocalDate.of(2024, 3, 1).atTime(10, 30).toString()
+=> 2024-03-01T10:30
+return LocalDate.of(2024, 3, 1).atTime(25, 30).toString()
+=> runtime error at 31 in 0..57, date_time_exception: Invalid value for HourOfDay (valid values 0 - 23): 25
+return LocalDate.of(2024, 3, 1).atTime(10, 30, 5, 7).toString()
+=> 2024-03-01T10:30:05.000000007
+return LocalDate.of(2024, 3, 1).until(LocalDate.of(2025, 5, 11)).toString()
+=> P1Y2M10D
+return LocalDate.of(2024, 3, 1).until(LocalDate.of(2025, 5, 11), ChronoUnit.WEEKS)
+=> 62
+return LocalDate.of(2024, 3, 1).until(LocalDate.of(2025, 5, 11), ChronoUnit.HOURS)
+=> runtime error at 75 in 0..82, unsupported_temporal_type_exception: Unsupported unit: Hours
+return LocalDate.of(2024, 3, 1).plus(3, ChronoUnit.DECADES).toString()
+=> 2054-03-01
+return LocalDate.of(2024, 3, 1).plus(3, ChronoUnit.HOURS).toString()
+=> runtime error at 50 in 0..68, unsupported_temporal_type_exception: Unsupported unit: Hours
+return LocalDate.of(2024, 3, 1).plus(Period.of(1, 2, 3)).toString()
+=> 2025-05-04
+return LocalDate.of(2024, 3, 1).plus(Duration.ofDays(1)).toString()
+=> runtime error at 45 in 0..67, unsupported_temporal_type_exception: Unsupported unit: Seconds
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.lastDayOfMonth()).toString()
+=> 2024-03-31
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.next(DayOfWeek.FRIDAY)).toString()
+=> 2024-03-08
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.nextOrSame(DayOfWeek.FRIDAY)).toString()
+=> 2024-03-01
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.previous(DayOfWeek.FRIDAY)).toString()
+=> 2024-02-23
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.firstInMonth(DayOfWeek.MONDAY)).toString()
+=> 2024-03-04
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.lastInMonth(DayOfWeek.MONDAY)).toString()
+=> 2024-03-25
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.dayOfWeekInMonth(3, DayOfWeek.MONDAY)).toString()
+=> 2024-03-18
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.dayOfWeekInMonth(-2, DayOfWeek.MONDAY)).toString()
+=> 2024-03-18
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.firstDayOfNextYear()).toString()
+=> 2025-01-01
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.lastDayOfYear()).toString()
+=> 2024-12-31
+return LocalDate.of(2024, 3, 1).with(TemporalAdjusters.firstDayOfNextMonth()).toString()
+=> 2024-04-01
+return LocalDate.of(2024, 3, 1).with(ChronoField.DAY_OF_WEEK, 1).toString()
+=> 2024-02-26
+return LocalDate.of(2024, 3, 1).with(ChronoField.DAY_OF_WEEK, 9).toString()
+=> runtime error at 48 in 0..75, date_time_exception: Invalid value for DayOfWeek (valid values 1 - 7): 9
+return LocalDate.of(2024, 3, 1).with(IsoFields.QUARTER_OF_YEAR, 4).toString()
+=> 2024-12-01
+return LocalDate.of(2024, 3, 1).with(IsoFields.WEEK_OF_WEEK_BASED_YEAR, 1).toString()
+=> 2024-01-05
+return LocalDate.of(2024, 3, 1).with(DayOfWeek.MONDAY).toString()
+=> 2024-02-26
+return LocalDate.MAX.toString() + LocalDate.MIN.toString()
+=> +999999999-12-31-999999999-01-01
+return LocalDate.MAX.plusDays(1).toString()
+=> runtime error at 20 in 0..43, date_time_exception: Invalid value for Year (valid values -999999999 - 999999999): 1000000000
+return LocalDate.of(-5, 1, 1).toString() + LocalDate.of(12345, 1, 1).toString()
+=> -0005-01-01+12345-01-01
+return LocalDate.from(LocalDateTime.of(2024, 1, 2, 3, 4)).toString()
+=> 2024-01-02
+return LocalDate.from(LocalTime.of(2, 3)).toString()
+=> runtime error at 31 in 0..52, date_time_exception: Unable to obtain LocalDate from TemporalAccessor: 02:03 of type java.time.LocalTime
+return LocalDate.of(2024, 3, 1).format(DateTimeFormatter.ISO_WEEK_DATE)
+=> 2024-W09-5
+return LocalDate.of(2024, 3, 1).format(DateTimeFormatter.BASIC_ISO_DATE)
+=> 20240301
+return LocalDate.of(2024, 3, 1).format(DateTimeFormatter.ISO_ORDINAL_DATE)
+=> 2024-061
+return LocalDate.of(2024, 3, 1).format(DateTimeFormatter.ISO_DATE)
+=> 2024-03-01
+return LocalDate.of(2024, 3, 1).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+=> runtime error at 56 in 0..77, unsupported_temporal_type_exception: Unsupported field: HourOfDay
+return LocalDate.of(2024, 3, 1).format(DateTimeFormatter.ISO_OFFSET_DATE)
+=> runtime error at 56 in 0..73, unsupported_temporal_type_exception: Unsupported field: OffsetSeconds
+return LocalDate.of(2024, 3, 1).hashCode()
+=> 4145345
+return LocalTime.of(10, 30)
+=> 10:30
+return LocalTime.of(10, 30).toString()
+=> 10:30
+return LocalTime.of(10, 30, 5).toString()
+=> 10:30:05
+return LocalTime.of(10, 30, 5, 1200000).toString()
+=> 10:30:05.001200
+return LocalTime.of(10, 60).toString()
+=> runtime error at 16 in 0..38, date_time_exception: Invalid value for MinuteOfHour (valid values 0 - 59): 60
+return LocalTime.of(24, 0).toString()
+=> runtime error at 16 in 0..37, date_time_exception: Invalid value for HourOfDay (valid values 0 - 23): 24
+return LocalTime.of(10, 30).plusHours(20).minusMinutes(45).toString()
+=> 05:45
+return LocalTime.of(10, 30).plus(Duration.ofMinutes(1500)).toString()
+=> 11:30
+return LocalTime.of(10, 30).plus(1, ChronoUnit.DAYS).toString()
+=> runtime error at 46 in 0..63, unsupported_temporal_type_exception: Unsupported unit: Days
+return LocalTime.of(10, 30).truncatedTo(ChronoUnit.HOURS).toString()
+=> 10:00
+return LocalTime.of(10, 30).truncatedTo(ChronoUnit.WEEKS).toString()
+=> runtime error at 50 in 0..68, unsupported_temporal_type_exception: Unit is too large to be used for truncation
+return LocalTime.of(10, 30, 7).withHour(3).withMinute(4).withSecond(5).withNano(6).toString()
+=> 03:04:05.000000006
+return LocalTime.of(10, 30).withHour(24)
+=> runtime error at 27 in 0..40, date_time_exception: Invalid value for HourOfDay (valid values 0 - 23): 24
+LocalTime t = LocalTime.parse("23:59:58.123456789"); return [t.getHour(), t.minute, t.second, t.nano, t.toSecondOfDay(), t.toNanoOfDay()]
+=> [23, 59, 58, 123456789, 86398, 86398123456789]
+return LocalTime.parse("2:30")
+=> runtime error at 23 in 0..30, date_time_parse_exception: Text '2:30' could not be parsed at index 0
+return LocalTime.parse("25:30")
+=> runtime error at 23 in 0..31, date_time_parse_exception: Text '25:30' could not be parsed: Invalid value for HourOfDay (valid values 0 - 23): 25
+return LocalTime.parse("12:30:61")
+=> runtime error at 23 in 0..34, date_time_parse_exception: Text '12:30:61' could not be parsed: Invalid value for SecondOfMinute (valid values 0 - 59): 61
+return LocalTime.MAX.toString() + LocalTime.NOON + LocalTime.MIDNIGHT
+=> 23:59:59.99999999912:0000:00
+return LocalTime.of(10, 30).compareTo(LocalTime.of(11, 30))
+=> -1
+return LocalTime.of(10, 30).isAfter(LocalTime.of(11, 30))
+=> false
+return LocalTime.of(10, 30).until(LocalTime.of(11, 15), ChronoUnit.MINUTES)
+=> 45
+return LocalTime.of(10, 30).atDate(LocalDate.of(2024, 1, 1)).toString()
+=> 2024-01-01T10:30
+return LocalTime.ofSecondOfDay(3661).toString() + LocalTime.ofNanoOfDay(1L).toString()
+=> 01:01:0100:00:00.000000001
+return LocalTime.of(10, 30).format(DateTimeFormatter.ISO_LOCAL_TIME)
+=> 10:30:00
+return LocalTime.of(10, 30).format(DateTimeFormatter.ISO_LOCAL_DATE)
+=> runtime error at 52 in 0..68, unsupported_temporal_type_exception: Unsupported field: Year
+return LocalTime.of(14, 30).get(ChronoField.CLOCK_HOUR_OF_AMPM) + LocalTime.of(14, 30).get(ChronoField.AMPM_OF_DAY)
+=> 3
+return LocalDateTime.of(2024, 1, 2, 3, 4)
+=> 2024-01-02T03:04
+return LocalDateTime.of(2024, 1, 2, 3, 4).toString()
+=> 2024-01-02T03:04
+return LocalDateTime.of(2024, 1, 2, 3, 4, 5, 600).toString()
+=> 2024-01-02T03:04:05.000000600
+return LocalDateTime.of(2024, 1, 2, 3, 4).plusHours(48).minusSeconds(1).toString()
+=> 2024-01-04T03:03:59
+return LocalDateTime.of(2024, 1, 2, 3, 4).toEpochSecond(ZoneOffset.UTC)
+=> 1704164640
+return LocalDateTime.of(2024, 1, 2, 3, 4).toEpochSecond(ZoneOffset.ofHours(2))
+=> 1704157440
+return LocalDateTime.of(2024, 1, 2, 3, 4).toInstant(ZoneOffset.ofHours(2)).toString()
+=> 2024-01-02T01:04:00Z
+return LocalDateTime.of(2024, 1, 2, 3, 4).atOffset(ZoneOffset.ofHours(2)).toString()
+=> 2024-01-02T03:04+02:00
+return LocalDateTime.of(2024, 1, 2, 3, 4).atZone(ZoneOffset.ofHours(2)).toString()
+=> 2024-01-02T03:04+02:00
+return LocalDateTime.ofEpochSecond(86400, 5, ZoneOffset.ofHours(-1)).toString()
+=> 1970-01-01T23:00:00.000000005
+return LocalDateTime.ofInstant(Instant.ofEpochMilli(1), ZoneOffset.UTC).toString()
+=> 1970-01-01T00:00:00.001
+return LocalDateTime.parse("2024-01-02T03:04:05.6").toString()
+=> 2024-01-02T03:04:05.600
+return LocalDateTime.parse("2024-01-02 03:04:05").toString()
+=> runtime error at 27 in 0..60, date_time_parse_exception: Text '2024-01-02 03:04:05' could not be parsed at index 10
+return LocalDateTime.of(2024, 1, 2, 3, 4).compareTo(LocalDateTime.of(2024, 1, 5, 3, 4))
+=> -3
+return LocalDateTime.of(2024, 1, 2, 3, 4).truncatedTo(ChronoUnit.DAYS).toString()
+=> 2024-01-02T00:00
+return LocalDateTime.of(2024, 1, 2, 3, 4).toLocalDate().toString() + LocalDateTime.of(2024, 1, 2, 3, 4).toLocalTime()
+=> 2024-01-0203:04
+return LocalDateTime.of(2024, 1, 2, 3, 4).until(LocalDateTime.of(2025, 1, 2, 3, 3), ChronoUnit.YEARS)
+=> 0
+return LocalDateTime.of(2024, 1, 2, 3, 4).until(LocalDateTime.of(2024, 1, 3, 3, 3), ChronoUnit.DAYS)
+=> 0
+return LocalDateTime.of(2024, 1, 2, 3, 4).format(DateTimeFormatter.ISO_DATE_TIME)
+=> 2024-01-02T03:04:00
+return LocalDateTime.of(2024, 1, 2, 3, 4).format(DateTimeFormatter.ISO_INSTANT)
+=> runtime error at 66 in 0..79, unsupported_temporal_type_exception: Unsupported field: InstantSeconds
+return LocalDateTime.of(2024, 1, 2, 3, 4).format(DateTimeFormatter.RFC_1123_DATE_TIME)
+=> runtime error at 66 in 0..86, unsupported_temporal_type_exception: Unsupported field: OffsetSeconds
+return ZonedDateTime.parse("2024-02-29T12:34:56.789Z")
+=> 2024-02-29T12:34:56.789Z
+return ZonedDateTime.parse("2024-02-29T12:34:56.789Z").toString()
+=> 2024-02-29T12:34:56.789Z
+return ZonedDateTime.parse("2024-02-29T12:34:56+02:00").toString()
+=> 2024-02-29T12:34:56+02:00
+return ZonedDateTime.parse("2024-02-29T12:34:56").toString()
+=> runtime error at 27 in 0..60, date_time_parse_exception: Text '2024-02-29T12:34:56' could not be parsed at index 19
+return ZonedDateTime.parse("2024-02-29T12:34").toString()
+=> runtime error at 27 in 0..57, date_time_parse_exception: Text '2024-02-29T12:34' could not be parsed at index 16
+return ZonedDateTime.parse("2024-02-29T00:00Z")
+=> 2024-02-29T00:00Z
+ZonedDateTime z = ZonedDateTime.parse("2024-02-29T12:34:56.789Z"); return [z.getYear(), z.getMonthValue(), z.dayOfMonth, z.hour, z.minute, z.second, z.nano, z.toEpochSecond(), z.getDayOfWeek(), z.getDayOfWeekEnum(), z.monthValue]
+=> [2024, 2, 29, 12, 34, 56, 789000000, 1709210096, THURSDAY, THURSDAY, 2]
+return ZonedDateTime.parse("2024-02-29T12:34:56.789Z").toInstant().toEpochMilli()
+=> 1709210096789
+return ZonedDateTime.parse("2024-02-29T12:34:56.789Z").getMillis()
+=> compile error at 54 in 29..66, illegal_argument_exception: member method [java.time.ZonedDateTime, getMillis/0] not found
+return ZonedDateTime.parse("2024-02-29T12:34:56Z").withZoneSameInstant(ZoneOffset.ofHours(5)).toString()
+=> 2024-02-29T17:34:56+05:00
+return ZonedDateTime.parse("2024-02-29T12:34:56Z").withZoneSameLocal(ZoneOffset.ofHours(5)).toString()
+=> 2024-02-29T12:34:56+05:00
+return ZonedDateTime.parse("2024-02-29T12:34:56Z").getZone().toString() + ZonedDateTime.parse("2024-02-29T12:34:56+01:30").getOffset()
+=> Z+01:30
+return ZonedDateTime.parse("2024-02-29T12:34:56Z").isEqual(ZonedDateTime.parse("2024-02-29T13:34:56+01:00"))
+=> true
+return ZonedDateTime.parse("2024-02-29T12:34:56Z").equals(ZonedDateTime.parse("2024-02-29T13:34:56+01:00"))
+=> false
+return ZonedDateTime.parse("2024-02-29T12:34:56Z").compareTo(ZonedDateTime.parse("2024-02-29T13:34:56+01:00"))
+=> -1
+return ZonedDateTime.parse("2024-02-29T12:34:56Z").toLocalDate().toString() + ZonedDateTime.parse("2024-02-29T12:34:56Z").toLocalDateTime() + ZonedDateTime.parse("2024-02-29T12:34:56Z").toOffsetDateTime()
+=> 2024-02-292024-02-29T12:34:562024-02-29T12:34:56Z
+return ZonedDateTime.of(2024, 1, 2, 3, 4, 5, 6, ZoneOffset.UTC).toString()
+=> 2024-01-02T03:04:05.000000006Z
+return ZonedDateTime.ofInstant(Instant.ofEpochSecond(1000000000L), ZoneOffset.UTC)
+=> 2001-09-09T01:46:40Z
+return ZonedDateTime.parse("2024-02-29T12:34:56Z").format(DateTimeFormatter.RFC_1123_DATE_TIME)
+=> Thu, 29 Feb 2024 12:34:56 GMT
+return ZonedDateTime.parse("2024-02-29T12:34:56+02:00").format(DateTimeFormatter.RFC_1123_DATE_TIME)
+=> Thu, 29 Feb 2024 12:34:56 +0200
+return ZonedDateTime.parse("2024-02-29T12:34:56.5+02:00").format(DateTimeFormatter.ISO_INSTANT)
+=> 2024-02-29T10:34:56.500Z
+return ZonedDateTime.parse("2024-02-29T12:34:56+02:00").format(DateTimeFormatter.BASIC_ISO_DATE)
+=> 20240229+0200
+return ZonedDateTime.parse("2024-02-29T12:34:56+02:00").format(DateTimeFormatter.ISO_ZONED_DATE_TIME)
+=> 2024-02-29T12:34:56+02:00
+return ZonedDateTime.parse("2024-02-29T12:34:56+02:00").format(DateTimeFormatter.ISO_TIME)
+=> 12:34:56+02:00
+return ChronoUnit.DAYS.between(ZonedDateTime.parse("2024-02-29T12:34:56Z"), ZonedDateTime.parse("2024-03-29T12:34:55Z"))
+=> 28
+return ChronoUnit.MILLIS.between(ZonedDateTime.parse("2024-02-29T12:34:56Z"), ZonedDateTime.parse("2024-02-29T12:34:56.005Z"))
+=> 5
+return OffsetDateTime.parse("2024-02-29T12:34:56+02:00")
+=> 2024-02-29T12:34:56+02:00
+return OffsetDateTime.parse("2024-02-29T12:34:56+02:00").withOffsetSameInstant(ZoneOffset.UTC).toString()
+=> 2024-02-29T10:34:56Z
+return OffsetDateTime.parse("2024-02-29T12:34:56+02:00").withOffsetSameLocal(ZoneOffset.UTC).toString()
+=> 2024-02-29T12:34:56Z
+return OffsetDateTime.parse("2024-02-29T12:34:56+02:00").compareTo(OffsetDateTime.parse("2024-02-29T12:34:56Z"))
+=> -1
+return OffsetDateTime.of(2024, 1, 2, 3, 4, 5, 6, ZoneOffset.UTC).toZonedDateTime().toString()
+=> 2024-01-02T03:04:05.000000006Z
+return OffsetDateTime.ofInstant(Instant.EPOCH, ZoneOffset.ofHours(3)).plusMonths(1).toString()
+=> 1970-02-01T03:00+03:00
+return Instant.ofEpochMilli(1709210096789L)
+=> 2024-02-29T12:34:56.789Z
+return Instant.ofEpochMilli(1709210096789L).toString()
+=> 2024-02-29T12:34:56.789Z
+return Instant.ofEpochMilli(-1).toString() + Instant.ofEpochMilli(-1).getEpochSecond() + " " + Instant.ofEpochMilli(-1).getNano()
+=> 1969-12-31T23:59:59.999Z-1 999000000
+return Instant.parse("2024-02-29T12:34:56Z").toEpochMilli()
+=> 1709210096000
+return Instant.parse("2024-02-29T12:34:56+01:00").toString()
+=> 2024-02-29T11:34:56Z
+return Instant.parse("2024-02-29T12:34Z").toString()
+=> runtime error at 21 in 0..52, date_time_parse_exception: Text '2024-02-29T12:34Z' could not be parsed at index 16
+return Instant.parse("2024-02-29").toString()
+=> runtime error at 21 in 0..45, date_time_parse_exception: Text '2024-02-29' could not be parsed at index 10
+return Instant.parse("2024-02-29T12:34:56Z").plus(1, ChronoUnit.DAYS).toString()
+=> 2024-03-01T12:34:56Z
+return Instant.parse("2024-02-29T12:34:56Z").plus(1, ChronoUnit.MONTHS).toString()
+=> runtime error at 63 in 0..82, unsupported_temporal_type_exception: Unsupported unit: Months
+return Instant.parse("2024-02-29T12:34:56Z").plus(Period.ofDays(2)).toString()
+=> 2024-03-02T12:34:56Z
+return Instant.parse("2024-02-29T12:34:56Z").plus(Period.ofMonths(2)).toString()
+=> runtime error at 56 in 0..80, unsupported_temporal_type_exception: Unsupported unit: Months
+return Instant.parse("2024-02-29T12:34:56Z").truncatedTo(ChronoUnit.HOURS).toString()
+=> 2024-02-29T12:00:00Z
+return Instant.parse("2024-02-29T12:34:56Z").atZone(ZoneOffset.UTC)
+=> 2024-02-29T12:34:56Z
+return Instant.parse("2024-02-29T12:34:56Z").get(ChronoField.YEAR)
+=> runtime error at 60 in 0..66, unsupported_temporal_type_exception: Unsupported field: Year
+return Instant.parse("2024-02-29T12:34:56Z").get(ChronoField.INSTANT_SECONDS)
+=> runtime error at 60 in 0..77, unsupported_temporal_type_exception: Unsupported field: InstantSeconds
+return Instant.parse("2024-02-29T12:34:56Z").until(Instant.parse("2024-03-29T12:34:56Z"), ChronoUnit.DAYS)
+=> 29
+return Instant.parse("2024-02-29T12:34:56Z").until(Instant.parse("2024-03-29T12:34:56Z"), ChronoUnit.WEEKS)
+=> runtime error at 100 in 0..107, unsupported_temporal_type_exception: Unsupported unit: Weeks
+return Instant.MAX.toString() + Instant.MIN
+=> +1000000000-12-31T23:59:59.999999999Z-1000000000-01-01T00:00:00Z
+return Instant.MAX.plusSeconds(1)
+=> runtime error at 18 in 0..33, date_time_exception: Instant exceeds minimum or maximum instant
+return Instant.ofEpochSecond(1L, 2000000001L).toString()
+=> 1970-01-01T00:00:03.000000001Z
+return Instant.EPOCH.compareTo(Instant.ofEpochMilli(5))
+=> -5000000
+return Duration.ofMinutes(90)
+=> PT1H30M
+return Duration.ofMinutes(90).toString() + Duration.ofMillis(-1500) + Duration.ZERO + Duration.ofDays(3)
+=> PT1H30MPT-1.5SPT0SPT72H
+return Duration.ofSeconds(-1, 500000000).toString()
+=> PT-0.5S
+Duration d = Duration.parse("P1DT2H3M4.5S"); return [d.toDays(), d.toHours(), d.toMinutes(), d.toMillis(), d.getSeconds(), d.nano, d.toNanos()]
+=> [1, 26, 1563, 93784500, 93784, 500000000, 93784500000000]
+return Duration.parse("P1Y")
+=> runtime error at 22 in 0..28, date_time_parse_exception: Text cannot be parsed to a Duration
+return Duration.parse("PT-1.5S").toString() + Duration.parse("-PT1H").toString()
+=> PT-1.5SPT-1H
+return Duration.between(Instant.ofEpochSecond(5), Instant.ofEpochSecond(1)).toString()
+=> PT-4S
+return Duration.between(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 2)).toString()
+=> runtime error at 59 in 0..86, unsupported_temporal_type_exception: Unsupported unit: Seconds
+return Duration.between(LocalDateTime.of(2024, 1, 1, 0, 0), LocalDateTime.of(2024, 1, 2, 1, 0)).toHours()
+=> 25
+return Duration.ofHours(5).dividedBy(2).plusMinutes(1).negated().abs().multipliedBy(3).toString()
+=> PT7H33M
+return Duration.ofHours(5).dividedBy(0)
+=> runtime error at 26 in 0..39, arithmetic_exception: Cannot divide by zero
+return Duration.of(2, ChronoUnit.WEEKS)
+=> runtime error at 32 in 0..39, unsupported_temporal_type_exception: Unit must not have an estimated duration
+return Duration.of(2, ChronoUnit.HALF_DAYS).toString()
+=> PT24H
+return Duration.ofHours(5).compareTo(Duration.ofHours(6)) + " " + Duration.ofHours(5).isNegative() + Duration.ZERO.isZero()
+=> -1 falsetrue
+return Duration.ofDays(Long.MAX_VALUE)
+=> runtime error at 27 in 0..38, arithmetic_exception: long overflow
+return Duration.ofHours(5).get(ChronoUnit.SECONDS)
+=> 18000
+return Duration.ofHours(5).get(ChronoUnit.HOURS)
+=> runtime error at 41 in 0..48, unsupported_temporal_type_exception: Unsupported unit: Hours
+return Duration.ofHours(5).getUnits().toString() + Period.ofDays(1).getUnits()
+=> [Seconds, Nanos][Years, Months, Days]
+return Period.of(1, 14, 3)
+=> P1Y14M3D
+return Period.of(1, 14, 3).toString() + Period.ZERO + Period.ofWeeks(2) + Period.of(-1, 0, 5)
+=> P1Y14M3DP0DP14DP-1Y5D
+return Period.of(1, 14, 3).normalized().toString() + Period.of(1, 14, 3).toTotalMonths()
+=> P2Y2M3D26
+return Period.parse("P1Y2M3W4D").toString()
+=> P1Y2M25D
+return Period.parse("P1H").toString()
+=> runtime error at 20 in 0..37, date_time_parse_exception: Text cannot be parsed to a Period
+return Period.between(LocalDate.of(2024, 1, 31), LocalDate.of(2024, 3, 1)).toString()
+=> P1M1D
+return Period.ofDays(5).plusDays(3).minusMonths(1).multipliedBy(2).negated().toString() + Period.ofDays(1).withYears(3)
+=> P2M-16DP3Y1D
+return Period.ofDays(5).plus(Duration.ofDays(1)).toString()
+=> runtime error at 37 in 0..59, date_time_exception: Unit must be Years, Months or Days, but was Seconds
+return Period.ofDays(5).equals(Period.of(0, 0, 5))
+=> true
+return DayOfWeek.MONDAY
+=> MONDAY
+return DayOfWeek.MONDAY.plus(8).toString() + DayOfWeek.MONDAY.minus(1) + DayOfWeek.of(3) + DayOfWeek.FRIDAY.getValue() + DayOfWeek.FRIDAY.ordinal() + DayOfWeek.FRIDAY.name()
+=> TUESDAYSUNDAYWEDNESDAY54FRIDAY
+return DayOfWeek.of(8)
+=> runtime error at 16 in 0..22, date_time_exception: Invalid value for DayOfWeek: 8
+return DayOfWeek.valueOf("Monday")
+=> runtime error at 16 in 0..34, illegal_argument_exception: No enum constant java.time.DayOfWeek.Monday
+return DayOfWeek.values().length + Month.values()[2].toString()
+=> 7MARCH
+return DayOfWeek.from(LocalDate.of(2024, 3, 1)).toString()
+=> FRIDAY
+return DayOfWeek.MONDAY.compareTo(DayOfWeek.FRIDAY)
+=> -4
+return Month.of(13)
+=> runtime error at 12 in 0..19, date_time_exception: Invalid value for MonthOfYear: 13
+return Month.FEBRUARY.length(true) + Month.FEBRUARY.minLength() + Month.MARCH.maxLength() + Month.MARCH.firstDayOfYear(true)
+=> 149
+return Month.MAY.firstMonthOfQuarter().toString() + Month.DECEMBER.plus(1) + Month.JANUARY.minus(1)
+=> APRILJANUARYDECEMBER
+return Month.MAY == LocalDate.of(2024, 5, 1).getMonth()
+=> true
+return ChronoUnit.DAYS.toString() + ChronoUnit.HALF_DAYS.name() + ChronoUnit.DAYS.getDuration() + ChronoUnit.YEARS.getDuration() + ChronoUnit.DAYS.isDateBased() + ChronoUnit.DAYS.isTimeBased() + ChronoUnit.DAYS.isDurationEstimated()
+=> DaysHALF_DAYSPT24HPT8765H49M12Struefalsetrue
+return ChronoField.DAY_OF_MONTH.toString() + ChronoField.DAY_OF_MONTH.name() + IsoFields.QUARTER_OF_YEAR
+=> DayOfMonthDAY_OF_MONTHQuarterOfYear
+return ChronoField.DAY_OF_MONTH.checkValidIntValue(32)
+=> runtime error at 31 in 0..54, date_time_exception: Invalid value for DayOfMonth (valid values 1 - 28/31): 32
+return ChronoField.DAY_OF_MONTH.getFrom(LocalDate.of(2024, 3, 9))
+=> 9
+return ZoneOffset.of("+02:00").toString() + ZoneOffset.of("-0230") + ZoneOffset.ofHoursMinutes(1, 30) + ZoneOffset.ofTotalSeconds(3661) + ZoneOffset.UTC + ZoneOffset.MAX
+=> +02:00-02:30+01:30+01:01:01Z+18:00
+return ZoneOffset.of("+19:00")
+=> runtime error at 17 in 0..30, date_time_exception: Zone offset hours not in valid range: value 19 is not in the range -18 to 18
+return ZoneOffset.of("2")
+=> runtime error at 17 in 0..25, date_time_exception: Invalid ID for ZoneOffset, invalid format: 2
+return ZoneOffset.ofHours(2).getTotalSeconds() + ZoneOffset.ofHours(2).getId()
+=> 7200+02:00
+return ZoneOffset.ofHours(2).compareTo(ZoneOffset.ofHours(1))
+=> -3600
+return ZoneOffset.ofHoursMinutes(1, -30)
+=> runtime error at 17 in 0..40, date_time_exception: Zone offset minutes and seconds must be positive because hours is positive
+return ZoneId.of("+02:00").toString()
+=> +02:00
+return ZoneId.of("Z").getId()
+=> Z
+return new Date(1709210096789L)
+=> Thu Feb 29 12:34:56 UTC 2024
+return new Date(1709210096789L).getTime()
+=> 1709210096789
+return new Date(1L).compareTo(new Date(2L)) + " " + new Date(1L).before(new Date(2L))
+=> -1 true
+Date d = new Date(5L); d.setTime(7L); return d.getTime()
+=> 7
+return DateTimeFormatter.ISO_LOCAL_DATE.parse("2024-03-01").get(ChronoField.YEAR)
+=> 2024
+return LocalDate.parse("2024-03-01", DateTimeFormatter.ISO_LOCAL_DATE).toString()
+=> 2024-03-01
+return LocalDateTime.parse("2024-03-01", DateTimeFormatter.ISO_LOCAL_DATE).toString()
+=> runtime error at 58 in 0..85, date_time_parse_exception: Text '2024-03-01' could not be parsed: Unable to obtain LocalDateTime from TemporalAccessor: {},ISO resolved to 2024-03-01 of type java.time.format.Parsed
+return ZonedDateTime.parse("2024-03-01T10:00:00+01:00", DateTimeFormatter.ISO_OFFSET_DATE_TIME).toString()
+=> 2024-03-01T10:00+01:00
+return DateTimeFormatter.ISO_LOCAL_DATE.withZone(ZoneOffset.UTC).format(Instant.EPOCH)
+=> 1970-01-01
+return DateTimeFormatter.ISO_LOCAL_DATE.format(Instant.EPOCH)
+=> runtime error at 54 in 0..61, unsupported_temporal_type_exception: Unsupported field: Year
+return TextStyle.FULL.asStandalone().toString() + TextStyle.SHORT_STANDALONE.isStandalone()
+=> FULL_STANDALONEtrue
+return Locale.US.toString() + Locale.forLanguageTag("fi-FI").getCountry() + Locale.ENGLISH.toLanguageTag() + Locale.ROOT.toLanguageTag() + new Locale("fi", "fi")
+=> en_USFIenundfi_FI
+return new Locale("FI").getLanguage()
+=> fi
+def d = LocalDate.of(2024, 3, 1); return d.plusDays(1).year + d.monthValue
+=> 2027
+def d = LocalDate.of(2024, 3, 1); return d instanceof LocalDate
+=> true
+def d = LocalDate.of(2024, 3, 1); return d instanceof ChronoLocalDate && d instanceof Temporal
+=> true
+List l = [LocalDate.of(2024, 3, 1), LocalDate.of(2023, 3, 1)]; Collections.sort(l); return l.toString()
+=> [2023-03-01, 2024-03-01]
+Map m = new HashMap(); m.put(LocalDate.of(2024, 3, 1), 5); return m.get(LocalDate.parse("2024-03-01"))
+=> 5
+def d = LocalDate.of(2024, 3, 1); return d + 1
+=> runtime error at 41 in 34..46, class_cast_exception: Cannot apply [+] operation to types [java.time.LocalDate] and [java.lang.Integer].
+String s = "on " + LocalDate.of(2024, 3, 1); return s
+=> on 2024-03-01
+def z = ZonedDateTime.parse("2024-02-29T12:34:56Z"); return z.nope()
+=> runtime error at 61 in 53..68, illegal_argument_exception: dynamic method [java.time.ZonedDateTime, nope/0] not found
+try { LocalDate.parse("x") } catch (DateTimeParseException e) { return e.getMessage() }
+=> Text 'x' could not be parsed at index 0
+try { LocalDate.of(1, 2, 30) } catch (DateTimeException e) { return e.getMessage() }
+=> Invalid date 'FEBRUARY 30'

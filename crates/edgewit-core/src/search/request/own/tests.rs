@@ -54,7 +54,7 @@ fn a_body_is_read_as_listed(#[case] list: &str) {
 )]
 #[case::derived(
     r#"{"derived": {"a": {"type": "long"}}}"#,
-    "[derived] is not supported: Edgewit runs no scripts"
+    "[derived] is not supported by Edgewit"
 )]
 #[case::verbose(
     r#"{"verbose_pipeline": true}"#,

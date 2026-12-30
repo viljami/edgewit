@@ -16,6 +16,7 @@ fn sorted_on(spec: &SortSpec) -> Result<SortField, IndexError> {
         mappings: &mappings,
         index: "i",
         uuid: "u",
+        meta: None,
         documents: true,
         masks: None,
     };

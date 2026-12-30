@@ -39,6 +39,7 @@ fn index(created: u64, shards: u32) -> IndexMeta {
         shown_fields: None,
         masked_fields: None,
         shown_documents: None,
+        scripts: edgewit_core::scripts::Shelf::default(),
     }
 }
 

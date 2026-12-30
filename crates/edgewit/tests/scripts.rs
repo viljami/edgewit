@@ -63,20 +63,20 @@ async fn a_deletion_answers_what_it_did_with_a_filter_too() {
     gone.assert_status(StatusCode::NOT_FOUND);
 }
 
+/// The document to try a script on is in no index afterwards.
 #[tokio::test]
-async fn a_context_that_edgewit_does_not_run_is_named() {
+async fn a_script_of_a_search_is_tried_on_a_document() {
     let server = server();
-    let body = json!({"script": {"source": "true"}, "context": "filter",
+    let mapping = json!({"mappings": {"properties": {"n": {"type": "long"}}}});
+    server.put("/docs").json(&mapping).await.assert_status_ok();
+    let body = json!({"script": {"source": "doc['n'].value == 1"}, "context": "filter",
         "context_setup": {"index": "docs", "document": {"n": 1}}});
 
     let answer = server.post("/_scripts/painless/_execute").json(&body).await;
 
-    answer.assert_status(StatusCode::BAD_REQUEST);
-    let text = answer.text();
-    assert!(
-        text.contains("Edgewit runs no scripts for the context [filter]"),
-        "{text}"
-    );
+    answer.assert_json(&json!({"result": true}));
+    let count: Value = server.get("/docs/_count").await.json();
+    assert_eq!(count["count"], 0);
 }
 
 #[tokio::test]
@@ -88,7 +88,18 @@ async fn the_contexts_and_what_a_script_may_use_are_listed() {
         .get("/_scripts/painless/_context?context=update")
         .await;
 
-    let contexts = ["ingest", "painless_test", "processor_conditional", "update"];
+    let contexts = [
+        "field",
+        "filter",
+        "ingest",
+        "number_sort",
+        "painless_test",
+        "processor_conditional",
+        "score",
+        "string_sort",
+        "terms_set",
+        "update",
+    ];
     assert_eq!(all, json!({ "contexts": contexts }));
     let one: Value = one.json();
     let classes = one["classes"].as_array().unwrap();

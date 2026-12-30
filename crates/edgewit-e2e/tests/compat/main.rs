@@ -304,6 +304,7 @@ mod scores_on_demand;
 mod script_copies;
 mod script_execute;
 mod script_score;
+mod script_searches;
 mod script_updates;
 mod scroll;
 mod search;

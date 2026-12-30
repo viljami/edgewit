@@ -1,0 +1,52 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_searches.rs
+expression: answers
+---
+{"sort":[{"_script":{"script":"doc['n'].size()","type":"number"}},{"_id":"asc"}]}
+  200 {"hits":[["3",{"sort":[0.0,"3"]}],["1",{"sort":[1.0,"1"]}],["4",{"sort":[1.0,"4"]}],["2",{"sort":[3.0,"2"]}]],"max_score":null,"total":4}
+{"sort":[{"_script":{"order":"desc","script":"doc['n'].size()","type":"number"}},{"_id":"asc"}]}
+  200 {"hits":[["2",{"sort":[3.0,"2"]}],["1",{"sort":[1.0,"1"]}],["4",{"sort":[1.0,"4"]}],["3",{"sort":[0.0,"3"]}]],"max_score":null,"total":4}
+{"sort":[{"_script":{"mode":"avg","script":"doc['n'].size()","type":"number"}},{"_id":"asc"}]}
+  200 {"hits":[["3",{"sort":[0.0,"3"]}],["1",{"sort":[1.0,"1"]}],["4",{"sort":[1.0,"4"]}],["2",{"sort":[3.0,"2"]}]],"max_score":null,"total":4}
+{"sort":[{"_script":{"script":"doc['k'].size() == 0 ? '~' : doc['k'].value","type":"string"}},{"_id":"asc"}]}
+  200 {"hits":[["2",{"sort":["a","2"]}],["1",{"sort":["b","1"]}],["3",{"sort":["c","3"]}],["4",{"sort":["~","4"]}]],"max_score":null,"total":4}
+{"sort":[{"_script":{"order":"desc","script":"doc['k'].size() == 0 ? '~' : doc['k'].value","type":"string"}},{"_id":"asc"}]}
+  200 {"hits":[["4",{"sort":["~","4"]}],["3",{"sort":["c","3"]}],["1",{"sort":["b","1"]}],["2",{"sort":["a","2"]}]],"max_score":null,"total":4}
+{"sort":[{"_script":{"script":"doc['n'].value","type":"number"}},{"_id":"asc"}]}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"A document doesn't have a value for a field! Use doc[<field>].size()==0 to check if a document is missing a field!","type":"illegal_state_exception"},"lang":"painless","position":{"end":14,"offset":8,"start":0},"reason":"runtime error","script":"doc['n'].value","script_stack":["doc['n'].value","        ^---- HERE"],"type":"script_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"caused_by":{"reason":"A document doesn't have a value for a field! Use doc[<field>].size()==0 to check if a document is missing a field!","type":"illegal_state_exception"},"lang":"painless","position":{"end":14,"offset":8,"start":0},"reason":"runtime error","script":"doc['n'].value","script_stack":["doc['n'].value","        ^---- HERE"],"type":"script_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"sort":[{"_script":{"script":"params._source.t.length()","type":"number"}},{"_id":"asc"}]}
+  200 {"hits":[["3",{"sort":[5.0,"3"]}],["2",{"sort":[9.0,"2"]}],["4",{"sort":[11.0,"4"]}],["1",{"sort":[15.0,"1"]}]],"max_score":null,"total":4}
+{"sort":[{"_script":{"script":"'a'","type":"number"}},{"_id":"asc"}]}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"Cannot cast from [java.lang.String] to [double].","type":"class_cast_exception"},"lang":"painless","position":{"end":3,"offset":0,"start":0},"reason":"compile error","script":"'a'","script_stack":["'a'","^---- HERE"],"type":"script_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"caused_by":{"reason":"Cannot cast from [java.lang.String] to [double].","type":"class_cast_exception"},"lang":"painless","position":{"end":3,"offset":0,"start":0},"reason":"compile error","script":"'a'","script_stack":["'a'","^---- HERE"],"type":"script_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"sort":[{"_script":{"script":"1","type":"string"}},{"_id":"asc"}]}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"Cannot cast from [int] to [java.lang.String].","type":"class_cast_exception"},"lang":"painless","position":{"end":1,"offset":0,"start":0},"reason":"compile error","script":"1","script_stack":["1","^---- HERE"],"type":"script_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"caused_by":{"reason":"Cannot cast from [int] to [java.lang.String].","type":"class_cast_exception"},"lang":"painless","position":{"end":1,"offset":0,"start":0},"reason":"compile error","script":"1","script_stack":["1","^---- HERE"],"type":"script_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"sort":[{"_script":{"mode":"avg","script":"doc['k'].size() == 0 ? '~' : doc['k'].value","type":"string"}},{"_id":"asc"}]}
+  400 {"error":{"caused_by":{"caused_by":{"caused_by":{"reason":"script sort of type [string] doesn't support mode [avg]","type":"illegal_argument_exception"},"reason":"[1:45] [_script] failed to parse field [mode]","type":"x_content_parse_exception"},"reason":"[1:45] failed to build [_script] after last required field arrived","type":"x_content_parse_exception"},"reason":"[1:113] [_script] failed to parse field [type]","type":"x_content_parse_exception"},"status":400}
+{"sort":[{"_script":{"script":"1","type":"zz"}},{"_id":"asc"}]}
+  400 {"error":{"caused_by":{"reason":"Unknown ScriptSortType [zz]","type":"illegal_argument_exception"},"reason":"[1:58] [_script] failed to parse field [type]","type":"x_content_parse_exception"},"status":400}
+{"sort":[{"_script":{"mode":"zz","script":"1","type":"number"}},{"_id":"asc"}]}
+  400 {"error":{"caused_by":{"caused_by":{"caused_by":{"reason":"Unknown SortMode [zz]","type":"illegal_argument_exception"},"reason":"[1:45] [_script] failed to parse field [mode]","type":"x_content_parse_exception"},"reason":"[1:45] failed to build [_script] after last required field arrived","type":"x_content_parse_exception"},"reason":"[1:70] [_script] failed to parse field [type]","type":"x_content_parse_exception"},"status":400}
+{"sort":[{"_script":{"missing":"_last","script":"1","type":"number"}},{"_id":"asc"}]}
+  400 {"error":{"reason":"[1:38] [_script] unknown field [missing]","type":"x_content_parse_exception"},"status":400}
+{"sort":[{"_script":{"script":"1","type":"number","zz":1}},{"_id":"asc"}]}
+  400 {"error":{"reason":"[1:67] [_script] unknown field [zz]","type":"x_content_parse_exception"},"status":400}
+{"sort":[{"_script":{"script":"zz","type":"number"}},{"_id":"asc"}]}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"cannot resolve symbol [zz]","type":"illegal_argument_exception"},"lang":"painless","position":{"end":2,"offset":0,"start":0},"reason":"compile error","script":"zz","script_stack":["zz","^---- HERE"],"type":"script_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"caused_by":{"reason":"cannot resolve symbol [zz]","type":"illegal_argument_exception"},"lang":"painless","position":{"end":2,"offset":0,"start":0},"reason":"compile error","script":"zz","script_stack":["zz","^---- HERE"],"type":"script_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"sort":[{"_script":{"nested":{"path":"ne"},"script":"doc['ne.x'].value","type":"number"}},{"_id":"asc"}]}
+  200 {"hits":[["1",{"sort":[1.0,"1"]}],["2",{"sort":[1.7976931348623157e+308,"2"]}],["3",{"sort":[1.7976931348623157e+308,"3"]}],["4",{"sort":[1.7976931348623157e+308,"4"]}]],"max_score":null,"total":4}
+{"sort":[{"_script":{"mode":"max","nested":{"path":"ne"},"script":"doc['ne.x'].value","type":"number"}},{"_id":"asc"}]}
+  200 {"hits":[["1",{"sort":[2.0,"1"]}],["2",{"sort":[1.7976931348623157e+308,"2"]}],["3",{"sort":[1.7976931348623157e+308,"3"]}],["4",{"sort":[1.7976931348623157e+308,"4"]}]],"max_score":null,"total":4}
+{"sort":[{"_script":{"nested":{"path":"zz"},"script":"1","type":"number"}},{"_id":"asc"}]}
+  400 {"error":{"caused_by":{"index":"INDEX","reason":"[nested] failed to find nested object under path [zz]","type":"query_shard_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"index":"INDEX","reason":"[nested] failed to find nested object under path [zz]","type":"query_shard_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"sort":[{"_script":{"type":"number"}}]}
+  400 {"error":{"reason":"Required [script]","type":"illegal_argument_exception"},"status":400}
+{"sort":[{"_script":{"script":"1"}}]}
+  400 {"error":{"reason":"Required [type]","type":"illegal_argument_exception"},"status":400}
+{"sort":[{"_script":{"script":{"id":"no-such-script"},"type":"number"}}]}
+  404 {"error":{"caused_by":{"reason":"unable to find script [no-such-script] in cluster state","type":"resource_not_found_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"unable to find script [no-such-script] in cluster state","type":"resource_not_found_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":404}
+{"sort":[{"_script":{"script":{"lang":"zz","source":"1"},"type":"number"}}]}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"search_after":[1,"1"],"sort":[{"_script":{"script":"doc['n'].size()","type":"number"}},{"_id":"asc"}]}
+  200 {"hits":[["4",{"sort":[1.0,"4"]}],["2",{"sort":[3.0,"2"]}]],"max_score":null,"total":4}
+{"query":{"match":{"t":"quick"}},"sort":[{"_script":{"order":"desc","script":"_score * 10","type":"number"}}],"track_scores":true}
+  200 {"hits":[["4",{"_score":0.22292183},{"sort":[2.2292183339595795]}],["2",{"_score":0.16212496},{"sort":[1.6212496161460876]}],["1",{"_score":0.1345943},{"sort":[1.3459430634975433]}]],"max_score":0.22292183,"total":3}

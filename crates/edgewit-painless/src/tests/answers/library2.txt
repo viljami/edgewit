@@ -632,3 +632,27 @@ String.format('%.100s', new def[] {'abc'})
 => true
 /(a)B\1/i.matcher('AbA').matches()
 => true
+def m = [:]; Map d = new TreeMap(); String k = 'x'; d[k]
+=> null
+Map d = new TreeMap(); d[null]
+=> runtime error at 24 in 23..30, null_pointer_exception
+Map d = new TreeMap(); d['a'] = 1; d[1]
+=> runtime error at 36 in 35..39, class_cast_exception: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
+Map d = new TreeMap(); d['a'] = 1; int i = 5; d[i]
+=> runtime error at 47 in 46..50, class_cast_exception: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
+Map d = new TreeMap(); d['a'] = 1; def i = 5; d[i]
+=> runtime error at 47 in 46..50, class_cast_exception: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
+Map d = new TreeMap(); d['a'] = 1; d[1L]
+=> runtime error at 36 in 35..40, class_cast_exception: class java.lang.String cannot be cast to class java.lang.Long (java.lang.String and java.lang.Long are in module java.base of loader 'bootstrap')
+Map d = new TreeMap(); d['a'] = 1; d[1+1]
+=> runtime error at 36 in 35..41, class_cast_exception: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
+Map d = new TreeMap(); d[1] = 1; d['x']
+=> runtime error at 35 in 33..39, class_cast_exception: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
+Map d = new TreeMap(); d[1] = 1; String s = 'z'; d[s]
+=> runtime error at 51 in 49..53, class_cast_exception: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
+Map d = new TreeMap(); d[1] = 1; d['x' + 'y']
+=> runtime error at 35 in 33..45, class_cast_exception: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
+Map d = new TreeMap(); d[1] = 1; d['x'] = 5
+=> runtime error at 34 in 33..43, class_cast_exception: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
+Map d = new TreeMap(); d['x'] = 1; d[1] = 5
+=> runtime error at 36 in 35..43, class_cast_exception: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
