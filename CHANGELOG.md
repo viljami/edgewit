@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [36.3.0](https://github.com/viljami/edgewit/compare/v36.2.2...v36.3.0) - 2026-12-30
+
+### Added
+
+- scripts for similarities, token filters and intervals
+
 ## [36.2.2](https://github.com/viljami/edgewit/compare/v36.2.1...v36.2.2) - 2026-12-30
 
 ### Fixed
