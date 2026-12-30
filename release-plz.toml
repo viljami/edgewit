@@ -70,6 +70,7 @@ changelog_include = [
   "edgewit-flow",
   "edgewit-forest",
   "edgewit-hunspell",
+  "edgewit-learn",
   "edgewit-ltr",
   "edgewit-metrics",
   "edgewit-ml",
@@ -140,8 +141,7 @@ version_group = "edgewit"
 
 [[package]]
 name = "edgewit-learn"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-ltr"
