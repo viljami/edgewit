@@ -142,7 +142,8 @@ A script sees its values and nothing else: no files, no network, no other docume
 
 - 10 seconds, since other writes to the shard wait for an update,
 - 64 MB for all the values it makes,
-- 1,000,000 rounds of loops in one function, and calls 500 deep.
+- 1,000,000 rounds of loops in one function, and calls 500 deep,
+- 10,000,000 values and 200 MB of texts in the document that it leaves.
 
 One that goes further ends with an error, and its document stays as it was.
 

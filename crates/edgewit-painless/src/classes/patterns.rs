@@ -115,7 +115,8 @@ fn split(run: &mut Run<'_>, of: &[Value], limit: i32) -> Done {
         if end == 0 {
             continue;
         }
-        parts.push(whole[from..start].to_owned());
+        run.grow(size_of::<Value>())?;
+        parts.push(Value::text(&whole[from..start]));
         from = end;
     }
     if parts.is_empty() {
@@ -124,17 +125,17 @@ fn split(run: &mut Run<'_>, of: &[Value], limit: i32) -> Done {
             vec![Value::Text(whole)],
         ));
     }
-    parts.push(whole[from..].to_owned());
+    parts.push(Value::text(&whole[from..]));
     if limit == 0 {
-        while parts.last().is_some_and(String::is_empty) {
+        while parts
+            .last()
+            .is_some_and(|part| matches!(part, Value::Text(part) if part.is_empty()))
+        {
             parts.pop();
         }
     }
-    run.grow(whole.len() + parts.len() * size_of::<Value>())?;
-    Ok(Value::array(
-        Type::class("String"),
-        parts.into_iter().map(Value::text).collect(),
-    ))
+    run.grow(whole.len())?;
+    Ok(Value::array(Type::class("String"), parts))
 }
 
 /// Where to look after something was found: a letter on if it was empty.
@@ -264,7 +265,13 @@ fn place(of: &[Value], group: i32, is_start: bool) -> Done {
 }
 
 /// `$1`, `${name}` and `\$` in what replaces a match.
-fn filled(with: &str, text: &str, found: &Found, pattern: &Pattern) -> Result<String, Fault> {
+fn filled(
+    run: &Run<'_>,
+    with: &str,
+    text: &str,
+    found: &Found,
+    pattern: &Pattern,
+) -> Result<String, Fault> {
     let illegal = |why: String| thrown("IllegalArgumentException", why);
     let part = |at: usize| {
         found
@@ -275,6 +282,7 @@ fn filled(with: &str, text: &str, found: &Found, pattern: &Pattern) -> Result<St
     };
     let (mut to, mut letters) = (String::new(), with.chars().peekable());
     while let Some(letter) = letters.next() {
+        run.fits(to.len())?;
         match letter {
             '\\' => to.push(
                 letters
@@ -353,7 +361,7 @@ fn each_replaced(
         };
         to.push_str(&text[from..start]);
         let new = with(run, found)?;
-        run.grow(new.len())?;
+        run.fits(to.len() + new.len())?;
         to.push_str(&new);
         from = end;
         next = after(text, start, end);
@@ -362,7 +370,7 @@ fn each_replaced(
         }
     }
     to.push_str(&text[from..]);
-    super::strings::written(run, to)
+    Ok(Value::text(to))
 }
 
 fn replace(run: &mut Run<'_>, of: &[Value], is_first: bool) -> Done {
@@ -371,8 +379,8 @@ fn replace(run: &mut Run<'_>, of: &[Value], is_first: bool) -> Done {
         (matcher.pattern.clone(), matcher.text.clone())
     };
     let new = text(of, 1)?;
-    each_replaced(run, &text_of, &pattern, is_first, |_, found| {
-        filled(&new, &text_of, &found, &pattern)
+    each_replaced(run, &text_of, &pattern, is_first, |run, found| {
+        filled(run, &new, &text_of, &found, &pattern)
     })
 }
 

@@ -8,6 +8,7 @@ use super::{
     maps::made,
     optionals,
     streams::{average, reduced, sum},
+    strings::joined,
 };
 use crate::{
     fault::{Fault, null, thrown},
@@ -225,9 +226,9 @@ pub(super) fn collect(run: &mut Run<'_>, items: Vec<Value>, collector: &Value) -
             into(run, items, to)
         }
         Collector::Joining([between, before, after]) => {
-            let parts: Vec<String> = items.iter().map(show).collect();
-            let joined = format!("{before}{}{after}", parts.join(between));
-            super::strings::written(run, joined)
+            let joined = joined(run, &items, between)?;
+            run.fits(before.len() + joined.len() + after.len())?;
+            Ok(Value::text(format!("{before}{joined}{after}")))
         }
         Collector::Counting => {
             Ok(crate::run::count(items.len()).number_as(crate::types::Num::Long))

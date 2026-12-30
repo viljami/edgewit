@@ -3,6 +3,7 @@
 use super::{
     Done, Listed, Native,
     given::{count, is, items, nothing, or_null, this, value},
+    strings::joined,
 };
 use crate::{
     fault::{Fault, null, plain},
@@ -11,7 +12,7 @@ use crate::{
         Run,
         access::{changing, fixed, refuse_loop, replaceable},
     },
-    value::{Iterator, ListKind, MapKind, Object, Removed, Value, equal, len, show},
+    value::{Iterator, ListKind, MapKind, Object, Removed, Value, equal, len},
 };
 
 pub(super) static CLASSES: &[Listed] = &[
@@ -110,8 +111,8 @@ const ITERABLE: &[(&str, Native)] = &[
         Ok(Value::map(MapKind::Linked, groups))
     }),
     ("String join(String)", |run, of| {
-        let parts: Vec<String> = items(of, 0)?.iter().map(show).collect();
-        super::strings::written(run, parts.join(&super::given::text(of, 1)?))
+        let between = super::given::text(of, 1)?;
+        Ok(Value::text(joined(run, &items(of, 0)?, &between)?))
     }),
     ("double sum()", |_, of| {
         let mut sum = 0.0;

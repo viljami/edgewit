@@ -17,6 +17,7 @@ pub fn show(of: &Value) -> String {
 }
 
 fn write(to: &mut String, of: &Value) {
+    let before = to.len();
     // Writing to a text does not fail.
     let _ = match of {
         Value::Null => write!(to, "null"),
@@ -29,16 +30,22 @@ fn write(to: &mut String, of: &Value) {
         Value::Float(of) => write!(to, "{}", show_float(*of)),
         Value::Double(of) => write!(to, "{}", show_double(*of)),
         Value::Text(of) => {
-            if walk::written(of.len()) {
-                to.push_str(of);
-            }
-            Ok(())
+            write_text(to, of);
+            return;
         }
         Value::Object(object) => {
             walk::deeper(|| write_object(to, of, object));
-            Ok(())
+            return;
         }
     };
+    walk::written(to.len() - before);
+}
+
+/// Writes `of` if a step may still write as much.
+fn write_text(to: &mut String, of: &str) {
+    if walk::written(of.len()) {
+        to.push_str(of);
+    }
 }
 
 /// The letter of one UTF-16 unit; half a letter cannot be shown.
@@ -61,8 +68,8 @@ fn write_object(to: &mut String, of: &Value, object: &Object) {
         Object::Array(..) => {
             let _ = write!(to, "{}@{:x}", array_name(object), super::hash(of));
         }
-        Object::Pattern(pattern) => to.push_str(&pattern.source),
-        Object::Builder(text) => to.push_str(&text.borrow()),
+        Object::Pattern(pattern) => write_text(to, &pattern.source),
+        Object::Builder(text) => write_text(to, &text.borrow()),
         Object::Optional(class, value) => {
             to.push_str(class);
             match value {
@@ -74,7 +81,7 @@ fn write_object(to: &mut String, of: &Value, object: &Object) {
             to.push_str(crate::classes::full_name(class));
             if let Some(why) = why {
                 to.push_str(": ");
-                to.push_str(why);
+                write_text(to, why);
             }
         }
         _ => {

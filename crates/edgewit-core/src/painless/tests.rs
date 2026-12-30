@@ -63,6 +63,18 @@ fn values_go_in_and_out(#[case] source: &str, #[case] params: Json, #[case] expe
     "def l = []; for (int i = 0; i < 600; ++i) { l = [l] } l",
     "a script may not leave more than [500] objects in each other"
 )]
+#[case::many(
+    "def l = [1]; for (int i = 0; i < 30; ++i) { l = [l, l] } l",
+    "a script may not leave more than [10000000] values"
+)]
+#[case::one_text_often(
+    "def s = 'aaaa'; for (int i = 0; i < 18; ++i) { s = s + s } def l = []; for (int i = 0; i < 100000; ++i) { l.add(s) } l",
+    "a script may not leave more than [200000000] bytes"
+)]
+#[case::one_name_often(
+    "def s = 'aaaa'; for (int i = 0; i < 18; ++i) { s = s + s } def m = [(s): 1]; def l = []; for (int i = 0; i < 100000; ++i) { l.add(m) } l",
+    "a script may not leave more than [200000000] bytes"
+)]
 fn what_no_document_can_have_is_refused(#[case] source: &str, #[case] reason: &str) {
     let error = deep_result(source).unwrap_err();
     assert_eq!(error.reason, reason);

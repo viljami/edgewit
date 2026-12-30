@@ -1,11 +1,14 @@
 //! Methods, fields and items of values whose types are only known now.
 
+use std::sync::Arc;
+
 use super::{
     Run, Slots,
     convert::{adapt, runtime_class},
 };
 use crate::{
     check::getters,
+    classes::Method,
     code::{Code, Does},
     fault::{Fault, thrown},
     types::{Num, Type},
@@ -57,10 +60,21 @@ impl Run<'_> {
                 if is_member && values[0].is_null() {
                     return Err(crate::fault::null());
                 }
-                (method.does)(self, &values)
+                self.does(method, &values)
             }
             _ => Ok(Value::Null),
         }
+    }
+
+    /// Calls `method`. A text that it makes counts as memory.
+    pub(super) fn does(&mut self, method: &Method, given: &[Value]) -> Result<Value, Fault> {
+        let result = (method.does)(self, given)?;
+        if let Value::Text(text) = &result
+            && Arc::strong_count(text) == 1
+        {
+            self.grow(text.len())?;
+        }
+        Ok(result)
     }
 
     /// `of.name(given)`.
@@ -85,7 +99,7 @@ impl Run<'_> {
         for (value, to) in given.into_iter().zip(&method.takes) {
             values.push(adapt(value, to, false)?);
         }
-        let result = (method.does)(self, &values)?;
+        let result = self.does(method, &values)?;
         self.is_plain = method.gives.is_primitive();
         Ok(result)
     }
@@ -99,7 +113,7 @@ impl Run<'_> {
         let mut getters = getters(name).into_iter();
         if let Some(getter) = getters.find_map(|getter| class.member(&getter, 0, library)) {
             self.is_plain = getter.gives.is_primitive();
-            return (getter.does)(self, std::slice::from_ref(of));
+            return self.does(getter, std::slice::from_ref(of));
         }
         if let Value::Object(object) = of {
             match &**object {

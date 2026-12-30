@@ -21,6 +21,10 @@ and writes, and tries again when another client was faster.
 - **Each run has limits**: 10 s, 64 MB for all values it makes, 1,000,000 rounds of loops in a function, a depth for calls, and 65,535
   signs of text (`script.max_size_in_bytes`). A run ends when its request is cancelled. OpenSearch has the limit for loops and for the text; an endless
   recursion or a huge list ends there with an error of the whole Java process.
+- **Memory is counted before it is taken.** `String.format`, `replace`, `join`, `split` and what replaces a match can make a thousand times
+  what they are given, so they ask for the room before they write. Every text that a method makes counts, copies such as `trim()` too. What walks
+  through nested values stops after 20 million bytes or objects, or 500 levels. A document gets 10,000,000 values and 200 MB of texts at most:
+  a script holds a text once that it leaves in a million places.
 - **Contexts are `painless_test` and `update`** for now. `_scripts/painless/_execute`, `_scripts/painless/_context`, stored scripts, `_update`, the
   updates of `_bulk`, `_update_by_query` and `_reindex` take scripts. Queries, sorts, aggregations and pipelines refuse them as before.
 - **An update runs its script while its shard waits**, on the document as it is at that moment. Two clients that add to one number

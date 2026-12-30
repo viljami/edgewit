@@ -4,6 +4,7 @@ mod answers;
 mod libraries;
 mod limits;
 mod matrix;
+mod memory;
 
 use crate::{
     Report, Script,

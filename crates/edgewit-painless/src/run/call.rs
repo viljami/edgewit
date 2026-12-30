@@ -75,7 +75,10 @@ impl Run<'_> {
 
     fn referred(&mut self, referred: &Referred, given: Vec<Value>) -> Result<Value, Fault> {
         match referred {
-            Referred::Static(method) => (method.does)(self, &typed(given, &method.takes)?),
+            Referred::Static(method) => {
+                let given = typed(given, &method.takes)?;
+                self.does(method, &given)
+            }
             Referred::Member(method) => {
                 let mut takes = vec![Type::Def];
                 takes.extend(method.takes.iter().cloned());
@@ -83,7 +86,7 @@ impl Run<'_> {
                 if given.first().is_none_or(Value::is_null) {
                     return Err(null());
                 }
-                (method.does)(self, &given)
+                self.does(method, &given)
             }
             Referred::Own(own) => {
                 let script = self.script;

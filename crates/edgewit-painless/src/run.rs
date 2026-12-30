@@ -16,6 +16,7 @@ mod call;
 mod convert;
 pub(crate) mod dynamic;
 mod help;
+mod limits;
 mod random;
 
 pub(crate) use access::count;
@@ -26,8 +27,6 @@ pub use convert::is_a;
 const ROUNDS: usize = 1_000_000;
 /// How deep calls and expressions may lie in each other.
 const DEEPEST: usize = 500;
-/// After how many steps a script looks whether it should stop.
-const PAUSE: usize = 1000;
 
 /// What a script may take, and who watches it.
 pub struct Limits<'a> {
@@ -86,35 +85,6 @@ pub fn run(script: &Checked, given: Vec<Value>, limits: &Limits<'_>) -> Result<V
 }
 
 impl Run<'_> {
-    /// Counts `bytes` that are written somewhere.
-    ///
-    /// # Errors
-    ///
-    /// More of them than a script may take.
-    pub fn grow(&mut self, bytes: usize) -> Result<(), Fault> {
-        self.bytes = self.bytes.saturating_add(bytes);
-        if self.bytes > self.limits.bytes {
-            let limit = self.limits.bytes;
-            let why =
-                format!("[script] Data too large, the script takes more than [{limit}] bytes");
-            return Err(thrown("CircuitBreakingException", why));
-        }
-        Ok(())
-    }
-
-    /// Counts a step, and looks now and then whether the script has to stop.
-    ///
-    /// # Errors
-    ///
-    /// Whatever stops it.
-    pub fn step(&mut self) -> Result<(), Fault> {
-        self.steps += 1;
-        if self.steps.is_multiple_of(PAUSE) {
-            (self.limits.stop)()?;
-        }
-        Ok(())
-    }
-
     /// Runs `with` one level deeper.
     fn deeper<T>(&mut self, with: impl FnOnce(&mut Self) -> Result<T, Fault>) -> Result<T, Fault> {
         if self.depth >= DEEPEST {
