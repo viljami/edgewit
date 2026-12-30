@@ -1,5 +1,7 @@
 //! Parsing `plugins.sidecars` (ADR 0051).
 
+use std::collections::BTreeSet;
+
 use rstest::rstest;
 
 use super::{Plugins, Sidecar};
@@ -12,10 +14,10 @@ fn plugins(entries: &[&str]) -> Plugins {
 }
 
 #[rstest]
-#[case::host_and_port("_alerting=http://alerting:9300", "_alerting", "http://alerting:9300")]
+#[case::host_and_port("_reporting=http://reports:9300", "_reporting", "http://reports:9300")]
 #[case::trailing_slash(
-    "_alerting=http://127.0.0.1:9300/",
-    "_alerting",
+    "_reporting=http://127.0.0.1:9300/",
+    "_reporting",
     "http://127.0.0.1:9300"
 )]
 #[case::spaces(
@@ -23,7 +25,7 @@ fn plugins(entries: &[&str]) -> Plugins {
     "_my-plugin_2",
     "http://localhost:8080"
 )]
-#[case::no_port("_alerting=http://alerting", "_alerting", "http://alerting")]
+#[case::no_port("_reporting=http://reports", "_reporting", "http://reports")]
 fn takes_a_name_and_an_http_url(#[case] entry: &str, #[case] name: &str, #[case] url: &str) {
     assert_eq!(
         plugins(&[entry]).parsed(),
@@ -41,7 +43,7 @@ fn none_by_default() {
 }
 
 #[rstest]
-#[case::no_equals("_alerting", "entry 1 must be <name>=http://<host>:<port>")]
+#[case::no_equals("_reporting", "entry 1 must be <name>=http://<host>:<port>")]
 #[case::no_underscore("alerting=http://a:1", "entry 1: the name must be _")]
 #[case::only_underscore("_=http://a:1", "entry 1: the name must be _")]
 #[case::upper_case("_Alerting=http://a:1", "entry 1: the name must be _")]
@@ -59,6 +61,30 @@ fn none_by_default() {
 fn refuses(#[case] entry: &str, #[case] reason: &str) {
     let err = plugins(&[entry]).parsed().expect_err("refused");
     assert!(err.contains(reason), "{err}");
+}
+
+/// Every `/_plugins/<name>` in Edgewit's own API document, so that a new API cannot be left out of the list.
+#[test]
+fn refuses_the_name_of_every_api_edgewit_serves() {
+    let document = crate::documented_routes().into_openapi();
+    let served: BTreeSet<&str> = document
+        .paths
+        .paths
+        .keys()
+        .filter_map(|path| path.strip_prefix("/_plugins/")?.split('/').next())
+        .filter(|name| name.starts_with('_'))
+        .collect();
+    assert!(served.contains("_alerting"), "{served:?}");
+    let taken: Vec<&str> = served
+        .into_iter()
+        .filter(|name| {
+            plugins(&[&format!("{name}=http://a:1")]).parsed()
+                != Err(format!(
+                    "sidecar [{name}]: _plugins/{name} is served by Edgewit itself"
+                ))
+        })
+        .collect();
+    assert_eq!(taken, Vec::<&str>::new(), "a sidecar can take these");
 }
 
 #[test]
