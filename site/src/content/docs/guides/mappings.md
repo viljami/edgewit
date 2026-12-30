@@ -722,9 +722,36 @@ curl -X POST localhost:9200/products/_open
 | `LMDirichlet` | `mu` (2000) |
 | `LMJelinekMercer` | `lambda` (0.1) |
 | `LegacyBM25` | those of `BM25`, with scores `k1` + 1 times as high |
+| `scripted` | `script` and `weight_script` in Painless (vNEXT) |
 
 `normalization` is `no`, `h1`, `h2`, `h3` or `z`. All but the two BM25s and `boolean` score every document that matches, which takes
-longer for frequent words. `scripted` is refused: Edgewit runs no Painless.
+longer for frequent words.
+
+#### A formula in Painless
+
+With `scripted`, the formula is a [script](../scripts/). This one is the classic TF-IDF, which OpenSearch and Lucene had before BM25:
+
+```sh
+curl -X PUT localhost:9200/papers -H 'content-type: application/json' -d '{
+  "settings": {"similarity": {"tfidf": {
+    "type": "scripted",
+    "weight_script": {"source": "double idf = Math.log((field.docCount + 1.0) / (term.docFreq + 1.0)) + 1.0; return query.boost * idf;"},
+    "script": {"source": "weight * Math.sqrt(doc.freq) / Math.sqrt(doc.length)"}
+  }}},
+  "mappings": {"properties": {"title": {"type": "text", "similarity": "tfidf"}}}
+}'
+```
+
+`weight_script` runs once for a word of a search, `script` once for each document that has it. They read
+
+- `query.boost`,
+- `field.docCount`, `field.sumDocFreq` and `field.sumTotalTermFreq`: how many documents have the field, and how many different words and words they have,
+- `term.docFreq` and `term.totalTermFreq`: how many documents have the word, and how often,
+- `doc.freq` and `doc.length`: how often this text has the word, and how many words it has,
+- `weight`, what `weight_script` gave, or 1.
+
+Edgewit tries the script when you create the index. A score below 0, one that falls when a word is there more often, and one that rises
+with the length of the text are refused with the numbers that led to it.
 
 ## Fields you do not search
 

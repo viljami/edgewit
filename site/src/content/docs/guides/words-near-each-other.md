@@ -72,7 +72,7 @@ POST /recipes/_search
 ```
 
 The hits are `1` and `2`. A text with hot porridge and cold porridge would be found too, for the cold one. The filters are `containing`,
-`contained_by`, `overlapping`, their opposites with `not_`, `before` and `after`.
+`contained_by`, `overlapping`, their opposites with `not_`, `before` and `after`, and a [`script`](../scripts/#choose-words-and-places) (vNEXT) that sees where a place starts and ends.
 
 ## What the score of `intervals` says
 

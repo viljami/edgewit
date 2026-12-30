@@ -215,6 +215,42 @@ curl 'localhost:9200/shops/_search?size=0&filter_path=aggregations' -H 'Content-
 
 The bucket of 4 stars has 322 votes in 2 shops, so `each` is 161.
 
+## Choose words and places
+
+A script can decide on the words of a text (vNEXT). *US* and *us* are one word to an analyzer that has `lowercase`. This one leaves
+words of two capitals alone:
+
+```sh
+curl -X PUT localhost:9200/news -H 'Content-Type: application/json' -d '{
+  "settings": {"analysis": {
+    "filter": {"lowercase_words": {
+      "type": "condition",
+      "filter": ["lowercase"],
+      "script": {"source": "token.term.length() != 2 || Character.isLowerCase(token.term.charAt(1))"}
+    }},
+    "analyzer": {"default": {"tokenizer": "standard", "filter": ["lowercase_words"]}}
+  }}
+}'
+curl 'localhost:9200/news/_analyze?filter_path=tokens.token' -H 'Content-Type: application/json' -d '{"text": "The US tells us"}'
+```
+
+```json
+{"tokens":[{"token":"the"},{"token":"US"},{"token":"tells"},{"token":"us"}]}
+```
+
+`condition` hands the words that the script takes to other filters, and `predicate_token_filter` keeps them and drops the rest. The script
+reads `term`, `position`, `positionIncrement`, `positionLength`, `startOffset`, `endOffset`, `type` and `keyword` of `token`. A document with a
+text whose script fails is refused with a 400.
+
+In an [`intervals`](../words-near-each-other/) query, a `script` filter looks at the `start`, `end` and `gaps` of a place. This rule finds "rain" among the
+first ten words:
+
+```json
+{"match": {"query": "rain", "filter": {"script": {"source": "interval.start < 10"}}}}
+```
+
+A script can also [weigh the words](../mappings/#a-formula-in-painless) of a field.
+
 ## Try a script out
 
 `_execute` runs a script on `params` and shows what it gives:
@@ -281,7 +317,7 @@ With `/update` after the name, Edgewit reads the script for updates and refuses 
 
 A script sees its values and nothing else: no files, no network, no other documents. Each run may take
 
-- 10 seconds, since other writes to the shard wait for an update. A search has its `timeout` besides, and can be cancelled between two documents,
+- 10 seconds, since other writes to the shard wait for an update; the runs for the words of one text have them together. A search has its `timeout` besides, and can be cancelled between two documents,
 - 64 MB for all the values it makes,
 - 1,000,000 rounds of loops in one function, and calls 500 deep,
 - 10,000,000 values and 200 MB of texts in the document that it leaves.
@@ -293,8 +329,8 @@ scripts in searches and aggregations.
 
 ## What is different from OpenSearch
 
-- Scripts run in updates, copies, [ingest pipelines](../ingestion/#scripts-and-conditions), searches and aggregations. Similarities, token filters and search pipelines
-  refuse them with a 400.
+- Scripts run in updates, copies, [ingest pipelines](../ingestion/#scripts-and-conditions), searches, aggregations, token filters and similarities. Search pipelines
+  refuse them with a 400, and so do similarities a stored one.
 - `BigDecimal`, `java.text` and a few classes of `java.time`, such as `YearMonth`, are not there. A script that names one is refused.
 - Two clients that update one document never conflict. OpenSearch answers a 409 to one of them unless `retry_on_conflict` is set.
 - There is no limit on how many scripts are read in 5 minutes.
