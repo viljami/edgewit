@@ -635,7 +635,7 @@ a language. A date without a year, as syslog sends them, is of this year (13.0.0
 Each takes `ignore_failure` and `on_failure`, most take `ignore_missing`, and values may be Mustache templates. These are
 refused when the pipeline is stored:
 
-- `script` processors and `if` conditions, since Edgewit has no Painless;
+- `script` processors and `if` conditions: [scripts](../scripts/) run in updates and copies only;
 - processors that are not in the table, such as `text_image_embedding`.
 
 A `gsub` whose replacement would grow a value past 64 MiB fails that document with a 400, so a short pattern with a

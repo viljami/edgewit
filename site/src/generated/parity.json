@@ -5,17 +5,13 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 756,
+	"served": 759,
 	"areas": [
 		{
 			"area": "core",
 			"total": 99,
-			"served": 96,
-			"missing": [
-				"GET /_scripts/painless/_context",
-				"GET /_scripts/painless/_execute",
-				"POST /_scripts/painless/_execute"
-			]
+			"served": 99,
+			"missing": []
 		},
 		{
 			"area": "asynchronous_search",

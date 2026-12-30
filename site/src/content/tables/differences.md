@@ -234,6 +234,8 @@
 
 | `_nodes/usage` | counts the requests of plugins too | not those under `/_plugins`, nor Edgewit's own (25.4.0) |
 
+| [Scripts](../../guides/scripts/) | Painless and `expression`; an endless recursion ends the process; two updates of a document at once conflict; a `noop` with `_source` shows what the script had changed; a deletion with a filter in `_source` is a 500 | Painless in updates and copies (vNEXT); each run has 10 s, 64 MB and calls 500 deep; updates never conflict; a `noop` shows the stored document; such a deletion is a 200; no `java.time`, `java.math` and `java.text` |
+
 | Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (7.13.0); anything else is a 400 |
 
 | `rare_terms`, `geohash_grid`, `geotile_grid` and `geohex_grid` | approximate: a filter may miss a rare value, and `shard_size` cells of each shard are added up | exact; `precision` of `rare_terms` and `shard_size` have no effect (13.0.0) |
