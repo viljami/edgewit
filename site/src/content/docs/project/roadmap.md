@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0, find, score and sort them in searches since 36.1.0, and compute over them in aggregations since vNEXT.
+[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0, find, score and sort them in searches since 36.1.0, and compute over them in aggregations since 36.2.0.
 In this order they come to:
 
 1. The rest of the scripts: a similarity of your own in Painless, the token filters `condition` and `predicate_token_filter`, `script` in search pipelines, and features for learning to rank.
