@@ -39,11 +39,11 @@ fn the_states_of_scripts_count() {
         written.unwrap();
     }
     engine.refresh("a").unwrap();
-    // Each bucket keeps `length` numbers.
-    let search = |length: usize| {
+    // Each bucket keeps `length` numbers in its state, or in the params that its script changes.
+    let search = |script: &str, length: usize| {
         let metric = json!({"scripted_metric": {
-            "params": {"length": length},
-            "map_script": "state.kept = new long[params.length]",
+            "params": {"length": length, "kept": []},
+            "map_script": script,
             "combine_script": "1",
             "reduce_script": "states.size()",
         }});
@@ -56,8 +56,18 @@ fn the_states_of_scripts_count() {
 
     // 400 states of 80 kB are 32 MB, and none of them alone is near the limit.
     set_limit(16 << 20);
-    let error = search(10_000).map(|_| ()).expect_err("past the limit");
-    let cause = error.detail.and_then(|detail| detail.cause).unwrap();
-    assert_eq!(cause.kind, ErrorKind::CircuitBreakingException);
-    assert!(search(100).is_ok(), "400 states of 800 bytes fit");
+    for script in [
+        "state.kept = new long[params.length]",
+        "params.kept.add(new long[params.length])",
+    ] {
+        let error = search(script, 10_000)
+            .map(|_| ())
+            .expect_err("past the limit");
+        let cause = error.detail.and_then(|detail| detail.cause).unwrap();
+        assert_eq!(cause.kind, ErrorKind::CircuitBreakingException, "{script}");
+        assert!(
+            search(script, 100).is_ok(),
+            "400 states of 800 bytes fit: {script}"
+        );
+    }
 }

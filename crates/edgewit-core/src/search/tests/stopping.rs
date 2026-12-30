@@ -78,6 +78,44 @@ fn a_script_stops_after_a_document(#[case] mut body: Value) {
     assert!(total <= 3 * 64, "{total}");
 }
 
+/// The script fails for each document but the first ones of a shard, so it shows if it runs on after the time is up.
+#[rstest]
+#[case::score(json!({"script_score": {"query": {"match_all": {}}, "script": {"source": FAILS_LATER}}}))]
+#[case::function(json!({"function_score": {"script_score": {"script": FAILS_LATER}}}))]
+#[case::inside(json!({"bool": {
+    "must": [{"match": {"t": "every"}}],
+    "should": [{"script_score": {"query": {"match_all": {}}, "script": {"source": FAILS_LATER}}}],
+}}))]
+fn a_script_that_scores_runs_no_longer(#[case] query: Value) {
+    let items = many();
+    let body = json!({"query": query});
+    assert!(items.search(&body).is_err());
+    assert!(items.search(&at_once(body)).unwrap().timed_out);
+}
+
+const FAILS_LATER: &str =
+    "if (doc['n'].value > 100) { throw new IllegalArgumentException('late') } 1";
+
+/// What a search found in its time is scored again after it.
+#[test]
+fn a_late_search_scores_its_hits_again() {
+    let items = many();
+    let body = json!({
+        "query": {"function_score": {"script_score": {"script": "1"}}},
+        "rescore": {"window_size": 10, "query": {"rescore_query": {
+            "function_score": {"script_score": {"script": "5"}}
+        }}},
+    });
+    let late = items.search(&at_once(body)).unwrap();
+    assert!(late.timed_out);
+    let scores = late.hits.iter().map(|hit| &hit["_score"]);
+    assert!(
+        scores.clone().all(|score| *score == json!(6.0)),
+        "{:?}",
+        late.hits
+    );
+}
+
 /// An aggregation gets its documents in blocks, and its script stops inside of one.
 #[rstest]
 #[case::values(json!({"stats": {"script": "doc['n'].value"}}), "/m/count")]
