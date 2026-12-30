@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use crate::{
     ast,
+    classes::Library,
     code::{Body, Code},
     fault::{Fault, compile},
     types::{Type, cast},
@@ -27,6 +28,10 @@ pub struct Context {
     /// The variables that it starts with.
     pub variables: Vec<(&'static str, Type)>,
     pub gives: Type,
+    /// How many of its variables are arguments in the class that OpenSearch makes of it, which one error counts.
+    pub arguments: usize,
+    /// Whose classes and methods it has besides those of every script.
+    pub library: Library,
 }
 
 /// A script that can run.
@@ -39,6 +44,7 @@ pub struct Checked {
     pub uses: Vec<bool>,
     /// Where its statements start, in order.
     pub starts: Vec<usize>,
+    pub library: Library,
 }
 
 /// What the place of an expression asks of it.
@@ -75,6 +81,7 @@ struct Checker<'a> {
     scopes: Vec<Scope>,
     /// Where the statements read so far start.
     starts: Vec<usize>,
+    library: Library,
 }
 
 /// Checks `script` for `context`.
@@ -88,6 +95,7 @@ pub fn check(script: &ast::Script, context: &Context) -> Result<Checked, Fault> 
         heads: Vec::new(),
         scopes: Vec::new(),
         starts: Vec::new(),
+        library: context.library,
     };
     checker.heads()?;
     let mut functions = Vec::new();
@@ -99,7 +107,7 @@ pub fn check(script: &ast::Script, context: &Context) -> Result<Checked, Fault> 
         scope.define(name, of.clone(), true);
     }
     if script.body.statements.is_empty() {
-        return Err(empty(0, "execute", 0));
+        return Err(empty(0, "execute", context.arguments));
     }
     checker.scopes.push(scope);
     let (steps, _) = checker.block(&script.body, steps::Around::script())?;
@@ -110,6 +118,7 @@ pub fn check(script: &ast::Script, context: &Context) -> Result<Checked, Fault> 
     checker.starts.sort_unstable();
     Ok(Checked {
         starts: checker.starts,
+        library: context.library,
         body,
         functions,
         uses,
@@ -117,6 +126,11 @@ pub fn check(script: &ast::Script, context: &Context) -> Result<Checked, Fault> 
 }
 
 impl Checker<'_> {
+    /// The type that the script calls `name`.
+    fn named(&self, name: &str) -> Option<Type> {
+        Type::named(name).filter(|of| of.is_in(self.library))
+    }
+
     /// Reads what every function takes and gives, since each may call the others.
     fn heads(&mut self) -> Result<(), Fault> {
         for (at, function) in self.functions.iter().enumerate() {
@@ -128,7 +142,7 @@ impl Checker<'_> {
             if self.own(&function.name, function.takes.len(), at).is_some() {
                 return Err(refuse(format!("found duplicate function [{key}].")));
             }
-            let gives = Type::named(&function.gives).ok_or_else(|| {
+            let gives = self.named(&function.gives).ok_or_else(|| {
                 let class = &function.gives;
                 refuse(format!(
                     "return type [{class}] not found for function [{key}]"
@@ -136,7 +150,7 @@ impl Checker<'_> {
             })?;
             let mut takes = Vec::new();
             for (class, _) in &function.takes {
-                takes.push(Type::named(class).ok_or_else(|| {
+                takes.push(self.named(class).ok_or_else(|| {
                     refuse(format!(
                         "parameter type [{class}] not found for function [{key}]"
                     ))

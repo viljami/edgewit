@@ -104,7 +104,11 @@ pub fn not_a_string(field: &str, value: &Value) -> IndexError {
 }
 
 /// `text` decoded as Java's `URLDecoder` decodes UTF-8: `%XX` escapes, and `+` for a space.
-fn url_decode(text: &str) -> Result<String, IndexError> {
+///
+/// # Errors
+///
+/// 400 for a `%` without two hexadecimal digits.
+pub fn url_decode(text: &str) -> Result<String, IndexError> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
@@ -116,12 +120,7 @@ fn url_decode(text: &str) -> Result<String, IndexError> {
                     .get(at + 1..at + 3)
                     .and_then(|hex| std::str::from_utf8(hex).ok())
                     .and_then(|hex| u8::from_str_radix(hex, 16).ok())
-                    .ok_or_else(|| {
-                        IndexError::illegal_argument(format!(
-                            "URLDecoder: Illegal hex characters in escape (%) pattern - Error at index 0 in: \"{}\"",
-                            String::from_utf8_lossy(&bytes[at + 1..(at + 3).min(bytes.len())])
-                        ))
-                    })?;
+                    .ok_or_else(|| not_escaped(&text[at + 1..]))?;
                 out.push(hex);
                 at += 2;
             }
@@ -130,6 +129,22 @@ fn url_decode(text: &str) -> Result<String, IndexError> {
         at += 1;
     }
     Ok(String::from_utf8_lossy(&out).into_owned())
+}
+
+/// Java's error for `%` before `rest`.
+fn not_escaped(rest: &str) -> IndexError {
+    let mut digits = rest.encode_utf16();
+    let (Some(first), Some(second)) = (digits.next(), digits.next()) else {
+        let why = "URLDecoder: Incomplete trailing escape (%) pattern";
+        return IndexError::illegal_argument(why);
+    };
+    let is_digit =
+        |unit: &u16| char::from_u32(u32::from(*unit)).is_some_and(|sign| sign.is_ascii_hexdigit());
+    let wrong = if is_digit(&first) { second } else { first };
+    let sign = char::from_u32(u32::from(wrong)).unwrap_or('?');
+    IndexError::illegal_argument(format!(
+        "URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: \"{sign}\" = {wrong}"
+    ))
 }
 
 #[cfg(test)]

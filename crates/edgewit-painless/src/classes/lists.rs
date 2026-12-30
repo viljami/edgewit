@@ -10,7 +10,7 @@ use crate::{
     fault::{Fault, null, plain, thrown},
     run::{
         Run,
-        access::{fixed, refuse_loop},
+        access::{refuse_loop, replaceable},
         dynamic::outside,
     },
     value::{ListKind, Object, Value, equal},
@@ -294,11 +294,7 @@ fn swapped(from: i32, to: i32) -> Fault {
 
 /// Refuses a list whose items cannot be replaced.
 fn writable(of: &[Value]) -> Result<(), Fault> {
-    if kind(of)? == ListKind::Fixed {
-        Err(fixed())
-    } else {
-        Ok(())
-    }
+    replaceable(kind(of)?)
 }
 
 const DEQUE: &[(&str, Native)] = &[

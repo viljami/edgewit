@@ -341,7 +341,7 @@ impl Checker<'_> {
             return Err(compile(at, "illegal tree structure"));
         };
         let (of, from) = self.value(of, Want::read())?;
-        let to = Type::named(class).ok_or_else(|| {
+        let to = self.named(class).ok_or_else(|| {
             compile(
                 at,
                 format!("invalid foreach loop: type [{class}] not found"),
@@ -381,11 +381,11 @@ impl Checker<'_> {
     ) -> Result<(), Fault> {
         for (at, name, value) in names {
             let at = *at;
-            if Type::named(name).is_some() {
+            if self.named(name).is_some() {
                 let why = format!("invalid declaration: type [{name}] cannot be a name");
                 return Err(compile(at, why));
             }
-            let of = Type::named(class).ok_or_else(|| {
+            let of = self.named(class).ok_or_else(|| {
                 let why = format!("invalid declaration: cannot resolve type [{class}]");
                 compile(at, why)
             })?;
@@ -417,10 +417,11 @@ impl Checker<'_> {
         for (at, class, name, body) in catches {
             self.starts.push(*at);
             let refuse = |why: String| compile(*at, format!("invalid catch declaration: {why}"));
-            if Type::named(name).is_some() {
+            if self.named(name).is_some() {
                 return Err(refuse(format!("type [{name}] cannot be a name")));
             }
-            let of = Type::named(class)
+            let of = self
+                .named(class)
                 .ok_or_else(|| refuse(format!("cannot resolve type [{class}]")))?;
             let (slot, (steps, other)) = self.inside(|checker| {
                 let slot = checker.define(name, of.clone(), false, *at)?;

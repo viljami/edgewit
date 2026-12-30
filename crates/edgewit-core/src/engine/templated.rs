@@ -1,5 +1,7 @@
 //! What templates give a new index.
 
+use std::sync::Arc;
+
 use serde_json::Value;
 
 use super::Engine;
@@ -23,7 +25,7 @@ impl Engine {
 
     /// The stored scripts (ADR 0220).
     #[must_use]
-    pub const fn scripts(&self) -> &Scripts {
+    pub const fn scripts(&self) -> &Arc<Scripts> {
         &self.scripts
     }
 

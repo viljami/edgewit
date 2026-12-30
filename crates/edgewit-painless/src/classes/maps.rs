@@ -21,7 +21,7 @@ pub(super) fn made(run: &mut Run<'_>, from: Option<&Value>, kind: MapKind) -> Do
     let kept = match kind {
         MapKind::Linked => Kept::Linked,
         MapKind::Tree => Kept::Sorted,
-        MapKind::Hash | MapKind::Fixed => Kept::Hashed,
+        MapKind::Hash | MapKind::Fixed | MapKind::Shown => Kept::Hashed,
     };
     let Some(from) = from else {
         return Ok(Value::map(kind, Map::new(kept)));

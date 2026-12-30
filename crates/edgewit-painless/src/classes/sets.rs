@@ -21,9 +21,13 @@ pub(super) fn made(run: &mut Run<'_>, from: &[Value], kind: MapKind) -> Done {
     let mut map = match kind {
         MapKind::Linked => Map::new(Kept::Linked),
         MapKind::Tree => Map::new(Kept::Sorted),
-        MapKind::Hash | MapKind::Fixed if from.is_empty() => Map::new(Kept::Hashed),
+        MapKind::Hash | MapKind::Fixed | MapKind::Shown if from.is_empty() => {
+            Map::new(Kept::Hashed)
+        }
         // Java makes a set for at least 16 items.
-        MapKind::Hash | MapKind::Fixed => Map::for_items(Kept::Hashed, items.len().max(12)),
+        MapKind::Hash | MapKind::Fixed | MapKind::Shown => {
+            Map::for_items(Kept::Hashed, items.len().max(12))
+        }
     };
     for item in items {
         run.put_in(&mut map, item, Value::Null)?;

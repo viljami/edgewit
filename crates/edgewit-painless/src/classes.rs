@@ -11,6 +11,9 @@ pub type Done = Result<Value, Fault>;
 /// A method: its arguments start with the object that it is called on, unless it is static.
 pub type Native = fn(&mut Run<'_>, &[Value]) -> Done;
 
+/// The scripts that a class or a method is for, by the name of their context; `None` is for all.
+pub type Library = Option<&'static str>;
+
 /// A constant of a class.
 pub type Fixed = fn() -> Value;
 
@@ -23,11 +26,12 @@ pub struct Listed {
     pub name: &'static str,
     /// What it extends, by short names.
     pub is: &'static [&'static str],
+    pub within: Library,
     /// The method that a lambda stands for, if this is a functional interface.
     pub lambda: Option<&'static str>,
     /// `(int)`: how it is made.
     pub makes: &'static [(&'static str, Native)],
-    /// `int length()` and `static int max(int,int)`.
+    /// `int length()`, `static int max(int,int)`, and `ingest: String sha1()` for scripts of one context.
     pub has: &'static [(&'static str, Native)],
     /// `int MAX_VALUE`.
     pub constants: &'static [(&'static str, Fixed)],
@@ -38,6 +42,7 @@ impl Listed {
     pub const PLAIN: Self = Self {
         name: "",
         is: &["Object"],
+        within: None,
         lambda: None,
         makes: &[],
         has: &[],
@@ -63,6 +68,7 @@ mod math;
 mod objects;
 mod optionals;
 mod patterns;
+mod processors;
 mod sets;
 mod shown;
 mod sorted;
@@ -92,6 +98,7 @@ static FILES: &[&[Listed]] = &[
     optionals::CLASSES,
     exceptions::CLASSES,
     patterns::CLASSES,
+    processors::CLASSES,
     base64::CLASSES,
     tools::CLASSES,
 ];
@@ -106,6 +113,7 @@ pub struct Method {
     pub takes: Vec<Type>,
     pub gives: Type,
     pub does: Native,
+    within: Library,
 }
 
 #[derive(Debug)]
@@ -113,6 +121,7 @@ pub struct Class {
     pub name: &'static str,
     /// Itself and everything that it extends, nearest first.
     is: Vec<ClassId>,
+    pub within: Library,
     lambda: Option<&'static str>,
     makes: Vec<Method>,
     members: Named,
@@ -160,6 +169,7 @@ fn class(listed: &'static Listed) -> Class {
     let mut class = Class {
         name: listed.name,
         is,
+        within: listed.within,
         lambda: listed.lambda,
         makes: Vec::new(),
         members: HashMap::new(),
@@ -213,6 +223,8 @@ fn type_named(name: &str) -> Type {
 
 /// `int indexOf(String,int)`, or `(int)` for a constructor.
 fn method(signature: &'static str, does: Native) -> Method {
+    let own = signature.split_once(": ");
+    let (within, signature) = own.map_or((None, signature), |(name, rest)| (Some(name), rest));
     let (head, takes) = signature.split_once('(').unwrap_or((signature, ")"));
     let (gives, name) = head.split_once(' ').unwrap_or(("void", head));
     let takes = takes.trim_end_matches(')').split(',');
@@ -224,7 +236,14 @@ fn method(signature: &'static str, does: Native) -> Method {
             .collect(),
         gives: type_named(gives),
         does,
+        within,
     }
+}
+
+/// Whether scripts with `library` have what is `within` one.
+#[must_use]
+pub fn is_in(within: Library, library: Library) -> bool {
+    within.is_none() || within == library
 }
 
 /// The method `name` with `count` arguments.
@@ -245,11 +264,12 @@ impl ClassId {
         self.get().is.contains(&other)
     }
 
-    /// The method `name` with `count` arguments of a value of this class.
+    /// The method `name` with `count` arguments of a value of this class, for scripts with `library`.
     #[must_use]
-    pub fn member(self, name: &str, count: usize) -> Option<&'static Method> {
+    pub fn member(self, name: &str, count: usize, library: Library) -> Option<&'static Method> {
         let of = |class: &ClassId| with(&class.get().members, name, count);
-        self.get().is.iter().find_map(of)
+        let found = self.get().is.iter().find_map(of)?;
+        is_in(found.within, library).then_some(found)
     }
 
     #[must_use]

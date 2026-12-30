@@ -17,12 +17,26 @@ impl IndexError {
         };
         let chain = std::iter::successors(Some(self), |error| error.cause()).take(DEEPEST);
         let chain: Vec<String> = chain.map(named).collect();
-        let cause = match package(cause.kind) {
-            None => cause.detailed(),
-            Some(package) if cause.reason.is_empty() => format!("{package}{}", class(cause.kind)),
-            Some(package) => format!("{package}{}: {}", class(cause.kind), cause.reason),
-        };
+        let cause = cause.told().unwrap_or_else(|| cause.detailed());
         format!("{};; {cause}", chain.join("; nested: "))
+    }
+
+    /// What Java prints of an exception that is not one of OpenSearch's own: `java.lang.IllegalArgumentException: no`.
+    #[must_use]
+    pub fn told(&self) -> Option<String> {
+        let name = format!("{}{}", package(self.kind)?, class(self.kind));
+        Some(if self.reason.is_empty() {
+            name
+        } else {
+            format!("{name}: {}", self.reason)
+        })
+    }
+
+    /// The first of its causes, which OpenSearch calls the root one: the error itself if nothing caused it.
+    #[must_use]
+    pub fn root(&self) -> &Self {
+        let causes = std::iter::successors(Some(self), |error| error.cause());
+        causes.take(DEEPEST).last().unwrap_or(self)
     }
 
     /// The error that this one was caused by.

@@ -81,6 +81,8 @@ pub enum ListKind {
     Stack,
     /// Cannot be changed, as `Collections.unmodifiableList` gives it.
     Fixed,
+    /// Part of a document that is only shown.
+    Shown,
     /// Cannot grow, as `Arrays.asList` gives it.
     Sized,
 }
@@ -99,6 +101,8 @@ pub enum MapKind {
     Tree,
     /// Cannot be changed.
     Fixed,
+    /// A document, or part of one, that is only shown.
+    Shown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

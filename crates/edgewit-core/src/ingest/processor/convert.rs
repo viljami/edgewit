@@ -221,7 +221,11 @@ impl Step for Bytes {
 }
 
 /// A byte size as OpenSearch's `ByteSizeValue` reads it: a whole number and a unit (`b`, `k`/`kb` up to `p`/`pb`).
-fn byte_size(text: &str) -> Result<i64, IndexError> {
+///
+/// # Errors
+///
+/// 400 for any other text.
+pub fn byte_size(text: &str) -> Result<i64, IndexError> {
     const UNITS: [(&str, i64); 11] = [
         ("kb", 1 << 10),
         ("mb", 1 << 20),

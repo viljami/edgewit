@@ -10,7 +10,7 @@ use super::{
 use crate::{
     ast::Op,
     code::{Change, Code, Target},
-    fault::{Fault, HOLDS_ITSELF, null, plain},
+    fault::{Fault, HOLDS_ITSELF, null, plain, thrown},
     map::Map,
     types::Type,
     value::{ListKind, MapKind, Object, Value, class_of, compare},
@@ -31,6 +31,21 @@ enum Place {
 /// Java refuses to change some collections.
 pub(crate) fn fixed() -> Fault {
     plain("UnsupportedOperationException")
+}
+
+/// The refusal to change a document that a condition of an ingest pipeline is about.
+pub(crate) fn shown() -> Fault {
+    let why = "Mutating ingest documents in conditionals is not supported";
+    thrown("UnsupportedOperationException", why)
+}
+
+/// Refuses a list whose items cannot be replaced.
+pub(crate) fn replaceable(kind: ListKind) -> Result<(), Fault> {
+    match kind {
+        ListKind::Fixed => Err(fixed()),
+        ListKind::Shown => Err(shown()),
+        _ => Ok(()),
+    }
 }
 
 impl Run<'_> {
@@ -128,9 +143,7 @@ impl Run<'_> {
             Object::List(kind, items) => {
                 let len = items.borrow().len();
                 let at = place(&index, len)?;
-                if *kind == ListKind::Fixed {
-                    return Err(fixed());
-                }
+                replaceable(*kind)?;
                 refuse_loop(of, &value)?;
                 match usize::try_from(at).ok().filter(|at| *at < len) {
                     Some(at) => items.borrow_mut()[at] = value,
@@ -243,9 +256,13 @@ pub(crate) fn map_of(of: &Value) -> Result<&std::cell::RefCell<Map>, Fault> {
 /// The map of a map or a set that is about to change.
 pub(crate) fn changing(of: &Value) -> Result<&std::cell::RefCell<Map>, Fault> {
     if let Value::Object(object) = of
-        && let Object::Map(MapKind::Fixed, _) | Object::Set(MapKind::Fixed, _) = &**object
+        && let Object::Map(kind, _) | Object::Set(kind, _) = &**object
     {
-        return Err(fixed());
+        match kind {
+            MapKind::Fixed => return Err(fixed()),
+            MapKind::Shown => return Err(shown()),
+            _ => {}
+        }
     }
     map_of(of)
 }

@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     ast::{Expr, Kind},
-    classes::ClassId,
+    classes::{ClassId, Library},
     code::{Code, Constant, Does, Target},
     fault::{Fault, compile},
     types::Type,
@@ -30,13 +30,13 @@ impl Checker<'_> {
         let (code, from) = match self.visit(of, Want::read())? {
             Found::Partial(start) => {
                 let longer = format!("{start}.{name}");
-                return Ok(match Type::named(&longer) {
+                return Ok(match self.named(&longer) {
                     Some(class) => Found::Static(class),
                     None => Found::Partial(longer),
                 });
             }
             Found::Static(class) => {
-                if let Some(inner) = Type::named(&format!("{}.{name}", class.name())) {
+                if let Some(inner) = self.named(&format!("{}.{name}", class.name())) {
                     return Ok(Found::Static(inner));
                 }
                 let (does, of) = static_field(&class, name, at)?;
@@ -44,8 +44,9 @@ impl Checker<'_> {
             }
             Found::Value(code, from) => (code, from),
         };
+        let library = self.library;
         let (does, of) = self.maybe_safe(*is_safe, code, |code| {
-            let (does, of) = read(code, &from, name, at)?;
+            let (does, of) = read(code, &from, name, at, library)?;
             let want = Want {
                 to: want.to.clone().filter(|_| !is_safe),
                 ..want.clone()
@@ -120,7 +121,8 @@ impl Checker<'_> {
                 (self.typed(index, &Type::Def, false)?, Type::Def)
             }
             _ if Type::class("List").takes(&from) => {
-                let holds = found(&from, "get", 1).map_or(Type::Def, |method| method.gives.clone());
+                let holds = found(&from, "get", 1, self.library)
+                    .map_or(Type::Def, |method| method.gives.clone());
                 (self.typed(index, &Type::INT, false)?, holds)
             }
             _ => {
@@ -186,7 +188,8 @@ impl Checker<'_> {
                 Ok(adapted(at, does, Type::Def, &want))
             });
         }
-        let method = found(&from, name, count).ok_or_else(|| not_found("member", &from))?;
+        let method =
+            found(&from, name, count, self.library).ok_or_else(|| not_found("member", &from))?;
         let given = self.arguments(given, &method.takes)?;
         self.maybe_safe(*is_safe, code, |code| {
             let mut all = vec![code];
@@ -200,7 +203,7 @@ impl Checker<'_> {
         let at = to.at;
         match &to.kind {
             Kind::Symbol(name) => {
-                if let Some(class) = Type::named(name) {
+                if let Some(class) = self.named(name) {
                     return Err(to_type(&class, at));
                 }
                 let variable = self.is_defined(name).then(|| self.variable(name)).flatten();
@@ -225,7 +228,7 @@ impl Checker<'_> {
         let (code, from) = match self.visit(of, Want::read())? {
             Found::Partial(start) => {
                 let longer = format!("{start}.{name}");
-                return Err(match Type::named(&longer) {
+                return Err(match self.named(&longer) {
                     Some(class) => to_type(&class, at),
                     None => compile(at, format!("cannot resolve symbol [{longer}]")),
                 });
@@ -243,7 +246,7 @@ impl Checker<'_> {
                 at,
                 does: Does::Constant(Constant::Null),
             };
-            read(nothing, &from, name, at)?;
+            read(nothing, &from, name, at, self.library)?;
         }
         if matches!(from, Type::Array(_)) {
             let why = "invalid assignment: cannot assign a value write to read-only field [length] for an array.";
@@ -255,7 +258,7 @@ impl Checker<'_> {
         }
         let is_kept = |class: &str| Type::class(class).takes(&from);
         if from == Type::Def
-            || (getter(&from, name).is_none() && (is_kept("Map") || is_kept("List")))
+            || (getter(&from, name, self.library).is_none() && (is_kept("Map") || is_kept("List")))
         {
             let target = Target::Member(code, name.into());
             return Ok((target, Type::Def, true));
@@ -277,6 +280,7 @@ pub(super) fn found(
     of: &Type,
     name: &str,
     count: usize,
+    library: Library,
 ) -> Option<&'static crate::classes::Method> {
     // A number has the methods of its box.
     let class = match of {
@@ -285,13 +289,13 @@ pub(super) fn found(
         Type::Bool => crate::classes::named("Boolean")?,
         _ => return None,
     };
-    class.member(name, count)
+    class.member(name, count, library)
 }
 
 /// `getName` or `isName` for a field `name`.
-fn getter(of: &Type, name: &str) -> Option<&'static crate::classes::Method> {
+fn getter(of: &Type, name: &str, library: Library) -> Option<&'static crate::classes::Method> {
     let [get, is] = getters(name);
-    found(of, &get, 0).or_else(|| found(of, &is, 0))
+    found(of, &get, 0, library).or_else(|| found(of, &is, 0, library))
 }
 
 /// The names of the methods that stand for the field `name`.
@@ -319,7 +323,13 @@ fn static_field(of: &Type, name: &str, at: usize) -> Result<(Does, Type), Fault>
 }
 
 /// The field `name` of `code`, whose type is `of`.
-fn read(code: Code, of: &Type, name: &str, at: usize) -> Result<(Does, Type), Fault> {
+fn read(
+    code: Code,
+    of: &Type,
+    name: &str,
+    at: usize,
+    library: Library,
+) -> Result<(Does, Type), Fault> {
     let member = |code| Does::Member(name.into(), Box::new(code));
     if matches!(of, Type::Array(_)) {
         if name != "length" {
@@ -331,7 +341,7 @@ fn read(code: Code, of: &Type, name: &str, at: usize) -> Result<(Does, Type), Fa
     if *of == Type::Def {
         return Ok((member(code), Type::Def));
     }
-    if let Some(getter) = getter(of, name) {
+    if let Some(getter) = getter(of, name, library) {
         return Ok((Does::Call(getter, vec![code]), getter.gives.clone()));
     }
     if Type::class("Map").takes(of) {
@@ -341,7 +351,7 @@ fn read(code: Code, of: &Type, name: &str, at: usize) -> Result<(Does, Type), Fa
         let Ok(index) = name.parse::<i32>() else {
             return Err(compile(at, format!("invalid list index [{name}]")));
         };
-        let holds = found(of, "get", 1).map_or(Type::Def, |method| method.gives.clone());
+        let holds = found(of, "get", 1, library).map_or(Type::Def, |method| method.gives.clone());
         let index = Code {
             at,
             does: Does::Constant(Constant::Int(index)),
