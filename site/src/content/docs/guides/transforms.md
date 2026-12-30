@@ -90,7 +90,7 @@ now without one:
 ## Compute something of your own
 
 `sum`, `min`, `max`, `avg`, `value_count` and `percentiles` give numbers. `scripted_metric` gives whatever its [scripts](../scripts/#a-result-of-your-own) make
-(vNEXT), such as the last order of each customer as an object:
+(37.0.0), such as the last order of each customer as an object:
 
 ```json
 "aggregations": {

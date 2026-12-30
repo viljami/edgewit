@@ -104,7 +104,7 @@ or the OpenSearch Docker image's environment variables.
 - **Ranking and reasons:** `rescore` scores the best hits of each shard again with a second query, `_name` lists a query
   in the `matched_queries` of its hits, and `explain` shows how each hit got its score (7.13.0). `profile` tells what each clause and aggregation took (9.0.0, see
   [Slow searches](../../guides/slow-searches/)). `_rank_eval` scores [how well searches rank](../../guides/measuring-a-ranking/) rated documents (19.3.0).
-- **Learned rankings:** [learning to rank](../../guides/learning-to-rank/) orders the hits with a model trained on the scores of features (23.2.0), which are queries, expressions or scripts (vNEXT).
+- **Learned rankings:** [learning to rank](../../guides/learning-to-rank/) orders the hits with a model trained on the scores of features (23.2.0), which are queries, expressions or scripts (37.0.0).
 - **Experiments:** `ext.ubi` keeps what people search, and [search experiments](../../guides/search-experiments/) compare two searches or measure them by ratings, clicks or a language model, also on a schedule (23.3.0).
 - **Agents:** [a language model that searches](../../guides/agents/) until it can answer, alone or by a plan, and an [MCP server](../../guides/mcp-server/) that lends the same tools to other programs (23.5.0).
 - **Memory for agents:** [containers](../../guides/agent-memory/) that learn facts from what is said, change them, and find them by what they mean (23.5.0).
