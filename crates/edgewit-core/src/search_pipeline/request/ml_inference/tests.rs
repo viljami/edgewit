@@ -12,7 +12,7 @@ use crate::{
 /// `search` after `ml_inference` with these options.
 fn after(given: &Value, search: &Value) -> Result<Value, String> {
     let pipeline = json!({"request_processors": [{"ml_inference": options(given)}]});
-    let pipeline = Pipeline::parse("p", &pipeline).map_err(|refused| refused.reason)?;
+    let pipeline = Pipeline::parse("p", &pipeline, None).map_err(|refused| refused.reason)?;
     let mut search = search.as_object().unwrap().clone();
     let mut state = State::default();
     let mut at = Some(0);
@@ -159,6 +159,6 @@ fn a_pipeline_knows_whether_a_model_makes_its_search(
     #[case] processors: Value,
     #[case] expected: bool,
 ) {
-    let pipeline = Pipeline::parse("p", &json!({"request_processors": processors})).unwrap();
+    let pipeline = Pipeline::parse("p", &json!({"request_processors": processors}), None).unwrap();
     assert_eq!(pipeline.asks_first(), expected);
 }

@@ -107,6 +107,7 @@ async fn the_contexts_and_what_a_script_may_use_are_listed() {
         "processor_conditional",
         "score",
         "script_heuristic",
+        "search",
         "similarity",
         "similarity_weight",
         "string_sort",

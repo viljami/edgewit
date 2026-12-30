@@ -15,7 +15,7 @@ type Ran = (Vec<Request>, Result<Value, String>);
 /// says `said`.
 fn run(options: &Value, asked: &Value, said: &Value) -> Ran {
     let pipeline = json!({"response_processors": [{"retrieval_augmented_generation": options}]});
-    let pipeline = Pipeline::parse("p", &pipeline).unwrap();
+    let pipeline = Pipeline::parse("p", &pipeline, None).unwrap();
     let search = json!({"ext": {"generative_qa_parameters": asked}});
     let mut found = json!({"hits": {"hits": [
         {"_id": "1", "_source": {"t": "one", "n": 1.50, "l": ["x", null], "o": {"a": 1}}},
@@ -177,6 +177,6 @@ fn a_hit_needs_all_fields() {
 #[case::another_option(json!({"model_id": "m", "context_field_list": ["t"], "x": 1}), "processor [retrieval_augmented_generation] doesn't support one or more provided configuration parameters: [x]")]
 fn options_that_are_refused(#[case] options: Value, #[case] reason: &str) {
     let pipeline = json!({"response_processors": [{"retrieval_augmented_generation": options}]});
-    let refused = Pipeline::parse("p", &pipeline).unwrap_err();
+    let refused = Pipeline::parse("p", &pipeline, None).unwrap_err();
     assert_eq!(refused.reason, reason);
 }

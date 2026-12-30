@@ -315,6 +315,7 @@ mod search_backpressure;
 mod search_body;
 mod search_body_keys;
 mod search_groups;
+mod search_pipeline_scripts;
 mod search_pipelines;
 mod search_queue;
 mod search_relevance;

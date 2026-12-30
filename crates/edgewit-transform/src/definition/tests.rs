@@ -81,8 +81,7 @@ fn what_is_shown_can_be_read_again() {
     assert_eq!(again.render("t", Some("m"), (NOW, None)), shown);
 }
 
-/// Checked on OpenSearch 3.10.1, but for `scripted_metric`, which it runs, and two equal targets, which it does not
-/// answer.
+/// Checked on OpenSearch 3.10.1, but for two equal targets, which it does not answer.
 #[rstest]
 #[case(json!({"schedule": null}), "Transform schedule is null")]
 #[case(json!({"description": null}), "Transform description is null")]
@@ -101,10 +100,6 @@ fn what_is_shown_can_be_read_again() {
     "Failed to parse value [x] as only [true] or [false] are allowed."
 )]
 #[case(json!({"aggregations": {"q": {"cardinality": {}}}}), "Unsupported aggregation [cardinality]")]
-#[case(
-    json!({"aggregations": {"q": {"scripted_metric": {}}}}),
-    "Edgewit does not support the aggregation [scripted_metric]"
-)]
 #[case(
     json!({"groups": [
         {"terms": {"source_field": "a", "target_field": "x"}},

@@ -36,7 +36,7 @@ fn index(list: &Value, shards: &Value) -> Items {
 fn parsed(body: &Value) -> Result<SearchRequest, IndexError> {
     let mut body = body.clone();
     let pipeline = body.as_object_mut().unwrap().remove("search_pipeline");
-    let pipeline = pipeline.map(|pipeline| Pipeline::parse("p", &pipeline));
+    let pipeline = pipeline.map(|pipeline| Pipeline::parse("p", &pipeline, None));
     let pipeline = pipeline.transpose()?;
     if let Some(pipeline) = &pipeline {
         pipeline.before(body.as_object_mut().unwrap(), &mut State::default(), 0)?;

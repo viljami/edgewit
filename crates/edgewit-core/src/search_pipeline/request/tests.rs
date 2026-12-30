@@ -7,7 +7,7 @@ use super::*;
 /// The size a search of `size` gets from `factor`, and what is kept for the answer.
 fn oversampled(size: &Value, options: &Value) -> (Value, State) {
     let mut config = Config::new("oversample", None, options.as_object().unwrap().clone());
-    let step = parse(&mut config).unwrap();
+    let step = parse(&mut config, None).unwrap();
     let mut body = Map::new();
     if !size.is_null() {
         body.insert("size".to_owned(), size.clone());
@@ -30,8 +30,11 @@ fn a_search_asks_for_more(#[case] size: Value, #[case] factor: Value, #[case] ex
     assert_eq!(more, json!(expected));
     let asked = size.as_u64().unwrap_or(10);
     assert_eq!(
-        state.sizes,
-        BTreeMap::from([("original_size".to_owned(), asked)])
+        state.kept,
+        BTreeMap::from([(
+            "original_size".to_owned(),
+            Carried::Int(i32::try_from(asked).unwrap())
+        )])
     );
 }
 
@@ -40,8 +43,8 @@ fn the_size_is_kept_under_its_prefix() {
     let options = json!({"sample_factor": 2, "context_prefix": "p"});
     let (_, state) = oversampled(&json!(1), &options);
     assert_eq!(
-        state.sizes,
-        BTreeMap::from([("p.original_size".to_owned(), 1)])
+        state.kept,
+        BTreeMap::from([("p.original_size".to_owned(), Carried::Int(1))])
     );
 }
 
@@ -50,7 +53,7 @@ fn the_size_is_kept_under_its_prefix() {
 fn question_rewrite_changes_nothing() {
     let parsed = |options: Value| {
         let options = options.as_object().unwrap().clone();
-        parse(&mut Config::new("question_rewrite", None, options))
+        parse(&mut Config::new("question_rewrite", None, options), None)
     };
     let step = parsed(json!({"model_id": "m"})).unwrap();
     let mut body = json!({"size": 1}).as_object().unwrap().clone();

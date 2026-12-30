@@ -68,6 +68,7 @@ fn a_bucket_becomes_a_document() {
         "none": {"max": {"field": "n"}},
         "c": {"value_count": {"field": "n"}},
         "doc_count": {"sum": {"field": "n"}},
+        "own": {"scripted_metric": {"map_script": "", "combine_script": "", "reduce_script": ""}},
     });
     let transform = transform(&aggregations);
     let bucket = json!({
@@ -79,12 +80,13 @@ fn a_bucket_becomes_a_document() {
         "=none": {"value": null},
         "=c": {"value": 2},
         "=doc_count": {"value": 9.0},
+        "=own": {"value": {"values": [1, "x"]}},
     });
     let dates = BTreeSet::from(["at".to_owned(), "d".to_owned()]);
     let expected = json!({
         "transform._id": "x", "_doc_count": 2, "transform._doc_count": 2, "key": null, "d": 5,
         "s": 3.0, "at": 7, "p": {"50.0": 1.5}, "listed": {"50.0": 1.5}, "none": null,
-        "c": 2.0, "doc_count": 9.0,
+        "c": 2.0, "doc_count": 9.0, "own": {"values": [1, "x"]},
     });
     assert_eq!(document(&transform, &bucket, &dates, Some("x")), expected);
     let previewed = document(&transform, &bucket, &dates, None);
