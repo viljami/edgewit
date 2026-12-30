@@ -133,6 +133,12 @@ version_group = "edgewit"
 
 [[package]]
 # New: starts at 0.0.0 and joins the group once a release has it.
+name = "edgewit-bitmap"
+release = false
+git_only = false
+
+[[package]]
+# New: starts at 0.0.0 and joins the group once a release has it.
 name = "edgewit-expression"
 release = false
 git_only = false
