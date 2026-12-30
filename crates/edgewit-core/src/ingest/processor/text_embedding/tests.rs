@@ -5,7 +5,7 @@ use rstest::rstest;
 
 use super::super::tests::{document, refusal, run as run_alone};
 use super::*;
-use crate::ingest::{Pipeline, geo::Databases, models::Models, processor::Target};
+use crate::ingest::{Pipeline, Stores, models::Models, processor::Target};
 
 fn vector(text: &str) -> Value {
     json!([text.len(), 0.5])
@@ -20,7 +20,7 @@ fn embedded_in(
     let mut options = options.clone();
     options["model_id"] = json!("m");
     let pipeline = json!({"processors": [{"text_embedding": options}]});
-    let pipeline = Pipeline::parse("p", &pipeline, &Databases::default()).unwrap();
+    let pipeline = Pipeline::parse("p", &pipeline, &Stores::default()).unwrap();
     let lookup = |_: &str| None;
     let mut models = Models::default();
     let mut asked = Vec::new();

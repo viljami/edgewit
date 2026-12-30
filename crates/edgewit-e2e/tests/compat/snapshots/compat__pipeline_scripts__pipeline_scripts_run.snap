@@ -1,0 +1,38 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_scripts.rs
+expression: "simulated(\"\", all).await"
+---
+{"processors":[{"script":{"params":{"b":5},"source":"ctx.n += params.b"}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":6,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"script":"ctx.n = 7"}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":7,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"script":{"source":"ctx.k = ctx.keySet().stream().sorted().collect(Collectors.toList())"}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"k":["_id","_index","n","o","t"],"n":1,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"script":{"source":"ctx.x = ctx._ingest; ctx.y = ctx._source"}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"],"x":null,"y":null}}}]}
+{"processors":[{"script":{"source":"ctx._index = 'other'; ctx._id = 5; ctx._routing = 'r'"}}]}
+  200 {"docs":[{"doc":{"_id":"5","_index":"other","_ingest":{},"_routing":"r","_source":{"n":1,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"script":{"source":"ctx.remove('_index'); ctx._id = null"}}]}
+  200 {"docs":[{"doc":{"_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"script":{"source":"ctx.clear()"}}]}
+  200 {"docs":[{"doc":{"_ingest":{},"_source":{}}}]}
+{"processors":[{"script":{"source":"ctx.a = Processors.bytes('1kb'); ctx.b = Processors.lowercase('AB'); ctx.c = Processors.uppercase('ab'); ctx.d = Processors.json('{\"a\":[1,null]}'); ctx.e = Processors.urlDecode('a%20b+c')"}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"a":1024,"b":"ab","c":"AB","d":{"a":[1,null]},"e":"a b c","n":1,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"script":{"source":"ctx.o.j = '{\"q\":1}'; Processors.json(ctx.o, 'j'); ctx.t = 'x'.sha1() + 'x'.sha256()"}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"j":"{\"q\":1}","p":1.5,"q":1},"t":"11f6ad8ec52a2984abaafd7c3b516503785c20722d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"}}}]}
+{"processors":[{"script":{"source":"ctx.a = Processors.bytes('zz')"}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"failed to parse setting [Ingest Field] with value [zz] as a size in bytes: unit is missing or unrecognized","type":"parse_exception"},"lang":"painless","position":{"end":30,"offset":18,"start":0},"reason":"runtime error","script":"ctx.a = Processors.bytes('zz')","script_stack":["ctx.a = Processors.bytes('zz')","                  ^---- HERE"],"type":"script_exception"}}]}
+{"processors":[{"script":{"source":"ctx.a = Processors.urlDecode('a%zz')"}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: \"z\" = 122","type":"illegal_argument_exception"},"lang":"painless","position":{"end":36,"offset":18,"start":0},"reason":"runtime error","script":"ctx.a = Processors.urlDecode('a%zz')","script_stack":["ctx.a = Processors.urlDecode('a%zz')","                  ^---- HERE"],"type":"script_exception"}}]}
+{"processors":[{"script":{"source":"Processors.json(ctx, 'zz')"}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"cannot add non-map fields to root of document","type":"illegal_argument_exception"},"lang":"painless","position":{"end":26,"offset":10,"start":0},"reason":"runtime error","script":"Processors.json(ctx, 'zz')","script_stack":["Processors.json(ctx, 'zz')","          ^---- HERE"],"type":"script_exception"}}]}
+{"processors":[{"script":{"source":"throw new IllegalArgumentException('x')"}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"x","type":"illegal_argument_exception"},"lang":"painless","position":{"end":39,"offset":6,"start":0},"reason":"runtime error","script":"throw new IllegalArgumentException('x')","script_stack":["throw new IllegalArgumentException('x')","      ^---- HERE"],"type":"script_exception"}}]}
+{"processors":[{"script":{"source":"ctx.a = ctx"}}]}
+  200 {"docs":[{"error":{"reason":"Iterable object is self-referencing itself (ingest script)","type":"illegal_argument_exception"}}]}
+{"processors":[{"script":{"ignore_failure":true,"source":"ctx.q = 1; throw new RuntimeException('x')"}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"script":{"on_failure":[{"set":{"field":"e","value":"{{{_ingest.on_failure_message}}}|{{{_ingest.on_failure_processor_type}}}|{{{_ingest.on_failure_processor_tag}}}"}}],"source":"ctx.q = 1; ctx.zz.y = 1","tag":"t1"}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"e":"Cannot invoke \"Object.getClass()\" because \"callArgs[0]\" is null|script|t1","n":1,"o":{"p":1.5},"t":["a"]}}}]}
+{"on_failure":[{"set":{"field":"e","value":"{{{_ingest.on_failure_message}}}|{{{_ingest.on_failure_processor_type}}}|{{{_ingest.on_failure_processor_tag}}}"}}],"processors":[{"script":{"source":"ctx.q = 1 / (ctx.n - 1)"}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"e":"/ by zero|script|","n":1,"o":{"p":1.5},"t":["a"]}}}]}

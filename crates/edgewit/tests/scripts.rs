@@ -88,7 +88,8 @@ async fn the_contexts_and_what_a_script_may_use_are_listed() {
         .get("/_scripts/painless/_context?context=update")
         .await;
 
-    assert_eq!(all, json!({"contexts": ["painless_test", "update"]}));
+    let contexts = ["ingest", "painless_test", "processor_conditional", "update"];
+    assert_eq!(all, json!({ "contexts": contexts }));
     let one: Value = one.json();
     let classes = one["classes"].as_array().unwrap();
     assert!(

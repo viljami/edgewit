@@ -8,13 +8,13 @@ use super::super::tests::document;
 use super::*;
 use crate::{
     inference::tests::{answer, options},
-    ingest::{Pipeline, geo::Databases, models::Models},
+    ingest::{Pipeline, Stores, models::Models},
 };
 
 /// `source` after `ml_inference` with these options.
 fn after(given: &Value, source: &Value) -> Result<Value, String> {
     let pipeline = json!({"processors": [{"ml_inference": options(given)}]});
-    let pipeline = Pipeline::parse("p", &pipeline, &Databases::default()).unwrap();
+    let pipeline = Pipeline::parse("p", &pipeline, &Stores::default()).unwrap();
     let lookup = |_: &str| None;
     let mut models = Models::default();
     loop {

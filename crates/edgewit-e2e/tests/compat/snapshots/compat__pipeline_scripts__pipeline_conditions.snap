@@ -1,0 +1,42 @@
+---
+source: crates/edgewit-e2e/tests/compat/pipeline_scripts.rs
+expression: "simulated(\"\", all).await"
+---
+{"processors":[{"set":{"field":"y","if":"ctx.n == 1","value":1}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"],"y":1}}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.n == 2","value":1}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.zz?.y == 2","value":1}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"set":{"field":"y","if":"if (ctx.n == 1) { return true } return false","value":1}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"],"y":1}}}]}
+{"processors":[{"set":{"field":"y","if":"int x = 1;","value":1}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.t.contains('a') && ctx.t.size() == 1 && ctx.t[0] == 'a' && ctx.o.p > 1","value":1}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"],"y":1}}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.containsKey('_index') && !ctx.containsKey('_ingest')","value":1}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"],"y":1}}}]}
+{"processors":[{"set":{"field":"y","if":{"params":{"min":0},"source":"ctx.n > params.min"},"value":1}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"],"y":1}}}]}
+{"processors":[{"set":{"field":"y","if":null,"value":1}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"n":1,"o":{"p":1.5},"t":["a"],"y":1}}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.n","value":1}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"cannot cast def [int] to boolean","type":"class_cast_exception"},"lang":"painless","position":{"end":5,"offset":3,"start":0},"reason":"runtime error","script":"ctx.n","script_stack":["ctx.n","   ^---- HERE"],"type":"script_exception"}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.n = 5; return true","value":1}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"Mutating ingest documents in conditionals is not supported","type":"unsupported_operation_exception"},"lang":"painless","position":{"end":11,"offset":3,"start":0},"reason":"runtime error","script":"ctx.n = 5; return true","script_stack":["ctx.n = 5; ","   ^---- HERE"],"type":"script_exception"}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.o.put('a', 1); return true","value":1}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"Mutating ingest documents in conditionals is not supported","type":"unsupported_operation_exception"},"lang":"painless","position":{"end":19,"offset":5,"start":0},"reason":"runtime error","script":"ctx.o.put('a', 1); return true","script_stack":["ctx.o.put('a', 1); ","     ^---- HERE"],"type":"script_exception"}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.t.add('a'); return true","value":1}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"Mutating ingest documents in conditionals is not supported","type":"unsupported_operation_exception"},"lang":"painless","position":{"end":16,"offset":5,"start":0},"reason":"runtime error","script":"ctx.t.add('a'); return true","script_stack":["ctx.t.add('a'); ","     ^---- HERE"],"type":"script_exception"}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.remove('n'); return true","value":1}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"Mutating ingest documents in conditionals is not supported","type":"unsupported_operation_exception"},"lang":"painless","position":{"end":17,"offset":11,"start":0},"reason":"runtime error","script":"ctx.remove('n'); return true","script_stack":["ctx.remove('n'); ","           ^---- HERE"],"type":"script_exception"}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.zz.y == 2","ignore_failure":true,"value":1}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"Cannot invoke \"Object.getClass()\" because \"callArgs[0]\" is null","type":"null_pointer_exception"},"lang":"painless","position":{"end":13,"offset":6,"start":0},"reason":"runtime error","script":"ctx.zz.y == 2","script_stack":["ctx.zz.y == 2","      ^---- HERE"],"type":"script_exception"}}]}
+{"processors":[{"set":{"field":"y","if":"ctx.zz.y == 2","on_failure":[{"set":{"field":"e","value":"{{{_ingest.on_failure_message}}}|{{{_ingest.on_failure_processor_type}}}|{{{_ingest.on_failure_processor_tag}}}"}}],"tag":"t","value":1}}]}
+  200 {"docs":[{"error":{"caused_by":{"reason":"Cannot invoke \"Object.getClass()\" because \"callArgs[0]\" is null","type":"null_pointer_exception"},"lang":"painless","position":{"end":13,"offset":6,"start":0},"reason":"runtime error","script":"ctx.zz.y == 2","script_stack":["ctx.zz.y == 2","      ^---- HERE"],"type":"script_exception"}}]}
+{"on_failure":[{"set":{"field":"e","value":"{{{_ingest.on_failure_message}}}|{{{_ingest.on_failure_processor_type}}}|{{{_ingest.on_failure_processor_tag}}}"}}],"processors":[{"set":{"field":"y","if":"ctx.zz.y == 2","tag":"t","value":1}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{},"_source":{"e":"Cannot invoke \"Object.getClass()\" because \"callArgs[0]\" is null|conditional|t","n":1,"o":{"p":1.5},"t":["a"]}}}]}
+{"processors":[{"drop":{"if":"ctx.n == 1"}},{"set":{"field":"y","if":"true","value":1}}]}
+  200 {"docs":[null]}
+{"processors":[{"foreach":{"field":"t","processor":{"uppercase":{"field":"_ingest._value","if":"ctx._ingest == null"}}}}]}
+  200 {"docs":[{"doc":{"_id":"1","_index":"in","_ingest":{"_value":null},"_source":{"n":1,"o":{"p":1.5},"t":["A"]}}}]}

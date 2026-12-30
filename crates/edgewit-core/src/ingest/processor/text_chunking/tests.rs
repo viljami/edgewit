@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::super::tests::{document, refusal, run};
 use super::*;
-use crate::ingest::{Pipeline, geo::Databases};
+use crate::ingest::{Pipeline, Stores};
 
 #[rstest]
 #[case::text(json!({"a": "b"}), json!({"a": "x.y"}), json!({"a": "x.y", "b": ["x.", "y"]}))]
@@ -73,7 +73,7 @@ impl super::super::Target for Strict {
 fn the_index_says_how_many_words_a_text_may_have() {
     let pipeline =
         json!({"processors": [{"text_chunking": {"field_map": {"a": "b"}, "algorithm": {}}}]});
-    let pipeline = Pipeline::parse("p", &pipeline, &Databases::default()).unwrap();
+    let pipeline = Pipeline::parse("p", &pipeline, &Stores::default()).unwrap();
     let lookup = |_: &str| None;
     let run = |target: Option<&dyn super::super::Target>| {
         let mut env = Env {
