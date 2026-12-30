@@ -30,7 +30,7 @@ A sidecar needs nothing compiled into Edgewit but a small forwarding layer. WebA
 - **`plugins.sidecars`** (spec §6) lists `<name>=http://<host>:<port>`, such as
   `_reporting=http://reports:9300`; `EDGEWIT_PLUGINS__SIDECARS` takes them comma-separated. A name is `_` and then
   lowercase letters, digits, `_` or `-`, as OpenSearch names its plugin paths. The names Edgewit serves itself
-  (such as `_security`, `_sql` and, since vNEXT, `_alerting`; see "Names Edgewit serves itself") are refused, as are a name listed twice, HTTPS, credentials in the
+  (such as `_security`, `_sql` and, since 36.0.0, `_alerting`; see "Names Edgewit serves itself") are refused, as are a name listed twice, HTTPS, credentials in the
   URL, and a URL with a path or query. A refused entry stops startup with an error that names its position or name,
   never its URL, which could hold a secret put there by mistake.
 - **Routing.** Every request to `/_plugins/<name>` or under it, for a listed name, goes to that sidecar: same method,
@@ -62,8 +62,8 @@ with the name of a built-in API would hide that API without a word, and would re
 (`cluster:admin/opendistro/alerting/…`) with `cluster:admin/edgewit/plugins/_alerting/…`. Edgewit therefore refuses to
 start with such a name.
 
-The list was written for the first few APIs and not kept up: until vNEXT a sidecar could take 13 of them, `_alerting`,
-`_knn` and `_notifications` among them. Since vNEXT every name under `/_plugins/` in Edgewit's API document is refused,
+The list was written for the first few APIs and not kept up: until 36.0.0 a sidecar could take 13 of them, `_alerting`,
+`_knn` and `_notifications` among them. Since 36.0.0 every name under `/_plugins/` in Edgewit's API document is refused,
 and a unit test compares the list with that document, so a new API cannot be forgotten. The other side of this is that
 an Edgewit version with a new built-in API takes its name away from sidecars, which is a breaking change.
 
