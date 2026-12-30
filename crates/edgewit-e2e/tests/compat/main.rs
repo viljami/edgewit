@@ -210,6 +210,7 @@ mod mget;
 mod model_limits;
 mod model_stats;
 mod more_like_this;
+mod moving_averages;
 mod msearch;
 mod multi_match;
 mod multi_terms;

@@ -20,7 +20,11 @@ fn arranged(body: &Value) -> Result<Vec<Agg>, IndexError> {
 /// `rendered`, the results of the other aggregations of `body`, once its pipelines ran.
 fn ran(body: &Value, mut rendered: Value) -> Result<Value, IndexError> {
     let aggs = arranged(body)?;
-    run(&aggs, rendered.as_object_mut().unwrap(), &Shelf::default())?;
+    run(
+        (&aggs, &[]),
+        rendered.as_object_mut().unwrap(),
+        &Shelf::default(),
+    )?;
     Ok(rendered)
 }
 
@@ -379,7 +383,7 @@ fn composite_keys_sort_by_their_sources() {
     let row = |z: i64, a: i64| json!({"key": {"a": a, "z": z}, "doc_count": 1});
     let mut rendered = json!({"c": {"buckets": [row(2, 1), row(1, 9), row(1, 3)]}});
     let rows = rendered.as_object_mut().unwrap();
-    run(&aggs, rows, &Shelf::default()).unwrap();
+    run((&aggs, &[]), rows, &Shelf::default()).unwrap();
     assert_eq!(
         rendered["c"]["buckets"],
         json!([row(1, 3), row(1, 9), row(2, 1)])

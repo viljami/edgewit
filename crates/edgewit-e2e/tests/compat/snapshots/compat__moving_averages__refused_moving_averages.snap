@@ -1,0 +1,58 @@
+---
+source: crates/edgewit-e2e/tests/compat/moving_averages.rs
+expression: shown
+---
+{"histogram":{"field":"n","interval":10}} {"predict":0}
+  400 parsing_exception [predict] value must be a positive integer.  Value supplied was [0] in [m].
+{"histogram":{"field":"n","interval":10}} {"predict":"2"}
+  400 parsing_exception Unknown key for a VALUE_STRING in [m]: [predict].
+{"histogram":{"field":"n","interval":10}} {"predict":null}
+  400 parsing_exception Unexpected token VALUE_NULL in [m].
+{"histogram":{"field":"n","interval":10}} {"window":0}
+  400 parsing_exception [window] value must be a positive, non-zero integer.  Value supplied was [null] in [m].
+{"histogram":{"field":"n","interval":10}} {"minimize":1}
+  400 parsing_exception Unknown key for a VALUE_NUMBER in [m]: [minimize].
+{"histogram":{"field":"n","interval":10}} {"settings":3}
+  400 parsing_exception Unknown key for a VALUE_NUMBER in [m]: [settings].
+{"histogram":{"field":"n","interval":10}} {"zz":true}
+  400 parsing_exception Unknown key for a VALUE_BOOLEAN in [m]: [zz].
+{"histogram":{"field":"n","interval":10}} {"zz":{}}
+  400 parsing_exception Unknown key for a START_OBJECT in [m]: [zz].
+{"histogram":{"field":"n","interval":10}} {"model":"zz"}
+  400 parsing_exception no [moving_avg_model] registered for [zz]
+{"histogram":{"field":"n","interval":10}} {"minimize":true}
+  400 action_request_validation_exception Validation Failed: 1: The [org.opensearch.search.aggregations.pipeline.SimpleModel@0] model cannot be minimized for aggregation [m];
+{"histogram":{"field":"n","interval":10}} {"minimize":true,"model":"linear"}
+  400 action_request_validation_exception Validation Failed: 1: The [org.opensearch.search.aggregations.pipeline.LinearModel@0] model cannot be minimized for aggregation [m];
+{"histogram":{"field":"n","interval":10}} {"model":"simple","settings":{"alpha":0.3}}
+  400 parsing_exception Could not parse settings for model [simple]. < parse_exception Unrecognized parameter(s): [[alpha]]
+{"histogram":{"field":"n","interval":10}} {"model":"ewma","settings":{"alpha":7}}
+  400 parsing_exception Could not parse settings for model [ewma]. < parse_exception Parameter [alpha] must be between 0-1 inclusive.  Providedvalue was [7.0]
+{"histogram":{"field":"n","interval":10}} {"model":"ewma","settings":{"alpha":"0.5"}}
+  400 parsing_exception Could not parse settings for model [ewma]. < parse_exception Parameter [alpha] must be a double, type `String` provided instead
+{"histogram":{"field":"n","interval":10}} {"model":"ewma","settings":{"alpha":null}}
+  400 parsing_exception Could not parse settings for model [ewma]. < parse_exception Unrecognized parameter(s): [[alpha]]
+{"histogram":{"field":"n","interval":10}} {"model":"ewma","settings":{"alpha":[1]}}
+  400 parsing_exception Could not parse settings for model [ewma]. < parse_exception Parameter [alpha] must be a double, type `ArrayList` provided instead
+{"histogram":{"field":"n","interval":10}} {"model":"ewma","settings":{"alpha":{"a":1}}}
+  400 parsing_exception Could not parse settings for model [ewma]. < parse_exception Parameter [alpha] must be a double, type `HashMap` provided instead
+{"histogram":{"field":"n","interval":10}} {"model":"holt","settings":{"gamma":0.5}}
+  400 parsing_exception Could not parse settings for model [holt]. < parse_exception Unrecognized parameter(s): [[gamma]]
+{"histogram":{"field":"n","interval":10}} {"model":"holt","settings":{"beta":-0.5}}
+  400 parsing_exception Could not parse settings for model [holt]. < parse_exception Parameter [beta] must be between 0-1 inclusive.  Providedvalue was [-0.5]
+{"histogram":{"field":"n","interval":10}} {"model":"holt_winters","settings":{"period":"3"}}
+  400 parsing_exception Could not parse settings for model [holt_winters]. < parse_exception Parameter [period] must be an integer, type `String` provided instead
+{"histogram":{"field":"n","interval":10}} {"model":"holt_winters","settings":{"type":"zz"}}
+  400 parse_exception failed to parse seasonality type [zz]. accepted values are [[add, mult]]
+{"histogram":{"field":"n","interval":10}} {"model":"holt_winters","settings":{"type":3}}
+  400 parsing_exception Could not parse settings for model [holt_winters]. < parse_exception Parameter [type] must be a String, type `Integer` provided instead
+{"histogram":{"field":"n","interval":10}} {"model":"holt_winters","settings":{"pad":"true"}}
+  400 parsing_exception Could not parse settings for model [holt_winters]. < parse_exception Parameter [pad] must be a boolean, type `String` provided instead
+{"histogram":{"field":"n","interval":10}} {"model":"holt_winters","settings":{"period":3}}
+  400 illegal_argument_exception Field [window] must be at least twice as large as the period when using Holt-Winters.  Value provided was [5], which is less than (2*period) == 6
+{"histogram":{"field":"n","interval":10}} {"minimize":false,"model":"holt_winters","predict":1,"settings":{"period":9},"window":60}
+  400 search_phase_execution_exception  < illegal_argument_exception Holt-Winters aggregation requires at least (2 * period == 2 * 9 == 18) data-points to function.  Only [17] were provided.
+{"histogram":{"field":"n","interval":10}} {"minimize":false,"model":"holt_winters","predict":1,"settings":{"period":0},"window":5}
+  500 search_phase_execution_exception  < arithmetic_exception / by zero
+{"histogram":{"field":"n","interval":10}} {"minimize":false,"model":"holt_winters","predict":1,"settings":{"period":-1},"window":5}
+  500 search_phase_execution_exception  < array_index_out_of_bounds_exception Index -1 out of bounds for length 1
