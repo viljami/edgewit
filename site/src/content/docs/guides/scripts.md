@@ -4,7 +4,7 @@ description: Change documents, and find, score and sort them, with a few lines o
 ---
 
 A script changes a document on the server. The client sends `ctx._source.count++` instead of reading the document, adding one, and writing it
-back before somebody else does. Scripts are in Painless, the language of OpenSearch (35.1.0). It looks like Java, with `def` for a value of any type.
+back before somebody else does. Scripts are in Painless, the language of OpenSearch (35.1.0), or are plain [formulas](#formulas). Painless looks like Java, with `def` for a value of any type.
 
 ## Change one document
 
@@ -257,6 +257,11 @@ In a [search pipeline](../search-pipelines/#let-a-script-decide), a script reads
 
 For a model that [learned to rank](../learning-to-rank/#a-feature-that-is-a-script), a script can be one of the features (vNEXT).
 
+## Decide when a monitor warns
+
+The condition of a [monitor](../alerting/#conditions-and-messages) is a script too: it reads what the monitor found as `ctx.results`, and returns whether to
+warn. The context is `trigger`, and `aggregation_selector` for the monitors that look at buckets (vNEXT).
+
 ## Try a script out
 
 `_execute` runs a script on `params` and shows what it gives:
@@ -305,6 +310,27 @@ curl -X POST 'localhost:9200/_scripts/painless/_execute' -H 'Content-Type: appli
 
 `GET /_scripts/painless/_context?context=update` lists the classes that a script may use, with their methods.
 
+## Formulas
+
+Where a script gives a number, it can also be a formula in the language `expression` (vNEXT):
+
+```sh
+curl 'localhost:9200/shops/_search?filter_path=hits.hits._id,hits.hits.fields' -H 'Content-Type: application/json' -d '{
+  "query": {"match_all": {}},
+  "script_fields": {"weight": {"script": {
+    "lang": "expression",
+    "source": "doc[\"rating\"].value * ln(1 + doc[\"votes\"].value) * factor",
+    "params": {"factor": 2}
+  }}}
+}'
+```
+
+It has numbers, the operators of JavaScript, functions such as `min`, `pow`, `sqrt`, `ln` and `haversin`, params by their bare names, `_score`, and the fields
+of the document. A field with several values has `min()`, `max()`, `avg()`, `median()`, `sum()` and `count()`, a date has `.date.year` and the like, a place `.lat` and `.lon`. A
+document without a value counts as 0, where Painless ends the search.
+
+Filters, scores, script fields, sorts by number, `terms_set` and aggregations take formulas.
+
 ## Store a script
 
 ```sh
@@ -335,7 +361,7 @@ scripts in searches and aggregations.
 
 ## What is different from OpenSearch
 
-- Monitors take the [comparisons that most conditions need](../alerting/#conditions-and-messages) and not yet all of Painless. A similarity takes no stored script.
+- A similarity takes no stored script.
 - `BigDecimal`, `java.text` and a few classes of `java.time`, such as `YearMonth`, are not there. A script that names one is refused.
 - Two clients that update one document never conflict. OpenSearch answers a 409 to one of them unless `retry_on_conflict` is set.
 - There is no limit on how many scripts are read in 5 minutes.

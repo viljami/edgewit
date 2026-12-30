@@ -9,12 +9,9 @@ on the [releases page](../releases/).
 
 ## Next
 
-[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0, find, score and sort them in searches since 36.1.0, and compute over them in aggregations since 36.2.0. They also weigh and choose the words of a text, change searches in search pipelines, compute the documents of transforms, and score features for learning to rank since 36.3.0.
-In this order they come to:
+[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0, find, score and sort them in searches since 36.1.0, and compute over them in aggregations since 36.2.0. They weigh and choose the words of a text since 36.3.0. Since vNEXT they change searches in search pipelines, compute the documents of transforms, score features for learning to rank and decide when a monitor warns, and formulas in the language `expression` run wherever OpenSearch takes them.
 
-1. The rest of the scripts: all of Painless in the conditions of monitors, and the language `expression` in searches.
-
-What comes after that depends on what people need, so this is a good time to say what you miss.
+The direction from here is parity with the API of OpenSearch: the settings, options and requests that are still missing, one after the other. Say what you miss, and it comes first.
 What OpenSearch has and Edgewit lacks is on the compatibility page: [requests](../../reference/compatibility/#api-parity), and
 [options, queries and fields](../../reference/compatibility/#not-supported-yet).
 

@@ -1,0 +1,127 @@
+---
+title: 'The rule nobody ships'
+description: 'Edgewit now runs scripts in searches, aggregations, updates, pipelines, transforms and monitors, in the three languages of OpenSearch: Painless, Mustache and expression. One rule of a village library, used in five places.'
+date: 2026-12-30T21:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Twenty cents a day, ten for children, never more than six euros. No search engine has a setting for that. It has scripts, and now they run in monitors and in the language expression too.'
+---
+
+The fines of a village library fit on a note by the till: twenty cents a day, ten for children, never more than six euros. No search engine has a setting for that. It has scripts.
+
+Five loans, each with a reader and the day it was due:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/loans -H 'content-type: application/json' -d '{
+  "settings": {"number_of_shards": 1},
+  "mappings": {"properties": {
+    "title": {"type": "text"}, "reader": {"type": "keyword"}, "child": {"type": "boolean"}, "due": {"type": "date"}
+  }}
+}'
+curl -u "admin:$EDGEWIT_PASSWORD" -X POST 'localhost:9200/loans/_bulk?refresh=true' -H 'content-type: application/x-ndjson' --data-binary '{"index":{}}
+{"title":"The Summer Book","reader":"Aino","child":false,"due":"2026-11-20"}
+{"index":{}}
+{"title":"Moominland Midwinter","reader":"Veikko","child":true,"due":"2026-11-28"}
+{"index":{}}
+{"title":"Bread for Beginners","reader":"Aino","child":false,"due":"2026-10-01"}
+{"index":{}}
+{"title":"Knots and Splices","reader":"Sanna","child":false,"due":"2026-12-01"}
+{"index":{}}
+{"title":"The Unknown Soldier","reader":"Pekka","child":false,"due":"2026-12-05"}
+'
+```
+
+## Write it down once
+
+The note becomes a stored script. `params.today` comes with each request, so the rule can be tried for any day:
+
+```sh
+curl -u "admin:$EDGEWIT_PASSWORD" -X PUT localhost:9200/_scripts/fine -H 'content-type: application/json' -d @- <<'JSON'
+{"script": {"lang": "painless", "source": "long late = ChronoUnit.DAYS.between(doc['due'].value, ZonedDateTime.parse(params.today)); if (late <= 0) return 0; long cents = late * (doc['child'].value ? 10 : 20); return cents > 600 ? 600 : cents;"}}
+JSON
+```
+
+## Show it, and sort by it
+
+`GET /loans/_search` with the rule in two places:
+
+```json
+{
+  "_source": ["title", "reader"],
+  "script_fields": {
+    "fine": {"script": {"id": "fine", "params": {"today": "2026-12-01T00:00:00Z"}}}
+  },
+  "sort": {"_script": {
+    "type": "number", "order": "desc",
+    "script": {"id": "fine", "params": {"today": "2026-12-01T00:00:00Z"}}
+  }}
+}
+```
+
+| Book | Reader | Fine in cents |
+|---|---|---|
+| Bread for Beginners | Aino | 600 |
+| The Summer Book | Aino | 220 |
+| Moominland Midwinter | Veikko | 30 |
+| Knots and Splices | Sanna | 0 |
+| The Unknown Soldier | Pekka | 0 |
+
+The bread book is 61 days late, which would be 1,220 cents without the last line of the note.
+
+## Add it up
+
+Who owes three euros or more? The rule goes into a `sum` for each reader, and a second script chooses among the sums:
+
+```json
+{"size": 0, "aggs": {"readers": {
+  "terms": {"field": "reader"},
+  "aggs": {
+    "owes": {"sum": {"script": {"id": "fine", "params": {"today": "2026-12-01T00:00:00Z"}}}},
+    "over": {"bucket_selector": {"buckets_path": {"owes": "owes"}, "script": "params.owes >= 300"}}
+  }
+}}}
+```
+
+One bucket is left: Aino, 820.
+
+## Have it watched
+
+With that `sum` over all loans as the search of a [monitor](../../guides/alerting/), its condition is one more script. This is the part that ran only a small subset of Painless until now:
+
+```json
+{"script": {
+  "source": "ctx.results[0].aggregations.owed.value > params.most",
+  "params": {"most": 800}
+}}
+```
+
+The loans come to 850, so the trigger fires.
+
+## Forgive it
+
+Aino was in hospital. Two more weeks for each of the loans, with `POST /loans/_update_by_query?refresh=true`:
+
+```json
+{
+  "query": {"term": {"reader": "Aino"}},
+  "script": "ctx._source.due = ZonedDateTime.parse(ctx._source.due + 'T00:00:00Z').plusDays(14).toLocalDate().toString()"
+}
+```
+
+The Summer Book is due on 4 December, and its fine is gone.
+
+## Where scripts run
+
+- **Documents:** `_update`, `_bulk`, `_update_by_query`, `_reindex` and the `script` processor and conditions of ingest pipelines
+- **Searches:** filters, scores, sorts, script fields, `terms_set`, `intervals`, search pipelines and features of learning to rank
+- **Text:** `scripted` similarities and the token filters `condition` and `predicate_token_filter`
+- **Numbers:** aggregations, `scripted_metric`, the `bucket_script` family, `moving_fn` and transforms
+- **Monitors:** the conditions of triggers, and their messages in Mustache
+
+`derived` fields are the one place that is left.
+
+A short formula such as `doc['child'].value ? 10 : 20` can also be written in `lang: expression`, which has no loops and no objects.
+
+Painless in Edgewit is written in Rust, so there is no Java to start. Each run has 10 seconds and 64 MB, and a script that asks for more gets an error while the node goes on. A document that a [role](../../guides/users-and-roles/) hides is hidden from scripts too.
+
+The [guide to scripts](../../guides/scripts/) has more examples, and [what is different from OpenSearch](../../guides/scripts/#what-is-different-from-opensearch).

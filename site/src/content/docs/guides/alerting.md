@@ -280,23 +280,37 @@ curl -X POST localhost:9200/_plugins/_alerting/monitors -H 'Content-Type: applic
 
 ## Conditions and messages
 
-A condition is a short script over `ctx`. Edgewit runs comparisons, arithmetic, `&&`, `||`, `!`, `? :`, `if`, variables,
-`Math`, `size()`, `length`, `contains`, checks for `null`, and loops over lists, `keySet()` and `values()`: `for (row in list) { … }`
-(31.0.0). A script that needs more is refused when you save the
-monitor, not when it should have warned you.
+A condition is a [Painless script](../scripts/) that returns `true` or `false`, with functions, loops, lists and `params` (vNEXT). This one warns
+when more than two hosts have errors above a limit that you can change without touching the script:
+
+```json
+"condition": {"script": {
+  "source": "int over = 0; for (h in ctx.results[0].aggregations.hosts.buckets) { if (h.doc_count > params.limit) { over++; } } return over > 2;",
+  "params": {"limit": 100}
+}}
+```
+
+Try a condition before you rely on it: `POST _plugins/_alerting/monitors/_execute?dryrun=true` with the monitor as its body runs it once and sends nothing. The
+answer has `triggered`, and `error` when the script is wrong. A monitor with a wrong script can be saved, as in OpenSearch, and then makes an alert in the state
+`ERROR` at each run.
+
+A bucket-level trigger asks its script about each bucket. The script reads the values that `buckets_path` names as `params.temp`, and may have
+`params` of its own. `composite_agg_filter`, or `filter` when the parent is a `terms` aggregation, leaves out buckets by their keys before the script sees them.
+A stored script works there too: `"script": {"id": "too-hot"}`.
 
 | In `ctx` | What it is |
 |---|---|
 | `ctx.results[0]` | The answer to the search, or of the [cluster](#watch-the-cluster-and-others) |
-| `ctx.monitor`, `ctx.trigger` | Their `name`, and the trigger's `severity` |
+| `ctx.monitor`, `ctx.trigger` | Their `id` and `name`, the monitor's `version` and `enabled`, and the trigger's `severity` |
 | `ctx.periodStart`, `ctx.periodEnd` | The time of this run |
 | `ctx.error` | Why the search failed |
+| `ctx.alert` | In a condition: the alert that is open, as `ctx.alert.alert`, with its `id`, `version` and `acknowledged`; `null` when there is none |
 | `ctx.newAlerts`, `ctx.dedupedAlerts`, `ctx.completedAlerts` | The buckets, in messages of a bucket-level trigger |
 | `ctx.ppl_query_results` | The rows, in messages of a monitor that asks with PPL |
 | `ctx.alerts` | In messages of a document-level trigger: each with `related_doc_ids`, `finding_ids`, `associated_queries` and `sample_documents` |
 
 Messages are mustache templates over the same names, with everything that
-[search templates](../search-templates/#what-a-template-can-hold) have.
+[search templates](../search-templates/#what-a-template-can-hold) have. The `params` of a `message_template` are names at its top: `{{team}}`.
 
 A search that fails leaves `ctx.results` empty, and a message that reads `ctx.results.0` is then not sent. Loop over the
 results to get it anyway: `{{#ctx.results}}{{hits.total.value}} errors{{/ctx.results}} {{ctx.error}}`.
