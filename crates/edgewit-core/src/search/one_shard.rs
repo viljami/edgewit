@@ -173,7 +173,9 @@ fn aggregation(
     ctx: &Context<'_>,
     bases: &Arc<Vec<u64>>,
 ) -> Result<(Vec<aggs::plan::Plan>, aggs::Aggregating), IndexError> {
-    let plans = aggs::plan::resolve(aggs, &meta.mappings, meta.masked_fields.as_ref())?;
+    let mut plans = aggs::plan::resolve(aggs, &meta.mappings, meta.masked_fields.as_ref())?;
+    aggs::computed::attach(aggs, &mut plans, ctx)?;
+    aggs::scripted::join(aggs, &mut plans, meta);
     aggs::filter::check_globals(aggs)?;
     aggs::composite::check_parents(aggs)?;
     aggs::usage::count(aggs, &plans);

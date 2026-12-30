@@ -245,7 +245,8 @@ fn plan_to(
             until: None,
         },
     };
-    for meta in names.iter().filter_map(|name| engine.catalog().get(name)) {
+    for mut meta in names.iter().filter_map(|name| engine.catalog().get(name)) {
+        meta.scripts = engine.shelf();
         for number in (0..meta.settings.number_of_shards)
             .filter(|n| only.keeps(&routes, &meta, *n))
             .take(if only.first { 1 } else { usize::MAX })

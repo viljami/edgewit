@@ -53,6 +53,7 @@ impl Listed {
     };
 }
 
+mod averages;
 mod base64;
 mod big;
 mod boxed;
@@ -87,7 +88,7 @@ mod tools;
 pub use shown::{Function, Member, Shown, functions, shown};
 
 /// Every file's classes.
-static FILES: [&[Listed]; 32] = [
+static FILES: [&[Listed]; 33] = [
     objects::CLASSES,
     strings::CLASSES,
     characters::CLASSES,
@@ -107,6 +108,7 @@ static FILES: [&[Listed]; 32] = [
     patterns::CLASSES,
     processors::CLASSES,
     base64::CLASSES,
+    averages::CLASSES,
     tools::CLASSES,
     big::CLASSES,
     documents::CLASSES,

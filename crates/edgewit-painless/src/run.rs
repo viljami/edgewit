@@ -1,5 +1,7 @@
 //! Runs a checked script, and stops it when it goes on for too long or takes too much memory.
 
+use std::cell::Cell;
+
 use crate::{
     check::Checked,
     classes::Done,
@@ -36,6 +38,8 @@ pub struct Limits<'a> {
     pub stop: &'a dyn Fn() -> Result<(), Fault>,
     /// Does what the methods of one context do, by their names.
     pub help: &'a dyn Fn(&str, &[Value]) -> Done,
+    /// Gets how many bytes the script took over its whole run.
+    pub taken: &'a Cell<usize>,
 }
 
 /// A script that runs.
@@ -81,6 +85,7 @@ pub fn run(script: &Checked, given: Vec<Value>, limits: &Limits<'_>) -> Result<V
     };
     walk::start();
     let result = run.body(&script.body, given, &[]);
+    limits.taken.set(run.bytes);
     result.map_err(|fault| fault.or_at(run.place))
 }
 

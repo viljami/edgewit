@@ -150,7 +150,7 @@ impl Selector {
             };
             vars.push((name.clone(), Val::Num(value)));
         }
-        match self.script.run(vars, &[]) {
+        match self.script.run(vars) {
             Ok(Val::Bool(holds)) => Ok(holds),
             Ok(_) => Err(format!(
                 "the script [{}] is no yes or no",

@@ -33,7 +33,8 @@ pub(super) fn finish(
         aggs::composite::collapse(aggs, &mut rendered).map_err(|err| err.on_shard(first))?;
         charge.check("composite")?;
         aggs::limit::check(aggs, &rendered)?;
-        aggs::pipeline::run(aggs, &mut rendered)?;
+        let scripts = targets.first().map(|(meta, _)| meta.scripts.clone());
+        aggs::pipeline::run(aggs, &mut rendered, &scripts.unwrap_or_default())?;
     }
     Ok(Some(rendered))
 }

@@ -377,11 +377,9 @@ fn reduced(
         if let (Some(reduction), Some(states), Some(aggs)) =
             (&mut aggregated, partial.aggs.take(), engine_aggs.as_deref())
         {
-            reduction.add(
-                aggs::plan::resolve(aggs, &meta.mappings, None)?,
-                states,
-                &charge,
-            )?;
+            let mut plans = aggs::plan::resolve(aggs, &meta.mappings, None)?;
+            aggs::scripted::join(aggs, &mut plans, meta);
+            reduction.add(plans, states, &charge)?;
         }
         total += partial.total.count;
         stopped |= partial.total.stopped;
@@ -435,7 +433,8 @@ fn reduced(
         aggs::limit::check(aggs, rendered)?;
         // Pipelines run last: with a `top_hits` once its searches are done.
         if !aggs::top_hits::has_deferred(aggs) {
-            aggs::pipeline::run(aggs, rendered)?;
+            let scripts = metas.values().next().map(|meta| meta.scripts.clone());
+            aggs::pipeline::run(aggs, rendered, &scripts.unwrap_or_default())?;
         }
     }
     Ok(SearchResult {

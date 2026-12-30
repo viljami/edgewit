@@ -177,10 +177,33 @@ fn within(
     }
 }
 
+/// What the last script of a `scripted_metric` made, `value`.
+fn made(value: Option<&Value>) -> Found {
+    match value {
+        Some(Value::Number(number)) => Found::Number(number.as_f64().unwrap_or(f64::NAN)),
+        Some(Value::String(_)) => Found::Other("String"),
+        Some(Value::Bool(_)) => Found::Other("Boolean"),
+        Some(Value::Array(_)) => Found::Other("ArrayList"),
+        Some(Value::Object(_)) => Found::Other("HashMap"),
+        Some(Value::Null) | None => Found::Other("null"),
+    }
+}
+
 /// What `path` leads to in `result`, the result of `agg`.
 fn of_agg(agg: &Agg, subs: &[Agg], result: &Value, path: &[String]) -> Result<Found, IndexError> {
     let number =
         |value: Option<&Value>| Found::Number(value.and_then(Value::as_f64).unwrap_or(f64::NAN));
+    if let AggKind::Scripted(_) = agg.kind {
+        return match path {
+            [] => Ok(Found::Other("InternalScriptedMetric")),
+            [only] if only == "value" => Ok(made(result.get("value"))),
+            _ => Err(IndexError::illegal_argument(format!(
+                "path not supported for [{}]: [{}]",
+                agg.name,
+                path.join(", ")
+            ))),
+        };
+    }
     match values(agg) {
         Values::One => {
             return match path {

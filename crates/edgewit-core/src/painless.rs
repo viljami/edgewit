@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/api-reference/script-apis/index/>
 
 use std::{
+    cell::Cell,
     collections::HashMap,
     sync::{Arc, LazyLock, Mutex, PoisonError},
     time::{Duration, Instant},
@@ -23,6 +24,7 @@ pub use edgewit_painless::classes::{Library, Member, Shown, functions, shown as 
 use crate::{error::IndexError, scripts::check_size, stop};
 
 mod by_query;
+mod carried;
 mod ctx;
 mod definition;
 mod execute;
@@ -32,10 +34,12 @@ mod json;
 mod times;
 
 pub use by_query::{Changed, Hit, Moved, change};
+pub use carried::Carried;
 pub use ctx::{Ctx, nothing};
 pub(crate) use definition::read_as;
 pub use definition::{Definition, read, read_loosely};
 pub use execute::{Trial, alone, on as on_sample, trial};
+pub(crate) use failed::wrong_class;
 pub(crate) use help::fault as fault_of;
 pub use json::{given, left, node, object_of};
 pub(crate) use json::{object, value_of};
@@ -74,18 +78,41 @@ pub enum For {
     StringSort,
     /// How many of its terms a `terms_set` query asks for.
     TermsSet,
+    /// The values that an aggregation takes of a document.
+    Values,
+    /// The parts of a `scripted_metric`: they start the state of a bucket on a shard, add a document to it, make a result of
+    /// it, and make one of all shards'.
+    Init,
+    Map,
+    Combine,
+    Reduce,
+    /// The scripts that see numbers of buckets: a number more in each, whether to keep it, what to make of a window of them, and
+    /// how much a bucket stands out.
+    BucketScript,
+    BucketSelector,
+    MovingFunction,
+    Heuristic,
 }
 
 impl For {
     /// Every context that scripts run in.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 19] = [
+        Self::BucketSelector,
+        Self::Values,
+        Self::Combine,
+        Self::Init,
+        Self::Map,
+        Self::Reduce,
+        Self::BucketScript,
         Self::Field,
         Self::Filter,
         Self::Ingest,
+        Self::MovingFunction,
         Self::NumberSort,
         Self::Test,
         Self::Condition,
         Self::Score,
+        Self::Heuristic,
         Self::StringSort,
         Self::TermsSet,
         Self::Update,
@@ -110,6 +137,15 @@ impl For {
             Self::NumberSort => "number_sort",
             Self::StringSort => "string_sort",
             Self::TermsSet => "terms_set",
+            Self::Values => "aggs",
+            Self::Init => "aggs_init",
+            Self::Map => "aggs_map",
+            Self::Combine => "aggs_combine",
+            Self::Reduce => "aggs_reduce",
+            Self::BucketScript => "bucket_aggregation",
+            Self::BucketSelector => "aggregation_selector",
+            Self::MovingFunction => "moving-function",
+            Self::Heuristic => "script_heuristic",
         }
     }
 
@@ -125,7 +161,7 @@ impl For {
     /// Whose classes and methods its scripts have besides those of every script.
     #[must_use]
     pub fn library(self) -> Library {
-        matches!(self, Self::Ingest | Self::Score).then(|| self.name())
+        matches!(self, Self::Ingest | Self::Score | Self::MovingFunction).then(|| self.name())
     }
 
     fn context(self) -> Context {
@@ -133,20 +169,33 @@ impl For {
         let map = |name| (name, Type::class("Map"));
         let mut variables = vec![map("params")];
         let gives = match self {
-            Self::Test | Self::Field => Type::Def,
-            Self::Update | Self::Ingest => Type::Void,
-            Self::Condition | Self::Filter => Type::Bool,
-            Self::Score | Self::NumberSort => double(),
+            Self::Test | Self::Field | Self::Values | Self::Combine | Self::Reduce => Type::Def,
+            Self::Update | Self::Ingest | Self::Init | Self::Map => Type::Void,
+            Self::Condition | Self::Filter | Self::BucketSelector => Type::Bool,
+            Self::Score | Self::NumberSort | Self::MovingFunction | Self::Heuristic => double(),
             Self::StringSort => Type::class("String"),
-            Self::TermsSet => Type::class("Number"),
+            Self::TermsSet | Self::BucketScript => Type::class("Number"),
         };
         match self {
-            Self::Test => {}
+            Self::Test | Self::BucketScript | Self::BucketSelector | Self::Heuristic => {}
+            Self::MovingFunction => variables.push(("values", Type::Array(Box::new(double())))),
             Self::Update | Self::Ingest | Self::Condition => variables.push(map("ctx")),
+            Self::Init => variables.push(("state", Type::Def)),
+            Self::Combine => variables.push(map("state")),
+            Self::Reduce => variables.push(("states", Type::class("List"))),
             _ => variables.push(map("doc")),
         }
-        if matches!(self, Self::Score | Self::NumberSort | Self::StringSort) {
-            variables.push(("_score", double()));
+        match self {
+            Self::Score | Self::NumberSort | Self::StringSort | Self::Map => {
+                variables.push(("_score", double()));
+            }
+            Self::Values => variables.push(("_score", Type::class("Number"))),
+            _ => {}
+        }
+        match self {
+            Self::Values => variables.push(("_value", Type::Def)),
+            Self::Map => variables.push(map("state")),
+            _ => {}
         }
         if self == Self::Score {
             variables.push(("explanation", Type::class(EXPLANATION)));
@@ -210,7 +259,19 @@ pub(crate) fn run_with(
     given: Vec<Value>,
     help: &dyn Fn(&str, &[Value]) -> Done,
 ) -> Result<Value, IndexError> {
+    let (value, _) = run_counted(script, name, given, help)?;
+    Ok(value)
+}
+
+/// [`run_with`], and how many bytes the script took.
+pub(crate) fn run_counted(
+    script: &Script,
+    name: &str,
+    given: Vec<Value>,
+    help: &dyn Fn(&str, &[Value]) -> Done,
+) -> Result<(Value, usize), IndexError> {
     let started = Instant::now();
+    let taken = Cell::default();
     let stop = || {
         if started.elapsed() > LONGEST {
             let seconds = LONGEST.as_secs();
@@ -227,13 +288,26 @@ pub(crate) fn run_with(
             Some(name) => times::done(name, of),
             None => help(name, of),
         },
+        taken: &taken,
     };
     let result = script.run(given, &limits);
-    result.map_err(|report| failed::script(*report, name))
+    let value = result.map_err(|report| failed::script(*report, name))?;
+    Ok((value, taken.get()))
 }
 
 fn cancelled(why: String) -> Fault {
     thrown("TaskCancelledException", why)
+}
+
+/// A map of the `params` of a script, given as JSON, which it can change.
+///
+/// # Errors
+///
+/// `parse_exception` for what is no JSON.
+pub fn params_of(params: &str) -> Result<Value, IndexError> {
+    let params = node(params)?;
+    let fields = params.fields().unwrap_or_default();
+    Ok(json::object(fields, MapKind::Hash))
 }
 
 /// The `params` of a script, which it cannot change.

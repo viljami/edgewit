@@ -70,7 +70,7 @@ pub async fn fill(
         left,
     };
     level(scope, &Bucket::default(), &aggs, subs(&raw), rendered).await?;
-    edgewit_core::aggs::pipeline::run(&aggs, rendered)
+    edgewit_core::aggs::pipeline::run(&aggs, rendered, &nodes.1.shelf())
         .map_err(|err| OpenSearchError::from(err).into())
 }
 

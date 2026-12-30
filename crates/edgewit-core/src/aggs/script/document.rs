@@ -66,7 +66,6 @@ impl DocScript {
     pub fn run(&self, doc: &Value) -> Result<Val, Failure> {
         Scope {
             params: &self.script.params,
-            values: &[],
             lang: self.script.lang,
             ctx: doc,
             entry: None,
@@ -110,13 +109,13 @@ impl Expr {
                 then.each(visit);
                 otherwise.each(visit);
             }
-            Self::Math(_, args) | Self::Moving(_, args) => {
+            Self::Math(_, args) => {
                 for arg in args {
                     arg.each(visit);
                 }
             }
             // Only conditions have loops.
-            Self::Each(_) | Self::Literal(_) | Self::Param(_) | Self::Ctx(_) | Self::Values => {}
+            Self::Each(_) | Self::Literal(_) | Self::Param(_) | Self::Ctx(_) => {}
         }
     }
 }

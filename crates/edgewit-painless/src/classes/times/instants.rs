@@ -190,7 +190,7 @@ const OFFSET: Listed = Listed {
         ),
         ("static OffsetDateTime parse(CharSequence)", |_, of| {
             let text = formats::text(of)?;
-            let (local, offset, _) = Reader::new(&text).whole_offset(false, false)?;
+            let (local, offset, _) = Reader::new(&text).whole_offset(false)?;
             Ok(kept(Time::Offset(local, offset)))
         }),
         (
@@ -279,8 +279,8 @@ const INSTANT: Listed = Listed {
         }),
         ("static Instant parse(CharSequence)", |_, of| {
             let text = formats::text(of)?;
-            let (local, offset, _) = Reader::new(&text).whole_offset(true, false)?;
-            Ok(kept(Time::Instant(local.instant(offset))))
+            let at = Reader::new(&text).whole_instant()?;
+            Ok(kept(Time::Instant(at)))
         }),
         ("long toEpochMilli()", |_, of| {
             at(of, 0)?.millis().map(Value::Long)

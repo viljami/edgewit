@@ -109,6 +109,9 @@ fn write_one(to: &mut String, of: &Value, object: &Object) {
         Object::Big(number) => {
             let _ = write!(to, "{number}");
         }
+        Object::Count(count) => {
+            let _ = write!(to, "{count}");
+        }
         _ => {
             let name = class_of(of);
             let _ = write!(to, "{name}@{:x}", super::hash(of));
@@ -282,6 +285,9 @@ fn class_of_object(of: &Object) -> String {
         Object::Point(..) => "org.opensearch.common.geo.GeoPoint",
         Object::Bytes(_) => "org.apache.lucene.util.BytesRef",
         Object::Big(_) => "java.math.BigInteger",
+        Object::Count(_) => {
+            "org.opensearch.search.aggregations.bucket.terms.heuristic.ScriptHeuristic.LongAccessor"
+        }
         Object::Time(time) => time.class(),
         Object::Plain(class, _) => class.get().name,
         Object::Function(Function::Order(_)) => "java.util.Comparator",

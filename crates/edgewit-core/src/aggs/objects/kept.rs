@@ -12,6 +12,7 @@ use tantivy::SegmentReader;
 use super::{Inside, Level, Objects, Source, Step, leads_to};
 use crate::{
     aggs::{
+        computed,
         filter::{self, Matching},
         nested::is_nested,
         plan::Plan,
@@ -26,6 +27,7 @@ use crate::{
             aligned::{objects::Asked, told_objects},
             levels,
         },
+        scripted::Scripted,
     },
 };
 
@@ -155,16 +157,21 @@ impl Shard<'_> {
         let is_lost = Cell::new(false);
         let is_there =
             |field: &str| documents.mappings.nested_scope(field) == Some(level.path.as_str());
-        let columns = |plan: &Plan| {
+        let on_objects = |plan: &Plan, read: &dyn Fn() -> tantivy::Result<Columns>| {
             if !plan.path.is_empty() && !is_there(&plan.path) {
                 return Ok(Columns::default());
             }
-            let columns = plan.columns(self.segment)?;
-            let columns = objects.columns(self.segment, &plan.path, columns)?;
+            let columns = objects.columns(self.segment, &plan.path, read()?)?;
             is_lost.set(is_lost.get() || columns.is_none());
             Ok(columns.unwrap_or_default())
         };
+        let columns = |plan: &Plan| on_objects(plan, &|| plan.columns(self.segment));
         let mut subs = Reader::open_on(&agg.subs, &plan.subs, &columns, level.ordinal)?;
+        let on = |script: &Scripted| {
+            script.on_objects(self.segment, (&level.path, Arc::clone(&objects)))
+        };
+        let stored = |plan: &Plan| on_objects(plan, &|| plan.stored(self.segment));
+        computed::open(&plan.subs, &mut subs, &on, &stored)?;
         let is_open = !is_lost.get() && self.finish(&agg.subs, &plan.subs, &mut subs, level)?;
         Ok(is_open.then_some(subs))
     }

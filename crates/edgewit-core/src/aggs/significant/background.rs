@@ -115,9 +115,10 @@ fn choose(
     if fills {
         // The values that no document of a bucket has are sent on too, so that the background counts of all shards add up.
         let visible = visible.map(|query| matching(query, ctx)).transpose()?;
-        wanted.extend(values(plan, (ctx, visible.as_deref()))?);
+        wanted.extend(values((agg, plan), (ctx, visible.as_deref()))?);
     }
     breaker::grew(wanted.len() * COUNT);
+    let by = asked.heuristic.scorer(&plan.scripts)?;
     let (background, counts) = counted(asked, plan, wanted, ctx, visible)?;
     for found in founds {
         found.background = Some(background);
@@ -138,7 +139,7 @@ fn choose(
             let Some(&with) = counts.get(&key) else {
                 continue;
             };
-            let score = asked.heuristic.score(&Counts {
+            let score = by.score(&Counts {
                 with: bucket.count,
                 documents: found.documents,
                 background_with: with,
@@ -233,7 +234,7 @@ fn tally(
     let mut all = 0;
     let mut found: Vec<Val> = Vec::new();
     for segment in ctx.searcher.segment_readers() {
-        let columns = plan.columns(segment)?;
+        let columns = plan.stored(segment)?;
         each(segment, weight, |doc| {
             all += 1;
             if plan.path == INDEX {

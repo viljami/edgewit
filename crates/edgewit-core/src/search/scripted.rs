@@ -20,8 +20,10 @@ use crate::{
     date_math,
     error::IndexError,
     mapping::Mappings,
-    painless::{Definition, For, run_with},
+    painless::{Definition, For, run_counted, run_with},
+    scripts::Shelf,
     shard::Shard,
+    stop,
     store::SchemaFields,
 };
 use live::Live;
@@ -78,10 +80,7 @@ impl Scripted {
                 meta.name
             )));
         }
-        let definition = found(definition, meta)?;
-        if definition.may_change() {
-            date_math::reads_now();
-        }
+        let definition = found(definition, &meta.scripts)?;
         let script = definition.ready(context)?;
         Ok(Self(Arc::new(OnShard {
             script,
@@ -134,13 +133,21 @@ impl Scripted {
         self.on_segment(reader, None)
     }
 
-    /// The script on the objects of a `nested` field.
+    /// The script on the `objects` of the `nested` field at `path`, which have only their own values.
     #[must_use]
-    pub fn on_objects(&self, reader: &SegmentReader, objects: Arc<Objects>) -> OnSegment {
-        self.on_segment(reader, Some(objects))
+    pub fn on_objects(
+        &self,
+        reader: &SegmentReader,
+        (path, objects): (&str, Arc<Objects>),
+    ) -> OnSegment {
+        self.on_segment(reader, Some((path.to_owned(), objects)))
     }
 
-    fn on_segment(&self, reader: &SegmentReader, objects: Option<Arc<Objects>>) -> OnSegment {
+    fn on_segment(
+        &self,
+        reader: &SegmentReader,
+        objects: Option<(String, Arc<Objects>)>,
+    ) -> OnSegment {
         let segments = self.0.searcher.segment_readers();
         let is_it = |other: &SegmentReader| other.segment_id() == reader.segment_id();
         let before = segments.iter().take_while(|other| !is_it(other));
@@ -184,15 +191,19 @@ fn shown(ctx: &Context<'_>, context: For) -> Result<Option<Vec<DocAddress>>, Ind
     candidates::matching(&alone, role).map(Some)
 }
 
-/// `definition`, looked up among the stored scripts if it names one.
+/// `definition`, looked up among the stored `scripts` if it names one. The answer of a search is not kept when its scripts may
+/// give another one the next time.
 ///
 /// # Errors
 ///
 /// 404 `resource_not_found_exception` for one that is not there.
-pub fn found(definition: &Definition, meta: &IndexMeta) -> Result<Definition, IndexError> {
+pub fn found(definition: &Definition, scripts: &Shelf) -> Result<Definition, IndexError> {
     let mut definition = definition.clone();
-    if let Some(scripts) = &meta.scripts.0 {
+    if let Some(scripts) = &scripts.0 {
         definition.find(scripts)?;
+    }
+    if definition.may_change() {
+        date_math::reads_now();
     }
     Ok(definition)
 }
@@ -207,6 +218,11 @@ impl OnShard {
             ..place.context(&self.mappings, of, self.now)
         }
     }
+}
+
+/// Looks at the clock after a run. Between two looks of the search there may be 1000 documents, for which a script can take hours.
+fn passed() {
+    let _ = stop::now();
 }
 
 /// The place of `_score` among the variables of a script.
@@ -224,7 +240,8 @@ pub struct OnSegment {
     number: SegmentOrdinal,
     /// How many documents of the shard are in the segments before.
     base: DocId,
-    objects: Option<Arc<Objects>>,
+    /// The objects that it runs on, with the path of their field.
+    objects: Option<(String, Arc<Objects>)>,
 }
 
 impl OnSegment {
@@ -257,11 +274,71 @@ impl OnSegment {
         let given = live.given(on.context, score, is_asked);
         let help = |name: &str, of: &[Value]| live.help(name, of);
         let value = run_with(&on.script, on.definition.named(), given, &help)?;
+        // The fields of a hit, and why it has its score, are made once the search has found its hits.
+        if on.context != For::Field && !is_asked {
+            passed();
+        }
         Ok((value, live.explanation()))
     }
 }
 
 impl OnSegment {
+    /// The document of `doc`, an object of a `nested` field or a document itself.
+    #[must_use]
+    pub fn document(&self, doc: DocId) -> DocId {
+        let objects = self.objects.as_ref();
+        objects.map_or(doc, |(_, objects)| objects.document(doc))
+    }
+
+    /// What the script of an aggregation gives for `doc`, whose field has the `value`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::run`].
+    pub fn value(&self, doc: DocId, score: f64, value: Value) -> Result<Value, IndexError> {
+        self.counted(doc, |live| live.given_value(score, value))
+            .map(|(value, _)| value)
+    }
+
+    /// Adds `doc` to `state`, for a script with `params` that [`Self::with_lookups`] gave. The answer is about how many bytes
+    /// more the state may take.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::run`].
+    pub fn add_to(
+        &self,
+        state: &Value,
+        params: &Value,
+        (doc, score): (DocId, f64),
+    ) -> Result<usize, IndexError> {
+        self.counted(doc, |live| {
+            live.given_state(score, params.clone(), state.clone())
+        })
+        .map(|(_, bytes)| bytes)
+    }
+
+    /// `params`, a map, with what a script looks up in a document of the segment.
+    #[must_use]
+    pub fn with_lookups(&self, params: Value) -> Value {
+        lives::of(self.id, || Live::new(self)).with_lookups(params)
+    }
+
+    fn counted(
+        &self,
+        doc: DocId,
+        given: impl FnOnce(&Live) -> Vec<Value>,
+    ) -> Result<(Value, usize), IndexError> {
+        let live = lives::of(self.id, || Live::new(self));
+        live.at(doc);
+        let on = &*self.of.0;
+        let help = |name: &str, of: &[Value]| live.help(name, of);
+        live.segment.read.set(0);
+        let (value, bytes) = run_counted(&on.script, on.definition.named(), given(&live), &help)?;
+        passed();
+        Ok((value, bytes.saturating_add(live.segment.read.take())))
+    }
+
     fn is_shown(&self, doc: DocId) -> bool {
         let shown = self.of.0.shown.as_ref();
         shown.is_none_or(|shown| {

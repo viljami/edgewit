@@ -21,6 +21,7 @@ mod equal;
 mod field;
 mod held;
 mod items;
+mod kept;
 mod number;
 mod order;
 mod show;
@@ -31,6 +32,7 @@ pub use field::{FieldKind, Lookup};
 pub(crate) use field::{fixed_values, only_looked_up};
 pub use held::holds;
 pub use items::{Iterator, Removed, entries, items, len};
+pub use kept::weight;
 pub use order::{compare, doubles, wrong_class};
 pub use show::{class_of, letter, show, show_double, show_float};
 
@@ -80,6 +82,8 @@ pub enum Object {
     /// What `params._fields` has of a field: the list of what is stored.
     Stored(Value),
     /// A latitude and a longitude.
+    /// A count that OpenSearch hands to a script: a `Number` of no class that scripts know.
+    Count(i64),
     Point(f64, f64),
     /// Bytes that no text has to be made of.
     Bytes(Arc<[u8]>),

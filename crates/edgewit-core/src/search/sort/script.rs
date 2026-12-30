@@ -50,7 +50,7 @@ pub(super) fn field(
     };
     let definition = on
         .meta
-        .map(|meta| scripted::found(&script.definition, meta));
+        .map(|meta| scripted::found(&script.definition, &meta.scripts));
     let definition = definition.unwrap_or_else(|| Ok(script.definition.clone()))?;
     let ready = definition.ready(gives)?;
     nested::check(on, spec)?;

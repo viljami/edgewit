@@ -123,9 +123,12 @@ impl Run<'_> {
     }
 }
 
-/// `of`, if it is a `BigInteger`, as what calculating with `other` makes of it: a `long` beside a `long`, a fraction beside one,
+/// `of`, if it is a `BigInteger` or a count of OpenSearch's, as what calculating with `other` makes of it: a `long` beside a `long`, a fraction beside one,
 /// else an `int`.
 fn shrunk(of: &Value, other: &Value) -> Value {
+    if of.count().is_some() {
+        return of.number_as(other.num().unwrap_or(Num::Int).max(Num::Int));
+    }
     let big = match of {
         Value::Object(object) => match &**object {
             Object::Big(big) => big,
@@ -265,6 +268,10 @@ fn shift(by: &Value, bits: i64) -> Result<u32, Fault> {
 
 /// `left op right` for the comparisons, done in `of`.
 pub(super) fn compare(op: Op, of: &Type, left: &Value, right: &Value) -> Result<bool, Fault> {
+    if left.count().or(right.count()).is_some() && !matches!(op, Op::Same | Op::NotSame) {
+        let (one, two) = (shrunk(left, right), shrunk(right, left));
+        return compare(op, of, &one, &two);
+    }
     Ok(match op {
         Op::Same => same(left, right),
         Op::NotSame => !same(left, right),

@@ -8,14 +8,15 @@ use super::{
     decimal::Decimal,
     kahan::Kahan,
     render::measured,
-    request::{Agg, AggKind, Metric, Source},
+    request::{Agg, AggKind, Metric, Scoring, Source},
     state::State,
     value_type::ValueType,
     values::Val,
 };
 use crate::{
     error::{ErrorKind, IndexError},
-    json_tree::{Field, Kind, Node},
+    json_tree::{Field, Kind, Node, Pos},
+    painless::Definition,
 };
 
 /// The aggregation and where it reads its values. The weights are read by an aggregation inside it, which the request
@@ -66,31 +67,43 @@ fn source(field: &Field) -> Result<Source, IndexError> {
     let Kind::Object(parts) = &field.value.kind else {
         return Err(mistyped(agg, field));
     };
-    let mut source = Source::default();
+    let mut source = Source {
+        scoring: Scoring::Zero,
+        ..Source::default()
+    };
     for part in parts {
         match part.name.as_str() {
             "field" => source.field = Some(text("field_config", part)?),
             "missing" => source.missing = Some(part.value.to_value()),
-            "script" => {
-                return Err(IndexError::illegal_argument(
-                    "[script] in [weighted_avg] is not supported by Edgewit",
-                ));
-            }
+            "script" => source.script = Some(config_script(agg, field, part)?),
             _ => return Err(invalid_in(agg, field, part, unknown("field_config", part))),
         }
     }
-    if source.field.is_none() {
-        let cause = IndexError::illegal_argument(
-            "[field] and [script] cannot both be null.  Please specify one or the other.",
-        );
-        return Err(IndexError::x_content(
-            field.value.end,
-            agg,
-            &format!("failed to parse field [{}]", field.name),
-            Some(cause),
-        ));
-    }
-    Ok(source)
+    let both = match (&source.field, &source.script) {
+        (None, None) => "null",
+        (Some(_), Some(_)) => "configured",
+        _ => return Ok(source),
+    };
+    Err(both_refused(agg, field, field.value.end, both))
+}
+
+/// The `script` that `part` of `field` of `agg` defines, one of several sources of values.
+pub(super) fn config_script(
+    agg: &str,
+    field: &Field,
+    part: &Field,
+) -> Result<Definition, IndexError> {
+    let script = super::body::script("field_config", part);
+    script.map_err(|cause| invalid_in(agg, field, part, cause))
+}
+
+/// The error for a source of values in `field` of `agg` whose field and script are `both` there or both not.
+pub(super) fn both_refused(agg: &str, field: &Field, at: Pos, both: &str) -> IndexError {
+    let cause = IndexError::illegal_argument(format!(
+        "[field] and [script] cannot both be {both}.  Please specify one or the other."
+    ));
+    let what = format!("failed to parse field [{}]", field.name);
+    IndexError::x_content(at, agg, &what, Some(cause))
 }
 
 /// The aggregation inside a `weighted_avg` that reads the weights from `source`.

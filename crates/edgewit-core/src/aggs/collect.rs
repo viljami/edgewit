@@ -20,7 +20,7 @@ use super::{
     Agg,
     block::{self, BLOCK},
     clocks::{COLLECT, Clocks, OPEN},
-    filter, late, leaves, nested,
+    computed, filter, late, leaves, nested,
     objects::{self, Level, Source},
     plan::Plan,
     reader::Reader,
@@ -59,7 +59,7 @@ pub struct Aggregating {
     clocks: Option<Arc<Clocks>>,
     /// Which of the outermost only count at first ([`late`]).
     late: Arc<[bool]>,
-    /// For a sampler, where the documents of each segment start in the order they were written in.
+    /// For a sampler, or a script that asks for the score, where the documents of each segment start in the order they were written in.
     bases: Option<Arc<Vec<u64>>>,
 }
 
@@ -83,10 +83,12 @@ impl Aggregating {
         }
     }
 
-    /// With the `bases` of the shard's segments ([`crate::shard::Shard::bases`]), which a sampler breaks ties by.
+    /// With the `bases` of the shard's segments ([`crate::shard::Shard::bases`]), which a sampler breaks ties by. Then, and when a
+    /// script asks for them, matches have scores.
     #[must_use]
     pub fn numbered(mut self, bases: &Arc<Vec<u64>>) -> Self {
-        self.bases = sample::is_in(&self.aggs).then(|| Arc::clone(bases));
+        let is_scored = sample::is_in(&self.aggs) || computed::needs_score(&self.plans);
+        self.bases = is_scored.then(|| Arc::clone(bases));
         self
     }
 
@@ -316,6 +318,7 @@ impl Block<'_> {
         }
         if let Some(scored) = self.scored {
             sample::mark(aggs, readers, scored);
+            computed::mark(readers, scored);
         }
         self.objects.map_or(Ok(()), |(source, level)| {
             text::prepare(aggs, readers, source);

@@ -1,6 +1,6 @@
 //! `ChronoField`, and the quarters and weeks of `IsoFields`.
 
-use super::{DAY, SECOND, invalid};
+use super::{DAY, SECOND, invalid, unit::Unit};
 use crate::fault::Fault;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -239,6 +239,38 @@ impl Field {
             | Self::WeekOfWeekBasedYear
             | Self::WeekBasedYear => "java.time.temporal.IsoFields.Field",
             _ => "java.time.temporal.ChronoField",
+        }
+    }
+
+    /// The unit that a `ChronoField` counts, and the one it starts again in.
+    pub(crate) const fn units(self) -> (Unit, Unit) {
+        match self {
+            Self::NanoOfSecond => (Unit::Nanos, Unit::Seconds),
+            Self::NanoOfDay => (Unit::Nanos, Unit::Days),
+            Self::MicroOfSecond => (Unit::Micros, Unit::Seconds),
+            Self::MicroOfDay => (Unit::Micros, Unit::Days),
+            Self::MilliOfSecond => (Unit::Millis, Unit::Seconds),
+            Self::MilliOfDay => (Unit::Millis, Unit::Days),
+            Self::SecondOfMinute => (Unit::Seconds, Unit::Minutes),
+            Self::SecondOfDay => (Unit::Seconds, Unit::Days),
+            Self::MinuteOfHour => (Unit::Minutes, Unit::Hours),
+            Self::MinuteOfDay => (Unit::Minutes, Unit::Days),
+            Self::HourOfAmPm | Self::ClockHourOfAmPm => (Unit::Hours, Unit::HalfDays),
+            Self::HourOfDay | Self::ClockHourOfDay => (Unit::Hours, Unit::Days),
+            Self::AmPmOfDay => (Unit::HalfDays, Unit::Days),
+            Self::DayOfWeek | Self::AlignedDayOfWeekInMonth | Self::AlignedDayOfWeekInYear => {
+                (Unit::Days, Unit::Weeks)
+            }
+            Self::DayOfMonth => (Unit::Days, Unit::Months),
+            Self::DayOfYear | Self::DayOfQuarter => (Unit::Days, Unit::Years),
+            Self::AlignedWeekOfMonth => (Unit::Weeks, Unit::Months),
+            Self::AlignedWeekOfYear | Self::WeekOfWeekBasedYear => (Unit::Weeks, Unit::Years),
+            Self::MonthOfYear | Self::QuarterOfYear => (Unit::Months, Unit::Years),
+            Self::EpochDay => (Unit::Days, Unit::Forever),
+            Self::ProlepticMonth => (Unit::Months, Unit::Forever),
+            Self::YearOfEra | Self::Year | Self::WeekBasedYear => (Unit::Years, Unit::Forever),
+            Self::Era => (Unit::Eras, Unit::Forever),
+            Self::InstantSeconds | Self::OffsetSeconds => (Unit::Seconds, Unit::Forever),
         }
     }
 

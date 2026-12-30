@@ -17,6 +17,10 @@ pub fn by(ctx: &Context<'_>, cause: IndexError) -> IndexError {
 /// The error with the reason `why` for a query that `cause` keeps from being built.
 #[must_use]
 pub fn because(ctx: &Context<'_>, why: &str, cause: IndexError) -> IndexError {
+    // What a user may not do is a 403, and no fault of the query.
+    if cause.kind == ErrorKind::SecurityException {
+        return cause;
+    }
     let error = shard_error(ctx, why.to_owned());
     if is_of_opensearch(cause.kind) {
         return error.rooted_in(cause);

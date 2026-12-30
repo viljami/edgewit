@@ -262,17 +262,26 @@ impl Definition {
     ///
     /// # Errors
     ///
-    /// 404 `resource_not_found_exception` for a stored script that was not found; 400 for a language that has no scripts
-    /// for `context`, and for options that painless does not have.
-    pub fn source(&self, context: &str) -> Result<(&str, &str), IndexError> {
-        let (source, name) = match &self.text {
-            Text::Inline(source) => (source, source),
-            Text::Found(id, source) => (source, id),
+    /// 404 `resource_not_found_exception` for a stored script that was not found.
+    pub fn text(&self) -> Result<(&str, &str), IndexError> {
+        match &self.text {
+            Text::Inline(source) => Ok((source, source)),
+            Text::Found(id, source) => Ok((source, id)),
             Text::Stored(id) => {
                 let why = format!("unable to find script [{id}] in cluster state");
-                return Err(IndexError::of(ErrorKind::ResourceNotFoundException, why));
+                Err(IndexError::of(ErrorKind::ResourceNotFoundException, why))
             }
-        };
+        }
+    }
+
+    /// [`Self::text`] of a script in painless.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::text`]; 400 for a language that has no scripts
+    /// for `context`, and for options that painless does not have.
+    pub fn source(&self, context: &str) -> Result<(&str, &str), IndexError> {
+        let (source, name) = self.text()?;
         let why = match (self.lang.as_str(), &self.options) {
             (PAINLESS, None) => return Ok((source, name)),
             (PAINLESS, Some(options)) => {

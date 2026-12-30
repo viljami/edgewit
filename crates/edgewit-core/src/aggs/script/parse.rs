@@ -10,17 +10,6 @@ const MOST: usize = 500;
 /// How deep parentheses, calls, signs and blocks may nest, each counted once or twice.
 const DEEPEST: usize = 80;
 
-/// The `MovingFunctions` Edgewit has, with how many arguments each takes after `values`.
-const MOVING: &[(&str, usize)] = &[
-    ("max", 0),
-    ("min", 0),
-    ("sum", 0),
-    ("unweightedAvg", 0),
-    ("linearWeightedAvg", 0),
-    ("stdDev", 1),
-    ("ewma", 1),
-];
-
 /// The functions on numbers, with how many arguments each takes.
 const MATH: &[(&str, usize)] = &[
     ("abs", 1),
@@ -220,7 +209,6 @@ impl<'a> Parser<'a> {
             "true" => return Some(Expr::Literal(Val::Bool(true))),
             "false" => return Some(Expr::Literal(Val::Bool(false))),
             "null" => return Some(Expr::Literal(Val::Null)),
-            "values" => return Some(Expr::Values),
             // The one `buckets_path` given as a string, which Timeline reads.
             "_value" => return Some(Expr::Param(word.to_owned())),
             "params" => return self.key(),
@@ -235,11 +223,6 @@ impl<'a> Parser<'a> {
         }
         if let Some(name) = word.strip_prefix("Math.") {
             return self.math(MATH, name);
-        }
-        if let Some(name) = word.strip_prefix("MovingFunctions.") {
-            let &(_, extra) = MOVING.iter().find(|(known, _)| *known == name)?;
-            let mut args = self.args(extra + 1)?;
-            return (args.remove(0) == Expr::Values).then(|| Expr::Moving(name.to_owned(), args));
         }
         if word.starts_with(|c: char| c.is_ascii_digit() || c == '.') {
             return self.number(word);

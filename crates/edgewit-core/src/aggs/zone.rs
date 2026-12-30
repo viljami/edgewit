@@ -54,6 +54,7 @@ impl Zone {
         let offset = id
             .strip_prefix("UTC")
             .or_else(|| id.strip_prefix("GMT"))
+            .or_else(|| id.strip_prefix("UT"))
             .unwrap_or(id);
         if let Some(millis) = fixed_offset(offset) {
             return Some(Self::Fixed(millis));
@@ -104,9 +105,15 @@ impl Zone {
     pub fn offset_at(&self, utc: i64) -> i64 {
         match self {
             Self::Fixed(offset) => *offset,
-            Self::Named(tz) => Timestamp::from_millisecond(utc).map_or(0, |instant| {
+            Self::Named(tz) => {
+                // The first and the last year that the zone's rules are known for stand for all beyond them.
+                let instant = Timestamp::from_millisecond(utc).unwrap_or(if utc < 0 {
+                    Timestamp::MIN
+                } else {
+                    Timestamp::MAX
+                });
                 i64::from(tz.to_offset(instant).seconds()) * 1000
-            }),
+            }
         }
     }
 

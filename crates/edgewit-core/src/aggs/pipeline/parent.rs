@@ -3,24 +3,27 @@
 
 use std::cmp::Ordering;
 
+use edgewit_painless::moving;
 use serde_json::Value;
 
 use super::{Kind, Model, Pipeline, buckets::Row, path::Path, with_meta};
 use crate::{
     aggs::{
-        composite, moving,
+        composite,
+        number_script::{NumberScript, Var},
         render::number,
         request::{Agg, AggKind},
-        script::{Script, Val},
     },
     error::{ErrorKind, IndexError},
+    painless::For,
+    scripts::Shelf,
 };
 
 /// Runs `pipeline`, the sub-aggregation `agg`, on `rows`, the buckets of its parent, whose sub-aggregations come with
 /// it.
 pub(super) fn run(
-    agg: &Agg,
-    pipeline: &Pipeline,
+    (agg, pipeline): (&Agg, &Pipeline),
+    scripts: &Shelf,
     parent: (&Agg, &[Agg]),
     rows: &mut Vec<Row>,
 ) -> Result<(), IndexError> {
@@ -37,12 +40,10 @@ pub(super) fn run(
     let zeros = pipeline.insert_zeros;
     let values = match &pipeline.kind {
         Kind::BucketSelector(script) => {
+            let script = NumberScript::on(script, For::BucketSelector, scripts)?;
             let vars = vars(pipeline, rows.len(), &column)?;
-            let mut keeps = Vec::with_capacity(rows.len());
-            for vars in vars {
-                keeps.push(selected(script, vars)?);
-            }
-            let mut keeps = keeps.into_iter();
+            let keeps = vars.iter().map(|vars| script.keeps(vars));
+            let mut keeps = keeps.collect::<Result<Vec<_>, _>>()?.into_iter();
             rows.retain(|_| keeps.next().unwrap_or(false));
             return Ok(());
         }
@@ -66,28 +67,27 @@ pub(super) fn run(
                 (*from, *size),
             );
         }
-        Kind::BucketScript(script) => vars(pipeline, rows.len(), &column)?
-            .into_iter()
-            .map(|vars| {
-                let is_gap = vars.iter().any(|(_, value)| match value {
-                    Val::Num(value) => value.is_nan(),
-                    _ => true,
-                });
-                if is_gap && !zeros {
-                    return Ok(None);
-                }
-                match script.run(vars, &[]) {
-                    Ok(Val::Null) => Ok(None),
-                    result => result.and_then(Val::number).map(Some),
-                }
-                .map_err(|failure| IndexError::script(script, failure.cause()))
-            })
-            .collect::<Result<_, _>>()?,
+        Kind::BucketScript(script) => {
+            let script = NumberScript::on(script, For::BucketScript, scripts)?;
+            let vars = vars(pipeline, rows.len(), &column)?;
+            vars.iter()
+                .map(|vars| {
+                    let is_gap = vars.iter().any(|(_, value)| value.is_none_or(f64::is_nan));
+                    if is_gap && !zeros {
+                        return Ok(None);
+                    }
+                    script.value(vars)
+                })
+                .collect::<Result<_, _>>()?
+        }
         Kind::MovingFn {
             script,
             window,
             shift,
-        } => moving_fn(&only(zeros)?, script, *window, *shift)?,
+        } => {
+            let script = NumberScript::on(script, For::MovingFunction, scripts)?;
+            moving_fn(&only(zeros)?, &script, *window, *shift)?
+        }
         Kind::CumulativeSum => cumulative_sum(&only(true)?),
         Kind::Derivative { .. } => derivative(&only(zeros)?),
         Kind::SerialDiff { lag } => serial_diff(&only(zeros)?, *lag),
@@ -123,26 +123,14 @@ fn vars(
     pipeline: &Pipeline,
     count: usize,
     column: &dyn Fn(&str, bool) -> Result<Column, IndexError>,
-) -> Result<Vec<Vec<(String, Val)>>, IndexError> {
+) -> Result<Vec<Vec<Var>>, IndexError> {
     let mut vars = vec![Vec::new(); count];
     for (name, path) in &pipeline.paths {
         for (vars, value) in vars.iter_mut().zip(column(path, pipeline.insert_zeros)?) {
-            vars.push((name.clone(), value.map_or(Val::Null, Val::Num)));
+            vars.push((name.clone(), value));
         }
     }
     Ok(vars)
-}
-
-/// Whether `script` keeps a bucket with `vars`; an `expression` does with 1.
-fn selected(script: &Script, vars: Vec<(String, Val)>) -> Result<bool, IndexError> {
-    use crate::aggs::script::{Failure, Lang};
-    match (script.run(vars, &[]), script.lang) {
-        (Ok(Val::Bool(keeps)), _) => Ok(keeps),
-        (Ok(Val::Num(value)), Lang::Expression) => Ok(number(value) == number(1.0)),
-        (Ok(_), _) => Err(Failure::Type),
-        (Err(failure), _) => Err(failure),
-    }
-    .map_err(|failure| IndexError::script(script, failure.cause()))
 }
 
 fn derivative(values: &[Option<f64>]) -> Column {
@@ -193,7 +181,7 @@ fn moving_avg(values: &[Option<f64>], model: Model, window: usize) -> Column {
 
 fn moving_fn(
     values: &[Option<f64>],
-    script: &Script,
+    script: &NumberScript,
     window: usize,
     shift: i64,
 ) -> Result<Column, IndexError> {
@@ -211,11 +199,7 @@ fn moving_fn(
             let from = clamp(index.saturating_sub(width).saturating_add(shift));
             let to = clamp(index.saturating_add(shift));
             index += 1;
-            script
-                .run(Vec::new(), &seen[from.min(to)..to])
-                .and_then(Val::number)
-                .map(Some)
-                .map_err(|failure| IndexError::script(script, failure.cause()))
+            script.moving(&seen[from.min(to)..to]).map(Some)
         })
         .collect()
 }

@@ -4,7 +4,7 @@
 use serde_json::Value;
 
 use super::{
-    histogram,
+    computed, histogram,
     request::{AggKind, Calendar, Metric, RangeSpec, Source},
     sample::DIVERSIFIED,
     significant::{self, text::NAME as TEXT},
@@ -14,6 +14,7 @@ use crate::{
     error::IndexError,
     geo::cell::Grid,
     json_tree::{Field, Kind, Node, Pos},
+    painless::{self, Definition},
     suggest::{self, known},
 };
 
@@ -35,11 +36,15 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
     if name == "matrix_stats" {
         return Ok((super::matrix::parse(called, node)?, Source::default()));
     }
+    if name == super::scripted::NAME {
+        return Ok((super::scripted::parse(node)?, Source::default()));
+    }
     let mut source = Source::default();
     let mut rest = Vec::new();
     for field in fields {
         match field.name.as_str() {
             "field" => source.field = Some(text(name, field)?),
+            "script" if computed::is_read(name) => source.script = Some(script(name, field)?),
             "missing" if name != TEXT => source.missing = Some(missing(name, field)?),
             "value_type" | "valueType" if name != TEXT => {
                 source.value_type = Some(ValueType::parse(name, field)?);
@@ -98,17 +103,24 @@ pub fn body(name: &str, called: &str, node: &Node) -> Result<(AggKind, Source), 
             },
         },
     };
-    if source.field.is_none() {
+    if source.field.is_none() && source.script.is_none() {
         let known = match kind {
-            _ if name == TEXT => "field",
-            AggKind::GeoBounds { .. } | AggKind::IpRange(_) | AggKind::Grid(_) => "field",
-            _ => "field, script",
+            _ if computed::is_read(name) => "field, script",
+            _ => "field",
         };
         return Err(IndexError::illegal_argument(format!(
             "Required one of fields [{known}], but none were specified. "
         )));
     }
     Ok((kind, source))
+}
+
+/// The script that `field` of `agg` defines.
+pub(super) fn script(agg: &str, field: &Field) -> Result<Definition, IndexError> {
+    if !matches!(field.value.kind, Kind::String(_) | Kind::Object(_)) {
+        return Err(mistyped(agg, field));
+    }
+    painless::read(&field.value).map_err(|why| refused(agg, field, why.at, *why.error))
 }
 
 /// Whether an aggregation of type `name` takes a `format`.

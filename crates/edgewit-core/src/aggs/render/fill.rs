@@ -103,8 +103,13 @@ pub fn fill(
             _ => filled.push((key.clone(), empty(&agg.subs))),
         }
         let after = next(&key);
-        if as_f64(&after) <= as_f64(&key) && existing.peek().is_some() {
-            return Err(stuck(agg, as_f64(&key)));
+        if as_f64(&after) <= as_f64(&key) {
+            if existing.peek().is_some() {
+                return Err(stuck(agg, as_f64(&key)));
+            }
+            if as_f64(&key) >= end {
+                break;
+            }
         }
         key = after;
     }

@@ -2,12 +2,14 @@
 
 use crate::{
     aggs::{
-        body::flag,
-        script::{self, Script, Val},
+        body::{self, flag},
+        number_script::NumberScript,
         values::count_f64,
     },
     error::IndexError,
     json_tree::{Field, Kind},
+    painless::{Definition, For},
+    scripts::Shelf,
 };
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -22,7 +24,7 @@ pub enum Heuristic {
         is_superset: bool,
     },
     Percentage,
-    Script(Box<Script>),
+    Script(Box<Definition>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,11 +74,11 @@ impl Heuristic {
         let mut script = None;
         for option in fields {
             if !known.contains(&option.name.as_str()) {
-                return Err(crate::aggs::body::unknown(name, option));
+                return Err(body::unknown(name, option));
             }
             match option.name.as_str() {
                 "include_negatives" => options.negatives = flag(name, option)?,
-                "script" => script = Some(script::parse(name, &option.value)?),
+                "script" => script = Some(body::script(name, option)?),
                 _ => options.is_superset = flag(name, option)?,
             }
         }
@@ -95,13 +97,27 @@ impl Heuristic {
         }))
     }
 
-    /// The score of a value with `counts`; only one above 0 is shown.
+    /// What scores values by it, with the stored `scripts`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`NumberScript::on`].
+    pub fn scorer(&self, scripts: &Shelf) -> Result<Scorer<'_>, IndexError> {
+        Ok(match self {
+            Self::Script(script) => {
+                Scorer::Script(NumberScript::on(script, For::Heuristic, scripts)?)
+            }
+            heuristic => Scorer::Known(heuristic),
+        })
+    }
+
+    /// The score of a value with `counts`, unless a script gives it.
     ///
     /// # Errors
     ///
     /// OpenSearch's `illegal_argument_exception` for counts that cannot be, as when the background leaves out documents of
-    /// the bucket, and what stopped a script.
-    pub fn score(&self, counts: &Counts) -> Result<f64, IndexError> {
+    /// the bucket.
+    fn known(&self, counts: &Counts) -> Result<f64, IndexError> {
         Ok(match self {
             Self::Jlh => {
                 counts.check("JLHScore")?;
@@ -129,24 +145,34 @@ impl Heuristic {
                 table.chi_square()
             }
             Self::Distance { is_superset } => Table::of(counts, *is_superset, "GND")?.distance(),
-            Self::Script(script) => {
-                let count = |name: &str, count: u64| {
-                    let count = i64::try_from(count).unwrap_or(i64::MAX);
-                    (name.to_owned(), Val::Int(count))
-                };
-                let vars = vec![
-                    count("_subset_freq", counts.with),
-                    count("_subset_size", counts.documents),
-                    count("_superset_freq", counts.background_with),
-                    count("_superset_size", counts.background),
-                ];
-                let score = script.run(vars, &[]).and_then(Val::number);
-                score.map_err(|failure| {
-                    let (kind, why) = failure.cause();
-                    IndexError::of(kind, why)
-                })?
-            }
+            Self::Script(_) => f64::NAN,
         })
+    }
+}
+
+/// A heuristic at work.
+#[derive(Debug)]
+pub enum Scorer<'a> {
+    Known(&'a Heuristic),
+    Script(NumberScript),
+}
+
+impl Scorer<'_> {
+    /// The score of a value with `counts`; only one above 0 is shown.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Heuristic::known`], and what the script throws.
+    pub fn score(&self, counts: &Counts) -> Result<f64, IndexError> {
+        match self {
+            Self::Known(heuristic) => heuristic.known(counts),
+            Self::Script(script) => script.score([
+                ("_subset_freq", counts.with),
+                ("_subset_size", counts.documents),
+                ("_superset_freq", counts.background_with),
+                ("_superset_size", counts.background),
+            ]),
+        }
     }
 }
 

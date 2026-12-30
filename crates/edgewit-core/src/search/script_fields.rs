@@ -89,7 +89,7 @@ pub(super) fn check(fields: &[ScriptField], ctx: &Context<'_>) -> Result<(), Ind
         )));
     }
     for field in fields {
-        scripted::found(&field.script, meta)?.ready(For::Field)?;
+        scripted::found(&field.script, &meta.scripts)?.ready(For::Field)?;
     }
     Ok(())
 }

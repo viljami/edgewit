@@ -11,12 +11,13 @@ use super::{
     body,
     composite::{Composite, Row, SourceSpec},
     render::java_double,
-    request::{AggKind, Order},
+    request::{AggKind, Order, Scoring},
     value_type::ValueType,
+    weighted::{both_refused, config_script},
 };
 use crate::{
     error::IndexError,
-    json_tree::{Kind, Node},
+    json_tree::{Field, Kind, Node},
 };
 
 /// What `multi_terms` adds to its chain: how many buckets, the fewest documents in one, and their order.
@@ -55,7 +56,9 @@ pub fn parse(name: &str, node: &Node) -> Result<AggKind, IndexError> {
                     ));
                 }
                 for (number, item) in items.iter().enumerate() {
-                    let (mut kind, source) = body::body("terms", "", &known(item))?;
+                    check_source(field, item)?;
+                    let (mut kind, mut source) = body::body("terms", "", &known(item))?;
+                    source.scoring = Scoring::Zero;
                     if let AggKind::Terms {
                         size,
                         min_doc_count,
@@ -143,6 +146,17 @@ pub fn render(
     out.insert("sum_other_doc_count".into(), Value::from(other));
     out.insert("buckets".into(), Value::Array(buckets));
     out
+}
+
+/// Refuses `item`, one of the terms in `field`, without a field and a script, and one whose script cannot be read.
+fn check_source(field: &Field, item: &Node) -> Result<(), IndexError> {
+    let parts = item.fields().unwrap_or_default();
+    if let Some(script) = parts.iter().find(|part| part.name == "script") {
+        config_script("multi_terms", field, script)?;
+    } else if item.fields().is_some() && !parts.iter().any(|part| part.name == "field") {
+        return Err(both_refused("multi_terms", field, item.end, "null"));
+    }
+    Ok(())
 }
 
 /// `item` without a `value_type` of a name that OpenSearch does not know, which it passes over here alone.

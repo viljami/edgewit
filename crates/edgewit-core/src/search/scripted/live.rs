@@ -43,8 +43,10 @@ pub(super) struct Segment {
     pub(super) of: Scripted,
     pub(super) reader: SegmentReader,
     pub(super) base: DocId,
-    pub(super) objects: Option<std::sync::Arc<Objects>>,
+    pub(super) objects: Option<(String, std::sync::Arc<Objects>)>,
     pub(super) doc: Cell<DocId>,
+    /// About how many bytes were read for the script, which it may keep.
+    pub(super) read: Cell<usize>,
     fields: RefCell<HashMap<String, Rc<Field>>>,
     store: OnceCell<StoreReader>,
     /// The document as it is on disk with its id, once a script asks for it.
@@ -73,6 +75,7 @@ impl Live {
             base: on.base,
             objects: on.objects.clone(),
             doc: Cell::new(0),
+            read: Cell::default(),
             fields: RefCell::default(),
             store: OnceCell::new(),
             kept: RefCell::default(),
@@ -89,6 +92,17 @@ impl Live {
     /// Goes to `doc`.
     pub(super) fn at(&self, doc: DocId) {
         self.segment.doc.set(doc);
+    }
+
+    /// The variables of a script that takes the values of an aggregation: `value` is one of the field.
+    pub(super) fn given_value(&self, score: f64, value: Value) -> Vec<Value> {
+        let params = self.params.get_or_init(|| self.params(For::Values)).clone();
+        vec![params, self.doc.clone(), Value::Double(score), value]
+    }
+
+    /// The variables of a script that adds the document to `state`, with `params` of its own ([`Self::with_lookups`]).
+    pub(super) fn given_state(&self, score: f64, params: Value, state: Value) -> Vec<Value> {
+        vec![params, self.doc.clone(), Value::Double(score), state]
     }
 
     /// The values of the script's variables in `context`, whose explanation counts if it `is_asked`.
@@ -115,7 +129,11 @@ impl Live {
         if context == For::Filter {
             return object(own, MapKind::Fixed);
         }
-        let params = object(own, MapKind::Hash);
+        self.with_lookups(object(own, MapKind::Hash))
+    }
+
+    /// `params`, a map, with what a script looks up in the document.
+    pub(super) fn with_lookups(&self, params: Value) -> Value {
         let segment = || Rc::clone(&self.segment);
         let more = [
             ("doc", self.doc.clone()),
@@ -167,7 +185,7 @@ impl Segment {
     fn document(&self) -> DocId {
         let doc = self.doc.get();
         let objects = self.objects.as_ref();
-        objects.map_or(doc, |objects| objects.document(doc))
+        objects.map_or(doc, |(_, objects)| objects.document(doc))
     }
 
     pub(super) fn stored(&self) -> Result<Rc<Stored>, IndexError> {
@@ -187,7 +205,7 @@ impl Segment {
         let found: TantivyDocument = store.get(doc).map_err(io)?;
         let schema = self.of.0.schema;
         let first = |field| found.get_first(field);
-        let stored = Rc::new(Stored {
+        let stored = Stored {
             id: first(schema.id)
                 .and_then(|id| id.as_str())
                 .unwrap_or_default()
@@ -200,7 +218,10 @@ impl Segment {
                 .and_then(|source| source.as_bytes())
                 .unwrap_or_default()
                 .to_vec(),
-        });
+        };
+        let read = self.read.get().saturating_add(stored.source.len());
+        self.read.set(read);
+        let stored = Rc::new(stored);
         *self.kept.borrow_mut() = Some((doc, Rc::clone(&stored)));
         Ok(stored)
     }

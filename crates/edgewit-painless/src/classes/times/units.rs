@@ -46,6 +46,12 @@ const CHRONO_FIELD: Listed = Listed {
         ("long checkValidValue(long)", |_, of| {
             field(of, 0)?.check(number(of, 1)?).map(Value::Long)
         }),
+        ("TemporalUnit getBaseUnit()", |_, of| {
+            Ok(kept(Time::Unit(field(of, 0)?.units().0)))
+        }),
+        ("TemporalUnit getRangeUnit()", |_, of| {
+            Ok(kept(Time::Unit(field(of, 0)?.units().1)))
+        }),
         ("static ChronoField valueOf(String)", |_, of| {
             constant(of, "java.time.temporal.ChronoField", fields())
         }),

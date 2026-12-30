@@ -19,7 +19,6 @@ use crate::{
     catalog::{Catalog, IndexMeta, States},
     error::IndexError,
     rollup::jobs::Jobs,
-    scripts::Shelf,
     settings::{Level, cluster_wide, remote_store::check_replication},
     shard::{Shard, WAL_DIR},
     wal,
@@ -250,7 +249,7 @@ impl Engine {
         self.open_together(&indices, &keep);
         let mut targets = Vec::new();
         for mut meta in indices {
-            meta.scripts = Shelf(Some(Arc::clone(&self.scripts)));
+            meta.scripts = self.shelf();
             for number in (0..meta.settings.number_of_shards).filter(|n| keep(&meta.uuid, *n)) {
                 match self.open_copy(&meta, number) {
                     Ok(shard) => targets.push((meta.clone(), shard)),

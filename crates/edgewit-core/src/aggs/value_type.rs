@@ -11,7 +11,10 @@ use crate::{error::IndexError, json_tree::Field, mapping::DEFAULT_DATE_FORMAT};
 /// The groups of OpenSearch's value types that make a difference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ValueType {
+    /// Whole numbers.
     Number,
+    Double,
+    Unsigned,
     Date,
     Bool,
     Text,
@@ -36,14 +39,29 @@ impl ValueType {
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
         Some(match name {
-            "double" | "float" | "number" | "numeric" | "long" | "integer" | "short" | "byte"
-            | "unsigned_long" => Self::Number,
+            "double" | "float" => Self::Double,
+            "number" | "numeric" | "long" | "integer" | "short" | "byte" => Self::Number,
+            "unsigned_long" => Self::Unsigned,
             "date" => Self::Date,
             "boolean" => Self::Bool,
             "string" => Self::Text,
             "ip" => Self::Ip,
             _ => return None,
         })
+    }
+
+    /// Its name in errors.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Number => "long",
+            Self::Double => "double",
+            Self::Unsigned => "unsigned_long",
+            Self::Date => "date",
+            Self::Bool => "boolean",
+            Self::Text => "string",
+            Self::Ip => "ip",
+        }
     }
 
     /// Whether it stands for text, as an address does.
@@ -117,7 +135,7 @@ impl ValueType {
             return Ok(Typed::Unmapped);
         }
         Ok(match self {
-            Self::Number => Typed::Integer,
+            Self::Number | Self::Double | Self::Unsigned => Typed::Integer,
             Self::Date => {
                 let format = agg.source.format.as_deref();
                 Typed::Date(format.unwrap_or(DEFAULT_DATE_FORMAT).to_owned())

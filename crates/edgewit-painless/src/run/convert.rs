@@ -20,6 +20,7 @@ pub(super) fn runtime_class(of: &Value) -> Option<ClassId> {
             Object::View(View::Values, _) => "Collection",
             Object::Set(MapKind::Fixed | MapKind::Shown, _) | Object::View(..) => "Set",
             Object::Array(..) => "Object",
+            Object::Count(_) => "Number",
             Object::Plain(class, _) => return Some(*class),
             Object::Exception(class, ..) => class,
             Object::Time(Time::Zone(Zone::Named(_))) => "ZoneId",

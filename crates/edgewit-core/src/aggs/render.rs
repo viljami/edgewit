@@ -12,6 +12,7 @@ use super::{
     measure,
     plan::Plan,
     request::{Agg, AggKind, Order},
+    scripted,
     state::{Bucket, State},
     values::{Key, Typed, to_f64, to_i64},
 };
@@ -66,6 +67,7 @@ fn one(agg: &Agg, plan: &Plan, mut state: State, charge: &Charge) -> Result<Valu
             ranges::listed(agg, plan, rows, rings.keyed, charge)?
         }
         (AggKind::Matrix(matrix), State::Matrix(seen)) => seen.shown(matrix)?,
+        (AggKind::Scripted(_), State::Scripted(found)) => scripted::shown(plan, *found)?,
         (AggKind::Composite(_), State::Ranges(found)) => composite::page::noted(&found),
         (AggKind::Filters(filters), State::Ranges(found)) => {
             buckets::filters(agg, plan, filters, found, charge)?
