@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 36.2.0
 ---
 
 [Scripts in aggregations](../../guides/scripts/#compute-over-many-documents): a `script` in place of a field or on its values, `scripted_metric`, and all of
