@@ -40,6 +40,17 @@ pub(super) fn add_values(
 /// An index without documents, and its fields.
 #[must_use]
 pub fn nothing() -> Option<(Searcher, SchemaFields)> {
+    let memory = empty().ok()?;
+    let fields = memory.schema();
+    Some((memory.searcher().ok()?, fields))
+}
+
+/// An index to add documents to that belongs to no shard.
+///
+/// # Errors
+///
+/// Any tantivy failure.
+pub fn empty() -> io::Result<Memory> {
     let (schema, [id, source, version, seq_no, fields, text, norms]) = super::schema::fixed();
     let fields = SchemaFields {
         id,
@@ -50,8 +61,7 @@ pub fn nothing() -> Option<(Searcher, SchemaFields)> {
         version,
         seq_no,
     };
-    let empty = Memory::new(&schema, fields).ok()?.searcher().ok()?;
-    Some((empty, fields))
+    Memory::new(&schema, fields)
 }
 
 /// An index in memory, of one segment, or none without documents: tantivy cannot look for terms in an empty segment.
@@ -82,6 +92,12 @@ impl Memory {
             is_empty: true,
             schema: fields,
         })
+    }
+
+    /// The fields of its documents.
+    #[must_use]
+    pub const fn schema(&self) -> SchemaFields {
+        self.schema
     }
 
     /// Adds a document after the others, with its `_id` and `_seq_no` when a query asks for them.

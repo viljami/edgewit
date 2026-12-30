@@ -8,7 +8,7 @@ use tantivy::{
 
 use super::{
     bm25::f32_of,
-    boolean::align,
+    boolean::{align, lazy::is_at},
     compile::{self, Compiled, Context},
     query::{self, Query, float, object, unsupported},
 };
@@ -192,7 +192,7 @@ impl Scorer for Lowered {
     /// As Lucene's `FunctionScoreQuery`: the positive query's own score, then the factors in `f64`.
     fn score(&mut self) -> Score {
         let doc = self.positive.doc();
-        let is_lowered = align(self.negative.as_mut(), doc) == doc;
+        let is_lowered = is_at(self.negative.as_mut(), doc);
         let by = is_lowered.then_some(self.negative_boost);
         lowered(self.positive.score(), by, self.boost)
     }

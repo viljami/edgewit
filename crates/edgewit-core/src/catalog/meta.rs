@@ -56,6 +56,9 @@ pub struct IndexMeta {
     /// For a search by a user with document-level security: the documents shown. Never stored.
     #[serde(skip)]
     pub shown_documents: Option<crate::restrict::Shown>,
+    /// For a search: the stored scripts that it may name. Never stored.
+    #[serde(skip)]
+    pub scripts: crate::scripts::Shelf,
 }
 
 impl Serialize for IndexMeta {
@@ -185,6 +188,7 @@ impl IndexMeta {
             shown_fields: None,
             masked_fields: None,
             shown_documents: None,
+            scripts: crate::scripts::Shelf::default(),
         })
     }
 }

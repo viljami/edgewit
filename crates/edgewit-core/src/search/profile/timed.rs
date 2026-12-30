@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use tantivy::{
-    DocId, DocSet, Score, SegmentReader,
+    DocId, DocSet, Score, SeekDangerResult, SegmentReader,
     query::{EnableScoring, Explanation, Query, Scorer, Weight},
 };
 
@@ -87,6 +87,10 @@ impl DocSet for TimedScorer {
 
     fn seek(&mut self, target: DocId) -> DocId {
         self.spent.time(ADVANCE, || self.scorer.seek(target))
+    }
+
+    fn seek_danger(&mut self, target: DocId) -> SeekDangerResult {
+        self.spent.time(ADVANCE, || self.scorer.seek_danger(target))
     }
 
     fn doc(&self) -> DocId {

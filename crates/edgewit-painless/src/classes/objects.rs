@@ -102,7 +102,7 @@ pub(super) static CLASSES: &[Listed] = &[
 ];
 
 /// The milliseconds and the nanoseconds of the clock.
-fn since() -> (i64, i64) {
+pub(super) fn since() -> (i64, i64) {
     let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let since = since.unwrap_or_default();
     let whole = |of: u128| i64::try_from(of).unwrap_or(i64::MAX);

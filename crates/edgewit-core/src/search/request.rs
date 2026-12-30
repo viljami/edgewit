@@ -26,12 +26,11 @@ const DEFAULT_TRACK_TOTAL_HITS: u64 = 10_000;
 mod own;
 mod sort;
 
-use own::{
-    count_of, names, no_derived, no_scripts, no_stored_fields, not_negative, stats, timeout,
-    tracked,
-};
+use own::{count_of, names, no_derived, no_stored_fields, not_negative, stats, timeout, tracked};
 pub(super) use own::{flag, one_value};
-pub use sort::{Among, Away, Missing, NumericType, SortMode, SortSpec, Validation, is_default};
+pub use sort::{
+    Among, Away, Missing, NumericType, SortMode, SortScript, SortSpec, Validation, is_default,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchRequest {
@@ -46,6 +45,7 @@ pub struct SearchRequest {
     /// `fields` and `docvalue_fields` (M11).
     pub fields: Vec<super::fetch_fields::FieldSpec>,
     pub docvalue_fields: Vec<super::fetch_fields::FieldSpec>,
+    pub script_fields: Vec<super::script_fields::ScriptField>,
     /// The names in `stored_fields`, but `_source` and `_none_`.
     pub stored_fields: Vec<String>,
     /// Count hits exactly up to this many; `None` leaves `hits.total` out.
@@ -132,6 +132,7 @@ impl Default for SearchRequest {
             source: SourceFilter::default(),
             fields: Vec::new(),
             docvalue_fields: Vec::new(),
+            script_fields: Vec::new(),
             stored_fields: Vec::new(),
             track_total_hits: Some(DEFAULT_TRACK_TOTAL_HITS),
             track_scores: false,
@@ -304,7 +305,7 @@ pub fn search(
                 let is_field = |name: &String| name != "_source" && name != "_none_";
                 request.stored_fields.retain(is_field);
             }
-            "script_fields" => no_scripts(field)?,
+            "script_fields" => request.script_fields = super::script_fields::parse(field)?,
             "derived" => no_derived(field)?,
             "verbose_pipeline" => {
                 if flag(field)? {
@@ -347,7 +348,7 @@ pub fn search(
     request.only_suggests(queried);
     if source_stored {
         request.source.enabled = true;
-    } else if stored_fields && !source_given {
+    } else if (stored_fields || !request.script_fields.is_empty()) && !source_given {
         request.source.enabled = false;
     }
     Ok(request)

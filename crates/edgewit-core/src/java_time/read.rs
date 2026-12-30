@@ -22,11 +22,7 @@ impl Pattern {
 
     /// `text` read with the pattern, its missing parts filled as `fill` asks.
     pub(crate) fn read(&self, text: &str, fill: Fill) -> Option<Read> {
-        let mut reader = Reader {
-            locale: self.locale,
-            any_case: false,
-            fields: Fields::default(),
-        };
+        let mut reader = Reader::new(self.locale);
         let rest = reader.sequence(&self.items, text)?;
         if !rest.is_empty() {
             return None;
@@ -40,15 +36,26 @@ impl Pattern {
 
 /// What a text gave so far.
 #[derive(Debug, Clone)]
-struct Reader {
+pub(super) struct Reader {
     locale: Locale,
     any_case: bool,
-    fields: Fields,
+    pub fields: Fields,
+    /// How many bytes were left after the last piece that fits.
+    pub left: usize,
 }
 
 impl Reader {
+    pub fn new(locale: Locale) -> Self {
+        Self {
+            locale,
+            any_case: false,
+            fields: Fields::default(),
+            left: usize::MAX,
+        }
+    }
+
     /// Reads `items` from the start of `text`; the text left.
-    fn sequence<'t>(&mut self, items: &[Item], mut text: &'t str) -> Option<&'t str> {
+    pub fn sequence<'t>(&mut self, items: &[Item], mut text: &'t str) -> Option<&'t str> {
         for (at, item) in items.iter().enumerate() {
             text = match item {
                 Item::Number(number) => self.number(*number, text, reserved(&items[at + 1..]))?,
@@ -64,6 +71,7 @@ impl Reader {
                 }
                 item => self.one(item, text)?,
             };
+            self.left = text.len();
         }
         Some(text)
     }

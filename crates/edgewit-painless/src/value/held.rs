@@ -38,15 +38,20 @@ impl Object {
                 with(value.get_mut());
                 map.iter_mut().for_each(with);
             }
-            Self::View(_, map) => with(map),
+            Self::View(_, of) | Self::Stored(of) => with(of),
             Self::Iterator(iterator) => iterator.visit(&mut with),
             Self::Optional(_, value) => value.iter_mut().for_each(with),
             Self::Function(function) => function.visit(&mut with),
             Self::Collector(collector) => collector.visit(&mut with),
             Self::Builder(_)
+            | Self::Lookup(_)
+            | Self::Point(..)
+            | Self::Bytes(_)
+            | Self::Big(_)
             | Self::Exception(..)
             | Self::Pattern(_)
             | Self::Matcher(_)
+            | Self::Time(_)
             | Self::Plain(..) => {}
         }
     }
@@ -67,7 +72,7 @@ impl Object {
                 let both = [key.clone(), value.borrow().clone()];
                 both.into_iter().chain(map.clone()).collect()
             }
-            Self::View(_, map) => vec![map.clone()],
+            Self::View(_, of) | Self::Stored(of) => vec![of.clone()],
             Self::Iterator(iterator) => iterator.held(),
             Self::Optional(_, value) => value.iter().cloned().collect(),
             Self::Function(function) => function.held(),

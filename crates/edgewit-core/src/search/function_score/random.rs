@@ -85,11 +85,16 @@ fn long_hash(n: i64) -> i32 {
 }
 
 /// HPPC's `BitMixer.mix(int, int)`.
-fn mix(key: i32, seed: i32) -> i32 {
+pub fn mix(key: i32, seed: i32) -> i32 {
     let mut k = (key ^ seed).cast_unsigned();
     k = (k ^ (k >> 16)).wrapping_mul(0x85eb_ca6b);
     k = (k ^ (k >> 13)).wrapping_mul(0xc2b2_ae35);
     (k ^ (k >> 16)).cast_signed()
+}
+
+/// The number from 0 to 1 that a hash stands for.
+pub fn share(hash: i32) -> f64 {
+    f64::from(hash & 0x00ff_ffff) / f64::from(1 << 24)
 }
 
 /// `random_score` on a shard.
@@ -230,7 +235,7 @@ impl OnShard {
                 .and_then(|seq_no| seq_no.as_u64())
                 .map_or(self.salted, |n| self.of_bytes(n.to_string().as_bytes())),
         };
-        Ok(f64::from(hash & 0x00ff_ffff) / f64::from(1 << 24))
+        Ok(share(hash))
     }
 
     /// The first of the values of `doc` as texts, which OpenSearch sorts as such.

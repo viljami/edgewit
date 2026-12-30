@@ -2,14 +2,14 @@
 
 use std::cmp::Ordering;
 
-use num_traits::AsPrimitive;
+use num_traits::{AsPrimitive, Signed as _, ToPrimitive as _};
 
 use super::{Run, dynamic::nothing_on};
 use crate::{
     ast::Op,
     fault::{Fault, null, thrown},
     types::{Num, Type},
-    value::{Value, class_of, equal, same, show},
+    value::{Object, Value, class_of, equal, same, show},
 };
 
 fn cast_fault(why: String) -> Fault {
@@ -84,6 +84,11 @@ impl Run<'_> {
         }
         let shifts = matches!(op, Op::Left | Op::Right | Op::Unsigned);
         let bits = matches!(op, Op::BitAnd | Op::Xor | Op::BitOr);
+        let (left, right) = if shifts || bits {
+            (left, right)
+        } else {
+            (shrunk(&left, &right), shrunk(&right, &left))
+        };
         if bits && let (Value::Bool(_), Value::Bool(_)) = (&left, &right) {
             return known(op, &left, &right);
         }
@@ -115,6 +120,34 @@ impl Run<'_> {
             text.push_str(&part);
         }
         Ok(Value::text(text))
+    }
+}
+
+/// `of`, if it is a `BigInteger`, as what calculating with `other` makes of it: a `long` beside a `long`, a fraction beside one,
+/// else an `int`.
+fn shrunk(of: &Value, other: &Value) -> Value {
+    let big = match of {
+        Value::Object(object) => match &**object {
+            Object::Big(big) => big,
+            _ => return of.clone(),
+        },
+        _ => return of.clone(),
+    };
+    let lowest = big
+        .iter_u64_digits()
+        .next()
+        .unwrap_or_default()
+        .cast_signed();
+    let long = if big.is_negative() {
+        lowest.wrapping_neg()
+    } else {
+        lowest
+    };
+    match other.num() {
+        Some(Num::Double) => Value::Double(big.to_f64().unwrap_or(f64::INFINITY)),
+        Some(Num::Float) => Value::Float(big.to_f32().unwrap_or(f32::INFINITY)),
+        Some(Num::Long) => Value::Long(long),
+        _ => Value::Int(long.as_()),
     }
 }
 

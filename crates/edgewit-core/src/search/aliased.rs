@@ -211,7 +211,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             return;
         }
         // They find the fields behind the aliases.
-        Query::CombinedFields(_) | Query::MoreLikeThis(_) => return,
+        Query::CombinedFields(_) | Query::MoreLikeThis(_) | Query::Script(_) => return,
         Query::QueryString(query) => {
             if query.fields.is_empty()
                 && let Some(fields) = defaults()
@@ -243,7 +243,7 @@ fn rename_function_score(query: &mut FunctionScore, mappings: &Mappings, names: 
                     rename_field(field, mappings);
                 }
             }
-            Rule::One => {}
+            Rule::One | Rule::Script(_) => {}
         }
     }
 }

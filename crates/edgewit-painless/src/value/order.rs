@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use super::{Value, class_of};
+use super::{Object, Value, class_of};
 use crate::fault::{Fault, thrown};
 
 /// `one.compareTo(two)`.
@@ -21,6 +21,14 @@ pub fn compare(one: &Value, two: &Value) -> Result<Ordering, Fault> {
         (Value::Float(one), Value::Float(two)) => doubles(f64::from(*one), f64::from(*two)),
         (Value::Double(one), Value::Double(two)) => doubles(*one, *two),
         (Value::Text(one), Value::Text(two)) => one.encode_utf16().cmp(two.encode_utf16()),
+        (Value::Object(first), Value::Object(second)) => match (&**first, &**second) {
+            (Object::Big(one), Object::Big(two)) => one.cmp(two),
+            (Object::Time(first), Object::Time(second)) => {
+                let apart = crate::time::compare(first, second);
+                apart.ok_or_else(|| not_comparable(one, two))?.cmp(&0)
+            }
+            _ => return Err(not_comparable(one, two)),
+        },
         (Value::Null, _) | (_, Value::Null) => return Err(crate::fault::null()),
         _ => return Err(not_comparable(one, two)),
     })

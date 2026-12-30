@@ -1061,6 +1061,7 @@ dependencies = [
  "libm",
  "maxminddb",
  "md-5",
+ "num-bigint",
  "num-traits",
  "postcard",
  "regex-automata",
@@ -1284,6 +1285,8 @@ name = "edgewit-painless"
 version = "0.0.0"
 dependencies = [
  "fancy-regex",
+ "num-bigint",
+ "num-integer",
  "num-traits",
  "rstest",
 ]

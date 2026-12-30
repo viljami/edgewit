@@ -1,6 +1,7 @@
 //! The functions on a segment.
 
-use tantivy::{DocId, SegmentReader, TantivyError, query::Explanation};
+use edgewit_painless::value::{Value, show};
+use tantivy::{DocId, Score, SegmentReader, TantivyError, query::Explanation};
 
 use super::{
     decay,
@@ -13,8 +14,10 @@ use crate::{
     mapping::FieldType,
     moment::Unit,
     search::{
+        bm25::f32_of,
         column::{Columns, Num, objects::Objects},
         compile::Context,
+        scripted::{OnSegment, Scripted},
         uncreated,
     },
 };
@@ -82,6 +85,8 @@ pub enum Source {
     FieldValue(field_value::OnShard),
     Random(random::OnShard),
     Decay(decay::OnShard),
+    /// The script, and how the request shows it.
+    Script(Scripted, String),
 }
 
 /// A [`Source`] on a segment.
@@ -90,6 +95,7 @@ pub enum Leaf {
     FieldValue(FieldValue, Numbers),
     Random(random::OnShard, random::OnSegment),
     Decay(decay::OnShard, decay::OnSegment),
+    Script(OnSegment, String),
 }
 
 /// Whose values the functions read in a segment.
@@ -134,6 +140,7 @@ impl Source {
     pub fn is_of_values(&self) -> bool {
         match self {
             Self::Random(random) => random.is_of_values(),
+            Self::Script(..) => false,
             _ => true,
         }
     }
@@ -155,6 +162,12 @@ impl Source {
             Self::Decay(decay) => decay
                 .open(values)?
                 .map(|segment| Leaf::Decay(decay.clone(), segment)),
+            Self::Script(script, shown) => match values {
+                Values::Documents(reader) => {
+                    Some(Leaf::Script(script.on_documents(reader), shown.clone()))
+                }
+                Values::Objects(..) => None,
+            },
         })
     }
 
@@ -170,27 +183,44 @@ impl Source {
 }
 
 impl Leaf {
-    /// What the function gives `doc`.
+    /// What the function gives `doc`, which its query gives `score`.
     ///
     /// # Errors
     ///
     /// Those of [`FieldValue::score`], or of reading the index.
-    pub fn score(&self, doc: DocId) -> tantivy::Result<f64> {
+    pub fn score(&self, doc: DocId, score: Score) -> tantivy::Result<f64> {
         Ok(match self {
             Self::One => 1.0,
             Self::FieldValue(value, numbers) => value.score(numbers, doc)?,
             Self::Random(random, segment) => random.score(segment, doc)?,
             Self::Decay(decay, segment) => decay.score(segment, doc),
+            Self::Script(script, _) => {
+                let given = script.run(doc, score.into())?;
+                let given = given.as_double().unwrap_or_default();
+                if given < 0.0 {
+                    let given = show(&Value::Double(given));
+                    let why = format!(
+                        "script score function must not produce negative scores, but got: [{given}]"
+                    );
+                    return Err(IndexError::illegal_argument(why).into());
+                }
+                given
+            }
         })
     }
 
-    /// The function named `name` as `_explain` shows it.
+    /// The function named `name` as `_explain` shows it for `doc`, which its query gives the score of `query`.
     ///
     /// # Errors
     ///
     /// Those of [`Self::score`].
-    pub fn explain(&self, doc: DocId, name: Option<&str>) -> tantivy::Result<Explanation> {
-        let score = self.score(doc)?;
+    pub fn explain(
+        &self,
+        doc: DocId,
+        query: &Explanation,
+        name: Option<&str>,
+    ) -> tantivy::Result<Explanation> {
+        let score = self.score(doc, query.value())?;
         let called = name.map(|name| format!("(_name: {name})"));
         let called = called.unwrap_or_default();
         let argument = name.map(|name| format!(", _name: {name}"));
@@ -203,6 +233,15 @@ impl Leaf {
             Self::FieldValue(value, _) => value.explain(score, &called),
             Self::Random(random, _) => random.explain(score, &argument),
             Self::Decay(decay, segment) => decay.explain(segment, doc, &argument),
+            Self::Script(_, shown) => {
+                let shown =
+                    format!("script score function{called}, computed with script:\"{shown}\"");
+                let mut from = Explanation::new("_score: ", query.value());
+                from.add_detail(query.clone());
+                let mut explained = Explanation::new_with_string(shown, f32_of(score));
+                explained.add_detail(from);
+                explained
+            }
         })
     }
 }

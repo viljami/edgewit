@@ -98,6 +98,8 @@ pub enum Query {
     Related(super::related::Related),
     /// The children of one document.
     ParentId(super::related::ParentId),
+    /// Documents that a script says yes to.
+    Script(Box<super::script_query::ScriptQuery>),
     ScriptScore(Box<super::script_score::ScriptScore>),
     /// The queries of learning to rank.
     Ltr(Box<super::ltr::Ltr>),
@@ -221,6 +223,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "has_child" => super::related::has_child(body),
         "has_parent" => super::related::has_parent(body),
         "parent_id" => super::related::parent_id(body),
+        super::script_query::NAME => super::script_query::parse(body),
         "script_score" => super::script_score::parse(body),
         name if super::ltr::NAMES.contains(&name) => super::ltr::parse(name, body),
         "percolate" => super::percolate::parse(body),

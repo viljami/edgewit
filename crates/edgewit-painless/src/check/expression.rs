@@ -39,7 +39,10 @@ impl Checker<'_> {
         let (does, from) = match &of.kind {
             Kind::Symbol(name) => return self.symbol(name, at, &want),
             Kind::Field { .. } => return self.field(of, &want),
-            Kind::Item { of: list, index } => self.item(list, index, at, &want)?,
+            Kind::Item { of: list, index } => {
+                let (code, of) = self.item(list, index, at, &want)?;
+                return Ok(Found::Value(code, of));
+            }
             Kind::Call { .. } => self.call(of, &want)?,
             Kind::Own { name, given } => self.own_call(name, given, at)?,
             Kind::New { class, given } => self.made(class, given, at)?,

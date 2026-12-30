@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     error::{ErrorKind, IndexError},
-    search::{bm25::f32_of, boolean::align, compile::Compiled, describe::java_float},
+    search::{bm25::f32_of, boolean::lazy::is_at, compile::Compiled, describe::java_float},
     stop::{self, Pace},
 };
 
@@ -111,15 +111,15 @@ struct Function {
 impl Function {
     fn takes(&mut self, doc: DocId) -> bool {
         let filter = self.filter.as_mut();
-        filter.is_none_or(|filter| align(filter.as_mut(), doc) == doc)
+        filter.is_none_or(|filter| is_at(filter.as_mut(), doc))
     }
 
     fn weight(&self) -> f64 {
         f64::from(self.weight.unwrap_or(1.0))
     }
 
-    fn score(&self, doc: DocId) -> tantivy::Result<f64> {
-        Ok(self.leaf.score(doc)? * self.weight())
+    fn score(&self, doc: DocId, score: Score) -> tantivy::Result<f64> {
+        Ok(self.leaf.score(doc, score)? * self.weight())
     }
 }
 
@@ -224,18 +224,20 @@ impl Rescoring {
         if self.functions.is_empty() {
             return Ok(score);
         }
-        self.modes.join(score, taken(&mut self.functions, doc), doc)
+        let taken = taken(&mut self.functions, doc, score);
+        self.modes.join(score, taken, doc)
     }
 }
 
-/// What those of `functions` that take `doc` give it, each with its weight.
+/// What those of `functions` that take `doc`, which has `score` without them, give it, each with its weight.
 fn taken(
     functions: &mut [Function],
     doc: DocId,
+    score: Score,
 ) -> impl Iterator<Item = tantivy::Result<(f64, f64)>> {
     let functions = functions.iter_mut();
     let taken = functions.filter_map(move |function| function.takes(doc).then_some(function));
-    taken.map(move |function| Ok((function.score(doc)?, function.weight())))
+    taken.map(move |function| Ok((function.score(doc, score)?, function.weight())))
 }
 
 impl Modes {
@@ -344,6 +346,9 @@ impl ScoreMode {
 impl BoostMode {
     /// The score of a document from the query's `score` and the functions' `factor`.
     fn join(self, score: Score, factor: f64, max_boost: f32) -> Score {
+        if factor.is_nan() {
+            return Score::NAN;
+        }
         let (score, factor) = (f64::from(score), factor.min(f64::from(max_boost)));
         f32_of(match self {
             Self::Multiply => score * factor,
@@ -388,8 +393,9 @@ impl Weight for RescoredWeight {
             return Ok(query);
         }
         let mut functions = self.functions(reader)?;
-        let factor = f32_of(self.rescored.modes.score.join(taken(&mut functions, doc))?);
-        let factor = self.explain_factor(self.functions(reader)?, doc, factor)?;
+        let taken = taken(&mut functions, doc, query.value());
+        let factor = f32_of(self.rescored.modes.score.join(taken)?);
+        let factor = self.explain_factor(self.functions(reader)?, (doc, &query), factor)?;
         let max_boost = self.rescored.modes.max_boost;
         let mut least = Explanation::new("min of:", factor.value().min(max_boost));
         least.add_detail(factor);
@@ -405,11 +411,11 @@ impl Weight for RescoredWeight {
 }
 
 impl RescoredWeight {
-    /// The functions that take `doc`, which give it `factor`.
+    /// The functions that take `doc`, which give it `factor`, and its score without them.
     fn explain_factor(
         &self,
         functions: Vec<Function>,
-        doc: DocId,
+        (doc, query): (DocId, &Explanation),
         factor: Score,
     ) -> tantivy::Result<Explanation> {
         let mut shown = Vec::new();
@@ -417,7 +423,7 @@ impl RescoredWeight {
             if !function.takes(doc) {
                 continue;
             }
-            let mut explained = function.leaf.explain(doc, given.name.as_deref())?;
+            let mut explained = function.leaf.explain(doc, query, given.name.as_deref())?;
             if let Some(weight) = function.weight {
                 let mut product = Explanation::new("product of:", explained.value() * weight);
                 product.add_detail(explained);

@@ -16,6 +16,7 @@ use super::{
     nested::Nested,
     query::Query,
     request::{Paging, SearchRequest},
+    script_fields,
     term_pattern::{Kind, TermPattern},
     uncreated, unmapped,
 };
@@ -166,6 +167,7 @@ fn check_docvalue_fields(request: &SearchRequest, ctx: &Context<'_>) -> Result<(
     if let Some(highlight) = &request.highlight {
         length::positive(highlight)?;
     }
+    script_fields::check(&request.script_fields, ctx)?;
     let (fields, limit) = (request.docvalue_fields.len(), ctx.limits.docvalue_fields());
     if fields > limit {
         return Err(IndexError::illegal_argument(format!(

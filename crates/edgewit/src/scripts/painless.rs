@@ -2,12 +2,19 @@
 //! scripts may use.
 //! <https://docs.opensearch.org/3.10/api-reference/script-apis/exec-script/>
 
-use axum::{body::Bytes, extract::Query, http::Uri, response::Response};
+use axum::{
+    body::Bytes,
+    extract::{Query, State},
+    http::Uri,
+    response::Response,
+};
 use edgewit_core::{
+    engine::Engine,
     error::IndexError,
-    painless::{self, For, Member, Shown},
+    painless::{self, For, Member, Shown, Trial},
 };
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 use super::Params;
 use crate::{error::OpenSearchError, params, render, search};
@@ -22,10 +29,29 @@ use crate::{error::OpenSearchError, params, render, search};
     path = "/_scripts/painless/_execute",
     responses((status = 200, description = "`result`: what the script gives, as a text.", content_type = "application/json"))
 )]
-pub async fn execute(uri: Uri, Query(query): Params, body: Bytes) -> Result<Response, Response> {
+pub async fn execute(
+    State(engine): State<Arc<Engine>>,
+    uri: Uri,
+    Query(query): Params,
+    body: Bytes,
+) -> Result<Response, Response> {
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;
-    let run = move || painless::execute(&String::from_utf8_lossy(&body));
+    let run = move || match painless::trial(&String::from_utf8_lossy(&body))? {
+        Trial::Alone(script) => painless::alone(&script).map(Value::from),
+        Trial::On {
+            index,
+            script,
+            sample,
+        } => {
+            let name = engine.catalog().single_index(&index)?;
+            let meta = engine
+                .catalog()
+                .get(&name)
+                .ok_or_else(|| IndexError::not_found(&name))?;
+            painless::on_sample(&meta, &script, &sample)
+        }
+    };
     let result = search::searching(run).await?;
     Ok(render::json(&json!({"result": result}), pretty))
 }
@@ -40,8 +66,13 @@ pub async fn execute(uri: Uri, Query(query): Params, body: Bytes) -> Result<Resp
     path = "/_scripts/painless/_execute",
     responses((status = 200, description = "`result`: what the script gives, as a text.", content_type = "application/json"))
 )]
-pub async fn post_execute(uri: Uri, query: Params, body: Bytes) -> Result<Response, Response> {
-    execute(uri, query, body).await
+pub async fn post_execute(
+    engine: State<Arc<Engine>>,
+    uri: Uri,
+    query: Params,
+    body: Bytes,
+) -> Result<Response, Response> {
+    execute(engine, uri, query, body).await
 }
 
 /// Handles `GET /_scripts/painless/_context`: the contexts that scripts run in, or with `context` what one of them may use.
@@ -69,25 +100,37 @@ pub async fn context(uri: Uri, Query(query): Params) -> Result<Response, Respons
         .iter()
         .map(class)
         .collect();
+    let functions = painless::functions(context.library());
+    let (bound, imported): (Vec<_>, Vec<_>) =
+        { functions.iter() }.partition(|function| function.kept.is_some());
+    let bound = bound.into_iter().map(|function| {
+        let mut shown = method(&function.member);
+        shown["read_only"] = json!(function.kept);
+        shown
+    });
+    let imported = imported
+        .into_iter()
+        .map(|function| method(&function.member));
     let shown = json!({
         "name": name,
         "classes": classes,
-        "imported_methods": [],
-        "class_bindings": [],
+        "imported_methods": imported.collect::<Vec<Value>>(),
+        "class_bindings": bound.collect::<Vec<Value>>(),
         "instance_bindings": [],
     });
     Ok(render::json(&shown, pretty))
 }
 
+fn method(member: &Member) -> Value {
+    json!({
+        "declaring": member.of,
+        "name": member.name,
+        "return": member.gives,
+        "parameters": member.takes,
+    })
+}
+
 fn class(class: &Shown) -> Value {
-    let method = |member: &Member| {
-        json!({
-            "declaring": member.of,
-            "name": member.name,
-            "return": member.gives,
-            "parameters": member.takes,
-        })
-    };
     let make = |member: &Member| json!({"declaring": member.of, "parameters": member.takes});
     let constant = |member: &Member| json!({"declaring": member.of, "name": member.name, "type": member.gives});
     let all = |members: &[Member], show: &dyn Fn(&Member) -> Value| -> Vec<Value> {

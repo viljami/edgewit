@@ -117,6 +117,10 @@ const MAP: &[(&str, Native)] = &[
         keep(run, of, after)
     }),
     ("boolean containsKey(def)", |run, of| {
+        if let Object::Lookup(lookup) = object(of, 0)? {
+            let key = crate::value::show(value(of, 1)?);
+            return Ok(is(lookup.has(&key)));
+        }
         Ok(is(run.map_find(&of[0], &of[1])?.is_some()))
     }),
     ("boolean containsValue(def)", |_, of| {
@@ -293,6 +297,7 @@ const MAP: &[(&str, Native)] = &[
 ];
 
 fn view(of: &[Value], view: View) -> Done {
+    map_of(value(of, 0)?)?;
     Ok(Value::object(Object::View(view, value(of, 0)?.clone())))
 }
 

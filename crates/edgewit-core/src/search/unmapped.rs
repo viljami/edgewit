@@ -124,6 +124,7 @@ pub fn parts(query: &Query) -> Vec<&Query> {
 fn own(query: &Query, mappings: &Mappings) -> Option<String> {
     let named: Vec<&str> = match query {
         Query::Nested(_)
+        | Query::Script(_)
         | Query::ScriptScore(_)
         | Query::Ltr(_)
         | Query::AllFields(_)

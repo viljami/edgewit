@@ -76,5 +76,11 @@ pub fn encode(bytes: &[u8]) -> String {
     general_purpose::STANDARD_NO_PAD.encode(bytes)
 }
 
+/// The bytes that [`encode`] wrote.
+#[must_use]
+pub fn of_values(text: &str) -> Option<Vec<u8>> {
+    general_purpose::STANDARD_NO_PAD.decode(text).ok()
+}
+
 #[cfg(test)]
 mod tests;

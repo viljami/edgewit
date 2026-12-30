@@ -15,6 +15,7 @@ pub mod parser;
 pub mod pattern;
 pub mod run;
 mod script;
+pub mod time;
 pub mod types;
 pub mod value;
 pub use script::{Position, Report, Script};

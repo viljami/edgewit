@@ -56,6 +56,7 @@ edgewit-ml = { path = "../edgewit-ml" }
 edgewit-learn = { path = "../edgewit-learn" }
 # The language of scripts (ADR 0486).
 edgewit-painless = { path = "../edgewit-painless" }
+num-bigint = "0.4.8"
 # Features and models of learning to rank (ADR 0347).
 edgewit-ltr = { path = "../edgewit-ltr" }
 # What processors are counted as (ADR 0372).

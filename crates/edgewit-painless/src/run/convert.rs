@@ -4,6 +4,7 @@ use super::dynamic::nothing_on;
 use crate::{
     classes::{self, ClassId},
     fault::{Fault, null, thrown},
+    time::{Time, Zone},
     types::{Cast, Num, Type},
     value::{ListKind, MapKind, Object, Value, View, class_of, letter, wrong_class},
 };
@@ -14,12 +15,15 @@ pub(super) fn runtime_class(of: &Value) -> Option<ClassId> {
         Value::Null => return None,
         Value::Object(object) => match &**object {
             Object::List(ListKind::Fixed | ListKind::Shown | ListKind::Sized, _) => "List",
-            Object::Map(MapKind::Fixed | MapKind::Shown, _) => "Map",
+            Object::Map(MapKind::Fixed | MapKind::Shown, _) | Object::Lookup(_) => "Map",
+            Object::List(ListKind::Field(kind), _) => kind.class(),
             Object::View(View::Values, _) => "Collection",
             Object::Set(MapKind::Fixed | MapKind::Shown, _) | Object::View(..) => "Set",
             Object::Array(..) => "Object",
             Object::Plain(class, _) => return Some(*class),
             Object::Exception(class, ..) => class,
+            Object::Time(Time::Zone(Zone::Named(_))) => "ZoneId",
+            Object::Time(time) if time.class().ends_with("IsoFields.Field") => "TemporalField",
             _ => return classes::named(&class_of(of)),
         },
         _ => return classes::named(&class_of(of)),
@@ -113,10 +117,11 @@ fn from_def(of: Value, to: &Type, is_explicit: bool) -> Result<Value, Fault> {
         "implicitly "
     };
     if of.is_null() {
-        return if to.is_primitive() {
-            Err(nothing_on("value"))
-        } else {
-            Ok(of)
+        return match to {
+            Type::Bool => Err(nothing_on("value")),
+            _ if !to.is_primitive() => Ok(of),
+            _ if is_explicit => Err(nothing_on("value")),
+            _ => Err(null()),
         };
     }
     let num = match to {

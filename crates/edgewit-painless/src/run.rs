@@ -3,7 +3,7 @@
 use crate::{
     check::Checked,
     classes::Done,
-    code::{Code, Do, Does, Step},
+    code::{Code, Constant, Do, Does, Step},
     fault::{Fault, null, plain, thrown},
     map::{Kept, Map},
     types::Type,
@@ -35,7 +35,7 @@ pub struct Limits<'a> {
     /// Says that the script has to stop, such as when its request is cancelled.
     pub stop: &'a dyn Fn() -> Result<(), Fault>,
     /// Does what the methods of one context do, by their names.
-    pub help: fn(&str, &[Value]) -> Done,
+    pub help: &'a dyn Fn(&str, &[Value]) -> Done,
 }
 
 /// A script that runs.
@@ -297,7 +297,12 @@ impl Run<'_> {
 
     pub(crate) fn eval(&mut self, code: &Code, slots: &mut Slots) -> Result<Value, Fault> {
         match &code.does {
-            Does::Constant(constant) => Ok(constant.value()),
+            Does::Constant(constant) => {
+                if matches!(constant, Constant::Of(..)) {
+                    self.place = code.at;
+                }
+                Ok(constant.value())
+            }
             Does::Local(slot) => Ok(slots[*slot].clone()),
             Does::Placed(of) => self.eval(of, slots),
             _ => self.deeper(|run| run.compute(code, slots)),

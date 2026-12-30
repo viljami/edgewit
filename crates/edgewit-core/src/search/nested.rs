@@ -266,6 +266,7 @@ pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError
         let read = objects::Reading {
             query,
             scored,
+            scripted: false,
             shown: None,
         };
         let mut unread = None;

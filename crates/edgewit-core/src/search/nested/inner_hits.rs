@@ -13,6 +13,7 @@ use crate::{
     catalog::IndexMeta,
     error::IndexError,
     json_tree::{Kind, Node},
+    painless::For,
     restrict,
     search::{
         Target, aliased, annotate,
@@ -24,6 +25,8 @@ use crate::{
         query::Query,
         related::Related,
         request::{self, SearchRequest, is_default},
+        script_fields,
+        scripted::{OnSegment, Scripted},
         sort::{Documents, SegmentKeys, SortField, pick, score_value},
     },
     suggest,
@@ -43,19 +46,14 @@ const KEYS: &[&str] = &[
     "sort",
     "_source",
     "stored_fields",
+    "script_fields",
     "highlight",
     "track_scores",
 ];
 /// The key of [`InnerHits::of_bucket`].
 pub const UNLIMITED: &str = "_unlimited";
 /// Keys that OpenSearch takes and Edgewit does not, unless they ask for nothing.
-const UNSUPPORTED: &[&str] = &[
-    "version",
-    "seq_no_primary_term",
-    "explain",
-    "script_fields",
-    "collapse",
-];
+const UNSUPPORTED: &[&str] = &["version", "seq_no_primary_term", "explain", "collapse"];
 
 /// Which of the objects to show, and how.
 #[derive(Debug, Clone, PartialEq)]
@@ -285,6 +283,7 @@ fn of(
         let read = objects::Reading {
             query: nested,
             scored: true,
+            scripted: false,
             shown: Some(&inner.request),
         };
         objects::each(ctx, &read, Some(parents), &mut |ctx, objects| {
@@ -382,9 +381,14 @@ impl Page<'_> {
         let matched = annotate::matched(ctx, &self.request.named, &parents)?;
         let wanted = self.request.highlight.as_ref();
         let marker = wanted.map(|wanted| Marker::of(wanted, &self.nested.query, meta));
+        let scripts = self.request.script_fields.iter().map(|field| {
+            let script = Scripted::on(ctx, &field.script, For::Field)?;
+            Ok(script.on_documents(segment))
+        });
+        let scripts: Vec<OnSegment> = scripts.collect::<Result<_, IndexError>>()?;
         hits.iter()
             .map(|hit| {
-                let mut shown = self.hit(hit, &fields, marker.as_ref())?;
+                let mut shown = self.hit(hit, &fields, &scripts, marker.as_ref())?;
                 let place = parents.binary_search(&hit.address).ok();
                 if let Some(Some(matched)) = place.and_then(|place| matched.get(place)) {
                     shown.insert("matched_queries".to_owned(), matched.clone());
@@ -403,6 +407,7 @@ impl Page<'_> {
         &self,
         hit: &Hit,
         fields: &[SortField],
+        scripts: &[OnSegment],
         marker: Option<&Marker<'_>>,
     ) -> Result<Map<String, Value>, IndexError> {
         let (request, meta) = (self.request, self.meta);
@@ -433,8 +438,9 @@ impl Page<'_> {
             let object = filtered.pointer(&pointer).cloned();
             out.insert("_source".into(), object.unwrap_or_else(|| json!({})));
         }
-        let shown =
+        let mut shown =
             fetch_fields::of_hit((meta, self.objects.path()), ("", whole.as_bytes()), request)?;
+        script_fields::add(&request.script_fields, scripts, hit.address, &mut shown)?;
         if !shown.is_empty() {
             out.insert("fields".into(), shown.into());
         }

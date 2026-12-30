@@ -13,7 +13,10 @@ use crate::{
     fault::{Fault, HOLDS_ITSELF, null, plain, thrown},
     map::Map,
     types::Type,
-    value::{ListKind, MapKind, Object, Value, class_of, compare},
+    value::{
+        ListKind, Lookup, MapKind, Object, Value, class_of, compare, fixed_values, only_looked_up,
+        show,
+    },
 };
 
 /// A number of items as Java counts them.
@@ -44,6 +47,7 @@ pub(crate) fn replaceable(kind: ListKind) -> Result<(), Fault> {
     match kind {
         ListKind::Fixed => Err(fixed()),
         ListKind::Shown => Err(shown()),
+        ListKind::Field(_) => Err(fixed_values()),
         _ => Ok(()),
     }
 }
@@ -122,7 +126,7 @@ impl Run<'_> {
                     return Err(no_setter(of, name));
                 };
                 let index = match &**object {
-                    Object::Map(..) => Value::text(name.as_str()),
+                    Object::Map(..) | Object::Lookup(_) => Value::text(name.as_str()),
                     Object::List(..) => {
                         let index = name.parse().map(Value::Int);
                         index.map_err(|_| {
@@ -139,7 +143,7 @@ impl Run<'_> {
             return Err(not_a_list(of));
         };
         match &**object {
-            Object::Map(..) => self.map_put(of, index, value).map(|_| ()),
+            Object::Map(..) | Object::Lookup(_) => self.map_put(of, index, value).map(|_| ()),
             Object::List(kind, items) => {
                 let len = items.borrow().len();
                 let at = place(&index, len)?;
@@ -202,10 +206,23 @@ impl Run<'_> {
 
     /// The value of `key` in a map or set, if it has the key.
     pub(crate) fn map_find(&mut self, of: &Value, key: &Value) -> Result<Option<Value>, Fault> {
+        if let Value::Object(object) = of
+            && let Object::Lookup(lookup) = &**object
+        {
+            return looked_up(&**lookup, key);
+        }
         let map = map_of(of)?;
         let by = map.borrow().by.clone();
-        map.borrow()
-            .get(key, &mut |one, two| self.order(by.as_ref(), one, two))
+        let found = map
+            .borrow()
+            .get(key, &mut |one, two| self.order(by.as_ref(), one, two))?;
+        if let Some(Value::Object(object)) = &found
+            && let Object::Lookup(lookup) = &**object
+            && let Some(whole) = lookup.whole()
+        {
+            return whole.map(Some);
+        }
+        Ok(found)
     }
 
     /// Keeps `value` under `key`, and gives what was there.
@@ -238,6 +255,19 @@ impl Run<'_> {
     }
 }
 
+/// What `lookup` has under `key`, if it has it.
+fn looked_up(lookup: &dyn Lookup, key: &Value) -> Result<Option<Value>, Fault> {
+    let key = match key {
+        Value::Text(key) => key.clone(),
+        Value::Null => {
+            let why = "Cannot invoke \"Object.toString()\" because \"key\" is null";
+            return Err(thrown("NullPointerException", why));
+        }
+        key => show(key).into(),
+    };
+    lookup.get(&key).map(Some)
+}
+
 fn no_setter(of: &Value, name: &str) -> Fault {
     let class = class_of(of);
     illegal(format!("dynamic setter [{class}, {name}] not found"))
@@ -248,6 +278,7 @@ pub(crate) fn map_of(of: &Value) -> Result<&std::cell::RefCell<Map>, Fault> {
     match of {
         Value::Object(object) => match &**object {
             Object::Map(_, map) | Object::Set(_, map) => Ok(map),
+            Object::Lookup(_) => Err(only_looked_up()),
             _ => Err(null()),
         },
         _ => Err(null()),

@@ -85,7 +85,11 @@ impl At<'_> {
         taken.filter_map(move |(_, place)| {
             let leaf = self.segment.functions.get(*place)?;
             let weight = f64::from(self.plan.functions[*place].1.unwrap_or(1.0));
-            Some(leaf.score(object).map(|score| (score * weight, weight)))
+            // None of them looks at the score of the query.
+            Some(
+                leaf.score(object, 0.0)
+                    .map(|score| (score * weight, weight)),
+            )
         })
     }
 }

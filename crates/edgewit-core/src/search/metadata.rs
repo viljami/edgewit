@@ -32,6 +32,8 @@ pub struct Names<'a> {
     /// The data stream it is an index of.
     stream: Option<&'a str>,
     settings: &'a IndexSettings,
+    /// The index itself, for what its scripts read.
+    pub meta: &'a IndexMeta,
     /// Whether queries are rewritten to be marked in the hits ([`Names::to_mark`]).
     is_to_mark: bool,
 }
@@ -44,6 +46,7 @@ impl<'a> Names<'a> {
             aliases: &meta.aliases,
             stream: meta.data_stream.as_ref().map(|of| of.stream.as_str()),
             settings: &meta.settings,
+            meta,
             is_to_mark: false,
         }
     }

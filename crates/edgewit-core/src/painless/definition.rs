@@ -6,6 +6,7 @@ use edgewit_painless::{Script, value::Value};
 
 use crate::{
     error::{ErrorKind, IndexError},
+    java_hash,
     json_tree::{Field, Kind, Node},
     object_shape::{Read, Shape, at},
     scripts::{CONTENT_TYPE, Scripts},
@@ -19,6 +20,18 @@ const SCRIPT: Shape = Shape {
     required: &[],
     optional: &[],
 };
+
+/// What the names of all that reads the clock or chance have in them.
+const CHANGING: [&str; 8] = [
+    "andom",
+    "imeMillis",
+    "nanoTime",
+    "Date()",
+    "Calendar",
+    "shuffle",
+    "Clock",
+    "now",
+];
 
 /// Where the text of a script is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -204,6 +217,17 @@ impl Definition {
         !matches!(self.text, Text::Inline(_))
     }
 
+    /// Whether the script may give another value for the same document and the same request, so that no answer of it may be
+    /// kept: it is stored under a name, or it reads the clock or chance.
+    #[must_use]
+    pub fn may_change(&self) -> bool {
+        let changes = |source: &String| CHANGING.iter().any(|name| source.contains(name));
+        match &self.text {
+            Text::Inline(source) => changes(source),
+            Text::Stored(_) | Text::Found(..) => true,
+        }
+    }
+
     /// The script as one for a template.
     pub(crate) fn template(&self) -> Template {
         match &self.text {
@@ -263,6 +287,37 @@ impl Definition {
             (lang, _) => format!("script_lang not supported [{lang}]"),
         };
         Err(IndexError::illegal_argument(why))
+    }
+
+    /// The script as OpenSearch's explanations show it.
+    #[must_use]
+    pub(crate) fn shown(&self) -> String {
+        let params = serde_json::from_str(&self.params).unwrap_or_default();
+        let params = java_hash::shown(&params);
+        let named = self.named();
+        if self.is_stored() {
+            return format!(
+                "Script{{type=stored, lang='null', idOrCode='{named}', options=null, params={params}}}"
+            );
+        }
+        let (lang, options) = (&self.lang, self.options.as_deref().unwrap_or("{}"));
+        format!(
+            "Script{{type=inline, lang='{lang}', idOrCode='{named}', options={options}, params={params}}}"
+        )
+    }
+
+    /// The script with the number `value` as its param `name`.
+    #[must_use]
+    pub fn with(&self, name: &str, value: usize) -> Self {
+        let params = self.params.trim_end();
+        let params = params.strip_suffix('}').unwrap_or(params);
+        let is_first = params.trim_end().ends_with('{');
+        let comma = if is_first { "" } else { "," };
+        Self {
+            // The last of several params with one name counts.
+            params: format!("{params}{comma}\"{name}\":{value}}}"),
+            ..self.clone()
+        }
     }
 
     /// What errors call the script: its text, or the id of a stored one.

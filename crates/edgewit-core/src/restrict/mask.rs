@@ -200,7 +200,11 @@ pub fn in_use(mask: &dyn Mask, mappings: Option<&Mappings>, body: &Value) -> Opt
         return Some(format!("a suggestion on {found}"));
     }
     if let Some(found) = scored_in(&|field| mask.masks(field), body) {
-        return Some(format!("a score by {found}"));
+        return Some(if found == SCRIPT {
+            found
+        } else {
+            format!("a score by {found}")
+        });
     }
     for key in ["script_fields", "runtime_mappings"] {
         if body
@@ -284,6 +288,9 @@ fn shown_in(masking: Exposing<'_>, value: &Value) -> Option<String> {
     }
 }
 
+/// Why a script is refused: it may read any field.
+const SCRIPT: &str = "a script";
+
 /// The first masked field a `field` key names in `value`, or a script anywhere in it.
 fn fields_in(is_masked: IsMasked<'_>, value: &Value) -> Option<String> {
     match value {
@@ -293,7 +300,7 @@ fn fields_in(is_masked: IsMasked<'_>, value: &Value) -> Option<String> {
                 ("field", Value::String(field)) if is_masked(field) => {
                     Some(format!("masked field [{field}]"))
                 }
-                ("script", _) => Some("a script".to_owned()),
+                ("script", _) => Some(SCRIPT.to_owned()),
                 _ => fields_in(is_masked, inner),
             }),
         Value::Array(items) => items.iter().find_map(|item| fields_in(is_masked, item)),
@@ -301,7 +308,7 @@ fn fields_in(is_masked: IsMasked<'_>, value: &Value) -> Option<String> {
     }
 }
 
-/// The first masked field a function of a `function_score` anywhere in `value` reads.
+/// The first masked field a function of a `function_score` anywhere in `value` reads, or a script, which may read any.
 fn scored_in(is_masked: IsMasked<'_>, value: &Value) -> Option<String> {
     match value {
         Value::Object(map) => map
@@ -309,10 +316,20 @@ fn scored_in(is_masked: IsMasked<'_>, value: &Value) -> Option<String> {
             .find_map(|(key, inner)| match (key.as_str(), inner) {
                 ("field_value_factor" | "random_score", _) => fields_in(is_masked, inner),
                 ("gauss" | "exp" | "linear", Value::Object(_)) => sorted_in(is_masked, inner),
+                ("script" | "script_score", _) if runs_script(inner) => Some(SCRIPT.to_owned()),
+                ("minimum_should_match_script", _) => Some(SCRIPT.to_owned()),
                 _ => scored_in(is_masked, inner),
             }),
         Value::Array(items) => items.iter().find_map(|item| scored_in(is_masked, item)),
         _ => None,
+    }
+}
+
+/// Whether what a query has as `script` or `script_score` runs a script that reads fields: the `knn` ones read a vector.
+fn runs_script(query: &Value) -> bool {
+    match query.get("script") {
+        Some(script) => script.get("lang").is_none_or(|lang| lang != "knn"),
+        None => false,
     }
 }
 
@@ -324,7 +341,7 @@ fn sorted_in(is_masked: IsMasked<'_>, sort: &Value) -> Option<String> {
         Value::Array(items) => items.iter().find_map(|item| sorted_in(is_masked, item)),
         Value::Object(map) => map.keys().find_map(|field| {
             match field.as_str() {
-                "_script" => Some("a script".to_owned()),
+                "_script" => Some(SCRIPT.to_owned()),
                 // The distances tell where a masked place is.
                 "_geo_distance" | "_geoDistance" => {
                     let places = map[field].as_object()?;

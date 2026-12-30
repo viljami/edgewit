@@ -16,7 +16,6 @@ use tantivy::DocAddress;
 use super::{
     Plan, SearchResult, Target, annotate,
     collect::{Hit, best},
-    highlight::Markers,
     hybrid::{
         fused::{Found, fuse, higher},
         gathered::Legs,
@@ -24,7 +23,8 @@ use super::{
     nested::inner_hits,
     now,
     profile::{self, Profile},
-    render_hit, repeated,
+    render_hit::{Showing, render_hit},
+    repeated,
     request::SearchRequest,
     sort::{Key, SortField, score_value},
     sort_specs,
@@ -212,7 +212,7 @@ fn placed(
     let scoring = !field_sorted || request.track_scores;
     let engine_aggs = request.aggs.as_deref().map(aggs::top_hits::strip);
     let searchers = statistics::searchers(targets, request);
-    let mut markers = Markers::of(request);
+    let mut showing = Showing::of(request);
     let mut times = Times::new(targets, request);
     let mut partials = Vec::with_capacity(targets.len());
     for (target, (meta, shard)) in targets.iter().enumerate() {
@@ -247,7 +247,7 @@ fn placed(
         }
         let mut shown = hits
             .iter()
-            .map(|hit| render_hit(targets, request, &fields, hit, field_sorted, &mut markers))
+            .map(|hit| render_hit(targets, request, &fields, hit, field_sorted, &mut showing))
             .collect::<Result<Vec<_>, IndexError>>()?;
         inner_hits::add(targets, request, &hits, now, &mut shown)?;
         annotate::add(targets, request, &hits, now, &mut shown)?;

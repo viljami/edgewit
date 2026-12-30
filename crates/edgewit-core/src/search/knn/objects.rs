@@ -120,6 +120,7 @@ fn with_objects(
     let read = Reading {
         query: &among,
         scored: false,
+        scripted: false,
         shown: None,
     };
     let shown = ctx.role.map(|role| shown(ctx, role, &among)).transpose()?;

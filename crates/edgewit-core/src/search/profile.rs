@@ -14,12 +14,11 @@ use super::{
     collect::best,
     compile::Context,
     filtered,
-    highlight::Markers,
     nested::inner_hits,
     now,
     one_shard::{Plan, collect_target},
     query::Query,
-    render_hit,
+    render_hit::{Showing, render_hit},
     request::{SearchRequest, flag},
     sort::SortField,
     sort_specs,
@@ -150,10 +149,10 @@ impl Parts<'_> {
         hits.drain(..size(request.from).min(hits.len()));
         let fetching = Clocks::<1>::default();
         let started = Instant::now();
-        let mut markers = Markers::of(request);
+        let mut showing = Showing::of(request);
         let mut shown = hits
             .iter()
-            .map(|hit| render_hit(targets, request, &fields, hit, by_field, &mut markers))
+            .map(|hit| render_hit(targets, request, &fields, hit, by_field, &mut showing))
             .collect::<Result<Vec<_>, _>>()?;
         inner_hits::add(targets, request, &hits, self.now, &mut shown)?;
         annotate::add(targets, request, &hits, self.now, &mut shown)?;
@@ -187,13 +186,19 @@ impl Parts<'_> {
             profile: Some(&clauses),
             ..plain
         };
-        self.matches(&query, &timed)
+        let fields = SortField::resolve(&request.sort, meta)?;
+        self.matches(&query, &timed, fields.iter().any(SortField::needs_score))
             .map_err(|err| IndexError::from(std::io::Error::other(err)))??;
         Ok((clauses.shown(), rewrite))
     }
 
     /// Finds every match of `query` that the search would look at.
-    fn matches(&self, query: &Query, ctx: &Context<'_>) -> tantivy::Result<Result<(), IndexError>> {
+    fn matches(
+        &self,
+        query: &Query,
+        ctx: &Context<'_>,
+        sorts_by_score: bool,
+    ) -> tantivy::Result<Result<(), IndexError>> {
         let (request, narrow) = (self.request, &self.request.narrow);
         let unscored = EnableScoring::disabled_from_searcher(ctx.searcher);
         let filter = narrow.post_filter.as_ref();
@@ -206,8 +211,7 @@ impl Parts<'_> {
             Ok(query) => query,
             Err(err) => return Ok(Err(err)),
         };
-        let by_score = request.sort.is_empty() && request.size > 0
-            || request.sort.iter().any(|spec| spec.field == "_score");
+        let by_score = request.sort.is_empty() && request.size > 0 || sorts_by_score;
         let scoring = by_score || request.track_scores || narrow.min_score.is_some();
         let weight = query.weight(if scoring {
             EnableScoring::enabled_from_searcher(ctx.searcher)

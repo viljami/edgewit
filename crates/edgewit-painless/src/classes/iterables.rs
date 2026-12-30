@@ -144,7 +144,7 @@ const COLLECTION: &[(&str, Native)] = &[
     }),
     ("void clear()", |_, of| {
         match super::given::object(of, 0)? {
-            Object::List(..) => changing_list(&of[0])?.borrow_mut().clear(),
+            Object::List(..) => shrinking_list(&of[0])?.borrow_mut().clear(),
             _ => changing(&under(&of[0]))?.borrow_mut().clear(),
         }
         Ok(nothing())
@@ -334,6 +334,16 @@ pub(super) fn changing_list(of: &Value) -> Result<&std::cell::RefCell<Vec<Value>
         replaceable(*kind)?;
     }
     list_of(of)
+}
+
+/// [`changing_list`] for one that is about to lose items: Java says nothing about why the values of a field cannot.
+pub(super) fn shrinking_list(of: &Value) -> Result<&std::cell::RefCell<Vec<Value>>, Fault> {
+    if let Value::Object(object) = of
+        && let Object::List(ListKind::Field(_), _) = &**object
+    {
+        return Err(fixed());
+    }
+    changing_list(of)
 }
 
 /// The map under a view, or the set itself.

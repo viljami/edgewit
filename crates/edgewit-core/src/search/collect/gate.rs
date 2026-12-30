@@ -14,6 +14,7 @@ use crate::{
     aggs::Aggregating,
     search::{
         bm25::TextQuery,
+        boolean::lazy::is_at,
         compile::Compiled,
         query::{Bool, Query},
     },
@@ -140,12 +141,8 @@ impl Matches<'_> {
             if !alive || self.min_score.is_some_and(|least| score < least) {
                 continue;
             }
-            let is_hit = self.filter.as_mut().is_none_or(|filter| {
-                if filter.doc() < doc {
-                    filter.seek(doc);
-                }
-                filter.doc() == doc
-            });
+            let filter = self.filter.as_mut();
+            let is_hit = filter.is_none_or(|filter| is_at(filter.as_mut(), doc));
             return Some((doc, score, is_hit));
         }
     }

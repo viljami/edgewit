@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::{Checker, cannot_cast, scope::Scope, steps::Around};
 use crate::{
     ast::{Expr, Lambda},
-    classes::{Library, Method},
+    classes::{Library, Method, imported},
     code::{Code, Does, Referred},
     fault::{Fault, compile},
     types::{Type, cast},
@@ -21,6 +21,10 @@ impl Checker<'_> {
     ) -> Result<(Does, Type), Fault> {
         let count = given.len();
         let Some(own) = self.own(name, count, self.functions.len()) else {
+            if let Some(method) = imported(name, count, self.library) {
+                let given = self.arguments(given, &method.takes)?;
+                return Ok((Does::Call(method, given), method.gives.clone()));
+            }
             let why = format!(
                 "Unknown call [{name}] with [[{}]] arguments.",
                 vec!["?"; count].join(", ")

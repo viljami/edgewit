@@ -153,6 +153,16 @@ fn io(err: tantivy::TantivyError) -> IndexError {
 /// A leaf's description as Lucene's query shows it, where Edgewit's own scorer has no details to give: a `bool` of
 /// one `filter` clause is that clause, scoring 0.
 fn shown(query: &Query, mappings: &Mappings, mut tree: Value) -> Value {
+    let inner = match query {
+        Query::FunctionScore(query) => Some(&query.query),
+        Query::ScriptScore(query) if query.is_painless() => Some(&query.query),
+        _ => None,
+    };
+    if let Some(inner) = inner {
+        let inner = executed(&describe(inner, mappings));
+        name_constants(&mut tree, &inner);
+        return tree;
+    }
     let details = tree["details"].as_array();
     // Lucene shows nothing for a `knn`, so what found it is said.
     // And for a query of related documents, the id they share; for a `percolate`, its name.
@@ -175,6 +185,19 @@ fn shown(query: &Query, mappings: &Mappings, mut tree: Value) -> Value {
         _ => executed(&describe(query, mappings)).into(),
     };
     tree
+}
+
+/// What tantivy calls it.
+const CONSTANT: &str = "Const";
+
+/// Calls what gives every document the same score `name`, wherever `tree` shows it.
+fn name_constants(tree: &mut Value, name: &str) {
+    if tree["description"] == CONSTANT {
+        tree["description"] = name.into();
+    }
+    for detail in tree["details"].as_array_mut().into_iter().flatten() {
+        name_constants(detail, name);
+    }
 }
 
 /// The words of a phrase, wherever they stand.

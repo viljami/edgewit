@@ -21,8 +21,16 @@ const LANGUAGES: [(&str, &[&str]); 4] = [
         &[
             "aggregation_selector",
             "bucket_aggregation",
+            "field",
+            "filter",
+            "ingest",
             "moving-function",
+            "number_sort",
             "painless_test",
+            "processor_conditional",
+            "score",
+            "string_sort",
+            "terms_set",
             "trigger",
             "update",
         ],
@@ -94,25 +102,30 @@ fn methods(context: &str) -> Vec<Value> {
         {"type": "java.util.Map", "name": "params"},
         {"type": "double[]", "name": "values"}
     ]);
+    let ctx = json!([{"type": "java.util.Map", "name": "ctx"}]);
     let map = |name| method(name, "java.util.Map", json!([]));
     let mut methods = vec![match context {
-        "aggregation_selector" => method("execute", "boolean", json!([])),
-        "bucket_aggregation" => method("execute", "java.lang.Number", json!([])),
+        "aggregation_selector" | "filter" => method("execute", "boolean", json!([])),
+        "bucket_aggregation" | "terms_set" => method("execute", "java.lang.Number", json!([])),
         "moving-function" => return vec![method("execute", "double", window)],
+        "number_sort" => method("execute", "double", json!([])),
         "score" => method("execute", "double", explanation),
         "trigger" => method("execute", "boolean", trigger),
-        "painless_test" => method("execute", "java.lang.Object", json!([])),
+        "ingest" => method("execute", "void", ctx),
+        "processor_conditional" => method("execute", "boolean", ctx),
+        "field" | "painless_test" => method("execute", "java.lang.Object", json!([])),
         "update" => method("execute", "void", json!([])),
         _ => method("execute", "java.lang.String", json!([])),
     }];
-    if context == "score" {
+    let has_score = ["score", "number_sort", "string_sort"].contains(&context);
+    if has_score || ["field", "filter", "terms_set"].contains(&context) {
         methods.push(map("getDoc"));
     }
     if context == "update" {
         methods.push(map("getCtx"));
     }
     methods.push(map("getParams"));
-    if context == "score" {
+    if has_score {
         methods.push(method("get_score", "double", json!([])));
     }
     methods

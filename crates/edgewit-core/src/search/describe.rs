@@ -139,11 +139,12 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         ),
         // Lucene shows nothing for it.
         Query::Knn(query) => boosted(String::new(), query.boost),
+        Query::Script(query) => query.describe(),
         Query::ScriptScore(query) => boosted(
             format!(
                 "script_score ({}, {})",
                 describe(&query.query, mappings),
-                query.script.source
+                query.script.shown()
             ),
             query.boost,
         ),
@@ -401,7 +402,8 @@ fn covering(mappings: &Mappings, query: &TermsSet) -> String {
     terms.sort_unstable();
     let needed = match &query.needed {
         Needed::Field(field) => format!("long({field})"),
-        Needed::Script(script) => {
+        Needed::Script(script) => format!("script({})", script.shown()),
+        Needed::Expression(script) => {
             let mut script = script.script.clone();
             script.params.remove(NUM_TERMS);
             format!("script({script})")

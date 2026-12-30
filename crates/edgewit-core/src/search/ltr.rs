@@ -28,7 +28,7 @@ pub mod ranked;
 mod statistics;
 pub mod stored;
 pub mod term_stat;
-mod words;
+pub(crate) mod words;
 
 /// The names of the queries.
 pub const NAMES: [&str; 4] = [stored::NAME, inline::NAME, explorer::NAME, term_stat::NAME];

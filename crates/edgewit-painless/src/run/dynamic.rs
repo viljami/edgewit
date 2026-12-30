@@ -121,7 +121,9 @@ impl Run<'_> {
                     self.is_plain = true;
                     return Ok(super::access::count(items.borrow().len()));
                 }
-                Object::Map(..) => return self.map_get(of, &Value::text(name)),
+                Object::Map(..) | Object::Lookup(_) => {
+                    return self.map_get(of, &Value::text(name));
+                }
                 Object::List(..) => {
                     let index: i32 = name
                         .parse()
@@ -142,7 +144,7 @@ impl Run<'_> {
         self.is_plain = false;
         if let Value::Object(object) = of {
             match &**object {
-                Object::Map(..) => return self.map_get(of, index),
+                Object::Map(..) | Object::Lookup(_) => return self.map_get(of, index),
                 Object::List(kind, items) => {
                     let items = items.borrow();
                     let at = place(index, items.len())?;
@@ -193,6 +195,7 @@ pub(crate) fn outside(kind: ListKind, at: i32, len: usize) -> Fault {
             "ArrayIndexOutOfBoundsException",
             format!("Array index out of range: {at}"),
         ),
+        ListKind::Field(kind) => return kind.outside(at, len),
         ListKind::Sized => return outside_array(at, len),
         _ => (
             "IndexOutOfBoundsException",
