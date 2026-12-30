@@ -9,9 +9,9 @@
 
 | [Search pipelines](../../guides/search-pipelines/) | `script`, `hybrid_score_explanation`, `agentic_query_translator`, `agentic_context`, counts in `_nodes/stats` |
 
-| Bucket aggregations | `script` in `diversified_sampler`; `significant_terms`, `significant_text` and samplers under `nested` |
+| Bucket aggregations | `significant_terms`, `significant_text` and samplers under `nested` |
 
-| Metric aggregations | `scripted_metric`; `script` in `weighted_avg`; the `holt` models of `moving_avg` |
+| Metric aggregations | the `holt` models of `moving_avg` |
 
 | Field types | sorting and `docvalue_fields` on ranges such as `date_range`; `derived`, `semantic`, `sparse_vector`, `star_tree` |
 
@@ -23,7 +23,7 @@
 
 | Cluster APIs | The settings `exporter.remote.*` of query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
-| [Scripts](../../guides/scripts/) | Painless in aggregations; pipeline aggregations take a subset. `BigDecimal`, `java.text` and a few classes of `java.time`; vectors in `doc`; the language `expression` |
+| [Scripts](../../guides/scripts/) | `BigDecimal`, `java.text` and a few classes of `java.time`; vectors in `doc`; the language `expression` |
 
 | Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs` |
 
