@@ -327,4 +327,7 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/{index}/_update_by_query", &["post"]),
     ("/{index}/_upgrade", &["get", "post"]),
     ("/{index}/_validate/query", &["get", "post"]),
+    ("/{index}/ingestion/_pause", &["post"]),
+    ("/{index}/ingestion/_resume", &["post"]),
+    ("/{index}/ingestion/_state", &["get"]),
 ];

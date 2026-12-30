@@ -24,6 +24,10 @@ const BAD_NAME: &str = "must not start with '_'";
 const UNKNOWN: &str = "unknown query [nope]";
 const BAD_ALIAS: &str = ": must not start with '_', '-', or '+'";
 
+fn strict_mapping() -> IndexError {
+    IndexError::strict_dynamic_mapping("strict", "x", "_doc")
+}
+
 fn index_error(kind: ErrorKind) -> IndexError {
     let on_shard = IndexError::parsing(UNKNOWN, AT).on_shard("logs");
     match kind {
@@ -36,9 +40,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         ErrorKind::MapperParsingException => IndexError::mapper_parsing("no handler for [nope]"),
         ErrorKind::MapperException => IndexError::of(kind, "analyzer [a] is not allowed"),
         ErrorKind::IoException => IndexError::from(std::io::Error::other("disk full")),
-        ErrorKind::StrictDynamicMappingException => {
-            IndexError::strict_dynamic_mapping("strict", "x", "_doc")
-        }
+        ErrorKind::StrictDynamicMappingException => strict_mapping(),
         ErrorKind::VersionConflictEngineException => IndexError::document_exists("1", 1, "a", "b"),
         ErrorKind::DocumentMissingException => IndexError::document_missing("1", "logs", "uuid"),
         ErrorKind::RoutingMissingException => IndexError::routing_missing("logs", "1"),
@@ -69,6 +71,7 @@ fn index_error(kind: ErrorKind) -> IndexError {
         | ErrorKind::PreferenceBasedSearchNotAllowedException
         | ErrorKind::DecommissioningFailedException
         | ErrorKind::IllegalStateException
+        | ErrorKind::IngestionEngineException
         | ErrorKind::RuntimeException
         | ErrorKind::ResourceNotFoundException
         | ErrorKind::IndexTemplateMissingException
@@ -241,6 +244,7 @@ async fn rendered(error: IndexError) -> (StatusCode, Value) {
     StatusCode::FORBIDDEN
 )]
 #[case::security(ErrorKind::SecurityException, StatusCode::FORBIDDEN)]
+#[case::ingestion_engine(ErrorKind::IngestionEngineException, StatusCode::BAD_REQUEST)]
 #[case::aggregation_execution(
     ErrorKind::AggregationExecutionException,
     StatusCode::INTERNAL_SERVER_ERROR

@@ -48,6 +48,7 @@ mod import;
 mod inactive;
 mod index_blocks;
 mod index_counters;
+mod ingestion;
 mod ip2geo;
 mod ism_actions;
 mod joined;
