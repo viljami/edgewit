@@ -25,6 +25,7 @@ The examples below read five requests:
 
 | Command | What it does |
 |---|---|
+| `source=access GET ms>100` | [Finds the documents with these words and values](#search-for-words) (vNEXT) |
 | `where ms > 100` | Keeps the rows for which the condition is true. The [functions](../ppl-functions/) include SQL's, and the [search of texts](../sql/#search-the-text) are SQL's |
 | `fields a, b*`, `fields - a` | Keeps or drops columns; `*` stands for any part of a name (25.11.0). `table` is the same command (25.11.0) |
 | `rename a as b, x_* as y_*` | Gives columns another name, with `*` many at once (25.11.0) |
@@ -55,6 +56,8 @@ The examples below read five requests:
 | `xyseries day host in ("a", "b") n` | [A column for each value of a field](#make-a-wide-table) (26.1.0) |
 | `timewrap 1d` | [A day beside the day before](#compare-a-day-with-the-one-before) (26.1.0) |
 | `makeresults count=3` | Starts a query with rows of its own, also from CSV or JSON in `data` (26.1.0) |
+| `explain source=access GET` | Shows the search that a query would run, as `_plugins/_ppl/_explain` does (vNEXT) |
+| `rest '/_cluster/health' \| spath input=response path=status` | Starts a query with the health of the cluster, as JSON in `response` (vNEXT) |
 | `describe access` | Starts a query with the fields of an index and their types (26.1.0) |
 | `patterns line` | [What log lines have in common](#find-what-log-lines-have-in-common) (26.1.0) |
 | `ad time_field='t'`, `kmeans centroids=3`, `ml action='train' …` | [Unusual rows, groups of rows, and models](../learn-from-rows/#learn-inside-a-query) (34.1.0) |
@@ -63,6 +66,31 @@ The examples below read five requests:
 | `where host in [source=hosts]` | [Another search in a condition or a value](#ask-another-index-in-a-condition) (28.1.0) |
 | `append`, `union`, `multisearch`, `appendpipe` | [More rows below](#put-rows-below-each-other) (25.11.0) |
 | `appendcol [stats count() as all]` | The columns of another search on the same index, row by row beside these (25.11.0) |
+
+## Search for words
+
+What you write beside `source=` is searched for, before the first `|`:
+
+```
+source=logs error "payment service" status>=500 earliest=-1h
+```
+
+This finds the documents of the last hour that have `error` in some field, `payment service` as a phrase, and a `status` of 500 or more.
+
+| Term | Finds |
+|---|---|
+| `error` | the word in any field |
+| `"payment service"` | the words side by side |
+| `pay*`, `host="web-?"` | words that start so; `?` in quotes is one letter of a `keyword` field |
+| `status=500`, `status!=500`, `ms>=100` | values of one field; `!=` leaves out documents without the field |
+| `level in (error, warn)` | one of several values |
+| `not debug`, `a or b`, `a and b`, `a b` | `not` binds first, then `or`, then `and`; words side by side need all |
+| `earliest=-1d@d latest=now` | `@timestamp` from the start of yesterday until now |
+
+- `a or b and c` is `(a or b) and c`, unlike in `where`. Use brackets when you mix them.
+- Times are `now`, steps such as `-15m`, `-7d` or `+1h`, `@d` for the start of the day, `@w1` for Monday, seconds since 1970, or a date in quotes.
+- Quote what has spaces or brackets, and the words `and`, `or`, `not`, `xor`, `in`, `is` and `null`.
+- Functions, calculations, `like`, `between` and `is null` belong in `| where`.
 
 ## Read fields out of a text
 
@@ -429,13 +457,10 @@ A user needs the right to read every index that the query names. The answer ends
 [`indices.breaker.request.limit`](../sql/#groups): keep the second index of a join the smaller one, and choose its fields with
 `[source=b | fields host, team]`.
 
-## What does not work yet
-
-Search terms after `source=`.
-
 Where answers differ from OpenSearch's is in the decision records on [rows](https://github.com/viljami/edgewit/blob/main/docs/adr/0408-ppl-commands-on-rows.md),
 [charts and lists](https://github.com/viljami/edgewit/blob/main/docs/adr/0414-ppl-charts-and-lists.md),
 [rows and values](https://github.com/viljami/edgewit/blob/main/docs/adr/0416-ppl-commands-that-make-rows-and-values.md),
 [patterns and graphs](https://github.com/viljami/edgewit/blob/main/docs/adr/0417-ppl-patterns-and-graphlookup.md),
-[several searches](https://github.com/viljami/edgewit/blob/main/docs/adr/0409-ppl-commands-that-read-several-searches.md) and
-[searches in brackets](https://github.com/viljami/edgewit/blob/main/docs/adr/0447-ppl-searches-in-brackets.md), and on the [compatibility page](../../reference/compatibility/).
+[several searches](https://github.com/viljami/edgewit/blob/main/docs/adr/0409-ppl-commands-that-read-several-searches.md),
+[searches in brackets](https://github.com/viljami/edgewit/blob/main/docs/adr/0447-ppl-searches-in-brackets.md) and
+[search terms](https://github.com/viljami/edgewit/blob/main/docs/adr/0485-search-terms-in-ppl.md), and on the [compatibility page](../../reference/compatibility/).

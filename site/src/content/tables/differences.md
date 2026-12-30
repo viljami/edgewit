@@ -326,6 +326,10 @@
 
 | SQL and PPL: `match(…) OR` a computed condition | a document that only the computed condition finds has the score 1 | the score 0, last in PPL (25.11.0) |
 
+| PPL: [`earliest=`](../../guides/ppl/#search-for-words) with a time that cannot be read, `source=logs -error` | finds nothing, or leaves the sign out | a 400 (vNEXT) |
+
+| PPL: `source=logs d=-1`, `user@example.com`, `"AND"`, and words on an alias | a 400 or a 500, or finds others | finds the documents (vNEXT) |
+
 | PPL: `head 2 \| where match(…)` | searches first, then takes two rows | a 500: the function cannot be pushed down (25.11.0) |
 
 | PPL: `eventstats … by` | the rows come in the order of a hash table | the rows keep their order (25.11.0) |

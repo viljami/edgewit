@@ -5,17 +5,16 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 755,
+	"served": 756,
 	"areas": [
 		{
 			"area": "core",
 			"total": 99,
-			"served": 95,
+			"served": 96,
 			"missing": [
 				"GET /_scripts/painless/_context",
 				"GET /_scripts/painless/_execute",
-				"POST /_scripts/painless/_execute",
-				"GET /favicon.ico"
+				"POST /_scripts/painless/_execute"
 			]
 		},
 		{

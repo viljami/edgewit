@@ -3,6 +3,8 @@
 
 | `GET /`, `HEAD /` | Cluster info, with the configured `cluster.name` and `node.name` |
 
+| `GET /favicon.ico` | The icon that a browser shows; it needs no password (vNEXT) |
+
 | `GET /_cluster/health` | With `ensure_node_weighed_in`, [whether this node takes searches](../../guides/clustering/#share-searches-between-zones) (33.2.0). Cluster health: `green`; `yellow` while a replica is unassigned; `red` while recovering (a new node without an index too since 28.4.0) or while a primary is unassigned. `wait_for_status` and `wait_for_no_relocating_shards`; `wait_for_nodes`, `wait_for_active_shards` and `wait_for_no_initializing_shards` wait too (27.0.0) |
 
 | `GET`, `PUT /_cluster/settings` | Cluster settings (a common subset, validated and kept); `"search.insights.*": null` removes all that fit (25.13.0) |
