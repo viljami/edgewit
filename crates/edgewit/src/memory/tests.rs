@@ -2,7 +2,7 @@ use std::fs;
 
 use rstest::rstest;
 
-use super::{group_limit, share};
+use super::{group_limit, process_limit, share};
 
 #[rstest]
 #[case::percent("60%", Some(600))]
@@ -45,4 +45,23 @@ fn without_a_group_there_is_no_limit() {
     let root = tempfile::tempdir().expect("a directory");
     assert_eq!(group_limit(root.path(), "0::/\n"), None);
     assert_eq!(group_limit(root.path(), ""), None);
+}
+
+#[rstest]
+#[case::none("unlimited", "unlimited", None)]
+#[case::data("2147483648", "unlimited", Some(1_073_741_824))]
+#[case::the_lower("3000", "2000", Some(1000))]
+fn a_process_may_have_a_limit(
+    #[case] data: &str,
+    #[case] space: &str,
+    #[case] expected: Option<u64>,
+) {
+    let limits = format!(
+        "Limit                     Soft Limit           Hard Limit           Units     \n\
+         Max data size             {data}           unlimited            bytes     \n\
+         Max stack size            1000              unlimited            bytes     \n\
+         Max address space         {space}            unlimited            bytes     \n"
+    );
+    assert_eq!(process_limit(&limits), expected);
+    assert_eq!(process_limit(""), None);
 }

@@ -8,7 +8,7 @@ use super::{context, params};
 use crate::{
     Script,
     run::Limits,
-    value::{Value, weight},
+    value::{Object, Value, weight},
 };
 
 /// The value that `script` gives, and how many bytes its run took.
@@ -25,16 +25,29 @@ fn left(script: &str) -> (Value, usize) {
     (value, taken.get())
 }
 
+/// What an object takes with nothing in it.
+const OBJECT: usize = 16 + size_of::<Object>();
+
 #[rstest]
 #[case::number("1", 24)]
-#[case::text("'abcd'", 24 + 4)]
-#[case::list("[1, 2]", 24 + 64 + 2 * 24)]
-#[case::map("['ab': 1]", 24 + 64 + 2 * 24 + 2)]
-#[case::builder("def b = new StringBuilder(); b.append('abc'); b", 24 + 64 + 3)]
-#[case::the_same_twice("def l = [1]; [l, l]", 24 + 64 + 2 * 24 + 64 + 24)]
+#[case::text("'abcd'", 24 + 16 + 4)]
+#[case::list_with_room_for_four("[1, 2]", 24 + OBJECT + 4 * 24)]
+#[case::map_of_parts("['ab': 1]", 24 + OBJECT + (24 + 16 + 2) + 24 + (4 * 56 - 2 * 24) + 16 * 24 + 4 * 8)]
+#[case::builder("def b = new StringBuilder(); b.append('abc'); b", 24 + OBJECT + 8)]
+#[case::the_same_twice("def l = [1]; [l, l]", 24 + OBJECT + 4 * 24 + OBJECT + 4 * 24)]
 fn a_value_weighs_what_it_holds(#[case] script: &str, #[case] expected: usize) {
     assert_eq!(size_of::<Value>(), 24);
-    assert_eq!(weight(&[left(script).0]), expected);
+    assert_eq!(weight(&[left(script).0]).bytes, expected);
+}
+
+/// A list in the list, and what it is in, are full one by one.
+#[rstest]
+#[case::text("'abcd'", 0)]
+#[case::list("[1, [1, 2, 3, 4, 5], 2]", 8 * 24)]
+#[case::map("['a': 1]", 4 * 56)]
+#[case::builder("def b = new StringBuilder(); b.append('abc'); [b]", 4 * 24)]
+fn the_largest_place_that_can_grow(#[case] script: &str, #[case] expected: usize) {
+    assert_eq!(weight(&[left(script).0]).largest, expected);
 }
 
 #[test]
