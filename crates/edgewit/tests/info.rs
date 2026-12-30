@@ -199,3 +199,14 @@ async fn f3_root_pretty_value_sets_layout(
     );
     assert_eq!(body["version"]["number"], OPENSEARCH_VERSION);
 }
+
+#[rstest]
+#[tokio::test]
+async fn a_browser_gets_an_icon(server: AppServer) {
+    let response = server.get("/favicon.ico").await;
+
+    assert_eq!(response.status_code(), StatusCode::OK);
+    assert_eq!(response.header(CONTENT_TYPE), "image/x-icon");
+    // What a file of icons starts with: a zero, the kind 1, and how many there are.
+    assert!(response.as_bytes().starts_with(&[0, 0, 1, 0, 2, 0]));
+}

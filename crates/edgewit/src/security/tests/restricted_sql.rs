@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{as_user, restricted::people};
+use super::{as_user, restricted::people, teams::Teams};
 
 #[rstest]
 #[case::own("SELECT * FROM people", StatusCode::OK)]
@@ -211,4 +211,36 @@ async fn an_explanation_needs_what_the_statement_needs(
         .await;
 
     assert_eq!(response.status_code(), status, "{}", response.text());
+}
+
+#[rstest]
+#[case::may_see_it(&["cluster:admin/opensearch/ppl", "cluster:monitor/health"], 200)]
+#[case::may_not(&["cluster:admin/opensearch/ppl"], 403)]
+#[tokio::test]
+async fn a_query_reads_the_health_with_the_rights_of_the_caller(
+    #[case] permissions: &[&str],
+    #[case] expected: u16,
+) {
+    let node = Teams::start().await;
+    for (path, body) in [
+        ("rolesmapping/worker", json!({"users": ["ann"]})),
+        (
+            "roles/watcher",
+            json!({ "cluster_permissions": permissions }),
+        ),
+        ("rolesmapping/watcher", json!({"users": ["bob"]})),
+    ] {
+        let write = format!("PUT /_plugins/_security/api/{path}");
+        node.ok("admin", &write, Some(body)).await;
+    }
+
+    let query = json!({"query": "rest '/_cluster/health'"});
+    let (status, answer) = node.call("bob", "POST /_plugins/_ppl", Some(query)).await;
+
+    assert_eq!(status, expected, "{answer}");
+    let api = node.call("bob", "GET /_cluster/health", None).await;
+    assert_eq!(api.0, expected);
+    if let Some(shown) = answer["datarows"][0][0].as_str() {
+        assert_eq!(serde_json::from_str::<Value>(shown).unwrap(), api.1);
+    }
 }

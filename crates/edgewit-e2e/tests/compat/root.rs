@@ -183,3 +183,12 @@ async fn f3_root_pretty_value_sets_layout(#[case] query: &str, #[case] multiline
     );
     assert_eq!(body["version"]["number"], opensearch_version().as_str());
 }
+
+#[tokio::test]
+async fn a_browser_gets_an_icon() {
+    let response = get("/favicon.ico?v=1").await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["content-type"], "image/x-icon");
+    assert!(!response.bytes().await.unwrap().is_empty());
+}

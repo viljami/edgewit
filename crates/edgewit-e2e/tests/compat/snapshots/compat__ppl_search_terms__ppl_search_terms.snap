@@ -1,0 +1,368 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_search_terms.rs
+expression: "answers.join(\"\\n\")"
+---
+source=events error | sort i | fields i
+    bigint [[0],[2]]
+source=events ERROR | sort i | fields i
+    bigint [[0],[2]]
+source=events "payment service" | sort i | fields i
+    bigint [[0],[2]]
+source=events 'payment service' | sort i | fields i
+    bigint [[0],[2]]
+source=events payment service | sort i | fields i
+    bigint [[0],[2]]
+source=events error payment | sort i | fields i
+    bigint [[0],[2]]
+source=events error and payment | sort i | fields i
+    bigint [[0],[2]]
+source=events error AND fine | sort i | fields i
+    bigint []
+source=events error OR fine | sort i | fields i
+    bigint [[0],[1],[2]]
+source=events error or fine and payment | sort i | fields i
+    bigint [[0],[2]]
+source=events fine or error and timeout | sort i | fields i
+    bigint [[2]]
+source=events fine and error or timeout | sort i | fields i
+    bigint []
+source=events NOT error | sort i | fields i
+    bigint [[1],[3],[4],[5]]
+source=events not error payment | sort i | fields i
+    bigint []
+source=events not (error or fine) | sort i | fields i
+    bigint [[3],[4],[5]]
+source=events (error and payment) or fine | sort i | fields i
+    bigint [[0],[1],[2]]
+source=events n=200 | sort i | fields i
+    bigint [[0],[4]]
+source=events n=200 error | sort i | fields i
+    bigint [[0]]
+source=events 200 | sort i | fields i
+    bigint [[0],[4]]
+source=events n=200 or n=404 | sort i | fields i
+    bigint [[0],[1],[4]]
+source=events n!=200 | sort i | fields i
+    bigint [[1],[2],[3]]
+source=events n>200 | sort i | fields i
+    bigint [[1],[2],[3]]
+source=events n>=404 | sort i | fields i
+    bigint [[1],[2],[3]]
+source=events n<404 | sort i | fields i
+    bigint [[0],[4]]
+source=events n<=404 | sort i | fields i
+    bigint [[0],[1],[4]]
+source=events n in (200, 404) | sort i | fields i
+    bigint [[0],[1],[4]]
+source=events n IN (200) | sort i | fields i
+    bigint [[0],[4]]
+source=events d=1.5 | sort i | fields i
+    bigint [[0]]
+source=events d>-0.5 | sort i | fields i
+    bigint [[0],[1],[2],[4]]
+source=events d<0 | sort i | fields i
+    bigint [[3]]
+source=events b=true | sort i | fields i
+    bigint [[0],[2],[5]]
+source=events b=TRUE | sort i | fields i
+    bigint [[0],[2],[5]]
+source=events b=false | sort i | fields i
+    bigint [[1],[4]]
+source=events k=alpha | sort i | fields i
+    bigint [[1]]
+source=events k="alpha beta" | sort i | fields i
+    bigint [[0]]
+source=events k=alpha beta | sort i | fields i
+    bigint []
+source=events k="alpha*" | sort i | fields i
+    bigint [[0],[1]]
+source=events k=alph* | sort i | fields i
+    bigint [[0],[1]]
+source=events k="alpha b*" | sort i | fields i
+    bigint [[0]]
+source=events k in ("alpha beta", "Beta") | sort i | fields i
+    bigint [[0],[2]]
+source=events k in (alph*, Beta) | sort i | fields i
+    bigint [[0],[1],[2]]
+source=events k!=alpha | sort i | fields i
+    bigint [[0],[2],[3],[4],[5]]
+source=events k="a:b" | sort i | fields i
+    bigint [[3]]
+source=events k="al\*pha" | sort i | fields i
+    bigint [[4]]
+source=events k=where | sort i | fields i
+    bigint [[5]]
+source=events msg="payment service" | sort i | fields i
+    bigint [[0],[2]]
+source=events msg="payment serv*" | sort i | fields i
+    bigint []
+source=events msg="pay*" | sort i | fields i
+    bigint [[0],[2]]
+source=events msg=pay* | sort i | fields i
+    bigint [[0],[2]]
+source=events msg=payment | sort i | fields i
+    bigint [[0],[2]]
+source=events msg=payment-service | sort i | fields i
+    bigint [[0],[2]]
+source=events "payment-service" | sort i | fields i
+    bigint [[0],[2]]
+source=events payment-service | sort i | fields i
+    bigint [[0],[2]]
+source=events pay* | sort i | fields i
+    bigint [[0],[2]]
+source=events "user@example.com" | sort i | fields i
+    bigint [[3]]
+source=events ip="10.0.0.1" | sort i | fields i
+    bigint [[0]]
+source=events ip="10.0.0.0/24" | sort i | fields i
+    bigint [[0],[1],[5]]
+source=events ip!="10.0.0.1" | sort i | fields i
+    bigint [[1],[2],[3],[5]]
+source=events o.k=x | sort i | fields i
+    bigint [[0],[5]]
+source=events o.k="x-1" | sort i | fields i
+    bigint [[2]]
+source=events o.t="one two" | sort i | fields i
+    bigint [[0]]
+source=events o.t=two | sort i | fields i
+    bigint [[0],[1]]
+source=events `my field`=v | sort i | fields i
+    bigint [[2]]
+source=events `my field`="v v" | sort i | fields i
+    bigint [[0]]
+source=events mk.keyword="Error Payment" | sort i | fields i
+    bigint [[0]]
+source=events mk="Error Payment" | sort i | fields i
+    bigint [[0]]
+source=events "status=500" | sort i | fields i
+    bigint [[4]]
+source=events "/api/v1/users" | sort i | fields i
+    bigint [[4]]
+source=events "NOT found" | sort i | fields i
+    bigint [[5]]
+source=events found | sort i | fields i
+    bigint [[5]]
+source=events source | sort i | fields i
+    bigint [[5]]
+source=events index | sort i | fields i
+    bigint [[5]]
+source=events where | sort i | fields i
+    bigint [[5]]
+source=events "where" | sort i | fields i
+    bigint [[5]]
+source=events nope=1 | sort i | fields i
+    bigint []
+source=events nope!=1 | sort i | fields i
+    bigint []
+source=events nope=x error | sort i | fields i
+    bigint []
+source=events error | where n=200 | fields i
+    bigint [[0]]
+search source=events error | sort i | fields i
+    bigint [[0],[2]]
+search error source=events | sort i | fields i
+    bigint [[0],[2]]
+error source=events | sort i | fields i
+    bigint [[0],[2]]
+search n=200 source=events error | sort i | fields i
+    bigint [[0]]
+search n=200 or n=404 source=events | sort i | fields i
+    bigint [[0],[1],[4]]
+source=events,events error | sort i | fields i
+    bigint [[0],[2]]
+index=events error | sort i | fields i
+    bigint [[0],[2]]
+source=events earliest="2024-01-03T00:00:00Z" | sort i | fields i
+    bigint [[2],[3],[4],[5]]
+source=events latest="2024-01-03T00:00:00Z" | sort i | fields i
+    bigint [[0],[1]]
+source=events earliest="2024-01-02 00:00:00" latest="2024-01-04 00:00:00" | sort i | fields i
+    bigint [[1],[2]]
+source=events earliest="01/02/2024:00:00:00" latest=now | sort i | fields i
+    bigint [[1],[2],[3],[4],[5]]
+source=events earliest=-1d | sort i | fields i
+    bigint []
+source=events latest=-1d@d | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest="-1mon@mon" | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest=+1h@w1 | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest=now() | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest="-1q@q" | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest=1704240000 | sort i | fields i
+    bigint [[0],[1]]
+source=events earliest=2024 | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest=-7d or error | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events error earliest="2024-01-02 00:00:00" | sort i | fields i
+    bigint [[2]]
+source=events earliest!=1 | sort i | fields i
+    bigint []
+source=events n between 1 and 300 | sort i | fields i
+    bigint []
+source=events k='alpha' or 'fine' | sort i | fields i
+    bigint [[1]]
+source=events "a\"b" | sort i | fields i
+    bigint []
+source=events "back\\slash" | sort i | fields i
+    bigint []
+source=events "error + fine" | sort i | fields i
+    bigint []
+source=events "error && fine" | sort i | fields i
+    bigint []
+source=events "!error" | sort i | fields i
+    bigint [[0],[2]]
+source=events k="~x" | sort i | fields i
+    bigint []
+source=events k="[a TO b]" | sort i | fields i
+    bigint []
+source=events "[1 TO 2]" | sort i | fields i
+    bigint []
+source=events "" | sort i | fields i
+    bigint []
+source=events severityNumber>1 | sort i | fields i
+    bigint []
+source=events severityNumber=1 | sort i | fields i
+    bigint []
+source=events error error | sort i | fields i
+    bigint [[0],[2]]
+source=events error error error | sort i | fields i
+    bigint [[0],[2]]
+source=events 1.0 | sort i | fields i
+    bigint [[1]]
+source=events 1e3 | sort i | fields i
+    bigint []
+source=events -5 | sort i | fields i
+    bigint [[0],[1],[2],[3],[4]]
+source=events n=+200 | sort i | fields i
+    bigint [[0],[4]]
+source=events 0x10 | sort i | fields i
+    bigint []
+source=events 99999999999 | sort i | fields i
+    bigint []
+source=events n=99999999999 | sort i | fields i
+    bigint []
+source=events n="abc" | sort i | fields i
+    bigint []
+source=events n="200" | sort i | fields i
+    bigint [[0],[4]]
+source=events b="true" | sort i | fields i
+    bigint [[0],[2],[5]]
+source=events b="x" | sort i | fields i
+    bigint []
+source=events @timestamp="2024-01-01T10:00:00Z" | sort i | fields i
+    bigint [[0]]
+source=events @timestamp>"2024-01-04" | sort i | fields i
+    bigint [[4],[5]]
+source=events @timestamp="2024-01-01" | sort i | fields i
+    bigint [[0]]
+source=events @timestamp<"2024-01-02 10:00:00" | sort i | fields i
+    bigint []
+source=events true | sort i | fields i
+    bigint [[0],[2],[5]]
+source=events false | sort i | fields i
+    bigint [[1],[4]]
+source=events source source=srt | sort i | fields i
+    bigint []
+source=events mk.keyword="Error*" | sort i | fields i
+    bigint [[0]]
+source=events mk.keyword=Error* | sort i | fields i
+    bigint [[0]]
+source=events mk="Err*" | sort i | fields i
+    bigint [[0]]
+source=events mk="Error Pay*" | sort i | fields i
+    bigint []
+source=events error payment | sort i | fields i
+    bigint [[0],[2]]
+source=events error payment | fields i
+    bigint [[0],[2]]
+source=events error | head 1 | fields i
+    bigint [[0]]
+source=events n>1 | fields i, n | head 3
+    bigint,int [[0,200],[1,404],[2,500]]
+source=events error | stats count()
+    bigint [[2]]
+source=events n=200 | stats count() by n
+    bigint,int [[2,200]]
+source=events n=200 | where n=200 | sort i | fields i
+    bigint [[0],[4]]
+source=events | where i<3 | append [source=events error | sort i | fields i] | fields i
+    bigint [[0],[1],[2],[0],[2]]
+source=events error | appendcol [stats count()] | sort i | fields i
+    bigint [[0],[2]]
+source=events | where i in [source=events error | fields i] | sort i | fields i
+    bigint [[0],[2]]
+source=events error | sort i | fields i, _score
+    bigint,float [[0,null],[2,null]]
+source=events o.t="one*" | sort i | fields i
+    bigint [[0]]
+source=events o.t="on* tw*" | sort i | fields i
+    bigint []
+source=events O.K=x | sort i | fields i
+    bigint []
+source=events K=alpha | sort i | fields i
+    bigint []
+source=events n = 200 | sort i | fields i
+    bigint [[0],[4]]
+source=events n =200 | sort i | fields i
+    bigint [[0],[4]]
+source=events n= 200 error | sort i | fields i
+    bigint [[0]]
+source=events i=1 i=2 | sort i | fields i
+    bigint []
+source=events i=1 or i=2 i=2 | sort i | fields i
+    bigint [[2]]
+source=events i in (1,2,3) and not i in (2) | sort i | fields i
+    bigint [[1],[3]]
+source=events not i=1 | sort i | fields i
+    bigint [[0],[2],[3],[4],[5]]
+source=events not not error | sort i | fields i
+    bigint [[0],[2]]
+source=events not (not error) | sort i | fields i
+    bigint [[0],[2]]
+source=events earliest="2024-01-03" | sort i | fields i
+    bigint [[2],[3],[4],[5]]
+source=events earliest="2024-01-03T00:00:00+02:00" | sort i | fields i
+    bigint [[2],[3],[4],[5]]
+source=events earliest="2024-01-03 00:00:00.123" | sort i | fields i
+    bigint [[2],[3],[4],[5]]
+source=events earliest='2024-01-03 00:00:00' and error | sort i | fields i
+    bigint [[2]]
+source=events (earliest='2024-01-03 00:00:00') | sort i | fields i
+    bigint [[2],[3],[4],[5]]
+source=events not latest='2024-01-03 00:00:00' | sort i | fields i
+    bigint [[2],[3],[4],[5]]
+source=events latest=now error | sort i | fields i
+    bigint [[0],[2]]
+source=events latest=NOW | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest=@d | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest=-1D | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest=-1M | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest=-0d | sort i | fields i
+    bigint [[0],[1],[2],[3],[4],[5]]
+source=events latest=1704240000 error | sort i | fields i
+    bigint [[0]]
+source=events Earliest='2024-01-03 00:00:00' | sort i | fields i
+    bigint [[2],[3],[4],[5]]
+source=events earliest="01/03/2024:00:00:00" | sort i | fields i
+    bigint [[2],[3],[4],[5]]
+source=events earliest = -1d | sort i | fields i
+    bigint []
+source=events "error" "payment" | sort i | fields i
+    bigint [[0],[2]]
+source=events "a" or "error" | sort i | fields i
+    bigint [[0],[2]]
+source=events error | fields i | sort i
+    bigint [[0],[2]]
+source=events "日本" | sort i | fields i
+    bigint []
+source=events "wörd" | sort i | fields i
+    bigint []

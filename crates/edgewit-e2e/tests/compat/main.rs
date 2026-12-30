@@ -245,6 +245,7 @@ mod ppl_functions;
 mod ppl_monitors;
 mod ppl_patterns;
 mod ppl_rows;
+mod ppl_search_terms;
 mod ppl_searches;
 mod ppl_subsearches;
 mod ppl_values;

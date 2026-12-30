@@ -18,6 +18,7 @@ fn document(index: &str, id: &str) -> Kind {
 #[case::settings_of_sql(Method::PUT, "/_plugins/_query/settings", Kind::Metadata)]
 #[case::explain_sql(Method::POST, "/_plugins/_sql/_explain", Kind::Local)]
 #[case::save_a_notebook(Method::POST, "/_plugins/_observability/object", Kind::Local)]
+#[case::show_the_icon(Method::GET, "/favicon.ico", Kind::Local)]
 #[case::show_a_model(Method::GET, "/_plugins/_ml/models/m", Kind::Local)]
 #[case::count_models(Method::GET, "/_plugins/_ml/stats/ml_request_count", Kind::NodesStats)]
 #[case::count_models_of_nodes(Method::GET, "/_plugins/_ml/n1/stats", Kind::NodesStats)]

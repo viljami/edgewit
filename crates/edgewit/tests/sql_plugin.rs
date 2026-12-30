@@ -128,6 +128,53 @@ async fn ppl_is_explained_as_operators() {
 }
 
 #[rstest]
+#[case::plain("explain source=a | where k = 'x'", "source=a | where k = 'x'")]
+#[case::standard("EXPLAIN standard source=a", "source=a")]
+#[case::words("explain source=a error", "source=a error")]
+#[case::missing("explain source=nope", "source=nope")]
+#[tokio::test]
+async fn a_query_can_ask_for_its_explanation(#[case] asked: &str, #[case] explained: &str) {
+    let server = with_index().await;
+    let on = |path: &str, query: &str| {
+        let (server, path, query) = (&server, path.to_owned(), json!({ "query": query }));
+        async move { post(server, &path, &query).await }
+    };
+
+    let answer = on("/_plugins/_ppl", asked).await;
+
+    assert_eq!(answer, on("/_plugins/_ppl/_explain", explained).await);
+    assert_eq!(answer, on("/_plugins/_ppl/_explain", asked).await);
+    assert!(answer.1.get("schema").is_none(), "{answer:?}");
+}
+
+#[tokio::test]
+async fn a_query_cannot_ask_for_opensearchs_planner() {
+    let server = with_index().await;
+
+    let query = json!({"query": "explain cost source=a"});
+    let (status, answer) = post(&server, "/_plugins/_ppl", &query).await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        answer["error"]["details"],
+        json!("The explain mode [cost] is not supported by Edgewit yet")
+    );
+}
+
+#[tokio::test]
+async fn words_beside_the_source_are_a_query_string() {
+    let server = with_index().await;
+
+    let query = json!({"query": "source=a k=x* n>=2 -1"});
+    let answer = post(&server, "/_plugins/_ppl/_explain", &query).await;
+
+    let scan = &answer.1["root"]["children"][0];
+    let search = "OpenSearchQueryRequest(indexName=a, sourceBuilder={\"from\":0,\"query\":{\"query_string\":\
+                  {\"query\":\"(k:x*) AND (n:>=2) AND (-1)\"}},\"size\":10000,\"sort\":[\"_score\"]})";
+    assert_eq!(scan["description"]["request"], json!(search));
+}
+
+#[rstest]
 #[case::yaml("format=yaml", "The format [yaml]")]
 #[case::simple("mode=simple", "The explain mode [simple]")]
 #[case::cost("mode=COST", "The explain mode [cost]")]
