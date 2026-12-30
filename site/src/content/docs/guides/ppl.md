@@ -25,7 +25,7 @@ The examples below read five requests:
 
 | Command | What it does |
 |---|---|
-| `source=access GET ms>100` | [Finds the documents with these words and values](#search-for-words) (vNEXT) |
+| `source=access GET ms>100` | [Finds the documents with these words and values](#search-for-words) (35.0.0) |
 | `where ms > 100` | Keeps the rows for which the condition is true. The [functions](../ppl-functions/) include SQL's, and the [search of texts](../sql/#search-the-text) are SQL's |
 | `fields a, b*`, `fields - a` | Keeps or drops columns; `*` stands for any part of a name (25.11.0). `table` is the same command (25.11.0) |
 | `rename a as b, x_* as y_*` | Gives columns another name, with `*` many at once (25.11.0) |
@@ -56,8 +56,8 @@ The examples below read five requests:
 | `xyseries day host in ("a", "b") n` | [A column for each value of a field](#make-a-wide-table) (26.1.0) |
 | `timewrap 1d` | [A day beside the day before](#compare-a-day-with-the-one-before) (26.1.0) |
 | `makeresults count=3` | Starts a query with rows of its own, also from CSV or JSON in `data` (26.1.0) |
-| `explain source=access GET` | Shows the search that a query would run, as `_plugins/_ppl/_explain` does (vNEXT) |
-| `rest '/_cluster/health' \| spath input=response path=status` | Starts a query with the health of the cluster, as JSON in `response` (vNEXT) |
+| `explain source=access GET` | Shows the search that a query would run, as `_plugins/_ppl/_explain` does (35.0.0) |
+| `rest '/_cluster/health' \| spath input=response path=status` | Starts a query with the health of the cluster, as JSON in `response` (35.0.0) |
 | `describe access` | Starts a query with the fields of an index and their types (26.1.0) |
 | `patterns line` | [What log lines have in common](#find-what-log-lines-have-in-common) (26.1.0) |
 | `ad time_field='t'`, `kmeans centroids=3`, `ml action='train' …` | [Unusual rows, groups of rows, and models](../learn-from-rows/#learn-inside-a-query) (34.1.0) |

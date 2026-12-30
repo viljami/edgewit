@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 35.0.0
 ---
 
 [Search for words in PPL](../../guides/ppl/#search-for-words): `source=logs error status>=500 earliest=-1h`. **Breaking:** a condition with a
