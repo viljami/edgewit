@@ -1,5 +1,9 @@
 //! Reading the fields of a request's objects, with the plugin's words for what is wrong.
 
+use edgewit_core::{
+    error::IndexError,
+    painless::{self, Definition},
+};
 use serde_json::{Map, Value};
 
 use crate::Refusal;
@@ -73,26 +77,37 @@ pub fn flag(fields: &Fields, name: &str) -> Result<Option<bool>, Refusal> {
     }
 }
 
-/// The script `name`: `{"source": …, "lang": …}` in the language `lang`.
+/// The script `name`: its text, or `{"source": …, "lang": …, "params": …}`, or the id of a stored one. It is in `lang` unless
+/// it says otherwise.
 ///
 /// # Errors
 ///
-/// It is something else, in another language, or has parameters.
-pub fn script(fields: &Fields, name: &str, lang: &str) -> Result<Option<String>, Refusal> {
+/// It is something else.
+pub fn script(fields: &Fields, name: &str, lang: &str) -> Result<Option<Definition>, Refusal> {
     let Some(value) = fields.get(name).filter(|value| !value.is_null()) else {
         return Ok(None);
     };
-    let script = object(value, name)?;
-    let params = script.get("params").and_then(Value::as_object);
-    if params.is_some_and(|params| !params.is_empty()) {
-        return Err(Refusal::bad(
-            "[params] of a script is not supported by Edgewit",
-        ));
-    }
-    if text(script, "lang")?.is_some_and(|written| written != lang) {
-        return Err(Refusal::bad(format!(
+    let refused = |why: IndexError| Refusal::bad(why.reason);
+    let node = painless::node(&value.to_string()).map_err(refused)?;
+    let script = painless::read_as(&node, lang).map_err(|stopped| refused(*stopped.error))?;
+    Ok(Some(script))
+}
+
+/// The script `name` where the plugin takes only one in the language `lang` that is written out.
+///
+/// # Errors
+///
+/// It is something else.
+pub fn script_in(fields: &Fields, name: &str, lang: &str) -> Result<Option<Definition>, Refusal> {
+    match fields.get(name) {
+        None | Some(Value::Null) => return Ok(None),
+        Some(value) => object(value, name)?,
+    };
+    let script = script(fields, name, lang)?;
+    match &script {
+        Some(script) if script.is_stored() || script.lang != lang => Err(Refusal::bad(format!(
             "Invalid script language. Allowed languages are [{lang}]"
-        )));
+        ))),
+        _ => Ok(script),
     }
-    needed(script, "source").map(Some)
 }

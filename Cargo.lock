@@ -1042,6 +1042,7 @@ dependencies = [
  "base64 0.22.1",
  "crc32fast",
  "earcut",
+ "edgewit-expression",
  "edgewit-hunspell",
  "edgewit-learn",
  "edgewit-ltr",
@@ -1137,6 +1138,14 @@ dependencies = [
  "unicode-normalization",
  "unicode-segmentation",
  "zip",
+]
+
+[[package]]
+name = "edgewit-expression"
+version = "0.0.0"
+dependencies = [
+ "num-traits",
+ "rstest",
 ]
 
 [[package]]

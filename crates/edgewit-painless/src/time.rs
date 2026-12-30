@@ -209,7 +209,8 @@ impl Seconds {
         i128::from(self.seconds) * i128::from(SECOND) + i128::from(self.nanos)
     }
 
-    pub(crate) fn of_millis(millis: i64) -> Self {
+    #[must_use]
+    pub fn of_millis(millis: i64) -> Self {
         Self {
             seconds: millis.div_euclid(1000),
             nanos: millis.rem_euclid(1000) * 1_000_000,

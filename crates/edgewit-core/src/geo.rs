@@ -21,6 +21,7 @@ use bounds::Bounds;
 use cell::Grid;
 use distance::Distance;
 use shape::area::Area;
+pub(crate) use sloppy::metres;
 
 /// The Earth's mean radius in metres, as OpenSearch's `GeoUtils.EARTH_MEAN_RADIUS`.
 pub(crate) const EARTH_RADIUS: f64 = 6_371_008.771_4;

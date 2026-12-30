@@ -34,6 +34,8 @@ pub(super) struct Live {
     params: OnceCell<Value>,
     doc: Value,
     explanation: Value,
+    /// What a formula gave for the first value of a field in a document.
+    pub(super) first: Cell<Option<(DocId, f64)>>,
     /// What the script said of the score.
     pub(super) explained: RefCell<Option<String>>,
 }
@@ -84,6 +86,7 @@ impl Live {
             doc: lookup(Doc(Rc::clone(&segment))),
             segment,
             params: OnceCell::new(),
+            first: Cell::default(),
             explanation: explanation(),
             explained: RefCell::default(),
         }
@@ -177,10 +180,15 @@ fn lookup(of: impl Lookup + 'static) -> Value {
 impl Segment {
     /// The field `name` in this segment.
     pub(super) fn field(&self, name: &str) -> Result<Rc<Field>, Fault> {
+        self.opened(name).map_err(fault_of)
+    }
+
+    /// [`Self::field`] with the error as the index gives it.
+    pub(super) fn opened(&self, name: &str) -> Result<Rc<Field>, IndexError> {
         if let Some(field) = self.fields.borrow().get(name) {
             return Ok(Rc::clone(field));
         }
-        let field = Rc::new(Field::open(self, name).map_err(fault_of)?);
+        let field = Rc::new(Field::open(self, name)?);
         let mut fields = self.fields.borrow_mut();
         fields.insert(name.to_owned(), Rc::clone(&field));
         Ok(field)

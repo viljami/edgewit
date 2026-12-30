@@ -11,7 +11,7 @@ use num_traits::AsPrimitive;
 use super::EARTH_RADIUS;
 
 /// The great-circle distance in metres between two places in degrees: 0 below some centimetres.
-pub(super) fn metres((lat1, lon1): (f64, f64), (lat2, lon2): (f64, f64)) -> f64 {
+pub(crate) fn metres((lat1, lon1): (f64, f64), (lat2, lon2): (f64, f64)) -> f64 {
     let (x1, x2) = (lat1.to_radians(), lat2.to_radians());
     let h1 = 1.0 - cos(x1 - x2);
     let h2 = 1.0 - cos((lon1 - lon2).to_radians());

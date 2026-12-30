@@ -8,9 +8,13 @@ use edgewit_painless::{
     value::{FieldKind, ListKind, Object, Value},
 };
 use num_bigint::BigInt;
+use num_traits::AsPrimitive;
 use tantivy::DocId;
 
-use super::live::{Segment, no_field};
+use super::{
+    live::{Segment, no_field},
+    read::Read,
+};
 use crate::{
     error::IndexError,
     fields::{self, ID, INDEX, Indexed, SEQ_NO},
@@ -129,6 +133,41 @@ impl Field {
         Ok(values)
     }
 
+    /// The numbers of the current document of `segment` in order: a boolean is 0 or 1, and a date its milliseconds since 1970.
+    fn numbers(&self, segment: &Segment) -> Result<Vec<f64>, IndexError> {
+        let doc = segment.doc.get();
+        let mut numbers: Vec<f64> = match &self.from {
+            From::SeqNo => vec![segment.stored()?.seq_no.as_()],
+            From::Columns(columns) if self.kind == FieldKind::Booleans => {
+                let flags = columns.bools(doc);
+                flags.map(|flag| f64::from(u8::from(flag))).collect()
+            }
+            From::Columns(columns) => columns.numbers(doc).map(Num::as_f64).collect(),
+            From::Singles(columns) => {
+                let numbers = columns.numbers(doc);
+                numbers.map(|number| single(number.as_f64())).collect()
+            }
+            From::Dates(columns, unit) => {
+                let counts = columns.numbers(doc).map(Num::as_i64);
+                counts
+                    .map(|count| unit.moment(count).millis.as_())
+                    .collect()
+            }
+            From::Id | From::Index | From::Points(..) | From::Bytes(_) => Vec::new(),
+        };
+        numbers.sort_by(f64::total_cmp);
+        Ok(numbers)
+    }
+
+    /// The first place of the document `doc`.
+    fn place(&self, doc: DocId) -> Option<(f64, f64)> {
+        let From::Points(columns, points) = &self.from else {
+            return None;
+        };
+        let points = points.borrow_mut().of(columns, doc);
+        points.first().map(|point| (point.lat, point.lon))
+    }
+
     /// The error for a document without a value.
     pub(super) fn missing(&self) -> Fault {
         self.kind.outside(0, 0)
@@ -218,6 +257,19 @@ impl Field {
 }
 
 impl Segment {
+    /// What a formula reads of the field `name` of the current document.
+    ///
+    /// # Errors
+    ///
+    /// Those of reading the index.
+    pub(super) fn number(&self, name: &str, read: Read) -> Result<f64, IndexError> {
+        let field = self.opened(name)?;
+        if read.is_of_places() {
+            return Ok(read.of_place(field.place(self.doc.get())));
+        }
+        Ok(read.of(&field.numbers(self)?))
+    }
+
     /// The columns of the field at `path`: without values for the documents that have it only in their `nested` objects.
     fn columns(&self, path: &str) -> Result<Columns, IndexError> {
         let mappings = &self.of.0.mappings;

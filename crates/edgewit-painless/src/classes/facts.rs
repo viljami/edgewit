@@ -27,7 +27,7 @@ pub const SUPPLIER: &str = "$anonymous";
 pub const LOGGING: &str = "com.o19s.es.ltr.feature.store.ExtraLoggingSupplier";
 
 /// The number `at` a place among those that the object was made with.
-fn fact(of: &[Value], at: usize) -> Done {
+pub(super) fn fact(of: &[Value], at: usize) -> Done {
     match object(of, 0)? {
         Object::Facts(_, facts) => facts.get(at).cloned().ok_or_else(null),
         _ => Err(null()),

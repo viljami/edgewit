@@ -12,7 +12,7 @@ use super::{
     by_word::{self, by_word},
     combined_fields,
     compile::Context,
-    covering::{NUM_TERMS, Needed, TermsSet},
+    covering::{Needed, TermsSet},
     fuzzy::Fuzzy,
     match_none::REASON,
     minimum::minimum_should_match,
@@ -403,11 +403,6 @@ fn covering(mappings: &Mappings, query: &TermsSet) -> String {
     let needed = match &query.needed {
         Needed::Field(field) => format!("long({field})"),
         Needed::Script(script) => format!("script({})", script.shown()),
-        Needed::Expression(script) => {
-            let mut script = script.script.clone();
-            script.params.remove(NUM_TERMS);
-            format!("script({script})")
-        }
         Needed::Unsaid => String::new(),
     };
     let terms = terms.join(", ");

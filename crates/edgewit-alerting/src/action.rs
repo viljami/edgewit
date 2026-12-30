@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 
 use crate::{
     Refusal,
-    fields::{Fields, flag, list, needed, object, script, text},
-    template::Template,
+    fields::{Fields, flag, list, needed, object, script_in, text},
+    template::{MUSTACHE, Template},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -61,9 +61,8 @@ impl Action {
     pub fn parse(value: &Value, make_id: &mut dyn FnMut() -> String) -> Result<Self, Refusal> {
         let action = object(value, "action")?;
         let template = |name| -> Result<Option<Template>, Refusal> {
-            script(action, name, "mustache")?
-                .map(|source| Template::parse(&source))
-                .transpose()
+            let script = script_in(action, name, MUSTACHE)?;
+            script.as_ref().map(Template::of).transpose()
         };
         let throttled = flag(action, "throttle_enabled")?.unwrap_or(false);
         let throttle = throttle(action)?;
@@ -89,16 +88,15 @@ impl Action {
 
     #[must_use]
     pub fn render(&self) -> Value {
-        let mustache = |template: &Template| json!({"source": template.source, "lang": "mustache"});
         let mut action = json!({
             "id": self.id,
             "name": self.name,
             "destination_id": self.channel,
-            "message_template": mustache(&self.message),
+            "message_template": self.message.script(),
             "throttle_enabled": self.throttled,
         });
         if let Some(subject) = &self.subject {
-            action["subject_template"] = mustache(subject);
+            action["subject_template"] = subject.script();
         }
         if let Some(minutes) = self.throttle {
             action["throttle"] = json!({"value": minutes, "unit": "MINUTES"});

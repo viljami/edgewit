@@ -56,6 +56,8 @@ edgewit-ml = { path = "../edgewit-ml" }
 edgewit-learn = { path = "../edgewit-learn" }
 # The language of scripts (ADR 0486).
 edgewit-painless = { path = "../edgewit-painless" }
+# Lucene's expressions, the other language of scripts (ADR 0499).
+edgewit-expression = { path = "../edgewit-expression" }
 num-bigint = "0.4.8"
 # Features and models of learning to rank (ADR 0347).
 edgewit-ltr = { path = "../edgewit-ltr" }

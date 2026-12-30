@@ -52,7 +52,7 @@ pub(super) fn field(
         .meta
         .map(|meta| scripted::found(&script.definition, &meta.scripts));
     let definition = definition.unwrap_or_else(|| Ok(script.definition.clone()))?;
-    let ready = definition.ready(gives)?;
+    let ready = definition.made(gives)?;
     nested::check(on, spec)?;
     Ok(SortField {
         spec: spec.clone(),

@@ -85,11 +85,12 @@ mod strings;
 mod text;
 mod times;
 mod tools;
+pub mod watched;
 
 pub use shown::{Function, Member, Shown, functions, shown};
 
 /// Every file's classes.
-static FILES: [&[Listed]; 34] = [
+static FILES: [&[Listed]; 35] = [
     objects::CLASSES,
     strings::CLASSES,
     characters::CLASSES,
@@ -115,6 +116,7 @@ static FILES: [&[Listed]; 34] = [
     documents::CLASSES,
     scores::CLASSES,
     facts::CLASSES,
+    watched::CLASSES,
     times::FILES[0],
     times::FILES[1],
     times::FILES[2],

@@ -128,6 +128,7 @@ impl Computed {
         };
         if self.is_each {
             plan.typed.values_into(&on.columns, doc, values);
+            values.sort_by_key(Val::key);
             for value in &mut *values {
                 let given = self.given(plan, value);
                 *value = self.made(plan, &on.script.value(doc, score, given)?)?;

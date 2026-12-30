@@ -1,6 +1,6 @@
 //! What a monitor looks for in its results, how bad that is, and what to do about it.
 
-use edgewit_core::aggs::script::Condition;
+use edgewit_core::painless::{Definition, PAINLESS};
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -8,7 +8,7 @@ use crate::{
     action::Action,
     buckets::Selector,
     condition,
-    fields::{Fields, list, needed, object, script, text},
+    fields::{Fields, list, needed, object, script_in, text},
     ppl,
 };
 
@@ -24,20 +24,17 @@ pub struct Trigger {
 #[derive(Debug, Clone, PartialEq)]
 pub enum When {
     /// A script over the whole result: one alert.
-    Results {
-        source: String,
-        condition: Condition,
-    },
+    Results(Definition),
     /// A script over each bucket: an alert for each that it picks.
-    Buckets(Selector),
+    Buckets(Box<Selector>),
     /// Which queries a new document has to match: an alert for each that does.
     Documents {
-        source: String,
+        script: Definition,
         condition: condition::Condition,
     },
     /// Which monitors of a workflow have to find something: one alert.
     Monitors {
-        source: String,
+        script: Definition,
         condition: condition::Condition,
     },
     /// What a PPL query has to find: one alert.
@@ -83,31 +80,30 @@ impl Trigger {
             .ok_or_else(|| Refusal::bad("[condition] is missing"))?;
         let condition = object(condition, "condition")?;
         let when = if kind == BUCKET {
-            When::Buckets(Selector::parse(condition, &name)?)
+            let named = text(fields, "id")?.unwrap_or_else(|| name.clone());
+            When::Buckets(Box::new(Selector::parse(condition, &named)?))
         } else {
-            let source = script(condition, "script", "painless")?
+            let script = script_in(condition, "script", PAINLESS)?
                 .ok_or_else(|| Refusal::bad("[script] is missing"))?;
+            let source = script.named();
             let refused = |may: &str| {
                 Refusal::bad(format!(
                     "The condition [{source}] of the trigger [{name}] is not supported by Edgewit: it may {may}"
                 ))
             };
             if kind == DOCUMENT {
-                let condition = condition::Condition::of_queries(&source);
+                let condition = condition::Condition::of_queries(source);
                 let may = "ask for query[id=…], query[name=…] and query[tag=…], with && || ! and parentheses, or be \
                            [return true]";
                 let condition = condition.ok_or_else(|| refused(may))?;
-                When::Documents { source, condition }
+                When::Documents { script, condition }
             } else if kind == CHAINED {
                 let may = "ask for monitor[id=…], with && || ! and parentheses";
-                let condition = condition::Condition::of_monitors(&source);
+                let condition = condition::Condition::of_monitors(source);
                 let condition = condition.ok_or_else(|| refused(may))?;
-                When::Monitors { source, condition }
+                When::Monitors { script, condition }
             } else {
-                let may = "use ctx.results and the rest of ctx, numbers, texts, variables, arithmetic, comparisons, \
-                           && || ! ?:, if, return and Math functions";
-                let condition = Condition::parse(&source).ok_or_else(|| refused(may))?;
-                When::Results { source, condition }
+                When::Results(script)
             }
         };
         let severity = text(fields, "severity")?.unwrap_or_else(|| "1".to_owned());
@@ -156,15 +152,15 @@ impl Trigger {
             ("severity".to_owned(), json!(self.severity)),
             ("actions".to_owned(), json!(actions)),
         ]);
-        let script = |source| json!({"script": {"source": source, "lang": "painless"}});
+        let written = |script: &Definition| json!({"script": script.render()});
         let (kind, condition) = match &self.when {
             When::Ppl(condition) => {
                 condition.render(&mut fields);
                 return json!({ppl::TRIGGER: fields});
             }
-            When::Results { source, .. } => (QUERY, script(source)),
-            When::Documents { source, .. } => (DOCUMENT, script(source)),
-            When::Monitors { source, .. } => (CHAINED, script(source)),
+            When::Results(script) => (QUERY, written(script)),
+            When::Documents { script, .. } => (DOCUMENT, written(script)),
+            When::Monitors { script, .. } => (CHAINED, written(script)),
             When::Buckets(selector) => (BUCKET, selector.render()),
         };
         fields.insert("condition".to_owned(), condition);

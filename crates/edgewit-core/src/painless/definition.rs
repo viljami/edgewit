@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use edgewit_painless::{Script, value::Value};
+use serde_json::{Value as Json, json};
 
 use crate::{
     error::{ErrorKind, IndexError},
@@ -126,7 +127,11 @@ pub fn read(node: &Node) -> Read<Definition> {
 }
 
 /// [`read`] with another language for a script that names none.
-pub(crate) fn read_as(node: &Node, lang: &str) -> Read<Definition> {
+///
+/// # Errors
+///
+/// 400 for one that OpenSearch refuses, with the place in the request.
+pub fn read_as(node: &Node, lang: &str) -> Read<Definition> {
     if let Kind::String(source) = &node.kind {
         return Ok(Definition {
             text: Text::Inline(source.clone()),
@@ -313,6 +318,31 @@ impl Definition {
         format!(
             "Script{{type=inline, lang='{lang}', idOrCode='{named}', options={options}, params={params}}}"
         )
+    }
+
+    /// The script as OpenSearch writes it into a definition.
+    #[must_use]
+    pub fn render(&self) -> Json {
+        let params: Json = serde_json::from_str(&self.params).unwrap_or_default();
+        let mut shown = match &self.text {
+            Text::Inline(source) => json!({"source": source, "lang": self.lang}),
+            Text::Stored(id) | Text::Found(id, _) => json!({"id": id}),
+        };
+        let kind = self.options.as_deref().and_then(|options| {
+            let options = options.strip_prefix(&format!("{{{CONTENT_TYPE}="))?;
+            options.strip_suffix('}')
+        });
+        if let Some(kind) = kind {
+            let source = serde_json::from_str(self.named()).ok();
+            if let Some(source) = source.filter(Json::is_object) {
+                shown["source"] = source;
+            }
+            shown["options"] = json!({CONTENT_TYPE: kind});
+        }
+        if params.as_object().is_some_and(|params| !params.is_empty()) {
+            shown["params"] = params;
+        }
+        shown
     }
 
     /// The script with the number `value` as its param `name`.
