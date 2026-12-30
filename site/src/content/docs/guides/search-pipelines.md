@@ -75,7 +75,7 @@ answer to it.
 
 ## Let the pipeline finish the query
 
-A `template` query has places for what the pipeline keeps in `request_context` (since vNEXT). Here the pipeline knows which season the shop sells, and no application has to:
+A `template` query has places for what the pipeline keeps in `request_context` (since 37.2.0). Here the pipeline knows which season the shop sells, and no application has to:
 
 ```sh
 curl -X PUT 'localhost:9200/_search/pipeline/season' -H 'Content-Type: application/json' -d '{
