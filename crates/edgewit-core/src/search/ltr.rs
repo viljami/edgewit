@@ -25,6 +25,7 @@ pub mod explorer;
 pub mod inline;
 pub mod logging;
 pub mod ranked;
+pub mod script;
 mod statistics;
 pub mod stored;
 pub mod term_stat;
@@ -62,11 +63,20 @@ impl Ltr {
         }
     }
 
+    /// Whether scripts score some of its features.
+    #[must_use]
+    pub fn has_scripts(&self) -> bool {
+        matches!(self, Self::Ranked(ranked) if ranked.has_scripts())
+    }
+
     /// The fields it reads, or `None` when it may read any.
     #[must_use]
     pub fn reads(&self) -> Option<Vec<&str>> {
         if let Self::TermStat(query) = self {
             return Some(query.fields());
+        }
+        if self.has_scripts() {
+            return None;
         }
         let fields = self.queries().into_iter().map(candidates::reads);
         Some(fields.collect::<Option<Vec<_>>>()?.concat())

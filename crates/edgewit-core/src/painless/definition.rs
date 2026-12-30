@@ -329,6 +329,15 @@ impl Definition {
         }
     }
 
+    /// The script with `params` in place of its own.
+    #[must_use]
+    pub(crate) fn with_params(self, params: &serde_json::Map<String, serde_json::Value>) -> Self {
+        Self {
+            params: serde_json::to_string(params).unwrap_or_default(),
+            ..self
+        }
+    }
+
     /// What errors call the script: its text, or the id of a stored one.
     #[must_use]
     pub fn named(&self) -> &str {

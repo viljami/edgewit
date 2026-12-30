@@ -57,7 +57,9 @@ impl Asked<'_> {
     pub(crate) fn pipeline(self, engine: &Engine) -> Result<Option<Pipeline>, OpenSearchError> {
         match (self.named, self.own) {
             (Some(_), Some(Value::Object(_))) => Err(both()),
-            (None, Some(inline @ Value::Object(_))) => Ok(Some(Pipeline::parse(AD_HOC, &inline)?)),
+            (None, Some(inline @ Value::Object(_))) => {
+                Ok(Some(engine.search_pipelines().parse(AD_HOC, &inline)?))
+            }
             (named, own) => {
                 let name = named.map(str::to_owned);
                 let name = name.or_else(|| own.as_ref().map(java::to_string));

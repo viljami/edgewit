@@ -5,7 +5,11 @@
 use serde_json::{Map, Value, json};
 use tantivy::DocAddress;
 
-use super::{Ltr, NAMES, ranked, ranked::Ranked, text, unfit, unknown};
+use super::{
+    Ltr, NAMES, ranked,
+    ranked::{Ranked, Seen},
+    text, unfit, unknown,
+};
 use crate::{
     error::IndexError,
     java_hash,
@@ -130,8 +134,8 @@ pub fn of(
         let Some(ranked) = ranked_of(&query) else {
             continue;
         };
-        for (entry, scores) in all.iter_mut().zip(ranked::scores(ctx, ranked, addresses)?) {
-            entry.insert(log.name.clone(), log.show(ranked, &scores));
+        for (entry, seen) in all.iter_mut().zip(ranked::scores(ctx, ranked, addresses)?) {
+            entry.insert(log.name.clone(), log.show(ranked, seen));
         }
     }
     Ok(all)
@@ -189,16 +193,22 @@ impl Log {
     }
 
     /// The scores of the features of a document.
-    fn show(&self, ranked: &Ranked, scores: &[Option<f32>]) -> Value {
+    fn show(&self, ranked: &Ranked, seen: Seen) -> Value {
         let missing = self.missing_as_zero.then_some(0.0);
-        let features = ranked.features.iter().zip(scores);
+        let features = ranked.features.iter().zip(seen.scores);
         let features = features.map(|(feature, score)| {
             let mut shown = json!({"name": feature.name});
             if let Some(score) = score.or(missing) {
-                shown["value"] = crate::search::sort::score_value(score);
+                shown["value"] = if score.is_nan() {
+                    json!("NaN")
+                } else {
+                    crate::search::sort::score_value(score)
+                };
             }
             shown
         });
-        features.collect()
+        let more = seen.more;
+        let more = more.map(|more| json!({"name": "extra_logging", "value": more}));
+        features.chain(more).collect()
     }
 }

@@ -271,17 +271,48 @@ impl OnSegment {
         score: f64,
         is_asked: bool,
     ) -> Result<(Value, Option<String>), IndexError> {
+        // The fields of a hit, and why it has its score, are made once the search has found its hits.
+        let is_after = self.of.0.context == For::Field || is_asked;
+        self.ran(doc, is_after, |live| {
+            live.given(self.of.0.context, score, is_asked)
+        })
+    }
+
+    /// [`Self::run`] with `more` among the params of the script. The time of the search does not count if it `is_after` it.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::run`].
+    pub fn run_among(
+        &self,
+        doc: DocId,
+        more: Vec<(&'static str, Value)>,
+        is_after: bool,
+    ) -> Result<Value, IndexError> {
+        let ran = self.ran(doc, is_after, |live| {
+            let given = live.given(self.of.0.context, 0.0, false);
+            live::put(&given[0], more);
+            given
+        });
+        ran.map(|(value, _)| value)
+    }
+
+    fn ran(
+        &self,
+        doc: DocId,
+        is_after: bool,
+        given: impl FnOnce(&Live) -> Vec<Value>,
+    ) -> Result<(Value, Option<String>), IndexError> {
         if !self.is_shown(doc) {
             return Ok((self.of.0.context.nothing(), None));
         }
         let live = lives::of(self.id, || Live::new(self));
         live.at(doc);
         let on = &*self.of.0;
-        let given = live.given(on.context, score, is_asked);
+        let given = given(&live);
         let help = |name: &str, of: &[Value]| live.help(name, of);
         let value = run_with(&on.script, on.definition.named(), given, &help)?;
-        // The fields of a hit, and why it has its score, are made once the search has found its hits.
-        if on.context != For::Field && !is_asked {
+        if !is_after {
             passed();
         }
         Ok((value, live.explanation()))

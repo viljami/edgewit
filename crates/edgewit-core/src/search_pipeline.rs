@@ -8,7 +8,7 @@ pub mod request;
 pub mod response;
 pub mod store;
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use edgewit_neural_stats::usage::{self, Usage};
 use serde_json::{Map, Value};
@@ -16,6 +16,8 @@ use serde_json::{Map, Value};
 use crate::{
     error::IndexError,
     ingest::{config::Config, java, models::Models},
+    painless::Carried,
+    scripts::Scripts,
     search::hybrid::Fusion,
 };
 
@@ -28,8 +30,8 @@ pub const NONE: &str = "_none";
 /// What the processors of one search leave for those that come after them.
 #[derive(Debug, Default)]
 pub struct State {
-    /// The numbers of hits that searches asked for, by name.
-    sizes: BTreeMap<String, u64>,
+    /// What they keep under a name, such as how many hits the search asked for.
+    kept: BTreeMap<String, Carried>,
     /// The routing values of the shards that are searched, with commas between them: those of the request, or of a
     /// processor. `None` for all shards.
     pub routing: Option<String>,
@@ -91,13 +93,18 @@ pub struct Pipeline {
 }
 
 impl Pipeline {
-    /// Parses `body`, the pipeline `id`: `request_processors`, `response_processors`, `description` and `version`.
+    /// Parses `body`, the pipeline `id`: `request_processors`, `response_processors`, `description` and `version`. Its
+    /// processors find the stored `scripts`.
     ///
     /// # Errors
     ///
     /// OpenSearch's `parse_exception` for a body it refuses, and its `illegal_argument_exception` for a processor that it,
     /// or Edgewit, does not have.
-    pub fn parse(id: &str, body: &Value) -> Result<Self, IndexError> {
+    pub fn parse(
+        id: &str,
+        body: &Value,
+        scripts: Option<&Arc<Scripts>>,
+    ) -> Result<Self, IndexError> {
         let mut map = body.as_object().cloned().unwrap_or_default();
         text("description", map.remove("description"))?;
         if let Some(version) = map.remove("version").filter(|value| !value.is_null()) {
@@ -109,7 +116,9 @@ impl Pipeline {
                 ));
             }
         }
-        let request = processors(&mut map, "request_processors", request::parse)?;
+        let request = processors(&mut map, "request_processors", |config| {
+            request::parse(config, scripts)
+        })?;
         let phases = processors(&mut map, "phase_results_processors", phase::parse)?;
         let response = processors(&mut map, "response_processors", response::parse)?;
         if !map.is_empty() {
@@ -223,7 +232,7 @@ impl<S: ?Sized> Processor<S> {
 fn processors<S: ?Sized>(
     map: &mut Map<String, Value>,
     name: &str,
-    parse: fn(&mut Config) -> Result<Box<S>, IndexError>,
+    parse: impl Fn(&mut Config) -> Result<Box<S>, IndexError>,
 ) -> Result<Vec<Processor<S>>, IndexError> {
     let list = map.remove(name);
     let mut processors = Vec::new();

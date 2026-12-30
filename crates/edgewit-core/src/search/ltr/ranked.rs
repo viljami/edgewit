@@ -5,11 +5,13 @@ use std::{fmt::Write as _, sync::Arc};
 
 use edgewit_ltr::{expression::Expression, ranker::Ranker};
 use num_traits::AsPrimitive;
+use serde_json::Value as Json;
 use tantivy::{
     DocAddress, DocId, DocSet, Score, SegmentReader, TERMINATED,
     query::{AllQuery, EnableScoring, Explanation, Query as TantivyQuery, Scorer, Weight},
 };
 
+use super::script::{Logged, OnShard, Running, Script};
 use crate::{
     error::IndexError,
     search::{
@@ -46,6 +48,7 @@ pub enum Of {
         operands: Vec<Operand>,
         text: String,
     },
+    Script(Box<Script>),
     /// Nothing: the search leaves it out.
     Inactive,
 }
@@ -58,6 +61,13 @@ pub enum Operand {
 }
 
 impl Ranked {
+    /// Whether scripts score some of the features.
+    #[must_use]
+    pub fn has_scripts(&self) -> bool {
+        let mut features = self.features.iter();
+        features.any(|feature| matches!(feature.of, Of::Script(_)))
+    }
+
     pub fn queries(&self) -> impl Iterator<Item = &Query> {
         self.features
             .iter()
@@ -82,6 +92,8 @@ pub(super) fn compile(ctx: &Context<'_>, query: &Ranked) -> Result<Compiled, Ind
 }
 
 fn on(ctx: &Context<'_>, query: &Ranked) -> Result<RankedQuery, IndexError> {
+    let names = query.features.iter().map(|feature| feature.name.as_deref());
+    let names = names.map(|name| name.unwrap_or_default().into()).collect();
     let features = query.features.iter().map(|feature| {
         Ok(Part {
             name: feature.name.clone(),
@@ -96,6 +108,7 @@ fn on(ctx: &Context<'_>, query: &Ranked) -> Result<RankedQuery, IndexError> {
                     operands: operands.clone(),
                     text: text.clone(),
                 })),
+                Of::Script(script) => Source::Script(Arc::new(OnShard::new(ctx, script, &names)?)),
                 Of::Inactive => Source::Inactive,
             },
         })
@@ -116,6 +129,7 @@ struct Part<Q> {
 enum Source<Q> {
     Query(Q),
     Derived(Arc<Derived>),
+    Script(Arc<OnShard>),
     Inactive,
 }
 
@@ -145,6 +159,7 @@ impl<Q> Part<Q> {
             of: match &self.of {
                 Source::Query(query) => Source::Query(make(query)?),
                 Source::Derived(derived) => Source::Derived(Arc::clone(derived)),
+                Source::Script(script) => Source::Script(Arc::clone(script)),
                 Source::Inactive => Source::Inactive,
             },
         })
@@ -213,7 +228,12 @@ impl RankedWeight {
         let features = features
             .map(|part| part.try_map(|weight| weight.scorer(reader, boost)))
             .collect::<tantivy::Result<Vec<_>>>()?;
+        let scripts = self.features.iter().map(|part| match &part.of {
+            Source::Script(script) => script.on_segment(reader).map(Some),
+            _ => Ok(None),
+        });
         Ok(Vectors {
+            scripts: scripts.collect::<tantivy::Result<_>>()?,
             vector: vec![0.0; features.len()],
             features,
             missing: self.ranker.missing(),
@@ -224,6 +244,8 @@ impl RankedWeight {
 /// The scores of the features of one document after another.
 struct Vectors {
     features: Vec<Part<Box<dyn Scorer>>>,
+    /// The scripts among the features, at their places.
+    scripts: Vec<Option<Running>>,
     vector: Vec<Score>,
     /// The score of a feature that does not match.
     missing: Score,
@@ -231,13 +253,22 @@ struct Vectors {
 
 impl Vectors {
     /// Takes the scores for `doc`, which is not before the last one, and gives `take` those of the features that match,
-    /// by their places.
-    fn at(&mut self, doc: DocId, mut take: impl FnMut(usize, Score)) {
+    /// by their places. The scripts write into `log` if there is one.
+    fn at(
+        &mut self,
+        doc: DocId,
+        log: Option<&Logged>,
+        mut take: impl FnMut(usize, Score),
+    ) -> Result<(), IndexError> {
         self.vector.fill(self.missing);
         for (place, part) in self.features.iter_mut().enumerate() {
             let score = match &mut part.of {
                 Source::Inactive => continue,
                 Source::Derived(derived) => derived.score(&self.vector),
+                Source::Script(_) => match &mut self.scripts[place] {
+                    Some(script) => script.score(doc, &self.vector, log)?,
+                    None => continue,
+                },
                 Source::Query(scorer) => {
                     if !is_at(scorer.as_mut(), doc) {
                         continue;
@@ -248,6 +279,7 @@ impl Vectors {
             self.vector[place] = score;
             take(place, score);
         }
+        Ok(())
     }
 }
 
@@ -265,7 +297,7 @@ impl Weight for RankedWeight {
     fn explain(&self, reader: &SegmentReader, doc: DocId) -> tantivy::Result<Explanation> {
         let mut vectors = self.vectors(reader, self.boost)?;
         let mut met = vec![None; self.features.len()];
-        vectors.at(doc, |place, score| met[place] = Some(score));
+        vectors.at(doc, None, |place, score| met[place] = Some(score))?;
         let score = self.ranker.score(&mut vectors.vector);
         let model = format!(" LtrModel: {} using features:", self.ranker.name());
         let mut explained = Explanation::new_with_string(model, score);
@@ -286,6 +318,13 @@ impl Weight for RankedWeight {
                     format!("Evaluation of derived expression: {}", derived.text),
                     score,
                 ),
+                Source::Script(script) => {
+                    let mut from = Explanation::new("_score: ", 0.0);
+                    from.add_detail(Explanation::new("none", 0.0));
+                    let mut of_script = Explanation::new_with_string(script.shown(), score);
+                    of_script.add_detail(from);
+                    of_script
+                }
                 Source::Inactive => continue,
             });
             explained.add_detail(of_feature);
@@ -331,18 +370,29 @@ impl DocSet for RankedScorer {
 
 impl Scorer for RankedScorer {
     fn score(&mut self) -> Score {
-        self.vectors.at(self.doc, |_, _| {});
+        if let Err(error) = self.vectors.at(self.doc, None, |_, _| {}) {
+            stop::fail(error);
+            return 0.0;
+        }
         self.ranker.score(&mut self.vectors.vector)
     }
 }
 
-/// What the features of `query` score in each of the documents at `addresses`, without the boost; `None` for those that do
-/// not match.
+/// What is logged of a document.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Seen {
+    /// What the features score, without the boost; `None` for those that do not match.
+    pub scores: Vec<Option<Score>>,
+    /// What the scripts log.
+    pub more: Option<Json>,
+}
+
+/// What is logged of the features of `query` in each of the documents at `addresses`.
 pub(super) fn scores(
     ctx: &Context<'_>,
     query: &Ranked,
     addresses: &[DocAddress],
-) -> Result<Vec<Vec<Option<Score>>>, IndexError> {
+) -> Result<Vec<Seen>, IndexError> {
     let io = |err: tantivy::TantivyError| IndexError::from(std::io::Error::other(err));
     let size = query.features.len();
     let query = RankedQuery {
@@ -355,17 +405,22 @@ pub(super) fn scores(
     let mut places: Vec<usize> = (0..addresses.len()).collect();
     places.sort_by_key(|place| addresses[*place]);
     let segment = |place: &usize| addresses[*place].segment_ord;
-    let mut scores = vec![vec![None; size]; addresses.len()];
+    let nothing = Seen {
+        scores: vec![None; size],
+        more: None,
+    };
+    let mut seen = vec![nothing; addresses.len()];
     for places in places.chunk_by(|a, b| segment(a) == segment(b)) {
         stop::check()?;
         let reader = ctx.searcher.segment_reader(segment(&places[0]));
         let mut vectors = weight.vectors(reader, 1.0).map_err(io)?;
         for place in places {
-            let own = &mut scores[*place];
-            vectors.at(addresses[*place].doc_id, |feature, score| {
-                own[feature] = Some(score);
-            });
+            let (own, log) = (&mut seen[*place], Logged::new());
+            vectors.at(addresses[*place].doc_id, Some(&log), |feature, score| {
+                own.scores[feature] = Some(score);
+            })?;
+            own.more = log.taken()?;
         }
     }
-    Ok(scores)
+    Ok(seen)
 }

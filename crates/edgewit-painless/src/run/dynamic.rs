@@ -68,6 +68,12 @@ impl Run<'_> {
 
     /// Calls `method`. A text that it makes counts as memory.
     pub(super) fn does(&mut self, method: &Method, given: &[Value]) -> Result<Value, Fault> {
+        if let Some(Value::Object(object)) = given.first()
+            && let Object::Lookup(lookup) = &**object
+            && let Some(done) = lookup.own(method.name)
+        {
+            return done;
+        }
         let result = (method.does)(self, given)?;
         if let Value::Text(text) = &result
             && Arc::strong_count(text) == 1

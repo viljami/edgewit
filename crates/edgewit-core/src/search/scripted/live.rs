@@ -141,19 +141,24 @@ impl Live {
             ("_source", lookup(Source(segment(), RefCell::default()))),
             ("_fields", lookup(StoredFields(segment()))),
         ];
-        if let Value::Object(params) = &params
-            && let Object::Map(_, map) = &**params
-        {
-            for (name, value) in more {
-                // Texts can always be compared.
-                let _ = map.borrow_mut().put(Value::text(name), value, &mut compare);
-            }
-        }
+        put(&params, more);
         params
     }
 
     pub(super) fn explanation(&self) -> Option<String> {
         self.explained.take()
+    }
+}
+
+/// Puts `more` into `params`, a map.
+pub(super) fn put(params: &Value, more: impl IntoIterator<Item = (&'static str, Value)>) {
+    if let Value::Object(params) = params
+        && let Object::Map(_, map) = &**params
+    {
+        for (name, value) in more {
+            // Texts can always be compared.
+            let _ = map.borrow_mut().put(Value::text(name), value, &mut compare);
+        }
     }
 }
 

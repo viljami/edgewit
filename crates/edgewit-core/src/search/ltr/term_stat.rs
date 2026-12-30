@@ -148,17 +148,24 @@ impl Stat {
             text: query.expression.clone(),
             aggregate: aggregate(&query.aggregate)?,
             of_positions: aggregate(&query.of_positions)?,
-            words: words(ctx, query)?,
+            words: words(
+                ctx,
+                (&query.fields, &query.words),
+                query.analyzer.as_deref(),
+            )?,
             expression,
         })
     }
 }
 
-/// The words of `query` in each of its fields, each once.
-fn words(ctx: &Context<'_>, query: &TermStat) -> Result<Vec<Word>, IndexError> {
+/// The words of `texts` in each of the `fields`, each once. Without an analyzer that is `named`, those of the fields count.
+pub(super) fn words(
+    ctx: &Context<'_>,
+    (fields, texts): (&[String], &[String]),
+    named: Option<&str>,
+) -> Result<Vec<Word>, IndexError> {
     let mut words = Vec::new();
-    for path in &query.fields {
-        let named = query.analyzer.as_deref();
+    for path in fields {
         let none = || {
             let why = format!("No analyzer found for [{}]", named.unwrap_or("null"));
             IndexError::illegal_argument(why)
@@ -169,7 +176,7 @@ fn words(ctx: &Context<'_>, query: &TermStat) -> Result<Vec<Word>, IndexError> {
             (None, Some(_)) => None,
             (None, None) => return Err(none()),
         };
-        for text in &query.words {
+        for text in texts {
             let tokens = analyzer.as_ref().map_or_else(
                 || vec![text.clone()],
                 |analyzer| {

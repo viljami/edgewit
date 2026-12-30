@@ -13,10 +13,7 @@ use crate::{
     fault::{Fault, HOLDS_ITSELF, null, plain, thrown},
     map::Map,
     types::Type,
-    value::{
-        ListKind, Lookup, MapKind, Object, Value, class_of, compare, fixed_values, only_looked_up,
-        show,
-    },
+    value::{ListKind, MapKind, Object, Value, class_of, compare, fixed_values, only_looked_up},
 };
 
 /// A number of items as Java counts them.
@@ -209,7 +206,7 @@ impl Run<'_> {
         if let Value::Object(object) = of
             && let Object::Lookup(lookup) = &**object
         {
-            return looked_up(&**lookup, key);
+            return lookup.find(key).map(Some);
         }
         let map = map_of(of)?;
         let by = map.borrow().by.clone();
@@ -232,6 +229,12 @@ impl Run<'_> {
         key: Value,
         value: Value,
     ) -> Result<Option<Value>, Fault> {
+        if let Value::Object(object) = of
+            && let Object::Lookup(lookup) = &**object
+            && let Some(put) = lookup.put(&key, &value)
+        {
+            return put.map(Some);
+        }
         let map = changing(of)?;
         refuse_loop(of, &key)?;
         refuse_loop(of, &value)?;
@@ -253,19 +256,6 @@ impl Run<'_> {
         map.replace(taken);
         result
     }
-}
-
-/// What `lookup` has under `key`, if it has it.
-fn looked_up(lookup: &dyn Lookup, key: &Value) -> Result<Option<Value>, Fault> {
-    let key = match key {
-        Value::Text(key) => key.clone(),
-        Value::Null => {
-            let why = "Cannot invoke \"Object.toString()\" because \"key\" is null";
-            return Err(thrown("NullPointerException", why));
-        }
-        key => show(key).into(),
-    };
-    lookup.get(&key).map(Some)
 }
 
 fn no_setter(of: &Value, name: &str) -> Fault {

@@ -5,6 +5,7 @@ use std::fmt::Debug;
 use crate::{
     classes::Done,
     fault::{Fault, plain, thrown},
+    value::{Value, show},
 };
 
 /// A map whose values are only looked up when a script asks for them, such as `doc`.
@@ -20,6 +21,49 @@ pub trait Lookup: Debug {
     fn get(&self, key: &str) -> Done;
 
     fn has(&self, key: &str) -> bool;
+
+    /// The value of `key`, which may be anything.
+    ///
+    /// # Errors
+    ///
+    /// Whatever is wrong with the key, and what [`Self::get`] says.
+    fn find(&self, key: &Value) -> Done {
+        match key {
+            Value::Text(key) => self.get(key),
+            Value::Null => {
+                let why = "Cannot invoke \"Object.toString()\" because \"key\" is null";
+                Err(thrown("NullPointerException", why))
+            }
+            key => self.get(&show(key)),
+        }
+    }
+
+    /// Whether it has `key`, which may be anything.
+    ///
+    /// # Errors
+    ///
+    /// Whatever is wrong with the key.
+    fn holds(&self, key: &Value) -> Result<bool, Fault> {
+        Ok(self.has(&show(key)))
+    }
+
+    /// Keeps `value` under `key`, and gives what was there; `None` for a map that no script can change.
+    ///
+    /// # Errors
+    ///
+    /// Whatever is wrong with the key or the value.
+    fn put(&self, _key: &Value, _value: &Value) -> Option<Done> {
+        None
+    }
+
+    /// What a `method` that every map has gives here, if it does something else than on other maps.
+    ///
+    /// # Errors
+    ///
+    /// That there is no such method.
+    fn own(&self, _method: &str) -> Option<Done> {
+        None
+    }
 
     /// What a script gets in its place, once it asks for it: `params._source` is a map like any other.
     ///

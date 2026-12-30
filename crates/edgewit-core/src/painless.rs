@@ -103,11 +103,13 @@ pub enum For {
     Token,
     /// Whether an `intervals` query takes a place.
     Interval,
+    /// Changes a search before it runs.
+    Search,
 }
 
 impl For {
     /// Every context that scripts run in.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::BucketSelector,
         Self::Values,
         Self::Combine,
@@ -126,6 +128,7 @@ impl For {
         Self::Condition,
         Self::Score,
         Self::Heuristic,
+        Self::Search,
         Self::Similarity,
         Self::SimilarityWeight,
         Self::StringSort,
@@ -165,6 +168,7 @@ impl For {
             Self::SimilarityWeight => "similarity_weight",
             Self::Token => "analysis",
             Self::Interval => "interval",
+            Self::Search => "search",
         }
     }
 
@@ -194,7 +198,7 @@ impl For {
         let mut variables = vec![map("params")];
         let gives = match self {
             Self::Test | Self::Field | Self::Values | Self::Combine | Self::Reduce => Type::Def,
-            Self::Update | Self::Ingest | Self::Init | Self::Map => Type::Void,
+            Self::Update | Self::Ingest | Self::Init | Self::Map | Self::Search => Type::Void,
             Self::Condition
             | Self::Filter
             | Self::BucketSelector
@@ -212,7 +216,9 @@ impl For {
         match self {
             Self::Test | Self::BucketScript | Self::BucketSelector | Self::Heuristic => {}
             Self::MovingFunction => variables.push(("values", Type::Array(Box::new(double())))),
-            Self::Update | Self::Ingest | Self::Condition => variables.push(map("ctx")),
+            Self::Update | Self::Ingest | Self::Condition | Self::Search => {
+                variables.push(map("ctx"));
+            }
             Self::Init => variables.push(("state", Type::Def)),
             Self::Combine => variables.push(map("state")),
             Self::Reduce => variables.push(("states", Type::class("List"))),

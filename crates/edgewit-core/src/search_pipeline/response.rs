@@ -14,7 +14,7 @@ mod rerank;
 
 use super::{Context, original_size, unknown};
 use crate::{
-    error::{ErrorKind, IndexError},
+    error::{ErrorKind, IndexError, Thrown},
     ingest::{
         config::Config,
         java,
@@ -23,6 +23,7 @@ use crate::{
             text::regex,
         },
     },
+    painless::{Carried, wrong_class},
 };
 
 /// The `target_size` of a `truncate_hits` without one.
@@ -151,10 +152,20 @@ struct Truncate {
 
 impl Step for Truncate {
     fn run(&self, answer: &mut Value, context: &mut Context<'_>) -> Result<(), IndexError> {
-        let Some(size) = self
-            .size
-            .or_else(|| context.state.sizes.get(&self.kept).copied())
-        else {
+        let kept = context.state.kept.get(&self.kept);
+        let kept = kept.filter(|kept| **kept != Carried::Null);
+        let size = match (self.size, kept) {
+            (None, Some(Carried::Int(size))) => Some(u64::try_from(*size).map_err(|_| {
+                let kind = ErrorKind::Thrown(Thrown::of("NegativeArraySizeException"));
+                IndexError::of(kind, size.to_string())
+            })?),
+            (None, Some(other)) => {
+                let value = other.clone().into_value();
+                return Err(wrong_class(&value, "java.lang.Integer"));
+            }
+            (size, _) => size,
+        };
+        let Some(size) = size else {
             return Err(IndexError::of(
                 ErrorKind::IllegalStateException,
                 format!(

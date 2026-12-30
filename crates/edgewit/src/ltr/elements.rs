@@ -224,7 +224,7 @@ pub(super) async fn store(
     pretty: bool,
 ) -> Answer {
     ask.needs_store()?;
-    element.check().map_err(OpenSearchError::from)?;
+    stored::check(element).map_err(OpenSearchError::from)?;
     if let Some(validation) = validation {
         validate(ask, element, validation).await?;
     }
