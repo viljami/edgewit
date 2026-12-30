@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use super::{
-    FieldType, MappingUpdate, Mappings, Properties, SearchedBy, completion::contexts, date,
+    FieldType, MappingUpdate, Mappings, Properties, SearchedBy, completion::contexts, date, derived,
 };
 use crate::{aggs::render::java_double, analysis::registry::Analyzers, error::IndexError};
 
@@ -38,7 +38,9 @@ impl Mappings {
                 current.insert(param.clone(), value.clone());
             }
         }
+        derived::check(&self.derived, &update.properties)?;
         merge_properties(&mut self.properties, &update.properties, "")?;
+        derived::merge(&mut self.derived, &update.derived, &self.properties)?;
         self.check_copies()?;
         self.bind(&self.analyzers.clone())
     }

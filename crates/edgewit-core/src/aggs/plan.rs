@@ -364,7 +364,8 @@ fn field_of<'a>(
         let (path, field) = weight;
         kinds::check_weight(&Typed::of(field, None), path, kind(mappings, path, field))
     };
-    if let (None, Some(_)) = (&agg.source.field, &agg.source.script) {
+    let is_made = agg.source.script.is_some() || agg.source.derived.is_some();
+    if agg.source.field.is_none() && is_made {
         return Ok((None, computed::alone(agg)?));
     }
     // OpenSearch refuses a weight that is no number before it looks at the value, but a point after.

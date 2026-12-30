@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use tantivy::DocId;
 
 use super::{
-    super::{aliased, metadata::Names, query::Query, request::SearchRequest},
+    super::{aliased, derived, metadata::Names, query::Query, request::SearchRequest},
     FieldOptions, Fragmenter, Highlight, Highlighter, Scanner,
     found::Sought,
     length,
@@ -27,12 +27,12 @@ use crate::{
 #[derive(Debug, Clone)]
 pub struct Marker<'a> {
     highlight: &'a Highlight,
-    mappings: &'a Mappings,
+    mappings: Cow<'a, Mappings>,
     matchers: Vec<Matcher>,
     /// What the `highlight_query` of each of the fields looks for, for those with one.
     own: Vec<Option<Vec<Matcher>>>,
     /// The field aliases, and the fields they stand for.
-    aliases: Vec<(String, &'a str)>,
+    aliases: Vec<(String, String)>,
     /// The longest value to split into words, and the index that says so.
     longest: Option<(usize, &'a str)>,
 }
@@ -91,17 +91,21 @@ impl<'a> Marker<'a> {
         query: &Query,
         (mappings, names): (&'a Mappings, Option<Names<'_>>),
     ) -> Self {
-        let sought = |query: &Query| terms::of(&aliased::query(query, mappings, names), mappings);
+        let mappings = derived::shown::to_mark(highlight, mappings);
+        let sought = |query: &Query| terms::of(&aliased::query(query, &mappings, names), &mappings);
         let own = highlight
             .fields
             .iter()
             .map(|options| options.query.as_deref().map(sought));
+        let own = own.collect();
+        let aliases = mappings.aliases().into_iter();
+        let aliases = aliases.map(|(name, target)| (name, target.to_owned()));
         Self {
             highlight,
-            mappings,
             matchers: sought(query),
-            own: own.collect(),
-            aliases: mappings.aliases(),
+            own,
+            aliases: aliases.collect(),
+            mappings,
             longest: None,
         }
     }
@@ -139,12 +143,12 @@ impl<'a> Marker<'a> {
             self.check(options)?;
         }
         for (path, values) in &values::of(source) {
-            let Some(field) = fields::lookup(self.mappings, path) else {
+            let Some(field) = fields::lookup(&self.mappings, path) else {
                 continue;
             };
             self.named(path, field, values, &mut out)?;
             // Its multi-fields have its values too.
-            for (name, field) in fields::multi_fields(self.mappings, path)
+            for (name, field) in fields::multi_fields(&self.mappings, path)
                 .into_iter()
                 .flatten()
             {
@@ -231,7 +235,7 @@ impl<'a> Marker<'a> {
             )));
         }
         let path = self.mappings.target(name);
-        match fields::lookup(self.mappings, &path) {
+        match fields::lookup(&self.mappings, &path) {
             Some(field) if !name.contains('*') => self.check_field((name, &path), field, options),
             _ => Ok(()),
         }
@@ -306,7 +310,7 @@ impl<'a> Marker<'a> {
         let mut sought = Sought::by(matchers);
         let mut words = Vec::new();
         for path in also.iter().map(AsRef::as_ref).chain([path]) {
-            let tokens = match fields::lookup(self.mappings, path) {
+            let tokens = match fields::lookup(&self.mappings, path) {
                 Some(FieldType::Text(field)) => split(values, field),
                 Some(FieldType::Keyword) => self.whole(path, values),
                 _ => continue,

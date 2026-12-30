@@ -19,6 +19,7 @@ use crate::{
 pub use access::Unindexed;
 pub use completion::{CompletionField, ContextField, ContextKind};
 pub(crate) use constant::misfit;
+use derived::DerivedFields;
 pub use feature::is_feature;
 use field::parse_field;
 pub(crate) use given::java_class;
@@ -53,6 +54,9 @@ pub struct Mappings {
     pub dynamic_set: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub properties: Properties,
+    /// The fields whose values a script gives ([`derived`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub derived: DerivedFields,
     /// The root's `_meta`, kept as given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<Value>,
@@ -108,6 +112,7 @@ fn given() -> bool {
 pub struct MappingUpdate {
     pub dynamic: Option<Dynamic>,
     pub properties: Properties,
+    pub derived: DerivedFields,
     pub meta: Option<Value>,
     pub options: Options,
     pub detection: Detection,
@@ -151,6 +156,7 @@ impl MappingUpdate {
                     root::check(&update.properties)?;
                     join::settle(&mut update.properties, &mut update.options)?;
                 }
+                "derived" => update.derived = derived::parse(value)?,
                 "_meta" if value.is_object() => update.meta = Some(value.clone()),
                 "_source" => update.source = Some(source::Shown::parse(value)?),
                 "_routing" => update.routing_required = Some(routing::parse(value)?),
@@ -164,6 +170,7 @@ impl MappingUpdate {
                 unsupported.join("] [")
             )));
         }
+        derived::check(&update.derived, &update.properties)?;
         Ok(update)
     }
 
@@ -186,6 +193,9 @@ impl MappingUpdate {
             "properties".to_owned(),
             render_properties(&self.properties, "", &self.options),
         );
+        if !self.derived.is_empty() {
+            out.insert("derived".to_owned(), derived::render(&self.derived));
+        }
         out.into()
     }
 }
@@ -258,6 +268,7 @@ impl Mappings {
             dynamic: update.dynamic.unwrap_or_default(),
             dynamic_set: update.dynamic.is_some(),
             properties: update.properties,
+            derived: update.derived,
             meta: update.meta,
             options: update.options,
             detection: update.detection,
@@ -282,6 +293,9 @@ impl Mappings {
             routing::render(self.routing_required, root);
             self.source.render(root);
             self.detection.render(root);
+        }
+        if !self.derived.is_empty() {
+            out["derived"] = derived::render(&self.derived);
         }
         if !self.properties.is_empty() {
             out["properties"] = render_properties(&self.properties, "", &self.options);
@@ -371,6 +385,7 @@ mod completion;
 mod constant;
 mod copies;
 mod date;
+pub mod derived;
 mod dynamic;
 mod feature;
 mod field;

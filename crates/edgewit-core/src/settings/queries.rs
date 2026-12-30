@@ -11,6 +11,7 @@ use crate::{analysis::run, error::IndexError};
 const LENIENT: &str = "index.query_string.lenient";
 const ALLOW_UNMAPPED: &str = "index.query.parse.allow_unmapped_fields";
 const UNMAPPED_AS_TEXT: &str = "index.percolator.map_unmapped_fields_as_text";
+const DERIVED: &str = "index.query.derived_field.enabled";
 const NESTED_DEPTH: &str = "index.query.max_nested_depth";
 const TOKENS: &str = "index.analyze.max_token_count";
 const ACTIVE_SHARDS: &str = "index.write.wait_for_active_shards";
@@ -18,12 +19,13 @@ const ACTIVE_SHARDS: &str = "index.write.wait_for_active_shards";
 const MAPPER_DYNAMIC: &str = "index.mapper.dynamic";
 
 /// The settings and OpenSearch's defaults.
-pub(super) const DEFAULTS: [(&str, &str); 7] = [
+pub(super) const DEFAULTS: [(&str, &str); 8] = [
     (TOKENS, "10000"),
     (MAPPER_DYNAMIC, "true"),
     (NESTED_DEPTH, "20"),
     (ALLOW_UNMAPPED, "true"),
     (LENIENT, "false"),
+    (DERIVED, "true"),
     (UNMAPPED_AS_TEXT, "false"),
     (ACTIVE_SHARDS, "1"),
 ];
@@ -60,6 +62,12 @@ impl IndexSettings {
     #[must_use]
     pub fn maps_unmapped(&self) -> bool {
         self.given(UNMAPPED_AS_TEXT) == Some("true")
+    }
+
+    /// Whether searches may read derived fields (ADR 0503).
+    #[must_use]
+    pub fn allows_derived(&self) -> bool {
+        self.given(DERIVED) != Some("false")
     }
 
     /// The most words that `_analyze` makes.

@@ -292,7 +292,10 @@ impl FieldRule {
     /// with it; an object left without fields goes too.
     #[must_use]
     pub fn mappings(&self, mappings: &Mappings) -> Mappings {
+        let mut derived = mappings.derived.clone();
+        derived.retain(|name, _| self.shows_all_of(name));
         Mappings {
+            derived,
             properties: self.properties(&mappings.properties, ""),
             ..mappings.clone()
         }

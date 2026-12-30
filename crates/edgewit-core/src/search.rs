@@ -19,6 +19,7 @@ pub mod compile;
 pub mod constant_score;
 mod covering;
 pub mod cross_fields;
+pub mod derived;
 pub mod describe;
 pub mod dis_max;
 pub mod distance_feature;
@@ -197,6 +198,7 @@ pub fn now() -> i64 {
 /// OpenSearch's `search_phase_execution_exception` wrapping a shard's failure: a value a field cannot hold, an
 /// unmapped sort field, a result window over 10 000, or a `search_after` that does not fit the sort.
 pub fn search(targets: &[Target], request: &SearchRequest) -> Result<SearchResult, IndexError> {
+    let targets = &*derived::given_to(targets, request)?;
     let (result, timed_out) = stop::within(request.timeout, || {
         pinned::holding(targets, || {
             let found = search_pinned(targets, request)?;

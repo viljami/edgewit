@@ -44,6 +44,9 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         return compile(&query, ctx);
     }
     super::expensive::check(ctx, query)?;
+    if let Some(query) = super::derived::query::compile(ctx, query)? {
+        return Ok(query);
+    }
     super::unmapped::check_query(ctx, query)?;
     super::unreadable::query(ctx, query)?;
     match ctx.profile {

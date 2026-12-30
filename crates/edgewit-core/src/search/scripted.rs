@@ -27,11 +27,12 @@ use crate::{
     scripts::Shelf,
     shard::Shard,
     stop,
-    store::SchemaFields,
+    store::{SchemaFields, memory::Memory},
 };
 use formula::{Formula, Given};
 use live::Live;
 
+mod emitted;
 mod formula;
 mod helps;
 mod live;
@@ -133,6 +134,24 @@ impl Scripted {
         Self::on(&ctx, definition, context)
     }
 
+    /// An empty index in memory with the fields of the shard.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub(super) fn memory(&self) -> std::io::Result<Memory> {
+        Memory::new(self.0.searcher.schema(), self.0.schema)
+    }
+
+    /// For a query on such an index, whose documents `mappings` describe and `searcher` reads.
+    pub(super) fn among<'a>(
+        &'a self,
+        mappings: &'a Mappings,
+        searcher: &'a Searcher,
+    ) -> Context<'a> {
+        Place::of(&self.0.meta).context(mappings, (searcher, self.0.schema), self.0.now)
+    }
+
     /// Whether the script looks at the score that the document has without it.
     #[must_use]
     pub fn needs_score(&self) -> bool {
@@ -207,7 +226,7 @@ pub(super) fn shown(
     // The others run on documents that were found.
     if !matches!(
         context,
-        For::Filter | For::Score | For::TermsSet | For::Interval
+        For::Filter | For::Score | For::TermsSet | For::Interval | For::Derived
     ) {
         return Ok(None);
     }
@@ -316,6 +335,20 @@ impl OnSegment {
             given
         });
         ran.map(|(value, _)| value)
+    }
+
+    /// The values that the script of a `derived` field gives for `doc`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::run`].
+    pub fn emitted(&self, doc: DocId, is_after: bool) -> Result<Vec<Value>, IndexError> {
+        let live = lives::of(self.id, || Live::new(self));
+        drop(live.emitted.take());
+        self.ran((doc, 0.0), is_after, |live| {
+            live.given(For::Derived, 0.0, false)
+        })?;
+        Ok(live.emitted.take().values)
     }
 
     fn ran(

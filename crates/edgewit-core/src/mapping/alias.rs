@@ -129,6 +129,9 @@ impl Mappings {
             let invalid = |why: &str| {
                 format!("Invalid [path] value [{target}] for field alias [{alias}]: {why}")
             };
+            if self.derived.contains_key(target) {
+                continue;
+            }
             let why = match fields::lookup_in(&self.properties, target) {
                 Some(FieldType::Alias(_)) if alias == target => "an alias cannot refer to itself.",
                 Some(FieldType::Alias(_)) => "an alias cannot refer to another alias.",

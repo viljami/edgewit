@@ -8,7 +8,7 @@ use crate::catalog::glob_matches;
 
 pub mod defaults;
 
-use defaults::filled;
+use defaults::{filled, of_derived};
 
 /// The metadata fields every index with a mapping has.
 const METADATA: &[&str] = &[
@@ -47,6 +47,7 @@ pub fn matching(
         let matches = |pattern: &&str| *pattern != "_all" && glob_matches(pattern, path);
         if patterns.iter().any(matches) {
             let shown = definition.map(|set| match defaults {
+                Some(_) if mappings["derived"][path].is_object() => of_derived(set),
                 Some(skips) => filled(set, skips),
                 None => set.clone(),
             });
@@ -57,6 +58,9 @@ pub fn matching(
     };
     for name in METADATA {
         add(name, name, mappings.get(name));
+    }
+    for (name, definition) in mappings["derived"].as_object().into_iter().flatten() {
+        add(name, name, Some(definition));
     }
     if let Some(properties) = mappings["properties"].as_object() {
         walk(properties, "", &mut add);

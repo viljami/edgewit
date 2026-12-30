@@ -9,7 +9,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind},
     painless::Definition,
-    search::query::Query,
+    search::{derived::taken::Taken, query::Query},
 };
 
 /// One named aggregation and the aggregations nested in its buckets.
@@ -298,6 +298,8 @@ pub struct Source {
     pub field: Option<String>,
     /// What gives the values, or makes others of those of the field.
     pub script: Option<Definition>,
+    /// The derived field that gives them, in the place of `field` ([`crate::search::derived`]).
+    pub derived: Option<Taken>,
     /// Which score the script sees.
     pub scoring: Scoring,
     pub missing: Option<Value>,

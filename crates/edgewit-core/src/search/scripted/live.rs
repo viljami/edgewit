@@ -15,13 +15,13 @@ use edgewit_painless::{
 };
 use tantivy::{DocId, SegmentReader, TantivyDocument, schema::Value as _, store::StoreReader};
 
-use super::{OnSegment, Scripted, values::Field};
+use super::{OnSegment, Scripted, emitted::Emitted, values::Field};
 use crate::{
     error::IndexError,
     fields,
     painless::{For, fault_of, node, object, object_of, value_of},
     restrict,
-    search::{column::objects::Objects, fetch_fields::stored},
+    search::{column::objects::Objects, derived, fetch_fields::stored},
 };
 
 /// Blocks of stored documents kept decompressed: the matches come in order.
@@ -38,6 +38,8 @@ pub(super) struct Live {
     pub(super) first: Cell<Option<(DocId, f64)>>,
     /// What the script said of the score.
     pub(super) explained: RefCell<Option<String>>,
+    /// The values that the script of a `derived` field gave.
+    pub(super) emitted: RefCell<Emitted>,
 }
 
 /// The document that a script looks at, and what was read of it.
@@ -89,6 +91,7 @@ impl Live {
             first: Cell::default(),
             explanation: explanation(),
             explained: RefCell::default(),
+            emitted: RefCell::default(),
         }
     }
 
@@ -241,7 +244,10 @@ impl Segment {
 
     /// Whether the index has the field `name`.
     fn has(&self, name: &str) -> bool {
-        fields::is_metadata(name) || fields::lookup(&self.of.0.mappings, name).is_some_and(is_leaf)
+        let mappings = &self.of.0.mappings;
+        fields::is_metadata(name)
+            || fields::lookup(mappings, name).is_some_and(is_leaf)
+            || !matches!(derived::in_scripts(mappings, name), Ok(None))
     }
 }
 

@@ -10,6 +10,7 @@ use serde_json::Value;
 use super::{
     column::Num,
     compile::Context,
+    derived,
     request::{Missing, SortMode, SortSpec},
 };
 use crate::{
@@ -216,8 +217,11 @@ impl SortField {
     /// `query_shard_exception` "No mapping found for [f] in order to sort on" for a field the mappings lack, unless
     /// `unmapped_type` gives it a type; OpenSearch's for a parameter that does not fit the field.
     pub fn resolve(specs: &[SortSpec], meta: &IndexMeta) -> Result<Vec<Self>, IndexError> {
+        // One by a derived field is one by a field of its type that no document has.
+        let names = specs.iter().map(|spec| spec.field.as_str());
+        let mappings = derived::shown::as_mapped(names, &meta.mappings);
         let on = resolve::On {
-            mappings: &meta.mappings,
+            mappings: &mappings,
             index: &meta.name,
             uuid: &meta.uuid,
             meta: Some(meta),

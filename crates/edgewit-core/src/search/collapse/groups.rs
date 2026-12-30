@@ -18,7 +18,7 @@ use crate::{
     error::IndexError,
     fields,
     mapping::FieldType,
-    search::column::Columns,
+    search::{column::Columns, derived},
 };
 
 /// How a shard reads the groups of its documents.
@@ -128,6 +128,9 @@ impl SegmentGroups {
 /// Refuses a field that the index of `meta` does not map as a `keyword` or a number, with OpenSearch's reasons.
 fn check_field(meta: &IndexMeta, field: &str) -> Result<(), IndexError> {
     let mappings = &meta.mappings;
+    if derived::is_one(mappings, field) {
+        return Err(refused(field));
+    }
     let Some(kind) = fields::lookup(mappings, field) else {
         return Err(IndexError::illegal_argument(format!(
             "no mapping found for `{field}` in order to collapse on"
@@ -156,9 +159,7 @@ fn check_field(meta: &IndexMeta, field: &str) -> Result<(), IndexError> {
         || mappings.is_joined(field)
         || mappings.is_version(&mappings.target(field))
     {
-        return Err(IndexError::illegal_argument(format!(
-            "unknown type for collapse field `{field}`, only keywords and numbers are accepted"
-        )));
+        return Err(refused(field));
     }
     if !mappings.has_doc_values(&mappings.target(field)) {
         return Err(IndexError::illegal_argument(format!(
@@ -166,4 +167,10 @@ fn check_field(meta: &IndexMeta, field: &str) -> Result<(), IndexError> {
         )));
     }
     Ok(())
+}
+
+fn refused(field: &str) -> IndexError {
+    IndexError::illegal_argument(format!(
+        "unknown type for collapse field `{field}`, only keywords and numbers are accepted"
+    ))
 }

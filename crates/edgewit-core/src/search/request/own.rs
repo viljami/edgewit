@@ -2,6 +2,8 @@
 
 use std::{sync::Arc, time::Duration};
 
+use serde_json::Value;
+
 use super::unknown_key;
 use crate::{
     error::{ErrorKind, IndexError},
@@ -10,14 +12,11 @@ use crate::{
     units,
 };
 
-/// Refuses fields that `derived` defines by scripts.
-pub(super) fn no_derived(field: &Field) -> Result<(), IndexError> {
+/// The fields that `derived` defines by scripts, as given: each index reads them.
+pub(super) fn derived(field: &Field) -> Result<Option<Value>, IndexError> {
     match field.value.fields() {
-        Some([]) => Ok(()),
-        Some(_) => Err(IndexError::parsing(
-            "[derived] is not supported by Edgewit",
-            field.pos,
-        )),
+        Some([]) => Ok(None),
+        Some(_) => Ok(Some(field.value.to_value())),
         None => Err(unknown_key(field)),
     }
 }

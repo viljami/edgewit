@@ -19,6 +19,7 @@ use crate::{
     mapping::{FieldType, Mappings},
     moment::Unit,
     painless::{Definition, For, failed_expression, node},
+    search::derived,
 };
 
 /// A script whose names are known.
@@ -224,7 +225,8 @@ fn holds(mappings: &Mappings, name: &str) -> Result<Holds, Wrong> {
         _ => {}
     }
     let field = fields::with_doc_values(mappings, name).map_err(|why| (why, 0))?;
-    let field = match field {
+    let derived = derived::in_scripts(mappings, name).map_err(|why| (why, 0))?;
+    let field = match field.or(derived.as_ref()) {
         None | Some(FieldType::Object(_)) => {
             let why = format!("Field [{name}] does not exist in mappings");
             return Err((IndexError::parse(why), 5));

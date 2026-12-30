@@ -55,9 +55,20 @@ pub fn expanded<'a>(query: &'a Query, ctx: &Context<'_>) -> Cow<'a, Query> {
     }
 }
 
+fn ranked(mappings: &Mappings, query: &super::function_score::FunctionScore) -> String {
+    format!(
+        "function score ({}, functions: [{}])",
+        describe(&query.query, mappings),
+        "{}".repeat(query.functions.len())
+    )
+}
+
 /// `query` on an index with `mappings`, as Lucene shows it.
 #[must_use]
 pub fn describe(query: &Query, mappings: &Mappings) -> String {
+    if let Some(shown) = super::derived::query::describe_one(query, mappings) {
+        return shown;
+    }
     match query {
         Query::MatchAll { boost } => boosted(MATCH_ALL.to_owned(), *boost),
         Query::Term {
@@ -102,14 +113,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         Query::AllFields(query) | Query::Outside(query) => describe(query, mappings),
         Query::MatchNone | Query::Refused(_) => presence::nothing(),
         Query::Boosting(query) => boosted(boosting(mappings, query), query.boost),
-        Query::FunctionScore(query) => boosted(
-            format!(
-                "function score ({}, functions: [{}])",
-                describe(&query.query, mappings),
-                "{}".repeat(query.functions.len())
-            ),
-            query.boost,
-        ),
+        Query::FunctionScore(query) => boosted(ranked(mappings, query), query.boost),
         Query::CombinedFields(query) => combined_fields::shown(mappings, query),
         Query::CombinedWord(query) => combined_fields::shown_word(query),
         Query::MoreLikeThis(query) => boosted(more_like_this::shown(query), query.boost),

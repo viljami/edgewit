@@ -24,6 +24,7 @@ use crate::{
     restrict,
     search::{
         column::{Columns, Num, points::Points},
+        derived,
         sort::single,
     },
 };
@@ -39,6 +40,8 @@ pub(super) struct Field {
 
 /// Where the values of a field are.
 enum From {
+    /// Nowhere: a `derived` field, whose own script is not run for others.
+    Nowhere,
     Id,
     Index,
     SeqNo,
@@ -54,6 +57,19 @@ enum From {
 impl std::fmt::Debug for From {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("From")
+    }
+}
+
+/// What a script takes a `derived` field of this type for.
+fn without_values(kind: &FieldType) -> FieldKind {
+    match kind {
+        FieldType::Long => FieldKind::Longs,
+        FieldType::Double | FieldType::Float => FieldKind::Doubles,
+        FieldType::Boolean => FieldKind::Booleans,
+        FieldType::Date(_) => FieldKind::Dates,
+        FieldType::GeoPoint => FieldKind::Points,
+        FieldType::Ip => FieldKind::Addresses,
+        _ => FieldKind::Strings,
     }
 }
 
@@ -78,7 +94,10 @@ impl Field {
         }
         let mappings = &segment.of.0.mappings;
         let field = match fields::with_doc_values(mappings, name)? {
-            None | Some(FieldType::Object(_)) => return Err(no_field(name)),
+            None | Some(FieldType::Object(_)) => {
+                let kind = derived::in_scripts(mappings, name)?.ok_or_else(|| no_field(name))?;
+                return Ok(found(without_values(&kind), From::Nowhere));
+            }
             Some(field) => field,
         };
         let path = &*mappings.target(name);
@@ -153,7 +172,9 @@ impl Field {
                     .map(|count| unit.moment(count).millis.as_())
                     .collect()
             }
-            From::Id | From::Index | From::Points(..) | From::Bytes(_) => Vec::new(),
+            From::Nowhere | From::Id | From::Index | From::Points(..) | From::Bytes(_) => {
+                Vec::new()
+            }
         };
         numbers.sort_by(f64::total_cmp);
         Ok(numbers)
@@ -175,6 +196,7 @@ impl Field {
 
     fn read(&self, segment: &Segment, doc: DocId) -> Result<Vec<Value>, IndexError> {
         Ok(match &self.from {
+            From::Nowhere => Vec::new(),
             From::Id => vec![Value::text(segment.stored()?.id.as_str())],
             From::Index => vec![Value::text(segment.of.0.meta.name.as_str())],
             From::SeqNo => vec![Value::Long(segment.stored()?.seq_no)],

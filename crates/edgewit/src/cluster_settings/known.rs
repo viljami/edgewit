@@ -118,6 +118,8 @@ pub(super) enum Kind {
 
 /// Whether queries run that read every word of a field, join documents or run a script (ADR 0265).
 pub(super) const ALLOW_EXPENSIVE: &str = "search.allow_expensive_queries";
+/// Whether searches may read fields that scripts give (ADR 0503).
+pub(super) const DERIVED_FIELDS: &str = "search.derived_field.enabled";
 /// The most clauses one `bool` query may have.
 pub(super) const MAX_CLAUSES: &str = "indices.query.bool.max_clause_count";
 
@@ -225,6 +227,7 @@ const KNOWN: &[(&str, Kind, &str)] = &[
     (breakers::TOTAL, Kind::Memory, "70%"),
     (MAX_CLAUSES, Kind::Int(1), "1024"),
     (ALLOW_EXPENSIVE, Kind::Bool, "true"),
+    (DERIVED_FIELDS, Kind::Bool, "true"),
     (QUERY_LENGTH, Kind::Int(1), "32000"),
     (LONG_QUERY_LOGGED, Kind::Bool, "false"),
     (QUERY_DEPTH, Kind::Between(1, 400), "200"),

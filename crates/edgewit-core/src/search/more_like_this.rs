@@ -6,7 +6,7 @@ use tantivy::query::EmptyQuery;
 
 use super::{
     compile::{self, Compiled, Context},
-    minimum, outside,
+    derived, minimum, outside,
     query::{Bool, Query},
     uncreated,
 };
@@ -189,7 +189,7 @@ fn searched(ctx: &Context<'_>, query: &MoreLikeThis) -> Result<Vec<String>, Stri
 
 /// Whether the field at `path` is a `text` or a `keyword`, or is not there.
 fn has_words(mappings: &Mappings, path: &str) -> bool {
-    if fields::is_metadata(path) {
+    if fields::is_metadata(path) || derived::is_one(mappings, path) {
         return false;
     }
     match fields::lookup(mappings, path) {
