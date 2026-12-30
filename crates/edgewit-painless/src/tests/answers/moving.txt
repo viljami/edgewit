@@ -1,0 +1,234 @@
+max(new double[] {1, 2, 4, 3, 5, 8, 6})
+=> 8.0
+min(new double[] {1, 2, 4, 3, 5, 8, 6})
+=> 1.0
+sum(new double[] {1, 2, 4, 3, 5, 8, 6})
+=> 29.0
+stdDev(new double[] {1, 2, 4, 3, 5, 8, 6}, 3)
+=> 2.5071326821120348
+stdDev(new double[] {1, 2, 4, 3, 5, 8, 6}, Double.NaN)
+=> NaN
+unweightedAvg(new double[] {1, 2, 4, 3, 5, 8, 6})
+=> 4.142857142857143
+linearWeightedAvg(new double[] {1, 2, 4, 3, 5, 8, 6})
+=> 4.9655172413793105
+ewma(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3)
+=> 5.030310999999999
+holt(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1)
+=> 5.4450495405099995
+holtWinters(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1, 0.2, 1, false)
+=> 6.495473256599999
+holtWinters(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1, 0.2, 1, true)
+=> 6.714941504540515
+holtWinters(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1, 0.2, 2, false)
+=> 6.608395740383332
+holtWinters(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1, 0.2, 2, true)
+=> 7.323376346449786
+holtWinters(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1, 0.2, 3, false)
+=> 5.958660473809523
+holtWinters(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1, 0.2, 3, true)
+=> 6.376849807233074
+holtWinters(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1, 0.2, 0, false)
+=> arithmetic_exception: / by zero
+holtWinters(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1, 0.2, 0, true)
+=> arithmetic_exception: / by zero
+holtWinters(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1, 0.2, -1, false)
+=> array_index_out_of_bounds_exception: Index -1 out of bounds for length 7
+holtWinters(new double[] {1, 2, 4, 3, 5, 8, 6}, 0.3, 0.1, 0.2, -1, true)
+=> array_index_out_of_bounds_exception: Index -1 out of bounds for length 7
+max(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7})
+=> NaN
+min(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7})
+=> NaN
+sum(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7})
+=> 29.0
+stdDev(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 3)
+=> 3.0276503540974917
+stdDev(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, Double.NaN)
+=> NaN
+unweightedAvg(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7})
+=> 4.833333333333333
+linearWeightedAvg(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7})
+=> 5.545454545454546
+ewma(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3)
+=> 5.300889999999999
+holt(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1)
+=> 5.740442658999999
+holtWinters(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1, 0.2, 1, false)
+=> 1.7218933305125397
+holtWinters(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1, 0.2, 1, true)
+=> 2.3043422442382857
+holtWinters(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1, 0.2, 2, false)
+=> 1.034022518673099
+holtWinters(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1, 0.2, 2, true)
+=> 1.7640387429176336
+holtWinters(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1, 0.2, 3, false)
+=> 3.0586509006958327
+holtWinters(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1, 0.2, 3, true)
+=> 4.141630865630408
+holtWinters(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1, 0.2, 0, false)
+=> arithmetic_exception: / by zero
+holtWinters(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1, 0.2, 0, true)
+=> arithmetic_exception: / by zero
+holtWinters(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1, 0.2, -1, false)
+=> array_index_out_of_bounds_exception: Index -1 out of bounds for length 8
+holtWinters(new double[] {1, Double.NaN, 4, 3, Double.NaN, 8, 6, 7}, 0.3, 0.1, 0.2, -1, true)
+=> array_index_out_of_bounds_exception: Index -1 out of bounds for length 8
+max(new double[] {})
+=> NaN
+min(new double[] {})
+=> NaN
+sum(new double[] {})
+=> 0.0
+stdDev(new double[] {}, 3)
+=> NaN
+stdDev(new double[] {}, Double.NaN)
+=> NaN
+unweightedAvg(new double[] {})
+=> NaN
+linearWeightedAvg(new double[] {})
+=> NaN
+ewma(new double[] {}, 0.3)
+=> NaN
+holt(new double[] {}, 0.3, 0.1)
+=> NaN
+holtWinters(new double[] {}, 0.3, 0.1, 0.2, 1, false)
+=> NaN
+holtWinters(new double[] {}, 0.3, 0.1, 0.2, 1, true)
+=> NaN
+holtWinters(new double[] {}, 0.3, 0.1, 0.2, 2, false)
+=> NaN
+holtWinters(new double[] {}, 0.3, 0.1, 0.2, 2, true)
+=> NaN
+holtWinters(new double[] {}, 0.3, 0.1, 0.2, 3, false)
+=> NaN
+holtWinters(new double[] {}, 0.3, 0.1, 0.2, 3, true)
+=> NaN
+holtWinters(new double[] {}, 0.3, 0.1, 0.2, 0, false)
+=> NaN
+holtWinters(new double[] {}, 0.3, 0.1, 0.2, 0, true)
+=> NaN
+holtWinters(new double[] {}, 0.3, 0.1, 0.2, -1, false)
+=> NaN
+holtWinters(new double[] {}, 0.3, 0.1, 0.2, -1, true)
+=> NaN
+max(new double[] {Double.NaN, Double.NaN, Double.NaN})
+=> NaN
+min(new double[] {Double.NaN, Double.NaN, Double.NaN})
+=> NaN
+sum(new double[] {Double.NaN, Double.NaN, Double.NaN})
+=> 0.0
+stdDev(new double[] {Double.NaN, Double.NaN, Double.NaN}, 3)
+=> NaN
+stdDev(new double[] {Double.NaN, Double.NaN, Double.NaN}, Double.NaN)
+=> NaN
+unweightedAvg(new double[] {Double.NaN, Double.NaN, Double.NaN})
+=> NaN
+linearWeightedAvg(new double[] {Double.NaN, Double.NaN, Double.NaN})
+=> NaN
+ewma(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3)
+=> NaN
+holt(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1)
+=> NaN
+holtWinters(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1, 0.2, 1, false)
+=> NaN
+holtWinters(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1, 0.2, 1, true)
+=> NaN
+holtWinters(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1, 0.2, 2, false)
+=> illegal_argument_exception: Holt-Winters aggregation requires at least (2 * period == 2 * 2 == 4) data-points to function.  Only [3] were provided.
+holtWinters(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1, 0.2, 2, true)
+=> illegal_argument_exception: Holt-Winters aggregation requires at least (2 * period == 2 * 2 == 4) data-points to function.  Only [3] were provided.
+holtWinters(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1, 0.2, 3, false)
+=> illegal_argument_exception: Holt-Winters aggregation requires at least (2 * period == 2 * 3 == 6) data-points to function.  Only [3] were provided.
+holtWinters(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1, 0.2, 3, true)
+=> illegal_argument_exception: Holt-Winters aggregation requires at least (2 * period == 2 * 3 == 6) data-points to function.  Only [3] were provided.
+holtWinters(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1, 0.2, 0, false)
+=> NaN
+holtWinters(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1, 0.2, 0, true)
+=> NaN
+holtWinters(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1, 0.2, -1, false)
+=> NaN
+holtWinters(new double[] {Double.NaN, Double.NaN, Double.NaN}, 0.3, 0.1, 0.2, -1, true)
+=> NaN
+max(new double[] {1, -1, 1, -1, 5})
+=> 5.0
+min(new double[] {1, -1, 1, -1, 5})
+=> -1.0
+sum(new double[] {1, -1, 1, -1, 5})
+=> 5.0
+stdDev(new double[] {1, -1, 1, -1, 5}, 3)
+=> 2.9664793948382653
+stdDev(new double[] {1, -1, 1, -1, 5}, Double.NaN)
+=> NaN
+unweightedAvg(new double[] {1, -1, 1, -1, 5})
+=> 1.0
+linearWeightedAvg(new double[] {1, -1, 1, -1, 5})
+=> 1.4375
+ewma(new double[] {1, -1, 1, -1, 5}, 0.3)
+=> 1.5742
+holt(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1)
+=> 1.4743282
+holtWinters(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1, 0.2, 1, false)
+=> 2.31685623
+holtWinters(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1, 0.2, 1, true)
+=> 20.416233626102084
+holtWinters(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1, 0.2, 2, false)
+=> 1.2672369999999997
+holtWinters(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1, 0.2, 2, true)
+=> -2.3199999996359995
+holtWinters(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1, 0.2, 3, false)
+=> illegal_argument_exception: Holt-Winters aggregation requires at least (2 * period == 2 * 3 == 6) data-points to function.  Only [5] were provided.
+holtWinters(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1, 0.2, 3, true)
+=> illegal_argument_exception: Holt-Winters aggregation requires at least (2 * period == 2 * 3 == 6) data-points to function.  Only [5] were provided.
+holtWinters(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1, 0.2, 0, false)
+=> arithmetic_exception: / by zero
+holtWinters(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1, 0.2, 0, true)
+=> arithmetic_exception: / by zero
+holtWinters(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1, 0.2, -1, false)
+=> array_index_out_of_bounds_exception: Index -1 out of bounds for length 5
+holtWinters(new double[] {1, -1, 1, -1, 5}, 0.3, 0.1, 0.2, -1, true)
+=> array_index_out_of_bounds_exception: Index -1 out of bounds for length 5
+max(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05})
+=> 0.9
+min(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05})
+=> 0.05
+sum(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05})
+=> 2.35
+stdDev(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 3)
+=> 2.6820168317358273
+stdDev(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, Double.NaN)
+=> NaN
+unweightedAvg(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05})
+=> 0.3357142857142857
+linearWeightedAvg(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05})
+=> 0.3810344827586207
+ewma(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3)
+=> 0.36064809999999997
+holt(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1)
+=> 0.40167907875099995
+holtWinters(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1, 0.2, 1, false)
+=> 0.29602023127609994
+holtWinters(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1, 0.2, 1, true)
+=> 0.48026333998597626
+holtWinters(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1, 0.2, 2, false)
+=> 0.6636564265283336
+holtWinters(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1, 0.2, 2, true)
+=> 0.5590486090562209
+holtWinters(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1, 0.2, 3, false)
+=> 0.5791998260000001
+holtWinters(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1, 0.2, 3, true)
+=> 0.5424127501094579
+holtWinters(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1, 0.2, 0, false)
+=> arithmetic_exception: / by zero
+holtWinters(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1, 0.2, 0, true)
+=> arithmetic_exception: / by zero
+holtWinters(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1, 0.2, -1, false)
+=> array_index_out_of_bounds_exception: Index -1 out of bounds for length 7
+holtWinters(new double[] {0.1,0.2,0.3,0.1,0.7,0.9,0.05}, 0.3, 0.1, 0.2, -1, true)
+=> array_index_out_of_bounds_exception: Index -1 out of bounds for length 7
+max(params.none)
+=> null_pointer_exception: Cannot read the array length because "array" is null
+sum(params.none)
+=> null_pointer_exception: Cannot read the array length because "values" is null
+holt(params.none, 1, 1)
+=> null_pointer_exception: Cannot read the array length because "values" is null

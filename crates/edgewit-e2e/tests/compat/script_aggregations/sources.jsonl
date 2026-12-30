@@ -1,0 +1,51 @@
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"script": "doc['n'].size()"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"field": "n", "script": "_value*2"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"histogram": {"field": "n", "script": "_value*2", "interval": 4}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"histogram": {"script": "doc['n'].size()", "interval": 4}}}, {"y": {"terms": {"field": "k"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"date_histogram": {"script": "doc['dt']", "calendar_interval": "year"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"date_histogram": {"field": "dt", "script": "_value+1", "calendar_interval": "year"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"script": "doc['n']", "value_type": "long", "missing_bucket": true, "order": "desc"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"field": "k", "script": "_value+'x'"}}}], "after": {"x": "ax"}}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"field": "k", "script": 1}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"script": "doc['k'].size()==0 ? null : doc['k'].value", "value_type": "string"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"geotile_grid": {"field": "g", "script": "_value"}}}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"script": "doc['n'].size()"}, {"field": "k"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"field": "n", "script": "_value*2"}, {"field": "k", "script": "_value+'x'"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"script": "doc['n']", "value_type": "long"}, {"script": "doc['b'].size()>0", "value_type": "boolean"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"script": 1}, {"field": "k"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"script": "doc['dt']", "value_type": "date"}, {"script": "_score"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"script": "doc['k']"}, {"script": "[1,2]"}]}}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"script": "doc['n'].size()"}, "weight": {"field": "i"}}}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"field": "i", "script": "_value*3"}, "weight": {"field": "i", "script": "_value+1"}}}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"field": "i"}, "weight": {"script": "[1,2]"}}}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"field": "i"}, "weight": {"script": "'a'"}}}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"field": "i"}, "weight": {"script": 1}}}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"field": "k", "script": "_value"}, "weight": {"field": "i"}}}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"script": "1", "value_type": "string"}, "weight": {"field": "i"}}}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"field": "i"}, "weight": {"script": "null"}}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"script": "_score"}}}]}}}, "query": {"match": {"t": "quick"}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"script": "_score"}, {"field": "k"}]}}}, "query": {"match": {"t": "quick"}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"script": "_score"}, "weight": {"script": "_score"}}}}, "query": {"match": {"t": "quick"}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"field": "i"}, "weight": {"script": "1"}}}}, "query": {"match": {"t": "quick"}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"script": "[1,2]"}, "weight": {"script": "2"}}}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {"script": "1", "missing": 3}, "weight": {"script": "null", "missing": 2}}}}}
+{"size": 0, "aggs": {"a": {"weighted_avg": {"value": {}, "weight": {"script": "2"}}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"script": "doc['n']", "value_type": "double"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"script": "doc['n']", "value_type": "date", "format": "yyyy"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"script": "doc['n']", "value_type": "boolean"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"script": "'a'", "value_type": "long"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"histogram": {"script": "'a'", "interval": 4}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"histogram": {"field": "k", "script": "_value", "interval": 4}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"field": "dt", "script": "_value"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"field": "b", "script": "_value"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"field": "nope", "script": "1"}}}]}}}}
+{"size": 0, "aggs": {"a": {"composite": {"sources": [{"x": {"terms": {"script": "doc['n']", "value_type": "unsigned_long"}}}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"field": "nope", "script": "1"}, {"script": "1"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"script": "doc['n']", "value_type": "double"}, {"script": "1"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"script": "null", "missing": "q"}, {"script": "1"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"field": "dt", "script": "_value"}, {"field": "b", "script": "_value"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"field": "g", "script": "_value"}, {"field": "b", "script": "_value"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"script": "'a'", "value_type": "long"}, {"field": "b"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"value_type": "long"}, {"field": "b"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"field": "n", "value_type": "zz"}, {"field": "b"}]}}}}
+{"size": 0, "aggs": {"a": {"multi_terms": {"terms": [{"field": "n", "script": "doc['k'].size()"}, {"field": "n", "script": "_value.toString()"}]}}}}

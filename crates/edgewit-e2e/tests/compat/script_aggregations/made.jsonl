@@ -1,0 +1,122 @@
+{"size": 0, "aggs": {"a": {"avg": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"sum": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"min": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"max": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"stats": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"extended_stats": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"value_count": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"cardinality": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"percentiles": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"percentile_ranks": {"field": "n", "script": "_value*2", "values": [1, 5]}}}}
+{"size": 0, "aggs": {"a": {"median_absolute_deviation": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"rare_terms": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"histogram": {"field": "n", "script": "_value*2", "interval": 4}}}}
+{"size": 0, "aggs": {"a": {"date_histogram": {"field": "n", "script": "_value*2", "fixed_interval": "1d"}}}}
+{"size": 0, "aggs": {"a": {"range": {"field": "n", "script": "_value*2", "ranges": [{"to": 3}, {"from": 3}]}}}}
+{"size": 0, "aggs": {"a": {"date_range": {"field": "n", "script": "_value*2", "ranges": [{"to": 3}, {"from": 3}]}}}}
+{"size": 0, "aggs": {"a": {"ip_range": {"field": "n", "script": "_value*2", "ranges": [{"to": "1.1.1.1"}]}}}}
+{"size": 0, "aggs": {"a": {"geo_distance": {"field": "n", "script": "_value*2", "origin": "0,0", "ranges": [{"to": 3}]}}}}
+{"size": 0, "aggs": {"a": {"geo_bounds": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"geo_centroid": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"geohash_grid": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"geotile_grid": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"missing": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"auto_date_histogram": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"variable_width_histogram": {"field": "n", "script": "_value*2", "buckets": 2}}}}
+{"size": 0, "aggs": {"a": {"diversified_sampler": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"significant_text": {"field": "n", "script": "_value*2"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "k", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "d", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "b", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "dt", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "dn", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "ul", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "tf", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "t", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "g", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "v", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "nope", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "al", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "lr", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "bi", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "nd", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "sf", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "k", "script": "_value+_value"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "k", "script": "null"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "null"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "'x'"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "[1,2]"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "true"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "k", "script": "1"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "k", "script": "['a']"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "nope", "script": "_value", "missing": "x"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "nope", "script": "throw new Exception('x')"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "k", "script": "_value", "missing": "x"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "_value", "missing": 77}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "_value.getClass().getName()"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "_value", "value_type": "string"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "_value", "value_type": "long"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "_value", "value_type": "date"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "k", "script": "_value", "value_type": "long"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "k", "script": "_value+doc['n'].size()+_score"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "dt", "script": "_value+86400000"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "dt", "script": "_value", "format": "yyyy"}}}}
+{"size": 0, "aggs": {"a": {"sum": {"field": "k", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"sum": {"field": "g", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"sum": {"field": "dt", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"sum": {"field": "b", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"sum": {"field": "nope", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"sum": {"field": "lr", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"sum": {"field": "f", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"sum": {"field": "ul", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"cardinality": {"field": "k", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"cardinality": {"field": "dt", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"cardinality": {"field": "b", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"cardinality": {"field": "nope", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"cardinality": {"field": "lr", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"cardinality": {"field": "f", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"cardinality": {"field": "ul", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"value_count": {"field": "k", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"value_count": {"field": "g", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"value_count": {"field": "dt", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"value_count": {"field": "b", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"value_count": {"field": "nope", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"value_count": {"field": "lr", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"value_count": {"field": "f", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"value_count": {"field": "ul", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"missing": {"field": "k", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"missing": {"field": "g", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"missing": {"field": "dt", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"missing": {"field": "b", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"missing": {"field": "nope", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"missing": {"field": "lr", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"missing": {"field": "f", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"missing": {"field": "ul", "script": "_value"}}}}
+{"size": 0, "aggs": {"a": {"histogram": {"field": "k", "script": "_value", "interval": 4}}}}
+{"size": 0, "aggs": {"a": {"histogram": {"field": "g", "script": "_value", "interval": 4}}}}
+{"size": 0, "aggs": {"a": {"histogram": {"field": "dt", "script": "_value", "interval": 4}}}}
+{"size": 0, "aggs": {"a": {"histogram": {"field": "b", "script": "_value", "interval": 4}}}}
+{"size": 0, "aggs": {"a": {"histogram": {"field": "nope", "script": "_value", "interval": 4}}}}
+{"size": 0, "aggs": {"a": {"histogram": {"field": "lr", "script": "_value", "interval": 4}}}}
+{"size": 0, "aggs": {"a": {"histogram": {"field": "f", "script": "_value", "interval": 4}}}}
+{"size": 0, "aggs": {"a": {"date_histogram": {"field": "k", "script": "_value", "fixed_interval": "1d"}}}}
+{"size": 0, "aggs": {"a": {"date_histogram": {"field": "g", "script": "_value", "fixed_interval": "1d"}}}}
+{"size": 0, "aggs": {"a": {"date_histogram": {"field": "dt", "script": "_value", "fixed_interval": "1d"}}}}
+{"size": 0, "aggs": {"a": {"date_histogram": {"field": "b", "script": "_value", "fixed_interval": "1d"}}}}
+{"size": 0, "aggs": {"a": {"date_histogram": {"field": "nope", "script": "_value", "fixed_interval": "1d"}}}}
+{"size": 0, "aggs": {"a": {"date_histogram": {"field": "lr", "script": "_value", "fixed_interval": "1d"}}}}
+{"size": 0, "aggs": {"a": {"date_histogram": {"field": "f", "script": "_value", "fixed_interval": "1d"}}}}
+{"size": 0, "aggs": {"a": {"range": {"field": "k", "script": "_value", "ranges": [{"to": 3}]}}}}
+{"size": 0, "aggs": {"a": {"range": {"field": "g", "script": "_value", "ranges": [{"to": 3}]}}}}
+{"size": 0, "aggs": {"a": {"range": {"field": "dt", "script": "_value", "ranges": [{"to": 3}]}}}}
+{"size": 0, "aggs": {"a": {"range": {"field": "nope", "script": "_value", "ranges": [{"to": 3}]}}}}
+{"size": 0, "aggs": {"a": {"range": {"field": "lr", "script": "_value", "ranges": [{"to": 3}]}}}}
+{"size": 0, "aggs": {"a": {"range": {"field": "f", "script": "_value", "ranges": [{"to": 3}]}}}}
+{"size": 0, "aggs": {"a": {"range": {"field": "ul", "script": "_value", "ranges": [{"to": 3}]}}}}
+{"size": 0, "aggs": {"a": {"max": {"field": "dt", "script": "_value+86400000"}}}}
+{"size": 0, "aggs": {"a": {"date_histogram": {"field": "dt", "script": "_value.getClass()==null?1:_value", "calendar_interval": "year"}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "k", "script": "_value+'x'", "min_doc_count": 0}}}, "query": {"term": {"k": "a"}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "n", "script": "_value*2", "min_doc_count": 0}}}, "query": {"term": {"k": "a"}}}

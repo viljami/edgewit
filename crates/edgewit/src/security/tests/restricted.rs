@@ -343,6 +343,28 @@ async fn what_cannot_apply_the_role_is_refused(
     assert_eq!(reason(&response), message);
 }
 
+/// Which document an object belongs to is not known where a script runs on it (ADR 0488).
+#[tokio::test]
+async fn a_script_on_objects_is_refused() {
+    let (fixture, (name, value)) = people().await;
+    let mapping =
+        json!({"properties": {"cars": {"type": "nested", "properties": {"n": {"type": "long"}}}}});
+    admin(&fixture.server, "PUT", "/people/_mapping", &mapping).await;
+    let script = json!({"script": {"script": "doc['cars.n'].value > 1"}});
+    let body = json!({"query": {"nested": {"path": "cars", "query": script}}});
+
+    let response = fixture
+        .server
+        .post("/people/_search")
+        .add_header(name, value)
+        .json(&body)
+        .await;
+
+    response.assert_status(StatusCode::FORBIDDEN);
+    let expected = "a script on [nested] objects is not supported by Edgewit yet for a user whose roles hide documents (dls)";
+    assert!(response.text().contains(expected), "{}", response.text());
+}
+
 #[tokio::test]
 async fn a_bulk_update_is_refused_and_other_operations_run() {
     let (fixture, (name, value)) = people().await;

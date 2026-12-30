@@ -1,0 +1,27 @@
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._subset_freq"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._subset_freq.longValue() / (double) params._superset_freq.intValue()"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._subset_freq / params._subset_size"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._superset_size - 0.5"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._subset_size.toString().length()"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params.getClass().getName().length()"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params.keySet().size()"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "double x = params._subset_freq.doubleValue(); return x * x"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "null"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "'a'"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "return null"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "true"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "-1"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "throw new Exception('q')"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._subset_freq > 0 ? 2 : 1"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._subset_freq == 1 ? 2 : 1"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._subset_freq.getClass().getName().length()"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params.zz"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "Double.NaN"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._subset_freq + 1"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "Math.log(params._subset_freq)"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "_subset_freq"}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": {"source": "params.p", "params": {"p": 3}}}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": {"id": "nope"}}, "include": ["a"]}}}, "query": {"term": {"g": 1}}}
+{"size": 0, "query": {"term": {"g": 1}}, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._subset_freq / (double) params._superset_freq.longValue()"}}}}}
+{"size": 0, "query": {"term": {"g": 1}}, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params._superset_freq > params._subset_freq ? params._superset_freq * 2 : params._subset_freq * 0.5"}}}}}
+{"size": 0, "query": {"term": {"g": 1}}, "aggs": {"a": {"significant_terms": {"field": "k", "min_doc_count": 1, "script_heuristic": {"script": "params.n = (params.n == null ? 0 : params.n) + 1; return Math.min(params.n, 1) * params._superset_freq.doubleValue()"}}}}}

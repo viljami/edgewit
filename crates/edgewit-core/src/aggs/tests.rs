@@ -15,6 +15,7 @@ use crate::{
 };
 
 mod buckets;
+mod computed;
 mod framed;
 mod frames;
 mod late;
@@ -22,6 +23,7 @@ mod listed;
 mod many_values;
 mod matrices;
 mod samples;
+mod scripted;
 pub(super) mod visits;
 mod widths;
 

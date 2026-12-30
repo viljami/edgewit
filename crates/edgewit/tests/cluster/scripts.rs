@@ -86,3 +86,61 @@ async fn a_painless_script_changes_documents_from_any_node() {
     let found = cluster.get(coordinator, "/copy/_search?q=_id:x2").await;
     assert_eq!(found["hits"]["total"]["value"], 1, "{found}");
 }
+
+/// What the shards found is put together on the node that was asked, which looks up the stored scripts for that.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_node_aggregates_with_a_stored_script() {
+    let cluster = Cluster::start().await;
+    cluster.logs(REPLICATED).await;
+    let coordinator = cluster.node("c1");
+    let scripts = [
+        (
+            "add",
+            "state.n = (state.n == null ? 0L : state.n) + doc['n'].value",
+        ),
+        ("join", "long all = 0; for (s in states) { all += s } all"),
+        ("double", "params.count * 2"),
+        ("some", "params.count > 0"),
+        ("last", "values.length == 0 ? 0 : values[values.length - 1]"),
+        ("rare", "1.0 / params._superset_freq.longValue()"),
+    ];
+    for (name, source) in scripts {
+        let body = json!({"script": {"lang": "painless", "source": source}}).to_string();
+        let path = format!("/_scripts/{name}");
+        let (status, answer) = cluster
+            .call(coordinator, Method::PUT, &path, Some(&body))
+            .await;
+        assert!(status.is_success(), "{answer}");
+    }
+    let search = json!({"size": 0, "aggs": {
+        "scripted": {"scripted_metric": {
+            "map_script": {"id": "add"}, "combine_script": "state.n == null ? 0L : state.n", "reduce_script": {"id": "join"},
+        }},
+        "each": {"histogram": {"field": "n", "interval": 5}, "aggs": {
+            "twice": {"bucket_script": {"buckets_path": {"count": "_count"}, "script": {"id": "double"}}},
+            "kept": {"bucket_selector": {"buckets_path": {"count": "_count"}, "script": {"id": "some"}}},
+            "before": {"moving_fn": {"buckets_path": "_count", "window": 2, "script": {"id": "last"}}},
+            "newest": {"top_hits": {"size": 1}},
+        }},
+        "few": {"filter": {"term": {"n": 3}}, "aggs": {
+            "rare": {"significant_terms": {"field": "n", "min_doc_count": 1, "script_heuristic": {"script": {"id": "rare"}}}},
+        }},
+    }})
+    .to_string();
+
+    for at in 0..cluster.nodes.len() {
+        let (_, answer) = cluster
+            .call(at, Method::POST, "/logs/_search", Some(&search))
+            .await;
+        let found = &answer["aggregations"];
+        assert_eq!(found["scripted"]["value"], 45, "{at}: {answer}");
+        let buckets = found["each"]["buckets"].as_array().unwrap();
+        let shown: Vec<_> = buckets
+            .iter()
+            .map(|bucket| [&bucket["twice"]["value"], &bucket["before"]["value"]])
+            .collect();
+        assert_eq!(shown, [[10.0, 0.0], [10.0, 5.0]], "{at}: {answer}");
+        let rare = &found["few"]["rare"]["buckets"][0];
+        assert_eq!([&rare["key"], &rare["score"]], [3.0, 1.0], "{at}: {answer}");
+    }
+}

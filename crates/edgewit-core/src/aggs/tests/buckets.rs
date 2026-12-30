@@ -9,7 +9,7 @@ use std::sync::Arc;
 pub(super) fn index_of(docs: impl IntoIterator<Item = Value>) -> Indices {
     let properties = json!({
         "ip": {"type": "ip"}, "at": {"type": "geo_point"}, "tag": {"type": "keyword"}, "n": {"type": "long"},
-        "ok": {"type": "boolean"}, "when": {"type": "date"}, "x": {"type": "double"}, "hops": {"type": "nested", "properties": {"ip": {"type": "ip"}}},
+        "ok": {"type": "boolean"}, "when": {"type": "date"}, "x": {"type": "double"}, "hops": {"type": "nested", "properties": {"ip": {"type": "ip"}, "n": {"type": "long"}}},
     });
     let dir = tempfile::tempdir().unwrap();
     let catalog = Arc::new(Catalog::open(dir.path()).unwrap());

@@ -1,10 +1,14 @@
 //! Runs scripts with the parameters that OpenSearch had when its answers were recorded.
 
 mod answers;
+mod counts;
+mod kept;
 mod libraries;
 mod limits;
 mod matrix;
 mod memory;
+
+use std::cell::Cell;
 
 use crate::{
     Report, Script,
@@ -51,13 +55,19 @@ pub(super) fn context() -> Context {
 
 /// What `script` gives, as a text, with at most `bytes` of memory.
 pub(super) fn within(script: &str, bytes: usize) -> Result<String, Box<Report>> {
+    run_in(&context(), script, bytes)
+}
+
+/// [`within`] for a script of another `context`.
+pub(super) fn run_in(context: &Context, script: &str, bytes: usize) -> Result<String, Box<Report>> {
     let stop = || Ok(());
     let limits = Limits {
         bytes,
         stop: &stop,
         help: &|name, _| Ok(Value::text(name)),
+        taken: &Cell::default(),
     };
-    let script = Script::new(script, &context())?;
+    let script = Script::new(script, context)?;
     script
         .run(vec![params()], &limits)
         .map(|value| show(&value))

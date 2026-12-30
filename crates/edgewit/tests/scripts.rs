@@ -89,13 +89,22 @@ async fn the_contexts_and_what_a_script_may_use_are_listed() {
         .await;
 
     let contexts = [
+        "aggregation_selector",
+        "aggs",
+        "aggs_combine",
+        "aggs_init",
+        "aggs_map",
+        "aggs_reduce",
+        "bucket_aggregation",
         "field",
         "filter",
         "ingest",
+        "moving-function",
         "number_sort",
         "painless_test",
         "processor_conditional",
         "score",
+        "script_heuristic",
         "string_sort",
         "terms_set",
         "update",

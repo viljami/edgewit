@@ -1,13 +1,13 @@
 use rstest::rstest;
 
-use super::{Failure, Lang, Script, Val, parse};
+use super::{Failure, Lang, Script, Val, parse::Parser, read};
 use crate::{error::IndexError, json_tree};
 
 fn script(body: &serde_json::Value) -> Result<Script, IndexError> {
-    parse(
-        "bucket_script",
-        &json_tree::parse(&body.to_string()).unwrap(),
-    )
+    let node = json_tree::parse(&body.to_string()).unwrap();
+    read("bucket_script", &node, |source, lang| {
+        Parser::new(source, lang).script()
+    })
 }
 
 /// What `source` gives for `a` = 10.5, `b` = 4 (doubles, as every bucket value is) and a param `k` = 3, a whole number.
@@ -17,7 +17,7 @@ fn run(source: &str, lang: &str) -> Result<Val, Failure> {
     });
     let vars = [("a", 10.5), ("b", 4.0), ("_value", 3.0)];
     let vars = vars.map(|(name, value)| (name.to_owned(), Val::Num(value)));
-    script(&body).unwrap().run(vars.to_vec(), &[])
+    script(&body).unwrap().run(vars.to_vec())
 }
 
 #[rstest]
@@ -130,22 +130,9 @@ fn expressions_are_doubles_throughout(#[case] source: &str, #[case] expected: f6
     );
 }
 
-#[test]
-fn moving_functions_run_on_values() {
-    let run = |source: &str, values: &[f64]| {
-        let script = script(&source.into()).unwrap();
-        script.run(Vec::new(), values).unwrap().number().unwrap()
-    };
-    let deviation = "MovingFunctions.stdDev(values, MovingFunctions.unweightedAvg(values))";
-    let values = [2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0];
-    assert!((run(deviation, &values) - 2.0).abs() < 1e-9);
-    assert!(run("MovingFunctions.max(values)", &[]).is_nan());
-}
-
 #[rstest]
 #[case::method_call("params.a.size()")]
-#[case::unknown_function("MovingFunctions.holt(values, 0.5, 0.5)")]
-#[case::moving_function_of_something_else("MovingFunctions.max(1)")]
+#[case::moving_function("MovingFunctions.max(values)")]
 #[case::unknown_math("Math.sin(1)")]
 #[case::missing_argument("Math.max(1)")]
 #[case::declaration("double x = 1; return x")]
@@ -190,7 +177,7 @@ fn an_object_script_brings_its_params() {
     assert_eq!(script.lang, Lang::Painless);
     assert_eq!(script.params["x"], Val::Num(0.5));
     let vars = vec![("a".to_owned(), Val::Num(2.0))];
-    assert_eq!(script.run(vars, &[]), Ok(Val::Num(6.0)));
+    assert_eq!(script.run(vars), Ok(Val::Num(6.0)));
 }
 
 #[rstest]
@@ -208,6 +195,6 @@ fn other_script_bodies_are_refused(#[case] body: serde_json::Value) {
 fn a_script_without_a_body_is_painless() {
     let script = Script::painless("params.a / 2 > 1").expect("a script");
     let vars = vec![("a".to_owned(), Val::Num(3.0))];
-    assert_eq!(script.run(vars, &[]), Ok(Val::Bool(true)));
+    assert_eq!(script.run(vars), Ok(Val::Bool(true)));
     assert_eq!(Script::painless("new Date()"), None);
 }
