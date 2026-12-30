@@ -50,6 +50,48 @@ Each body below goes to `localhost:9200/visits/_search?size=0`.
 `interval` in the answer is `1d`. With `"buckets": 8` it would be `12h`. `minimum_interval`, from `second` to `year`,
 keeps the buckets from getting shorter.
 
+## The week to come
+
+`moving_avg` smooths a row of buckets, and with `predict` it adds the buckets that come next (since vNEXT). A library counts the books it lends:
+
+```bash
+lent=(12 14 13 15 21 34 28  13 15 15 17 23 37 30  15 16 17 18 25 40 33  16 18 18 20 27 43 36)
+for day in ${!lent[@]}; do
+  printf '{"index": {}}\n{"day": "%s", "books": %s}\n' "$(date -ud "2026-11-02 + $day days" +%F)" "${lent[$day]}"
+done | curl -X POST 'localhost:9200/loans/_bulk?refresh=true' -H 'content-type: application/x-ndjson' --data-binary @-
+```
+
+Saturdays are the busiest, and each week lends a little more than the last. `holt_winters` follows both. This body goes to `localhost:9200/loans/_search?size=0`:
+
+```json
+{"aggs": {"days": {
+  "date_histogram": {"field": "day", "calendar_interval": "day", "format": "yyyy-MM-dd"},
+  "aggs": {
+    "books": {"sum": {"field": "books"}},
+    "next": {"moving_avg": {
+      "buckets_path": "books", "window": 28, "predict": 7, "format": "0",
+      "model": "holt_winters", "settings": {"type": "mult", "period": 7}
+    }}
+  }
+}}}
+```
+
+| | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
+|---|---|---|---|---|---|---|---|
+| last week, `books` | 16 | 18 | 18 | 20 | 27 | 43 | 36 |
+| 30 November to 6 December, `next` | 17 | 19 | 19 | 21 | 29 | 46 | 38 |
+
+| `model` | follows | `settings` |
+|---|---|---|
+| `simple` | the average of the `window` | |
+| `linear` | the same, the newest weighing most | |
+| `ewma` | the same, older ones fading faster | `alpha` |
+| `holt` | a trend | `alpha`, `beta` |
+| `holt_winters` | a trend and a season | `alpha`, `beta`, `gamma`, `period`, `type` (`add` or `mult`), `pad` |
+
+With `"minimize": true`, Edgewit looks for the `alpha`, `beta` and `gamma` that would have foretold the last `window` best. It needs twice the `window` in
+buckets; with fewer, it keeps yours. `holt_winters` does so unless you say `false`.
+
 ## How busy each hour is
 
 A `histogram` or `date_histogram` of a field of [ranges](../mappings/#opening-hours-bookings-and-other-ranges) counts a document in

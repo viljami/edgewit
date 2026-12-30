@@ -11,7 +11,6 @@
 
 | Bucket aggregations | `significant_terms`, `significant_text` and samplers under `nested` |
 
-| Metric aggregations | the `holt` models of `moving_avg` |
 
 | Field types | sorting and `docvalue_fields` on ranges such as `date_range`; `derived`, `semantic`, `sparse_vector`, `star_tree` |
 
