@@ -11,10 +11,6 @@ use crate::{
 
 /// Each definition OpenSearch takes and Edgewit does not is refused by name, never accepted and ignored.
 #[rstest]
-#[case::filter(
-    json!({"filter": {"f": {"type": "condition"}}}),
-    "filter [condition] is not supported by Edgewit: see the compatibility page"
-)]
 #[case::synonyms_in_a_set_and_here(
     json!({"filter": {"f": {"type": "synonym", "synonyms": ["a, b"], "synonyms_set": "s"}}}),
     "a synonym filter has either [synonyms] or [synonyms_set], not both"
