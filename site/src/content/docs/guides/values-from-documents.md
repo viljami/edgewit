@@ -61,7 +61,7 @@ JSON and 169 KB as a bitmap in Base64. The products that Ann owns, 17, 23 and 47
 base64.b64encode(BitMap([17, 23, 4711]).serialize())  # OjAAAAEAAAAAAAIAEAAAABEAFwBnEg==
 ```
 
-`"value_type": "bitmap"` says that this is the one value of the list (since vNEXT). `number` is an `integer` field:
+`"value_type": "bitmap"` says that this is the one value of the list (since 37.2.0). `number` is an `integer` field:
 
 ```json
 POST /products/_search

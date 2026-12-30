@@ -266,7 +266,7 @@
 
 | `track_total_hits` below -1 in the body | fails when the shards' answers are joined | a 400 with the reason that OpenSearch has for the URL (23.0.0) |
 
-| `fuzzy`, `exists` and `match_phrase_prefix` on a `derived` field | find nothing | find the values that the script gives (vNEXT) |
+| `fuzzy`, `exists` and `match_phrase_prefix` on a `derived` field | find nothing | find the values that the script gives (37.2.0) |
 
 | `error_trace` | each error has the Java stack in `stack_trace` | the first line of it: index, class, reason and causes (19.1.0) |
 
