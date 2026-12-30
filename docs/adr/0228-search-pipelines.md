@@ -34,7 +34,7 @@ in 25 cases, and six searches in one `_msearch`. A cluster test stores on one no
 - In a cluster, upgrade every node before storing a pipeline: an older manager does not know the file.
 - **Documented divergences:**
   - No `script`, no processor that asks a model (`ml_inference`, `retrieval_augmented_generation` and their like; `rerank` came with ADR 0343), no
-    `phase_results_processors`, no `verbose_pipeline`, and no counts of pipelines in `_nodes/stats`.
+    `phase_results_processors`, no `verbose_pipeline`, and no counts of pipelines in `_nodes/stats`. (ADR 0504 adds the last two.)
   - 400 where OpenSearch answers 500: options of a processor that are no object.
   - A `separator` of `split` that is no regular expression is refused when the pipeline is stored; OpenSearch fails each search.
   - `sort` refuses a list with texts and numbers in it, with a reason of Edgewit's.

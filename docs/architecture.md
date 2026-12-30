@@ -457,6 +457,7 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 |---|---|---|
 | Users, roles, audit log, API keys, tenants (ADR 0032, 0040, 0076, 0089, 0091) | `restrict` applies `dls`, `fls` and masks; the model is in `edgewit-security` | `security` and its modules |
 | Ingest pipelines (ADR 0042, 0043, 0153, 0154, 0157) | `ingest` | `ingest` |
+| What pipelines and scripts did (ADR 0505) | `ingest::counts`, `painless::counts` | `nodes_stats`; `serve` counts the connections |
 | Synonyms sets (ADR 0161) | `synonyms`, `catalog::synonyms` | `synonyms` |
 | SQL and PPL (ADR 0046 to 0050, 0235, 0236, 0238, 0239, 0330 to 0332) | `sql`, `ppl` | `ql`, `sql`, `ppl` |
 | Snapshot policies (ADR 0072) | `sm` | `sm`, `sm_jobs` |
