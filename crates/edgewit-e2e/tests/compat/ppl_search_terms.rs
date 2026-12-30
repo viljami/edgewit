@@ -144,7 +144,7 @@ const FOUND: &[&str] = &[
     r#"source=events @timestamp<"2024-01-02 10:00:00" | sort i | fields i"#,
     "source=events true | sort i | fields i",
     "source=events false | sort i | fields i",
-    "source=events source source=srt | sort i | fields i",
+    "source=events source source=nowhere | sort i | fields i",
     r#"source=events mk.keyword="Error*" | sort i | fields i"#,
     "source=events mk.keyword=Error* | sort i | fields i",
     r#"source=events mk="Err*" | sort i | fields i"#,

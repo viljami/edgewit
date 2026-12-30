@@ -266,8 +266,8 @@ source=events true | sort i | fields i
     bigint [[0],[2],[5]]
 source=events false | sort i | fields i
     bigint [[1],[4]]
-source=events source source=srt | sort i | fields i
-    bigint []
+source=events source source=nowhere | sort i | fields i
+    404 "IndexNotFoundException" "no such index [nowhere]" "no such index [nowhere]"
 source=events mk.keyword="Error*" | sort i | fields i
     bigint [[0]]
 source=events mk.keyword=Error* | sort i | fields i
