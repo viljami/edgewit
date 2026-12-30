@@ -37,6 +37,22 @@ fn terms_stand_beside_the_source(#[case] query: &str, #[case] words: &[&str]) {
 }
 
 #[rstest]
+#[case::last("source=a x source=i", "i", 2)]
+#[case::three("source=a index=b source=i source='c'", "i", 3)]
+#[case::text("source=i source='a'", "i", 1)]
+#[case::number("source=i source=5", "i", 1)]
+#[case::in_brackets("source=i (source=a)", "i", 1)]
+#[case::after_not("source=i not source=a", "i", 1)]
+#[case::after_or("source=a or source=b source=i", "i", 1)]
+#[case::several("source=a, i x=1", "a,i", 1)]
+#[case::in_another_search("source=i | append [source=a]", "i", 0)]
+#[case::after_a_list("source=a k in (b, c) source=i", "i", 2)]
+fn the_last_source_is_searched(#[case] query: &str, #[case] index: &str, #[case] terms: usize) {
+    let query = parse(query).expect("a query");
+    assert_eq!((query.index.as_str(), query.terms.len()), (index, terms));
+}
+
+#[rstest]
 #[case::number("earliest=1700000000", &[time(Comparison::AtLeast, "1700000000000")])]
 #[case::several_signs("latest=-1d@d", &[time(Comparison::AtMost, "now-1d/d")])]
 #[case::called("LATEST=now() a", &[time(Comparison::AtMost, "now"), word("a")])]
@@ -73,6 +89,11 @@ fn a_search_in_brackets_has_its_own_terms() {
 #[case::no_source("a b", syntax("<EOF>", "a b"))]
 #[case::command("a | head 1", syntax("|", "a |"))]
 #[case::two_in_a_group("source=i (a b)", syntax("b", "source=i (a b"))]
+#[case::after_several_sources(
+    "source=a, b source=i or",
+    syntax("<EOF>", "source=a, b source=i or")
+)]
+#[case::a_source_after_or("source=i or source=a", syntax("or", "source=i or"))]
 #[case::open_group("source=i (a", syntax("<EOF>", "source=i (a"))]
 #[case::function("source=i match(t, 'a')", syntax(",", "source=i match(t,"))]
 #[case::sum("source=i n+1=2", syntax("=", "source=i n+1="))]
