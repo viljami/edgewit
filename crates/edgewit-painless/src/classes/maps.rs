@@ -118,8 +118,7 @@ const MAP: &[(&str, Native)] = &[
     }),
     ("boolean containsKey(def)", |run, of| {
         if let Object::Lookup(lookup) = object(of, 0)? {
-            let key = crate::value::show(value(of, 1)?);
-            return Ok(is(lookup.has(&key)));
+            return Ok(is(lookup.holds(value(of, 1)?)?));
         }
         Ok(is(run.map_find(&of[0], &of[1])?.is_some()))
     }),
@@ -389,6 +388,11 @@ pub(super) fn by_path(run: &mut Run<'_>, of: &[Value], has_other: bool) -> Done 
         let next = match &at {
             Value::Object(object) => match &**object {
                 Object::Map(..) => run.map_find(&at, &Value::text(part))?,
+                Object::Lookup(lookup) => {
+                    let key = Value::text(part);
+                    let is_there = lookup.holds(&key)?;
+                    is_there.then(|| lookup.find(&key)).transpose()?
+                }
                 Object::List(..) => {
                     let Ok(index) = part.parse::<i32>() else {
                         return illegal(format!(

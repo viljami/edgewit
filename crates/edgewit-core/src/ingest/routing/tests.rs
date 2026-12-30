@@ -71,7 +71,7 @@ fn searched(
     routing: Option<&str>,
 ) -> Result<Option<String>, IndexError> {
     let body = json!({"request_processors": processors});
-    let pipeline = search_pipeline::Pipeline::parse("p", &body)?;
+    let pipeline = search_pipeline::Pipeline::parse("p", &body, None)?;
     let mut search = Map::new();
     if !query.is_null() {
         search.insert("query".to_owned(), query.clone());

@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 
 use super::{
-    comments,
+    comments, conditions,
     kept::{self, Lines, OF_DETECTORS, OF_MONITORS, Shelf, histories::Tidier},
     store::{self, Stored, StoredRule},
     workflows::run::{Part, Place},
@@ -297,7 +297,7 @@ impl Run<'_> {
             comments::add(self.on.api, settings, &mut open).await?;
         }
         let start = self.monitor.schedule.start_of(end);
-        let (id, version) = self.id.unwrap_or_default();
+        let (id, version) = self.id.unwrap_or(conditions::UNKEPT);
         let execution = self.execution(end)?;
         let (result, ppl) = self.results(start, end).await;
         let found = Found {
@@ -309,21 +309,13 @@ impl Run<'_> {
             end,
             result,
             ppl,
+            scripts: conditions::scripts(self.on.engine),
             cluster: limits::get()
                 .clusters
                 .then_some(self.on.node.cluster_name.as_str()),
             now: now_millis(),
         };
-        let mut without_id = None;
-        let mut outcomes = found.judge(&open, &mut || {
-            new_id().unwrap_or_else(|failed| {
-                without_id = Some(failed);
-                String::new()
-            })
-        });
-        if let Some(failed) = without_id {
-            return Err(failed);
-        }
+        let mut outcomes = conditions::judge(&found, &open)?;
         if let Some(part) = self.audit() {
             let alerts = self.note(part, &mut outcomes, Lines::default(), found.now);
             return Ok(Came {

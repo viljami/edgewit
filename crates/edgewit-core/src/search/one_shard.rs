@@ -13,7 +13,7 @@ use super::{
     },
     compile::{Compiled, Context},
     filtered, hit_count, hybrid, limits,
-    nested::inner_hits,
+    nested::{candidates, inner_hits},
     query::Query,
     request::SearchRequest,
     rescore, slice,
@@ -58,11 +58,11 @@ pub(crate) struct Plan<'a> {
 /// One shard's aggregation plans and states.
 pub(crate) type ShardAggs = (Vec<aggs::plan::Plan>, Vec<State>);
 
-/// What is known of the scores that `query` gives.
-fn scores(query: &dyn tantivy::query::Query, ctx: &Context<'_>) -> Scores {
+/// What is known of the scores that `query` gives, compiled from `of`.
+fn scores(query: &dyn tantivy::query::Query, (of, ctx): (&Query, &Context<'_>)) -> Scores {
     if boolean::constant_score(query) {
         Scores::Same
-    } else if ctx.mappings.similarities.any_scripted() {
+    } else if ctx.mappings.similarities.any_scripted() || candidates::gives_nan(of) {
         Scores::Unordered
     } else {
         Scores::Ordered
@@ -127,7 +127,7 @@ pub(crate) fn collect_target(
         target: plan.target,
         place: plan.place,
         bases: Arc::clone(&bases),
-        scores: scores(&*query, &ctx),
+        scores: scores(&*query, (&effective, &ctx)),
         sorted: schema::order_of(searcher.schema()).is_some() && is_kept_order(meta, &fields)?,
         // Past `track_total_hits` (plus the matches the count leaves out) the total shows only a lower bound.
         count: request

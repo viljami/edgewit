@@ -55,6 +55,7 @@ fn judge_after(
     open: &[Alert],
 ) -> (Vec<Outcome>, Value) {
     let found = Found {
+        scripts: crate::run::Scripts::default(),
         cluster: None,
         monitor,
         id: "m1",

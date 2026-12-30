@@ -71,6 +71,15 @@ fn transform(source: &str, changes: &Value) -> String {
     json!({ "transform": transform }).to_string()
 }
 
+/// The largest `n` on each shard, and `reduce` for all of them.
+fn scripted(reduce: &str) -> Value {
+    json!({"scripted_metric": {
+        "init_script": "state.most = params.least", "params": {"least": 0},
+        "map_script": "state.most = Math.max(state.most, doc['n'].value)",
+        "combine_script": "return state.most", "reduce_script": reduce,
+    }})
+}
+
 #[rstest]
 #[case::values(
     json!({"aggregations": {
@@ -137,6 +146,22 @@ fn transform(source: &str, changes: &Value) -> String {
         {"key": 3.0, "_doc_count": 1, "transform._doc_count": 1},
         {"key": 6.0, "_doc_count": 2, "transform._doc_count": 2},
         {"key": 19.0, "_doc_count": 2, "transform._doc_count": 2},
+    ])
+)]
+#[case::scripts(
+    json!({"data_selection_query": {"exists": {"field": "shop"}}, "aggregations": {
+        "most": scripted("def most = 0; for (one in states) { most = Math.max(most, one) } return most"),
+        "all": scripted("return ['text': 'x', 'list': [1, 2.5, true], 'time': ZonedDateTime.parse('2026-01-01T00:00:00Z')]"),
+    }}),
+    json!([
+        {
+            "shop": "a", "most": 5.0, "all": {"text": "x", "list": [1, 2.5, true], "time": "2026-01-01T00:00:00.000Z"},
+            "_doc_count": 2, "transform._doc_count": 2,
+        },
+        {
+            "shop": "b", "most": 12.0, "all": {"text": "x", "list": [1, 2.5, true], "time": "2026-01-01T00:00:00.000Z"},
+            "_doc_count": 2, "transform._doc_count": 2,
+        },
     ])
 )]
 #[tokio::test]

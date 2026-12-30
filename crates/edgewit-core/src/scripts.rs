@@ -11,7 +11,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind, Node},
     mustache::{Escape, Template},
-    painless::{self, For, PAINLESS},
+    painless::{self, EXPRESSION, EXPRESSIONS, For, PAINLESS},
     search,
     template::store::Store,
 };
@@ -85,7 +85,7 @@ impl StoredScript {
             ));
         }
         check_size("stored", body.len(), id)?;
-        if ![MUSTACHE, PAINLESS].contains(&script.lang.as_str()) {
+        if ![MUSTACHE, PAINLESS, EXPRESSION].contains(&script.lang.as_str()) {
             return Err(IndexError::illegal_argument(format!(
                 "unable to put stored script with unsupported lang [{}]",
                 script.lang
@@ -154,7 +154,7 @@ impl StoredScript {
         let Some(source) = source else {
             return refused("must specify source for stored script");
         };
-        if source.is_empty() && lang == PAINLESS {
+        if source.is_empty() && lang != MUSTACHE {
             return refused("source cannot be empty");
         }
         if options.keys().any(|name| name != CONTENT_TYPE) {
@@ -178,8 +178,24 @@ impl StoredScript {
             IndexError::illegal_argument(format!("failed to parse/compile stored script [{id}]"))
                 .with_caused_by(cause)
         };
+        let known = For::named(context);
+        if self.lang == EXPRESSION {
+            return match known {
+                Some(context) if EXPRESSIONS.contains(&context) => {
+                    painless::expression(&self.source).map(|_| ())
+                }
+                None if context != TEMPLATE_CONTEXT && !OTHER_CONTEXTS.contains(&context) => {
+                    Err(wrapped(IndexError::illegal_argument(format!(
+                        "Unknown context [{context}]"
+                    ))))
+                }
+                _ => Err(wrapped(IndexError::illegal_argument(format!(
+                    "expression engine does not know how to handle script context [{context}]"
+                )))),
+            };
+        }
         if self.lang == PAINLESS {
-            return match For::named(context) {
+            return match known {
                 Some(context) => painless::compile(context, &self.source).map(|_| ()),
                 None if context == TEMPLATE_CONTEXT || OTHER_CONTEXTS.contains(&context) => {
                     Err(wrapped(IndexError::illegal_argument(format!(

@@ -26,7 +26,7 @@ pub(crate) mod list;
 mod ml_inference;
 mod reading;
 mod routing;
-mod script;
+pub(crate) mod script;
 mod set;
 mod sparse_encoding;
 mod split_document;

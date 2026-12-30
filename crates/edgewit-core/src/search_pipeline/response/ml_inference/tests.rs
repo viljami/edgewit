@@ -12,7 +12,7 @@ use crate::{
 /// The answer with hits that have these sources after `ml_inference` with these options, for a search for `q` in `t`.
 fn all_after(given: &Value, sources: &[Value]) -> Result<Value, String> {
     let pipeline = json!({"response_processors": [{"ml_inference": options(given)}]});
-    let pipeline = Pipeline::parse("p", &pipeline).map_err(|refused| refused.reason)?;
+    let pipeline = Pipeline::parse("p", &pipeline, None).map_err(|refused| refused.reason)?;
     let search = json!({"query": {"term": {"t": "q"}}});
     let hits: Vec<Value> = sources
         .iter()

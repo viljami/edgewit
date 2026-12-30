@@ -1,0 +1,12 @@
+---
+source: crates/edgewit-e2e/tests/compat/expressions.rs
+expression: "shown.join(\"\\n\")"
+---
+/field 1 +
+  400 {"error":{"caused_by":{"reason":"unexpected end of expression","type":"parse_exception"},"lang":"expression","reason":"compile error","script":"1 +","script_stack":["1 +","   ^---- HERE"],"type":"script_exception"},"status":400}
+/field abs(doc['n'])
+  200 {"acknowledged":true}
+/update 1
+  400 {"error":{"caused_by":{"reason":"expression engine does not know how to handle script context [update]","type":"illegal_argument_exception"},"reason":"failed to parse/compile stored script [ID]","type":"illegal_argument_exception"},"status":400}
+ 1 +
+  200 {"acknowledged":true}

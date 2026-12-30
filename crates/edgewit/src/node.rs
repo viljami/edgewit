@@ -190,6 +190,7 @@ impl Node {
         let catalog = || Arc::clone(engine.catalog());
         self.insights.catalog.get_or_init(catalog);
         self.pipelines.use_scripts(engine.scripts());
+        engine.search_pipelines().use_scripts(engine.scripts());
     }
 
     /// Notes that this node shows the certificate `identity` where `place` says.

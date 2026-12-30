@@ -1,0 +1,10 @@
+---
+source: crates/edgewit-e2e/tests/compat/expressions.rs
+expression: shown
+---
+every document
+  200 {"hits":[["1",{"sort":["1"]},{"fields":{"days":[202402291234.0],"eras":[20241001.0],"kinds":[6.9299755874276165],"large":[1.8446744073709552e+19],"middle":[3003.0],"moments":[1709210096789.0017],"numbers":[3010303.0],"objects":[0.0],"of_day":[4529678945296.0],"place":[1025000.1699249586],"weeks":[2024094060.0]}}],["2",{"sort":["2"]},{"fields":{"days":[202201010000.0],"eras":[20221000.0],"kinds":[1.5],"large":[0.0],"middle":[5005.0],"moments":[1640995200000.0],"numbers":[15030901.0],"objects":[0.0],"of_day":[0.0],"place":[0.0],"weeks":[2021526001.0]}}],["3",{"sort":["3"]},{"fields":{"days":[0.0],"eras":[0.0],"kinds":[0.0],"large":[0.0],"middle":[0.0],"moments":[0.0],"numbers":[1000000000.0],"objects":[0.0],"of_day":[0.0],"place":[0.0],"weeks":[0.0]}}],["4",{"sort":["4"]},{"fields":{"days":[0.0],"eras":[0.0],"kinds":[-3.0],"large":[0.0],"middle":[-2002.0],"moments":[0.0],"numbers":[-1990202.0],"objects":[0.0],"of_day":[0.0],"place":[0.0],"weeks":[0.0]}}]],"max_score":null,"total":4}
+distances
+  200 {"hits":[["1",{"_score":1.0},{"fields":{"a":[-6915.152928919274]}}]],"max_score":1.0,"total":1}
+params
+  200 {"hits":[["1",{"_score":1.0},{"fields":{"a":[8.5]}}]],"max_score":1.0,"total":1}

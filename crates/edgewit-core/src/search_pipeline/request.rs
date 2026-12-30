@@ -5,10 +5,11 @@
 
 mod ml_inference;
 mod routing;
+mod script;
 mod two_phase;
 mod visit;
 
-use std::fmt::Debug;
+use std::{fmt::Debug, sync::Arc};
 
 use serde_json::{Map, Value, json};
 
@@ -17,6 +18,8 @@ use crate::{
     error::IndexError,
     ingest::{config::Config, java},
     json_tree,
+    painless::Carried,
+    scripts::Scripts,
     search::query,
 };
 
@@ -43,8 +46,11 @@ pub trait Step: Debug + Send + Sync {
     }
 }
 
-/// The step of the processor type `config.kind()`, from its own options.
-pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
+/// The step of the processor type `config.kind()`, from its own options. That of a script finds the stored `scripts`.
+pub(super) fn parse(
+    config: &mut Config,
+    scripts: Option<&Arc<Scripts>>,
+) -> Result<Box<dyn Step>, IndexError> {
     match config.kind() {
         "filter_query" => {
             let Some(filter) = config.opt_map("query")? else {
@@ -93,6 +99,7 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
             Ok(Box::new(DefaultModels { every, by_field }))
         }
         "ml_inference" => ml_inference::parse(config),
+        "script" => script::parse(config, scripts),
         "neural_sparse_two_phase_processor" => two_phase::parse(config),
         _ => routing::parse(config)?.ok_or_else(|| unknown(config.kind())),
     }
@@ -172,7 +179,8 @@ impl Step for Oversample {
     fn run(&self, body: &mut Map<String, Value>, state: &mut State) -> Result<(), IndexError> {
         let asked = body.get("size").and_then(Value::as_u64);
         let size = asked.unwrap_or(DEFAULT_SIZE);
-        state.sizes.insert(self.keeps.clone(), size);
+        let kept = i32::try_from(size).unwrap_or(i32::MAX);
+        state.kept.insert(self.keeps.clone(), Carried::Int(kept));
         let few = u32::try_from(size).unwrap_or(u32::MAX);
         let more = (f64::from(few) * self.factor)
             .ceil()

@@ -1,0 +1,8 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_pipeline_scripts.rs
+expression: "answers.join(\"\\n\")"
+---
+200 3 hits {"first":["_id","_index","_score","_source"],"id":"0","is_early":null,"is_profiled":false,"total":{"relation":"eq","value":12}}
+200 5 hits {"first":["_id","_index","_score","_source"],"id":"0","is_early":null,"is_profiled":false,"total":{"relation":"eq","value":12}}
+404 {"error":{"reason":"unable to find script [SCRIPT] in cluster state","type":"resource_not_found_exception"},"status":404}
+400 {"error":{"caused_by":{"reason":"Cannot cast from [int] to [void].","type":"class_cast_exception"},"lang":"painless","position":{"end":8,"offset":7,"start":0},"reason":"compile error","script":"return 1","script_stack":["return 1","       ^---- HERE"],"type":"script_exception"},"status":400}

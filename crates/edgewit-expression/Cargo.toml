@@ -1,0 +1,17 @@
+[package]
+name = "edgewit-expression"
+description = "Lucene's expressions, a script language of OpenSearch that only knows numbers: parser and evaluator (library)."
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+num-traits = "0.2.19"
+
+[dev-dependencies]
+rstest = "0.26"

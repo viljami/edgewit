@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use edgewit_ltr::{
     element::Element,
-    feature::Feature as Stored,
+    feature::{Feature as Stored, SCRIPT},
     model,
     ranker::Ranker,
     set::{self, FeatureSet},
@@ -15,6 +15,7 @@ use serde_json::Value;
 use super::{
     Ltr, error,
     ranked::{Feature, Of, Operand, Ranked},
+    script::{self, Script},
     text, texts, unfit, unknown,
 };
 use crate::{
@@ -131,6 +132,22 @@ pub(super) fn parse(body: &Node) -> Result<Ltr, IndexError> {
     Ok(ranked.map_or_else(Ltr::Refused, Ltr::Ranked))
 }
 
+/// Checks an `element` that is to be kept.
+///
+/// # Errors
+///
+/// What is wrong with the first of its features that cannot be used.
+pub fn check(element: &Element) -> Result<(), IndexError> {
+    element.check().map_err(error)?;
+    let features = match element {
+        Element::Feature(feature) => std::slice::from_ref(feature),
+        Element::Set(set) => &set.features,
+        Element::Model(model) => &model.set.features,
+    };
+    let mut scripts = features.iter().filter(|feature| feature.language == SCRIPT);
+    scripts.try_for_each(|feature| script::read(feature).map(|_| ()))
+}
+
 /// The features and the ranker of `source`, a document of a store, for what the query asks.
 fn ranked(asked: &Asked<'_>, source: &Value) -> Result<Ranked, IndexError> {
     let element = Element::stored(source, asked.wanted.kind).map_err(error)?;
@@ -177,6 +194,9 @@ fn ranked(asked: &Asked<'_>, source: &Value) -> Result<Ranked, IndexError> {
 /// What scores `feature` of `set` with `params`.
 fn made(feature: &Stored, set: &FeatureSet, params: &Value) -> Result<Of, IndexError> {
     feature.check_params(params).map_err(error)?;
+    if feature.language == SCRIPT {
+        return Ok(Of::Script(Box::new(Script::new(feature, params)?)));
+    }
     let Some(expression) = feature.expression().map_err(error)? else {
         let query = templated(feature, params).map_err(|cause| {
             let why = format!(

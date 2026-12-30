@@ -1,0 +1,32 @@
+---
+source: crates/edgewit-e2e/tests/compat/alert_conditions.rs
+expression: "told.join(\"\\n\")"
+---
+{"source":"ctx.foo == 1"}
+  true "compile error" {"end":12,"offset":3,"start":0}: {"reason":"field [org.opensearch.alerting.script.QueryLevelTriggerExecutionContext, foo] not found","type":"illegal_argument_exception"} ["ctx.foo == 1","   ^---- HERE"]
+{"source":"ctx.monitor.foo == 1"}
+  true "compile error" {"end":20,"offset":11,"start":0}: {"reason":"field [org.opensearch.commons.alerting.model.Monitor, foo] not found","type":"illegal_argument_exception"} ["ctx.monitor.foo == 1","           ^---- HERE"]
+{"source":"ctx['results'] == null"}
+  true "compile error" {"end":22,"offset":3,"start":0}: {"reason":"Illegal array access on type [org.opensearch.alerting.script.QueryLevelTriggerExecutionContext].","type":"illegal_argument_exception"} ["ctx['results'] == null","   ^---- HERE"]
+{"source":"ctx.monitor.name = 'x'"}
+  true "compile error" {"end":22,"offset":11,"start":0}: {"reason":"Illegal shortcut on field [name] for type [org.opensearch.commons.alerting.model.Monitor].","type":"illegal_argument_exception"} ["ctx.monitor.name = 'x'","           ^---- HERE"]
+{"source":"ctx.periodStart"}
+  true "compile error" {"end":15,"offset":3,"start":0}: {"reason":"Cannot cast from [java.time.Instant] to [boolean].","type":"class_cast_exception"} ["ctx.periodStart","   ^---- HERE"]
+{"source":"ctx.trigger.foo()"}
+  true "compile error" {"end":17,"offset":11,"start":0}: {"reason":"member method [org.opensearch.commons.alerting.model.Trigger, foo/0] not found","type":"illegal_argument_exception"} ["ctx.trigger.foo()","           ^---- HERE"]
+{"source":"1"}
+  true "compile error" {"end":1,"offset":0,"start":0}: {"reason":"Cannot cast from [int] to [boolean].","type":"class_cast_exception"} ["1","^---- HERE"]
+{"source":""}
+  true "compile error" {"end":0,"offset":0,"start":0}: {"reason":"invalid function definition: found no statements for function [execute] with [1] parameters","type":"illegal_argument_exception"} ["","^---- HERE"]
+{"source":"return null"}
+  true "compile error" {"end":11,"offset":7,"start":0}: {"reason":"Cannot cast null to a primitive type [boolean].","type":"illegal_argument_exception"} ["return null","       ^---- HERE"]
+{"source":"return tru"}
+  true "compile error" {"end":10,"offset":7,"start":0}: {"reason":"cannot resolve symbol [tru]","type":"illegal_argument_exception"} ["return tru","       ^---- HERE"]
+{"source":"def x = 'a'; x"}
+  true "runtime error" {"end":14,"offset":13,"start":13}: {"reason":"cannot cast def [java.lang.String] to boolean","type":"class_cast_exception"} ["x","^---- HERE"]
+{"source":"throw new IllegalArgumentException('no')"}
+  true "runtime error" {"end":40,"offset":6,"start":0}: {"reason":"no","type":"illegal_argument_exception"} ["throw new IllegalArgumentException('no')","      ^---- HERE"]
+{"source":"ctx.trigger.actions[0].id == 'x'"}
+  true "runtime error" {"end":32,"offset":19,"start":0}: {"reason":"Index 0 out of bounds for length 0","type":"index_out_of_bounds_exception"} ["ctx.trigger.actions[0].id == 'x'","                   ^---- HERE"]
+{"source":"params.x = 3; true"}
+  true "runtime error" {"end":14,"offset":6,"start":0}: {"reason":null,"type":"unsupported_operation_exception"} ["params.x = 3; ","      ^---- HERE"]

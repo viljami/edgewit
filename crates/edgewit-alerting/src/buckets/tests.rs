@@ -25,6 +25,8 @@ fn answer() -> Value {
         "names": {"buckets": {"err": {"doc_count": 2}, "ok": {"doc_count": 5}}},
         "outer": {"hosts": {"buckets": [{"key": "z", "doc_count": 1}]}},
         "numbers": {"buckets": [{"key": 200, "doc_count": 1}, {"key": 500, "doc_count": 1}]},
+        "lists": {"buckets": [{"key": ["a", "b"], "key_as_string": "a|b", "doc_count": 1}]},
+        "unnamed": {"buckets": [{"key": ["a", "b"], "doc_count": 1}]},
         "single": {"value": 1.0},
     }})
 }
@@ -33,7 +35,9 @@ fn picked(parent: &str, source: &str, path: &str, policy: &str) -> Result<Vec<St
     let mut condition = condition(source, path);
     condition["parent_bucket_path"] = json!(parent);
     condition["gap_policy"] = json!(policy);
-    let buckets = selector(&condition).unwrap().pick(&answer())?;
+    let buckets = selector(&condition)
+        .unwrap()
+        .pick(&answer(), &Scripts::default())?;
     Ok(buckets
         .iter()
         .map(|bucket| format!("{}@{}", bucket.id(), bucket.index))
@@ -43,7 +47,7 @@ fn picked(parent: &str, source: &str, path: &str, policy: &str) -> Result<Vec<St
 #[rstest]
 #[case::count("hosts", "params.v < 3", "_count", "skip", &["7@1"])]
 #[case::metric("hosts", "params.v > 4", "cpu", "skip", &["a@0"])]
-#[case::a_gap_is_left_out("hosts", "params.v >= 0", "cpu", "skip", &["a@0"])]
+#[case::a_gap_is_no_number("hosts", "Double.isNaN(params.v)", "cpu", "skip", &["7@1"])]
 #[case::a_gap_as_zero("hosts", "params.v >= 0", "cpu", "insert_zeros", &["a@0", "7@1"])]
 #[case::statistic("hosts", "params.v > 4", "s.max", "skip", &["a@0"])]
 #[case::inside("hosts", "params.v > 1", "in>cpu", "skip", &["7@1"])]
@@ -52,6 +56,9 @@ fn picked(parent: &str, source: &str, path: &str, policy: &str) -> Result<Vec<St
 #[case::parent_inside("outer>hosts", "params.v == 1", "_count", "skip", &["z@0"])]
 #[case::key("numbers", "params.v > 400", "_key", "skip", &["500@1"])]
 #[case::none("hosts", "false", "_count", "skip", &[])]
+#[case::no_such_aggregation("hosts", "params.v == null", "zz", "skip", &["a@0", "7@1"])]
+#[case::a_list_as_key("lists", "true", "_count", "skip", &["a|b@0"])]
+#[case::a_list_without_a_text("unnamed", "true", "_count", "skip", &["[\"a\",\"b\"]@0"])]
 fn the_condition_picks_buckets(
     #[case] parent: &str,
     #[case] source: &str,
@@ -66,21 +73,10 @@ fn the_condition_picks_buckets(
 #[rstest]
 #[case::no_aggregation("zz", "true", "_count", "[zz] has no buckets")]
 #[case::no_buckets("single", "true", "_count", "[single] has no buckets")]
-#[case::no_metric("hosts", "true", "zz", "[zz] leads to no number in a bucket")]
-#[case::no_inner("hosts", "true", "zz>a", "[zz>a] leads to nothing in a bucket")]
 #[case::text("hosts", "true", "_key", "[_key] leads to no number in a bucket")]
-#[case::number(
-    "hosts",
-    "params.v + 1",
-    "_count",
-    "the script [params.v + 1] is no yes or no"
-)]
-#[case::unknown_param(
-    "hosts",
-    "params.zz > 1",
-    "_count",
-    "the script [params.zz > 1] failed: a value in the script is null"
-)]
+#[case::number("hosts", "params.v + 1", "_count", "runtime error")]
+#[case::unreadable("hosts", "foo bar(", "_count", "compile error")]
+#[case::thrown("hosts", "throw new Exception('no')", "_count", "runtime error")]
 fn a_condition_that_cannot_tell_says_why(
     #[case] parent: &str,
     #[case] source: &str,
@@ -99,29 +95,28 @@ fn a_condition_is_shown_as_it_was_given() {
 }
 
 #[rstest]
-#[case::paths("buckets_path", json!(null), "[buckets_path] must be an object")]
-#[case::path("buckets_path", json!({"v": 1}), "[v] of [buckets_path] must be a text")]
-#[case::parent(
-    "parent_bucket_path",
-    json!(null),
-    "Missing required field [parent_bucket_path] for bucket_selector aggregation [high]"
+#[case::paths("buckets_path", json!(null), "Unexpected token VALUE_NULL in [high].")]
+#[case::path("buckets_path", json!({"v": null}), "A path of [buckets_path] must not be null")]
+#[case::policy(
+    "gap_policy",
+    json!("x"),
+    "Invalid gap policy: [x], accepted values: [insert_zeros, skip]"
 )]
-#[case::script(
-    "script",
-    json!(null),
-    "Missing required field [script] for bucket_selector aggregation [high]"
-)]
-#[case::policy("gap_policy", json!("x"), "Invalid gap policy: [x]")]
-#[case::filter(
+#[case::number("foo", json!(1), "Unexpected token VALUE_NUMBER in [high].")]
+#[case::flag("foo", json!(true), "Unexpected token VALUE_BOOLEAN in [high].")]
+#[case::word("foo", json!("a"), "Unknown key for a VALUE_STRING in [high]: [foo].")]
+#[case::list("foo", json!([]), "Unknown key for a START_ARRAY in [high]: [foo].")]
+#[case::object("foo", json!({}), "Unknown key for a START_OBJECT in [high]: [foo].")]
+#[case::empty_filter("filter", json!({}), "A filter needs [include] or [exclude]")]
+#[case::filter_of_a_source(
     "composite_agg_filter",
-    json!({}),
-    "[composite_agg_filter] is not supported by Edgewit: filter in the monitor's query"
+    json!({"a": 5}),
+    "A filter needs [include] or [exclude]"
 )]
-#[case::script_beyond_the_subset(
+#[case::lang(
     "script",
-    json!({"source": "new X()"}),
-    "The script [new X()] of the trigger [high] is not supported by Edgewit: it may use params, numbers, arithmetic, \
-     comparisons, && || ! ?:, if, return and Math functions"
+    json!({"source": "true", "options": {"a": "b"}}),
+    "illegal compiler options [{a=b}] specified"
 )]
 fn a_condition_that_cannot_be_used_is_refused(
     #[case] field: &str,
@@ -130,5 +125,77 @@ fn a_condition_that_cannot_be_used_is_refused(
 ) {
     let mut condition = condition("true", "_count");
     condition[field] = value;
-    assert_eq!(selector(&condition), Err(Refusal::bad(reason)));
+    let refusal = selector(&condition).unwrap_err();
+    assert_eq!((refusal.status, refusal.reason.as_str()), (400, reason));
+}
+
+#[rstest]
+#[case::paths("buckets_path")]
+#[case::script("script")]
+#[case::parent("parent_bucket_path")]
+fn a_condition_needs_its_fields(#[case] field: &str) {
+    let mut condition = condition("true", "_count");
+    condition.as_object_mut().unwrap().remove(field);
+    let reason = format!("Missing required field [{field}] for bucket_selector aggregation [high]");
+    assert_eq!(selector(&condition), Err(Refusal::parsing(reason)));
+}
+
+#[rstest]
+#[case::text(json!("_count"), json!({"_value": "_count"}))]
+#[case::list(json!(["_count", "cpu"]), json!({"_value0": "_count", "_value1": "cpu"}))]
+#[case::number(json!({"v": 5}), json!({"v": "5"}))]
+fn paths_have_names(#[case] paths: Value, #[case] named: Value) {
+    let mut condition = condition("true", "_count");
+    condition["buckets_path"] = paths;
+    assert_eq!(
+        selector(&condition).unwrap().render()["buckets_path"],
+        named
+    );
+}
+
+#[rstest]
+#[case::text(json!("params.v > 1"), json!({"source": "params.v > 1", "lang": "painless"}))]
+#[case::stored(json!({"id": "x", "params": {"a": 1}}), json!({"id": "x", "params": {"a": 1}}))]
+#[case::expression(
+    json!({"source": "a", "lang": "expression"}),
+    json!({"source": "a", "lang": "expression"})
+)]
+fn a_script_is_shown_in_full(#[case] script: Value, #[case] shown: Value) {
+    let mut condition = condition("true", "_count");
+    condition["script"] = script;
+    assert_eq!(selector(&condition).unwrap().render()["script"], shown);
+}
+
+#[test]
+fn a_script_has_params_of_its_own_under_those_of_the_bucket() {
+    let mut condition = condition("true", "_count");
+    condition["script"] = json!({
+        "source": "params.v > params.most",
+        "params": {"most": 1, "v": 0},
+    });
+    let picked = selector(&condition)
+        .unwrap()
+        .pick(&answer(), &Scripts::default())
+        .unwrap();
+    assert_eq!(picked.len(), 1);
+    assert_eq!(picked[0].keys, ["a"]);
+}
+
+#[test]
+fn only_the_buckets_of_the_filter_are_looked_at() {
+    let mut condition = condition("true", "_count");
+    condition["filter"] = json!({"exclude": ["a"]});
+    condition["parent_bucket_path"] = json!("outer>hosts");
+    let selector = selector(&condition).unwrap();
+    assert_eq!(selector.render(), condition);
+    assert_eq!(
+        selector.pick(&answer(), &Scripts::default()).unwrap().len(),
+        1
+    );
+    condition["filter"] = json!({"exclude": ["z"]});
+    let selector = self::selector(&condition).unwrap();
+    assert_eq!(
+        selector.pick(&answer(), &Scripts::default()),
+        Ok(Vec::new())
+    );
 }

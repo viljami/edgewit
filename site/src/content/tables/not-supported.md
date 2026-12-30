@@ -7,7 +7,7 @@
 
 | Search URL | `verbose_pipeline` |
 
-| [Search pipelines](../../guides/search-pipelines/) | `script`, `hybrid_score_explanation`, `agentic_query_translator`, `agentic_context`, counts in `_nodes/stats` |
+| [Search pipelines](../../guides/search-pipelines/) | `hybrid_score_explanation`, `agentic_query_translator`, `agentic_context`, counts in `_nodes/stats` |
 
 | Bucket aggregations | `significant_terms`, `significant_text` and samplers under `nested` |
 
@@ -23,7 +23,7 @@
 
 | Cluster APIs | The settings `exporter.remote.*` of query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
-| [Scripts](../../guides/scripts/) | `BigDecimal`, `java.text` and a few classes of `java.time`; vectors in `doc`; the language `expression` |
+| [Scripts](../../guides/scripts/) | `BigDecimal`, `java.text` and a few classes of `java.time`; vectors in `doc` |
 
 | Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs` |
 
@@ -35,11 +35,10 @@
 
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
-| Alerting | Destinations, script `params`; the other [monitors](../../guides/alerting/) work |
+| Alerting | Destinations; the other [monitors](../../guides/alerting/) work |
 | Neural search | the processor `text_image_embedding`, `sparse_vector` and `semantic` fields, the analyzer `mbert-uncased`; [search by meaning](../../guides/semantic-search/) and [`neural_sparse`](../../guides/sparse-search/) work |
 
 | ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), `_batch_predict`; `_execute/metrics_correlation`, which needs PyTorch; [algorithms that learn from rows](../../guides/learn-from-rows/) work; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
 | [Anomaly detection](../../guides/anomaly-detection/) | `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index`, the settings `plugins.anomaly_detection.*`; forecasting |
-| [Learning to rank](../../guides/learning-to-rank/) | `script_feature` |
 | [Flow Framework](../../guides/set-up-in-one-go/) | the `use_case` templates `multimodal_search`, `multimodal_search_with_bedrock_titan`, `agentic_search_with_flow_agent`, `agentic_search_with_conversational_agent` and `conversational-search-with-bedrock-rag-tool`; `filter_by_backend_roles` |
-| Other plugins | threat intelligence, ready-made rules and the alerts of correlation rules of [security analytics](../../guides/security-analytics/); the aggregation `scripted_metric` in [transforms](../../guides/transforms/) |
+| Other plugins | threat intelligence, ready-made rules and the alerts of correlation rules of [security analytics](../../guides/security-analytics/) |

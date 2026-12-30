@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 use tokio::time::timeout;
 
 use super::{
+    conditions,
     kept::{self, Lines},
     run::{Came, Run, late, new_id},
 };
@@ -80,7 +81,7 @@ impl Run<'_> {
             ),
             None => (Vec::new(), Positions::default()),
         };
-        let (id, version) = self.id.unwrap_or_default();
+        let (id, version) = self.id.unwrap_or(conditions::UNKEPT);
         let execution = self.execution(end)?;
         let looked = match timeout(limits::get().patience, self.see(input, positions)).await {
             Ok(looked) => looked.map_err(|failed| failed.reason),
@@ -89,6 +90,7 @@ impl Run<'_> {
         let found = Found {
             cluster: None,
             ppl: Answers::default(),
+            scripts: conditions::scripts(self.on.engine),
             monitor: self.monitor,
             id,
             version,

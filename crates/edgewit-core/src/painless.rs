@@ -12,7 +12,7 @@ use std::{
 use edgewit_painless::{
     Script,
     check::Context,
-    classes::{Done, facts, scores::EXPLANATION},
+    classes::{Done, facts, scores::EXPLANATION, watched::CTX},
     fault::{Fault, thrown},
     run::Limits,
     types::{Num, Type},
@@ -29,19 +29,22 @@ mod compiled;
 mod ctx;
 mod definition;
 mod execute;
+mod expression;
 mod failed;
 mod help;
 mod json;
 mod settings;
 mod times;
+pub mod watched;
 
 pub use by_query::{Changed, Hit, Moved, change};
 pub use carried::Carried;
 pub(crate) use compiled::Compiled;
 pub use ctx::{Ctx, nothing};
-pub(crate) use definition::read_as;
-pub use definition::{Definition, read, read_loosely};
+pub use definition::{Definition, read, read_as, read_loosely};
 pub use execute::{Trial, alone, on as on_sample, trial};
+pub use expression::{CONTEXTS as EXPRESSIONS, EXPRESSION, expression};
+pub(crate) use expression::{Made, failed as failed_expression};
 pub(crate) use failed::wrong_class;
 pub(crate) use help::fault as fault_of;
 pub use json::{given, left, node, object_of};
@@ -103,11 +106,15 @@ pub enum For {
     Token,
     /// Whether an `intervals` query takes a place.
     Interval,
+    /// Changes a search before it runs.
+    Search,
+    /// The condition of an alerting trigger.
+    Trigger,
 }
 
 impl For {
     /// Every context that scripts run in.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 25] = [
         Self::BucketSelector,
         Self::Values,
         Self::Combine,
@@ -126,10 +133,12 @@ impl For {
         Self::Condition,
         Self::Score,
         Self::Heuristic,
+        Self::Search,
         Self::Similarity,
         Self::SimilarityWeight,
         Self::StringSort,
         Self::TermsSet,
+        Self::Trigger,
         Self::Update,
     ];
 
@@ -165,6 +174,8 @@ impl For {
             Self::SimilarityWeight => "similarity_weight",
             Self::Token => "analysis",
             Self::Interval => "interval",
+            Self::Search => "search",
+            Self::Trigger => "trigger",
         }
     }
 
@@ -182,9 +193,27 @@ impl For {
     pub fn library(self) -> Library {
         let has_own = matches!(
             self,
-            Self::Ingest | Self::Score | Self::MovingFunction | Self::Token
+            Self::Ingest | Self::Score | Self::MovingFunction | Self::Token | Self::Trigger
         );
         has_own.then(|| self.name())
+    }
+
+    /// How many arguments `execute` has in the class that OpenSearch makes of such a script.
+    fn arguments(self) -> usize {
+        match self {
+            Self::Similarity => 5,
+            Self::SimilarityWeight => 3,
+            Self::MovingFunction => 2,
+            Self::Ingest
+            | Self::Condition
+            | Self::Search
+            | Self::Score
+            | Self::Heuristic
+            | Self::Token
+            | Self::Interval
+            | Self::Trigger => 1,
+            _ => 0,
+        }
     }
 
     fn context(self) -> Context {
@@ -194,12 +223,13 @@ impl For {
         let mut variables = vec![map("params")];
         let gives = match self {
             Self::Test | Self::Field | Self::Values | Self::Combine | Self::Reduce => Type::Def,
-            Self::Update | Self::Ingest | Self::Init | Self::Map => Type::Void,
+            Self::Update | Self::Ingest | Self::Init | Self::Map | Self::Search => Type::Void,
             Self::Condition
             | Self::Filter
             | Self::BucketSelector
             | Self::Token
-            | Self::Interval => Type::Bool,
+            | Self::Interval
+            | Self::Trigger => Type::Bool,
             Self::Score
             | Self::NumberSort
             | Self::MovingFunction
@@ -212,7 +242,10 @@ impl For {
         match self {
             Self::Test | Self::BucketScript | Self::BucketSelector | Self::Heuristic => {}
             Self::MovingFunction => variables.push(("values", Type::Array(Box::new(double())))),
-            Self::Update | Self::Ingest | Self::Condition => variables.push(map("ctx")),
+            Self::Update | Self::Ingest | Self::Condition | Self::Search => {
+                variables.push(map("ctx"));
+            }
+            Self::Trigger => variables.push(shown("ctx", CTX)),
             Self::Init => variables.push(("state", Type::Def)),
             Self::Combine => variables.push(map("state")),
             Self::Reduce => variables.push(("states", Type::class("List"))),
@@ -250,7 +283,7 @@ impl For {
             variables,
             gives,
             library: self.library(),
-            arguments: usize::from(matches!(self, Self::Condition | Self::Score)),
+            arguments: self.arguments(),
         }
     }
 }

@@ -1,0 +1,24 @@
+---
+source: crates/edgewit-e2e/tests/compat/expressions.rs
+expression: shown
+---
+a filter
+  200 {"hits":[["1",{"sort":["1"]}]],"max_score":null,"total":1}
+yes to all but 0
+  200 {"hits":[["2",{"sort":["2"]}],["3",{"sort":["3"]}],["4",{"sort":["4"]}]],"max_score":null,"total":3}
+no number is a yes
+  200 {"hits":[["1",{"sort":["1"]}],["2",{"sort":["2"]}],["3",{"sort":["3"]}],["4",{"sort":["4"]}]],"max_score":null,"total":4}
+a score
+  200 {"hits":[["1",{"_score":6.0}],["4",{"_score":4.0}],["2",{"_score":2.0}],["3",{"_score":0.0}]],"max_score":6.0,"total":4}
+a function's score
+  200 {"hits":[["1",{"_score":12.0}],["2",{"_score":4.0}],["3",{"_score":4.0}],["4",{"_score":4.0}]],"max_score":12.0,"total":4}
+a sort without scores
+  200 {"hits":[["1",{"sort":[3.0,"1"]}],["2",{"sort":[1.0,"2"]}],["3",{"sort":[0.0,"3"]}],["4",{"sort":[-2.0,"4"]}]],"max_score":null,"total":4}
+a sort by objects
+  200 {"hits":[["1",{"sort":[5.0,"1"]}],["2",{"sort":[1.7976931348623157e+308,"2"]}],["3",{"sort":[1.7976931348623157e+308,"3"]}],["4",{"sort":[1.7976931348623157e+308,"4"]}]],"max_score":null,"total":4}
+objects
+  200 {"hits":[["1",{"_score":30.0}]],"max_score":30.0,"total":1}
+as many terms as a field says
+  200 {"hits":[["2",{"_score":2.0}],["1",{"_score":1.0}]],"max_score":2.0,"total":2}
+as many terms as asked for
+  200 {"hits":[["2",{"_score":2.0}],["1",{"_score":1.0}]],"max_score":2.0,"total":2}

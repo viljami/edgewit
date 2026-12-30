@@ -1,0 +1,20 @@
+---
+source: crates/edgewit-e2e/tests/compat/expressions.rs
+expression: "aggregated(\"expressions-aggs\", shown).await"
+---
+stats of a field
+  {"avg":1.6,"count":5,"max":6.0,"min":-4.0,"sum":8.0}
+terms of a field
+  {"buckets":[{"doc_count":1,"key":-4.0},{"doc_count":1,"key":2.0},{"doc_count":1,"key":6.0}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}
+terms
+  {"buckets":[{"doc_count":1,"key":"-1.0"},{"doc_count":1,"key":"1.0"},{"doc_count":1,"key":"2.0"},{"doc_count":1,"key":"4.0"}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}
+whole terms
+  {"buckets":[{"doc_count":1,"key":-1},{"doc_count":1,"key":1},{"doc_count":1,"key":2},{"doc_count":1,"key":4}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}
+sum
+  {"value":6.0}
+range
+  {"buckets":[{"doc_count":3,"key":"*-3.0","to":3.0},{"doc_count":1,"from":3.0,"key":"3.0-*"}]}
+a missing value
+  {"value":13.0}
+objects
+  {"doc_count":2,"s":{"value":6.0}}

@@ -24,7 +24,7 @@ The plugin (Apache 2.0) was read, and about 150 requests were compared with Open
 
 ## Documented divergences
 
-- `template_language: script_feature` and script languages other than Mustache and derived expressions are refused when the element is stored. Painless is a non-goal.
+- `template_language: script_feature` was refused until [ADR 0497](0497-scripts-as-features.md). Languages other than it, Mustache and derived expressions are refused when the element is stored.
 - A RankLib model with more features than its set is refused when it is stored. OpenSearch fails when it ranks.
 - `term_stat` counts the words of a shard. OpenSearch counts them for each segment, so its numbers change with a merge.
 - `explain` works with parameters in derived expressions, where OpenSearch fails.

@@ -1,7 +1,6 @@
 //! The errors of a search past one of the node's limits.
 
 use super::{Detail, ErrorKind, IndexError, is_of_opensearch};
-use crate::aggs::script::Script;
 
 impl IndexError {
     /// OpenSearch's `too_many_buckets_exception`: an aggregation would create more than `max` buckets.
@@ -68,15 +67,6 @@ impl IndexError {
             reason: "The phase has failed".to_owned(),
             ..self.in_reduce()
         }
-    }
-
-    /// OpenSearch's `script_exception` for an aggregation's `script` that stopped, with why.
-    #[must_use]
-    pub fn script(script: &Script, (kind, reason): (ErrorKind, &str)) -> Self {
-        Self::of_kind(ErrorKind::ScriptException, "runtime error")
-            .with_metadata("script", script.source.clone())
-            .with_metadata("lang", script.lang.name())
-            .with_caused_by(Self::of_kind(kind, reason))
     }
 
     /// What a search failed for on its shard, as OpenSearch gives it in the `caused_by` of the whole search: the root

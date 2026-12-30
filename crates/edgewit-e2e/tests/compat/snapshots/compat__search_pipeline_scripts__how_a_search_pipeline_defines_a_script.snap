@@ -1,0 +1,38 @@
+---
+source: crates/edgewit-e2e/tests/compat/search_pipeline_scripts.rs
+expression: "answers.join(\"\\n\")"
+---
+{"source":"ctx._source.size = 1"}
+  200 {"acknowledged":true} {"request_processors":[{"script":{"source":"ctx._source.size = 1"}}]}
+{"lang":"painless","options":{},"params":{"a":1},"source":"ctx._source.size = 1"}
+  200 {"acknowledged":true} {"request_processors":[{"script":{"lang":"painless","options":{},"params":{"a":1},"source":"ctx._source.size = 1"}}]}
+{"inline":"ctx._source.size = 1"}
+  200 {"acknowledged":true} {"request_processors":[{"script":{"inline":"ctx._source.size = 1"}}]}
+{"description":"d","ignore_failure":true,"source":"ctx._source.size = 1","tag":"t"}
+  200 {"acknowledged":true} {"request_processors":[{"script":{"description":"d","ignore_failure":true,"source":"ctx._source.size = 1","tag":"t"}}]}
+{}
+  400 {"error":{"reason":"must specify either [source] for an inline script or [id] for a stored script","type":"illegal_argument_exception"},"status":400}
+{"lang":"painless","tag":"t"}
+  400 {"error":{"reason":"must specify either [source] for an inline script or [id] for a stored script","type":"illegal_argument_exception"},"status":400}
+{"source":"ctx._source.size = "}
+  400 {"error":{"caused_by":{"reason":"unexpected end of script.","type":"illegal_argument_exception"},"lang":"painless","position":{"end":19,"offset":19,"start":0},"processor_type":"script","reason":"compile error","script":"ctx._source.size = ","script_stack":["ctx._source.size = ","                   ^---- HERE"],"type":"script_exception"},"status":400}
+{"source":"1","tag":"t"}
+  400 {"error":{"caused_by":{"reason":"not a statement: numeric constant [1] not used","type":"illegal_argument_exception"},"lang":"painless","position":{"end":1,"offset":0,"start":0},"processor_tag":"t","processor_type":"script","reason":"compile error","script":"1","script_stack":["1","^---- HERE"],"type":"script_exception"},"status":400}
+{"id":"GONE","tag":"x"}
+  404 {"error":{"reason":"unable to find script [GONE] in cluster state","type":"resource_not_found_exception"},"status":404}
+{"source":1}
+  400 {"error":{"reason":"[1:11] [script] source doesn't support values of type: VALUE_NUMBER","type":"x_content_parse_exception"},"status":400}
+{"source":null}
+  400 {"error":{"reason":"must specify either [source] for an inline script or [id] for a stored script","type":"illegal_argument_exception"},"status":400}
+{"lang":"mustache","source":"x"}
+  400 {"error":{"reason":"mustache engine does not know how to handle context [search]","type":"illegal_argument_exception"},"status":400}
+{"lang":"zz","source":"1"}
+  400 {"error":{"reason":"script_lang not supported [zz]","type":"illegal_argument_exception"},"status":400}
+{"id":"gone","source":"ctx._source.size = 1"}
+  400 {"error":{"caused_by":{"reason":"must only use one of [source, id] when specifying a script","type":"illegal_argument_exception"},"reason":"[1:23] [script] failed to parse field [source]","type":"x_content_parse_exception"},"status":400}
+{"params":3}
+  400 {"error":{"reason":"[1:11] [script] params doesn't support values of type: VALUE_NUMBER","type":"x_content_parse_exception"},"status":400}
+{"source":"ctx._source.size = 1","zz":3}
+  400 {"error":{"reason":"processor [script] doesn't support one or more provided configuration parameters: [zz]","type":"parse_exception"},"status":400}
+{"options":{"a":"b"},"source":"ctx._source.size = 1"}
+  400 {"error":{"reason":"illegal compiler options [{a=b}] specified","type":"illegal_argument_exception"},"status":400}

@@ -6,7 +6,10 @@ use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
 use edgewit_core::murmur::murmur3;
 use serde_json::{Map, Value, json};
 
-use crate::{definition::Definition, group::Group};
+use crate::{
+    definition::{Definition, SCRIPTED},
+    group::Group,
+};
 
 /// The name of the composite aggregation.
 const NAME: &str = "transform";
@@ -85,11 +88,14 @@ pub fn document(
         let key = group.shown(&bucket["key"][&group.target]);
         document.insert(group.target.clone(), key);
     }
-    for name in transform.aggregations.keys() {
-        document.insert(
-            name.clone(),
-            value(&bucket[asked(name)], dates.contains(name)),
-        );
+    for (name, aggregation) in &transform.aggregations {
+        let answer = &bucket[asked(name)];
+        let value = if aggregation.get(SCRIPTED).is_some() {
+            answer["value"].clone()
+        } else {
+            value(answer, dates.contains(name))
+        };
+        document.insert(name.clone(), value);
     }
     Value::Object(document)
 }

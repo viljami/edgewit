@@ -26,7 +26,8 @@ pub(super) fn runtime_class(of: &Value) -> Option<ClassId> {
             Object::Exception(class, ..) => class,
             Object::Time(Time::Zone(Zone::Named(_))) => "ZoneId",
             Object::Time(time) if time.class().ends_with("IsoFields.Field") => "TemporalField",
-            _ => return classes::named(&class_of(of)),
+            // A class that no script may name is still an object.
+            _ => return classes::named(&class_of(of)).or_else(|| classes::named("Object")),
         },
         _ => return classes::named(&class_of(of)),
     };

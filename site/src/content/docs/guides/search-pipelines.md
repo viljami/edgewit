@@ -51,6 +51,28 @@ curl -X PUT 'localhost:9200/_search/pipeline/brands' -H 'Content-Type: applicati
 
 A search with `"size": 10` now reads 50 hits and shows at most 10, each of another brand.
 
+## Let a script decide
+
+`filter_query` does the same to every search. A [script](../scripts/) looks at the search first (vNEXT). This one never shows more than 50 hits, and counts no
+further than 1,000:
+
+```sh
+curl -X PUT 'localhost:9200/_search/pipeline/modest' -H 'Content-Type: application/json' -d '{
+  "request_processors": [ { "script": {
+    "source": "if (ctx._source.size > params.most) { ctx._source.size = params.most } ctx._source.track_total_hits = 1000",
+    "params": { "most": 50 }
+  } } ]
+}'
+
+curl 'localhost:9200/products/_search?search_pipeline=modest&size=500'
+```
+
+`ctx._source` has ten options: `from`, `size`, `explain`, `version`, `seq_no_primary_term`, `track_scores`, `track_total_hits`, `min_score`, `terminate_after` and
+`profile`. `size` and `from` are -1 when the search leaves them out, and `min_score` takes a `float`: `0.5f`. The query is out of reach; change it with `filter_query` or `ml_inference`.
+
+`ctx.request_context` keeps values for the processors after the script. `oversample` puts the `size` of the search there, as `original_size`, and `truncate_hits` cuts the
+answer to it.
+
 ## Join the scores of a `hybrid`
 
 A [`hybrid` query](../vector-search/#words-and-meaning-in-one-search) finds hits by words and by meaning. Their scores have
@@ -124,6 +146,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 | Before the search | |
 |---|---|
 | `filter_query` | Finds only what its `query` finds too. Scores stay |
+| `script` | Has [a script](#let-a-script-decide) read and set options of the search (vNEXT) |
 | `oversample` | Asks for `sample_factor` times as many hits, rounded up |
 | `hierarchical_routing_search`, `acl_routing_search`, `temporal_routing_search` | [Search only the shards](#ask-only-the-shards-that-know) of what the query asks for |
 | `neural_query_enricher` | Names the model for [`neural` queries](../semantic-search/#leave-the-model-out-of-the-query) and [`neural_sparse` queries](../sparse-search/) that do not: `default_model_id`, or for each field in `neural_field_default_id` (22.7.0) |

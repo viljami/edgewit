@@ -82,6 +82,30 @@ fn what_no_document_can_have_is_refused(#[case] source: &str, #[case] reason: &s
     assert_eq!(error.reason, reason);
 }
 
+/// What an error calls the script `source`.
+fn told(source: &str) -> String {
+    let error = result(source, &json!({})).unwrap_err();
+    let named = error.metadata().iter().find(|(key, _)| *key == "script");
+    named.unwrap().1.clone()
+}
+
+#[rstest]
+#[case::whole(256, 0)]
+#[case::cut(257, 1)]
+fn a_runtime_error_has_256_letters_of_a_script(#[case] length: usize, #[case] cut: usize) {
+    let source = format!("{:length$}", "throw new Exception('x');");
+    let dots = " ...".repeat(cut);
+    assert_eq!(told(&source), format!("{}{dots}", &source[..256]));
+    let unread = format!("{source}zz(");
+    assert_eq!(told(&unread), unread);
+}
+
+#[test]
+fn a_runtime_error_has_the_first_line_of_a_script() {
+    let source = "int a = 1;\nthrow new Exception('x')";
+    assert_eq!(told(source), "int a = 1; ...");
+}
+
 #[test]
 fn a_script_is_read_once() {
     let first = compile(For::Test, "int x = 41").unwrap();

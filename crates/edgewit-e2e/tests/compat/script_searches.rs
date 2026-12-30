@@ -105,7 +105,7 @@ pub fn brief(answer: &Value) -> Value {
 }
 
 /// What each of `searches` answers on a new index.
-async fn searched(prefix: &str, searches: Vec<(String, Value)>) -> String {
+pub async fn searched(prefix: &str, searches: Vec<(String, Value)>) -> String {
     let index = index(prefix).await;
     let path = format!("/{index}/_search");
     let mut answers = Vec::new();

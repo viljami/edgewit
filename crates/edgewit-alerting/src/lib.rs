@@ -49,6 +49,15 @@ impl Refusal {
         }
     }
 
+    /// A 400 for JSON that has another shape than the plugin reads.
+    #[must_use]
+    pub fn parsing(reason: impl Into<String>) -> Self {
+        Self {
+            cause: "org.opensearch.core.common.ParsingException",
+            ..Self::bad(reason)
+        }
+    }
+
     /// One with `status`.
     #[must_use]
     pub fn status(status: u16, reason: impl Into<String>) -> Self {

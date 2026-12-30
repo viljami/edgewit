@@ -2,12 +2,15 @@
 //! reads the values of a document's fields as it asks for them.
 //! <https://docs.opensearch.org/3.10/api-reference/script-apis/index/>
 
-use std::sync::{
-    Arc,
-    atomic::{AtomicU64, Ordering},
+use std::{
+    cmp::Ordering,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
 };
 
-use edgewit_painless::{Script, value::Value};
+use edgewit_painless::value::Value;
 use tantivy::{DocAddress, DocId, Searcher, SegmentOrdinal, SegmentReader};
 
 use super::{
@@ -20,26 +23,35 @@ use crate::{
     date_math,
     error::IndexError,
     mapping::Mappings,
-    painless::{Definition, For, run_counted, run_with},
+    painless::{Definition, For, Made, run_counted, run_with},
     scripts::Shelf,
     shard::Shard,
     stop,
     store::SchemaFields,
 };
+use formula::{Formula, Given};
 use live::Live;
 
+mod formula;
 mod helps;
 mod live;
 mod lives;
+mod read;
 mod values;
 
 /// A script on a shard.
 #[derive(Clone)]
 pub struct Scripted(Arc<OnShard>);
 
+/// A script that is ready, in its language.
+enum Script {
+    Painless(Arc<edgewit_painless::Script>),
+    Formula(Formula),
+}
+
 /// What a script reads.
 struct OnShard {
-    script: Arc<Script>,
+    script: Script,
     definition: Definition,
     context: For,
     meta: IndexMeta,
@@ -81,7 +93,13 @@ impl Scripted {
             )));
         }
         let definition = found(definition, &meta.scripts)?;
-        let script = definition.ready(context)?;
+        let script = match definition.made(context)? {
+            Made::Painless(script) => Script::Painless(script),
+            Made::Expression(read) => {
+                let formula = Formula::new(read, (&definition, context), ctx.mappings)?;
+                Script::Formula(formula)
+            }
+        };
         Ok(Self(Arc::new(OnShard {
             script,
             shown: shown(ctx, context)?,
@@ -118,7 +136,10 @@ impl Scripted {
     /// Whether the script looks at the score that the document has without it.
     #[must_use]
     pub fn needs_score(&self) -> bool {
-        needs_score(&self.0.script)
+        match &self.0.script {
+            Script::Painless(script) => script.uses(SCORE),
+            Script::Formula(formula) => formula.needs_score(),
+        }
     }
 
     /// The script as OpenSearch shows it.
@@ -154,7 +175,7 @@ impl Scripted {
         let number = before.clone().count();
         OnSegment {
             number: number.try_into().unwrap_or(SegmentOrdinal::MAX),
-            id: NEXT.fetch_add(1, Ordering::Relaxed),
+            id: NEXT.fetch_add(1, Relaxed),
             of: self.clone(),
             base: before.map(SegmentReader::max_doc).sum(),
             reader: reader.clone(),
@@ -163,10 +184,10 @@ impl Scripted {
     }
 }
 
-/// Whether `script` looks at the score that the document has without it.
+/// Whether a script for a sort looks at the score that the document has without it. A formula gets 0 there.
 #[must_use]
-pub fn needs_score(script: &Script) -> bool {
-    script.uses(SCORE)
+pub(crate) fn needs_score(script: &Made) -> bool {
+    matches!(script, Made::Painless(script) if script.uses(SCORE))
 }
 
 /// The documents that the role of the user shows. A query may ask its script about a document before it knows that the role
@@ -271,17 +292,62 @@ impl OnSegment {
         score: f64,
         is_asked: bool,
     ) -> Result<(Value, Option<String>), IndexError> {
+        // The fields of a hit, and why it has its score, are made once the search has found its hits.
+        let is_after = self.of.0.context == For::Field || is_asked;
+        self.ran((doc, score), is_after, |live| {
+            live.given(self.of.0.context, score, is_asked)
+        })
+    }
+
+    /// [`Self::run`] with `more` among the params of the script. The time of the search does not count if it `is_after` it.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::run`].
+    pub fn run_among(
+        &self,
+        doc: DocId,
+        more: Vec<(&'static str, Value)>,
+        is_after: bool,
+    ) -> Result<Value, IndexError> {
+        let ran = self.ran((doc, 0.0), is_after, |live| {
+            let given = live.given(self.of.0.context, 0.0, false);
+            live::put(&given[0], more);
+            given
+        });
+        ran.map(|(value, _)| value)
+    }
+
+    fn ran(
+        &self,
+        (doc, score): (DocId, f64),
+        is_after: bool,
+        given: impl FnOnce(&Live) -> Vec<Value>,
+    ) -> Result<(Value, Option<String>), IndexError> {
         if !self.is_shown(doc) {
             return Ok((self.of.0.context.nothing(), None));
         }
         let live = lives::of(self.id, || Live::new(self));
         live.at(doc);
         let on = &*self.of.0;
-        let given = live.given(on.context, score, is_asked);
+        let script = match &on.script {
+            Script::Painless(script) => script,
+            Script::Formula(formula) => {
+                let number = formula.run(&live.segment, Given { score, value: 0.0 })?;
+                let is_filter = on.context == For::Filter;
+                let is_no = number.partial_cmp(&0.0).is_some_and(Ordering::is_eq);
+                let value = if is_filter {
+                    Value::Bool(!is_no)
+                } else {
+                    Value::Double(number)
+                };
+                return Ok((value, None));
+            }
+        };
+        let given = given(&live);
         let help = |name: &str, of: &[Value]| live.help(name, of);
-        let value = run_with(&on.script, on.definition.named(), given, &help)?;
-        // The fields of a hit, and why it has its score, are made once the search has found its hits.
-        if on.context != For::Field && !is_asked {
+        let value = run_with(script, on.definition.named(), given, &help)?;
+        if !is_after {
             passed();
         }
         Ok((value, live.explanation()))
@@ -302,8 +368,35 @@ impl OnSegment {
     ///
     /// Those of [`Self::run`].
     pub fn value(&self, doc: DocId, score: f64, value: Value) -> Result<Value, IndexError> {
+        if let Script::Formula(formula) = &self.of.0.script {
+            return self.formula(formula, (doc, score), &value);
+        }
         self.counted(doc, |live| live.given_value(score, value))
             .map(|(value, _)| value)
+    }
+
+    /// What `formula` gives for `doc`. OpenSearch reckons it once a document, with the first value of the field.
+    fn formula(
+        &self,
+        formula: &Formula,
+        (doc, score): (DocId, f64),
+        value: &Value,
+    ) -> Result<Value, IndexError> {
+        let live = lives::of(self.id, || Live::new(self));
+        if let Some((at, number)) = live.first.get()
+            && at == doc
+        {
+            return Ok(Value::Double(number));
+        }
+        live.at(doc);
+        let value = if formula.needs_value() {
+            formula::number(value)?
+        } else {
+            0.0
+        };
+        let number = formula.run(&live.segment, Given { score, value })?;
+        live.first.set(Some((doc, number)));
+        Ok(Value::Double(number))
     }
 
     /// Adds `doc` to `state`, for a script with `params` that [`Self::with_lookups`] gave. The answer is about how many bytes
@@ -335,12 +428,15 @@ impl OnSegment {
         doc: DocId,
         given: impl FnOnce(&Live) -> Vec<Value>,
     ) -> Result<(Value, usize), IndexError> {
+        let on = &*self.of.0;
+        let Script::Painless(script) = &on.script else {
+            return Ok((Value::Null, 0));
+        };
         let live = lives::of(self.id, || Live::new(self));
         live.at(doc);
-        let on = &*self.of.0;
         let help = |name: &str, of: &[Value]| live.help(name, of);
         live.segment.read.set(0);
-        let (value, bytes) = run_counted(&on.script, on.definition.named(), given(&live), &help)?;
+        let (value, bytes) = run_counted(script, on.definition.named(), given(&live), &help)?;
         passed();
         Ok((value, bytes.saturating_add(live.segment.read.take())))
     }

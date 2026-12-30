@@ -11,6 +11,7 @@ first change is ready, so there are many of them.
 
 | Major version | Released | What changed for existing users | Upgrade |
 |---|---|---|---|
+| **37** | 30 December 2026 | Conditions of monitors and scripts in `lang: expression` are read as OpenSearch reads them; a few that only Edgewit took are errors | [Upgrading to 37.0](../upgrading-to-37/) |
 | **36** | 30 December 2026 | A sidecar plugin cannot have the name of an API that Edgewit serves itself, such as `_alerting` | [Upgrading to 36.0](../upgrading-to-36/) |
 | **35** | 30 December 2026 | Words and values beside PPL's `source=` are searched for, as in OpenSearch; conditions with calculations or functions belong in `where` | [Upgrading to 35.0](../upgrading-to-35/) |
 | **34** | 29 December 2026 | `_delete_by_query`, `_update_by_query` and `_reindex` obey their whole search body, or refuse it as OpenSearch does; `max_docs` holds for the whole cluster; a rollup of a rollup needs buckets that fit | [Upgrading to 34.0](../upgrading-to-34/) |
@@ -49,13 +50,21 @@ first change is ready, so there are many of them.
 
 Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md).
 
-## 36.x
+## 37.x
 
 {/* One file for each change, in src/content/releases/: see site/README.md. A new major version moves `latest` to its own section. */}
 
+The conditions of monitors run in all of Painless, and the language `expression` works wherever OpenSearch takes it. With them, scripts run wherever OpenSearch runs them, `derived` fields aside: [The rule nobody ships](../../blog/the-rule-nobody-ships/).
+
+**[Upgrading to 37.0](../upgrading-to-37/):** run your monitors once with `dryrun`, and look at `lang: expression` in aggregations.
+
+<ReleaseTable major={37} latest />
+
+## 36.x
+
 **[Upgrading to 36.0](../upgrading-to-36/):** look at the names in `plugins.sidecars`, if you use sidecar plugins.
 
-<ReleaseTable major={36} latest />
+<ReleaseTable major={36} />
 
 ## 35.x
 

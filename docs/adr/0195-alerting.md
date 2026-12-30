@@ -21,7 +21,7 @@ same requests to it. Three of its kinds of monitor are there: `query_level_monit
 alert, as functions from a search's answer and the open alerts to messages and new alerts. It has no clock, no network and
 no files. The server crate has the routes, the job and the searches.
 
-**Conditions are a subset of Painless, checked when the monitor is saved.** `ctx.results[0].hits.total.value > 100`,
+**Conditions are a subset of Painless, checked when the monitor is saved** (until ADR 0498: all of Painless, checked when the monitor runs). `ctx.results[0].hits.total.value > 100`,
 arithmetic, `&&`, `||`, `!`, `?:`, `if`, variables, `Math`, `size()`, `length`, `contains` and null checks run. Anything
 else is a 400 that names the script. OpenSearch saves a script it cannot compile and the monitor fails at its first run;
 a monitor that will never tell anybody is worse than one that is refused.
@@ -59,7 +59,7 @@ sends one message about all, which is OpenSearch's default for `plugins.alerting
   destinations, which OpenSearch itself replaced with channels. They are refused.
 - `cluster_metrics_monitor` asks `_cluster/health`, `_cluster/stats`, `_cluster/settings` or `_nodes/stats`, without
   `path_params`.
-- Script `params`, `composite_agg_filter`, and partials, delimiters and `url` in templates are refused.
+- Script `params` and `composite_agg_filter` (both until ADR 0498), and partials, delimiters and `url` in templates are refused.
 - `monitors/_search` looks at the monitors in memory: `match_all`, `ids`, `term`, `terms`, `match`, `match_phrase`,
   `prefix`, `wildcard`, `exists`, `query_string`, `nested` and `bool`, with `sort`, `from` and `size`. No aggregations.
 - A composite aggregation is read to its end, up to 10,000 buckets; more is an error of the run.
@@ -73,4 +73,4 @@ sends one message about all, which is OpenSearch's default for `plugins.alerting
   user and its own state. Since 36.0.0 a sidecar cannot be named `_alerting`.
 - **Grafana's alerting.** It works against Edgewit and stays the better choice for who runs Grafana. A small site often
   does not.
-- **All of Painless.** A language runtime is a non-goal of the project; the conditions people write fit in the subset.
+- **All of Painless.** A language runtime is a non-goal of the project; the conditions people write fit in the subset. (Edgewit has had one since ADR 0486.)

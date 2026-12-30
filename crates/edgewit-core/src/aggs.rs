@@ -50,7 +50,6 @@ pub mod reader;
 pub mod render;
 pub mod request;
 pub mod sample;
-pub mod script;
 pub mod scripted;
 pub mod significant;
 pub mod state;

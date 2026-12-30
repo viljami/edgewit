@@ -12,7 +12,18 @@ const PAGE_SIZE: i64 = 10_000;
 const PAGE_SIZE_CONTINUOUS: i64 = 1000;
 
 /// The aggregations that a transform may have.
-const AGGREGATIONS: [&str; 6] = ["sum", "max", "min", "value_count", "avg", "percentiles"];
+const AGGREGATIONS: [&str; 7] = [
+    "sum",
+    "max",
+    "min",
+    "value_count",
+    "avg",
+    "percentiles",
+    SCRIPTED,
+];
+
+/// The aggregation whose value may be anything.
+pub(crate) const SCRIPTED: &str = "scripted_metric";
 
 /// The fields that OpenSearch fills in, or no longer reads. They may be in a request, which often is an answer changed.
 const IGNORED: [&str; 7] = [
@@ -226,11 +237,6 @@ fn aggregations(value: Option<&Value>) -> Result<Map<String, Value>, Refusal> {
     for aggregation in aggregations.values() {
         let kinds = aggregation.as_object().into_iter().flat_map(Map::keys);
         for kind in kinds.filter(|key| !["meta", "aggs", "aggregations"].contains(&key.as_str())) {
-            if kind == "scripted_metric" {
-                return Err(Refusal::bad(
-                    "Edgewit does not support the aggregation [scripted_metric]",
-                ));
-            }
             if !AGGREGATIONS.contains(&kind.as_str()) {
                 return Err(Refusal::bad(format!("Unsupported aggregation [{kind}]")));
             }

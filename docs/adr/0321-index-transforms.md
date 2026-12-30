@@ -23,7 +23,7 @@ How OpenSearch 3.10.1 answers and what it writes was recorded with about 150 req
 
 ## Documented divergences
 
-- The aggregation `scripted_metric` is refused: Edgewit does not have it.
+- The aggregation `scripted_metric` is refused: Edgewit does not have it. (Runs since [ADR 0496](0496-scripts-in-search-pipelines-and-transforms.md).)
 - `_doc_count` in a document is a field like any other. OpenSearch counts such a document as many in the aggregations over the target. `transform._doc_count` has the same number: sum it.
 - An aggregation without a value is `null` in the target, and `"NaN"` or `"-Infinity"` in OpenSearch.
 - `_stop` ends a run that goes on. OpenSearch lets it come to its end.

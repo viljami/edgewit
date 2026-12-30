@@ -3,39 +3,53 @@
 //! <https://docs.opensearch.org/3.10/api-reference/script-apis/get-script-language/>
 
 use axum::{extract::Query, http::Uri, response::Response};
+use edgewit_core::painless::{EXPRESSION, EXPRESSIONS, For, PAINLESS};
 use serde_json::{Value, json};
 
 use super::Params;
 use crate::{params, render};
 
-/// Each language, and what its scripts are for.
-const LANGUAGES: [(&str, &[&str]); 4] = [
-    (
-        "expression",
-        &["aggregation_selector", "bucket_aggregation"],
-    ),
-    ("knn", &["score"]),
-    ("mustache", &["template"]),
-    (
-        "painless",
-        &[
-            "aggregation_selector",
-            "bucket_aggregation",
-            "field",
-            "filter",
-            "ingest",
-            "moving-function",
-            "number_sort",
-            "painless_test",
-            "processor_conditional",
-            "score",
-            "string_sort",
-            "terms_set",
-            "trigger",
-            "update",
-        ],
-    ),
-];
+/// The languages besides painless and expression, and what their scripts are for.
+const OTHERS: [(&str, &[&str]); 2] = [("knn", &["score"]), ("mustache", &["template"])];
+
+/// A type and a name, as Java has them.
+type Named = (&'static str, &'static str);
+
+/// What scripts for a context give, and what they are called with.
+type Execute = (&'static str, &'static [Named]);
+
+const OBJECT: &str = "java.lang.Object";
+const NUMBER: &str = "java.lang.Number";
+const MAP: &str = "java.util.Map";
+const CTX: Named = (MAP, "ctx");
+const QUERY: Named = (
+    "org.opensearch.index.similarity.ScriptedSimilarity$Query",
+    "query",
+);
+const FIELD: Named = (
+    "org.opensearch.index.similarity.ScriptedSimilarity$Field",
+    "field",
+);
+const TERM: Named = (
+    "org.opensearch.index.similarity.ScriptedSimilarity$Term",
+    "term",
+);
+
+/// Each language with the names of its contexts, in the order of their names.
+fn languages_with_contexts() -> Vec<(&'static str, Vec<&'static str>)> {
+    let others = OTHERS.map(|(language, contexts)| (language, contexts.to_vec()));
+    let painless = (PAINLESS, For::ALL.map(For::name).to_vec());
+    let expression = (EXPRESSION, EXPRESSIONS.map(For::name).to_vec());
+    let mut all: Vec<_> = [expression]
+        .into_iter()
+        .chain(others)
+        .chain([painless])
+        .collect();
+    for (_, contexts) in &mut all {
+        contexts.sort_unstable();
+    }
+    all
+}
 
 /// Handles `GET /_script_language`.
 ///
@@ -48,9 +62,10 @@ const LANGUAGES: [(&str, &[&str]); 4] = [
     responses((status = 200, description = "`types_allowed`, and the `contexts` of each `language`.", content_type = "application/json"))
 )]
 pub async fn languages(uri: Uri, Query(query): Params) -> Result<Response, Response> {
-    let shown = LANGUAGES
+    let shown = languages_with_contexts().into_iter();
+    let shown: Vec<Value> = shown
         .map(|(language, contexts)| json!({"language": language, "contexts": contexts}))
-        .to_vec();
+        .collect();
     answer(
         &uri,
         &query,
@@ -69,10 +84,8 @@ pub async fn languages(uri: Uri, Query(query): Params) -> Result<Response, Respo
     responses((status = 200, description = "Each context, with the `methods` of its scripts.", content_type = "application/json"))
 )]
 pub async fn contexts(uri: Uri, Query(query): Params) -> Result<Response, Response> {
-    let mut names: Vec<&str> = LANGUAGES
-        .iter()
-        .flat_map(|(_, names)| names.iter().copied())
-        .collect();
+    let languages = languages_with_contexts().into_iter();
+    let mut names: Vec<&str> = languages.flat_map(|(_, names)| names).collect();
     names.sort_unstable();
     names.dedup();
     let shown: Vec<Value> = names
@@ -89,44 +102,100 @@ fn answer(uri: &Uri, query: &[(String, String)], body: &Value) -> Result<Respons
 
 /// The Java methods of a script of `context`, by name.
 fn methods(context: &str) -> Vec<Value> {
-    let method = |name: &str, returns: &str, params: Value| json!({"name": name, "return_type": returns, "params": params});
-    let explanation = json!([{
-        "type": "org.opensearch.script.ScoreScript$ExplanationHolder",
-        "name": "explanation"
-    }]);
-    let trigger = json!([{
-        "type": "org.opensearch.alerting.script.QueryLevelTriggerExecutionContext",
-        "name": "ctx"
-    }]);
-    let window = json!([
-        {"type": "java.util.Map", "name": "params"},
-        {"type": "double[]", "name": "values"}
-    ]);
-    let ctx = json!([{"type": "java.util.Map", "name": "ctx"}]);
-    let map = |name| method(name, "java.util.Map", json!([]));
-    let mut methods = vec![match context {
-        "aggregation_selector" | "filter" => method("execute", "boolean", json!([])),
-        "bucket_aggregation" | "terms_set" => method("execute", "java.lang.Number", json!([])),
-        "moving-function" => return vec![method("execute", "double", window)],
-        "number_sort" => method("execute", "double", json!([])),
-        "score" => method("execute", "double", explanation),
-        "trigger" => method("execute", "boolean", trigger),
-        "ingest" => method("execute", "void", ctx),
-        "processor_conditional" => method("execute", "boolean", ctx),
-        "field" | "painless_test" => method("execute", "java.lang.Object", json!([])),
-        "update" => method("execute", "void", json!([])),
-        _ => method("execute", "java.lang.String", json!([])),
-    }];
-    let has_score = ["score", "number_sort", "string_sort"].contains(&context);
-    if has_score || ["field", "filter", "terms_set"].contains(&context) {
-        methods.push(map("getDoc"));
+    let (returns, takes) = execute(context);
+    let takes: Vec<Value> = takes
+        .iter()
+        .map(|(kind, name)| json!({"type": kind, "name": name}))
+        .collect();
+    let execute = json!({"name": "execute", "return_type": returns, "params": takes});
+    let getters = getters(context).iter();
+    let getters =
+        getters.map(|(returns, name)| json!({"name": name, "return_type": returns, "params": []}));
+    std::iter::once(execute).chain(getters).collect()
+}
+
+fn execute(context: &str) -> Execute {
+    match context {
+        "aggregation_selector" | "filter" => ("boolean", &[]),
+        "analysis" => (
+            "boolean",
+            &[(
+                "org.opensearch.analysis.common.AnalysisPredicateScript$Token",
+                "token",
+            )],
+        ),
+        "interval" => (
+            "boolean",
+            &[(
+                "org.opensearch.index.query.IntervalFilterScript$Interval",
+                "interval",
+            )],
+        ),
+        "trigger" => (
+            "boolean",
+            &[(
+                "org.opensearch.alerting.script.QueryLevelTriggerExecutionContext",
+                "ctx",
+            )],
+        ),
+        "processor_conditional" => ("boolean", &[CTX]),
+        "ingest" | "search" => ("void", &[CTX]),
+        "aggs_init" | "aggs_map" | "update" => ("void", &[]),
+        "bucket_aggregation" | "terms_set" => (NUMBER, &[]),
+        "number_sort" => ("double", &[]),
+        "moving-function" => ("double", &[(MAP, "params"), ("double[]", "values")]),
+        "script_heuristic" => ("double", &[(MAP, "params")]),
+        "score" => (
+            "double",
+            &[(
+                "org.opensearch.script.ScoreScript$ExplanationHolder",
+                "explanation",
+            )],
+        ),
+        "similarity" => (
+            "double",
+            &[
+                ("double", "weight"),
+                QUERY,
+                FIELD,
+                TERM,
+                (
+                    "org.opensearch.index.similarity.ScriptedSimilarity$Doc",
+                    "doc",
+                ),
+            ],
+        ),
+        "similarity_weight" => ("double", &[QUERY, FIELD, TERM]),
+        "aggs" | "aggs_combine" | "aggs_reduce" | "field" | "painless_test" => (OBJECT, &[]),
+        _ => ("java.lang.String", &[]),
     }
-    if context == "update" {
-        methods.push(map("getCtx"));
+}
+
+/// What scripts for `context` can ask for, in the order of the names.
+fn getters(context: &str) -> &'static [Named] {
+    match context {
+        "analysis" | "interval" | "moving-function" | "script_heuristic" | "similarity"
+        | "similarity_weight" => &[],
+        "field" | "filter" | "terms_set" => &[(MAP, "getDoc"), (MAP, "getParams")],
+        "number_sort" | "score" | "string_sort" => {
+            &[(MAP, "getDoc"), (MAP, "getParams"), ("double", "get_score")]
+        }
+        "aggs" => &[
+            (MAP, "getDoc"),
+            (MAP, "getParams"),
+            (NUMBER, "get_score"),
+            (OBJECT, "get_value"),
+        ],
+        "aggs_init" => &[(MAP, "getParams"), (OBJECT, "getState")],
+        "aggs_map" => &[
+            (MAP, "getDoc"),
+            (MAP, "getParams"),
+            (MAP, "getState"),
+            ("double", "get_score"),
+        ],
+        "aggs_combine" => &[(MAP, "getParams"), (MAP, "getState")],
+        "aggs_reduce" => &[(MAP, "getParams"), ("java.util.List", "getStates")],
+        "update" => &[(MAP, "getCtx"), (MAP, "getParams")],
+        _ => &[(MAP, "getParams")],
     }
-    methods.push(map("getParams"));
-    if has_score {
-        methods.push(method("get_score", "double", json!([])));
-    }
-    methods
 }

@@ -31,14 +31,22 @@ fn what_is_no_feature_is_refused(
     );
 }
 
-#[rstest]
-#[case::a_script("script_feature", "is a script")]
-#[case::another("zz", "has the template language [zz]")]
-fn languages_that_edgewit_does_not_have_are_refused(#[case] language: &str, #[case] part: &str) {
-    let body = json!({"name": "f", "template": "x", "template_language": language});
+#[test]
+fn a_language_that_edgewit_does_not_have_is_refused() {
+    let body = json!({"name": "f", "template": "x", "template_language": "zz"});
     let feature = Feature::parse(&body, None).expect("a feature");
-    let refusal = feature.expression().expect_err("a refusal");
-    assert!(refusal.reason.contains(part), "{}", refusal.reason);
+    assert_eq!(
+        feature.expression().expect_err("a refusal").reason,
+        "Feature [f] has the template language [zz]: Edgewit knows [mustache], [derived_expression] and [script_feature]"
+    );
+}
+
+#[test]
+fn a_script_is_no_expression() {
+    let body =
+        json!({"name": "f", "template": {"source": "1.0"}, "template_language": "script_feature"});
+    let feature = Feature::parse(&body, None).expect("a feature");
+    assert_eq!(feature.expression(), Ok(None));
 }
 
 #[test]

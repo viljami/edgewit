@@ -22,6 +22,7 @@ use crate::{
 };
 
 mod logs;
+mod scripts;
 mod words;
 
 const TITLES: [&str; 4] = ["rambo", "rambo rocky rambo", "rocky", "none"];

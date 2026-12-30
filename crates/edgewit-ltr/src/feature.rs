@@ -11,8 +11,8 @@ pub const TYPE: &str = "feature";
 pub const MUSTACHE: &str = "mustache";
 /// The language of a feature that is calculated from the ones before it.
 pub const DERIVED: &str = "derived_expression";
-/// The language of a feature that runs a script.
-const SCRIPT: &str = "script_feature";
+/// The language of a feature whose template is a script.
+pub const SCRIPT: &str = "script_feature";
 
 /// A feature as it is stored.
 #[derive(Debug, Clone, PartialEq)]
@@ -73,23 +73,12 @@ impl Feature {
     /// The expression cannot be read, or the feature is in a language that Edgewit does not have.
     pub fn expression(&self) -> Result<Option<Expression>, Refusal> {
         match self.language.as_str() {
-            MUSTACHE => Ok(None),
+            MUSTACHE | SCRIPT => Ok(None),
             DERIVED => Expression::parse(&self.text()).map(Some),
-            language => {
-                let known = format!("[{MUSTACHE}] and [{DERIVED}]");
-                let reason = if language == SCRIPT {
-                    format!(
-                        "Feature [{}] is a script, which Edgewit does not run: it knows {known}",
-                        self.name
-                    )
-                } else {
-                    format!(
-                        "Feature [{}] has the template language [{language}]: Edgewit knows {known}",
-                        self.name
-                    )
-                };
-                Err(Refusal::bad(reason))
-            }
+            language => Err(Refusal::bad(format!(
+                "Feature [{}] has the template language [{language}]: Edgewit knows [{MUSTACHE}], [{DERIVED}] and [{SCRIPT}]",
+                self.name
+            ))),
         }
     }
 

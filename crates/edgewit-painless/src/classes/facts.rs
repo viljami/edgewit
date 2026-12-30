@@ -20,12 +20,29 @@ pub const INTERVAL: &str = "org.opensearch.index.query.IntervalFilterScript.Inte
 /// and whether it is a keyword.
 pub const TOKEN: &str = "org.opensearch.analysis.common.AnalysisPredicateScript.Token";
 
+/// A function that takes nothing: what it was made with is what it gives.
+pub const SUPPLIER: &str = "$anonymous";
+/// Where a feature of learning to rank finds what the log of a document is to show of it: a map, and a list that has
+/// something once the script asked for the map.
+pub const LOGGING: &str = "com.o19s.es.ltr.feature.store.ExtraLoggingSupplier";
+
 /// The number `at` a place among those that the object was made with.
-fn fact(of: &[Value], at: usize) -> Done {
+pub(super) fn fact(of: &[Value], at: usize) -> Done {
     match object(of, 0)? {
         Object::Facts(_, facts) => facts.get(at).cloned().ok_or_else(null),
         _ => Err(null()),
     }
+}
+
+/// The map of the log, if there is a log.
+fn logged(of: &[Value]) -> Done {
+    if let Object::Facts(_, facts) = object(of, 0)?
+        && let Some(Value::Object(asked)) = facts.get(1)
+        && let Object::List(_, asked) = &**asked
+    {
+        *asked.borrow_mut() = vec![Value::Bool(true)];
+    }
+    fact(of, 0)
 }
 
 const fn made(name: &'static str, has: &'static [(&'static str, Native)]) -> Listed {
@@ -68,6 +85,8 @@ pub(super) const CLASSES: &[Listed] = &[
             ("int getGaps()", |_, of| fact(of, 2)),
         ],
     ),
+    made(SUPPLIER, &[("def get()", |_, of| fact(of, 0))]),
+    made(LOGGING, &[("def get()", |_, of| logged(of))]),
     Listed {
         within: Some("analysis"),
         ..made(

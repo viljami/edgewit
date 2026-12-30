@@ -1,13 +1,26 @@
 //! The condition of a bucket-level trigger: a script over each bucket of an aggregation, which picks the buckets that
 //! get an alert.
 
-use edgewit_core::aggs::script::{Script, Val};
+mod filter;
+mod path;
+
+use std::time::{Duration, Instant};
+
+use edgewit_core::{
+    aggs::number_script::{NumberScript, Var},
+    painless::{Definition, For, PAINLESS},
+};
 use serde_json::{Map, Value, json};
 
 use crate::{
     Refusal,
-    fields::{Fields, needed, object, script},
+    fields::{Fields, script},
+    run::Scripts,
 };
+use filter::Filter;
+
+/// How long the script of a trigger may take for all buckets together. The last one may still take the time that one may.
+const LONGEST: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Selector {
@@ -15,9 +28,11 @@ pub struct Selector {
     paths: Vec<(String, String)>,
     /// The aggregation whose buckets are looked at.
     pub parent: String,
-    script: Script,
-    /// Whether a value that is not there is 0; without it, such a bucket is left out.
+    script: Definition,
+    /// Whether a value that is not there is 0 instead of `NaN`.
     zeros: bool,
+    /// Which buckets the script is asked about.
+    filter: Option<Filter>,
 }
 
 /// A bucket that the condition picked.
@@ -52,45 +67,60 @@ impl Selector {
     ///
     /// # Errors
     ///
-    /// A field is missing, or the script is outside what Edgewit runs.
+    /// A field is missing, unknown or something else.
     pub fn parse(condition: &Fields, name: &str) -> Result<Self, Refusal> {
         let missing = |field: &str| {
-            Refusal::bad(format!(
+            Refusal::parsing(format!(
                 "Missing required field [{field}] for bucket_selector aggregation [{name}]"
             ))
         };
-        if condition.contains_key("composite_agg_filter") {
-            return Err(Refusal::bad(
-                "[composite_agg_filter] is not supported by Edgewit: filter in the monitor's query",
-            ));
-        }
-        let paths = condition
-            .get("buckets_path")
-            .ok_or_else(|| missing("buckets_path"))?;
-        let paths = object(paths, "buckets_path")?.iter().map(|(name, path)| {
-            let path = path.as_str().ok_or_else(|| {
-                Refusal::bad(format!("[{name}] of [buckets_path] must be a text"))
-            })?;
-            Ok((name.clone(), path.to_owned()))
-        });
-        let source = script(condition, "script", "painless")?.ok_or_else(|| missing("script"))?;
-        Ok(Self {
-            paths: paths.collect::<Result<_, Refusal>>()?,
-            parent: needed(condition, "parent_bucket_path")
-                .map_err(|_| missing("parent_bucket_path"))?,
-            script: Script::painless(&source).ok_or_else(|| {
-                Refusal::bad(format!(
-                    "The script [{source}] of the trigger [{name}] is not supported by Edgewit: it may use params, \
-                     numbers, arithmetic, comparisons, && || ! ?:, if, return and Math functions"
-                ))
-            })?,
-            zeros: match condition.get("gap_policy").and_then(Value::as_str) {
-                None | Some("skip") => false,
-                Some("insert_zeros") => true,
-                Some(policy) => {
-                    return Err(Refusal::bad(format!("Invalid gap policy: [{policy}]")));
+        let (mut paths, mut parent, mut filter) = (None, None, None);
+        let mut zeros = false;
+        for (field, value) in condition {
+            match (field.as_str(), value) {
+                (_, Value::Null | Value::Bool(_) | Value::Number(_)) => {
+                    let token = token(value);
+                    let why = format!("Unexpected token {token} in [{name}].");
+                    return Err(Refusal::parsing(why));
                 }
-            },
+                ("script", Value::String(_) | Value::Object(_)) => {}
+                ("buckets_path", value) => paths = Some(read_paths(value)?),
+                ("parent_bucket_path", Value::String(path)) => parent = Some(path.clone()),
+                ("gap_policy", Value::String(policy)) => {
+                    zeros = match policy.as_str() {
+                        "skip" => false,
+                        "insert_zeros" => true,
+                        _ => {
+                            return Err(Refusal::parsing(format!(
+                                "Invalid gap policy: [{policy}], accepted values: [insert_zeros, skip]"
+                            )));
+                        }
+                    }
+                }
+                ("filter", Value::Object(one)) => {
+                    filter = Some(Filter::One(filter::read(one, name)?));
+                }
+                ("composite_agg_filter", Value::Object(sources)) => {
+                    let sources = sources.iter().map(|(source, one)| {
+                        let one = one.as_object().ok_or_else(filter::empty)?;
+                        Ok((source.clone(), filter::read(one, name)?))
+                    });
+                    filter = Some(Filter::Sources(sources.collect::<Result<_, Refusal>>()?));
+                }
+                _ => {
+                    let token = token(value);
+                    return Err(Refusal::parsing(format!(
+                        "Unknown key for a {token} in [{name}]: [{field}]."
+                    )));
+                }
+            }
+        }
+        Ok(Self {
+            paths: paths.ok_or_else(|| missing("buckets_path"))?,
+            script: script(condition, "script", PAINLESS)?.ok_or_else(|| missing("script"))?,
+            parent: parent.ok_or_else(|| missing("parent_bucket_path"))?,
+            zeros,
+            filter,
         })
     }
 
@@ -101,12 +131,17 @@ impl Selector {
             .iter()
             .map(|(name, path)| (name.clone(), json!(path)))
             .collect();
-        json!({
+        let mut shown = json!({
             "buckets_path": paths,
             "parent_bucket_path": self.parent,
-            "script": {"source": self.script.source, "lang": "painless"},
+            "script": self.script.render(),
             "gap_policy": if self.zeros { "insert_zeros" } else { "skip" },
-        })
+        });
+        if let Some(filter) = &self.filter {
+            let (name, filter) = filter.render();
+            shown[name] = filter;
+        }
+        shown
     }
 
     /// The buckets of `answer`, a search's, that the condition holds for.
@@ -114,7 +149,7 @@ impl Selector {
     /// # Errors
     ///
     /// Why it cannot tell: the aggregation is not there, or the script stopped.
-    pub fn pick(&self, answer: &Value) -> Result<Vec<Bucket>, String> {
+    pub fn pick(&self, answer: &Value, scripts: &Scripts) -> Result<Vec<Bucket>, String> {
         let parent = self
             .parent
             .split('>')
@@ -127,9 +162,23 @@ impl Selector {
                 .collect::<Vec<_>>(),
             _ => return Err(format!("[{}] has no buckets", self.parent)),
         };
+        let script = NumberScript::on(&self.script, For::BucketSelector, &scripts.stored);
+        let script = script.map_err(scripts.tell)?;
+        let started = Instant::now();
         let mut picked = Vec::new();
         for (index, (name, bucket)) in buckets.into_iter().enumerate() {
-            if self.holds(bucket)? {
+            let is_asked = match &self.filter {
+                Some(filter) => filter.takes(name, bucket)?,
+                None => true,
+            };
+            if !is_asked {
+                continue;
+            }
+            if started.elapsed() > LONGEST {
+                let seconds = LONGEST.as_secs();
+                return Err(format!("the script ran for more than {seconds}s"));
+            }
+            if script.keeps(&self.vars(bucket)?).map_err(scripts.tell)? {
                 picked.push(Bucket {
                     keys: keys(name, bucket),
                     bucket: bucket.clone(),
@@ -140,28 +189,49 @@ impl Selector {
         Ok(picked)
     }
 
-    fn holds(&self, bucket: &Value) -> Result<bool, String> {
-        let mut vars = Vec::new();
-        for (name, path) in &self.paths {
-            let value = match number(bucket, path)? {
-                Some(value) => value,
-                None if self.zeros => 0.0,
-                None => return Ok(false),
-            };
-            vars.push((name.clone(), Val::Num(value)));
+    /// The numbers of `bucket` that the script asks for.
+    fn vars(&self, bucket: &Value) -> Result<Vec<Var>, String> {
+        let vars = self.paths.iter().map(|(name, path)| {
+            let value = path::number(bucket, path, self.zeros)?;
+            Ok((name.clone(), value))
+        });
+        vars.collect()
+    }
+}
+
+/// The names of params, with the paths to their values: one path is `_value`, those of a list `_value0`, `_value1` and so on.
+fn read_paths(value: &Value) -> Result<Vec<(String, String)>, Refusal> {
+    let text = |value: &Value| match value {
+        Value::String(text) => Ok(text.clone()),
+        Value::Null => Err(Refusal::bad("A path of [buckets_path] must not be null")),
+        value => Ok(value.to_string()),
+    };
+    match value {
+        Value::Array(paths) => {
+            let paths = paths.iter().enumerate();
+            paths
+                .map(|(at, path)| Ok((format!("_value{at}"), text(path)?)))
+                .collect()
         }
-        match self.script.run(vars) {
-            Ok(Val::Bool(holds)) => Ok(holds),
-            Ok(_) => Err(format!(
-                "the script [{}] is no yes or no",
-                self.script.source
-            )),
-            Err(failure) => Err(format!(
-                "the script [{}] failed: {}",
-                self.script.source,
-                failure.cause().1
-            )),
+        Value::Object(paths) => {
+            let paths = paths.iter();
+            paths
+                .map(|(name, path)| Ok((name.clone(), text(path)?)))
+                .collect()
         }
+        path => Ok(vec![("_value".to_owned(), text(path)?)]),
+    }
+}
+
+/// What the plugin calls the start of `value`.
+fn token(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "VALUE_NULL",
+        Value::Bool(_) => "VALUE_BOOLEAN",
+        Value::Number(_) => "VALUE_NUMBER",
+        Value::String(_) => "VALUE_STRING",
+        Value::Array(_) => "START_ARRAY",
+        Value::Object(_) => "START_OBJECT",
     }
 }
 
@@ -174,43 +244,11 @@ fn keys(name: Option<&str>, bucket: &Value) -> Vec<String> {
     match (name, &bucket["key"]) {
         (Some(name), _) => vec![name.to_owned()],
         (None, Value::Object(keys)) => keys.values().map(text).collect(),
+        (None, Value::Array(_)) if bucket["key_as_string"].is_string() => {
+            vec![text(&bucket["key_as_string"])]
+        }
         (None, key) => vec![text(key)],
     }
-}
-
-/// The number at `path` in `bucket`: `_count`, `metric`, `metric.stat`, `percentiles[50.0]` or `agg>metric`.
-fn number(bucket: &Value, path: &str) -> Result<Option<f64>, String> {
-    let mut at = bucket;
-    let mut names = path.split('>').map(str::trim).peekable();
-    while let Some(name) = names.next() {
-        if names.peek().is_none() {
-            let found = last(at, name).filter(|found| found.is_null() || found.is_number());
-            let found = found.ok_or_else(|| format!("[{path}] leads to no number in a bucket"))?;
-            return Ok(found.as_f64());
-        }
-        at = at
-            .get(name)
-            .ok_or_else(|| format!("[{path}] leads to nothing in a bucket"))?;
-    }
-    Ok(None)
-}
-
-/// The value that `name` is in `at`; null when the aggregation has none.
-fn last<'a>(at: &'a Value, name: &str) -> Option<&'a Value> {
-    match name {
-        "_count" => return at.get("doc_count"),
-        "_key" => return at.get("key"),
-        _ => {}
-    }
-    if let Some(metric) = at.get(name) {
-        return metric.get("value");
-    }
-    let (metric, stat) = name
-        .strip_suffix(']')
-        .and_then(|name| name.split_once('['))
-        .or_else(|| name.rsplit_once('.'))?;
-    let metric = at.get(metric)?;
-    metric.get(stat).or_else(|| metric.get("values")?.get(stat))
 }
 
 #[cfg(test)]

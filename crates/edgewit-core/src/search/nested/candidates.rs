@@ -153,6 +153,15 @@ pub(super) fn counts_words(query: &Query) -> bool {
     })
 }
 
+/// Whether a score of `query` may be a `NaN`, which a script of learning to rank may give.
+pub(crate) fn gives_nan(query: &Query) -> bool {
+    has(query, &|query| match query {
+        Query::Ltr(ltr) => ltr.has_scripts(),
+        Query::Nested(nested) => gives_nan(&nested.query),
+        _ => false,
+    })
+}
+
 /// Whether `is_it` is true of `query` or of a query in it on the same objects.
 fn has(query: &Query, is_it: &dyn Fn(&Query) -> bool) -> bool {
     let has = |query: &Query| has(query, is_it);

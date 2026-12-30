@@ -2,22 +2,18 @@
 //! `script_heuristic`. They run on what the aggregations around them found.
 //! <https://docs.opensearch.org/3.10/aggregations/pipeline/index/>
 
-use std::sync::Arc;
+use std::cmp::Ordering;
 
+use edgewit_expression::Expression;
 use edgewit_painless::{
-    Script as Painless,
-    map::{Kept, Map},
+    map::{Entry, Kept, Map},
     types::{Num, Type},
-    value::{MapKind, Object, Value, compare},
+    value::{MapKind, Object, Value, compare, show},
 };
 
-use super::{
-    render::number,
-    script::{Failure, Script, Val},
-};
 use crate::{
     error::IndexError,
-    painless::{self, Definition, For, run},
+    painless::{self, Definition, For, Made, run},
     scripts::Shelf,
     search::scripted::found,
 };
@@ -28,16 +24,10 @@ pub type Var = (String, Option<f64>);
 /// A script that is ready to run. Its params are one map for all its runs, which it can change.
 #[derive(Debug)]
 pub struct NumberScript {
-    ready: Ready,
+    ready: Made,
     /// What its errors call it.
     name: String,
     params: Value,
-}
-
-#[derive(Debug)]
-enum Ready {
-    Painless(Arc<Painless>),
-    Expression(Script),
 }
 
 impl NumberScript {
@@ -48,14 +38,8 @@ impl NumberScript {
     /// 404 `resource_not_found_exception` for a stored script that is not there, and those of [`Definition::ready`].
     pub fn on(definition: &Definition, context: For, scripts: &Shelf) -> Result<Self, IndexError> {
         let definition = found(definition, scripts)?;
-        let takes_expressions = matches!(context, For::BucketScript | For::BucketSelector);
-        let ready = if takes_expressions && definition.lang == "expression" {
-            Ready::Expression(Script::expression(&definition)?)
-        } else {
-            Ready::Painless(definition.ready(context)?)
-        };
         Ok(Self {
-            ready,
+            ready: definition.made(context)?,
             name: definition.named().to_owned(),
             params: painless::params_of(definition.params())?,
         })
@@ -68,15 +52,11 @@ impl NumberScript {
     /// 400 `script_exception` for what the script throws.
     pub fn value(&self, vars: &[Var]) -> Result<Option<f64>, IndexError> {
         match &self.ready {
-            Ready::Painless(script) => {
+            Made::Painless(script) => {
                 let value = run(script, &self.name, vec![self.beside(vars)])?;
                 Ok(value.as_double())
             }
-            Ready::Expression(script) => match script.run(vals(vars)) {
-                Ok(Val::Null) => Ok(None),
-                result => result.and_then(Val::number).map(Some),
-            }
-            .map_err(|failure| IndexError::script(script, failure.cause())),
+            Made::Expression(script) => self.reckoned(script, vars).map(Some),
         }
     }
 
@@ -87,17 +67,61 @@ impl NumberScript {
     /// 400 `script_exception` for what the script throws.
     pub fn keeps(&self, vars: &[Var]) -> Result<bool, IndexError> {
         match &self.ready {
-            Ready::Painless(script) => {
+            Made::Painless(script) => {
                 let value = run(script, &self.name, vec![self.beside(vars)])?;
                 Ok(matches!(value, Value::Bool(true)))
             }
-            Ready::Expression(script) => match script.run(vals(vars)) {
-                Ok(Val::Num(value)) => Ok(number(value) == number(1.0)),
-                Ok(_) => Err(Failure::Type),
-                Err(failure) => Err(failure),
+            Made::Expression(script) => {
+                let value = self.reckoned(script, vars)?;
+                Ok(value.partial_cmp(&1.0).is_some_and(Ordering::is_eq))
             }
-            .map_err(|failure| IndexError::script(script, failure.cause())),
         }
+    }
+
+    /// What `script` gives. It has to read every param and all of `vars`, and what nobody gives it is 0.
+    fn reckoned(&self, script: &Expression, vars: &[Var]) -> Result<f64, IndexError> {
+        let refused = |why: &str| {
+            let class = "org.apache.lucene.expressions.js.JavascriptCompiler$CompiledExpression";
+            Err(IndexError::illegal_argument(format!(
+                "Error using {class}. {why}"
+            )))
+        };
+        let names = script.variables();
+        let mut numbers = vec![0.0; names.len()];
+        let own = self.own();
+        let is_covered = |name: &str| vars.iter().any(|(var, _)| var == name);
+        let own = own.iter().filter(|(name, _)| !is_covered(name));
+        for (name, value) in own.chain(vars) {
+            let Some(at) = names.iter().position(|known| known == name) else {
+                return refused(&format!(
+                    "The variable [{name}] does not exist in the executable expressions script."
+                ));
+            };
+            let Some(value) = value else {
+                return refused(&format!(
+                    "Executable expressions scripts can only process numbers.  The variable [{name}] is not a number."
+                ));
+            };
+            numbers[at] = *value;
+        }
+        script.run(&|at| Ok(numbers[at]))
+    }
+
+    /// The params, with the numbers of those that are one.
+    fn own(&self) -> Vec<Var> {
+        let Value::Object(params) = &self.params else {
+            return Vec::new();
+        };
+        let Object::Map(_, params) = &**params else {
+            return Vec::new();
+        };
+        let params = params.borrow();
+        let is_number = |value: &Value| !matches!(value, Value::Char(_));
+        let own = params.entries().map(|Entry { key, value, .. }| {
+            let number = Some(value).filter(|value| is_number(value));
+            (show(key), number.and_then(Value::as_double))
+        });
+        own.collect()
     }
 
     /// What a `moving_fn` makes of a window of `values`.
@@ -124,7 +148,7 @@ impl NumberScript {
     }
 
     fn double(&self, more: Vec<Value>) -> Result<f64, IndexError> {
-        let Ready::Painless(script) = &self.ready else {
+        let Made::Painless(script) = &self.ready else {
             return Ok(f64::NAN);
         };
         let given = std::iter::once(self.params.clone()).chain(more);
@@ -157,7 +181,5 @@ fn put(map: &Value, name: &str, value: Value) {
     }
 }
 
-fn vals(vars: &[Var]) -> Vec<(String, Val)> {
-    let of = |(name, value): &Var| (name.clone(), value.map_or(Val::Null, Val::Num));
-    vars.iter().map(of).collect()
-}
+#[cfg(test)]
+mod tests;
