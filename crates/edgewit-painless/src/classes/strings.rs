@@ -91,9 +91,8 @@ const STRING: &[(&str, Native)] = &[
         );
         Ok(Value::Int(letters::difference(&one, &two)))
     }),
-    ("String concat(String)", |run, of| {
-        let joined = [text(of, 0)?, text(of, 1)?].concat();
-        written(run, joined)
+    ("String concat(String)", |_, of| {
+        Ok(Value::text([text(of, 0)?, text(of, 1)?].concat()))
     }),
     ("boolean contains(CharSequence)", |_, of| {
         Ok(is(text(of, 0)?.contains(&*text(of, 1)?)))
@@ -132,10 +131,18 @@ const STRING: &[(&str, Native)] = &[
         ))
     }),
     ("static String format(String,def[])", |run, of| {
-        written(run, format::format(&text(of, 0)?, &items(of, 1)?)?)
+        Ok(Value::text(format::format(
+            run,
+            &text(of, 0)?,
+            &items(of, 1)?,
+        )?))
     }),
     ("static String format(Locale,String,def[])", |run, of| {
-        written(run, format::format(&text(of, 1)?, &items(of, 2)?)?)
+        Ok(Value::text(format::format(
+            run,
+            &text(of, 1)?,
+            &items(of, 2)?,
+        )?))
     }),
     ("int indexOf(String)", |_, of| {
         Ok(Value::Int(letters::find(&text(of, 0)?, &text(of, 1)?, 0)))
@@ -149,8 +156,7 @@ const STRING: &[(&str, Native)] = &[
     }),
     ("boolean isEmpty()", |_, of| Ok(is(text(of, 0)?.is_empty()))),
     ("static String join(CharSequence,Iterable)", |run, of| {
-        let parts: Vec<String> = items(of, 1)?.iter().map(show).collect();
-        written(run, parts.join(&text(of, 0)?))
+        Ok(Value::text(joined(run, &items(of, 1)?, &text(of, 0)?)?))
     }),
     ("int lastIndexOf(String)", |_, of| {
         Ok(Value::Int(letters::find_last(
@@ -167,7 +173,12 @@ const STRING: &[(&str, Native)] = &[
         )))
     }),
     ("String replace(CharSequence,CharSequence)", |run, of| {
-        written(run, text(of, 0)?.replace(&*text(of, 1)?, &text(of, 2)?))
+        let (whole, old, new) = (text(of, 0)?, text(of, 1)?, text(of, 2)?);
+        let count = whole.matches(&*old).count();
+        run.fits(
+            (whole.len() - count * old.len()).saturating_add(count.saturating_mul(new.len())),
+        )?;
+        Ok(Value::text(whole.replace(&*old, &new)))
     }),
     ("boolean startsWith(String)", |_, of| {
         Ok(is(text(of, 0)?.starts_with(&*text(of, 1)?)))
@@ -304,10 +315,19 @@ const BUILDER: &[(&str, Native)] = &[
     }),
 ];
 
-/// A new text, whose bytes are counted.
-pub(super) fn written(run: &mut Run<'_>, of: String) -> Done {
-    run.grow(of.len())?;
-    Ok(Value::text(of))
+/// The texts of `items` with `between` between them.
+pub(super) fn joined(run: &mut Run<'_>, items: &[Value], between: &str) -> Result<String, Fault> {
+    let mut to = String::new();
+    for (at, item) in items.iter().enumerate() {
+        run.step()?;
+        let item = show(item);
+        run.fits(to.len() + between.len() + item.len())?;
+        if at > 0 {
+            to.push_str(between);
+        }
+        to.push_str(&item);
+    }
+    Ok(to)
 }
 
 fn part(_: &mut Run<'_>, of: &[Value]) -> Done {
@@ -343,11 +363,13 @@ fn split(run: &mut Run<'_>, of: &[Value], limit: i32) -> Done {
         return Ok(Value::array(Type::class("String"), only));
     }
     let most = usize::try_from(limit).ok().filter(|limit| *limit > 0);
-    let parts: Vec<Value> = match most {
+    let count = whole.matches(&*token).count() + 1;
+    let count = most.map_or(count, |most| most.min(count));
+    run.grow(count * size_of::<Value>() + whole.len())?;
+    let parts = match most {
         Some(most) => whole.splitn(most, &*token).map(Value::text).collect(),
         None => whole.split(&*token).map(Value::text).collect(),
     };
-    run.grow(parts.len() * size_of::<Value>() + whole.len())?;
     Ok(Value::array(Type::class("String"), parts))
 }
 

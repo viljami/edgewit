@@ -13,7 +13,7 @@ use crate::{
         Run,
         access::{fixed, map_of},
     },
-    value::{ListKind, MapKind, Object, Order, Value, equal, hash, show},
+    value::{ListKind, MapKind, Object, Order, Value, equal, hash, show, walk},
 };
 
 pub(super) static CLASSES: &[Listed] = &[
@@ -50,8 +50,8 @@ pub(super) static CLASSES: &[Listed] = &[
                     deep_hash(&items(of, 0)?)
                 }))
             }),
-            ("static String deepToString(Object[])", |run, of| {
-                super::strings::written(run, deep_text(&of[0]))
+            ("static String deepToString(Object[])", |_, of| {
+                Ok(Value::text(deep_text(&of[0])))
             }),
         ],
         ..Listed::PLAIN
@@ -73,7 +73,7 @@ fn array_of(of: &Value) -> Option<Vec<Value>> {
 fn deep_hash(items: &[Value]) -> i32 {
     let next = |sum: i32, item: &Value| {
         let hash = match array_of(item) {
-            Some(items) => deep_hash(&items),
+            Some(items) => walk::deeper(|| deep_hash(&items)),
             None if item.is_null() => 0,
             None => hash(item),
         };
@@ -84,10 +84,18 @@ fn deep_hash(items: &[Value]) -> i32 {
 
 fn deep_text(of: &Value) -> String {
     match array_of(of) {
-        Some(items) => {
-            let parts: Vec<String> = items.iter().map(deep_text).collect();
-            format!("[{}]", parts.join(", "))
-        }
+        Some(items) => walk::deeper(|| {
+            let mut to = "[".to_owned();
+            for (at, item) in items.iter().enumerate() {
+                let part = deep_text(item);
+                if !walk::seen(part.len()) {
+                    break;
+                }
+                to.push_str(if at > 0 { ", " } else { "" });
+                to.push_str(&part);
+            }
+            to + "]"
+        }),
         None => show(of),
     }
 }

@@ -16,6 +16,28 @@ const DEEPEST: usize = 500;
 /// How many values a script may leave in a document.
 const MOST: usize = 10_000_000;
 
+/// How many bytes of texts and names a script may leave in a document: twice what a request may bring. A script holds a text
+/// once that it leaves in a million places, and the document has a copy for each.
+const LARGEST: usize = 200_000_000;
+
+/// What was written so far.
+#[derive(Default)]
+struct Written {
+    values: usize,
+    bytes: usize,
+}
+
+impl Written {
+    fn text(&mut self, text: &str) -> Result<String, IndexError> {
+        self.bytes = self.bytes.saturating_add(text.len());
+        if self.bytes > LARGEST {
+            let why = format!("a script may not leave more than [{LARGEST}] bytes");
+            return Err(IndexError::illegal_argument(why));
+        }
+        Ok(text.to_owned())
+    }
+}
+
 /// Reads `text`, of which the last of several fields with one name counts.
 ///
 /// # Errors
@@ -67,12 +89,16 @@ pub(super) fn object(fields: &[Field], kind: MapKind) -> Value {
 /// 400 for a value that JSON has none for, and for one that is nested too deep; 500 for an object with a
 /// key that is not a text, as in OpenSearch.
 pub fn left(value: &Value) -> Result<serde_json::Value, IndexError> {
-    write(value, 0, &mut 0)
+    write(value, 0, &mut Written::default())
 }
 
-fn write(value: &Value, depth: usize, count: &mut usize) -> Result<serde_json::Value, IndexError> {
-    *count += 1;
-    if depth > DEEPEST || *count > MOST {
+fn write(
+    value: &Value,
+    depth: usize,
+    so_far: &mut Written,
+) -> Result<serde_json::Value, IndexError> {
+    so_far.values += 1;
+    if depth > DEEPEST || so_far.values > MOST {
         let why = if depth > DEEPEST {
             format!("a script may not leave more than [{DEEPEST}] objects in each other")
         } else {
@@ -90,22 +116,22 @@ fn write(value: &Value, depth: usize, count: &mut usize) -> Result<serde_json::V
         // As Java shows it: `0.1` stays `0.1`.
         Value::Float(number) => decimal(show_float(*number).parse().unwrap_or(f64::NAN)),
         Value::Double(number) => decimal(*number),
-        Value::Text(text) => (**text).into(),
+        Value::Text(text) => so_far.text(text)?.into(),
         Value::Char(_) => return Err(unknown(value)),
         Value::Object(object) => {
             if let Object::Map(..) = &**object {
-                return map(value, depth, count);
+                return map(value, depth, so_far);
             }
             let Some(items) = items(value) else {
                 return Err(unknown(value));
             };
-            let items = items.iter().map(|item| write(item, depth + 1, count));
+            let items = items.iter().map(|item| write(item, depth + 1, so_far));
             serde_json::Value::Array(items.collect::<Result<_, _>>()?)
         }
     })
 }
 
-fn map(value: &Value, depth: usize, count: &mut usize) -> Result<serde_json::Value, IndexError> {
+fn map(value: &Value, depth: usize, so_far: &mut Written) -> Result<serde_json::Value, IndexError> {
     let mut fields = serde_json::Map::new();
     for entry in entries(value) {
         let Value::Object(entry) = &entry else {
@@ -115,13 +141,13 @@ fn map(value: &Value, depth: usize, count: &mut usize) -> Result<serde_json::Val
             continue;
         };
         let name = match key {
-            Value::Text(name) => name.to_string(),
+            Value::Text(name) => so_far.text(name)?,
             Value::Null => {
                 return Err(IndexError::illegal_argument("Field name cannot be null"));
             }
             key => return Err(super::failed::wrong_class(key, "java.lang.String")),
         };
-        fields.insert(name, write(&held.borrow(), depth + 1, count)?);
+        fields.insert(name, write(&held.borrow(), depth + 1, so_far)?);
     }
     Ok(fields.into())
 }

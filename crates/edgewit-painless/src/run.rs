@@ -25,7 +25,7 @@ const ROUNDS: usize = 1_000_000;
 /// How deep calls and expressions may lie in each other.
 const DEEPEST: usize = 500;
 /// After how many steps a script looks whether it should stop.
-const PAUSE: usize = 1000;
+const PAUSE: usize = 100;
 
 /// What a script may take, and who watches it.
 pub struct Limits<'a> {
@@ -88,8 +88,14 @@ impl Run<'_> {
     ///
     /// More of them than a script may take.
     pub fn grow(&mut self, bytes: usize) -> Result<(), Fault> {
-        self.bytes = self.bytes.saturating_add(bytes);
-        if self.bytes > self.limits.bytes {
+        self.fits(bytes)?;
+        self.bytes += bytes;
+        Ok(())
+    }
+
+    /// Whether the script may take `bytes` more, which are not counted yet.
+    pub(crate) fn fits(&self, bytes: usize) -> Result<(), Fault> {
+        if self.bytes.saturating_add(bytes) > self.limits.bytes {
             let limit = self.limits.bytes;
             let why =
                 format!("[script] Data too large, the script takes more than [{limit}] bytes");

@@ -8,7 +8,7 @@ use super::{
 use crate::{
     fault::{Fault, null, plain, thrown},
     run::Run,
-    value::{Object, Value, compare, equal, hash, show},
+    value::{Object, Value, compare, equal, hash, show, walk},
 };
 
 pub(super) static CLASSES: &[Listed] = &[
@@ -20,8 +20,8 @@ pub(super) static CLASSES: &[Listed] = &[
             ("int hashCode()", |_, of| {
                 Ok(Value::Int(hash(value(of, 0)?)))
             }),
-            ("String toString()", |run, of| {
-                super::strings::written(run, show(value(of, 0)?))
+            ("String toString()", |_, of| {
+                Ok(Value::text(show(value(of, 0)?)))
             }),
         ],
         ..Listed::PLAIN
@@ -126,7 +126,8 @@ pub(super) fn deep(one: &Value, two: &Value) -> bool {
     );
     if let (Ok(Object::Array(_, one)), Ok(Object::Array(_, two))) = arrays {
         let (one, two) = (one.borrow(), two.borrow());
-        return one.len() == two.len() && one.iter().zip(&*two).all(|(one, two)| deep(one, two));
+        return one.len() == two.len()
+            && walk::deeper(|| one.iter().zip(&*two).all(|(one, two)| deep(one, two)));
     }
     equal(one, two)
 }

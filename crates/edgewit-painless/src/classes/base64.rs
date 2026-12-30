@@ -115,7 +115,7 @@ pub(super) static CLASSES: &[Listed] = &[
     Listed {
         name: "java.util.Base64.Encoder",
         has: &[
-            ("String encodeToString(byte[])", |run, of| {
+            ("String encodeToString(byte[])", |_, of| {
                 let bytes = items(of, 1)?;
                 let bytes = bytes.iter().filter_map(|byte| match byte {
                     Value::Byte(byte) => Some(byte.cast_unsigned()),
@@ -123,10 +123,8 @@ pub(super) static CLASSES: &[Listed] = &[
                 });
                 let does = does(of)?;
                 let bytes: Vec<u8> = bytes.collect();
-                super::strings::written(
-                    run,
-                    encode(&bytes, does & FOR_URLS != 0, does & UNPADDED == 0),
-                )
+                let text = encode(&bytes, does & FOR_URLS != 0, does & UNPADDED == 0);
+                Ok(Value::text(text))
             }),
             ("Base64.Encoder withoutPadding()", |_, of| {
                 coder("Base64.Encoder", does(of)? | UNPADDED)

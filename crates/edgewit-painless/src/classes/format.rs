@@ -6,25 +6,30 @@ use self::spec::Spec;
 use super::decimals::{general, grouped, plain, scientific};
 use crate::{
     fault::{Fault, thrown},
+    run::Run,
     value::{Value, class_of, hash, letter, show},
 };
 
 mod spec;
 
-/// The widest that a value may be written: it is counted as memory only afterwards.
+/// The widest that a value may be written: one value is counted as memory only afterwards.
 const WIDEST: usize = 100_000;
 
 /// `String.format(pattern, given)`.
-pub(super) fn format(pattern: &str, given: &[Value]) -> Result<String, Fault> {
+pub(super) fn format(run: &mut Run<'_>, pattern: &str, given: &[Value]) -> Result<String, Fault> {
     // Java reads the whole pattern before it writes anything.
     let (mut parts, mut rest) = (Vec::new(), pattern);
     while let Some(at) = rest.find('%') {
         let (spec, end) = spec::read(&rest[at + 1..])?;
         parts.push((&rest[..at], spec));
+        run.step()?;
+        run.fits(parts.len() * size_of::<(&str, Spec)>())?;
         rest = &rest[at + 1 + end..];
     }
     let (mut to, mut next, mut last) = (String::new(), 0, None);
     for (before, spec) in parts {
+        run.step()?;
+        run.fits(to.len() + before.len())?;
         to.push_str(before);
         if matches!(spec.letter, 'n' | '%') {
             to.push_str(&padded(
@@ -46,7 +51,9 @@ pub(super) fn format(pattern: &str, given: &[Value]) -> Result<String, Fault> {
             thrown("MissingFormatArgumentException", why)
         })?;
         last = place;
-        to.push_str(&written(value, &spec)?);
+        let text = written(value, &spec)?;
+        run.fits(to.len() + text.len())?;
+        to.push_str(&text);
     }
     to.push_str(rest);
     Ok(to)

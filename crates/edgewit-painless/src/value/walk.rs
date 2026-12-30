@@ -33,7 +33,7 @@ pub(crate) fn seen(more: usize) -> bool {
     STOPPED.get().is_none()
 }
 
-/// Counts a text of `bytes` that is written as a part of an object, and says whether to write it.
+/// Counts `bytes` that are written, or read, as a part of an object, and says whether to go on.
 pub(crate) fn written(bytes: usize) -> bool {
     DEPTH.get() == 0 || seen(bytes)
 }

@@ -160,6 +160,7 @@ impl Run<'_> {
         one: &Value,
         two: &Value,
     ) -> Result<Ordering, Fault> {
+        self.step()?;
         let Some(by) = by else {
             return compare(one, two);
         };

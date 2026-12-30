@@ -33,7 +33,9 @@ pub fn equal(one: &Value, two: &Value) -> bool {
         (Value::Long(one), Value::Long(two)) => one == two,
         (Value::Float(one), Value::Float(two)) => float_bits(*one) == float_bits(*two),
         (Value::Double(one), Value::Double(two)) => double_bits(*one) == double_bits(*two),
-        (Value::Text(one), Value::Text(two)) => one == two,
+        (Value::Text(one), Value::Text(two)) => {
+            one.len() == two.len() && walk::written(one.len()) && one == two
+        }
         (Value::Object(one), Value::Object(two)) => {
             Rc::ptr_eq(one, two) || walk::deeper(|| equal_in(one, two))
         }
@@ -120,6 +122,14 @@ fn double_bits(of: f64) -> u64 {
 /// `of.hashCode()`, and 0 for nothing.
 #[must_use]
 pub fn hash(of: &Value) -> i32 {
+    let len = if let Value::Text(of) = of {
+        of.len()
+    } else {
+        1
+    };
+    if !walk::written(len) {
+        return 0;
+    }
     match of {
         Value::Null => 0,
         Value::Bool(of) => {
