@@ -1,0 +1,18 @@
+{"filter": {"f": {"type": "condition", "filter": ["my", "lowercase"], "script": {"source": "token.position==0"}}, "my": {"type": "reverse"}}, "chain": ["f"], "texts": ["ABC DEF"]}
+{"filter": {"f": {"type": "condition", "filter": ["zz"], "script": {"source": "token.position==0"}}, "zz": {"type": "condition", "filter": ["lowercase"], "script": {"source": "token.term.length()==3"}}}, "chain": ["f"], "texts": ["ABC DEFG"]}
+{"filter": {"f": {"type": "condition", "filter": ["nope"], "script": {"source": "token.position==0"}}}, "chain": ["f"], "texts": ["ABC DEFG"]}
+{"filter": {"g": {"type": "condition", "filter": ["nope"], "script": {"source": "token.position==0"}}, "f": {"type": "lowercase"}}, "chain": ["f"], "texts": ["ABC DEFG"]}
+{"filter": {"f": {"type": "condition", "filter": "lowercase, reverse", "script": {"source": "true"}}}, "chain": ["f"], "texts": ["ABC DEFG"]}
+{"filter": {"f": {"type": "condition", "filter": ["s"], "script": {"source": "true"}}, "s": {"type": "synonym", "synonyms": ["abc => x y", "a b, c"]}}, "chain": ["lowercase", "f"], "texts": ["abc a b"]}
+{"filter": {"f": {"type": "condition", "filter": ["s"], "script": {"source": "true"}}, "s": {"type": "synonym_graph", "synonyms": ["abc => x y"]}}, "chain": ["lowercase", "f"], "texts": ["abc a b"]}
+{"filter": {"f": {"type": "condition", "filter": ["lowercase"], "script": {"source": "true"}}, "s": {"type": "synonym", "synonyms": ["ABC => x"]}}, "chain": ["f", "s"], "texts": ["abc a b"]}
+{"filter": {"f": {"type": "predicate_token_filter", "script": {"source": "token.term.length() > 1"}}, "s": {"type": "synonym", "synonyms": ["abc => x", "a abc => zz"]}}, "chain": ["f", "s"], "texts": ["abc a b"]}
+{"filter": {"f": {"type": "predicate_token_filter", "script": {"source": "if (token.term.length()==3) { throw new IllegalArgumentException('no') } true"}}}, "chain": ["f"], "texts": ["ab", "abc"]}
+{"filter": {"f": {"type": "predicate_token_filter", "script": {"source": "throw new IllegalArgumentException('no')"}}}, "chain": ["f"], "texts": ["ab"]}
+{"filter": {"f": {"type": "predicate_token_filter", "script": {"source": "tr ue"}}}, "chain": ["f"], "texts": ["ab"]}
+{"filter": {"f": {"type": "predicate_token_filter"}}, "chain": ["f"], "texts": ["ab"]}
+{"filter": {"f": {"type": "condition", "filter": ["lowercase"]}}, "chain": ["f"], "texts": ["ab"]}
+{"filter": {"f": {"type": "condition", "script": {"source": "true"}}}, "chain": ["f"], "texts": ["ab"]}
+{"filter": {"myf": {"type": "condition", "script": {"source": "true"}}}, "chain": ["lowercase"], "texts": ["ab"]}
+{"filter": {"myf": {"type": "condition", "filter": ["lowercase"], "script": {"id": "stored"}}}, "chain": ["lowercase"], "texts": ["ab"]}
+{"filter": {"f": {"type": "predicate_token_filter", "script": {"source": "true", "params": {"a": 1}}}}, "chain": ["f"], "texts": ["ab"]}

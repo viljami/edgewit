@@ -147,6 +147,7 @@ fn stacked() -> Tokens<'static> {
         flat: true,
         budget: crate::analysis::budget::Budget::default(),
         refused: None,
+        cut: false,
     }
 }
 

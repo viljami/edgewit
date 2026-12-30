@@ -1,0 +1,59 @@
+{"similarity": {"type": "scripted", "script": {"source": "double tf = Math.sqrt(doc.freq); double idf = Math.log((field.docCount+1.0)/(term.docFreq+1.0)) + 1.0; double norm = 1/Math.sqrt(doc.length); return query.boost * tf * idf * norm;"}}}
+{"similarity": {"type": "scripted", "script": {"source": "double tf = Math.sqrt(doc.freq); double idf = Math.log((field.docCount+1.0)/(term.docFreq+1.0)) + 1.0; double norm = 1/Math.sqrt(doc.length); return query.boost * tf * idf * norm;"}}, "explain": true}
+{"similarity": {"type": "scripted", "script": {"source": "double tf = Math.sqrt(doc.freq); double norm = 1/Math.sqrt(doc.length); return weight * tf * norm;"}, "weight_script": {"source": "double idf = Math.log((field.docCount+1.0)/(term.docFreq+1.0)) + 1.0; return query.boost * idf;"}}}
+{"similarity": {"type": "scripted", "script": {"source": "weight * doc.freq"}, "weight_script": {"source": "query.boost * term.totalTermFreq"}}, "explain": true}
+{"similarity": {"type": "scripted", "script": {"source": "weight * doc.freq"}, "weight_script": {"source": "query.boost * term.totalTermFreq"}}, "query": {"match_phrase": {"t": "a b"}}}
+{"similarity": {"type": "scripted", "script": {"source": "weight * doc.freq"}, "weight_script": {"source": "query.boost * term.totalTermFreq"}}, "query": {"match_phrase": {"t": {"query": "a b", "boost": 2}}}, "explain": true}
+{"similarity": {"type": "scripted", "script": {"source": "doc.freq"}}, "query": {"match": {"t": "a b"}}, "explain": true}
+{"similarity": {"type": "scripted", "script": {"source": "field.sumDocFreq * 100 + field.sumTotalTermFreq + field.docCount / 100.0"}}}
+{"similarity": {"type": "scripted", "script": {"source": "doc.getLength() < 0 ? 1 : doc.getFreq() + query.getBoost() + field.getDocCount()+term.getDocFreq()"}}}
+{"similarity": {"type": "scripted", "script": {"source": "1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "return;"}}}
+{"similarity": {"type": "scripted", "script": {"source": "int i = 1; i"}}}
+{"similarity": {"type": "scripted", "script": {"source": "'a'"}}}
+{"similarity": {"type": "scripted", "script": {"source": "def x = 'a'; x"}}}
+{"similarity": {"type": "scripted", "script": {"source": "params.a"}}}
+{"similarity": {"type": "scripted", "script": {"source": "1", "params": {"a": 1}}}}
+{"similarity": {"type": "scripted", "script": {"source": "-1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "10 - doc.freq"}}}
+{"similarity": {"type": "scripted", "script": {"source": "doc.length"}}}
+{"similarity": {"type": "scripted", "script": {"source": "doc.freq == 2 && doc.length != 20 ? 10 - 20.0 : 1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "Double.NaN"}}}
+{"similarity": {"type": "scripted", "script": {"source": "field.docCount < 10 ? Double.NaN : 1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "field.docCount < 10 ? 1/0.0 : 1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "throw new IllegalArgumentException('no')"}}}
+{"similarity": {"type": "scripted", "script": {"source": "if (field.docCount < 10) { throw new IllegalArgumentException('no') } 1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "weight"}, "weight_script": {"source": "throw new IllegalArgumentException('no')"}}}
+{"similarity": {"type": "scripted", "script": {"source": "weight"}, "weight_script": {"source": "if (field.docCount < 10) { throw new IllegalArgumentException('no') } 1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "weight"}, "weight_script": {"source": "doc.freq"}}}
+{"similarity": {"type": "scripted", "script": {"source": "1 +"}}}
+{"similarity": {"type": "scripted"}}
+{"similarity": {"type": "scripted", "script": "1"}}
+{"similarity": {"type": "scripted", "script": {"source": "1", "lang": "expression"}}}
+{"similarity": {"type": "scripted", "script": {"source": "1", "lang": "mustache"}}}
+{"similarity": {"type": "scripted", "script": {"source": "1", "lang": "zz"}}}
+{"similarity": {"type": "scripted", "script": {"source": "1", "zz": "1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "1", "options": {"a": "b"}}}}
+{"similarity": {"type": "scripted", "script": {"source": "1"}, "zz": "1"}}
+{"similarity": {"type": "scripted", "script": {"source": "1"}, "k1": "1"}}
+{"similarity": {"type": "scripted", "script": {"source": "doc.length < 1 ? 0 : 1"}, "discount_overlaps": "false"}}
+{"similarity": {"type": "scripted", "script": {"source": "1"}, "discount_overlaps": "zz"}}
+{"similarity": {"type": "scripted", "script": {"source": "1"}, "weight_script": {"lang": "painless"}}}
+{"similarity": {"type": "scripted", "script": {"source": "doc.freq"}, "weight_script": {"source": "1.0/3"}}, "explain": true}
+{"similarity": {"type": "scripted", "script": {"source": "doc.freq = 1; 1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "weight = 2; weight"}}}
+{"similarity": {"type": "scripted", "script": {"source": "('' + doc).length() > 1 && doc instanceof Object ? 1 : 2"}}}
+{"similarity": {"type": "scripted", "script": {"source": "ScriptedSimilarity.Doc d = doc; d.freq"}}}
+{"similarity": {"type": "scripted", "script": {"source": "org.opensearch.index.similarity.ScriptedSimilarity.Doc d = doc; d.freq"}}}
+{"similarity": {"type": "scripted", "script": {"source": "def d = doc; def q = query; def f = field; d.freq * q.boost + f.docCount"}}}
+{"similarity": {"type": "scripted", "script": {"source": "doc.zz"}}}
+{"similarity": {"type": "scripted", "script": {"source": "def d = doc; d.zz"}}}
+{"similarity": {"type": "scripted", "script": {"source": "Math.random() * 0 + 1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "for (int i = 0; i < 10; ++i) {} 1"}}}
+{"similarity": {"type": "scripted", "script": {"source": "while (true) {} "}}}
+{"similarity": {"type": "scripted", "script": {"source": "term.docFreq * 100 + term.totalTermFreq"}}, "query": {"multi_match": {"query": "a", "fields": ["t", "u"]}}}
+{"similarity": {"type": "scripted", "script": {"source": "doc.freq*2"}}, "query": {"prefix": {"t": "a"}}}
+{"similarity": {"type": "scripted", "script": {"source": "doc.freq*2"}}, "query": {"terms": {"t": ["a", "b"]}}}
+{"similarity": {"type": "scripted", "script": {"source": "doc.freq*2"}}, "query": {"span_near": {"clauses": [{"span_term": {"t": "a"}}, {"span_term": {"t": "b"}}], "slop": 2}}}
+{"similarity": {"type": "scripted", "script": {"source": "doc.freq*2"}}, "query": {"bool": {"must": [{"match": {"t": "a"}}, {"match": {"t": "b"}}]}}, "explain": true}
+{"similarity": {"type": "scripted", "script": {"source": "doc.freq*2"}}, "query": {"intervals": {"t": {"match": {"query": "a"}}}}}

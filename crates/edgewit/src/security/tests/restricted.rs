@@ -365,6 +365,27 @@ async fn a_script_on_objects_is_refused() {
     assert!(response.text().contains(expected), "{}", response.text());
 }
 
+/// Whether the script fails for a document that the role hides would tell what is in it.
+#[tokio::test]
+async fn a_script_on_places_sees_no_hidden_document() {
+    let (fixture, (name, value)) = people().await;
+    let doc = json!({"owner": "spock", "note": "a note"});
+    let path = "/people/_doc/4?refresh=true";
+    admin(&fixture.server, "PUT", path, &doc).await;
+    let script = "if (interval.start == 1) { throw new IllegalArgumentException('found') } true";
+    let rule = json!({"match": {"query": "note", "filter": {"script": {"source": script}}}});
+    let body = json!({"query": {"intervals": {"note": rule}}});
+    let search = || fixture.server.post("/people/_search").json(&body);
+
+    let restricted = search().add_header(name, value).await;
+    let (name, value) = as_user("admin");
+    let everything = search().add_header(name, value).await;
+
+    assert_eq!(restricted.json::<Value>()["hits"]["total"]["value"], 2);
+    everything.assert_status(StatusCode::BAD_REQUEST);
+    assert!(everything.text().contains("found"));
+}
+
 #[tokio::test]
 async fn a_bulk_update_is_refused_and_other_operations_run() {
     let (fixture, (name, value)) = people().await;

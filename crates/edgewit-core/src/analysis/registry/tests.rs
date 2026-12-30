@@ -261,6 +261,22 @@ fn filters_in_each_other(
 }
 
 #[test]
+fn a_condition_in_itself() {
+    let error = build(&[
+        ("analyzer.x.tokenizer", json!("standard")),
+        ("analyzer.x.filter", json!("c")),
+        ("filter.c.type", json!("condition")),
+        ("filter.c.script.source", json!("true")),
+        ("filter.c.filter", json!(["lowercase", "m"])),
+        ("filter.m.type", json!("multiplexer")),
+        ("filter.m.filters", json!("c")),
+    ]);
+    let shown = format!("{:?}", error.unwrap_err().detail);
+    let expected = "[x] Token filter [c] refers to itself: [c] -> [m] -> [c]";
+    assert!(shown.contains(expected), "{shown}");
+}
+
+#[test]
 fn as_many_filters_in_each_other_as_may_be() {
     for (last, times) in [(19, 1), (0, 1000), (7, 2)] {
         let settings = in_each_other(last, times);

@@ -1,0 +1,52 @@
+---
+source: crates/edgewit-e2e/tests/compat/definition_scripts.rs
+expression: "answers.join(\"\\n\")"
+---
+{"filter": {"f": {"type": "condition", "filter": ["my", "lowercase"], "script": {"source": "token.position==0"}}, "my": {"type": "reverse"}}, "chain": ["f"], "texts": ["ABC DEF"]}
+  201 "created"
+  200 [["cba",0,0,3,"<ALPHANUM>",null],["DEF",1,4,7,"<ALPHANUM>",null]]
+{"filter": {"f": {"type": "condition", "filter": ["zz"], "script": {"source": "token.position==0"}}, "zz": {"type": "condition", "filter": ["lowercase"], "script": {"source": "token.term.length()==3"}}}, "chain": ["f"], "texts": ["ABC DEFG"]}
+  201 "created"
+  200 [["abc",0,0,3,"<ALPHANUM>",null],["DEFG",1,4,8,"<ALPHANUM>",null]]
+{"filter": {"f": {"type": "condition", "filter": ["nope"], "script": {"source": "token.position==0"}}}, "chain": ["f"], "texts": ["ABC DEFG"]}
+  400 {"error":{"reason":"Failed to build analyzers: [x]","suppressed":[{"caused_by":{"reason":"ScriptedConditionTokenFilter [f] refers to undefined token filter [nope]","type":"illegal_argument_exception"},"reason":"[x] ScriptedConditionTokenFilter [f] refers to undefined token filter [nope]","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+{"filter": {"g": {"type": "condition", "filter": ["nope"], "script": {"source": "token.position==0"}}, "f": {"type": "lowercase"}}, "chain": ["f"], "texts": ["ABC DEFG"]}
+  201 "created"
+  200 [["abc",0,0,3,"<ALPHANUM>",null],["defg",1,4,8,"<ALPHANUM>",null]]
+{"filter": {"f": {"type": "condition", "filter": "lowercase, reverse", "script": {"source": "true"}}}, "chain": ["f"], "texts": ["ABC DEFG"]}
+  201 "created"
+  200 [["cba",0,0,3,"<ALPHANUM>",null],["gfed",1,4,8,"<ALPHANUM>",null]]
+{"filter": {"f": {"type": "condition", "filter": ["s"], "script": {"source": "true"}}, "s": {"type": "synonym", "synonyms": ["abc => x y", "a b, c"]}}, "chain": ["lowercase", "f"], "texts": ["abc a b"]}
+  201 "created"
+  200 [["x",0,0,3,"SYNONYM",null],["a",1,4,5,"<ALPHANUM>",null],["y",1,4,5,"SYNONYM",null],["c",1,4,7,"SYNONYM",2],["b",2,6,7,"<ALPHANUM>",null]]
+{"filter": {"f": {"type": "condition", "filter": ["s"], "script": {"source": "true"}}, "s": {"type": "synonym_graph", "synonyms": ["abc => x y"]}}, "chain": ["lowercase", "f"], "texts": ["abc a b"]}
+  201 "created"
+  200 [["x",0,0,3,"SYNONYM",null],["y",1,0,3,"SYNONYM",null],["a",2,4,5,"<ALPHANUM>",null],["b",3,6,7,"<ALPHANUM>",null]]
+{"filter": {"f": {"type": "condition", "filter": ["lowercase"], "script": {"source": "true"}}, "s": {"type": "synonym", "synonyms": ["ABC => x"]}}, "chain": ["f", "s"], "texts": ["abc a b"]}
+  201 "created"
+  200 [["x",0,0,3,"SYNONYM",null],["a",1,4,5,"<ALPHANUM>",null],["b",2,6,7,"<ALPHANUM>",null]]
+{"filter": {"f": {"type": "predicate_token_filter", "script": {"source": "token.term.length() > 1"}}, "s": {"type": "synonym", "synonyms": ["abc => x", "a abc => zz"]}}, "chain": ["f", "s"], "texts": ["abc a b"]}
+  400 {"error":{"reason":"Failed to build analyzers: [x]","suppressed":[{"caused_by":{"reason":"Failed to build synonyms","type":"illegal_argument_exception"},"reason":"[x] Failed to build synonyms","type":"illegal_argument_exception"}],"type":"illegal_argument_exception"},"status":400}
+{"filter": {"f": {"type": "predicate_token_filter", "script": {"source": "if (token.term.length()==3) { throw new IllegalArgumentException('no') } true"}}}, "chain": ["f"], "texts": ["ab", "abc"]}
+  201 "created"
+  200 [["ab",0,0,2,"<ALPHANUM>",null]]
+  400 {"caused_by":{"reason":"no","type":"illegal_argument_exception"},"lang":"painless","position":{"end":73,"offset":36,"start":30},"reason":"runtime error","script":"if (token.term.length()==3) { throw new IllegalArgumentException('no') } true","script_stack":["throw new IllegalArgumentException('no') } ","      ^---- HERE"],"type":"script_exception"}
+  400 {"error":{"caused_by":{"reason":"no","type":"illegal_argument_exception"},"lang":"painless","position":{"end":73,"offset":36,"start":30},"reason":"runtime error","script":"if (token.term.length()==3) { throw new IllegalArgumentException('no') } true","script_stack":["throw new IllegalArgumentException('no') } ","      ^---- HERE"],"type":"script_exception"},"status":400}
+{"filter": {"f": {"type": "predicate_token_filter", "script": {"source": "throw new IllegalArgumentException('no')"}}}, "chain": ["f"], "texts": ["ab"]}
+  400 {"caused_by":{"reason":"no","type":"illegal_argument_exception"},"lang":"painless","position":{"end":40,"offset":6,"start":0},"reason":"runtime error","script":"throw new IllegalArgumentException('no')","script_stack":["throw new IllegalArgumentException('no')","      ^---- HERE"],"type":"script_exception"}
+  400 {"error":{"caused_by":{"reason":"no","type":"illegal_argument_exception"},"lang":"painless","position":{"end":40,"offset":6,"start":0},"reason":"runtime error","script":"throw new IllegalArgumentException('no')","script_stack":["throw new IllegalArgumentException('no')","      ^---- HERE"],"type":"script_exception"},"status":400}
+{"filter": {"f": {"type": "predicate_token_filter", "script": {"source": "tr ue"}}}, "chain": ["f"], "texts": ["ab"]}
+  400 {"error":{"caused_by":{"reason":"invalid declaration: cannot resolve type [tr]","type":"illegal_argument_exception"},"lang":"painless","position":{"end":5,"offset":3,"start":0},"reason":"compile error","script":"tr ue","script_stack":["tr ue","   ^---- HERE"],"type":"script_exception"},"status":400}
+{"filter": {"f": {"type": "predicate_token_filter"}}, "chain": ["f"], "texts": ["ab"]}
+  400 {"error":{"reason":"must specify either [source] for an inline script or [id] for a stored script","type":"illegal_argument_exception"},"status":400}
+{"filter": {"f": {"type": "condition", "filter": ["lowercase"]}}, "chain": ["f"], "texts": ["ab"]}
+  400 {"error":{"reason":"must specify either [source] for an inline script or [id] for a stored script","type":"illegal_argument_exception"},"status":400}
+{"filter": {"f": {"type": "condition", "script": {"source": "true"}}}, "chain": ["f"], "texts": ["ab"]}
+  400 {"error":{"reason":"Empty list of filters provided to tokenfilter [f]","type":"illegal_argument_exception"},"status":400}
+{"filter": {"myf": {"type": "condition", "script": {"source": "true"}}}, "chain": ["lowercase"], "texts": ["ab"]}
+  400 {"error":{"reason":"Empty list of filters provided to tokenfilter [myf]","type":"illegal_argument_exception"},"status":400}
+{"filter": {"myf": {"type": "condition", "filter": ["lowercase"], "script": {"id": "stored"}}}, "chain": ["lowercase"], "texts": ["ab"]}
+  400 {"error":{"reason":"Cannot use stored scripts in tokenfilter [myf]","type":"illegal_argument_exception"},"status":400}
+{"filter": {"f": {"type": "predicate_token_filter", "script": {"source": "true", "params": {"a": 1}}}}, "chain": ["f"], "texts": ["ab"]}
+  201 "created"
+  200 [["ab",0,0,2,"<ALPHANUM>",null]]

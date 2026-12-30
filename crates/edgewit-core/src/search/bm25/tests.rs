@@ -43,6 +43,7 @@ fn idf_is_lucenes() {
     let stats = Stats {
         doc_count: 10,
         sum_total_term_freq: 40,
+        sum_doc_freq: 4,
         ..Stats::default()
     };
     // ln(1 + (10 - 1 + 0.5) / (1 + 0.5))
@@ -65,6 +66,7 @@ fn weighed(average: u32, weighing: Weighing) -> Stats {
     Stats {
         doc_count: 1,
         sum_total_term_freq: average.into(),
+        sum_doc_freq: 4,
         weighing,
     }
 }

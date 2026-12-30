@@ -87,6 +87,7 @@ mod date_pattern_letters;
 mod debugging;
 mod decommission;
 mod default_fields;
+mod definition_scripts;
 mod delete;
 mod delete_by_query;
 mod deployments;
