@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "34.0.0"
+    "version": "35.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -12955,7 +12955,7 @@
     },
     "/_reindex": {
       "post": {
-        "description": "# Errors\n\n400 for a bad parameter or body (a script included) or a remote that `reindex.remote.allowlist` does not name, 404\nfor a missing source index, 409 when a document conflicted and `conflicts` is not `proceed`, 503 during recovery;\nwhat a remote answers instead of its documents, with its status.",
+        "description": "# Errors\n\n400 for a bad parameter or body, a script that fails, or a remote that `reindex.remote.allowlist` does not name, 404\nfor a missing source index, 409 when a document conflicted and `conflicts` is not `proceed`, 503 during recovery;\nwhat a remote answers instead of its documents, with its status.",
         "operationId": "post",
         "responses": {
           "200": {
@@ -13461,6 +13461,49 @@
         "summary": "Handles `GET /_script_language`."
       }
     },
+    "/_scripts/painless/_context": {
+      "get": {
+        "description": "# Errors\n\n400 for a context that Edgewit runs no scripts in.",
+        "operationId": "context",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`contexts`, or the `classes` of one."
+          }
+        },
+        "summary": "Handles `GET /_scripts/painless/_context`: the contexts that scripts run in, or with `context` what one of them may use."
+      }
+    },
+    "/_scripts/painless/_execute": {
+      "get": {
+        "description": "# Errors\n\n400 for a body that OpenSearch refuses and for a script that fails.",
+        "operationId": "execute",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`result`: what the script gives, as a text."
+          }
+        },
+        "summary": "Handles `GET /_scripts/painless/_execute`."
+      },
+      "post": {
+        "description": "# Errors\n\nAs `GET /_scripts/painless/_execute`.",
+        "operationId": "post_execute",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`result`: what the script gives, as a text."
+          }
+        },
+        "summary": "Handles `POST /_scripts/painless/_execute`, the same as `GET`."
+      }
+    },
     "/_scripts/{id}": {
       "delete": {
         "description": "# Errors\n\n404 `resource_not_found_exception` when there is none.",
@@ -13541,7 +13584,7 @@
         "summary": "Handles `POST /_scripts/{id}`, the same as `PUT`."
       },
       "put": {
-        "description": "# Errors\n\n400 for a refused body, a language that Edgewit does not run, or a template that does not parse.",
+        "description": "# Errors\n\n400 for a refused body, a language that Edgewit does not run, or a script that does not do for its context.",
         "operationId": "put",
         "parameters": [
           {
@@ -13562,7 +13605,7 @@
             "description": "The script was stored."
           }
         },
-        "summary": "Handles `PUT /_scripts/{id}`: stores a script, or replaces it. With `?context=template` the template must parse."
+        "summary": "Handles `PUT /_scripts/{id}`: stores a script, or replaces it. With `context` the script must do for what it names."
       }
     },
     "/_scripts/{id}/{context}": {
@@ -13613,7 +13656,7 @@
             }
           },
           {
-            "description": "What the script is for: `template`.",
+            "description": "What the script is for, such as `update` or `template`.",
             "in": "path",
             "name": "context",
             "required": true,
@@ -13630,7 +13673,7 @@
             "description": "The script was stored."
           }
         },
-        "summary": "Handles `PUT /_scripts/{id}/{context}`: stores a script that must do for `context`, `template` for a search template."
+        "summary": "Handles `PUT /_scripts/{id}/{context}`: stores a script that must do for `context`, such as `update`, or `template` for a search template."
       }
     },
     "/_search": {
@@ -17914,7 +17957,7 @@
     },
     "/{index}/_update/{id}": {
       "post": {
-        "description": "# Errors\n\nOpenSearch's errors: 400 for a bad parameter, body or merged document, 404 for a missing index or document\n(`document_missing_exception`), 503 during recovery. `script` is a 400: Edgewit has no scripts.",
+        "description": "# Errors\n\nOpenSearch's errors: 400 for a bad parameter, body or merged document, and for a script that fails, 404 for a missing index or document\n(`document_missing_exception`), 503 during recovery.",
         "operationId": "update",
         "parameters": [
           {
@@ -17947,12 +17990,12 @@
             "description": "No such document and no upsert."
           }
         },
-        "summary": "Handles `POST /{index}/_update/{id}`. Reads the current document, merges `doc` into it (or inserts the upsert)\nand writes the result as one operation; an update that changes nothing is a `noop` and takes no `_seq_no`."
+        "summary": "Handles `POST /{index}/_update/{id}`. Reads the current document, merges `doc` into it or runs the script on it (or inserts the upsert)\nand writes the result as one operation; an update that changes nothing is a `noop` and takes no `_seq_no`."
       }
     },
     "/{index}/_update_by_query": {
       "post": {
-        "description": "# Errors\n\n400 for a bad parameter or body (a script included), 404 for a missing index, 409 when a document was gone by\nthe time it was written and `conflicts` is not `proceed`, 503 during recovery.",
+        "description": "# Errors\n\n400 for a bad parameter or body, or a script that fails, 404 for a missing index, 409 when a document was gone by\nthe time it was written and `conflicts` is not `proceed`, 503 during recovery.",
         "operationId": "post",
         "parameters": [
           {

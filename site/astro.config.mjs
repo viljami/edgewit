@@ -71,6 +71,7 @@ export default defineConfig({
 						{ label: 'Templates for new indices', slug: 'guides/index-templates' },
 						{ label: 'Sorting', slug: 'guides/sorting' },
 						{ label: 'Dates and numbers in hits', slug: 'guides/formats-in-hits' },
+						{ label: 'Scripts', slug: 'guides/scripts' },
 						{ label: 'Search templates', slug: 'guides/search-templates' },
 						{ label: 'Search pipelines', slug: 'guides/search-pipelines' },
 						{ label: 'SQL and PPL', slug: 'guides/sql' },

@@ -100,7 +100,7 @@ use `_search/template` can send a template of their own.
 
 ## Limits
 
-- Only `mustache` can be stored. Painless scripts are refused.
+- `_scripts` keeps `mustache` and [`painless`](../scripts/), not `expression`.
 - `size`, `from`, `sort` and `q` in the URL have no effect, as in OpenSearch: the template says these.
 - A template is at most 65,535 bytes, and writes at most 64 MiB.
 - **In a cluster,** upgrade every node before you store a template.

@@ -23,7 +23,7 @@
 
 | Cluster APIs | The settings `exporter.remote.*` of query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
-| Scripts | Painless everywhere, also in `_scripts`, which keeps [search templates](../../guides/search-templates/), and `_scripts/painless/_execute`; pipeline aggregations take a subset |
+| [Scripts](../../guides/scripts/) | Painless in ingest pipelines, queries, sorts and aggregations; pipeline aggregations take a subset. In updates and copies: `java.time`, `java.math` and `java.text`; the language `expression` |
 
 | Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs` |
 
