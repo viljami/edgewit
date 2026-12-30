@@ -144,6 +144,12 @@ name = "edgewit-learn"
 version_group = "edgewit"
 
 [[package]]
+# New: starts at 0.0.0 and joins the group once a release has it.
+name = "edgewit-painless"
+release = false
+git_only = false
+
+[[package]]
 name = "edgewit-ltr"
 version_group = "edgewit"
 
