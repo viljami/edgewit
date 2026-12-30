@@ -7,24 +7,38 @@ mod tests;
 use axum::http::Uri;
 use serde::Deserialize;
 
-/// The `_plugins/<name>` paths Edgewit serves itself; no sidecar may take them.
+/// The `_plugins/<name>` paths Edgewit serves itself; no sidecar may take them. A test compares them with the API
+/// document, so a new API has to be added here.
 const BUILT_IN: &[&str] = &[
-    "_security",
-    "_sql",
-    "_ppl",
-    "_ism",
-    "_rollup",
-    "_transform",
-    "_sm",
-    "_ml",
+    "_alerting",
+    "_anomaly_detection",
     "_asynchronous_search",
+    "_flow_framework",
+    "_ism",
+    "_knn",
+    "_ltr",
+    "_ml",
+    "_neural",
+    "_notifications",
+    "_observability",
+    "_ppl",
+    "_query",
+    "_refresh_search_analyzers",
+    "_replication",
+    "_rollup",
+    "_search_relevance",
+    "_security",
+    "_security_analytics",
+    "_sm",
+    "_sql",
+    "_transform",
 ];
 
 /// `plugins.*`.
 #[derive(Debug, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Plugins {
-    /// `plugins.sidecars`: `<name>=http://<host>:<port>` per sidecar, such as `_alerting=http://alerting:9300`.
+    /// `plugins.sidecars`: `<name>=http://<host>:<port>` per sidecar, such as `_reporting=http://reports:9300`.
     pub sidecars: Vec<String>,
     /// `plugins.timeout_secs`: how long a sidecar has to start its answer.
     pub timeout_secs: u64,
@@ -77,7 +91,7 @@ fn parse(position: usize, entry: &str) -> Result<Sidecar, String> {
     let (name, url) = (name.trim(), url.trim());
     if !valid_name(name) {
         return Err(format!(
-            "entry {position}: the name must be _ and then lowercase letters, digits, _ or -, such as _alerting"
+            "entry {position}: the name must be _ and then lowercase letters, digits, _ or -, such as _reporting"
         ));
     }
     if BUILT_IN.contains(&name) {

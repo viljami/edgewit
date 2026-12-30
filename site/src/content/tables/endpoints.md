@@ -258,6 +258,6 @@
 
 | `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count`; [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 
-| `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name |
+| `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name, which cannot be the name of one of the APIs above |
 
 | `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `api/tenancy/config` and [`api/securityconfig`](../../guides/single-sign-on/#change-it-over-the-rest-api) with changes (25.10.0); [tokens on behalf of a user](../../guides/services/), `api/certificates`, `api/ssl` and `whoami` (25.4.0); [`api/allowlist`](../../guides/users-and-roles/#answer-only-some-requests) (25.10.0); [`api/nodesdn`](../../guides/clustering/#name-the-nodes) (33.1.0); `DELETE api/cache`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |

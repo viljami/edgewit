@@ -35,10 +35,9 @@ services:
 Every request to `/_plugins/_reporting` or a path under it now goes to the sidecar. Other paths, including other
 `/_plugins/...` paths, stay with Edgewit.
 
-A name is `_` followed by lowercase letters, digits, `_` or `-`. Choose one that Edgewit does not serve itself: the
-[compatibility page](../../reference/compatibility/) lists its paths under `/_plugins/`. `_security`, `_sql`, `_ppl`, `_ism`,
-`_sm`, `_rollup`, `_transform`, `_ml` and `_asynchronous_search` are refused, and another one, such as `_alerting`, would
-go to the sidecar instead of to Edgewit. The URL is plain HTTP with a host and an optional port: run the sidecar
+A name is `_` followed by lowercase letters, digits, `_` or `-`. The names of the APIs that Edgewit serves itself are taken, and Edgewit does not start with a
+sidecar that has one of them: `_alerting`, `_anomaly_detection`, `_asynchronous_search`, `_flow_framework`, `_ism`, `_knn`, `_ltr`, `_ml`, `_neural`, `_notifications`, `_observability`, `_ppl`, `_query`, `_refresh_search_analyzers`, `_replication`, `_rollup`, `_search_relevance`, `_security`, `_security_analytics`, `_sm`, `_sql`, `_transform`. The [compatibility page](../../reference/compatibility/) says what each of them
+does. Before vNEXT, 13 of them could be used and [hid Edgewit's own API](../../project/upgrading-to-36/). The URL is plain HTTP with a host and an optional port: run the sidecar
 on the same machine or a private container network. HTTPS to a sidecar is not supported yet.
 
 ## Permissions

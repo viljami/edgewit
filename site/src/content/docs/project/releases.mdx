@@ -11,6 +11,7 @@ first change is ready, so there are many of them.
 
 | Major version | Released | What changed for existing users | Upgrade |
 |---|---|---|---|
+| **36** | 30 December 2026 | A sidecar plugin cannot have the name of an API that Edgewit serves itself, such as `_alerting` | [Upgrading to 36.0](../upgrading-to-36/) |
 | **35** | 30 December 2026 | Words and values beside PPL's `source=` are searched for, as in OpenSearch; conditions with calculations or functions belong in `where` | [Upgrading to 35.0](../upgrading-to-35/) |
 | **34** | 29 December 2026 | `_delete_by_query`, `_update_by_query` and `_reindex` obey their whole search body, or refuse it as OpenSearch does; `max_docs` holds for the whole cluster; a rollup of a rollup needs buckets that fit | [Upgrading to 34.0](../upgrading-to-34/) |
 | **33** | 29 December 2026 | A statement of SQL or PPL ends after five minutes; a cluster refuses new indices while every disk is nearly full, and releases that block, also yours, once one has room | [Upgrading to 33.0](../upgrading-to-33/) |
@@ -48,13 +49,19 @@ first change is ready, so there are many of them.
 
 Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md).
 
-## 35.x
+## 36.x
 
 {/* One file for each change, in src/content/releases/: see site/README.md. A new major version moves `latest` to its own section. */}
 
+**[Upgrading to 36.0](../upgrading-to-36/):** look at the names in `plugins.sidecars`, if you use sidecar plugins.
+
+<ReleaseTable major={36} latest />
+
+## 35.x
+
 **[Upgrading to 35.0](../upgrading-to-35/):** look for PPL queries with a condition right after `source=`.
 
-<ReleaseTable major={35} latest />
+<ReleaseTable major={35} />
 
 ## 34.x
 
