@@ -33,7 +33,7 @@ queries of the search, a score that a statement can read and order by, and `high
 - `match_phrase(field='t', query='…')` finds nothing in OpenSearch, whatever the text. Here it does not parse.
 - PPL answers a wrong value of a parameter with SQL's reason. OpenSearch's says that its engine is defective.
 - `_maxscore`, `_sort` and `_routing` are not columns.
-- Search terms after PPL's `source=`, such as `source=logs error`, are not there yet.
+- Search terms after PPL's `source=`, such as `source=logs error`, are not there yet (since vNEXT they are, [ADR 0485](0485-search-terms-in-ppl.md)).
 
 ## Consequences
 
