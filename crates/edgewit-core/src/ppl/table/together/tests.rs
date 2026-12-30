@@ -238,7 +238,7 @@ const SHOWN: &[(&str, &str)] = &[
         r#"v,@timestamp,u [[1,"2024-01-01 10:00:00",null],[3,"2024-01-03 10:00:00",null],[2,"2024-01-02 10:00:00","x"],[4,null,"y"]]"#,
     ),
     (
-        "source=rows id > 3 | fields id | appendcol [fields n]",
+        "source=rows | where id > 3 | fields id | appendcol [fields n]",
         "id,n [[4,5],[5,null],[null,7],[null,1],[null,9]]",
     ),
     (

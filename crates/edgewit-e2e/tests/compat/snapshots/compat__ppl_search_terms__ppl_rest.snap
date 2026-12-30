@@ -1,0 +1,34 @@
+---
+source: crates/edgewit-e2e/tests/compat/ppl_search_terms.rs
+expression: "answers.join(\"\\n\")"
+---
+rest '/_cluster/health' | stats count()
+    bigint [[1]]
+| REST "/_cluster/health" local=TRUE count=1 | spath input=response path=timed_out output=late | fields late
+    string [["false"]]
+rest '/_cluster/health' local='false' | where response like '%cluster_name%' | stats count() as n
+    bigint [[1]]
+rest '/_cluster/health' count=0
+    string []
+rest '/_cluster/health' count=1 local=true count=0
+    string []
+rest '/_cluster/health' `local`=true local=false | stats count() as n
+    bigint [[1]]
+rest '/_cluster/health' zz=1
+    400 "IllegalArgumentException" "rest endpoint [/_cluster/health] does not accept arg [zz]. Allowed args: [local]" "rest endpoint [/_cluster/health] does not accept arg [zz]. Allowed args: [local]"
+rest '/_cluster/health' count=-1
+    400 "IllegalArgumentException" "rest endpoint [/_cluster/health] count must be a non-negative integer, got [-1]" "rest endpoint [/_cluster/health] count must be a non-negative integer, got [-1]"
+rest '/_cluster/health' timeout='10s'
+    400 "IllegalArgumentException" "rest endpoint [/_cluster/health] does not support the timeout argument yet" "rest endpoint [/_cluster/health] does not support the timeout argument yet"
+rest '/_cluster/health' timeout=10
+    400 "IllegalArgumentException" "rest endpoint [/_cluster/health] does not accept arg [timeout]. Allowed args: [local]" "rest endpoint [/_cluster/health] does not accept arg [timeout]. Allowed args: [local]"
+rest ''
+    400 "IllegalArgumentException" "rest endpoint must be a non-empty path. Only the following endpoints are supported: [/_cluster/health]" "rest endpoint must be a non-empty path. Only the following endpoints are supported: [/_cluster/health]"
+rest '/_cat/indices'
+    400 "IllegalArgumentException" "rest endpoint [/_cat/indices] is not allow-listed. Only the following endpoints are supported: [/_cluster/health]" "rest endpoint [/_cat/indices] is not allow-listed. Only the following endpoints are supported: [/_cluster/health]"
+rest '/_cluster/health/'
+    400 "IllegalArgumentException" "rest endpoint [/_cluster/health/] is not allow-listed. Only the following endpoints are supported: [/_cluster/health]" "rest endpoint [/_cluster/health/] is not allow-listed. Only the following endpoints are supported: [/_cluster/health]"
+rest '/_cluster/health?level=indices'
+    400 "IllegalArgumentException" "rest endpoint [/_cluster/health?level=indices] is not allow-listed. Only the following endpoints are supported: [/_cluster/health]" "rest endpoint [/_cluster/health?level=indices] is not allow-listed. Only the following endpoints are supported: [/_cluster/health]"
+rest '/_cluster/health' | fields zz
+    400 "IllegalArgumentException" "Field [zz] not found." "Field [zz] not found."

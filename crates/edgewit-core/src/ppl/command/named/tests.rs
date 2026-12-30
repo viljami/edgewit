@@ -73,7 +73,10 @@ fn groups_are_still_called_as_written() {
         .iter()
         .map(|column| (column.name(), column.item.expr().to_string()))
         .collect();
-    assert_eq!(found.filter, parsed("source=b k = 'x'").filter);
+    assert_eq!(
+        found.filter,
+        unqualified(parsed("source=b k = 'x'"), &mappings).filter
+    );
     assert_eq!(
         (read, select.group.as_slice()),
         (

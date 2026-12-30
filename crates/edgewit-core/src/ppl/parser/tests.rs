@@ -1,9 +1,12 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::{Command, Query, parse};
+use super::{Command, Query, explained, parse};
 use crate::{
-    ppl::{syntax, unsupported},
+    ppl::{
+        syntax,
+        terms::{self, Comparison, Term},
+    },
     sql::{
         SqlError,
         expression::{Aggregate, Expr, Function, Join},
@@ -53,7 +56,16 @@ fn a_pipeline_is_read() {
         Ok(Query {
             index: owned("logs-*,other"),
             alias: None,
-            filter: Some(compared("k", Op::Eq, json!("a"))),
+            terms: vec![Term::Field(
+                owned("k"),
+                Comparison::Equal,
+                terms::Value {
+                    text: owned("a"),
+                    is_quoted: true,
+                    is_number: false,
+                }
+            )],
+            filter: None,
             commands: vec![
                 Command::Where(Expr::Join(
                     Join::And,
@@ -139,7 +151,6 @@ fn head_takes_ten_by_default() {
 #[case::unknown("source=a | bogus", syntax("bogus", "source=a | bogus"))]
 #[case::empty("", syntax("<EOF>", ""))]
 #[case::early_end("source=a | where", syntax("<EOF>", "source=a | where"))]
-#[case::later("source=a | explain", unsupported("The [explain] command"))]
 fn bad_queries_are_refused(#[case] query: &str, #[case] error: SqlError) {
     assert_eq!(parse(query), Err(error));
 }
@@ -149,4 +160,22 @@ fn a_sort_has_its_direction_before_or_behind_the_field() {
     let refused = |query: &str| parse(&format!("source=a | sort {query}")).is_err();
     assert!(!refused("- n") && !refused("n desc") && !refused("n asc"));
     assert!(refused("- n desc") && refused("+ n asc"));
+}
+
+#[rstest]
+#[case::nothing("source=a", None)]
+#[case::a_word_that_starts_so("explained source=a", None)]
+#[case::alone("explain", None)]
+#[case::plain("explain source=a", Some(("standard", "source=a")))]
+#[case::spaces_and_capitals(" EXPLAIN\n  source=a", Some(("standard", "source=a")))]
+#[case::a_mode("explain Cost source=a", Some(("cost", "source=a")))]
+#[case::a_word_to_search_for("explain plain source=a", Some(("standard", "plain source=a")))]
+fn an_explanation_is_told_from_a_query(
+    #[case] query: &str,
+    #[case] expected: Option<(&str, &str)>,
+) {
+    let asked = explained(query);
+    let asked = asked.as_ref().map(|(mode, query)| (mode.as_str(), *query));
+
+    assert_eq!(asked, expected);
 }

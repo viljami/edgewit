@@ -24,7 +24,8 @@ fn mappings() -> Mappings {
 
 #[test]
 fn leading_wheres_sort_and_head_run_as_the_search() {
-    let found = planned("source=a k = 'x' | where n > 1 | sort - n | head 3 from 1 | fields k");
+    let found =
+        planned("source=a | where k = 'x' | where n > 1 | sort - n | head 3 from 1 | fields k");
 
     assert_eq!(
         found.select.filter,

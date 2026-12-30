@@ -98,3 +98,12 @@ async fn an_unknown_caller_is_asked_for_credentials() {
     answer.assert_status(StatusCode::UNAUTHORIZED);
     assert!(answer.maybe_header(header::WWW_AUTHENTICATE).is_some());
 }
+
+/// A browser asks for the icon without the user's password.
+#[tokio::test]
+async fn the_icon_is_open_to_everyone() {
+    let (fixture, _) = areas().await;
+    let answer = fixture.server.get("/favicon.ico").await;
+    answer.assert_status_ok();
+    assert_eq!(answer.header(header::CONTENT_TYPE), "image/x-icon");
+}

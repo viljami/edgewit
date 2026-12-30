@@ -260,6 +260,7 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ),
     ("/_wlm/{node_id}/stats", &["get"]),
     ("/_wlm/{node_id}/stats/{workload_group_id}", &["get"]),
+    ("/favicon.ico", &["get"]),
     ("/{alias}/_rollover", &["post"]),
     ("/{alias}/_rollover/{new_index}", &["post"]),
     ("/{index}", &["delete", "get", "head", "put"]),
