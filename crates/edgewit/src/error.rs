@@ -209,7 +209,10 @@ impl OpenSearchError {
         }
         for (key, value) in self.detail.iter().flat_map(|detail| &detail.metadata) {
             let shown = match value.parse::<u64>() {
-                _ if *key == "script_stack" => json!([]),
+                _ if *key == "script_stack" => {
+                    serde_json::from_str(value).unwrap_or_else(|_| json!([]))
+                }
+                _ if *key == "position" => serde_json::from_str(value).unwrap_or_default(),
                 // The limits a refused search passed: numbers in OpenSearch.
                 Ok(number)
                     if key.starts_with("bytes_")
@@ -226,7 +229,12 @@ impl OpenSearchError {
             .as_ref()
             .and_then(|detail| detail.caused_by.as_ref())
         {
-            cause.insert("caused_by".into(), caused_by.cause().into());
+            let mut caused_by = caused_by.cause();
+            // Java's exceptions may come without a message.
+            if self.kind == "script_exception" && caused_by["reason"] == "" {
+                caused_by.insert("reason".into(), Value::Null);
+            }
+            cause.insert("caused_by".into(), caused_by.into());
         }
         if let Some(detail) = self
             .detail

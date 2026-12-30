@@ -11,7 +11,7 @@ use crate::{
 
 /// `_mapping/field`, `_component_template`, `_template`, `_ingest`, `_search/pipeline`, `_scripts` and `_synonyms`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    router
+    of_scripts(router)
         .routes(documented(&[Method::GET], routes!(mappings::field::get)))
         .routes(documented(
             &[Method::GET],
@@ -74,22 +74,6 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             routes!(search_pipelines::get_all),
         ))
         .routes(documented(
-            &[Method::PUT, Method::POST, Method::GET, Method::DELETE],
-            routes!(scripts::put, scripts::post, scripts::get, scripts::delete),
-        ))
-        .routes(documented(
-            &[Method::PUT, Method::POST],
-            routes!(scripts::put_for, scripts::post_for),
-        ))
-        .routes(documented(
-            &[Method::GET],
-            routes!(scripts::languages::languages),
-        ))
-        .routes(documented(
-            &[Method::GET],
-            routes!(scripts::languages::contexts),
-        ))
-        .routes(documented(
             &[Method::PUT, Method::GET, Method::DELETE],
             routes!(synonyms::put, synonyms::get, synonyms::delete),
         ))
@@ -110,5 +94,33 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(
             &[Method::POST, Method::GET],
             routes!(ingest::simulate::inline),
+        ))
+}
+
+fn of_scripts(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(
+            &[Method::PUT, Method::POST, Method::GET, Method::DELETE],
+            routes!(scripts::put, scripts::post, scripts::get, scripts::delete),
+        ))
+        .routes(documented(
+            &[Method::PUT, Method::POST],
+            routes!(scripts::put_for, scripts::post_for),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(scripts::painless::context),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(scripts::painless::execute, scripts::painless::post_execute),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(scripts::languages::languages),
+        ))
+        .routes(documented(
+            &[Method::GET],
+            routes!(scripts::languages::contexts),
         ))
 }

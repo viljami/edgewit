@@ -16,6 +16,7 @@ use edgewit_core::{
     error::IndexError,
     json_tree::{Kind, Node},
     matches::pick::Pick,
+    painless,
     progress::Progress,
     search::{self, request::SearchRequest},
 };
@@ -190,6 +191,11 @@ pub(crate) async fn by_query(
         .await;
     }
     request.max_docs = take.limit(request.max_docs);
+    if let Some(script) = &mut request.script {
+        script
+            .find(engine.scripts())
+            .map_err(OpenSearchError::from)?;
+    }
     let work: tasks::api::Work = Box::new(move |progress| {
         progress.pace().set(rate);
         let (targets, filters) = targets(&engine, &request.search)?;
@@ -216,7 +222,7 @@ pub(crate) async fn by_query(
 fn respond(done: &Deleted, rewrite: Rewrite, timing: (&Progress, Instant)) -> (StatusCode, Value) {
     let changed = match rewrite {
         Rewrite::Delete => vec![("deleted", done.deleted)],
-        Rewrite::Update => vec![("updated", done.updated), ("deleted", 0)],
+        Rewrite::Update => vec![("updated", done.updated), ("deleted", done.deleted)],
     };
     let failures = done.failures.iter().map(|failure| {
         let error = OpenSearchError::from(failure.error.clone());
@@ -226,7 +232,7 @@ fn respond(done: &Deleted, rewrite: Rewrite, timing: (&Progress, Instant)) -> (S
     let counters = [("total", done.total)].into_iter().chain(changed).chain([
         ("batches", done.batches),
         ("version_conflicts", done.version_conflicts),
-        ("noops", 0),
+        ("noops", done.noops),
     ]);
     let (status, mut body) = answer(counters, &failures.collect::<Vec<_>>(), timing);
     if done.cancelled {
@@ -263,6 +269,7 @@ fn parse(
         }
     };
     let mut max_docs = max_docs(query)?;
+    let mut script = None;
     // An update by query without a body updates every document.
     let body = if rewrite == Rewrite::Update && body.iter().all(u8::is_ascii_whitespace) {
         b"{}".as_slice()
@@ -283,10 +290,8 @@ fn parse(
             max_docs = number.as_i64().or(max_docs);
         } else if field.name == "pit" {
             return Err(on_index_path());
-        } else if field.name == "script" {
-            return Err(OpenSearchError::illegal_argument(
-                "[script] is not supported by Edgewit: there is no scripting language",
-            ));
+        } else if field.name == "script" && rewrite == Rewrite::Update {
+            script = painless::read_loosely(&field.value)?;
         } else {
             search_fields.push(field.clone());
         }
@@ -313,6 +318,7 @@ fn parse(
     }
     Ok(Request {
         rewrite,
+        script,
         search: scrolled.search,
         max_docs: max_docs.and_then(|max| u64::try_from(max).ok()),
         batch: size.unwrap_or(BATCH_SIZE),

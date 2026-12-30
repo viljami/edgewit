@@ -95,6 +95,14 @@ impl IfVersion {
         Ok(())
     }
 
+    /// Takes the version that a script left: without one, the write is one that Edgewit counts itself.
+    pub fn replace(&mut self, version: Option<i64>) {
+        match version {
+            Some(version) => self.set_version(version),
+            None => *self = Self::default(),
+        }
+    }
+
     /// Whether another system counts the versions.
     #[must_use]
     pub fn is_external(self) -> bool {

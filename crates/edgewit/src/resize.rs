@@ -236,6 +236,7 @@ fn copy(
         pipeline: None,
         routing: reindex::Routing::Keep,
         versions: IfVersion::default(),
+        script: None,
         whole: true,
     };
     let mut write = |operations| -> Result<Vec<Applied>, IndexError> {

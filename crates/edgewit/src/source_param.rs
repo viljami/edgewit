@@ -65,7 +65,8 @@ fn reads(method: &Method, path: &str) -> bool {
         | ["_ingest", "pipeline", .., "_simulate"]
         | ["_explain" | "_termvectors", _]
         | ["_plugins", "_asynchronous_search"]
-        | ["_cluster", "allocation", "explain"] => !writes && !deletes,
+        | ["_cluster", "allocation", "explain"]
+        | ["_scripts", "painless", "_execute"] => !writes && !deletes,
         _ => false,
     }
 }

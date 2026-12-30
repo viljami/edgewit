@@ -57,6 +57,19 @@ impl<'a> Write<'a> {
         }
     }
 
+    /// The write with another decision.
+    #[must_use]
+    pub fn with<'b>(&self, decide: Decide<'b>) -> Write<'b> {
+        Write {
+            id: self.id.clone(),
+            decide,
+            generated: self.generated,
+            routing: self.routing.clone(),
+            keeps_routing: self.keeps_routing,
+            reads: self.reads,
+        }
+    }
+
     /// The write, with the custom `routing` the document keeps when it is indexed (ADR 0097).
     #[must_use]
     pub fn routed(mut self, routing: Option<String>) -> Self {
@@ -144,7 +157,7 @@ impl super::Inner {
                     outcome: Outcome::Noop,
                     version: current.map_or(0, |doc| doc.version),
                     seq_no: current.map_or(0, |doc| doc.seq_no),
-                    primary_term: batch.term,
+                    primary_term: current.map_or(0, |_| batch.term),
                     copies: 0,
                 });
             }

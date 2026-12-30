@@ -14,6 +14,7 @@ use crate::{
     if_match::IfMatch,
     if_version::IfVersion,
     matches::pick::{First, Pick, Reads},
+    painless::Definition,
     progress::{Progress, Status},
     restrict,
     search::{Filters, Target, request::SearchRequest},
@@ -40,6 +41,8 @@ pub struct Request {
     pub routing: Routing,
     /// `dest.version_type`: who counts the versions of the copies (ADR 0303).
     pub versions: IfVersion,
+    /// What changes each document on its way (ADR 0486).
+    pub script: Option<Definition>,
     /// Copies what the mappings of the source leave out of `_source` too (ADR 0365), for a resize.
     pub whole: bool,
 }
@@ -73,6 +76,7 @@ impl Routing {
 pub enum Applied {
     Created,
     Updated,
+    Deleted,
     Noop,
     Failed(Failure),
 }
@@ -94,6 +98,7 @@ pub struct Reindexed {
     pub total: u64,
     pub created: u64,
     pub updated: u64,
+    pub deleted: u64,
     pub noops: u64,
     pub batches: u64,
     pub version_conflicts: u64,
@@ -123,10 +128,10 @@ impl Reindexed {
             total: self.total,
             created: self.created,
             updated: self.updated,
+            deleted: self.deleted,
             batches: self.batches,
             version_conflicts: self.version_conflicts,
             noops: self.noops,
-            ..Status::default()
         }
     }
 }
@@ -169,18 +174,28 @@ pub fn run(
         }
         done.total += matches.total();
         progress.set(done.status());
-        let copy = |(id, doc): (String, StoredDoc)| Operation {
-            action: if request.create {
-                Action::Create
-            } else {
-                Action::Index
-            },
-            index: request.dest.clone(),
-            id: Some(id),
-            routing: request.routing.of(doc.routing),
-            payload: Payload::Source(shown(&target.0, doc.source, request.whole)),
-            pipeline: request.pipeline.clone(),
-            if_match: IfMatch::at(request.versions.of(doc.version)),
+        let origin = |doc: &StoredDoc| Origin {
+            index: target.0.name.clone(),
+            routing: doc.routing.clone(),
+            version: Some(doc.version),
+        };
+        let copy = |(id, doc): (String, StoredDoc)| {
+            (
+                origin(&doc),
+                Operation {
+                    action: if request.create {
+                        Action::Create
+                    } else {
+                        Action::Index
+                    },
+                    index: request.dest.clone(),
+                    id: Some(id),
+                    routing: request.routing.of(doc.routing),
+                    payload: Payload::Source(shown(&target.0, doc.source, request.whole)),
+                    pipeline: request.pipeline.clone(),
+                    if_match: IfMatch::at(request.versions.of(doc.version)),
+                },
+            )
         };
         for operations in matches.batches(size, copy) {
             if progress.is_cancelled() {
@@ -190,6 +205,8 @@ pub fn run(
             done.batches += 1;
             let operations = operations?;
             let batch = operations.len();
+            let (operations, noops) = scripted(request.script.as_ref(), operations)?;
+            done.noops += noops;
             let going = done.add_batch(write(operations)?, request.proceed);
             progress.set(done.status());
             if !going {
@@ -248,6 +265,7 @@ fn count(done: &mut Reindexed, applied: Applied, proceed: bool) -> bool {
     match applied {
         Applied::Created => done.created += 1,
         Applied::Updated => done.updated += 1,
+        Applied::Deleted => done.deleted += 1,
         Applied::Noop => done.noops += 1,
         Applied::Failed(failure) if failure.kind == CONFLICT => {
             done.version_conflicts += 1;
@@ -263,6 +281,10 @@ fn count(done: &mut Reindexed, applied: Applied, proceed: bool) -> bool {
     }
     true
 }
+
+mod scripted;
+
+pub use scripted::{Origin, scripted};
 
 #[cfg(test)]
 mod tests;

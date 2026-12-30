@@ -12,7 +12,9 @@ use crate::{
     document::{self, Routed, Rules},
     error::{ErrorKind, IndexError},
     if_match::{self, IfMatch},
-    json_tree,
+    json_tree::{self, Field, Pos},
+    painless::{self, Definition},
+    scripts::Scripts,
     search::{params::not_a_flag, source::SourceFilter},
     shard::Change,
     store::StoredDoc,
@@ -28,8 +30,13 @@ pub struct UpdateRequest {
     pub detect_noop: bool,
     /// The version of the document the update was made from (ADR 0105).
     pub if_match: IfMatch,
+    /// What changes the document in place of `doc` (ADR 0486).
+    pub script: Option<Definition>,
+    /// Whether the script also makes the document that is not there yet, out of `upsert`.
+    pub scripted_upsert: bool,
     /// What to show of the document that the update leaves; nothing without one.
     pub source: Option<SourceFilter>,
+    made: Made,
 }
 
 /// What an update is given outside of its body: in the URL, or on the action line of a `_bulk`.
@@ -56,8 +63,7 @@ impl UpdateRequest {
     ///
     /// `parse_exception` for an empty body, `json_parse_exception` for one that is not a JSON object,
     /// `x_content_parse_exception` for an unknown field or a value of the wrong type,
-    /// `action_request_validation_exception` without `doc`, and `illegal_argument_exception` for `script`, which
-    /// Edgewit does not support (spec §5).
+    /// `action_request_validation_exception` for one without `doc` or `script`, or with both.
     pub fn parse(body: &str) -> Result<Self, IndexError> {
         Self::parse_with(body, Given::default())
     }
@@ -90,7 +96,6 @@ impl UpdateRequest {
             source: given.source,
             ..Self::default()
         };
-        let mut script = false;
         for (key, raw) in fields {
             let value: Value = serde_json::from_str(raw.get()).map_err(json_error)?;
             let at = |offset: usize| position(body, offset);
@@ -125,8 +130,7 @@ impl UpdateRequest {
                     match key.as_str() {
                         "doc_as_upsert" => request.doc_as_upsert = flag,
                         "detect_noop" => request.detect_noop = flag,
-                        // It tells how a script runs, and there is none.
-                        _ => {}
+                        _ => request.scripted_upsert = flag,
                     }
                 }
                 "if_seq_no" | "if_primary_term" => {
@@ -144,8 +148,10 @@ impl UpdateRequest {
                     Value::Null | Value::Number(_) => return Err(wrong_type()),
                     _ => request.source = Some(source(body)?),
                 },
-                // Refused once the whole body parses, as OpenSearch reports parse errors first.
-                "script" => script = true,
+                "script" => match &value {
+                    Value::String(_) | Value::Object(_) => request.script = script(body)?,
+                    _ => return Err(wrong_type()),
+                },
                 _ => {
                     return Err(IndexError::of(
                         ErrorKind::XContentParseException,
@@ -157,11 +163,6 @@ impl UpdateRequest {
                     ));
                 }
             }
-        }
-        if script {
-            return Err(IndexError::illegal_argument(
-                "Edgewit does not support scripts: update with [doc] instead of [script]",
-            ));
         }
         request.validate(given.retry_on_conflict)?;
         Ok(request)
@@ -192,8 +193,15 @@ impl UpdateRequest {
                     .map(|(_, failure)| (*failure).to_owned()),
             );
         }
-        if self.doc.is_none() {
+        let (doc, script) = (self.doc.is_some(), self.script.is_some());
+        if !script && !doc {
             failures.push("script or doc is missing".to_owned());
+        }
+        if script && doc {
+            failures.push("can't provide both script and doc".to_owned());
+        }
+        if !doc && self.doc_as_upsert {
+            failures.push("doc must be specified if doc_as_upsert is enabled".to_owned());
         }
         if failures.is_empty() {
             return Ok(());
@@ -242,6 +250,19 @@ impl UpdateRequest {
         };
         let doc = self.doc.clone().unwrap_or_default();
         let Some(current) = current else {
+            if let (Some(script), Some(upsert), true) =
+                (&self.script, &self.upsert, self.scripted_upsert)
+            {
+                let made = match self.made.of(None) {
+                    Some(made) => Some(made),
+                    None => scripted::made(script, upsert)?,
+                };
+                let Some(made) = made else {
+                    return Ok(Change::Noop);
+                };
+                self.made.keep(None, &made);
+                return left(rules, made);
+            }
             let inserted = match (&self.upsert, self.doc_as_upsert) {
                 (Some(upsert), _) => upsert.clone(),
                 (None, true) => doc,
@@ -255,17 +276,42 @@ impl UpdateRequest {
         if !rules.mappings.source.enabled {
             return Err(IndexError::source_missing(id, index, index_uuid));
         }
-        let original = document::stored(&current.source)?;
-        let mut merged = original.clone();
-        merge(&mut merged, doc);
         let rules = match (rules.routed, &current.routing) {
             (Routed::By(_), Some(routing)) => rules.routed_by(Some(routing)),
             _ => *rules,
         };
+        if let Some(script) = &self.script {
+            let seq_no = Some(current.seq_no);
+            if let Some(made) = self.made.of(seq_no) {
+                return left(&rules, made);
+            }
+            return Ok(match scripted::changed(script, current, (index, id))? {
+                Changed::Document(document) => {
+                    self.made.keep(seq_no, &document);
+                    left(&rules, document)?
+                }
+                Changed::Deleted => Change::Delete,
+                Changed::Nothing => Change::Noop,
+            });
+        }
+        let original = document::stored(&current.source)?;
+        let mut merged = original.clone();
+        merge(&mut merged, doc);
         if self.detect_noop && merged == original {
             return Ok(Change::Noop);
         }
         left(&rules, merged)
+    }
+
+    /// Looks the script of this update up among `scripts` if it is a stored one.
+    ///
+    /// # Errors
+    ///
+    /// `i_o_exception` when the scripts cannot be read.
+    pub fn find_script(&mut self, scripts: &Scripts) -> Result<(), IndexError> {
+        self.script
+            .as_mut()
+            .map_or(Ok(()), |script| script.find(scripts))
     }
 
     /// The document that an update in a `_bulk` gives to pipelines, as in OpenSearch: what it inserts when there is none
@@ -292,18 +338,36 @@ impl UpdateRequest {
 
 /// The `_source` of an update's `body`.
 fn source(body: &str) -> Result<SourceFilter, IndexError> {
+    let filter = field(body, "_source", |field| {
+        SourceFilter::parse(field)
+            .map_err(|why| (why.position().unwrap_or(field.value.end), Box::new(why)))
+    })?;
+    Ok(filter.unwrap_or_default())
+}
+
+/// The `script` of an update's `body`.
+fn script(body: &str) -> Result<Option<Definition>, IndexError> {
+    field(body, "script", |field| {
+        painless::read(&field.value).map_err(|why| (why.at, why.error))
+    })
+}
+
+/// The field `name` of an update's `body`, as `read` reads it or says where it cannot.
+fn field<T>(
+    body: &str,
+    name: &str,
+    read: impl Fn(&Field) -> Result<T, (Pos, Box<IndexError>)>,
+) -> Result<Option<T>, IndexError> {
     let body =
         json_tree::parse(body).map_err(|why| IndexError::of(ErrorKind::JsonParseException, why))?;
-    let fields = body.fields().unwrap_or_default();
-    let field = fields.iter().rfind(|field| field.name == "_source");
-    let filter = field.map(|field| {
-        SourceFilter::parse(field).map_err(|why| {
-            let at = why.position().unwrap_or(field.value.end);
-            let what = "failed to parse field [_source]";
-            IndexError::x_content(at, "UpdateRequest", what, Some(why))
-        })
-    });
-    filter.unwrap_or_else(|| Ok(SourceFilter::default()))
+    let mut fields = body.fields().unwrap_or_default().iter();
+    let Some(field) = fields.rfind(|field| field.name == name) else {
+        return Ok(None);
+    };
+    read(field).map(Some).map_err(|(at, why)| {
+        let what = format!("failed to parse field [{name}]");
+        IndexError::x_content(at, "UpdateRequest", &what, Some(*why))
+    })
 }
 
 /// Merges `doc` into `target` as OpenSearch does: objects merge key by key, anything else replaces.
@@ -382,8 +446,10 @@ impl<'de: 'a, 'a> Deserialize<'de> for Fields<'a> {
     }
 }
 
+mod scripted;
 mod seen;
 
+use scripted::{Changed, Made};
 pub use seen::Seen;
 
 #[cfg(test)]

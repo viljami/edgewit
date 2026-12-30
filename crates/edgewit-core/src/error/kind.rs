@@ -168,6 +168,8 @@ pub enum ErrorKind {
     RuntimeException,
     /// A text with too many ways through it for `concatenate_graph` (500).
     TooComplexToDeterminizeException,
+    /// Any other Java exception that a script throws (500).
+    Thrown(super::Thrown),
 }
 
 impl ErrorKind {
@@ -288,6 +290,7 @@ impl ErrorKind {
             Self::SecurityException => "security_exception",
             Self::InputCoercionException => "input_coercion_exception",
             Self::DateTimeParseException => "date_time_parse_exception",
+            Self::Thrown(class) => class.name(),
         }
     }
 }

@@ -262,7 +262,7 @@ impl Parser {
                 if let Some(seen) = seen.or_else(|| self.default_source.clone()) {
                     request.source = Some(seen);
                 }
-                Payload::Update(request)
+                Payload::Update(Box::new(request))
             }
             Action::Delete => Payload::None,
         };

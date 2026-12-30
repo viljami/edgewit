@@ -1,0 +1,263 @@
+//! How a request defines a script: its text, or the id of a stored one, with its language and its values.
+
+use crate::{
+    error::{ErrorKind, IndexError},
+    json_tree::{Field, Kind, Node},
+    object_shape::{Read, Shape, at},
+    scripts::{CONTENT_TYPE, Scripts},
+    search_template::Script,
+};
+
+use super::PAINLESS;
+
+const SCRIPT: Shape = Shape {
+    name: "script",
+    required: &[],
+    optional: &[],
+};
+
+/// Where the text of a script is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Text {
+    Inline(String),
+    /// The id of a stored script.
+    Stored(String),
+    /// A stored script that was found: its id and its text.
+    Found(String, String),
+}
+
+/// A script as a request gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Definition {
+    text: Text,
+    pub lang: String,
+    /// The options for its compiler, as Java shows them: only a template has any.
+    options: Option<String>,
+    /// The values of the script, as JSON.
+    params: String,
+}
+
+/// Reads the script of an `_update_by_query`, whose errors name no place, and whose unknown fields count for nothing, as in
+/// OpenSearch.
+///
+/// # Errors
+///
+/// 400 for one that OpenSearch refuses.
+pub fn read_loosely(node: &Node) -> Result<Option<Definition>, IndexError> {
+    let fields = match &node.kind {
+        Kind::Null => return Ok(None),
+        Kind::String(_) => return read(node).map(Some).map_err(|why| *why.error),
+        Kind::Object(fields) => fields,
+        _ => {
+            let why = "Script value should be a String or a Map";
+            return Err(IndexError::illegal_argument(why));
+        }
+    };
+    let must = |class: &str, name: &str| {
+        IndexError::parse(format!("Value must be of type {class}: [{name}]"))
+    };
+    let (mut text, mut lang, mut params) = (None, None, None);
+    for Field { name, value, .. } in fields {
+        match (name.as_str(), &value.kind) {
+            ("lang", Kind::String(name)) => lang = Some(name.clone()),
+            ("params", Kind::Object(_)) => params = Some(value.to_text()),
+            ("source" | "inline", Kind::String(source)) => {
+                text = Some(Text::Inline(source.clone()));
+            }
+            ("id" | "stored", Kind::String(id)) => text = Some(Text::Stored(id.clone())),
+            ("source" | "inline" | "id" | "stored", Kind::Null) => text = None,
+            ("lang" | "source" | "inline" | "id" | "stored", kind) if *kind != Kind::Null => {
+                return Err(must("String", name));
+            }
+            ("params" | "options", kind) if !matches!(kind, Kind::Null | Kind::Object(_)) => {
+                return Err(must("Map", name));
+            }
+            _ => {}
+        }
+    }
+    let Some(text) = text else {
+        let why = "Expected one of [source] or [id] fields, but found none";
+        return Err(IndexError::parse(why));
+    };
+    if matches!(text, Text::Stored(_)) && lang.is_some() {
+        let why = "[lang] cannot be specified for stored scripts";
+        return Err(IndexError::illegal_argument(why));
+    }
+    Ok(Some(Definition {
+        text,
+        lang: lang.unwrap_or_else(|| PAINLESS.to_owned()),
+        options: None,
+        params: params.unwrap_or_else(|| "{}".to_owned()),
+    }))
+}
+
+#[derive(Default)]
+struct Parts {
+    text: Option<Text>,
+    lang: Option<String>,
+    options: Vec<(String, String)>,
+    params: Option<String>,
+}
+
+/// Reads a script: its text alone, or an object with it. It is in painless unless it says otherwise.
+///
+/// # Errors
+///
+/// 400 for one that OpenSearch refuses, with the place in the request.
+pub fn read(node: &Node) -> Read<Definition> {
+    read_as(node, PAINLESS)
+}
+
+/// [`read`] with another language for a script that names none.
+pub(crate) fn read_as(node: &Node, lang: &str) -> Read<Definition> {
+    if let Kind::String(source) = &node.kind {
+        return Ok(Definition {
+            text: Text::Inline(source.clone()),
+            lang: lang.to_owned(),
+            options: None,
+            params: "{}".to_owned(),
+        });
+    }
+    let (parts, ()) = SCRIPT.read(node, part, |_| Ok(()))?;
+    parts
+        .build(lang)
+        .map_err(|why| at(node.end, IndexError::illegal_argument(why)))
+}
+
+fn part(parts: &mut Parts, field: &Field) -> Read<()> {
+    let is_named = parts.text.is_some();
+    match (field.name.as_str(), &field.value.kind) {
+        ("source" | "inline" | "id" | "stored", Kind::String(_) | Kind::Object(_)) if is_named => {
+            let why = "must only use one of [source, id] when specifying a script";
+            let why = at(field.value.pos, IndexError::illegal_argument(why));
+            return Err(SCRIPT.failed(field, why));
+        }
+        ("source" | "inline", Kind::String(_)) => {
+            parts.text = Some(Text::Inline(field.value.as_text()));
+        }
+        ("source" | "inline", Kind::Object(_)) => {
+            parts.text = Some(Text::Inline(field.value.to_text()));
+            let json = "application/json; charset=UTF-8".to_owned();
+            parts.options.push((CONTENT_TYPE.to_owned(), json));
+        }
+        ("id" | "stored", _) => parts.text = Some(Text::Stored(SCRIPT.text(field)?)),
+        ("lang", _) => parts.lang = Some(SCRIPT.text(field)?),
+        ("params", Kind::Object(_)) => parts.params = Some(field.value.to_text()),
+        ("options", Kind::Object(options)) => {
+            let options = options.iter();
+            let options = options.map(|option| (option.name.clone(), option.value.as_text()));
+            parts.options.extend(options);
+        }
+        ("source" | "inline" | "params" | "options", _) => return Err(SCRIPT.refused(field)),
+        _ => return Err(SCRIPT.unknown(field)),
+    }
+    Ok(())
+}
+
+impl Parts {
+    fn build(self, lang: &str) -> Result<Definition, String> {
+        let Some(text) = self.text else {
+            let why =
+                "must specify either [source] for an inline script or [id] for a stored script";
+            return Err(why.to_owned());
+        };
+        let shown = |options: &[&(String, String)]| {
+            let options: Vec<String> = options
+                .iter()
+                .map(|(name, value)| format!("{name}={value}"))
+                .collect();
+            format!("{{{}}}", options.join(", "))
+        };
+        if matches!(text, Text::Stored(_)) {
+            if self.lang.is_some() {
+                return Err("illegally specified <lang> for a stored script".to_owned());
+            }
+            if !self.options.is_empty() {
+                let why = "field [options] cannot be specified using a stored script";
+                return Err(why.to_owned());
+            }
+        }
+        let options = self.options.iter();
+        let unknown: Vec<_> = options.filter(|(name, _)| name != CONTENT_TYPE).collect();
+        if !unknown.is_empty() {
+            let shown = shown(&unknown);
+            return Err(format!("illegal compiler options [{shown}] specified"));
+        }
+        let options = self.options.last().map(|option| shown(&[option]));
+        Ok(Definition {
+            text,
+            lang: self.lang.unwrap_or_else(|| lang.to_owned()),
+            options,
+            params: self.params.unwrap_or_else(|| "{}".to_owned()),
+        })
+    }
+}
+
+impl Definition {
+    /// Whether it is the id of a stored script.
+    #[must_use]
+    pub const fn is_stored(&self) -> bool {
+        !matches!(self.text, Text::Inline(_))
+    }
+
+    /// The script as one for a template.
+    pub(crate) fn template(&self) -> Script {
+        match &self.text {
+            Text::Inline(source) => Script::Inline(source.clone()),
+            Text::Stored(id) | Text::Found(id, _) => Script::Stored(id.clone()),
+        }
+    }
+
+    /// The JSON object of the values of the script.
+    #[must_use]
+    pub fn params(&self) -> &str {
+        &self.params
+    }
+
+    /// Looks the script up among `scripts` if the request names it.
+    ///
+    /// # Errors
+    ///
+    /// `i_o_exception` when the scripts cannot be read. That there is no such script comes out once it has to run.
+    pub fn find(&mut self, scripts: &Scripts) -> Result<(), IndexError> {
+        let Text::Stored(id) = &self.text else {
+            return Ok(());
+        };
+        if let Some(script) = scripts.get(id)? {
+            self.text = Text::Found(id.clone(), script.source);
+            self.lang = script.lang;
+        }
+        Ok(())
+    }
+
+    /// The text of the script, and what its errors call it.
+    ///
+    /// # Errors
+    ///
+    /// 404 `resource_not_found_exception` for a stored script that was not found; 400 for a language that has no scripts
+    /// for `context`, and for options that painless does not have.
+    pub fn source(&self, context: &str) -> Result<(&str, &str), IndexError> {
+        let (source, name) = match &self.text {
+            Text::Inline(source) => (source, source),
+            Text::Found(id, source) => (source, id),
+            Text::Stored(id) => {
+                let why = format!("unable to find script [{id}] in cluster state");
+                return Err(IndexError::of(ErrorKind::ResourceNotFoundException, why));
+            }
+        };
+        let why = match (self.lang.as_str(), &self.options) {
+            (PAINLESS, None) => return Ok((source, name)),
+            (PAINLESS, Some(options)) => {
+                format!("Unrecognized compile-time parameter(s): {options}")
+            }
+            ("mustache", _) => {
+                format!("mustache engine does not know how to handle context [{context}]")
+            }
+            ("expression", _) => {
+                format!("expression engine does not know how to handle script context [{context}]")
+            }
+            (lang, _) => format!("script_lang not supported [{lang}]"),
+        };
+        Err(IndexError::illegal_argument(why))
+    }
+}

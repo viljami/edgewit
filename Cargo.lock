@@ -1035,6 +1035,7 @@ dependencies = [
  "edgewit-ltr",
  "edgewit-ml",
  "edgewit-neural-stats",
+ "edgewit-painless",
  "edgewit-testkit-mmdb",
  "edgewit-wordpiece",
  "encoding_rs",
@@ -1247,6 +1248,15 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "edgewit-painless"
+version = "0.0.0"
+dependencies = [
+ "fancy-regex",
+ "num-traits",
+ "rstest",
 ]
 
 [[package]]

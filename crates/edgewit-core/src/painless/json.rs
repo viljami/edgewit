@@ -1,0 +1,145 @@
+//! JSON as the values of a script, and back.
+
+use edgewit_painless::{
+    map::{Kept, Map},
+    value::{MapKind, Object, Value, class_of, compare, entries, items, show_float},
+};
+
+use crate::{
+    error::{ErrorKind, IndexError},
+    json_tree::{self, Field, Kind, Node},
+};
+
+/// How deep the lists and objects may lie in each other that a script leaves in a document.
+const DEEPEST: usize = 500;
+
+/// How many values a script may leave in a document.
+const MOST: usize = 10_000_000;
+
+/// Reads `text`, of which the last of several fields with one name counts.
+///
+/// # Errors
+///
+/// 400 `json_parse_exception`.
+pub fn node(text: &str) -> Result<Node, IndexError> {
+    json_tree::parse_repeated(text)
+        .map_err(|why| IndexError::of(ErrorKind::JsonParseException, why))
+}
+
+/// The value of `node`, with objects that keep the order of their fields.
+#[must_use]
+pub fn given(node: &Node) -> Value {
+    match &node.kind {
+        Kind::Null => Value::Null,
+        Kind::Bool(flag) => Value::Bool(*flag),
+        Kind::String(text) => Value::text(text.as_str()),
+        Kind::Array(nodes) => Value::list(nodes.iter().map(given).collect()),
+        Kind::Object(fields) => object(fields, MapKind::Linked),
+        Kind::Number(number) => match number.as_i64() {
+            Some(whole) => i32::try_from(whole).map_or(Value::Long(whole), Value::Int),
+            None => number.as_f64().map_or(Value::Null, Value::Double),
+        },
+    }
+}
+
+/// A map of `fields`.
+pub(super) fn object(fields: &[Field], kind: MapKind) -> Value {
+    let kept = match kind {
+        MapKind::Linked => Kept::Linked,
+        _ => Kept::Hashed,
+    };
+    let mut map = Map::for_items(kept, fields.len());
+    for field in fields {
+        // Texts can always be compared.
+        let _ = map.put(
+            Value::text(field.name.as_str()),
+            given(&field.value),
+            &mut compare,
+        );
+    }
+    Value::map(kind, map)
+}
+
+/// What a script left, as JSON.
+///
+/// # Errors
+///
+/// 400 for a value that JSON has none for, and for one that is nested too deep; 500 for an object with a
+/// key that is not a text, as in OpenSearch.
+pub fn left(value: &Value) -> Result<serde_json::Value, IndexError> {
+    write(value, 0, &mut 0)
+}
+
+fn write(value: &Value, depth: usize, count: &mut usize) -> Result<serde_json::Value, IndexError> {
+    *count += 1;
+    if depth > DEEPEST || *count > MOST {
+        let why = if depth > DEEPEST {
+            format!("a script may not leave more than [{DEEPEST}] objects in each other")
+        } else {
+            format!("a script may not leave more than [{MOST}] values")
+        };
+        return Err(IndexError::illegal_argument(why));
+    }
+    Ok(match value {
+        Value::Null => serde_json::Value::Null,
+        Value::Bool(flag) => (*flag).into(),
+        Value::Byte(number) => (*number).into(),
+        Value::Short(number) => (*number).into(),
+        Value::Int(number) => (*number).into(),
+        Value::Long(number) => (*number).into(),
+        // As Java shows it: `0.1` stays `0.1`.
+        Value::Float(number) => decimal(show_float(*number).parse().unwrap_or(f64::NAN)),
+        Value::Double(number) => decimal(*number),
+        Value::Text(text) => (**text).into(),
+        Value::Char(_) => return Err(unknown(value)),
+        Value::Object(object) => {
+            if let Object::Map(..) = &**object {
+                return map(value, depth, count);
+            }
+            let Some(items) = items(value) else {
+                return Err(unknown(value));
+            };
+            let items = items.iter().map(|item| write(item, depth + 1, count));
+            serde_json::Value::Array(items.collect::<Result<_, _>>()?)
+        }
+    })
+}
+
+fn map(value: &Value, depth: usize, count: &mut usize) -> Result<serde_json::Value, IndexError> {
+    let mut fields = serde_json::Map::new();
+    for entry in entries(value) {
+        let Value::Object(entry) = &entry else {
+            continue;
+        };
+        let Object::Entry(key, held, _) = &**entry else {
+            continue;
+        };
+        let name = match key {
+            Value::Text(name) => name.to_string(),
+            Value::Null => {
+                return Err(IndexError::illegal_argument("Field name cannot be null"));
+            }
+            key => return Err(super::failed::wrong_class(key, "java.lang.String")),
+        };
+        fields.insert(name, write(&held.borrow(), depth + 1, count)?);
+    }
+    Ok(fields.into())
+}
+
+/// A number, or its name for one that JSON does not have.
+fn decimal(number: f64) -> serde_json::Value {
+    let name = if number.is_nan() {
+        "NaN"
+    } else if number > 0.0 {
+        "Infinity"
+    } else {
+        "-Infinity"
+    };
+    serde_json::Number::from_f64(number).map_or_else(|| name.into(), Into::into)
+}
+
+fn unknown(value: &Value) -> IndexError {
+    let class = class_of(value);
+    let why = format!("cannot write xcontent for unknown value of type class {class}");
+    IndexError::illegal_argument(why)
+}
