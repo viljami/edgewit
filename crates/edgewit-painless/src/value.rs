@@ -32,7 +32,7 @@ pub use field::{FieldKind, Lookup};
 pub(crate) use field::{fixed_values, only_looked_up};
 pub use held::holds;
 pub use items::{Iterator, Removed, entries, items, len};
-pub use kept::weight;
+pub use kept::{Weight, weight};
 pub use order::{compare, doubles, wrong_class};
 pub use show::{class_of, letter, show, show_double, show_float};
 

@@ -10,7 +10,7 @@ use std::{
 
 use edgewit_painless::{
     map::Map,
-    value::{MapKind, Object, Value, compare, items, weight},
+    value::{MapKind, Object, Value, Weight, compare, items, weight},
 };
 use tantivy::{DocId, SegmentOrdinal};
 
@@ -24,6 +24,9 @@ use crate::{
 
 /// What OpenSearch counts for each bucket, about what a small state takes.
 pub(super) const LEAST: usize = 5 * 1024;
+
+/// What scripts may take before their state is weighed again.
+const FEW: usize = 1024;
 
 /// How deep params are copied.
 const DEEPEST: usize = 500;
@@ -125,18 +128,23 @@ impl Live {
         };
         let added = on.add_to(&self.state, &params, found);
         self.taken += added.map_err(told("Scripted metric aggs map script"))?;
-        if self.taken > self.counted {
+        if self.taken > FEW.max(self.counted / 8) {
             self.weigh();
         }
         Ok(())
     }
 
-    /// Counts the state as large as it is. That happens when it may be twice as large as last time, so that no document takes
-    /// much longer than the others.
+    /// Counts the state as large as it is, with the params, in which a script can keep something too. That happens when it may
+    /// be an eighth larger than last time: then what is not counted yet is little, and a large state is not weighed for each
+    /// document.
     fn weigh(&mut self) {
-        let bytes = weight(std::slice::from_ref(&self.state));
+        let here = self.here.as_ref().map(|(_, params)| params);
+        let kept = [&self.state, &self.params].into_iter().chain(here);
+        let Weight { bytes, largest } = weight(&kept.cloned().collect::<Vec<_>>());
         breaker::grew(bytes.saturating_sub(self.counted));
         self.counted = self.counted.max(bytes);
+        // The next entry may take it all at once.
+        breaker::refuses(largest.saturating_mul(2));
         self.taken = 0;
     }
 

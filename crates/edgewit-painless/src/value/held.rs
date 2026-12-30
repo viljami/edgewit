@@ -1,9 +1,8 @@
 //! What objects hold: to free them without going as deep as they are nested, and to find loops.
 
-use std::{cell::RefCell, collections::HashSet, rc::Rc};
+use std::{collections::HashSet, rc::Rc};
 
 use super::{Collector, Function, Object, Order, Value, walk};
-use crate::map::Map;
 
 impl Drop for Object {
     /// Frees what it holds one by one: a list in a list in a list may be deeper than the stack.
@@ -67,7 +66,13 @@ impl Object {
     /// How many bytes of its own it holds, which are no values.
     pub(super) fn own(&self) -> usize {
         match self {
-            Self::Builder(text) => text.borrow().len(),
+            Self::Builder(text) => text.borrow().capacity(),
+            // Room for more items.
+            Self::List(_, items) | Self::Array(_, items) | Self::Stream(_, items) => {
+                let items = items.borrow();
+                (items.capacity() - items.len()) * size_of::<Value>()
+            }
+            Self::Map(_, of) | Self::Set(_, of) => of.borrow().own(),
             Self::Bytes(bytes) => bytes.len(),
             Self::Big(number) => usize::try_from(number.bits() / 8).unwrap_or(usize::MAX),
             Self::Exception(_, Some(why), _) => why.len(),
@@ -75,27 +80,49 @@ impl Object {
         }
     }
 
+    /// How many bytes the places for its items take, of which it can get more.
+    pub(super) fn places(&self) -> usize {
+        match self {
+            Self::Builder(text) => text.borrow().capacity(),
+            Self::List(_, items) | Self::Array(_, items) | Self::Stream(_, items) => {
+                items.borrow().capacity() * size_of::<Value>()
+            }
+            Self::Map(_, of) | Self::Set(_, of) => of.borrow().places(),
+            _ => 0,
+        }
+    }
+
     /// Copies of the values that this one holds.
     pub(super) fn all(&self) -> Vec<Value> {
-        let all = |items: &RefCell<Vec<Value>>| items.borrow().clone();
-        let map = |map: &RefCell<Map>| {
-            let map = map.borrow();
-            let entries = map.entries();
-            let both = entries.flat_map(|entry| [entry.key.clone(), entry.value.clone()]);
-            both.chain(map.by.clone()).collect()
-        };
+        let mut all = Vec::new();
+        self.each(&mut |value| all.push(value.clone()));
+        all
+    }
+
+    /// Shows `with` the values that this one holds.
+    pub(super) fn each(&self, with: &mut dyn FnMut(&Value)) {
         match self {
-            Self::List(_, items) | Self::Array(_, items) | Self::Stream(_, items) => all(items),
-            Self::Map(_, of) | Self::Set(_, of) => map(of),
-            Self::Entry(key, value, map) => {
-                let both = [key.clone(), value.borrow().clone()];
-                both.into_iter().chain(map.clone()).collect()
+            Self::List(_, items) | Self::Array(_, items) | Self::Stream(_, items) => {
+                items.borrow().iter().for_each(with);
             }
-            Self::View(_, of) | Self::Stored(of) => vec![of.clone()],
-            Self::Iterator(iterator) => iterator.held(),
-            Self::Optional(_, value) => value.iter().cloned().collect(),
-            Self::Function(function) => function.held(),
-            _ => Vec::new(),
+            Self::Map(_, of) | Self::Set(_, of) => {
+                let map = of.borrow();
+                for entry in map.entries() {
+                    with(&entry.key);
+                    with(&entry.value);
+                }
+                map.by.iter().for_each(with);
+            }
+            Self::Entry(key, value, map) => {
+                with(key);
+                with(&value.borrow());
+                map.iter().for_each(with);
+            }
+            Self::View(_, of) | Self::Stored(of) => with(of),
+            Self::Iterator(iterator) => iterator.held().iter().for_each(with),
+            Self::Optional(_, value) => value.iter().for_each(with),
+            Self::Function(function) => function.held().iter().for_each(with),
+            _ => {}
         }
     }
 }
