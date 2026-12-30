@@ -28,6 +28,7 @@ fn lookup(of: Of) -> Lookup {
         index: "i".to_owned(),
         path: "p".to_owned(),
         routing: None,
+        is_stored: false,
         of,
     }
 }
@@ -37,13 +38,14 @@ fn a_lookup_names_a_document_or_a_query() {
     let by_id = terms(&json!({"index": "i", "path": "p", "id": "1", "store": true}));
     let query = json!({"terms": {"a": {"index": "j", "path": "q", "id": "2"}}});
     let by_query = terms(&json!({"index": "i", "path": "p", "query": query}));
-    for (request, expected) in [
-        (by_id, Of::Id("1".to_owned())),
-        (by_query, Of::Query(query)),
-    ] {
+    let stored = Lookup {
+        is_stored: true,
+        ..lookup(Of::Id("1".to_owned()))
+    };
+    for (request, expected) in [(by_id, stored), (by_query, lookup(Of::Query(query)))] {
         let found = places(&request);
         assert_eq!(found.len(), 1, "{request}");
-        assert_eq!(found[0].values(), Some(&lookup(expected)));
+        assert_eq!(found[0].values(), Some(&expected));
     }
 }
 
@@ -123,13 +125,35 @@ fn a_lookup_that_nobody_read_is_refused() {
     }
 }
 
-#[test]
-fn a_bitmap_is_refused() {
-    let query = json!({"terms": {"k": ["x"], "value_type": "bitmap"}}).to_string();
-    assert_eq!(
-        parsed(&query).unwrap_err().reason,
-        "[terms] with the value_type [bitmap] is not supported by Edgewit"
-    );
+/// A stored field with a bitmap is one, and a text in the `_source` is a value like any other.
+#[rstest]
+#[case::stored(json!(true), json!(["AAEC"]), Ok(Some(vec![0, 1, 2])))]
+#[case::stored_as_a_text(json!("true"), json!(["AAEC"]), Ok(Some(vec![0, 1, 2])))]
+#[case::in_the_source(json!(false), json!(["AAEC"]), Ok(None))]
+#[case::no_values(json!(true), json!([]), Ok(None))]
+#[case::two(json!(true), json!(["AAEC", "AAEC"]), Err("Invalid value for bitmap type: Expected a single base64 encoded serialized bitmap."))]
+#[case::no_base64(json!(true), json!(["%"]), Err("Input byte[] should at least have 2 bytes for base64 bytes"))]
+fn a_document_has_a_bitmap(
+    #[case] store: Value,
+    #[case] values: Value,
+    #[case] expected: Result<Option<Vec<u8>>, &str>,
+) {
+    let lookup = json!({"index": "i", "path": "p", "id": "1", "store": store});
+    let request = json!({"terms": {"k": lookup, "value_type": "bitmap"}}).to_string();
+    let place = places(&request).remove(0);
+    let found = parsed(&fill(&request, &[(place, Ok(values))]));
+
+    match expected {
+        Err(why) => assert_eq!(found.unwrap_err().reason, why),
+        Ok(Some(bytes)) => assert!(
+            matches!(&found, Ok(Query::InBitmap(query)) if *query.bytes.0 == *bytes),
+            "{found:?}"
+        ),
+        Ok(None) => assert!(
+            matches!(found, Ok(Query::Terms { .. } | Query::MatchNone)),
+            "{found:?}"
+        ),
+    }
 }
 
 #[rstest]

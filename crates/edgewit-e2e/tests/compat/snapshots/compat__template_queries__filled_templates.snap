@@ -1,0 +1,72 @@
+---
+source: crates/edgewit-e2e/tests/compat/template_queries.rs
+expression: shown
+---
+{"query":{"template":{"term":{"k":"a"}}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"template":{"term":{"k":"${x}"}}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"template":{"term":{"k":{"boost":"${n}","value":"${x}"}}}}}
+  200 {"hits":[["1",{"_score":2.0}]],"max_score":2.0,"total":1}
+{"query":{"template":{"terms":{"k":"${list}"}}}}
+  200 {"hits":[["1",{"_score":1.0}],["2",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"template":{"terms":{"k":["${x}","b"]}}}}
+  200 {"hits":[["1",{"_score":1.0}],["2",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"template":{"bool":{"must":"${clause}"}}}}
+  200 {"hits":[["2",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"template":{"range":{"n":{"gte":"${n}"}}}}}
+  200 {"hits":[["2",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"template":{"term":{"${field}":"a"}}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"template":{"term":{"k":"${quote}"}}}}
+  200 {"hits":[],"max_score":null,"total":0}
+{"query":{"template":{"match":{"t":"wine"}}}}
+  200 {"hits":[["1",{"_score":0.1974805}],["2",{"_score":0.1974805}]],"max_score":0.1974805,"total":2}
+{"query":{"template":{"template":{"term":{"k":"${x}"}}}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"template":{"term":{"k":{"_name":"named","value":"a"}}}}}
+  200 {"hits":[["1",{"_score":1.0},{"matched_queries":["named"]}]],"max_score":1.0,"total":1}
+{"query":{"template":{"term":{"k":"${missing}"}}}}
+  400 {"error":{"reason":"Variable not found: missing","type":"illegal_argument_exception"},"status":400}
+{"query":{"template":{"term":{"k":"a${x}"}}}}
+  200 {"hits":[],"max_score":null,"total":0}
+{"query":{"template":{"term":{"k":"${x} b"}}}}
+  400 {"error":{"reason":"Unclosed variable in template: \"${x} b\"}}","type":"illegal_argument_exception"},"status":400}
+{"query":{"template":{"term":{"k":"${x} ${n}"}}}}
+  400 {"error":{"reason":"Variable not found: x} ${n","type":"illegal_argument_exception"},"status":400}
+{"query":{"template":{"term":{"k":"${x"}}}}
+  400 {"error":{"reason":"Unclosed variable in template: \"${x\"}}","type":"illegal_argument_exception"},"status":400}
+{"query":{"template":{"term":{"k":"${nothing}"}}}}
+  400 {"error":{"caused_by":{"reason":"field name is null or empty","type":"illegal_argument_exception"},"reason":"Failed to rewrite template query: {\"term\":{\"k\":null}}","type":"illegal_argument_exception"},"status":400}
+{"query":{"template":"${clause}"}}
+  400 {"error":{"col":38,"line":1,"reason":"[template] query malformed, no start_object after query name","type":"parsing_exception"},"status":400}
+{"query":{"template":{}}}
+  400 {"error":{"reason":"Template string cannot be empty. A valid template must be provided.","type":"illegal_argument_exception"},"status":400}
+{"query":{"template":null}}
+  400 {"error":{"col":38,"line":1,"reason":"[template] query malformed, no start_object after query name","type":"parsing_exception"},"status":400}
+{"query":{"template":"a"}}
+  400 {"error":{"col":38,"line":1,"reason":"[template] query malformed, no start_object after query name","type":"parsing_exception"},"status":400}
+{"query":{"template":[]}}
+  400 {"error":{"col":38,"line":1,"reason":"[template] query malformed, no start_object after query name","type":"parsing_exception"},"status":400}
+{"query":{"template":3}}
+  400 {"error":{"col":38,"line":1,"reason":"[template] query malformed, no start_object after query name","type":"parsing_exception"},"status":400}
+{"query":{"template":{"nope":{}}}}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"[1:9] unknown field [nope]","type":"named_object_not_found_exception"},"col":9,"line":1,"reason":"unknown query [nope]","type":"parsing_exception"},"reason":"Failed to rewrite template query: {\"nope\":{}}","type":"illegal_argument_exception"},"status":400}
+{"query":{"template":{"term":{"k":"a"},"terms":{"k":["b"]}}}}
+  400 {"error":{"caused_by":{"col":22,"line":1,"reason":"[terms] malformed query, expected [END_OBJECT] but found [FIELD_NAME]","type":"parsing_exception"},"reason":"Failed to rewrite template query: {\"terms\":{\"k\":[\"b\"]},\"term\":{\"k\":\"a\"}}","type":"illegal_argument_exception"},"status":400}
+{"query":{"template":{"boost":2,"term":{"k":"a"}}}}
+  400 {"error":{"caused_by":{"col":10,"line":1,"reason":"[boost] query malformed, no start_object after query name","type":"parsing_exception"},"reason":"Failed to rewrite template query: {\"boost\":2,\"term\":{\"k\":\"a\"}}","type":"illegal_argument_exception"},"status":400}
+{"query":{"term":{"k":"${x}"}}}
+  200 {"hits":[["3",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"bool":{"filter":[{"template":{"term":{"k":"${x}"}}}],"must_not":{"template":{"term":{"k":"b"}}}}}}
+  200 {"hits":[["1",{"_score":0.0}]],"max_score":0.0,"total":1}
+{"query":{"constant_score":{"filter":{"template":{"term":{"k":"${x}"}}}}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"function_score":{"functions":[{"filter":{"template":{"term":{"k":"${x}"}}},"weight":3}],"query":{"template":{"term":{"k":"${x}"}}}}}}
+  200 {"hits":[["1",{"_score":3.0}]],"max_score":3.0,"total":1}
+{"query":{"nested":{"path":"o","query":{"template":{"term":{"o.k":"${x}"}}}}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"dis_max":{"queries":[{"template":{"term":{"k":"${x}"}}}]}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"boosting":{"negative":{"template":{"term":{"k":"${x}"}}},"negative_boost":0.5,"positive":{"match_all":{}}}}}
+  200 {"hits":[["2",{"_score":1.0}],["3",{"_score":1.0}],["1",{"_score":0.5}]],"max_score":1.0,"total":3}
