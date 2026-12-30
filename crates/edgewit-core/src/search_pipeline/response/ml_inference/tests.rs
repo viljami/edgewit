@@ -6,7 +6,7 @@ use super::*;
 use crate::{
     inference::tests::{answer, options},
     ingest::models::Models,
-    search_pipeline::{Pipeline, State},
+    search_pipeline::{Pipeline, State, Watch},
 };
 
 /// The answer with hits that have these sources after `ml_inference` with these options, for a search for `q` in `t`.
@@ -31,6 +31,7 @@ fn all_after(given: &Value, sources: &[Value]) -> Result<Value, String> {
             search: search.as_object().unwrap(),
             models: &mut models,
             used: &mut Vec::new(),
+            watch: &mut Watch::default(),
         };
         let ran = pipeline.after(&mut found, &mut context, from);
         at = ran.map_err(|failure| failure.reason)?;

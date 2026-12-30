@@ -1,11 +1,12 @@
 //! The stored pipelines.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{FILE, Pipelines};
 use crate::{
     error::ErrorKind,
     ingest::{
+        counts::Ended,
         geo,
         processor::{Env, Flow, tests::document},
     },
@@ -117,4 +118,58 @@ fn a_reload_reads_the_file_again() {
     store.reload();
 
     assert!(store.pipeline("logs").unwrap().is_some());
+}
+
+/// How often the pipeline `a` of `store` ran, and each of its processors, as `kind:times`.
+fn counted(store: &Pipelines) -> String {
+    let stats = store.stats().unwrap();
+    let pipeline = &stats["pipelines"]["a"];
+    let mut shown = vec![pipeline["count"].to_string()];
+    for processor in pipeline["processors"].as_array().unwrap() {
+        for one in processor.as_object().unwrap().values() {
+            let kind = one["type"].as_str().unwrap();
+            shown.push(format!("{kind}:{}", one["stats"]["count"]));
+        }
+    }
+    shown.join(" ")
+}
+
+/// Runs the pipeline `a` once, and counts what ran.
+fn run_counted(store: &Pipelines) {
+    let pipeline = store.pipeline("a").unwrap().unwrap();
+    let mut doc = document(&json!({}));
+    let mut ended = Vec::new();
+    let mut env = Env {
+        ended: Some(&mut ended),
+        ..Env::new(&|_| None)
+    };
+    pipeline.run("a", &mut doc, &mut env).unwrap();
+    ended.into_iter().for_each(Ended::count);
+}
+
+#[test]
+fn counts_go_on_after_a_reload_and_a_change_that_keeps_the_processors() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Pipelines::new(dir.path());
+    let set = |field: &str| json!({"set": {"field": field, "value": 1}});
+    let sometimes = json!({"set": {"field": "x", "value": 1, "if": "true"}});
+    let put = |processors: Value| store.put("a", json!({"processors": processors})).unwrap();
+
+    put(json!([set("b"), set("c")]));
+    run_counted(&store);
+    assert_eq!(counted(&store), "1 set:1 set:1");
+    store.reload();
+    // Another change of the cluster before the pipelines were asked for.
+    store.reload();
+    assert_eq!(counted(&store), "1 set:1 set:1");
+    run_counted(&store);
+    put(json!([set("d"), sometimes]));
+    assert_eq!(counted(&store), "2 set:2 conditional:0");
+    run_counted(&store);
+    put(json!([set("d")]));
+    assert_eq!(counted(&store), "3 set:0");
+
+    store.delete("a").unwrap();
+    put(json!([set("d")]));
+    assert_eq!(counted(&store), "0 set:0");
 }

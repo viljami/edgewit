@@ -1,0 +1,1373 @@
+---
+source: crates/edgewit-e2e/tests/compat/verbose_pipelines.rs
+expression: shown
+---
+[
+  [
+    "POST /P-a/_search?search_pipeline=P-a&verbose_pipeline=true",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "P-a",
+            "_score": null,
+            "_source": {
+              "csv": [
+                "a",
+                "b"
+              ],
+              "n": 2,
+              "name": "fish"
+            },
+            "sort": [
+              2
+            ]
+          }
+        ],
+        "processor_results": [
+          {
+            "input_data": {
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "output_data": {
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "processor_name": "filter_query",
+            "status": "success",
+            "tag": "above"
+          },
+          {
+            "input_data": {
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "output_data": {
+              "size": 2,
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "processor_name": "script",
+            "status": "success"
+          },
+          {
+            "input_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 2
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 3
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "processor_name": "rename_field",
+            "status": "success"
+          },
+          {
+            "input_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "processor_name": "split",
+            "status": "success",
+            "tag": "list"
+          },
+          {
+            "input_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              }
+            ],
+            "processor_name": "truncate_hits",
+            "status": "success"
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "search_pipeline": "P-a",
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ],
+      "verbose_pipeline": true
+    },
+    [
+      200,
+      {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "P-a",
+            "_score": null,
+            "_source": {
+              "csv": [
+                "a",
+                "b"
+              ],
+              "n": 2,
+              "name": "fish"
+            },
+            "sort": [
+              2
+            ]
+          }
+        ],
+        "processor_results": [
+          {
+            "input_data": {
+              "search_pipeline": "P-a",
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "output_data": {
+              "search_pipeline": "P-a",
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "processor_name": "filter_query",
+            "status": "success",
+            "tag": "above"
+          },
+          {
+            "input_data": {
+              "search_pipeline": "P-a",
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "output_data": {
+              "search_pipeline": "P-a",
+              "size": 2,
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "processor_name": "script",
+            "status": "success"
+          },
+          {
+            "input_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 2
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 3
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "processor_name": "rename_field",
+            "status": "success"
+          },
+          {
+            "input_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "processor_name": "split",
+            "status": "success",
+            "tag": "list"
+          },
+          {
+            "input_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              }
+            ],
+            "processor_name": "truncate_hits",
+            "status": "success"
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?verbose_pipeline",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "search_pipeline": {
+        "response_processors": [
+          {
+            "truncate_hits": {
+              "target_size": 1
+            }
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "P-a",
+            "_score": null,
+            "_source": {
+              "csv": "a,b",
+              "m": "fish",
+              "n": 1
+            },
+            "sort": [
+              1
+            ]
+          }
+        ],
+        "processor_results": [
+          {
+            "input_data": [
+              {
+                "_id": "1",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 1
+                },
+                "sort": [
+                  1
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "1",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 1
+                },
+                "sort": [
+                  1
+                ]
+              }
+            ],
+            "processor_name": "truncate_hits",
+            "status": "success"
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?search_pipeline=P-a",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "size": 1,
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ],
+      "verbose_pipeline": "true"
+    },
+    [
+      200,
+      {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "P-a",
+            "_score": null,
+            "_source": {
+              "csv": [
+                "a",
+                "b"
+              ],
+              "n": 2,
+              "name": "fish"
+            },
+            "sort": [
+              2
+            ]
+          }
+        ],
+        "processor_results": [
+          {
+            "input_data": {
+              "size": 1,
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "output_data": {
+              "size": 1,
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "processor_name": "filter_query",
+            "status": "success",
+            "tag": "above"
+          },
+          {
+            "input_data": {
+              "size": 1,
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "output_data": {
+              "size": 2,
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "processor_name": "script",
+            "status": "success"
+          },
+          {
+            "input_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 2
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 3
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "processor_name": "rename_field",
+            "status": "success"
+          },
+          {
+            "input_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "processor_name": "split",
+            "status": "success",
+            "tag": "list"
+          },
+          {
+            "input_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              },
+              {
+                "_id": "3",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 3,
+                  "name": "fish"
+                },
+                "sort": [
+                  3
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": [
+                    "a",
+                    "b"
+                  ],
+                  "n": 2,
+                  "name": "fish"
+                },
+                "sort": [
+                  2
+                ]
+              }
+            ],
+            "processor_name": "truncate_hits",
+            "status": "success"
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?search_pipeline=P-a&verbose_pipeline=false",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ],
+      "verbose_pipeline": true
+    },
+    [
+      200,
+      {
+        "hits": [
+          {
+            "_id": "2",
+            "_index": "P-a",
+            "_score": null,
+            "_source": {
+              "csv": [
+                "a",
+                "b"
+              ],
+              "n": 2,
+              "name": "fish"
+            },
+            "sort": [
+              2
+            ]
+          }
+        ],
+        "processor_results": null
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "search_pipeline": {
+        "request_processors": [
+          {
+            "script": {
+              "source": "throw new Exception('no')",
+              "tag": "no"
+            }
+          },
+          {
+            "oversample": {
+              "sample_factor": 2
+            }
+          }
+        ],
+        "response_processors": [
+          {
+            "rename_field": {
+              "field": "zz",
+              "target_field": "y"
+            }
+          },
+          {
+            "truncate_hits": {}
+          }
+        ]
+      },
+      "size": 1,
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ],
+      "verbose_pipeline": true
+    },
+    [
+      200,
+      {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "P-a",
+            "_score": null,
+            "_source": {
+              "csv": "a,b",
+              "m": "fish",
+              "n": 1
+            },
+            "sort": [
+              1
+            ]
+          }
+        ],
+        "processor_results": [
+          {
+            "error": "runtime error",
+            "input_data": {
+              "search_pipeline": {
+                "request_processors": [
+                  {
+                    "script": {
+                      "source": "throw new Exception('no')",
+                      "tag": "no"
+                    }
+                  },
+                  {
+                    "oversample": {
+                      "sample_factor": 2
+                    }
+                  }
+                ],
+                "response_processors": [
+                  {
+                    "rename_field": {
+                      "field": "zz",
+                      "target_field": "y"
+                    }
+                  },
+                  {
+                    "truncate_hits": {}
+                  }
+                ]
+              },
+              "size": 1,
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "output_data": null,
+            "processor_name": "script",
+            "status": "fail",
+            "tag": "no"
+          },
+          {
+            "input_data": {
+              "search_pipeline": {
+                "request_processors": [
+                  {
+                    "script": {
+                      "source": "throw new Exception('no')",
+                      "tag": "no"
+                    }
+                  },
+                  {
+                    "oversample": {
+                      "sample_factor": 2
+                    }
+                  }
+                ],
+                "response_processors": [
+                  {
+                    "rename_field": {
+                      "field": "zz",
+                      "target_field": "y"
+                    }
+                  },
+                  {
+                    "truncate_hits": {}
+                  }
+                ]
+              },
+              "size": 1,
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "output_data": {
+              "search_pipeline": {
+                "request_processors": [
+                  {
+                    "script": {
+                      "source": "throw new Exception('no')",
+                      "tag": "no"
+                    }
+                  },
+                  {
+                    "oversample": {
+                      "sample_factor": 2
+                    }
+                  }
+                ],
+                "response_processors": [
+                  {
+                    "rename_field": {
+                      "field": "zz",
+                      "target_field": "y"
+                    }
+                  },
+                  {
+                    "truncate_hits": {}
+                  }
+                ]
+              },
+              "size": 2,
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "processor_name": "oversample",
+            "status": "success"
+          },
+          {
+            "error": "Document with id 1 is missing field zz",
+            "input_data": [
+              {
+                "_id": "1",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 1
+                },
+                "sort": [
+                  1
+                ]
+              },
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 2
+                },
+                "sort": [
+                  2
+                ]
+              }
+            ],
+            "output_data": null,
+            "processor_name": "rename_field",
+            "status": "fail"
+          },
+          {
+            "input_data": [
+              {
+                "_id": "1",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 1
+                },
+                "sort": [
+                  1
+                ]
+              },
+              {
+                "_id": "2",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 2
+                },
+                "sort": [
+                  2
+                ]
+              }
+            ],
+            "output_data": [
+              {
+                "_id": "1",
+                "_index": "P-a",
+                "_score": null,
+                "_source": {
+                  "csv": "a,b",
+                  "m": "fish",
+                  "n": 1
+                },
+                "sort": [
+                  1
+                ]
+              }
+            ],
+            "processor_name": "truncate_hits",
+            "status": "success"
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "search_pipeline": {},
+      "size": 1,
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ],
+      "verbose_pipeline": true
+    },
+    [
+      200,
+      {
+        "hits": [
+          {
+            "_id": "1",
+            "_index": "P-a",
+            "_score": null,
+            "_source": {
+              "csv": "a,b",
+              "m": "fish",
+              "n": 1
+            },
+            "sort": [
+              1
+            ]
+          }
+        ],
+        "processor_results": null
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search?search_pipeline=P-a",
+    {
+      "query": {
+        "term": {
+          "m": "bird"
+        }
+      },
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ],
+      "verbose_pipeline": true
+    },
+    [
+      200,
+      {
+        "hits": [],
+        "processor_results": [
+          {
+            "input_data": {
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "output_data": {
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "processor_name": "filter_query",
+            "status": "success",
+            "tag": "above"
+          },
+          {
+            "input_data": {
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "output_data": {
+              "size": 2,
+              "sort": [
+                {
+                  "n": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "verbose_pipeline": true
+            },
+            "processor_name": "script",
+            "status": "success"
+          },
+          {
+            "input_data": [],
+            "output_data": [],
+            "processor_name": "rename_field",
+            "status": "success"
+          },
+          {
+            "input_data": [],
+            "output_data": [],
+            "processor_name": "split",
+            "status": "success",
+            "tag": "list"
+          },
+          {
+            "input_data": [],
+            "output_data": [],
+            "processor_name": "truncate_hits",
+            "status": "success"
+          }
+        ]
+      }
+    ]
+  ]
+]

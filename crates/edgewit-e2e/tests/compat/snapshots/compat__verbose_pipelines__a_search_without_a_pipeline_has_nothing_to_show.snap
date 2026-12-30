@@ -1,0 +1,98 @@
+---
+source: crates/edgewit-e2e/tests/compat/verbose_pipelines.rs
+expression: shown
+---
+[
+  [
+    "POST /P-a/_search?verbose_pipeline=true",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: The 'verbose pipeline' option requires a search pipeline to be defined."
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ],
+      "verbose_pipeline": true
+    },
+    "400 Bad Request illegal_argument_exception: The 'verbose pipeline' option requires a search pipeline to be defined."
+  ],
+  [
+    "POST /P-a/_search?verbose_pipeline=true&search_pipeline=_none",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: The 'verbose pipeline' option requires a search pipeline to be defined."
+  ],
+  [
+    "POST /P-a/_search?verbose_pipeline=zz",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: Failed to parse value [zz] as only [true] or [false] are allowed."
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "term": {
+          "m": "fish"
+        }
+      },
+      "sort": [
+        {
+          "n": {
+            "order": "asc"
+          }
+        }
+      ],
+      "verbose_pipeline": "zz"
+    },
+    "400 Bad Request illegal_argument_exception: Failed to parse value [zz] as only [true] or [false] are allowed."
+  ]
+]

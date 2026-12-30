@@ -52,10 +52,7 @@ fn a_body_is_read_as_listed(#[case] list: &str) {
     r#"{"track_total_hits": -2}"#,
     "[track_total_hits] parameter must be positive or equals to -1, got -2"
 )]
-#[case::verbose(
-    r#"{"verbose_pipeline": true}"#,
-    "Unknown key for a VALUE_BOOLEAN in [verbose_pipeline]."
-)]
+#[case::unknown(r#"{"zz": true}"#, "Unknown key for a VALUE_BOOLEAN in [zz].")]
 fn it_is_refused(#[case] body: &str, #[case] reason: &str) {
     let refused = search(Some(&json_tree::parse(body).unwrap()), None, None).unwrap_err();
     assert_eq!(refused.reason, reason);

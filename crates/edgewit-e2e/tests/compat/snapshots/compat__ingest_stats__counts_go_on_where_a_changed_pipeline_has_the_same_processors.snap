@@ -1,0 +1,162 @@
+---
+source: crates/edgewit-e2e/tests/compat/ingest_stats.rs
+expression: steps
+---
+[
+  [
+    "first",
+    {
+      "a": [
+        "0/0",
+        "set (set) 0/0, set (set) 0/0"
+      ],
+      "d": [
+        "0/0",
+        "set (set) 0/0"
+      ]
+    }
+  ],
+  [
+    "a document",
+    {
+      "a": [
+        "1/0",
+        "set (set) 1/0, set (set) 1/0"
+      ],
+      "d": [
+        "1/0",
+        "set (set) 1/0"
+      ]
+    }
+  ],
+  [
+    "same",
+    {
+      "a": [
+        "1/0",
+        "set (set) 1/0, set (set) 1/0"
+      ],
+      "d": [
+        "1/0",
+        "set (set) 1/0"
+      ]
+    }
+  ],
+  [
+    "a document",
+    {
+      "a": [
+        "2/0",
+        "set (set) 2/0, set (set) 2/0"
+      ],
+      "d": [
+        "2/0",
+        "set (set) 2/0"
+      ]
+    }
+  ],
+  [
+    "other field",
+    {
+      "a": [
+        "2/0",
+        "set (set) 2/0, set (set) 2/0"
+      ],
+      "d": [
+        "2/0",
+        "set (set) 2/0"
+      ]
+    }
+  ],
+  [
+    "a document",
+    {
+      "a": [
+        "3/0",
+        "set (set) 3/0, set (set) 3/0"
+      ],
+      "d": [
+        "3/0",
+        "set (set) 3/0"
+      ]
+    }
+  ],
+  [
+    "other type",
+    {
+      "a": [
+        "3/0",
+        "set (set) 3/0, set (conditional) 0/0"
+      ],
+      "d": [
+        "3/0",
+        "set (set) 3/0"
+      ]
+    }
+  ],
+  [
+    "a document",
+    {
+      "a": [
+        "4/0",
+        "set (set) 4/0, set (conditional) 1/0"
+      ],
+      "d": [
+        "4/0",
+        "set (set) 4/0"
+      ]
+    }
+  ],
+  [
+    "fewer",
+    {
+      "a": [
+        "4/0",
+        "set (set) 0/0"
+      ],
+      "d": [
+        "4/0",
+        "set (set) 4/0"
+      ]
+    }
+  ],
+  [
+    "a document",
+    {
+      "a": [
+        "5/0",
+        "set (set) 1/0"
+      ],
+      "d": [
+        "5/0",
+        "set (set) 5/0"
+      ]
+    }
+  ],
+  [
+    "a loop",
+    {
+      "a": [
+        "5/0",
+        "foreach (foreach) 0/0"
+      ],
+      "d": [
+        "5/0",
+        "set (set) 5/0"
+      ]
+    }
+  ],
+  [
+    "a document",
+    {
+      "a": [
+        "6/0",
+        "foreach (foreach) 1/0"
+      ],
+      "d": [
+        "6/0",
+        "set (set) 6/0"
+      ]
+    }
+  ]
+]
