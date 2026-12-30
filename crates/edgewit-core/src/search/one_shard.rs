@@ -138,7 +138,11 @@ pub(crate) fn collect_target(
     }
     .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
     collected.total = collected.total.saturating_sub(uncounted);
-    rescore::run(&request.rescore, &mut collected, (&fields, plan.keep), &ctx)?;
+    // The hits of a search whose time is up are scored again in what is left to show them.
+    let (rescored, _) = stop::within(None, || {
+        rescore::run(&request.rescore, &mut collected, (&fields, plan.keep), &ctx)
+    });
+    rescored?;
     if let Some(globals) = aggregating.and_then(aggs::Aggregating::globals) {
         let query = every(request, &meta.name, &ctx)?;
         let query = slice::restrict(query, request.slice.as_ref(), &ctx, place)?;

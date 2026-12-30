@@ -241,6 +241,10 @@ impl DocSet for Scored {
 
 impl Scorer for Scored {
     fn score(&mut self) -> Score {
+        // Nobody takes the document any more, but whatever asks may go on to the last one.
+        if stop::late() && self.score.is_none() {
+            return 0.0;
+        }
         let doc = self.query.doc();
         self.of(doc).unwrap_or_default() * self.boost
     }

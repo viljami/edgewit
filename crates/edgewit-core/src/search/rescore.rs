@@ -280,6 +280,10 @@ pub fn run(
                 if scorer.doc() < doc {
                     scorer.seek(doc);
                 }
+                // A script that scores looks at the clock.
+                if stop::late() {
+                    break;
+                }
                 if scorer.doc() == doc {
                     let second = scorer.score() * rescore.rescore_query_weight;
                     hit.score = rescore.mode.join(hit.score, second);

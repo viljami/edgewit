@@ -83,6 +83,19 @@ impl Map {
         self.len
     }
 
+    /// How many bytes the places for its entries take.
+    pub(crate) fn places(&self) -> usize {
+        self.slots.capacity() * size_of::<Option<Entry>>()
+    }
+
+    /// How many bytes the map takes besides its keys and values.
+    pub(crate) fn own(&self) -> usize {
+        let parts = self.parts.capacity() * size_of::<Vec<usize>>();
+        let places: usize = self.parts.iter().map(Vec::capacity).sum();
+        let shown = 2 * self.len * size_of::<Value>();
+        (self.places() + parts + places * size_of::<usize>()).saturating_sub(shown)
+    }
+
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.len == 0

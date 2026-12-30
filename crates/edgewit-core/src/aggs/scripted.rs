@@ -8,7 +8,7 @@ use edgewit_painless::{
     Script,
     fault::HOLDS_ITSELF,
     map::{Kept, Map},
-    value::{MapKind, Object, Value, compare},
+    value::{MapKind, Object, Value, compare, weight},
 };
 use serde_json::json;
 use tantivy::DocId;
@@ -275,7 +275,7 @@ pub fn settle(aggs: &[Agg], plans: &[Plan], states: &mut [State]) -> Result<(), 
     }
     for ((agg, plan), state) in aggs.iter().zip(plans).zip(states) {
         if let (State::Scripted(found), Some(metric)) = (&mut *state, &plan.metric) {
-            if !stop::late() {
+            if !stop::late() && !breaker::tripped() {
                 found.end(metric)?;
             }
             continue;
@@ -319,6 +319,11 @@ impl Reduce {
         } else {
             found.results.into_iter().map(Carried::into_value).collect()
         };
+        let bytes = weight(&states).bytes;
+        // The search fails for it once the bucket is made.
+        if breaker::refuses(bytes) {
+            return Ok(serde_json::Value::Null);
+        }
         let params = merged(definition.params(), &painless::params_of(&self.params)?)?;
         let given = vec![params, Value::list(states)];
         let value = run(&script, definition.named(), given).map_err(told("reduce script"))?;

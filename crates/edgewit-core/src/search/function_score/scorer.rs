@@ -293,6 +293,10 @@ impl DocSet for Rescoring {
 
 impl Scorer for Rescoring {
     fn score(&mut self) -> Score {
+        // Nobody takes the document any more, but whatever asks may go on to the last one, and a script takes its time.
+        if stop::late() && self.score.is_none() {
+            return 0.0;
+        }
         let doc = self.query.doc();
         self.scored(doc).unwrap_or_else(|error| {
             stop::fail(error);
