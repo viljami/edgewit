@@ -9,10 +9,11 @@ on the [releases page](../releases/).
 
 ## Next
 
-[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0. In this order they come to:
+[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0, and find, score and sort them in searches since vNEXT.
+In this order they come to:
 
-1. Searches: `script` queries and fields, `script_score` in Painless, sorting by a script, and dates (`java.time`).
-2. Aggregations: `scripted_metric`, and scripts in the others.
+1. Aggregations: `scripted_metric`, and scripts in the others.
+2. The rest: a similarity of your own in Painless, the token filters `condition` and `predicate_token_filter`, `script` in search pipelines, and features for learning to rank.
 
 What comes after that depends on what people need, so this is a good time to say what you miss.
 What OpenSearch has and Edgewit lacks is on the compatibility page: [requests](../../reference/compatibility/#api-parity), and

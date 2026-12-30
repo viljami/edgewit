@@ -131,6 +131,17 @@ time to fill.
 A sort by one number or date is fast without this: the search skips blocks of documents that cannot be among the first.
 `index.sort` came in 19.12.0.
 
+## Sort by a script
+
+When no field has the value you need, a script makes it:
+
+```json
+{ "_script": { "type": "number", "order": "desc", "script": "doc['price'].value * doc['amount'].value" } }
+```
+
+`type` is `number` or `string`, and `mode` and `nested` work as for fields (vNEXT). It takes longer than a field, since every match is computed. See
+[Search with a script](../scripts/#search-with-a-script).
+
 ## What differs from OpenSearch
 
-`_script` is refused. [Differences](../../reference/compatibility/) lists the rest.
+[Differences](../../reference/compatibility/) lists what differs.

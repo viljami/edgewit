@@ -1,6 +1,6 @@
 ---
 title: Scripts
-description: Change a document where it is with a few lines of Painless, in updates, copies and ingest pipelines. How to write, try out and store a script in Edgewit, and where its limits are.
+description: Change documents, and find, score and sort them, with a few lines of Painless. How to write, try out and store a script in Edgewit, and where its limits are.
 ---
 
 A script changes a document on the server. The client sends `ctx._source.count++` instead of reading the document, adding one, and writing it
@@ -88,6 +88,81 @@ In an ingest pipeline, a `script` processor changes each document before it is w
 
 [Scripts and conditions](../ingestion/#scripts-and-conditions) has an example to run.
 
+## Search with a script
+
+A search reads a document with `doc['field']`, which has the field's values from the index, as sorts and aggregations use them. Four shops to search:
+
+```sh
+curl -X POST 'localhost:9200/shops/_bulk?refresh=true' -H 'Content-Type: application/x-ndjson' -d '
+{"index":{"_id":"1"}}
+{"name":"Harbour books","rating":4.5,"votes":12,"opened":"2019-05-04"}
+{"index":{"_id":"2"}}
+{"name":"Old books","rating":5.0,"votes":1,"opened":"2023-11-20"}
+{"index":{"_id":"3"}}
+{"name":"Books and coffee","rating":4.1,"votes":310,"opened":"2012-01-09"}
+{"index":{"_id":"4"}}
+{"name":"Corner books"}
+'
+```
+
+### Score
+
+One vote of five stars says less than 310 votes of four. `script_score` puts that into the order:
+
+```sh
+curl 'localhost:9200/shops/_search?filter_path=hits.hits._id,hits.hits._score' -H 'Content-Type: application/json' -d '{
+  "query": {"script_score": {
+    "query": {"bool": {"must": {"match": {"name": "books"}}, "filter": {"exists": {"field": "votes"}}}},
+    "script": {
+      "source": "doc[\"rating\"].value * saturation(doc[\"votes\"].value, params.half)",
+      "params": {"half": 10}
+    }
+  }}
+}'
+```
+
+Shop 3 comes first with 3.97, then 1 with 2.45 and 2 with 0.45. `_score` in a script is what the inner query gave. `saturation`, `sigmoid`, `randomScore` and
+the `decay…` functions for numbers, dates and places are there, and `function_score` takes a `script_score` too.
+
+### Choose
+
+The query `script` keeps the documents for which the script gives `true`:
+
+```sh
+curl 'localhost:9200/shops/_search?filter_path=hits.hits._id' -H 'Content-Type: application/json' -d '{
+  "query": {"bool": {"filter": [
+    {"exists": {"field": "opened"}},
+    {"script": {"script": "doc[\"opened\"].value.getDayOfWeekEnum() == DayOfWeek.MONDAY"}}
+  ]}}
+}'
+```
+
+It finds the shops 2 and 3. The script runs last, on what the other clauses leave. That also keeps it fast: a script takes 1 to 2 µs for each document, so 0.1 to 0.2 s for 100,000 of them. That is why shop 4, which has no `opened`, does no harm here: `doc["opened"].value`
+without a value is an error that ends the search. `doc["opened"].size() == 0` asks first.
+
+### Sort, and show what a script makes
+
+```sh
+curl 'localhost:9200/shops/_search?filter_path=hits.hits._id,hits.hits.sort,hits.hits.fields' -H 'Content-Type: application/json' -d '{
+  "query": {"exists": {"field": "rating"}},
+  "sort": {"_script": {"type": "number", "order": "desc", "script": "Math.round(doc[\"rating\"].value * doc[\"votes\"].value)"}},
+  "script_fields": {
+    "opened": {"script": "doc[\"opened\"].value.format(DateTimeFormatter.ofPattern(\"d.M.yyyy\"))"},
+    "initial": {"script": "params._source.name.substring(0, 1)"}
+  }
+}'
+```
+
+The first hit is `{"_id":"3","fields":{"initial":["B"],"opened":["9.1.2012"]},"sort":[1271.0]}`. `params._source` is the document as it was sent. It is read
+from the store, which costs more than `doc`.
+
+`terms_set` takes a `minimum_should_match_script`, and `top_hits` and `inner_hits` take `_script` and `script_fields`.
+
+### Dates
+
+A date in `doc` is a `ZonedDateTime` in UTC. `java.time` is there: `plusDays(1)`, `ChronoUnit.DAYS.between(a, b)`,
+`withZoneSameInstant(ZoneId.of("Europe/Helsinki"))`, `DateTimeFormatter`. Send the present time in `params`: OpenSearch has no clock for scripts.
+
 ## Try a script out
 
 `_execute` runs a script on `params` and shows what it gives:
@@ -120,6 +195,20 @@ An error points at its place:
 
 Here `author` is missing. `ctx._source.author?.name` reads without an error, and `if (ctx._source.author == null)` tells first.
 
+To try a script of a search, name its `context`, `filter` or `score`, an index and a document. The document is not written:
+
+```sh
+curl -X POST 'localhost:9200/_scripts/painless/_execute' -H 'Content-Type: application/json' -d '{
+  "script": {"source": "doc[\"rating\"].value * saturation(doc[\"votes\"].value, 10)"},
+  "context": "score",
+  "context_setup": {"index": "shops", "document": {"rating": 4, "votes": 10}}
+}'
+```
+
+```json
+{"result":2.0}
+```
+
 `GET /_scripts/painless/_context?context=update` lists the classes that a script may use, with their methods.
 
 ## Store a script
@@ -140,18 +229,23 @@ With `/update` after the name, Edgewit reads the script for updates and refuses 
 
 A script sees its values and nothing else: no files, no network, no other documents. Each run may take
 
-- 10 seconds, since other writes to the shard wait for an update,
+- 10 seconds, since other writes to the shard wait for an update. A search has its `timeout` besides, and can be cancelled between two documents,
 - 64 MB for all the values it makes,
 - 1,000,000 rounds of loops in one function, and calls 500 deep,
 - 10,000,000 values and 200 MB of texts in the document that it leaves.
 
 One that goes further ends with an error, and its document stays as it was.
 
+A search script never runs on a document that the user's role hides, and finds no field that it hides. A user whose role masks fields gets a 403 for
+scripts in searches.
+
 ## What is different from OpenSearch
 
-- Scripts run in updates, copies and [ingest pipelines](../ingestion/#scripts-and-conditions). In queries, sorts and aggregations they are refused with a 400.
-- `java.time`, `BigDecimal`, `BigInteger` and `java.text` are not there. A script that names one is refused.
+- Scripts run in updates, copies, [ingest pipelines](../ingestion/#scripts-and-conditions) and searches. In aggregations, but for
+  [pipeline aggregations](../aggregations/), they are refused with a 400.
+- `BigDecimal`, `java.text` and a few classes of `java.time`, such as `YearMonth`, are not there. A script that names one is refused.
 - Two clients that update one document never conflict. OpenSearch answers a 409 to one of them unless `retry_on_conflict` is set.
 - There is no limit on how many scripts are read in 5 minutes.
 
-[ADR 0486](https://github.com/viljami/edgewit/blob/main/docs/adr/0486-scripts-in-painless.md) lists the smaller differences.
+[ADR 0486](https://github.com/viljami/edgewit/blob/main/docs/adr/0486-scripts-in-painless.md) and
+[ADR 0488](https://github.com/viljami/edgewit/blob/main/docs/adr/0488-scripts-in-searches.md) list the smaller differences.

@@ -45,7 +45,7 @@
 
 | `_id`, `_index`, `_seq_no` | fields to query, sort and aggregate on; an empty `_index` is a 503 | the same (14.2.0), errors included; an empty `_index` is a 400; `_seq_no` has values in every index made from 9.0.0 on, in an older one after you reindex it |
 
-| `sort` | `missing`, `mode`, `unmapped_type`, `numeric_type`, `nested`; `_geo_distance` and `_script` | `missing`, `mode`, `unmapped_type` and `numeric_type` do the same (7.13.0), errors included, and so do `nested` and `_geo_distance` (14.7.0); `_script` is refused; a field that one of the indices lacks fails the search unless `unmapped_type` gives its type, where OpenSearch answers with the other indices' hits; the first hits by a number in `nested` objects are always the first, where OpenSearch 3.10.1 can leave them out unless `track_total_hits` is `true` |
+| `sort` | `missing`, `mode`, `unmapped_type`, `numeric_type`, `nested`; `_geo_distance` and `_script` | `missing`, `mode`, `unmapped_type` and `numeric_type` do the same (7.13.0), errors included, and so do `nested` and `_geo_distance` (14.7.0) and `_script` (vNEXT); a field that one of the indices lacks fails the search unless `unmapped_type` gives its type, where OpenSearch answers with the other indices' hits; the first hits by a number in `nested` objects are always the first, where OpenSearch 3.10.1 can leave them out unless `track_total_hits` is `true` |
 
 | Highlighting | `fvh` cuts fragments at `boundary_chars`; `plain` counts boosts and may carry a cut over to the next text | cuts the fragments of `unified` and `plain` at the same places (22.0.0), `fvh` as `unified`; `plain` counts each word once and begins each text afresh. `offsets: true`, which OpenSearch refuses, adds the place of each marked word (9.0.0, see [Highlighting](../../guides/highlighting/)) |
 
@@ -70,7 +70,7 @@
 
 | Search windows | `index.max_result_window` and five more settings limit how much one search may ask for | the same limits, settings and errors (7.13.0); a pattern in `docvalue_fields` counts as one field, and `_reindex` and the by-query APIs are not limited |
 
-| `script_fields` | Painless | only an empty `script_fields` is accepted |
+| `script_fields` | Painless; one without a `script` is a 500 | the same (vNEXT); one without a `script` is a 400 |
 
 | Encryption on disk | none; the file system or a cloud service encrypts | `encryption.key_file` encrypts everything in the data directory (7.14.0, see [Encryption on disk](../../guides/encryption/)). `encryption.repository_key_file` encrypts snapshot repositories of every type (8.2.0); `crypto_settings` of a repository is not read |
 
@@ -114,7 +114,7 @@
 
 | Closed indices | `_recovery` shows them; `_validate/query` checks nothing when it names one | `_recovery` leaves them out; `_validate/query` checks the open ones |
 
-| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_script_fields`, `index.max_refresh_listeners` and 61 more, such as `index.gc_deletes` and all of `index.merge.*` and `index.store.*`, tune storage, caches, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the 61 since 20.1.0) |
+| Index settings without effect | `index.codec`, `index.translog.durability`, `index.translog.sync_interval`, `index.priority`, `index.append_only.enabled`, `index.max_refresh_listeners` and 61 more, such as `index.gc_deletes` and all of `index.merge.*` and `index.store.*`, tune storage, caches, recovery and limits | accepted, checked and shown, but change nothing: every write is synced before it is acknowledged, whatever `translog.durability` says; `append_only.enabled: true` is refused (3.49.0; the 61 since 20.1.0) |
 
 | Index settings that change answers | `index.write.wait_for_active_shards` also makes the creation of an index wait up to 30 seconds and answer `shards_acknowledged: false` | writes wait for the copies (20.2.0), the creation answers `true` at once |
 | Slow logs | searches and writes above `index.search.slowlog.threshold.*` and `index.indexing.slowlog.threshold.*` go to files of their own, as text and JSON | the same lines (20.1.0) in the server's log on stderr, whatever `log.level` is; `source` is the body as sent; `_count` is not logged. `cluster.search.request.slowlog.*` (28.0.0) logs whole requests, `_count` too, with all the time as that of `query` |
@@ -234,7 +234,7 @@
 
 | `_nodes/usage` | counts the requests of plugins too | not those under `/_plugins`, nor Edgewit's own (25.4.0) |
 
-| [Scripts](../../guides/scripts/) | Painless and `expression`; an endless recursion ends the process; two updates of a document at once conflict; a `noop` with `_source` shows what the script had changed; a deletion with a filter in `_source` is a 500 | Painless in updates and copies (35.1.0); each run has 10 s, 64 MB and calls 500 deep; updates never conflict; a `noop` shows the stored document; such a deletion is a 200; no `java.time`, `java.math` and `java.text` |
+| [Scripts](../../guides/scripts/) | Painless and `expression`; an endless recursion ends the process; two updates of a document at once conflict; a `noop` with `_source` shows what the script had changed; a deletion with a filter in `_source` is a 500; an index past the values of a field names the length of an array | Painless in updates, copies, pipelines and searches (35.1.0); each run has 10 s, 64 MB and calls 500 deep; updates never conflict; a `noop` shows the stored document; such a deletion is a 200; such an index names the number of values; users with masked fields run no scripts in searches; no `BigDecimal` and `java.text` |
 
 | Scripts in pipeline aggregations | Painless | numbers, `params.name`, `+ - * / %`, comparisons, `&&`, `\|\|`, `!`, `?:`, `if`, `return`, `Math` and `MovingFunctions` (7.13.0); anything else is a 400 |
 
