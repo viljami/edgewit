@@ -11,8 +11,7 @@ use axum::{
 };
 use edgewit_core::{
     error::IndexError,
-    json_tree::Node,
-    search::{self, Target},
+    search::{self, Target, hybrid::Hybrid, query::Query as Parsed},
 };
 use serde_json::{Value, json};
 
@@ -114,7 +113,7 @@ async fn answer(
     } else {
         url_query::apply(query, body)?
     };
-    let parsed = parse(&body).map_err(OpenSearchError::from)?;
+    let (parsed, hybrid) = parse(&body).map_err(OpenSearchError::from)?;
     let engine = state.engine;
     let routing = crate::documents::read::routing(query);
     let shown = Shown::beside(query).map_err(OpenSearchError::from)?;
@@ -123,7 +122,10 @@ async fn answer(
         let name = engine.catalog().single_index(&index)?;
         let (meta, shard) = engine.read_index_routed(&name, &id, routing.as_deref())?;
         let (_, filters) = restrictions::targets(&engine, &reader, &index)?;
-        let explained = search::explain::explain(&meta, &shard, &parsed, &filters, &id)?;
+        let explained = match hybrid {
+            Some(hybrid) => search::explain::hybrid(&meta, &shard, &hybrid, &filters, &id)?,
+            None => search::explain::explain(&meta, &shard, &parsed, &filters, &id)?,
+        };
         let target = (meta, shard);
         let explained = match explained {
             Some((matched, explanation)) => {
@@ -177,16 +179,8 @@ fn part(reader: &Reader, target: &Target, id: &str, shown: &Shown) -> Result<Val
 }
 
 /// The query of an `_explain` body: `{"query": ...}` and nothing else.
-fn parse(body: &[u8]) -> Result<search::query::Query, IndexError> {
+fn parse(body: &[u8]) -> Result<(Parsed, Option<Box<Hybrid>>), IndexError> {
     let node = search::request::body(body)?;
-    let has_query = node
-        .as_ref()
-        .and_then(Node::fields)
-        .is_some_and(|fields| fields.iter().any(|field| field.name == "query"));
-    let query = search::request::count(node.as_ref())?;
-    if has_query {
-        Ok(query)
-    } else {
-        Err(IndexError::validation("query is missing"))
-    }
+    let queried = search::request::queried("query", node.as_ref())?;
+    queried.ok_or_else(|| IndexError::validation("query is missing"))
 }

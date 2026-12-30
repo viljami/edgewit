@@ -1,7 +1,7 @@
 //! How the scores that the queries of a `hybrid` give a hit become one.
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/normalization-processor/>
 
-use crate::error::IndexError;
+use crate::{error::IndexError, features::java_float};
 
 /// `combination`.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -86,6 +86,17 @@ impl Combination {
                 if parts > 0.0 { weights / parts } else { 0.0 }
             }
         }
+    }
+
+    /// What an explanation calls it.
+    #[must_use]
+    pub fn shown(&self) -> String {
+        let name = self.technique.name();
+        if self.weights.is_empty() || self.technique == Technique::Rrf {
+            return name.to_owned();
+        }
+        let weights: Vec<String> = self.weights.iter().copied().map(java_float).collect();
+        format!("{name}, weights [{}]", weights.join(", "))
     }
 
     /// Checks that there are weights for `queries`, if there are any.

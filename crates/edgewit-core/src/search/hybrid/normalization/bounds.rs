@@ -16,6 +16,8 @@ const LIMIT: f32 = 10_000.0;
 pub struct Bounds {
     pub lower: Option<Vec<Bound>>,
     pub upper: Option<Vec<Bound>>,
+    /// The bounds as an explanation names them.
+    pub(super) shown: String,
 }
 
 /// One bound.
@@ -62,6 +64,11 @@ impl Bounds {
         Ok(Self {
             lower: list(parameters, LOWER, ("min_score", 0.0))?,
             upper: list(parameters, UPPER, ("max_score", 1.0))?,
+            shown: [
+                shown(parameters.get(LOWER), "lower", ("min_score", "0.0")),
+                shown(parameters.get(UPPER), "upper", ("max_score", "1.0")),
+            ]
+            .concat(),
         })
     }
 
@@ -158,6 +165,37 @@ fn has_only(value: &Value, score: &str) -> bool {
     }
 }
 
+/// The bounds `given` on the `side` of the scores, as OpenSearch's explanations name them: the scores as they were
+/// written.
+fn shown(given: Option<&Value>, side: &str, (score, default): (&str, &str)) -> String {
+    let Some(Value::Array(bounds)) = given else {
+        return String::new();
+    };
+    let bounds: Vec<String> = bounds
+        .iter()
+        .map(|bound| {
+            let mode = text(bound, "mode").to_lowercase();
+            let mode = if mode.trim().is_empty() {
+                "apply"
+            } else {
+                &mode
+            };
+            let at = match text(bound, score) {
+                at if at.is_empty() => default.to_owned(),
+                at => at,
+            };
+            format!("({mode}, {at})")
+        })
+        .collect();
+    format!(", {side} bounds [{}]", bounds.join(", "))
+}
+
+/// The parameter `name` of `bound` as text, which is empty without it.
+fn text(bound: &Value, name: &str) -> String {
+    let value = bound.get(name).filter(|value| !value.is_null());
+    value.map(java::to_string).unwrap_or_default()
+}
+
 fn list(
     parameters: &Map<String, Value>,
     name: &str,
@@ -183,11 +221,7 @@ fn list(
 
 impl Bound {
     fn parse(bound: &Value, (score, default): (&str, f32)) -> Result<Self, IndexError> {
-        let text = |name: &str| {
-            let value = bound.get(name).filter(|value| !value.is_null());
-            value.map(java::to_string).unwrap_or_default()
-        };
-        let mode = text("mode");
+        let mode = text(bound, "mode");
         let mode = match mode.to_uppercase().as_str() {
             "APPLY" => Mode::Apply,
             "CLIP" => Mode::Clip,
@@ -203,7 +237,7 @@ impl Bound {
         if given.is_none() {
             return Ok(Self { mode, at: default });
         }
-        let at = text(score);
+        let at = text(bound, score);
         let at: f32 = at.trim().parse().map_err(|_| {
             let why = format!("invalid format for {score}: must be a valid float value");
             IndexError::illegal_argument(why).with_caused_by(IndexError::number_format(&at))

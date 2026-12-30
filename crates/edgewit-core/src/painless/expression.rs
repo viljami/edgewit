@@ -7,7 +7,7 @@ use edgewit_expression::{Cause, Expression, Unread};
 use edgewit_painless::Script;
 use serde_json::json;
 
-use super::{Definition, For};
+use super::{Definition, For, counts};
 use crate::{
     error::{ErrorKind, IndexError, Thrown},
     geo,
@@ -44,6 +44,7 @@ impl Definition {
     pub(crate) fn made(&self, context: For) -> Result<Made, IndexError> {
         if self.lang == EXPRESSION && CONTEXTS.contains(&context) {
             let read = expression(self.text()?.0)?;
+            counts::compiled(context);
             return Ok(Made::Expression(Arc::new(read)));
         }
         self.ready(context).map(Made::Painless)

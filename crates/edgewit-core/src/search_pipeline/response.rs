@@ -29,6 +29,19 @@ use crate::{
 /// The `target_size` of a `truncate_hits` without one.
 const NOT_GIVEN: i32 = i32::MIN;
 
+/// The processor that shows how the score of a `hybrid` came to be. The search does that as it joins the scores
+/// ([`crate::search::hybrid::Fusion::explains`]), so the step leaves the answer as it is.
+pub(super) const EXPLANATION: &str = "hybrid_score_explanation";
+
+#[derive(Debug)]
+struct Explained;
+
+impl Step for Explained {
+    fn run(&self, _: &mut Value, _: &mut Context<'_>) -> Result<(), IndexError> {
+        Ok(())
+    }
+}
+
 /// One change of an answer.
 pub trait Step: Debug + Send + Sync {
     /// Changes `answer`, that of a `_search`. A step that has to ask a model leaves it as it is, and runs again.
@@ -88,6 +101,7 @@ pub(super) fn parse(config: &mut Config) -> Result<Box<dyn Step>, IndexError> {
                 },
             })
         }
+        EXPLANATION => Box::new(Explained),
         "ml_inference" => ml_inference::parse(config)?,
         rag::NAME => Box::new(rag::parse(config)?),
         "rerank" => Box::new(rerank::parse(config)?),

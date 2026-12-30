@@ -26,6 +26,7 @@ use crate::{error::IndexError, scripts::check_size, stop};
 mod by_query;
 mod carried;
 mod compiled;
+pub mod counts;
 mod ctx;
 mod definition;
 mod execute;
@@ -318,11 +319,13 @@ pub fn compile(context: For, source: &str) -> Result<Arc<Script>, IndexError> {
     check_size("inline", source.len(), source)?;
     let script = Script::new(source, &context.context());
     let script = Arc::new(script.map_err(|report| failed::script(*report, source))?);
+    counts::compiled(context);
     let mut ready = ready();
     if ready.len() >= KEPT {
         let oldest = ready.iter().min_by_key(|(_, (used, _))| *used);
         if let Some(oldest) = oldest.map(|(key, _)| key.clone()) {
             ready.remove(&oldest);
+            counts::evicted(oldest.0);
         }
     }
     ready.insert(key, (Instant::now(), Arc::clone(&script)));

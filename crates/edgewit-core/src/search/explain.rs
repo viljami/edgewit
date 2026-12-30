@@ -11,12 +11,15 @@ use tantivy::{
 };
 
 use super::{
-    Filters, aliased, clauses,
+    Filters, aliased,
+    bm25::f32_of,
+    clauses,
     column::Columns,
     combined_fields, compile,
     describe::{self, describe, expanded},
     filtered,
     full_text::{Match, MatchPhrase, Operator},
+    hybrid::Hybrid,
     match_none::REASON,
     nested::Nesting,
     now,
@@ -51,6 +54,39 @@ pub fn explain(
     id: &str,
 ) -> Result<Option<(bool, Value)>, IndexError> {
     let query = &*filtered(query, filters, &meta.name);
+    found((meta, shard), query, id, |ctx, address| {
+        at(ctx, query, address)
+    })
+}
+
+/// [`explain`] for a `hybrid`: what each of its queries says.
+///
+/// # Errors
+///
+/// Those of [`explain`].
+pub fn hybrid(
+    meta: &IndexMeta,
+    shard: &Shard,
+    hybrid: &Hybrid,
+    filters: &Filters,
+    id: &str,
+) -> Result<Option<(bool, Value)>, IndexError> {
+    let union = hybrid.union();
+    if filters.get(&meta.name).is_some() {
+        return explain(meta, shard, &union, filters, id);
+    }
+    found((meta, shard), &union, id, |ctx, address| {
+        each(ctx, &hybrid.queries, address)
+    })
+}
+
+/// What `explained` says of document `id`, which `query` is for; `None` when it is not there.
+fn found(
+    (meta, shard): (&IndexMeta, &Shard),
+    query: &Query,
+    id: &str,
+    explained: impl Fn(&compile::Context<'_>, DocAddress) -> Result<(bool, Value), IndexError>,
+) -> Result<Option<(bool, Value)>, IndexError> {
     let searcher = shard.searcher();
     let one = [Query::Ids {
         values: vec![id.to_owned()],
@@ -66,7 +102,34 @@ pub fn explain(
     else {
         return Ok(None);
     };
-    at(&ctx, query, address).map(Some)
+    explained(&ctx, address).map(Some)
+}
+
+/// What the explanation of a `hybrid` is called.
+pub(super) const COMBINED: &str = "combined score of:";
+
+/// Whether the document at `address` matches any of `queries`, those of a `hybrid`, and what each says.
+///
+/// # Errors
+///
+/// Those of the queries.
+pub fn each(
+    ctx: &compile::Context<'_>,
+    queries: &[Query],
+    address: DocAddress,
+) -> Result<(bool, Value), IndexError> {
+    let all = queries.iter().map(|query| at(ctx, query, address));
+    let (matches, details): (Vec<bool>, Vec<Value>) =
+        all.collect::<Result<Vec<_>, _>>()?.into_iter().unzip();
+    let scores = details.iter().filter_map(|detail| detail["value"].as_f64());
+    let matches = matches.contains(&true);
+    let shown = json!({
+        // OpenSearch has a `float` in a `double` here.
+        "value": f64::from(f32_of(scores.fold(0.0, f64::max))),
+        "description": if matches { COMBINED } else { "no matching clause" },
+        "details": details,
+    });
+    Ok((matches, shown))
 }
 
 /// Whether the document at `address` matches `query` on the shard of `ctx`, and why.

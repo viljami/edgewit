@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, collections::HashMap};
 
-use super::{Fusion, Hybrid, gathered::Legs, sorted};
+use super::{Fusion, Hybrid, Parts, gathered::Legs, sorted};
 use crate::{
     error::IndexError,
     search::{collect::Hit, request::SearchRequest, sort::Key},
@@ -25,7 +25,7 @@ pub fn higher(one: Option<f32>, other: Option<f32>) -> Option<f32> {
 }
 
 /// Gives `hits`, those that `shards` answered to the `hybrid` of `request`, the scores that the search ranks them by;
-/// those of another search stay as they are.
+/// those of another search stay as they are. Of a pipeline that explains them, it says what they are made of.
 ///
 /// # Errors
 ///
@@ -36,25 +36,25 @@ pub fn fuse(
     hits: &mut Vec<Hit>,
     shards: Vec<Legs>,
     found: Found,
-) -> Result<Found, IndexError> {
+) -> Result<(Found, Parts), IndexError> {
+    let mut parts = Parts::default();
     let Some(hybrid) = &request.hybrid else {
-        return Ok(found);
+        return Ok((found, parts));
     };
     if request.size == 0 && hybrid.depth.is_none() {
-        return Ok(Found {
-            max_score: found.max_score.or(Some(0.0)),
-            ..found
-        });
+        let max_score = found.max_score.or(Some(0.0));
+        return Ok((Found { max_score, ..found }, parts));
     }
     let any = !hits.is_empty();
     // Without hits there is nothing to make comparable, and no end to be after.
     if any {
-        score(hybrid, hits, shards).map_err(IndexError::in_query_phase)?;
+        parts = score(hybrid, hits, shards).map_err(IndexError::in_query_phase)?;
     }
     let by_score = sorted::by_score(request);
     let least = request.narrow.min_score.filter(|_| by_score);
     let mut total = found.total;
     if let Some(least) = least {
+        parts.at_least(least);
         hits.retain(|hit| hit.score >= least);
         total = hits.iter().map(|_| 1).sum();
     }
@@ -65,13 +65,11 @@ pub fn fuse(
         return Err(IndexError::illegal_argument(why).in_query_phase());
     }
     let most = hits.iter().fold(0.0, |most, hit| hit.score.max(most));
-    Ok(Found {
-        total,
-        max_score: Some(most),
-    })
+    let max_score = Some(most);
+    Ok((Found { total, max_score }, parts))
 }
 
-fn score(hybrid: &Hybrid, hits: &mut [Hit], mut shards: Vec<Legs>) -> Result<(), IndexError> {
+fn score(hybrid: &Hybrid, hits: &mut [Hit], mut shards: Vec<Legs>) -> Result<Parts, IndexError> {
     let queries = hybrid.queries.len();
     // Without a pipeline that joins the scores, OpenSearch answers each query's raw hits between markers of its own.
     let mut fusion = hybrid
@@ -104,5 +102,5 @@ fn score(hybrid: &Hybrid, hits: &mut [Hit], mut shards: Vec<Legs>) -> Result<(),
             }
         }
     }
-    Ok(())
+    Ok(Parts::of(&fusion, scores))
 }

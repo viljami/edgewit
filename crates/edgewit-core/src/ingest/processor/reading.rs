@@ -1,5 +1,7 @@
 //! How the processors of a pipeline are read.
 
+use std::sync::Arc;
+
 use edgewit_neural_stats::usage;
 use serde_json::{Map, Value};
 
@@ -11,7 +13,7 @@ use super::{
 };
 use crate::{
     error::IndexError,
-    ingest::{Stores, config::Config, java},
+    ingest::{Stores, config::Config, document::Document, java, mustache::Template},
 };
 
 /// Parses a list of processors, `[{"<type>": {options}}, ...]`, from the option `name`.
@@ -69,6 +71,7 @@ pub fn parse(kind: &str, options: &Value, stores: &Stores) -> Result<Processor, 
         }
     };
     let usage = usage::ingest(kind, &map);
+    let name = named(kind, &map);
     let tag = map.get("tag").and_then(Value::as_str).map(str::to_owned);
     let mut config = Config::new(kind, tag, map);
     let tag = config.opt_string("tag")?;
@@ -93,6 +96,8 @@ pub fn parse(kind: &str, options: &Value, stores: &Stores) -> Result<Processor, 
     config.finish()?;
     Ok(Processor {
         kind: kind.to_owned(),
+        name,
+        counted: Arc::default(),
         tag,
         description,
         condition: condition.transpose()?,
@@ -101,6 +106,29 @@ pub fn parse(kind: &str, options: &Value, stores: &Stores) -> Result<Processor, 
         usage,
         step,
     })
+}
+
+/// What `_nodes/stats` calls the processor `kind` with `options`: its type, the pipeline that it runs and its tag.
+fn named(kind: &str, options: &Map<String, Value>) -> String {
+    let mut name = kind.to_owned();
+    let mut add = |part: &str| {
+        name.push(':');
+        name.push_str(part);
+    };
+    if kind == "pipeline"
+        && let Some(Ok(pipeline)) = options
+            .get("name")
+            .and_then(Value::as_str)
+            .map(Template::parse)
+    {
+        add(&pipeline.render(&Document::new(Map::new(), &[], String::new())));
+    }
+    if let Some(tag) = options.get("tag").and_then(Value::as_str)
+        && !tag.is_empty()
+    {
+        add(tag);
+    }
+    name
 }
 
 /// The step of the processor type `config.kind()`, from its own options.

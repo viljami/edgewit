@@ -3,13 +3,14 @@
 //! `index.final_pipeline`, as OpenSearch's `IngestService` resolves them. `_none` names no pipeline. Date math in an
 //! `_index` the first pipeline sets is resolved before the final pipeline is looked up (ADR 0043).
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use edgewit_core::{
     engine::Engine,
     error::{ErrorKind, IndexError},
     ingest::{
         Pipeline,
+        counts::{Ended, Operation},
         document::{Document, VERSIONS},
         models::Models,
         processor::{Env, Flow},
@@ -59,6 +60,13 @@ pub struct Write<'a> {
     pub pipeline: Option<&'a str>,
 }
 
+/// What ran for a write, to be counted.
+#[derive(Default)]
+struct Kept {
+    used: Vec<Usage>,
+    ended: Vec<Ended>,
+}
+
 /// What the pipelines of a write leave, and whether any ran.
 pub(super) type Ran = (Prepared, bool);
 
@@ -102,13 +110,14 @@ impl Ingest {
         if self.stage == Stage::Done {
             return Some(Ok((unchanged(write), false)));
         }
-        let mut used = Vec::new();
-        let ran = self.run(named, write, *room, (models, at, &mut used));
+        let mut kept = Kept::default();
+        let ran = self.run(named, write, *room, (models, at, &mut kept));
         if models.take_wait() {
             // What ran runs again.
             return None;
         }
-        self.models.count(&used);
+        self.models.count(&kept.used);
+        kept.ended.into_iter().for_each(Ended::count);
         Some(ran.and_then(|(prepared, taken)| {
             let Some(taken) = taken else {
                 return Ok((prepared, false));
@@ -127,7 +136,7 @@ impl Ingest {
         named: &Named<'_>,
         write: Write<'_>,
         room: usize,
-        (models, at, used): (&mut Models, &mut Option<String>, &mut Vec<Usage>),
+        (models, at, kept): (&mut Models, &mut Option<String>, &mut Kept),
     ) -> Result<(Prepared, Option<usize>), IndexError> {
         let engine = named.engine;
         let own = named.by(write.index);
@@ -142,13 +151,15 @@ impl Ingest {
         let free = self.held.as_ref().map_or(usize::MAX, |held| held.free());
         env.room.bytes = env.room.bytes.min(room).min(free);
         env.models = Some(models);
-        env.used = Some(used);
+        env.used = Some(&mut kept.used);
+        env.ended = Some(&mut kept.ended);
+        let stored = (&lookup as Lookup<'_>, self.pipelines.total());
         let indices = Indices(engine);
         env.target = Some(&indices);
         let before = env.room.bytes;
         let mut docs = Docs::Whole(document(write, at.get_or_insert_with(timestamp))?);
         if let Some(id) = first {
-            docs = docs.each(|doc| run(&lookup, id, doc, &mut env))?;
+            docs = docs.each(|doc| run(stored, id, doc, &mut env))?;
         }
         docs = docs.each(|doc| {
             resolve_date_math(doc)?;
@@ -159,7 +170,7 @@ impl Ingest {
             let Some(id) = last else {
                 return Ok(Flow::Continue);
             };
-            let mut flow = run(&lookup, id, doc, &mut env)?;
+            let mut flow = run(stored, id, doc, &mut env)?;
             let whole = (flow == Flow::Continue).then_some(&*doc);
             if whole
                 .into_iter()
@@ -247,9 +258,12 @@ pub(super) fn too_many_rounds() -> IndexError {
     ))
 }
 
-/// Runs the stored pipeline `id` on `doc`.
+/// Finds a stored pipeline.
+type Lookup<'a> = &'a dyn Fn(&str) -> Option<Arc<Pipeline>>;
+
+/// Runs the stored pipeline `id` on `doc`, counted in `total` too.
 fn run(
-    lookup: &dyn Fn(&str) -> Option<Arc<Pipeline>>,
+    (lookup, total): (Lookup<'_>, &Arc<Operation>),
     id: &str,
     doc: &mut Document,
     env: &mut Env<'_>,
@@ -257,7 +271,10 @@ fn run(
     let pipeline = lookup(id).ok_or_else(|| {
         IndexError::illegal_argument(format!("pipeline with id [{id}] does not exist"))
     })?;
-    pipeline.run(id, doc, env)
+    let since = Instant::now();
+    let result = pipeline.run(id, doc, env);
+    env.ended(total, since, result.is_err());
+    result
 }
 
 fn unchanged(write: Write<'_>) -> Prepared {

@@ -301,7 +301,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         sorts.push(fields);
     }
     let found = Found { total, max_score };
-    let Found { total, max_score } = fuse(request, &mut hits, legs, found)?;
+    let (Found { total, max_score }, parts) = fuse(request, &mut hits, legs, found)?;
     best(sorts.first().map_or(&[], Vec::as_slice), &mut hits, keep);
     let page: Vec<Hit> = hits
         .into_iter()
@@ -321,6 +321,7 @@ fn search_pinned(targets: &[Target], request: &SearchRequest) -> Result<SearchRe
         .collect::<Result<Vec<_>, IndexError>>()?;
     inner_hits::add(targets, request, &page, now, &mut rendered)?;
     annotate::add(targets, request, &page, now, &mut rendered)?;
+    parts.explain_all(&page, scoring, &mut rendered);
     collapse::add_groups(targets, request, &mut rendered)?;
     let took = fetching.elapsed();
     count_fetches(targets, &request.stats, &page, took);

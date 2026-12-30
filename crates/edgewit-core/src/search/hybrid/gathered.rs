@@ -11,6 +11,7 @@ use crate::{
     catalog::IndexMeta,
     error::IndexError,
     search::{
+        annotate::Explain,
         collapse::groups::{Groups, SegmentGroups},
         collect::{Collected, Hit, best},
         compile::Context,
@@ -79,6 +80,8 @@ pub(in crate::search) fn collect(
         // The best hit alone still gives the search its `max_score`.
         let few = Plan {
             keep: keep.max(1),
+            // An explanation has them, whatever the hits are sorted by.
+            scoring: plan.scoring || request.explain != Explain::No,
             ..*plan
         };
         let (mut found, _) = collect_target(meta, shard, &one, None, &few)?;

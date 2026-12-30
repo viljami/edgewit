@@ -14,6 +14,7 @@ pub(super) const PARAMS: &[&str] = &[
     "request_cache",
     "search_pipeline",
     "typed_keys",
+    "verbose_pipeline",
 ];
 
 /// Checks the values of all but `typed_keys` and `search_pipeline`.

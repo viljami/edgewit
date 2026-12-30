@@ -15,6 +15,7 @@ use edgewit_core::{
     error::IndexError,
     ingest::{
         self,
+        counts::Ended,
         document::Document,
         java, limit,
         models::Models,
@@ -141,8 +142,10 @@ fn simulate(
         let (doc, outcome, trace) = loop {
             let mut doc = given.clone();
             let mut used = Vec::new();
+            let mut ended = Vec::new();
             let mut env = Env {
                 used: Some(&mut used),
+                ended: Some(&mut ended),
                 trace: verbose.then(Vec::new),
                 models: Some(&mut models),
                 target: Some(&indices),
@@ -153,6 +156,7 @@ fn simulate(
             let aborted = env.aborted;
             if !models.take_wait() {
                 ingest.models.count(&used);
+                ended.into_iter().for_each(Ended::count);
                 if let Some(error) = aborted {
                     return Err(error);
                 }

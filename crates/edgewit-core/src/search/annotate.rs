@@ -10,6 +10,7 @@ use super::{
     collect::Hit,
     compile::Context,
     explain,
+    hybrid::Hybrid,
     ltr::logging,
     named::{Named, NamedQueries},
     nested::Nesting,
@@ -122,10 +123,10 @@ pub fn add(
             percolate::shown::add(&ctx, base, request.highlight.as_ref(), &mut found)
                 .map_err(on_shard)?;
         }
-        let query = match &request.explain {
+        let (query, hybrid) = match &request.explain {
             Explain::No => continue,
-            Explain::Own => &request.query,
-            Explain::Of(base) => base,
+            Explain::Own => (&request.query, request.hybrid.as_deref()),
+            Explain::Of(base) => (&**base, None),
         };
         let query = request
             .narrow
@@ -133,7 +134,7 @@ pub fn add(
             .map_err(on_shard)?;
         for place in places {
             stop::check()?;
-            let explanation = explained(&ctx, &query, &request.rescore, &hits[place]);
+            let explanation = explained(&ctx, (&query, hybrid), &request.rescore, &hits[place]);
             let hit = &mut shown[place];
             hit["_shard"] = format!("[{}][{}]", meta.name, shard.number()).into();
             hit["_node"] = "edgewit".into();
@@ -210,14 +211,17 @@ fn scores(
     Ok(found)
 }
 
-/// How `hit` got its score from `query` and `rescores`.
+/// How `hit` got its score from `query`, which may be that of a `hybrid`, and `rescores`.
 fn explained(
     ctx: &Context<'_>,
-    query: &Query,
+    (query, hybrid): (&Query, Option<&Hybrid>),
     rescores: &[Rescore],
     hit: &Hit,
 ) -> Result<Value, IndexError> {
-    let (_, mut shown) = explain::at(ctx, query, hit.address)?;
+    let (_, mut shown) = match hybrid {
+        Some(hybrid) => explain::each(ctx, &hybrid.queries, hit.address)?,
+        None => explain::at(ctx, query, hit.address)?,
+    };
     for (step, rescore) in rescores.iter().enumerate() {
         let first = product(&shown, rescore.query_weight, "primaryWeight");
         let second = if hit.rescored & 1_u32.unbounded_shl(u32::try_from(step).unwrap_or(32)) == 0 {
