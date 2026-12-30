@@ -138,7 +138,7 @@ regular expression, a list or a partition (7.13.0). Metric: `avg`, `min`, `max`,
 number as text, in metrics and in the keys of `terms`, `histogram` and `range` (7.13.0). Buckets can be ordered by any
 number of a metric, such as `s.max` or `f>p.99` (7.13.0). `top_hits` works in a cluster
 too, across nodes (3.45.0). Pipeline: `derivative` (with `unit`),
-`cumulative_sum`, `moving_avg` (all five models, with `predict` and `minimize` since vNEXT), `moving_fn` and `bucket_script` (in full Painless since 36.2.0); since 7.13.0 also
+`cumulative_sum`, `moving_avg` (all five models, with `predict` and `minimize` since 37.1.0), `moving_fn` and `bucket_script` (in full Painless since 36.2.0); since 7.13.0 also
 `bucket_sort`, `bucket_selector`, `serial_diff`, `min_bucket`, `max_bucket`, `avg_bucket`, `sum_bucket`,
 `stats_bucket`, `extended_stats_bucket` and `percentiles_bucket`, with `format`. Buckets can
 hold sub-aggregations, and buckets inside buckets, `composite` and `multi_terms` are

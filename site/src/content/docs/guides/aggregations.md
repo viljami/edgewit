@@ -52,7 +52,7 @@ keeps the buckets from getting shorter.
 
 ## The week to come
 
-`moving_avg` smooths a row of buckets, and with `predict` it adds the buckets that come next (since vNEXT). A library counts the books it lends:
+`moving_avg` smooths a row of buckets, and with `predict` it adds the buckets that come next (since 37.1.0). A library counts the books it lends:
 
 ```bash
 lent=(12 14 13 15 21 34 28  13 15 15 17 23 37 30  15 16 17 18 25 40 33  16 18 18 20 27 43 36)
