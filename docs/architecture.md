@@ -471,6 +471,10 @@ them with a hyper-util client; `plugins::layer` sits inside `security::protect` 
 | Copies that only search (ADR 0144) | `shard::segments::mirror`, `settings::search` | `cluster::search_copies`, `scale`, `cluster::scale`; `state::search` in `edgewit-cluster` |
 | Searchable snapshots (ADR 0143) | `searchable`, `engine::searchable`, `settings::searchable`, `store::schema` | `searchable`, `restore::searchable`; `state::searchable` in `edgewit-cluster` |
 | Limits on searches and writes (ADR 0103, 0115, 0120, 0125) | `breaker`, `stop` | `pressure`, `search::pool` |
+| Documents from a stream (ADR 0490) | `ingestion`, `settings::ingestion`, `bulk::stream`, `engine::ingestion` | `ingestion`: `readers` starts a `reader` for each shard, `batch` writes what it fetched; `edgewit-kafka` reads a partition |
+| A stream in a cluster (ADR 0491) | `cluster::ingestion`, `ingestion::resumed` | The replicas keep how far the primary has read; the index keeps where it was told to go on |
+| TLS and sign-in to Kafka (ADR 0492) | `settings::ingestion::secure`, `edgewit-kafka` | The parameters of Kafka's client as Edgewit reads them, and the secrets nobody is shown; `edgewit-kafka` has TLS, `PLAIN` and SCRAM |
+| An index that reads Amazon Kinesis (ADR 0493) | `ingestion::position` | `ingestion::source` tells the two kinds of streams apart, `ingestion::kinesis` reads a shard, `outbound::aws` signs |
 | Creating the index a write names (ADR 0124) | | `auto_create` |
 | Data streams (ADR 0130) | `data_stream`, `catalog::streams`, `engine::data_streams`, `template::data_stream` | `data_streams` |
 | Prometheus metrics (ADR 0081) | | `prometheus` |
