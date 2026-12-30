@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     fault::{Fault, null, thrown},
-    moving::{self, Season},
+    moving::{self, Season, Unfit},
     value::Value,
 };
 
@@ -66,32 +66,18 @@ fn of_all(of: &[Value], make: impl Fn(&[f64]) -> f64) -> Done {
 
 fn holt_winters(of: &[Value]) -> Done {
     let values = numbers(of, "values")?;
-    let given = int(of, 4)?;
-    let is_known = values.iter().any(|value| !value.is_nan());
-    if values.is_empty() || given <= 0 && !is_known {
+    if values.is_empty() {
         return Ok(Value::Double(f64::NAN));
-    }
-    let Ok(period) = usize::try_from(given) else {
-        let why = format!("Index {given} out of bounds for length {}", values.len());
-        return Err(thrown("ArrayIndexOutOfBoundsException", why));
-    };
-    if period == 0 {
-        return Err(thrown("ArithmeticException", "/ by zero"));
     }
     let season = Season {
         alpha: double(of, 1)?,
         beta: double(of, 2)?,
         gamma: double(of, 3)?,
-        period,
+        period: int(of, 4)?,
         multiplies: truth(of, 5)?,
+        pads: true,
     };
-    let forecast = season.forecast(&values).ok_or_else(|| {
-        let (needed, count) = (given.wrapping_mul(2), values.len());
-        let why = format!(
-            "Holt-Winters aggregation requires at least (2 * period == 2 * {given} == {needed}) data-points to function.  \
-             Only [{count}] were provided."
-        );
-        thrown("IllegalArgumentException", why)
-    })?;
-    Ok(Value::Double(forecast))
+    let forecast = season.forecast(&values, 1);
+    let forecast = forecast.map_err(|Unfit(class, why)| thrown(class, why))?;
+    Ok(Value::Double(forecast[0]))
 }

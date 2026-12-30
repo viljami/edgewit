@@ -421,9 +421,8 @@ fn reduced(
             shown
         })
         .collect();
-    let mut aggregations = aggregated
-        .map(|reduction| reduction.finish(&charge))
-        .transpose()?;
+    let finished = aggregated.map(|reduction| reduction.finish(&charge));
+    let (mut aggregations, plans) = finished.transpose()?.unzip();
     if let (Some(rendered), Some(aggs)) = (&mut aggregations, &request.aggs) {
         let first = partials
             .first()
@@ -434,7 +433,11 @@ fn reduced(
         // Pipelines run last: with a `top_hits` once its searches are done.
         if !aggs::top_hits::has_deferred(aggs) {
             let scripts = metas.values().next().map(|meta| meta.scripts.clone());
-            aggs::pipeline::run(aggs, rendered, &scripts.unwrap_or_default())?;
+            aggs::pipeline::run(
+                (aggs, &plans.unwrap_or_default()),
+                rendered,
+                &scripts.unwrap_or_default(),
+            )?;
         }
     }
     Ok(SearchResult {

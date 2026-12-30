@@ -1,7 +1,7 @@
 //! The bodies of pipeline aggregations, with the errors of OpenSearch's two ways to read them: `parsing_exception` for
 //! those it reads token by token, `x_content_parse_exception` for those it has an object parser for.
 
-use super::{Kind, Model, Pipeline, Sibling};
+use super::{Kind, Pipeline, Sibling};
 use crate::{
     aggs::{
         body::{invalid, script, text, unit_millis, unknown, whole},
@@ -48,7 +48,7 @@ pub fn parse(kind: &str, name: &str, node: &Node) -> Result<Option<AggKind>, Ind
         "derivative" => derivative,
         "serial_diff" => serial_diff,
         "cumulative_sum" => cumulative_sum,
-        "moving_avg" => moving_avg,
+        "moving_avg" => averages::moving_avg,
         "moving_fn" => moving_fn,
         "bucket_script" => bucket_script,
         "bucket_selector" => bucket_selector,
@@ -311,81 +311,6 @@ fn cumulative_sum(body: &Body<'_>) -> Result<Pipeline, IndexError> {
     Ok(common.pipeline(Kind::CumulativeSum))
 }
 
-fn moving_avg(body: &Body<'_>) -> Result<Pipeline, IndexError> {
-    let mut common = Common::default();
-    let mut window = 5;
-    let mut model = ("simple", body.node.pos);
-    let mut alpha = 0.3;
-    for field in body.fields {
-        match (field.name.as_str(), &field.value.kind) {
-            // OpenSearch refuses a text, which Grafana's data source sends.
-            ("window", Json::String(number)) if number.parse::<usize>().is_ok_and(|n| n > 0) => {
-                window = number.parse().unwrap_or(window);
-            }
-            ("window", Json::Number(number)) => {
-                let read = number.as_u64().and_then(|n| usize::try_from(n).ok());
-                window = read.filter(|window| *window > 0).ok_or_else(|| {
-                    IndexError::parsing(
-                        format!(
-                            "[window] value must be a positive, non-zero integer.  Value supplied was [{number}] in \
-                             [{}].",
-                            body.name
-                        ),
-                        field.value.pos,
-                    )
-                })?;
-            }
-            ("model", Json::String(name)) => model = (name, field.value.pos),
-            ("settings", Json::Object(settings)) => {
-                for setting in settings {
-                    match setting.name.as_str() {
-                        "alpha" => alpha = crate::aggs::body::number(body.kind, setting)?,
-                        _ => return Err(unknown(body.kind, setting)),
-                    }
-                }
-            }
-            ("minimize" | "predict", _) => {
-                return Err(IndexError::illegal_argument(format!(
-                    "[{}] of [moving_avg] is not supported by Edgewit",
-                    field.name
-                )));
-            }
-            (name, Json::Number(_)) => {
-                return Err(IndexError::parsing(
-                    format!(
-                        "Unknown key for a VALUE_NUMBER in [{}]: [{name}].",
-                        body.name
-                    ),
-                    field.value.pos,
-                ));
-            }
-            _ => {
-                if !body.common(&mut common, field)? {
-                    return Err(body.unknown_key(field));
-                }
-            }
-        }
-    }
-    if common.paths.is_empty() {
-        return Err(body.missing("buckets_path", "movingAvg "));
-    }
-    let model = match model {
-        ("simple", _) => Model::Simple,
-        ("linear", _) => Model::Linear,
-        ("ewma", _) => Model::Ewma { alpha },
-        (other @ ("holt" | "holt_winters"), _) => {
-            return Err(IndexError::illegal_argument(format!(
-                "the moving_avg model [{other}] is not supported by Edgewit"
-            )));
-        }
-        (other, pos) => {
-            let reason = format!("no [moving_avg_model] registered for [{other}]");
-            return Err(IndexError::parsing(reason, pos));
-        }
-    };
-    Ok(common.pipeline(Kind::MovingAvg { model, window }))
-}
-
 fn moving_fn(body: &Body<'_>) -> Result<Pipeline, IndexError> {
     let mut common = Common::default();
     let mut shift = 0;
@@ -454,4 +379,5 @@ fn bucket_selector(body: &Body<'_>) -> Result<Pipeline, IndexError> {
     Ok(common.pipeline(Kind::BucketSelector(script(body.kind, definition)?)))
 }
 
+mod averages;
 mod sort;

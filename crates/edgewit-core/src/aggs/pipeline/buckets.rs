@@ -2,6 +2,7 @@
 
 use serde_json::{Map, Value};
 
+use super::PLACE;
 use crate::aggs::{
     render::java_double,
     request::{Agg, AggKind},
@@ -25,10 +26,14 @@ impl Row {
                 .into_iter()
                 .filter_map(|bucket| row(None, bucket))
                 .collect(),
-            Value::Object(buckets) => buckets
-                .into_iter()
-                .filter_map(|(name, bucket)| row(Some(name), bucket))
-                .collect(),
+            Value::Object(buckets) => {
+                let rows = buckets.into_iter();
+                let rows = rows.filter_map(|(name, bucket)| row(Some(name), bucket));
+                let place = |mut row: Self| (row.bucket.remove(PLACE), row);
+                let mut rows: Vec<_> = rows.map(place).collect();
+                rows.sort_by_key(|(place, _)| place.as_ref().and_then(Value::as_u64));
+                rows.into_iter().map(|(_, row)| row).collect()
+            }
             _ => Vec::new(),
         }
     }

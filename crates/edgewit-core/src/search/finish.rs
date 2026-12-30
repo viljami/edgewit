@@ -20,7 +20,7 @@ pub(super) fn finish(
     aggregated: Option<Reduction<'_>>,
     charge: &Charge,
 ) -> Result<Option<Map<String, Value>>, IndexError> {
-    let Some(mut rendered) = aggregated
+    let Some((mut rendered, plans)) = aggregated
         .map(|reduction| reduction.finish(charge))
         .transpose()?
     else {
@@ -34,7 +34,7 @@ pub(super) fn finish(
         charge.check("composite")?;
         aggs::limit::check(aggs, &rendered)?;
         let scripts = targets.first().map(|(meta, _)| meta.scripts.clone());
-        aggs::pipeline::run(aggs, &mut rendered, &scripts.unwrap_or_default())?;
+        aggs::pipeline::run((aggs, &plans), &mut rendered, &scripts.unwrap_or_default())?;
     }
     Ok(Some(rendered))
 }

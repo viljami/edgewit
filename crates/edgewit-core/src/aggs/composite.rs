@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 use super::{
     body,
     pipeline::class,
+    plan::Plan,
     request::{Agg, AggKind},
 };
 use crate::{
@@ -187,6 +188,27 @@ pub fn check_size(aggs: &[Agg]) -> Result<(), IndexError> {
 #[must_use]
 pub fn is_chain(agg: &Agg) -> bool {
     agg.name.ends_with(CHAIN)
+}
+
+/// [`subs_of`] the one at place `at` of `aggs`, with those of `plans` that are theirs.
+#[must_use]
+pub fn planned_subs<'a>(aggs: &'a [Agg], plans: &'a [Plan], at: usize) -> (&'a [Agg], &'a [Plan]) {
+    let of = |plans: &'a [Plan], at: usize| plans.get(at).map_or(&[][..], |plan| &plan.subs);
+    if !matches!(aggs[at].kind, AggKind::Composite(_)) {
+        return (&aggs[at].subs, of(plans, at));
+    }
+    let subs = subs_of(aggs, &aggs[at]);
+    let top = format!("{}{CHAIN}", aggs[at].name);
+    let Some(link) = aggs.iter().position(|other| other.name == top) else {
+        return (subs, &[]);
+    };
+    let (mut below, mut plans) = (aggs[link].subs.as_slice(), of(plans, link));
+    while let [next] = below
+        && next.name == CHAIN
+    {
+        (below, plans) = (next.subs.as_slice(), of(plans, 0));
+    }
+    (subs, plans)
 }
 
 /// The sub-aggregations of `agg`, one of `aggs`: a composite's are at the bottom of the chain beside it.

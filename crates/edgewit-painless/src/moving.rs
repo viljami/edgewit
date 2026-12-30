@@ -116,9 +116,26 @@ pub fn ewma(values: &[f64], alpha: f64) -> f64 {
 /// forecast.
 #[must_use]
 pub fn holt(values: &[f64], alpha: f64, beta: f64) -> f64 {
+    let (level, _) = level_and_trend(values, alpha, beta);
+    level
+}
+
+/// The next `count` values by their level and trend.
+#[must_use]
+pub fn holt_forecast(values: &[f64], alpha: f64, beta: f64, count: usize) -> Vec<f64> {
+    let (level, trend) = level_and_trend(values, alpha, beta);
+    (0..count)
+        .map(|at| {
+            let at: f64 = at.as_();
+            level + at * trend
+        })
+        .collect()
+}
+
+fn level_and_trend(values: &[f64], alpha: f64, beta: f64) -> (f64, f64) {
     let mut known = known(values);
     let Some(mut level) = known.next() else {
-        return f64::NAN;
+        return (f64::NAN, f64::NAN);
     };
     let mut trend = 0.0;
     for value in known {
@@ -126,44 +143,73 @@ pub fn holt(values: &[f64], alpha: f64, beta: f64) -> f64 {
         level = alpha * value + (1.0 - alpha) * (before + trend);
         trend = beta * (level - before) + (1.0 - beta) * trend;
     }
-    level
+    (level, trend)
 }
 
 /// How `holtWinters` smooths the level, the trend and the season, which is `period` values long.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Season {
     pub alpha: f64,
     pub beta: f64,
     pub gamma: f64,
-    pub period: usize,
+    pub period: i32,
     /// Whether the season multiplies the level instead of being added to it.
     pub multiplies: bool,
+    /// Whether a multiplied season gets a little more than each value, so that nothing is divided by 0.
+    pub pads: bool,
 }
 
+/// The Java class of what stops a forecast, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unfit(pub &'static str, pub String);
+
 impl Season {
-    /// The next value by its level, its trend and its season, which is not empty; `None` for less than two seasons of
-    /// `values`.
-    #[must_use]
-    pub fn forecast(self, values: &[f64]) -> Option<f64> {
+    /// The next `count` values by their level, their trend and their season.
+    ///
+    /// # Errors
+    ///
+    /// Java's exceptions for `values` of less than two seasons, and for a season without a length.
+    pub fn forecast(self, values: &[f64], count: usize) -> Result<Vec<f64>, Unfit> {
         let Self {
             alpha,
             beta,
             gamma,
-            period,
             multiplies,
+            pads,
+            ..
         } = self;
-        if values.len() < period.saturating_mul(2) {
-            return None;
+        let length = values.len();
+        let needed = self.period.wrapping_mul(2);
+        if usize::try_from(needed).is_ok_and(|needed| length < needed) {
+            let period = self.period;
+            let why = format!(
+                "Holt-Winters aggregation requires at least (2 * period == 2 * {period} == {needed}) data-points to \
+                 function.  Only [{length}] were provided."
+            );
+            return Err(Unfit("IllegalArgumentException", why));
         }
-        let padding = if multiplies { 0.000_000_000_1 } else { 0.0 };
+        let padding = if multiplies && pads {
+            0.000_000_000_1
+        } else {
+            0.0
+        };
         let mut seen: Vec<f64> = known(values).map(|value| value + padding).collect();
         if seen.is_empty() {
-            return Some(f64::NAN);
+            return Ok(vec![f64::NAN; count]);
+        }
+        // Twice a very long season is less than 0 in Java, so that it gets here.
+        let period = usize::try_from(self.period).ok();
+        let Some(period) = period.filter(|period| *period <= length) else {
+            let why = format!("Index {} out of bounds for length {length}", self.period);
+            return Err(Unfit("ArrayIndexOutOfBoundsException", why));
+        };
+        if period == 0 {
+            return Err(Unfit("ArithmeticException", "/ by zero".to_owned()));
         }
         // Java leaves zeros behind where there was a `NaN`.
-        seen.resize(values.len(), 0.0);
-        let length: f64 = period.as_();
-        let start = seen[..period].iter().sum::<f64>() / length;
+        seen.resize(length, 0.0);
+        let count_of_season: f64 = period.as_();
+        let start = seen[..period].iter().sum::<f64>() / count_of_season;
         // The first season is a factor whether it is added or multiplied, and there is no trend yet, as in OpenSearch.
         let factor = |value: f64| {
             if start.abs() > 0.0 {
@@ -187,11 +233,16 @@ impl Season {
             trend = beta * (level - before) + (1.0 - beta) * drift;
             seasonal.push(gamma * of_season + (1.0 - gamma) * last);
         }
-        let last = seasonal[values.len() - period];
-        Some(if multiplies {
-            (level + trend) * last
-        } else {
-            level + trend + last
-        })
+        let last = &seasonal[length - period..];
+        let forecast = |(at, season): (usize, &f64)| {
+            let at: f64 = at.as_();
+            let straight = level + at * trend;
+            if multiplies {
+                straight * season
+            } else {
+                straight + season
+            }
+        };
+        Ok((1..=count).zip(last.iter().cycle()).map(forecast).collect())
     }
 }
