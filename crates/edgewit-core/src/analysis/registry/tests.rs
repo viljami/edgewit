@@ -213,3 +213,62 @@ fn an_index_that_exists_with_a_wrong_definition() {
         "Unknown filter type [zz] for [f]"
     );
 }
+
+/// Multiplexers from `m0` to `m{last}`, each of which has the next one `times` times.
+fn in_each_other(last: usize, times: usize) -> Vec<(String, Value)> {
+    let mut settings = vec![
+        ("analyzer.x.tokenizer".to_owned(), json!("standard")),
+        ("analyzer.x.filter".to_owned(), json!("m0")),
+    ];
+    for at in 0..=last {
+        let next = if at < last {
+            format!("m{}", at + 1)
+        } else {
+            "reverse".to_owned()
+        };
+        settings.push((format!("filter.m{at}.type"), json!("multiplexer")));
+        settings.push((format!("filter.m{at}.filters"), json!(vec![next; times])));
+    }
+    settings
+}
+
+/// OpenSearch follows the names until its process ends.
+#[rstest]
+#[case::itself(&[("filter.m0.filters", json!(["lowercase, m0"]))], 0, 1, "Token filter [m0] refers to itself: [m0] -> [m0]")]
+#[case::each_other(&[("filter.m2.filters", json!("m1"))], 2, 1, "Token filter [m1] refers to itself: [m0] -> [m1] -> [m2] -> [m1]")]
+#[case::too_deep(&[], 20, 1, "Token filter [m20] is in more than [20] others")]
+#[case::very_deep(&[], 5000, 1, "Token filter [m20] is in more than [20] others")]
+#[case::too_many(&[], 18, 2, "Token filter [m10] has more than [1000] filters in it")]
+fn filters_in_each_other(
+    #[case] settings: &[(&str, Value)],
+    #[case] last: usize,
+    #[case] times: usize,
+    #[case] expected: &str,
+) {
+    let mut all = in_each_other(last, times);
+    all.extend(
+        settings
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), value.clone())),
+    );
+    let all: Vec<(&str, Value)> = all
+        .iter()
+        .map(|(key, value)| (key.as_str(), value.clone()))
+        .collect();
+    let error = build(&all).unwrap_err();
+    let shown = format!("{:?}", error.detail);
+    assert!(shown.contains(&format!("[x] {expected}\"")), "{shown}");
+}
+
+#[test]
+fn as_many_filters_in_each_other_as_may_be() {
+    for (last, times) in [(19, 1), (0, 1000), (7, 2)] {
+        let settings = in_each_other(last, times);
+        let settings: Vec<(&str, Value)> = settings
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.clone()))
+            .collect();
+        let analyzers = build(&settings).unwrap();
+        assert!(words(&analyzers, "x", "ab").contains(&"ab".to_owned()));
+    }
+}
