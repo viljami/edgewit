@@ -34,6 +34,8 @@ fn index(created: u64, shards: u32) -> IndexMeta {
         mappings: edgewit_core::mapping::Mappings::default(),
         aliases: std::collections::BTreeMap::new(),
         closed: false,
+        ingestion_paused: false,
+        ingestion_resumed: edgewit_core::ingestion::Resumed::default(),
         shown_fields: None,
         masked_fields: None,
         shown_documents: None,

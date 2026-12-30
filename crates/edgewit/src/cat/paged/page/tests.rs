@@ -62,7 +62,7 @@ fn shards(
     let mut next = Next(None);
     loop {
         let page = page(size, descending, &next, Of::Shards);
-        let (listed, after) = page.shards(metas.clone()).unwrap();
+        let (listed, after) = page.shards(metas.clone(), |_| true).unwrap();
         let listed = listed
             .iter()
             .map(|(meta, shard)| format!("{}{shard}", meta.name));
@@ -112,7 +112,7 @@ fn shards_of_an_index_go_on_where_the_page_ended(
 #[test]
 fn a_shard_with_more_copies_than_a_page_is_refused() {
     let page = page(1, false, &Next(None), Of::Shards);
-    let error = page.shards(vec![index("a", 1, 1)]).unwrap_err();
+    let error = page.shards(vec![index("a", 1, 1)], |_| true).unwrap_err();
     assert!(
         error
             .reason()

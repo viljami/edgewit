@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use axum::{Router, response::IntoResponse as _};
+use edgewit_objectstore::s3::sign::{Signed, authorization_for, sha256_hex};
 use rstest::{fixture, rstest};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
