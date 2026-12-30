@@ -3,6 +3,7 @@
 mod answers;
 mod limits;
 mod matrix;
+mod memory;
 
 use crate::{
     Report, Script,
