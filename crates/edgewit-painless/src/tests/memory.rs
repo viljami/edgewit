@@ -2,7 +2,12 @@
 //! is refused before it is made.
 
 use super::{context, deep, within};
-use crate::{Script, fault::thrown, run::Limits, value::Value};
+use crate::{
+    Report, Script,
+    fault::thrown,
+    run::Limits,
+    value::{MapKind, Value},
+};
 use rstest::rstest;
 
 const TOO_LARGE: &str = "CircuitBreakingException";
@@ -103,6 +108,45 @@ fn arrays_that_lie_too_deep_in_each_other_are_not_walked(#[case] walk: &str) {
     });
 }
 
+/// What `script` gives, with a text of 1,000 letters as `params.s` and at most `bytes` of memory.
+fn with_text(script: &str, bytes: usize) -> Result<Option<i32>, Box<Report>> {
+    let limits = Limits {
+        bytes,
+        stop: &|| Ok(()),
+        help: |_, _| Ok(Value::Null),
+    };
+    let script = Script::new(script, &context()).unwrap();
+    let params = super::map(vec![("s", Value::text("a".repeat(1000)))]);
+    let params = Value::map(MapKind::Linked, params);
+    let result = script.run(vec![params], &limits);
+    result.map(|value| value.as_int())
+}
+
+/// The parts of a text count with the room that each takes in a list, as many as there are.
+#[rstest]
+#[case::all("params.s.splitOnToken('a').length", 1001, 1001)]
+#[case::two("params.s.splitOnToken('a', 2).length", 2, 2)]
+#[case::by_a_pattern("/a/.split(params.s).length", 1000, 0)]
+fn the_parts_of_a_text_count(#[case] split: &str, #[case] room: usize, #[case] parts: i32) {
+    let script = format!("return {split}");
+    let bytes = 1000 + room * size_of::<Value>();
+    assert_eq!(with_text(&script, bytes).unwrap(), Some(parts));
+    let fault = with_text(&script, bytes - 1).unwrap_err().fault;
+    assert_eq!(fault.class, TOO_LARGE);
+}
+
+/// A pattern of 2,000 bytes takes a hundred times as much once it is read.
+#[test]
+fn what_is_read_of_a_pattern_counts() {
+    let script = format!(
+        "return String.format('{}', new def[0]).length()",
+        "%n".repeat(1000)
+    );
+    assert_eq!(with_text(&script, 200_000).unwrap(), Some(1000));
+    let fault = with_text(&script, 20_000).unwrap_err().fault;
+    assert_eq!(fault.class, TOO_LARGE);
+}
+
 /// Each needs three texts of 1,000 bytes: the one it starts with and two others.
 #[rstest]
 #[case::format("String.format('%1$1000s', new def[] {1})")]
@@ -116,21 +160,7 @@ fn arrays_that_lie_too_deep_in_each_other_are_not_walked(#[case] walk: &str) {
 fn a_text_counts_once(#[case] text: &str) {
     let script =
         format!("def s = params.s; def one = {text}; def two = {text}; return two.length()");
-    let run = |bytes| {
-        let limits = Limits {
-            bytes,
-            stop: &|| Ok(()),
-        };
-        let script = Script::new(&script, &context()).unwrap();
-        let mut params = crate::map::Map::new(crate::map::Kept::Linked);
-        let same = &mut |_: &Value, _: &Value| Ok(std::cmp::Ordering::Equal);
-        let text = Value::text("a".repeat(1000));
-        params.put(Value::text("s"), text, same).unwrap();
-        let params = Value::map(crate::value::MapKind::Linked, params);
-        script
-            .run(vec![params], &limits)
-            .map(|value| value.as_int())
-    };
+    let run = |bytes| with_text(&script, bytes);
     assert_eq!(run(2400).unwrap(), Some(1000));
     assert_eq!(run(1999).unwrap_err().fault.class, TOO_LARGE);
 }
@@ -150,6 +180,7 @@ fn a_format_stops_when_it_is_told_to() {
     let limits = Limits {
         bytes: BYTES,
         stop: &stop,
+        help: |_, _| Ok(Value::Null),
     };
     let text = format!(
         "return String.format('{}', new def[] {{1}})",
