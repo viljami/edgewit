@@ -1,7 +1,7 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
+| Queries | the deprecated `common` |
 
 | Search body | sections of `ext` other than `rerank`, `ml_inference`, `ubi` and `generative_qa_parameters`; a stored template in `collate`; `explain` in `inner_hits` |
 
