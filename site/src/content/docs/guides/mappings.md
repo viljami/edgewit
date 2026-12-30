@@ -722,7 +722,7 @@ curl -X POST localhost:9200/products/_open
 | `LMDirichlet` | `mu` (2000) |
 | `LMJelinekMercer` | `lambda` (0.1) |
 | `LegacyBM25` | those of `BM25`, with scores `k1` + 1 times as high |
-| `scripted` | `script` and `weight_script` in Painless (vNEXT) |
+| `scripted` | `script` and `weight_script` in Painless (36.3.0) |
 
 `normalization` is `no`, `h1`, `h2`, `h3` or `z`. All but the two BM25s and `boolean` score every document that matches, which takes
 longer for frequent words.
