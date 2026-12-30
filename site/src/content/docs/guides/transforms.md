@@ -62,7 +62,7 @@ that group is written, as in OpenSearch.
 | `target_index` | The index to write. It is created with a mapping for the groups if it is not there |
 | `data_selection_query` | Which documents count. All of them without it |
 | `groups` | What to group by, see below |
-| `aggregations` | What to compute for each group: `sum`, `min`, `max`, `avg`, `value_count` and `percentiles` |
+| `aggregations` | What to compute for each group: `sum`, `min`, `max`, `avg`, `value_count`, `percentiles`, or [something of your own](#compute-something-of-your-own) |
 | `schedule` | When to run: an `interval`, or a `cron` expression with a `timezone` |
 | `continuous` | Whether to go on after the first run. `false` without it |
 | `page_size` | How many groups to compute at once: up to 10,000, or 1,000 when it is continuous. Take fewer on a small machine |
@@ -86,6 +86,24 @@ now without one:
 ```json
 {"schedule": {"cron": {"expression": "0 6 * * *", "timezone": "Europe/Helsinki"}}}
 ```
+
+## Compute something of your own
+
+`sum`, `min`, `max`, `avg`, `value_count` and `percentiles` give numbers. `scripted_metric` gives whatever its [scripts](../scripts/#a-result-of-your-own) make
+(vNEXT), such as the last order of each customer as an object:
+
+```json
+"aggregations": {
+  "last_order": { "scripted_metric": {
+    "init_script": "state.at = 0L; state.total = 0.0",
+    "map_script": "long at = doc['at'].value.toInstant().toEpochMilli(); if (at > state.at) { state.at = at; state.total = doc['total'].value }",
+    "combine_script": "return state",
+    "reduce_script": "def last = states[0]; for (s in states) { if (s.at > last.at) { last = s } } return last"
+  } }
+}
+```
+
+The target then has `last_order.at` and `last_order.total`.
 
 ## See how far it is
 
@@ -138,5 +156,5 @@ Take a **transform** when you want documents about things: customers, devices, d
 [**rollup**](../rollups/) when you want to keep old measurements in less space and go on asking the same aggregations of them: a rollup
 index answers searches as if it still had every reading.
 
-Compared with OpenSearch, `scripted_metric` is missing. The other differences are in the
+The differences from OpenSearch are in the
 [compatibility table](../../reference/compatibility/).

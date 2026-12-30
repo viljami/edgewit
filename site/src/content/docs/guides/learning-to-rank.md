@@ -37,6 +37,34 @@ curl -X PUT localhost:9200/_ltr/_featureset/parts -H 'content-type: application/
 `params` names what a search has to give. A feature may also be computed from others, with
 `"template_language": "derived_expression"` and a template such as `"title * 2 + ln(1 + text)"`.
 
+### A feature that is a script
+
+Some features take a few lines of [Painless](../scripts/). This one says how many months old a part is, and halves that when its title has the words:
+
+```bash
+curl -X POST localhost:9200/_ltr/_featureset/parts/_addfeatures?merge=true -H 'content-type: application/json' -d '{
+  "features": [{
+    "name": "age", "params": ["today"], "template_language": "script_feature",
+    "template": {
+      "lang": "painless",
+      "source": "double days = ChronoUnit.DAYS.between(doc[\"added\"].value, ZonedDateTime.parse(params.today)); double months = Math.max(0, days / 30); return params.feature_vector.title > 0 ? months / 2 : months"
+    }
+  }]
+}'
+```
+
+A search then gives `"today": "2026-12-30T00:00:00Z"` next to `words`. `lang` has to be there. Besides `doc`, the script has in `params`:
+
+| | |
+|---|---|
+| `feature_vector` | The scores of the features before it. The others are 0 |
+| its own `params` | Those of the template. The ones that the feature takes from the search win |
+| `termStats.get()` | With `"term_stat": {"fields": ["title"], "terms": "words"}` in the params of the template: a map of `df`, `idf`, `tf`, `ttf` and `tp`, each a list with a number for each word. `terms` and `fields` are lists, or the name of a parameter that has one |
+| `matchCount.get()`, `uniqueTerms` | How many of these words the document has, and how many there are |
+| `extra_logging.get()` | A map whose entries the log of the next step shows, and `null` when nothing is logged |
+
+A script runs on every document that the model scores, for 1 to 2 µs each, so rank with it in a `rescore`.
+
 A store is an index, `.ltrstore`, or `.ltrstore_shop` after `PUT /_ltr/shop`. With a store of a name, its elements are under
 `/_ltr/shop/_featureset/…`, and a query needs `"store": "shop"`.
 
@@ -144,6 +172,6 @@ two requests on sets, and the statistics take `cluster:admin/ltr/stats`. Whoever
 
 ## What is different from OpenSearch
 
-- `script_feature` and other script languages are refused. Edgewit does not run Painless.
+- `feature_vector` and `termStats.get()` are ordinary maps in Edgewit, so an unknown key gives `null` in both.
 - `term_stat` counts words by shard. OpenSearch counts them by segment, so its numbers change after a merge.
 - Models are read for each search, so there is no cache to clear, and `_cachestats` shows zeros.

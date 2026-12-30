@@ -251,6 +251,12 @@ first ten words:
 
 A script can also [weigh the words](../mappings/#a-formula-in-painless) of a field.
 
+## Change a search before it runs
+
+In a [search pipeline](../search-pipelines/#let-a-script-decide), a script reads and sets options of a search, such as its `size` (vNEXT).
+
+For a model that [learned to rank](../learning-to-rank/#a-feature-that-is-a-script), a script can be one of the features (vNEXT).
+
 ## Try a script out
 
 `_execute` runs a script on `params` and shows what it gives:
@@ -329,8 +335,7 @@ scripts in searches and aggregations.
 
 ## What is different from OpenSearch
 
-- Scripts run in updates, copies, [ingest pipelines](../ingestion/#scripts-and-conditions), searches, aggregations, token filters and similarities. Search pipelines
-  refuse them with a 400, and so do similarities a stored one.
+- Monitors take the [comparisons that most conditions need](../alerting/#conditions-and-messages) and not yet all of Painless. A similarity takes no stored script.
 - `BigDecimal`, `java.text` and a few classes of `java.time`, such as `YearMonth`, are not there. A script that names one is refused.
 - Two clients that update one document never conflict. OpenSearch answers a 409 to one of them unless `retry_on_conflict` is set.
 - There is no limit on how many scripts are read in 5 minutes.
