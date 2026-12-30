@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [37.1.0](https://github.com/viljami/edgewit/compare/v37.0.0...v37.1.0) - 2026-12-30
+
+### Added
+
+- moving averages that foretell buckets
+
 ## [37.0.0](https://github.com/viljami/edgewit/compare/v36.3.0...v37.0.0) - 2026-12-30
 
 ### Added
